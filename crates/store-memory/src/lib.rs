@@ -5,8 +5,8 @@ use std::sync::{Mutex, MutexGuard};
 
 use factkeep_contract::moves::{self, Admitted, Log, Move, Moves, Stretch, Trace};
 use factkeep_contract::{
-    At, Author, Changed, Clock, CommitId, Committed, Expected, FactId, Key, Page, Record, Store, StoreError,
-    Timestamp, Version, Write,
+    At, Changed, Clock, Commit, CommitId, Committed, FactId, Key, Page, Record, Store, StoreError, Timestamp,
+    Version, Write,
 };
 
 /// Keeps every version until it is dropped.
@@ -164,6 +164,7 @@ impl Store for MemoryStore {
     }
 
     async fn scan(&self, scope: Option<&Key>, page: Page, at: At) -> Result<Vec<Key>, StoreError> {
+        page.check_only_words()?;
         let history = self.lock()?;
         let mut keys = history.at(at)?.standing()?;
         keys.retain(|key| scope.is_none_or(|scope| key.is_within(scope)));
@@ -176,7 +177,13 @@ impl Store for MemoryStore {
         let history = self.lock()?;
         let last = CommitId(history.last());
         if last <= after {
-            return Ok(Changed { records: Vec::new(), unreadable: Vec::new(), upto: after, last });
+            return Ok(Changed {
+                entries: Vec::new(),
+                records: Vec::new(),
+                unreadable: Vec::new(),
+                upto: after,
+                last,
+            });
         }
         let then = history.at(At::Latest)?;
         let mut found = Vec::new();
@@ -190,15 +197,12 @@ impl Store for MemoryStore {
         found.retain(|(commit, _)| end.is_none_or(|end| *commit <= end));
         let upto = if found.len() < all { end.unwrap_or(last) } else { last };
         let records = found.into_iter().map(|(_, record)| record).collect();
-        Ok(Changed { records, unreadable: Vec::new(), upto, last })
+        Ok(Changed { entries: Vec::new(), records, unreadable: Vec::new(), upto, last })
     }
 
-    async fn commit(
-        &self,
-        writes: Vec<Write>,
-        expected: Vec<Expected>,
-        by: Author,
-    ) -> Result<Committed, StoreError> {
+    async fn apply(&self, commit: Commit) -> Result<Committed, StoreError> {
+        commit.check_only_writes()?;
+        let Commit { writes, expected, by, .. } = commit;
         by.check()?;
         let mut history = self.lock()?;
         let admitted = moves::admit(&history.at(At::Latest)?, &writes, &expected)?;
@@ -222,6 +226,8 @@ impl Store for MemoryStore {
             let (addresses, before, by) = (Vec::new(), Vec::new(), by.clone());
             records.push(Record {
                 id: None,
+                trashed: false,
+                since: Vec::new(),
                 key,
                 version,
                 commit,

@@ -111,7 +111,7 @@ fn a_new_name_is_a_new_title() {
     let found = get(&store, "ana-maria", At::Latest).unwrap();
     assert_eq!((found.version, found.fact.value.clone()), (Version(2), "ana".into()));
     // Nobody looked at the source again, so the new title must not hide that it changed.
-    assert_eq!(found.fact.rests_on, [Dependency { key: key("source"), version: Version(1) }]);
+    assert_eq!(found.fact.rests_on, [Dependency::new(key("source"), Version(1))]);
 
     // Other words at the same time: the title still follows the file.
     let mut fact = found.fact;
@@ -208,10 +208,10 @@ fn a_rename_by_hand_counts_if_the_folder_asks_for_it() {
     repo.put("Costs.md", &words("3"));
     repo.commit_all_at("2026-01-03T00:00:00Z");
     let rests_on = || get(&store, "report", At::Latest).unwrap().fact.rests_on;
-    assert_eq!(rests_on(), [Dependency { key: key("spend"), version: Version(1) }]);
+    assert_eq!(rests_on(), [Dependency::new(key("spend"), Version(1))]);
     repo.put("report.md", &link.replace("value: 5", "value: 6"));
     repo.commit_all_at("2026-01-04T00:00:00Z");
-    assert_eq!(rests_on(), [Dependency { key: key("costs"), version: Version(2) }]);
+    assert_eq!(rests_on(), [Dependency::new(key("costs"), Version(2))]);
 
     // Back again, with `git revert`.
     rename("Costs.md", "x.md");

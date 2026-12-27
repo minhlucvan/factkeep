@@ -2,11 +2,13 @@
 id: D-a-space-is-a-workspace
 type: decision
 date: 2026-12-26
-status: active
+status: superseded
 title: A space in the app is a workspace on the server
 ---
 
 # A space in the app is a workspace on the server
+
+Replaced by [[D-a-wall-inside-a-workspace]]: the design has one page shared among two spaces.
 
 ## Decision
 

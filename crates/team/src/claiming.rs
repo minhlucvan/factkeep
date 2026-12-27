@@ -582,7 +582,7 @@ impl<S: Store> Team<S> {
         };
         let version = match approval {
             Approval::Never => None,
-            Approval::Version(version) => Some(Dependency { key: name.clone(), version }),
+            Approval::Version(version) => Some(Dependency::new(name.clone(), version)),
             Approval::TakenBack => return Err(Error::Withdrawn(name.clone())),
         };
         let expected = vec![
@@ -645,5 +645,5 @@ pub(crate) fn the_end(note: String) -> String {
 pub(crate) fn sources(inputs: &[Input], changed: impl Fn(&Key) -> bool) -> Vec<Dependency> {
     // A task among them, such as one with an answer, says where the work came from. It is nothing to rest on.
     let used = inputs.iter().filter(|input| !changed(&input.key) && !is_ours(&input.key));
-    used.filter_map(|input| Some(Dependency { key: input.key.clone(), version: input.version? })).collect()
+    used.filter_map(|input| Some(Dependency::new(input.key.clone(), input.version?))).collect()
 }

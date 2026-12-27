@@ -74,4 +74,26 @@ $ cargo fmt --check -p factkeep-team
 no difference
 ```
 
-The vault tests of the other test programs of `factkeep-team`, the server, the command line and `cargo xtask verify` did not run yet. They come with part 3 and 4.3.
+
+### On the new base, and results that a reader may not read
+
+The base `51d5a43` is taken in, with the new shapes of a link and of what cannot be read. The rule about hidden results came with it. Each part of it was taken out alone, and `a_result_that_someone_may_not_read` was red each time:
+
+- no yes and no longer while a result is hidden
+- no title of a hidden result
+- no name of a judgement about it
+- the same answer for each guess at such a judgement
+- the agent names nothing that the one who decides may not read
+
+```text
+$ cargo test -p factkeep-team
+860 passed, 0 failed
+$ the same test programs with `vault --ignored`
+379 passed, 0 failed
+$ cargo test -p factkeep-contract -p factkeep-core
+373 passed, 0 failed
+$ cargo clippy -p factkeep-contract -p factkeep-core -p factkeep-team --all-targets
+no warning
+```
+
+The server, the command line and `cargo xtask verify` did not run yet. They come with part 3 and 4.3.

@@ -141,7 +141,7 @@ pub fn done(held: &Held) -> Push {
 }
 
 pub fn at(name: &str, version: u64) -> Dependency {
-    Dependency { key: key(name), version: Version(version) }
+    Dependency::new(key(name), Version(version))
 }
 
 impl<S: Store> World<S> {
@@ -223,7 +223,7 @@ impl<S: Store> World<S> {
     /// What stands beside a page and belongs to it.
     pub fn beside(&self, page: &str) -> Vec<(Key, String)> {
         let scope = Review::scope(&key(page));
-        let all = Page { after: None, limit: 1_000 };
+        let all = Page::first(1_000);
         let keys = block_on(self.store.scan(Some(&scope), all, At::Latest)).unwrap();
         let own = keys.into_iter().filter_map(|key| {
             let name = key.as_str().strip_prefix(scope.as_str())?.strip_prefix('/')?.to_owned();

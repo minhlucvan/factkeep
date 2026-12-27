@@ -261,15 +261,18 @@ A suggestion holds words of a page. Whoever may not read that page MUST get the 
 - **THEN** each answer is the same as for a page that does not exist, and no count has them
 
 #### Scenario: Someone may read the page and not a result
-This comes with the wall for reading.
 - **GIVEN** a suggestion with three results, one of them in a place that a member may not read
 - **WHEN** that member opens the suggestion, or is refused because of that result
 - **THEN** they hear that there are three, and nothing else of that one: no title, no key and no words
 
 #### Scenario: Who decides may not read a result
-This comes with the wall for reading.
-- **WHEN** the agent names a result that not everybody can read who decides about this agent
+- **WHEN** the agent names a result that the person who looks after it, and decides, may not read
 - **THEN** it is refused, and the agent is told to put the result where they can read it
+
+#### Scenario: Someone decides without having seen all
+- **GIVEN** a suggestion with a result that one of the people who decide may not read
+- **WHEN** that person says yes or longer
+- **THEN** it is refused, and they hear only how many results they may not read. They can still say no
 
 #### Scenario: The right to read is taken away
 - **GIVEN** an agent with an open suggestion for a page

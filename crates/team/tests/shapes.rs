@@ -55,7 +55,7 @@ fn trying_something_better() {
     let one = json!({
         "key": on, "version": 2, "page": at(), "title": "t", "path": "AGENTS.md",
         "edits": [{"old": "one", "new": "two", "stands": true}], "why": "w", "by": "agents/writer", "at": AT,
-        "state": "yes", "wants": 3, "results": [result], "said": said_of_try("yes"), "decides": "people/ana",
+        "state": "yes", "wants": 3, "results": [result], "hidden": 1, "said": said_of_try("yes"), "decides": "people/ana",
         "can": ["take_back"], "why_not": "It moved", "judged": [at()],
     });
     agrees::<TryShown>(std::slice::from_ref(&one));
@@ -339,5 +339,5 @@ fn plugins() {
             seen: Some(Seen { by: "ana".into(), at }),
         }],
     });
-    is_written_as_described(&Dependency { key: Key::parse("a").unwrap(), version: Version(1) });
+    is_written_as_described(&Dependency::new(Key::parse("a").unwrap(), Version(1)));
 }

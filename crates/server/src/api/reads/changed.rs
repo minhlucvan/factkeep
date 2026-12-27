@@ -145,6 +145,8 @@ mod tests {
         let at = Timestamp::from_millis(0).unwrap();
         let id = FactId::of(CommitId(1), 1, at);
         let page = Record {
+            trashed: false,
+            since: Vec::new(),
             id: Some(id.clone()),
             key: Key::parse("teas/green").unwrap(),
             version: Version(1),

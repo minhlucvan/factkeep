@@ -261,7 +261,7 @@ pub(crate) async fn store_scan(
 /// Refuses a commit that is newer than all of ours. After a restore, whoever follows would wait for it in silence.
 pub(crate) fn is_here(caller: &Caller, commit: CommitId) -> Result<(), Refused> {
     if commit.0 > 0 {
-        block_on(caller.store().scan(None, Page { after: None, limit: 1 }, At::Commit(commit)))?;
+        block_on(caller.store().scan(None, Page::first(1), At::Commit(commit)))?;
     }
     Ok(())
 }
@@ -285,13 +285,20 @@ pub(crate) async fn store_commit(
     Extension(caller): Extension<Caller>,
     request: Request,
 ) -> Answered<factkeep_contract::Committed> {
-    let Commit { writes, expected, by } = body::json(request.into_body()).await?;
-    few(writes.len().max(expected.len()))?;
+    let commit: Commit = body::json(request.into_body()).await?;
+    let many = [
+        commit.writes.len(),
+        commit.expected.len(),
+        commit.changes.len(),
+        commit.still.len(),
+        commit.copied.len(),
+    ];
+    many.into_iter().try_for_each(few)?;
     let own = Arc::clone(&server);
     let work = move |caller: &Caller| {
-        let went = writes.iter().filter_map(|write| Some((write.from.clone()?, write.key.clone())));
+        let went = commit.writes.iter().filter_map(|write| Some((write.from.clone()?, write.key.clone())));
         let went: Vec<(Key, Key)> = went.collect();
-        let done = block_on(caller.store().commit(writes, expected, by))?;
+        let done = block_on(caller.store().apply(commit))?;
         // It is written by then, so what goes wrong here must not look like a refusal of it.
         if let Err(refused) = kept::follow_folders(own.folder.keys(), caller, &went) {
             eprintln!("factkeep: a folder that moved is missing from the favourites: {}", refused.json());

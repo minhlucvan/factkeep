@@ -12,7 +12,7 @@ use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, Ordering};
 
 use common::{after, ana, block_on, done, key, made, new, nothing, who};
 use factkeep_contract::{
-    Act, At, Author, Changed, Clock, CommitId, Committed, Expected, Fact, Key, Kind, Page, Record, State,
+    Act, At, Changed, Clock, Commit, CommitId, Committed, Expected, Fact, Key, Kind, Page, Record, State,
     Status, Store, StoreError, Task, Timestamp, Version, Write,
 };
 use factkeep_store_memory::MemoryStore;
@@ -57,14 +57,9 @@ impl<S: Store> Store for Faulty<S> {
         self.may_fail(40)?;
         self.inner.scan(scope, page, at).await
     }
-    async fn commit(
-        &self,
-        writes: Vec<Write>,
-        expected: Vec<Expected>,
-        by: Author,
-    ) -> Result<Committed, StoreError> {
+    async fn apply(&self, commit: Commit) -> Result<Committed, StoreError> {
         self.may_fail(15)?;
-        let done = self.inner.commit(writes, expected, by).await;
+        let done = self.inner.apply(commit).await;
         self.may_fail(15)?;
         done
     }
@@ -214,7 +209,7 @@ impl<S: Store> Caller<'_, S> {
 /// Everything that ever happened, one commit after the other. Counts the claims and the finished tasks, and says whether
 /// the newest version of the agent waits for a person.
 fn check<S: Store>(store: &S, seed: u64) -> (usize, usize, usize, bool) {
-    let keys = block_on(store.scan(None, Page { after: None, limit: 100_000 }, At::Latest)).unwrap();
+    let keys = block_on(store.scan(None, Page::first(100_000), At::Latest)).unwrap();
     let mut all: Vec<Record> =
         block_on(store.history(&keys, At::Latest)).unwrap().into_iter().flatten().collect();
     all.sort_by_key(|record| record.commit);

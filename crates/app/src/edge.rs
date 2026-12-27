@@ -230,7 +230,7 @@ fn is_same(reached: &Edge, origin: &Origin) -> Result<(), Error> {
 
 /// Refuses a store that holds anything. Even a commit without a fact would give every copied fact a later date.
 async fn is_empty<E: Store>(edge: &E) -> Result<(), Error> {
-    let first = || Page { after: None, limit: 1 };
+    let first = || Page::first(1);
     if let Some(key) = edge.scan(None, first(), At::Latest).await?.first() {
         return Err(Error::Edge(format!(
             "this place holds facts of its own, such as `{key}`, and is no copy: name an empty place"
@@ -247,7 +247,7 @@ async fn is_empty<E: Store>(edge: &E) -> Result<(), Error> {
 }
 
 async fn has<S: Store>(store: &S, commit: CommitId) -> Result<bool, StoreError> {
-    match store.scan(None, Page { after: None, limit: 1 }, At::Commit(commit)).await {
+    match store.scan(None, Page::first(1), At::Commit(commit)).await {
         Ok(_) => Ok(true),
         Err(StoreError::UnknownCommit(_)) => Ok(false),
         Err(error) => Err(error),
@@ -306,7 +306,7 @@ async fn are_there<L: Store>(ledger: &L, ours: &[&Record], reached: &Edge) -> Re
     // While a page comes in, it stands at an old address, and another page can stand there at the ledger.
     let mut others = Vec::new();
     for (place, (ours, name)) in ours.iter().zip(names).enumerate() {
-        let link = Dependency { key: name, version: ours.version };
+        let link = Dependency::new(name, ours.version);
         if let Some(Meant::Other(id)) =
             there.get(place).and_then(|all| all.last()).map(|now| now.meant_by(&link))
         {
@@ -357,7 +357,7 @@ async fn gone_since<E: Store>(edge: &E, commit: CommitId) -> Result<Vec<Key>, St
 async fn keys<S: Store>(store: &S, at: At) -> Result<Vec<Key>, StoreError> {
     let mut all: Vec<Key> = Vec::new();
     loop {
-        let page = Page { after: all.last().cloned(), limit: PAGE };
+        let page = Page::next(all.last().cloned(), PAGE);
         let found = store.scan(None, page, at).await?;
         if found.is_empty() {
             return Ok(all);

@@ -81,7 +81,7 @@ mod tests {
     }
 
     fn tries(edits: Vec<Tried>, results: usize, wants: u32) -> Suggestion {
-        let result = Dependency { key: key("a"), version: Version(1) };
+        let result = Dependency::new(key("a"), Version(1));
         let results = vec![result; results];
         Suggestion { path: None, edits, why: "w".into(), wants, results, withdrawn: false, said: None }
     }

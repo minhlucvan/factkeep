@@ -118,7 +118,7 @@ fn waiting(person: &ForPerson, app: Option<&str>) -> String {
         let how =
             if app.is_some() { "in your browser".into() } else { format!("with `factkeep {read} KEY`") };
         text += &format!("\n{words}, {how}:\n");
-        for Dependency { key, version } in all {
+        for Dependency { key, version, .. } in all {
             text += &match app {
                 Some(app) => format!("{key}  version {}\n  {}\n", version.0, page(app, key)),
                 None => {
@@ -130,7 +130,7 @@ fn waiting(person: &ForPerson, app: Option<&str>) -> String {
     }
     if !doubted.is_empty() {
         text += "\nLook at these again, because you or someone else refused a tip that they used:\n";
-        for Doubt { result: Dependency { key, version }, because } in doubted {
+        for Doubt { result: Dependency { key, version, .. }, because } in doubted {
             text += &format!("{key}  version {}\n  used {}@{}\n", version.0, because.key, because.version.0);
             text += &match app {
                 Some(app) => format!("  {}\n", page(app, key)),
@@ -157,7 +157,7 @@ pub fn outbox(outbox: &Outbox) -> String {
     }
     if !waits_for_approval.is_empty() {
         text += "\nThis waits until a person approves it:\n";
-        for Dependency { key, version } in waits_for_approval {
+        for Dependency { key, version, .. } in waits_for_approval {
             text += &format!("  {key}  version {}\n", version.0);
         }
     }
@@ -370,7 +370,7 @@ mod tests {
     /// Whoever cannot decide here must not be told to run a command that will be refused.
     #[test]
     fn a_result_in_doubt_is_shown_where_it_can_be_decided() {
-        let one = |key: &str| Dependency { key: Key::parse(key).unwrap(), version: Version(2) };
+        let one = |key: &str| Dependency::new(Key::parse(key).unwrap(), Version(2));
         let doubt = Doubt { result: one("reports/may"), because: one("tips/round-down") };
         let person = ForPerson { doubted: vec![doubt], doubted_total: 1, ..ForPerson::default() };
         let own = waiting(&person, None);

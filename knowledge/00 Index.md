@@ -19,7 +19,8 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 
 - [[D-a-page-keeps-its-identity]]: The key is an address, and the id is the page (active)
 - [[D-a-runner-does-the-work]]: A runner starts the tools of a bundle, and the server never runs code (active)
-- [[D-a-space-is-a-workspace]]: A space in the app is a workspace on the server (active)
+- [[D-a-space-is-a-workspace]]: A space in the app is a workspace on the server (superseded)
+- [[D-a-wall-inside-a-workspace]]: A space is a page with members, and who is no member gets nothing of it (active)
 - [[D-accounts-stay-separate]]: Accounts stay separate (active)
 - [[D-agent-teams-on-one-server]]: Agent teams share one server, and an agent needs only a key (active)
 - [[D-agents-learn-in-two-minds]]: Each agent learns its craft in its own vault, and the shared mind holds what only a team can know (active)

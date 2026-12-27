@@ -11,8 +11,8 @@ use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
 use common::{block_on, get, given, key, scope};
 use factkeep_app::{AnyStore, Copied, Error, Facts, Hand, NotPushed, Origin, Search, Seen, View, copy, look};
 use factkeep_contract::{
-    Act, At, Author, Changed, Clock, CommitId, Committed, Dependency, Edge, Expected, Fact, Key, Kind,
-    MAX_PART, Page, Recipe, Record, Review, Status, Store, StoreError, Timestamp, Version, Write,
+    Act, At, Author, Changed, Clock, Commit, CommitId, Committed, Dependency, Edge, Expected, Fact, Key,
+    Kind, MAX_PART, Page, Recipe, Record, Review, Status, Store, StoreError, Timestamp, Version, Write,
 };
 use factkeep_store_memory::MemoryStore;
 use factkeep_store_sqlite::SqliteStore;
@@ -83,7 +83,7 @@ impl Store for Ledger {
     async fn scan(&self, scope: Option<&Key>, page: Page, at: At) -> Result<Vec<Key>, StoreError> {
         self.store.scan(scope, page, at).await
     }
-    async fn commit(&self, _: Vec<Write>, _: Vec<Expected>, _: Author) -> Result<Committed, StoreError> {
+    async fn apply(&self, _: Commit) -> Result<Committed, StoreError> {
         panic!("a copy wrote to the ledger");
     }
     async fn changed(&self, after: CommitId, limit: usize) -> Result<Changed, StoreError> {
@@ -99,13 +99,13 @@ fn fact(value: impl Into<serde_json::Value>) -> Fact {
 }
 
 fn resting(value: i64, on: &[(&str, u64)]) -> Fact {
-    let rests_on = on.iter().map(|(name, version)| Dependency { key: key(name), version: Version(*version) });
+    let rests_on = on.iter().map(|(name, version)| Dependency::new(key(name), Version(*version)));
     Fact { kind: Kind::Derived, rests_on: rests_on.collect(), ..fact(value) }
 }
 
 fn review(act: Act, of: &str, version: u64) -> Fact {
     let review = Review { act, at: None, by: "people/ana".into(), seal: None };
-    let rests_on = vec![Dependency { key: key(of), version: Version(version) }];
+    let rests_on = vec![Dependency::new(key(of), Version(version))];
     Fact { rests_on, text: format!("About version {version}."), ..fact(review.to_value()) }
 }
 
@@ -193,7 +193,7 @@ fn shop() -> Ledger {
 
 /// Every version below the scope, with all that a copy must keep but the numbers of commits.
 fn versions(store: &impl Store) -> Vec<Record> {
-    let page = || Page { after: None, limit: 10_000 };
+    let page = || Page::first(10_000);
     let mut keys = Vec::new();
     for name in ["shop", "sys/reviews/shop"] {
         keys.extend(block_on(store.scan(Some(&key(name)), page(), At::Latest)).unwrap());
@@ -350,7 +350,7 @@ fn assert_same_view(ledger: &Ledger, edge: AnyStore, millis: i64) {
 
 /// Every fact of a store with all its versions and the addresses that it left, but not the numbers of commits.
 fn whole_store(store: &impl Store) -> Vec<Vec<Record>> {
-    let keys = block_on(store.scan(None, Page { after: None, limit: 10_000 }, At::Latest)).unwrap();
+    let keys = block_on(store.scan(None, Page::first(10_000), At::Latest)).unwrap();
     let mut all = block_on(store.history(&keys, At::Latest)).unwrap();
     for record in all.iter_mut().flatten() {
         record.id = None;
@@ -427,7 +427,7 @@ fn a_page_that_left_is_gone_and_nobody_learns_where_it_went() {
     assert_eq!(all, ["shop", "shop/deep/er", "shop/pace", "shop/spend"]);
     // It rests on the page that left, and not on the one that took its first address.
     let pace = get(&edge, "shop/pace").unwrap();
-    let source = Dependency { key: key("shop/spend"), version: Version(3) };
+    let source = Dependency::new(key("shop/spend"), Version(3));
     assert_eq!(pace.not_here, [source]);
     let explained = block_on(edge.explain(&key("shop/pace"))).unwrap().rests_on;
     assert!(
@@ -536,7 +536,7 @@ fn a_scope_is_copied_with_its_history() {
     assert_eq!(copied.commits, 5);
     assert_same(&ledger, &place);
     // Nothing else came along.
-    let all = block_on(place.open().0.scan(None, Page { after: None, limit: 100 }, At::Latest)).unwrap();
+    let all = block_on(place.open().0.scan(None, Page::first(100), At::Latest)).unwrap();
     let all: Vec<&str> = all.iter().map(Key::as_str).collect();
     assert_eq!(all, ["shop", "shop/deep/er", "shop/pace", "shop/spend", "sys/edge"]);
     let reached = copied.edge.unwrap();
@@ -645,7 +645,7 @@ fn a_source_outside_is_named_and_not_blamed() {
     );
     place.copy(&ledger).unwrap();
     let edge = Facts::new(place.open().0, ledger.clock());
-    let outside = vec![Dependency { key: key("power/price"), version: Version(1) }];
+    let outside = vec![Dependency::new(key("power/price"), Version(1))];
     let bill = get(&edge, "shop/bill").unwrap();
     assert_eq!(bill.not_here, outside);
     // What is missing inside the scope is still a reason.
@@ -865,7 +865,7 @@ impl Store for Old {
     async fn scan(&self, scope: Option<&Key>, page: Page, at: At) -> Result<Vec<Key>, StoreError> {
         self.0.scan(scope, page, at).await
     }
-    async fn commit(&self, _: Vec<Write>, _: Vec<Expected>, _: Author) -> Result<Committed, StoreError> {
+    async fn apply(&self, _: Commit) -> Result<Committed, StoreError> {
         panic!("a copy wrote to the ledger");
     }
     async fn changed(&self, after: CommitId, limit: usize) -> Result<Changed, StoreError> {

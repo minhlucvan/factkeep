@@ -210,7 +210,7 @@ mod tests {
     }
 
     fn page() -> Dependency {
-        Dependency { key: key("agents/writer"), version: Version(4) }
+        Dependency::new(key("agents/writer"), Version(4))
     }
 
     fn read(value: Value) -> Option<Suggestion> {
@@ -222,7 +222,7 @@ mod tests {
         let mut one = read(whole()).unwrap();
         assert_eq!((one.state(), one.wants), (TryState::Open, Suggestion::RESULTS));
         one.path = Some("AGENTS.md".into());
-        one.results = vec![Dependency { key: key("sys/drafts/may/1"), version: Version(1) }];
+        one.results = vec![Dependency::new(key("sys/drafts/may/1"), Version(1))];
         let at = Timestamp::from_millis(0).unwrap();
         let wrote = Some(Wrote { version: Version(5), before: Version(4) });
         let said = |act| Some(SaidOfTry { act, by: "people/ana".into(), at, text: "x".into(), wrote });

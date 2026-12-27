@@ -1,3 +1,4 @@
+use factkeep_contract::tree::Refused;
 use factkeep_contract::{CommitId, Key, Record, StoreError, Timestamp, Version};
 use serde::Serialize;
 
@@ -173,7 +174,8 @@ impl Error {
             Self::NotFound(_) => "not_found",
             Self::Exists(_) => "exists",
             Self::Conflict { .. } | Self::Store(StoreError::Conflict { .. }) => "conflict",
-            Self::Store(StoreError::Moved { .. }) => "moved",
+            Self::Store(StoreError::Moved { .. } | StoreError::Tree(Refused::Left { .. })) => "moved",
+            Self::Store(StoreError::Tree(Refused::MovedSince { .. })) => "conflict",
             Self::Locked { .. } => "locked",
             Self::OutsideScope { .. } => "outside_scope",
             Self::PastView => "past_view",
@@ -191,6 +193,7 @@ impl Error {
                 | StoreError::ReservedMove { .. }
                 | StoreError::WrongMove { .. }
                 | StoreError::WrongRecipe { .. }
+                | StoreError::Tree(_)
                 | StoreError::WrongName(_)
                 | StoreError::LongKey { .. }
                 | StoreError::LongPart { .. },

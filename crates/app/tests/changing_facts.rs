@@ -19,7 +19,7 @@ fn built_on(names: &[&str]) -> Value {
 
 fn sources(world: &World, name: &str) -> Vec<(String, u64)> {
     let links = world.seen(name).record.fact.rests_on;
-    links.into_iter().map(|Dependency { key, version }| (key.to_string(), version.0)).collect()
+    links.into_iter().map(|Dependency { key, version, .. }| (key.to_string(), version.0)).collect()
 }
 
 fn apply(world: &World, batch: &Value) -> Result<Written, Error> {

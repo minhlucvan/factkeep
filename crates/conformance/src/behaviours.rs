@@ -1,8 +1,9 @@
 #![allow(clippy::unwrap_used, reason = "these are tests: a failure should stop them")]
 
 use factkeep_contract::{
-    Act, Artifact, At, Author, Body, CommitId, Dependency, Edge, Evidence, Expected, Fact, Key, Kind,
-    MAX_NAME, MAX_NESTING, Page, Period, Review, Status, Store, StoreError, Timestamp, Version, Write,
+    Act, Artifact, At, Author, Body, Change, Commit, CommitId, Dependency, Edge, Entry, Evidence, Expected,
+    Fact, FactId, Key, Kind, MAX_NAME, MAX_NESTING, Page, Period, Review, Spot, Status, Still, Store,
+    StoreError, Timestamp, Version, Which, Write,
 };
 
 use crate::TestClock;
@@ -32,7 +33,7 @@ async fn value(store: &impl Store, name: &str, at: At) -> Option<serde_json::Val
 }
 
 async fn names(store: &impl Store, scope: Option<&str>, after: Option<&str>, limit: usize) -> Vec<String> {
-    let page = Page { after: after.map(key), limit };
+    let page = Page::next(after.map(key), limit);
     let keys = store.scan(scope.map(key).as_ref(), page, At::Latest).await.unwrap();
     keys.into_iter().map(String::from).collect()
 }
@@ -40,7 +41,7 @@ async fn names(store: &impl Store, scope: Option<&str>, after: Option<&str>, lim
 /// Scenario: store: Facts are read back in the order asked
 pub async fn reads_back_in_order(store: impl Store, _: TestClock) {
     let mut pace = write("pace", 7);
-    pace.fact.rests_on = vec![Dependency { key: key("spend"), version: Version(1) }];
+    pace.fact.rests_on = vec![Dependency::new(key("spend"), Version(1))];
     let writes = vec![write("spend", 5), pace.clone()];
     let done =
         store.commit(writes, vec![saw("spend", None), saw("pace", None)], Author::default()).await.unwrap();
@@ -53,6 +54,40 @@ pub async fn reads_back_in_order(store: impl Store, _: TestClock) {
     assert_eq!(first.fact, pace.fact);
     assert!(found[1].is_none());
     assert_eq!(found[2].as_ref().unwrap().fact.value, 5);
+}
+
+/// Until a store keeps a tree, it says so and stores nothing, for a change that is passed over in silence is lost. The
+/// scenarios of the tree take the place of this one.
+pub async fn refuses_what_needs_a_tree(store: impl Store, _: TestClock) {
+    put(&store, "teas", 1, None).await;
+    let id = FactId::parse("F1-K9F2A7QX3M").unwrap();
+    let plain = Commit::new(vec![write("a", 9)], vec![saw("a", None)], Author::default());
+    let entry = Entry {
+        item: id.clone(),
+        shortcut: None,
+        was: None,
+        now: Spot { parent: None, name: key("a"), trashed: false },
+        commit: CommitId(1),
+        recorded_at: time("2026-12-25T09:30:00Z"),
+        by: Author::default(),
+    };
+    let mut linked = plain.clone();
+    linked.writes[0].fact.rests_on = vec![Dependency { key: key("teas"), version: Version(1), id: Some(id) }];
+    let all = [
+        Commit { changes: vec![Change::Trash { at: key("teas") }], ..plain.clone() },
+        Commit { still: vec![Still { key: key("teas"), since: CommitId(1) }], ..plain.clone() },
+        Commit { copied: vec![entry], ..plain },
+        linked,
+    ];
+    for commit in all {
+        let refused = store.apply(commit.clone()).await;
+        assert!(matches!(refused, Err(StoreError::NotAllowed(_))), "{commit:?}: {refused:?}");
+    }
+    for which in [Which::All, Which::Trash] {
+        let refused = store.scan(None, Page { which, ..Page::first(9) }, At::Latest).await;
+        assert!(matches!(refused, Err(StoreError::NotAllowed(_))), "{which:?}: {refused:?}");
+    }
+    assert_eq!(names(&store, None, None, 9).await, ["teas"]);
 }
 
 /// Scenario: store: Someone else wrote first
@@ -110,7 +145,7 @@ pub async fn keeps_old_versions_readable(store: impl Store, _: TestClock) {
     assert_eq!(value(&store, "spend", At::Commit(first)).await, Some(1.into()));
     assert_eq!(value(&store, "spend", At::Commit(second)).await, Some(2.into()));
     assert_eq!(value(&store, "later", At::Commit(second)).await, None);
-    let page = Page { after: None, limit: 10 };
+    let page = Page::first(10);
     assert_eq!(store.scan(None, page, At::Commit(second)).await.unwrap(), [key("spend")]);
 }
 
@@ -122,7 +157,7 @@ pub async fn refuses_an_unknown_commit(store: impl Store, _: TestClock) {
         store.get_many(&[key("spend")], At::Commit(unknown)).await,
         Err(StoreError::UnknownCommit(unknown))
     );
-    let page = Page { after: None, limit: 10 };
+    let page = Page::first(10);
     assert_eq!(store.scan(None, page, At::Commit(unknown)).await, Err(StoreError::UnknownCommit(unknown)));
 }
 
@@ -206,7 +241,7 @@ pub async fn includes_every_commit_of_that_moment(store: impl Store, clock: Test
     clock.set("2026-03-02T12:00:00Z");
     put(&store, "a", 1, None).await;
     put(&store, "b", 1, None).await;
-    let page = Page { after: None, limit: 10 };
+    let page = Page::first(10);
     let at = At::Time(time("2026-03-02T12:00:00Z"));
     assert_eq!(store.scan(None, page, at).await.unwrap(), [key("a"), key("b")]);
 }
@@ -214,7 +249,7 @@ pub async fn includes_every_commit_of_that_moment(store: impl Store, clock: Test
 /// Scenario: store: The date is before the first commit
 pub async fn is_empty_before_the_first_commit(store: impl Store, clock: TestClock) {
     let before = At::Time(time("2026-03-02T11:59:59Z"));
-    let page = Page { after: None, limit: 10 };
+    let page = Page::first(10);
     assert!(store.scan(None, page.clone(), before).await.unwrap().is_empty());
     clock.set("2026-03-02T12:00:00Z");
     put(&store, "a", 1, None).await;
@@ -274,8 +309,8 @@ pub async fn returns_everything_an_author_wrote(store: impl Store, _: TestClock)
             kind: Kind::Extracted,
             status: Status::Disputed,
             rests_on: vec![
-                Dependency { key: key("z/one"), version: Version(7) },
-                Dependency { key: key("a/two"), version: Version(1) },
+                Dependency::new(key("z/one"), Version(7)),
+                Dependency::new(key("a/two"), Version(1)),
             ],
             evidence: vec![
                 Evidence {

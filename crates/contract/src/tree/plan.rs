@@ -2,6 +2,9 @@
 
 use std::collections::{HashMap, HashSet};
 
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
 use super::{Change, DEEPEST, Entry, Found, Spot, Still, Then, Tree, last, parts};
 use crate::reserved::is_ours;
 use crate::{Author, CommitId, FactId, Key, MAX_KEY, MAX_PART, Timestamp};
@@ -27,7 +30,8 @@ pub struct Planned {
 }
 
 /// Why a commit cannot be done. Nothing of it is.
-#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error, JsonSchema, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Refused {
     /// Nothing stands at an address that something should stand at, and nothing ever did.
     #[error("there is no page at `{0}`: look where it stands now")]
@@ -77,12 +81,12 @@ pub enum Refused {
         /// The address.
         key: Key,
         /// What is wrong, and what to do.
-        problem: &'static str,
+        problem: String,
     },
 }
 
-fn wrong(key: &Key, problem: &'static str) -> Refused {
-    Refused::Wrong { key: key.clone(), problem }
+fn wrong(key: &Key, problem: &str) -> Refused {
+    Refused::Wrong { key: key.clone(), problem: problem.into() }
 }
 
 impl Tree {

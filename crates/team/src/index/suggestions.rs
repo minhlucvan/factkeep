@@ -52,7 +52,7 @@ impl Index {
         let damaged = self.unreadable.iter().filter(|(key, _)| is_below(key, Suggestion::SCOPE));
         let mut all: Vec<Unreadable> = damaged
             .chain(&self.broken_tries)
-            .map(|(key, problem)| Unreadable { key: key.clone(), problem: problem.clone() })
+            .map(|(key, problem)| Unreadable::new(key.clone(), problem.clone()))
             .collect();
         all.sort_by(|one, other| one.key.cmp(&other.key));
         all

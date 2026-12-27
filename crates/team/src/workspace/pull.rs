@@ -78,7 +78,7 @@ fn plan(desk: &dyn Desk, claimed: &Claimed, from: &From) -> Result<(List, Source
     let task = &claimed.task;
     let agent = if let State::Claimed(claim) = &task.state { claim.agent.as_ref() } else { None };
     let mut wanted: Vec<_> = task.inputs.iter().map(|input| (input.key.clone(), input.version)).collect();
-    wanted.extend(agent.map(|Dependency { key, version }| (key.clone(), Some(*version))));
+    wanted.extend(agent.map(|Dependency { key, version, .. }| (key.clone(), Some(*version))));
     // Last, so that they can be taken off again.
     let pages = wanted.len();
     wanted.extend(task.applies.iter().map(|page| (page.key.clone(), Some(page.version))));

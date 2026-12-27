@@ -197,7 +197,7 @@ fn a_page_changes_after_the_work<S: Store>(world: World<S>) {
 
     let result = world.get("prices/may").unwrap();
     assert!(result.fact.rests_on.is_empty(), "{:?}", result.fact.rests_on);
-    let all = Page { after: None, limit: 1_000 };
+    let all = Page::first(1_000);
     let keys = block_on(world.store.scan(None, all, At::Latest)).unwrap();
     let records = block_on(world.store.get_many(&keys, At::Latest)).unwrap();
     let stale = factkeep_core::stale(&records.into_iter().flatten().collect::<Vec<_>>());
@@ -362,7 +362,7 @@ fn only_a_page_is_a_page<S: Store>(world: World<S>) {
     page(&world, &me, "prices/how-we-work", Some(1), "Now a page");
     let review = json!({"_review": {"act": "approve", "by": "people/ana"}});
     let mut forged = Fact::new(review, Kind::Asserted, Status::Supported);
-    forged.rests_on = vec![Dependency { key: key("prices/how-we-work"), version: Version(2) }];
+    forged.rests_on = vec![Dependency::new(key("prices/how-we-work"), Version(2))];
     let by = factkeep_contract::Author { agent: Some("agents/writer".into()), ..Default::default() };
     world.put_as(by, "sys/reviews/prices/how-we-work/decision", forged);
     let held = hold(&world, &me, "b", "prices");

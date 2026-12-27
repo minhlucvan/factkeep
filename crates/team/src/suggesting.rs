@@ -94,7 +94,7 @@ impl PageNow {
         if approved {
             let said = Review { act: Act::Approve, at: None, by: who.name.to_string(), seal: None };
             let mut yes = Fact::new(said.to_value(), Kind::Asserted, Status::Supported);
-            yes.rests_on = vec![Dependency { key: self.key.clone(), version: next(newest.version) }];
+            yes.rests_on = vec![Dependency::new(self.key.clone(), next(newest.version))];
             writes.push(Write { anew: !newest.before.is_empty(), ..Write::new(decision, yes) });
         }
         Ok((writes, expected))
@@ -124,7 +124,7 @@ impl Found {
     }
 
     fn next(&self) -> Dependency {
-        Dependency { key: self.key.clone(), version: next(self.version) }
+        Dependency::new(self.key.clone(), next(self.version))
     }
 }
 
@@ -134,12 +134,14 @@ struct Gave {
     what: Dependency,
     page: PageNow,
     judged: Option<(Version, bool)>,
+    /// Whether the one who asks may read it.
+    is_seen: bool,
 }
 
 impl Gave {
     fn decision(&self) -> Option<Dependency> {
         let version = self.page.decisions.last()?.version;
-        Some(Dependency { key: Review::decision_key(&self.what.key), version })
+        Some(Dependency::new(Review::decision_key(&self.what.key), version))
     }
 
     fn artifact(&self) -> Option<Artifact> {
@@ -191,12 +193,12 @@ impl<S: Store> Team<S> {
                 .iter()
                 .map(|other| Expected { key: other.key.clone(), version: Some(other.version) })
                 .collect();
-            let read = Dependency { key: page.key.clone(), version: newest.version };
+            let read = Dependency::new(page.key.clone(), newest.version);
             expected.push(Expected { key: key.clone(), version: None });
             expected.push(Expected { key: read.key.clone(), version: Some(read.version) });
             let write = Write::new(key.clone(), one.fact(read));
             if let Some(done) = self.commit(who, vec![write], expected).await? {
-                return Ok(Dependency { key, version: done.versions[0] });
+                return Ok(Dependency::new(key, done.versions[0]));
             }
         }
         Err(Error::Busy)
@@ -207,14 +209,15 @@ impl<S: Store> Team<S> {
         self.may_work(who, "naming a result").await?;
         for _ in 0..ROUNDS {
             let found = self.own_try(who, &ask.suggestion).await?;
-            let result = self.index().names.link(&ask.result);
+            let Dependency { key, version, .. } = self.index().names.link(&ask.result);
+            let result = Dependency::new(key, version);
             let unmoved = self.may_name(who, &found, &result).await?;
             let mut one = found.one.clone();
             one.results.push(result);
             if let Some(done) =
                 self.commit(who, vec![found.write(&one)], vec![found.expected(), unmoved]).await?
             {
-                return Ok(Dependency { key: found.key, version: done.versions[0] });
+                return Ok(Dependency::new(found.key, done.versions[0]));
             }
         }
         Err(Error::Busy)
@@ -227,7 +230,7 @@ impl<S: Store> Team<S> {
             let found = self.own_try(who, &ask.suggestion).await?;
             let one = Suggestion { withdrawn: true, ..found.one.clone() };
             if let Some(done) = self.commit(who, vec![found.write(&one)], vec![found.expected()]).await? {
-                return Ok(Dependency { key: found.key, version: done.versions[0] });
+                return Ok(Dependency::new(found.key, done.versions[0]));
             }
         }
         Err(Error::Busy)
@@ -292,7 +295,7 @@ impl<S: Store> Team<S> {
 
     /// Refuses a result that would not show what the agent did with its words. Gives what must not move.
     async fn may_name(&self, who: &Who, found: &Found, result: &Dependency) -> Result<Expected, Error> {
-        let Dependency { key, version } = result;
+        let Dependency { key, version, .. } = result;
         let wrong = |why: String| Err(Error::Invalid(format!("`{key}` is no result here: {why}")));
         let (has, wants) = (found.one.results.len(), found.one.wants as usize);
         if has >= wants {
@@ -315,6 +318,14 @@ impl<S: Store> Team<S> {
         if artifact.trashed {
             return wrong("it is in the trash".into());
         }
+        if let Some(person) = self.decider(&found.agent)
+            && !self.reads(&person, page.newest()?)
+        {
+            return wrong(format!(
+                "`{}` decides about your words and may not read it. Put it where they can",
+                person.name
+            ));
+        }
         let is_own = |record: &Record| record.by.agent.as_deref() == Some(who.name.as_str());
         if let Some(other) = page.versions.iter().find(|record| !is_own(record)) {
             return wrong(format!(
@@ -332,7 +343,7 @@ impl<S: Store> Team<S> {
         if record.commit <= found.first.commit {
             return wrong("it is older than your suggestion. Name what you made since".into());
         }
-        for other in self.gave(&found.one).await? {
+        for other in self.gave(who, &found.one).await? {
             if other.what.key == *key {
                 return wrong("it is one already, and each page counts once".into());
             }
@@ -344,13 +355,14 @@ impl<S: Store> Team<S> {
     }
 
     /// The results of a suggestion, in the order in which they were named.
-    async fn gave(&self, one: &Suggestion) -> Result<Vec<Gave>, Error> {
+    async fn gave(&self, who: &Who, one: &Suggestion) -> Result<Vec<Gave>, Error> {
         let mut all = Vec::new();
         for result in &one.results {
             let what = self.index().names.link(result);
             let page = self.page_now(&what.key).await?;
             let said = verdicts(&page.versions, &page.decisions, by_a_person);
-            all.push(Gave { judged: judged(what.version, &said), what, page });
+            let is_seen = page.versions.last().is_some_and(|newest| self.reads(who, newest));
+            all.push(Gave { judged: judged(what.version, &said), what, page, is_seen });
         }
         Ok(all)
     }
@@ -466,13 +478,13 @@ impl<S: Store> Team<S> {
             if found.version != ask.saw {
                 return Err(moved(&found.key, ask.saw, found.version));
             }
-            self.is_unmoved(&ask.unmoved).await?;
+            let gave = self.gave(who, &found.one).await?;
+            is_unmoved(&ask.unmoved, &gave)?;
             if ask.act == TryAct::No && text.is_empty() {
                 return Err(Error::Invalid(
                     "there is no reason: say in a sentence why the old words stay, for the agent".into(),
                 ));
             }
-            let gave = self.gave(&found.one).await?;
             let mut one = found.one.clone();
             let (mut writes, mut expected) = (Vec::new(), vec![found.expected()]);
             let mut wrote = None;
@@ -539,36 +551,36 @@ impl<S: Store> Team<S> {
             one.said = Some(SaidOfTry { act: ask.act, by, at, text, wrote });
             writes.insert(0, found.write(&one));
             if let Some(done) = self.commit(who, writes, expected).await? {
-                return Ok(Dependency { key: found.key, version: done.versions[0] });
+                return Ok(Dependency::new(found.key, done.versions[0]));
             }
         }
         Err(Error::Busy)
     }
 
     /// The person who decides alone about what this agent tries, if there is one.
-    fn decider(&self, agent: &Key) -> Option<Key> {
-        self.carer(agent).filter(|(_, may)| *may >= Role::Approve).map(|(name, _)| name)
+    fn decider(&self, agent: &Key) -> Option<Who> {
+        let (name, role) = self.carer(agent).filter(|(_, may)| *may >= Role::Approve)?;
+        Some(Who { name, role, instance: "default".into(), chosen: false, model: None })
+    }
+
+    /// Whether this caller may read what stands at this address.
+    fn reads(&self, who: &Who, newest: &Record) -> bool {
+        newest.id.as_ref().is_some_and(|id| self.reads_page(who, id))
     }
 
     /// Refuses whoever does not decide. The caller has checked that this one may read the page.
     fn decides(&self, who: &Who, agent: &Key) -> Result<(), Error> {
         self.may(who, Role::Approve, "deciding what an agent tries")?;
         match self.decider(agent) {
-            Some(person) if person != who.name && role(who) < Role::Manage => Err(StoreError::NotAllowed(
-                format!("`{person}` looks after `{agent}` and decides what it tries: ask them"),
-            )
-            .into()),
+            Some(person) if person.name != who.name && role(who) < Role::Manage => {
+                Err(StoreError::NotAllowed(format!(
+                    "`{}` looks after `{agent}` and decides what it tries: ask them",
+                    person.name
+                ))
+                .into())
+            }
             _ => Ok(()),
         }
-    }
-
-    async fn is_unmoved(&self, unmoved: &[Dependency]) -> Result<(), Error> {
-        let known = self.newest(unmoved.iter().map(|one| one.key.clone()).collect()).await?;
-        let now = |one: &Dependency| known.get(&one.key).map(|record| record.version);
-        let moved = unmoved.iter().filter(|one| now(one) != Some(one.version));
-        let moved: Vec<Moved> =
-            moved.map(|one| Moved { key: one.key.clone(), saw: Some(one.version), now: now(one) }).collect();
-        if moved.is_empty() { Ok(()) } else { Err(Error::Conflict(moved)) }
     }
 
     /// The page with the new words as it would be after a yes, whether it would be approved, and what must stay unlocked.
@@ -703,7 +715,7 @@ impl<S: Store> Team<S> {
     }
 
     async fn shown_try(&self, who: &Who, found: Found) -> Result<TryShown, Error> {
-        let gave = self.gave(&found.one).await?;
+        let gave = self.gave(who, &found.one).await?;
         let state = found.one.state();
         let why_not = match state {
             TryState::Open => match can_now(&found.one, TryAct::Yes, &gave) {
@@ -720,7 +732,7 @@ impl<S: Store> Team<S> {
             can.retain(|act| why_not.is_none() || !matches!(act, TryAct::Yes | TryAct::TakeBack));
         }
         let newest = found.page.newest()?;
-        let page = Dependency { key: found.page.key.clone(), version: newest.version };
+        let page = Dependency::new(found.page.key.clone(), newest.version);
         let artifact = Artifact::read(&newest.fact).and_then(Result::ok);
         let text = artifact.as_ref().and_then(|page| self.words_of(page, found.one.path.as_deref()).ok());
         let stands = text.map_or_else(Vec::new, |text| standing(&text, &found.one.edits));
@@ -731,11 +743,11 @@ impl<S: Store> Team<S> {
         });
         let edits = edits.collect();
         let mut results = Vec::new();
-        for gave in &gave {
+        for gave in gave.iter().filter(|gave| gave.is_seen) {
             results.push(self.shown_result(who, gave).await?);
         }
         Ok(TryShown {
-            what: Dependency { key: found.key.clone(), version: found.version },
+            what: Dependency::new(found.key.clone(), found.version),
             title: artifact.map_or_else(|| page.key.to_string(), |page| page.title),
             page,
             path: found.one.path.clone(),
@@ -744,11 +756,12 @@ impl<S: Store> Team<S> {
             at: found.first.recorded_at,
             state,
             wants: found.one.wants,
+            hidden: gave.iter().filter(|gave| !gave.is_seen).count(),
             results,
-            decides: self.decider(&found.agent),
+            decides: self.decider(&found.agent).map(|person| person.name),
             can,
             why_not: why_not.map(|problem| problem.to_string()),
-            judged: gave.iter().filter_map(Gave::decision).collect(),
+            judged: gave.iter().filter(|gave| gave.is_seen).filter_map(Gave::decision).collect(),
             said: found.one.said.clone(),
             by: found.agent,
         })
@@ -779,7 +792,7 @@ impl<S: Store> Team<S> {
             title: index.title(&one.page).unwrap_or_else(|| one.page.to_string()),
             by: Some(one.agent.to_string()),
             at: one.at,
-            what: Dependency { key: one.key, version: one.version },
+            what: Dependency::new(one.key, one.version),
             task: None,
             place: None,
             folder: None,
@@ -820,6 +833,16 @@ impl<S: Store> Team<S> {
 
 fn next(version: Version) -> Version {
     Version(version.0 + 1)
+}
+
+/// Refuses if a judgement that was read is another one now. Of whatever else someone names, it tells nothing.
+fn is_unmoved(unmoved: &[Dependency], gave: &[Gave]) -> Result<(), Error> {
+    let known: Vec<Dependency> = gave.iter().filter(|gave| gave.is_seen).filter_map(Gave::decision).collect();
+    let now = |one: &Dependency| known.iter().find(|now| now.key == one.key).map(|now| now.version);
+    let moved = unmoved.iter().filter(|one| now(one) != Some(one.version));
+    let moved: Vec<Moved> =
+        moved.map(|one| Moved { key: one.key.clone(), saw: Some(one.version), now: now(one) }).collect();
+    if moved.is_empty() { Ok(()) } else { Err(Error::Conflict(moved)) }
 }
 
 fn moved(key: &Key, saw: Version, now: Version) -> Error {
@@ -897,7 +920,19 @@ fn may_begin(who: &Who, one: &Suggestion, here: &[TryAt], elsewhere: &[TryAt]) -
 
 fn can_now(one: &Suggestion, act: TryAct, gave: &[Gave]) -> Result<(), Error> {
     let good: Vec<Option<bool>> = gave.iter().map(|gave| gave.judged.map(|(_, good)| good)).collect();
-    can(one, act, &good).map_err(|why| {
+    let can = can(one, act, &good);
+    let hidden = gave.iter().filter(|gave| !gave.is_seen).count();
+    // Whoever cannot read a result has not judged it either. They hear that it is there, and not where.
+    if hidden > 0
+        && matches!(act, TryAct::Yes | TryAct::Longer)
+        && matches!(can, Ok(()) | Err(NotNow::Unread(_)))
+    {
+        return Err(Error::Invalid(format!(
+            "you may not read {hidden} of its {} results, so you cannot decide about them: ask someone who can, or say no",
+            gave.len()
+        )));
+    }
+    can.map_err(|why| {
         // A page can have moved since the agent named it.
         let results = gave.iter().map(|gave| gave.what.clone()).collect();
         Error::Invalid(not_now(&why, &Suggestion { results, ..one.clone() }))

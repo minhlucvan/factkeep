@@ -18,7 +18,7 @@ The lead read this plan and said go on 28 December 2026. Each task begins with i
 - [ ] 3.1 The reads and the actions, who decides, and `shown`. Files: new `crates/server/src/api/actions/suggestions.rs`, `crates/server/src/api/reads/suggestions.rs`, lines in `actions.rs`, `reads.rs`, `table.rs`, and `docs/openapi.json`. `cargo test -p factkeep --test server suggestions::`
 - [ ] 3.2 `suggest` and `tried` of the tool `push`, below the limit. Files: `crates/server/src/tools.rs`. `cargo test -p factkeep --test server tools::`
 - [ ] 3.3 The commands. Files: new `crates/cli/src/team/suggestions.rs`, lines in `args.rs` and `mod.rs`. `cargo test -p factkeep --test server suggestions::`
-- [ ] 3.4 Attacks: another space, another agent, a plain write, a yes of an agent, a browser without `shown`, and a result behind the wall. That last one waits for the wall of `keep-one-tree`. Files: `crates/cli/tests/server/suggestions.rs`. The same command
+- [ ] 3.4 Attacks: another space, another agent, a plain write, a yes of an agent, a browser without `shown`. Files: `crates/cli/tests/server/suggestions.rs`. The same command
 
 After 3.1 the app can be drawn against `docs/openapi.json`.
 

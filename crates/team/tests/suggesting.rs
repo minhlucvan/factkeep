@@ -52,6 +52,7 @@ over_both! {
     nothing_is_lost_when_the_team_starts_again
     the_walls_hold_everywhere
     one_that_nobody_can_read_is_named
+    a_result_that_someone_may_not_read
 }
 
 const PAGE: &str = "skills/offer";
@@ -1056,4 +1057,70 @@ fn one_that_nobody_can_read_is_named<S: Store>(world: World<S>) {
     let id = world.get(PAGE).unwrap().id.unwrap();
     let blind = Team::new(world.store.clone(), world.clock.clone()).with_walls(move |_, page| *page != id);
     assert_eq!(block_on(blind.tries(&ana(), &TriesAsk::default())).unwrap(), Tries::default());
+}
+
+/// Scenario: suggestions: Someone may read the page and not a result
+/// Scenario: suggestions: Who decides may not read a result
+fn a_result_that_someone_may_not_read<S: Store>(world: World<S>) {
+    with_page(&world);
+    let writer = agent("writer");
+    let on = begin(&world, &writer);
+    for number in 1..=3 {
+        let page = format!("offers/{number}");
+        name(&world, &writer, &on, &put(&world, &writer, &page, None, &page)).unwrap();
+        world.judge(&page, 1, if number == 3 { Act::Refuse } else { Act::Approve });
+    }
+    let whole = shown(&world, &ana(), &on);
+    let id = |world: &World<S>, page: &str| world.get(page).unwrap().id.unwrap();
+    let closed = Arc::new(Mutex::new(vec![id(&world, "offers/3")]));
+    let behind = Arc::clone(&closed);
+    let team = Team::new(world.store.clone(), world.clock.clone())
+        .with_carers(|_| Some((key("people/ben"), Role::Approve)))
+        .with_walls(move |who, page| {
+            who.name.as_str() != "people/ben" || !behind.lock().unwrap().contains(page)
+        });
+    let world = World { team, ..world };
+    let ben = who("people/ben", Role::Approve, "page");
+    let tells = |text: &str| ["offers/3", "Not yet"].iter().any(|word| text.contains(word));
+
+    let one = shown(&world, &ben, &on);
+    assert_eq!((one.results.len(), one.hidden, one.judged.len()), (2, 1, 2));
+    assert_eq!(one.can, [TryAct::No]);
+    assert!(one.why_not.as_ref().unwrap().contains("1 of its 3 results"), "{one:?}");
+    assert!(!tells(&json!(one).to_string()), "{one:?}");
+    let all = json!(list(&world, &ben, &TriesAsk::default())).to_string();
+    assert!(!tells(&all), "{all}");
+
+    // Neither a yes nor what it names tells more.
+    let yes = DecideTry {
+        suggestion: on.clone(),
+        saw: whole.what.version,
+        act: TryAct::Yes,
+        page_saw: Some(Version(1)),
+        back: None,
+        text: String::new(),
+        unmoved: one.judged.clone(),
+    };
+    for act in [TryAct::Yes, TryAct::Longer] {
+        let error = decide(&world, &ben, &DecideTry { act, ..yes.clone() }).unwrap_err();
+        assert!(!tells(&error.to_string()), "{error}");
+        assert_eq!(error.report().code, "invalid");
+    }
+    let hidden = whole.judged.iter().find(|one| one.key.as_str().contains("offers/3")).unwrap().clone();
+    let guess = |saw: u64| {
+        let unmoved = vec![Dependency::new(hidden.key.clone(), Version(saw))];
+        let error = decide(&world, &ben, &DecideTry { unmoved, ..yes.clone() }).unwrap_err();
+        error.to_string().replace(&saw.to_string(), "N")
+    };
+    assert_eq!(guess(1), guess(7), "a guess tells whether it was right");
+
+    // The agent hears it when it names such a result.
+    let other = try_begin(&world, &agent("sorter"), &ask(PAGE, 1, "Ana", "Ben")).unwrap().key;
+    let result = put(&world, &agent("sorter"), "offers/closed", None, "Closed");
+    closed.lock().unwrap().push(id(&world, "offers/closed"));
+    let names = || name(&world, &agent("sorter"), &other, &result);
+    refused(&world, names, "invalid", &["people/ben", "Put it where they can"]);
+    closed.lock().unwrap().clear();
+    names().unwrap();
+    decide(&world, &ben, &DecideTry { unmoved: whole.judged.clone(), ..yes }).unwrap();
 }

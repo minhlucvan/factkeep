@@ -129,6 +129,9 @@ pub struct TryShown {
     /// The results so far.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub results: Vec<TryResult>,
+    /// How many more results there are that this caller may not read. Nothing else is said about them.
+    #[serde(default, skip_serializing_if = "is_none_of_them")]
+    pub hidden: usize,
     /// What a person said last.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub said: Option<SaidOfTry>,
@@ -221,4 +224,9 @@ pub enum TryDid {
     No,
     /// A person took a yes back, and the old words stand again.
     TookBack,
+}
+
+#[allow(clippy::trivially_copy_pass_by_ref, reason = "serde gives a reference")]
+fn is_none_of_them(count: &usize) -> bool {
+    *count == 0
 }
