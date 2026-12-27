@@ -35,6 +35,8 @@ struct Shelf {
     changed_until: AtomicUsize,
     /// The most histories that one question asked for.
     most_histories: AtomicUsize,
+    /// This one cannot be read any more.
+    torn: Mutex<Option<Key>>,
     /// What someone else does right after the next answer about what changed.
     meanwhile: Mutex<Option<Meanwhile>>,
     folder: std::path::PathBuf,
@@ -53,6 +55,7 @@ impl Shelf {
             no_history: AtomicBool::new(false),
             changed_until: AtomicUsize::new(usize::MAX),
             most_histories: AtomicUsize::new(0),
+            torn: Mutex::default(),
             meanwhile: Mutex::default(),
             folder,
         }
@@ -119,7 +122,14 @@ impl Store for Shelf {
             self.changed_until.store(usize::MAX, Ordering::SeqCst);
             return Err(StoreError::Backend("the disk is away".into()));
         }
-        let changed = self.store.changed(after, limit).await;
+        let mut changed = self.store.changed(after, limit).await;
+        if let (Ok(changed), Some(torn)) = (&mut changed, &*self.torn.lock().unwrap()) {
+            let before = changed.records.len();
+            changed.records.retain(|record| record.key != *torn);
+            if changed.records.len() < before {
+                changed.unreadable.push(Unreadable { key: torn.clone(), problem: "it is torn".into() });
+            }
+        }
         let meanwhile = self.meanwhile.lock().unwrap().take();
         if let Some(write) = meanwhile {
             write(self);
@@ -362,4 +372,33 @@ fn the_names_follow_the_pages() {
     gone.status = Status::Wrong;
     shelf.write(vec![(key("teas/ash"), gone)]);
     assert!(called().is_empty());
+}
+
+#[test]
+fn a_link_to_a_page_that_cannot_be_read_leads_nowhere() {
+    let (shelf, listing) = (Shelf::new(), Listing::default());
+    shelf.save("teas/ash", "Green tea");
+    shelf.save("teas/elm", "Elm");
+    let from = Names::new(&key("teas/elm"), "Elm", None);
+    let to = || {
+        let known = listing.upto(&shelf, shelf.last()).unwrap();
+        let links = links("[[Green tea]]");
+        let (_, link) = links.iter().next().unwrap();
+        match known.leads(link, &from) {
+            Leads::To(key) => key.to_string(),
+            Leads::Unclear(many) => format!("one of {many}"),
+            other => format!("{other:?}"),
+        }
+    };
+    assert_eq!(to(), "teas/ash");
+    *shelf.torn.lock().unwrap() = Some(key("teas/ash"));
+    shelf.save("teas/ash", "Black tea");
+    assert_eq!(to(), "Nowhere");
+    // Another page may take the name, and is not mixed up with the lost one.
+    shelf.save("teas/fig", "Green tea");
+    assert_eq!(to(), "teas/fig");
+    // Once it can be read again, it counts again.
+    *shelf.torn.lock().unwrap() = None;
+    shelf.save("teas/ash", "Green tea");
+    assert_eq!(to(), "one of 2");
 }

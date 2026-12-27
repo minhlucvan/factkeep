@@ -314,6 +314,16 @@ impl Line {
 }
 
 impl Known {
+    /// Where a link leads that stands on the page with these names.
+    fn leads(&self, link: &Link, from: &Names) -> Leads<'_> {
+        let wanted = link.wanted(from);
+        let keys: BTreeSet<&Key> = wanted.iter().filter_map(|name| self.called.get(name)).flatten().collect();
+        // The names of a page that cannot be read any more stay in `called`, but it is no page.
+        let found: Vec<(&Key, &Names)> =
+            keys.into_iter().filter_map(|key| Some((key, &self.pages.get(key)?.names))).collect();
+        link.leads(from, &found)
+    }
+
     fn take(&mut self, record: &Record) {
         let key = &record.key;
         let line = Line::new(record);
@@ -420,14 +430,6 @@ pub(crate) fn leads(
     }
     let from = Names::new(key, &page.title, page.from_file.as_ref());
     caller.workspace.listing.read(caller, |known| {
-        let find = |link: &Link| {
-            let wanted = link.wanted(&from);
-            let keys: BTreeSet<&Key> =
-                wanted.iter().filter_map(|name| known.called.get(name)).flatten().collect();
-            let found: Vec<(&Key, &Names)> =
-                keys.into_iter().filter_map(|key| Some((key, &known.pages.get(key)?.names))).collect();
-            link.leads(&from, &found)
-        };
         let mut places = BTreeMap::new();
         let told = links.iter().filter_map(|(written, link)| {
             let to = |key: &Key, title: &str, opens: bool| LeadsTo::Page {
@@ -436,7 +438,7 @@ pub(crate) fn leads(
                 opens,
                 heading: link.heading.as_ref().map(ToString::to_string),
             };
-            let told = match places.entry(link.place()).or_insert_with(|| find(link)) {
+            let told = match places.entry(link.place()).or_insert_with(|| known.leads(link, &from)) {
                 Leads::Here => to(key, &page.title, true),
                 Leads::To(key) => known.pages.get(key).map(|line| to(key, &line.title, line.opens))?,
                 Leads::Unclear(many) => {
