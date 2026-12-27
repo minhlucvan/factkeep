@@ -399,6 +399,14 @@ The sample of a task has no arrows: the check of imports reads the name `from` i
 
 **Left out:** moving a page, "New" (2.7), "+" for a new property (the server has no such change), the old value below a new one, and views on People and agents and on Tasks, because those are no pages with properties.
 
+**All of it on one commit,** d70ce34: `cargo xtask verify` "verify passed", 2520 passed, 0 failed, 454 ignored, specs "37 passed, 0 failed". The 82 walks and the 3 large ones: 0 failed. The first load is 191,480 bytes packed, of 200,000.
+
+## Tips, activity, logins and keys, what changed (a part of 2.9)
+
+**Found by the first walks over them:** 6 of 82 failed, all because of what the walks themselves expected: the old class names, part of a name instead of a name, and the values of a page in another order than the server gives them. They prove the same as before.
+
+**Faults on purpose:** 13. Six do not build, because the types or the unit tests stop them, and seven turn a walk red. Two were not noticed at first: "End it" worked while the page did not name yet what ends with it. The walk `logins` watches for that now.
+
 ## Not run
 
 - **All of it ran on one commit,** e362b32, after the merge of 8251294. `cargo xtask verify`: "verify passed", 2090 passed, 0 failed, 375 ignored, specs "36 passed, 0 failed". Then the walks: the 30 older ones and the 6 of the parts, 36 passed, 0 failed; the 10 of the trial, 10 passed, 0 failed. The tests that write pictures or wait for a person do nothing there unless they are asked to.
