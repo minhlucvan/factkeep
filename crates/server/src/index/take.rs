@@ -1,7 +1,9 @@
 //! How the index takes in what the store told: one part in one transaction, whole or not at all.
 
+use std::cell::RefCell;
 use std::collections::BTreeSet;
 
+use factkeep_app::plain;
 use factkeep_contract::{At, Changed, CommitId, Dependency, Key, Meant, Record, Review, Store, StoreError};
 use pollster::block_on;
 use rusqlite::{Connection, OptionalExtension as _, TransactionBehavior, params};
@@ -9,17 +11,17 @@ use serde_json::json;
 
 use super::derive::Derived;
 use super::file::{Index, Stands, Unfit, stand};
+use super::lines::{Changes, parsed};
 use crate::holds;
 
 /// Of how many facts all versions are in memory at once, or the newest version of a source. Nobody knows before how
 /// large they are.
 const FEW: usize = 10;
 
-/// Where the index stands after a part, and what the newest commit of the store was.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// Where the index stands after a part, and which lines changed.
 pub(crate) struct Taken {
     pub(crate) stands: Stands,
-    pub(crate) last: CommitId,
+    pub(crate) changes: Changes,
 }
 
 impl Index {
@@ -28,15 +30,18 @@ impl Index {
         let before = self.stands()?;
         let news = block_on(store.changed(before.upto, part))?;
         let (upto, last) = (news.upto, news.last);
-        // Only an answer that reaches its own end leaves nothing out: see `read_news`.
+        // Only an answer that reaches its own end leaves nothing out. A page that changes meanwhile is told once, at its
+        // new place. So whoever stops at the commit that was the last one before may have heard neither of the old state
+        // nor of the new one.
         let stands = Stands { upto, whole: upto >= last || upto == before.upto };
+        let changes = RefCell::default();
         if stands != before {
             let transaction = self.connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
-            Step { lines: &transaction, store, news: &news }.write(before.upto)?;
+            Step { lines: &transaction, store, news: &news, changes: &changes }.write(before.upto)?;
             stand(&transaction, stands, news.records.last())?;
             transaction.commit()?;
         }
-        Ok(Taken { stands, last })
+        Ok(Taken { stands, changes: changes.into_inner() })
     }
 }
 
@@ -45,6 +50,7 @@ struct Step<'a, S> {
     lines: &'a Connection,
     store: &'a S,
     news: &'a Changed,
+    changes: &'a RefCell<Changes>,
 }
 
 impl<S: Store> Step<'_, S> {
@@ -76,14 +82,26 @@ impl<S: Store> Step<'_, S> {
         self.lines.prepare_cached(query)?.execute(values)
     }
 
+    /// The same for a change of what facts rest on. It returns whose lines it changed.
+    fn shift(&self, query: &str, values: impl rusqlite::Params) -> rusqlite::Result<()> {
+        let mut query = self.lines.prepare_cached(query)?;
+        let things: Vec<i64> = query.query_map(values, |row| row.get(0))?.collect::<rusqlite::Result<_>>()?;
+        self.changes.borrow_mut().things.extend(things);
+        Ok(())
+    }
+
     /// Nobody can say any more what it is, so nothing of it stays, and what rests on it needs a look.
     fn lose(&self, key: &Key) -> rusqlite::Result<()> {
         let mut query = self.lines.prepare_cached("SELECT id FROM things WHERE key = ?1")?;
         let all: Vec<i64> =
             query.query_map([key.as_str()], |row| row.get(0))?.collect::<rusqlite::Result<_>>()?;
         for thing in all {
+            self.changes.borrow_mut().left.insert(key.clone());
             self.clear(thing)?;
-            self.run("UPDATE rests SET source = NULL, moved = 1 WHERE source = ?1", [thing])?;
+            self.shift(
+                "UPDATE rests SET source = NULL, moved = 1 WHERE source = ?1 RETURNING thing",
+                [thing],
+            )?;
             self.run("DELETE FROM things WHERE id = ?1", [thing])?;
         }
         Ok(())
@@ -108,15 +126,21 @@ impl<S: Store> Step<'_, S> {
             let problem = format!("the store gave no id for `{}`", record.key);
             return Err(StoreError::Backend(problem).into());
         };
+        let query = "SELECT key FROM things WHERE page = ?1";
+        let stood = |row: &rusqlite::Row<'_>| parsed(row, 0, Key::parse);
+        let stood = self.lines.prepare_cached(query)?.query_row([id.as_str()], stood).optional()?;
+        self.changes.borrow_mut().left.extend(stood);
         // A move gives no new version, so the commit of the record can be older.
         let touched = record.touched();
         let heard = if touched > after { touched } else { self.news.upto };
         let small = derived.small.as_ref().map(|small| json!(small).to_string());
         let query =
-            "INSERT INTO things (page, key, version, commit_id, heard, small) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+            "INSERT INTO things (page, key, version, commit_id, heard, title, small)
+            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
             ON CONFLICT (page) DO UPDATE SET key = excluded.key, version = excluded.version,
-                commit_id = excluded.commit_id, heard = excluded.heard, small = excluded.small, yes = NULL
+                commit_id = excluded.commit_id, heard = excluded.heard, title = excluded.title, small = excluded.small, yes = NULL
             RETURNING id";
+        let title = derived.small.as_ref().map(|small| plain(&small.title));
         let version = record.version.0.cast_signed();
         let thing: i64 = self.lines.prepare_cached(query)?.query_row(
             params![
@@ -125,13 +149,17 @@ impl<S: Store> Step<'_, S> {
                 version,
                 record.commit.0.cast_signed(),
                 heard.0.cast_signed(),
+                title,
                 small
             ],
             |row| row.get(0),
         )?;
+        self.changes.borrow_mut().things.insert(thing);
         self.clear(thing)?;
         self.run("DELETE FROM unreadable WHERE key = ?1", [record.key.as_str()])?;
-        self.run("UPDATE rests SET moved = version <> ?2 WHERE source = ?1", [thing, version])?;
+        let query = "UPDATE rests SET moved = version <> ?2 WHERE source = ?1 AND moved <> (version <> ?2)
+            RETURNING thing";
+        self.shift(query, [thing, version])?;
         // One that left an address twice keeps the later version.
         for (key, version) in &derived.earlier {
             let line = params![key.as_str(), thing, version.0.cast_signed()];
@@ -202,8 +230,9 @@ impl<S: Store> Step<'_, S> {
                 let thing = |row: &rusqlite::Row<'_>| Ok((row.get::<_, i64>(0)?, row.get::<_, i64>(1)?));
                 let thing = self.lines.prepare_cached(query)?.query_row([id.as_str()], thing).optional()?;
                 if let Some((source, now)) = thing {
-                    self.run(
-                        "UPDATE rests SET source = ?1, moved = ?2 WHERE key = ?3 AND version = ?4 AND source IS NULL",
+                    self.shift(
+                        "UPDATE rests SET source = ?1, moved = ?2 WHERE key = ?3 AND version = ?4 AND source IS NULL
+                            RETURNING thing",
                         params![source, now != version, key.as_str(), version],
                     )?;
                 }
@@ -232,7 +261,10 @@ impl<S: Store> Step<'_, S> {
             for ((key, decisions), history) in part.iter().zip(each(&keys, history)?) {
                 let (yes, is_refused) = holds::yes(&history.unwrap_or_default(), decisions);
                 let yes = yes.filter(|_| !is_refused).map(|yes| json!(yes).to_string());
-                self.run("UPDATE things SET yes = ?2 WHERE key = ?1", params![key.as_str(), yes])?;
+                self.shift(
+                    "UPDATE things SET yes = ?2 WHERE key = ?1 RETURNING id",
+                    params![key.as_str(), yes],
+                )?;
             }
         }
         Ok(())

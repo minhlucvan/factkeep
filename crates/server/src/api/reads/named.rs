@@ -13,6 +13,7 @@ use serde_json::json;
 use crate::Server;
 use crate::api::unknown::{no_address, unknown};
 use crate::caller::Caller;
+use crate::listing::if_known;
 use crate::refused::Refused;
 
 /// Where a page stands.
@@ -89,18 +90,24 @@ pub(crate) async fn near<T>(
     };
     let Some(name) = refused.seeks().map(str::to_owned) else { return Err(refused) };
     let look = move |caller: &Caller| {
-        caller.workspace.listing.look(caller, |pages| no_address(&name, pages.keys().map(Key::as_str)))
+        Ok(if_known(caller).map(|known| no_address(&name, known.pages.keys().map(Key::as_str))))
     };
-    Err(caller.run(server, look).await?)
+    // While nobody knows the pages, it only says what is wrong with the address.
+    Err(caller.run(server, look).await?.unwrap_or(refused))
 }
 
 /// Nothing stands at this address.
 pub(crate) fn no_page(caller: &Caller, key: &Key) -> Refused {
+    let Some(known) = if_known(caller) else {
+        let message = format!(
+            "there is no page `{key}`. Whether one has a name like it cannot be said now, because the lists of this \
+             space are being prepared: try again in a moment"
+        );
+        let more = json!({"kind": "page", "name": key, "nearest": []});
+        return Refused::with(StatusCode::NOT_FOUND, "unknown_name", &message, more);
+    };
     let help = "look for its name in the list of pages";
-    let near = caller.workspace.listing.look(caller, |pages| {
-        unknown(StatusCode::NOT_FOUND, "page", key.as_str(), pages.keys().map(Key::as_str), help)
-    });
-    near.unwrap_or_else(|refused| refused)
+    unknown(StatusCode::NOT_FOUND, "page", key.as_str(), known.pages.keys().map(Key::as_str), help)
 }
 
 /// The page that a change means. An older address is refused, because what someone may do hangs on the address.

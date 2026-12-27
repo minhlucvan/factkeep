@@ -417,6 +417,7 @@ A refusal is `{"code": "...", "message": "..."}`. The codes are those of the [co
 | 404 | `unknown_commit` | The server went back to a backup. Follow the changes again from 0 |
 | 413 | `too_large` | Send less, or ask for less. What you send as JSON can have 8 MB, and an answer with facts 64 MB. The person who runs the server sets the limit for files with `--max-file` |
 | 429, 503 | `busy` | Wait as long as `Retry-After` says, then try again |
+| 503 | `behind` | The lists of this space are being prepared, for example after an update, or cannot be read now. `upto` and `last` say how far they are. Pages can be opened and saved meanwhile. Wait as long as `Retry-After` says, then try again |
 
 ### Questions under a page
 

@@ -120,7 +120,7 @@ pub(crate) fn changes(before: &str, after: &str) -> Vec<Change> {
 }
 
 /// Who approved which version last, and when. The index keeps it as JSON.
-#[derive(Deserialize, Serialize)]
+#[derive(Debug, Deserialize, Serialize)]
 pub(crate) struct Yes {
     pub(crate) version: Version,
     pub(crate) by: Option<String>,

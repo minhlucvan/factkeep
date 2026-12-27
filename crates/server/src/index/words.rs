@@ -125,6 +125,17 @@ impl Word {
         }
     }
 
+    /// Whether a text has it, if [`cut`] prepared the text.
+    pub(crate) fn is_in(&self, text: &str) -> bool {
+        let is_part = self.part().is_some();
+        match self {
+            Self::Start(word) => {
+                text.split(' ').any(|one| one.starts_with(word) || is_part && one.contains(word))
+            }
+            Self::Row(signs) => format!(" {text} ").contains(&format!(" {signs} ")),
+        }
+    }
+
     /// What may also stand inside a word.
     pub(crate) fn part(&self) -> Option<&str> {
         match self {

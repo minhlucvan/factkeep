@@ -10,6 +10,8 @@ use factkeep_team::files::FilesError;
 use serde::Serialize;
 use serde_json::{Value, json};
 
+use crate::index::Behind;
+
 /// What a caller hears when this computer is at fault. The log has the rest.
 const OUR_FAULT: &str = "the server could not do this: try again, and if it lasts, tell the person who runs it to look at its log";
 
@@ -157,6 +159,23 @@ impl From<FilesError> for Refused {
             }
             FilesError::Reading(_) | FilesError::Writing(_) => Self::broken(&error.to_string()),
         }
+    }
+}
+
+impl From<Behind> for Refused {
+    fn from(Behind { upto, last, why }: Behind) -> Self {
+        let message = if why.is_some() {
+            "the lists of this space cannot be read now, but its pages can be opened and saved. The server tries again by \
+             itself. If it lasts, tell the person who runs it to look at its log"
+                .to_owned()
+        } else {
+            let done = upto.0.saturating_mul(100) / last.0.max(1);
+            format!(
+                "the lists of this space are being prepared, {done} % are done. Its pages can be opened and saved \
+                 meanwhile: try again in a moment"
+            )
+        };
+        Self::with(StatusCode::SERVICE_UNAVAILABLE, "behind", &message, json!({"upto": upto, "last": last}))
     }
 }
 

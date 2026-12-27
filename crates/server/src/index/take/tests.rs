@@ -59,7 +59,7 @@ pub(crate) fn page(title: &str, text: &str) -> Fact {
     Fact::new(page.to_value(), Kind::Asserted, Status::Proposed)
 }
 
-fn on(mut fact: Fact, sources: &[(&str, u64)]) -> Fact {
+pub(crate) fn on(mut fact: Fact, sources: &[(&str, u64)]) -> Fact {
     let source = |(name, version): &(&str, u64)| Dependency { key: key(name), version: Version(*version) };
     fact.rests_on = sources.iter().map(source).collect();
     fact
@@ -106,12 +106,16 @@ impl Shelf {
         self.write(if is_anew { write.anew() } else { write }, &[name]);
     }
 
-    fn rename(&self, from: &str, to: &str) {
+    pub(crate) fn version(&self, name: &str) -> Option<u64> {
+        self.now(name).map(|now| now.version.0)
+    }
+
+    pub(crate) fn rename(&self, from: &str, to: &str) {
         let same = self.now(from).unwrap().fact;
         self.write(Write::new(key(to), same).moved_from(key(from)), &[from, to]);
     }
 
-    fn decide(&self, name: &str, act: Act) {
+    pub(crate) fn decide(&self, name: &str, act: Act) {
         let now = self.now(name).unwrap();
         let review = Review { act, at: None, by: "people/ana".into(), seal: None };
         let mut fact = Fact::new(review.to_value(), Kind::Asserted, Status::Supported);
@@ -182,7 +186,7 @@ pub(crate) fn fill(index: &mut Index, shelf: &Shelf, part: usize) {
     for _ in 0..10_000 {
         let taken = index.take(shelf, part).unwrap_or_else(|_| panic!("the store and the index work"));
         if taken.stands.whole {
-            assert_eq!((taken.stands.upto, taken.last), (shelf.last(), shelf.last()));
+            assert_eq!(taken.stands.upto, shelf.last());
             return;
         }
     }
@@ -196,7 +200,7 @@ pub(crate) fn picture(index: &Index) -> String {
     index.connection.execute_batch(vocabulary).unwrap();
     let mut picture = String::new();
     for (name, query) in [
-        ("things", "SELECT page, key, version, commit_id, small, yes FROM things ORDER BY page"),
+        ("things", "SELECT page, key, version, commit_id, title, small, yes FROM things ORDER BY page"),
         (
             "addresses",
             "SELECT a.key, page, a.version FROM addresses a JOIN things ON id = thing ORDER BY 1, 2, 3",
@@ -439,8 +443,8 @@ fn it_is_whole_only_at_the_end() {
     let mut index = open(&shelf.folder, &shelf);
     let mut stood = Vec::new();
     for _ in 0..5 {
-        let Taken { stands, last } = index.take(&shelf, 1).unwrap_or_else(|_| panic!("it works"));
-        assert_eq!((stands, last), (index.stands().unwrap(), CommitId(5)));
+        let Taken { stands, .. } = index.take(&shelf, 1).unwrap_or_else(|_| panic!("it works"));
+        assert_eq!(stands, index.stands().unwrap());
         stood.push((stands.upto.0, stands.whole));
     }
     assert_eq!(stood, [(1, false), (2, false), (3, false), (4, false), (5, true)]);

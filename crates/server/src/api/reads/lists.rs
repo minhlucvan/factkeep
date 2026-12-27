@@ -294,8 +294,8 @@ fn with_names<T>(
     about: impl Fn(&T) -> About,
 ) -> Result<Vec<Named<T>>, Refused> {
     let each: Vec<About> = all.iter().map(about).collect();
-    let titles = called(caller, &each.iter().flat_map(|one| one.called.iter().cloned()).collect())?;
-    let looks = looks(caller, &each.iter().flat_map(|one| one.looks.iter().cloned()).collect())?;
+    let titles = called(caller, &each.iter().flat_map(|one| one.called.iter().cloned()).collect());
+    let looks = looks(caller, &each.iter().flat_map(|one| one.looks.iter().cloned()).collect());
     let changed = what_changed(caller, &each.iter().map(|one| one.wrote.as_ref()).collect::<Vec<_>>())?;
     let named = all.into_iter().zip(each).zip(changed).map(|((one, about), changed)| Named {
         one,
@@ -342,7 +342,7 @@ pub(crate) async fn journal(
             About { called, looks, wrote }
         })?;
         // The journal reads the same store as the list of pages, and does not keep what it could not read.
-        let bad = caller.workspace.listing.look_at(caller, |_, at| at.bad(|key| !is_kept(key)))?;
+        let bad = listing::known(caller)?.bad(|key| !is_kept(key));
         Ok(Part::new(Entries { entries }, next, upto, bad))
     })
     .await

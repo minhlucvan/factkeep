@@ -21,7 +21,8 @@ use crate::api::unknown::{misread, unknown};
 use crate::caller::Caller;
 use crate::editor::Property as OnPage;
 use crate::editor::{TRIES, gone, is_page, page, stands, write};
-use crate::listing::{Line, PageLine, is_listed};
+use crate::index::Line;
+use crate::listing::{Having, PageLine, Searched, having, if_known, is_listed, look as look_at_pages};
 use crate::properties::{
     GoneShown, Kept, above, by_now, in_words, is_unfit, joined, kept, meant, names, others, row, store,
     told_gone, with_kinds, with_words,
@@ -51,7 +52,7 @@ pub(crate) struct Look {
     named: Option<String>,
     /// Kinds that are not saved yet.
     kinds: Option<BTreeMap<String, FieldKind>>,
-    /// Only pages that have all these words.
+    /// Only pages that have all these words. It finds what `find` finds.
     #[serde(default)]
     words: String,
     /// The month of a calendar, such as `2026-02`.
@@ -95,7 +96,7 @@ impl Viewed {
                 let below = pages.iter().filter(|(key, _)| is_below(key, place));
                 repeats(&below.map(|(key, line)| row(key, line)).collect::<Vec<_>>())
             };
-            let plain = plain(caller.workspace.listing.look(caller, repeats)?);
+            let plain = plain(look_at_pages(caller, repeats)?);
             now.views = vec![joined(&plain, None, &now.properties)];
         }
         let mut view = match sent {
@@ -198,6 +199,8 @@ pub(crate) struct Rows {
     /// How many of them have the words. The view can leave out some of these. Nothing if something is gone that the
     /// view asks for.
     total: Option<usize>,
+    #[serde(flatten)]
+    searched: Searched,
     /// The pages of which nobody can say whether they are in the view, because two of their fields are one property
     /// and say different things.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -349,7 +352,7 @@ pub(crate) struct RowsAsk {
     place: Option<Key>,
     /// The name of a saved view. Without it, the first one.
     view: Option<String>,
-    /// Only pages that have all these words.
+    /// Only pages that have all these words. It finds what `find` finds.
     words: String,
     /// The month of a calendar, such as `2026-02`. Without it, the newest one.
     month: Option<String>,
@@ -374,7 +377,7 @@ pub(crate) struct AskRows {
     kinds: Option<BTreeMap<String, FieldKind>>,
     /// Leaves out what the view asks for and is gone. Without it, such a view shows no pages.
     without: bool,
-    /// Only pages that have all these words.
+    /// Only pages that have all these words. It finds what `find` finds.
     words: String,
     /// The month of a calendar, such as `2026-02`. Without it, the newest one.
     month: Option<String>,
@@ -446,6 +449,7 @@ fn in_parts(
     }
     let is_cut = rows.groups.iter().any(|group| group.next.is_some())
         || rows.unclear.as_ref().is_some_and(|unclear| unclear.next.is_some())
+        || rows.searched.common
         // No page at all would look like an answer.
         || !rows.gone.is_empty();
     let part = Part::new(rows, word(next)?, upto, bad);
@@ -469,7 +473,7 @@ fn has_all(caller: &Caller, ask: &AskRows, properties: &[Property]) -> Result<()
         words.extend(sort.and_then(|sort| sort.field));
         words.extend(hide);
     }
-    caller.workspace.listing.look(caller, |pages| {
+    look_at_pages(caller, |pages| {
         let below = || pages.iter().filter(|(key, _)| is_below(key, ask.place.as_ref()));
         if below().next().is_none() {
             return Ok(());
@@ -486,11 +490,11 @@ fn has_all(caller: &Caller, ask: &AskRows, properties: &[Property]) -> Result<()
 fn arrange(caller: &Caller, viewed: &Viewed, wanted: &Wanted<'_>) -> Result<Arranged, Refused> {
     let Viewed { kept, now, view, gone } = viewed;
     let last = if let From::Last(last) = wanted.from { Some(last) } else { None };
-    let words = factkeep_app::plain(wanted.words);
-    let words: BTreeSet<&str> = words.split_whitespace().collect();
     let gone = if gone.is_empty() { Vec::new() } else { told_gone(caller, wanted.place, gone)? };
     let (order, used) = viewed.used();
-    caller.workspace.listing.look_at(caller, |pages, moment| {
+    let Having { known, keys: having, searched } = having(caller, wanted.words)?;
+    let pages = &known.pages;
+    {
         let all: Vec<(&Key, &Line)> = pages.iter().filter(|(key, _)| is_below(key, wanted.place)).collect();
         let rows: Vec<PageRow<'_>> = all.iter().map(|(key, line)| row(key, line)).collect();
         let mut seen = seen(&rows, &now.properties);
@@ -501,10 +505,9 @@ fn arrange(caller: &Caller, viewed: &Viewed, wanted: &Wanted<'_>) -> Result<Arra
         }
         let shown = Shown::new(view, &seen, pages);
         let columns = shown.columns(&rows);
-        let found: Vec<PageRow<'_>> = if words.is_empty() {
-            rows
-        } else {
-            all.iter().filter(|(key, line)| line.has(key, &words)).map(|(key, line)| row(key, line)).collect()
+        let found: Vec<PageRow<'_>> = match having {
+            None => rows,
+            Some(having) => rows.into_iter().filter(|row| having.contains(row.key)).collect(),
         };
         // An empty table would look like an answer, and so would a number.
         let answer = answered(&found, view, &seen, &now.properties).ok();
@@ -634,6 +637,7 @@ fn arrange(caller: &Caller, viewed: &Viewed, wanted: &Wanted<'_>) -> Result<Arra
             month: month.clone(),
             all: all.len(),
             total,
+            searched,
             unclear,
             gone,
             columns,
@@ -643,9 +647,9 @@ fn arrange(caller: &Caller, viewed: &Viewed, wanted: &Wanted<'_>) -> Result<Arra
             writes: caller.who.role >= Role::Work,
             problem: kept.problem.clone(),
         };
-        let bad = moment.bad(|key| is_listed(key) && is_below(key, wanted.place));
-        Arranged { rows, ends, unclear: end, next, upto: moment.upto, bad }
-    })
+        let bad = known.bad(|key| is_listed(key) && is_below(key, wanted.place));
+        Ok(Arranged { rows, ends, unclear: end, next, upto: known.upto, bad })
+    }
 }
 
 /// A view that a person has not saved.
@@ -762,11 +766,12 @@ pub(crate) fn on_page(caller: &Caller, page: &Key, own: &[Field]) -> Result<Vec<
     let properties = above(caller, page)?;
     let place = page.as_str().rsplit_once('/').map(|(place, _)| Key::parse(place)).transpose();
     let place = place.map_err(|error| Refused::invalid(error.to_string()))?;
-    let seen = caller.workspace.listing.look(caller, |pages| {
-        let below = |key: &Key| place.as_ref().is_none_or(|place| key != place && key.is_within(place));
-        let rows = pages.iter().filter(|(key, _)| below(key)).map(|(key, line)| row(key, line));
-        seen(&rows.collect::<Vec<_>>(), &properties)
-    })?;
+    let below = |key: &Key| place.as_ref().is_none_or(|place| key != place && key.is_within(place));
+    // Without the other pages it only lacks what their values suggest, and the page opens all the same.
+    let known = if_known(caller);
+    let pages = known.iter().flat_map(|known| &known.pages);
+    let rows = pages.filter(|(key, _)| below(key)).map(|(key, line)| row(key, line));
+    let seen = seen(&rows.collect::<Vec<_>>(), &properties);
     let told_field = |field: &Field| {
         // The values of the pages beside it can suggest that it is one of a few.
         let is_choice = |one: &Seen| {

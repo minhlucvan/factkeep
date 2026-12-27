@@ -107,13 +107,13 @@ impl Ring {
         }
     }
 
-    /// What changed after this commit. Nothing if the ring does not go back so far.
-    fn since(&self, mark: CommitId) -> Option<News> {
+    /// What changed after this commit, and not after `end`. Nothing if the ring does not go back so far.
+    fn since(&self, mark: CommitId, end: CommitId) -> Option<News> {
         if mark < self.from {
             return None;
         }
         let mut joined = Joined::default();
-        for (_, one) in self.changes.iter().filter(|(place, _)| *place > mark) {
+        for (_, one) in self.changes.iter().filter(|(place, _)| *place > mark && *place <= end) {
             joined.add(one.clone());
             if joined.is_full() {
                 break;
@@ -123,17 +123,18 @@ impl Ring {
     }
 }
 
-/// The same from the store, and up to where it is.
-fn from_store(store: &impl Store, mark: CommitId) -> Result<(News, CommitId), Refused> {
+/// The same from the store.
+fn from_store(store: &impl Store, mark: CommitId, end: CommitId) -> Result<News, Refused> {
     let (mut joined, mut at) = (Joined::default(), mark);
     loop {
         let news = block_on(store.changed(at, PART))?;
-        placed(&news, at).for_each(|(_, one)| joined.add(one));
+        // What changed again after the end is told with that change.
+        placed(&news, at).filter(|(place, _)| *place <= end).for_each(|(_, one)| joined.add(one));
         let stands = news.upto == at;
         at = news.upto;
         // If there are too many to name, the others need not be read.
-        if stands || at >= news.last || joined.is_full() {
-            return Ok((joined.news(), news.last));
+        if stands || at >= end || joined.is_full() {
+            return Ok(joined.news());
         }
     }
 }
@@ -148,8 +149,7 @@ pub(crate) struct Told {
 
 /// The ring of a space, filled by the first one who asks.
 ///
-/// Whoever hears of a change finds it, because every read takes in what was saved before it. Once an index is saved, the
-/// ring takes a change only after the index has it.
+/// Whoever hears of a change finds it, because nothing is told before the index has it.
 pub(crate) struct Feed(tokio::sync::Mutex<(Ring, Instant)>);
 
 impl Feed {
@@ -157,14 +157,14 @@ impl Feed {
         Self(tokio::sync::Mutex::new((Ring::new(at), Instant::now())))
     }
 
-    /// What changed in this space after a commit.
+    /// What changed in this space after a commit, as far as the index is.
     pub(crate) async fn since(
         &self,
         server: &Arc<Server>,
         space: &Arc<Workspace>,
         mark: CommitId,
     ) -> Result<Told, Refused> {
-        let goal = space.store.last();
+        let goal = space.index.upto();
         {
             let mut held = self.0.lock().await;
             let (ring, known) = &mut *held;
@@ -184,13 +184,13 @@ impl Feed {
                     break;
                 }
             }
-            if let Some(news) = ring.since(mark) {
-                return Ok(Told { news, upto: ring.upto, known: *known });
+            if let Some(news) = ring.since(mark, goal) {
+                return Ok(Told { news, upto: goal, known: *known });
             }
         }
         let store = Arc::clone(&space.store);
-        let (news, upto) = server.blocking(move |_| from_store(&*store, mark)).await?;
-        Ok(Told { news, upto, known: Instant::now() })
+        let news = server.blocking(move |_| from_store(&*store, mark, goal)).await?;
+        Ok(Told { news, upto: goal, known: Instant::now() })
     }
 }
 

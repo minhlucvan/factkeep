@@ -163,6 +163,13 @@ impl Index {
         Ok(Self { connection })
     }
 
+    /// Opens the file that is there, only to read it.
+    pub(crate) fn reader(folder: &Path) -> rusqlite::Result<Self> {
+        let connection = connect(&path(folder))?;
+        connection.execute_batch("PRAGMA query_only = ON")?;
+        Ok(Self { connection })
+    }
+
     pub(crate) fn stands(&self) -> rusqlite::Result<Stands> {
         self.connection.query_row("SELECT upto, whole FROM about", [], |row| {
             Ok(Stands { upto: CommitId(row.get::<_, i64>(0)?.cast_unsigned()), whole: row.get(1)? })

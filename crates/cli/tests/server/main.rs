@@ -2,6 +2,7 @@
 #![allow(clippy::unwrap_used, reason = "a failure should stop the test")]
 
 mod actions;
+mod after_a_move;
 mod agent_tools;
 mod app;
 mod attacks;
@@ -46,6 +47,7 @@ mod reads;
 mod results;
 mod running;
 mod scopes;
+mod search;
 mod shapes;
 mod small_edits;
 mod spaces;

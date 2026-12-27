@@ -5,7 +5,8 @@ use std::time::Instant;
 
 use super::*;
 use crate::index::file::{Index, damage};
-use crate::index::take::tests::{Shelf, open, page, picture};
+use crate::index::take::tests::{Shelf, fill, key, open, page, picture};
+use crate::index::words::Asked;
 
 /// Ends a test that would never end. How long something takes is not what these tests ask.
 const NEVER: Duration = Duration::from_secs(20);
@@ -33,7 +34,12 @@ fn follow(shelf: &Shelf) -> (Follower, Said) {
     let said = Said::default();
     let to = said.clone();
     let say = move |what: &str| to.0.lock().unwrap().push(what.to_owned());
-    (Follower::start(shelf.folder.clone(), shelf.clone(), say).unwrap(), said)
+    (Follower::start(Bell::default(), shelf.folder.clone(), shelf.clone(), say).unwrap(), said)
+}
+
+/// How far the pages are that someone gets who waits for this commit.
+fn upto(follower: &Follower, goal: CommitId) -> Result<CommitId, Behind> {
+    follower.wait(goal, NEVER).map(|known| known.upto)
 }
 
 /// What the index in the folder of the space says. Whoever wrote it has stopped.
@@ -47,15 +53,15 @@ fn is_right(shelf: &Shelf) {
 fn whoever_waits_finds_what_was_saved_before() {
     let shelf = Shelf::new();
     let (follower, said) = follow(&shelf);
-    let look = || rusqlite::Connection::open(shelf.folder.join("index.db")).unwrap();
     for round in 0..40 {
         shelf.save("teas/ash", page("Ash", &format!("word{round}")));
         let goal = shelf.last();
         // Nobody wakes it here. Whoever waits does.
-        assert_eq!(follower.wait(goal, NEVER), Ok(goal));
-        let query = "SELECT count(*) FROM words WHERE words MATCH ?1";
-        let found = look().query_row(query, [format!("word{round}")], |row| row.get::<_, i64>(0));
-        assert_eq!(found, Ok(1), "round {round}");
+        assert_eq!(upto(&follower, goal), Ok(goal));
+        let asked = Asked::read(&format!("word{round}"));
+        let (known, (found, _)) = follower.ask(goal, NEVER, |index| index.having(&asked)).unwrap();
+        assert_eq!((known.upto, found.len()), (goal, 1), "round {round}");
+        assert_eq!(known.pages[&key("teas/ash")].version.0, round + 1);
     }
     drop(follower);
     assert_eq!(said.all(), Vec::<String>::new());
@@ -66,9 +72,9 @@ fn whoever_waits_finds_what_was_saved_before() {
 fn a_wake_is_enough_to_begin() {
     let shelf = Shelf::new();
     let (follower, _) = follow(&shelf);
-    assert_eq!(follower.wait(CommitId(0), NEVER), Ok(CommitId(0)), "an empty space is whole");
+    assert_eq!(upto(&follower, CommitId(0)), Ok(CommitId(0)), "an empty space is whole");
     shelf.save("teas/ash", page("Ash", "leaf"));
-    follower.wake();
+    Bell(Arc::clone(&follower.shared)).ring();
     // It would look by itself after a while, and that does not count.
     let until = Instant::now() + LOOK / 2;
     while follower.upto() < CommitId(1) {
@@ -83,9 +89,9 @@ fn whoever_cannot_wait_so_long_is_told_how_far_it_is() {
     let shelf = Shelf::new();
     shelf.save("teas/ash", page("Ash", "leaf"));
     let (follower, _) = follow(&shelf);
-    assert_eq!(follower.wait(CommitId(1), NEVER), Ok(CommitId(1)));
+    assert_eq!(upto(&follower, CommitId(1)), Ok(CommitId(1)));
     // A commit that never comes is like one that takes very long.
-    let behind = follower.wait(CommitId(9), Duration::from_millis(50)).unwrap_err();
+    let behind = follower.wait(CommitId(9), Duration::from_millis(50)).err().unwrap();
     assert_eq!(behind, Behind { upto: CommitId(1), last: CommitId(9), why: None });
 }
 
@@ -113,16 +119,16 @@ fn an_error_is_told_and_tried_again() {
     let shelf = Shelf::new();
     let (follower, said) = follow(&shelf);
     follower.wait(CommitId(0), NEVER).unwrap();
-    let decision = factkeep_contract::Review::decision_key(&crate::index::take::tests::key("teas/ash"));
+    let decision = factkeep_contract::Review::decision_key(&key("teas/ash"));
     shelf.save("teas/ash", page("Ash", "leaf"));
     shelf.save(decision.as_str(), page("No decision", "x"));
     for _ in 0..3 {
         shelf.no_history.store(true, Ordering::SeqCst);
-        let behind = follower.wait(CommitId(2), NEVER).unwrap_err();
+        let behind = follower.wait(CommitId(2), NEVER).err().unwrap();
         assert!(behind.why.as_deref().is_some_and(|why| why.contains("the disk is away")), "{behind:?}");
     }
     // Now it is over, and the trouble of before refuses nobody.
-    assert_eq!(follower.wait(CommitId(2), NEVER), Ok(CommitId(2)));
+    assert_eq!(upto(&follower, CommitId(2)), Ok(CommitId(2)));
     let said = said.all();
     assert!(said.len() == 1 && said[0].contains("the disk is away"), "once is enough: {said:?}");
 }
@@ -196,11 +202,105 @@ fn an_index_that_does_not_fit_is_built_anew_and_that_is_told() {
 /// Scenario: saved-index: The server is killed while it builds
 #[test]
 fn what_is_not_whole_answers_nothing() {
-    let follower = Follower { shared: Arc::default(), thread: None };
+    let follower = Follower { shared: Arc::default(), folder: PathBuf::new(), thread: None };
     let upto = CommitId(5);
     follower.shared.change(|state| state.stands = Stands { upto, whole: false });
     // It has read as far, but a page of before that changed since is missing.
     assert!(follower.wait(CommitId(3), Duration::from_millis(20)).is_err());
     follower.shared.change(|state| state.stands = Stands { upto, whole: true });
-    assert_eq!(follower.wait(CommitId(3), Duration::ZERO), Ok(upto));
+    assert_eq!(follower.wait(CommitId(3), Duration::ZERO).map(|_| ()), Ok(()));
+}
+
+/// Whoever reads lines and words together never gets those of two moments, however fast others save.
+#[test]
+fn an_answer_is_of_one_moment() {
+    let shelf = Shelf::new();
+    let (follower, _) = follow(&shelf);
+    let asked = Asked::read("now");
+    shelf.save("p0", page("P", "now"));
+    std::thread::scope(|scope| {
+        let writer = scope.spawn(|| {
+            for at in 1..200 {
+                // The word goes from page to page, and each page gets a new version with it.
+                shelf.save(&format!("p{}", at % 7), page(&format!("now {at}"), "now"));
+                shelf.save(&format!("p{}", at % 7), page(&format!("then {at}"), "then"));
+            }
+        });
+        let mut looks = 0;
+        while !writer.is_finished() || looks == 0 {
+            let (known, (found, _)) =
+                follower.ask(shelf.last(), NEVER, |index| index.having(&asked)).unwrap();
+            let says =
+                known.pages.iter().filter(|(_, line)| line.title.starts_with("now") || line.title == "P");
+            assert_eq!(found, says.map(|(key, _)| key.clone()).collect(), "at {:?}", known.upto);
+            looks += 1;
+        }
+    });
+}
+
+/// The file is ahead of memory for a moment. Here that moment does not end.
+#[test]
+fn lines_and_words_are_never_of_two_moments() {
+    let shelf = Shelf::new();
+    shelf.save("teas/ash", page("Ash", "leaf"));
+    let (mut follower, _) = follow(&shelf);
+    follower.wait(CommitId(1), NEVER).unwrap();
+    follower.shared.change(|state| state.stop = true);
+    follower.thread.take().unwrap().join().unwrap();
+    let find = |word: &str| {
+        let found =
+            follower.ask(CommitId(1), Duration::from_millis(50), |index| index.having(&Asked::read(word)));
+        found.map(|(_, (keys, _))| keys.len())
+    };
+    assert_eq!(find("leaf"), Ok(1));
+    shelf.save("teas/ash", page("Ash", "bark"));
+    fill(&mut open(&shelf.folder, &shelf), &shelf, 500);
+    assert!(find("bark").is_err() && find("leaf").is_err(), "the lines are still those of before");
+}
+
+/// A new file takes the place of the one that someone is just reading.
+#[test]
+fn nobody_goes_on_with_a_file_that_was_thrown_away() {
+    let shelf = Shelf::new();
+    shelf.save("teas/ash", page("Ash", "leaf"));
+    let (follower, said) = follow(&shelf);
+    let goal = shelf.last();
+    let find = |meanwhile: &dyn Fn()| {
+        let ask = |index: &Index| {
+            meanwhile();
+            index.having(&Asked::read("leaf"))
+        };
+        follower.ask(goal, NEVER, ask).unwrap().1.0.len()
+    };
+    let readers = || follower.shared.lock().readers.len();
+    assert_eq!((find(&|| ()), readers()), (1, 1));
+    let anew = || {
+        follower.shared.change(|state| state.broken = Some("on purpose".into()));
+        said.soon("on purpose");
+        let until = Instant::now() + NEVER;
+        while follower.shared.lock().stands.upto < goal
+            || !follower.shared.lock().known.pages.contains_key(&key("teas/ash"))
+        {
+            assert!(Instant::now() < until, "it is not built");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    };
+    assert_eq!(find(&anew), 1);
+    assert_eq!(readers(), 0, "who had the old file open would answer from it again");
+    assert_eq!((find(&|| ()), readers()), (1, 1));
+}
+
+/// Scenario: saved-index: Bytes were overwritten
+#[test]
+fn what_a_reader_finds_broken_is_built_anew_and_the_answer_comes() {
+    let shelf = Shelf::new();
+    shelf.save("teas/ash", page("Ash", "leaf"));
+    let (follower, said) = follow(&shelf);
+    let goal = shelf.last();
+    follower.wait(goal, NEVER).unwrap();
+    let writer = rusqlite::Connection::open(shelf.folder.join("index.db")).unwrap();
+    writer.execute("UPDATE things SET key = '' WHERE key = 'teas/ash'", []).unwrap();
+    let (_, (found, _)) = follower.ask(goal, NEVER, |index| index.having(&Asked::read("leaf"))).unwrap();
+    assert_eq!(found.into_iter().collect::<Vec<_>>(), [key("teas/ash")]);
+    assert_eq!(said.all().iter().filter(|said| said.contains("built anew")).count(), 1, "{:?}", said.all());
 }

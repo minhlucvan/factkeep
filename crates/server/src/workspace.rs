@@ -22,11 +22,10 @@ use tokio::sync::watch;
 
 use crate::files::parts;
 use crate::folder::{FACTS, FILES, make_private};
-use crate::listing::Listing;
+use crate::index::{Bell, Follower};
 use crate::load::Turns;
 use crate::news::ring::Feed;
 use crate::refused::Refused;
-use crate::trash::Trash;
 
 /// How many facts are read at once, before anyone looks how large they are.
 const PART: usize = 10;
@@ -38,10 +37,8 @@ pub(crate) struct Workspace {
     pub store: Arc<Told>,
     pub files: Arc<Files>,
     pub team: Team<Told>,
-    /// What the app lists and finds.
-    pub listing: Listing,
-    /// What the app shows of the trash.
-    pub trash: Trash,
+    /// What the lists and the search read.
+    pub(crate) index: Follower,
     /// What everyone who looks at its artifacts in a browser shares.
     pub room: Arc<Room>,
     /// The last commit that the web app has heard of. It may be behind, and never ahead.
@@ -58,8 +55,10 @@ impl Workspace {
         let store = SqliteStore::open(&path.join(FACTS), clock.clone())?;
         // Nothing is after this commit, so the answer has no facts.
         let CommitId(last) = block_on(store.changed(CommitId(u64::MAX), 1)).map_err(Error::from)?.last;
+        let bell = Bell::default();
         let store = Arc::new(Told {
             store,
+            bell: bell.clone(),
             last: AtomicU64::new(last),
             news: watch::Sender::new(0),
             still: RwLock::new(()),
@@ -92,12 +91,15 @@ impl Workspace {
         // Only the team writes below `sys/`, and the name of the key goes on each commit: see `Guarded`.
         let files_at = format!("{place}/v1/files/");
         let room = Arc::new(Room::with_proved_authors(factkeep_review::Files::kept(read, files_at)));
+        let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        let say = move |what: &str| eprintln!("factkeep: workspace {name}: {what}");
+        let index = Follower::start(bell, path.to_owned(), Arc::clone(&store), say)
+            .map_err(|error| Error::Address(format!("the index of a space cannot start: {error}")))?;
         Ok(Self {
             store,
             files,
             team,
-            listing: Listing::default(),
-            trash: Trash::default(),
+            index,
             room,
             seen: AtomicU64::new(0),
             feed: Feed::new(CommitId(last)),
@@ -117,6 +119,8 @@ fn all_here(files: &Files, value: &Value) -> Result<(), String> {
 /// A store that tells those who wait when something was written.
 pub(crate) struct Told {
     store: SqliteStore,
+    /// Wakes the one who keeps the index.
+    bell: Bell,
     /// Counts the commits, so that those who wait can tell them apart.
     news: watch::Sender<u64>,
     /// The newest commit.
@@ -161,6 +165,7 @@ impl Store for Told {
             block_on(self.store.commit(writes, expected, by))?
         };
         self.last.fetch_max(done.commit.0, Ordering::SeqCst);
+        self.bell.ring();
         self.news.send_modify(|count| *count += 1);
         Ok(done)
     }

@@ -480,7 +480,7 @@ pub(crate) const ROUTES: &[Route] = &[
     Route {
         asks: Some(SchemaGenerator::subschema_for::<PlacesAsk>),
         gives: json::<Part<Places>>(),
-        refuses: CURSOR,
+        refuses: LISTED,
         ..Route::read("/v1/pages", "pages", "Lists what stands directly below a place, by key.", || {
             get(read_lists::pages)
         })
@@ -488,7 +488,7 @@ pub(crate) const ROUTES: &[Route] = &[
     Route {
         asks: Some(SchemaGenerator::subschema_for::<FindAsk>),
         gives: json::<Part<FoundPages>>(),
-        refuses: CURSOR,
+        refuses: LISTED,
         ..Route::read(
             "/v1/find",
             "find",
@@ -499,7 +499,7 @@ pub(crate) const ROUTES: &[Route] = &[
     Route {
         asks: Some(SchemaGenerator::subschema_for::<TrashAsk>),
         gives: json::<Part<ThrownPages>>(),
-        refuses: CURSOR,
+        refuses: LISTED,
         ..Route::read("/v1/trash", "trash", "Lists the pages in the trash, the newest first.", || {
             get(read_lists::trash)
         })
@@ -507,7 +507,7 @@ pub(crate) const ROUTES: &[Route] = &[
     Route {
         asks: Some(SchemaGenerator::subschema_for::<RowsAsk>),
         gives: json::<Part<Rows>>(),
-        refuses: &[(400, "wrong_cursor"), (404, "not_found"), (404, "unknown_name")],
+        refuses: &[(400, "wrong_cursor"), (404, "not_found"), (404, "unknown_name"), (503, "behind")],
         ..Route::read("/v1/rows", "rows", "Gives the pages of a collection in a saved view.", || {
             get(read_lists::rows)
         })
@@ -515,7 +515,7 @@ pub(crate) const ROUTES: &[Route] = &[
     Route {
         takes: json::<AskRows>(),
         gives: json::<Part<Rows>>(),
-        refuses: &[(400, "wrong_cursor"), (404, "unknown_name")],
+        refuses: &[(400, "wrong_cursor"), (404, "unknown_name"), (503, "behind")],
         ..Route::new(
             "POST",
             "/v1/ask/rows",
@@ -538,7 +538,7 @@ pub(crate) const ROUTES: &[Route] = &[
     Route {
         asks: Some(SchemaGenerator::subschema_for::<read_lists::JournalPart>),
         gives: json::<Part<read_lists::Entries>>(),
-        refuses: CURSOR,
+        refuses: LISTED,
         ..Route::read("/v1/journal", "journal", "Says who did what, the newest first.", || {
             get(read_lists::journal)
         })
@@ -617,6 +617,7 @@ pub(crate) const ROUTES: &[Route] = &[
     },
     Route {
         gives: json::<Part<Favourites>>(),
+        refuses: &[(503, "behind")],
         ..Route::read(
             "/v1/favourites",
             "favourites",
@@ -896,7 +897,7 @@ pub(crate) const ROUTES: &[Route] = &[
         needs: Needs::Role(Role::Read),
         takes: json::<KeepAtHand>(),
         gives: json::<Did<actions::It>>(),
-        refuses: &[(404, "not_found"), (409, "moved"), (404, "unknown_name")],
+        refuses: &[(404, "not_found"), (409, "moved"), (404, "unknown_name"), (503, "behind")],
         ..Route::action(
             "/v1/do/favourite.keep",
             "favourite_keep",
@@ -1145,6 +1146,7 @@ const COLLECTION: &[Refusal] = &[
     (409, "conflict"),
     (409, "moved"),
     (409, "unreadable"),
+    (503, "behind"),
 ];
 /// What someone does with one page.
 const PAGE: &[Refusal] = &[
@@ -1172,6 +1174,9 @@ const STORE: &[Refusal] = &[(400, "unreadable"), (404, "unknown_commit")];
 
 /// Any list that can be read part by part.
 const CURSOR: &[Refusal] = &[(400, "wrong_cursor")];
+
+/// The same for a list that comes from the index of the space.
+const LISTED: &[Refusal] = &[(400, "wrong_cursor"), (503, "behind")];
 
 /// A page for a browser that nobody needs to be logged in for.
 const fn page(

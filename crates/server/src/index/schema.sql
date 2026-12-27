@@ -23,6 +23,8 @@ CREATE TABLE things (
     commit_id INTEGER NOT NULL,
     -- The commit up to which the index had read when it learned of this state.
     heard INTEGER NOT NULL,
+    -- The title without capitals and accents, for the order. Nothing for what no list shows.
+    title TEXT,
     -- What lists say, as JSON. Nothing for what no list shows.
     small TEXT,
     -- Who approved it, as JSON.

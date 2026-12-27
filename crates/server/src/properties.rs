@@ -18,8 +18,9 @@ use serde_json::json;
 use crate::api::unknown::unknown;
 use crate::caller::Caller;
 use crate::editor::{history, write};
+use crate::index::Line;
 use crate::keys::random;
-use crate::listing::Line;
+use crate::listing::look;
 use crate::refused::Refused;
 use crate::routes::may_write;
 
@@ -285,7 +286,7 @@ pub(crate) fn change(
     let kept = kept(caller, place.as_ref())?;
     kept.may_change(*saw)?;
     let mut ids = Ids::new()?;
-    let (after, before_fit, after_fit) = caller.workspace.listing.look(caller, |pages| {
+    let (after, before_fit, after_fit) = look(caller, |pages| {
         let below = |key: &Key| place.as_ref().is_none_or(|place| key != place && key.is_within(place));
         let rows: Vec<PageRow<'_>> =
             pages.iter().filter(|(key, _)| below(key)).map(|(key, line)| row(key, line)).collect();
