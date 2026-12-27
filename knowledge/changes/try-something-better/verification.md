@@ -41,6 +41,12 @@ The code was written before its tests again. So the red runs were made afterward
 | A suggestion that changed is noticed | `a_yes_to_what_nobody_read_is_refused`, `two_people_decide_at_once` |
 | What comes back is named | `a_yes_is_taken_back` |
 | The person who looks after the agent decides | `who_decides`, `it_waits_for_a_person_once` |
+| A locked page is not changed | `a_page_that_moved_is_locked_or_went` |
+| The list asks who may read | `a_page_that_someone_may_not_read`, `one_that_nobody_can_read_is_named` |
+| A claim asks who may read | `the_walls_hold_everywhere` |
+| The journal asks who may read | `the_walls_hold_everywhere` |
+| A result is no news of its own | `it_waits_for_a_person_once` |
+| A yes is told once | `the_journal_tells_each_step_once` |
 
 ### Tests that were wrong
 
@@ -52,3 +58,20 @@ The first run over 2.1 and 2.2 had 42 of 46 green. Two tests failed in it, each 
 ### A mistake that a test found
 
 With its own writes right, `a_page_that_moved_is_locked_or_went` failed once more, and this time the code was wrong. For a page in the trash the refusal said "decide about that version first", which helps nobody. The trash is now named first. The test did not change.
+
+### All of it
+
+On the base `cc1d3e9`, before the new shapes of the store are taken in:
+
+```text
+$ cargo test -p factkeep-team
+26 test programs: 858 passed, 0 failed
+$ cargo test -p factkeep-team --test suggesting vault -- --ignored
+test result: ok. 32 passed; 0 failed; 0 ignored
+$ cargo clippy -p factkeep-team --all-targets
+no warning
+$ cargo fmt --check -p factkeep-team
+no difference
+```
+
+The vault tests of the other test programs of `factkeep-team`, the server, the command line and `cargo xtask verify` did not run yet. They come with part 3 and 4.3.

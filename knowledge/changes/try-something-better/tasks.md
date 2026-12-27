@@ -9,9 +9,9 @@ The lead read this plan and said go on 28 December 2026. Each task begins with i
 
 ## 2. The team
 
-- [ ] 2.1 Begin, name a result and withdraw, with each refusal, also for a file in a folder. Files: new `crates/team/src/suggesting.rs`, `crates/team/src/shapes/suggestions.rs`, `crates/team/src/index/suggestions.rs`, `crates/team/tests/suggesting.rs`, and lines in `lib.rs`, `shapes.rs`, `index.rs`, `editing.rs`. `cargo test -p factkeep-team --test suggesting`
-- [ ] 2.2 Yes, longer, no and taking back. Two at once, a page that moved, was locked, thrown away or changed, and a judgement that changed between reading and yes. Files: `suggesting.rs`, `tests/suggesting.rs`. The same command
-- [ ] 2.3 What waits, what is not new, the journal, and what comes with a claim. Files: `crates/team/src/index/day.rs`, `shapes/spaces.rs`, `journal.rs`, `claiming.rs`. The same command, and `--test day`
+- [x] 2.1 Begin, name a result and withdraw, with each refusal, also for a file in a folder. Files: new `crates/team/src/suggesting.rs`, `crates/team/src/shapes/suggestions.rs`, `crates/team/src/index/suggestions.rs`, `crates/team/tests/suggesting.rs`, and lines in `lib.rs`, `shapes.rs`, `index.rs`, `editing.rs`. `cargo test -p factkeep-team --test suggesting`
+- [x] 2.2 Yes, longer, no and taking back. Two at once, a page that moved, was locked, thrown away or changed, and a judgement that changed between reading and yes. Files: `suggesting.rs`, `tests/suggesting.rs`. The same command
+- [x] 2.3 What waits, what is not new, the journal, and what comes with a claim. Files: `crates/team/src/index/day.rs`, `shapes/spaces.rs`, `journal.rs`, `claiming.rs`. The same command, and `--test day`
 
 ## 3. The ways in
 
