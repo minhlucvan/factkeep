@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::author::MAX_NAME;
 use crate::reserved;
-use crate::{Author, Fact, Key, Record, Timestamp, Version};
+use crate::{Author, Fact, Key, Recipe, Record, Timestamp, Version};
 
 /// A point in one store's history. Later commits have larger numbers.
 #[derive(
@@ -46,12 +46,39 @@ pub struct Write {
     pub key: Key,
     /// The new version's content.
     pub fact: Fact,
+    /// The fact stands at this address and moves to `key`. If its content stays the same, it gets no new version.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from: Option<Key>,
+    /// It is a new fact, at an address that another one left. Without this word it is refused.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub anew: bool,
+    /// How the new version was made.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub made: Option<Recipe>,
 }
 
 impl Write {
     /// One version to add. The way to make one, so that a new field changes no other place.
     pub fn new(key: Key, fact: Fact) -> Self {
-        Self { key, fact }
+        Self { key, fact, from: None, anew: false, made: None }
+    }
+
+    /// The fact stands at `from` until this write.
+    #[must_use]
+    pub fn moved_from(self, from: Key) -> Self {
+        Self { from: Some(from), ..self }
+    }
+
+    /// It is meant that this address belonged to another fact.
+    #[must_use]
+    pub fn anew(self) -> Self {
+        Self { anew: true, ..self }
+    }
+
+    /// How it was made.
+    #[must_use]
+    pub fn made(self, recipe: Recipe) -> Self {
+        Self { made: Some(recipe), ..self }
     }
 
     /// Refuses what no store may accept. Every store calls this for each write before it stores anything.
@@ -62,6 +89,22 @@ impl Write {
         }
         if let Some(part) = self.key.as_str().split('/').find(|part| part.len() > MAX_PART) {
             return Err(StoreError::LongPart { start: part.chars().take(60).collect(), length: part.len() });
+        }
+        if let Some(problem) = self.made.as_ref().and_then(Recipe::problem) {
+            return Err(StoreError::WrongRecipe { key: self.key.clone(), problem });
+        }
+        if let Some(from) = &self.from {
+            reserved::check_move(from, &self.key)?;
+            let problem = match () {
+                () if *from == self.key => "it stands there already: name another address",
+                () if self.anew => {
+                    "a page that exists cannot be a new one: leave out `anew`, or leave out `from`"
+                }
+                () => "",
+            };
+            if !problem.is_empty() {
+                return Err(StoreError::WrongMove { key: self.key.clone(), problem: problem.into() });
+            }
         }
         if !fits(&self.fact.value, MAX_NESTING) {
             return Err(StoreError::TooDeep(self.key.clone()));
@@ -215,6 +258,33 @@ pub enum StoreError {
         /// Where it would go.
         to: Key,
     },
+    /// The fact stands somewhere else now, so a write to its old address is refused.
+    #[error(
+        "the page at `{from}` moved to `{to}`: read it there, and write to it there. If you want a new page at \
+         `{from}`, say so with `anew`"
+    )]
+    Moved {
+        /// The address that was named.
+        from: Key,
+        /// Where the fact stands now.
+        to: Key,
+    },
+    /// A move that no store may do.
+    #[error("nothing can move to `{key}`: {problem}")]
+    WrongMove {
+        /// Where the fact would go.
+        key: Key,
+        /// What is wrong, and what to do.
+        problem: String,
+    },
+    /// The recipe of a version is not whole, or too long.
+    #[error("the recipe of `{key}` cannot be used: {problem}")]
+    WrongRecipe {
+        /// The fact.
+        key: Key,
+        /// What is wrong, and what to do. It never repeats the recipe.
+        problem: String,
+    },
     /// The store holds these facts, but cannot read them. It names every such key among those asked for.
     #[error("{}", unreadable(.0))]
     Unreadable(Vec<Unreadable>),
@@ -250,6 +320,20 @@ pub struct Unreadable {
 fn unreadable(facts: &[Unreadable]) -> String {
     let each = facts.iter().map(|fact| format!("`{}` cannot be read: {}", fact.key, fact.problem));
     each.collect::<Vec<_>>().join("\n")
+}
+
+/// Collects every result, or names every fact that cannot be read.
+pub fn all_or_unreadable<T>(
+    found: impl Iterator<Item = Result<T, StoreError>>,
+) -> Result<Vec<T>, StoreError> {
+    let (mut all, mut unreadable) = (Vec::new(), Vec::new());
+    for one in found {
+        match one {
+            Err(StoreError::Unreadable(bad)) => unreadable.extend(bad),
+            one => all.push(one?),
+        }
+    }
+    if unreadable.is_empty() { Ok(all) } else { Err(StoreError::Unreadable(unreadable)) }
 }
 
 /// Where facts are kept.

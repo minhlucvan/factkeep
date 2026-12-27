@@ -134,6 +134,7 @@ const MAY_USE: &[(&str, &[&str])] = &[
             "hmac",
             "pollster",
             "rustix",
+            "schemars",
             "serde",
             "serde_json",
             "sha2",

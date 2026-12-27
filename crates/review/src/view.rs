@@ -20,6 +20,12 @@ use crate::change::{Line, cells, cites_moved, kinds, lines, words_soon};
 use crate::desk::{Bad, Desk, Ground, PAGE, Refusal, Reviewed, comment, mark, now, shown, unchecked, under};
 use crate::files::{self, Show};
 use crate::seal::digest;
+use crate::shapes::{
+    ArtifactLine, ArtifactShown, BlockShown, CannotRead, Change, ChartChange, CiteShown, CommentShown,
+    Decision, Differs, FactLine, FileInfo, Form, Home, MarkShown, PlaceShown, ShapeShown, ShownAs,
+    SourceChanges, SourceShown, SpotShown, Standings, Stood, TableChange, Terms, TextBefore, TextShown,
+    UsedShown, VersionShown, WaitingFact, WordsChange, Wrote,
+};
 
 /// Above this many bytes an artifact is offered as a download.
 pub const TOO_LARGE: u64 = 8 << 20;
@@ -35,7 +41,8 @@ const SHORT: usize = 2_000;
 const SOON: Duration = Duration::from_secs(1);
 
 impl<S: Store> Desk<S> {
-    pub(crate) async fn home(&self) -> Result<Value, Refusal> {
+    /// What waits, and what may have to be looked at again.
+    pub async fn home(&self) -> Result<Home, Refusal> {
         let mut bad = Bad::new();
         let mut all = self.latest(&self.keys(None).await?, &mut bad).await?;
         let mark = mark(&all, &bad);
@@ -86,24 +93,25 @@ impl<S: Store> Desk<S> {
             let undecided = bad.contains_key(&Review::decision_key(&record.key));
             let stand = self.stand(record, reviewed);
             let under = Ground::of(ground.get(&record.key).copied());
-            json!({
-                "key": record.key,
-                "title": title(&record.fact),
-                "kind": kind(&record.fact),
-                "version": record.version,
-                "recorded_at": record.recorded_at,
-                "standing": standing_name(stand.standing),
-                "before": before(stand.standing),
-                "needs_no_yes": is_only_kept(record, stand.standing),
-                "ignored": stand.ignored,
-                "moved": under.moved,
-                "weak": under.weak,
-                "unchecked": undecided || unchecked.contains(&record.key),
-                "aside": matches!(record.fact.status, Status::Wrong | Status::Superseded).then_some(record.fact.status),
-                "open": open.get(&record.key).copied().unwrap_or_default(),
-            })
+            ArtifactLine {
+                key: record.key.clone(),
+                title: title(&record.fact),
+                kind: kind(&record.fact),
+                version: record.version,
+                recorded_at: record.recorded_at,
+                standing: standing_name(stand.standing),
+                before: before(stand.standing),
+                needs_no_yes: is_only_kept(record, stand.standing),
+                ignored: stand.ignored,
+                moved: under.moved,
+                weak: under.weak,
+                unchecked: undecided || unchecked.contains(&record.key),
+                aside: matches!(record.fact.status, Status::Wrong | Status::Superseded)
+                    .then_some(record.fact.status),
+                open: open.get(&record.key).copied().unwrap_or_default(),
+            }
         });
-        let artifacts: Vec<Value> = artifacts.collect();
+        let artifacts: Vec<ArtifactLine> = artifacts.collect();
         // As the inbox of a team counts them.
         let waits = |record: &Record| {
             let stand = reviewed.get(&record.key).map(|reviewed| self.stand(record, reviewed).standing);
@@ -113,43 +121,47 @@ impl<S: Store> Desk<S> {
         let mut waiting: Vec<_> = facts.iter().filter(|record| waits(record)).collect();
         waiting.sort_by_key(|record| (record.commit, &record.key));
         let waiting_total = waiting.len();
-        let waiting: Vec<Value> = waiting
+        let waiting = waiting
             .iter()
             .take(WAITING)
-            .map(|record| {
-                let (value, at) = (short(&record.fact.value), record.recorded_at);
-                json!({"key": record.key, "version": record.version, "value": value, "recorded_at": at})
+            .map(|record| WaitingFact {
+                key: record.key.clone(),
+                version: record.version,
+                value: short(&record.fact.value),
+                recorded_at: record.recorded_at,
             })
             .collect();
         let mut listed: Vec<_> =
             facts.iter().filter_map(|record| Some((record, *ground.get(&record.key)?))).collect();
         // Only a person can move these on, so they must not be lost behind the first ones.
         listed.sort_by_key(|(record, _)| !waits(record));
-        let facts: Vec<Value> = listed
+        let facts = listed
             .iter()
             .take(FACTS)
-            .map(|(record, finding)| {
-                let reasons: Vec<_> = finding.reasons.iter().map(reason).collect();
-                json!({"key": record.key, "version": record.version, "value": short(&record.fact.value), "reasons": reasons})
+            .map(|(record, finding)| FactLine {
+                key: record.key.clone(),
+                version: record.version,
+                value: short(&record.fact.value),
+                reasons: finding.reasons.iter().map(reason).collect(),
             })
             .collect();
-        Ok(json!({
-            "mark": mark,
-            "by": self.by,
-            "utc_offset": self.room.utc_offset,
-            "artifacts": artifacts,
-            "facts": facts,
-            "facts_total": listed.len(),
-            "waiting": waiting,
-            "waiting_total": waiting_total,
-            "cannot_read": cannot_read(&bad),
-            "cannot_read_total": bad.len(),
-        }))
+        Ok(Home {
+            mark,
+            by: self.by.clone(),
+            utc_offset: self.room.utc_offset,
+            artifacts,
+            facts,
+            facts_total: listed.len(),
+            waiting,
+            waiting_total,
+            cannot_read: cannot_read(&bad),
+            cannot_read_total: bad.len(),
+        })
     }
 
     /// Where each artifact below a scope stands, its newest approved version, and whether a person took back every
     /// approval.
-    pub async fn standings(&self, scope: &Key) -> Result<Vec<Value>, Answer> {
+    pub async fn standings(&self, scope: &Key) -> Result<Vec<Standings>, Answer> {
         let found = async {
             let keys = self.keys(Some(scope)).await?;
             let reviewed = self.reviewed(&keys, &mut Bad::new()).await?;
@@ -162,7 +174,7 @@ impl<S: Store> Desk<S> {
         found.await.map_err(|error: StoreError| Refusal::from(error).into())
     }
 
-    fn standing(&self, key: &Key, reviewed: &Reviewed) -> Option<Value> {
+    fn standing(&self, key: &Key, reviewed: &Reviewed) -> Option<Standings> {
         let newest = reviewed.versions.last().filter(|record| Artifact::read(&record.fact).is_some())?;
         let stand = self.stand(newest, reviewed);
         // The same function that a claim asks, so that both name the same version.
@@ -171,15 +183,15 @@ impl<S: Store> Desk<S> {
         let found =
             approval(&artifacts, &reviewed.decisions, |decision| self.decided_by_person(decision, reviewed));
         let approved = if let Approval::Version(version) = found { Some(version) } else { None };
-        Some(json!({
-            "key": key,
-            "title": title(&newest.fact),
-            "version": newest.version,
-            "recorded_at": newest.recorded_at,
-            "standing": standing_name(stand.standing),
-            "approved": approved,
-            "taken_back": found == Approval::TakenBack,
-        }))
+        Some(Standings {
+            key: key.clone(),
+            title: title(&newest.fact),
+            version: newest.version,
+            recorded_at: newest.recorded_at,
+            standing: standing_name(stand.standing),
+            approved,
+            taken_back: found == Approval::TakenBack,
+        })
     }
 
     /// Puts the person's own newest decision in the place of each later one that they did not make. The core lists what
@@ -204,12 +216,12 @@ impl<S: Store> Desk<S> {
     }
 
     /// One version of a fact with everything a person needs to judge it.
-    pub(crate) async fn artifact(
+    pub async fn artifact(
         &self,
         key: &Key,
         version: Option<Version>,
         since: Option<Version>,
-    ) -> Result<Value, Refusal> {
+    ) -> Result<ArtifactShown, Refusal> {
         let seen_at = self.mark(key).await?;
         let mut bad = Bad::new();
         let reviewed = self.one(key, &mut bad).await?;
@@ -226,14 +238,12 @@ impl<S: Store> Desk<S> {
         let ground = Ground::under(record, &underneath);
         let stand = self.stand(record, &reviewed);
         let decided = self.decided(&reviewed);
-        let decision = stand.decision.map(|decision| {
-            json!({
-                "act": Review::read(&decision.fact).and_then(Result::ok).map(|review| review.act),
-                "version": Review::version_of(decision, key),
-                "by": self.room.trust.by(decision),
-                "recorded_at": decision.recorded_at,
-                "words": decision.fact.text,
-            })
+        let decision = stand.decision.map(|decision| Decision {
+            act: Review::read(&decision.fact).and_then(Result::ok).map(|review| review.act),
+            version: Review::version_of(decision, key),
+            by: self.room.trust.by(decision),
+            recorded_at: decision.recorded_at,
+            words: decision.fact.text.clone(),
         });
         let versions: Vec<_> = reviewed
             .versions
@@ -241,66 +251,77 @@ impl<S: Store> Desk<S> {
             .rev()
             .map(|record| {
                 let act = decided.iter().rev().find(|(version, ..)| *version == record.version);
-                json!({
-                    "version": record.version,
-                    "recorded_at": record.recorded_at,
-                    "act": act.map(|(_, act, _)| act),
-                    "act_by": act.map(|(.., by)| by),
-                    "wrote": wrote(record),
-                })
+                VersionShown {
+                    version: record.version,
+                    recorded_at: record.recorded_at,
+                    act: act.map(|(_, act, _)| *act),
+                    act_by: act.and_then(|(.., by)| by.clone()),
+                    wrote: wrote(record),
+                }
             })
             .collect();
-        let mut view = json!({
-            "key": key,
-            "mark": seen_at,
-            "by": self.by,
-            "utc_offset": self.room.utc_offset,
-            "unchecked": unchecked,
-            "gone": gone,
-            "title": title(&record.fact),
-            "title_cut": title(&record.fact).is_some_and(|title| title.chars().count() > SHORT),
-            "kind": kind(&record.fact),
-            "version": record.version,
-            "latest": newest.version,
-            "recorded_at": record.recorded_at,
-            "terms": terms(&record.fact),
-            "shown": shown(record, &under),
-            "standing": standing_name(stand.standing),
-            "before": before(stand.standing),
-            "decision": decision,
-            "ignored": stand.ignored,
-            "moved": ground.moved,
-            "weak": ground.weak,
-            "due": ground.due,
-            "versions": versions,
-            "sources": sources,
-            "sources_total": record.fact.rests_on.iter().map(|source| &source.key).collect::<BTreeSet<_>>().len(),
-        });
-        view["evidence"] = json!(record.fact.evidence);
-        if key_is_plain(record) {
-            let value = short(&record.fact.value);
-            view["value_cut"] = json!(value.ends_with('…'));
-            view["value"] = json!(value);
-        } else {
-            view["text"] = json!(record.fact.text);
-        }
         let earlier = |version: &Version| *version < record.version;
         let since = since
             .filter(earlier)
             .or_else(|| decided.iter().rev().map(|(version, ..)| *version).find(earlier))
             .or_else(|| Some(Version(record.version.0 - 1)).filter(|version| version.0 > 0));
-        view["since"] = json!(since);
         let old = since.map(|since| at_version(&reviewed.versions, since)).transpose()?;
         let comments = self.comments(key, &mut bad).await?;
-        view["cannot_read"] = cannot_read(&bad);
-        view["cannot_read_total"] = json!(bad.len());
-        if let Some(old) = old {
-            view["also"] = Value::Array(also(old, record));
-        }
+        let title = title(&record.fact);
+        let value = key_is_plain(record).then(|| short(&record.fact.value));
+        let rests_on: BTreeSet<_> = record.fact.rests_on.iter().map(|source| &source.key).collect();
+        let mut view = ArtifactShown {
+            key: key.clone(),
+            mark: seen_at,
+            by: self.by.clone(),
+            utc_offset: self.room.utc_offset,
+            unchecked,
+            gone,
+            title_cut: title.as_ref().is_some_and(|title| title.chars().count() > SHORT),
+            title,
+            kind: kind(&record.fact),
+            version: record.version,
+            latest: newest.version,
+            recorded_at: record.recorded_at,
+            terms: terms(&record.fact),
+            shown: shown(record, &under),
+            standing: standing_name(stand.standing),
+            before: before(stand.standing),
+            decision,
+            ignored: stand.ignored,
+            moved: ground.moved,
+            weak: ground.weak,
+            due: ground.due,
+            versions,
+            sources,
+            sources_total: rests_on.len(),
+            evidence: record.fact.evidence.clone(),
+            value_cut: value.as_ref().map(|value| value.ends_with('…')),
+            text: value.is_none().then(|| record.fact.text.clone()),
+            value,
+            since,
+            also: old.map(|old| also(old, record)),
+            cannot_read: cannot_read(&bad),
+            cannot_read_total: bad.len(),
+            unreadable: None,
+            too_large: None,
+            not_compared: None,
+            left_out: None,
+            blocks: None,
+            frame: false,
+            source: None,
+            file: None,
+            cites: None,
+            cites_hidden: None,
+            problems: None,
+            comments: Vec::new(),
+            comments_hidden: 0,
+        };
         self.content(&mut view, record, old, &reviewed.versions, &comments);
         if old.is_some_and(|old| old.fact != record.fact) && says_nothing(&view) {
-            view["not_compared"] = json!(
+            view.not_compared = Some(
                 "the two versions differ in a way that this page cannot mark: see “Everything that is stored”"
+                    .into(),
             );
         }
         Ok(view)
@@ -309,7 +330,7 @@ impl<S: Store> Desk<S> {
     /// Fills in what the artifact holds, what changed in it, and where its citations and comments are.
     fn content(
         &self,
-        view: &mut Value,
+        view: &mut ArtifactShown,
         record: &Record,
         old: Option<&Record>,
         versions: &[Record],
@@ -319,11 +340,11 @@ impl<S: Store> Desk<S> {
         let size = size(&record.fact.value);
         let body = match read(&record.fact) {
             Err(problem) => {
-                view["unreadable"] = json!(problem);
+                view.unreadable = Some(problem);
                 None
             }
             Ok(_) if size > TOO_LARGE => {
-                view["too_large"] = json!(size);
+                view.too_large = Some(size);
                 None
             }
             Ok(artifact) => Some(artifact),
@@ -331,7 +352,7 @@ impl<S: Store> Desk<S> {
         let shown = body.and_then(|artifact| {
             let blocks = shown_blocks(&artifact.body);
             if blocks.is_none() {
-                view["too_large"] = json!(size);
+                view.too_large = Some(size);
             }
             Some((artifact, blocks?))
         });
@@ -339,7 +360,7 @@ impl<S: Store> Desk<S> {
             let old_artifact = old.and_then(small);
             if let (Some(old), None) = (old, &old_artifact) {
                 let version = old.version.0;
-                view["not_compared"] = json!(format!(
+                view.not_compared = Some(format!(
                     "version {version} is too large, or cannot be read, so the two were not compared"
                 ));
             }
@@ -353,16 +374,16 @@ impl<S: Store> Desk<S> {
                 && matches!(artifact.body, Body::Markdown(_))
                 && (*before == new || unseen(old) != left_out)
             {
-                view["not_compared"] =
-                    json!("the source of the text also changed in a way that this page cannot mark");
+                view.not_compared =
+                    Some("the source of the text also changed in a way that this page cannot mark".into());
             }
-            view["left_out"] = json!(left_out);
-            view["blocks"] = match &old_artifact {
+            view.left_out = Some(left_out);
+            let blocks = match &old_artifact {
                 Some((old, before)) => {
                     let lines = lines(before, &new);
                     let mut also = |name: &str, was: &str, now: &str| {
-                        if let Some(found) = view["also"].as_array_mut() {
-                            found.push(json!({"name": name, "was": cut(was), "now": cut(now)}));
+                        if let Some(found) = &mut view.also {
+                            found.push(Differs { name: name.into(), was: cut(was), now: cut(now) });
                         }
                     };
                     let (was, now) = kinds((&old.body, before), (&artifact.body, &new));
@@ -379,22 +400,24 @@ impl<S: Store> Desk<S> {
                     }
                     compared(before, &new, lines)
                 }
-                None => new.iter().enumerate().map(|(n, block)| block_json(n, block)).collect(),
+                None => new.iter().enumerate().map(|(n, block)| block_shown(n, block)).collect(),
             };
+            view.blocks = Some(blocks);
             match &artifact.body {
                 Body::Html(html) => {
-                    view["frame"] = json!(true);
+                    view.frame = true;
                     if let Some((Artifact { body: Body::Html(old), .. }, _)) = &old_artifact {
-                        view["source"] = source_changes(old, html);
+                        view.source = Some(source_changes(old, html));
                     }
                 }
                 Body::File(file) => {
                     let show = match files::show(file) {
-                        Show::Image => "image",
-                        Show::Frame => "frame",
-                        Show::Nothing => "none",
+                        Show::Image => ShownAs::Image,
+                        Show::Frame => ShownAs::Frame,
+                        Show::Nothing => ShownAs::None,
                     };
-                    view["file"] = json!({"name": file.name, "media": file.media, "size": files::size(file), "show": show});
+                    let (name, media) = (file.name.clone(), file.media.clone());
+                    view.file = Some(FileInfo { name, media, size: files::size(file), show });
                 }
                 _ => {}
             }
@@ -405,22 +428,22 @@ impl<S: Store> Desk<S> {
                 .iter()
                 .take(many)
                 .map(|Cite { at, key }| {
-                    let spot = find(&artifact.body, &new, at).map(|found| spot_json(&new, &found.spot));
-                    json!({"key": key, "at": at, "spot": spot})
+                    let spot = find(&artifact.body, &new, at).map(|found| spot_shown(&new, &found.spot));
+                    CiteShown { key: key.clone(), at: at.clone(), spot }
                 })
                 .collect();
-            view["cites"] = json!(found);
-            view["cites_hidden"] = json!(artifact.cites.len().saturating_sub(many));
+            view.cites = Some(found);
+            view.cites_hidden = Some(artifact.cites.len().saturating_sub(many));
             let few =
                 Artifact { cites: artifact.cites.iter().take(many).cloned().collect(), ..artifact.clone() };
             let found: Vec<_> = problems(&record.fact, &few, &new).iter().map(ToString::to_string).collect();
-            view["problems"] = json!(found);
+            view.problems = Some(found);
             placed.add(record.version, artifact, new);
         }
         // Agents can write as many comments as they like. Those of the person are always shown.
         let yours = |history: &[Record]| history.first().is_some_and(|first| self.sealed(first, versions));
         let mut skipped = comments.iter().filter(|history| !yours(history)).count().saturating_sub(MANY);
-        view["comments_hidden"] = json!(skipped);
+        view.comments_hidden = skipped;
         let started = Instant::now();
         let mut shown = Vec::new();
         for history in comments {
@@ -432,7 +455,7 @@ impl<S: Store> Desk<S> {
             let placed = (yours || started.elapsed() < SOON).then_some(&mut placed);
             shown.extend(self.comment(history, record, versions, yours, placed));
         }
-        view["comments"] = json!(shown);
+        view.comments = shown;
     }
 
     /// A comment as it was first written. Only the person can settle what the person asked.
@@ -443,32 +466,32 @@ impl<S: Store> Desk<S> {
         versions: &[Record],
         yours: bool,
         placed: Option<&mut Placed>,
-    ) -> Option<Value> {
+    ) -> Option<CommentShown> {
         let first = history.first()?;
         let review = Review::read(&first.fact)?.ok().filter(|review| review.act == Act::Comment)?;
         let version = Review::version_of(first, &shown.key)?;
-        let mut comment = json!({
-            "key": first.key,
-            "by": self.room.trust.by(first),
-            "yours": yours,
-            "words": first.fact.text,
-            "version": version,
-            "recorded_at": first.recorded_at,
-            "wrote": wrote(first),
-            "open": self.is_open(history, versions),
-            "at": review.at,
-        });
-        if let (Some(at), Some(placed)) = (&review.at, placed) {
+        let mut comment = CommentShown {
+            key: first.key.clone(),
+            by: self.room.trust.by(first),
+            yours,
+            words: first.fact.text.clone(),
+            version,
+            recorded_at: first.recorded_at,
+            wrote: wrote(first),
+            open: self.is_open(history, versions),
+            at: review.at,
+            found: None,
+        };
+        if let (Some(at), Some(placed)) = (&comment.at, placed) {
             let now = placed.find(shown, at);
             let then = versions
                 .iter()
                 .find(|record| record.version == version)
                 .and_then(|record| placed.find(record, at));
             let quote = if let Place::Passage { quote, .. } = at { Some(quote.clone()) } else { None };
-            comment["lost"] = json!(now.is_none());
-            comment["then"] = json!(then.map(|(_, text)| text).or(quote));
-            comment["now"] = json!(now.as_ref().map(|(_, text)| text));
-            comment["spot"] = json!(now.map(|(spot, _)| spot));
+            let then = then.map(|(_, text)| text).or(quote);
+            let (spot, now) = now.unzip();
+            comment.found = Some(PlaceShown { lost: now.is_none(), then, now, spot });
         }
         Some(comment)
     }
@@ -481,7 +504,7 @@ impl<S: Store> Desk<S> {
         record: &Record,
         underneath: &[Record],
         bad: &mut Bad,
-    ) -> Result<(Value, String), Refusal> {
+    ) -> Result<(BTreeMap<Key, SourceShown>, String), Refusal> {
         let rests_on = &record.fact.rests_on;
         let shown = rests_on.len().min(MANY);
         let keys: Vec<Key> = rests_on[..shown].iter().map(|source| source.key.clone()).collect();
@@ -498,38 +521,37 @@ impl<S: Store> Desk<S> {
         let present: BTreeSet<Key> =
             self.latest(&keys, bad).await?.into_iter().map(|record| record.key).collect();
         let stale = factkeep_core::stale(underneath);
-        let mut found = serde_json::Map::new();
+        let mut found = BTreeMap::new();
         for (source, history) in record.fact.rests_on.iter().zip(&histories) {
             let used = history.iter().find(|record| record.version == source.version);
             let latest = history.last();
             let moved =
                 latest.is_none_or(|latest| latest.version != source.version) || stale.contains(&source.key);
-            let mut seen = json!({
-                "key": source.key,
-                "version": source.version,
-                "missing": used.is_none(),
-                "problem": bad.get(&source.key),
-                "gone": !history.is_empty() && !present.contains(&source.key),
-                "latest": latest.map(|record| record.version),
-                "status": latest.map(|record| record.fact.status),
-                "latest_value": latest.map(|record| shown_value(&record.fact)),
-                "latest_recorded_at": latest.map(|record| record.recorded_at),
-                "moved": moved,
+            let used = used.map(|Record { fact, recorded_at, .. }| UsedShown {
+                wrote: used.map(wrote).unwrap_or_default(),
+                value: shown_value(fact),
+                terms: terms(fact),
+                text: cut(&fact.text),
+                artifact: Artifact::read(fact).is_some(),
+                recorded_at: *recorded_at,
+                evidence: fact.evidence.clone(),
+                rests_on: fact.rests_on.clone(),
             });
-            if let Some(used) = used {
-                let Record { fact, recorded_at, .. } = used;
-                seen["wrote"] = wrote(used);
-                seen["value"] = json!(shown_value(fact));
-                seen["terms"] = terms(fact);
-                seen["text"] = json!(cut(&fact.text));
-                seen["artifact"] = json!(Artifact::read(fact).is_some());
-                seen["recorded_at"] = json!(recorded_at);
-                seen["evidence"] = json!(fact.evidence);
-                seen["rests_on"] = json!(fact.rests_on);
-            }
-            found.entry(source.key.to_string()).or_insert(seen);
+            found.entry(source.key.clone()).or_insert_with(|| SourceShown {
+                key: source.key.clone(),
+                version: source.version,
+                missing: used.is_none(),
+                problem: bad.get(&source.key).cloned(),
+                gone: !history.is_empty() && !present.contains(&source.key),
+                latest: latest.map(|record| record.version),
+                status: latest.map(|record| record.fact.status),
+                latest_value: latest.map(|record| shown_value(&record.fact)),
+                latest_recorded_at: latest.map(|record| record.recorded_at),
+                moved,
+                used,
+            });
         }
-        Ok((Value::Object(found), under(record, &contents)))
+        Ok((found, under(record, &contents)))
     }
 
     /// The versions that a person really decided on, oldest first, and who it was.
@@ -577,10 +599,10 @@ impl Placed {
         self.0.insert(version, Some((artifact, blocks)));
     }
 
-    fn find(&mut self, record: &Record, at: &Place) -> Option<(Value, String)> {
+    fn find(&mut self, record: &Record, at: &Place) -> Option<(SpotShown, String)> {
         let (artifact, blocks) = self.0.entry(record.version).or_insert_with(|| small(record)).as_ref()?;
         let found = find(&artifact.body, blocks, at)?;
-        Some((spot_json(blocks, &found.spot), found.text))
+        Some((spot_shown(blocks, &found.spot), found.text))
     }
 }
 
@@ -599,8 +621,9 @@ pub fn read(fact: &Fact) -> Result<Artifact, String> {
 }
 
 /// The first facts that cannot be read, with what to do about each.
-fn cannot_read(bad: &Bad) -> Value {
-    bad.iter().take(FACTS).map(|(key, problem)| json!({"key": key, "problem": cut(problem)})).collect()
+fn cannot_read(bad: &Bad) -> Vec<CannotRead> {
+    let first = bad.iter().take(FACTS);
+    first.map(|(key, problem)| CannotRead { key: key.clone(), problem: cut(problem) }).collect()
 }
 
 /// The blocks of a body, unless they would be too large to show.
@@ -616,11 +639,12 @@ fn small(record: &Record) -> Option<(Artifact, Vec<Block>)> {
 }
 
 /// What differs between two versions besides the text, which the page marks where it stands.
-fn also(old: &Record, new: &Record) -> Vec<Value> {
+fn also(old: &Record, new: &Record) -> Vec<Differs> {
     let mut found = Vec::new();
+    let name = |value: Value| value.as_str().map_or_else(|| value.to_string(), str::to_owned);
     let mut compare = |name: &str, was: String, now: String, differ: bool| {
         if differ {
-            found.push(json!({"name": name, "was": cut(&was), "now": cut(&now)}));
+            found.push(Differs { name: name.into(), was: cut(&was), now: cut(&now) });
         }
     };
     let (was, now) = (&old.fact, &new.fact);
@@ -635,11 +659,11 @@ fn also(old: &Record, new: &Record) -> Vec<Value> {
         (None, None) => compare("value", full(&was.value), full(&now.value), was.value != now.value),
         _ => {}
     }
-    compare("form", kind(was).into(), kind(now).into(), kind(was) != kind(now));
+
     if !key_is_plain(new) || !key_is_plain(old) {
         compare("text", was.text.clone(), now.text.clone(), was.text != now.text);
     }
-    let name = |value: Value| value.as_str().map_or_else(|| value.to_string(), str::to_owned);
+    compare("form", name(json!(kind(was))), name(json!(kind(now))), kind(was) != kind(now));
     compare("known by", name(json!(was.kind)), name(json!(now.kind)), was.kind != now.kind);
     compare("status", name(json!(was.status)), name(json!(now.status)), was.status != now.status);
     let only = |one: &Fact, other: &Fact| {
@@ -670,26 +694,22 @@ fn also(old: &Record, new: &Record) -> Vec<Value> {
 }
 
 /// Whether the page has found no change to show.
-fn says_nothing(view: &Value) -> bool {
-    let none = |found: &Value| found.as_array().is_none_or(Vec::is_empty);
-    let marked = |blocks: &Value| {
-        blocks.as_array().is_some_and(|blocks| blocks.iter().any(|block| !block["change"].is_null()))
-    };
-    view["not_compared"].is_null()
-        && none(&view["also"])
-        && none(&view["source"]["lines"])
-        && !marked(&view["blocks"])
+fn says_nothing(view: &ArtifactShown) -> bool {
+    view.not_compared.is_none()
+        && view.also.as_ref().is_none_or(Vec::is_empty)
+        && view.source.as_ref().is_none_or(|source| source.lines.is_empty())
+        && view.blocks.iter().flatten().all(|block| block.change.is_none())
 }
 
 /// What a fact says about itself besides its value. An approval covers it, so the page shows it.
-fn terms(fact: &Fact) -> Value {
-    json!({
-        "kind": fact.kind,
-        "status": fact.status,
-        "valid": fact.valid,
-        "public_at": fact.public_at,
-        "due": fact.due,
-    })
+fn terms(fact: &Fact) -> Terms {
+    Terms {
+        kind: fact.kind,
+        status: fact.status,
+        valid: fact.valid,
+        public_at: fact.public_at,
+        due: fact.due,
+    }
 }
 
 fn key_is_plain(record: &Record) -> bool {
@@ -703,26 +723,26 @@ fn title(fact: &Fact) -> Option<String> {
     Some(cut(title))
 }
 
-fn kind(fact: &Fact) -> &'static str {
+fn kind(fact: &Fact) -> Form {
     match Artifact::read(fact) {
-        None => "fact",
-        Some(Err(_)) => "unreadable",
+        None => Form::Fact,
+        Some(Err(_)) => Form::Unreadable,
         Some(Ok(artifact)) => match artifact.body {
-            Body::Markdown(_) => "document",
-            Body::Html(_) => "page",
-            Body::Table(_) => "table",
-            Body::Json(_) => "data",
-            Body::File(_) => "file",
-            Body::Folder(_) => "folder",
+            Body::Markdown(_) => Form::Document,
+            Body::Html(_) => Form::Page,
+            Body::Table(_) => Form::Table,
+            Body::Json(_) => Form::Data,
+            Body::File(_) => Form::File,
+            Body::Folder(_) => Form::Folder,
         },
     }
 }
 
-fn standing_name(standing: Standing) -> &'static str {
+fn standing_name(standing: Standing) -> Stood {
     match standing {
-        Standing::Waiting(_) => "waiting",
-        Standing::Approved => "approved",
-        Standing::Refused => "refused",
+        Standing::Waiting(_) => Stood::Waiting,
+        Standing::Approved => Stood::Approved,
+        Standing::Refused => Stood::Refused,
     }
 }
 
@@ -741,13 +761,14 @@ fn is_only_kept(record: &Record, standing: Standing) -> bool {
 }
 
 /// What the writer of a version said about itself, each name with what it is. Anyone can claim any name.
-fn wrote(record: &Record) -> Value {
-    record.by.names().into_iter().filter_map(|(what, name)| Some(json!([what, name?]))).collect()
+fn wrote(record: &Record) -> Wrote {
+    let names = record.by.names().into_iter();
+    names.filter_map(|(what, name)| Some((what.to_owned(), name?.to_owned()))).collect()
 }
 
-fn reason(reason: &Reason) -> Value {
+fn reason(reason: &Reason) -> String {
     let list = |keys: &[Key]| keys.iter().map(Key::as_str).collect::<Vec<_>>().join(", ");
-    json!(match reason {
+    match reason {
         Reason::Stale(keys) if keys.is_empty() => "marked stale".to_owned(),
         Reason::Stale(keys) => format!("rests on facts that moved: {}", list(keys)),
         Reason::WeakSource(keys) => format!("rests on facts that are wrong or disputed: {}", list(keys)),
@@ -755,7 +776,7 @@ fn reason(reason: &Reason) -> Value {
         Reason::Due(date) => format!("due since {date}"),
         Reason::Proposed => "proposed by an agent".to_owned(),
         Reason::Disputed => "disputed".to_owned(),
-    })
+    }
 }
 
 fn shown_value(fact: &Fact) -> String {
@@ -821,112 +842,101 @@ impl Units {
     }
 }
 
-fn spot_json(blocks: &[Block], spot: &Spot) -> Value {
+fn spot_shown(blocks: &[Block], spot: &Spot) -> SpotShown {
     match spot {
         Spot::Text { block, range } => {
             let [start, end] = Units::of(&blocks[*block].text).range(range);
-            json!({"block": block, "start": start, "end": end})
+            SpotShown::Words { block: *block, start, end }
         }
-        Spot::Cell { block, row, column } => json!({"block": block, "row": row, "column": column}),
-        Spot::Element => json!({"element": true}),
+        Spot::Cell { block, row, column } => SpotShown::Cell { block: *block, row: *row, column: *column },
+        Spot::Element => SpotShown::Element { element: true },
     }
 }
 
-fn text_json(text: &str, marks: &[Mark]) -> Value {
+fn text_shown(text: &str, marks: &[Mark]) -> TextShown {
     let units = Units::of(text);
-    let marks: Vec<Value> = marks
-        .iter()
-        .map(|Mark { range, style }| {
-            let [start, end] = units.range(range);
-            match style {
-                Style::Strong => json!([start, end, "strong"]),
-                Style::Emphasis => json!([start, end, "em"]),
-                Style::Code => json!([start, end, "code"]),
-                Style::Struck => json!([start, end, "s"]),
-                Style::Link(address) => json!([start, end, "link", address]),
-            }
-        })
-        .collect();
-    json!({"text": text, "marks": marks})
+    let marks = marks.iter().map(|Mark { range, style }| {
+        let [start, end] = units.range(range);
+        match style {
+            Style::Strong => MarkShown::Look(start, end, "strong"),
+            Style::Emphasis => MarkShown::Look(start, end, "em"),
+            Style::Code => MarkShown::Look(start, end, "code"),
+            Style::Struck => MarkShown::Look(start, end, "s"),
+            Style::Link(address) => MarkShown::Link(start, end, "link", address.clone()),
+        }
+    });
+    TextShown { text: text.into(), marks: marks.collect() }
 }
 
 /// `n` is the block's place in this version. A block that is gone has none.
-pub fn block_json(n: impl Into<Option<usize>>, block: &Block) -> Value {
-    let mut view = text_json(&block.text, &block.marks);
-    view["n"] = json!(n.into());
-    let (shape, more) = match &block.shape {
-        Shape::Heading(level) => ("heading", json!({"level": level})),
-        Shape::Paragraph => ("paragraph", json!({})),
-        Shape::Item { depth, marker } => ("item", json!({"depth": depth, "marker": marker})),
-        Shape::Quote => ("quote", json!({})),
-        Shape::Code { problem } => ("code", json!({"problem": problem})),
-        Shape::Rule => ("rule", json!({})),
+pub fn block_shown(n: impl Into<Option<usize>>, block: &Block) -> BlockShown {
+    let shape = match &block.shape {
+        Shape::Heading(level) => ShapeShown::Heading { level: *level },
+        Shape::Paragraph => ShapeShown::Paragraph,
+        Shape::Item { depth, marker } => ShapeShown::Item { depth: *depth, marker: marker.clone() },
+        Shape::Quote => ShapeShown::Quote,
+        Shape::Code { problem } => ShapeShown::Code { problem: problem.clone() },
+        Shape::Rule => ShapeShown::Rule,
         Shape::Table(Grid { heading, columns, rows }) => {
-            ("table", json!({"heading": heading, "columns": columns, "rows": rows}))
+            ShapeShown::Table { heading: heading.clone(), columns: columns.clone(), rows: rows.clone() }
         }
-        Shape::Chart(chart) => (
-            "chart",
-            json!({"line": chart.line, "label": chart.label, "value": chart.value, "table": chart.table,
-                "points": chart.points}),
-        ),
+        Shape::Chart(chart) => ShapeShown::Chart {
+            line: chart.line,
+            label: chart.label.clone(),
+            value: chart.value.clone(),
+            table: chart.table,
+            points: chart.points.clone(),
+        },
     };
-    view["shape"] = json!(shape);
-    if let (Value::Object(view), Value::Object(more)) = (&mut view, more) {
-        view.extend(more);
-    }
-    view
+    let text = text_shown(&block.text, &block.marks);
+    BlockShown { n: n.into(), text, shape, change: None, table: None, chart: None, words: None }
 }
 
 /// The newer version, with each change marked and what is gone in its old place.
-pub fn compared(old: &[Block], new: &[Block], lines: Vec<Line>) -> Value {
+pub fn compared(old: &[Block], new: &[Block], lines: Vec<Line>) -> Vec<BlockShown> {
     let same = |line: &Line| match *line {
         Line::Same { old, new } | Line::Changed { old, new } => Some((old, new)),
         _ => None,
     };
     let now: HashMap<usize, usize> = lines.iter().filter_map(same).collect();
     let lines = lines.into_iter().map(|line| match line {
-        Line::Gone(before) => {
-            let mut view = block_json(None, &old[before]);
-            view["change"] = json!("gone");
-            view
-        }
-        Line::New(after) => {
-            let mut view = block_json(after, &new[after]);
-            view["change"] = json!("new");
-            view
-        }
+        Line::Gone(before) => BlockShown { change: Some(Change::Gone), ..block_shown(None, &old[before]) },
+        Line::New(after) => BlockShown { change: Some(Change::New), ..block_shown(after, &new[after]) },
         Line::Same { old: before, new: after } | Line::Changed { old: before, new: after } => {
             let (before, block) = (&old[before], &new[after]);
-            let mut view = block_json(after, block);
+            let mut view = block_shown(after, block);
             if let (Shape::Table(before), Shape::Table(grid)) = (&before.shape, &block.shape) {
                 let cells = cells(before, grid);
                 if !cells.is_same() {
-                    view["change"] = json!("changed");
-                    view["cells"] = json!(cells.changed);
-                    view["new_rows"] = json!(cells.new_rows);
-                    view["gone_rows"] = json!(cells.gone_rows);
-                    view["new_columns"] = json!(cells.new_columns);
-                    view["gone_columns"] = json!(cells.gone_columns);
-                    view["reordered"] = json!(cells.reordered);
+                    view.change = Some(Change::Changed);
+                    view.table = Some(TableChange {
+                        cells: cells.changed,
+                        new_rows: cells.new_rows,
+                        gone_rows: cells.gone_rows,
+                        new_columns: cells.new_columns,
+                        gone_columns: cells.gone_columns,
+                        reordered: cells.reordered,
+                    });
                 }
             } else if let (Shape::Chart(before), Shape::Chart(chart)) = (&before.shape, &block.shape) {
                 // The table above marks the numbers. This is what only the chart shows.
                 let other_table = now.get(&before.table) != Some(&chart.table);
                 if before.line != chart.line || other_table {
-                    view["change"] = json!("changed");
-                    view["other_table"] = json!(other_table);
-                    view["drawn_before"] = json!((before.line != chart.line).then_some(if before.line {
-                        "a line"
-                    } else {
-                        "bars"
-                    }));
+                    let drawn = if before.line { "a line" } else { "bars" };
+                    view.change = Some(Change::Changed);
+                    view.chart = Some(ChartChange {
+                        other_table,
+                        drawn_before: (before.line != chart.line).then_some(drawn),
+                    });
                 }
             } else if matches!(line, Line::Changed { .. }) {
                 let (ins, del) = words_soon(&before.text, &block.text);
-                view["change"] = json!("changed");
-                view["ins"] = json!(Units::of(&block.text).ranges(&ins));
-                view["was"] = text_json(&before.text, &before.marks);
-                view["was"]["del"] = json!(Units::of(&before.text).ranges(&del));
+                let text = text_shown(&before.text, &before.marks);
+                view.change = Some(Change::Changed);
+                view.words = Some(WordsChange {
+                    ins: Units::of(&block.text).ranges(&ins),
+                    was: TextBefore { text, del: Units::of(&before.text).ranges(&del) },
+                });
             }
             view
         }
@@ -935,16 +945,16 @@ pub fn compared(old: &[Block], new: &[Block], lines: Vec<Line>) -> Value {
 }
 
 /// The lines of a page's source that changed.
-pub fn source_changes(old: &str, new: &str) -> Value {
+pub fn source_changes(old: &str, new: &str) -> SourceChanges {
     let code = |html: &str| -> Vec<Block> {
         let code =
             |line: &str| Block { shape: Shape::Code { problem: None }, text: line.into(), marks: Vec::new() };
         html.lines().map(code).collect()
     };
     let (old, new) = (code(old), code(new));
-    let Value::Array(mut found) = compared(&old, &new, lines(&old, &new)) else { return Value::Null };
-    found.retain(|line| !line["change"].is_null());
+    let mut found = compared(&old, &new, lines(&old, &new));
+    found.retain(|line| line.change.is_some());
     let total = found.len();
     found.truncate(FACTS);
-    json!({"lines": found, "total": total})
+    SourceChanges { lines: found, total }
 }

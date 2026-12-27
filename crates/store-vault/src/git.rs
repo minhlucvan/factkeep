@@ -15,6 +15,15 @@ pub const COMMITTING: &str = "FACTKEEP_COMMITTING";
 /// How a commit message names its author, in the order of [`Author::names`].
 pub const TRAILERS: [&str; 4] = ["Factkeep-Agent", "Factkeep-Model", "Factkeep-Session", "Factkeep-Person"];
 
+/// The line for each fact that moved, with the old key and the new one.
+pub const MOVED: &str = "Factkeep-Moved";
+
+/// The line for each fact that says how it was made, with its key.
+pub const MADE: &str = "Factkeep-Made";
+
+/// So many paths fit into one command on every system.
+const PART: usize = 500;
+
 /// Stands between the parts of a commit in the log. No name of an author can hold it.
 const BETWEEN: char = '\u{1f}';
 
@@ -52,8 +61,17 @@ pub struct Git {
 pub struct RawCommit {
     pub recorded_at: Timestamp,
     pub by: Author,
-    /// Each changed note, and the object that now holds it. `None` means that it is gone.
-    pub changes: Vec<(String, Option<String>)>,
+    /// What its lines say about moves, and about how facts were made. People can write anything there.
+    pub moved: Vec<String>,
+    pub made: Vec<String>,
+    pub changes: Vec<RawChange>,
+}
+
+/// One changed note, and the objects that held it before and hold it now. `None` means that it was not there.
+pub struct RawChange {
+    pub path: String,
+    pub before: Option<String>,
+    pub now: Option<String>,
 }
 
 /// How the files on disk differ from the last commit.
@@ -179,8 +197,9 @@ impl Git {
     pub fn log(&self, line: &str) -> Result<Vec<RawCommit>, StoreError> {
         // A trailer that stands twice gives both, so only the first counts. The Git name comes last, because it
         // may hold anything.
-        let trailers = TRAILERS.map(|name| format!("%x1f%(trailers:key={name},valueonly,separator=%x1e)"));
-        let format = format!("--format=%ct{}%x1f%an", trailers.concat());
+        let trailer = |name: &str| format!("%x1f%(trailers:key={name},valueonly,separator=%x1e)");
+        let trailers = [MOVED, MADE].into_iter().chain(TRAILERS).map(trailer).collect::<String>();
+        let format = format!("--format=%ct{trailers}%x1f%an");
         let output = self.output(
             &[
                 "log",
@@ -214,21 +233,28 @@ impl Git {
                 continue;
             }
             let Some(change) = part.strip_prefix(':') else {
-                let mut parts = part.splitn(TRAILERS.len() + 2, BETWEEN);
+                let mut parts = part.splitn(TRAILERS.len() + 4, BETWEEN);
                 let date = parts.next().unwrap_or_default();
                 let millis = date.parse::<i64>().ok().and_then(|seconds| seconds.checked_mul(1000));
                 let recorded_at = millis
                     .and_then(|millis| Timestamp::from_millis(millis).ok())
                     .ok_or_else(|| failed(format!("a commit has a date the store cannot use: `{date}`")))?;
-                commits.push(RawCommit { recorded_at, by: author(parts), changes: Vec::new() });
+                let mut lines = || {
+                    let all = parts.next().unwrap_or_default().split('\u{1e}').map(str::trim);
+                    all.filter(|line| !line.is_empty()).map(str::to_owned).collect()
+                };
+                let (moved, made) = (lines(), lines());
+                commits.push(RawCommit { recorded_at, by: author(parts), moved, made, changes: Vec::new() });
                 continue;
             };
             let path = parts.next().ok_or_else(strange)?;
             let fields: Vec<_> = change.split(' ').collect();
-            let [_, mode, _, object, _] = fields[..] else { return Err(strange()) };
+            let [mode_before, mode, before, now, _] = fields[..] else { return Err(strange()) };
             if let Some(path) = self.note(path) {
-                let object = mode.starts_with("100").then(|| object.to_owned());
-                commits.last_mut().ok_or_else(strange)?.changes.push((path, object));
+                // A link or another repository is no note.
+                let held = |mode: &str, object: &str| mode.starts_with("100").then(|| object.to_owned());
+                let (before, now) = (held(mode_before, before), held(mode, now));
+                commits.last_mut().ok_or_else(strange)?.changes.push(RawChange { path, before, now });
             }
         }
         commits.reverse();
@@ -337,14 +363,32 @@ impl Git {
         Ok(String::from_utf8_lossy(&output).trim().to_owned())
     }
 
-    /// Puts these files, as they are on disk, into this index.
+    /// Writes a file that a command reads, because one with many keys does not fit into an argument.
+    fn list(&self, name: &str, content: &str) -> Result<PathBuf, StoreError> {
+        let list = self.dir.join(name);
+        std::fs::write(&list, content)
+            .map_err(|error| failed(format!("{} cannot be written: {error}", list.display())))?;
+        Ok(list)
+    }
+
+    /// A list of these paths for Git.
+    fn listed(&self, paths: &[&str]) -> Result<OsString, StoreError> {
+        let listed: String =
+            paths.iter().map(|path| format!(":(top,literal){}{path}\0", self.prefix)).collect();
+        let mut from = OsString::from("--pathspec-from-file=");
+        from.push(self.list("factkeep-paths", &listed)?);
+        Ok(from)
+    }
+
+    /// Puts these files, as they are on disk, into this index. One that is no longer on disk is taken out.
     ///
     /// Git holds the lock of the store too, as its standard input. If this program is killed, Git goes on alone, and
     /// nobody may touch the files before it has ended.
     pub fn add(&self, lock: &File, index: &Path, paths: &[&str]) -> Result<Output, StoreError> {
         let mut command = self.command();
         command.stdin(held(lock)?);
-        command.args(["--literal-pathspecs", "add", "--"]).args(paths).env("GIT_INDEX_FILE", index);
+        command.args(["add", "--all"]).arg(self.listed(paths)?).arg("--pathspec-file-nul");
+        command.env("GIT_INDEX_FILE", index);
         run(command, None)
     }
 
@@ -358,17 +402,12 @@ impl Git {
         message: &str,
         date: &str,
     ) -> Result<Output, StoreError> {
-        let listed: String =
-            paths.iter().map(|path| format!(":(top,literal){}{path}\0", self.prefix)).collect();
-        let list = self.dir.join("factkeep-paths");
-        std::fs::write(&list, listed)
-            .map_err(|error| failed(format!("{} cannot be written: {error}", list.display())))?;
-        let mut from = OsString::from("--pathspec-from-file=");
-        from.push(&list);
+        let message = self.list("factkeep-message", message)?;
         let mut command = self.command();
         command
-            .args(["commit", "--quiet", "--only", "-m", message])
-            .arg(from)
+            .args(["commit", "--quiet", "--only", "--file"])
+            .arg(message)
+            .arg(self.listed(paths)?)
             .arg("--pathspec-file-nul")
             .stdin(held(lock)?)
             .env("GIT_AUTHOR_DATE", date)
@@ -380,26 +419,32 @@ impl Git {
 
     /// What the index holds of these files, by its name in Git.
     pub fn staged(&self, paths: &[&str]) -> Result<HashMap<String, String>, StoreError> {
-        let output = self.output(&[&["ls-files", "--stage", "-z", "--"], paths].concat(), None)?;
-        let output = String::from_utf8_lossy(&output).into_owned();
         let entry = |line: &str| {
             let (about, path) = line.split_once('\t')?;
             Some((path.to_owned(), about.split(' ').nth(1)?.to_owned()))
         };
-        Ok(output.split('\0').filter_map(entry).collect())
+        let mut staged = HashMap::new();
+        for paths in paths.chunks(PART) {
+            let output = self.output(&[&["ls-files", "--stage", "-z", "--"], paths].concat(), None)?;
+            staged.extend(String::from_utf8_lossy(&output).split('\0').filter_map(entry));
+        }
+        Ok(staged)
     }
 
     /// Lets the index hold these files as the last commit has them. The files on disk stay.
     pub fn unstage(&self, paths: &[&str]) -> Result<(), StoreError> {
-        if paths.is_empty() {
-            return Ok(());
+        for paths in paths.chunks(PART) {
+            self.output(&[&["reset", "--quiet", "--"], paths].concat(), None)?;
         }
-        self.output(&[&["reset", "--quiet", "--"], paths].concat(), None).map(drop)
+        Ok(())
     }
 
-    /// Writes a file on disk as the index has it, without running a hook.
-    pub fn put_back(&self, path: &str) -> Result<(), StoreError> {
-        self.output(&["checkout-index", "--force", "--quiet", "--", path], None).map(drop)
+    /// Writes files on disk as the index has them, without running a hook.
+    pub fn put_back(&self, paths: &[&str]) -> Result<(), StoreError> {
+        for paths in paths.chunks(PART) {
+            self.output(&[&["checkout-index", "--force", "--quiet", "--"], paths].concat(), None)?;
+        }
+        Ok(())
     }
 
     /// The name of the commit with this number, counted as [`Git::log`] does.

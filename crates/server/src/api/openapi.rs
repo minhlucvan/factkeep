@@ -13,7 +13,7 @@ use schemars::generate::SchemaSettings;
 use schemars::{Schema, SchemaGenerator, json_schema};
 use serde_json::{Map, Value, json};
 
-use crate::api::table::{Holds, Needs, ROUTES, Refusal, Route};
+use crate::api::table::{ELSEWHERE, Holds, Needs, ROUTES, Refusal, Route, UNCHANGED};
 
 const ABOUT: &str = "The one described way to read a space of Factkeep and to change it. Each address below `/v1` can have \
 `/s/SPACE` in front. Without it, a login that opens one space means that one.\n\nSend `X-Factkeep-Protocol` with the \
@@ -132,8 +132,21 @@ fn requests(route: &Route, read: &mut SchemaGenerator) -> Value {
 fn answers(route: &Route, written: &mut SchemaGenerator, refusal: &Value) -> Value {
     let mut all = Map::new();
     for status in route.good {
-        let mut answer = json!({"description": "It is done."});
-        if let Some(content) = content(route.gives, written) {
+        let says = match *status {
+            UNCHANGED => "Nothing has changed since the answer with this mark.",
+            ELSEWHERE => "The bytes are at the address in `Location`.",
+            _ => "It is done.",
+        };
+        let mut answer = json!({"description": says});
+        if route.is_marked() && *status != ELSEWHERE {
+            answer["headers"] = json!({"ETag": {
+                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
+                "schema": {"type": "string"},
+            }});
+        }
+        if ![UNCHANGED, ELSEWHERE].contains(status)
+            && let Some(content) = content(route.gives, written)
+        {
             answer["content"] = content;
         }
         all.insert(status.to_string(), answer);

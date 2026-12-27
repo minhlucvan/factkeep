@@ -4,11 +4,12 @@ use factkeep_conformance::shapes::{agrees, described};
 use factkeep_contract::wire::{Commit, Get, Histories, Keys, Records, Refusal, Scan, Since};
 use factkeep_contract::{
     AnswerFact, Artifact, Bundle, Changed, Collection, Committed, Edge, Folder, Lock, Marks, Member,
-    Playbook, Question, Review, Run, Seat, Task, Tip, ToolAnswer, ToolRequest, Views,
+    Playbook, Question, Recipe, Review, Run, Seat, Task, Tip, ToolAnswer, ToolRequest, Views, Write,
 };
 use serde_json::{Value, json};
 
 const AT: &str = "2026-12-25T09:30:00Z";
+const ID: &str = "F1042-3-K9F2";
 const HASH: &str = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
 
 fn dependency() -> Value {
@@ -25,6 +26,9 @@ fn fact() -> Value {
 
 fn record() -> Value {
     json!({
+        "id": ID, "made": {"how": "formula", "words": "a / b"},
+        "addresses": [{"key": "june", "version": 1, "commit": 7, "moved_at": AT, "by": {"person": "ana"}}],
+        "before": [{"key": "june", "version": 1, "id": ID}],
         "key": "prices/june", "version": 1, "commit": 7, "recorded_at": AT,
         "by": {"agent": "agents/writer", "model": "m", "session": "s", "person": "ana"}, "fact": fact(),
     })
@@ -57,12 +61,30 @@ fn the_store_over_a_wire() {
 }
 
 #[test]
+fn a_move_and_how_a_version_was_made() {
+    let recipes = [
+        json!({"how": "formula", "words": "a / b"}),
+        json!({"how": "query", "words": "q", "ran": {"commit": 7}}),
+        json!({"how": "query", "words": "q", "ran": {"time": AT}}),
+        json!({"how": "script", "script": {"fact": dependency()}}),
+        json!({"how": "script", "script": {"file": {"path": "sum.py", "sha256": HASH}}}),
+        json!({"how": "step", "playbook": dependency(), "step": "write", "run": "sys/runs/1"}),
+    ];
+    agrees::<Recipe>(&recipes);
+    agrees::<Write>(&recipes.map(|made| json!({"key": "b", "fact": fact(), "from": "a", "made": made})));
+    agrees::<Write>(&[json!({"key": "b", "fact": fact(), "anew": true})]);
+}
+
+#[test]
 fn every_refusal_of_a_store() {
     let refusals = [
         json!({"conflict": {"key": "a", "expected": null, "actual": 3}}),
         json!({"missing_expectation": "a"}),
         json!({"long_key": {"start": "a", "length": 501}}),
         json!({"reserved_move": {"from": "a", "to": "b"}}),
+        json!({"moved": {"from": "a", "to": "b"}}),
+        json!({"wrong_move": {"key": "a", "problem": "a page stands there"}}),
+        json!({"wrong_recipe": {"key": "a", "problem": "`words` is empty"}}),
         json!({"unreadable": [{"key": "a", "problem": "line 3"}]}),
         json!({"unknown_commit": 9}),
         json!({"backend": "full"}),
@@ -212,6 +234,7 @@ fn keys_versions_and_dates_have_a_name() {
     let [read, _] = described::<Records>();
     for (name, word, says) in [
         ("Key", "pattern", json!(factkeep_contract::Key::PATTERN)),
+        ("FactId", "pattern", json!(factkeep_contract::FactId::PATTERN)),
         ("Version", "minimum", json!(0)),
         ("Timestamp", "format", json!("date-time")),
     ] {

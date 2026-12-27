@@ -1,16 +1,19 @@
 //! What an artifact says about its files. The files themselves are in [`factkeep_team::files`].
 
 use factkeep_contract::{Artifact, Body, Bytes, Fact, Kind, Status};
+use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::Value;
 
 /// A file that an artifact names, kept outside the facts.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize)]
 pub(crate) struct Part {
     /// Its name or path in the artifact, to show.
     #[serde(rename = "file")]
     pub name: String,
+    /// The SHA-256 of its bytes.
     pub sha256: String,
+    /// How many bytes it has.
     pub size: u64,
 }
 

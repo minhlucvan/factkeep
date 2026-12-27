@@ -1,0 +1,48 @@
+//! The way of every action: the table looks at the role, then the content is read, then it is done, then answered.
+//!
+//! An action answers shortly. What a page or a task holds is read with a read.
+
+use std::sync::Arc;
+
+use axum::extract::Request;
+use factkeep_contract::CommitId;
+use factkeep_team::shapes::Who;
+use schemars::JsonSchema;
+use serde::Serialize;
+use serde::de::DeserializeOwned;
+
+use crate::caller::Caller;
+use crate::routes::{Answered, Json};
+use crate::workspace::Workspace;
+use crate::{Server, body};
+
+pub(crate) mod work;
+
+/// What an action did.
+#[derive(JsonSchema, Serialize)]
+#[schemars(rename = "Did{T}")]
+pub(crate) struct Did<T> {
+    /// The newest commit of the space. What this action wrote is in it or before it.
+    commit: CommitId,
+    #[serde(flatten)]
+    did: T,
+}
+
+/// Reads the content, does the work on a thread that may block, and answers.
+async fn act<A, T>(
+    server: &Arc<Server>,
+    caller: &Caller,
+    request: Request,
+    work: impl FnOnce(&Workspace, &Who, A) -> Result<T, factkeep_team::Error> + Send + 'static,
+) -> Answered<Did<T>>
+where
+    A: DeserializeOwned + Send + 'static,
+    T: Send + 'static,
+{
+    let ask = body::json(request.into_body()).await?;
+    let work = move |caller: &Caller| {
+        let did = work(&caller.workspace, &caller.who, ask)?;
+        Ok(Did { commit: caller.workspace.store.last(), did })
+    };
+    Ok(Json(caller.run(server, work).await?))
+}

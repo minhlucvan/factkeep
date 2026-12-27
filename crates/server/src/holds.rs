@@ -6,22 +6,23 @@ use std::collections::BTreeMap;
 use axum::http::StatusCode;
 use factkeep_contract::{
     Act, Artifact, At, Author, Body, CommitId, Dependency, Expected, Key, Record, Review, Status, Store,
-    StoreError, Version, Write,
+    StoreError, Timestamp, Version, Write,
 };
 use factkeep_review::{
-    Approval, Asked, Desk, FieldValue, HOW_WE_WORK, New, Renewed, approval, by_a_person, fields,
+    Approval, Asked, Desk, FieldValue, HOW_WE_WORK, New, Renewed, Stood, approval, by_a_person, fields,
     is_all_their_own, quoted, renew, renewed, verdicts, with_new,
 };
 use factkeep_team::shapes::Role;
 use pollster::block_on;
-use serde::Deserialize;
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::Server;
 use crate::app;
 use crate::caller::Caller;
-use crate::collection::told;
-use crate::editor::{at, gone, history, opened, page, stands};
+use crate::collection::{PropertyValue, told};
+use crate::editor::{Opened, at, gone, history, opened, page, stands};
 use crate::refused::Refused;
 use crate::routes::is_here;
 use crate::workspace::Guarded;
@@ -122,7 +123,7 @@ fn changes(before: &str, after: &str) -> Vec<Change> {
 pub(crate) struct Yes {
     pub(crate) version: Version,
     pub(crate) by: Option<String>,
-    pub(crate) at: Value,
+    pub(crate) at: Timestamp,
 }
 
 fn decisions(caller: &Caller, newest: &Record) -> Result<Vec<Record>, Refused> {
@@ -142,7 +143,7 @@ pub(crate) fn yes(history: &[Record], decisions: &[Record]) -> (Option<Yes>, boo
     };
     let decision =
         said.get(&version).and_then(|(_, commit)| decisions.iter().find(|one| one.commit == *commit));
-    let yes = decision.map(|one| Yes { version, by: one.by.person.clone(), at: json!(one.recorded_at) });
+    let yes = decision.map(|one| Yes { version, by: one.by.person.clone(), at: one.recorded_at });
     (yes, is_refused)
 }
 
@@ -153,15 +154,106 @@ fn works_by_approved(key: &Key) -> bool {
     name.starts_with("handbook/") || name.rsplit('/').next() == Some(HOW_WE_WORK)
 }
 
-/// Says in the answer what still holds. The page comes with the values as they are now, each with a mark.
+/// What of a page still holds, and what a person should look at.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct Holds {
+    /// The words of the page whose source says something else now. The text has the new ones, each with a mark.
+    values: Vec<NewValue>,
+    /// What the page rests on.
+    rests_on: Vec<Key>,
+    /// What of that has moved.
+    moved: Vec<MovedTo>,
+    /// The properties that someone else changed, and whoever asks has not seen yet.
+    fields: Vec<ChangedField>,
+    /// How the newest version stands.
+    standing: Stood,
+    /// Whether a person should look at it.
+    waits: bool,
+    /// Up to where whoever reads this has seen the page.
+    upto: CommitId,
+    may_approve: bool,
+    /// The approval that counts.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    approved: Option<ApprovedPage>,
+}
+
+/// Words of a page that come from a fact with a newer version.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct NewValue {
+    /// The number of the citation.
+    cite: usize,
+    /// The fact.
+    key: Key,
+    /// Its title, if it is a page.
+    title: Option<String>,
+    /// What the value is called there.
+    name: Option<String>,
+    was: String,
+    /// Nothing, if nobody can tell.
+    now: Option<String>,
+    /// Who changed it.
+    by: Option<Author>,
+    at: Option<Timestamp>,
+    /// The rule of the folder that brought it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    folder: Option<Key>,
+}
+
+/// Something that moved, and its version now. It has none if it was taken out of the store.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct MovedTo {
+    key: Key,
+    version: Option<Version>,
+}
+
+/// A property that someone changed.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct ChangedField {
+    name: String,
+    was: PropertyValue,
+    now: PropertyValue,
+    by: Author,
+    at: Timestamp,
+    /// The rule of the folder that brought it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    folder: Option<Key>,
+}
+
+/// An approval, and what changed since.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct ApprovedPage {
+    version: Version,
+    by: Option<String>,
+    at: Timestamp,
+    /// Whether the words changed.
+    words: bool,
+    /// The properties that changed.
+    fields: Vec<SinceYes>,
+    /// Whether a person should look again.
+    look: bool,
+    /// Whether only whoever asks changed it.
+    own: bool,
+    /// The version that agents work by.
+    agents_get: Version,
+}
+
+/// A property that is another since the approval.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct SinceYes {
+    name: String,
+    was: PropertyValue,
+    now: PropertyValue,
+}
+
+/// Says what still holds. The text gets the values as they are now, each with a mark.
 pub(crate) fn add(
     server: &Server,
     caller: &Caller,
     history: &[Record],
     brought: &BTreeMap<Version, Key>,
-    answer: &mut Value,
-) -> Result<(), Refused> {
-    let Some(newest) = history.last() else { return Ok(()) };
+    text_shown: &mut Value,
+) -> Result<Option<Holds>, Refused> {
+    let Some(newest) = history.last() else { return Ok(None) };
     let (artifact, text) = page(newest)?;
     let moved = moved(caller, newest)?;
     let news = news(&artifact, &text, &moved);
@@ -175,7 +267,7 @@ pub(crate) fn add(
     let from: BTreeMap<&Key, BTreeMap<Version, Key>> = from.collect::<Result<_, Refused>>()?;
     let (doc, shown) = with_new(&text, &artifact.cites, &news.iter().map(as_new).collect::<Vec<_>>());
     if !shown.is_empty() {
-        answer["doc"] = doc;
+        *text_shown = doc;
     }
     let value = |one: &News| {
         let source = moved.iter().find(|moved| moved.key == one.key);
@@ -185,55 +277,64 @@ pub(crate) fn add(
             Renewed::New(new) => (new.name.as_ref(), &one.words[new.at.clone()], Some(&new.now)),
             _ => (None, &one.words[..], None),
         };
-        let mut value = json!({
-            "cite": one.cite, "key": one.key, "title": title, "name": name, "was": was, "now": now,
-            "by": newest.map(|record| &record.by), "at": newest.map(|record| record.recorded_at),
-        });
-        if let Some(folder) = from.get(&one.key).and_then(|brought| brought.values().next()) {
-            value["folder"] = json!(folder);
+        NewValue {
+            cite: one.cite,
+            key: one.key.clone(),
+            title,
+            name: name.map(ToString::to_string),
+            was: was.to_owned(),
+            now: now.map(ToString::to_string),
+            by: newest.map(|record| record.by.clone()),
+            at: newest.map(|record| record.recorded_at),
+            folder: from.get(&one.key).and_then(|brought| brought.values().next()).cloned(),
         }
-        value
     };
-    answer["values"] = news.iter().filter(|one| shown.contains(&one.cite)).map(value).collect();
-    let source = |one: &Moved| json!({"key": one.key, "version": one.newest.as_ref().map(|one| one.version)});
-    answer["rests_on"] = newest.fact.rests_on.iter().map(|source| source.key.as_str()).collect();
-    answer["moved"] = moved.iter().map(source).collect();
     let since = yes.as_ref().map_or(Version(0), |yes| yes.version);
     let waits = yes.is_some() && !is_refused;
-    answer["fields"] = marks(server, caller, history, brought, if waits { since } else { newest.version })?;
     let is_approved = yes.as_ref().is_some_and(|yes| yes.version == newest.version);
     let look = !is_refused && !own && yes.is_some() && (!is_approved || !moved.is_empty());
-    answer["standing"] = (if is_refused {
-        "refused"
-    } else if is_approved {
-        "approved"
-    } else {
-        "waiting"
-    })
-    .into();
     let needs = !own && !look && block_on(caller.workspace.team.needs_a_yes(&caller.who, &newest.key))?;
-    answer["waits"] = (look || needs).into();
-    answer["upto"] = json!(newest.commit);
-    answer["may_approve"] = (caller.who.role >= Role::Approve).into();
-    if let Some(yes) = yes {
+    let approved = yes.map(|yes| -> Result<ApprovedPage, Refused> {
         // What was approved can have been something else than a text.
         let (title, before) = page(at(history, yes.version)?)
             .map_or_else(|_| (None, String::new()), |(old, before)| (Some(old.title), before));
         let fields = changes(&before, &text);
         let is_other = |one: &str, other: &str| body(one) != body(other);
-        let words =
-            title != Some(artifact.title) || is_other(&before, &text) || fields.is_empty() && before != text;
-        let fields: Vec<Value> = fields
-            .iter()
-            .map(|(name, was, now)| json!({"name": name, "was": told(was), "now": told(now)}))
-            .collect();
-        answer["approved"] = json!({
-            "version": yes.version, "by": yes.by, "at": yes.at, "words": words, "fields": fields, "look": look,
-            "own": own && !is_refused,
-            "agents_get": if works_by_approved(&newest.key) { yes.version } else { newest.version },
-        });
-    }
-    Ok(())
+        let words = title.as_ref() != Some(&artifact.title)
+            || is_other(&before, &text)
+            || fields.is_empty() && before != text;
+        let fields =
+            fields.into_iter().map(|(name, was, now)| SinceYes { name, was: told(&was), now: told(&now) });
+        Ok(ApprovedPage {
+            version: yes.version,
+            by: yes.by,
+            at: yes.at,
+            words,
+            fields: fields.collect(),
+            look,
+            own: own && !is_refused,
+            agents_get: if works_by_approved(&newest.key) { yes.version } else { newest.version },
+        })
+    });
+    let source =
+        |one: &Moved| MovedTo { key: one.key.clone(), version: one.newest.as_ref().map(|one| one.version) };
+    Ok(Some(Holds {
+        values: news.iter().filter(|one| shown.contains(&one.cite)).map(value).collect(),
+        rests_on: newest.fact.rests_on.iter().map(|source| source.key.clone()).collect(),
+        moved: moved.iter().map(source).collect(),
+        fields: marks(server, caller, history, brought, if waits { since } else { newest.version })?,
+        standing: if is_refused {
+            Stood::Refused
+        } else if is_approved {
+            Stood::Approved
+        } else {
+            Stood::Waiting
+        },
+        waits: look || needs,
+        upto: newest.commit,
+        may_approve: caller.who.role >= Role::Approve,
+        approved: approved.transpose()?,
+    }))
 }
 
 /// The fields of the page that someone else changed last. A mark goes when the person has seen it, or after a week if no
@@ -244,7 +345,7 @@ fn marks(
     history: &[Record],
     brought: &BTreeMap<Version, Key>,
     since: Version,
-) -> Result<Value, Refused> {
+) -> Result<Vec<ChangedField>, Refused> {
     let seen = server.folder.keys().values_seen(&caller.key.workspace, &caller.key.name, &history[0].key)?;
     let now = (server.clock())().as_millis();
     let mut last: BTreeMap<String, (FieldValue, FieldValue, &Record)> = BTreeMap::new();
@@ -264,13 +365,14 @@ fn marks(
         let is_new = now.abs_diff(record.recorded_at.as_millis()) < MARKED;
         record.commit > seen && !own(&record.by) && (is_new || record.version > since)
     };
-    let marks = last.iter().filter(|(_, (.., record))| is_marked(record)).map(|(name, (was, now, record))| {
-        let mut mark =
-            json!({"name": name, "was": told(was), "now": told(now), "by": record.by, "at": record.recorded_at});
-        if let Some(folder) = brought.get(&record.version) {
-            mark["folder"] = json!(folder);
-        }
-        mark
+    let marks = last.iter().filter(|(_, (.., record))| is_marked(record));
+    let marks = marks.map(|(name, (was, now, record))| ChangedField {
+        name: name.clone(),
+        was: told(was),
+        now: told(now),
+        by: record.by.clone(),
+        at: record.recorded_at,
+        folder: brought.get(&record.version).cloned(),
     });
     Ok(marks.collect())
 }
@@ -347,7 +449,7 @@ pub(crate) fn still(
     caller: &Caller,
     desk: &Desk<Guarded>,
     StillAsk { key, saw, moved: read }: &StillAsk,
-) -> Result<Value, Refused> {
+) -> Result<Opened, Refused> {
     app::may_review(caller)?;
     let history = history(caller, key)?;
     let newest = history.last().ok_or_else(|| gone(key))?;

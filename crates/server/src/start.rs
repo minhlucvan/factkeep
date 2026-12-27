@@ -2,7 +2,8 @@
 //!
 //! A pasted text holds no key, no code and no name of a person. The order itself is in the program: `factkeep start`.
 
-use serde_json::{Value, json};
+use schemars::JsonSchema;
+use serde::Serialize;
 
 /// Stands in a text for the address of this server. Only the browser knows it for sure.
 const SERVER: &str = "{server}";
@@ -103,11 +104,30 @@ pub(crate) fn admin(address: &str, space: &str) -> String {
 }
 
 /// What the page asks for.
-pub(crate) fn ways() -> Value {
-    let ways = WAYS
-        .iter()
-        .map(|way| json!({"name": way.name, "title": way.title, "about": way.about, "text": way.text()}));
-    json!({"ways": ways.collect::<Vec<_>>()})
+pub(crate) fn ways() -> Ways {
+    let ways = WAYS.iter();
+    let ways =
+        ways.map(|way| WayShown { name: way.name, title: way.title, about: way.about, text: way.text() });
+    Ways { ways: ways.collect() }
+}
+
+/// The ways in which an agent can begin.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct Ways {
+    ways: Vec<WayShown>,
+}
+
+/// One way to begin.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct WayShown {
+    /// What programs call it.
+    name: &'static str,
+    /// What people call it.
+    title: &'static str,
+    /// For whom it is.
+    about: &'static str,
+    /// What a person gives to the agent.
+    text: String,
 }
 
 /// The same for a program that opens the page.

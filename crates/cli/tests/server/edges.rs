@@ -120,8 +120,8 @@ impl World {
         });
         let plain = |mut record: Value| {
             record.as_object_mut().unwrap().retain(|name, _| {
-                // Git keeps only whole seconds.
-                name != "commit" && (name != "recorded_at" || !self.is_in_git())
+                // A copy has its own commits, and an id is made from one. Git keeps only whole seconds.
+                name != "commit" && name != "id" && (name != "recorded_at" || !self.is_in_git())
             });
             record
         };

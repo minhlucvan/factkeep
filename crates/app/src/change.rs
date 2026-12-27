@@ -246,10 +246,19 @@ impl<S: Store> Facts<S> {
 
 /// Refuses what a store would refuse, and what only a team may change.
 fn allowed(writes: &[Write], of_a_team: impl Fn(&Key) -> bool) -> Result<(), Error> {
-    if let Some(Write { key, .. }) = writes.iter().find(|write| of_a_team(&write.key)) {
-        return Err(Error::Invalid(format!(
-            "`{key}` belongs to the tasks of a team, and changes only when someone claims, pushes or answers"
-        )));
+    // The names stand here one by one, so that a new field does not compile before someone has decided about it.
+    for Write { key, fact: _, from, anew, made } in writes {
+        if of_a_team(key) {
+            return Err(Error::Invalid(format!(
+                "`{key}` belongs to the tasks of a team, and changes only when someone claims, pushes or answers"
+            )));
+        }
+        if from.is_some() || *anew || made.is_some() {
+            return Err(Error::Invalid(format!(
+                "the write of `{key}` moves a fact, takes an address that was left, or brings a recipe, and no \
+                 command does that yet"
+            )));
+        }
     }
     Ok(writes.iter().try_for_each(Write::check)?)
 }

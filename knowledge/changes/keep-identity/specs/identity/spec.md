@@ -136,6 +136,33 @@ A link in the text or in a property of a page SHALL lead to a page that moved, a
 - **WHEN** a person looks at the link
 - **THEN** it says that there are two, and names both with their addresses
 
+### Requirement: What a person keeps stays with the page
+A page that a person keeps at the side SHALL stay the same page after a move, and MUST NOT become another one that takes its address. A folder that is moved as a whole SHALL keep its place there too. This gives no right to see anything.
+
+#### Scenario: A favourite moves
+- **GIVEN** a person who keeps `plan` at the side
+- **WHEN** it moves to `archive/plan`, and a new page takes `plan`
+- **THEN** the list shows `archive/plan` in the same place and not the new page, and taking it away or keeping the new one works for each alone
+
+#### Scenario: A favourite was kept before ids existed
+- **GIVEN** a favourite that an earlier program stored by its address
+- **WHEN** the server starts with this program, and the page moves later
+- **THEN** the favourite shows the page at its address of now
+
+#### Scenario: The server stops while a folder moves
+- **GIVEN** a person who keeps a folder at the side
+- **WHEN** the server stops after the folder moved and before the list says so
+- **THEN** the folder is missing from the list until the person keeps it again, and every page and every other favourite is right
+
+#### Scenario: A page was looked at before it moved
+- **GIVEN** a person who has seen all of `plan`
+- **WHEN** it moves without a change, and a new page takes `plan`
+- **THEN** the page that moved is not shown as changed for them, and the new page is shown as new
+
+#### Scenario: A favourite moves out of sight
+- **WHEN** a kept page moves to a place that this person may not see
+- **THEN** the list leaves it out, and says nothing about where it went
+
 ### Requirement: Nobody moves around a rule
 A move SHALL need the right to write at both addresses. An agent MUST NOT move a page that has a yes or that lies in a place with power. Nothing SHALL move out of its space, or into or out of `sys`.
 

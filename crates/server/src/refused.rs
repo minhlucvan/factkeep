@@ -88,7 +88,7 @@ impl Refused {
         let status = match code {
             "forbidden" | "withdrawn" | "outside_scope" | "only_sees" | "out" => StatusCode::FORBIDDEN,
             "not_found" => StatusCode::NOT_FOUND,
-            "conflict" | "exists" | "lost" | "taken" | "not_ready" | "locked" | "place_taken" => {
+            "conflict" | "exists" | "moved" | "lost" | "taken" | "not_ready" | "locked" | "place_taken" => {
                 StatusCode::CONFLICT
             }
             "busy" => StatusCode::SERVICE_UNAVAILABLE,
@@ -116,6 +116,16 @@ impl From<factkeep_app::Error> for Refused {
     fn from(error: factkeep_app::Error) -> Self {
         let report = error.report();
         Self::reported(report.code, &report)
+    }
+}
+
+impl From<factkeep_review::Refusal> for Refused {
+    fn from(factkeep_review::Refusal { status, problem }: factkeep_review::Refusal) -> Self {
+        match status {
+            404 => Self::not_found(problem),
+            500.. => Self::broken(&problem),
+            _ => Self::invalid(problem),
+        }
     }
 }
 

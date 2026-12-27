@@ -20,14 +20,6 @@ CREATE TRIGGER commits_follow BEFORE INSERT ON commits
 WHEN NEW.id IS NOT 1 + coalesce((SELECT max(id) FROM commits), 0)
     OR NEW.recorded_at < (SELECT recorded_at FROM commits ORDER BY id DESC LIMIT 1)
 BEGIN SELECT RAISE(ABORT, 'history is only added to'); END;
-CREATE TRIGGER versions_follow BEFORE INSERT ON versions
-WHEN NEW.commit_id IS NOT (SELECT max(id) FROM commits)
-    OR NEW.version IS NOT 1 + coalesce(
-        (SELECT version FROM versions WHERE key = NEW.key ORDER BY commit_id DESC LIMIT 1), 0)
-    OR EXISTS (SELECT 1 FROM versions WHERE key = NEW.key AND commit_id = NEW.commit_id)
-    OR EXISTS (SELECT 1 FROM versions WHERE id = NEW.id)
-BEGIN SELECT RAISE(ABORT, 'history is only added to'); END;
-
 CREATE TRIGGER commits_stay BEFORE UPDATE ON commits
 BEGIN SELECT RAISE(ABORT, 'history is only added to'); END;
 CREATE TRIGGER commits_remain BEFORE DELETE ON commits
@@ -36,3 +28,5 @@ CREATE TRIGGER versions_stay BEFORE UPDATE ON versions
 BEGIN SELECT RAISE(ABORT, 'history is only added to'); END;
 CREATE TRIGGER versions_remain BEFORE DELETE ON versions
 BEGIN SELECT RAISE(ABORT, 'history is only added to'); END;
+
+-- What came with format 3 stands in `moves.sql`, which is run after this for a new file too.

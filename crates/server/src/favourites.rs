@@ -6,13 +6,14 @@ use axum::http::StatusCode;
 use factkeep_app::Error;
 use factkeep_contract::Key;
 use rusqlite::params;
-use serde::Deserialize;
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::Server;
 use crate::caller::Caller;
 use crate::keys::{Keys, failed};
-use crate::listing;
+use crate::listing::{self, AtHand};
 use crate::refused::Refused;
 
 /// So many stand at the side. A longer list helps nobody to find something.
@@ -58,11 +59,17 @@ fn own(caller: &Caller) -> Result<(), Refused> {
     Err(Refused::new(StatusCode::FORBIDDEN, "forbidden", help))
 }
 
+/// What a person keeps at hand, in their own order.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct Favourites {
+    favourites: Vec<AtHand>,
+}
+
 /// The favourites of whoever asks. What is not there now, such as a page in the trash, is left out and stays kept.
-pub(crate) fn look(server: &Server, caller: &Caller) -> Result<Value, Refused> {
+pub(crate) fn look(server: &Server, caller: &Caller) -> Result<Favourites, Refused> {
     own(caller)?;
     let kept = server.folder.keys().favourites(&caller.key.workspace, &caller.key.name)?;
-    Ok(json!({"favourites": listing::lines(caller, &kept)?}))
+    Ok(Favourites { favourites: listing::lines(caller, &kept)? })
 }
 
 #[derive(Deserialize)]

@@ -1,6 +1,6 @@
 //! A program and a server that were not made at the same time.
 
-use std::io::{BufRead, BufReader, Write as _};
+use std::io::{BufRead as _, BufReader, Read as _, Write as _};
 use std::net::TcpListener;
 use std::thread;
 
@@ -71,8 +71,15 @@ fn a_server_that_says(said: Value) -> (String, thread::JoinHandle<String>) {
     let address = format!("http://{}", listener.local_addr().unwrap());
     let served = thread::spawn(move || {
         let stream = listener.accept().unwrap().0;
-        let lines = BufReader::new(&stream).lines().map(Result::unwrap);
+        let mut reader = BufReader::new(&stream);
+        let lines = reader.by_ref().lines().map(Result::unwrap);
         let asked: Vec<String> = lines.take_while(|line| !line.is_empty()).collect();
+        // Whoever closes before all is read cuts the line, and the answer can be lost with it.
+        let length = asked.iter().find_map(|line| {
+            let (name, value) = line.split_once(':')?;
+            name.eq_ignore_ascii_case("content-length").then(|| value.trim().parse().unwrap())
+        });
+        std::io::copy(&mut reader.take(length.unwrap_or(0)), &mut std::io::sink()).unwrap();
         let body = said.to_string();
         let head = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close\r\n";
         write!(&stream, "{head}Content-Length: {}\r\n\r\n{body}", body.len()).unwrap();
