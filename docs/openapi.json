@@ -15133,7 +15133,7 @@
             "type": "boolean"
           },
           "more": {
-            "description": "How many more pages there are below `policies`, which this answer says nothing of.",
+            "description": "How many more pages there are in `policies`, which this answer does not name: those that a person refused, those\nthat wait for the yes of someone else, the page `policies` itself, and what goes beyond 200.",
             "format": "uint",
             "minimum": 0,
             "type": "integer"

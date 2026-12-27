@@ -1,8 +1,11 @@
 //! What a person sees of what guides agents: the policies that hold, those that wait, and what always needs a person.
 
+use std::thread;
+use std::time::{Duration, Instant};
+
 use serde_json::{Value, json};
 
-use crate::client::{Folder, Server, commit};
+use crate::client::{Folder, Server, WAIT, commit};
 use crate::spaces::Space;
 
 fn save(server: &Server, key: &str, at: &str, saw: Option<u64>, title: &str, text: &str) {
@@ -17,7 +20,17 @@ fn decide(server: &Server, key: &str, at: &str, saw: u64, act: &str) {
 }
 
 fn trust(server: &Server, key: &str) -> Value {
-    server.with(key, "GET", "/v1/trust", b"").is(200).json()
+    // The lists can be behind what was just written. Then a client asks again.
+    let end = Instant::now() + WAIT;
+    loop {
+        let answer = server.with(key, "GET", "/v1/trust", b"");
+        if answer.status == 200 {
+            return answer.json();
+        }
+        answer.refused(503, "behind");
+        assert!(Instant::now() < end, "it is never ready: {}", answer.text());
+        thread::sleep(Duration::from_millis(50));
+    }
 }
 
 fn keys(told: &Value, list: &str) -> Vec<String> {
@@ -46,6 +59,21 @@ impl All {
         save(&self.server, &self.ana, at, None, at, text);
         decide(&self.server, &self.ana, at, 1, "approve");
     }
+}
+
+/// Scenario: trust-page: Not every page there is a policy
+#[test]
+fn what_is_not_named_is_counted() {
+    let all = All::new();
+    all.approved("policies/travel", "Up to 80.");
+    save(&all.server, &all.ana, "policies/naps", None, "Naps", "Two each day.");
+    decide(&all.server, &all.ana, "policies/naps", 1, "refuse");
+    save(&all.server, &all.ben, "policies/gifts", None, "Gifts", "None.");
+    // The one who may approve sees what waits, and the one who wrote it only that there is more.
+    assert_eq!(trust(&all.server, &all.ana)["more"], 1);
+    assert_eq!(trust(&all.server, &all.ben)["more"], 2);
+    save(&all.server, &all.ana, "policies", None, "Our policies", "Read them.");
+    assert_eq!(trust(&all.server, &all.ben)["more"], 3);
 }
 
 /// Scenario: trust-page: A newer version waits

@@ -1,6 +1,24 @@
-/* What the design does not have. A table that is wider than a phone moves inside its own frame. */
-.trust .grid2 {
-  min-width: 620px;
+/* The measures of the drawing, where the design has others. */
+.trust .grid2 thead th:first-child {
+  width: 36%;
+}
+/* A name is no heading of a table in a text. */
+.tiptap .trust .grid2 tbody th {
+  background: none;
+}
+@media (max-width: 800px) {
+  .tiptap .trust .grid2 {
+    table-layout: auto;
+  }
+}
+.tiptap .trust h3 {
+  margin-top: 18px;
+}
+.trust .coll {
+  margin-top: 20px !important;
+}
+.trust section > ul > li {
+  padding-block: 6px;
 }
 .trust .grid2 td .tag {
   margin-inline-end: 4px;

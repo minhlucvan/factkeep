@@ -39,6 +39,19 @@ The page SHALL list the policies of a space that hold now, with for whom, until 
 - **WHEN** someone opens the page
 - **THEN** the policy is listed, and the line says that its last day cannot be read
 
+### Requirement: The page is the way to all of them
+The page SHALL say how many more pages there are in `policies` that it does not name, and lead to them. Someone who may write SHALL be able to begin a policy there. It MUST NOT hold before a yes, whoever begins it.
+
+#### Scenario: Not every page there is a policy
+- **GIVEN** a page below `policies` that a person refused, and a new one by someone who may not approve
+- **WHEN** the one who wrote the new one opens the page
+- **THEN** neither is among the policies, and the page says that there are 2 more and leads to them
+
+#### Scenario: Someone begins a policy
+- **GIVEN** an approved policy "Travel"
+- **WHEN** a person who may approve begins another one with the same name
+- **THEN** the first stays as it is, and the new one has an address of its own and waits for a yes
+
 ### Requirement: A mandate is shown in words that it really follows
 Each mandate SHALL be shown in plain words made from the mandate itself: what it covers, each check with its limit, its limit for a day and its last day. A part for which there are no words MUST be shown as it is written, and MUST NOT be left out.
 

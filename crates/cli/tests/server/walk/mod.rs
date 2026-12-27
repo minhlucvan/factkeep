@@ -18,6 +18,7 @@ mod news;
 mod parts;
 mod stand_in;
 mod trial;
+mod trust;
 mod work;
 
 use std::sync::mpsc;

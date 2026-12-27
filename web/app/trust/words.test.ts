@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import type { FixedRule, OpenPolicy, Policy } from "../../client/shapes.ts";
-import { ALWAYS, approversIn, dayOf, KINDS, rulesOf, viewOf, waitsFor } from "./words.ts";
+import { addressOf, ALWAYS, approversIn, choicesIn, dayOf, fitting, KINDS, rulesOf, sortedBy, viewOf, waitsFor, wantedIn } from "./words.ts";
 
 const policy = (own: Partial<Policy>): Policy => ({ key: "policies/travel", version: 1, title: "Travel", only_for: [], stands: "now", approved_at: "2026-02-06T09:00:00Z", ...own });
 const open = (own: Partial<OpenPolicy>): OpenPolicy => ({ key: "policies/travel", version: 2, title: "Travel", at: "2026-02-06T09:00:00Z", is_newer: true, by: "agents/writer", ...own });
@@ -10,6 +10,37 @@ test("each view has only what stands there, and a word that is none shows what h
   const all = [policy({ key: "policies/a" }), policy({ key: "policies/b", stands: "later" }), policy({ key: "policies/c", stands: "ended" })];
   const keys = (view: string) => viewOf(all, view).list.map(({ key }) => key);
   expect([keys(""), keys("later"), keys("ended"), keys("toString")]).toEqual([["policies/a"], ["policies/b"], ["policies/c"], ["policies/a"]]);
+});
+
+const some = [
+  policy({ key: "policies/a", title: "Travel", only_for: ["sales"], approved_by: "people/ana", until: "2027-06-30" }),
+  policy({ key: "policies/b", title: "Gifts", approved_by: "people/ben" }),
+  policy({ key: "policies/c", title: "Buying", only_for: ["stock", "sales"], approved_by: "people/ben", until: "2027-01-31" }),
+];
+const asked = (address: string) => wantedIn(new URLSearchParams(address.split("?")[1]));
+const fit = (address: string) => fitting(some, asked(address)).map(({ title }) => title);
+
+test("a filter shows only what fits, and everyone is a choice of its own", () => {
+  expect(fit("/trust?for=sales")).toEqual(["Travel", "Buying"]);
+  expect(fit("/trust?for=")).toEqual(["Gifts"]);
+  expect(fit("/trust?for=sales&by=people/ben")).toEqual(["Buying"]);
+  expect(fit("/trust?for=toString")).toEqual([]);
+  expect(choicesIn(some)).toEqual({ words: ["", "sales", "stock"], people: ["people/ana", "people/ben"] });
+});
+
+test("whoever has no last day stands at the end, both ways", () => {
+  expect(fit("/trust?sort=until")).toEqual(["Buying", "Travel", "Gifts"]);
+  expect(fit("/trust?sort=until&down=")).toEqual(["Travel", "Buying", "Gifts"]);
+  expect(fit("/trust?sort=name")).toEqual(["Buying", "Gifts", "Travel"]);
+  expect(fit("/trust?sort=constructor")).toEqual(["Travel", "Gifts", "Buying"]);
+});
+
+test("the address keeps all that was asked, and a second press turns the order around", () => {
+  for (const address of ["/trust", "/trust?view=later", "/trust?for=", "/trust?view=ended&for=sales&by=people%2Fben&sort=until&down="]) expect(addressOf(asked(address))).toBe(address);
+  const once = sortedBy(asked("/trust?for=sales"), "until");
+  expect(addressOf(once)).toBe("/trust?for=sales&sort=until");
+  expect(addressOf(sortedBy(once, "until"))).toBe("/trust?for=sales&sort=until&down=");
+  expect(addressOf(sortedBy(once, "name"))).toBe("/trust?for=sales&sort=name");
 });
 
 test("a day that nobody can read is said, and one that is not there is not", () => {

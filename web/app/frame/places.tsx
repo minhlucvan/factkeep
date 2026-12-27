@@ -17,9 +17,13 @@ export const addressOf = (key: string, page: { opens: boolean } | null): string 
 const COMPANY = "handbook";
 /** What everybody and every agent can do. */
 const SKILLS = "skills";
+/** What people want from agents. Its page is a list of its own, which leads to all that lies here. */
+const POLICIES = "policies";
 /** What is no page of the space: "Company" and "Skills" have a place of their own at the side, and agents stand under
  * "People and agents". */
-export const isApart = (key: string): boolean => key === COMPANY || key === SKILLS || key === "agents";
+export const isApart = (key: string): boolean => [COMPANY, POLICIES, SKILLS, "agents"].includes(key);
+/** Where the way at the top leads for a place above. */
+export const wayTo = (key: string): string => (key === POLICIES ? "/trust" : folderAddress(key));
 
 /** So many are shown of an open place at first, so that one does not push all others away, and so many more at a press. The
  * first place is the list itself, and the server gives that many at once. */
@@ -146,6 +150,7 @@ export function Handbook() {
   const { place, link } = useGoing();
   const { value } = useAnswer<Answer>(placesIn(""));
   const one = value?.places.find(({ key }) => key === COMPANY);
+  const here = placeIn(place.path, place.query);
   if (!value) return null;
   return (
     <>
@@ -155,7 +160,7 @@ export function Handbook() {
           <Item one={one} name={namesIn(value.places)(COMPANY)} depth={0} isOpen={value.total <= FEW} />
         </ul>
       )}
-      <Row look={LOOKS.trust} name="Policies" {...link("/trust")} isHere={place.path === "/trust"} />
+      <Row look={LOOKS.trust} name="Policies" {...link("/trust")} isHere={place.path === "/trust" || here === POLICIES || (here?.startsWith(`${POLICIES}/`) ?? false)} />
     </>
   );
 }

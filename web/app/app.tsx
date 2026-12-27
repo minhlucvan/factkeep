@@ -34,7 +34,7 @@ function drawn({ path, query }: Place): ReactNode {
   if (path === "/today") return <Today />;
   if (path === "/journal") return <Journal by={query.get("by") || null} isByKind={query.get("view") === "kind"} />;
   if (path === "/tips") return <Later part={REST}>{({ Tips }) => <Tips scope={query.get("scope") ?? ""} />}</Later>;
-  if (path === "/trust") return <Later part={REST}>{({ Trust }) => <Trust view={query.get("view") ?? ""} />}</Later>;
+  if (path === "/trust") return <Later part={REST}>{({ Trust }) => <Trust query={query} />}</Later>;
   if (path === "/activity") return <Later part={REST}>{({ Activity }) => <Activity />}</Later>;
   if (path === "/agents") return <Later part={REST}>{({ Logins }) => <Logins />}</Later>;
   // A task has no page before it is made. An address of before still leads to where one makes it.

@@ -8,26 +8,29 @@ import { Views } from "../../design/views.tsx";
 import { Page, Waiting } from "../frame/index.tsx";
 import { pageAddress } from "../journal/index.tsx";
 import { LOOKS, lookOf } from "../looks.ts";
-import { TRUST } from "../questions.ts";
+import { folderAddress, TRUST } from "../questions.ts";
 import { useAnswer, useGoing, useSpace } from "../using.tsx";
 import { daysAgo, large, many, nameOf, wholeTime } from "../words.ts";
-import { ALWAYS, approversIn, dayOf, rulesOf, unreadFirst, VIEWS, viewOf, waitsFor } from "./words.ts";
+import { Bar, Chosen } from "./bar.tsx";
+import { addressOf, ALWAYS, approversIn, dayOf, fitting, rulesOf, unreadFirst, VIEWS, viewOf, waitsFor, wantedIn, type Wanted } from "./words.ts";
 import "./trust.css";
 
 /** What people want from agents here, and what always needs a person. */
-export function Trust({ view }: { view: string }) {
+export function Trust({ query }: { query: URLSearchParams }) {
   const { value, why } = useAnswer<Answer>(TRUST);
   return (
-    <Page look={LOOKS.trust} title="Policies" isWide>
+    <Page look={LOOKS.trust} title="Policies">
       <div className="tiptap">
         <p className="soft">Policies say what we want.</p>
-        {value ? <Parts all={value} view={view} /> : <Waiting why={why} />}
+        {value ? <Parts all={value} wanted={wantedIn(query)} /> : <Waiting why={why} />}
       </div>
     </Page>
   );
 }
 
-function Parts({ all: { policies, waiting, more, rules, approvers, unreadable = [] }, view }: { all: Answer; view: string }) {
+function Parts({ all: { policies, waiting, more, rules, approvers, unreadable = [] }, wanted }: { all: Answer; wanted: Wanted }) {
+  // Such as one that a person refused, or that waits for somebody else. Nothing at the side leads there.
+  const rest = useGoing().link(folderAddress("policies"));
   return (
     <div className="news trust">
       {waiting.length > 0 && (
@@ -41,8 +44,12 @@ function Parts({ all: { policies, waiting, more, rules, approvers, unreadable = 
       )}
       <Part name="Our policies">
         <p className="soft">Agents get them with their work. No program checks them.</p>
-        <Policies all={policies} view={view} />
-        {more > 0 && <p className="soft small">{`There ${more === 1 ? "is" : "are"} ${many(more, "more page")} below policies that this page does not show.`}</p>}
+        <Policies all={policies} wanted={wanted} />
+        {more > 0 && (
+          <p className="soft small">
+            <a href={rest.href} onClick={rest.onOpen}>{`${many(more, "more page")} in policies`}</a>
+          </p>
+        )}
         {unreadable.length > 0 && <p className="soft small">{`${unreadable.length} of what belongs here cannot be read.`}</p>}
       </Part>
       <Always rules={rules} approvers={approvers} />
@@ -86,22 +93,27 @@ function Open({ one }: { one: OpenPolicy }) {
   );
 }
 
-function Policies({ all, view }: { all: readonly Policy[]; view: string }) {
+function Policies({ all, wanted }: { all: readonly Policy[]; wanted: Wanted }) {
   const { link } = useGoing();
-  const shown = viewOf(all, view);
-  if (!all.length) return <p>There are none yet. A page below policies becomes one with the yes of a person.</p>;
+  const shown = viewOf(all, wanted.view);
+  const list = fitting(shown.list, wanted);
+  const none = !all.length ? "There are none yet. A page below policies becomes one with the yes of a person." : shown.list.length ? "No policy fits this choice." : shown.none;
   // Its newest version can still wait for a yes. This leads to the one that holds.
   const wayTo = ({ key, version, newer_waits: waits }: Policy) => link(pageAddress(key, waits ? version : undefined));
   const begins: TableColumn[] = shown.id ? [{ id: "begins", name: "From", sign: "calendar" }] : [];
   return (
     <div className="coll">
-      <Views all={VIEWS.map(({ id, name }) => ({ name, sign: "table" as const, isShown: id === shown.id, ...link(id ? `/trust?view=${id}` : "/trust", "beside") }))} />
-      {shown.list.length ? (
+      <Views all={VIEWS.map(({ id, name }) => ({ name, sign: "table" as const, isShown: id === shown.id, ...link(addressOf({ ...wanted, view: id }), "beside") }))}>
+        <Bar all={all} wanted={wanted} />
+      </Views>
+      <Chosen wanted={wanted} />
+      {list.length ? (
         <Table
           name={`Policies: ${shown.name}`}
           first="Name"
+          sign="text"
           columns={[{ id: "for", name: "For", sign: "choice" }, ...begins, { id: "until", name: "Until", sign: "calendar" }, { id: "by", name: "Approved by", sign: "person" }]}
-          rows={shown.list.map((one) => ({
+          rows={list.map((one) => ({
             id: one.key,
             look: lookOf(one.key, one.look ?? {}),
             name: <bdi>{one.title}</bdi>,
@@ -115,12 +127,12 @@ function Policies({ all, view }: { all: readonly Policy[]; view: string }) {
             },
           }))}
           onOpen={(key, event) => {
-            const one = shown.list.find((policy) => policy.key === key);
+            const one = list.find((policy) => policy.key === key);
             if (one) wayTo(one).onOpen(event);
           }}
         />
       ) : (
-        <p className="soft">{shown.none}</p>
+        <p className="soft">{none}</p>
       )}
     </div>
   );

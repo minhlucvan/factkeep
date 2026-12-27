@@ -17,6 +17,8 @@ use crate::refused::Refused;
 
 /// Only what stands below this place, at the top of a space, is a policy.
 const POLICIES: &str = "policies/";
+/// The page of the place itself, which is none.
+const PLACE: &str = "policies";
 /// How many pages of that place are looked at.
 const MOST: usize = 200;
 
@@ -27,7 +29,8 @@ pub(crate) struct Trust {
     policies: Vec<Policy>,
     /// What waits there for a yes, by key. Empty for someone who may not give one.
     waiting: Vec<OpenPolicy>,
-    /// How many more pages there are below `policies`, which this answer says nothing of.
+    /// How many more pages there are in `policies`, which this answer does not name: those that a person refused, those
+    /// that wait for the yes of someone else, the page `policies` itself, and what goes beyond 200.
     more: usize,
     /// What always needs a person, by kind. The program holds these, and no space changes them.
     rules: Vec<RuleLine>,
@@ -145,7 +148,8 @@ pub(crate) fn trust(server: &Server, caller: &Caller, now: Timestamp) -> Result<
     // Whoever puts a policy into the trash suggests that. Until a person says yes, it holds.
     let mut lines: Vec<(&Key, &Line)> = known.pages.iter().chain(&known.trash).filter(is_policy).collect();
     lines.sort_by_key(|(key, _)| *key);
-    let more = lines.len().saturating_sub(MOST);
+    let place = known.pages.keys().filter(|key| key.as_str() == PLACE).count();
+    let mut more = place + lines.len().saturating_sub(MOST);
     lines.truncate(MOST);
     let today = &now.to_string()[..10];
     let may_decide = !caller.key.is_agent() && caller.key.role >= Role::Approve;
@@ -162,7 +166,10 @@ pub(crate) fn trust(server: &Server, caller: &Caller, now: Timestamp) -> Result<
         let look = || looks.get(key).cloned();
         let policy = approved.and_then(|yes| policy(key, &versions, yes, today));
         // What is in the trash and never had a yes went without one.
-        if may_decide && is_open && (policy.is_some() || !line.trashed) {
+        let is_there = policy.is_some() || !line.trashed;
+        let waits = may_decide && is_open && is_there;
+        more += usize::from(is_there && !waits && policy.is_none());
+        if waits {
             waiting.push(OpenPolicy {
                 key: key.clone(),
                 version: line.version,

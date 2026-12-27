@@ -51,6 +51,16 @@ $ pnpm exec vitest run app/trust
 Tests  7 failed (7)
 ```
 
+### More pages, and Filter, Sort and New
+
+```text
+$ cargo test -p factkeep --test server -- trust::what
+trust::what_is_not_named_is_counted: left: Number(0), right: 1
+$ pnpm exec vitest run app/trust/words.test.ts
+Tests  3 failed | 7 passed (10)
+TypeError: wantedIn is not a function
+```
+
 ## Green
 
 ### Core and team, from 1.2
@@ -81,6 +91,29 @@ Each action that needs a person names its rule: `each_action_that_needs_a_person
 Under a high load a list sometimes answered `behind`, which asks to try again. The same tests passed alone.
 
 A look in a browser, with invented pages: what waits, the three views, all rules, and the width of a phone.
+
+### More pages, Filter, Sort and New, and the measures of the drawing
+
+```text
+$ cargo test -p factkeep --test server -- trust:: shapes::
+trust: 9 passed
+$ pnpm test
+Test Files  37 passed (37)
+Tests  196 passed (196)
+$ cargo test --release -p factkeep --test server walk:: -- --ignored --test-threads=1 --nocapture
+walk::trust::policies_are_narrowed_sorted_and_begun ... ok
+test result: FAILED. 93 passed; 3 failed
+```
+
+The three that failed, run alone on the same build, twice. Other work kept the computer busy during the long run.
+
+- `five_thousand_pages_are_there_within_a_second`: passed twice, with 48 and 206 ms instead of 1810.
+- `the_way_back_leads_to_the_same_place`: passed twice.
+- `a_view_is_changed_for_oneself_and_then_for_everybody`: passed once and failed once. It looks at "Only you see this view" while the view is still being saved. This change does not touch that, and the walk is not mended here.
+
+Three walks name what stands at the side, and have "Policies" there now.
+
+Measured in a browser: 700 wide, 36 percent for the name, 35.6 for a row that waits, 20 above the views, 18 above a heading, and nothing runs over at 375.
 
 ## Not run
 
