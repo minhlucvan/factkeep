@@ -7,7 +7,7 @@ import { NewProperty, type KindOfProperty } from "../frame/index.tsx";
 import { nameOf, lastPart, nameInWords } from "../words.ts";
 import { When } from "./parts.tsx";
 
-/** The sign and the picture of the page. They are drawn, and are no rows. A colour can be a real property. */
+/** The sign and the picture of the page, for a server that does not say which fields only tell how the page looks. */
 const DRAWN = ["icon", "cover"];
 
 /** What a property holds, if nobody described it. */
@@ -37,8 +37,10 @@ export const olderIn = (properties: readonly { id: string; was?: string[]; remov
 
 export type Row = { column: Column; value: Held; changed?: ChangedField };
 /** The rows above the text, and what changed and has no row any more. */
-export function rowsIn({ properties: { list }, fields = [] }: Page, columns: readonly Column[], older: Older = {}): { rows: Row[]; apart: ChangedField[] } {
-  const seen = list.filter(({ name }) => !DRAWN.includes(name));
+export function rowsIn({ properties: { list }, fields = [], look }: Page, columns: readonly Column[], older: Older = {}): { rows: Row[]; apart: ChangedField[] } {
+  // They are drawn, and are no rows. All three can also be what the page is about, and only the server can tell.
+  const drawn = look ? Object.keys(look) : DRAWN;
+  const seen = list.filter(({ name }) => !drawn.includes(name));
   // Two with one name are two rows, and nobody can say which of them changed.
   const hasRow = ({ name }: ChangedField) => seen.filter((one) => one.name === name).length === 1;
   const rows: Row[] = seen.map(({ name, held, choice }) => {
@@ -46,9 +48,9 @@ export function rowsIn({ properties: { list }, fields = [] }: Page, columns: rea
     return { column: columnOf(columns, `field:${name}`) ?? columns.find(({ id }) => id === older[name]) ?? guessed(name, held, !!choice), value: held, ...(changed && { changed }) };
   });
   // The folder says that its pages have these too.
-  const missing = columns.filter((one) => !one.id.startsWith("field:") && !DRAWN.includes(one.name) && !rows.some(({ column }) => column.id === one.id));
+  const missing = columns.filter((one) => !one.id.startsWith("field:") && !drawn.includes(one.name) && !rows.some(({ column }) => column.id === one.id));
   rows.push(...missing.map((column) => ({ column, value: null })));
-  return { rows, apart: fields.filter((one) => !DRAWN.includes(one.name) && !hasRow(one)) };
+  return { rows, apart: fields.filter((one) => !drawn.includes(one.name) && !hasRow(one)) };
 }
 
 const whoDid = ({ by, folder }: ChangedField): string => (folder ? `the folder ${lastPart(folder)}` : nameOf(by.agent ?? by.person ?? "someone"));

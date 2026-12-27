@@ -179,6 +179,40 @@ fn a_value_above_the_text_changes_with_a_press_on_it() {
     tab.ends_clean();
 }
 
+/// The button goes from above the title onto the picture and back, and the keyboard goes with it.
+#[test]
+#[ignore = "it needs a browser"]
+fn a_page_gets_a_cover_and_loses_it() {
+    let mut tab = a_tea();
+    tab.opens("teas/green");
+    tab.presses("Add a cover");
+    let heard = tab.browser.heard();
+    for name in ["Shelf", "Field", "Stripes", "Sea", "Dots"] {
+        has(&heard, &format!("menuitem \"{name}\""));
+    }
+    assert!(!heard.contains("No cover"), "{heard}");
+    tab.browser.press(&["ArrowDown", "Enter"]);
+    tab.until("document.activeElement.innerText === 'Change cover'");
+    has(&tab.browser.heard(), "\"Green hills\"");
+    assert_eq!(text_of(&tab, "teas/green"), PAGE.replace("icon: leaf\n", "icon: leaf\ncover: field\n"));
+    // As high as in the design, and the sign stands half over its edge.
+    let at = "(() => { const [picture, sign] = ['.cover', '#page .pic'].map((it) => document.querySelector(it).getBoundingClientRect()); return [picture.height, picture.bottom - sign.top].map(Math.round) })()";
+    sized(&mut tab.browser, 1130, 900);
+    assert_eq!(tab.run(at), json!([178, 34]));
+    can_be_read(&mut tab);
+    // Escape changes nothing, and the keyboard is back on the button.
+    tab.browser.press(&["Enter"]);
+    has(&tab.browser.heard(), "menuitem \"Field, chosen\"");
+    tab.browser.press(&["Escape"]);
+    tab.until("!document.querySelector('.menu') && document.activeElement.innerText === 'Change cover'");
+    assert_eq!(version_of(&tab, "teas/green"), 2);
+    tab.browser.press(&["Enter"]);
+    tab.presses("No cover");
+    tab.until("!document.querySelector('.cover') && document.activeElement.innerText === 'Add a cover'");
+    assert_eq!(text_of(&tab, "teas/green"), PAGE);
+    tab.ends_clean();
+}
+
 /// The folder says that its pages have it, and no page changes until it gets a value.
 #[test]
 #[ignore = "it needs a browser"]

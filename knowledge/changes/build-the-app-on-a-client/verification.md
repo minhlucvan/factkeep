@@ -545,7 +545,8 @@ Built: the title, the properties with a value that changes where it stands, the 
 - **Changed in the walk `folder`:** it looks for "Skills" in the whole side, because the part `.foot` went away with 573e668, and for the box that a person writes in, and not for a box with a tick.
 - **Known:** a version that comes back, and a copy, are written anew from their parts. The words stay, and the blank lines between parts become the usual ones.
 - **"Add a property",** built after those runs: a kind, a name, and then the value. In a folder it is one write to the folder and none to a page. 5 tests, 9 of 9 faults found. Its way in the walk `writing` is written and **has not run**, and the app was not built with it.
-- **Not built yet:** "Add a cover", "Linked from", the rule of a folder, a handbook that waits, a draft, the page of the trash, asking from the box to find, hidden notes for agents beside the yes, and the address `/pages/…`. The walks `pages`, `yes`, `holds`, `links`, `questions` and `attacks` still go to the old pages.
+- **"Add a cover",** the five of the design, chosen from their pictures. It asks `page.look`, which comes with the join of `look-of-a-page`. On a server without it, the page offers nothing. 6 tests, one of them in `crates/contract`, which holds that server and app have the same five. 10 of 10 new faults found. The five drawings were compared with the prototype once, part by part: the same. Its way in the walk `writing` is written and **has not run**: the server of this branch cannot do it yet.
+- **Not built yet:** "Linked from", the rule of a folder, a handbook that waits, a draft, the page of the trash, asking from the box to find, hidden notes for agents beside the yes, and the address `/pages/…`. The walks `pages`, `yes`, `holds`, `links`, `questions` and `attacks` still go to the old pages.
 
 ## Not run
 

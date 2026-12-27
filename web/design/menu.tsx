@@ -4,8 +4,9 @@ import { Fragment, useEffect, useRef, type MouseEvent, type ReactElement } from 
 import { Sign, type SignName } from "./signs.tsx";
 
 /** With `href` it is a link, which a person can open in another tab too. With `isStay` the menu stays open, and with
- * `isLeading` something else takes the keyboard when it closes. */
-export type MenuItem = { href?: string; id: string; name: string; font?: "serif" | "mono"; sign?: SignName; says?: string; isChosen?: boolean; isOff?: boolean; isStay?: boolean; isLeading?: boolean };
+ * `isLeading` something else takes the keyboard when it closes. A `picture` stands in the place of the name, which is
+ * still said. */
+export type MenuItem = { href?: string; id: string; name: string; font?: "serif" | "mono"; sign?: SignName; says?: string; picture?: ReactElement; isChosen?: boolean; isOff?: boolean; isStay?: boolean; isLeading?: boolean };
 /** Things that belong together, with a name above them if they need one. */
 export type MenuGroup = { name?: string; items: readonly MenuItem[] };
 
@@ -72,7 +73,14 @@ export function Menu({ trigger, groups, step = "", onChoose, onOpen }: { trigger
   );
 }
 
-function Inside({ item: { name, font, sign, says, isChosen } }: { item: MenuItem }) {
+function Inside({ item: { name, font, sign, says, picture, isChosen } }: { item: MenuItem }) {
+  if (picture)
+    return (
+      <>
+        <span className="picture">{picture}</span>
+        <span className="unseen">{isChosen ? `${name}, chosen` : name}</span>
+      </>
+    );
   return (
     <>
       {sign && <Sign name={sign} />}

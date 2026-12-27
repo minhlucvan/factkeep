@@ -21,6 +21,14 @@ test("a page shows its own properties, and then the empty ones of its folder", (
   expect(seen(page({}), [])).toEqual([]);
 });
 
+test("if the server says how a page looks, all else is a property, also with such a name", () => {
+  const { properties, fields } = page({ cover: "Hard, 220 pages" }, [changed("icon"), changed("color")]);
+  const { rows, apart } = rowsIn({ properties, fields, look: { icon: "book" } } as Page, [column("color")]);
+  expect(rows.map(({ column }) => column.name)).toEqual(["cover", "color"]);
+  // Another sign is seen above the title. A colour that is gone is said.
+  expect(apart.map(({ name }) => name)).toEqual(["color"]);
+});
+
 test("a page with the older word of a property has that property, and not an empty one beside it", () => {
   const older = olderIn([{ id: "p-price", was: ["cost"] }, { id: "p-left" }, { id: "p-old", was: ["cost"], removed: true }]);
   expect(seen(page({ cost: "3" }), [column("price")], older)).toEqual([["price", "3"]]);

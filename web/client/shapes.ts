@@ -82,6 +82,8 @@ export type ApprovedPage = { version: number; by: string | null; at: string; wor
 export type Standing = "waiting" | "approved" | "refused";
 
 /** `GET /api/page`. What is `unknown` is not in use yet: the page that uses it says what it is. */
+/** How somebody chose that a page looks. For what is missing, the app has a rule. */
+export type Face = { icon?: string; color?: string; cover?: string };
 export type Page = {
   key: string;
   version: number;
@@ -93,6 +95,8 @@ export type Page = {
   /** Whether this person may change it. */
   writes: boolean;
   properties: { list: { name: string; held: Held; choice?: true }[]; beside: string[] };
+  /** A server from before does not send it, and then it cannot be changed either. */
+  look?: Face;
   /** Left out if it cannot be read as one. */
   doc?: Doc;
   links: Record<string, LeadsTo>;

@@ -10,6 +10,9 @@ import { belowOf, besidesOf, calledOf, folderAddress, pageOf, placesIn, reviewOf
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { nameOf, parents, placeName, whyOf } from "../words.ts";
 import { Above, Banner, Press } from "./above.tsx";
+import { CoverPicture } from "../../design/covers.tsx";
+import { coverOf } from "./cover.ts";
+import { useCover } from "./cover-menu.tsx";
 import { coversOf } from "./covers.ts";
 import { coming } from "./coming.ts";
 import type { Writing } from "./editor/index.tsx";
@@ -169,11 +172,24 @@ function Written({ page, title, look, way, query, isNew = false }: Own) {
   const heading = writing ? <WrittenTitle writing={writing} /> : <Title title={title} writes={false} onTitle={() => undefined} onEnter={() => undefined} />;
   const [adding, setAdding] = useState<KindOfProperty>();
   const whyNot = whyNoEditor ?? whyNoText;
+  const shown = coverOf(page.look);
+  const { cover: change, add: addCover } = useCover(writes && !isNew && page.look ? { look: page.look, onLook: async (now) => (await does<PageAt>("/v1/do/page.look", { key, was: page.look, now })) !== undefined } : undefined);
+  const cover = shown && (
+    <>
+      <CoverPicture name={shown} />
+      {change}
+    </>
+  );
   // With a row below the title there is a place for more of them.
-  const adds = writes && !isNew && !adding && !rowsIn(page, []).rows.length && <Adds onProperty={setAdding} />;
+  const adds = writes && !isNew && (
+    <>
+      {addCover}
+      {!adding && !rowsIn(page, []).rows.length && <Adds onProperty={setAdding} />}
+    </>
+  );
   const parts = page.doc ? partsOf(page.doc, page.title) : [];
   return (
-    <Page look={look} title={title} way={way} tools={tools} heading={heading} adds={adds || undefined} isWide={isWide}>
+    <Page look={look} title={title} way={way} tools={tools} heading={heading} cover={cover} adds={adds || undefined} isWide={isWide}>
       {trashed && (
         <Banner>
           <p>This page is in the trash. It is in no list, and its versions are all here.</p>
