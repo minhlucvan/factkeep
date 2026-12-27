@@ -131,4 +131,23 @@ A first form of this test failed too, before and after the change, because it me
 
 ## Green
 
+Parts 1 and 2, and 6.1 and 6.2, on 27 December 2026, after `add-past-views` (c0e629b) was merged in. `cargo clippy --workspace --all-targets --locked -- -D warnings` said nothing, and all checks of `cargo xtask check` were ok. `cargo test --locked --no-fail-fast -p NAME`, one crate after the other:
+
+```text
+factkeep-contract exit 0 51 passed 0 failed 0 ignored
+factkeep-core exit 0 194 passed 0 failed 0 ignored
+factkeep-conformance exit 0 3 passed 0 failed 0 ignored
+factkeep-mcp exit 0 4 passed 0 failed 0 ignored
+factkeep-server exit 0 32 passed 0 failed 1 ignored
+factkeep-store-remote exit 0 77 passed 0 failed 0 ignored
+factkeep-team exit 0 714 passed 0 failed 313 ignored
+xtask exit 0 17 passed 0 failed 0 ignored
+factkeep exit 0 511 passed 0 failed 33 ignored
+```
+
 ## Not run
+
+- Parts 3, 4, 5 and 7, and 6.3: they are not built.
+- The walks in a real browser, which are among the ignored tests.
+- The comparison with a released description: there is no release yet, so `docs/openapi-1.json` does not exist. Only the rule that finds a break is tested.
+- A server that speaks two protocols: there is only one so far. The function that decides is tested with the numbers 2 and 3.
