@@ -108,5 +108,5 @@ The shapes first, then the rules without storage, then reading, then writing. No
 
 ## Open Questions
 
-- **`pattern` in a shape:** take the package `regex`, or leave the word out of `D-schemas-are-json-schema`? No scenario needs it.
+- **`pattern` in a shape:** refused for now. `D-schemas-help-pages` says why, and what would bring it back.
 - **A day in a filter:** if a person set the type date, a value such as "soon" still counts as later than every day, as it does today. For a number it counts as neither. It stays so, because old views promise the same rows.
