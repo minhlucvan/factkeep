@@ -31,6 +31,7 @@ over_both! {
     a_ruling_moves_with_its_page
     an_accepted_page_comes_to_power
     all_that_left_a_change_are_named
+    nobody_else_writes_a_ruling
     who_accepts_leaves_nothing
     a_value_that_nobody_approved_is_named
     two_facts_of_one_commit
@@ -435,6 +436,22 @@ fn a_ruling_moves_with_its_page<S: Store>(world: World<S>) {
     let new = world.get("shop/market/report").unwrap();
     assert_eq!(last.fact.rests_on[0].version, new.version);
     assert_eq!(block_on(world.team.waits_for_people()).unwrap().artifacts_total, 0);
+}
+
+/// The team refuses it itself, also if no server stands before it.
+fn nobody_else_writes_a_ruling<S: Store>(world: World<S>) {
+    give(&world, "tea", &json!({}));
+    write(&world, &agent("writer"), "shop/market/tea", 4);
+    let real = world.get("sys/reviews/shop/market/tea/ruling").unwrap().fact;
+    write(&world, &agent("writer"), "shop/other", 4);
+    for who in [agent("writer"), ana()] {
+        for about in ["shop/other", "shop/market/tea"] {
+            let at = Ruling::key(&key(about));
+            let refused = try_write(&world, &who, at.as_str(), real.clone()).unwrap_err().to_string();
+            assert!(refused.contains("only the ledger writes that"), "{refused}");
+        }
+    }
+    assert_eq!(ruling(&world, "shop/other"), None);
 }
 
 /// Two mandates left the same change, and each has its own reason.

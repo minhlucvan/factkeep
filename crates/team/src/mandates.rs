@@ -9,8 +9,9 @@ use std::sync::Arc;
 
 use factkeep_app::{Reason, Seen as SeenFact};
 use factkeep_contract::{
-    Act, AlsoLeft, At, Author, CommitId, Dependency, Expected, Fact, Key, Mandate, Pause, Record, Review,
-    Ruling, Says, Status, Stopped, StoppedBy, Store, StoreError, Tally, Task, Timestamp, Version, Write,
+    Act, AlsoLeft, At, Author, CommitId, Dependency, Expected, Fact, Key, Mandate, Page, Pause, Record,
+    Review, Ruling, Says, Status, Stopped, StoppedBy, Store, StoreError, Tally, Task, Timestamp, Version,
+    Write,
 };
 use factkeep_core::{
     Against, Offered, Past, by_a_person, checked, compares_with, covers, day_of, is_corrected,
@@ -170,6 +171,11 @@ impl<S: Store> Team<S> {
         });
         let asked: Vec<&Write> = asked.collect();
         if asked.is_empty() {
+            return Ok(none);
+        }
+        // A page is saved however far the lists are, so only a space with a mandate has to know all news first.
+        let scope = Key::parse(Mandate::SCOPE).ok();
+        if self.store().scan(scope.as_ref(), Page::first(1), At::Latest).await?.is_empty() {
             return Ok(none);
         }
         self.refresh().await?;

@@ -21,8 +21,11 @@ fn a_market() -> Tab {
             "covers": {"scope": "shop/market", "from": ["agents"]},
             "until": in_a_month(), "sample": 100, "check": checks,
         });
-        let set = json!({"value": {"_mandate": terms}, "kind": "asserted", "status": "proposed"});
-        tab.post_as(&writer, "/v1/team/push", &json!({"facts": [{"key": key, "set": set}]}));
+        {
+            let server = tab.door.server();
+            let server = server.as_ref().unwrap();
+            server.write(&writer, &key, &json!({"_mandate": terms}), "proposed").is(200);
+        }
         tab.post("/v1/team/review", &json!({"key": key, "saw": 1, "act": "approve"}));
     };
     give("new-pages", json!([{"rule": "new-only"}]));
