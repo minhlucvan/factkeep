@@ -74,6 +74,17 @@ assertion `left == right` failed: archive/spend
 test says_in_a_history_where_a_fact_went ... FAILED
 ```
 
+This first run was in memory only. Later, with the code of now but without the use of `to`, the test failed in the same way in all four stores.
+
+**A copy to an edge passes over a move.** The page had moved, and the copy went through. `cargo test -p factkeep-app --test edge a_page_that_moved`:
+
+```text
+called `Result::unwrap_err()` on an `Ok` value: Copied { commits: 5, edge: Some(Edge { .. commit: CommitId(6) .. }) }
+test a_page_that_moved_stops_the_copy ... FAILED
+```
+
+The tests for `anew` and `made` from outside, and for an older server that leaves `to` out, were green at once, because the refusals were there before. The first two were broken on purpose. The third was not.
+
 **4.1 and 4.2, the rules by page.** The new tests with the rules of before: 172 passed, 12 failed.
 
 ```text
@@ -161,6 +172,15 @@ Two were not noticed at first. **An edit at the old place is taken along:** the 
 | A view names a page that was not public | `the_fact_that_was_there_first_keeps_its_key` |
 | Tips have no power | `the_places_that_agents_work_by` |
 | Staleness goes by the key | both tests of staleness |
+
+**Moves in a view of the past, from outside, and in a copy.** All are noticed:
+
+| Broken | Noticed by |
+| --- | --- |
+| A step along the moves goes past the view, in the common rules or in SQLite | At first by no test in SQLite, and in memory only by a read by id. Now by `says_in_a_history_where_a_fact_went`, which reads by the oldest name between two moves |
+| A step back along the moves goes past the view | the same: a view of before named an address that came later |
+| A move, a left address or a recipe comes in from outside | `no_key_moves_a_page`, for each of the three |
+| A copy to an edge looks only at the key of now, or only at those of before | `a_page_that_moved_stops_the_copy` |
 
 ## Green
 

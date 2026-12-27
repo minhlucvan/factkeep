@@ -504,6 +504,7 @@ pub async fn says_in_a_history_where_a_fact_went(store: impl Store, _: TestClock
     let between = past("costs/spend", first).await.unwrap();
     assert_eq!(went(&between), [("spend", "costs/spend")]);
     assert_eq!(between.now(), &key("costs/spend"));
+    assert_eq!(past("spend", first).await, Some(between), "the name of before leads there too");
     assert_eq!(past("archive/spend", first).await, None);
     let before = past("spend", CommitId(first.0 - 1)).await.unwrap();
     assert_eq!((went(&before), before.now()), (vec![], &key("spend")));
