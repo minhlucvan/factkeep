@@ -83,6 +83,7 @@ macro_rules! store_tests {
             follows_a_link_to_a_fact_that_moved_again
             tells_nothing_of_a_later_move
             returns_every_version_across_a_move
+            says_in_a_history_where_a_fact_went
             says_that_a_fact_only_moved
             moves_a_place
             returns_every_recipe

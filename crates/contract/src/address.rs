@@ -86,6 +86,8 @@ pub struct Address {
     pub key: Key,
     /// The last version that it had there.
     pub version: Version,
+    /// Where it went from there. That of the last one is where it stands now.
+    pub to: Key,
     /// The commit that moved it away.
     pub commit: CommitId,
     /// When the store recorded the move.
@@ -118,6 +120,12 @@ pub enum Meant {
 }
 
 impl Record {
+    /// Where the fact stands now, as far as this record knows. The key of the newest version in a history is where it was
+    /// written, and the fact may have moved since.
+    pub fn now(&self) -> &Key {
+        self.addresses.last().map_or(&self.key, |left| &left.to)
+    }
+
     /// Which fact `link` means, if a store gave this record for its key.
     ///
     /// A key and a version name one fact for ever, also when the key has another one now. Never compare the keys of links
@@ -132,7 +140,7 @@ impl Record {
         }
         let left = self.addresses.iter().rfind(|address| address.key == link.key);
         let last =
-            if self.key == link.key { Some(self.version) } else { left.map(|address| address.version) };
+            if *self.now() == link.key { Some(self.version) } else { left.map(|address| address.version) };
         let Some(last) = last else { return Meant::Missing };
         // The oldest comes first, so the first one that reaches this version had it.
         match self.before.iter().find(|before| before.key == link.key && link.version <= before.version) {
@@ -257,8 +265,10 @@ mod tests {
             made: None,
             addresses: addresses
                 .iter()
-                .map(|(at, last)| Address {
-                    key: key(at),
+                .enumerate()
+                .map(|(number, (from, last))| Address {
+                    key: key(from),
+                    to: key(addresses.get(number + 1).map_or(at, |next| next.0)),
                     version: Version(*last),
                     commit: CommitId(8),
                     moved_at: time("2026-12-27T09:00:00Z"),
