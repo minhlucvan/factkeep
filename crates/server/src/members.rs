@@ -71,11 +71,13 @@ async fn member(
 ) -> Answered<AgentLine> {
     let ask: SetMember = body::json(request.into_body()).await?;
     let own = Arc::clone(&server);
-    let work = move |caller: &Caller| {
-        let line = block_on(caller.workspace.team.set_member(&caller.who, &ask))?;
-        Ok(Heard::of(&own, caller)?.line(line))
-    };
-    Ok(Json(caller.run(&server, work).await?))
+    Ok(Json(caller.run(&server, move |caller| placed(&own, caller, &ask)).await?))
+}
+
+/// Says how an agent stands from now on.
+pub(crate) fn placed(server: &Server, caller: &Caller, ask: &SetMember) -> Result<AgentLine, Refused> {
+    let line = block_on(caller.workspace.team.set_member(&caller.who, ask))?;
+    Ok(Heard::of(server, caller)?.line(line))
 }
 
 /// The questions under a page. Each says whether its agent is there, because nobody else may answer.

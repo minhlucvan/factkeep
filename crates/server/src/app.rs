@@ -11,8 +11,8 @@ use factkeep_contract::{
 };
 use factkeep_review::{Answer, Asked, Checked, Desk, field};
 use factkeep_team::shapes::{
-    BoardAsk, ChangedFact, Doubt, Judge, Judged, Line, Origin, PluginLine, Reach, Role, Stage, Story,
-    TipLine, TipsAsk,
+    BoardAsk, ChangedFact, Decided, Doubt, Judge, Judged, Line, Origin, PluginLine, Reach, Role, Stage,
+    Story, TipLine, TipsAsk,
 };
 use pollster::block_on;
 use schemars::JsonSchema;
@@ -403,32 +403,52 @@ pub(crate) fn keys(server: &Server, caller: &Caller) -> Result<Value, Refused> {
     Ok(json!(key_list(server, caller)?))
 }
 
-#[derive(Deserialize)]
+/// A key to make by hand.
+#[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct NewKey {
+    /// Who holds it, such as `people/ana`.
     name: Key,
+    /// What it may do.
     role: Role,
+    /// After how many days it ends by itself. Without it, never.
     #[serde(default)]
     days: Option<u32>,
 }
 
 /// Makes a key. This answer is the only place where it stands.
-pub(crate) fn add_key(server: &Server, caller: &Caller, new: &NewKey) -> Result<Value, Refused> {
+pub(crate) fn add_key(server: &Server, caller: &Caller, new: &NewKey) -> Result<MadeKey, Refused> {
     may_manage(caller)?;
     if new.name.as_str().starts_with("agents/") {
         login::has_a_yes(server, caller, &new.name)?;
     }
     let (key, secret) = server.folder.keys().add(&caller.key.workspace, &new.name, new.role, new.days)?;
-    Ok(json!({"key": key, "secret": secret}))
+    Ok(MadeKey { key, secret })
 }
 
-#[derive(Deserialize)]
+/// A key that was made by hand.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct MadeKey {
+    key: KeyLine,
+    /// What to send as the key. It is shown only here.
+    secret: String,
+}
+
+/// Which key shall end.
+#[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct EndKey {
+    /// As `keys` lists it.
     id: String,
 }
 
-pub(crate) fn end_key(server: &Server, caller: &Caller, EndKey { id }: &EndKey) -> Result<Value, Refused> {
+/// A key that ended.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct EndedKey {
+    key: KeyLine,
+}
+
+pub(crate) fn end_key(server: &Server, caller: &Caller, EndKey { id }: &EndKey) -> Result<EndedKey, Refused> {
     let known = own_keys(server, caller)?.into_iter().any(|key| key.id == *id);
     if !known {
         return Err(Refused::not_found("there is no such key in this workspace: look at the list again"));
@@ -440,7 +460,7 @@ pub(crate) fn end_key(server: &Server, caller: &Caller, EndKey { id }: &EndKey) 
     }
     let keys = server.folder.keys();
     done(keys.end_other(&caller.key, id)?)?;
-    Ok(json!({"key": keys.end(id)?}))
+    Ok(EndedKey { key: keys.end(id)? })
 }
 
 /// Which agent shall start.
@@ -517,15 +537,18 @@ pub(crate) fn member_list(server: &Server, caller: &Caller) -> Result<MemberList
     Ok(MemberList { members: members.collect() })
 }
 
-#[derive(Deserialize)]
+/// What a person may do from now on.
+#[derive(Clone, Deserialize, JsonSchema, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct NewRole {
+    /// The person, such as `people/ana`.
     name: Key,
+    /// What they may do.
     role: Role,
 }
 
 /// Says what a person may do here from now on.
-pub(crate) fn set_role(server: &Server, caller: &Caller, new: &NewRole) -> Result<Value, Refused> {
+pub(crate) fn set_role(server: &Server, caller: &Caller, new: &NewRole) -> Result<NewRole, Refused> {
     may_manage(caller)?;
     let NewRole { name, role } = new;
     if !name.as_str().starts_with("people/") {
@@ -534,7 +557,7 @@ pub(crate) fn set_role(server: &Server, caller: &Caller, new: &NewRole) -> Resul
         )));
     }
     done(server.folder.keys().set_role(&caller.key, name, *role)?)?;
-    Ok(json!({"name": name, "role": role}))
+    Ok(new.clone())
 }
 
 fn done(change: Change) -> Result<(), Refused> {
@@ -570,6 +593,43 @@ pub(crate) fn review(caller: &Caller, desk: &Desk<Guarded>, asked: Asked<'_>) ->
     let judge = judge(checked);
     let done = block_on(caller.workspace.team.review(&caller.who, &judge))?;
     Ok(Answer::json(&if judge.act == Act::Comment { json!({"key": done.at.key}) } else { json!({}) }))
+}
+
+/// A decision or a comment that names a page by itself. If the asker says what was shown, the checks of the page come
+/// first, as in the app. `None` if it was decided like that already.
+pub(crate) fn judged(
+    caller: &Caller,
+    shown: Option<&str>,
+    mut judge: Judge,
+) -> Result<Option<Decided>, Refused> {
+    if let Some(shown) = shown {
+        let Judge { key, saw, act, text, at, place, leave, .. } = &judge;
+        let (decides, says_where) = (*act != Act::Comment, place.is_some() || *leave);
+        let mut said = json!({"key": key, "version": saw, "shown": shown, "words": text, "at": at});
+        if decides {
+            said["act"] = json!(act);
+        }
+        match block_on(desk(caller).checked(decides, said.to_string().as_bytes())) {
+            Ok(Some(checked)) => judge.unmoved = checked.unmoved,
+            // Where a draft goes is more than the yes that it has, so the team looks whether that still can be said.
+            Ok(None) if says_where => {}
+            Ok(None) => return Ok(None),
+            Err(answer) => return Err(of_page(&answer)),
+        }
+    }
+    Ok(Some(block_on(caller.workspace.team.review(&caller.who, &judge))?))
+}
+
+/// The refusal of the page for decisions, with a word for a program.
+pub(crate) fn of_page(answer: &Answer) -> Refused {
+    let said: Value = serde_json::from_slice(&answer.body).unwrap_or_default();
+    let problem = said["problem"].as_str().unwrap_or("the page cannot be judged now: look at it again");
+    match answer.status {
+        404 => Refused::not_found(problem),
+        409 => Refused::new(StatusCode::CONFLICT, "conflict", problem),
+        500.. => Refused::broken(problem),
+        _ => Refused::invalid(problem),
+    }
 }
 
 /// The same for the team, with all that must not have moved.

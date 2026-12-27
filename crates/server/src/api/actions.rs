@@ -19,6 +19,8 @@ use crate::{Server, body};
 
 pub(crate) mod collections;
 pub(crate) mod pages;
+pub(crate) mod people;
+pub(crate) mod questions;
 pub(crate) mod work;
 
 /// What an action did.
@@ -30,6 +32,10 @@ pub(crate) struct Did<T> {
     #[serde(flatten)]
     did: T,
 }
+
+/// Nothing more to say.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct It {}
 
 /// Reads the content, does the work on a thread that may block, and answers.
 async fn act<A, T>(

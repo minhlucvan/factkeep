@@ -27,8 +27,11 @@ mod links;
 mod lists;
 mod logins;
 mod members;
+
+mod page_actions;
 mod pages;
 mod people;
+mod people_actions;
 mod people_first;
 mod place;
 mod placing;

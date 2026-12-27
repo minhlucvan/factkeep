@@ -831,23 +831,35 @@ pub(crate) fn save(caller: &Caller, Save { place, saw, views }: &Save) -> Result
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct SetField {
-    key: Key,
-    name: String,
+    pub(crate) key: Key,
+    pub(crate) name: String,
     /// The place whose collection the person looks at. Without it, the nearest one above the page counts.
     #[serde(default, rename = "in")]
-    place: Option<Key>,
+    pub(crate) place: Option<Key>,
     /// What the person saw there: nothing, one value, or several.
     #[serde(default)]
-    was: Value,
+    pub(crate) was: Value,
     #[serde(default)]
-    now: Value,
+    pub(crate) now: Value,
 }
 
 /// Puts another value in one property. Every other byte of the page stays.
-pub(crate) fn set_field(
+pub(crate) fn set_field(caller: &Caller, ask: &SetField) -> Result<Value, Refused> {
+    let Put { version, text, properties } = put_field(caller, ask)?;
+    Ok(json!({"key": ask.key, "version": version, "fields": by_words(&fields(&text), &properties)}))
+}
+
+/// A page after one of its properties was changed.
+pub(crate) struct Put {
+    pub(crate) version: Version,
+    text: String,
+    properties: Vec<Property>,
+}
+
+pub(crate) fn put_field(
     caller: &Caller,
     SetField { key, name, place, was, now }: &SetField,
-) -> Result<Value, Refused> {
+) -> Result<Put, Refused> {
     may_write(&caller.who)?;
     is_page(key)?;
     let wanted = match now {
@@ -893,9 +905,8 @@ pub(crate) fn set_field(
             stored = &new;
         }
         if let Some(version) = version {
-            return Ok(
-                json!({"key": key, "version": version, "fields": by_words(&fields(stored), &properties)}),
-            );
+            let text = stored.clone();
+            return Ok(Put { version, text, properties });
         }
     }
     Err(Refused::busy("many people change this page at this moment: try it again"))

@@ -374,7 +374,7 @@ fn what_waits_and_one_file_are_read() {
 }
 
 /// Moves a page while no server runs. A server lets no move through yet, because the rules look at one address.
-fn moved(folder: &Folder, from: &str, to: &str, value: &Value, saw: u64) {
+pub fn moved(folder: &Folder, from: &str, to: &str, value: &Value, saw: u64) {
     let store = Address::Sqlite(folder.path.join("workspaces/acme/facts.db"));
     let store = AnyStore::open(&store, system_clock().unwrap()).unwrap();
     let [from, to] = [from, to].map(|key| Key::parse(key).unwrap());

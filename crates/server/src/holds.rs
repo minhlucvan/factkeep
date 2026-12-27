@@ -397,7 +397,12 @@ pub(crate) fn agreed(server: &Server, caller: &Caller, sent: &[u8]) -> Result<()
     }
 }
 
-fn read_until(server: &Server, caller: &Caller, key: &Key, version: Version) -> Result<(), Refused> {
+pub(crate) fn read_until(
+    server: &Server,
+    caller: &Caller,
+    key: &Key,
+    version: Version,
+) -> Result<(), Refused> {
     let upto = at(&history(caller, key)?, version)?.commit;
     let (keys, workspace, name) = (server.folder.keys(), &caller.key.workspace, &caller.key.name);
     if keys.values_seen(workspace, name, key)? < upto {
@@ -449,10 +454,23 @@ pub(crate) fn still(
     desk: &Desk<Guarded>,
     StillAsk { key, saw, moved: read }: &StillAsk,
 ) -> Result<Opened, Refused> {
+    confirmed(server, caller, desk, key, *saw, read)?;
+    opened(server, caller, key, None)
+}
+
+/// The same, and says only which version is approved now.
+pub(crate) fn confirmed(
+    server: &Server,
+    caller: &Caller,
+    desk: &Desk<Guarded>,
+    key: &Key,
+    saw: Version,
+    read: &[Dependency],
+) -> Result<Version, Refused> {
     app::may_review(caller)?;
     let history = history(caller, key)?;
     let newest = history.last().ok_or_else(|| gone(key))?;
-    if newest.version != *saw {
+    if newest.version != saw {
         return Err(faster(key));
     }
     let (artifact, text) = page(newest)?;
@@ -470,7 +488,7 @@ pub(crate) fn still(
         .map(|one| Some(Dependency { key: one.key.clone(), version: one.newest.as_ref()?.version }))
         .collect();
     let now = now.ok_or_else(|| cannot("something that it rests on is not in the store any more"))?;
-    if now != *read {
+    if now != read {
         return Err(faster(key));
     }
     let version = if moved.is_empty() {
@@ -480,7 +498,7 @@ pub(crate) fn still(
     };
     approve(caller, desk, key, version)?;
     read_until(server, caller, key, version)?;
-    opened(server, caller, key, None)
+    Ok(version)
 }
 
 fn cannot(why: &str) -> Refused {

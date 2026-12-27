@@ -17,7 +17,6 @@ use factkeep_review::{Answer, field};
 use factkeep_team::shapes::Role;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use serde_json::json;
 use unicode_normalization::UnicodeNormalization as _;
 
 use crate::caller::{self, Caller, check_origin};
@@ -278,10 +277,24 @@ pub(crate) async fn list(
     Ok(crate::routes::Json(Spaces { spaces: server.blocking(show).await? }))
 }
 
-#[derive(Deserialize)]
+/// One more space.
+#[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-struct NewSpace {
+pub(crate) struct NewSpace {
+    /// What people call it.
     name: String,
+}
+
+/// A space that was made.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct MadeSpace {
+    /// What stands behind `/s/`.
+    address: String,
+    name: String,
+    /// Your own name there.
+    you: Key,
+    /// Your key for it. It is shown only here.
+    secret: String,
 }
 
 /// Makes one more space for a person who looks after this one. The answer never says whether others have the name.
@@ -300,7 +313,7 @@ pub(crate) async fn add(State(server): State<Arc<Server>>, request: Request) -> 
         Ok(own.folder.add_space(&title, &from.name, Some(from))?)
     };
     let (line, secret) = caller.run(&server, make).await?.ok_or_else(Refused::no_key)?;
-    let made = json!({"address": line.workspace, "name": shown, "you": line.name, "secret": secret});
+    let made = MadeSpace { address: line.workspace.clone(), name: shown, you: line.name.clone(), secret };
     let mut response = crate::routes::Json(made).into_response();
     if server.sessions.is_open(&parts.headers) {
         let cookie = server.sessions.sign_in(&parts.headers, &line, server.clock())?.0;

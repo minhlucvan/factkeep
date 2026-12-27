@@ -202,7 +202,7 @@ async fn set_role(
     State(server): State<Arc<Server>>,
     Extension(caller): Extension<Caller>,
     request: Request,
-) -> Answered<Value> {
+) -> Answered<app::NewRole> {
     let new = body::json(request.into_body()).await?;
     let own = Arc::clone(&server);
     Ok(Json(caller.run(&server, move |caller| app::set_role(&own, caller, &new)).await?))

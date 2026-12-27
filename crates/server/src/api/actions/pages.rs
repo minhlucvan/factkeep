@@ -1,29 +1,223 @@
 //! The actions of a page.
+//!
+//! Each finds the page first, by its `id` or its address, and then goes the way that the older addresses go too.
 
 use std::sync::Arc;
 
 use axum::Extension;
 use axum::extract::{Request, State};
-use factkeep_team::shapes::SeenAsk;
-use schemars::JsonSchema;
-use serde::Serialize;
+use factkeep_contract::{Act, Key, Version};
+use factkeep_review::Asked;
+use factkeep_team::shapes::{
+    CommentPage, CommentedPage, DecidePage, Decided, DecidedPage, Edit, EditedPage, Framed, Judge, PageAt,
+    Push, SavePage, SavedPage, SeenAsk, SetProperty, SettleComment, ShowPage, StillRight, TurnPage,
+};
+use pollster::block_on;
+use serde_json::{Value, json};
 
-use crate::api::actions::{Did, act_as};
+use crate::api::actions::{Did, It, act_as};
+use crate::api::reads::named::{named, to_change, told};
 use crate::caller::Caller;
+use crate::collection::{SetField, put_field};
+use crate::editor::{self, Now, Saved, is_page};
+use crate::refused::Refused;
 use crate::routes::Answered;
-use crate::{Server, day};
+use crate::{Server, app, day, holds, trash};
 
-/// Nothing more to say.
-#[derive(JsonSchema, Serialize)]
-pub(crate) struct Seen {}
+type Asker = Extension<Caller>;
+type Here = State<Arc<Server>>;
 
 /// It is kept for this person alone and is no fact, so it makes no commit.
 pub(crate) async fn seen(
-    State(server): State<Arc<Server>>,
-    Extension(caller): Extension<Caller>,
+    State(server): Here,
+    Extension(caller): Asker,
     request: Request,
-) -> Answered<Did<Seen>> {
+) -> Answered<Did<It>> {
     let own = Arc::clone(&server);
-    let work = move |caller: &Caller, ask: SeenAsk| day::see(&own, caller, &ask).map(|()| Seen {});
+    let work = move |caller: &Caller, ask: SeenAsk| day::see(&own, caller, &ask).map(|()| It {});
     act_as(&server, &caller, request, work).await
+}
+
+pub(crate) async fn save(
+    State(server): Here,
+    Extension(caller): Asker,
+    request: Request,
+) -> Answered<Did<SavedPage>> {
+    act_as(&server, &caller, request, |caller, ask: SavePage| {
+        let SavePage { id, key, saw, title, text, parts, edits } = ask;
+        let key = to_change(caller, id.as_ref(), key.as_ref())?;
+        let now_there = match (&text, &parts, edits) {
+            (Some(text), None, None) => Now::Text(text),
+            (None, Some(parts), None) => Now::Parts(parts),
+            (None, None, Some(edits)) => return edit(caller, key, saw, title.as_deref(), edits),
+            _ => {
+                let help = "say once what stands on the page: give `text`, `parts` or `edits`";
+                return Err(Refused::invalid(help));
+            }
+        };
+        let Saved { record, written, joined, .. } =
+            editor::saved(caller, &key, saw, title.as_deref(), &now_there)?;
+        let page = PageAt { id: record.id, key: record.key, version: record.version };
+        Ok(SavedPage { page, written, joined })
+    })
+    .await
+}
+
+fn edit(
+    caller: &Caller,
+    key: Key,
+    saw: Option<Version>,
+    title: Option<&str>,
+    edits: Vec<Edit>,
+) -> Result<SavedPage, Refused> {
+    is_page(&key)?;
+    let saw = saw.ok_or_else(|| {
+        Refused::invalid("`edits` change a page that is there: give the version that you read as `saw`")
+    })?;
+    if title.is_some() {
+        return Err(Refused::invalid("`edits` change words and no title: give the new title with `text`"));
+    }
+    let push = Push { edits: vec![EditedPage { key: key.clone(), saw, edits }], ..Push::default() };
+    let pushed = block_on(caller.workspace.team.push(&caller.who, &push))?;
+    let version = pushed.written.first().ok_or_else(|| editor::gone(&key))?.version;
+    Ok(SavedPage { page: told(caller, key, version)?, written: version != saw, joined: false })
+}
+
+pub(crate) async fn decide(
+    State(server): Here,
+    Extension(caller): Asker,
+    request: Request,
+) -> Answered<Did<DecidedPage>> {
+    let own = Arc::clone(&server);
+    let work = move |caller: &Caller, ask: DecidePage| {
+        let DecidePage { id, key, saw, act, text, shown, place, leave } = ask;
+        let key = to_change(caller, id.as_ref(), key.as_ref())?;
+        let act = Act::from(act);
+        let judge = Judge { key: key.clone(), saw, act, text, at: None, unmoved: Vec::new(), place, leave };
+        let decided = app::judged(caller, shown.as_deref(), judge)?;
+        if act == Act::Approve {
+            holds::read_until(&own, caller, &key, saw)?;
+        }
+        let page = told(caller, key, saw)?;
+        let Some(Decided { at, opened, begun, opened_tasks, begun_tasks, stands }) = decided else {
+            return Ok(DecidedPage {
+                page,
+                decision: None,
+                stands: None,
+                opened: Vec::new(),
+                begun: Vec::new(),
+                opened_tasks: Vec::new(),
+                begun_tasks: Vec::new(),
+            });
+        };
+        let stands = stands.map(|one| told(caller, one.key, one.version)).transpose()?;
+        Ok(DecidedPage { page, decision: Some(at), stands, opened, begun, opened_tasks, begun_tasks })
+    };
+    act_as(&server, &caller, request, work).await
+}
+
+pub(crate) async fn comment(
+    State(server): Here,
+    Extension(caller): Asker,
+    request: Request,
+) -> Answered<Did<CommentedPage>> {
+    act_as(&server, &caller, request, |caller, ask: CommentPage| {
+        let CommentPage { id, key, saw, text, at, shown } = ask;
+        let key = to_change(caller, id.as_ref(), key.as_ref())?;
+        let (act, unmoved) = (Act::Comment, Vec::new());
+        let judge = Judge { key: key.clone(), saw, act, text, at, unmoved, place: None, leave: false };
+        let said = app::judged(caller, shown.as_deref(), judge)?;
+        let comment = said.ok_or_else(|| editor::gone(&key))?.at.key;
+        Ok(CommentedPage { page: told(caller, key, saw)?, comment })
+    })
+    .await
+}
+
+pub(crate) async fn settle(
+    State(server): Here,
+    Extension(caller): Asker,
+    request: Request,
+) -> Answered<Did<It>> {
+    act_as(&server, &caller, request, |caller, SettleComment { comment }| {
+        block_on(caller.workspace.team.settle(&caller.who, &comment))?;
+        Ok(It {})
+    })
+    .await
+}
+
+pub(crate) async fn still_right(
+    State(server): Here,
+    Extension(caller): Asker,
+    request: Request,
+) -> Answered<Did<PageAt>> {
+    let own = Arc::clone(&server);
+    let work = move |caller: &Caller, StillRight { id, key, saw, moved }| {
+        let key = to_change(caller, id.as_ref(), key.as_ref())?;
+        let version = holds::confirmed(&own, caller, &app::desk(caller), &key, saw, &moved)?;
+        told(caller, key, version)
+    };
+    act_as(&server, &caller, request, work).await
+}
+
+pub(crate) async fn trash(
+    State(server): Here,
+    Extension(caller): Asker,
+    request: Request,
+) -> Answered<Did<PageAt>> {
+    act_as(&server, &caller, request, |caller, TurnPage { id, key, saw }| {
+        let key = to_change(caller, id.as_ref(), key.as_ref())?;
+        let version = editor::turned(caller, &key, saw, true)?;
+        told(caller, key, version)
+    })
+    .await
+}
+
+pub(crate) async fn restore(
+    State(server): Here,
+    Extension(caller): Asker,
+    request: Request,
+) -> Answered<Did<PageAt>> {
+    act_as(&server, &caller, request, |caller, TurnPage { id, key, saw }| {
+        let key = to_change(caller, id.as_ref(), key.as_ref())?;
+        let version = trash::restored(caller, &key, saw)?;
+        told(caller, key, version)
+    })
+    .await
+}
+
+pub(crate) async fn set(
+    State(server): Here,
+    Extension(caller): Asker,
+    request: Request,
+) -> Answered<Did<PageAt>> {
+    act_as(&server, &caller, request, |caller, ask: SetProperty| {
+        let SetProperty { id, key, name, place, was, now } = ask;
+        let key = to_change(caller, id.as_ref(), key.as_ref())?;
+        let ask = SetField { key, name, place, was, now };
+        let version = put_field(caller, &ask)?.version;
+        told(caller, ask.key, version)
+    })
+    .await
+}
+
+/// It writes nothing. It is an action because the address that it gives is kept for a while.
+pub(crate) async fn show(
+    State(server): Here,
+    Extension(caller): Asker,
+    request: Request,
+) -> Answered<Did<Framed>> {
+    act_as(&server, &caller, request, |caller, ShowPage { id, key, version, path }| {
+        let key = named(caller, id.as_ref(), key.as_ref())?.key;
+        let body = json!({"key": key, "version": version, "path": path}).to_string();
+        let ask = Asked { post: true, path: "/api/frame", query: "", body: body.as_bytes() };
+        let answer = block_on(app::desk(caller).answer(ask));
+        if answer.status >= 400 {
+            return Err(app::of_page(&answer));
+        }
+        let said: Value = serde_json::from_slice(&answer.body).unwrap_or_default();
+        let frame =
+            said["frame"].as_str().ok_or_else(|| Refused::broken("a frame came without its address"))?;
+        Ok(Framed { frame: frame.to_owned() })
+    })
+    .await
 }

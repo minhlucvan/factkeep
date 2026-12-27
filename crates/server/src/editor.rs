@@ -177,6 +177,12 @@ fn turn(
     Back { key, saw }: &Back,
     trashed: bool,
 ) -> Result<Opened, Refused> {
+    let version = turned(caller, key, *saw, trashed)?;
+    opened(server, caller, key, Some(version))
+}
+
+/// Writes the version that is in the trash, or out of it.
+pub(crate) fn turned(caller: &Caller, key: &Key, saw: Version, trashed: bool) -> Result<Version, Refused> {
     may_write(&caller.who)?;
     is_page(key)?;
     let history = history(caller, key)?;
@@ -185,7 +191,7 @@ fn turn(
         let help = format!("`{key}` changed since you looked at it: open it again");
         Refused::new(StatusCode::CONFLICT, "conflict", help)
     };
-    if newest.version != *saw {
+    if newest.version != saw {
         return Err(faster());
     }
     let (artifact, _) = page(newest)?;
@@ -194,8 +200,7 @@ fn turn(
         return Err(Refused::invalid(format!("`{key}` is {is}")));
     }
     let artifact = Artifact { trashed, ..artifact };
-    let version = write(caller, key, Some(*saw), &artifact)?.ok_or_else(faster)?;
-    opened(server, caller, key, Some(version))
+    write(caller, key, Some(saw), &artifact)?.ok_or_else(faster)
 }
 
 /// The versions of a page, the newest first.
@@ -273,13 +278,42 @@ pub(crate) struct Save {
 
 /// Saves a page. If someone else saved it meanwhile, both changes are joined, or both are shown.
 pub(crate) fn save(caller: &Caller, Save { key, saw, title, left }: &Save) -> Result<Value, Refused> {
+    let Saved { record, newest, written, joined } =
+        saved(caller, key, *saw, title.as_deref(), &Now::Parts(left))?;
+    Ok(answer(shown(caller, &record, newest)?, written, joined))
+}
+
+/// What shall stand on a page.
+pub(crate) enum Now<'a> {
+    /// What the editor of the app gave.
+    Parts(&'a Value),
+    /// All of it, in Markdown.
+    Text(&'a str),
+}
+
+/// A page after it was saved.
+pub(crate) struct Saved {
+    pub(crate) record: Record,
+    newest: Version,
+    pub(crate) written: bool,
+    pub(crate) joined: bool,
+}
+
+/// The one way in which a whole text is saved, whoever sends it.
+pub(crate) fn saved(
+    caller: &Caller,
+    key: &Key,
+    saw: Option<Version>,
+    title: Option<&str>,
+    now_there: &Now<'_>,
+) -> Result<Saved, Refused> {
     may_write(&caller.who)?;
     is_page(key)?;
     for _ in 0..TRIES {
         let history = history(caller, key)?;
         let newest = history.iter().max_by_key(|record| record.version);
         let (mut artifact, base) = match (saw, newest) {
-            (Some(saw), Some(newest)) => (page(newest)?.0, page(at(&history, *saw)?)?.1),
+            (Some(saw), Some(newest)) => (page(newest)?.0, page(at(&history, saw)?)?.1),
             (Some(_), None) => return Err(gone(key)),
             (None, Some(_)) => {
                 let help = format!("there is already a page `{key}`: open it, or choose another name");
@@ -292,21 +326,26 @@ pub(crate) fn save(caller: &Caller, Save { key, saw, title, left }: &Save) -> Re
             }
         };
         stands(key, &artifact)?;
-        let mine = from_editor(&base, left).map_err(Refused::invalid)?;
+        let mine = match now_there {
+            Now::Parts(left) => from_editor(&base, left).map_err(Refused::invalid)?,
+            Now::Text(text) => (*text).to_owned(),
+        };
         let now = newest.map(|newest| newest.version);
         let stored = if let Body::Markdown(text) = &artifact.body { text.clone() } else { String::new() };
-        let faster = now != *saw;
+        let faster = now != saw;
         let text =
             if faster { joined(&base, &mine, &stored).map_err(|clashes| both(&clashes, now))? } else { mine };
-        let title = title.as_ref().unwrap_or(&artifact.title).clone();
+        let title = title.unwrap_or(&artifact.title).to_owned();
         if let Some(newest) = newest.filter(|_| text == stored && title == artifact.title) {
-            return Ok(answer(shown(caller, newest, newest.version)?, false, faster));
+            let (record, newest) = (newest.clone(), newest.version);
+            return Ok(Saved { record, newest, written: false, joined: faster });
         }
         (artifact.title, artifact.body) = (title, Body::Markdown(text));
         if let Some(written) = write(caller, key, now, &artifact)? {
             let history = self::history(caller, key)?;
             let newest = history.iter().map(|record| record.version).max().ok_or_else(|| gone(key))?;
-            return Ok(answer(shown(caller, at(&history, written)?, newest)?, true, faster));
+            let record = at(&history, written)?.clone();
+            return Ok(Saved { record, newest, written: true, joined: faster });
         }
     }
     Err(Refused::busy("many people save this page at this moment: save it again"))

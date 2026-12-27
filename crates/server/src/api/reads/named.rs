@@ -1,10 +1,12 @@
 //! Which page a question means: by its identity, by its address, or by both.
 
 use axum::http::StatusCode;
-use factkeep_contract::{At, FactId, Key, Store};
+use factkeep_contract::{At, FactId, Key, Store, Version};
+use factkeep_team::shapes::PageAt;
 use pollster::block_on;
 use schemars::JsonSchema;
 use serde::Serialize;
+use serde_json::json;
 
 use crate::caller::Caller;
 use crate::refused::Refused;
@@ -14,7 +16,7 @@ use crate::refused::Refused;
 pub(crate) struct Stands {
     /// What the page is, wherever it stands.
     #[serde(skip_serializing_if = "Option::is_none")]
-    id: Option<FactId>,
+    pub(crate) id: Option<FactId>,
     /// Where it stands now.
     pub(crate) key: Key,
     /// The older address that the question named.
@@ -61,4 +63,24 @@ pub(crate) fn named(caller: &Caller, id: Option<&FactId>, key: Option<&Key>) -> 
     // The address of an identity is no place where a page ever stood.
     let is_older = record.key != *key && FactId::at(key).is_none();
     Ok(Stands { id: record.id, key: record.key, moved_from: is_older.then(|| key.clone()) })
+}
+
+/// The page that a change means. An older address is refused, because what someone may do hangs on the address.
+pub(crate) fn to_change(caller: &Caller, id: Option<&FactId>, key: Option<&Key>) -> Result<Key, Refused> {
+    let stands = named(caller, id, key)?;
+    let Some(older) = stands.moved_from else { return Ok(stands.key) };
+    let message = format!(
+        "the page moved from `{older}` to `{}`, and nothing was changed: look at it there, and name that address or \
+         its `id`",
+        stands.key
+    );
+    let more = json!({"id": stands.id, "key": stands.key});
+    Err(Refused::with(StatusCode::CONFLICT, "moved", &message, more))
+}
+
+/// How an action names the page that it wrote or was about.
+pub(crate) fn told(caller: &Caller, key: Key, version: Version) -> Result<PageAt, Refused> {
+    let record = block_on(caller.workspace.store.get_many(std::slice::from_ref(&key), At::Latest))?;
+    let id = record.into_iter().flatten().next().and_then(|record| record.id);
+    Ok(PageAt { id, key, version })
 }

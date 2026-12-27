@@ -16,21 +16,22 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::caller::Caller;
-use crate::keys::{KeyLine, MOST_NAMES, Naming};
+use crate::keys::{KeyLine, Login, MOST_NAMES, Naming};
 use crate::refused::Refused;
 use crate::routes::{Json, may_write};
 use crate::{Server, body};
 
-type Made = Result<Json<Value>, Refused>;
+type Made = Result<Json<NewLogin>, Refused>;
 
 /// These need a key like every other route.
 pub(crate) fn router() -> Router<Arc<Server>> {
     Router::new().route("/v1/login/computer", post(computer)).route("/v1/login/agent", post(agent))
 }
 
-#[derive(Deserialize)]
+/// A login for one computer.
+#[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-struct ComputerAsk {
+pub(crate) struct ComputerAsk {
     /// What the person knows this computer by.
     #[serde(default)]
     computer: Option<String>,
@@ -42,7 +43,16 @@ async fn computer(
     Extension(caller): Extension<Caller>,
     request: Request,
 ) -> Made {
-    let ComputerAsk { computer } = body::json(request.into_body()).await?;
+    let ask = body::json(request.into_body()).await?;
+    let own = Arc::clone(&server);
+    Ok(Json(caller.run(&server, move |caller| for_computer(&own, caller, &ask)).await?))
+}
+
+pub(crate) fn for_computer(
+    server: &Server,
+    caller: &Caller,
+    ComputerAsk { computer }: &ComputerAsk,
+) -> Result<NewLogin, Refused> {
     if !caller.key.is_own() {
         let help = "only a person's own key gives the login of a computer: log in again with that key";
         return Err(forbidden(help));
@@ -52,19 +62,44 @@ async fn computer(
             format!("the name of a computer is one line of 1 to {MAX_NAME} characters: choose another");
         return Err(Refused::invalid(help));
     }
-    let keys = Arc::clone(&server);
-    let make = move |caller: &Caller| {
-        let keys = keys.folder.keys();
-        let (line, secret) =
-            keys.add_computer(&caller.key, computer.as_deref())?.ok_or_else(Refused::no_key)?;
-        Ok(json!({"key": keys.shown(line)?, "secret": secret}))
-    };
-    Ok(Json(caller.run(&server, make).await?))
+    let keys = server.folder.keys();
+    let made = keys.add_computer(&caller.key, computer.as_deref())?;
+    let (line, secret) = made.ok_or_else(Refused::no_key)?;
+    Ok(NewLogin { key: keys.shown(line)?, secret, earlier: None })
 }
 
-#[derive(Deserialize)]
+/// A login that was made.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct NewLogin {
+    key: Login,
+    /// What to send as the key. It is shown only here.
+    secret: String,
+    /// The keys that others have for a name that was just taken.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    earlier: Option<Earlier>,
+}
+
+/// Keys that go on under a name that was just taken.
+#[derive(JsonSchema, Serialize)]
+struct Earlier {
+    keys: Vec<EarlierKeys>,
+    /// The same in words, with what to do.
+    message: String,
+}
+
+/// How many of them someone has.
+#[derive(JsonSchema, Serialize)]
+struct EarlierKeys {
+    /// Nobody, if they were made by hand.
+    owner: Option<Key>,
+    keys: usize,
+}
+
+/// A login for an agent.
+#[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-struct AgentAsk {
+pub(crate) struct AgentAsk {
+    /// Such as `agents/researcher`.
     #[serde(rename = "as")]
     name: Key,
 }
@@ -75,7 +110,16 @@ async fn agent(
     Extension(caller): Extension<Caller>,
     request: Request,
 ) -> Made {
-    let AgentAsk { name } = body::json(request.into_body()).await?;
+    let ask = body::json(request.into_body()).await?;
+    let own = Arc::clone(&server);
+    Ok(Json(caller.run(&server, move |caller| for_agent(&own, caller, &ask)).await?))
+}
+
+pub(crate) fn for_agent(
+    server: &Server,
+    caller: &Caller,
+    AgentAsk { name }: &AgentAsk,
+) -> Result<NewLogin, Refused> {
     if caller.key.is_agent() {
         let help =
             "an agent cannot log in as another agent: that needs the login of a person on this computer";
@@ -86,12 +130,10 @@ async fn agent(
         let help = format!("`{name}` is not the name of an agent: use one such as agents/researcher");
         return Err(Refused::invalid(help));
     }
-    let keys = Arc::clone(&server);
-    let look = move |caller: &Caller| give(&keys, caller, &name);
-    Ok(Json(caller.run(&server, look).await?))
+    give(server, caller, name)
 }
 
-fn give(server: &Server, caller: &Caller, name: &Key) -> Result<Value, Refused> {
+fn give(server: &Server, caller: &Caller, name: &Key) -> Result<NewLogin, Refused> {
     let (keys, workspace) = (server.folder.keys(), &caller.key.workspace);
     // Once a name had a key, only the keys say whose it is.
     // In a space a person read the handbook, so it does not matter who wrote it.
@@ -100,11 +142,8 @@ fn give(server: &Server, caller: &Caller, name: &Key) -> Result<Value, Refused> 
         && is_instructed_by_others(server, caller, name)?;
     match keys.add_agent(&caller.key, name, others)? {
         Naming::Given { line, secret, earlier } => {
-            let mut made = json!({"key": keys.shown(*line)?, "secret": secret});
-            if !earlier.is_empty() {
-                made["earlier"] = still_working(&earlier);
-            }
-            Ok(made)
+            let earlier = (!earlier.is_empty()).then(|| still_working(&earlier));
+            Ok(NewLogin { key: keys.shown(*line)?, secret, earlier })
         }
         Naming::Taken => Err(Refused::new(
             StatusCode::CONFLICT,
@@ -122,7 +161,7 @@ fn give(server: &Server, caller: &Caller, name: &Key) -> Result<Value, Refused> 
 }
 
 /// Says whose keys go on under a name that was just taken. Taking it ends none of them.
-fn still_working(earlier: &[KeyLine]) -> Value {
+fn still_working(earlier: &[KeyLine]) -> Earlier {
     let mut owners: BTreeMap<Option<&Key>, usize> = BTreeMap::new();
     earlier.iter().for_each(|line| *owners.entry(line.owner.as_ref()).or_default() += 1);
     let whose = owners.iter().map(|(owner, keys)| match owner {
@@ -138,8 +177,8 @@ fn still_working(earlier: &[KeyLine]) -> Value {
          `factkeep server key end ID` where the server runs",
         whose.collect::<Vec<_>>().join(", "),
     );
-    let keys: Vec<_> = owners.iter().map(|(owner, keys)| json!({"owner": owner, "keys": keys})).collect();
-    json!({"keys": keys, "message": message})
+    let keys = owners.into_iter().map(|(owner, keys)| EarlierKeys { owner: owner.cloned(), keys });
+    Earlier { keys: keys.collect(), message }
 }
 
 /// Whether this is a space, where an agent comes in only after a person said yes to its handbook. Without the yes this
@@ -264,14 +303,26 @@ pub(crate) fn login_list(server: &Server, caller: &Caller) -> Result<Logins, Ref
     Ok(Logins { logins: logins.collect(), agents: direct })
 }
 
-#[derive(Deserialize)]
+/// Which of your logins shall end.
+#[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct EndLogin {
+    /// As `logins` lists it.
     id: String,
 }
 
+/// The logins that ended, with those that came from them.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct EndedLogins {
+    ended: Vec<String>,
+}
+
 /// Ends one of them, and says all that ended with it.
-pub(crate) fn end(server: &Server, caller: &Caller, EndLogin { id }: &EndLogin) -> Result<Value, Refused> {
+pub(crate) fn end(
+    server: &Server,
+    caller: &Caller,
+    EndLogin { id }: &EndLogin,
+) -> Result<EndedLogins, Refused> {
     let known = theirs(server, caller)?;
     if !known.iter().any(|line| line.id == *id) {
         let help = "you have no such login: it has ended already, or it is not yours. Look at the list again";
@@ -279,7 +330,7 @@ pub(crate) fn end(server: &Server, caller: &Caller, EndLogin { id }: &EndLogin) 
     }
     server.folder.keys().end(id)?;
     let gone = known.iter().filter(|line| line.id == *id || line.parent.as_ref() == Some(id));
-    Ok(json!({"ended": gone.map(|line| &line.id).collect::<Vec<_>>()}))
+    Ok(EndedLogins { ended: gone.map(|line| line.id.clone()).collect() })
 }
 
 fn forbidden(help: &str) -> Refused {
