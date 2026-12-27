@@ -82,3 +82,15 @@ test("each act says where it was, as the side calls it", () => {
   const placeOf = (key: string) => rowsOf([entry({ pages: [page(key)] })], "people/ana", true)[0]?.place;
   expect([placeOf("shop/spring"), placeOf("agents/buyer"), placeOf("home"), placeOf("sys/folders/shop")]).toEqual(["Shop", "People and agents", "", ""]);
 });
+
+test("a page that changed says what changed in it", () => {
+  const changed = { values: [{ name: "price", was: "1.20", now: "1.50" }], more: 0, text: false };
+  const entry = (own: object) => ({ at: "2026-02-06T09:00:00Z", by: "agents/writer", act: "did", title: "Milk", pages: [{ key: "products/milk", version: 2 }], changed, ...own }) as JournalEntry;
+  const says = (...all: JournalEntry[]) => rowsOf(all, "people/ana", true).map((row) => row.says);
+  expect(says(entry({}))).toEqual([["Changed Price to 1.50, it was 1.20"]]);
+  expect(says(entry({ task: "sys/tasks/a", words: "Read it" }))).toEqual([["Read it", "Changed Price to 1.50, it was 1.20"]]);
+  // Two acts that stand in one row are compared with two versions.
+  const brought = entry({ folder: "sys/folders/shop" });
+  expect(says(brought)).toEqual([["Changed Price to 1.50, it was 1.20"]]);
+  expect(says(brought, brought)).toEqual([[]]);
+});

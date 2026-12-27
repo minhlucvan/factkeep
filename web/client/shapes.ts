@@ -197,8 +197,11 @@ export type NeedsYes = PageAt & Named & { kind: "result" | "agent" | "folder" | 
 /** A task in which an agent asks a person. */
 export type AgentAsks = { key: string; version: number; title: string; state: string | { waiting: string }; asked_by: string; for?: string | null; changed_at: string };
 
+/** What changed in one page: at most three values, how many more, and whether the title or the text is another. */
+export type ChangedPage = { values: { name: string; was: Held; now: Held }[]; more: number; text: boolean };
+
 export type NewsLine = Named & { at: string } & (
-    | { kind: "page"; page: PageAt; title: string; by?: string | null; trashed?: boolean }
+    | { kind: "page"; page: PageAt; title: string; by?: string | null; trashed?: boolean; changed?: ChangedPage }
     | { kind: "folder"; folder: string; pages: number; changed?: number; trashed?: number }
     | { kind: "answer"; page: PageAt; question: string; by?: string | null }
   );
@@ -207,7 +210,7 @@ export type NewsLine = Named & { at: string } & (
 export type Today = { yes?: Few<NeedsYes>; own?: Few<NeedsYes>; questions?: Few<AgentAsks>; news?: Few<NewsLine>; upto: Commit; complete: boolean; unreadable?: { key: string; problem: string }[] };
 
 /** One act. `folder` is the one outside that brought all of its pages. */
-export type JournalEntry = Named & { at: string; by: string; act: "did" | "learned" | "not_sure"; title: string; words?: string; pages?: PageAt[]; folder?: string | null; task?: string | null; under?: string | null; judged?: "approved" | "refused" | "waiting" | null; trashed?: boolean };
+export type JournalEntry = Named & { at: string; by: string; act: "did" | "learned" | "not_sure"; title: string; words?: string; pages?: PageAt[]; folder?: string | null; task?: string | null; under?: string | null; judged?: "approved" | "refused" | "waiting" | null; trashed?: boolean; changed?: ChangedPage };
 
 /** `/v1/journal`: a part of it, the newest first. */
 export type Journal = { entries: JournalEntry[]; upto: Commit; complete: boolean; next?: string | null; unreadable?: { key: string; problem: string }[] };

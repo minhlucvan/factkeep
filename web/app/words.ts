@@ -6,7 +6,8 @@ const PERSONS = "people/";
 /** What a role is called here. */
 export const MAY: Record<Role, string> = { read: "sees", work: "writes", approve: "says yes", manage: "looks after it" };
 
-const large = (words: string): string => words.slice(0, 1).toUpperCase() + words.slice(1);
+/** The same words with a capital first. */
+export const large = (words: string): string => words.slice(0, 1).toUpperCase() + words.slice(1);
 
 /** One part of a name for programs: `how-we-work` is "How we work", and a day such as `2026-02-06` stays one. */
 const part = (name: string): string => large(/--|-$/.test(name) ? name : name.replace(/(?<!\d)-|-(?!\d)/g, " "));

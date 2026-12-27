@@ -135,6 +135,36 @@ fn today_and_the_journal_say_what_each_thing_is() {
     tab.ends_clean();
 }
 
+/// A person reads which value is another, without opening the page.
+#[test]
+#[ignore = "it needs a browser"]
+fn a_line_says_what_changed_in_a_page() {
+    let (mut tab, address) = a_shop();
+    let watcher = tab.door.folder().key(&address, "agents/stock-watcher", "work").1;
+    let write = |tab: &Tab, saw: Value, front: &str| {
+        let page =
+            json!({"_artifact": {"title": "Oat milk", "body": {"markdown": format!("---\n{front}\n---\n")}}});
+        let one = json!({"key": "buying/oat-milk", "saw": saw, "artifact": page});
+        tab.post_as(&watcher, "/v1/team/push", &json!({"artifacts": [one]}));
+    };
+    write(&tab, Value::Null, "price: 1.20\nleft: 4");
+    tab.go(
+        "/today",
+        "[...document.querySelectorAll('button')].some((it) => it.innerText === 'I have seen these')",
+    );
+    tab.run(
+        "[...document.querySelectorAll('button')].find((it) => it.innerText === 'I have seen these').click()",
+    );
+    tab.until("!document.querySelector('#main .day-acts button')");
+    write(&tab, json!(1), "price: 1.50\nleft: 4\nnote: <img src=x onerror=window.broken.push(1)>");
+    let says = "stock-watcher changed Price to 1.50, it was 1.20; set Note to <img src=x onerror=window.broken.push(1)>";
+    tab.until(&format!("document.querySelector('#main').innerText.includes({})", json!(says)));
+    tab.go("/journal", "document.querySelector('#main .line')");
+    tab.until("document.querySelector('#main').innerText.includes('Changed Price to 1.50, it was 1.20; set Note to')");
+    assert_eq!(tab.run("document.querySelectorAll('#main img').length"), 0);
+    tab.ends_clean();
+}
+
 #[test]
 #[ignore = "it needs a browser"]
 fn each_word_of_a_day_can_be_read() {

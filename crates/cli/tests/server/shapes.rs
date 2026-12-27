@@ -163,6 +163,21 @@ fn of_a_day() -> Value {
     json!({"day": get("/v1/today"), "journal": get("/v1/journal?limit=2")})
 }
 
+/// One act in the journal that changed a value.
+fn of_a_change() -> Value {
+    let folder = Folder::new();
+    let writer = folder.key("acme", "agents/writer", "work").1;
+    let server = folder.serve();
+    for (saw, price) in [(Value::Null, "1.20"), (json!(1), "1.50")] {
+        let text = format!("---\nprice: {price}\n---\n");
+        let page = json!({"key": "teas/zhu", "saw": saw, "artifact": {"_artifact": {"title": "Zhu", "body": {"markdown": text}}}});
+        server.post(&writer, "/v1/team/push", &json!({"artifacts": [page]})).is(200);
+    }
+    let cookie = sign_in(&server, &writer);
+    let journal = server.ask("GET", "/v1/journal?limit=1", &[("Cookie", cookie.as_str())], b"");
+    json!({"changes": journal.is(200).json()})
+}
+
 /// Tasks as people and agents leave them: one in a chain that was taken, asked, finished and waits for a yes.
 fn of_tasks() -> Value {
     let folder = Folder::new();
@@ -247,7 +262,7 @@ fn the_shapes_that_the_browser_knows_are_those_of_real_answers() {
     let server = folder.serve();
     let (known, mut real) = (samples(), answers(&server, &key));
     real.as_object_mut().unwrap().append(of_a_team().as_object_mut().unwrap());
-    for more in [of_a_day(), of_tasks(), of_folders()] {
+    for more in [of_a_day(), of_a_change(), of_tasks(), of_folders()] {
         real.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
     }
     for (name, real) in real.as_object().unwrap() {

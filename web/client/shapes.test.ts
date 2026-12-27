@@ -211,6 +211,21 @@ const samples = /* samples */ {
     "next": "cb92969c8829c1952231332d3022",
     "upto": 16
   },
+  "changes": {
+    "complete": true,
+    "entries": [
+      {
+        "act": "did",
+        "at": "2026-02-06T09:00:00Z",
+        "by": "agents/writer",
+        "changed": { "more": 0, "text": false, "values": [{ "name": "price", "now": "1.50", "was": "1.20" }] },
+        "pages": [{ "key": "teas/zhu", "version": 2 }],
+        "title": "Zhu"
+      }
+    ],
+    "next": "cb92969c8829c1952231332d3022",
+    "upto": 2
+  },
   "tasks": {
     "agents": { "agents/writer": 0 },
     "askers": { "people/ana": 1 },
@@ -455,6 +470,7 @@ const samples = /* samples */ {
   spaces: Spaces;
   made: SpaceMade;
   journal: Journal;
+  changes: Journal;
   day: Today;
   tasks: Tasks;
   task: TaskStory;
