@@ -23,9 +23,9 @@ All data is invented. An agent made up the jobs from the examples in the plans o
 
 It is closer than it looks. Formulas over facts are decided in [D-sources-in-surfaces-out](../../decisions/D-sources-in-surfaces-out.md) and not built. With formulas, a sum of lines and "stock less minimum" need no script, so 3 and 10 would leave the list. Then exactly three are left: 5, 7 and 8. Two of these three are cleaning of text.
 
-## What the trial would download, from 1.2
+## What the trial downloaded, from 1.2
 
-Looked up on 28 December 2026 in the index and the interface of crates.io, in the list of the Rust release, and at GitHub. **Nothing of it was downloaded.** All of it would stay in a temporary folder and in the caches of `cargo` and `rustup`. The workspace and its `Cargo.toml` stay as they are.
+Looked up on 28 December 2026 in the index and the interface of crates.io, in the list of the Rust release, and at GitHub. **The owner allowed the list under "Needed" on 28 December 2026, without Javy.** It was downloaded the same day, on a yes that another session passed on, and the owner confirmed it afterwards in the session of the trial. The packages that arrived were compared with the list: the same 64, and no other. They lie in the caches of `cargo` and `rustup`. The workspace and its `Cargo.toml` stay as they are.
 
 ### Needed
 
@@ -45,7 +45,7 @@ Together 64 packages with 9.4 MB, and 23 MB for the target.
 
 ### Javy
 
-**No released Javy may be used.** The newest, 9.1.0 of 30 July 2026, has `rquickjs-sys` 0.12.0, and every version before 0.15.0 has the flaw [RUSTSEC-2026-0709](https://rustsec.org/advisories/RUSTSEC-2026-0709.html). Its main branch has 0.15.0 since December, without a release.
+**Javy was left out, so the comparison with it that task 1.2 asks for is not made.** No released Javy may be used. The newest, 9.1.0 of 30 July 2026, has `rquickjs-sys` 0.12.0, and every version before 0.15.0 has the flaw [RUSTSEC-2026-0709](https://rustsec.org/advisories/RUSTSEC-2026-0709.html). Its main branch has 0.15.0 since December, without a release.
 
 | To build it from there | Size |
 | --- | --- |
@@ -54,7 +54,7 @@ Together 64 packages with 9.4 MB, and 23 MB for the target.
 | The Rust library for `wasm32-wasip1` | 24 MB |
 | The WASI SDK 24, which the build script fetches | 108 MB |
 
-We propose to leave Javy out. What it could save us is work, not time: it has the same QuickJS inside. An unreleased commit is nothing to build on, and the question can be asked again at its next release.
+What it could save us is work, not time: it has the same QuickJS inside. An unreleased commit is nothing to build on, and the question can be asked again at its next release.
 
 ## Rules for JavaScript or Lua, from 1.3
 
@@ -74,6 +74,7 @@ Written on 28 December 2026, before any run. **Nothing was run, and nothing runs
 
 ## Not done
 
-- **1.2:** no box is built and nothing is measured. It waits for a yes to the downloads.
+- **1.2:** no box is built and nothing is measured. The programs of the trial are written and not compiled yet. They wait for a turn to build on this computer, which other work shares.
+- **Javy:** not compared, for the reason above.
 - **1.3:** no run. It waits for a yes to the rules and the limit.
 - **1.4:** no recommendation yet, because there are no numbers.
