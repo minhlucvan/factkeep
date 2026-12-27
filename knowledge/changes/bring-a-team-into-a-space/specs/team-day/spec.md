@@ -36,6 +36,10 @@ The journal SHALL show what was done, learned and asked, with the name, the spac
 - **WHEN** a person opens the journal, and asks for one agent
 - **THEN** each act is there once, the newest first, and then only those of that agent
 
+#### Scenario: Someone changes how a collection is shown
+- **WHEN** an agent changes the views of a collection, alone or as part of a task
+- **THEN** Today has no news of it, and the journal has one entry with the words "changed how it is shown" and no page
+
 #### Scenario: Nobody did anything
 - **WHEN** an agent only looked for work
 - **THEN** the journal has no entry for it

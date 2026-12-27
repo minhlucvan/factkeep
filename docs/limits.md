@@ -80,7 +80,7 @@ What [`factkeep folder`](folder.md) cannot do, or was not tested for:
 - **Harm below the limit is not stopped.** Someone who may write in the space can change up to 20 files of a part each day, or a tenth of a large part. The texts from before stay as versions in the space.
 - A busy team can change more than a tenth of a part in one day. Then a person must agree, although nothing is wrong.
 - The count of the last day belongs to the record. On a new computer, or after the record is lost, it begins at zero.
-- The largest folder tried had 5,000 notes of about 2 KB. A computer that gets all of them for the first time needs one to two minutes, and nothing is shown until then.
+- The largest folder tried had 5,000 notes of about 2 KB. A computer that gets all of them for the first time needs between half a minute and two minutes, as fast as its disk is, and nothing is shown until then.
 - Tried on macOS only, not on Linux or Windows, and only with invented folders.
 
 ## The review app

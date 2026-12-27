@@ -10,7 +10,7 @@ use factkeep_app::Grip;
 use factkeep_contract::{
     Act, Artifact, Author, Bundle, Changed, CommitId, Dependency, Drafted, Holder, Key, Lock, Marks, Member,
     Playbook, Question, Record, Review, Run, Sees, State, Status, StepOf, Task, Timestamp, Tip, Unreadable,
-    Version,
+    Version, is_views,
 };
 pub(crate) use factkeep_core::by_a_person;
 use factkeep_core::{
@@ -425,8 +425,8 @@ impl Index {
                 folder,
                 trashed: read.trashed,
             };
-            // A draft stands only with its task, so it is no news.
-            if !is_draft(&key) {
+            // A draft stands only with its task, and how a collection is shown is no page. So neither is news.
+            if !is_draft(&key) && !is_views(&key) {
                 self.pages_by_age.insert((commit, key.clone()));
             }
             self.pages.insert(key.clone(), page);

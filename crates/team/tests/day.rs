@@ -10,7 +10,7 @@ use base64::prelude::BASE64_STANDARD;
 use common::{World, agent, ana, at, block_on, done, key, made, new, nothing, who};
 use factkeep_contract::{
     Act, Artifact, Author, Body, Bytes, CommitId, Dependency, Expected, Fact, File, Folder, FromFile, Kind,
-    Part, Status, Store, Version, Write,
+    Part, Status, Store, Version, Write, is_views,
 };
 use factkeep_team::Error;
 use factkeep_team::files::Hash;
@@ -26,6 +26,7 @@ over_both! {
     an_approved_page_that_changed_waits
     what_went_to_the_trash_says_so
     the_trash_is_never_told_by_a_task
+    how_a_collection_is_shown_is_no_page
     what_an_earlier_keeper_brought_still_came_from_the_folder
     someone_who_only_writes_has_nothing_to_approve
     what_one_has_seen_is_new_for_the_other
@@ -258,6 +259,41 @@ fn the_trash_is_never_told_by_a_task<S: Store>(world: World<S>) {
         "{shown:?}"
     );
     assert!(shown.iter().any(|one| one.task == Some(task.clone())));
+}
+
+/// Scenario: team-day: Someone changes how a collection is shown
+fn how_a_collection_is_shown_is_no_page<S: Store>(world: World<S>) {
+    let writer = agent("writer");
+    let task = world.assign(vec![new("tidy")]).remove(0);
+    let held = world.claim_named(&writer, &task).unwrap().held;
+    // Of the whole space, and in one commit with a page. No task tells about it, or it could hide there.
+    let all = vec![
+        made("collection.views", None, "x"),
+        made("teas/collection.views", None, "x"),
+        made("teas/a", None, "x"),
+    ];
+    world.push(&writer, &Push { artifacts: all, ..done(&held) }).unwrap();
+    page(&world, &writer, "teas/collection.views", Some(1), "y");
+    trash(&world, &writer, "teas/collection.views");
+
+    let news = today(&world, &ana(), &SeenBy::default()).news;
+    assert!(
+        matches!(news.as_slice(), [News::Page { page, .. }] if page.key.as_str() == "teas/a"),
+        "{news:?}"
+    );
+    let shown = journal(&world, None).entries;
+    let (views, others): (Vec<_>, Vec<_>) =
+        shown.into_iter().partition(|one| one.words.starts_with("changed how"));
+    let views: Vec<_> = views
+        .iter()
+        .map(|one| (one.title.as_str(), one.words.as_str(), one.pages.len(), one.trashed))
+        .collect();
+    let teas = ("teas", "changed how teas is shown", 0, false);
+    assert_eq!(
+        views,
+        [teas, teas, teas, ("the whole space", "changed how the whole space is shown", 0, false)]
+    );
+    assert!(others.iter().flat_map(|one| &one.pages).all(|page| !is_views(&page.key)), "{others:?}");
 }
 
 /// Else a new keeper would make 3,000 pages new.

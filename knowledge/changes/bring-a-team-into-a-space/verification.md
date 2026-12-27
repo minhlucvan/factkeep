@@ -254,6 +254,17 @@ The last one passed at first, because a page of data never becomes a file. It fa
 
 The attacks with the real program in `crates/cli/tests/server/folders.rs` came after the code and found nothing more. So **they never had a red run of their own.**
 
+### How a collection is shown, after 1.5
+
+```text
+$ cargo test -p factkeep-team --test day
+test how_a_collection_is_shown_is_no_page::memory ... FAILED
+test how_a_collection_is_shown_is_no_page::sqlite ... FAILED
+test result: FAILED. 30 passed; 2 failed; 16 ignored
+```
+
+The views stood in the news as pages. After the first change it still failed: the end of a task named them among its pages.
+
 ## Broken on purpose
 
 ### A task that needs a yes, 2.2
@@ -508,6 +519,10 @@ The 45 breaks of 1.1 to 1.4 ran once more, because the round changed a lot. All 
 
 Four breaks, all noticed: such a page stops the start, only the first 50 pages are looked at, what does not fit is not named, and the command in the order gets the newest version instead of the approved one.
 
+### How a collection is shown, after 1.5
+
+All four were noticed by `how_a_collection_is_shown_is_no_page`: the views are news, the views are a page of the journal, a task lists the views as a page, and the place is not said.
+
 ## Green
 
 ### Shared shapes, 0.1
@@ -588,7 +603,17 @@ verify passed
 - **A lost and a copied record:** nothing was overwritten on either side, and a person is asked about the one page that differs
 - **Two programs on one folder:** 36 changes on both sides, and none is lost
 
-5,000 files once more, one run, while the computer had a load of 8: the first round 5.8 s, nothing changed 1.7 s, one file 1.6 s, one page 1.4 s, all into an empty folder **127.9 s instead of 67.7 s**. The code that writes one file is the same as before. Putting a file safely on the disk took 13 ms at that time, which is half of it. The old program was not timed again beside it, so the rest is not explained.
+5,000 files once more, one run, while the computer had a load of 8: the first round 5.8 s, nothing changed 1.7 s, one file 1.6 s, one page 1.4 s, all into an empty folder **127.9 s instead of 67.7 s**. The code that writes one file is the same as before. Putting a file safely on the disk took 13 ms at that time, which is half of it.
+
+**It was the computer, and not the change.** Later the old program (`bac3472`) and the new one (`0a83e89`) were timed in turn, with an empty folder each time, a build without optimisation:
+
+| Into an empty folder | Old, in seconds | New, in seconds |
+| --- | --- | --- |
+| 1,000 files, 9 times each | 4.9 to 6.3, middle 5.4 | 3.5 to 7.0, middle 5.2 |
+| 5,000 files, 9 times each | 21.4 to 58.0, middle 30.8 | 27.3 to 47.9, middle 31.9 |
+| Time of the processor, 5,000 files, two whole runs | 36.4 and 44.4 | 31.4 and 39.2 |
+
+The computer was not quiet: other sessions were building, with a load of 5 to 20. So a small difference would not show. Each file is put safely on the disk before it gets its name, and that alone took 3 to 13 ms each. It stays, because after a loss of power an empty file would look like a change of a person.
 
 The full check from an empty build folder, on the code merged with `add-past-views` at `2a6c157`, 27 December 2026: 1,829 tests passed, 0 failed, 305 were ignored.
 
