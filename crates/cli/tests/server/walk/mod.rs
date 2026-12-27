@@ -265,3 +265,14 @@ fn a_phone_and_a_keyboard_are_enough() {
 fn every_page_looks_the_same() {
     walk("look");
 }
+
+/// Scenario: page-editing: A person reads the properties of a page
+/// Scenario: page-editing: Two places would be called the same
+/// Scenario: page-editing: A person and an agent have the same name
+/// Scenario: page-editing: A folder with many pages is open
+/// Scenario: page-editing: A table is wider than the window
+#[test]
+#[ignore = "it needs a browser"]
+fn names_and_lists_are_for_people() {
+    walk("calm");
+}

@@ -433,3 +433,74 @@ fn the_history_shows_what_one_person_did_at_once_as_one() {
     assert_eq!(short, [(json!(4), json!(4)), (json!(3), json!(2)), (json!(1), json!(1))]);
     assert!(history[0]["by"].to_string().contains("people/bo"), "{history}");
 }
+
+/// Scenario: page-editing: A person reads the properties of a page
+#[test]
+fn the_properties_of_a_page_are_a_list() {
+    let folder = Folder::new();
+    let key = folder.key("acme", "people/ana", "work").1;
+    let server = folder.serve();
+    page(&server, &key, "suppliers/stonecrop", "Stonecrop Nursery", "Seeds");
+    let text = "---\nstock_g: 340 # counted\ntags: [red, early]\nsupplier: \"[[Stonecrop Nursery]]\"\nsize:\n  a: 1\n---\nDark.\n";
+    page(&server, &key, "teas/krim", "Black Krim", text);
+    page(&server, &key, "teas/plain", "Plain", "No fields.");
+    let ana = Person::new(&server, &key);
+    let seen = ana.open("key=teas/krim").is(200).json();
+    let list = json!([
+        {"name": "stock_g", "held": "340"}, {"name": "tags", "held": ["red", "early"]},
+        {"name": "supplier", "held": "[[Stonecrop Nursery]]"}, {"name": "size", "held": {"as_is": "a: 1"}}
+    ]);
+    assert_eq!(seen["properties"], json!({"list": list, "beside": ["stock_g: 340 # counted"]}));
+    assert_eq!(seen["links"]["[[Stonecrop Nursery]]"]["to"], "suppliers/stonecrop");
+    let none = ana.open("key=teas/plain").is(200).json();
+    assert_eq!(none["properties"], json!({"list": [], "beside": []}));
+}
+
+/// Scenario: page-editing: A folder has a name with capitals and spaces
+#[test]
+fn a_folder_is_called_as_the_person_wrote_it() {
+    let folder = Folder::new();
+    let key = folder.key("acme", "people/ana", "work").1;
+    let server = folder.serve();
+    let keeper = folder.key("acme", "agents/admin", "work").1;
+    let lead = folder.key("acme", "people/lead", "approve").1;
+    let parts = json!([{"path": "How We Work", "to": "how-we-work", "files": 1}, {"path": "Teas", "to": "shop/goods", "files": 1}]);
+    server
+        .write(
+            &keeper,
+            "sys/folders/shop",
+            &json!({"_folder": {"kept_by": "agents/admin", "parts": parts}}),
+            "proposed",
+        )
+        .is(200);
+    server
+        .post(
+            &lead,
+            "/v1/team/review",
+            &json!({"key": "sys/folders/shop", "saw": 1, "act": "approve", "text": ""}),
+        )
+        .is(200);
+    let bring = |key: &str, path: &str| {
+        let artifact = json!({"title": "T", "body": {"markdown": "x"}, "from_file": {"folder": "sys/folders/shop", "path": path, "sha256": "a".repeat(64)}});
+        server
+            .post(
+                &keeper,
+                "/v1/team/push",
+                &json!({"artifacts": [{"key": key, "artifact": {"_artifact": artifact}}]}),
+            )
+            .is(200);
+    };
+    bring("how-we-work/old-rules/a", "How We Work/Old Rules/A.md");
+    bring("shop/goods/green", "Teas/Green.md");
+    page(&server, &key, "price-lists/spring", "Spring", "x");
+    let ana = Person::new(&server, &key);
+    let written = |place: &str| -> Vec<Value> {
+        let found = ana.get(&format!("/api/pages?in={place}"));
+        found["places"].as_array().unwrap().iter().map(|one| one["written"].clone()).collect()
+    };
+    let of_nobody = Value::Null;
+    assert_eq!(written(""), [json!("How We Work"), of_nobody.clone(), of_nobody.clone()]);
+    assert_eq!(written("how-we-work"), [json!("Old Rules")]);
+    // The rule gave this place another name than the folder has, so nobody wrote it.
+    assert_eq!(written("shop"), [of_nobody]);
+}

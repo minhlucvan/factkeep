@@ -115,7 +115,7 @@ function nav() {
   // The names of all places stand at the side, with the pages.
   spacePages.showSide(pathHere());
   return [
-    h("span", { class: "me" }, h("bdi", {}, `${me.name} in ${me.workspace}`), h("button", { type: "button", class: "plain", onclick: signOut }, "Sign out")),
+    h("span", { class: "me" }, h("span", {}, called.who(me.name, false), " in ", h("bdi", {}, me.workspace)), h("button", { type: "button", class: "plain", onclick: signOut }, "Sign out")),
   ];
 }
 
@@ -322,7 +322,7 @@ function waitingPart(view) {
     ...tasks.map((line) => () => h("li", {}, h("a", { href: taskAddress(line.key), onclick: follow },
       h("bdi", { class: "name" }, line.title), stage("waiting", "Needs an answer"),
       h("span", { class: "why" }, h("bdi", {}, start(why(line) ?? "", 400))),
-      h("span", { class: "about" }, line.for && h("bdi", {}, `for ${line.for}`), h("bdi", {}, `asked by ${line.asked_by}`), when(line.changed_at))))),
+      h("span", { class: "about" }, forAndBy(line), when(line.changed_at))))),
     ...doubted.map(({ because, ...result }) => () => h("li", {}, h("a", { href: address(result.key, result.version), onclick: follow },
       h("bdi", { class: "name" }, view.home.artifacts.find((artifact) => artifact.key === result.key)?.title || result.key), stage("waiting", "In doubt"),
       h("span", { class: "why" }, "It used a tip that a person refused: ", key(because.key), ` version ${because.version}`),
@@ -344,6 +344,8 @@ function waitingPart(view) {
     view.waiting.total > tasks.length && h("p", { class: "soft small" }, link("/?state=waiting", `All ${view.waiting.total} tasks that wait`)));
 }
 
+const forAndBy = (line) => [line.for && h("span", {}, "for ", called.inLink(line.for)), line.scope && h("bdi", {}, `in ${line.scope}`), h("span", {}, "asked by ", called.inLink(line.asked_by))];
+
 const boardAddress = (query, name, value) => {
   const next = new URLSearchParams(query);
   if (value) next.set(name, value);
@@ -356,7 +358,7 @@ function tasksPart(view, query) {
   const wanted = query.get("state") ?? "";
   const all = Object.values(counts).reduce((sum, count) => sum + count, 0);
   const chip = (name, words, count) => h("a", { class: "chip", href: boardAddress(query, "state", name), onclick: follow, "aria-current": wanted === name ? "true" : null }, words, " ", h("span", { class: "soft" }, count.toLocaleString("en-GB")));
-  const choose = (name, words, names, any = "Anyone") => {
+  const choose = (name, words, names, any = "Anyone", say = (one) => called.words(one, false)) => {
     const chosen = query.get(name) ?? "";
     // A name from the address may have no open task any more, and must still be shown as chosen.
     const known = Object.entries(names);
@@ -364,7 +366,7 @@ function tasksPart(view, query) {
     return field(words, h("select", { "data-name": name, onchange: (event) => {
       history.pushState(null, "", inside(boardAddress(query, name, event.target.value)));
       open(false, () => document.querySelector(`select[data-name="${name}"]`));
-    } }, h("option", { value: "" }, any), known.map(([one, count]) => h("option", { value: one, selected: one === chosen }, `${one} (${count})`))));
+    } }, h("option", { value: "" }, any), known.map(([one, count]) => h("option", { value: one, selected: one === chosen }, `${say(one)} (${count})`))));
   };
   const rows = h("ul", { class: "rows tasks" });
   const narrowed = wanted || query.get("for") || query.get("by") || query.get("scope");
@@ -372,7 +374,7 @@ function tasksPart(view, query) {
   rows.append(...board.lines.map(taskRow));
   const part = h("section", { "aria-label": "Tasks" }, h("h2", {}, "Tasks ", h("span", { class: "soft", id: "total" }, view.tasks.total.toLocaleString("en-GB"))),
     h("nav", { class: "chips", "aria-label": "How far they are" }, chip("", "All", all), Object.entries(STAGES).map(([name, words]) => chip(name, words, counts[name] ?? 0))),
-    h("div", { class: "choices" }, choose("for", "For the agent", agents), choose("by", "Asked by", askers), choose("scope", "In the scope", scopes, "Anywhere")),
+    h("div", { class: "choices" }, choose("for", "For the agent", agents), choose("by", "Asked by", askers), choose("scope", "In the scope", scopes, "Anywhere", String)),
     board.lines.length ? rows : h("p", { class: "empty" }, narrowed ? "No task fits this choice." : decides ? "No tasks yet. Make one, and an agent with a key can claim it." : "No tasks yet."));
   moreRows(part);
   return part;
@@ -382,8 +384,8 @@ function taskRow(line) {
   const { claimed } = line.state;
   return h("li", {}, h("a", { href: taskAddress(line.key), onclick: follow },
     h("bdi", { class: "name" }, line.title), stage(line.stage),
-    h("span", { class: "about" }, line.for && h("bdi", {}, `for ${line.for}`), line.scope && h("bdi", {}, `in ${line.scope}`), h("bdi", {}, `asked by ${line.asked_by}`),
-      claimed && h("span", {}, h("bdi", {}, `${claimed.by} works on it until `), when(claimed.until)),
+    h("span", { class: "about" }, forAndBy(line),
+      claimed && h("span", {}, called.inLink(claimed.by), " works on it until ", when(claimed.until)),
       line.blocked_by?.length > 0 && h("span", {}, `waits for ${many(line.blocked_by.length, "task")}`), when(line.changed_at))));
 }
 
@@ -462,10 +464,10 @@ function drawTask(view) {
     decides && acts(line),
     part("What to do", h("p", { class: "words goal" }, task.goal)),
     h("dl", { class: "facts-of" }, [
-      row("For", task.for ? h("bdi", {}, task.for) : "any agent"),
+      row("For", task.for ? called.who(task.for) : "any agent"),
       task.scope && row("Scope", link(boardAddress("", "scope", task.scope), key(task.scope))),
-      row("Asked by", h("bdi", {}, task.asked_by), ", ", when(task.asked_at)),
-      claimed && row("In work", h("bdi", {}, `${claimed.by} (${claimed.instance})`), claimed.agent && [", ", exact(claimed.agent)], ", until ", when(claimed.until)),
+      row("Asked by", called.who(task.asked_by), ", ", when(task.asked_at)),
+      claimed && row("In work", called.who(claimed.by), h("bdi", {}, ` (${claimed.instance})`), claimed.agent && [", ", exact(claimed.agent)], ", until ", when(claimed.until)),
       task.reason && row("Reason", h("bdi", {}, task.reason)),
       task.tries > 0 && row("Claimed", many(task.tries, "time"), " since a person last looked"),
       task.locks?.length > 0 && row("Locks", list(task.locks.map((name) => key(name)))),
@@ -478,9 +480,9 @@ function drawTask(view) {
 }
 
 const STEP = (state_) => typeof state_ === "string" ? { open: "Open", done: "Done" }[state_] ?? state_ : { claimed: "Claimed", waiting: "Asked a person", dropped: "Dropped" }[Object.keys(state_)[0]];
-const nameOf = (by) => by.person ?? by.agent ?? "someone";
+const nameOf = (by) => by.person ?? by.agent;
 
-const stepRow = (step) => h("li", {}, h("p", { class: "top" }, h("span", {}, h("strong", {}, STEP(step.state)), " by ", h("bdi", {}, nameOf(step.by)), step.by.session && step.by.agent && h("bdi", {}, ` (${step.by.session})`)), when(step.at)),
+const stepRow = (step) => h("li", {}, h("p", { class: "top" }, h("span", {}, h("strong", {}, STEP(step.state)), " by ", called.who(nameOf(step.by)), step.by.session && step.by.agent && h("bdi", {}, ` (${step.by.session})`)), when(step.at)),
   step.state.waiting && h("p", { class: "words" }, step.state.waiting), step.note && h("p", { class: "words small" }, step.note));
 
 function acts(line) {
@@ -1003,7 +1005,7 @@ function triggerPart(line, approved, name, one) {
 
 const askedList = (all) => h("ul", { class: "plain-list small" }, all.map((one) => h("li", {}, taskLink(one.task, one.title), " ",
   one.refused ? stage("dropped", "Answer refused") : one.stage === "dropped" ? stage("dropped", "Failed") : one.stage === "done" ? stage("done", "Answered") : stage(one.stage),
-  " ", h("bdi", { class: "soft" }, `by ${one.asked_by} `), when(one.asked_at),
+  " ", h("span", { class: "soft" }, "by ", called.who(one.asked_by), " "), when(one.asked_at),
   one.why && h("div", { class: "words" }, one.why))));
 
 function versionPart(name, one, before) {
@@ -1069,7 +1071,7 @@ function drawActivity(view) {
 }
 
 function changeRow(one) {
-  const who = h("strong", {}, h("bdi", {}, nameOf(one.by)));
+  const who = h("strong", {}, called.who(nameOf(one.by), false));
   const words = one.words && h("p", { class: "words small soft" }, start(one.words, 300));
   const about = (...what) => h("li", { "data-key": one.key }, h("p", { class: "top" }, h("span", {}, who, " ", what), when(one.at)), words);
   if (one.is === "task") {

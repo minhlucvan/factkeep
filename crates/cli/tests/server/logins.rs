@@ -277,6 +277,7 @@ impl World<'_> {
             "/v1/join/wait",
             "/begin",
             "/begin.js",
+            "/begun.js",
             "/sign-in",
             "/sign-out",
             "/v1/{*rest}",
