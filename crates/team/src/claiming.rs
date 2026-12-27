@@ -7,7 +7,7 @@ use factkeep_contract::{
     Store, StoreError, Task, Timestamp, Version, Write,
 };
 use factkeep_core::{
-    Approval, LONGEST_CLAIM, Turn, applied, approval, artifacts, holds, inputs, pages, turn,
+    Approval, LONGEST_CLAIM, OnlyPeople, Turn, applied, approval, artifacts, holds, inputs, pages, turn,
 };
 
 use crate::asking::{LONGEST_TEXT, is_agent, too_long};
@@ -411,7 +411,7 @@ impl<S: Store> Team<S> {
 
     /// Answers for a task that waits, or drops any task that is not finished. Needs `approve`.
     pub async fn answer(&self, who: &Who, answer: &Answer) -> Result<Line, Error> {
-        self.may(who, Role::Approve, "answering for a task")?;
+        self.may(who, Role::Approve, OnlyPeople::Answer.words())?;
         let text = needed(&answer.text, "the answer")?;
         for _ in 0..ROUNDS {
             let (version, mut task) = self.read_task(&answer.task).await?;

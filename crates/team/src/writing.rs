@@ -7,7 +7,7 @@ use factkeep_contract::{
     Act, Artifact, Author, Committed, Edge, Expected, Folder, Frame, Key, Lock, Review, Status, Store,
     StoreError, Tip, Write, belongs_to_tasks, is_today, is_views, mark, views_of,
 };
-use factkeep_core::no_key_in_a_recipe;
+use factkeep_core::{OnlyPeople, no_key_in_a_recipe};
 
 use crate::Error;
 use crate::asking::is_agent;
@@ -222,7 +222,7 @@ impl<S: Store> Team<S> {
                 return self.may(who, Role::Approve, "writing a decision");
             }
             if fact.status != Status::Proposed {
-                return self.may(who, Role::Approve, "writing anything that is not proposed");
+                return self.may(who, Role::Approve, OnlyPeople::WriteDecided.words());
             }
         }
         if Tip::read(fact).is_some() || Folder::read(fact).is_some() {
