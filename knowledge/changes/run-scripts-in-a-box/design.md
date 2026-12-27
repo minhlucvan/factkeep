@@ -63,8 +63,8 @@ export default function ({ rows, args }) {
 | --- | --- | --- | --- |
 | A query | Facts that are left, and `args` | Rows | No |
 | A check of a mandate | The change, the version before, what it is compared with | `yes`, `no` or `unsure`, with a reason | With the mandate |
-| Cleaning of items | One item | The clean item. The original stays | With the source |
-| Extraction from items with a fixed form | One item | Facts with quotes, which are checked as those of a reader | With the source |
+| Cleaning of items | One item | The clean item. The original stays | With the source, and later versions as [upkeep.md](upkeep.md) says |
+| Extraction from items with a fixed form | One item | Facts with quotes, which are checked as those of a reader | The same |
 | A tool of a bundle | The request that a script of a runner gets | The same answer | With the bundle |
 | The start of a playbook or a trigger | The event and the facts it names | `yes` or `no`, and the inputs | With the playbook or bundle |
 
@@ -120,6 +120,8 @@ All of these are guesses, and the trial measures them.
 - **JavaScript, and one language only.** Rejected: letting each author choose. Every language would need its own box, its own limits and its own guide. Reversed if the trial shows that agents make clearly fewer mistakes with another one.
 - **The box may be on the server.** The owner allowed it on 27 December 2026. Rejected: only at a runner. Then a mandate could check nothing while a laptop is closed. Reversed at the first flaw that passes both WebAssembly and the process: then the box moves to the runner, and scripts stay as they are.
 - **A question with a script needs no yes.** It reads what its asker may read, and changes nothing. Rejected: a yes for every script, because the owner wants people asked only when it matters.
+- **Scripts live in the bundles of a space, and Git is a copy.** The owner accepted this on 28 December 2026. Rejected: Git as the home, because rights and approval would then stand in two places. Reversed if people review most scripts in Git anyway.
+- **Cleaning and extracting scripts may update without a person,** inside limits that a person gave. The owner accepted this on 28 December 2026. Rejected: a yes for each version, because sources change their form often and the script reaches nothing. Reversed if more than 1 in 20 such updates is taken back.
 - **We choose the order, and can always show it.** Rejected: leaving it to the author, because agents write the first thing that works. Rejected: a planner that learns from numbers, because a fixed order that everyone can read is enough to begin with.
 - **This is no pipeline language.** A query is one question with one answer. What must be made again still comes from the links: [[D-links-are-the-pipeline]].
 - **SQL is not offered.** Not every store has it, and it would tie the words of people to our tables. See [[D-one-store-contract]].
