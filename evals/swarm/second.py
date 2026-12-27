@@ -13,6 +13,7 @@ import random
 import re
 import statistics
 import sys
+import time
 from pathlib import Path
 
 import api
@@ -93,6 +94,9 @@ class Folder(team.Folder):
         team.git(self.own, "pull", "-q", "--rebase")
         self.write({f"shops/{shop}.md": text}, f"a corrected list of {shop}")
 
+    def go_on(self, answered):
+        return []  # in the folder no task ever waits for a person
+
     def ask_rest(self):
         team.git(self.own, "pull", "-q", "--rebase")
         self.write({"TASKS.md": (self.own / "TASKS.md").read_text().rstrip("\n") + "\n" + self.listed(REST(self.tasks))}, "the rest of the work")
@@ -136,13 +140,26 @@ class CommandLine(team.Server):
 
     def ask(self, tasks):
         after = lambda t: [self.key_of.get(a, a) for a in t["after"]]
-        made = self.boss.assign([{"name": n, "title": n, "for": f"agents/{t['for']}", "after": after(t), "inputs": [{"key": k} for k in t["reads"]], "goal": f"{t['do']} The result is the document results/{n}."} for n, t in tasks.items()])
+        there = lambda key: self.boss.get(key).ok  # the server refuses an input that is not there, such as a result that an agent put in the wrong place
+        made = self.boss.assign([{"name": n, "title": n, "for": f"agents/{t['for']}", "after": after(t), "inputs": [{"key": k} for k in t["reads"] if there(k)], "goal": f"{t['do']} The result is the document results/{n}."} for n, t in tasks.items()])
         if not made.ok:
             raise SystemExit(f"asking failed: {made.body}")
         self.key_of.update(zip(tasks, made.body["tasks"]))
 
     def correct(self, shop, text):
         self.write(f"shops/{shop}", text)
+
+    def go_on(self, answered):
+        """The person answers once for each task that three claims left unfinished: the server keeps it for them. Gives the names."""
+        now, told = time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime()), []
+        for name, key in self.key_of.items():
+            fact = self.boss.get(key).body
+            task = fact["fact"]["value"]["_task"]
+            claimed = task["state"].get("claimed") if isinstance(task["state"], dict) else None
+            if name not in answered and task.get("tries", 0) >= 3 and claimed and claimed["until"][:19] < now:
+                if self.boss.answer(key, fact["version"], "Go on.").ok:
+                    told.append(name)
+        return told
 
     def ask_rest(self):
         self.ask(REST(self.tasks))
@@ -222,7 +239,8 @@ def grade(tasks, lists, corrected, out):
             if task["kind"] == "line" and name != "report":
                 item("summary", task["region"], None, None, True)
     true = sum(sum(final[s] for s in SHOPS if s.startswith(r)) * tasks[f"{r}-marks"]["rate"] // 7 for r in REGIONS)
-    return {"right": {k: sum(v) for k, v in items.items()}, "of": {k: len(v) for k, v in items.items()}, "bad": sorted(bad), "true_report": (answers["report"] or "").rstrip(".") == f"everybody took {true} marks"}
+    unmarked = sorted(n for n in tasks if out["results"].get(n) and answers[n] is None)  # an answer without `ANSWER:`, which counts as missing
+    return {"unmarked": unmarked, "right": {k: sum(v) for k, v in items.items()}, "of": {k: len(v) for k, v in items.items()}, "bad": sorted(bad), "true_report": (answers["report"] or "").rstrip(".") == f"everybody took {true} marks"}
 
 
 class Second:
@@ -230,12 +248,13 @@ class Second:
 
     def __init__(self, seed, trial):
         self.tasks, self.lists, self.changed = world(seed)
-        self.corrected, self.asked = [], False
+        self.corrected, self.asked, self.answered = [], False, []
 
     def make(self, arm, place, kind):
         return Folder(place, self.tasks, self.lists) if arm == "folder" else CommandLine(place, self.tasks, self.lists, kind)
 
     def step(self, team, done):
+        self.answered += team.go_on(self.answered)
         counts = len(done & set(SHOPS))
         for shop in self.changed[len(self.corrected):EARLY] if counts >= 5 else []:
             team.correct(shop, self.lists[shop][1])
@@ -249,7 +268,7 @@ class Second:
 
     def result(self, team):
         out = team.outcome()
-        return {"corrected": self.corrected, "out": out, **grade(self.tasks, self.lists, self.corrected, out)}
+        return {"corrected": self.corrected, "answered": self.answered, "out": out, **grade(self.tasks, self.lists, self.corrected, out)}
 
 
 # ---------- the words

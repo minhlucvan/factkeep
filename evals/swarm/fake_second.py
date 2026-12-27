@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Plays `claude` for second.py, by the folder's guide or by the command `factkeep`. FAKE_FAULT makes it a bad worker:
-`wrong` counts wrong, `row` leaves its row out, `total` leaves the total as it was, `stale` corrects nothing, `lost` throws away what others wrote."""
+`wrong` counts wrong, `row` leaves its row out, `total` leaves the total as it was, `stale` corrects nothing, `lost` throws away what others wrote,
+`place` puts the first count of a shop in the wrong place, `leave` leaves one task three times after the claim."""
 
 import json
 import os
@@ -15,6 +16,21 @@ import second
 import team
 from fake_agent import FAULT, SLOW, git
 
+PLACE = Path.cwd().parent  # all sessions of a run have their folders here
+
+
+def leaves(name):
+    """Whether this session leaves its task: the first three that claim `east-1`."""
+    if FAULT != "leave" or name != "east-1":
+        return False
+    for n in range(3):
+        try:
+            (PLACE / f"left-{n}").touch(exist_ok=False)
+            return True
+        except FileExistsError:
+            pass
+    return False
+
 
 def table(text, news):
     for shop, value in news.items():
@@ -26,11 +42,16 @@ def table(text, news):
 def work(name, do, read):
     """What the task makes, from the documents as they are now: the results, and a change for each shared document."""
     count = lambda shop: team.takings(read(f"shops/{shop}"), 2) + (FAULT == "wrong")
-    answer = lambda n: team.answer_of(read(f"results/{n}"))
+    def answer(n):
+        try:
+            return team.answer_of(read(f"results/{n}"))
+        except (FileNotFoundError, StopIteration):  # somebody put it in the wrong place
+            return None
+
     said = lambda text: f"ANSWER: {text}\n"
     if do.startswith("Count the takings"):
         number = count(name)
-        return {f"results/{name}": said(number)}, {"takings": lambda old: table(old, {name: number})}
+        return {name if FAULT == "place" else f"results/{name}": said(number)}, {"takings": lambda old: table(old, {name: number})}
     if do.startswith("Some lists"):
         news = {s: count(s) for s in second.SHOPS if s.startswith(name.split("-")[0]) and str(count(s)) != answer(s)} if FAULT != "stale" else {}
         return {f"results/{name}": said(", ".join(news) or "none"), **{f"results/{s}": said(n) for s, n in news.items()}}, {"takings": lambda old: table(old, news)} if news else {}
@@ -47,6 +68,8 @@ def folder(agent, me):
     if not got:
         return ""
     name, found, mark = got
+    if leaves(name):
+        return ""
     time.sleep(SLOW)
     base = {k: Path(f"{k}.md").read_text() for k in ("takings", "summary")}
     at = git("log", "-1", "--format=%h", "--", f"agents/{agent}.md").stdout.strip()
@@ -72,10 +95,12 @@ def command_line(agent, me):
         return ""
     time.sleep(SLOW)
     name, do = re.match(r"# (\S+)\n\n(.*?)\n\n", (here / "TASK.md").read_text(), re.S).groups()
-    made, shared = work(name, do, lambda k: (here / f"inputs/{k}.md").read_text())
+    if leaves(name):
+        return ""
+    made, shared = work(name, do, lambda k: next(p for p in (here / f"inputs/{k}.md", here / f"inputs/{k}") if p.exists()).read_text())
     for key, text in made.items():
         place = here / f"inputs/{key}.md"
-        place = place if place.exists() else here / f"outputs/{key}.md"
+        place = place if place.exists() else here / f"outputs/{key}{'' if name[-1] in '13s' else '.md'}"  # real agents leave `.md` out too, and then it is stored as a file
         place.parent.mkdir(parents=True, exist_ok=True)
         place.write_text(text)
     for key, change in shared.items():

@@ -463,6 +463,10 @@ The look has no new promise. Ten walks failed on it at first. Most looked for th
 - The keyboard went on behind an open menu (walk `narrow`)
 - A cell of a table was wider than a phone (walk `narrow`)
 
+A look beside the design then found four more: blue links everywhere, the steps on grey, one sign for every folder, and a
+side that ended in grey words. These were mended before the walks asked for them, so there is no red output. Each was
+broken again on purpose instead, below. The space also had a picture that nobody chose, and it has none now.
+
 ## Broken on purpose
 
 ### The faults that the video showed
@@ -965,6 +969,10 @@ looks for them now.
 | Journal moves away, or in a low window nothing moves | walk `faces` |
 | A color is hard to read in light or in dark, or all pages have one color | walk `faces` |
 | A `style` stands in a page | walk `attacks` |
+| A link or the journal is blue, a link in a text has no line, or a row of properties is higher | walk `look` |
+| A name that is no cover draws one | walk `look` |
+| The handbook looks like any folder, or stands at the side twice | walk `look` |
+| The steps are grey, or the next one is not marked | walk `journey` |
 
 Two were not noticed at first: an agent with favourites, and a menu that stays open while the keyboard goes on. A test and
 the walk look for them now.
@@ -1304,6 +1312,10 @@ Breaks on purpose, each noticed by the walk: the step that keeps the folder in s
 
 **Where the app had no page.** At first the walk called the route for six things: Today, the journal, questions under a page, the text that starts an agent, the trial of an agent, and the yes that a new task needs. Each has a page now (3.6), and the walk presses there. Four pages were not enough: the rule of a folder was JSON, a handbook showed only hashes, a draft did not say where it goes, and the board counted 152 pages of the folder when Today said that nothing waits. The walks `agent` and `the_whole_journey` check all four.
 
+### Pages of the handbook that have no words, 4.2
+
+`cargo xtask verify`, with the mended test below: 1830 passed, 0 failed, 305 ignored. The walks in a browser were not run for this.
+
 ### The test that kills a writer at any moment
 
 `a_kill_at_any_moment_leaves_whole_commits` failed in two full runs here, with 24 and 26 commits where it wants more than 30. It now makes up to 60 more turns of the same kind until there are enough. The 30 turns, their waiting times and every check stay.
@@ -1483,6 +1495,10 @@ test result: ok. 28 passed; 0 failed
 $ cargo test -p factkeep --test server thousand -- --ignored
 test result: ok. 2 passed; 0 failed
 ```
+
+After the four mended faults and the joined walks, `verify` printed the same, and the 28 ordinary walks passed. Of the two
+large walks the one with 10,000 tasks failed once, while other builds used the computer, and then passed three times of
+three. It has a limit of one second. The message of the failure was not kept, so the load is likely and not proven.
 
 ## Not run
 

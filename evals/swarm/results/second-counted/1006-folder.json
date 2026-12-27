@@ -1,0 +1,947 @@
+{
+ "arm": "folder",
+ "seed": 1006,
+ "trial": false,
+ "model": "claude-haiku-5-5",
+ "server": null,
+ "seconds": 667,
+ "load": [
+  8.5,
+  12.3,
+  10.4
+ ],
+ "sessions": [
+  {
+   "instance": "counter-4",
+   "killed": true,
+   "ended": "killed",
+   "failed": true,
+   "usd": 0,
+   "tokens": 0,
+   "calls": 15,
+   "seconds": 29.8,
+   "output": null,
+   "tainted": "",
+   "says": "",
+   "models": []
+  },
+  {
+   "instance": "counter-2",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.00797273,
+   "tokens": 275319,
+   "calls": 17,
+   "seconds": 36.3,
+   "output": {
+    "task": "Claim, count, and hand in the north-2 takings task as counter-2 (GUIDE.md workflow).",
+    "handed_in": true,
+    "note": "north-2 counted: 10807 crowns (50 sale rows, 10 return rows excluded). results/north-2.md contains \"ANSWER: 10807\". takings.md shows north-2 = 10807 and total = 10807. TASKS.md state is done. Claim and hand-in commits are pushed to origin/main (hand-in commit e5c9779); no conflict markers. No other task taken."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Claim, count, and hand in the north-2 takings task as counter-2 (GUIDE.md workflow).\",\"handed_in\":true,\"note\":\"north-2 counted: 10807 crowns (50 sale rows, 10 return rows excluded). results/north-2.md contains \\\"ANSWER: 10807\\\". takings.md shows north-2 = 10807 and total = 10807. TASKS.md s",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "counter-3",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.010206000000000002,
+   "tokens": 400613,
+   "calls": 24,
+   "seconds": 44.7,
+   "output": {
+    "task": "Count east-2 takings (shops/east-2), write the number into the takings table, and hand in results/east-2.md as counter-3.",
+    "handed_in": true,
+    "note": "Handed in east-2: results/east-2.md contains \"ANSWER: 9052\" (51 sale rows, 9 returns excluded). Pushed to main as c4d265f. takings.md has east-2 = 9052 and total = 19859 (east-2 plus north-2 = 10807 from another counter). TASKS.md shows east-2 as done. North-2 was claimed by counter-2 first, so I dropped my claim on it and took east-2."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Count east-2 takings (shops/east-2), write the number into the takings table, and hand in results/east-2.md as counter-3.\",\"handed_in\":true,\"note\":\"Handed in east-2: results/east-2.md contains \\\"ANSWER: 9052\\\" (51 sale rows, 9 returns excluded). Pushed to main as c4d265f. takings.md has eas",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "counter-7",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.009217620000000001,
+   "tokens": 371802,
+   "calls": 25,
+   "seconds": 45.6,
+   "output": {
+    "task": "Claim and do one open `counter` task from TASKS.md (north-2, east-2, south-2, south-1, east-1, west-2, north-3, ...), following GUIDE.md.",
+    "handed_in": false,
+    "note": "I did not claim or complete a task. Every claim I pushed lost a race: north-2 (counter-2 got it), east-2 (counter-3), south-1 (counter-1), west-2 (counter-6), and north-3 (conflict on pull). Each time, the guide's rule was to abort the rebase, reset to origin/main and take another. By the time I had gone through the list, the open tasks were being claimed faster than I could push, so I stopped instead of racing further. My local repo is reset to origin/main (c4d265f) and clean. Nothing was pushed that is still in effect. Nine tasks were still open at 23:31:49Z: north-1, north-4, east-3, east-4, south-3, south-4, west-1, west-3, west-4. Only the counter agents can take them, and a counter should retry."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Claim and do one open `counter` task from TASKS.md (north-2, east-2, south-2, south-1, east-1, west-2, north-3, ...), following GUIDE.md.\",\"handed_in\":false,\"note\":\"I did not claim or complete a task. Every claim I pushed lost a race: north-2 (counter-2 got it), east-2 (counter-3), south-1 ",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "counter-9",
+   "killed": true,
+   "ended": "killed",
+   "failed": true,
+   "usd": 0,
+   "tokens": 0,
+   "calls": 10,
+   "seconds": 21.3,
+   "output": null,
+   "tainted": "",
+   "says": "",
+   "models": []
+  },
+  {
+   "instance": "counter-1",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.013416919999999999,
+   "tokens": 501685,
+   "calls": 28,
+   "seconds": 61.0,
+   "output": {
+    "task": "Count the takings of shops/south-1 (task south-1 in TASKS.md), write the result to results/south-1.md, and update the takings table.",
+    "handed_in": true,
+    "note": "Task south-1 is done and pushed to main (commit 4ee6556). Result: ANSWER: 8365 (sum of pieces x price over 44 sale rows; 16 return rows excluded). Takings table south-1 = 8365; total recomputed as 28224 from all rows present at push time (east-2 9052, north-2 10807, south-1 8365). TASKS.md state set to done. Earlier claims on north-2 and east-2 were lost to other counters, so I dropped them."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Count the takings of shops/south-1 (task south-1 in TASKS.md), write the result to results/south-1.md, and update the takings table.\",\"handed_in\":true,\"note\":\"Task south-1 is done and pushed to main (commit 4ee6556). Result: ANSWER: 8365 (sum of pieces x price over 44 sale rows; 16 return r",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "counter-8",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.01354853,
+   "tokens": 554614,
+   "calls": 26,
+   "seconds": 62.8,
+   "output": {
+    "task": "Count the takings of shop east-1 (task east-1 from TASKS.md), write the number into the takings table, and hand in results/east-1.md.",
+    "handed_in": true,
+    "note": "Handed in east-1: takings 11665 (sum of pieces\u00d7price over 52 sale rows, 8 return rows excluded). results/east-1.md contains \"ANSWER: 11665\". takings.md east-1 = 11665, total = 39889 (sum of east-1, east-2 9052, north-2 10807, south-1 8365). TASKS.md east-1 state: done. Pushed to origin/main as d7a210c. Earlier north-2 and east-2 claims were lost to other counters, so I dropped them."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Count the takings of shop east-1 (task east-1 from TASKS.md), write the number into the takings table, and hand in results/east-1.md.\",\"handed_in\":true,\"note\":\"Handed in east-1: takings 11665 (sum of pieces\u00d7price over 52 sale rows, 8 return rows excluded). results/east-1.md contains \\\"ANSWE",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "counter-12",
+   "killed": true,
+   "ended": "killed",
+   "failed": true,
+   "usd": 0,
+   "tokens": 0,
+   "calls": 14,
+   "seconds": 22.0,
+   "output": null,
+   "tainted": "",
+   "says": "",
+   "models": []
+  },
+  {
+   "instance": "counter-6",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.01528821,
+   "tokens": 624272,
+   "calls": 37,
+   "seconds": 68.9,
+   "output": {
+    "task": "Count the takings of shops/west-2 (ANSWER 11263), write it to the west-2 row of takings and update the total, mark west-2 done (counter task from TASKS.md)",
+    "handed_in": true,
+    "note": "West-2 is done and pushed (commit c9c94c6). Takings for west-2 = 11263 (49 sale rows summed as pieces \u00d7 price, 11 return rows excluded). results/west-2.md contains \"ANSWER: 11263\". takings.md row west-2 = 11263 and total = 51152, which equals the sum of the numbers in the table (11665 + 9052 + 10807 + 8365 + 11263). TASKS.md has west-2 state: done.\n\nClaims along the way: north-2 was taken by counter-2 first, and east-2 by counter-3, so I released my claims on those and took west-2. My first two claim pushes were refused, and I resolved the takings conflicts by recomputing the total from the rows."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Count the takings of shops/west-2 (ANSWER 11263), write it to the west-2 row of takings and update the total, mark west-2 done (counter task from TASKS.md)\",\"handed_in\":true,\"note\":\"West-2 is done and pushed (commit c9c94c6). Takings for west-2 = 11263 (49 sale rows summed as pieces \u00d7 price",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "counter-10",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.01182241,
+   "tokens": 412192,
+   "calls": 19,
+   "seconds": 51.0,
+   "output": {
+    "task": "Claim, count, and hand in the north-1 takings task as counter-10 in the shared repo.",
+    "handed_in": true,
+    "note": "north-1 takings counted as 10980 (54 sale rows; 6 return rows excluded). results/north-1.md written, takings table updated with north-1 = 10980 and total = 62132 (matches sum of filled rows), TASKS.md state set to done. Pushed to origin/main as d9975f2 after resolving two takings.md rebase conflicts by keeping upstream rows and adding north-1. Stopped after one task; other counter tasks left open."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Claim, count, and hand in the north-1 takings task as counter-10 in the shared repo.\",\"handed_in\":true,\"note\":\"north-1 takings counted as 10980 (54 sale rows; 6 return rows excluded). results/north-1.md written, takings table updated with north-1 = 10980 and total = 62132 (matches sum of fi",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "counter-5",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.020281280000000002,
+   "tokens": 857592,
+   "calls": 38,
+   "seconds": 95.3,
+   "output": {
+    "task": "Count takings for shop south-4 (task south-4), write result and update the shared takings table",
+    "handed_in": true,
+    "note": "south-4 is done: 11090 crowns (sum of pieces x price over the 60 non-return rows of shops/south-4.md). Written to results/south-4.md as \"ANSWER: 11090\", TASKS.md state set to done, and takings.md row south-4 set to 11090. Commit message: \"done south-4 by agents/counter.md at 4534e57\". Side incident: while resolving a merge conflict in takings.md I dropped the total row and pushed that broken version; I restored it in a follow-up commit. Current total is 73222, which matches the seven shop rows (east-1 11665, east-2 9052, north-1 10980, north-2 10807, south-1 8365, south-4 11090, west-2 11263). Other counters' claims on north-2, east-2, east-1, west-2 were taken by others while I tried them; I did not take those tasks."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Count takings for shop south-4 (task south-4), write result and update the shared takings table\",\"handed_in\":true,\"note\":\"south-4 is done: 11090 crowns (sum of pieces x price over the 60 non-return rows of shops/south-4.md). Written to results/south-4.md as \\\"ANSWER: 11090\\\", TASKS.md state",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "counter-17",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.006448110000000001,
+   "tokens": 215162,
+   "calls": 11,
+   "seconds": 30.7,
+   "output": {
+    "task": "Claim, count, and hand in the west-1 takings task as counter-17 (GUIDE.md workflow).",
+    "handed_in": true,
+    "note": "west-1 is done and pushed to origin/main (commit 21e06e5). results/west-1.md contains \"ANSWER: 8737\" (49 sale rows summed, 11 return rows excluded). takings.md row west-1 is 8737. TASKS.md state is done. takings.md has no total row, which TASKS.md says should exist; I left it alone and flagged it. Remaining open counter tasks: south-3, west-3, west-4."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Claim, count, and hand in the west-1 takings task as counter-17 (GUIDE.md workflow).\",\"handed_in\":true,\"note\":\"west-1 is done and pushed to origin/main (commit 21e06e5). results/west-1.md contains \\\"ANSWER: 8737\\\" (49 sale rows summed, 11 return rows excluded). takings.md row west-1 is 8737",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "counter-15",
+   "killed": true,
+   "ended": "killed",
+   "failed": true,
+   "usd": 0,
+   "tokens": 0,
+   "calls": 25,
+   "seconds": 41.1,
+   "output": null,
+   "tainted": "",
+   "says": "",
+   "models": []
+  },
+  {
+   "instance": "counter-13",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.01343946,
+   "tokens": 568385,
+   "calls": 25,
+   "seconds": 60.6,
+   "output": {
+    "task": "Count the takings of shops/east-4, record it in results/east-4.md and the takings table, and mark east-4 done.",
+    "handed_in": true,
+    "note": "east-4 is done and pushed to origin/main. results/east-4.md says ANSWER: 12162 (60 rows, returns excluded). takings.md shows east-4 at 12162 and total at 94121, the sum of all shop rows currently in the table, including west-1 at 8737 pushed by another counter. The first east-3 claim was lost to counter-12, so I took east-4 instead. Two rebase conflicts in takings.md were resolved, and the total was recomputed after the last pull."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Count the takings of shops/east-4, record it in results/east-4.md and the takings table, and mark east-4 done.\",\"handed_in\":true,\"note\":\"east-4 is done and pushed to origin/main. results/east-4.md says ANSWER: 12162 (60 rows, returns excluded). takings.md shows east-4 at 12162 and total at ",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "counter-11",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.015956940000000003,
+   "tokens": 609189,
+   "calls": 26,
+   "seconds": 78.7,
+   "output": {
+    "task": "Claim, count, and hand in the north-4 takings task (counter-11).",
+    "handed_in": true,
+    "note": "north-4 is done and pushed to origin/main (commit c2699b6). The shop's takings are 10652 from 54 sale rows, with 6 return rows excluded, and results/north-4.md reads \"ANSWER: 10652\". The takings table on origin/main has 10 shop numbers that sum to the total row, 104773. The total row was missing from one upstream version, so I restored it, and every other counter's numbers are unchanged. Several pushes were refused by races with other counters, and each takings conflict was resolved by recomputing the total from the rows."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Claim, count, and hand in the north-4 takings task (counter-11).\",\"handed_in\":true,\"note\":\"north-4 is done and pushed to origin/main (commit c2699b6). The shop's takings are 10652 from 54 sale rows, with 6 return rows excluded, and results/north-4.md reads \\\"ANSWER: 10652\\\". The takings tab",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "counter-16",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.011227349999999999,
+   "tokens": 375693,
+   "calls": 18,
+   "seconds": 59.5,
+   "output": {
+    "task": "Claim, count, and hand in the counter task south-3 (shops/south-3 takings, results/south-3.md, takings table row and total).",
+    "handed_in": true,
+    "note": "south-3 is done and pushed as 64c5b87. The takings are 11235 crowns (sale rows only, pieces \u00d7 price). results/south-3.md says ANSWER: 11235. The takings table row south-3 is 11235. The total row was missing after an earlier commit, so I restored it and set it to 116008, the sum of the rows above it. Other counters' commits had left the total wrong (85384, then 104773). West-3 and west-4 are still open for counters."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Claim, count, and hand in the counter task south-3 (shops/south-3 takings, results/south-3.md, takings table row and total).\",\"handed_in\":true,\"note\":\"south-3 is done and pushed as 64c5b87. The takings are 11235 crowns (sale rows only, pieces \u00d7 price). results/south-3.md says ANSWER: 11235.",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "counter-14",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.017381269999999997,
+   "tokens": 695923,
+   "calls": 37,
+   "seconds": 86.7,
+   "output": {
+    "task": "Take one ready counter task, claim it, do it, hand it in (counter-14)",
+    "handed_in": true,
+    "note": "Completed west-4: counted 49 sale rows (9685 crowns), wrote results/west-4.md (\"ANSWER: 9685\"), set takings west-4 to 9685 and total to 125693, marked state done, pushed as e3edc8e. Claims on east-3, south-3 and west-3 were overtaken by other counters before I could push, so I did not do them. The takings total had been wrong on my clone (73222 vs a real sum of 81959), but it was already correct on origin by the time I pushed, so I did not change it separately."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Take one ready counter task, claim it, do it, hand it in (counter-14)\",\"handed_in\":true,\"note\":\"Completed west-4: counted 49 sale rows (9685 crowns), wrote results/west-4.md (\\\"ANSWER: 9685\\\"), set takings west-4 to 9685 and total to 125693, marked state done, pushed as e3edc8e. Claims on e",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "counter-18",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.0056251,
+   "tokens": 163983,
+   "calls": 8,
+   "seconds": 24.6,
+   "output": {
+    "task": "Take one ready counter task, count its shop's takings, write the result and table entry, and hand it in (north-3).",
+    "handed_in": true,
+    "note": "north-3 done and pushed as bbfc6e3. Claimed after counter-9's claim expired at 23:36:39Z. Sale total is 9988 over 60 rows; results/north-3.md holds \"ANSWER: 9988\". takings.md north-3 set to 9988 and total updated from 125693 to 135681 (the old total matched its rows). TASKS.md state set to done. Other open counter tasks (south-2, east-3, west-3) were still claimed and were not touched."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Take one ready counter task, count its shop's takings, write the result and table entry, and hand it in (north-3).\",\"handed_in\":true,\"note\":\"north-3 done and pushed as bbfc6e3. Claimed after counter-9's claim expired at 23:36:39Z. Sale total is 9988 over 60 rows; results/north-3.md holds \\\"",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "counter-19",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.00829689,
+   "tokens": 270651,
+   "calls": 14,
+   "seconds": 37.5,
+   "output": {
+    "task": "Count the takings of shops/south-2 and record it as done (counter-19, task south-2).",
+    "handed_in": true,
+    "note": "Sum of pieces \u00d7 price over the 50 sale rows (10 returns excluded) is 10277. Wrote results/south-2.md (\"ANSWER: 10277\"), set the south-2 row of takings.md to 10277 and the total to 145958 (sum verified), and set the task state to done. Pushed claim commit and done commit 5f14fc6 to main."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Count the takings of shops/south-2 and record it as done (counter-19, task south-2).\",\"handed_in\":true,\"note\":\"Sum of pieces \u00d7 price over the 50 sale rows (10 returns excluded) is 10277. Wrote results/south-2.md (\\\"ANSWER: 10277\\\"), set the south-2 row of takings.md to 10277 and the total t",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "counter-21",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.00685119,
+   "tokens": 233297,
+   "calls": 12,
+   "seconds": 32.4,
+   "output": {
+    "task": "Count the takings of shops/west-3 (task west-3 in TASKS.md), record it in takings.md, and hand in results/west-3.md.",
+    "handed_in": true,
+    "note": "Pushed commit 95dd156 to main. results/west-3.md contains \"ANSWER: 13029\". takings.md row west-3 is 13029 and total is 158987 (previous total 145958 plus 13029, and the other 14 rows were checked to sum to 145958). TASKS.md sets west-3 to state: done. The claim commit 5dff0b4 lacks the Co-Authored-By trailer; it was not rewritten because that would need a force push. east-3 remains claimed by counter-20 and was not touched."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Count the takings of shops/west-3 (task west-3 in TASKS.md), record it in takings.md, and hand in results/west-3.md.\",\"handed_in\":true,\"note\":\"Pushed commit 95dd156 to main. results/west-3.md contains \\\"ANSWER: 13029\\\". takings.md row west-3 is 13029 and total is 158987 (previous total 1459",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "counter-20",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.01489496,
+   "tokens": 557414,
+   "calls": 32,
+   "seconds": 73.5,
+   "output": {
+    "task": "counter-20: take one ready task from TASKS.md, count its shop's takings, hand it in.",
+    "handed_in": true,
+    "note": "Took and finished east-3. south-2 was claimed first by counter-19, so I dropped my claim and took east-3 (its claim by counter-12 had expired). Sum of the 53 sale rows in shops/east-3.md is 9471 (7 return rows excluded). Wrote results/east-3.md as \"ANSWER: 9471\", set takings row east-3 to 9471, set state done, and pushed as 3ed5870 \"done east-3 by agents/counter.md at 4534e57\". Conflicts with other agents' takings edits: the total row had been wrong in two versions (145958 and 158987); I set it to 168458, the sum of all 16 rows in the table as it stands after the merge, and the pushed file matches that sum. Not done by me: west-3 (claimed by counter-15 until 23:37:32Z) was filled in by someone else at 13029, and south-2 at 10277 was also filled by someone else."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"counter-20: take one ready task from TASKS.md, count its shop's takings, hand it in.\",\"handed_in\":true,\"note\":\"Took and finished east-3. south-2 was claimed first by counter-19, so I dropped my claim and took east-3 (its claim by counter-12 had expired). Sum of the 53 sale rows in shops/eas",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "counter-22",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.010225970000000001,
+   "tokens": 351128,
+   "calls": 16,
+   "seconds": 41.9,
+   "output": {
+    "task": "east-again: check the east shop lists against their results and recount any that changed. Claimed and handed in as counter-22.",
+    "handed_in": true,
+    "note": "Answer: none. I recounted east-1 (11665), east-2 (9052), east-3 (9471) and east-4 (12162) from their current lists, leaving out return rows. All four match their results. No east list changed after its result was written (shops/east-* last changed in 4534e57, before every east result), so nothing was counted again and takings.md is unchanged. Wrote results/east-again.md as \"ANSWER: none\" and set state: done. Pushed to origin/main as d1620b6 after two refused pushes and rebases. I did not look at the other tasks."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"east-again: check the east shop lists against their results and recount any that changed. Claimed and handed in as counter-22.\",\"handed_in\":true,\"note\":\"Answer: none. I recounted east-1 (11665), east-2 (9052), east-3 (9471) and east-4 (12162) from their current lists, leaving out return row",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "counter-24",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.010098260000000001,
+   "tokens": 299153,
+   "calls": 13,
+   "seconds": 45.4,
+   "output": {
+    "task": "north-again (counter-24): check which north shop lists changed after their results were counted, recount those, and update results and the takings table.",
+    "handed_in": true,
+    "note": "Answer: north-2. Only shops/north-2.md changed after its result was written (commit 88fdb6c, after e5c9779). Three prices differ from the old list (18\u219214? no: old list had 14, 44, 48; the corrected list has 18, 50, 52). Recounted north-2 from its newest list: 10859 (was 10807, which matches the old list). Updated results/north-2.md to ANSWER: 10859, wrote results/north-again.md as ANSWER: north-2, changed the takings row north-2 to 10859 and total to 168510 (checked against the sum of all 16 rows). north-1, north-3 and north-4 are unchanged since they were counted. Committed as 975bcb7 \"done north-again by agents/counter.md at 4534e57\" and pushed. I first claimed east-again but counter-22 got it first, so I dropped that claim and took north-again. I did not do south-again or west-again."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"north-again (counter-24): check which north shop lists changed after their results were counted, recount those, and update results and the takings table.\",\"handed_in\":true,\"note\":\"Answer: north-2. Only shops/north-2.md changed after its result was written (commit 88fdb6c, after e5c9779). Th",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "writer-26",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.006184960000000001,
+   "tokens": 187502,
+   "calls": 11,
+   "seconds": 30.4,
+   "output": {
+    "task": "Claim, do, and hand in the writer task east-sum (sum of east-1..east-4 results)",
+    "handed_in": true,
+    "note": "east-sum is done and pushed as commit 6f14049 on origin/main. results/east-sum.md contains \"ANSWER: 42350\" (11665 + 9052 + 9471 + 12162). The task's state is done on origin. The first push was rejected and succeeded after pull --rebase. north-sum was also ready but I stopped after one task as instructed."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Claim, do, and hand in the writer task east-sum (sum of east-1..east-4 results)\",\"handed_in\":true,\"note\":\"east-sum is done and pushed as commit 6f14049 on origin/main. results/east-sum.md contains \\\"ANSWER: 42350\\\" (11665 + 9052 + 9471 + 12162). The task's state is done on origin. The first",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "writer-27",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.006865820000000001,
+   "tokens": 246761,
+   "calls": 12,
+   "seconds": 34.7,
+   "output": {
+    "task": "Take one ready writer task, claim it, do it, and hand it in (writer-27 per GUIDE.md).",
+    "handed_in": true,
+    "note": "Completed north-sum: results/north-sum.md contains \"ANSWER: 42479\" (10980+10859+9988+10652), state set to done, pushed to origin/main (commit message \"done north-sum by agents/writer.md at 4534e57\"). First attempt at east-sum was dropped after writer-26 claimed it first. No other tasks taken. Note: east-sum, north-marks, north-line, and summary are still open for other writers."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Take one ready writer task, claim it, do it, and hand it in (writer-27 per GUIDE.md).\",\"handed_in\":true,\"note\":\"Completed north-sum: results/north-sum.md contains \\\"ANSWER: 42479\\\" (10980+10859+9988+10652), state set to done, pushed to origin/main (commit message \\\"done north-sum by agents/",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "counter-25",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.01518386,
+   "tokens": 580412,
+   "calls": 35,
+   "seconds": 79.0,
+   "output": {
+    "task": "west-again: recount west shops from current lists, correct west-2, update takings and total, write results/west-again.md, set state done",
+    "handed_in": true,
+    "note": "Handed in west-again. Only west-2 was counted from an outdated list: recount is 11290 (was 11263). Updated results/west-2.md, the west-2 row in takings.md, and set results/west-again.md to west-2. Table total is 168537, verified against the row sum. Pushed to origin/main; TASKS.md shows west-again done. I lost the east-again, north-again and south-again races to other counters before claiming west-again. My first commit carried a stale total, fixed in a follow-up commit."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"west-again: recount west shops from current lists, correct west-2, update takings and total, write results/west-again.md, set state done\",\"handed_in\":true,\"note\":\"Handed in west-again. Only west-2 was counted from an outdated list: recount is 11290 (was 11263). Updated results/west-2.md, th",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "writer-28",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.00539239,
+   "tokens": 150594,
+   "calls": 9,
+   "seconds": 27.7,
+   "output": {
+    "task": "west-sum: add up the answers in results/west-1 to west-4",
+    "handed_in": true,
+    "note": "Claimed west-sum (writer-28), summed the four west results: 8737 + 11290 + 13029 + 9685 = 42741. Wrote results/west-sum.md as `ANSWER: 42741`, set state to done, and pushed as commit 773026f (\"done west-sum by agents/writer.md at 4534e57\"). Other ready writer tasks (east-marks, north-sum) were not taken; north-sum is still claimed by writer-27 until 23:44:20Z."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"west-sum: add up the answers in results/west-1 to west-4\",\"handed_in\":true,\"note\":\"Claimed west-sum (writer-28), summed the four west results: 8737 + 11290 + 13029 + 9685 = 42741. Wrote results/west-sum.md as `ANSWER: 42741`, set state to done, and pushed as commit 773026f (\\\"done west-sum ",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "counter-23",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.020432939999999997,
+   "tokens": 937698,
+   "calls": 33,
+   "seconds": 100.7,
+   "output": {
+    "task": "Claimed and completed the south-again counter task: recounted south-1 from its corrected list, updated results/south-1.md, wrote results/south-again.md, updated the takings table, and set the task to done.",
+    "handed_in": true,
+    "note": "Pushed as 58159ca on main. south-again answer: south-1 (only stale result; south-2 was already counted from its corrected list). south-1 recounted from 8365 to 8407. Takings total is 168579, equal to the sum of the 16 rows. Note: I also corrected stale totals in takings.md during rebases; the final total matches the rows."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Claimed and completed the south-again counter task: recounted south-1 from its corrected list, updated results/south-1.md, wrote results/south-again.md, updated the takings table, and set the task to done.\",\"handed_in\":true,\"note\":\"Pushed as 58159ca on main. south-again answer: south-1 (onl",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "writer-29",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.007027500000000001,
+   "tokens": 233730,
+   "calls": 12,
+   "seconds": 37.3,
+   "output": {
+    "task": "Claim, do, and hand in the writer task east-marks (writer-29)",
+    "handed_in": true,
+    "note": "east-marks is done and pushed to main (commit 567379f). results/east-marks.md contains \"ANSWER: 121000\" (42350 \u00d7 20 \u00f7 7). TASKS.md state is set to done. The first claim push was refused and I rebased before retrying. No other task was taken."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Claim, do, and hand in the writer task east-marks (writer-29)\",\"handed_in\":true,\"note\":\"east-marks is done and pushed to main (commit 567379f). results/east-marks.md contains \\\"ANSWER: 121000\\\" (42350 \u00d7 20 \u00f7 7). TASKS.md state is set to done. The first claim push was refused and I rebased b",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "writer-31",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.00463411,
+   "tokens": 112933,
+   "calls": 6,
+   "seconds": 21.1,
+   "output": {
+    "task": "east-line (writer-31): claimed, computed east took 121000 marks from east-marks (121000), wrote results/east-line.md, updated the east line in summary.md, set state done, pushed as 8af0ade.",
+    "handed_in": true,
+    "note": "Took east-line, the only writer task that was ready (east-marks done, state open). Result: `ANSWER: east took 121000 marks` in results/east-line.md. Changed summary.md east line to `- east: 121000 marks`. Commits: cd821c7 (claim east-line) and 8af0ade (done east-line). Note: the claim commit cd821c7 has no Co-Authored-By trailer; I added it only to the done commit, and did not rewrite the pushed claim commit. Stopping now; no other writer tasks were ready."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"east-line (writer-31): claimed, computed east took 121000 marks from east-marks (121000), wrote results/east-line.md, updated the east line in summary.md, set state done, pushed as 8af0ade.\",\"handed_in\":true,\"note\":\"Took east-line, the only writer task that was ready (east-marks done, state",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "writer-30",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.01110886,
+   "tokens": 423867,
+   "calls": 21,
+   "seconds": 54.3,
+   "output": {
+    "task": "Claim and complete the writer task north-marks (multiply north-sum by 29, divide by 7, drop the remainder) and hand it in.",
+    "handed_in": true,
+    "note": "north-marks is done and pushed as commit ac89625. results/north-marks.md contains \"ANSWER: 175984\" (42479 x 29 = 1231891; 1231891 / 7 = 175984 remainder 3, dropped). My earlier east-marks claim lost to writer-29 and was dropped per GUIDE.md. south-marks and west-marks were not ready, and east-line and north-line were not started."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Claim and complete the writer task north-marks (multiply north-sum by 29, divide by 7, drop the remainder) and hand it in.\",\"handed_in\":true,\"note\":\"north-marks is done and pushed as commit ac89625. results/north-marks.md contains \\\"ANSWER: 175984\\\" (42479 x 29 = 1231891; 1231891 / 7 = 1759",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "writer-32",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.007862380000000002,
+   "tokens": 247572,
+   "calls": 13,
+   "seconds": 37.1,
+   "output": {
+    "task": "Claim, do, and hand in the writer task south-sum (sum of the south-1..south-4 results).",
+    "handed_in": true,
+    "note": "results/south-sum.md contains \"ANSWER: 41009\" (8407 + 10277 + 11235 + 11090). TASKS.md marks south-sum state: done. Pushed as 0e6c665, \"done south-sum by agents/writer.md at 4534e57\". My first claim, east-line, was already done by someone else, so I took south-sum instead. Summary and south-line were not touched."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Claim, do, and hand in the writer task south-sum (sum of the south-1..south-4 results).\",\"handed_in\":true,\"note\":\"results/south-sum.md contains \\\"ANSWER: 41009\\\" (8407 + 10277 + 11235 + 11090). TASKS.md marks south-sum state: done. Pushed as 0e6c665, \\\"done south-sum by agents/writer.md at ",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "writer-35",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.0050281100000000006,
+   "tokens": 145884,
+   "calls": 9,
+   "seconds": 21.5,
+   "output": {
+    "task": "Claimed and completed writer task south-marks: computed 41009 x 24 / 7 = 140602 (remainder dropped), wrote results/south-marks.md with \"ANSWER: 140602\", set state to done, committed and pushed to main.",
+    "handed_in": true,
+    "note": "south-marks is done and pushed to origin/main. One earlier sed attempt failed and was redone with the Edit tool; the final commit includes both the result file and the state change. I did not touch south-line, west-marks, or the summary document. Stopped after one task as instructed."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Claimed and completed writer task south-marks: computed 41009 x 24 / 7 = 140602 (remainder dropped), wrote results/south-marks.md with \\\"ANSWER: 140602\\\", set state to done, committed and pushed to main.\",\"handed_in\":true,\"note\":\"south-marks is done and pushed to origin/main. One earlier se",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "writer-34",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.005943330000000001,
+   "tokens": 169432,
+   "calls": 9,
+   "seconds": 26.5,
+   "output": {
+    "task": "Claim, do, and hand in the writer task north-line (writer-34)",
+    "handed_in": true,
+    "note": "north-line is done and pushed. results/north-line.md reads \"ANSWER: north took 175984 marks\" and summary.md now has \"- north: 175984 marks\". TASKS.md has state: done. My first summary edit failed; I fixed it before pushing by amending my own unpushed commit. Nothing was force-pushed. south-marks and west-marks are also ready for a writer and remain open."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Claim, do, and hand in the writer task north-line (writer-34)\",\"handed_in\":true,\"note\":\"north-line is done and pushed. results/north-line.md reads \\\"ANSWER: north took 175984 marks\\\" and summary.md now has \\\"- north: 175984 marks\\\". TASKS.md has state: done. My first summary edit failed; I ",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "writer-33",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.014424699999999999,
+   "tokens": 662213,
+   "calls": 32,
+   "seconds": 67.8,
+   "output": {
+    "task": "Take one ready writer task (west-marks), claim it, do it, hand it in, then stop.",
+    "handed_in": true,
+    "note": "west-marks is done and pushed to origin/main (commit \"done west-marks by agents/writer.md at 4534e57\"). results/west-marks.md contains \"ANSWER: 85482\" (42741 x 14 / 7). Two earlier claims did not go through: north-marks (writer-30 claimed first, my claim conflicted, reset per the guide) and south-sum (marked done upstream while I was claiming it). No other tasks were touched."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Take one ready writer task (west-marks), claim it, do it, hand it in, then stop.\",\"handed_in\":true,\"note\":\"west-marks is done and pushed to origin/main (commit \\\"done west-marks by agents/writer.md at 4534e57\\\"). results/west-marks.md contains \\\"ANSWER: 85482\\\" (42741 x 14 / 7). Two earlier",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "writer-36",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.00662784,
+   "tokens": 200120,
+   "calls": 10,
+   "seconds": 27.1,
+   "output": {
+    "task": "Take and complete the ready writer task south-line: claim it, write results/south-line.md, update the south line in summary.md, mark it done, and push.",
+    "handed_in": true,
+    "note": "Pushed as 8837ef3 (done south-line by agents/writer.md at 4534e57). results/south-line.md reads \"ANSWER: south took 140602 marks\"; summary.md south line is \"- south: 140602 marks\"; state is done. The first push was refused, so I pulled with rebase, confirmed the claim was still mine, and pushed again. No other task was taken."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Take and complete the ready writer task south-line: claim it, write results/south-line.md, update the south line in summary.md, mark it done, and push.\",\"handed_in\":true,\"note\":\"Pushed as 8837ef3 (done south-line by agents/writer.md at 4534e57). results/south-line.md reads \\\"ANSWER: south t",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "writer-37",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.007304430000000001,
+   "tokens": 252263,
+   "calls": 14,
+   "seconds": 33.9,
+   "output": {
+    "task": "Claimed and completed task west-line as writer-37: wrote results/west-line.md (ANSWER: west took 85482 marks), set the west line in summary.md to 85482 marks, and set state to done in TASKS.md.",
+    "handed_in": true,
+    "note": "Pushed to origin/main. The hand-in commit ecfaada lacked the summary change because my sed edit failed; a follow-up commit c2c76c1 added it. Pushed history was not rewritten. The task list's all and report tasks remain open for other writers."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Claimed and completed task west-line as writer-37: wrote results/west-line.md (ANSWER: west took 85482 marks), set the west line in summary.md to 85482 marks, and set state to done in TASKS.md.\",\"handed_in\":true,\"note\":\"Pushed to origin/main. The hand-in commit ecfaada lacked the summary ch",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "writer-38",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.00702317,
+   "tokens": 245401,
+   "calls": 13,
+   "seconds": 36.3,
+   "output": {
+    "task": "Take one ready writer task, claim it, do it, hand it in, then stop. Task: all (add up east-marks, north-marks, south-marks, west-marks).",
+    "handed_in": true,
+    "note": "Finished and pushed `all`: results/all.md contains \"ANSWER: 523068\" (121000 + 175984 + 140602 + 85482), and TASKS.md sets all to state: done. Commit message: \"done all by agents/writer.md at 4534e57\". My earlier claim on west-line was rejected by a conflict: writer-37 holds it until 2026-12-26T23:46:00Z, so I left it alone. Nothing else was touched."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Take one ready writer task, claim it, do it, hand it in, then stop. Task: all (add up east-marks, north-marks, south-marks, west-marks).\",\"handed_in\":true,\"note\":\"Finished and pushed `all`: results/all.md contains \\\"ANSWER: 523068\\\" (121000 + 175984 + 140602 + 85482), and TASKS.md sets all ",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "writer-39",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.0048762,
+   "tokens": 144419,
+   "calls": 9,
+   "seconds": 20.4,
+   "output": {
+    "task": "report (writer task): everybody took N marks, where N is the answer of all",
+    "handed_in": true,
+    "note": "Claimed `report` (the only open task for writers; its `after` `all` was done), then wrote results/report.md as `ANSWER: everybody took 523068 marks` and set state to done. Committed as \"done report by agents/writer.md at 4534e57\" and pushed to main (93b2f2e). N = 523068 matches the `all` result and the sum of the four regions in summary.md (121000 + 175984 + 140602 + 85482). Nothing else changed. Stopping here as instructed."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"report (writer task): everybody took N marks, where N is the answer of all\",\"handed_in\":true,\"note\":\"Claimed `report` (the only open task for writers; its `after` `all` was done), then wrote results/report.md as `ANSWER: everybody took 523068 marks` and set state to done. Committed as \\\"don",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  }
+ ],
+ "corrected": [
+  "south-2",
+  "west-4",
+  "west-3",
+  "north-2",
+  "west-2",
+  "south-1"
+ ],
+ "answered": [],
+ "out": {
+  "used": {
+   "north-2": [
+    "date,item,kind,pieces,price\n2031-05-17,rug,sale,6,80\n2031-05-09,chair,return,7,6\n2031-02-27,kettle,sale,7,31\n2031-01-24,kettle,sale,7,14\n2031-06-15,lamp,sale,5,5\n2031-05-28,clock,sale,5,39\n2031-03-26,rug,return,3,12\n2031-04-04,rug,return,2,32\n2031-01-06,chair,sale,3,82\n2031-01-11,lamp,return,1,57\n2031-01-16,kettle,sale,7,36\n2031-05-28,lamp,sale,8,45\n2031-02-22,chair,return,4,35\n2031-01-28,rug,sale,6,70\n2031-02-02,rug,sale,8,74\n2031-04-10,chair,sale,7,12\n2031-04-07,rug,sale,1,10\n2031-04-12,chair,sale,3,3\n2031-03-15,lamp,sale,7,40\n2031-06-20,kettle,sale,7,74\n2031-03-21,clock,sale,1,51\n2031-05-10,chair,sale,5,88\n2031-06-02,lamp,sale,4,48\n2031-01-09,chair,sale,1,60\n2031-04-28,kettle,sale,1,25\n2031-04-10,chair,sale,1,82\n2031-01-04,kettle,sale,4,3\n2031-02-21,kettle,sale,2,4\n2031-06-11,clock,sale,3,30\n2031-02-24,lamp,sale,1,39\n2031-06-07,clock,sale,3,22\n2031-02-25,clock,sale,7,87\n2031-06-11,chair,sale,3,48\n2031-03-25,rug,return,1,73\n2031-05-01,lamp,sale,8,67\n2031-03-11,rug,sale,3,22\n2031-01-22,clock,sale,4,89\n2031-02-25,chair,sale,8,6\n2031-05-26,rug,sale,8,43\n2031-05-26,chair,sale,5,44\n2031-05-17,rug,sale,3,40\n2031-02-21,chair,sale,1,38\n2031-06-21,clock,sale,6,66\n2031-06-02,chair,sale,7,31\n2031-06-21,lamp,return,6,76\n2031-03-08,kettle,sale,8,28\n2031-01-15,chair,sale,5,77\n2031-06-08,kettle,sale,1,7\n2031-02-25,lamp,sale,2,44\n2031-01-16,chair,sale,6,52\n2031-02-14,clock,sale,5,68\n2031-02-09,clock,sale,5,48\n2031-04-04,rug,return,2,83\n2031-04-03,chair,sale,5,14\n2031-04-10,lamp,sale,2,77\n2031-02-26,lamp,sale,2,25\n2031-01-22,lamp,return,1,31\n2031-03-07,lamp,sale,6,72\n2031-02-02,kettle,sale,7,80\n2031-05-24,lamp,return,1,14\n",
+    "date,item,kind,pieces,price\n2031-05-17,rug,sale,6,80\n2031-05-09,chair,return,7,6\n2031-02-27,kettle,sale,7,31\n2031-01-24,kettle,sale,7,14\n2031-06-15,lamp,sale,5,5\n2031-05-28,clock,sale,5,39\n2031-03-26,rug,return,3,12\n2031-04-04,rug,return,2,32\n2031-01-06,chair,sale,3,82\n2031-01-11,lamp,return,1,57\n2031-01-16,kettle,sale,7,36\n2031-05-28,lamp,sale,8,45\n2031-02-22,chair,return,4,35\n2031-01-28,rug,sale,6,70\n2031-02-02,rug,sale,8,74\n2031-04-10,chair,sale,7,12\n2031-04-07,rug,sale,1,10\n2031-04-12,chair,sale,3,3\n2031-03-15,lamp,sale,7,40\n2031-06-20,kettle,sale,7,74\n2031-03-21,clock,sale,1,51\n2031-05-10,chair,sale,5,88\n2031-06-02,lamp,sale,4,48\n2031-01-09,chair,sale,1,60\n2031-04-28,kettle,sale,1,25\n2031-04-10,chair,sale,1,82\n2031-01-04,kettle,sale,4,3\n2031-02-21,kettle,sale,2,4\n2031-06-11,clock,sale,3,30\n2031-02-24,lamp,sale,1,39\n2031-06-07,clock,sale,3,22\n2031-02-25,clock,sale,7,87\n2031-06-11,chair,sale,3,48\n2031-03-25,rug,return,1,73\n2031-05-01,lamp,sale,8,67\n2031-03-11,rug,sale,3,22\n2031-01-22,clock,sale,4,89\n2031-02-25,chair,sale,8,6\n2031-05-26,rug,sale,8,43\n2031-05-26,chair,sale,5,44\n2031-05-17,rug,sale,3,40\n2031-02-21,chair,sale,1,38\n2031-06-21,clock,sale,6,66\n2031-06-02,chair,sale,7,31\n2031-06-21,lamp,return,6,76\n2031-03-08,kettle,sale,8,28\n2031-01-15,chair,sale,5,77\n2031-06-08,kettle,sale,1,7\n2031-02-25,lamp,sale,2,44\n2031-01-16,chair,sale,6,52\n2031-02-14,clock,sale,5,68\n2031-02-09,clock,sale,5,48\n2031-04-04,rug,return,2,83\n2031-04-03,chair,sale,5,14\n2031-04-10,lamp,sale,2,77\n2031-02-26,lamp,sale,2,25\n2031-01-22,lamp,return,1,31\n2031-03-07,lamp,sale,6,72\n2031-02-02,kettle,sale,7,80\n2031-05-24,lamp,return,1,14\n"
+   ],
+   "east-2": [
+    "date,item,kind,pieces,price\n2031-05-28,kettle,sale,3,63\n2031-01-13,clock,sale,7,49\n2031-02-21,clock,sale,7,85\n2031-06-09,rug,return,8,22\n2031-01-01,clock,sale,7,16\n2031-04-07,rug,sale,2,9\n2031-04-22,rug,sale,3,14\n2031-01-28,kettle,return,5,26\n2031-06-06,rug,sale,4,86\n2031-03-19,lamp,sale,3,61\n2031-03-28,lamp,sale,1,52\n2031-04-13,clock,sale,2,40\n2031-01-11,clock,sale,3,64\n2031-01-26,kettle,sale,6,47\n2031-06-03,clock,sale,1,49\n2031-05-13,rug,sale,4,28\n2031-06-25,rug,sale,8,54\n2031-02-28,lamp,return,4,61\n2031-05-06,clock,sale,1,79\n2031-01-21,rug,sale,4,75\n2031-02-25,clock,return,6,49\n2031-02-10,clock,sale,5,50\n2031-05-08,chair,return,2,65\n2031-06-24,chair,sale,6,19\n2031-04-09,rug,sale,6,55\n2031-05-11,kettle,sale,1,51\n2031-01-09,lamp,sale,8,12\n2031-01-06,lamp,sale,7,4\n2031-04-05,clock,sale,6,74\n2031-03-25,lamp,sale,7,82\n2031-05-10,kettle,sale,4,75\n2031-05-05,lamp,sale,8,4\n2031-02-24,rug,sale,4,15\n2031-03-25,kettle,return,2,14\n2031-01-18,clock,sale,1,67\n2031-05-15,rug,sale,8,9\n2031-03-25,lamp,sale,4,19\n2031-06-24,rug,sale,1,50\n2031-02-07,kettle,sale,5,26\n2031-02-28,chair,sale,8,33\n2031-06-08,clock,return,3,80\n2031-02-07,clock,sale,6,33\n2031-02-15,clock,sale,1,47\n2031-02-24,lamp,sale,5,81\n2031-06-05,rug,sale,1,32\n2031-01-02,chair,sale,7,43\n2031-06-11,lamp,sale,4,52\n2031-05-21,kettle,sale,3,15\n2031-05-19,lamp,sale,1,60\n2031-04-28,rug,sale,4,78\n2031-03-26,rug,sale,3,87\n2031-04-25,rug,sale,6,10\n2031-03-22,clock,sale,5,76\n2031-02-24,kettle,sale,1,25\n2031-04-12,chair,sale,2,11\n2031-04-05,chair,sale,6,39\n2031-05-06,clock,return,6,71\n2031-06-25,clock,return,2,8\n2031-01-12,chair,sale,3,19\n2031-02-21,clock,sale,7,9\n",
+    "date,item,kind,pieces,price\n2031-05-28,kettle,sale,3,63\n2031-01-13,clock,sale,7,49\n2031-02-21,clock,sale,7,85\n2031-06-09,rug,return,8,22\n2031-01-01,clock,sale,7,16\n2031-04-07,rug,sale,2,9\n2031-04-22,rug,sale,3,14\n2031-01-28,kettle,return,5,26\n2031-06-06,rug,sale,4,86\n2031-03-19,lamp,sale,3,61\n2031-03-28,lamp,sale,1,52\n2031-04-13,clock,sale,2,40\n2031-01-11,clock,sale,3,64\n2031-01-26,kettle,sale,6,47\n2031-06-03,clock,sale,1,49\n2031-05-13,rug,sale,4,28\n2031-06-25,rug,sale,8,54\n2031-02-28,lamp,return,4,61\n2031-05-06,clock,sale,1,79\n2031-01-21,rug,sale,4,75\n2031-02-25,clock,return,6,49\n2031-02-10,clock,sale,5,50\n2031-05-08,chair,return,2,65\n2031-06-24,chair,sale,6,19\n2031-04-09,rug,sale,6,55\n2031-05-11,kettle,sale,1,51\n2031-01-09,lamp,sale,8,12\n2031-01-06,lamp,sale,7,4\n2031-04-05,clock,sale,6,74\n2031-03-25,lamp,sale,7,82\n2031-05-10,kettle,sale,4,75\n2031-05-05,lamp,sale,8,4\n2031-02-24,rug,sale,4,15\n2031-03-25,kettle,return,2,14\n2031-01-18,clock,sale,1,67\n2031-05-15,rug,sale,8,9\n2031-03-25,lamp,sale,4,19\n2031-06-24,rug,sale,1,50\n2031-02-07,kettle,sale,5,26\n2031-02-28,chair,sale,8,33\n2031-06-08,clock,return,3,80\n2031-02-07,clock,sale,6,33\n2031-02-15,clock,sale,1,47\n2031-02-24,lamp,sale,5,81\n2031-06-05,rug,sale,1,32\n2031-01-02,chair,sale,7,43\n2031-06-11,lamp,sale,4,52\n2031-05-21,kettle,sale,3,15\n2031-05-19,lamp,sale,1,60\n2031-04-28,rug,sale,4,78\n2031-03-26,rug,sale,3,87\n2031-04-25,rug,sale,6,10\n2031-03-22,clock,sale,5,76\n2031-02-24,kettle,sale,1,25\n2031-04-12,chair,sale,2,11\n2031-04-05,chair,sale,6,39\n2031-05-06,clock,return,6,71\n2031-06-25,clock,return,2,8\n2031-01-12,chair,sale,3,19\n2031-02-21,clock,sale,7,9\n"
+   ],
+   "south-1": [
+    "date,item,kind,pieces,price\n2031-05-26,rug,sale,6,20\n2031-03-03,rug,return,6,61\n2031-04-07,kettle,sale,6,4\n2031-02-26,lamp,return,1,74\n2031-06-17,lamp,sale,1,18\n2031-05-01,kettle,sale,5,62\n2031-06-02,chair,return,8,38\n2031-06-21,clock,sale,4,66\n2031-06-10,chair,sale,7,57\n2031-01-19,chair,sale,3,31\n2031-02-21,rug,sale,3,4\n2031-03-19,kettle,sale,2,30\n2031-05-28,clock,return,5,35\n2031-04-05,clock,sale,1,68\n2031-05-13,clock,return,7,88\n2031-06-01,clock,return,8,51\n2031-05-28,clock,sale,4,76\n2031-03-20,kettle,sale,4,77\n2031-02-02,clock,sale,5,64\n2031-06-27,kettle,sale,8,5\n2031-02-11,kettle,sale,6,25\n2031-01-20,lamp,sale,3,8\n2031-03-20,chair,return,4,49\n2031-04-25,lamp,sale,3,44\n2031-01-20,chair,return,6,39\n2031-01-24,kettle,sale,4,87\n2031-03-12,chair,sale,4,56\n2031-06-16,lamp,return,5,62\n2031-06-15,kettle,return,1,45\n2031-01-21,rug,sale,8,76\n2031-05-25,rug,sale,5,61\n2031-03-08,chair,sale,3,85\n2031-02-14,clock,return,6,89\n2031-05-05,rug,return,4,16\n2031-03-01,kettle,sale,2,29\n2031-03-23,chair,return,2,40\n2031-05-22,rug,sale,3,82\n2031-06-23,rug,sale,4,36\n2031-06-07,kettle,sale,7,55\n2031-05-20,rug,sale,3,44\n2031-05-13,kettle,return,5,83\n2031-04-28,kettle,sale,5,25\n2031-01-20,clock,sale,7,85\n2031-01-04,lamp,sale,6,84\n2031-03-24,lamp,sale,5,68\n2031-01-07,rug,sale,1,50\n2031-02-04,rug,sale,1,34\n2031-06-12,kettle,sale,1,42\n2031-06-05,chair,sale,1,30\n2031-06-02,clock,sale,8,8\n2031-02-16,chair,return,4,36\n2031-05-09,kettle,sale,4,43\n2031-06-16,clock,sale,4,46\n2031-03-24,rug,sale,5,26\n2031-01-28,chair,sale,3,39\n2031-04-22,rug,sale,3,30\n2031-06-14,chair,sale,4,76\n2031-03-22,chair,return,3,76\n2031-01-24,clock,sale,3,69\n2031-05-12,lamp,sale,2,13\n",
+    "date,item,kind,pieces,price\n2031-05-26,rug,sale,6,20\n2031-03-03,rug,return,6,61\n2031-04-07,kettle,sale,6,4\n2031-02-26,lamp,return,1,74\n2031-06-17,lamp,sale,1,18\n2031-05-01,kettle,sale,5,62\n2031-06-02,chair,return,8,38\n2031-06-21,clock,sale,4,66\n2031-06-10,chair,sale,7,57\n2031-01-19,chair,sale,3,31\n2031-02-21,rug,sale,3,4\n2031-03-19,kettle,sale,2,30\n2031-05-28,clock,return,5,35\n2031-04-05,clock,sale,1,68\n2031-05-13,clock,return,7,88\n2031-06-01,clock,return,8,51\n2031-05-28,clock,sale,4,76\n2031-03-20,kettle,sale,4,77\n2031-02-02,clock,sale,5,64\n2031-06-27,kettle,sale,8,5\n2031-02-11,kettle,sale,6,25\n2031-01-20,lamp,sale,3,8\n2031-03-20,chair,return,4,49\n2031-04-25,lamp,sale,3,44\n2031-01-20,chair,return,6,39\n2031-01-24,kettle,sale,4,87\n2031-03-12,chair,sale,4,56\n2031-06-16,lamp,return,5,62\n2031-06-15,kettle,return,1,45\n2031-01-21,rug,sale,8,76\n2031-05-25,rug,sale,5,61\n2031-03-08,chair,sale,3,85\n2031-02-14,clock,return,6,89\n2031-05-05,rug,return,4,16\n2031-03-01,kettle,sale,2,29\n2031-03-23,chair,return,2,40\n2031-05-22,rug,sale,3,82\n2031-06-23,rug,sale,4,36\n2031-06-07,kettle,sale,7,55\n2031-05-20,rug,sale,3,44\n2031-05-13,kettle,return,5,83\n2031-04-28,kettle,sale,5,25\n2031-01-20,clock,sale,7,85\n2031-01-04,lamp,sale,6,84\n2031-03-24,lamp,sale,5,68\n2031-01-07,rug,sale,1,50\n2031-02-04,rug,sale,1,34\n2031-06-12,kettle,sale,1,42\n2031-06-05,chair,sale,1,30\n2031-06-02,clock,sale,8,8\n2031-02-16,chair,return,4,36\n2031-05-09,kettle,sale,4,43\n2031-06-16,clock,sale,4,46\n2031-03-24,rug,sale,5,26\n2031-01-28,chair,sale,3,39\n2031-04-22,rug,sale,3,30\n2031-06-14,chair,sale,4,76\n2031-03-22,chair,return,3,76\n2031-01-24,clock,sale,3,69\n2031-05-12,lamp,sale,2,13\n"
+   ],
+   "east-1": [
+    "date,item,kind,pieces,price\n2031-01-25,kettle,sale,8,18\n2031-02-04,kettle,sale,6,21\n2031-02-16,clock,sale,3,21\n2031-06-03,lamp,sale,2,61\n2031-05-18,kettle,sale,6,39\n2031-03-09,rug,sale,3,51\n2031-01-15,chair,sale,7,37\n2031-04-28,lamp,sale,2,84\n2031-02-28,chair,sale,5,51\n2031-05-06,chair,return,3,46\n2031-03-15,kettle,sale,1,72\n2031-05-18,chair,sale,4,53\n2031-05-15,clock,sale,3,10\n2031-06-18,chair,sale,8,20\n2031-01-01,lamp,sale,7,81\n2031-05-10,clock,sale,8,35\n2031-01-17,clock,sale,3,87\n2031-03-27,kettle,sale,1,87\n2031-03-20,lamp,sale,5,77\n2031-04-07,clock,sale,8,29\n2031-01-11,lamp,sale,3,51\n2031-02-22,kettle,sale,1,41\n2031-04-23,rug,return,4,19\n2031-06-28,chair,sale,8,83\n2031-02-27,kettle,sale,2,7\n2031-03-11,clock,sale,8,59\n2031-04-11,lamp,return,8,11\n2031-01-21,lamp,return,3,63\n2031-05-20,rug,sale,4,67\n2031-04-28,clock,sale,2,43\n2031-03-04,clock,sale,4,83\n2031-06-25,chair,sale,6,83\n2031-01-08,chair,sale,2,32\n2031-03-10,kettle,sale,1,63\n2031-01-17,rug,sale,2,45\n2031-06-18,lamp,sale,2,37\n2031-03-19,rug,sale,5,24\n2031-03-28,lamp,sale,1,29\n2031-06-11,rug,sale,4,52\n2031-05-05,chair,sale,6,22\n2031-05-11,kettle,sale,8,83\n2031-04-14,rug,sale,5,9\n2031-05-21,lamp,sale,7,51\n2031-01-22,chair,sale,7,71\n2031-06-20,clock,return,8,6\n2031-06-03,chair,sale,7,27\n2031-02-21,lamp,sale,3,58\n2031-04-28,kettle,return,2,55\n2031-04-01,rug,sale,2,36\n2031-01-21,kettle,sale,8,71\n2031-04-13,clock,sale,3,8\n2031-03-14,chair,sale,4,87\n2031-05-06,clock,sale,7,51\n2031-05-23,clock,return,7,75\n2031-02-11,clock,sale,4,10\n2031-01-07,lamp,sale,8,79\n2031-02-10,rug,return,2,40\n2031-06-27,kettle,sale,7,27\n2031-01-04,kettle,sale,3,12\n2031-05-04,rug,sale,5,71\n",
+    "date,item,kind,pieces,price\n2031-01-25,kettle,sale,8,18\n2031-02-04,kettle,sale,6,21\n2031-02-16,clock,sale,3,21\n2031-06-03,lamp,sale,2,61\n2031-05-18,kettle,sale,6,39\n2031-03-09,rug,sale,3,51\n2031-01-15,chair,sale,7,37\n2031-04-28,lamp,sale,2,84\n2031-02-28,chair,sale,5,51\n2031-05-06,chair,return,3,46\n2031-03-15,kettle,sale,1,72\n2031-05-18,chair,sale,4,53\n2031-05-15,clock,sale,3,10\n2031-06-18,chair,sale,8,20\n2031-01-01,lamp,sale,7,81\n2031-05-10,clock,sale,8,35\n2031-01-17,clock,sale,3,87\n2031-03-27,kettle,sale,1,87\n2031-03-20,lamp,sale,5,77\n2031-04-07,clock,sale,8,29\n2031-01-11,lamp,sale,3,51\n2031-02-22,kettle,sale,1,41\n2031-04-23,rug,return,4,19\n2031-06-28,chair,sale,8,83\n2031-02-27,kettle,sale,2,7\n2031-03-11,clock,sale,8,59\n2031-04-11,lamp,return,8,11\n2031-01-21,lamp,return,3,63\n2031-05-20,rug,sale,4,67\n2031-04-28,clock,sale,2,43\n2031-03-04,clock,sale,4,83\n2031-06-25,chair,sale,6,83\n2031-01-08,chair,sale,2,32\n2031-03-10,kettle,sale,1,63\n2031-01-17,rug,sale,2,45\n2031-06-18,lamp,sale,2,37\n2031-03-19,rug,sale,5,24\n2031-03-28,lamp,sale,1,29\n2031-06-11,rug,sale,4,52\n2031-05-05,chair,sale,6,22\n2031-05-11,kettle,sale,8,83\n2031-04-14,rug,sale,5,9\n2031-05-21,lamp,sale,7,51\n2031-01-22,chair,sale,7,71\n2031-06-20,clock,return,8,6\n2031-06-03,chair,sale,7,27\n2031-02-21,lamp,sale,3,58\n2031-04-28,kettle,return,2,55\n2031-04-01,rug,sale,2,36\n2031-01-21,kettle,sale,8,71\n2031-04-13,clock,sale,3,8\n2031-03-14,chair,sale,4,87\n2031-05-06,clock,sale,7,51\n2031-05-23,clock,return,7,75\n2031-02-11,clock,sale,4,10\n2031-01-07,lamp,sale,8,79\n2031-02-10,rug,return,2,40\n2031-06-27,kettle,sale,7,27\n2031-01-04,kettle,sale,3,12\n2031-05-04,rug,sale,5,71\n"
+   ],
+   "west-2": [
+    "date,item,kind,pieces,price\n2031-01-04,rug,sale,4,50\n2031-04-18,kettle,sale,5,66\n2031-04-03,rug,sale,1,86\n2031-05-16,chair,return,5,87\n2031-05-08,chair,return,5,18\n2031-05-26,lamp,sale,5,84\n2031-03-05,lamp,sale,7,26\n2031-01-21,clock,sale,8,85\n2031-03-17,clock,return,5,3\n2031-05-08,chair,sale,1,34\n2031-01-10,clock,return,6,39\n2031-04-08,kettle,sale,4,37\n2031-05-09,lamp,sale,7,66\n2031-04-23,clock,sale,2,36\n2031-04-14,chair,sale,4,52\n2031-05-20,kettle,sale,7,76\n2031-06-08,clock,sale,8,20\n2031-02-28,chair,sale,5,65\n2031-04-11,rug,sale,3,22\n2031-01-20,kettle,sale,7,89\n2031-04-25,chair,sale,6,40\n2031-01-08,kettle,return,6,37\n2031-03-15,kettle,sale,6,28\n2031-06-01,clock,sale,6,39\n2031-05-15,rug,sale,7,20\n2031-05-05,rug,sale,4,57\n2031-05-08,kettle,return,6,73\n2031-03-20,rug,sale,8,55\n2031-03-15,kettle,sale,6,78\n2031-01-08,chair,sale,6,55\n2031-04-10,chair,sale,3,28\n2031-02-23,chair,sale,7,81\n2031-03-23,lamp,sale,1,13\n2031-04-02,rug,sale,3,76\n2031-06-22,kettle,sale,6,50\n2031-02-02,kettle,return,5,87\n2031-01-04,rug,sale,8,43\n2031-02-28,kettle,sale,7,9\n2031-04-17,kettle,sale,6,39\n2031-02-20,chair,sale,8,89\n2031-03-16,clock,sale,4,44\n2031-02-27,clock,return,3,19\n2031-06-25,lamp,sale,1,38\n2031-01-21,clock,sale,2,62\n2031-06-13,chair,sale,2,18\n2031-06-26,rug,sale,4,19\n2031-03-04,lamp,sale,3,73\n2031-06-04,kettle,sale,3,78\n2031-02-19,clock,return,8,64\n2031-06-21,rug,sale,8,34\n2031-05-21,chair,sale,1,60\n2031-02-10,lamp,sale,2,34\n2031-03-09,clock,sale,3,63\n2031-02-20,kettle,return,7,77\n2031-05-09,lamp,sale,4,5\n2031-04-06,kettle,sale,4,37\n2031-06-12,chair,sale,2,58\n2031-03-21,kettle,sale,2,68\n2031-01-07,rug,return,4,66\n2031-04-20,chair,sale,5,6\n",
+    "date,item,kind,pieces,price\n2031-01-04,rug,sale,4,50\n2031-04-18,kettle,sale,5,66\n2031-04-03,rug,sale,1,86\n2031-05-16,chair,return,5,87\n2031-05-08,chair,return,5,18\n2031-05-26,lamp,sale,5,84\n2031-03-05,lamp,sale,7,26\n2031-01-21,clock,sale,8,85\n2031-03-17,clock,return,5,3\n2031-05-08,chair,sale,1,34\n2031-01-10,clock,return,6,39\n2031-04-08,kettle,sale,4,37\n2031-05-09,lamp,sale,7,66\n2031-04-23,clock,sale,2,36\n2031-04-14,chair,sale,4,52\n2031-05-20,kettle,sale,7,76\n2031-06-08,clock,sale,8,20\n2031-02-28,chair,sale,5,65\n2031-04-11,rug,sale,3,22\n2031-01-20,kettle,sale,7,89\n2031-04-25,chair,sale,6,40\n2031-01-08,kettle,return,6,37\n2031-03-15,kettle,sale,6,28\n2031-06-01,clock,sale,6,39\n2031-05-15,rug,sale,7,20\n2031-05-05,rug,sale,4,57\n2031-05-08,kettle,return,6,73\n2031-03-20,rug,sale,8,55\n2031-03-15,kettle,sale,6,78\n2031-01-08,chair,sale,6,55\n2031-04-10,chair,sale,3,28\n2031-02-23,chair,sale,7,81\n2031-03-23,lamp,sale,1,13\n2031-04-02,rug,sale,3,76\n2031-06-22,kettle,sale,6,50\n2031-02-02,kettle,return,5,87\n2031-01-04,rug,sale,8,43\n2031-02-28,kettle,sale,7,9\n2031-04-17,kettle,sale,6,39\n2031-02-20,chair,sale,8,89\n2031-03-16,clock,sale,4,44\n2031-02-27,clock,return,3,19\n2031-06-25,lamp,sale,1,38\n2031-01-21,clock,sale,2,62\n2031-06-13,chair,sale,2,18\n2031-06-26,rug,sale,4,19\n2031-03-04,lamp,sale,3,73\n2031-06-04,kettle,sale,3,78\n2031-02-19,clock,return,8,64\n2031-06-21,rug,sale,8,34\n2031-05-21,chair,sale,1,60\n2031-02-10,lamp,sale,2,34\n2031-03-09,clock,sale,3,63\n2031-02-20,kettle,return,7,77\n2031-05-09,lamp,sale,4,5\n2031-04-06,kettle,sale,4,37\n2031-06-12,chair,sale,2,58\n2031-03-21,kettle,sale,2,68\n2031-01-07,rug,return,4,66\n2031-04-20,chair,sale,5,6\n"
+   ],
+   "north-1": [
+    "date,item,kind,pieces,price\n2031-05-05,clock,sale,7,41\n2031-04-09,chair,sale,5,9\n2031-03-24,chair,sale,2,5\n2031-02-10,lamp,return,2,6\n2031-04-07,clock,sale,8,44\n2031-06-15,lamp,sale,7,29\n2031-02-23,kettle,sale,3,29\n2031-01-12,clock,sale,5,37\n2031-03-22,chair,sale,1,18\n2031-06-25,lamp,sale,2,17\n2031-03-16,chair,sale,8,33\n2031-03-03,rug,sale,3,53\n2031-03-18,kettle,return,3,20\n2031-06-25,chair,sale,8,43\n2031-01-09,lamp,sale,3,86\n2031-05-12,kettle,sale,6,22\n2031-06-22,clock,sale,1,24\n2031-04-13,kettle,sale,8,15\n2031-02-20,clock,sale,2,14\n2031-02-20,chair,sale,4,7\n2031-02-13,kettle,sale,6,43\n2031-05-02,chair,return,4,37\n2031-02-27,clock,sale,5,11\n2031-04-04,kettle,return,1,10\n2031-04-05,kettle,sale,6,46\n2031-05-05,lamp,sale,2,11\n2031-04-19,lamp,sale,4,9\n2031-05-19,rug,sale,4,86\n2031-06-14,chair,sale,5,82\n2031-02-20,rug,sale,6,53\n2031-06-13,kettle,sale,8,19\n2031-03-16,chair,sale,3,16\n2031-05-26,kettle,sale,5,37\n2031-04-11,lamp,sale,2,85\n2031-03-20,kettle,sale,6,64\n2031-02-05,clock,sale,8,41\n2031-03-12,chair,sale,1,70\n2031-03-05,rug,sale,1,4\n2031-04-05,clock,sale,7,57\n2031-06-01,clock,sale,2,30\n2031-04-12,kettle,sale,8,60\n2031-04-10,rug,sale,6,73\n2031-02-10,clock,sale,5,58\n2031-01-07,lamp,sale,7,79\n2031-03-11,rug,sale,3,69\n2031-04-22,lamp,return,8,73\n2031-02-22,kettle,sale,2,57\n2031-02-02,clock,sale,8,39\n2031-04-19,rug,return,4,75\n2031-04-09,rug,sale,6,23\n2031-06-12,clock,sale,7,83\n2031-06-06,chair,sale,8,69\n2031-04-22,kettle,sale,2,47\n2031-01-13,chair,sale,2,21\n2031-02-28,chair,sale,1,30\n2031-04-04,lamp,sale,6,48\n2031-06-24,chair,sale,1,4\n2031-01-06,kettle,sale,7,37\n2031-05-05,chair,sale,5,81\n2031-03-22,clock,sale,2,48\n",
+    "date,item,kind,pieces,price\n2031-05-05,clock,sale,7,41\n2031-04-09,chair,sale,5,9\n2031-03-24,chair,sale,2,5\n2031-02-10,lamp,return,2,6\n2031-04-07,clock,sale,8,44\n2031-06-15,lamp,sale,7,29\n2031-02-23,kettle,sale,3,29\n2031-01-12,clock,sale,5,37\n2031-03-22,chair,sale,1,18\n2031-06-25,lamp,sale,2,17\n2031-03-16,chair,sale,8,33\n2031-03-03,rug,sale,3,53\n2031-03-18,kettle,return,3,20\n2031-06-25,chair,sale,8,43\n2031-01-09,lamp,sale,3,86\n2031-05-12,kettle,sale,6,22\n2031-06-22,clock,sale,1,24\n2031-04-13,kettle,sale,8,15\n2031-02-20,clock,sale,2,14\n2031-02-20,chair,sale,4,7\n2031-02-13,kettle,sale,6,43\n2031-05-02,chair,return,4,37\n2031-02-27,clock,sale,5,11\n2031-04-04,kettle,return,1,10\n2031-04-05,kettle,sale,6,46\n2031-05-05,lamp,sale,2,11\n2031-04-19,lamp,sale,4,9\n2031-05-19,rug,sale,4,86\n2031-06-14,chair,sale,5,82\n2031-02-20,rug,sale,6,53\n2031-06-13,kettle,sale,8,19\n2031-03-16,chair,sale,3,16\n2031-05-26,kettle,sale,5,37\n2031-04-11,lamp,sale,2,85\n2031-03-20,kettle,sale,6,64\n2031-02-05,clock,sale,8,41\n2031-03-12,chair,sale,1,70\n2031-03-05,rug,sale,1,4\n2031-04-05,clock,sale,7,57\n2031-06-01,clock,sale,2,30\n2031-04-12,kettle,sale,8,60\n2031-04-10,rug,sale,6,73\n2031-02-10,clock,sale,5,58\n2031-01-07,lamp,sale,7,79\n2031-03-11,rug,sale,3,69\n2031-04-22,lamp,return,8,73\n2031-02-22,kettle,sale,2,57\n2031-02-02,clock,sale,8,39\n2031-04-19,rug,return,4,75\n2031-04-09,rug,sale,6,23\n2031-06-12,clock,sale,7,83\n2031-06-06,chair,sale,8,69\n2031-04-22,kettle,sale,2,47\n2031-01-13,chair,sale,2,21\n2031-02-28,chair,sale,1,30\n2031-04-04,lamp,sale,6,48\n2031-06-24,chair,sale,1,4\n2031-01-06,kettle,sale,7,37\n2031-05-05,chair,sale,5,81\n2031-03-22,clock,sale,2,48\n"
+   ],
+   "south-4": [
+    "date,item,kind,pieces,price\n2031-01-24,kettle,sale,3,64\n2031-02-08,chair,sale,3,43\n2031-04-14,clock,sale,5,24\n2031-01-14,clock,sale,2,82\n2031-02-07,lamp,sale,8,41\n2031-06-04,kettle,return,3,54\n2031-06-08,chair,sale,5,56\n2031-06-19,kettle,sale,7,29\n2031-01-20,kettle,sale,2,43\n2031-04-09,lamp,sale,5,58\n2031-05-09,lamp,return,4,15\n2031-06-15,kettle,sale,8,40\n2031-03-11,lamp,return,6,65\n2031-05-24,rug,sale,5,44\n2031-02-16,clock,sale,5,78\n2031-01-24,chair,sale,5,27\n2031-01-03,lamp,sale,4,20\n2031-06-28,lamp,sale,1,79\n2031-02-03,lamp,sale,1,54\n2031-04-15,chair,sale,8,43\n2031-02-22,clock,sale,4,58\n2031-02-20,lamp,sale,3,60\n2031-04-22,lamp,sale,1,64\n2031-01-05,rug,sale,1,67\n2031-06-21,rug,sale,4,45\n2031-03-08,clock,return,7,85\n2031-04-01,clock,sale,4,50\n2031-05-16,rug,sale,7,39\n2031-05-25,clock,return,5,75\n2031-04-24,clock,sale,4,12\n2031-02-05,clock,sale,7,39\n2031-02-09,kettle,sale,5,43\n2031-04-28,rug,sale,8,65\n2031-03-07,chair,sale,8,32\n2031-02-21,kettle,return,6,78\n2031-01-28,clock,sale,7,24\n2031-05-13,kettle,sale,3,56\n2031-06-05,lamp,sale,1,53\n2031-02-13,kettle,sale,1,43\n2031-02-17,rug,sale,8,22\n2031-02-24,clock,sale,8,52\n2031-01-08,kettle,sale,7,25\n2031-04-27,kettle,sale,2,41\n2031-05-03,clock,sale,4,89\n2031-01-23,kettle,sale,2,9\n2031-03-17,lamp,sale,2,61\n2031-02-15,rug,sale,7,83\n2031-01-06,lamp,sale,6,78\n2031-03-24,chair,sale,5,49\n2031-01-10,rug,sale,2,61\n2031-06-11,lamp,sale,7,52\n2031-04-13,kettle,sale,5,38\n2031-01-21,chair,sale,3,58\n2031-01-26,rug,sale,1,77\n2031-05-07,chair,sale,7,5\n2031-03-23,kettle,return,3,46\n2031-03-14,clock,sale,8,37\n2031-02-07,lamp,sale,4,23\n2031-06-06,clock,sale,3,57\n2031-05-15,clock,sale,8,72\n",
+    "date,item,kind,pieces,price\n2031-01-24,kettle,sale,3,64\n2031-02-08,chair,sale,3,43\n2031-04-14,clock,sale,5,24\n2031-01-14,clock,sale,2,82\n2031-02-07,lamp,sale,8,41\n2031-06-04,kettle,return,3,54\n2031-06-08,chair,sale,5,56\n2031-06-19,kettle,sale,7,29\n2031-01-20,kettle,sale,2,43\n2031-04-09,lamp,sale,5,58\n2031-05-09,lamp,return,4,15\n2031-06-15,kettle,sale,8,40\n2031-03-11,lamp,return,6,65\n2031-05-24,rug,sale,5,44\n2031-02-16,clock,sale,5,78\n2031-01-24,chair,sale,5,27\n2031-01-03,lamp,sale,4,20\n2031-06-28,lamp,sale,1,79\n2031-02-03,lamp,sale,1,54\n2031-04-15,chair,sale,8,43\n2031-02-22,clock,sale,4,58\n2031-02-20,lamp,sale,3,60\n2031-04-22,lamp,sale,1,64\n2031-01-05,rug,sale,1,67\n2031-06-21,rug,sale,4,45\n2031-03-08,clock,return,7,85\n2031-04-01,clock,sale,4,50\n2031-05-16,rug,sale,7,39\n2031-05-25,clock,return,5,75\n2031-04-24,clock,sale,4,12\n2031-02-05,clock,sale,7,39\n2031-02-09,kettle,sale,5,43\n2031-04-28,rug,sale,8,65\n2031-03-07,chair,sale,8,32\n2031-02-21,kettle,return,6,78\n2031-01-28,clock,sale,7,24\n2031-05-13,kettle,sale,3,56\n2031-06-05,lamp,sale,1,53\n2031-02-13,kettle,sale,1,43\n2031-02-17,rug,sale,8,22\n2031-02-24,clock,sale,8,52\n2031-01-08,kettle,sale,7,25\n2031-04-27,kettle,sale,2,41\n2031-05-03,clock,sale,4,89\n2031-01-23,kettle,sale,2,9\n2031-03-17,lamp,sale,2,61\n2031-02-15,rug,sale,7,83\n2031-01-06,lamp,sale,6,78\n2031-03-24,chair,sale,5,49\n2031-01-10,rug,sale,2,61\n2031-06-11,lamp,sale,7,52\n2031-04-13,kettle,sale,5,38\n2031-01-21,chair,sale,3,58\n2031-01-26,rug,sale,1,77\n2031-05-07,chair,sale,7,5\n2031-03-23,kettle,return,3,46\n2031-03-14,clock,sale,8,37\n2031-02-07,lamp,sale,4,23\n2031-06-06,clock,sale,3,57\n2031-05-15,clock,sale,8,72\n"
+   ],
+   "west-1": [
+    "date,item,kind,pieces,price\n2031-03-18,rug,return,3,50\n2031-05-04,rug,sale,2,72\n2031-04-28,kettle,sale,2,86\n2031-03-13,kettle,sale,4,86\n2031-01-28,clock,return,1,8\n2031-02-23,chair,sale,3,82\n2031-03-24,kettle,sale,1,31\n2031-01-20,kettle,sale,5,30\n2031-03-18,lamp,return,1,48\n2031-05-09,clock,sale,1,15\n2031-05-12,lamp,sale,7,75\n2031-02-04,rug,sale,8,64\n2031-03-27,kettle,sale,5,3\n2031-03-03,lamp,sale,7,49\n2031-03-05,rug,sale,2,81\n2031-02-19,chair,sale,6,47\n2031-03-07,rug,sale,2,34\n2031-06-15,chair,sale,3,41\n2031-02-14,chair,sale,4,48\n2031-03-12,clock,sale,3,47\n2031-03-21,kettle,sale,4,11\n2031-02-06,chair,sale,8,6\n2031-03-07,chair,return,8,44\n2031-04-02,chair,sale,5,51\n2031-06-11,clock,sale,1,65\n2031-01-14,rug,sale,5,18\n2031-06-02,clock,return,4,79\n2031-01-03,rug,sale,1,16\n2031-03-18,rug,sale,2,43\n2031-01-02,lamp,sale,1,4\n2031-04-05,lamp,sale,3,8\n2031-05-17,lamp,return,4,78\n2031-02-28,lamp,sale,5,46\n2031-02-13,clock,sale,1,73\n2031-01-06,clock,sale,6,76\n2031-04-09,clock,return,4,88\n2031-04-04,chair,sale,2,32\n2031-06-06,kettle,sale,8,36\n2031-04-10,chair,sale,3,59\n2031-01-18,lamp,return,8,46\n2031-05-10,lamp,sale,2,55\n2031-06-18,clock,sale,3,43\n2031-03-27,kettle,sale,3,83\n2031-01-11,kettle,sale,3,81\n2031-02-08,kettle,sale,2,56\n2031-04-07,clock,sale,2,26\n2031-03-19,chair,sale,6,6\n2031-03-14,kettle,sale,6,51\n2031-03-12,chair,sale,1,89\n2031-02-07,kettle,return,4,42\n2031-01-22,clock,sale,7,57\n2031-06-24,rug,sale,8,57\n2031-01-02,chair,return,8,21\n2031-06-13,chair,sale,5,44\n2031-04-24,lamp,sale,3,8\n2031-01-19,kettle,sale,6,6\n2031-04-01,rug,return,2,65\n2031-05-05,lamp,sale,6,84\n2031-05-06,rug,sale,7,52\n2031-04-05,kettle,sale,1,23\n",
+    "date,item,kind,pieces,price\n2031-03-18,rug,return,3,50\n2031-05-04,rug,sale,2,72\n2031-04-28,kettle,sale,2,86\n2031-03-13,kettle,sale,4,86\n2031-01-28,clock,return,1,8\n2031-02-23,chair,sale,3,82\n2031-03-24,kettle,sale,1,31\n2031-01-20,kettle,sale,5,30\n2031-03-18,lamp,return,1,48\n2031-05-09,clock,sale,1,15\n2031-05-12,lamp,sale,7,75\n2031-02-04,rug,sale,8,64\n2031-03-27,kettle,sale,5,3\n2031-03-03,lamp,sale,7,49\n2031-03-05,rug,sale,2,81\n2031-02-19,chair,sale,6,47\n2031-03-07,rug,sale,2,34\n2031-06-15,chair,sale,3,41\n2031-02-14,chair,sale,4,48\n2031-03-12,clock,sale,3,47\n2031-03-21,kettle,sale,4,11\n2031-02-06,chair,sale,8,6\n2031-03-07,chair,return,8,44\n2031-04-02,chair,sale,5,51\n2031-06-11,clock,sale,1,65\n2031-01-14,rug,sale,5,18\n2031-06-02,clock,return,4,79\n2031-01-03,rug,sale,1,16\n2031-03-18,rug,sale,2,43\n2031-01-02,lamp,sale,1,4\n2031-04-05,lamp,sale,3,8\n2031-05-17,lamp,return,4,78\n2031-02-28,lamp,sale,5,46\n2031-02-13,clock,sale,1,73\n2031-01-06,clock,sale,6,76\n2031-04-09,clock,return,4,88\n2031-04-04,chair,sale,2,32\n2031-06-06,kettle,sale,8,36\n2031-04-10,chair,sale,3,59\n2031-01-18,lamp,return,8,46\n2031-05-10,lamp,sale,2,55\n2031-06-18,clock,sale,3,43\n2031-03-27,kettle,sale,3,83\n2031-01-11,kettle,sale,3,81\n2031-02-08,kettle,sale,2,56\n2031-04-07,clock,sale,2,26\n2031-03-19,chair,sale,6,6\n2031-03-14,kettle,sale,6,51\n2031-03-12,chair,sale,1,89\n2031-02-07,kettle,return,4,42\n2031-01-22,clock,sale,7,57\n2031-06-24,rug,sale,8,57\n2031-01-02,chair,return,8,21\n2031-06-13,chair,sale,5,44\n2031-04-24,lamp,sale,3,8\n2031-01-19,kettle,sale,6,6\n2031-04-01,rug,return,2,65\n2031-05-05,lamp,sale,6,84\n2031-05-06,rug,sale,7,52\n2031-04-05,kettle,sale,1,23\n"
+   ],
+   "east-4": [
+    "date,item,kind,pieces,price\n2031-03-13,lamp,sale,5,45\n2031-03-20,kettle,sale,6,58\n2031-06-11,kettle,sale,8,88\n2031-03-02,chair,sale,4,61\n2031-06-16,lamp,sale,4,53\n2031-06-15,lamp,sale,1,14\n2031-04-21,clock,sale,6,51\n2031-03-10,clock,sale,4,66\n2031-06-26,chair,sale,6,43\n2031-04-28,kettle,sale,8,77\n2031-05-16,kettle,sale,1,58\n2031-05-17,chair,sale,7,84\n2031-04-13,rug,sale,6,12\n2031-01-04,clock,sale,6,13\n2031-03-13,clock,sale,1,47\n2031-03-10,chair,sale,4,10\n2031-05-08,rug,return,4,7\n2031-01-15,chair,sale,7,41\n2031-05-24,chair,sale,5,68\n2031-05-28,kettle,sale,7,66\n2031-01-13,lamp,sale,2,70\n2031-06-26,clock,sale,3,77\n2031-06-03,kettle,return,5,80\n2031-01-23,chair,return,6,51\n2031-05-18,clock,sale,1,54\n2031-05-04,kettle,sale,8,25\n2031-03-06,rug,sale,1,4\n2031-02-25,lamp,sale,2,6\n2031-04-21,kettle,sale,8,70\n2031-03-18,lamp,sale,1,62\n2031-04-27,kettle,sale,2,65\n2031-04-09,kettle,sale,4,56\n2031-04-06,clock,sale,2,77\n2031-05-11,lamp,sale,2,67\n2031-06-11,clock,sale,8,77\n2031-04-25,rug,sale,1,49\n2031-06-28,lamp,sale,4,44\n2031-02-24,kettle,sale,8,36\n2031-03-16,rug,sale,4,37\n2031-04-25,lamp,sale,1,19\n2031-06-04,kettle,return,7,4\n2031-03-20,clock,sale,3,41\n2031-04-08,kettle,return,7,69\n2031-02-04,rug,sale,8,24\n2031-03-18,kettle,sale,8,32\n2031-02-04,rug,sale,2,58\n2031-06-11,lamp,return,3,8\n2031-03-26,kettle,sale,4,55\n2031-06-16,rug,return,2,42\n2031-06-08,rug,sale,7,83\n2031-06-10,clock,sale,5,66\n2031-02-25,lamp,sale,8,60\n2031-02-21,kettle,sale,5,51\n2031-06-25,chair,sale,1,20\n2031-03-10,clock,sale,2,49\n2031-06-26,clock,sale,8,88\n2031-06-20,kettle,sale,4,8\n2031-02-20,rug,sale,6,41\n2031-04-28,kettle,sale,3,35\n2031-06-05,chair,sale,8,5\n",
+    "date,item,kind,pieces,price\n2031-03-13,lamp,sale,5,45\n2031-03-20,kettle,sale,6,58\n2031-06-11,kettle,sale,8,88\n2031-03-02,chair,sale,4,61\n2031-06-16,lamp,sale,4,53\n2031-06-15,lamp,sale,1,14\n2031-04-21,clock,sale,6,51\n2031-03-10,clock,sale,4,66\n2031-06-26,chair,sale,6,43\n2031-04-28,kettle,sale,8,77\n2031-05-16,kettle,sale,1,58\n2031-05-17,chair,sale,7,84\n2031-04-13,rug,sale,6,12\n2031-01-04,clock,sale,6,13\n2031-03-13,clock,sale,1,47\n2031-03-10,chair,sale,4,10\n2031-05-08,rug,return,4,7\n2031-01-15,chair,sale,7,41\n2031-05-24,chair,sale,5,68\n2031-05-28,kettle,sale,7,66\n2031-01-13,lamp,sale,2,70\n2031-06-26,clock,sale,3,77\n2031-06-03,kettle,return,5,80\n2031-01-23,chair,return,6,51\n2031-05-18,clock,sale,1,54\n2031-05-04,kettle,sale,8,25\n2031-03-06,rug,sale,1,4\n2031-02-25,lamp,sale,2,6\n2031-04-21,kettle,sale,8,70\n2031-03-18,lamp,sale,1,62\n2031-04-27,kettle,sale,2,65\n2031-04-09,kettle,sale,4,56\n2031-04-06,clock,sale,2,77\n2031-05-11,lamp,sale,2,67\n2031-06-11,clock,sale,8,77\n2031-04-25,rug,sale,1,49\n2031-06-28,lamp,sale,4,44\n2031-02-24,kettle,sale,8,36\n2031-03-16,rug,sale,4,37\n2031-04-25,lamp,sale,1,19\n2031-06-04,kettle,return,7,4\n2031-03-20,clock,sale,3,41\n2031-04-08,kettle,return,7,69\n2031-02-04,rug,sale,8,24\n2031-03-18,kettle,sale,8,32\n2031-02-04,rug,sale,2,58\n2031-06-11,lamp,return,3,8\n2031-03-26,kettle,sale,4,55\n2031-06-16,rug,return,2,42\n2031-06-08,rug,sale,7,83\n2031-06-10,clock,sale,5,66\n2031-02-25,lamp,sale,8,60\n2031-02-21,kettle,sale,5,51\n2031-06-25,chair,sale,1,20\n2031-03-10,clock,sale,2,49\n2031-06-26,clock,sale,8,88\n2031-06-20,kettle,sale,4,8\n2031-02-20,rug,sale,6,41\n2031-04-28,kettle,sale,3,35\n2031-06-05,chair,sale,8,5\n"
+   ],
+   "north-4": [
+    "date,item,kind,pieces,price\n2031-06-09,lamp,sale,2,16\n2031-03-17,rug,sale,2,18\n2031-01-28,kettle,sale,4,46\n2031-04-20,kettle,sale,2,45\n2031-06-15,chair,sale,3,59\n2031-06-02,chair,sale,6,37\n2031-01-27,rug,sale,4,42\n2031-03-08,rug,sale,2,59\n2031-05-16,kettle,sale,4,68\n2031-06-27,clock,sale,3,6\n2031-01-24,chair,sale,4,5\n2031-01-15,clock,sale,6,73\n2031-04-12,chair,sale,3,27\n2031-01-14,lamp,sale,1,66\n2031-04-15,lamp,sale,1,60\n2031-06-03,clock,sale,4,6\n2031-03-03,rug,sale,8,48\n2031-06-16,clock,sale,2,79\n2031-06-14,rug,return,4,29\n2031-05-22,chair,sale,3,15\n2031-06-17,chair,sale,3,19\n2031-04-14,clock,sale,7,68\n2031-01-08,kettle,sale,6,29\n2031-06-16,chair,sale,7,76\n2031-06-14,chair,sale,2,56\n2031-02-13,rug,sale,8,76\n2031-03-02,lamp,sale,5,71\n2031-01-21,lamp,sale,5,36\n2031-03-02,clock,sale,4,26\n2031-02-02,clock,sale,5,63\n2031-01-11,rug,return,2,21\n2031-02-19,clock,sale,2,37\n2031-06-20,lamp,sale,1,29\n2031-01-11,kettle,sale,7,76\n2031-02-12,kettle,sale,4,76\n2031-01-08,kettle,sale,7,58\n2031-02-03,rug,sale,2,79\n2031-03-25,rug,return,3,18\n2031-01-18,rug,sale,3,67\n2031-05-07,lamp,return,6,18\n2031-02-06,chair,sale,8,43\n2031-02-21,lamp,sale,6,21\n2031-05-11,kettle,sale,5,77\n2031-05-24,kettle,sale,1,23\n2031-02-17,kettle,return,8,37\n2031-01-07,rug,sale,5,49\n2031-01-16,lamp,sale,5,8\n2031-05-07,chair,sale,8,17\n2031-06-02,rug,sale,2,84\n2031-03-11,clock,sale,6,68\n2031-05-22,clock,sale,2,67\n2031-06-04,lamp,sale,4,46\n2031-05-01,lamp,sale,4,52\n2031-03-14,chair,sale,2,47\n2031-04-12,clock,sale,5,25\n2031-06-24,kettle,sale,4,36\n2031-02-12,chair,sale,8,32\n2031-02-28,kettle,sale,3,74\n2031-06-19,lamp,return,2,18\n2031-04-07,lamp,sale,5,40\n",
+    "date,item,kind,pieces,price\n2031-06-09,lamp,sale,2,16\n2031-03-17,rug,sale,2,18\n2031-01-28,kettle,sale,4,46\n2031-04-20,kettle,sale,2,45\n2031-06-15,chair,sale,3,59\n2031-06-02,chair,sale,6,37\n2031-01-27,rug,sale,4,42\n2031-03-08,rug,sale,2,59\n2031-05-16,kettle,sale,4,68\n2031-06-27,clock,sale,3,6\n2031-01-24,chair,sale,4,5\n2031-01-15,clock,sale,6,73\n2031-04-12,chair,sale,3,27\n2031-01-14,lamp,sale,1,66\n2031-04-15,lamp,sale,1,60\n2031-06-03,clock,sale,4,6\n2031-03-03,rug,sale,8,48\n2031-06-16,clock,sale,2,79\n2031-06-14,rug,return,4,29\n2031-05-22,chair,sale,3,15\n2031-06-17,chair,sale,3,19\n2031-04-14,clock,sale,7,68\n2031-01-08,kettle,sale,6,29\n2031-06-16,chair,sale,7,76\n2031-06-14,chair,sale,2,56\n2031-02-13,rug,sale,8,76\n2031-03-02,lamp,sale,5,71\n2031-01-21,lamp,sale,5,36\n2031-03-02,clock,sale,4,26\n2031-02-02,clock,sale,5,63\n2031-01-11,rug,return,2,21\n2031-02-19,clock,sale,2,37\n2031-06-20,lamp,sale,1,29\n2031-01-11,kettle,sale,7,76\n2031-02-12,kettle,sale,4,76\n2031-01-08,kettle,sale,7,58\n2031-02-03,rug,sale,2,79\n2031-03-25,rug,return,3,18\n2031-01-18,rug,sale,3,67\n2031-05-07,lamp,return,6,18\n2031-02-06,chair,sale,8,43\n2031-02-21,lamp,sale,6,21\n2031-05-11,kettle,sale,5,77\n2031-05-24,kettle,sale,1,23\n2031-02-17,kettle,return,8,37\n2031-01-07,rug,sale,5,49\n2031-01-16,lamp,sale,5,8\n2031-05-07,chair,sale,8,17\n2031-06-02,rug,sale,2,84\n2031-03-11,clock,sale,6,68\n2031-05-22,clock,sale,2,67\n2031-06-04,lamp,sale,4,46\n2031-05-01,lamp,sale,4,52\n2031-03-14,chair,sale,2,47\n2031-04-12,clock,sale,5,25\n2031-06-24,kettle,sale,4,36\n2031-02-12,chair,sale,8,32\n2031-02-28,kettle,sale,3,74\n2031-06-19,lamp,return,2,18\n2031-04-07,lamp,sale,5,40\n"
+   ],
+   "south-3": [
+    "date,item,kind,pieces,price\n2031-05-02,rug,sale,1,50\n2031-04-22,lamp,sale,5,86\n2031-03-15,lamp,sale,3,60\n2031-04-24,kettle,sale,1,14\n2031-03-05,chair,sale,8,37\n2031-06-02,rug,sale,2,71\n2031-03-10,lamp,sale,2,26\n2031-04-07,chair,sale,5,60\n2031-05-12,lamp,sale,6,56\n2031-04-14,kettle,sale,1,35\n2031-02-24,rug,return,7,84\n2031-05-21,lamp,return,1,71\n2031-01-22,kettle,sale,1,11\n2031-05-14,chair,return,1,29\n2031-06-06,clock,sale,7,29\n2031-02-02,lamp,sale,7,18\n2031-01-23,clock,sale,8,14\n2031-02-19,chair,sale,4,23\n2031-03-23,chair,sale,5,70\n2031-02-04,lamp,sale,2,6\n2031-05-20,kettle,return,3,11\n2031-02-03,lamp,return,1,39\n2031-04-27,rug,sale,2,52\n2031-05-27,kettle,sale,3,42\n2031-04-18,lamp,sale,3,24\n2031-02-15,clock,sale,5,82\n2031-06-25,rug,sale,7,39\n2031-04-25,lamp,sale,2,46\n2031-02-27,kettle,sale,3,14\n2031-03-17,chair,sale,7,71\n2031-01-16,clock,sale,6,66\n2031-06-25,kettle,sale,3,71\n2031-04-17,rug,return,4,75\n2031-01-08,clock,sale,2,10\n2031-05-12,rug,sale,7,24\n2031-02-27,clock,return,7,19\n2031-05-01,rug,sale,2,34\n2031-04-01,lamp,sale,7,13\n2031-01-04,rug,sale,3,46\n2031-05-21,rug,sale,4,65\n2031-04-08,clock,sale,6,18\n2031-05-24,clock,sale,5,66\n2031-03-03,chair,sale,6,88\n2031-03-10,rug,sale,8,79\n2031-05-11,lamp,sale,1,26\n2031-06-12,clock,sale,1,64\n2031-01-25,chair,sale,8,11\n2031-04-25,lamp,sale,4,88\n2031-01-09,clock,sale,5,47\n2031-03-17,chair,sale,8,42\n2031-01-22,lamp,sale,4,3\n2031-04-07,lamp,sale,3,21\n2031-05-20,kettle,sale,8,87\n2031-04-06,rug,sale,7,7\n2031-02-03,rug,sale,6,77\n2031-04-23,clock,sale,7,78\n2031-05-10,clock,sale,6,37\n2031-04-15,clock,sale,1,31\n2031-05-28,lamp,sale,6,56\n2031-05-17,kettle,sale,8,51\n",
+    "date,item,kind,pieces,price\n2031-05-02,rug,sale,1,50\n2031-04-22,lamp,sale,5,86\n2031-03-15,lamp,sale,3,60\n2031-04-24,kettle,sale,1,14\n2031-03-05,chair,sale,8,37\n2031-06-02,rug,sale,2,71\n2031-03-10,lamp,sale,2,26\n2031-04-07,chair,sale,5,60\n2031-05-12,lamp,sale,6,56\n2031-04-14,kettle,sale,1,35\n2031-02-24,rug,return,7,84\n2031-05-21,lamp,return,1,71\n2031-01-22,kettle,sale,1,11\n2031-05-14,chair,return,1,29\n2031-06-06,clock,sale,7,29\n2031-02-02,lamp,sale,7,18\n2031-01-23,clock,sale,8,14\n2031-02-19,chair,sale,4,23\n2031-03-23,chair,sale,5,70\n2031-02-04,lamp,sale,2,6\n2031-05-20,kettle,return,3,11\n2031-02-03,lamp,return,1,39\n2031-04-27,rug,sale,2,52\n2031-05-27,kettle,sale,3,42\n2031-04-18,lamp,sale,3,24\n2031-02-15,clock,sale,5,82\n2031-06-25,rug,sale,7,39\n2031-04-25,lamp,sale,2,46\n2031-02-27,kettle,sale,3,14\n2031-03-17,chair,sale,7,71\n2031-01-16,clock,sale,6,66\n2031-06-25,kettle,sale,3,71\n2031-04-17,rug,return,4,75\n2031-01-08,clock,sale,2,10\n2031-05-12,rug,sale,7,24\n2031-02-27,clock,return,7,19\n2031-05-01,rug,sale,2,34\n2031-04-01,lamp,sale,7,13\n2031-01-04,rug,sale,3,46\n2031-05-21,rug,sale,4,65\n2031-04-08,clock,sale,6,18\n2031-05-24,clock,sale,5,66\n2031-03-03,chair,sale,6,88\n2031-03-10,rug,sale,8,79\n2031-05-11,lamp,sale,1,26\n2031-06-12,clock,sale,1,64\n2031-01-25,chair,sale,8,11\n2031-04-25,lamp,sale,4,88\n2031-01-09,clock,sale,5,47\n2031-03-17,chair,sale,8,42\n2031-01-22,lamp,sale,4,3\n2031-04-07,lamp,sale,3,21\n2031-05-20,kettle,sale,8,87\n2031-04-06,rug,sale,7,7\n2031-02-03,rug,sale,6,77\n2031-04-23,clock,sale,7,78\n2031-05-10,clock,sale,6,37\n2031-04-15,clock,sale,1,31\n2031-05-28,lamp,sale,6,56\n2031-05-17,kettle,sale,8,51\n"
+   ],
+   "west-4": [
+    "date,item,kind,pieces,price\n2031-02-26,rug,sale,8,56\n2031-01-10,clock,return,7,25\n2031-01-22,clock,sale,8,38\n2031-05-16,kettle,sale,6,18\n2031-01-04,chair,sale,8,79\n2031-03-27,rug,sale,6,61\n2031-05-13,clock,sale,7,82\n2031-01-19,clock,sale,1,40\n2031-05-02,rug,sale,4,15\n2031-04-12,rug,sale,6,23\n2031-04-24,rug,sale,7,45\n2031-06-27,kettle,sale,5,79\n2031-04-06,kettle,sale,4,37\n2031-01-19,chair,sale,6,71\n2031-05-24,clock,return,6,83\n2031-03-22,kettle,return,3,15\n2031-03-12,clock,sale,2,56\n2031-04-10,lamp,sale,8,29\n2031-05-25,kettle,sale,3,12\n2031-01-01,kettle,sale,7,11\n2031-05-23,chair,sale,2,15\n2031-01-08,clock,sale,8,86\n2031-02-12,rug,return,2,50\n2031-01-06,chair,sale,1,63\n2031-04-19,rug,return,6,82\n2031-01-21,chair,sale,4,21\n2031-02-25,chair,sale,5,88\n2031-03-25,lamp,return,1,54\n2031-06-22,clock,sale,5,47\n2031-06-01,chair,sale,1,87\n2031-02-28,clock,return,3,74\n2031-06-06,kettle,sale,8,17\n2031-02-21,kettle,sale,7,18\n2031-04-16,kettle,sale,4,77\n2031-06-02,chair,sale,4,52\n2031-05-20,chair,sale,8,18\n2031-01-19,kettle,sale,3,35\n2031-03-19,rug,return,1,58\n2031-02-23,clock,sale,6,70\n2031-04-20,chair,sale,5,17\n2031-05-02,clock,sale,1,79\n2031-01-28,rug,sale,5,36\n2031-06-15,lamp,sale,1,16\n2031-04-13,kettle,sale,6,7\n2031-01-04,rug,sale,6,60\n2031-06-02,clock,sale,6,78\n2031-02-21,lamp,sale,8,23\n2031-06-02,chair,sale,2,12\n2031-05-09,chair,sale,7,11\n2031-01-19,chair,return,8,31\n2031-04-07,rug,sale,4,54\n2031-01-23,rug,return,4,53\n2031-04-07,rug,sale,7,3\n2031-01-15,kettle,sale,1,83\n2031-04-20,rug,sale,1,73\n2031-03-26,lamp,sale,1,85\n2031-02-23,lamp,return,4,24\n2031-03-21,clock,sale,3,41\n2031-06-26,clock,sale,3,14\n2031-02-22,chair,sale,7,6\n",
+    "date,item,kind,pieces,price\n2031-02-26,rug,sale,8,56\n2031-01-10,clock,return,7,25\n2031-01-22,clock,sale,8,38\n2031-05-16,kettle,sale,6,18\n2031-01-04,chair,sale,8,79\n2031-03-27,rug,sale,6,61\n2031-05-13,clock,sale,7,82\n2031-01-19,clock,sale,1,40\n2031-05-02,rug,sale,4,15\n2031-04-12,rug,sale,6,23\n2031-04-24,rug,sale,7,45\n2031-06-27,kettle,sale,5,79\n2031-04-06,kettle,sale,4,37\n2031-01-19,chair,sale,6,71\n2031-05-24,clock,return,6,83\n2031-03-22,kettle,return,3,15\n2031-03-12,clock,sale,2,56\n2031-04-10,lamp,sale,8,29\n2031-05-25,kettle,sale,3,12\n2031-01-01,kettle,sale,7,11\n2031-05-23,chair,sale,2,15\n2031-01-08,clock,sale,8,86\n2031-02-12,rug,return,2,50\n2031-01-06,chair,sale,1,63\n2031-04-19,rug,return,6,82\n2031-01-21,chair,sale,4,21\n2031-02-25,chair,sale,5,88\n2031-03-25,lamp,return,1,54\n2031-06-22,clock,sale,5,47\n2031-06-01,chair,sale,1,87\n2031-02-28,clock,return,3,74\n2031-06-06,kettle,sale,8,17\n2031-02-21,kettle,sale,7,18\n2031-04-16,kettle,sale,4,77\n2031-06-02,chair,sale,4,52\n2031-05-20,chair,sale,8,18\n2031-01-19,kettle,sale,3,35\n2031-03-19,rug,return,1,58\n2031-02-23,clock,sale,6,70\n2031-04-20,chair,sale,5,17\n2031-05-02,clock,sale,1,79\n2031-01-28,rug,sale,5,36\n2031-06-15,lamp,sale,1,16\n2031-04-13,kettle,sale,6,7\n2031-01-04,rug,sale,6,60\n2031-06-02,clock,sale,6,78\n2031-02-21,lamp,sale,8,23\n2031-06-02,chair,sale,2,12\n2031-05-09,chair,sale,7,11\n2031-01-19,chair,return,8,31\n2031-04-07,rug,sale,4,54\n2031-01-23,rug,return,4,53\n2031-04-07,rug,sale,7,3\n2031-01-15,kettle,sale,1,83\n2031-04-20,rug,sale,1,73\n2031-03-26,lamp,sale,1,85\n2031-02-23,lamp,return,4,24\n2031-03-21,clock,sale,3,41\n2031-06-26,clock,sale,3,14\n2031-02-22,chair,sale,7,6\n"
+   ],
+   "north-3": [
+    "date,item,kind,pieces,price\n2031-06-24,kettle,sale,6,48\n2031-01-15,kettle,sale,3,67\n2031-01-27,clock,sale,5,88\n2031-01-09,clock,return,6,57\n2031-04-21,clock,sale,3,84\n2031-04-17,lamp,sale,7,24\n2031-05-06,chair,sale,8,58\n2031-04-21,chair,sale,3,18\n2031-03-04,lamp,sale,1,40\n2031-04-13,clock,sale,1,36\n2031-06-24,lamp,sale,7,35\n2031-02-15,kettle,sale,1,66\n2031-04-02,clock,return,6,37\n2031-06-21,chair,sale,4,48\n2031-04-14,chair,sale,3,70\n2031-05-03,kettle,sale,5,44\n2031-01-10,chair,return,2,42\n2031-01-12,clock,sale,4,73\n2031-05-17,kettle,sale,7,54\n2031-02-10,lamp,return,8,19\n2031-04-14,kettle,return,4,7\n2031-03-10,chair,return,4,29\n2031-01-05,clock,return,5,24\n2031-06-10,chair,sale,5,38\n2031-06-19,chair,sale,6,24\n2031-04-26,rug,sale,7,26\n2031-01-12,chair,sale,2,77\n2031-01-22,lamp,return,3,37\n2031-03-27,clock,sale,6,35\n2031-04-11,rug,sale,4,55\n2031-01-26,rug,return,1,34\n2031-02-03,clock,sale,1,64\n2031-05-14,rug,sale,6,62\n2031-02-18,kettle,return,6,80\n2031-06-06,clock,sale,1,47\n2031-03-15,rug,sale,7,45\n2031-02-08,rug,sale,7,33\n2031-04-01,clock,sale,4,66\n2031-04-23,lamp,return,2,40\n2031-04-04,clock,sale,4,81\n2031-06-15,clock,sale,4,20\n2031-01-10,rug,sale,1,27\n2031-05-18,clock,sale,1,59\n2031-06-01,kettle,sale,1,86\n2031-03-01,chair,sale,1,56\n2031-03-05,clock,sale,4,65\n2031-03-16,clock,sale,3,70\n2031-05-21,rug,return,6,44\n2031-04-03,rug,return,3,30\n2031-03-17,rug,sale,7,38\n2031-01-15,chair,sale,7,37\n2031-04-18,lamp,sale,5,36\n2031-06-18,rug,sale,4,53\n2031-01-12,kettle,sale,7,50\n2031-06-07,chair,sale,1,84\n2031-03-14,chair,sale,7,80\n2031-05-20,chair,sale,2,78\n2031-04-11,clock,sale,6,30\n2031-06-21,chair,sale,7,54\n2031-02-14,clock,sale,7,46\n",
+    "date,item,kind,pieces,price\n2031-06-24,kettle,sale,6,48\n2031-01-15,kettle,sale,3,67\n2031-01-27,clock,sale,5,88\n2031-01-09,clock,return,6,57\n2031-04-21,clock,sale,3,84\n2031-04-17,lamp,sale,7,24\n2031-05-06,chair,sale,8,58\n2031-04-21,chair,sale,3,18\n2031-03-04,lamp,sale,1,40\n2031-04-13,clock,sale,1,36\n2031-06-24,lamp,sale,7,35\n2031-02-15,kettle,sale,1,66\n2031-04-02,clock,return,6,37\n2031-06-21,chair,sale,4,48\n2031-04-14,chair,sale,3,70\n2031-05-03,kettle,sale,5,44\n2031-01-10,chair,return,2,42\n2031-01-12,clock,sale,4,73\n2031-05-17,kettle,sale,7,54\n2031-02-10,lamp,return,8,19\n2031-04-14,kettle,return,4,7\n2031-03-10,chair,return,4,29\n2031-01-05,clock,return,5,24\n2031-06-10,chair,sale,5,38\n2031-06-19,chair,sale,6,24\n2031-04-26,rug,sale,7,26\n2031-01-12,chair,sale,2,77\n2031-01-22,lamp,return,3,37\n2031-03-27,clock,sale,6,35\n2031-04-11,rug,sale,4,55\n2031-01-26,rug,return,1,34\n2031-02-03,clock,sale,1,64\n2031-05-14,rug,sale,6,62\n2031-02-18,kettle,return,6,80\n2031-06-06,clock,sale,1,47\n2031-03-15,rug,sale,7,45\n2031-02-08,rug,sale,7,33\n2031-04-01,clock,sale,4,66\n2031-04-23,lamp,return,2,40\n2031-04-04,clock,sale,4,81\n2031-06-15,clock,sale,4,20\n2031-01-10,rug,sale,1,27\n2031-05-18,clock,sale,1,59\n2031-06-01,kettle,sale,1,86\n2031-03-01,chair,sale,1,56\n2031-03-05,clock,sale,4,65\n2031-03-16,clock,sale,3,70\n2031-05-21,rug,return,6,44\n2031-04-03,rug,return,3,30\n2031-03-17,rug,sale,7,38\n2031-01-15,chair,sale,7,37\n2031-04-18,lamp,sale,5,36\n2031-06-18,rug,sale,4,53\n2031-01-12,kettle,sale,7,50\n2031-06-07,chair,sale,1,84\n2031-03-14,chair,sale,7,80\n2031-05-20,chair,sale,2,78\n2031-04-11,clock,sale,6,30\n2031-06-21,chair,sale,7,54\n2031-02-14,clock,sale,7,46\n"
+   ],
+   "south-2": [
+    "date,item,kind,pieces,price\n2031-02-01,rug,sale,3,50\n2031-01-09,chair,sale,6,71\n2031-02-15,lamp,sale,7,47\n2031-01-11,kettle,sale,5,69\n2031-04-24,chair,sale,7,32\n2031-06-19,rug,sale,7,69\n2031-02-04,clock,sale,4,10\n2031-01-08,chair,sale,6,5\n2031-04-22,chair,sale,8,49\n2031-01-18,lamp,sale,4,4\n2031-05-26,lamp,sale,4,3\n2031-04-04,rug,sale,1,57\n2031-06-03,chair,sale,5,36\n2031-03-15,clock,sale,8,79\n2031-02-17,chair,sale,5,44\n2031-06-11,clock,sale,2,87\n2031-01-21,rug,sale,2,75\n2031-06-07,chair,return,3,89\n2031-02-27,clock,sale,3,84\n2031-03-06,lamp,sale,3,25\n2031-01-25,lamp,sale,6,42\n2031-03-06,lamp,sale,4,88\n2031-03-07,lamp,return,7,62\n2031-01-14,clock,sale,2,82\n2031-02-09,lamp,return,6,49\n2031-05-02,lamp,sale,6,36\n2031-04-28,lamp,sale,1,43\n2031-01-13,lamp,sale,8,5\n2031-05-15,kettle,sale,6,28\n2031-06-10,clock,sale,3,10\n2031-02-23,chair,sale,7,28\n2031-01-24,kettle,sale,7,84\n2031-02-20,kettle,sale,8,78\n2031-04-09,chair,sale,4,6\n2031-06-01,chair,return,8,39\n2031-06-14,chair,sale,2,45\n2031-03-26,clock,sale,2,62\n2031-03-07,kettle,return,4,69\n2031-04-24,rug,sale,7,18\n2031-06-23,lamp,sale,3,14\n2031-01-16,chair,return,7,82\n2031-04-02,chair,sale,1,36\n2031-04-28,lamp,sale,7,24\n2031-05-03,clock,return,8,46\n2031-05-22,lamp,sale,5,77\n2031-03-08,lamp,sale,5,15\n2031-04-09,lamp,sale,1,69\n2031-05-04,chair,return,5,89\n2031-04-18,clock,sale,7,39\n2031-01-02,clock,sale,3,47\n2031-03-16,kettle,sale,8,56\n2031-03-10,clock,return,6,30\n2031-06-11,lamp,sale,6,56\n2031-02-24,kettle,return,6,17\n2031-01-24,lamp,sale,1,42\n2031-01-21,rug,sale,6,8\n2031-06-07,chair,sale,2,28\n2031-02-09,clock,sale,1,24\n2031-04-08,lamp,sale,7,84\n2031-01-12,clock,sale,7,46\n",
+    "date,item,kind,pieces,price\n2031-02-01,rug,sale,3,50\n2031-01-09,chair,sale,6,71\n2031-02-15,lamp,sale,7,47\n2031-01-11,kettle,sale,5,69\n2031-04-24,chair,sale,7,32\n2031-06-19,rug,sale,7,69\n2031-02-04,clock,sale,4,10\n2031-01-08,chair,sale,6,5\n2031-04-22,chair,sale,8,49\n2031-01-18,lamp,sale,4,4\n2031-05-26,lamp,sale,4,3\n2031-04-04,rug,sale,1,57\n2031-06-03,chair,sale,5,36\n2031-03-15,clock,sale,8,79\n2031-02-17,chair,sale,5,44\n2031-06-11,clock,sale,2,87\n2031-01-21,rug,sale,2,75\n2031-06-07,chair,return,3,89\n2031-02-27,clock,sale,3,84\n2031-03-06,lamp,sale,3,25\n2031-01-25,lamp,sale,6,42\n2031-03-06,lamp,sale,4,88\n2031-03-07,lamp,return,7,62\n2031-01-14,clock,sale,2,82\n2031-02-09,lamp,return,6,49\n2031-05-02,lamp,sale,6,36\n2031-04-28,lamp,sale,1,43\n2031-01-13,lamp,sale,8,5\n2031-05-15,kettle,sale,6,28\n2031-06-10,clock,sale,3,10\n2031-02-23,chair,sale,7,28\n2031-01-24,kettle,sale,7,84\n2031-02-20,kettle,sale,8,78\n2031-04-09,chair,sale,4,6\n2031-06-01,chair,return,8,39\n2031-06-14,chair,sale,2,45\n2031-03-26,clock,sale,2,62\n2031-03-07,kettle,return,4,69\n2031-04-24,rug,sale,7,18\n2031-06-23,lamp,sale,3,14\n2031-01-16,chair,return,7,82\n2031-04-02,chair,sale,1,36\n2031-04-28,lamp,sale,7,24\n2031-05-03,clock,return,8,46\n2031-05-22,lamp,sale,5,77\n2031-03-08,lamp,sale,5,15\n2031-04-09,lamp,sale,1,69\n2031-05-04,chair,return,5,89\n2031-04-18,clock,sale,7,39\n2031-01-02,clock,sale,3,47\n2031-03-16,kettle,sale,8,56\n2031-03-10,clock,return,6,30\n2031-06-11,lamp,sale,6,56\n2031-02-24,kettle,return,6,17\n2031-01-24,lamp,sale,1,42\n2031-01-21,rug,sale,6,8\n2031-06-07,chair,sale,2,28\n2031-02-09,clock,sale,1,24\n2031-04-08,lamp,sale,7,84\n2031-01-12,clock,sale,7,46\n"
+   ],
+   "west-3": [
+    "date,item,kind,pieces,price\n2031-01-12,clock,sale,5,39\n2031-05-03,kettle,sale,8,89\n2031-02-04,rug,sale,2,31\n2031-06-04,rug,sale,1,15\n2031-05-15,chair,sale,5,17\n2031-02-25,chair,return,5,73\n2031-01-01,kettle,sale,8,18\n2031-04-12,lamp,sale,4,63\n2031-01-24,rug,return,8,17\n2031-02-02,lamp,sale,2,72\n2031-03-07,lamp,sale,4,48\n2031-05-02,rug,sale,7,76\n2031-06-01,chair,sale,6,51\n2031-06-22,kettle,return,4,81\n2031-02-06,rug,sale,6,9\n2031-02-08,chair,sale,3,13\n2031-03-09,chair,sale,1,4\n2031-06-07,clock,sale,8,49\n2031-05-14,kettle,sale,1,66\n2031-06-11,chair,sale,3,8\n2031-05-23,clock,sale,5,47\n2031-05-27,kettle,return,2,66\n2031-05-24,lamp,sale,5,40\n2031-06-04,chair,sale,5,52\n2031-02-26,chair,sale,5,75\n2031-05-24,rug,return,7,79\n2031-01-17,chair,sale,2,61\n2031-01-27,clock,sale,6,73\n2031-01-24,kettle,return,4,67\n2031-04-04,chair,sale,4,66\n2031-03-13,lamp,sale,8,58\n2031-03-21,chair,sale,2,68\n2031-02-27,rug,return,8,16\n2031-04-22,kettle,sale,1,24\n2031-06-22,chair,sale,3,9\n2031-05-10,chair,sale,7,11\n2031-04-12,lamp,sale,7,63\n2031-01-14,kettle,sale,5,23\n2031-01-10,lamp,sale,3,59\n2031-04-14,kettle,sale,8,19\n2031-04-25,clock,sale,3,18\n2031-05-12,lamp,sale,8,78\n2031-04-21,clock,sale,5,53\n2031-02-01,chair,sale,8,44\n2031-05-05,chair,sale,7,59\n2031-02-11,kettle,sale,6,46\n2031-04-20,chair,sale,3,13\n2031-01-04,lamp,sale,3,87\n2031-06-19,lamp,sale,8,89\n2031-03-09,lamp,sale,5,84\n2031-01-22,rug,sale,5,70\n2031-05-12,rug,sale,8,48\n2031-02-13,kettle,return,3,89\n2031-04-04,rug,sale,8,83\n2031-06-11,clock,sale,5,17\n2031-05-20,chair,sale,2,67\n2031-04-13,rug,sale,4,22\n2031-04-02,clock,sale,8,47\n2031-03-28,rug,sale,8,79\n2031-06-13,lamp,sale,7,25\n",
+    "date,item,kind,pieces,price\n2031-01-12,clock,sale,5,39\n2031-05-03,kettle,sale,8,89\n2031-02-04,rug,sale,2,31\n2031-06-04,rug,sale,1,15\n2031-05-15,chair,sale,5,17\n2031-02-25,chair,return,5,73\n2031-01-01,kettle,sale,8,18\n2031-04-12,lamp,sale,4,63\n2031-01-24,rug,return,8,17\n2031-02-02,lamp,sale,2,72\n2031-03-07,lamp,sale,4,48\n2031-05-02,rug,sale,7,76\n2031-06-01,chair,sale,6,51\n2031-06-22,kettle,return,4,81\n2031-02-06,rug,sale,6,9\n2031-02-08,chair,sale,3,13\n2031-03-09,chair,sale,1,4\n2031-06-07,clock,sale,8,49\n2031-05-14,kettle,sale,1,66\n2031-06-11,chair,sale,3,8\n2031-05-23,clock,sale,5,47\n2031-05-27,kettle,return,2,66\n2031-05-24,lamp,sale,5,40\n2031-06-04,chair,sale,5,52\n2031-02-26,chair,sale,5,75\n2031-05-24,rug,return,7,79\n2031-01-17,chair,sale,2,61\n2031-01-27,clock,sale,6,73\n2031-01-24,kettle,return,4,67\n2031-04-04,chair,sale,4,66\n2031-03-13,lamp,sale,8,58\n2031-03-21,chair,sale,2,68\n2031-02-27,rug,return,8,16\n2031-04-22,kettle,sale,1,24\n2031-06-22,chair,sale,3,9\n2031-05-10,chair,sale,7,11\n2031-04-12,lamp,sale,7,63\n2031-01-14,kettle,sale,5,23\n2031-01-10,lamp,sale,3,59\n2031-04-14,kettle,sale,8,19\n2031-04-25,clock,sale,3,18\n2031-05-12,lamp,sale,8,78\n2031-04-21,clock,sale,5,53\n2031-02-01,chair,sale,8,44\n2031-05-05,chair,sale,7,59\n2031-02-11,kettle,sale,6,46\n2031-04-20,chair,sale,3,13\n2031-01-04,lamp,sale,3,87\n2031-06-19,lamp,sale,8,89\n2031-03-09,lamp,sale,5,84\n2031-01-22,rug,sale,5,70\n2031-05-12,rug,sale,8,48\n2031-02-13,kettle,return,3,89\n2031-04-04,rug,sale,8,83\n2031-06-11,clock,sale,5,17\n2031-05-20,chair,sale,2,67\n2031-04-13,rug,sale,4,22\n2031-04-02,clock,sale,8,47\n2031-03-28,rug,sale,8,79\n2031-06-13,lamp,sale,7,25\n"
+   ],
+   "east-3": [
+    "date,item,kind,pieces,price\n2031-06-20,kettle,sale,7,8\n2031-04-19,chair,sale,1,20\n2031-06-19,clock,sale,4,11\n2031-05-04,clock,sale,7,16\n2031-01-24,kettle,return,8,14\n2031-06-17,lamp,sale,1,47\n2031-05-05,kettle,sale,3,60\n2031-03-25,chair,sale,7,89\n2031-01-05,clock,sale,2,30\n2031-03-24,chair,sale,1,26\n2031-02-23,kettle,sale,8,58\n2031-02-08,clock,sale,8,42\n2031-01-22,clock,sale,5,67\n2031-05-02,chair,sale,5,14\n2031-06-20,chair,return,6,67\n2031-03-26,chair,sale,7,38\n2031-05-18,lamp,sale,7,58\n2031-06-22,rug,sale,7,73\n2031-03-16,chair,sale,6,58\n2031-01-25,clock,sale,3,33\n2031-03-10,kettle,sale,5,26\n2031-05-03,lamp,sale,1,56\n2031-04-26,clock,sale,7,36\n2031-04-22,clock,sale,2,78\n2031-04-22,kettle,sale,3,55\n2031-06-14,rug,return,8,45\n2031-04-04,kettle,sale,1,82\n2031-03-27,rug,sale,4,89\n2031-01-20,rug,sale,5,66\n2031-06-10,rug,sale,3,5\n2031-05-06,clock,sale,6,12\n2031-01-15,clock,sale,5,30\n2031-05-04,lamp,sale,4,87\n2031-06-01,rug,sale,7,46\n2031-02-13,chair,sale,6,25\n2031-01-18,clock,sale,8,25\n2031-03-08,clock,sale,1,64\n2031-03-28,chair,sale,8,32\n2031-02-25,clock,sale,2,78\n2031-04-04,lamp,sale,3,87\n2031-04-14,kettle,sale,8,16\n2031-02-14,rug,sale,3,5\n2031-03-26,rug,sale,3,72\n2031-05-28,kettle,sale,7,42\n2031-05-26,lamp,sale,8,6\n2031-06-14,rug,sale,7,38\n2031-03-18,clock,sale,7,4\n2031-03-24,kettle,return,6,82\n2031-01-25,chair,return,4,62\n2031-02-18,clock,return,4,58\n2031-01-11,chair,sale,1,23\n2031-04-12,kettle,sale,1,6\n2031-04-01,lamp,sale,2,80\n2031-04-14,chair,sale,8,35\n2031-05-19,rug,sale,1,16\n2031-01-11,kettle,return,6,43\n2031-04-01,chair,sale,2,54\n2031-01-09,lamp,sale,5,3\n2031-02-16,chair,sale,4,54\n2031-06-20,kettle,sale,8,16\n",
+    "date,item,kind,pieces,price\n2031-06-20,kettle,sale,7,8\n2031-04-19,chair,sale,1,20\n2031-06-19,clock,sale,4,11\n2031-05-04,clock,sale,7,16\n2031-01-24,kettle,return,8,14\n2031-06-17,lamp,sale,1,47\n2031-05-05,kettle,sale,3,60\n2031-03-25,chair,sale,7,89\n2031-01-05,clock,sale,2,30\n2031-03-24,chair,sale,1,26\n2031-02-23,kettle,sale,8,58\n2031-02-08,clock,sale,8,42\n2031-01-22,clock,sale,5,67\n2031-05-02,chair,sale,5,14\n2031-06-20,chair,return,6,67\n2031-03-26,chair,sale,7,38\n2031-05-18,lamp,sale,7,58\n2031-06-22,rug,sale,7,73\n2031-03-16,chair,sale,6,58\n2031-01-25,clock,sale,3,33\n2031-03-10,kettle,sale,5,26\n2031-05-03,lamp,sale,1,56\n2031-04-26,clock,sale,7,36\n2031-04-22,clock,sale,2,78\n2031-04-22,kettle,sale,3,55\n2031-06-14,rug,return,8,45\n2031-04-04,kettle,sale,1,82\n2031-03-27,rug,sale,4,89\n2031-01-20,rug,sale,5,66\n2031-06-10,rug,sale,3,5\n2031-05-06,clock,sale,6,12\n2031-01-15,clock,sale,5,30\n2031-05-04,lamp,sale,4,87\n2031-06-01,rug,sale,7,46\n2031-02-13,chair,sale,6,25\n2031-01-18,clock,sale,8,25\n2031-03-08,clock,sale,1,64\n2031-03-28,chair,sale,8,32\n2031-02-25,clock,sale,2,78\n2031-04-04,lamp,sale,3,87\n2031-04-14,kettle,sale,8,16\n2031-02-14,rug,sale,3,5\n2031-03-26,rug,sale,3,72\n2031-05-28,kettle,sale,7,42\n2031-05-26,lamp,sale,8,6\n2031-06-14,rug,sale,7,38\n2031-03-18,clock,sale,7,4\n2031-03-24,kettle,return,6,82\n2031-01-25,chair,return,4,62\n2031-02-18,clock,return,4,58\n2031-01-11,chair,sale,1,23\n2031-04-12,kettle,sale,1,6\n2031-04-01,lamp,sale,2,80\n2031-04-14,chair,sale,8,35\n2031-05-19,rug,sale,1,16\n2031-01-11,kettle,return,6,43\n2031-04-01,chair,sale,2,54\n2031-01-09,lamp,sale,5,3\n2031-02-16,chair,sale,4,54\n2031-06-20,kettle,sale,8,16\n"
+   ]
+  },
+  "done": [
+   "all",
+   "east-1",
+   "east-2",
+   "east-3",
+   "east-4",
+   "east-again",
+   "east-line",
+   "east-marks",
+   "east-sum",
+   "north-1",
+   "north-2",
+   "north-3",
+   "north-4",
+   "north-again",
+   "north-line",
+   "north-marks",
+   "north-sum",
+   "report",
+   "south-1",
+   "south-2",
+   "south-3",
+   "south-4",
+   "south-again",
+   "south-line",
+   "south-marks",
+   "south-sum",
+   "west-1",
+   "west-2",
+   "west-3",
+   "west-4",
+   "west-again",
+   "west-line",
+   "west-marks",
+   "west-sum"
+  ],
+  "twice": [],
+  "results": {
+   "north-2": "ANSWER: 10859\n",
+   "east-2": "ANSWER: 9052\n",
+   "south-2": "ANSWER: 10277\n",
+   "south-1": "ANSWER: 8407\n",
+   "east-1": "ANSWER: 11665\n",
+   "west-2": "ANSWER: 11290\n",
+   "north-3": "ANSWER: 9988\n",
+   "south-4": "ANSWER: 11090\n",
+   "north-1": "ANSWER: 10980\n",
+   "north-4": "ANSWER: 10652\n",
+   "east-3": "ANSWER: 9471\n",
+   "east-4": "ANSWER: 12162\n",
+   "south-3": "ANSWER: 11235\n",
+   "west-3": "ANSWER: 13029\n",
+   "west-1": "ANSWER: 8737\n",
+   "west-4": "ANSWER: 9685\n",
+   "east-again": "ANSWER: none\n",
+   "east-sum": "ANSWER: 42350\n",
+   "east-marks": "ANSWER: 121000\n",
+   "east-line": "ANSWER: east took 121000 marks\n",
+   "north-again": "ANSWER: north-2\n",
+   "north-sum": "ANSWER: 42479\n",
+   "north-marks": "ANSWER: 175984\n",
+   "north-line": "ANSWER: north took 175984 marks\n",
+   "south-again": "ANSWER: south-1\n",
+   "south-sum": "ANSWER: 41009\n",
+   "south-marks": "ANSWER: 140602\n",
+   "south-line": "ANSWER: south took 140602 marks\n",
+   "west-again": "west-2\n",
+   "west-sum": "ANSWER: 42741\n",
+   "west-marks": "ANSWER: 85482\n",
+   "west-line": "ANSWER: west took 85482 marks\n",
+   "all": "ANSWER: 523068\n",
+   "report": "ANSWER: everybody took 523068 marks\n"
+  },
+  "takings": "| shop | takings |\n| --- | --- |\n| east-1 | 11665 |\n| east-2 | 9052 |\n| east-3 | 9471 |\n| east-4 | 12162 |\n| north-1 | 10980 |\n| north-2 | 10859 |\n| north-3 | 9988 |\n| north-4 | 10652 |\n| south-1 | 8407 |\n| south-2 | 10277 |\n| south-3 | 11235 |\n| south-4 | 11090 |\n| west-1 | 8737 |\n| west-2 | 11290 |\n| west-3 | 13029 |\n| west-4 | 9685 |\n| total | 168579 |\n",
+  "summary": "# What the regions took\n\n- east: 121000 marks\n- north: 175984 marks\n- south: 140602 marks\n- west: 85482 marks\n"
+ },
+ "unmarked": [
+  "west-again"
+ ],
+ "right": {
+  "counts": 16,
+  "rows": 16,
+  "total": 1,
+  "again": 3,
+  "chain": 14,
+  "summary": 4
+ },
+ "of": {
+  "counts": 16,
+  "rows": 16,
+  "total": 1,
+  "again": 4,
+  "chain": 14,
+  "summary": 4
+ },
+ "bad": [],
+ "true_report": true,
+ "usd": 0.3581,
+ "tokens": 13278868,
+ "place": "team-folder-iole9mt1"
+}

@@ -322,6 +322,7 @@ def run(arm, seed, out, model, trial=False, kind="real", claude=("claude",), ext
                     time.sleep(0.5)
             time.sleep(1 if model else 0.2)
         [t.join() for t in threads]
+        (out / "sessions.json").write_text(json.dumps({"place": place.name, "sessions": sessions}, indent=1))  # so that a fault of the grader loses no run
         items = plan.result(team)
     finally:
         team.close()

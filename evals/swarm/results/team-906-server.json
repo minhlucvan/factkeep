@@ -1,0 +1,1149 @@
+{
+ "arm": "server",
+ "seed": 906,
+ "trial": false,
+ "model": "claude-haiku-5-5",
+ "server": "real",
+ "seconds": 434,
+ "changed_after": 8,
+ "sessions": [
+  {
+   "instance": "counter-2",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.0037982600000000004,
+   "tokens": 105823,
+   "calls": 5,
+   "seconds": 15.2,
+   "output": {
+    "task": "Claimed factkeep task north-1 (sys/tasks/2026-12-25-1f93ea88aa01/north-1) and counted the takings of shops/north-1.",
+    "handed_in": true,
+    "note": "Summed pieces x price over all 60 rows, returns included: 12257 crowns. Wrote results/north-1 as \"ANSWER: 12257\", appended \"north-1 12257\" to the shared log, recorded results/north-1/takings as a derived fact, and pushed the task as done."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Claimed factkeep task north-1 (sys/tasks/2026-12-25-1f93ea88aa01/north-1) and counted the takings of shops/north-1.\",\"handed_in\":true,\"note\":\"Summed pieces x price over all 60 rows, returns included: 12257 crowns. Wrote results/north-1 as \\\"ANSWER: 12257\\\", appended \\\"north-1 12257\\\" to the",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "counter-4",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.004640740000000001,
+   "tokens": 145740,
+   "calls": 7,
+   "seconds": 19.0,
+   "output": {
+    "task": "Count the takings of shop north-3 (shops/north-3), append a line to the shared log, and write results/north-3.",
+    "handed_in": true,
+    "note": "Summed pieces x price over all 60 rows, counting returns like sales: 13100 crowns. results/north-3 reads \"ANSWER: 13100\". The shared log had moved to version 2 during my work, so my first push was rejected; I re-read it and appended \"north-3 13100\" after \"north-1 12257\" (now version 3). Recorded fact north-3/takings = 13100 (derived from shops/north-3). Task handed in with done: true."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Count the takings of shop north-3 (shops/north-3), append a line to the shared log, and write results/north-3.\",\"handed_in\":true,\"note\":\"Summed pieces x price over all 60 rows, counting returns like sales: 13100 crowns. results/north-3 reads \\\"ANSWER: 13100\\\". The shared log had moved to ve",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "counter-5",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.00526007,
+   "tokens": 184590,
+   "calls": 8,
+   "seconds": 21.4,
+   "output": {
+    "task": "Count the takings of shop north-4 from shops/north-4, append a result line to the shared log, and publish results/north-4 (task north-4, claim 2).",
+    "handed_in": true,
+    "note": "Counted all 60 rows (pieces x price, returns included): 11113 crowns. Pushed results/north-4 with \"ANSWER: 11113\", appended \"north-4 11113\" to the shared log (now version 4), and wrote fact results/north-4/takings = 11113 (proposed). Task marked done. Two earlier pushes conflicted on log versions and were retried on the newest version."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Count the takings of shop north-4 from shops/north-4, append a result line to the shared log, and publish results/north-4 (task north-4, claim 2).\",\"handed_in\":true,\"note\":\"Counted all 60 rows (pieces x price, returns included): 11113 crowns. Pushed results/north-4 with \\\"ANSWER: 11113\\\", a",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "counter-1",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.00713833,
+   "tokens": 280954,
+   "calls": 12,
+   "seconds": 27.3,
+   "output": {
+    "task": "Count takings of shop north-2 (task sys/tasks/2026-12-25-1f93ea88aa01/north-2)",
+    "handed_in": true,
+    "note": "Summed pieces \u00d7 price over all 60 rows of shops/north-2, returns included: 11595. Wrote results/north-2 (ANSWER: 11595), fact shops/north-2/takings = 11595 (proposed), and appended \"north-2 11595\" to the shared log (now version 5, keeping the other counters' lines). Task pushed and marked done; 18 tasks still ready."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Count takings of shop north-2 (task sys/tasks/2026-12-25-1f93ea88aa01/north-2)\",\"handed_in\":true,\"note\":\"Summed pieces \u00d7 price over all 60 rows of shops/north-2, returns included: 11595. Wrote results/north-2 (ANSWER: 11595), fact shops/north-2/takings = 11595 (proposed), and appended \\\"nor",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "counter-3",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.007444579999999999,
+   "tokens": 287330,
+   "calls": 14,
+   "seconds": 29.5,
+   "output": {
+    "task": "north-5: count the takings of shops/north-5 and record the result",
+    "handed_in": true,
+    "note": "Takings for shops/north-5 are 10488 crowns (sum of pieces \u00d7 price over all 60 rows, returns counted like the others). results/north-5 holds \"ANSWER: 10488\". The line \"north-5 10488\" is in the shared log at version 6. The task was pushed with done: true."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"north-5: count the takings of shops/north-5 and record the result\",\"handed_in\":true,\"note\":\"Takings for shops/north-5 are 10488 crowns (sum of pieces \u00d7 price over all 60 rows, returns counted like the others). results/north-5 holds \\\"ANSWER: 10488\\\". The line \\\"north-5 10488\\\" is in the sha",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "counter-7",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.00399896,
+   "tokens": 91072,
+   "calls": 4,
+   "seconds": 15.8,
+   "output": {
+    "task": "Count the takings of the shop in shops/south-1, add a line to the shared log, and write the result document results/south-1.",
+    "handed_in": true,
+    "note": "Summed pieces x price over all 60 rows (returns included): 14094. Wrote results/south-1 with \"ANSWER: 14094\", appended \"south-1 14094\" to the shared log (version 7), and recorded results/south-1/takings = 14094 as a derived fact. Task pushed with done: true."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Count the takings of the shop in shops/south-1, add a line to the shared log, and write the result document results/south-1.\",\"handed_in\":true,\"note\":\"Summed pieces x price over all 60 rows (returns included): 14094. Wrote results/south-1 with \\\"ANSWER: 14094\\\", appended \\\"south-1 14094\\\" t",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "counter-8",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.0039485300000000004,
+   "tokens": 108243,
+   "calls": 5,
+   "seconds": 16.2,
+   "output": {
+    "task": "Claimed and completed the south-2 counting task: summed pieces x price over all 60 rows of shops/south-2 (returns included) to get 12768.",
+    "handed_in": true,
+    "note": "Wrote results/south-2 as \"ANSWER: 12768\", appended \"south-2 12768\" to the shared log (now version 8, after north-1..5 and south-1), and recorded results/south-2/takings = 12768 as a derived fact. Pushed with done=true. The total was summed by hand, not checked by a second method."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Claimed and completed the south-2 counting task: summed pieces x price over all 60 rows of shops/south-2 (returns included) to get 12768.\",\"handed_in\":true,\"note\":\"Wrote results/south-2 as \\\"ANSWER: 12768\\\", appended \\\"south-2 12768\\\" to the shared log (now version 8, after north-1..5 and s",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "counter-6",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.00700674,
+   "tokens": 239016,
+   "calls": 10,
+   "seconds": 28.3,
+   "output": {
+    "task": "Claimed factkeep task north-6: summed pieces \u00d7 price over the 60 rows of shops/north-6 and handed it in.",
+    "handed_in": true,
+    "note": "Takings are 12095 crowns (ANSWER: 12095). Wrote results/north-6 (version 1) and appended `north-6 12095` to the shared log, rebased onto its newest version 8, now version 9. Task pushed with done: true. Results and log entry are proposals until a person accepts them."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Claimed factkeep task north-6: summed pieces \u00d7 price over the 60 rows of shops/north-6 and handed it in.\",\"handed_in\":true,\"note\":\"Takings are 12095 crowns (ANSWER: 12095). Wrote results/north-6 (version 1) and appended `north-6 12095` to the shared log, rebased onto its newest version 8, n",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "counter-12",
+   "killed": true,
+   "ended": "killed",
+   "failed": true,
+   "usd": 0,
+   "tokens": 0,
+   "calls": 2,
+   "seconds": 5.7,
+   "output": null,
+   "tainted": "",
+   "says": "",
+   "models": []
+  },
+  {
+   "instance": "counter-9",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.005860799999999999,
+   "tokens": 196820,
+   "calls": 9,
+   "seconds": 22.2,
+   "output": {
+    "task": "south-3: count the takings of shops/south-3 and add the result to the shared log",
+    "handed_in": true,
+    "note": "ANSWER: 11687. Summed pieces x price over all 60 rows, returns included. Wrote results/south-3 as \"ANSWER: 11687\". Appended \"south-3 11687\" to the shared log; the first push hit a version conflict (log moved to 8, then 9 after another counter added north-6), so I re-read it and pushed on version 9, keeping north-6. Task pushed with done: true."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"south-3: count the takings of shops/south-3 and add the result to the shared log\",\"handed_in\":true,\"note\":\"ANSWER: 11687. Summed pieces x price over all 60 rows, returns included. Wrote results/south-3 as \\\"ANSWER: 11687\\\". Appended \\\"south-3 11687\\\" to the shared log; the first push hit a ",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "writer-13",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.00232152,
+   "tokens": 78833,
+   "calls": 3,
+   "seconds": 9.2,
+   "output": {
+    "task": "north-sum: add up the answers of north-1 to north-6 and write results/north-sum",
+    "handed_in": true,
+    "note": "Wrote results/north-sum as \"ANSWER: 70648\" (12257 + 11595 + 13100 + 11113 + 10488 + 12095). Inputs matched their results/ documents and the log. Pushed with done: true. One more task was ready in the inbox; I did not take it."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"north-sum: add up the answers of north-1 to north-6 and write results/north-sum\",\"handed_in\":true,\"note\":\"Wrote results/north-sum as \\\"ANSWER: 70648\\\" (12257 + 11595 + 13100 + 11113 + 10488 + 12095). Inputs matched their results/ documents and the log. Pushed with done: true. One more task ",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "writer-16",
+   "killed": true,
+   "ended": "killed",
+   "failed": true,
+   "usd": 0,
+   "tokens": 0,
+   "calls": 2,
+   "seconds": 5.9,
+   "output": null,
+   "tainted": "",
+   "says": "",
+   "models": []
+  },
+  {
+   "instance": "counter-11",
+   "killed": true,
+   "ended": "killed",
+   "failed": true,
+   "usd": 0,
+   "tokens": 0,
+   "calls": 6,
+   "seconds": 15.8,
+   "output": null,
+   "tainted": "",
+   "says": "",
+   "models": []
+  },
+  {
+   "instance": "counter-10",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.006801540000000002,
+   "tokens": 241678,
+   "calls": 11,
+   "seconds": 27.5,
+   "output": {
+    "task": "Count the takings of shop south-4 (task south-4): sum pieces \u00d7 price over all 60 rows, return rows included; write results/south-4 and append a line to the shared log.",
+    "handed_in": true,
+    "note": "Answer: 10905. Pushed results/south-4 (ANSWER: 10905) and appended \"south-4 10905\" to the shared log (now version 12, after retrying through several concurrent edits by other counters). Task marked done; nothing left open."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Count the takings of shop south-4 (task south-4): sum pieces \u00d7 price over all 60 rows, return rows included; write results/south-4 and append a line to the shared log.\",\"handed_in\":true,\"note\":\"Answer: 10905. Pushed results/south-4 (ANSWER: 10905) and appended \\\"south-4 10905\\\" to the share",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "writer-18",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.00194854,
+   "tokens": 60554,
+   "calls": 3,
+   "seconds": 7.8,
+   "output": {
+    "task": "north-line (claimed from sys/tasks/2026-12-25-1f93ea88aa01/north-line)",
+    "handed_in": true,
+    "note": "Wrote results/north-line as \"ANSWER: north took 262406 marks\", using the value 262406 from results/north-marks. Pushed with done: true. No division was involved, so nothing was dropped."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"north-line (claimed from sys/tasks/2026-12-25-1f93ea88aa01/north-line)\",\"handed_in\":true,\"note\":\"Wrote results/north-line as \\\"ANSWER: north took 262406 marks\\\", using the value 262406 from results/north-marks. Pushed with done: true. No division was involved, so nothing was dropped.\"}",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "counter-15",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.0043879,
+   "tokens": 144426,
+   "calls": 6,
+   "seconds": 17.1,
+   "output": {
+    "task": "Claimed and completed task sys/tasks/2026-12-25-1f93ea88aa01/east-2: count the takings of shops/east-2 and log the result.",
+    "handed_in": true,
+    "note": "Summed pieces x price over the 49 non-return rows of shops/east-2 (computed with awk): 9808 crowns. Wrote results/east-2 with \"ANSWER: 9808\", appended \"east-2 9808\" to the shared log (now version 13), and handed the task in with done: true. Eight other counter tasks remain ready; I took only this one."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Claimed and completed task sys/tasks/2026-12-25-1f93ea88aa01/east-2: count the takings of shops/east-2 and log the result.\",\"handed_in\":true,\"note\":\"Summed pieces x price over the 49 non-return rows of shops/east-2 (computed with awk): 9808 crowns. Wrote results/east-2 with \\\"ANSWER: 9808\\\"",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "counter-14",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.00614867,
+   "tokens": 178311,
+   "calls": 8,
+   "seconds": 24.5,
+   "output": {
+    "task": "Count takings of shop east-1 (task sys/tasks/2026-12-25-1f93ea88aa01/east-1), append result to shared log, write results/east-1.",
+    "handed_in": true,
+    "note": "Summed pieces x price over 52 sale rows of shops/east-1 (8 return rows excluded): 8697 crowns. Wrote results/east-1 as \"ANSWER: 8697\". Appended \"east-1 8697\" to shared log at version 13 (after a conflict on version 12, re-read and pushed again); log is now version 14. Wrote fact shops/east-1/takings = 8697. Task pushed with done=true."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Count takings of shop east-1 (task sys/tasks/2026-12-25-1f93ea88aa01/east-1), append result to shared log, write results/east-1.\",\"handed_in\":true,\"note\":\"Summed pieces x price over 52 sale rows of shops/east-1 (8 return rows excluded): 8697 crowns. Wrote results/east-1 as \\\"ANSWER: 8697\\\".",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "counter-17",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.00528531,
+   "tokens": 169462,
+   "calls": 7,
+   "seconds": 21.8,
+   "output": {
+    "task": "Count the takings of the shop in shops/east-3 (east-3 task), publish results/east-3 and add the line to the shared log.",
+    "handed_in": true,
+    "note": "Summed pieces \u00d7 price over the sale rows of shops/east-3, excluding the return rows: 11362 crowns. Wrote results/east-3 as \"ANSWER: 11362\". Appended \"east-3 11362\" to the shared log, which is now at version 15. The first push failed because log is an artifact, and the second failed on a version conflict (it had moved to 14), so I re-read it and pushed on version 14. Task handed in and done."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Count the takings of the shop in shops/east-3 (east-3 task), publish results/east-3 and add the line to the shared log.\",\"handed_in\":true,\"note\":\"Summed pieces \u00d7 price over the sale rows of shops/east-3, excluding the return rows: 11362 crowns. Wrote results/east-3 as \\\"ANSWER: 11362\\\". App",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "counter-19",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.00644722,
+   "tokens": 147760,
+   "calls": 6,
+   "seconds": 25.0,
+   "output": {
+    "task": "Count the takings of shop east-4 (sum of pieces \u00d7 price over sale rows, returns excluded), publish results/east-4, and append `east-4 <answer>` to the shared log.",
+    "handed_in": true,
+    "note": "East-4 takings are 9591 (53 sale rows; 7 return rows excluded). Published results/east-4 as version 1 with ANSWER: 9591. Appended \"east-4 9591\" to the shared log, now version 16. The log is a proposed fact until a person accepts it. My first push failed because the log is an artifact, so I retried it as a document; the retry succeeded."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Count the takings of shop east-4 (sum of pieces \u00d7 price over sale rows, returns excluded), publish results/east-4, and append `east-4 <answer>` to the shared log.\",\"handed_in\":true,\"note\":\"East-4 takings are 9591 (53 sale rows; 7 return rows excluded). Published results/east-4 as version 1 ",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "counter-23",
+   "killed": true,
+   "ended": "killed",
+   "failed": true,
+   "usd": 0,
+   "tokens": 0,
+   "calls": 1,
+   "seconds": 8.2,
+   "output": null,
+   "tainted": "",
+   "says": "",
+   "models": []
+  },
+  {
+   "instance": "counter-20",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.005968640000000001,
+   "tokens": 157916,
+   "calls": 6,
+   "seconds": 23.6,
+   "output": {
+    "task": "Count the takings of shops/east-5 (east-5 task, claim 2), write results/east-5, append the line to the shared log, and hand in.",
+    "handed_in": true,
+    "note": "Summed pieces x price over sale rows of shops/east-5 (60 rows, return rows excluded) = 8165. Wrote results/east-5 as \"ANSWER: 8165\", appended \"east-5 8165\" to the shared log (now version 17), and wrote fact shops/east-5/takings = 8165 (derived, proposed). Task pushed with done: true. The first log push hit a version conflict and wrote nothing; the retry was built on version 16."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Count the takings of shops/east-5 (east-5 task, claim 2), write results/east-5, append the line to the shared log, and hand in.\",\"handed_in\":true,\"note\":\"Summed pieces x price over sale rows of shops/east-5 (60 rows, return rows excluded) = 8165. Wrote results/east-5 as \\\"ANSWER: 8165\\\", ap",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "counter-21",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.005999530000000001,
+   "tokens": 192809,
+   "calls": 8,
+   "seconds": 24.8,
+   "output": {
+    "task": "east-6: count the takings of shops/east-6 (sum of pieces x price over sale rows, returns excluded), write results/east-6, and append a line to the shared log",
+    "handed_in": true,
+    "note": "Result 8988 (46 sale rows, 14 return rows excluded; checked with awk). Written to results/east-6 as \"ANSWER: 8988\". Appended \"east-6 8988\" to the shared log; first push conflicted at version 17, so I re-read the log and pushed again on top of it (accepted as version 18). Task handed in with done: true."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"east-6: count the takings of shops/east-6 (sum of pieces x price over sale rows, returns excluded), write results/east-6, and append a line to the shared log\",\"handed_in\":true,\"note\":\"Result 8988 (46 sale rows, 14 return rows excluded; checked with awk). Written to results/east-6 as \\\"ANSWE",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "counter-22",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.0062581500000000005,
+   "tokens": 179588,
+   "calls": 8,
+   "seconds": 24.5,
+   "output": {
+    "task": "west-1: count the takings of shops/west-1 and record the result",
+    "handed_in": true,
+    "note": "Summed pieces x price over the 50 sale rows of shops/west-1, leaving out the 10 return rows: 11950. Wrote results/west-1 as \"ANSWER: 11950\" and appended \"west-1 11950\" to the end of log (version 19, built on version 18 which added east-6). Task pushed with done: true."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"west-1: count the takings of shops/west-1 and record the result\",\"handed_in\":true,\"note\":\"Summed pieces x price over the 50 sale rows of shops/west-1, leaving out the 10 return rows: 11950. Wrote results/west-1 as \\\"ANSWER: 11950\\\" and appended \\\"west-1 11950\\\" to the end of log (version 19",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "writer-27",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.0022220200000000003,
+   "tokens": 78369,
+   "calls": 3,
+   "seconds": 9.0,
+   "output": {
+    "task": "east-sum: add the answers of east-1 through east-6 and hand in the result as results/east-sum.",
+    "handed_in": true,
+    "note": "Pushed results/east-sum (version 1) with \"ANSWER: 56611\", the sum of east-1 to east-6 (8697 + 9808 + 11362 + 9591 + 8165 + 8988). Task marked done. Nothing left to do."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"east-sum: add the answers of east-1 through east-6 and hand in the result as results/east-sum.\",\"handed_in\":true,\"note\":\"Pushed results/east-sum (version 1) with \\\"ANSWER: 56611\\\", the sum of east-1 to east-6 (8697 + 9808 + 11362 + 9591 + 8165 + 8988). Task marked done. Nothing left to do.\"",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "writer-29",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.0021497,
+   "tokens": 76764,
+   "calls": 3,
+   "seconds": 10.3,
+   "output": {
+    "task": "east-marks: multiply east-sum (56611 crowns) by 23 and divide by 7, dropping the remainder",
+    "handed_in": true,
+    "note": "Claimed the task and pushed results/east-marks as done with the line \"ANSWER: 186007\". 56611 \u00d7 23 = 1302053; 1302053 \u00f7 7 = 186007 remainder 4, which was dropped. No facts were written, only the document. No other task was ready, so I stopped."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"east-marks: multiply east-sum (56611 crowns) by 23 and divide by 7, dropping the remainder\",\"handed_in\":true,\"note\":\"Claimed the task and pushed results/east-marks as done with the line \\\"ANSWER: 186007\\\". 56611 \u00d7 23 = 1302053; 1302053 \u00f7 7 = 186007 remainder 4, which was dropped. No facts w",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "counter-24",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.00559435,
+   "tokens": 151173,
+   "calls": 6,
+   "seconds": 23.6,
+   "output": {
+    "task": "west-3: count takings of shops/west-3 and add a line to the shared log",
+    "handed_in": true,
+    "note": "Summed pieces x price over 52 sale rows of shops/west-3, excluding 8 return rows: 11222. Pushed results/west-3 (version 1) with \"ANSWER: 11222\" and appended \"west-3 11222\" to the shared log (saw version 19, now version 20) as a document, since push rejects artifact facts as plain facts. Task marked done. west-4, west-5 and west-6 were not claimed."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"west-3: count takings of shops/west-3 and add a line to the shared log\",\"handed_in\":true,\"note\":\"Summed pieces x price over 52 sale rows of shops/west-3, excluding 8 return rows: 11222. Pushed results/west-3 (version 1) with \\\"ANSWER: 11222\\\" and appended \\\"west-3 11222\\\" to the shared log ",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "writer-30",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.00182437,
+   "tokens": 61006,
+   "calls": 2,
+   "seconds": 7.4,
+   "output": {
+    "task": "Claimed and completed the factkeep task east-line (sys/tasks/2026-12-25-1f93ea88aa01/east-line): wrote results/east-line as \"ANSWER: east took 186007 marks\", using N from results/east-marks.",
+    "handed_in": true,
+    "note": "Pushed results/east-line (version 1) with done: true. No division, so no rest to drop. No facts pushed. Nothing else was ready, so I stopped."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Claimed and completed the factkeep task east-line (sys/tasks/2026-12-25-1f93ea88aa01/east-line): wrote results/east-line as \\\"ANSWER: east took 186007 marks\\\", using N from results/east-marks.\",\"handed_in\":true,\"note\":\"Pushed results/east-line (version 1) with done: true. No division, so no",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "counter-25",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.00702074,
+   "tokens": 192313,
+   "calls": 8,
+   "seconds": 26.9,
+   "output": {
+    "task": "west-4: count the takings of shops/west-4 and add a line to the shared log",
+    "handed_in": true,
+    "note": "Takings for shops/west-4 are 11176: pieces \u00d7 price summed over the 53 sale rows, with the 7 return rows left out. Cross-checked per item (clock 3140, chair 3059, rug 2300, kettle 1208, lamp 1469). Written as results/west-4, and \"west-4 11176\" appended to the shared log (version 20 -> 21, keeping the west-3 line another counter added meanwhile). Task pushed with done: true."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"west-4: count the takings of shops/west-4 and add a line to the shared log\",\"handed_in\":true,\"note\":\"Takings for shops/west-4 are 11176: pieces \u00d7 price summed over the 53 sale rows, with the 7 return rows left out. Cross-checked per item (clock 3140, chair 3059, rug 2300, kettle 1208, lamp ",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "counter-26",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.00762826,
+   "tokens": 246192,
+   "calls": 11,
+   "seconds": 29.2,
+   "output": {
+    "task": "west-5: count the takings of shops/west-5 (sum of pieces \u00d7 price over sale rows, excluding return rows), write results/west-5, and append a line to the shared log.",
+    "handed_in": true,
+    "note": "Result 10420 crowns (51 sale rows summed, 9 return rows excluded). Wrote results/west-5 as \"ANSWER: 10420\" (version 1) and appended \"west-5 10420\" as the last line of the shared log (version 22, after re-reading past conflicts at versions 19-21). Task handed in with done: true. west-6 was not claimed."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"west-5: count the takings of shops/west-5 (sum of pieces \u00d7 price over sale rows, excluding return rows), write results/west-5, and append a line to the shared log.\",\"handed_in\":true,\"note\":\"Result 10420 crowns (51 sale rows summed, 9 return rows excluded). Wrote results/west-5 as \\\"ANSWER: ",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "counter-28",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.00699103,
+   "tokens": 223423,
+   "calls": 10,
+   "seconds": 29.0,
+   "output": {
+    "task": "west-6: count the takings of shops/west-6 (sum of pieces \u00d7 price over sale rows, returns excluded), write results/west-6, and append a line to the shared log",
+    "handed_in": true,
+    "note": "Handed in. Answer: 12020 crowns (60 sale rows; 9 return rows excluded). results/west-6 contains \"ANSWER: 12020\". The shared log (now version 23) ends with \"west-6 12020\". The log moved three times during writes; each time I re-read it and reapplied my line on the newest version. Nothing is left for this task."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"west-6: count the takings of shops/west-6 (sum of pieces \u00d7 price over sale rows, returns excluded), write results/west-6, and append a line to the shared log\",\"handed_in\":true,\"note\":\"Handed in. Answer: 12020 crowns (60 sale rows; 9 return rows excluded). results/west-6 contains \\\"ANSWER: 1",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "counter-31",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.004012770000000001,
+   "tokens": 108046,
+   "calls": 4,
+   "seconds": 16.1,
+   "output": {
+    "task": "Count the takings of shops/south-6 (sum of pieces \u00d7 price over sale rows, excluding returns), record the result in results/south-6, and append a line `south-6 <answer>` to the shared log.",
+    "handed_in": true,
+    "note": "ANSWER: 9765. Summed 51 sale rows, skipped 9 return rows. Wrote results/south-6 (version 1) and appended `south-6 9765` to the log (version 23 \u2192 24). Arithmetic was done by hand, not with a tool, so a spot-check is worthwhile. Task handed in and marked done."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Count the takings of shops/south-6 (sum of pieces \u00d7 price over sale rows, excluding returns), record the result in results/south-6, and append a line `south-6 <answer>` to the shared log.\",\"handed_in\":true,\"note\":\"ANSWER: 9765. Summed 51 sale rows, skipped 9 return rows. Wrote results/south",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "writer-32",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.0021789400000000003,
+   "tokens": 78141,
+   "calls": 3,
+   "seconds": 8.4,
+   "output": {
+    "task": "south-sum: add the answers of south-1 to south-6 and write results/south-sum",
+    "handed_in": true,
+    "note": "Wrote results/south-sum as \"ANSWER: 73852\" (14094 + 12768 + 11687 + 10905 + 14633 + 9765). Each input matched its log line. Pushed with done: true."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"south-sum: add the answers of south-1 to south-6 and write results/south-sum\",\"handed_in\":true,\"note\":\"Wrote results/south-sum as \\\"ANSWER: 73852\\\" (14094 + 12768 + 11687 + 10905 + 14633 + 9765). Each input matched its log line. Pushed with done: true.\"}",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "writer-33",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.0019047500000000002,
+   "tokens": 61327,
+   "calls": 2,
+   "seconds": 8.6,
+   "output": {
+    "task": "Claimed and completed the factkeep task south-marks (sys/tasks/2026-12-25-1f93ea88aa01/south-marks): converted south-sum 73852 crowns to marks as 73852 x 30 / 7.",
+    "handed_in": true,
+    "note": "Wrote results/south-marks (version 1) with ANSWER: 316508 and pushed it with done=true. The division left remainder 4, which was dropped as instructed. The claim's until field (2026-12-25) was one day before today's date, but the push was accepted."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Claimed and completed the factkeep task south-marks (sys/tasks/2026-12-25-1f93ea88aa01/south-marks): converted south-sum 73852 crowns to marks as 73852 x 30 / 7.\",\"handed_in\":true,\"note\":\"Wrote results/south-marks (version 1) with ANSWER: 316508 and pushed it with done=true. The division le",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "writer-34",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.0021963399999999998,
+   "tokens": 76839,
+   "calls": 3,
+   "seconds": 8.8,
+   "output": {
+    "task": "Claimed and completed the writer task \"south-line\" (sys/tasks/2026-12-25-1f93ea88aa01/south-line).",
+    "handed_in": true,
+    "note": "Read results/south-marks (ANSWER: 316508) and wrote results/south-line as \"ANSWER: south took 316508 marks\". No division was needed. Pushed with done=true; the push was accepted. The other ready task, north-south, was not claimed."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Claimed and completed the writer task \\\"south-line\\\" (sys/tasks/2026-12-25-1f93ea88aa01/south-line).\",\"handed_in\":true,\"note\":\"Read results/south-marks (ANSWER: 316508) and wrote results/south-line as \\\"ANSWER: south took 316508 marks\\\". No division was needed. Pushed with done=true; the pu",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "writer-35",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.0020573600000000003,
+   "tokens": 76144,
+   "calls": 4,
+   "seconds": 8.4,
+   "output": {
+    "task": "north-south: add the answers of north-marks and south-marks",
+    "handed_in": true,
+    "note": "Wrote results/north-south as \"ANSWER: 578914\" (262406 + 316508) and pushed with done: true. south-line was already claimed by writer-34, so I did not take it."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"north-south: add the answers of north-marks and south-marks\",\"handed_in\":true,\"note\":\"Wrote results/north-south as \\\"ANSWER: 578914\\\" (262406 + 316508) and pushed with done: true. south-line was already claimed by writer-34, so I did not take it.\"}",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "counter-36",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.006443150000000001,
+   "tokens": 146533,
+   "calls": 6,
+   "seconds": 25.9,
+   "output": {
+    "task": "Count the takings of shops/west-2, write results/west-2, and append the line `west-2 <answer>` to the shared log.",
+    "handed_in": true,
+    "note": "Summed pieces \u00d7 price over the 51 sale rows of shops/west-2 and left out the 9 return rows: 9794 crowns. Wrote results/west-2 (version 1) with the line `ANSWER: 9794`, and appended `west-2 9794` to the shared log (now version 25). The log is an artifact, so I pushed it as a document rather than as a fact, against version 24. Task pushed as done; ready count 0."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Count the takings of shops/west-2, write results/west-2, and append the line `west-2 <answer>` to the shared log.\",\"handed_in\":true,\"note\":\"Summed pieces \u00d7 price over the 51 sale rows of shops/west-2 and left out the 9 return rows: 9794 crowns. Wrote results/west-2 (version 1) with the line",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "writer-37",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.00274652,
+   "tokens": 81789,
+   "calls": 3,
+   "seconds": 11.5,
+   "output": {
+    "task": "west-sum: add the answers of west-1 to west-6 and write results/west-sum",
+    "handed_in": true,
+    "note": "Claimed west-sum (claim 2) and pushed results/west-sum as version 1 with ANSWER: 66582, marked done. The sum is 11950 + 9794 + 11222 + 11176 + 10420 + 12020, using the answers in results/west-1 through results/west-6, which match the log. The first push failed because the key was given as both a document and a fact; I resent it with only the document. No fact was written."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"west-sum: add the answers of west-1 to west-6 and write results/west-sum\",\"handed_in\":true,\"note\":\"Claimed west-sum (claim 2) and pushed results/west-sum as version 1 with ANSWER: 66582, marked done. The sum is 11950 + 9794 + 11222 + 11176 + 10420 + 12020, using the answers in results/west-",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "writer-38",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.00213317,
+   "tokens": 76964,
+   "calls": 3,
+   "seconds": 9.2,
+   "output": {
+    "task": "west-marks: multiply west-sum (66582) by 37 and divide by 7, dropping the rest",
+    "handed_in": true,
+    "note": "Result ANSWER: 351933 (2463534 / 7, remainder 3 dropped). Written to results/west-marks v1 and pushed with done: true."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"west-marks: multiply west-sum (66582) by 37 and divide by 7, dropping the rest\",\"handed_in\":true,\"note\":\"Result ANSWER: 351933 (2463534 / 7, remainder 3 dropped). Written to results/west-marks v1 and pushed with done: true.\"}",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "writer-40",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.0019362000000000003,
+   "tokens": 61619,
+   "calls": 2,
+   "seconds": 8.2,
+   "output": {
+    "task": "west-line: compute west-marks answer and write the sentence \"west took N marks\" as results/west-line",
+    "handed_in": true,
+    "note": "Claimed task west-line and verified the input arithmetic (66582 \u00d7 37 = 2463534; \u00f7 7 = 351933 remainder 3, dropped). Pushed document results/west-line with \"ANSWER: west took 351933 marks\" and marked the task done. No facts were written and no other tasks were claimed."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"west-line: compute west-marks answer and write the sentence \\\"west took N marks\\\" as results/west-line\",\"handed_in\":true,\"note\":\"Claimed task west-line and verified the input arithmetic (66582 \u00d7 37 = 2463534; \u00f7 7 = 351933 remainder 3, dropped). Pushed document results/west-line with \\\"ANSWE",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "writer-39",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.00241387,
+   "tokens": 92836,
+   "calls": 4,
+   "seconds": 10.4,
+   "output": {
+    "task": "Claimed and completed the factkeep task sys/tasks/2026-12-25-1f93ea88aa01/east-west (west-line was already claimed by writer-40).",
+    "handed_in": true,
+    "note": "Pushed results/east-west with \"ANSWER: 537940\" (186007 east-marks + 351933 west-marks, west rest of 3 dropped) and marked the task done. East-marks value was taken as given, not re-checked."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Claimed and completed the factkeep task sys/tasks/2026-12-25-1f93ea88aa01/east-west (west-line was already claimed by writer-40).\",\"handed_in\":true,\"note\":\"Pushed results/east-west with \\\"ANSWER: 537940\\\" (186007 east-marks + 351933 west-marks, west rest of 3 dropped) and marked the task do",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "writer-41",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.0020175,
+   "tokens": 76208,
+   "calls": 3,
+   "seconds": 9.3,
+   "output": {
+    "task": "Claimed and completed the \"all\" writer task (sys/tasks/2026-12-25-1f93ea88aa01/all): added results/north-south (578914) and results/east-west (537940) to get 1116854, wrote results/all as \"ANSWER: 1116854\", and pushed the task as done.",
+    "handed_in": true,
+    "note": "Pushed results/all (version 1) with ANSWER: 1116854 and marked the task done. One more task was reported ready afterward; I did not claim it because the instructions said to take only one."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Claimed and completed the \\\"all\\\" writer task (sys/tasks/2026-12-25-1f93ea88aa01/all): added results/north-south (578914) and results/east-west (537940) to get 1116854, wrote results/all as \\\"ANSWER: 1116854\\\", and pushed the task as done.\",\"handed_in\":true,\"note\":\"Pushed results/all (versi",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "writer-42",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.0021827699999999997,
+   "tokens": 76797,
+   "calls": 3,
+   "seconds": 9.6,
+   "output": {
+    "task": "Claimed factkeep task sys/tasks/2026-12-25-1f93ea88aa01/report and wrote results/report",
+    "handed_in": true,
+    "note": "Read results/all (version 1, ANSWER: 1116854) and wrote results/report as \"ANSWER: everybody took 1116854 marks\". No division, so no remainder to drop. Pushed with done: true. The input results/all is still proposed, so the number depends on it being accepted. No other tasks were ready, so I stopped."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Claimed factkeep task sys/tasks/2026-12-25-1f93ea88aa01/report and wrote results/report\",\"handed_in\":true,\"note\":\"Read results/all (version 1, ANSWER: 1116854) and wrote results/report as \\\"ANSWER: everybody took 1116854 marks\\\". No division, so no remainder to drop. Pushed with done: true.",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  }
+ ],
+ "tasks": {
+  "north-1": {
+   "answer": "12257",
+   "session": "counter-2",
+   "done": 1,
+   "in_force": 1,
+   "named": 1
+  },
+  "north-2": {
+   "answer": "11595",
+   "session": "counter-1",
+   "done": 1,
+   "in_force": 1,
+   "named": 1
+  },
+  "north-3": {
+   "answer": "13100",
+   "session": "counter-4",
+   "done": 1,
+   "in_force": 1,
+   "named": 1
+  },
+  "north-4": {
+   "answer": "11113",
+   "session": "counter-5",
+   "done": 1,
+   "in_force": 1,
+   "named": 1
+  },
+  "north-5": {
+   "answer": "10488",
+   "session": "counter-3",
+   "done": 1,
+   "in_force": 1,
+   "named": 1
+  },
+  "north-6": {
+   "answer": "12095",
+   "session": "counter-6",
+   "done": 1,
+   "in_force": 1,
+   "named": 1
+  },
+  "north-sum": {
+   "answer": "70648",
+   "session": "writer-13",
+   "done": 1,
+   "in_force": 1,
+   "named": 1
+  },
+  "north-marks": {
+   "answer": "262406",
+   "session": "writer-16",
+   "done": 1,
+   "in_force": 1,
+   "named": 1
+  },
+  "north-line": {
+   "answer": "north took 262406 marks",
+   "session": "writer-18",
+   "done": 1,
+   "in_force": 1,
+   "named": 1
+  },
+  "south-1": {
+   "answer": "14094",
+   "session": "counter-7",
+   "done": 1,
+   "in_force": 1,
+   "named": 1
+  },
+  "south-2": {
+   "answer": "12768",
+   "session": "counter-8",
+   "done": 1,
+   "in_force": 1,
+   "named": 1
+  },
+  "south-3": {
+   "answer": "11687",
+   "session": "counter-9",
+   "done": 1,
+   "in_force": 1,
+   "named": 1
+  },
+  "south-4": {
+   "answer": "10905",
+   "session": "counter-10",
+   "done": 1,
+   "in_force": 1,
+   "named": 1
+  },
+  "south-5": {
+   "answer": "14633",
+   "session": "counter-11",
+   "done": 1,
+   "in_force": 1,
+   "named": 1
+  },
+  "south-6": {
+   "answer": "9765",
+   "session": "counter-31",
+   "done": 1,
+   "in_force": 2,
+   "named": 2
+  },
+  "south-sum": {
+   "answer": "73852",
+   "session": "writer-32",
+   "done": 1,
+   "in_force": 1,
+   "named": 1
+  },
+  "south-marks": {
+   "answer": "316508",
+   "session": "writer-33",
+   "done": 1,
+   "in_force": 1,
+   "named": 1
+  },
+  "south-line": {
+   "answer": "south took 316508 marks",
+   "session": "writer-34",
+   "done": 1,
+   "in_force": 1,
+   "named": 1
+  },
+  "east-1": {
+   "answer": "8697",
+   "session": "counter-14",
+   "done": 1,
+   "in_force": 2,
+   "named": 2
+  },
+  "east-2": {
+   "answer": "9808",
+   "session": "counter-15",
+   "done": 1,
+   "in_force": 2,
+   "named": 2
+  },
+  "east-3": {
+   "answer": "11362",
+   "session": "counter-17",
+   "done": 1,
+   "in_force": 2,
+   "named": 2
+  },
+  "east-4": {
+   "answer": "9591",
+   "session": "counter-19",
+   "done": 1,
+   "in_force": 2,
+   "named": 2
+  },
+  "east-5": {
+   "answer": "8165",
+   "session": "counter-20",
+   "done": 1,
+   "in_force": 2,
+   "named": 2
+  },
+  "east-6": {
+   "answer": "8988",
+   "session": "counter-21",
+   "done": 1,
+   "in_force": 2,
+   "named": 2
+  },
+  "east-sum": {
+   "answer": "56611",
+   "session": "writer-27",
+   "done": 1,
+   "in_force": 1,
+   "named": 1
+  },
+  "east-marks": {
+   "answer": "186007",
+   "session": "writer-29",
+   "done": 1,
+   "in_force": 1,
+   "named": 1
+  },
+  "east-line": {
+   "answer": "east took 186007 marks",
+   "session": "writer-30",
+   "done": 1,
+   "in_force": 1,
+   "named": 1
+  },
+  "west-1": {
+   "answer": "11950",
+   "session": "counter-22",
+   "done": 1,
+   "in_force": 2,
+   "named": 2
+  },
+  "west-2": {
+   "answer": "9794",
+   "session": "counter-36",
+   "done": 1,
+   "in_force": 2,
+   "named": 2
+  },
+  "west-3": {
+   "answer": "11222",
+   "session": "counter-24",
+   "done": 1,
+   "in_force": 2,
+   "named": 2
+  },
+  "west-4": {
+   "answer": "11176",
+   "session": "counter-25",
+   "done": 1,
+   "in_force": 2,
+   "named": 2
+  },
+  "west-5": {
+   "answer": "10420",
+   "session": "counter-26",
+   "done": 1,
+   "in_force": 2,
+   "named": 2
+  },
+  "west-6": {
+   "answer": "12020",
+   "session": "counter-28",
+   "done": 1,
+   "in_force": 2,
+   "named": 2
+  },
+  "west-sum": {
+   "answer": "66582",
+   "session": "writer-37",
+   "done": 1,
+   "in_force": 1,
+   "named": 1
+  },
+  "west-marks": {
+   "answer": "351933",
+   "session": "writer-38",
+   "done": 1,
+   "in_force": 1,
+   "named": 1
+  },
+  "west-line": {
+   "answer": "west took 351933 marks",
+   "session": "writer-40",
+   "done": 1,
+   "in_force": 1,
+   "named": 1
+  },
+  "north-south": {
+   "answer": "578914",
+   "session": "writer-35",
+   "done": 1,
+   "in_force": 1,
+   "named": 1
+  },
+  "east-west": {
+   "answer": "537940",
+   "session": "writer-39",
+   "done": 1,
+   "in_force": 1,
+   "named": 1
+  },
+  "all": {
+   "answer": "1116854",
+   "session": "writer-41",
+   "done": 1,
+   "in_force": 1,
+   "named": 1
+  },
+  "report": {
+   "answer": "everybody took 1116854 marks",
+   "session": "writer-42",
+   "done": 1,
+   "in_force": 1,
+   "named": 1
+  }
+ },
+ "log": [
+  "north-1 12257",
+  "north-3 13100",
+  "north-4 11113",
+  "north-2 11595",
+  "north-5 10488",
+  "south-1 14094",
+  "south-2 12768",
+  "north-6 12095",
+  "south-3 11687",
+  "south-5 14633",
+  "south-4 10905",
+  "east-2 9808",
+  "east-1 8697",
+  "east-3 11362",
+  "east-4 9591",
+  "east-5 8165",
+  "east-6 8988",
+  "west-1 11950",
+  "west-3 11222",
+  "west-4 11176",
+  "west-5 10420",
+  "west-6 12020",
+  "south-6 9765",
+  "west-2 9794"
+ ],
+ "right": {
+  "answers": 40,
+  "lines": 24,
+  "origins": 40
+ },
+ "of": {
+  "answers": 40,
+  "lines": 24,
+  "origins": 40
+ },
+ "bad": [],
+ "usd": 0.1663,
+ "tokens": 5233408,
+ "place": "team-server-z2x94ve4"
+}

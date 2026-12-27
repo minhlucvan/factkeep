@@ -84,7 +84,7 @@
 .secret .code { margin-top: .6rem; font-family: var(--code); }
 .activity { margin-top: .8rem; }
 .team .activity > li { padding: .45rem .5rem; }
-.team .rows.activity a { display: inline; padding: 0; color: var(--act); }
+.team .rows.activity a { display: inline; padding: 0; color: inherit; font-weight: 500; }
 .rows.activity a:hover { background: none; text-decoration: underline; }
 .activity .top { display: flex; justify-content: space-between; gap: 1rem; }
 .activity .top > span { min-width: 0; overflow-wrap: anywhere; }
@@ -136,7 +136,7 @@
 .today h2 { margin: 0; }
 .journal { margin-top: .8rem; }
 .team .journal > li { padding: .45rem .5rem; }
-.team .rows.journal a { display: inline; padding: 0; color: var(--act); }
+.team .rows.journal a { display: inline; padding: 0; color: inherit; font-weight: 500; }
 .rows.journal a:hover { background: none; text-decoration: underline; }
 .journal .top { display: flex; justify-content: space-between; gap: 1rem; }
 .journal .top > span { min-width: 0; overflow-wrap: anywhere; }
@@ -188,17 +188,17 @@
 @media (max-width: 900px) { .work-form :is(textarea, select) { font-size: 16px; } .new .check, .work-form .check { min-height: 2.5rem; } }
 
 /* The first steps of a new space */
-.steps-card { margin: 1rem 0 2rem; padding: 1rem 1.2rem; border-radius: 8px; background: var(--paper); font-size: 15px; }
-.page .steps-card h2 { margin: 0 0 .8rem; font-size: 17px; line-height: 1.35; }
+.steps-card { margin: 1rem 0 2rem; padding: 14px 18px 8px; border: 1px solid var(--line); border-radius: 12px; font-size: 15px; }
+.page .steps-card h2 { margin: 0 0 8px; font-size: 15px; line-height: 1.55; }
 .page .steps-card h3 { margin: 0; font-size: 15px; font-weight: 600; }
 .page .steps-card :is(ul.mates, ol.steps-in) { margin: 0; padding: 0; list-style: none; }
-.steps-in > li { display: grid; grid-template-columns: 1.6rem minmax(0, 1fr); gap: .7rem; padding-block: .5rem; }
-.steps-in .n { display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border: 1px solid var(--line); border-radius: 50%; background: var(--sheet); font-size: 13px; }
+.steps-in > li { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 12px; padding-block: 10px; border-top: 1px solid var(--line); }
+.steps-in .n { display: grid; place-items: center; width: 24px; height: 24px; border: 1px solid var(--line); border-radius: 50%; background: var(--sheet); color: var(--soft); font-size: 13px; }
 .steps-in li { margin: 0; }
-.steps-in .now .n { border-color: var(--act); color: var(--act); font-weight: 650; }
-.steps-in .ok .n { border-color: transparent; background: var(--good-soft); color: var(--good); }
+.steps-in .now .n { border-color: transparent; background: var(--act); color: var(--on-act); }
+.steps-in .ok .n { border-color: transparent; background: var(--good-soft); color: var(--ink); }
 .steps-in > li > div > * + * { margin-top: .4rem; }
-.steps-in .paste { padding: .7rem .9rem; border-radius: 6px; background: var(--sheet); border: 1px solid var(--line); font: 13px/1.5 var(--code); white-space: pre-wrap; overflow-wrap: anywhere; }
+.steps-in .paste { padding: 9px 12px; border-radius: 7px; background: var(--rise); border: 0; font: 13px/1.5 var(--code); white-space: pre-wrap; overflow-wrap: anywhere; }
 .steps-in .row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
 .steps-in a.button { display: inline-block; text-decoration: none; }
 .steps-in a.button.main { color: var(--on-act); }

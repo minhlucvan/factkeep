@@ -56,8 +56,10 @@ async function loadTree() {
   drawSide();
 }
 
-/** What stands quietly below the pages. Each has its address, its name, and what else belongs to it. */
-const QUIET = [["/journal", "Journal", "pen"], ["/people", "People", "people", "/agents/"], ["/trash", "Trash", "trash"]];
+/** What stands below the pages. Each has its address, its name, its look, and what else belongs to it. */
+const TEAM = [["/people", "People and agents", PLACE_LOOKS.people, "/agents/"], ["/journal", "Journal", PLACE_LOOKS.journal]];
+/** The pages that hold for everybody stand apart from the others. */
+const COMPANY = "handbook";
 /** What a person seldom goes to stands behind the name of the space. */
 const SELDOM = [["/start", "Start"], ["/", "Board", "/t/", "/new"], ["/artifacts", "Artifacts", "/w/"], ["/agents", "Agents"], ["/tips", "Tips"], ["/plugins", "Plugins"], ["/activity", "Activity"]];
 
@@ -82,15 +84,15 @@ function showSide(here) {
   if (!inPages(here)) tree.way.clear();
   if (!$("side")) {
     document.body.classList.add("sided");
-    const to = ([href, name, sign, ...more]) => h("a", { class: "nav", href, onclick: goTo, "data-at": [href, ...more].join(" ") }, icon(sign), name);
     const seldom = h("ul", {}, SELDOM.map(([href, name, ...more]) => h("li", {}, h("a", { href, onclick: goTo, "data-at": [href, ...more].join(" ") }, name))));
-    const row = (href, look, name) => h("div", { class: "row" }, h("a", { class: "go", href, onclick: goTo, "data-at": href }, glyph(look), h("bdi", { class: "name" }, name)));
+    const row = (href, look, name, ...more) => h("div", { class: "row" }, h("a", { class: "go", href, onclick: goTo, "data-at": [href, ...more].join(" ") }, glyph(look), h("bdi", { class: "name" }, name)));
     const side = h("nav", { id: "side", "aria-label": "This space", onkeydown: (event) => { if (event.key === "Escape" && document.body.classList.contains("side-open")) toggleSide(); } },
       h("div", { class: "top" }, people.chooser(seldom), h("button", { type: "button", class: "ib", "aria-label": "Hide this list", onclick: () => { toggleSide(); $("all-pages").focus(); } }, icon("side"))),
       h("button", { type: "button", class: "nav", id: "find-row", onclick: () => lookFor() }, icon("find"), "Find or ask"),
       row("/today", PLACE_LOOKS.today, "Today"),
       h("div", { class: "moves" }, h("div", { id: "favourites" }), h("h2", {}, "Spaces"), row(pageAddress(), PLACE_LOOKS.space, me.workspace), h("div", { id: "tree" })),
-      h("div", { class: "quiet" }, QUIET.map(to)));
+      h("div", { class: "foot" }, h("h2", {}, "Team"), TEAM.map(([href, name, look, ...more]) => row(href, look, name, ...more)),
+        h("a", { class: "nav", href: "/trash", onclick: goTo, "data-at": "/trash" }, icon("trash"), "Trash")));
     $("main").before(side);
     // A page of the space reads the list by itself.
     if (!inPages(here)) loadTree().catch((error) => error.status === 401 ? null : news(sentence(error.message)));
@@ -149,7 +151,9 @@ function drawSide() {
   if (!list || !tree.known.has("")) return;
   drawFavourites();
   const pressed = list.contains(document.activeElement) ? document.activeElement.dataset.name : null;
-  list.replaceChildren(drawPlaces(""));
+  const isCompany = ({ key: name }) => name === COMPANY;
+  list.replaceChildren(drawPlaces("", 1, (one) => !isCompany(one)));
+  if (tree.known.get("").places.some(isCompany)) list.append(h("h2", {}, "Company"), drawPlaces("", 1, isCompany));
   if (!tree.known.get("").places.length) list.replaceChildren(h("p", { class: "soft small" }, "There are no pages yet."));
   if (pressed) [...list.querySelectorAll("[data-name]")].find((it) => it.dataset.name === pressed)?.focus({ preventScroll: true });
   keepInSight(list.querySelector("[aria-current]"));
@@ -175,7 +179,8 @@ function namesIn(places) {
 
 /** Each row takes the whole width, and only what is in it begins further in, down to here. */
 const DEEPEST = 8;
-function drawPlaces(place, deep = 1) {
+/** `isWanted` picks some of the first places. The rest of them is offered with the others, and not with the handbook. */
+function drawPlaces(place, deep = 1, isWanted = () => true) {
   const here = inPages(pathHere()) ? pathHere().slice(PAGES.length) : null;
   const { places: all, total } = tree.known.get(place) ?? { places: [], total: 0 };
   const most = mostOf(place);
@@ -197,7 +202,7 @@ function drawPlaces(place, deep = 1) {
     [...$("tree").querySelectorAll("a")].find((it) => it.dataset.name === `go ${next?.key}`)?.focus({ preventScroll: true });
     if (mostOf(place) > all.length && all.length < total) loadTree().catch((error) => news(sentence(error.message)));
   };
-  return h("ul", {}, places.map(({ key: name, page, below, written }) => {
+  return h("ul", {}, places.filter(isWanted).map(({ key: name, page, below, written }) => {
     const title = page?.title ?? called.place(name, written);
     const open = isOpen(name);
     const turn = () => {
@@ -211,7 +216,7 @@ function drawPlaces(place, deep = 1) {
         below ? h("button", { type: "button", class: "turn", "data-name": `turn ${name}`, "aria-expanded": String(open), "aria-label": `Pages below ${plain(title)}`, onclick: turn }, icon("chev")) : h("span", { class: "turn" }),
         h("a", { class: "go", href: placeAddress(name, page), "data-name": `go ${name}`, onclick: goTo, title: name, "aria-current": name === here ? "page" : null }, glyph(lookOf(name, page ?? { folder: true })), h("span", { class: "name" }, nameOf_({ key: name })))),
       open && below ? drawPlaces(name, deep + 1) : null);
-  }), places.length < total && h("li", {}, h("div", { class: `row in-${Math.min(deep, DEEPEST)}` }, h("span", { class: "turn" }), h("button", { type: "button", class: "nav", "data-name": `more ${place}`, onclick: more }, `${(total - places.length).toLocaleString("en")} more`))));
+  }), places.length < total && (place || !isWanted({ key: COMPANY })) && h("li", {}, h("div", { class: `row in-${Math.min(deep, DEEPEST)}` }, h("span", { class: "turn" }), h("button", { type: "button", class: "nav", "data-name": `more ${place}`, onclick: more }, `${(total - places.length).toLocaleString("en")} more`))));
 }
 
 /** What the editor cannot open, such as a table or an image, is still shown by the page that knows it. */
@@ -322,7 +327,7 @@ function drawPlace(view) {
   state.view = view;
   header(me.workspace);
   $("main").replaceChildren();
-  add($("main"), [cover(me.workspace), h("article", { class: "page of-space" }, face(PLACE_LOOKS.space), h("h1", {}, h("bdi", {}, me.workspace)), people.labels(members), firstSteps.card(steps),
+  add($("main"), [h("article", { class: "page of-space" }, face(PLACE_LOOKS.space), h("h1", {}, h("bdi", {}, me.workspace)), people.labels(members), firstSteps.card(steps),
     places.length ? belowList(places) : h("p", { class: "soft" }, "There are no pages yet."))]);
 }
 
@@ -383,7 +388,7 @@ function seldomDone(view) {
 
 function drawPage(view) {
   const older = view.version !== view.newest;
-  const history = h("section", { class: "history", hidden: true, "aria-label": "Versions", onkeydown: (event) => { if (event.key === "Escape") closeHistory(); } }, h("h2", {}, "History", h("button", { type: "button", class: "ib", "aria-label": "Close the history", onclick: () => closeHistory() }, icon("x"))),
+  const history = h("section", { class: "history", hidden: true, "aria-label": "History", onkeydown: (event) => { if (event.key === "Escape") closeHistory(); } }, h("h2", {}, "History", h("button", { type: "button", class: "ib", "aria-label": "Close the history", onclick: () => closeHistory() }, icon("x"))),
     h("ol", {}, view.history.map(({ version, from, by, at, folder }) => h("li", {},
       h("a", { href: pageAddress(view.key, version === view.newest ? null : version), onclick: goTo, "aria-current": version === view.version ? "true" : null }, from === version ? `Version ${version}` : `Versions ${from} to ${version}`),
       h("span", { class: "soft small" }, folder ? broughtBy(by, folder) : byWhom(by), ", ", when(at))))));
@@ -412,6 +417,7 @@ function drawPage(view) {
         open(false, () => $("main"));
       })),
     older && h("p", { class: "older" }, `This is version ${view.version}, an older version. `, h("a", { href: pageAddress(view.key), onclick: goTo }, "Show the newest")),
+    cover(held.find(({ name }) => name === "cover")?.held),
     h("article", { class: "page", id: "text" }, face(lookOf(view.key, { icon: held.find(({ name }) => name === "icon")?.held })), h("h1", {}, h("bdi", {}, view.title)), yesPart.top(view), properties(view), changedFields(view), shown(withoutTitle(view), view.links, yesPart.isAsked(view))),
     yesPart.foot(view),
     // A table needs more room than a text.

@@ -69,10 +69,14 @@ function steady(words, many) {
 /** One sign that a font has, such as an emoji. Letters are words, and words are no sign. */
 const isSign = (text) => typeof text === "string" && text.length <= 16 && [...new Intl.Segmenter().segment(text)].length === 1 && /[\p{Extended_Pictographic}\p{Regional_Indicator}\p{S}]/u.test(text);
 
+/** The places that the app itself knows. All others have the sign that someone chose, or that of a folder. */
+const KNOWN = { handbook: ["book", "blue"], agents: ["agent", "teal"], people: ["people", "blue"], skills: ["star", "green"], playbooks: ["list", "grey"], plugins: ["box", "orange"], tips: ["bulb", "yellow"] };
+
 /** What a page looks like: the sign that its field `icon` names, or else one for what it is. Its colour goes by what it
     is or by its name, so it never changes. A place without a page is a folder. */
 function lookOf(name, { icon: own, table, folder } = {}) {
-  const kind = name.startsWith("agents/") ? ["agent", "teal"] : name.startsWith("people/") ? ["person", "blue"] : [folder ? "folder" : table ? "sheet" : "doc", TONES[steady(name, TONES.length)]];
+  const known = Object.hasOwn(KNOWN, name) ? KNOWN[name] : null;
+  const kind = known ?? (name.startsWith("agents/") ? ["agent", "teal"] : name.startsWith("people/") ? ["person", "blue"] : [folder ? "folder" : table ? "sheet" : "doc", TONES[steady(name, TONES.length)]]);
   return { sign: isSign(own) ? own : null, icon: Object.hasOwn(ICONS, own ?? "") ? own : kind[0], tone: kind[1] };
 }
 
@@ -97,14 +101,15 @@ const round = (cx, cy, r, fill) => svg("circle", { cx, cy, r, fill });
 const jar = (x, fill, high) => [shape(`M${x} ${150 - high}h44v${high}h-44z`, fill), shape(`M${x - 3} ${142 - high}h50v11h-50z`, "#23211e"), shape(`M${x} ${174 - high}h44v20h-44z`, "#fff", { opacity: ".85" })];
 const bottle = (x) => [shape(`M${x + 9} 48h16v22l9 17v63H${x}V87l9-17z`, "#fffdf5", { stroke: "#23211e", "stroke-width": "2.5" }), shape(`M${x + 7} 40h20v11H${x + 7}z`, "#1f5fbf")];
 const ALL = "M0 0h1000v190H0z";
-const COVERS = [
-  () => [shape(ALL, "#bfe3ee"), round(790, 62, 36, "#f6c945"), shape("M0 120q250-70 520-10t480-20v100H0z", "#8fc27a"), shape("M0 155q300-50 600 0t400-15v50H0z", "#4d9a57")],
-  () => [shape(ALL, "#f6c945"), round(850, 60, 92, "#fbe08a"), Array.from({ length: 11 }, (_, at) => at % 3 ? jar(30 + at * 90, ["#d9482b", "#e58a1f", "#1c7a74", "#c4577f"][at % 4], 58 + at % 4 * 9) : bottle(34 + at * 90)), shape("M0 150h1000v15H0z", "#8a4b2a"), shape("M0 165h1000v25H0z", "#6e3a20")],
-  () => [shape(ALL, "#1f5fbf"), shape("M0 90q125-40 250 0t250 0 250 0 250 0v100H0z", "#5d9be8"), shape("M0 140q125-30 250 0t250 0 250 0 250 0v50H0z", "#dbe8f8")],
-  () => [shape(ALL, "#f8c9d8"), Array.from({ length: 60 }, (_, at) => round(at % 20 * 52 + Math.floor(at / 20) % 2 * 26, Math.floor(at / 20) * 62 + 32, 13, "#c4577f"))],
-];
-/** The picture above the page of a space. It goes by the name of the space, and says nothing. */
-const cover = (name) => h("div", { class: "cover", "aria-hidden": "true" }, svg("svg", { viewBox: "0 0 1000 190", preserveAspectRatio: "xMidYMid slice" }, COVERS[steady(name, COVERS.length)]()));
+const COVERS = {
+  field: () => [shape(ALL, "#bfe3ee"), round(790, 62, 36, "#f6c945"), shape("M0 120q250-70 520-10t480-20v100H0z", "#8fc27a"), shape("M0 155q300-50 600 0t400-15v50H0z", "#4d9a57")],
+  shelf: () => [shape(ALL, "#f6c945"), round(850, 60, 92, "#fbe08a"), Array.from({ length: 11 }, (_, at) => at % 3 ? jar(30 + at * 90, ["#d9482b", "#e58a1f", "#1c7a74", "#c4577f"][at % 4], 58 + at % 4 * 9) : bottle(34 + at * 90)), shape("M0 150h1000v15H0z", "#8a4b2a"), shape("M0 165h1000v25H0z", "#6e3a20")],
+  stripes: () => [shape(ALL, "#d9482b"), Array.from({ length: 10 }, (_, at) => shape(`M${at * 100} 0h50v190h-50z`, "#fff4e2"))],
+  sea: () => [shape(ALL, "#1f5fbf"), shape("M0 90q125-40 250 0t250 0 250 0 250 0v100H0z", "#5d9be8"), shape("M0 140q125-30 250 0t250 0 250 0 250 0v50H0z", "#dbe8f8")],
+  dots: () => [shape(ALL, "#f8c9d8"), Array.from({ length: 60 }, (_, at) => round(at % 20 * 52 + Math.floor(at / 20) % 2 * 26, Math.floor(at / 20) * 62 + 32, 13, "#c4577f"))],
+};
+/** The picture above a page, only where someone chose one by its name. */
+const cover = (name) => typeof name === "string" && Object.hasOwn(COVERS, name) ? h("div", { class: "cover", "aria-hidden": "true" }, svg("svg", { viewBox: "0 0 1000 190", preserveAspectRatio: "xMidYMid slice" }, COVERS[name]())) : null;
 
 return { TONES, icon, steady, lookOf, PLACE_LOOKS, glyph, face, cover };
 })();
