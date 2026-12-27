@@ -107,10 +107,15 @@ type Dots = {
   onLook?: (look: PageLook) => void;
   more?: MenuGroup["items"];
   onMore?: (id: string, event: MouseEvent) => void;
+  /** Stands above `more`, such as why nothing can be done. */
+  says?: string;
+  /** The page of a row at the side. Without it the menu is that of the page in sight. */
+  of?: string;
+  onOpen?: (isOpen: boolean) => void;
 };
 
 /** "···": how the page looks, and below it `more` of what one can do with this page. */
-export function PageMenu({ look = {}, onLook, more = [], onMore }: Dots) {
+export function PageMenu({ look = {}, onLook, more = [], onMore, says, of, onOpen }: Dots) {
   const changes: Record<string, PageLook> = {
     sans: { font: undefined },
     serif: { font: "serif" },
@@ -136,9 +141,10 @@ export function PageMenu({ look = {}, onLook, more = [], onMore }: Dots) {
       ],
     },
   ];
-  const groups = onLook ? [...looks, { items: more }] : [{ items: more }];
+  const below: MenuGroup = { ...(says && { name: says }), items: more };
+  const groups = onLook ? [...looks, below] : [below];
   const choose = (id: string, event: MouseEvent) => (changes[id] ? onLook?.({ ...look, ...changes[id] }) : onMore?.(id, event));
-  return <Menu trigger={<SignButton sign="more" name="More" />} groups={groups} onChoose={choose} />;
+  return <Menu trigger={<SignButton sign="more" name={of ? `More for ${of}` : "More"} isInRow={of !== undefined} />} groups={groups} onChoose={choose} {...(onOpen && { onOpen })} />;
 }
 
 const KINDS = [

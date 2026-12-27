@@ -468,3 +468,24 @@ main:has(> #news:not(:empty)) {
     display: none;
   }
 }
+
+/* The editing library puts its first three rules into the page by itself, which our app does not let it. Without them a
+ * space at the end of a line is lost while someone writes. */
+.tiptap {
+  position: relative;
+  overflow-wrap: break-word;
+  white-space: break-spaces;
+  font-variant-ligatures: none;
+}
+.tiptap [contenteditable="false"] {
+  white-space: normal;
+}
+.tiptap pre {
+  white-space: pre-wrap;
+}
+/* Why what was typed into a menu cannot be taken. */
+.menu [role="alert"] {
+  margin: 4px 8px 6px;
+  color: var(--ink);
+  font-size: 13px;
+}

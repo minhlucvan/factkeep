@@ -26,7 +26,6 @@ type Own = {
   onAdd: (layout: Layout) => void;
   onRename: (name: string) => Promise<boolean>;
   onRemove: () => void;
-  onSave: () => void;
 };
 
 const plain = (name: string): ReactElement => <button type="button">{name}</button>;
@@ -241,8 +240,8 @@ function Filter({ view, columns, onView }: Pick<Own, "view" | "columns" | "onVie
   );
 }
 
-/** What the view asks for and how it sorts. A press takes it away. Below that is the way to keep what one changed. */
-export function Asked({ view, saved, isChanged, columns, writes, onView, onSave }: Pick<Own, "view" | "saved" | "isChanged" | "columns" | "writes" | "onView" | "onSave">) {
+/** What the view asks for and how it sorts. A press takes it away. Below that it says if only this person sees it so. */
+export function Asked({ view, isChanged, columns, onView, onBack }: Pick<Own, "view" | "isChanged" | "columns" | "onView"> & { onBack: () => void }) {
   const pills = pillsOf(view.only);
   const sort = view.sort ?? [];
   if (!pills.length && !sort.length && !isChanged) return null;
@@ -272,9 +271,8 @@ export function Asked({ view, saved, isChanged, columns, writes, onView, onSave 
       })}
       {isChanged && (
         <p>
-          <span className="soft">Only you see this view so far.</span>
-          {writes && <Button onClick={onSave}>Save for everybody</Button>}
-          <Button kind="quiet" onClick={() => onView(saved)}>
+          <span className="soft">Only you see this view.</span>
+          <Button kind="quiet" onClick={onBack}>
             Undo the changes
           </Button>
         </p>

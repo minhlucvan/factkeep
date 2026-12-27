@@ -404,16 +404,21 @@ fn a_right_changes_only_after_a_second_press() {
     has(&tab.browser.heard(), "menuitem \"sees , chosen\"");
     tab.browser.press(&["ArrowDown", "ArrowDown", "Enter"]);
     assert_eq!(tab.here(), "Bo says yes. Choose what they may do");
-    assert_eq!(role(&tab, "people/bo"), "read", "a choice alone changes nothing");
-    tab.browser.press(&["Tab", "Enter"]);
     tab.until("document.querySelector('.toast').innerText.includes('Bo now says yes.')");
     assert_eq!(role(&tab, "people/bo"), "approve");
-    tab.until(&format!("!{}.innerText.includes('Leave it')", line("Bo")));
-    assert_eq!(
-        tab.here(),
-        "Bo says yes. Choose what they may do",
-        "the keyboard is not lost with the button"
-    );
+    assert_eq!(tab.here(), "Bo says yes. Choose what they may do", "the keyboard stays where it was");
+    tab.run("document.querySelector('.toast button').click()");
+    tab.until("document.querySelector('.toast').innerText.includes('Bo now sees.')");
+    assert_eq!(role(&tab, "people/bo"), "read", "it is as it was");
+
+    // Someone else was faster, so nothing is undone.
+    tab.run(&format!("{}.querySelector('.right button').focus()", line("Bo")));
+    tab.browser.press(&["Enter", "ArrowDown", "ArrowDown", "Enter"]);
+    tab.until("document.querySelector('.toast').innerText.includes('Bo now says yes.')");
+    tab.post("/v1/members/role", &json!({"name": "people/bo", "role": "work"}));
+    tab.run("document.querySelector('.toast button').click()");
+    tab.until("document.getElementById('news').innerText.includes('Nothing was undone.')");
+    assert_eq!(role(&tab, "people/bo"), "work");
 
     tab.run(&format!("{}.querySelector('.right button').focus()", line("Ana")));
     tab.browser.press(&["Enter", "ArrowUp", "ArrowUp", "ArrowUp", "Enter", "Tab", "Enter"]);
@@ -991,6 +996,39 @@ fn the_bar_keeps_a_page_at_hand_and_shows_its_versions() {
     tab.run(&format!("{star}.click()"));
     tab.until("document.body.innerText.includes('The server cannot keep that for Today yet.')");
     assert_eq!(tab.run(&format!("{star}.ariaPressed")), "false");
+    tab.ends_clean();
+}
+
+/// The menu of a row at the side has what one can do with that page, wherever one is.
+#[test]
+#[ignore = "it needs a browser"]
+fn a_page_goes_to_the_trash_from_the_side_and_comes_back() {
+    let mut tab = Tab::new();
+    tab.page("tea", "Tea", "leaf");
+    tab.page("cake", "Cake", "star");
+    tab.go("/pages?in=tea", "document.querySelector('#side [aria-label=\"More for Tea\"]')");
+    let dots = "document.querySelector('#side [aria-label=\"More for Tea\"]')";
+    let is_there = "Boolean(document.querySelector('#side [aria-label=\"More for Tea\"]'))";
+    let throws = |tab: &mut Tab| {
+        tab.run(&format!("{dots}.focus()"));
+        tab.browser.press(&["Enter"]);
+        tab.until("document.querySelector('[role=menuitem]')?.innerText.includes('Move to the trash') && document.querySelector('[role=menuitem]').ariaDisabled !== 'true'");
+        tab.run("document.querySelector('[role=menuitem]').click()");
+        tab.until(&format!(
+            "!{is_there} && document.querySelector('.toast').innerText.includes('In the trash.')"
+        ));
+    };
+    throws(&mut tab);
+    assert_eq!(tab.run("location.pathname"), "/today", "the page that was open is gone");
+    tab.run("document.querySelector('.toast button').click()");
+    tab.until(&format!("{is_there} && location.search === '?in=tea'"));
+
+    // Someone else was faster, so nothing is undone.
+    tab.go("/today", is_there);
+    throws(&mut tab);
+    tab.post("/v1/do/page.restore", &json!({"key": "tea", "saw": 4}));
+    tab.run("document.querySelector('.toast button').click()");
+    tab.until("document.getElementById('news').innerText.includes('changed since you looked at it')");
     tab.ends_clean();
 }
 

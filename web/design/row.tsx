@@ -1,4 +1,4 @@
-import type { MouseEvent } from "react";
+import type { MouseEvent, ReactNode } from "react";
 
 import { Sign } from "./signs.tsx";
 import { Tile, type Look } from "./tile.tsx";
@@ -18,13 +18,15 @@ type Own = {
   inside?: { isShown: boolean; onTurn: () => void } | undefined;
   /** The row begins at the edge, because none beside it has pages inside. */
   isFlat?: boolean;
+  /** The button for what one can do with it. */
+  more?: ReactNode;
 };
 
 /** The room before a name that stands so far below the first ones. */
 export const Deep = ({ depth }: { depth: number }) => Array.from({ length: depth }, (_, at) => <span key={at} className="deep" />);
 
 /** One page in the list at the side. */
-export function Row({ look, name, href, onOpen, isHere = false, isClosed = false, depth = 0, inside, isFlat = false }: Own) {
+export function Row({ look, name, href, onOpen, isHere = false, isClosed = false, depth = 0, inside, isFlat = false, more }: Own) {
   return (
     <div className={isHere ? "row on" : "row"}>
       <Deep depth={depth} />
@@ -45,10 +47,10 @@ export function Row({ look, name, href, onOpen, isHere = false, isClosed = false
           </span>
         )}
       </a>
-      {/* The room of the two buttons that the design has here. They come when a page can be written in the app. */}
+      {/* The second room is for "+", which comes when a page can be written in the app. */}
       {!isFlat && (
         <>
-          <span className="ad" />
+          {more ?? <span className="ad" />}
           <span className="ad" />
         </>
       )}

@@ -83,6 +83,9 @@ const opened = ({ href, onOpen }: ReturnType<ReturnType<typeof useGoing>["link"]
 /** A value that this person changed, until an answer has it. */
 type Change = { id: string; field: string; now: Held; version: number };
 
+/** A view as this person wants it for everybody, until the server has it. */
+type Wanted = { id: string; at: number; view: View };
+
 /** What lies in a page: its views, and the pages in one of them. It has no title and no frame of its own. */
 export function Below({ place, title, query }: { place: string; title: string; query: URLSearchParams }) {
   const space = useSpace();
@@ -120,10 +123,13 @@ export function Below({ place, title, query }: { place: string; title: string; q
 
   const touched = [...new Set([belowOf(place), ...questions])];
   // Undo is pressed later than it was made, so it takes the folder as it is then.
-  const newest = useRef({ saw, views, touched });
+  const here = now?.saved.id;
+  const newest = useRef({ saw, views, touched, here });
   useEffect(() => {
-    newest.current = { saw, views, touched };
+    newest.current = { saw, views, touched, here };
   });
+  // Nobody is taken back to a page that they left.
+  useEffect(() => () => void (newest.current = { ...newest.current, here: undefined }), []);
   /** Changes what the folder is, for everybody. Gives the views after it, or nothing if it did not work. */
   const change = async (what: unknown): Promise<readonly View[] | undefined> => {
     const { saw, views, touched } = newest.current;
@@ -131,11 +137,34 @@ export function Below({ place, title, query }: { place: string; title: string; q
       const done = await space.act<ChangedCollection<View>>("/v1/do/collection.change", { in: place, ...(saw !== undefined && { saw }), what }, touched);
       const all = done.collection?.views ?? views;
       if (done.saw !== undefined) setAhead({ saw: done.saw, views: all });
+      newest.current = { ...newest.current, saw: done.saw ?? saw, views: all };
       return all;
     } catch (error) {
       tell(whyOf(error));
       return undefined;
     }
+  };
+  const [keeping, setKeeping] = useState<Wanted>();
+  const wanted = useRef<Wanted>(undefined);
+  const sending = useRef<Promise<void>>(Promise.resolve());
+  const want = (one: Wanted | undefined) => {
+    wanted.current = one;
+    setKeeping(one);
+  };
+  /** Keeps a view for everybody, one change after the other. Until the server has it, it stands in the address. */
+  const keepView = async (mine: Wanted) => {
+    const { id, at, view } = mine;
+    // Someone went on meanwhile, and the later change has this one in it.
+    if (wanted.current !== mine && wanted.current?.id === id) return;
+    const { views } = newest.current;
+    const found = views.findIndex((one) => one.id === id);
+    const which = found < 0 ? at : found;
+    const all = await change({ views: views.map((one, nth) => (nth === which ? { ...view, id: one.id, name: one.name } : one)) });
+    const kept = (all ?? newest.current.views)[which];
+    const next = wanted.current;
+    if (next === mine) want(undefined);
+    // Whoever looks at something else by now stays there.
+    if (kept && newest.current.here === id) go(addressOf(place, all ?? newest.current.views, kept, next !== mine && next?.id === id ? { ...next.view, id: kept.id, name: kept.name } : kept), "instead");
   };
   const { value: linked } = useAnswer<Called>(calledOf(value ? linkedIn(value) : []));
   if (!base) return <Waiting why={start.why} />;
@@ -151,7 +180,16 @@ export function Below({ place, title, query }: { place: string; title: string; q
   const { columns: every, writes } = value ?? base;
   // What hardly anyone wants stands last in each menu.
   const columns = every.toSorted((one, two) => Number(isQuiet(one)) - Number(isQuiet(two)));
-  const turn = (next: View) => go(addressOf(place, views, saved, next), "instead");
+  const isKeeping = keeping?.id === saved.id;
+  const turn = (next: View) => {
+    go(addressOf(place, views, saved, next), "instead");
+    // Whoever may not write here changes it for themself. So does whoever came with a link to a changed view: what someone
+    // else wrote into an address is not kept for everybody by a press on something else.
+    if (!writes || (isChanged && !isKeeping)) return;
+    const mine = { id: saved.id, at: views.indexOf(saved), view: next };
+    want(mine);
+    sending.current = sending.current.then(() => keepView(mine));
+  };
 
   const keep = (all: readonly View[]) => change({ views: all });
   const show = (all: readonly View[], one: View | undefined) => one && go(addressOf(place, all, one, one), "instead");
@@ -161,13 +199,6 @@ export function Below({ place, title, query }: { place: string; title: string; q
     const made = withLayout({ ...(layout === view.layout ? view : rest), id: "", name: freeName(LAYOUT[layout].name, views.map(({ name }) => name)) }, layout, columns);
     const all = await keep([...views, made]);
     if (all) show(all, all.at(-1));
-  };
-  const save = async () => {
-    const at = views.indexOf(saved);
-    const all = await keep(views.map((one) => (one === saved ? view : one)));
-    if (!all) return;
-    show(all, all[at]);
-    say({ says: "Everybody sees this view now." });
   };
   const rename = async (name: string) => (await keep(views.map((one) => (one === saved ? { ...one, name } : one)))) !== undefined;
   const remove = async () => {
@@ -202,8 +233,8 @@ export function Below({ place, title, query }: { place: string; title: string; q
   const isLong = base.all > MANY && view.layout !== "calendar";
   return (
     <section className="coll" aria-label={`Pages in ${title}`}>
-      <Bar place={place} views={views} saved={saved} view={view} isChanged={isChanged} columns={columns} asked={asked} writes={writes} onView={turn} onAsked={setAsked} onAdd={(layout) => void add(layout)} onRename={rename} onRemove={() => void remove()} onSave={() => void save()} />
-      <Asked view={view} saved={saved} isChanged={isChanged} columns={columns} writes={writes} onView={turn} onSave={() => void save()} />
+      <Bar place={place} views={views} saved={saved} view={view} isChanged={isChanged} columns={columns} asked={asked} writes={writes} onView={turn} onAsked={setAsked} onAdd={(layout) => void add(layout)} onRename={rename} onRemove={() => void remove()} />
+      <Asked view={view} isChanged={isChanged && !isKeeping} columns={columns} onView={turn} onBack={() => show(views, saved)} />
       <div className={isLong || (total !== null && total < whole) ? "lfind" : "unseen"}>
         {isLong && <input type="search" value={words} placeholder={`Search in ${title}`} aria-label={`Search in ${title}`} onChange={(event) => setWords(event.target.value)} />}
         <p className="soft" role="status">

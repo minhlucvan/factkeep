@@ -17,7 +17,7 @@ The owner said "Yes, use it" on 27 December 2026, to the question whether the ap
 - The parts draw the elements and classes of the design. For a screen reader, the keyboard or safety they may have others, as long as no pixel differs.
 - The design has its letters in px. The build turns only their sizes into rem, so that they grow with the setting of a person. For that the build setup may use `design/rem`, and nothing else of ours.
 - A theme changes only the variables.
-- Where a promise of before says something else than the design, the promise follows. The owner on 28 December 2026: "the design are sot now for me, until next version, so build the gaps". So all of the side moves together, Today has no "New task", what is new says "Left 20, was 26" with who and when at the right, and what waits for a yes shows no time. "Saved" is the one word that differs: the design says "Saved in this browser", and we save on the server.
+- Where a promise of before says something else than the design, the promise follows. The owner on 28 December 2026: "the design are sot now for me, until next version, so build the gaps". So all of the side moves together, Today has no "New task", what is new says "Left 20, was 26" with who and when at the right, and what waits for a yes shows no time. A view that is sorted, filtered or has a property hidden is kept for everybody at once, and what a person may do changes at once, with "Undo". "Saved" is the one word that differs: the design says "Saved in this browser", and we save on the server.
 
 ## Why
 

@@ -225,20 +225,30 @@ fn a_view_is_changed_for_oneself_and_then_for_everybody() {
     tab.closes_menu();
     tab.lists(&["Keemun", "Assam"]);
     let shown = tab.run("document.querySelector('.fbar').innerText");
-    for words in ["Left is more than 100", "Sorted by Left down", "Only you see this view so far."] {
+    for words in ["Left is more than 100", "Sorted by Left down"] {
         assert!(shown.as_str().unwrap().contains(words), "{shown}");
     }
+    assert!(!shown.as_str().unwrap().contains("Only you"), "{shown}");
     assert_eq!(tab.run("document.querySelector('.lfind').innerText"), "2 of 4 pages");
 
-    // Whoever opens this address sees the same, and nothing was saved.
-    let address = tab.run("location.pathname + location.search");
-    tab.go(TABLE, &format!("{NAMES}.length === 4"));
-    tab.go(address.as_str().unwrap(), &format!("{NAMES}.length === 2"));
+    // It is kept for everybody at once, and the address has nothing left of it.
+    tab.until("!location.search.includes('sort') && !location.search.includes('only')");
+    tab.go(TABLE, &format!("{NAMES}.length === 2"));
     tab.lists(&["Keemun", "Assam"]);
     tab.press_button("Only where Left is more than 100");
     tab.lists(&["Keemun", "Assam", "Zhu", "Odd"]);
+    tab.press_button("Sorted by Left down");
+    tab.until("!document.querySelector('.fbar') && !location.search.includes('sort')");
+
+    // What someone else put into an address is not kept by a press on something else.
+    tab.go(
+        &format!("{TABLE}&sort=down:field:left"),
+        "document.querySelector('.fbar')?.innerText.includes('Only you see this view.')",
+    );
+    tab.choose("Filter", &["Kind", "black"]);
+    tab.until(&format!("{NAMES}.length === 3"));
     tab.press_button("Undo the changes");
-    tab.until("!document.querySelector('.fbar')");
+    tab.until(&format!("!document.querySelector('.fbar') && {NAMES}.length === 4"));
 
     tab.choose("Filter", &["Kind", "black"]);
     tab.until(&format!("{NAMES}.length === 3"));
@@ -247,8 +257,7 @@ fn a_view_is_changed_for_oneself_and_then_for_everybody() {
     tab.until(
         "![...document.querySelectorAll('.coll thead th')].some((it) => it.innerText.trim() === 'Sold')",
     );
-    tab.press_button("Save for everybody");
-    tab.until("!document.querySelector('.fbar')?.innerText.includes('Only you')");
+    tab.until("!location.search.includes('hide') && !location.search.includes('only')");
     tab.go(TABLE, &format!("{NAMES}.length === 3"));
 
     // A page that leaves the view does not take the box with it in which someone writes.
@@ -349,7 +358,7 @@ fn a_board_cards_a_list_and_a_calendar() {
         tab.run("[...document.querySelectorAll('.coll section.lst h3')].map((it) => it.innerText)"),
         json!(["black 2", "green 2"])
     );
-    tab.press_button("Undo the changes");
+    tab.choose("All", &["Table"]);
     tab.until("document.querySelector('.coll table')");
     tab.ends_clean();
 }
@@ -412,8 +421,7 @@ fn a_property_gets_another_name_and_what_is_gone_is_said() {
     tab.until("document.querySelector('.toast').innerText.includes('Stock holds words now.')");
     tab.press_in(".toast button", "Undo");
     tab.lists(&["Keemun", "Assam", "Zhu", "Odd"]);
-    tab.press_button("Save for everybody");
-    tab.until("!document.querySelector('.fbar').innerText.includes('Only you')");
+    tab.until("!location.search.includes('sort')");
     tab.choose("Stock", &["Remove"]);
     tab.press_button("Remove it");
     tab.until("document.querySelector('.coll [role=note]')?.innerText.includes('Stock')");
@@ -477,12 +485,13 @@ fn who_only_reads_looks_in_their_own_way_and_a_phone_is_wide_enough() {
     let who = tab.door.folder().key(&address, "people/bo", "read").1;
     tab.door.sign_in_with(&who);
     tab.go(TABLE, &format!("{NAMES}.length === 4"));
-    let has_none = "!document.querySelector('.coll .held') && ![...document.querySelectorAll('.coll button')].some((it) => ['Add a view', 'Save for everybody'].includes(it.ariaLabel ?? it.innerText))";
+    let has_none = "!document.querySelector('.coll .held') && ![...document.querySelectorAll('.coll button')].some((it) => ['Add a view'].includes(it.ariaLabel ?? it.innerText))";
     assert_eq!(tab.run(has_none), json!(true), "nothing to change");
     tab.choose("Sort", &["Left"]);
     tab.closes_menu();
     tab.lists(&["Odd", "Zhu", "Assam", "Keemun"]);
     assert_eq!(tab.run(has_none), json!(true), "nothing to save");
+    tab.until("document.querySelector('.fbar').innerText.includes('Only you see this view.')");
     tab.press_button("Undo the changes");
     tab.until("!document.querySelector('.fbar')");
     tab.ends_clean();
