@@ -9,7 +9,7 @@ use factkeep_contract::{
     Version, Write,
 };
 use factkeep_team::Error;
-use factkeep_team::shapes::{NewTask, Push, Who};
+use factkeep_team::shapes::{AcceptedAsk, NewTask, Push, Who};
 use serde_json::{Value, json};
 
 over_both! {
@@ -29,6 +29,8 @@ over_both! {
     a_full_day
     nobody_writes_an_acceptance
     a_ruling_moves_with_its_page
+    an_accepted_page_comes_to_power
+    a_value_that_nobody_approved_is_named
     two_facts_of_one_commit
     a_mandate_lasts_at_most_a_year
     three_corrections_stop_it
@@ -431,6 +433,46 @@ fn a_ruling_moves_with_its_page<S: Store>(world: World<S>) {
     let new = world.get("shop/market/report").unwrap();
     assert_eq!(last.fact.rests_on[0].version, new.version);
     assert_eq!(block_on(world.team.waits_for_people()).unwrap().artifacts_total, 0);
+}
+
+/// Scenario: mandates: An accepted page moves to where agents work by it
+fn an_accepted_page_comes_to_power<S: Store>(world: World<S>) {
+    give(&world, "tea", &json!({}));
+    let ask = AcceptedAsk { mandate: key("sys/mandates/tea"), since: None };
+    let accepted = || block_on(world.team.accepted(&ana(), &ask)).unwrap().total;
+    write(&world, &agent("writer"), "shop/market/tea", 4);
+    let mut from = "shop/market/tea";
+    for to in ["handbook/tea", "shop/tips/tea", "types/tea", "shop/playbooks/tea"] {
+        assert_eq!((waits(&world), accepted()), (0, 1), "{from}");
+        world.move_page(from, to);
+        assert_eq!((waits(&world), accepted()), (1, 0), "{to}");
+        let newest = world.get(to).unwrap();
+        let said = block_on(world.team.rulings(&ana(), std::slice::from_ref(&newest))).unwrap();
+        assert_eq!(said, [None], "{to}");
+        world.move_page(to, "shop/market/back");
+        from = "shop/market/back";
+    }
+    assert_eq!((waits(&world), accepted()), (0, 1), "it came out again");
+}
+
+/// Scenario: mandates: Two sources agree
+fn a_value_that_nobody_approved_is_named<S: Store>(world: World<S>) {
+    let mut market = agrees();
+    market["covers"]["scope"] = "shop/market".into();
+    give(&world, "market", &market);
+    let says = |name: &str| ruling(&world, name).unwrap().checks[0].why.clone();
+    write(&world, &agent("supplier"), "shop/supplier/tea", 4);
+    write(&world, &agent("market"), "shop/market/tea", 4);
+    assert!(is_accepted(&world, "shop/market/tea"));
+    assert!(says("shop/market/tea").contains("which nobody approved"), "{}", says("shop/market/tea"));
+    write(&world, &agent("supplier"), "shop/supplier/salt", 1);
+    world.judge("shop/supplier/salt", 1, Act::Approve);
+    write(&world, &ana(), "shop/supplier/oil", 2);
+    for (name, value) in [("salt", 1), ("oil", 2)] {
+        let name = format!("shop/market/{name}");
+        write(&world, &agent("market"), &name, value);
+        assert!(is_accepted(&world, &name) && !says(&name).contains("nobody"), "{}", says(&name));
+    }
 }
 
 fn two_facts_of_one_commit<S: Store>(world: World<S>) {

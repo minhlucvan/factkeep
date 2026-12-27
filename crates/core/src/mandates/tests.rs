@@ -2,7 +2,7 @@ use factkeep_contract::{Covers, Evidence, Kind, Value};
 use serde_json::json;
 
 use super::*;
-use crate::testing::{decision, key, record};
+use crate::testing::{decision, key, moved, record};
 
 /// Agents that write below `shop/market`, with these checks.
 fn mandate(checks: &Value) -> Mandate {
@@ -325,6 +325,26 @@ fn what_a_person_wrote_is_theirs_unless_they_only_brought_it_back() {
     assert_eq!(stopped(&[ruling(2, true, Some(1))]), None);
 }
 
+/// Scenario: mandates: An accepted page moves to where agents work by it
+#[test]
+fn no_ruling_counts_where_agents_work_by_it() {
+    let is_accepted = |to: &str, left: &[(&str, u64, i64)], again| {
+        let versions = [moved(1, price(to, 1, 4, agent("agents/market")), left)];
+        let ruling = Record { key: Ruling::key(&key(to)), ..ruling(1, true, again) };
+        accepted_by(Version(1), Past { versions: &versions, decisions: &[], rulings: &[ruling] }).is_some()
+    };
+    for again in [None, Some(1)] {
+        for to in ["handbook/tea", "shop/tips/tea", "types/tea", "shop/playbooks/tea"] {
+            assert!(!is_accepted(to, &[(TEA, 1, 5)], again), "{to}");
+        }
+        assert!(is_accepted("shop/old/tea", &[(TEA, 1, 5)], again));
+        assert!(
+            is_accepted("shop/old/tea", &[(TEA, 1, 5), ("handbook/tea", 1, 6)], again),
+            "it came out again"
+        );
+    }
+}
+
 #[test]
 fn a_ruling_is_about_one_version() {
     let market = || agent("agents/market");
@@ -392,6 +412,9 @@ fn one_sentence_says_what_counts_without_a_look() {
         "Up to 100 changes a day from all agents below shop/market count at once if they pass 1 check, and nobody \
          looks at them before."
     );
+    let quoted = mandate(&json!([{"rule": "said-by", "names": ["people"]}]));
+    let last = "The agent itself gives the quote, and nobody compares it with the source.";
+    assert!(in_words(&quoted).ends_with(last) && !in_words(&checked).contains("quote"));
     let steps = mandate(&json!([{"rule": "moves-at-most", "percent": 20}]));
     assert!(in_words(&steps).ends_with("where no person and no other check ever settled a value."));
 }

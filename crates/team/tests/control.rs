@@ -18,6 +18,7 @@ over_both! {
     a_source_was_wrong_for_a_day
     one_version_is_taken_back
     what_comes_back_counts_as_it_did
+    what_moved_to_power_comes_back_without_a_ruling
     all_mandates_stop
     a_person_goes_on
     the_list_counts
@@ -189,6 +190,22 @@ fn what_comes_back_counts_as_it_did<S: Store>(world: World<S>) {
     let decision = world.get("sys/reviews/shop/market/tea/decision").unwrap();
     assert_eq!(decision.fact.rests_on, [at("shop/market/tea", 4)], "the person who does it says yes to it");
     assert_eq!(block_on(world.team.waits_for_people()).unwrap().facts_total, 0);
+}
+
+/// Scenario: mandates: Something is taken back that moved there
+fn what_moved_to_power_comes_back_without_a_ruling<S: Store>(world: World<S>) {
+    give(&world, "tea", &json!({}));
+    write(&world, &agent("writer"), "shop/market/tea", 4);
+    world.later(DAY);
+    let since = (world.clock)();
+    write(&world, &agent("writer"), "shop/market/tea", 5);
+    world.move_page("shop/market/tea", "handbook/tea");
+    let done = undo(&world, since, true);
+    assert_eq!((done.back[0].from.version, done.back[0].again), (Version(2), Some(Version(1))));
+    let newest = world.get("handbook/tea").unwrap();
+    assert_eq!((newest.version, &newest.fact.value), (Version(3), &json!(4)));
+    assert_eq!(ruling(&world, "handbook/tea"), None, "no mandate speaks for the new version");
+    assert_eq!(block_on(world.team.waits_for_people()).unwrap().facts_total, 1);
 }
 
 /// Scenario: mandates: Stop everything

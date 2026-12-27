@@ -214,6 +214,14 @@ mod tests {
         let mut stopped = about(1);
         stopped.fact = Ruling { accepted: false, ..ruling.clone() }.fact(link("tea", 1));
         assert!(waits(&[tea(1), stopped]));
+        let stands = |to: &str| {
+            let mut page = moved(1, sourced(to, 1), &[("tea", 1, 5)]);
+            page.fact.status = Status::Proposed;
+            let ruling = Record { key: Ruling::key(&key(to)), ..about(1) };
+            reasons(&[page, ruling], to).is_empty()
+        };
+        assert!(stands("archive/tea"));
+        assert!(!stands("handbook/tea"), "agents work by what stands there");
     }
 
     /// Scenario: review: A proposal was approved

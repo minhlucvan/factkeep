@@ -85,6 +85,7 @@ A mandate MAY compare a value with the same fact in other scopes. Within its tol
 - **GIVEN** a mandate that compares `market/tea` with `supplier/tea` and allows 2 percent
 - **WHEN** one says 4.00 and the other 4.05
 - **THEN** the change is accepted, and it names both versions
+- **AND** if no person wrote or approved the other value, the reason says so
 
 #### Scenario: Two sources disagree
 - **GIVEN** the same mandate, with neither source ranked higher
@@ -124,6 +125,17 @@ A mandate MUST NOT cover what gives power: a mandate, a bundle, a source, the ru
 - **GIVEN** an approved mandate for the whole space
 - **WHEN** an agent hands in a new version of itself, a bundle and a wider mandate
 - **THEN** all three wait for a person
+
+#### Scenario: An accepted page moves to where agents work by it
+- **GIVEN** a page that a mandate accepted
+- **WHEN** a person moves it into the handbook, or to the tips, types or playbooks
+- **THEN** it is no longer shown as accepted there, and waits for a person
+- **AND** if it moves back out, it counts as before
+
+#### Scenario: Something is taken back that moved there
+- **GIVEN** two versions that a mandate accepted, and a move into the handbook since
+- **WHEN** a person takes back the second
+- **THEN** the value of the first comes back, without the word of the mandate, and waits for a person
 
 #### Scenario: A person had approved the price
 - **GIVEN** a price that a person approved, and a mandate that does not name such facts
