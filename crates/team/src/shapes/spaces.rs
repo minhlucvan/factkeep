@@ -286,6 +286,9 @@ pub enum News {
         pages: usize,
         /// When the last one came.
         at: Timestamp,
+        /// How many of them were here before and changed.
+        #[serde(default, skip_serializing_if = "is_zero")]
+        changed: usize,
         /// How many of them were moved to the trash.
         #[serde(default, skip_serializing_if = "is_zero")]
         trashed: usize,

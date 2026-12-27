@@ -178,3 +178,43 @@ header .where { flex: 0 1 auto; max-width: 40ch; }
 .team.trash .rows .top a { display: block; min-width: 0; padding: 0; font-weight: 600; overflow-wrap: anywhere; }
 .trash .rows .top a:hover { background: none; text-decoration: underline; }
 .trash .top > button { flex: none; }
+
+/* Sentences of who did what */
+.sentence { min-width: 0; overflow-wrap: anywhere; }
+.sentence .thing { font-weight: 600; }
+.today .rows a > time { color: var(--soft); font-size: 13px; }
+.today .rows .why { grid-column: 1 / -1; }
+.steps-left { margin-top: .8rem; }
+
+/* Asking for work: one text, who does it, and a tick beside its words */
+.wish { margin-top: 1rem; }
+.wish h2 { margin: 1.4rem 0 .4rem; }
+.wish textarea, .work-form textarea { width: 100%; font: inherit; color: inherit; padding: .6rem .7rem; border: 1px solid var(--line); border-radius: 6px; background: var(--sheet); resize: vertical; }
+.wish .row { justify-content: space-between; margin-top: .6rem; }
+.who-does { display: inline-flex; align-items: center; gap: .6rem; min-width: 0; }
+.who-does > span { flex: none; }
+.who-does select { font: inherit; color: inherit; min-width: 0; padding: .35rem .5rem; border: 1px solid var(--line); border-radius: 6px; background: var(--sheet); }
+.new .check, .work-form .check { display: inline-flex; align-items: center; gap: .5rem; width: fit-content; margin-top: .4rem; }
+.new .check input, .work-form .check input { width: auto; margin: 0; }
+.new .task-more { margin-top: 1.6rem; } .new .task-more > summary { width: fit-content; } .new .task-more > * + * { margin-top: 1rem; }
+@media (max-width: 900px) { .work-form :is(textarea, select) { font-size: 16px; } .new .check, .work-form .check { min-height: 2.5rem; } }
+
+/* The first steps of a new space */
+.steps-card { margin: 1rem 0 2rem; padding: 1rem 1.2rem; border-radius: 8px; background: var(--paper); font-size: 15px; }
+.page .steps-card h2 { margin: 0 0 .8rem; font-size: 17px; line-height: 1.35; }
+.page .steps-card h3 { margin: 0; font-size: 15px; font-weight: 600; }
+.page .steps-card :is(ul.mates, ol.steps-in) { margin: 0; padding: 0; list-style: none; }
+.steps-in > li { display: grid; grid-template-columns: 1.6rem minmax(0, 1fr); gap: .7rem; padding-block: .5rem; }
+.steps-in .n { display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border: 1px solid var(--line); border-radius: 50%; background: var(--sheet); font-size: 13px; }
+.steps-in li { margin: 0; }
+.steps-in .now .n { border-color: var(--act); color: var(--act); font-weight: 650; }
+.steps-in .ok .n { border-color: transparent; background: var(--good-soft); color: var(--good); }
+.steps-in > li > div > * + * { margin-top: .4rem; }
+.steps-in .paste { padding: .7rem .9rem; border-radius: 6px; background: var(--sheet); border: 1px solid var(--line); font: 13px/1.5 var(--code); white-space: pre-wrap; overflow-wrap: anywhere; }
+.steps-in .row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
+.steps-in a.button { display: inline-block; text-decoration: none; }
+.steps-in a.button.main { color: var(--on-act); }
+.mates li { display: flex; justify-content: space-between; gap: .2rem 1rem; padding-block: .25rem; }
+.mates li > :first-child { min-width: 0; overflow-wrap: anywhere; } .mates li > :last-child { flex: none; }
+.mates strong a { color: inherit; }
+@media (max-width: 900px) { .steps-card { padding: .8rem; } .mates li { flex-wrap: wrap; } }

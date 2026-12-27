@@ -23,7 +23,7 @@ function pagesPlace(path, query) {
   const name = path.slice(PAGES.length);
   const withTree = async (asked) => (await Promise.all([asked, loadTree()]))[0];
   if (!name && query.has("find")) return { ask: () => withTree(askFound(query.get("find"))), draw: drawFound, fresh: freshList };
-  if (!name) return { ask: () => withTree(askBelow("")), draw: drawPlace, fresh: async (found) => { if (arePages(found)) await again(); } };
+  if (!name) return { ask: () => withTree(askSpace()), draw: drawPlace, fresh: async (found) => { if (state.view?.steps || arePages(found)) await again(); } };
   return { ask: () => askPage(name, query), draw: (view) => view.elsewhere ? goElsewhere(name) : view.doc ? drawPage(view) : drawFolder(view), fresh: (found) => freshPage(name, found) };
 }
 
@@ -186,10 +186,17 @@ function belowList(places) {
     h("span", { class: "soft small" }, below ? many(below, "page") + " below" : ""))));
 }
 
-function drawPlace({ places }) {
+async function askSpace() {
+  const [below, steps] = await Promise.all([askBelow(""), firstSteps.askSteps()]);
+  return { ...below, steps };
+}
+
+function drawPlace(view) {
+  const { places, steps } = view;
+  state.view = view;
   header();
   document.title = "Pages · Factkeep";
-  $("main").replaceChildren(h("article", { class: "page" }, h("h1", {}, "Pages"),
+  $("main").replaceChildren(h("article", { class: "page" }, h("h1", {}, "Pages"), firstSteps.card(steps),
     places.length ? belowList(places) : h("p", { class: "soft" }, "There are no pages yet.")));
 }
 

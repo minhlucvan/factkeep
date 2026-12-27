@@ -161,6 +161,7 @@ fn a_link_leads_to_its_page() {
 
 /// Scenario: team-day: Work is finished
 /// Scenario: team-day: Someone who cannot say yes
+/// Scenario: team-day: Someone reads a day
 /// Scenario: page-questions: A person chooses another place
 /// Scenario: page-questions: Something stands there already
 #[test]

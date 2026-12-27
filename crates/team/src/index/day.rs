@@ -136,8 +136,10 @@ impl Index {
             }
             match self.came_from(page) {
                 Some(folder) => {
-                    let (pages, trashed, _) = folders.entry(folder.clone()).or_insert((0, 0, page.at));
+                    let (pages, changed, trashed, _) =
+                        folders.entry(folder.clone()).or_insert((0, 0, 0, page.at));
                     *pages += 1;
+                    *changed += usize::from(page.version.0 > 1 && !page.trashed);
                     *trashed += usize::from(page.trashed);
                 }
                 None => news.push(News::Page {
@@ -150,10 +152,11 @@ impl Index {
             }
         }
         let folders = folders.into_iter();
-        news.extend(folders.map(|(folder, (pages, trashed, at))| News::Folder {
+        news.extend(folders.map(|(folder, (pages, changed, trashed, at))| News::Folder {
             folder,
             pages,
             at,
+            changed,
             trashed,
         }));
         let asked = self.asked_by.get(name).into_iter().flatten().map(|(.., key)| key);

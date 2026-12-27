@@ -23,9 +23,56 @@ function andLooked(place, path, query) {
 
 // ---- Today ----
 
-const WANTS = { result: "A result", agent: "The handbook of an agent", folder: "The rule of a folder", playbook: "A playbook", page: "An approved page changed" };
 const day = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long" });
-const by = (name) => name && h("bdi", {}, host.who(name));
+const DRAFTS = "sys/drafts/";
+const FOLDERS = "sys/folders/";
+
+// Each line is a sentence of who did what. In the journal its parts are links. In Today the whole line is one.
+const words_ = (words) => h("bdi", { class: "thing" }, words);
+/** Whoever begins a sentence. A line that is a link holds nothing else to press. */
+const whoDid = (name, isLink = true) => name === me.name ? h("strong", {}, "You") : h("strong", {}, isLink ? called.inLink(name) : called.who(name));
+const folderName = (name) => name.startsWith(FOLDERS) ? name.slice(FOLDERS.length) : name;
+
+/** What a person calls this. `as` draws it, and `isNew` is for what stands there for the first time. */
+function nameOfThing(name, title, as, isNew = false) {
+  if (agentPages.agentAddress(name)) return [isNew ? "a handbook for " : "the handbook of ", as(called.inLink(name))];
+  if (name.startsWith(FOLDERS)) return ["what comes in from the folder ", as(folderName(name))];
+  if (/(^|\/)playbooks\//.test(name)) return ["the playbook ", as(title || name)];
+  return [as(title || name)];
+}
+
+/** Who wrote one version, or that the folder brought it. */
+function wrote({ by: who, page: { key: name, version }, title, trashed, folder }, as = words_, asFolder = words_, isLink = true) {
+  const thing = nameOfThing(name, title, as, version === 1);
+  if (folder) {
+    const from = [" the folder ", asFolder(folderName(folder))];
+    return trashed ? [thing, " went to the trash, as in", from] : version === 1 ? ["Brought in ", thing, " from", from] : [thing, " changed, from", from];
+  }
+  if (trashed) return [whoDid(who, isLink), " moved ", thing, " to the trash"];
+  return [whoDid(who, isLink), name.startsWith(FOLDERS) && version === 1 ? " suggested " : version === 1 ? " wrote " : " changed ", thing];
+}
+
+/** Many pages that one folder brought are one sentence. */
+function brought(folder, { pages, changed, trashed }, asFolder = words_) {
+  const from = [" the folder ", asFolder(folderName(folder))];
+  const fresh = pages - changed - trashed;
+  const count = (number) => `${number.toLocaleString("en-GB")} ${number === 1 ? "page" : "pages"}`;
+  if (fresh) return [`Brought in ${count(fresh)} from`, from, changed > 0 && `, and ${count(changed)} changed`, trashed > 0 && `, and ${count(trashed)} went to the trash`];
+  if (changed) return [`${count(changed)} changed, from`, from, trashed > 0 && `, and ${count(trashed)} went to the trash`];
+  return [`${count(trashed)} went to the trash, as in`, from];
+}
+
+/** What waits for a yes, and why. */
+function wants(one) {
+  const thing = { ...one, page: one };
+  if (one.kind === "result") return [whoDid(one.by), " finished ", words_(one.title)];
+  return [wrote(thing), one.kind === "page" && !one.trashed && ", which a person had approved"].flat();
+}
+
+async function askToday() {
+  const [today, steps] = await Promise.all([post("/v1/team/today"), firstSteps.askSteps()]);
+  return { ...today, steps };
+}
 
 function drawToday(view) {
   header();
@@ -33,33 +80,28 @@ function drawToday(view) {
   const part = (name, total, items, none, more) => h("section", { "aria-label": name }, h("div", { class: "title-row" }, h("h2", {}, `${name} `, h("span", { class: "soft" }, total)), more),
     items.length ? h("ul", { class: "rows" }, items.map((item) => h("li", {}, item))) : h("p", { class: "soft" }, none),
     total > items.length && h("p", { class: "soft small" }, `${items.length} of ${total.toLocaleString("en-GB")} are shown.`));
-  const row = (href, title, ...about) => h("a", { href, onclick: follow }, h("bdi", { class: "name" }, title), about);
-  const yes = view.yes.map((one) => row(address(one.key), one.title, stage("waiting", one.trashed ? "It went to the trash" : WANTS[one.kind] ?? one.kind),
-    h("span", { class: "about" }, by(one.by), when(one.at), one.place && h("span", {}, "goes to ", key(one.place)))));
-  const questions = view.questions.map((line) => row(taskAddress(line.key), line.title, stage("waiting", "Asks"),
-    line.state.waiting && h("span", { class: "why" }, h("bdi", {}, start(line.state.waiting, 400))),
-    h("span", { class: "about" }, by(line.for), when(line.changed_at))));
+  const row = (href, sentence_, at, ...about) => h("a", { href, onclick: follow }, h("span", { class: "sentence" }, sentence_), when(at), about);
+  const yes = view.yes.map((one) => row(address(one.key), wants(one), one.at, one.place && h("span", { class: "about" }, h("span", {}, "It goes to ", key(one.place)))));
+  const questions = view.questions.map((line) => row(taskAddress(line.key), [line.for ? whoDid(line.for) : "An agent", " asks about ", words_(line.title)], line.changed_at,
+    line.state.waiting && h("span", { class: "why" }, h("bdi", {}, start(line.state.waiting, 400)))));
   const seenAll = view.news.length > 0 && button("I have seen these", async (event) => {
     if (await send(event, "/v1/team/seen", { upto: view.upto })) await open(false, () => $("main"));
   });
   $("main").replaceChildren(h("div", { class: "team today" }, h("div", { class: "title-row" }, h("h1", {}, "Today"), decides && link("/new", "New task")), h("p", { class: "soft" }, day.format(new Date())),
+    firstSteps.reminder(view.steps),
     decides && part("Needs your yes", view.yes_total, yes, "Nothing waits for you."),
     part("Agents ask", view.questions_total, questions, "No agent asks anything."),
     part("New", view.news_total, view.news.map((one) => newsRow(one, row)), "Nothing is new since you last looked.", seenAll)));
 }
 
-const fromFolder = (count) => `${many(count, "page")} from a folder`;
-
 function newsRow(one, row) {
-  if (one.kind === "folder") return row(address(one.folder), fromFolder(one.pages), h("span", { class: "about" }, key(one.folder), when(one.at), one.trashed > 0 && h("span", {}, `${one.trashed.toLocaleString("en-GB")} went to the trash`)));
-  if (one.kind === "answer") return row(`${spacePages.pageAddress(one.page.key)}#${one.question}`, "An answer to your question", stage("approved", "Answer"), h("span", { class: "about" }, by(one.by), when(one.at), h("span", {}, "under ", key(one.page.key))));
-  return row(spacePages.pageAddress(one.page.key), one.title, one.trashed ? stage("done", "In the trash") : one.page.version === 1 ? stage("ready", "New") : stage("done", "Changed"), h("span", { class: "about" }, by(one.by), when(one.at)));
+  if (one.kind === "folder") return row(address(one.folder), brought(one.folder, { pages: one.pages, changed: one.changed ?? 0, trashed: one.trashed ?? 0 }), one.at);
+  if (one.kind === "answer") return row(`${spacePages.pageAddress(one.page.key)}#${one.question}`, [whoDid(one.by), " answered your question under ", words_(called.place(one.page.key))], one.at);
+  return row(spacePages.pageAddress(one.page.key), wrote(one), one.at);
 }
 
 // ---- The journal ----
 
-const DRAFTS = "sys/drafts/";
-const DID = { did: ["done", "Did"], learned: ["claimed", "Learned"], not_sure: ["waiting", "Not sure"] };
 const PART_OF_JOURNAL = 50;
 
 const partOfJournal = (who, before, limit = PART_OF_JOURNAL) => post("/v1/team/journal", { limit, ...(who ? { by: who } : {}), ...(before ? { before } : {}) });
@@ -91,34 +133,63 @@ function drawJournal(view) {
   const choice = h("select", { "data-name": "by", onchange: () => {
     history.pushState(null, "", inside(`/journal${choice.value ? `?${new URLSearchParams({ by: choice.value })}` : ""}`));
     open(false, () => document.querySelector('[data-name="by"]'));
-  } }, h("option", { value: "" }, "Everyone"), view.names.map((name) => h("option", { value: name, selected: name === view.who }, name)));
+  } }, h("option", { value: "" }, "Everyone"), view.names.map((name) => h("option", { value: name, selected: name === view.who }, called.words(name))));
   $("main").replaceChildren(h("div", { class: "team" }, h("h1", {}, "Journal"),
-    h("p", { class: "soft" }, "Who did, learned or asked what, the newest first. It is worked out from what is stored, so nobody writes it."),
+    h("p", { class: "soft" }, "What everyone did, the newest first. Nobody writes it: it is worked out from what is stored."),
     h("div", { class: "choices" }, field("Who", choice)),
     view.entries.length ? rows : h("p", { class: "empty" }, "Nobody did anything yet."), older));
 }
 
-const JUDGED_AS = { approved: "approved ", refused: "refused " };
 /** A page of the journal leads to the version that it was about. */
-const pageOf = ({ key: name, version }) => name.startsWith(DRAFTS) ? link(address(name, version), "a draft") : name.startsWith("sys/") ? exact({ key: name, version }) : link(spacePages.pageAddress(name, version), key(name));
+const addressOfPage = ({ key: name, version }) => name.startsWith("sys/") ? address(name, version) : spacePages.pageAddress(name, version);
+const pageOf = (page) => link(addressOfPage(page), page.key.startsWith(DRAFTS) ? "a draft" : key(page.key));
 
-/** A folder brings its pages in parts. What follows on another by the same one and on the same day is one act for a person. */
+/** A folder brings its pages in parts. What follows on another by the same one and on the same day is one act for a
+    person. A page that came in and then changed on that day came in. */
 function entryRows(entries) {
   const joined = [];
   for (const one of entries) {
     const last = joined.at(-1);
-    const goesOn = one.folder && last?.folder === one.folder && last.by === one.by && Boolean(last.trashed) === Boolean(one.trashed)
+    const goesOn = one.folder && last?.folder === one.folder && Boolean(last.trashed) === Boolean(one.trashed)
       && new Date(last.at).toDateString() === new Date(one.at).toDateString();
-    if (goesOn) joined[joined.length - 1] = { ...last, pages: [...last.pages, ...one.pages.filter(({ key: name }) => !last.pages.some((page) => page.key === name))] };
-    else joined.push(one);
+    if (!goesOn) {
+      joined.push({ ...one, came: new Map(one.pages?.map((page) => [page.key, page])) });
+      continue;
+    }
+    for (const page of one.pages) last.came.set(page.key, page);
+    // The title is that of the first page only.
+    if (last.came.size > 1) last.isMany = true;
   }
   return joined.map(entryRow);
 }
 
-const entryRow = (one) => h("li", {}, h("p", { class: "top" }, h("span", {}, stage(...DID[one.act] ?? ["", one.act]), " ", h("strong", {}, by(one.by)), " ", JUDGED_AS[one.judged],
-  one.trashed && "moved to the trash: ", one.folder ? link(address(one.folder), fromFolder(one.pages.length)) : one.task ? taskLink(one.task, one.title) : h("bdi", {}, one.title)), when(one.at)),
-one.words && h("p", { class: "words small" }, one.words),
-one.pages?.length > 0 && h("p", { class: "small soft" }, list(one.pages.slice(0, 3).map(pageOf)), one.pages.length > 3 && ` and ${one.pages.length - 3} more`));
+/** What someone did, in one sentence. */
+function sentenceOf(one, pages) {
+  const [first] = pages;
+  const as = (words) => link(first ? addressOfPage(first) : "/journal", h("bdi", {}, words));
+  const asFolder = (words) => link(address(one.folder), h("bdi", {}, words));
+  const who = whoDid(one.by, false);
+  if (one.folder && pages.length > 1) return brought(one.folder, { pages: pages.length, changed: one.trashed ? 0 : pages.filter((page) => page.version > 1).length, trashed: one.trashed ? pages.length : 0 }, asFolder);
+  if (one.judged) return [who, one.judged === "approved" ? " approved " : " refused ", nameOfThing(first.key, one.title, as)];
+  if (one.act === "learned") return [who, " learned something: ", as(one.title)];
+  if (one.act === "not_sure") return [who, " is not sure about ", taskLink(one.task, one.title)];
+  if (one.under) return [who, " answered a question under ", link(spacePages.pageAddress(one.under), h("bdi", {}, called.place(one.under)))];
+  if (one.task) return [who, " finished ", taskLink(one.task, one.title)];
+  // How a collection is shown is no page, and the server says it in words.
+  if (!first) return [who, " ", one.words];
+  if (one.words) return [who, " said about ", nameOfThing(first.key, one.title, as)];
+  if (pages.length > 1) return [who, one.trashed ? ` moved ${many(pages.length, "page")} to the trash` : ` wrote ${many(pages.length, "page")}`];
+  return wrote({ ...one, page: first }, as, asFolder, false);
+}
+
+function entryRow(one) {
+  const pages = [...one.came.values()];
+  const names = !one.folder && (pages.length > 1 || (one.task && !one.under && pages.length));
+  return h("li", {}, h("p", { class: "top" }, h("span", { class: "sentence" }, sentenceOf(one, pages)), when(one.at)),
+    one.under && h("p", { class: "words small" }, h("bdi", {}, one.title)),
+    one.words && (one.task || pages.length > 0) && h("p", { class: "words small" }, one.words),
+    names && h("p", { class: "small soft" }, list(pages.slice(0, 3).map(pageOf)), pages.length > 3 && ` and ${pages.length - 3} more`));
+}
 
 /** Reads as much again as the person had opened. */
 async function freshJournal() {
@@ -192,7 +263,7 @@ host.also = async (name) => {
   return draft_ ? { made: [], doubted: [], ...more, draft: { ...draft_, is_done: found.line.stage === "done" || found.line.state === "done" } } : more;
 };
 host.place = (path, query) => {
-  if (path === "/today") return { ask: () => post("/v1/team/today"), draw: drawToday, fresh: () => again() };
+  if (path === "/today") return { ask: askToday, draw: drawToday, fresh: () => again() };
   if (path === "/journal") return { ask: () => askJournal(query.get("by")), draw: drawJournal, fresh: freshJournal };
   return andLooked(place(path, query), path, query);
 };

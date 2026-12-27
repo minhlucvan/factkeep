@@ -161,6 +161,11 @@ fn a_folder_is_one_line<S: Store>(world: World<S>) {
     assert_eq!((shown.yes_total, shown.news_total), (0, 1));
     let [News::Folder { folder, pages, .. }] = shown.news.as_slice() else { panic!("{:?}", shown.news) };
     assert_eq!((folder, *pages), (&key("sys/folders/shop"), 3_000));
+    // A page that was here before is told apart from one that is new.
+    round(&world, [("notes/0-0".into(), "Other words".into(), Some(Version(1)))].into_iter());
+    let shown = today(&world, &who("people/bo", Role::Approve, "page"), &SeenBy::default());
+    let [News::Folder { pages, changed, .. }] = shown.news.as_slice() else { panic!("{:?}", shown.news) };
+    assert_eq!((*pages, *changed), (3_000, 1));
 }
 
 /// Scenario: team-day: An approved page changed

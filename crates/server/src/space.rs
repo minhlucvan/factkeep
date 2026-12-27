@@ -34,6 +34,7 @@ const MOST_LETTERS: usize = 60;
 const BEGIN: &str = include_str!("begin.html");
 const BEGUN: &str = include_str!("begun.html");
 const SCRIPT: &str = include_str!("begin.js");
+const COPY: &str = include_str!("begun.js");
 const GONE: &str = include_str!("gone.html");
 
 /// The space that a request names. It can be any text, and whether there is such a space is nobody's business.
@@ -118,6 +119,11 @@ pub(crate) async fn script() -> Response {
     send(Answer::script(SCRIPT))
 }
 
+/// Lets a person copy what the page after making a space shows.
+pub(crate) async fn copying() -> Response {
+    send(Answer::script(COPY))
+}
+
 /// The whole address of a space, as whoever asks reached this server.
 pub(crate) fn address(server: &Server, headers: &HeaderMap, space: &str) -> String {
     let host = headers.get("host").and_then(|host| host.to_str().ok()).unwrap_or_default();
@@ -153,7 +159,7 @@ pub(crate) async fn make(State(server): State<Arc<Server>>, request: Request) ->
         ("{space}", space.trim()),
     ];
     let page = page.iter().fold(BEGUN.to_owned(), |page, (from, to)| page.replace(from, &escaped(to)));
-    let mut response = bare(StatusCode::OK, page);
+    let mut response = with_script(bare(StatusCode::OK, page));
     response.headers_mut().insert(SET_COOKIE, server.sessions.sign_in(&headers, &line, server.clock())?.0);
     Ok(response)
 }
@@ -177,8 +183,11 @@ fn ask(problem: &str, code: &str, name: &str, space: &str) -> Response {
             page.replace_range(at..at + from.len(), to);
         }
     }
-    let mut response = bare(status, page);
-    // The one script is that of the form. It is ours, and nothing that someone typed can be one.
+    with_script(bare(status, page))
+}
+
+/// Lets the one script of such a page run. It is ours, and nothing that someone typed can be one.
+fn with_script(mut response: Response) -> Response {
     let policy = "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; form-action 'self'; \
                   frame-ancestors 'none'; base-uri 'none'";
     response.headers_mut().insert(CONTENT_SECURITY_POLICY, HeaderValue::from_static(policy));

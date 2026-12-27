@@ -118,6 +118,7 @@ pub(crate) fn router(server: &Arc<Server>) -> Router {
         .route("/v1/join/wait", post(join::wait))
         .route("/v1/spaces", get(space::list).post(space::add))
         .route("/begin.js", get(space::script))
+        .route("/begun.js", get(space::copying))
         .route("/begin", get(space::open).post(space::make))
         .route("/sign-in", get(page::asked).post(page::sign_in))
         .route("/sign-out", post(page::sign_out))
