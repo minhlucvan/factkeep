@@ -3,8 +3,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Mutex, MutexGuard};
 
+use factkeep_contract::moves::{self, Admitted, Log, Move, Moves, Stretch, Trace};
 use factkeep_contract::{
-    At, Author, Changed, Clock, CommitId, Committed, Expected, Key, Page, Record, Store, StoreError,
+    At, Author, Changed, Clock, CommitId, Committed, Expected, FactId, Key, Page, Record, Store, StoreError,
     Timestamp, Version, Write,
 };
 
@@ -16,10 +17,17 @@ pub struct MemoryStore {
 
 #[derive(Debug, Default)]
 struct History {
-    /// When each commit was recorded. The first commit is number 1.
-    commits: Vec<Timestamp>,
-    /// Every version of each key, oldest first.
+    /// When each commit was recorded, and the keys it wrote, in order. The first commit is number 1.
+    commits: Vec<(Timestamp, Vec<Key>)>,
+    /// Every version by the key it was written at, oldest first. After a move, one key can hold versions of two facts.
     records: BTreeMap<Key, Vec<Record>>,
+    moves: Moves,
+}
+
+/// The history as it was after one commit.
+struct Then<'a> {
+    history: &'a History,
+    at: CommitId,
 }
 
 impl MemoryStore {
@@ -38,59 +46,130 @@ impl History {
         self.commits.len() as u64
     }
 
-    fn resolve(&self, at: At) -> Result<CommitId, StoreError> {
-        match at {
-            At::Commit(commit) if commit.0 > self.last() => Err(StoreError::UnknownCommit(commit)),
-            At::Commit(commit) => Ok(commit),
-            At::Latest => Ok(CommitId(self.last())),
+    fn at(&self, at: At) -> Result<Then<'_>, StoreError> {
+        let at = match at {
+            At::Commit(commit) if commit.0 > self.last() => return Err(StoreError::UnknownCommit(commit)),
+            At::Commit(commit) => commit,
+            At::Latest => CommitId(self.last()),
             // Dates never go back, so the last commit of a moment is the last one at or before it.
             At::Time(moment) => {
-                Ok(CommitId(self.commits.partition_point(|recorded| *recorded <= moment) as u64))
+                CommitId(self.commits.partition_point(|(recorded, _)| *recorded <= moment) as u64)
             }
-        }
+        };
+        Ok(Then { history: self, at })
     }
 
-    fn version(&self, key: &Key) -> Option<Version> {
-        self.latest(key).map(|record| record.version)
-    }
-
-    fn latest(&self, key: &Key) -> Option<&Record> {
-        self.records.get(key)?.last()
+    fn record(&self, key: &Key, version: Version) -> Option<&Record> {
+        let versions = self.records.get(key)?;
+        versions.get(versions.binary_search_by_key(&version, |record| record.version).ok()?)
     }
 }
 
-fn as_of(versions: &[Record], at: CommitId) -> Option<&Record> {
-    versions.iter().rev().find(|record| record.commit <= at)
+impl Then<'_> {
+    /// The versions that were written at `key`.
+    fn versions(&self, key: &Key) -> &[Record] {
+        let all = self.history.records.get(key).map(Vec::as_slice).unwrap_or_default();
+        &all[..all.partition_point(|record| record.commit <= self.at)]
+    }
+
+    fn id(&self, first: &Record) -> Option<FactId> {
+        let (recorded_at, keys) = &self.history.commits[first.commit.0 as usize - 1];
+        Some(FactId::of(first.commit, keys.binary_search(&first.key).ok()? + 1, *recorded_at))
+    }
+
+    fn get(&self, key: &Key) -> Result<Option<Record>, StoreError> {
+        let Some(trace) = Trace::find(self, key)? else { return Ok(None) };
+        let newest = trace.newest(self)?.and_then(|(key, version)| self.history.record(key, version));
+        newest.map(|record| trace.complete(self, record.clone())).transpose()
+    }
+
+    fn history(&self, key: &Key) -> Result<Vec<Record>, StoreError> {
+        let Some(trace) = Trace::find(self, key)? else { return Ok(Vec::new()) };
+        let id = trace.id(self)?;
+        let mut all = Vec::new();
+        for Stretch { key, above, left } in &trace.stretches {
+            let is_here = |record: &&Record| {
+                record.version > *above && left.as_ref().is_none_or(|left| record.version <= left.version)
+            };
+            let here = self.versions(key).iter().filter(is_here).cloned();
+            all.extend(here.map(|record| Record { id: id.clone(), ..record }));
+        }
+        if let Some(newest) = all.pop() {
+            all.push(Record { key: newest.key.clone(), ..trace.complete(self, newest)? });
+        }
+        Ok(all)
+    }
+
+    fn standing(&self) -> Result<Vec<Key>, StoreError> {
+        let mut keys: BTreeSet<&Key> = self.history.records.keys().collect();
+        keys.extend(self.history.moves.came_keys());
+        let mut standing = Vec::new();
+        for key in keys {
+            if moves::stands(self, key)? {
+                standing.push(key.clone());
+            }
+        }
+        Ok(standing)
+    }
+}
+
+impl Log for Then<'_> {
+    fn left(&self, key: &Key, end: u64) -> Result<Option<Move>, StoreError> {
+        Ok(self.history.moves.left(key, end, self.at))
+    }
+
+    fn came(&self, key: &Key, end: u64) -> Result<Option<Move>, StoreError> {
+        Ok(self.history.moves.came(key, end, self.at))
+    }
+
+    fn next(&self, key: &Key, start: u64) -> Result<Option<Move>, StoreError> {
+        Ok(self.history.moves.next(key, start, self.at))
+    }
+
+    fn begun(&self, key: &Key, above: Version) -> Result<Option<FactId>, StoreError> {
+        Ok(self.versions(key).iter().find(|record| record.version > above).and_then(|first| self.id(first)))
+    }
+
+    fn written(&self, commit: CommitId, place: usize) -> Result<Option<(Key, u64)>, StoreError> {
+        if commit > self.at || commit.0 == 0 || place == 0 {
+            return Ok(None);
+        }
+        let key = self.history.commits[commit.0 as usize - 1].1.get(place - 1);
+        Ok(key.map(|key| (key.clone(), self.history.moves.upto(commit))))
+    }
+
+    fn newest(
+        &self,
+        key: &Key,
+        above: Version,
+        upto: Option<Version>,
+    ) -> Result<Option<Version>, StoreError> {
+        let fits = |version: &Version| upto.is_none_or(|upto| *version <= upto);
+        let newest = self.versions(key).iter().rev().map(|record| record.version).find(fits);
+        Ok(newest.filter(|version| *version > above))
+    }
 }
 
 impl Store for MemoryStore {
     async fn get_many(&self, keys: &[Key], at: At) -> Result<Vec<Option<Record>>, StoreError> {
         let history = self.lock()?;
-        let at = history.resolve(at)?;
-        Ok(keys.iter().map(|key| as_of(history.records.get(key)?, at).cloned()).collect())
+        let then = history.at(at)?;
+        keys.iter().map(|key| then.get(key)).collect()
     }
 
     async fn history(&self, keys: &[Key], at: At) -> Result<Vec<Vec<Record>>, StoreError> {
         let history = self.lock()?;
-        let at = history.resolve(at)?;
-        let upto = |versions: &Vec<Record>| {
-            versions.iter().take_while(|record| record.commit <= at).cloned().collect()
-        };
-        Ok(keys.iter().map(|key| history.records.get(key).map(upto).unwrap_or_default()).collect())
+        let then = history.at(at)?;
+        keys.iter().map(|key| then.history(key)).collect()
     }
 
     async fn scan(&self, scope: Option<&Key>, page: Page, at: At) -> Result<Vec<Key>, StoreError> {
         let history = self.lock()?;
-        let at = history.resolve(at)?;
-        Ok(history
-            .records
-            .iter()
-            .filter(|(key, _)| scope.is_none_or(|scope| key.is_within(scope)))
-            .filter(|(key, _)| page.after.as_ref().is_none_or(|after| *key > after))
-            .filter(|(_, versions)| as_of(versions, at).is_some())
-            .map(|(key, _)| key.clone())
-            .take(page.limit)
-            .collect())
+        let mut keys = history.at(at)?.standing()?;
+        keys.retain(|key| scope.is_none_or(|scope| key.is_within(scope)));
+        keys.retain(|key| page.after.as_ref().is_none_or(|after| key > after));
+        keys.truncate(page.limit);
+        Ok(keys)
     }
 
     async fn changed(&self, after: CommitId, limit: usize) -> Result<Changed, StoreError> {
@@ -99,13 +178,18 @@ impl Store for MemoryStore {
         if last <= after {
             return Ok(Changed { records: Vec::new(), unreadable: Vec::new(), upto: after, last });
         }
-        let newest = history.records.values().filter_map(|versions| versions.last());
-        let mut found: Vec<&Record> = newest.filter(|record| record.commit > after).collect();
-        found.sort_by_key(|record| record.commit);
-        let end = limit.checked_sub(1).and_then(|index| found.get(index)).map(|record| record.commit);
-        let fits = |record: &&&Record| end.is_none_or(|end| record.commit <= end);
-        let records: Vec<Record> = found.iter().take_while(fits).copied().cloned().collect();
-        let upto = if records.len() < found.len() { end.unwrap_or(last) } else { last };
+        let then = history.at(At::Latest)?;
+        let mut found = Vec::new();
+        for key in then.standing()? {
+            found.extend(then.get(&key)?.map(|record| (record.touched(), record)));
+        }
+        found.retain(|(commit, _)| *commit > after);
+        found.sort_by_key(|(commit, _)| *commit);
+        let end = limit.checked_sub(1).and_then(|index| found.get(index)).map(|(commit, _)| *commit);
+        let all = found.len();
+        found.retain(|(commit, _)| end.is_none_or(|end| *commit <= end));
+        let upto = if found.len() < all { end.unwrap_or(last) } else { last };
+        let records = found.into_iter().map(|(_, record)| record).collect();
         Ok(Changed { records, unreadable: Vec::new(), upto, last })
     }
 
@@ -117,51 +201,52 @@ impl Store for MemoryStore {
     ) -> Result<Committed, StoreError> {
         by.check()?;
         let mut history = self.lock()?;
-        let mut written = BTreeSet::new();
-        for write in &writes {
-            write.check()?;
-            if !written.insert(&write.key) {
-                return Err(StoreError::DuplicateWrite(write.key.clone()));
-            }
-            if !expected.iter().any(|seen| seen.key == write.key) {
-                return Err(StoreError::MissingExpectation(write.key.clone()));
-            }
-        }
-        for Expected { key, version } in expected {
-            let actual = history.version(&key);
-            if actual != version {
-                return Err(StoreError::Conflict { key, expected: version, actual });
-            }
-        }
-
-        let last = history.commits.last().copied();
+        let admitted = moves::admit(&history.at(At::Latest)?, &writes, &expected)?;
+        let last = history.commits.last().map(|(recorded_at, _)| *recorded_at);
         let now = (self.clock)();
-        let changes =
-            |write: &Write| history.latest(&write.key).is_none_or(|record| record.fact != write.fact);
-        if !writes.iter().any(changes) {
-            let versions = writes.iter().filter_map(|write| history.version(&write.key)).collect();
-            return Ok(Committed {
-                commit: CommitId(history.last()),
-                recorded_at: last.unwrap_or(now),
-                versions,
+        let recorded_at = last.map_or(now, |last| now.max(last));
+        let commit = CommitId(history.last() + 1);
+        let (mut versions, mut records, mut moved) = (Vec::new(), Vec::new(), Vec::new());
+        for (write, Admitted { newest, last }) in writes.into_iter().zip(admitted) {
+            let Write { key, fact, from, made, .. } = write;
+            if let Some(from) = from {
+                moved.push((from, key.clone(), last));
+            }
+            let same = newest.and_then(|(key, version)| history.record(&key, version));
+            if same.is_some_and(|record| record.fact == fact) {
+                versions.push(last);
+                continue;
+            }
+            let version = Version(last.0 + 1);
+            versions.push(version);
+            let (addresses, before, by) = (Vec::new(), Vec::new(), by.clone());
+            records.push(Record {
+                id: None,
+                key,
+                version,
+                commit,
+                recorded_at,
+                by,
+                made,
+                addresses,
+                before,
+                fact,
             });
         }
-        let recorded_at = last.map_or(now, |last| now.max(last));
-        history.commits.push(recorded_at);
-        let commit = CommitId(history.last());
-        let versions = writes
-            .into_iter()
-            .map(|Write { key, fact }| {
-                let version = match history.latest(&key) {
-                    Some(record) if record.fact == fact => return record.version,
-                    Some(record) => Version(record.version.0 + 1),
-                    None => Version(1),
-                };
-                let record = Record { key: key.clone(), version, commit, recorded_at, by: by.clone(), fact };
-                history.records.entry(key).or_default().push(record);
-                version
-            })
-            .collect();
+        if records.is_empty() && moved.is_empty() {
+            let (commit, recorded_at) = (CommitId(history.last()), last.unwrap_or(now));
+            return Ok(Committed { commit, recorded_at, versions });
+        }
+        for (from, to, version) in moved {
+            let (number, by) = (0, by.clone());
+            history.moves.add(Move { number, commit, moved_at: recorded_at, by, from, to, version });
+        }
+        let mut keys: Vec<Key> = records.iter().map(|record| record.key.clone()).collect();
+        keys.sort();
+        history.commits.push((recorded_at, keys));
+        for record in records {
+            history.records.entry(record.key.clone()).or_default().push(record);
+        }
         Ok(Committed { commit, recorded_at, versions })
     }
 }

@@ -2,8 +2,8 @@
 
 use factkeep_app::Grip;
 use factkeep_contract::{
-    Act, Artifact, Author, Committed, Edge, Expected, Folder, Key, Lock, Review, Status, Store, StoreError,
-    Tip, Write, belongs_to_tasks, mark,
+    Act, Artifact, Author, Committed, Edge, Expected, Fact, Folder, Key, Lock, Review, Status, Store,
+    StoreError, Tip, Write, belongs_to_tasks, mark,
 };
 
 use crate::Error;
@@ -39,7 +39,8 @@ impl<S: Store> Team<S> {
         let by = Author { session: Some(session.to_owned()), ..author(who) };
         self.may_work(who, "writing a fact").await?;
         for write in &writes {
-            self.may_write(who, write)?;
+            let (key, fact) = stays(write)?;
+            self.may_write(who, key, fact)?;
         }
         if let Some(lock) = expected.iter().find(|one| is_below(&one.key, Lock::SCOPE)) {
             return Err(Error::Invalid(format!(
@@ -72,6 +73,7 @@ impl<S: Store> Team<S> {
         by: Author,
     ) -> Result<Committed, Error> {
         self.may(who, Role::Approve, "writing a decision")?;
+        writes.iter().try_for_each(|write| stays(write).map(|_| ()))?;
         for _ in 0..ROUNDS {
             if let Some(done) = self.with_noes(who, &writes, &expected, expected.clone(), &by).await? {
                 return Ok(done);
@@ -111,7 +113,8 @@ impl<S: Store> Team<S> {
     /// What the refusals among these writes do to the steps of runs.
     async fn noes(&self, who: &Who, writes: &[Write]) -> Result<(Vec<Write>, Vec<Expected>), Error> {
         let (mut opened, mut unmoved) = (Vec::new(), Vec::new());
-        for Write { key, fact } in writes {
+        for write in writes {
+            let (key, fact) = stays(write)?;
             let said = Review::read(fact).and_then(Result::ok);
             let Some(of) = Review::decides(key).filter(|_| said.is_some_and(|said| said.act == Act::Refuse))
             else {
@@ -130,7 +133,7 @@ impl<S: Store> Team<S> {
         Ok((opened, unmoved))
     }
 
-    fn may_write(&self, who: &Who, Write { key, fact }: &Write) -> Result<(), Error> {
+    fn may_write(&self, who: &Who, key: &Key, fact: &Fact) -> Result<(), Error> {
         let invalid = |what: String| Err(Error::Invalid(what));
         if belongs_to_tasks(key) {
             return invalid(format!("`{key}` changes only when someone claims, pushes or answers"));
@@ -208,4 +211,22 @@ impl<S: Store> Team<S> {
             unlocked => Ok(unlocked?),
         }
     }
+}
+
+/// The key and the fact of a write that does nothing else.
+///
+/// Every rule here looks at one address. So a write that moves a fact, takes an address that another fact left, or
+/// brings a recipe is refused until the rules look at all of it. The names stand here one by one, so that a new field
+/// of [`Write`] does not compile before someone has decided about it.
+pub(crate) fn stays(write: &Write) -> Result<(&Key, &Fact), Error> {
+    let Write { key, fact, from, anew, made } = write;
+    let more = match () {
+        () if from.is_some() => "moves a fact",
+        () if *anew => "takes an address that another fact left",
+        () if made.is_some() => "brings a recipe",
+        () => return Ok((key, fact)),
+    };
+    Err(Error::Invalid(format!(
+        "the write of `{key}` {more}, and a team does not let that through yet: write the fact without it"
+    )))
 }

@@ -4,18 +4,20 @@ use std::collections::BTreeMap;
 
 use factkeep_contract::{Dependency, Key, Playbook, Said, Stays, Timestamp, Version};
 use factkeep_core::{RunStage, StepStage};
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::{none, place, whole_place};
+use super::{Scope, none, place, whole_place};
 
 /// Starts a playbook: makes a run and the task of each step.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Start {
     /// The name of the playbook, which is the last part of its key. The nearest one that is approved is used.
     pub playbook: Key,
     /// Where the work belongs: this key and everything below it.
     #[serde(deserialize_with = "whole_place")]
+    #[schemars(with = "Scope")]
     pub scope: Key,
     /// Which artifact each kind of the playbook is. It need not exist yet.
     #[serde(default)]
@@ -26,7 +28,7 @@ pub struct Start {
 }
 
 /// A run that was started.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct Started {
     /// The run. Name it to see how far it is.
     pub run: Key,
@@ -37,7 +39,7 @@ pub struct Started {
 }
 
 /// Skips a step. Only a person who may approve can do it.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Skip {
     /// The run.
@@ -49,7 +51,7 @@ pub struct Skip {
 }
 
 /// Stops a run. Only a person who may approve can do it.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Stop {
     /// The run.
@@ -59,27 +61,29 @@ pub struct Stop {
 }
 
 /// Asks for a list of playbooks.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct PlaybooksAsk {
     /// Only those of this scope, and of all below it.
     #[serde(deserialize_with = "place")]
+    #[schemars(with = "Option<Scope>")]
     pub scope: Option<Key>,
 }
 
 /// Asks for a list of runs.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct RunsAsk {
     /// Only those of this scope, and of all below it.
     #[serde(deserialize_with = "place")]
+    #[schemars(with = "Option<Scope>")]
     pub scope: Option<Key>,
     /// Only those that go on.
     pub going: bool,
 }
 
 /// The step of a run that a task belongs to.
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, JsonSchema, Serialize, Deserialize)]
 pub struct StepAt {
     /// The run.
     pub run: Key,
@@ -88,7 +92,7 @@ pub struct StepAt {
 }
 
 /// How far a step is.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum StepIs {
     /// An agent can take it.
@@ -125,7 +129,7 @@ impl From<StepStage> for StepIs {
 }
 
 /// How far a run is.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RunIs {
     /// Some step is not passed yet.
@@ -150,14 +154,14 @@ impl From<RunStage> for RunIs {
 }
 
 /// Runs, the newest first.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct RunList {
     /// Each run once.
     pub runs: Vec<RunLine>,
 }
 
 /// One run in a list.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct RunLine {
     /// The run.
     pub run: Key,
@@ -177,7 +181,7 @@ pub struct RunLine {
 }
 
 /// One run, with each step.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct RunStory {
     /// The run at a glance.
     #[serde(flatten)]
@@ -195,7 +199,7 @@ pub struct RunStory {
 }
 
 /// One step of a run.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct StepLine {
     /// Its name.
     pub name: String,
@@ -238,14 +242,14 @@ pub struct StepLine {
 }
 
 /// Playbooks, by key.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct PlaybookList {
     /// Each playbook once.
     pub playbooks: Vec<PlaybookLine>,
 }
 
 /// One playbook, and what became of its runs. None of these numbers says that an artifact is good.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct PlaybookLine {
     /// Where it is.
     pub key: Key,
@@ -269,7 +273,7 @@ pub struct PlaybookLine {
 }
 
 /// How many runs of a playbook there are.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct RunCount {
     /// Those that go on.
     pub going: usize,
@@ -282,7 +286,7 @@ pub struct RunCount {
 }
 
 /// What became of one step, in all runs of a playbook.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct StepCount {
     /// How many versions of it a person refused, and did not approve later.
     pub noes: usize,
@@ -293,7 +297,7 @@ pub struct StepCount {
 }
 
 /// What a decision or a comment wrote.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct Decided {
     /// The decision, or the comment.
     #[serde(flatten)]

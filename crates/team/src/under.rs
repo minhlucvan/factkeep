@@ -47,6 +47,7 @@ impl<S: Store> Team<S> {
             locks: Vec::new(),
             needs_tip: false,
             needs_yes: false,
+            gives: Vec::new(),
             reason: None,
         };
         let under = PageQuestion { page: ask.page.clone(), answer: None, closed: None };
@@ -190,6 +191,7 @@ impl<S: Store> Team<S> {
             locks: Vec::new(),
             needs_tip: false,
             needs_yes: ask.needs_yes,
+            gives: Vec::new(),
             reason: None,
         };
         for _ in 0..ROUNDS {
@@ -218,7 +220,7 @@ impl<S: Store> Team<S> {
         }
         under.closed = Some(Closed { by, at: self.now() });
         task.under = Some(under);
-        let write = Write { key: close.question.clone(), fact: task.fact() };
+        let write = Write::new(close.question.clone(), task.fact());
         if self.commit(who, vec![write], vec![expected]).await?.is_some() {
             return Ok(());
         }

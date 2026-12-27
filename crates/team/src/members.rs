@@ -71,7 +71,7 @@ impl<S: Store> Team<S> {
             self.refresh().await?;
             let version = self.index().member(&ask.agent).map(|(version, _)| version);
             let member = Member { stands: ask.stands, by: who.name.to_string(), at: self.now() };
-            let write = Write { key: place.clone(), fact: member.fact() };
+            let write = Write::new(place.clone(), member.fact());
             let expected = Expected { key: place.clone(), version };
             if self.commit(who, vec![write], vec![expected]).await?.is_some() {
                 self.refresh().await?;

@@ -11,10 +11,11 @@ use factkeep_contract::{
 };
 use factkeep_review::{Answer, Asked, Checked, Desk, field};
 use factkeep_team::shapes::{
-    BoardAsk, ChangedFact, Judge, Judged, Line, Origin, PluginLine, Reach, Role, Stage, Story, TipLine,
-    TipsAsk,
+    BoardAsk, ChangedFact, Doubt, Judge, Judged, Line, Origin, PluginLine, Reach, Role, Stage, Story,
+    TipLine, TipsAsk,
 };
 use pollster::block_on;
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -51,19 +52,32 @@ struct Chain {
 }
 
 /// One task that comes before another.
-#[derive(Serialize)]
-struct Arrow {
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct Arrow {
+    /// The first.
     from: Key,
+    /// The one after it.
     to: Key,
     /// Whether the work of the first asked for the second. Otherwise the second waits for the first.
     asked: bool,
 }
 
 pub(crate) fn chain(caller: &Caller, ChainAsk { task }: ChainAsk) -> Result<Value, Refused> {
-    let (team, who) = (&caller.workspace.team, &caller.who);
-    let story = block_on(team.task(who, &task))?;
-    let mut lines: BTreeMap<Key, Line> = story.above.iter().chain(&story.below).map(by_key).collect();
-    lines.insert(task, story.line.line.clone());
+    let story = block_on(caller.workspace.team.task(&caller.who, &task))?;
+    let (beside, arrows, more) = beside(caller, &story)?;
+    let known = story.above.iter().chain(&story.below).chain(&beside).chain([&story.line.line]);
+    let lines: BTreeMap<Key, Line> = known.map(by_key).collect();
+    let tasks = read_tasks(caller, lines.keys())?;
+    // In the order in which they were asked for.
+    let mut lines: Vec<Line> = lines.into_values().collect();
+    lines.sort_by_key(|line| tasks.get(&line.key).map(|task| (task.asked_at, task.number)));
+    Ok(json!(Chain { story, lines, arrows, more }))
+}
+
+/// What the tasks below one also wait for, which of all of them comes before which, and how many were left out.
+pub(crate) fn beside(caller: &Caller, story: &Story) -> Result<(Vec<Line>, Vec<Arrow>, usize), Refused> {
+    let known = story.above.iter().chain(&story.below).chain([&story.line.line]);
+    let mut lines: BTreeMap<Key, Line> = known.map(by_key).collect();
     let mut tasks = read_tasks(caller, lines.keys())?;
     // What a follower also waits for is no ancestor of this task. Without it the follower would seem ready.
     let others: BTreeSet<&Key> =
@@ -71,9 +85,12 @@ pub(crate) fn chain(caller: &Caller, ChainAsk { task }: ChainAsk) -> Result<Valu
     let mut others: Vec<Key> = others.into_iter().filter(|key| !lines.contains_key(key)).cloned().collect();
     let more = others.len().saturating_sub(MOST_BESIDE);
     others.truncate(MOST_BESIDE);
+    let mut beside = Vec::new();
     for key in &others {
         // It is there: nobody can wait for a task that is not.
-        lines.insert(key.clone(), block_on(team.task(who, key))?.line.line);
+        let line = block_on(caller.workspace.team.task(&caller.who, key))?.line.line;
+        lines.insert(key.clone(), line.clone());
+        beside.push(line);
     }
     tasks.extend(read_tasks(caller, others.iter())?);
     let mut arrows = Vec::new();
@@ -84,10 +101,7 @@ pub(crate) fn chain(caller: &Caller, ChainAsk { task }: ChainAsk) -> Result<Valu
             arrows.push(Arrow { from: from.clone(), to: key.clone(), asked });
         }
     }
-    // In the order in which they were asked for.
-    let mut lines: Vec<Line> = lines.into_values().collect();
-    lines.sort_by_key(|line| tasks.get(&line.key).map(|task| (task.asked_at, task.number)));
-    Ok(json!(Chain { story, lines, arrows, more }))
+    Ok((beside, arrows, more))
 }
 
 fn by_key(line: &Line) -> (Key, Line) {
@@ -132,7 +146,7 @@ pub(crate) fn agents(server: &Server, caller: &Caller, desk: &Desk<Guarded>) -> 
     let with_a_key = || good.iter().filter(|line| line.is_agent());
     let by_hand: BTreeSet<&str> =
         with_a_key().filter(|line| line.parent.is_none()).map(|line| line.name.as_str()).collect();
-    let mut agents = known;
+    let mut agents: Vec<Value> = known.into_iter().map(|one| json!(one)).collect();
     let named: BTreeSet<String> =
         agents.iter().filter_map(|agent| Some(agent["key"].as_str()?.to_owned())).collect();
     // Whoever works or has a key, without a description of itself. One who works may also be a person.
@@ -215,20 +229,40 @@ pub(crate) fn doubts(caller: &Caller) -> Result<Value, Refused> {
     Ok(json!({"doubted": block_on(caller.workspace.team.doubted(&caller.who))?}))
 }
 
+/// A name from an address, as a key.
+pub(crate) fn key(name: &str) -> Result<Key, Refused> {
+    Key::parse(name).map_err(|error| Refused::invalid(error.to_string()))
+}
+
+/// Which tasks made a page.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct MadeBy {
+    made: Vec<FromTask>,
+    /// The versions whose task used a tip that a person refused later.
+    doubted: Vec<Doubt>,
+}
+
+/// A version and the task that made it.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct FromTask {
+    #[serde(flatten)]
+    origin: Origin,
+    /// The title of the task.
+    title: Option<String>,
+}
+
 /// Which task gave each version of an artifact, with who worked on it and from what, and which versions are in doubt.
-pub(crate) fn made(caller: &Caller, query: &str) -> Result<Value, Refused> {
-    let key = field(query, "key").ok_or_else(|| Refused::invalid("say which artifact: `key` is missing"))?;
-    let key = Key::parse(&key).map_err(|error| Refused::invalid(error.to_string()))?;
-    let origins = block_on(caller.workspace.team.made_by(&caller.who, &key))?;
+pub(crate) fn made(caller: &Caller, key: &Key) -> Result<MadeBy, Refused> {
+    let origins = block_on(caller.workspace.team.made_by(&caller.who, key))?;
     let tasks = read_tasks(caller, origins.iter().map(|origin| &origin.task))?;
-    let line = |origin: &Origin| {
-        let mut line = json!(origin);
-        line["title"] = json!(tasks.get(&origin.task).map(|task| &task.title));
-        line
-    };
+    let made = origins.into_iter().map(|origin| {
+        let title = tasks.get(&origin.task).map(|task| task.title.clone());
+        FromTask { origin, title }
+    });
+    let made = made.collect();
     let mut doubted = block_on(caller.workspace.team.doubted(&caller.who))?;
-    doubted.retain(|doubt| doubt.result.key == key);
-    Ok(json!({"made": origins.iter().map(line).collect::<Vec<_>>(), "doubted": doubted}))
+    doubted.retain(|doubt| doubt.result.key == *key);
+    Ok(MadeBy { made, doubted })
 }
 
 /// What changed last, the newest first, each thing once. It says from where to watch on.
@@ -274,15 +308,22 @@ pub(crate) fn activity(caller: &Caller, since: Option<CommitId>) -> Result<Value
     Ok(json!({"changed": changed, "upto": upto, "since": start, "total": total}))
 }
 
-#[derive(Deserialize)]
+/// What shall be named.
+#[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct NamesAsk {
     /// Words that can be keys. Whatever is none, or names nothing here, is left out of the answer.
     keys: Vec<String>,
 }
 
+/// What people call things, by key. What has no name of its own is left out.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct NamesShown {
+    names: BTreeMap<String, String>,
+}
+
 /// What people call each of these things of the workspace.
-pub(crate) fn names(caller: &Caller, ask: &NamesAsk) -> Result<Value, Refused> {
+pub(crate) fn names(caller: &Caller, ask: &NamesAsk) -> Result<NamesShown, Refused> {
     if ask.keys.len() > MOST_NAMES {
         return Err(Refused::invalid(format!("ask for at most {MOST_NAMES} names at once")));
     }
@@ -290,9 +331,9 @@ pub(crate) fn names(caller: &Caller, ask: &NamesAsk) -> Result<Value, Refused> {
     let records = block_on(caller.store().get_many(&keys, At::Latest))?;
     let named = records.into_iter().flatten().filter_map(|record| {
         let title = about(&record)["title"].as_str()?.trim().to_owned();
-        (!title.is_empty()).then(|| (record.key.to_string(), title.into()))
+        (!title.is_empty()).then(|| (record.key.to_string(), title))
     });
-    Ok(json!({"names": named.collect::<serde_json::Map<_, _>>()}))
+    Ok(NamesShown { names: named.collect() })
 }
 
 /// How many names one page can ask for at once.
@@ -336,14 +377,30 @@ fn own_keys(server: &Server, caller: &Caller) -> Result<Vec<KeyLine>, Refused> {
     Ok(keys)
 }
 
+/// The keys of a space. None of them can be used to ask for anything.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct KeyList {
+    keys: Vec<KeyShown>,
+    /// The one that asks.
+    yours: String,
+}
+
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct KeyShown {
+    #[serde(flatten)]
+    line: KeyLine,
+    /// `person`, `computer` or `agent`.
+    kind: &'static str,
+}
+
+pub(crate) fn key_list(server: &Server, caller: &Caller) -> Result<KeyList, Refused> {
+    let shown = |line: KeyLine| KeyShown { kind: line.kind(), line };
+    let keys = own_keys(server, caller)?.into_iter().map(shown).collect();
+    Ok(KeyList { keys, yours: caller.key.id.clone() })
+}
+
 pub(crate) fn keys(server: &Server, caller: &Caller) -> Result<Value, Refused> {
-    let shown = |key: KeyLine| {
-        let mut shown = json!(key);
-        shown["kind"] = key.kind().into();
-        shown
-    };
-    let keys: Vec<Value> = own_keys(server, caller)?.into_iter().map(shown).collect();
-    Ok(json!({"keys": keys, "yours": caller.key.id}))
+    Ok(json!(key_list(server, caller)?))
 }
 
 #[derive(Deserialize)]
@@ -386,10 +443,20 @@ pub(crate) fn end_key(server: &Server, caller: &Caller, EndKey { id }: &EndKey) 
     Ok(json!({"key": keys.end(id)?}))
 }
 
-#[derive(Deserialize)]
+/// Which agent shall start.
+#[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct StartAsk {
+    /// Such as `agents/researcher`.
     agent: Key,
+}
+
+/// What a person pastes to start an agent.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct StartText {
+    agent: Key,
+    /// The words. They hold no key.
+    text: String,
 }
 
 /// The text that a person pastes to start an agent. It holds no key.
@@ -398,16 +465,38 @@ pub(crate) fn start_text(
     caller: &Caller,
     StartAsk { agent }: &StartAsk,
     address: &str,
-) -> Result<Value, Refused> {
+) -> Result<StartText, Refused> {
     let name = agent.as_str().strip_prefix("agents/").ok_or_else(|| {
         Refused::invalid(format!("`{agent}` is not the name of an agent: use one such as agents/researcher"))
     })?;
     login::has_a_yes(server, caller, agent)?;
-    Ok(json!({"agent": agent, "text": start::agent(address, name)}))
+    Ok(StartText { agent: agent.clone(), text: start::agent(address, name) })
+}
+
+/// Everyone who has a good key.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct MemberList {
+    members: Vec<MemberLine>,
+}
+
+/// One person or agent.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct MemberLine {
+    /// Such as `people/ana`.
+    name: Key,
+    /// The most that a key of theirs allows.
+    role: Role,
+    /// How an agent stands. A person has none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    stands: Option<Stands>,
 }
 
 /// Everyone in the workspace who has a good key, and what each may do.
 pub(crate) fn members(server: &Server, caller: &Caller) -> Result<Value, Refused> {
+    Ok(json!(member_list(server, caller)?))
+}
+
+pub(crate) fn member_list(server: &Server, caller: &Caller) -> Result<MemberList, Refused> {
     let mut members: BTreeMap<Key, Role> = BTreeMap::new();
     for line in server.folder.keys().good_ones(&caller.key.workspace)? {
         members.entry(line.name).and_modify(|role| *role = line.role.max(*role)).or_insert(line.role);
@@ -422,14 +511,9 @@ pub(crate) fn members(server: &Server, caller: &Caller) -> Result<Value, Refused
             stands.insert(name.clone(), member.map_or(Stands::Team, |member| member.stands));
         }
     }
-    let members = members.iter().map(|(name, role)| {
-        let mut line = json!({"name": name, "role": role});
-        if let Some(stands) = stands.get(name) {
-            line["stands"] = json!(stands);
-        }
-        line
-    });
-    Ok(json!({"members": members.collect::<Vec<_>>()}))
+    let members = members.into_iter();
+    let members = members.map(|(name, role)| MemberLine { stands: stands.remove(&name), name, role });
+    Ok(MemberList { members: members.collect() })
 }
 
 #[derive(Deserialize)]

@@ -164,3 +164,27 @@ fn a_link_is_no_file() {
     symlink(folder.path.join("moved"), &kept).unwrap();
     server.with(&key, "GET", &path, b"").refused(404, "not_found");
 }
+
+/// Scenario: one-interface: Someone may not do it
+#[test]
+fn a_reader_hears_no_before_anything_is_read() {
+    let folder = Folder::new();
+    let reader = folder.key("acme", "people/guest", "read").1;
+    let worker = folder.key("acme", "agents/writer", "work").1;
+    let server = folder.serve();
+    server.with(&reader, "PUT", "/v1/files/no-hash", b"hello").refused(403, "forbidden");
+    // Whoever may write hears about the address instead.
+    server.with(&worker, "PUT", "/v1/files/no-hash", b"hello").refused(400, "invalid");
+    // The rest of the body never comes, so whoever waits for it gives no answer in time.
+    let mut stream = server.connect();
+    let head = format!(
+        "PUT {} HTTP/1.1\r\nHost: {}\r\nAuthorization: Bearer {reader}\r\nContent-Length: 1000000\r\n\r\nhel",
+        address(HELLO.1),
+        server.address
+    );
+    stream.write_all(head.as_bytes()).unwrap();
+    stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+    let answer = Answer::read(stream, false).expect("no answer within five seconds");
+    answer.refused(403, "forbidden");
+    assert!(answer.json()["message"].as_str().unwrap().contains("work"), "{}", answer.text());
+}

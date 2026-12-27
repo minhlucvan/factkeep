@@ -6,6 +6,8 @@ mod collections;
 mod editing;
 mod fields;
 mod folder;
+mod hints;
+mod nearest;
 mod past;
 mod plain;
 mod playbooks;
@@ -13,6 +15,7 @@ mod renewed;
 mod review;
 mod runs;
 mod scopes;
+mod shape;
 mod spread;
 mod staleness;
 mod surface;
@@ -27,19 +30,23 @@ pub use artifact::{
     blocks, by_a_person, find, is_all_their_own, left_out, number, problems, standing, verdicts, weight,
 };
 pub use bundles::{LONGEST_RUN, MOST_FOUND, answer_problem, bundle_problem};
-pub use collections::{Column, Group, PageRow, arranged, columns, repeats};
+pub use collections::{
+    Answer, Column, Gone, Group, PageRow, Seen, answered, arranged, columns, gone, repeats, seen, without,
+};
 pub use editing::{
     Clash, Item, Kind, Leads, Left, Line, Link, Look, Names, Part, Row, Says, Side, Unsaved, Word, below,
     joined, links, parts, saved,
 };
-pub use fields::{Field, FieldValue, Unwritten, beside_fields, fields, with_field};
+pub use fields::{Field, FieldValue, Said, Unwritten, beside_fields, fields, fits, said_of, with_field};
 pub use folder::{
     Held, Step, folder_problem, gives_orders, goes_back, held_content, held_name, imports, is_page_of,
     joined_lines, looks_like_a_key, loose, page_key, page_path, part_of, step, too_many, too_many_gone,
     twins,
 };
+pub use hints::{Hint, Hints, MOST_HINTS, Why, hints};
+pub use nearest::nearest;
 pub use past::{public_by, versions_public_by};
-pub use plain::{cell, markdown, visible, visible_json};
+pub use plain::{cell, markdown, plain, visible, visible_json};
 pub use playbooks::playbook_problem;
 pub use renewed::{NewValue, Renewed, renewed};
 pub use review::{Finding, Reason, review};
@@ -48,6 +55,7 @@ pub use runs::{
     run_stage, stands_by, step_stage,
 };
 pub use scopes::{HOW_WE_WORK, applied, outside, pages};
+pub use shape::{Misfit, misfits, shape_problem};
 pub use staleness::stale;
 pub use surface::{Rendered, Surface, render};
 pub use tasks::{

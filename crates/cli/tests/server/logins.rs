@@ -232,6 +232,9 @@ impl World<'_> {
             ),
             ("POST", "/api/page/trash", json!({"key": "teas/none", "saw": 1}), 404),
             ("POST", "/api/page/back", json!({"key": "teas/none", "saw": 1}), 404),
+            // They are for the eyes of the person alone.
+            ("GET", "/api/favourites", Value::Null, 403),
+            ("POST", "/api/favourites/keep", json!({"key": report, "keep": true}), 403),
             ("GET", "/api/trash", Value::Null, 200),
             ("POST", "/api/trash/back", json!({"key": "teas/none", "saw": 1}), 404),
             ("POST", "/api/page/still", json!({"key": report, "saw": 1, "moved": []}), 403),

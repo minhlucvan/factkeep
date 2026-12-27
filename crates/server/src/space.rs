@@ -15,8 +15,9 @@ use axum::response::{IntoResponse, Response};
 use factkeep_contract::{Clock, Key, Timestamp};
 use factkeep_review::{Answer, field};
 use factkeep_team::shapes::Role;
-use serde::Deserialize;
-use serde_json::{Value, json};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use serde_json::json;
 use unicode_normalization::UnicodeNormalization as _;
 
 use crate::caller::{self, Caller, check_origin};
@@ -236,21 +237,45 @@ fn title(typed: &str) -> Result<String, String> {
     Err(format!("Give the space a name of 1 to {MOST_LETTERS} letters on one line, such as Larkmoor Seeds."))
 }
 
+/// The spaces that a login opens.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct Spaces {
+    spaces: Vec<Space>,
+}
+
+/// A space, for someone who is in it.
+#[derive(JsonSchema, Serialize)]
+struct Space {
+    /// What stands behind `/s/`.
+    address: String,
+    /// What people call it.
+    name: String,
+    /// Your own name there.
+    you: Key,
+    /// What you may do there.
+    role: Role,
+}
+
 /// The spaces that this browser is signed in to, or the one of a key. It needs no name of a space.
 pub(crate) async fn list(
     State(server): State<Arc<Server>>,
     request: Request,
-) -> Result<crate::routes::Json<Value>, Refused> {
+) -> Result<crate::routes::Json<Spaces>, Refused> {
     let (parts, _) = request.into_parts();
     let lines = caller::all(&server, &parts).await?;
     let show = move |server: &Server| {
         let line = |line: &KeyLine| {
             let title = server.folder.keys().title(&line.workspace)?;
-            Ok(json!({"address": line.workspace, "name": title, "you": line.name, "role": line.role}))
+            Ok(Space {
+                address: line.workspace.clone(),
+                name: title,
+                you: line.name.clone(),
+                role: line.role,
+            })
         };
         lines.iter().map(line).collect::<Result<Vec<_>, Refused>>()
     };
-    Ok(crate::routes::Json(json!({"spaces": server.blocking(show).await?})))
+    Ok(crate::routes::Json(Spaces { spaces: server.blocking(show).await? }))
 }
 
 #[derive(Deserialize)]

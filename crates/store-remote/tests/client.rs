@@ -9,7 +9,9 @@ use std::sync::{Arc, Mutex};
 
 use common::{client, real, small};
 use factkeep_conformance::{TestClock, block_on};
-use factkeep_contract::{At, Author, Expected, Fact, Key, Kind, Page, Status, Store, StoreError, Write};
+use factkeep_contract::{
+    At, Author, CommitId, Expected, Fact, Key, Kind, Page, Status, Store, StoreError, Write,
+};
 use factkeep_server::Role;
 use factkeep_store_remote::{Client, RemoteStore};
 use serde_json::{Value, json};
@@ -104,7 +106,7 @@ fn what_is_no_answer_is_an_error() {
 #[test]
 fn a_write_without_an_answer_says_that_it_may_be_there() {
     let store = RemoteStore::new(client(&small(|_| (String::new(), Vec::new())), "secret"));
-    let write = Write { key: key("a"), fact: Fact::new(1, Kind::Observed, Status::Proposed) };
+    let write = Write::new(key("a"), Fact::new(1, Kind::Observed, Status::Proposed));
     let expected = vec![Expected { key: key("a"), version: None }];
     let error = block_on(store.commit(vec![write], expected, Author::default())).unwrap_err();
     assert!(error.to_string().contains("may have been written"), "{error}");
@@ -146,7 +148,7 @@ fn a_wrong_key_and_a_small_role_are_refused() {
     let me: Value = reader.get("/v1/me").unwrap();
     assert_eq!((&me["name"], &me["role"]), (&json!("people/ana"), &json!("read")));
     let store = RemoteStore::new(reader.clone());
-    let write = Write { key: key("a"), fact: Fact::new(1, Kind::Observed, Status::Proposed) };
+    let write = Write::new(key("a"), Fact::new(1, Kind::Observed, Status::Proposed));
     let expected = vec![Expected { key: key("a"), version: None }];
     let error = block_on(store.commit(vec![write], expected, Author::default())).unwrap_err();
     assert!(matches!(&error, StoreError::NotAllowed(_)), "{error:?}");
@@ -179,8 +181,7 @@ fn more_keys_than_one_question_may_have() {
     let store = RemoteStore::new(writer);
     let keys: Vec<_> = (0..1_500).map(|number| key(&format!("many/{number:04}"))).collect();
     for part in keys.chunks(500) {
-        let write =
-            |key: &Key| Write { key: key.clone(), fact: Fact::new(1, Kind::Observed, Status::Proposed) };
+        let write = |key: &Key| Write::new(key.clone(), Fact::new(1, Kind::Observed, Status::Proposed));
         let expected = part.iter().map(|key| Expected { key: key.clone(), version: None }).collect();
         block_on(store.commit(part.iter().map(write).collect(), expected, Author::default())).unwrap();
     }
@@ -295,4 +296,85 @@ fn an_answer_that_is_too_large_is_asked_for_in_parts() {
     keys.push(key("huge"));
     let error = block_on(store.get_many(&keys, At::Latest)).unwrap_err().to_string();
     assert!(error.contains("fewer keys"), "{error}");
+}
+
+/// Scenario: one-interface: Something was only added
+#[test]
+fn a_new_field_in_a_stored_shape_disturbs_nobody() {
+    let fact = json!({"value": {"new": 1}, "kind": "observed", "status": "proposed", "new": 1,
+                      "evidence": [{"source": "a", "new": 1}]});
+    let record = json!({"key": "a", "version": 1, "commit": 1, "recorded_at": "2026-03-01T09:00:00Z",
+                        "by": {"agent": "b", "new": 1}, "fact": fact, "new": {}});
+    let address = small(move |asked| {
+        let answer = if asked.line.contains("/v1/store/get") {
+            ("200 OK", json!({"records": [record], "new": 1}))
+        } else {
+            let conflict = json!({"key": "a", "expected": 1, "actual": 2, "new": 1});
+            (
+                "409 Conflict",
+                json!({"code": "conflict", "message": "m", "store": {"conflict": conflict}, "new": 1}),
+            )
+        };
+        (answer.0.into(), answer.1.to_string().into_bytes())
+    });
+    let store = RemoteStore::new(client(&address, "secret"));
+    let read = block_on(store.get_many(&[key("a")], At::Latest)).unwrap().remove(0).unwrap();
+    assert_eq!(read.fact.value, json!({"new": 1}), "what someone wrote stays as it is");
+    let write = Write::new(key("a"), Fact::new(json!(1), Kind::Observed, Status::Proposed));
+    let refused = block_on(store.commit(vec![write], vec![], Author::default())).unwrap_err();
+    assert!(matches!(refused, StoreError::Conflict { .. }), "{refused:?}");
+}
+
+/// What a server from before moves says, word for word.
+///
+/// Scenario: one-interface: Something was only added
+#[test]
+fn an_older_server_refuses_a_move_and_says_why() {
+    let address = small(|asked| {
+        let ask: Value = serde_json::from_slice(&asked.body).unwrap();
+        let write = ask["writes"][0].as_object().unwrap();
+        let known = write.keys().all(|name| name == "key" || name == "fact");
+        let (status, answer) = if known {
+            ("200 OK", json!({"commit": 1, "recorded_at": "2026-12-26T00:00:00.000Z", "versions": [1]}))
+        } else {
+            let message = "the request is not right: unknown field `from`, expected `key` or `fact` at line 1 column 148";
+            ("400 Bad Request", json!({"code": "invalid", "message": message}))
+        };
+        (status.into(), serde_json::to_vec(&answer).unwrap())
+    });
+    let store = RemoteStore::new(client(&address, "secret"));
+    let fact = || Fact::new(json!(1), Kind::Asserted, Status::Proposed);
+    let commit = |write: Write| {
+        let seen = [Some(key("a")), Some(key("b"))].into_iter().flatten();
+        let seen = seen.map(|key| Expected { key, version: None }).collect();
+        block_on(store.commit(vec![write], seen, Author::default()))
+    };
+    // A write that uses nothing new looks as it always did, so both still work together.
+    commit(Write::new(key("a"), fact())).unwrap();
+    for write in [Write::new(key("b"), fact()).moved_from(key("a")), Write::new(key("b"), fact()).anew()] {
+        let error = commit(write).unwrap_err().to_string();
+        assert!(error.contains("update it first") && error.contains("wrote nothing"), "{error}");
+    }
+}
+
+/// The news come in parts, and between two of them a fact moves.
+#[test]
+fn a_fact_that_moves_between_two_parts_is_told_once() {
+    let address = small(|asked| {
+        let ask: Value = serde_json::from_slice(&asked.body).unwrap();
+        let record = |key: &str, commit: u64| {
+            json!({"id": "F1-1-K9F2", "key": key, "version": 1, "commit": commit, "by": {},
+                "recorded_at": "2026-12-26T00:00:00.000Z", "fact": Fact::new(json!(1), Kind::Asserted, Status::Proposed)})
+        };
+        let answer = match ask["after"].as_u64().unwrap() {
+            0 => json!({"records": [record("old", 1)], "unreadable": [], "upto": 1, "last": 2}),
+            1 => json!({"records": [record("new", 1)], "unreadable": [], "upto": 2, "last": 2}),
+            _ => json!({"records": [], "unreadable": [], "upto": 2, "last": 2}),
+        };
+        ("200 OK".into(), serde_json::to_vec(&answer).unwrap())
+    });
+    let store = RemoteStore::new(client(&address, "secret"));
+    let found = block_on(store.changed(CommitId(0), 10)).unwrap();
+    let found: Vec<Key> = found.records.into_iter().map(|record| record.key).collect();
+    assert_eq!(found, [key("new")]);
 }

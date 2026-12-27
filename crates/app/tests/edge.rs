@@ -57,7 +57,7 @@ impl Ledger {
         let now = self.store.get_many(&keys, At::Latest).await.unwrap();
         let saw = |(key, now): (Key, Option<Record>)| Expected { key, version: now.map(|now| now.version) };
         let expected = keys.into_iter().zip(now).map(saw).collect();
-        let writes = facts.into_iter().map(|(name, fact)| Write { key: key(name), fact }).collect();
+        let writes = facts.into_iter().map(|(name, fact)| Write::new(key(name), fact)).collect();
         let by =
             Author { agent: Some(format!("agents/{by}")), session: Some("run".into()), ..Author::default() };
         self.store.commit(writes, expected, by).await.unwrap()
@@ -199,7 +199,8 @@ fn versions(store: &impl Store) -> Vec<Record> {
         keys.extend(block_on(store.scan(Some(&key(name)), page(), At::Latest)).unwrap());
     }
     let all = block_on(store.history(&keys, At::Latest)).unwrap().into_iter().flatten();
-    all.map(|record| Record { commit: CommitId(0), ..record }).collect()
+    // A copy is a store of its own, with its own commits. An id is made from the commit, so it differs too.
+    all.map(|record| Record { id: None, commit: CommitId(0), ..record }).collect()
 }
 
 fn whole(date: Timestamp) -> Timestamp {
@@ -509,7 +510,7 @@ fn a_foreign_commit_cannot_hide_behind_the_progress() {
     let mut fact = fact(progress(&place).to_value());
     fact.text = "A copy that did not look.".into();
     let expected = vec![Expected { key: Edge::key(), version: Some(Version(5)) }];
-    let write = Write { key: Edge::key(), fact };
+    let write = Write::new(Edge::key(), fact);
     block_on(edge.commit(vec![write], expected, Author::default())).unwrap();
     let error = refused(place.copy(&ledger), &place, 7, &[]);
     assert!(matches!(&error, Error::Foreign { commit: CommitId(6), .. }), "{error}");

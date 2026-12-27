@@ -17,18 +17,20 @@ use factkeep_contract::{CommitId, Key};
 use factkeep_review::{Answer, Asked, field};
 use pollster::block_on;
 use serde::de::DeserializeOwned;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use crate::caller::{Caller, find};
 use crate::page::{Asking, ask_for_key};
 use crate::refused::Refused;
 use crate::space::{Named, place, split};
 use crate::{
-    Server, app, asking, body, collection, editor, holds, join, listing, login, start, texts, trash,
+    Server, app, asking, body, collection, editor, favourites, holds, join, listing, login, start, texts,
+    trash,
 };
 
 const PAGE: &str = include_str!("../page/index.html");
 const SCRIPT: &str = include_str!("../page/team.js");
+const SIGNS: &str = include_str!("../page/signs.js");
 const START: &str = include_str!("../page/start.js");
 const ASKING: &str = include_str!("../page/asking.js");
 const STEPS: &str = include_str!("../page/steps.js");
@@ -174,6 +176,7 @@ async fn answer(
 fn part(path: &str) -> Option<Answer> {
     match path {
         "/team.js" => Some(Answer::script(SCRIPT)),
+        "/signs.js" => Some(Answer::script(SIGNS)),
         "/start.js" => Some(Answer::script(START)),
         "/asking.js" => Some(Answer::script(ASKING)),
         "/steps.js" => Some(Answer::script(STEPS)),
@@ -257,30 +260,32 @@ fn data(
         }
         (false, "/api/pages") => listing::places(caller, query),
         (false, "/api/pages/find") => listing::find(caller, query),
+        (false, "/api/favourites") => Ok(json!(favourites::look(server, caller)?)),
+        (true, "/api/favourites/keep") => favourites::keep(server, caller, &read(sent)?),
         (false, "/api/trash") => trash::look(caller, query),
         (true, "/api/trash/back") => trash::back(caller, &read(sent)?),
-        (false, "/api/page") => editor::open(server, caller, query),
-        (true, "/api/names") => app::names(caller, &read(sent)?),
+        (false, "/api/page") => Ok(json!(editor::open(server, caller, query)?)),
+        (true, "/api/names") => Ok(json!(app::names(caller, &read(sent)?)?)),
         (true, "/api/collection") => collection::look(caller, &read(sent)?),
         (true, "/api/collection/save") => collection::save(caller, &read(sent)?),
         (true, "/api/page/field") => collection::set_field(caller, &read(sent)?),
         (true, "/api/page/under") => asking::look(server, caller, &read(sent)?),
         (true, "/api/page/keep") => asking::keep(server, caller, &read(sent)?),
-        (true, "/api/page/trash") => editor::trash(server, caller, &read(sent)?),
-        (true, "/api/page/back") => editor::back(server, caller, &read(sent)?),
+        (true, "/api/page/trash") => Ok(json!(editor::trash(server, caller, &read(sent)?)?)),
+        (true, "/api/page/back") => Ok(json!(editor::back(server, caller, &read(sent)?)?)),
         (true, "/api/page/seen") => holds::seen(server, caller, &read(sent)?),
-        (true, "/api/page/still") => holds::still(server, caller, &desk, &read(sent)?),
+        (true, "/api/page/still") => Ok(json!(holds::still(server, caller, &desk, &read(sent)?)?)),
         (true, "/api/page/save") => editor::save(caller, &read(sent)?),
         (true, "/api/settle") => app::settle(caller, &read(sent)?),
         (false, "/api/agents") => app::agents(server, caller, &desk),
         (false, "/api/tips") => app::tips(server, caller, query),
         (false, "/api/plugins") => app::plugins(caller),
         (false, "/api/doubts") => app::doubts(caller),
-        (false, "/api/made") => app::made(caller, query),
+        (false, "/api/made") => Ok(json!(app::made(caller, &queried_key(query)?)?)),
         (false, "/api/activity") => app::activity(caller, since(query)?),
         (false, "/api/logins") => login::logins(server, caller),
         (true, "/api/logins/end") => login::end(server, caller, &read(sent)?),
-        (false, "/api/start") => Ok(start::ways()),
+        (false, "/api/start") => Ok(json!(start::ways())),
         (true, "/api/join") => join::look(server, caller, &read(sent)?),
         (true, "/api/join/allow") => join::allow(server, caller, read(sent)?),
         (true, "/api/join/refuse") => join::refuse(server, caller, &read(sent)?),
@@ -305,6 +310,11 @@ fn whole(answer: Answer) -> Result<Answer, Refused> {
 fn read<T: DeserializeOwned>(sent: &[u8]) -> Result<T, Refused> {
     serde_json::from_slice(sent)
         .map_err(|error| Refused::invalid(format!("the request is not right: {error}")))
+}
+
+fn queried_key(query: &str) -> Result<Key, Refused> {
+    let key = field(query, "key").ok_or_else(|| Refused::invalid("say which artifact: `key` is missing"))?;
+    app::key(&key)
 }
 
 fn since(query: &str) -> Result<Option<CommitId>, Refused> {

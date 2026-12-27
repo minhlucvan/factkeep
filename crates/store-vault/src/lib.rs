@@ -17,16 +17,18 @@ mod note;
 mod push;
 mod store;
 
+use std::collections::BTreeMap;
 use std::fs::File;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use factkeep_contract::{
     At, Author, Clock, CommitId, Committed, Expected, Key, Page, Record, Store, StoreError, Timestamp, Write,
+    all_or_unreadable,
 };
 
 use crate::git::{Git, Status, failed};
-use crate::history::{Change, History, Standing, State};
+use crate::history::{Change, History, State, Step, Then};
 use crate::note::{Mistake, Note};
 
 pub use push::{NotPushed, Pushed};
@@ -77,6 +79,10 @@ impl Latest {
         self.edited.as_deref().unwrap_or(&self.history.state)
     }
 
+    fn then(&self) -> Then<'_> {
+        Then { state: self.state(), at: self.at() }
+    }
+
     /// The last commit, or the one that will hold the edits.
     fn at(&self) -> CommitId {
         CommitId(self.history.last().0 + u64::from(self.edited.is_some()))
@@ -108,7 +114,7 @@ impl VaultStore {
 
     /// Everything a person should fix in the notes as they are on disk now.
     pub fn problems(&self) -> Result<Vec<Problem>, StoreError> {
-        care::problems(&self.root, &self.latest()?)
+        care::problems(&self.root, &self.git, &self.latest()?)
     }
 
     /// How many minutes days here are ahead of UTC, if `factkeep.toml` says so.
@@ -190,7 +196,10 @@ impl VaultStore {
             return Ok(Arc::clone(&edits.state));
         }
         let mut state = history.state.clone();
-        state.apply(changes.clone(), CommitId(history.last().0 + 1), now, &Author::default());
+        let by = Author::default();
+        let (commit, made) = (CommitId(history.last().0 + 1), BTreeMap::new());
+        let step = Step { commit, recorded_at: now, by: &by, made, is_recorded: false };
+        state.apply(changes.clone(), Vec::new(), step);
         let state = Arc::new(state);
         *known = Some(Edits { history: Arc::clone(history), changes, state: Arc::clone(&state) });
         Ok(state)
@@ -200,14 +209,14 @@ impl VaultStore {
     fn view<T>(
         &self,
         at: At,
-        read: impl FnOnce(&State, CommitId) -> Result<T, StoreError>,
+        read: impl FnOnce(&Then<'_>) -> Result<T, StoreError>,
     ) -> Result<T, StoreError> {
         if at == At::Latest {
             let latest = self.latest()?;
-            read(latest.state(), latest.at())
+            read(&latest.then())
         } else {
             let history = self.recorded()?;
-            read(&history.state, history.resolve(at)?)
+            read(&Then { state: &history.state, at: history.resolve(at)? })
         }
     }
 }
@@ -226,36 +235,22 @@ fn unsolved() -> Mistake {
 
 impl Store for VaultStore {
     async fn get_many(&self, keys: &[Key], at: At) -> Result<Vec<Option<Record>>, StoreError> {
-        self.view(at, |state, at| {
-            let found = state.records(keys.iter(), at)?;
-            Ok(found.into_iter().map(|record| record.map(|record| Record::clone(record))).collect())
-        })
+        self.view(at, |then| then.records(keys.iter()))
     }
 
     async fn history(&self, keys: &[Key], at: At) -> Result<Vec<Vec<Record>>, StoreError> {
-        self.view(at, |state, at| {
-            // This fails if a key cannot be read now.
-            state.records(keys.iter(), at)?;
-            let versions = |key| {
-                let records = state.facts.get(key).map(|timeline| timeline.records.as_slice());
-                let upto = records.unwrap_or_default().iter().take_while(|record| record.commit <= at);
-                upto.map(|record| Record::clone(record)).collect()
-            };
-            Ok(keys.iter().map(versions).collect())
-        })
+        self.view(at, |then| all_or_unreadable(keys.iter().map(|key| then.history(key))))
     }
 
     async fn scan(&self, scope: Option<&Key>, page: Page, at: At) -> Result<Vec<Key>, StoreError> {
-        self.view(at, |state, at| {
+        self.view(at, |then| {
             // A key that cannot be read is listed too: reading it then says why.
-            Ok(state
-                .facts
-                .iter()
-                .filter(|(key, _)| scope.is_none_or(|scope| key.is_within(scope)))
-                .filter(|(key, _)| page.after.as_ref().is_none_or(|after| *key > after))
-                .filter(|(_, timeline)| *timeline.standing(at) != Standing::Absent)
-                .map(|(key, _)| key.clone())
+            Ok(then
+                .standing()
+                .filter(|key| scope.is_none_or(|scope| key.is_within(scope)))
+                .filter(|key| page.after.as_ref().is_none_or(|after| *key > after))
                 .take(page.limit)
+                .cloned()
                 .collect())
         })
     }

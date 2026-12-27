@@ -1,12 +1,13 @@
 //! Questions under a page, the members of a team, and what happened there.
 
 use factkeep_contract::{Dependency, Key, PageAnswer, Seat, Stands, Timestamp, Version};
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use super::{Held, Judged, Stage};
 
 /// Asks an agent something under a page. Needs `work`, and a person.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AskPage {
     /// The page, at the version that was read.
@@ -19,14 +20,14 @@ pub struct AskPage {
 }
 
 /// The task of a question that was asked.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct AskedPage {
     /// Its key.
     pub question: Key,
 }
 
 /// Answers a question under a page, and ends its task. It is all that an agent may write that only sees.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Reply {
     /// The claim of the question.
@@ -39,7 +40,7 @@ pub struct Reply {
 }
 
 /// Asks for what stands under a page.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct UnderAsk {
     /// The page.
@@ -47,7 +48,7 @@ pub struct UnderAsk {
 }
 
 /// The questions under a page, without those that were closed, the newest first.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct Under {
     /// At most 100.
     pub questions: Vec<UnderPage>,
@@ -58,7 +59,7 @@ pub struct Under {
 }
 
 /// One question under a page.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct UnderPage {
     /// The task.
     pub question: Key,
@@ -93,7 +94,7 @@ pub struct UnderPage {
 
 /// Puts an answer into its page: a new version by the person who does it, which names the agent and rests on what the
 /// answer rested on. Needs `work`, and a person.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Keep {
     /// The question.
@@ -107,7 +108,7 @@ pub struct Keep {
 }
 
 /// Makes a task of an answer. It gets the page and the answer at their versions. Needs `work`, and a person.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct MakeWork {
     /// The question.
@@ -127,7 +128,7 @@ pub struct MakeWork {
 }
 
 /// Takes a question away from under its page. It stays in the history. Needs `work`, and a person.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CloseQuestion {
     /// The question.
@@ -137,7 +138,7 @@ pub struct CloseQuestion {
 }
 
 /// Says how an agent stands in the team. Needs `approve`.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SetMember {
     /// The agent.
@@ -147,14 +148,14 @@ pub struct SetMember {
 }
 
 /// The agents of a team, by key.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct AgentList {
     /// Each agent that has a folder, a login or work.
     pub agents: Vec<AgentLine>,
 }
 
 /// One agent.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct AgentLine {
     /// Its key, such as `agents/writer`.
     pub agent: Key,
@@ -184,7 +185,7 @@ pub struct AgentLine {
 }
 
 /// The results of an agent on trial.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct TrialCount {
     /// How many to read in all.
     pub results: u32,
@@ -197,7 +198,7 @@ pub struct TrialCount {
 }
 
 /// What a person has to look at. All of it is worked out, and nothing here is a message that is stored.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct Today {
     /// What needs the yes of this person, the oldest first, at most 50. Empty for someone who may not say yes.
     pub yes: Vec<NeedsYes>,
@@ -223,7 +224,7 @@ pub struct Today {
 }
 
 /// Something that needs a yes.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct NeedsYes {
     /// What it is.
     pub kind: Wants,
@@ -252,7 +253,7 @@ pub struct NeedsYes {
 }
 
 /// Why something needs a yes.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, JsonSchema, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Wants {
     /// The result of a task that needs one.
@@ -268,7 +269,7 @@ pub enum Wants {
 }
 
 /// Something new.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum News {
     /// A page that someone else made or changed.
@@ -327,7 +328,7 @@ pub struct SeenBy {
 }
 
 /// Says that a person has looked. It is kept for this person alone, and is no fact.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SeenAsk {
     /// Everything up to here, as [`Today::upto`] says.
@@ -338,7 +339,7 @@ pub struct SeenAsk {
 }
 
 /// How far a new space is. It is worked out from what is stored. What each agent needs stands in its own line.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct Beginning {
     /// Whether the space got its admin less than 14 days ago. Later nobody needs to be led, and the rest is empty.
     pub is_new: bool,
@@ -348,7 +349,7 @@ pub struct Beginning {
 }
 
 /// A folder outside, on its way into a space.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct FolderSoFar {
     /// Its rule, such as `sys/folders/shop`.
     pub key: Key,
@@ -359,7 +360,7 @@ pub struct FolderSoFar {
 }
 
 /// Asks for a part of the journal.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct JournalAsk {
     /// Only what this name did, such as `agents/writer`.
@@ -371,7 +372,7 @@ pub struct JournalAsk {
 }
 
 /// Who did what, the newest first. It is worked out from versions, tasks and decisions, so nobody can write it.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct Journal {
     /// The entries.
     pub entries: Vec<JournalEntry>,
@@ -381,7 +382,7 @@ pub struct Journal {
 }
 
 /// One thing that someone did.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct JournalEntry {
     /// When.
     pub at: Timestamp,
@@ -415,7 +416,7 @@ pub struct JournalEntry {
 }
 
 /// What kind of thing someone did.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Did {
     /// Finished work, answered, changed a page or decided.

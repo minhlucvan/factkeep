@@ -2,7 +2,7 @@ use std::fmt::Write as _;
 use std::path::Path;
 
 use factkeep_app::visible;
-use factkeep_contract::{Applied, Dependency, Drafted, State};
+use factkeep_contract::{Applied, Dependency, Drafted, State, Wanted};
 use factkeep_team::shapes::{
     Assigned, Changed, Claimed, Count, Doubt, Edited, ForPerson, Given, Inbox, Line, Outbox, Queried, Reach,
     TipLine, ToolLine, ToolList,
@@ -45,6 +45,10 @@ pub fn line(line: &Line) -> String {
     }
     if let Some(scope) = &line.scope {
         text += &format!("  scope {scope}\n");
+    }
+    if !line.missing.is_empty() {
+        let missing: Vec<_> = line.missing.iter().map(ToString::to_string).collect();
+        text += &format!("  it did not give {}: {}\n", missing.join(", "), visible(&line.note));
     }
     text
 }
@@ -168,6 +172,10 @@ pub fn claimed(claimed: &Claimed) -> String {
     if let Some(scope) = &task.scope {
         text += &format!("Write only {scope} and what is below it.\n");
     }
+    for Wanted { key, form } in &task.gives {
+        let form = if form.is_empty() { String::new() } else { format!(": {}", visible(form)) };
+        text += &format!("It must give {key}{form}\n");
+    }
     if !task.applies.is_empty() {
         text += "How work is done there:\n";
     }
@@ -234,6 +242,9 @@ pub fn pulled(root: &Path, claimed: &Claimed, pulled: &Pulled) -> String {
             format!("{} new files", pulled.brought.len())
         }
     );
+    if let State::Claimed(claim) = &claimed.task.state {
+        text += &format!("  You hold it until {}\n", claim.until);
+    }
     if !pulled.left.is_empty() {
         text += "You have changed these, so they stay as they are:\n";
         text += &paths(&pulled.left);

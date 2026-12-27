@@ -66,6 +66,7 @@ factkeep find hosting year --json
         "status": "supported",
         "value": 240
       },
+      "id": "F2-1-6RD9",
       "key": "cost/hosting-year",
       "reasons": [],
       "recorded_at": "2026-12-25T15:39:53.412Z",
@@ -150,6 +151,7 @@ factkeep set price/hosting --saw 1 --value 24 --source https://hosting.example/p
       "status": "supported",
       "value": 25
     },
+    "id": "F1-1-AJVX",
     "key": "price/hosting",
     "recorded_at": "2026-12-25T15:39:53.489Z",
     "version": 2

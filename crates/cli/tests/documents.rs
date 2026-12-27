@@ -8,7 +8,7 @@
 //! - Below `<!-- is refused -->`, a server must refuse the last request.
 //! - What a block exports is there in the next one, as in one terminal.
 //! - A `text` block after it must be what it printed. `...` stands for anything within a line, and the recorded
-//!   date is not compared.
+//!   date is not compared. Nor are the four signs of an id that come from it.
 //! - A `json` block after it must mean the same as what it printed. Its layout is free.
 //! - Every command and flag of `factkeep` named in the text must exist.
 //!
@@ -388,6 +388,10 @@ fn forget_recorded(value: &mut Value) {
             for (name, inner) in fields {
                 match inner {
                     Value::String(date) if name == "recorded_at" => date.clear(),
+                    // The last four signs of an id come from the date of its first commit.
+                    Value::String(id) if name == "id" && factkeep_contract::FactId::parse(id).is_ok() => {
+                        id.truncate(id.len() - 4);
+                    }
                     _ => forget_recorded(inner),
                 }
             }
@@ -567,7 +571,7 @@ fn a_wrong_document_is_noticed() {
                 ```text\nmade ...f.db\nmade ....factkeep.toml\na  version 1  written\n```\n\n\
                 <!-- ends with 1 -->\n```sh\nfactkeep check\n```\n\n\
                 ```sh\nfactkeep find --json\n```\n\n\
-                ```json\n{\"facts\": [{\"key\": \"a\", \"version\": 1, \"commit\": 1, \"recorded_at\": \"\",\n\
+                ```json\n{\"facts\": [{\"id\": \"F1-1-K9F2\", \"key\": \"a\", \"version\": 1, \"commit\": 1, \"recorded_at\": \"\",\n\
                 \"fact\": {\"value\": 1, \"kind\": \"asserted\", \"status\": \"proposed\"},\n\
                 \"reasons\": [{\"reason\": \"proposed\"}]}], \"total\": 1, \"next\": null}\n```\n\n\
                 Use `factkeep find --limit 5` or `--json`.\n";
@@ -582,6 +586,7 @@ fn a_wrong_document_is_noticed() {
         ("<!-- ends with 1 -->\n", ""),
         ("<!-- ends with 1 -->\n", "<!-- ends with 1 -->\nWords.\n"),
         ("\"total\": 1", "\"total\": 2"),
+        ("F1-1-K9F2", "F1-2-K9F2"),
         ("```sh\nfactkeep find", "```bash\nfactkeep find"),
         ("```sh\nfactkeep check\n```", "  ```sh\n  factkeep check\n  ```"),
     ] {
@@ -589,7 +594,7 @@ fn a_wrong_document_is_noticed() {
         assert!(!follow(&good.replace(right, wrong)).is_empty(), "nobody noticed {wrong:?}");
     }
     let server = "```sh\nfactkeep server init t\n```\n\n<!-- keeps running -->\n```sh\nfactkeep server run t\n```\n\n\
-                  ```sh\nexport A=1\ncurl http://127.0.0.1:4600/healthz\n```\n\n```json\n{\"ok\": true}\n```\n\n\
+                  ```sh\nexport A=1\ncurl http://127.0.0.1:4600/healthz\n```\n\n```json\n{\"ok\": true, \"protocol\": 1}\n```\n\n\
                   <!-- stops the server -->\n```sh\necho $A\n```\n\n```text\n1\n```\n";
     assert_eq!(follow(server), Vec::<String>::new());
     for (right, wrong) in [

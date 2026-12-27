@@ -1,12 +1,13 @@
 use std::collections::BTreeMap;
 
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::{Dependency, Key};
 
 /// How a kind of work is done, as `playbook.toml` in a folder says. The folder lies at `sales/playbooks/win-a-customer`,
 /// or at `playbooks/win-a-customer` for the whole workspace.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Playbook {
     /// What a person calls it.
@@ -31,7 +32,7 @@ pub struct Playbook {
 }
 
 /// One step of a playbook.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PlaybookStep {
     /// Its name in this playbook, of `a-z`, `0-9` and `-`.

@@ -8,6 +8,7 @@
 
 mod act;
 mod api;
+mod built;
 mod change;
 mod desk;
 mod editor;
@@ -17,6 +18,7 @@ mod http;
 mod quoted;
 mod seal;
 mod server;
+mod shapes;
 mod view;
 
 use std::net::{Ipv4Addr, SocketAddr};
@@ -27,9 +29,9 @@ use std::thread::JoinHandle;
 use factkeep_contract::{Author, MAX_NAME, Store};
 
 pub use act::Checked;
-pub use api::{Answer, Asked, field};
-use desk::Refusal;
-pub use desk::{Desk, Room};
+pub use api::{Answer, Asked, Saved, field};
+pub use built::{built, built_page};
+pub use desk::{Desk, Refusal, Room};
 pub use editor::{from_editor, to_editor};
 pub use factkeep_core::{
     Approval, Clash, Column, Field, FieldValue, Group, HOW_WE_WORK, Kind, Leads, Link, Names, PageRow, Part,
@@ -42,6 +44,7 @@ pub use quoted::{New, quoted, renew, with_new};
 pub use seal::SealError;
 use seal::{Seal, Trust};
 use server::Door;
+pub use shapes::{ArtifactShown, FileShown, Form, Home, Standings, Stood};
 
 /// How to start the app.
 #[derive(Clone, Debug)]

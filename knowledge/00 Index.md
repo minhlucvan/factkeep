@@ -17,6 +17,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 
 ## Decisions
 
+- [[D-a-page-keeps-its-identity]]: The key is an address, and the id is the page (proposed)
 - [[D-a-runner-does-the-work]]: A runner starts the tools of a bundle, and the server never runs code (active)
 - [[D-a-space-is-a-workspace]]: A space in the app is a workspace on the server (active)
 - [[D-accounts-stay-separate]]: Accounts stay separate (active)
@@ -42,9 +43,12 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[D-plugins-are-programs]]: Plugins are separate programs that advise, and never decide what is true (active)
 - [[D-rust-core]]: The core is written in Rust (active)
 - [[D-schemas-are-json-schema]]: A schema is a fact that holds JSON Schema (active)
+- [[D-schemas-help-pages]]: A schema helps with pages and is a wall only for facts (proposed)
+- [[D-shapes-from-the-types]]: The Rust types describe themselves, with schemars (active)
 - [[D-small-core-many-outside]]: A small core, and most contributions outside it (active)
 - [[D-sources-in-surfaces-out]]: Any source comes in as tracked facts, and any surface is made from them (active)
 - [[D-speak-open-knowledge-format]]: Read and write the Open Knowledge Format (active)
+- [[D-the-app-stands-on-a-client]]: The app stands on a client, and is built with React (proposed)
 - [[D-the-core-is-a-ledger]]: The core is a ledger, and everything else is an adapter around it (active)
 - [[D-the-name-is-knowstrata]]: The name is Knowstrata (active)
 - [[D-wiki-command-line-first]]: The wiki command line comes first (active)
@@ -97,7 +101,11 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[changes/add-second-secret/proposal|add-second-secret]]
 - [[changes/add-team-kits/proposal|add-team-kits]]
 - [[changes/bring-a-team-into-a-space/proposal|bring-a-team-into-a-space]]
+- [[changes/build-the-app-on-a-client/proposal|build-the-app-on-a-client]]
+- [[changes/describe-one-interface/proposal|describe-one-interface]]
+- [[changes/describe-properties/proposal|describe-properties]]
 - [[changes/hand-in-documents-without-a-task/proposal|hand-in-documents-without-a-task]]
+- [[changes/keep-identity/proposal|keep-identity]]
 - [[changes/learn-tips/proposal|learn-tips]]
 - [[changes/measure-every-step/proposal|measure-every-step]]
 - [[changes/run-playbooks/proposal|run-playbooks]]

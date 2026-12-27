@@ -1,0 +1,725 @@
+//! Every address that this server answers, one line for each.
+//!
+//! The routes and the description are both made from these lines, so an address that nobody described does not exist. What
+//! is still beside them is in `routes.rs`, on a list that may only get shorter.
+
+use std::sync::Arc;
+
+use axum::Router;
+use axum::extract::Request;
+use axum::http::StatusCode;
+use axum::middleware::{Next, from_fn};
+use axum::response::{IntoResponse, Response};
+use axum::routing::{MethodRouter, any, get, post, put};
+use factkeep_contract::wire::{Commit, Get, Histories, Keys, Records, Scan, Since};
+use factkeep_contract::{Changed, Committed};
+use factkeep_review::FileShown;
+use factkeep_team::shapes::{
+    Answer, Ask, Assign, Assigned, Beginning, Board, BoardAsk, ClaimAsk, GiveUp, Inbox, Line, PlaybookLine,
+    PlaybookList, PlaybooksAsk, PluginList, Push, Pushed, Queried, Query, Role, RunLine, RunList, RunStory,
+    RunsAsk, Skip, Start, Started, Stop, TipsAsk, ToolList, TriggerAsk, Triggered, Under, UnderAsk,
+};
+use schemars::{JsonSchema, Schema, SchemaGenerator};
+
+use crate::api::actions::{Did, work};
+use crate::api::reads::{pages, people as read_people, work as read_work};
+use crate::api::{mark, openapi};
+use crate::app::{KeyList, MadeBy, MemberList, NamesAsk, NamesShown, StartAsk, StartText};
+use crate::caller::Caller;
+use crate::editor::Versions;
+use crate::favourites::Favourites;
+use crate::login::Logins;
+use crate::refused::Refused;
+use crate::routes::{InboxAsk, PlaybookAsk, QueriedAsk, RunAsk, TaskAsk};
+use crate::start::Ways;
+use crate::{Server, join, mcp, page, routes, space};
+
+/// The status for whoever has the answer already.
+pub(crate) const UNCHANGED: u16 = 304;
+/// The status if the bytes are at another address.
+pub(crate) const ELSEWHERE: u16 = 303;
+
+/// Who may ask.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Needs {
+    /// Everybody.
+    Nothing,
+    /// Whoever is logged in, whichever space that is for. The route looks for itself.
+    AnyLogin,
+    /// Whoever is logged in to the space with at least this role.
+    Role(Role),
+}
+
+/// How a type is described.
+pub(crate) type Shape = fn(&mut SchemaGenerator) -> Schema;
+
+/// What a request or an answer holds.
+#[derive(Clone, Copy)]
+pub(crate) enum Holds {
+    Nothing,
+    Json(Shape),
+    /// Bytes that nobody reads here.
+    Bytes,
+    /// Something with rules of its own, such as a page for a browser. It is not described further.
+    Other,
+}
+
+/// A status and the word of the refusal.
+pub(crate) type Refusal = (u16, &'static str);
+
+/// Any address may give these.
+pub(crate) const ALWAYS: &[Refusal] =
+    &[(400, "invalid"), (400, "old_client"), (400, "old_server"), (429, "busy"), (500, "storage")];
+/// Any address with a body.
+pub(crate) const BODY: &[Refusal] = &[(408, "slow"), (413, "too_large")];
+/// Any address that needs a login.
+pub(crate) const LOGIN: &[Refusal] = &[(400, "which_space"), (401, "no_key"), (404, "no_space")];
+/// Any address that works in a space.
+pub(crate) const SPACE: &[Refusal] = &[(403, "forbidden"), (503, "busy")];
+
+pub(crate) struct Route {
+    pub method: &'static str,
+    pub path: &'static str,
+    /// What programs call it. It never changes.
+    pub name: &'static str,
+    /// What it does, in one sentence.
+    pub says: &'static str,
+    pub needs: Needs,
+    /// What stands behind `?`, as a type with a field for each.
+    pub asks: Option<Shape>,
+    pub takes: Holds,
+    pub gives: Holds,
+    /// How it can end well.
+    pub good: &'static [u16],
+    /// What it refuses besides what is common to all.
+    pub refuses: &'static [Refusal],
+    open: fn() -> MethodRouter<Arc<Server>>,
+}
+
+/// How `T` is described.
+const fn json<T: JsonSchema>() -> Holds {
+    Holds::Json(SchemaGenerator::subschema_for::<T>)
+}
+
+impl Route {
+    const fn new(
+        method: &'static str,
+        path: &'static str,
+        name: &'static str,
+        says: &'static str,
+        open: fn() -> MethodRouter<Arc<Server>>,
+    ) -> Self {
+        Self {
+            method,
+            path,
+            name,
+            says,
+            needs: Needs::Role(Role::Read),
+            asks: None,
+            takes: Holds::Nothing,
+            gives: Holds::Nothing,
+            good: &[200],
+            refuses: &[],
+            open,
+        }
+    }
+
+    /// Something to look at by its address. The answer gets a mark.
+    const fn read(
+        path: &'static str,
+        name: &'static str,
+        says: &'static str,
+        open: fn() -> MethodRouter<Arc<Server>>,
+    ) -> Self {
+        Self { good: &[200, UNCHANGED], ..Self::new("GET", path, name, says, open) }
+    }
+
+    /// Whether whoever has the mark of the last answer hears that nothing changed.
+    pub(crate) fn is_marked(&self) -> bool {
+        self.good.contains(&UNCHANGED)
+    }
+
+    const fn action(
+        path: &'static str,
+        name: &'static str,
+        says: &'static str,
+        open: fn() -> MethodRouter<Arc<Server>>,
+    ) -> Self {
+        Self { refuses: ACTION, ..Self::new("POST", path, name, says, open) }
+    }
+
+    /// Whether it is one of the pages and doors that have rules of their own.
+    pub(crate) fn is_described(&self) -> bool {
+        self.path.starts_with("/v1/") || self.path == "/healthz"
+    }
+
+    /// Whatever it can refuse.
+    pub(crate) fn refusals(&self) -> Vec<Refusal> {
+        let body: &[Refusal] = if matches!(self.takes, Holds::Nothing) { &[] } else { BODY };
+        let login: &[Refusal] = if self.needs == Needs::Nothing { &[] } else { LOGIN };
+        let space: &[Refusal] = if matches!(self.needs, Needs::Role(_)) { SPACE } else { &[] };
+        let mut all = [ALWAYS, body, login, space, self.refuses].concat();
+        all.sort_unstable();
+        all.dedup();
+        all
+    }
+}
+
+pub(crate) const ROUTES: &[Route] = &[
+    Route {
+        needs: Needs::Nothing,
+        gives: json::<routes::Health>(),
+        ..Route::new("GET", "/healthz", "health", "Says that the server runs.", || get(routes::health))
+    },
+    Route {
+        needs: Needs::Nothing,
+        gives: Holds::Json(openapi::itself),
+        ..Route::new("GET", "/v1/openapi.json", "description", "Gives this description.", || {
+            get(openapi::give)
+        })
+    },
+    Route {
+        gives: json::<routes::Me>(),
+        ..Route::read("/v1/me", "me", "Says who asks, in which space, and what they may do.", || {
+            get(routes::me)
+        })
+    },
+    Route {
+        needs: Needs::AnyLogin,
+        gives: json::<space::Spaces>(),
+        ..Route::read(
+            "/v1/spaces",
+            "spaces",
+            "Lists the spaces that this browser or key opens. It needs no space in front.",
+            || get(space::list),
+        )
+    },
+    Route {
+        needs: Needs::Nothing,
+        takes: json::<join::JoinAsk>(),
+        gives: json::<join::Code>(),
+        ..Route::new(
+            "POST",
+            "/v1/join",
+            "join",
+            "Gives a computer without a key a code to show, and a secret to wait with.",
+            || post(join::ask),
+        )
+    },
+    Route {
+        needs: Needs::Nothing,
+        takes: json::<join::WaitAsk>(),
+        gives: json::<join::Decided>(),
+        refuses: &[(404, "not_found")],
+        ..Route::new(
+            "POST",
+            "/v1/join/wait",
+            "join_wait",
+            "Says whether a person let the computer in. A yes or a no is said once.",
+            || post(join::wait),
+        )
+    },
+    Route {
+        takes: json::<Get>(),
+        gives: json::<Records>(),
+        refuses: STORE,
+        ..Route::new(
+            "POST",
+            "/v1/store/get",
+            "store_get",
+            "Reads one version of each fact, as of a moment.",
+            || post(routes::store_get),
+        )
+    },
+    Route {
+        takes: json::<Get>(),
+        gives: json::<Histories>(),
+        refuses: STORE,
+        ..Route::new(
+            "POST",
+            "/v1/store/history",
+            "store_history",
+            "Reads every version of each fact.",
+            || post(routes::store_history),
+        )
+    },
+    Route {
+        takes: json::<Scan>(),
+        gives: json::<Keys>(),
+        refuses: STORE,
+        ..Route::new(
+            "POST",
+            "/v1/store/scan",
+            "store_scan",
+            "Lists the keys of a scope in order, in parts.",
+            || post(routes::store_scan),
+        )
+    },
+    Route {
+        takes: json::<Since>(),
+        gives: json::<Changed>(),
+        refuses: STORE,
+        ..Route::new(
+            "POST",
+            "/v1/store/changed",
+            "store_changed",
+            "Gives what changed after a commit, in parts.",
+            || post(routes::store_changed),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<Commit>(),
+        gives: json::<Committed>(),
+        refuses: &[(400, "unreadable"), (404, "unknown_commit"), (409, "conflict")],
+        ..Route::new(
+            "POST",
+            "/v1/store/commit",
+            "store_commit",
+            "Writes all of these versions, or none. A key that may only work writes what is `proposed`.",
+            || post(routes::store_commit),
+        )
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<routes::FileAsk>),
+        gives: Holds::Bytes,
+        refuses: &[(404, "not_found")],
+        ..Route::new(
+            "GET",
+            "/v1/files/{sha}",
+            "file_get",
+            "Gives a file, named by the SHA-256 of its bytes. `HEAD` says only whether it is here.",
+            || get(routes::file_get),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: Holds::Bytes,
+        gives: json::<routes::Kept>(),
+        good: &[200, 201],
+        refuses: &[(403, "only_sees"), (403, "out")],
+        ..Route::new(
+            "PUT",
+            "/v1/files/{sha}",
+            "file_put",
+            "Keeps a file, if its bytes have this SHA-256.",
+            || put(routes::file_put),
+        )
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<InboxAsk>),
+        gives: json::<Inbox>(),
+        ..Route::read(
+            "/v1/inbox",
+            "inbox",
+            "Gives the tasks that wait for you, and those that you hold.",
+            || get(read_work::inbox),
+        )
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<BoardAsk>),
+        gives: json::<Board>(),
+        ..Route::read("/v1/tasks", "tasks", "Lists tasks, the newest first.", || get(read_work::tasks))
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<TaskAsk>),
+        gives: json::<read_work::TaskStory>(),
+        refuses: &[(404, "not_found")],
+        ..Route::read(
+            "/v1/task",
+            "task",
+            "Gives one task, with each version of it and all that comes before and after it.",
+            || get(read_work::task),
+        )
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<RunsAsk>),
+        gives: json::<RunList>(),
+        ..Route::read("/v1/runs", "runs", "Lists the runs of playbooks, the newest first.", || {
+            get(read_work::runs)
+        })
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<RunAsk>),
+        gives: json::<RunStory>(),
+        refuses: &[(404, "not_found")],
+        ..Route::read("/v1/run", "run", "Gives one run, with each step.", || get(read_work::run))
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<PlaybooksAsk>),
+        gives: json::<PlaybookList>(),
+        ..Route::read("/v1/playbooks", "playbooks", "Lists the playbooks.", || get(read_work::playbooks))
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<PlaybookAsk>),
+        gives: json::<PlaybookLine>(),
+        refuses: &[(404, "not_found")],
+        ..Route::read("/v1/playbook", "playbook", "Gives one playbook, with how its runs went.", || {
+            get(read_work::playbook)
+        })
+    },
+    Route {
+        gives: json::<ToolList>(),
+        ..Route::read("/v1/tools", "tools", "Lists the tools of bundles that can be asked.", || {
+            get(read_work::tools)
+        })
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<QueriedAsk>),
+        gives: json::<Queried>(),
+        refuses: &[(404, "not_found")],
+        ..Route::read(
+            "/v1/tool-answer",
+            "tool_answer",
+            "Says how far a question to a tool is, and gives its answer.",
+            || get(read_work::tool_answer),
+        )
+    },
+    Route {
+        gives: json::<PluginList>(),
+        ..Route::read("/v1/plugins", "plugins", "Lists the bundles of tools, with each version.", || {
+            get(read_work::plugins)
+        })
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<TipsAsk>),
+        gives: json::<read_work::TipsRead>(),
+        ..Route::read("/v1/tips", "tips", "Lists what agents learned.", || get(read_work::tips))
+    },
+    Route {
+        gives: json::<Beginning>(),
+        ..Route::read("/v1/beginning", "beginning", "Says how far a new space is.", || {
+            get(read_work::beginning)
+        })
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<UnderAsk>),
+        gives: json::<Under>(),
+        refuses: &[(404, "not_found")],
+        ..Route::read(
+            "/v1/page/questions",
+            "page_questions",
+            "Lists the questions under a page, the newest first.",
+            || get(read_people::questions),
+        )
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<pages::PageAsk>),
+        gives: json::<pages::PageRead>(),
+        refuses: &[(404, "not_found")],
+        ..Route::read(
+            "/v1/page",
+            "page",
+            "Gives one version of a page or another fact, with all that a person needs to judge it.",
+            || get(pages::page),
+        )
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<pages::FileOfPage>),
+        gives: json::<FileShown>(),
+        refuses: &[(404, "not_found")],
+        ..Route::read(
+            "/v1/page/file",
+            "page_file",
+            "Gives one file of a page that is a folder, and how it differs from an older version.",
+            || get(pages::file),
+        )
+    },
+    Route {
+        gives: json::<pages::Waits>(),
+        ..Route::read(
+            "/v1/waiting",
+            "waiting",
+            "Gives what waits for a person, what needs attention, and what became of your own work.",
+            || get(pages::waiting),
+        )
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<StartAsk>),
+        gives: json::<StartText>(),
+        refuses: &[(403, "needs_yes")],
+        ..Route::read(
+            "/v1/start-text",
+            "start_text",
+            "Gives the words that a person pastes to start an agent. They hold no key.",
+            || get(pages::start_text),
+        )
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<pages::OfPage>),
+        gives: json::<Versions>(),
+        refuses: &[(404, "not_found")],
+        ..Route::read(
+            "/v1/page/versions",
+            "page_versions",
+            "Lists the versions of a page, the newest first. What one person saved within a short time is one line.",
+            || get(pages::versions),
+        )
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<pages::OfPage>),
+        gives: json::<MadeBy>(),
+        ..Route::read(
+            "/v1/page/made",
+            "page_made",
+            "Says which task made each version of a page, and from what.",
+            || get(pages::made),
+        )
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<pages::ContentAsk>),
+        gives: Holds::Bytes,
+        good: &[200, ELSEWHERE, UNCHANGED],
+        refuses: &[(404, "not_found")],
+        ..Route::read(
+            "/v1/page/content",
+            "page_content",
+            "Gives what a version of a page holds, to save. What is large can be at another address, which is then named.",
+            || get(pages::content),
+        )
+    },
+    Route {
+        takes: json::<NamesAsk>(),
+        gives: json::<NamesShown>(),
+        ..Route::new("POST", "/v1/ask/names", "names", "Says what people call these things.", || {
+            post(pages::names)
+        })
+    },
+    Route {
+        gives: json::<Favourites>(),
+        ..Route::read(
+            "/v1/favourites",
+            "favourites",
+            "Lists what a person keeps at hand. Only their own key or browser sees it.",
+            || get(pages::favourites),
+        )
+    },
+    Route {
+        gives: json::<read_people::Agents>(),
+        ..Route::read(
+            "/v1/agents",
+            "agents",
+            "Lists the agents, with whose each is and how it stands.",
+            || get(read_people::agents),
+        )
+    },
+    Route {
+        gives: json::<MemberList>(),
+        ..Route::read(
+            "/v1/members",
+            "members",
+            "Lists everyone who has a good key, and what each may do.",
+            || get(read_people::members),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Manage),
+        gives: json::<KeyList>(),
+        ..Route::read("/v1/keys", "keys", "Lists the keys of the space.", || get(read_people::keys))
+    },
+    Route {
+        gives: json::<Logins>(),
+        ..Route::read(
+            "/v1/logins",
+            "logins",
+            "Lists the computers and agents that logged in through you. Only the own key of a person sees them.",
+            || get(read_people::logins),
+        )
+    },
+    Route {
+        gives: json::<Ways>(),
+        ..Route::read("/v1/ways", "ways", "Gives the ways in which an agent can begin.", || {
+            get(read_people::ways)
+        })
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<Assign>(),
+        gives: json::<Did<Assigned>>(),
+        ..Route::action("/v1/do/task.assign", "task_assign", "Asks for tasks, all or none.", || {
+            post(work::assign)
+        })
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<ClaimAsk>(),
+        gives: json::<Did<work::MaybeYours>>(),
+        ..Route::action(
+            "/v1/do/task.claim",
+            "task_claim",
+            "Takes the oldest task that is ready, or the one that is named.",
+            || post(work::claim),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<work::RenewAsk>(),
+        gives: json::<Did<work::Renewed>>(),
+        ..Route::action("/v1/do/task.renew", "task_renew", "Gives a claim more time.", || post(work::renew))
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<Push>(),
+        gives: json::<Did<Pushed>>(),
+        ..Route::action(
+            "/v1/do/task.hand_in",
+            "task_hand_in",
+            "Writes what was made, all of it or nothing, and ends the task if it is done.",
+            || post(work::hand_in),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<Ask>(),
+        gives: json::<Did<Line>>(),
+        ..Route::action(
+            "/v1/do/task.ask",
+            "task_ask",
+            "Asks a person about a claimed task, which then waits for the answer.",
+            || post(work::ask),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Approve),
+        takes: json::<Answer>(),
+        gives: json::<Did<Line>>(),
+        ..Route::action(
+            "/v1/do/task.answer",
+            "task_answer",
+            "Answers such a question, or drops the task.",
+            || post(work::answer),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<GiveUp>(),
+        gives: json::<Did<Line>>(),
+        ..Route::action("/v1/do/task.give_up", "task_give_up", "Gives a claimed task back.", || {
+            post(work::give_up)
+        })
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<Start>(),
+        gives: json::<Did<Started>>(),
+        ..Route::action(
+            "/v1/do/run.start",
+            "run_start",
+            "Starts a playbook, which makes the task of each step.",
+            || post(work::start),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Approve),
+        takes: json::<Skip>(),
+        gives: json::<Did<RunLine>>(),
+        ..Route::action("/v1/do/run.skip", "run_skip", "Skips a step of a run.", || post(work::skip))
+    },
+    Route {
+        needs: Needs::Role(Role::Approve),
+        takes: json::<Stop>(),
+        gives: json::<Did<RunLine>>(),
+        ..Route::action("/v1/do/run.stop", "run_stop", "Stops a run.", || post(work::stop))
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<Query>(),
+        gives: json::<Did<work::Questioned>>(),
+        ..Route::action(
+            "/v1/do/tool.ask",
+            "tool_ask",
+            "Asks a tool of a bundle. The answer comes later.",
+            || post(work::query),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<TriggerAsk>(),
+        gives: json::<Did<Triggered>>(),
+        ..Route::action(
+            "/v1/do/tool.trigger",
+            "tool_trigger",
+            "Asks what the triggers of these bundles ask, if it is time.",
+            || post(work::trigger),
+        )
+    },
+    Route {
+        takes: Holds::Other,
+        gives: Holds::Other,
+        ..Route::new("POST", "/mcp", "mcp", "The tools, over MCP, which has versions of its own.", || {
+            any(mcp::handle)
+        })
+    },
+    page("GET", "/begin.js", "begin_script", || get(space::script)),
+    page("GET", "/begun.js", "begun_script", || get(space::copying)),
+    page("GET", "/begin", "begin", || get(space::open)),
+    page("POST", "/begin", "begin_make", || post(space::make)),
+    page("GET", "/sign-in", "sign_in_page", || get(page::asked)),
+    page("POST", "/sign-in", "sign_in", || post(page::sign_in)),
+    page("POST", "/sign-out", "sign_out", || post(page::sign_out)),
+];
+
+/// Any action of the team. Which of them one can meet depends on what it changes.
+const ACTION: &[Refusal] = &[
+    (400, "unreadable"),
+    (403, "only_sees"),
+    (403, "out"),
+    (403, "outside_scope"),
+    (403, "withdrawn"),
+    (404, "not_found"),
+    (409, "conflict"),
+    (409, "exists"),
+    (409, "locked"),
+    (409, "lost"),
+    (409, "not_ready"),
+    (409, "place_taken"),
+    (409, "taken"),
+];
+const STORE: &[Refusal] = &[(400, "unreadable"), (404, "unknown_commit")];
+
+/// A page for a browser that nobody needs to be logged in for.
+const fn page(
+    method: &'static str,
+    path: &'static str,
+    name: &'static str,
+    open: fn() -> MethodRouter<Arc<Server>>,
+) -> Route {
+    Route {
+        needs: Needs::Nothing,
+        gives: Holds::Other,
+        ..Route::new(method, path, name, "A page for a browser.", open)
+    }
+}
+
+/// The addresses that work in a space, which must stand behind the look at the key, and those that check for themselves.
+pub(crate) fn routers() -> (Router<Arc<Server>>, Router<Arc<Server>>) {
+    let (mut keyed, mut open) = (Router::new(), Router::new());
+    for route in ROUTES {
+        let mut how = (route.open)();
+        if route.is_marked() {
+            how = how.route_layer(from_fn(mark::each));
+        }
+        let router = match route.needs {
+            Needs::Nothing | Needs::AnyLogin => &mut open,
+            Needs::Role(Role::Read) => &mut keyed,
+            // The last layer is the first to look.
+            Needs::Role(needed) => {
+                how = how.route_layer(from_fn(move |request, next| at_least(needed, request, next)));
+                &mut keyed
+            }
+        };
+        *router = std::mem::take(router).route(route.path, how);
+    }
+    (keyed, open)
+}
+
+/// Refuses whoever may do less than the table says, before anything of the request is read.
+async fn at_least(needed: Role, request: Request, next: Next) -> Response {
+    let has = request.extensions().get::<Caller>().map(|caller| caller.who.role);
+    if has.is_some_and(|has| has >= needed) {
+        return next.run(request).await;
+    }
+    let (may, needed) = (has.map_or("not ask", Role::word), needed.word());
+    let help = format!("your key may only {may}, and this needs {needed}: ask for a key that may {needed}");
+    Refused::new(StatusCode::FORBIDDEN, "forbidden", help).into_response()
+}

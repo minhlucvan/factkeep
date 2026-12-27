@@ -44,7 +44,7 @@ impl World {
     /// Writes a fact past the app, as the team does with its tasks.
     pub fn put(&self, name: &str, fact: Fact) {
         let expected = vec![Expected { key: key(name), version: None }];
-        let write = Write { key: key(name), fact };
+        let write = Write::new(key(name), fact);
         block_on(self.store.commit(vec![write], expected, Author::default())).unwrap();
     }
 
@@ -53,7 +53,7 @@ impl World {
         let expected =
             all.iter().map(|(name, saw, _)| Expected { key: key(name), version: saw.map(Version) });
         let expected = expected.collect();
-        let writes = all.into_iter().map(|(name, _, fact)| Write { key: key(name), fact }).collect();
+        let writes = all.into_iter().map(|(name, _, fact)| Write::new(key(name), fact)).collect();
         let by = Author { person: Some(person.into()), ..Author::default() };
         block_on(self.store.commit(writes, expected, by)).unwrap();
     }
@@ -129,7 +129,7 @@ impl Restless {
     pub fn facts(limit: u64) -> Facts<Self> {
         let (_, clock) = clock();
         let store = MemoryStore::new(clock.clone());
-        let write = Write { key: key("a"), fact: Fact::new(0, Kind::Observed, Status::Supported) };
+        let write = Write::new(key("a"), Fact::new(0, Kind::Observed, Status::Supported));
         block_on(store.commit(
             vec![write],
             vec![Expected { key: key("a"), version: None }],
@@ -144,7 +144,7 @@ impl Restless {
         let done = self.commits.fetch_add(1, Ordering::SeqCst);
         if done < self.limit {
             let fact = Fact::new(done + 1, Kind::Observed, Status::Supported);
-            let write = |name| Write { key: key(name), fact: fact.clone() };
+            let write = |name| Write::new(key(name), fact.clone());
             let expected = vec![
                 Expected { key: key("a"), version: Some(Version(done + 1)) },
                 Expected { key: key("b"), version: (done > 0).then_some(Version(done)) },

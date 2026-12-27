@@ -5,12 +5,14 @@ use std::collections::{BTreeMap, BTreeSet};
 use factkeep_app::{Change, Fields, Source};
 use factkeep_contract::{
     Artifact, Body, Dependency, Drafted, Evidence, Expected, Fact, Key, Kind, Record, Stands, State, Status,
-    Store, Tip, Version, Write, mark,
+    Store, Task, Tip, Version, Write, mark,
 };
 use serde_json::Value;
 
+use crate::artifact::{Laid, lay};
 use crate::asking::{count, is_agent, too_long};
 use crate::claiming::{Holding, sources};
+use crate::names::{FOLDER, path_of};
 use crate::placing::is_draft;
 use crate::shapes::{Edited, Held, Made, Push, Pushed, Role, Who};
 use crate::steps::refused;
@@ -102,7 +104,7 @@ impl<S: Store> Team<S> {
             let fact = Fact::new(artifact.clone(), Kind::Derived, Status::Proposed);
             if Tip::read(&fact).is_some() {
                 // This is what every store refuses. Here it is refused before anything else is looked at.
-                Write { key: key.clone(), fact }.check()?;
+                Write::new(key.clone(), fact).check()?;
                 continue;
             }
             match Artifact::read(&fact) {
@@ -145,19 +147,19 @@ impl<S: Store> Team<S> {
                 holding.key
             )));
         }
-        let asked = push;
+        let asked_for = push;
         let (stands, still) = self.stands(who);
         if stands == Stands::Out {
             return Err(Error::Out(who.name.clone()));
         }
         let is_on_trial = matches!(stands, Stands::Trial { .. });
-        let push = &self.as_drafts(asked, holding.as_mut(), is_on_trial).await?;
+        let push = &self.as_drafts(asked_for, holding.as_mut(), is_on_trial).await?;
         let used = self.used(&push.used).await?;
         let seen = push.artifacts.iter().map(|made| (&made.key, made.saw));
         let seen: BTreeMap<&Key, Option<Version>> =
             seen.chain(facts.iter().map(|change| (&change.key, change.saw))).collect();
         // A draft is held to the place where it should stand.
-        let named: Vec<Key> = asked
+        let named: Vec<Key> = asked_for
             .artifacts
             .iter()
             .map(|made| &made.key)
@@ -266,6 +268,17 @@ impl<S: Store> Team<S> {
                         .into(),
                 ));
             }
+            // A draft counts for the place where it should stand.
+            for one in &written {
+                let place = task.drafts.iter().find(|draft| draft.key == one.key).map(|draft| &draft.place);
+                let name = place.unwrap_or(&one.key);
+                if task.gives.iter().any(|wanted| wanted.key == *name) && !task.given.contains(name) {
+                    task.given.push(name.clone());
+                }
+            }
+            if push.done {
+                nothing_forgotten(task, asked_for)?;
+            }
             if let Some(question) = task.question.as_ref().filter(|_| push.done) {
                 let place = question.answer(&holding.key);
                 let is_text = push
@@ -277,7 +290,7 @@ impl<S: Store> Team<S> {
                     return Err(Error::Invalid(format!(
                         "this task is a question, and its answer belongs at `{place}`, as a document in Markdown: write \
                          it there, in a folder at `outputs/{}.md`, or give the task up and say why there is none",
-                        crate::names::path_of(&place)
+                        path_of(&place)
                     )));
                 }
             }
@@ -290,7 +303,7 @@ impl<S: Store> Team<S> {
             }
             // An artifact that a task locks can also be one of its outputs, but the facts of the locks never are.
             expected.extend(holding.expected());
-            writes.push(Write { key: holding.key.clone(), fact: holding.task.fact() });
+            writes.push(Write::new(holding.key.clone(), holding.task.fact()));
         }
         // Whether it may write, and whether its new pages are drafts, depends on this.
         expected.extend(still);
@@ -308,6 +321,48 @@ impl<S: Store> Team<S> {
         });
         let existed = self.existing(&making.known).await?;
         Ok(Some(Pushed { written, drafts, edited: Vec::new(), tasks: making.keys, existed, held }))
+    }
+}
+
+/// Refuses the end of a task while a result is missing that whoever asked had named, unless the note speaks of it. A note
+/// that does not name it cannot say why it is missing.
+fn nothing_forgotten(task: &Task, push: &Push) -> Result<(), Error> {
+    let missing: Vec<&Key> = task.missing().filter(|key| !push.note.contains(key.as_str())).collect();
+    if missing.is_empty() {
+        return Ok(());
+    }
+    let last = |key: &Key| key.as_str().rsplit('/').next().unwrap_or_default().to_owned();
+    let one = |key: &&Key| {
+        let alike = push.artifacts.iter().filter(|made| {
+            made.key != **key
+                && last(&made.key) == last(key)
+                && !task.gives.iter().any(|wanted| wanted.key == made.key)
+        });
+        let alike: Vec<_> = alike
+            .map(|made| format!("`outputs/{}{}`", path_of(&made.key), ending_of(&made.artifact)))
+            .collect();
+        let instead = match alike.as_slice() {
+            [] => String::new(),
+            alike => format!(", and you wrote {}", alike.join(" and ")),
+        };
+        format!("`{key}`, in a folder at `outputs/{}.md`{instead}", path_of(key))
+    };
+    Err(Error::Invalid(format!(
+        "this task must give what you did not write under this claim: {}. Nothing was written. Write it there, or say in \
+         the note why there is no `{}`, with this name",
+        missing.iter().map(one).collect::<Vec<_>>().join("; "),
+        missing.iter().map(|key| key.as_str()).collect::<Vec<_>>().join("` and no `")
+    )))
+}
+
+/// What the file of an artifact ends in when it lies in a folder.
+fn ending_of(artifact: &Value) -> String {
+    let fact = Fact::new(artifact.clone(), Kind::Derived, Status::Proposed);
+    let body = Artifact::read(&fact).and_then(Result::ok).map(|artifact| lay(artifact.body));
+    match body {
+        Some(Ok(Laid::One(ending, _))) => ending,
+        Some(Ok(Laid::Folder(_))) => FOLDER.into(),
+        _ => ".md".into(),
     }
 }
 

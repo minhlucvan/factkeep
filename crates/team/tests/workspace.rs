@@ -11,7 +11,7 @@ use std::sync::Arc;
 use factkeep_contract::wire::Refusal;
 use factkeep_contract::{
     Applied, At, Author, Claim, Clock, Expected, Fact, Input, Key, Kind, Record, State, Status, StepOf,
-    Store, Task, Timestamp, Version, Write,
+    Store, Task, Timestamp, Version, Wanted, Write,
 };
 use factkeep_store_memory::MemoryStore;
 use factkeep_team::Team;
@@ -68,7 +68,7 @@ impl Office {
     }
 
     fn write(&self, name: &str, value: Value) -> Version {
-        let write = Write { key: key(name), fact: Fact::new(value, Kind::Observed, Status::Proposed) };
+        let write = Write::new(key(name), Fact::new(value, Kind::Observed, Status::Proposed));
         let saw = self.newest(name).map(|record| record.version);
         let expected = vec![Expected { key: key(name), version: saw }];
         block_on(self.store.commit(vec![write], expected, Author::default())).unwrap().versions[0]
@@ -127,6 +127,8 @@ impl Office {
             step: None,
             under: None,
             needs_yes: false,
+            gives: vec![],
+            given: vec![],
             earlier: vec![],
             drafts: vec![],
             reason: None,
@@ -219,7 +221,7 @@ impl Desk for Office {
         let mut expected = vec![Expected { key: held.task.clone(), version: Some(held.claim) }];
         for made in &push.artifacts {
             let fact = Fact::new(made.artifact.clone(), Kind::Observed, Status::Proposed);
-            writes.push(Write { key: made.key.clone(), fact });
+            writes.push(Write::new(made.key.clone(), fact));
             expected.push(Expected { key: made.key.clone(), version: made.saw });
             let version = Version(made.saw.map_or(1, |saw| saw.0 + 1));
             let one = factkeep_contract::Dependency { key: made.key.clone(), version };
@@ -229,7 +231,7 @@ impl Desk for Office {
         for change in &push.facts {
             let name = key(change["key"].as_str().unwrap());
             let fact = Fact::new(change["set"]["value"].clone(), Kind::Observed, Status::Proposed);
-            writes.push(Write { key: name.clone(), fact });
+            writes.push(Write::new(name.clone(), fact));
             expected.push(Expected { key: name.clone(), version: None });
             task.outputs.push(factkeep_contract::Dependency { key: name, version: Version(1) });
         }
@@ -239,10 +241,10 @@ impl Desk for Office {
         if push.done {
             task.state = State::Done;
         }
-        writes.push(Write {
-            key: held.task.clone(),
-            fact: Fact::new(json!({"_task": task}), Kind::Observed, Status::Proposed),
-        });
+        writes.push(Write::new(
+            held.task.clone(),
+            Fact::new(json!({"_task": task}), Kind::Observed, Status::Proposed),
+        ));
         block_on(self.store.commit(writes, expected, Author::default())).map_err(|_| refusal("conflict"))?;
         if self.dies_after_commit.replace(false) {
             return Err(refusal("network"));
@@ -333,6 +335,29 @@ fn an_agent_gets_a_task() {
     let list: Value = serde_json::from_str(&read(&root, ".factkeep.task.json")).unwrap();
     assert_eq!(list["inputs"][0]["version"], 2);
     assert_eq!(list["inputs"][0]["files"][0]["sha256"], json!(Hash::of(b"# Second draft\n")));
+}
+
+/// Scenario: agent-workspace: An agent reads what it must give
+#[test]
+fn an_agent_reads_what_it_must_give() {
+    let (office, mut claimed) = office();
+    let form = "one line, `ANSWER: ` and then the number";
+    claimed.task.gives = vec![
+        Wanted { key: key("results/east"), form: form.into() },
+        Wanted { key: key("results/west"), form: "one table\n# with a header".into() },
+        Wanted { key: key("results/all"), form: String::new() },
+    ];
+    let place = tempfile::tempdir().unwrap();
+    let root = place.path().join("weekly");
+    Workspace::pull(&office, &root, &claimed, &from()).unwrap();
+    let task = read(&root, "TASK.md");
+    for line in [
+        format!("- `outputs/results/east.md`: {form}"),
+        "- `outputs/results/west.md`: one table # with a header".into(),
+        "- `outputs/results/all.md`".into(),
+    ] {
+        assert!(task.lines().any(|one| one == line), "{line} is no line of {task}");
+    }
 }
 
 /// Scenario: agent-workspace: A pull stops in the middle

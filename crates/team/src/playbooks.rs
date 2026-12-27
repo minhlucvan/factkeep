@@ -254,7 +254,7 @@ impl<S: Store> Team<S> {
                 skipped: BTreeMap::new(),
                 stopped: None,
             };
-            let mut writes = vec![Write { key: run_key.clone(), fact: run.fact() }];
+            let mut writes = vec![Write::new(run_key.clone(), run.fact())];
             for (write, step) in making.writes.into_iter().zip(&playbook.steps) {
                 let Some(mut task) = Task::read(&write.fact) else { continue };
                 let of = StepOf {
@@ -274,7 +274,7 @@ impl<S: Store> Team<S> {
                 }
                 task.inputs = wanted(&of);
                 task.step = Some(of);
-                writes.push(Write { key: write.key, fact: task.fact() });
+                writes.push(Write::new(write.key, task.fact()));
             }
             let mut expected = making.expected;
             expected.extend([unmoved, Expected { key: run_key.clone(), version: None }]);
@@ -352,7 +352,7 @@ impl<S: Store> Team<S> {
         let Some((mut writes, mut expected)) = self.dropped(key, steps, why).await? else {
             return Ok(false);
         };
-        writes.insert(0, Write { key: key.clone(), fact: run.fact() });
+        writes.insert(0, Write::new(key.clone(), run.fact()));
         expected.push(Expected { key: key.clone(), version: Some(version) });
         if self.commit(who, writes, expected).await?.is_none() {
             return Ok(false);
@@ -488,6 +488,7 @@ fn new_task(step: &PlaybookStep, ask: &Start) -> NewTask {
         locks: keys_of(&step.gives, &ask.works_on),
         needs_tip: false,
         needs_yes: false,
+        gives: Vec::new(),
         reason: None,
     }
 }

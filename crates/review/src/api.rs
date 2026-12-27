@@ -67,13 +67,23 @@ impl Answer {
     }
 
     /// A script of an app.
-    pub fn script(text: &'static str) -> Self {
+    pub fn script(text: impl Into<Vec<u8>>) -> Self {
         Self::new("text/javascript; charset=utf-8", OWN, text)
     }
 
     /// The style of an app.
-    pub fn style(text: &'static str) -> Self {
+    pub fn style(text: impl Into<Vec<u8>>) -> Self {
         Self::new("text/css; charset=utf-8", OWN, text)
+    }
+
+    /// An icon of an app.
+    pub(crate) fn sign(svg: impl Into<Vec<u8>>) -> Self {
+        Self::new(files::SVG, OWN, svg)
+    }
+
+    /// Plain words of an app.
+    pub(crate) fn text(words: impl Into<Vec<u8>>) -> Self {
+        Self::new("text/plain; charset=utf-8", OWN, words)
     }
 
     /// What every page needs: its script, its style and its icon.
@@ -81,7 +91,7 @@ impl Answer {
         match path {
             "/app.css" => Some(Self::style(STYLE)),
             "/app.js" => Some(Self::script(SCRIPT)),
-            "/icon.svg" => Some(Self::new(files::SVG, OWN, ICON)),
+            "/icon.svg" => Some(Self::sign(ICON)),
             _ => None,
         }
     }
@@ -117,6 +127,11 @@ impl From<Refusal> for Answer {
 }
 
 impl<S: Store> Desk<S> {
+    /// What a version holds, to save. Without a version it is the newest.
+    pub async fn saved(&self, key: &Key, version: Option<Version>, part: Saved) -> Result<Answer, Refusal> {
+        content(self, key, version, part).await
+    }
+
     /// Answers a request of the page.
     pub async fn answer(&self, asked: Asked<'_>) -> Answer {
         self.try_answer(asked).await.unwrap_or_else(Answer::from)
@@ -155,10 +170,10 @@ impl<S: Store> Desk<S> {
             Some(Err(_)) => Err(Refusal::new(400, format!("`{name}` is not a version number"))),
         };
         match path {
-            "/api/home" => Ok(Answer::json(&desk.home().await?)),
-            "/api/artifact" => {
-                Ok(Answer::json(&desk.artifact(&key()?, version("version")?, version("since")?).await?))
-            }
+            "/api/home" => Ok(Answer::json(&json!(desk.home().await?))),
+            "/api/artifact" => Ok(Answer::json(&json!(
+                desk.artifact(&key()?, version("version")?, version("since")?).await?
+            ))),
             "/api/pulse" => {
                 let mark = match field(query, "key") {
                     Some(_) => desk.mark(&key()?).await?,
@@ -168,9 +183,9 @@ impl<S: Store> Desk<S> {
             }
             "/api/content" => {
                 let part = match (field(query, "all"), field(query, "path")) {
-                    (Some(_), _) => Part::All,
-                    (None, Some(path)) => Part::File(path),
-                    (None, None) => Part::Body,
+                    (Some(_), _) => Saved::All,
+                    (None, Some(path)) => Saved::File(path),
+                    (None, None) => Saved::Body,
                 };
                 content(desk, &key()?, version("version")?, part).await
             }
@@ -178,7 +193,7 @@ impl<S: Store> Desk<S> {
                 let missing = |name| move || Refusal::new(400, format!("the address has no {name}"));
                 let (path, seen) = (field(query, "path").ok_or_else(missing("path"))?, version("version")?);
                 let seen = seen.ok_or_else(missing("version"))?;
-                Ok(Answer::json(&desk.file(&key()?, seen, version("since")?, &path).await?))
+                Ok(Answer::json(&json!(desk.file(&key()?, seen, version("since")?, &path).await?)))
             }
             _ => Err(nothing()),
         }
@@ -261,7 +276,8 @@ fn without_links(mut html: String) -> String {
 }
 
 /// Which part of a fact to save.
-enum Part {
+#[derive(Debug)]
+pub enum Saved {
     /// The whole fact, just as it is stored.
     All,
     /// What the artifact holds.
@@ -275,18 +291,18 @@ async fn content<S: Store>(
     desk: &Desk<S>,
     key: &Key,
     version: Option<Version>,
-    part: Part,
+    part: Saved,
 ) -> Result<Answer, Refusal> {
     let reviewed = desk.one(key, &mut Bad::new()).await?;
     let newest = reviewed.versions[reviewed.versions.len() - 1].version;
     let record = at_version(&reviewed.versions, version.unwrap_or(newest))?;
-    if matches!(part, Part::All) {
+    if matches!(part, Saved::All) {
         let whole =
             serde_json::to_vec_pretty(&record.fact).map_err(|error| Refusal::new(500, error.to_string()))?;
         return Ok(Answer { download: true, ..Answer::new(JSON, CLOSED, whole) });
     }
     let body = match part {
-        Part::File(path) => Body::File(alone(record, &path)?),
+        Saved::File(path) => Body::File(alone(record, &path)?),
         _ => read(&record.fact).map_err(|problem| Refusal::new(400, problem))?.body,
     };
     let (media, body) = match body {

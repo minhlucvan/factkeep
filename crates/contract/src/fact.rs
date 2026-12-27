@@ -1,14 +1,15 @@
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::{Author, CommitId, Key, Timestamp};
+use crate::{Address, Author, Before, CommitId, FactId, Key, Recipe, Timestamp};
 
 /// Counts the versions of one key, starting at 1.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, JsonSchema, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct Version(pub u64);
 
 /// How a fact came to be known.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, JsonSchema, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Kind {
     /// Read from a live system.
@@ -22,7 +23,7 @@ pub enum Kind {
 }
 
 /// Whether a fact can be relied on.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, JsonSchema, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Status {
     /// Written by an agent and not yet accepted.
@@ -40,7 +41,7 @@ pub enum Status {
 }
 
 /// The exact version of another fact that a fact was built on.
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, JsonSchema, Serialize, Deserialize)]
 pub struct Dependency {
     /// The fact it rests on.
     pub key: Key,
@@ -49,7 +50,7 @@ pub struct Dependency {
 }
 
 /// Where a fact comes from.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Evidence {
     /// A link, a file path or the name of a query.
@@ -60,7 +61,7 @@ pub struct Evidence {
 }
 
 /// A stretch of time, including both ends. An absent end is open.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Period {
     /// The first moment.
@@ -72,7 +73,7 @@ pub struct Period {
 }
 
 /// What an author writes.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Fact {
     /// The value itself.
@@ -119,9 +120,13 @@ impl Fact {
 }
 
 /// One stored version of a fact.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, JsonSchema, Serialize, Deserialize)]
 pub struct Record {
-    /// The fact's name.
+    /// Which fact this is, wherever it stands. A store gives it, and leaves it out only for a change in a vault that is
+    /// not recorded yet.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<FactId>,
+    /// Where it stands now. In a history it is where this version was written.
     pub key: Key,
     /// Which version this is.
     pub version: Version,
@@ -132,6 +137,22 @@ pub struct Record {
     /// Who wrote it, as far as they said.
     #[serde(default, skip_serializing_if = "Author::is_empty")]
     pub by: Author,
+    /// How it was made, as far as they said.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub made: Option<Recipe>,
+    /// The addresses that the fact left, the oldest first. Only its newest version names them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub addresses: Vec<Address>,
+    /// Other facts that stood at one of its addresses before, the oldest first. Only its newest version names them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub before: Vec<Before>,
     /// What was written.
     pub fact: Fact,
+}
+
+impl Record {
+    /// The commit that changed or moved the fact last. A move adds no version, so `commit` can be older.
+    pub fn touched(&self) -> CommitId {
+        self.addresses.iter().map(|address| address.commit).fold(self.commit, CommitId::max)
+    }
 }

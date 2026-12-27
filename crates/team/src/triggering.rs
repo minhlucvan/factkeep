@@ -171,7 +171,7 @@ impl<S: Store> Team<S> {
         }
         if plan.moved {
             plan.expected.push(Expected { key: at.clone(), version: kept.map(|record| record.version) });
-            plan.writes.push(Write { key: at, fact: Marks(marks).fact() });
+            plan.writes.push(Write::new(at, Marks(marks).fact()));
         }
         Ok(plan)
     }
@@ -392,6 +392,7 @@ impl<S: Store> Team<S> {
             locks: Vec::new(),
             needs_tip: false,
             needs_yes: false,
+            gives: Vec::new(),
             reason: Some(note(key, name, kind, &of)),
         };
         let mut making = self.make_from(who, &[new], None, None).await?;

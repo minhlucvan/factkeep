@@ -38,7 +38,7 @@ const HEADERS: Duration = Duration::from_secs(10);
 const MOST_HEADERS: usize = 64 * 1024;
 /// How long requests that still run may take after the signal to stop.
 const GRACE: Duration = Duration::from_secs(30);
-/// How many threads wait for the disk. One workspace never uses more than [`IN_A_WORKSPACE`](crate::workspace) of them.
+/// How many threads wait for the disk. One workspace never uses more than [`Turns`](crate::load) has.
 const THREADS: usize = 512;
 
 /// How to run.

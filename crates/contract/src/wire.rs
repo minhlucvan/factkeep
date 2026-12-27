@@ -3,15 +3,24 @@
 //! A refusal is [`Refusal`]. If a store refused, it holds the [`StoreError`] itself, so the far side can give its
 //! caller the very same one.
 
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::{At, Author, CommitId, Expected, Key, Page, Record, StoreError, Write};
+
+/// The number of the way in which programs and servers speak. It goes up when something goes away or means something else,
+/// when a request needs more, when a closed list of words gets a new one, and when something that a program gives back
+/// whole gets a new field, such as a fact: an old program would lose it. Anything else that is only added leaves it.
+pub const PROTOCOL: u32 = 1;
+
+/// The header that has this number, both ways.
+pub const PROTOCOL_HEADER: &str = "x-factkeep-protocol";
 
 /// How many keys one question may name or list. Whoever needs more asks again, in pages.
 pub const MOST_KEYS: usize = 1_000;
 
 /// Asks for [`Store::get_many`](crate::Store::get_many) or [`Store::history`](crate::Store::history).
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Get {
     /// The facts, at most [`MOST_KEYS`].
@@ -22,7 +31,7 @@ pub struct Get {
 }
 
 /// Asks for [`Store::scan`](crate::Store::scan).
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Scan {
     /// Only this key and everything below it.
@@ -36,7 +45,7 @@ pub struct Scan {
 }
 
 /// Asks for [`Store::changed`](crate::Store::changed), which is also the answer's shape.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Since {
     /// Only what changed after this commit.
@@ -46,7 +55,7 @@ pub struct Since {
 }
 
 /// Asks for [`Store::commit`](crate::Store::commit).
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Commit {
     /// What to write.
@@ -59,28 +68,28 @@ pub struct Commit {
 }
 
 /// Answers a [`Get`] of the newest versions.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, JsonSchema, Serialize, Deserialize)]
 pub struct Records {
     /// In the order asked, with `null` for each that does not exist.
     pub records: Vec<Option<Record>>,
 }
 
 /// Answers a [`Get`] of every version.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, JsonSchema, Serialize, Deserialize)]
 pub struct Histories {
     /// In the order asked, each with its oldest version first.
     pub histories: Vec<Vec<Record>>,
 }
 
 /// Answers a [`Scan`].
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct Keys {
     /// In order.
     pub keys: Vec<Key>,
 }
 
 /// Why a request was refused.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, JsonSchema, Serialize, Deserialize)]
 pub struct Refusal {
     /// A word that does not change between releases.
     pub code: String,
@@ -117,6 +126,9 @@ mod tests {
             StoreError::WrongFolder { key: key.clone(), problem: "it names no part".into() },
             StoreError::ReservedKey(key.clone()),
             StoreError::ReservedMove { from: key.clone(), to: key.clone() },
+            StoreError::Moved { from: key.clone(), to: key.clone() },
+            StoreError::WrongMove { key: key.clone(), problem: "a page stands there".into() },
+            StoreError::WrongRecipe { key: key.clone(), problem: "`words` is empty".into() },
             StoreError::Unreadable(vec![Unreadable { key, problem: "line 3".into() }]),
             StoreError::WrongName("agent".into()),
             StoreError::LongKey { start: "team/".into(), length: 501 },
@@ -138,6 +150,9 @@ mod tests {
                 | StoreError::WrongFolder { .. }
                 | StoreError::ReservedKey(_)
                 | StoreError::ReservedMove { .. }
+                | StoreError::Moved { .. }
+                | StoreError::WrongMove { .. }
+                | StoreError::WrongRecipe { .. }
                 | StoreError::Unreadable(_)
                 | StoreError::WrongName(_)
                 | StoreError::LongKey { .. }

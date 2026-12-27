@@ -2,7 +2,7 @@
 
 use std::io::{self, Read as _};
 use std::path::Path;
-use std::sync::atomic::AtomicU64;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, PoisonError, RwLock};
 
 use factkeep_app::Error;
@@ -18,16 +18,15 @@ use factkeep_team::shapes::Who;
 use pollster::block_on;
 use serde::Serialize;
 use serde_json::Value;
-use tokio::sync::{Semaphore, watch};
+use tokio::sync::watch;
 
 use crate::files::parts;
 use crate::folder::{FACTS, FILES, make_private};
 use crate::listing::Listing;
+use crate::load::Turns;
 use crate::refused::Refused;
 use crate::trash::Trash;
 
-/// How much work of one workspace runs at once.
-const IN_A_WORKSPACE: usize = 32;
 /// How many facts are read at once, before anyone looks how large they are.
 const PART: usize = 10;
 /// The most bytes that an answer with facts may have.
@@ -46,15 +45,19 @@ pub(crate) struct Workspace {
     pub room: Arc<Room>,
     /// The last commit that the web app has heard of. It may be behind, and never ahead.
     pub seen: AtomicU64,
-    /// Bounds the threads that one team can hold, so that the others go on.
-    pub turns: Arc<Semaphore>,
+    /// Bounds the threads that one team can hold.
+    pub(crate) turns: Turns,
 }
 
 impl Workspace {
     /// Opens the one in this folder. `place` is where its pages and files are on the server.
     pub(crate) fn open(path: &Path, place: &str, clock: &Clock) -> Result<Self, Error> {
+        let store = SqliteStore::open(&path.join(FACTS), clock.clone())?;
+        // Nothing is after this commit, so the answer has no facts.
+        let CommitId(last) = block_on(store.changed(CommitId(u64::MAX), 1)).map_err(Error::from)?.last;
         let store = Arc::new(Told {
-            store: SqliteStore::open(&path.join(FACTS), clock.clone())?,
+            store,
+            last: AtomicU64::new(last),
             news: watch::Sender::new(0),
             still: RwLock::new(()),
         });
@@ -94,7 +97,7 @@ impl Workspace {
             trash: Trash::default(),
             room,
             seen: AtomicU64::new(0),
-            turns: Arc::new(Semaphore::new(IN_A_WORKSPACE)),
+            turns: Turns::default(),
         })
     }
 }
@@ -112,6 +115,8 @@ pub(crate) struct Told {
     store: SqliteStore,
     /// Counts the commits, so that those who wait can tell them apart.
     news: watch::Sender<u64>,
+    /// The newest commit.
+    last: AtomicU64,
     /// Held to read by whoever reads in parts, so that all parts are of one moment.
     still: RwLock<()>,
 }
@@ -119,6 +124,11 @@ pub(crate) struct Told {
 impl Told {
     pub(crate) fn news(&self) -> watch::Receiver<u64> {
         self.news.subscribe()
+    }
+
+    /// The newest commit. Only one server runs on a folder, so nobody else adds one.
+    pub(crate) fn last(&self) -> CommitId {
+        CommitId(self.last.load(Ordering::SeqCst))
     }
 }
 
@@ -146,6 +156,7 @@ impl Store for Told {
             let _still = self.still.write().unwrap_or_else(PoisonError::into_inner);
             block_on(self.store.commit(writes, expected, by))?
         };
+        self.last.fetch_max(done.commit.0, Ordering::SeqCst);
         self.news.send_modify(|count| *count += 1);
         Ok(done)
     }

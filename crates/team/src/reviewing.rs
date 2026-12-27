@@ -93,7 +93,7 @@ impl<S: Store> Team<S> {
                 }
                 let last = decisions.last().map(|record| record.version);
                 expected.push(Expected { key: decision.clone(), version: last });
-                writes.push(Write { key: decision, fact });
+                writes.push(Write::new(decision, fact));
             }
             if !text.is_empty() {
                 if let Some(at) = at {
@@ -102,7 +102,7 @@ impl<S: Store> Team<S> {
                 let comment = self.free_comment(key).await?;
                 expected.push(Expected { key: comment.clone(), version: None });
                 let fact = about(Act::Comment, at.clone(), Status::Proposed, text);
-                writes.push(Write { key: comment, fact });
+                writes.push(Write::new(comment, fact));
             }
             let mut no = No::default();
             if *act == Act::Refuse {
@@ -219,7 +219,7 @@ impl<S: Store> Team<S> {
                 fact.rests_on.clone_from(&first.fact.rests_on);
                 fact.text = "Settled. No person wrote this comment. Its first version has the words.".into();
             }
-            let write = Write { key: comment.clone(), fact };
+            let write = Write::new(comment.clone(), fact);
             let expected = Expected { key: comment.clone(), version: Some(last.version) };
             if let Some(done) = self.commit(who, vec![write], vec![expected]).await? {
                 return Ok(Dependency { key: comment.clone(), version: done.versions[0] });
