@@ -48,6 +48,9 @@ function kindOf(key: string, page: { table?: boolean } | null): Look {
   return { sign: !page ? "folder" : page.table ? "sheet" : "doc", tone: TONES[steady(key, TONES.length)] as Tone };
 }
 
+/** The colour of a choice. It goes by its word, so it is the same in each folder. */
+export const toneOf = (word: string): Tone => TONES[steady(word, TONES.length)] as Tone;
+
 /** The places that are no page. */
 export const LOOKS = {
   space: { sign: "people", tone: "teal" },

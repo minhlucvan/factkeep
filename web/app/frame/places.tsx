@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { Places as Answer } from "../../client/shapes.ts";
 import { Deep, Row } from "../../design/row.tsx";
 import { LOOKS, lookOf } from "../looks.ts";
-import { placesIn } from "../questions.ts";
+import { folderAddress, placeIn, placesIn } from "../questions.ts";
 import { useAnswer, useGoing, useSpace } from "../using.tsx";
 import { namesIn } from "../words.ts";
 
@@ -14,8 +14,11 @@ export const addressOf = (key: string, page: { opens: boolean } | null): string 
 
 /** The pages that hold for everybody. */
 const COMPANY = "handbook";
-/** What is no page of the space: "Company" has a place of its own at the side, and agents stand under "People and agents". */
-export const isApart = (key: string): boolean => key === COMPANY || key === "agents";
+/** What everybody and every agent can do. */
+const SKILLS = "skills";
+/** What is no page of the space: "Company" and "Skills" have a place of their own at the side, and agents stand under
+ * "People and agents". */
+export const isApart = (key: string): boolean => key === COMPANY || key === SKILLS || key === "agents";
 
 /** So many are shown of an open place at first, so that one does not push all others away, and so many more at a press. The
  * first place is the list itself, and the server gives that many at once. */
@@ -70,11 +73,19 @@ function Part({ place, after, before, most, depth, next, onMore }: PartOwn) {
 }
 
 function Item({ one: { key, page, below }, name, depth, isNext = false }: { one: Listed; name: string; depth: number; isNext?: boolean }) {
-  const { link } = useGoing();
-  const [isShown, setShown] = useState(false);
+  const { place, link } = useGoing();
+  const here = placeIn(place.path, place.query);
+  const isAbove = here?.startsWith(`${key}/`) ?? false;
+  const [isShown, setShown] = useState(isAbove);
+  // Whoever comes to a folder further in sees where it stands, and can still close what is around it.
+  const [wasAbove, setWasAbove] = useState(isAbove);
+  if (isAbove !== wasAbove) {
+    setWasAbove(isAbove);
+    if (isAbove) setShown(true);
+  }
   return (
     <li ref={isNext ? takeKeyboard : undefined}>
-      <Row look={lookOf(key, page)} name={name} depth={depth} inside={below > 0 ? { isShown, onTurn: () => setShown(!isShown) } : undefined} {...link(addressOf(key, page))} />
+      <Row look={lookOf(key, page)} name={name} depth={depth} inside={below > 0 ? { isShown, onTurn: () => setShown(!isShown) } : undefined} {...link(addressOf(key, page))} isHere={here === key} />
       {isShown && below > 0 && <Places place={key} depth={depth + 1} />}
     </li>
   );
@@ -96,11 +107,20 @@ export function Whole() {
         name={me.title}
         inside={hasPages ? { isShown, onTurn: () => setShown(!isShown) } : undefined}
         {...link("/pages")}
-        isHere={place.path === "/pages" && !place.query.has("find")}
+        isHere={place.path === "/pages" && !place.query.has("find") && !place.query.has("in")}
       />
       {(isShown || !hasPages) && <Places place="" depth={1} />}
     </>
   );
+}
+
+/** A folder with a view, as soon as something stands in it. */
+export function Skills() {
+  const { place, link } = useGoing();
+  const { value } = useAnswer<Answer>(placesIn(""));
+  const one = value?.places.find(({ key }) => key === SKILLS);
+  if (!one) return null;
+  return <Row look={lookOf(SKILLS, one.page)} name={one.page?.title ?? "Skills"} {...link(folderAddress(SKILLS))} isHere={place.query.get("in") === SKILLS} />;
 }
 
 export function Handbook() {

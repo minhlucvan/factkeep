@@ -202,6 +202,43 @@ fn of_tasks() -> Value {
     })
 }
 
+/// Pages with two words for one property, a value that does not fit, a yes, and a view whose property is gone.
+fn of_folders() -> Value {
+    let folder = Folder::new();
+    let ana = folder.key("acme", "people/ana", "approve").1;
+    let server = folder.serve();
+    let post = |path: &str, body: &Value| server.post(&ana, path, body).is(200).json();
+    let page = |key: &str, front: &str| {
+        let text = format!("---\n{front}\n---\n\n# Zhu\n");
+        json!({"key": key, "artifact": {"_artifact": {"title": "Zhu", "body": {"markdown": text}}}})
+    };
+    let pages = json!([
+        page("teas/assam", "icon: leaf\nkind: green\nleft: 90\nnote:"),
+        page("teas/bai", "kind: green\nleft: many"),
+        page("teas/zhu", "kind: black\nleft: 5"),
+    ]);
+    post("/v1/team/push", &json!({"artifacts": pages}));
+    post("/v1/team/review", &json!({"key": "teas/assam", "saw": 1, "act": "approve"}));
+    let change = |saw: Option<&Value>, what: Value| {
+        let mut asked = json!({"in": "teas", "what": what});
+        if let Some(saw) = saw {
+            asked["saw"] = saw.clone();
+        }
+        post("/v1/do/collection.change", &asked)
+    };
+    let typed = change(None, json!({"type": {"property": "field:left", "type": "number"}}));
+    let over = json!({"property": "field:left", "test": "over", "value": "1"});
+    let named = typed["collection"]["properties"][0]["id"].clone();
+    let saved = change(
+        Some(&typed["saw"]),
+        json!({"views": [{"id": "", "name": "Many", "layout": "table", "only": {"property": named, "test": "over", "value": "1"}}]}),
+    );
+    let view = json!({"id": "", "name": "", "layout": "table", "only": over, "sort": [{"property": "field:left", "down": true}]});
+    let rows = post("/v1/ask/rows", &json!({"in": "teas", "view": view, "limit": 1}));
+    change(Some(&saved["saw"]), json!({"remove": {"property": named}}));
+    json!({"rows": rows, "folder_changed": saved, "rows_gone": post("/v1/ask/rows", &json!({"in": "teas"}))})
+}
+
 /// If the server changes one of these, the browser has to change with it.
 #[test]
 fn the_shapes_that_the_browser_knows_are_those_of_real_answers() {
@@ -210,7 +247,7 @@ fn the_shapes_that_the_browser_knows_are_those_of_real_answers() {
     let server = folder.serve();
     let (known, mut real) = (samples(), answers(&server, &key));
     real.as_object_mut().unwrap().append(of_a_team().as_object_mut().unwrap());
-    for more in [of_a_day(), of_tasks()] {
+    for more in [of_a_day(), of_tasks(), of_folders()] {
         real.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
     }
     for (name, real) in real.as_object().unwrap() {

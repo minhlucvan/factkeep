@@ -48,6 +48,11 @@ export type Me = {
   protocol: number;
 };
 
+/** One part of a text, as the editor holds it, a document of ProseMirror. */
+export type Doc = { type: string; attrs?: Record<string, unknown>; text?: string; marks?: { type: string; attrs?: Record<string, unknown> }[]; content?: Doc[] };
+/** Where a link in a text leads: to one page, or to none, or to one of several with the same name. */
+export type LeadsTo = { to: string; title: string; opens: boolean; heading: string | null } | { to: null; many: number; name?: string };
+
 /** `GET /api/page`. What is `unknown` is not in use yet: the page that uses it says what it is. */
 export type Page = {
   key: string;
@@ -60,14 +65,16 @@ export type Page = {
   /** Whether this person may change it. */
   writes: boolean;
   properties: { list: { name: string; held: Held; choice?: true }[]; beside: string[] };
-  doc: unknown;
-  links: unknown;
+  /** Left out if it cannot be read as one. */
+  doc?: Doc;
+  links: Record<string, LeadsTo>;
   from_file: unknown;
   history: unknown;
   only_words_of_folder: boolean;
   /** Only the newest version has these, and only if it is not in the trash. */
   standing?: unknown;
-  waits?: unknown;
+  /** Whether it needs the yes of a person. */
+  waits?: boolean;
   may_approve?: unknown;
   fields?: unknown;
   values?: unknown;
@@ -256,6 +263,40 @@ export type TaskStory = { task: Task; line: TaskLine & { stage: Stage }; steps: 
 /** `POST /v1/do/task.assign` takes several of these, and makes all or none. */
 export type NewTask = { name: string; title: string; goal: string; after: string[]; for?: string; scope?: string; inputs?: { key: string }[]; needs_yes?: true };
 export type Assigned = { commit: Commit; tasks: string[]; existed?: unknown; held?: unknown };
+
+/** What the values of a property are. */
+export type Kind = "words" | "number" | "date" | "check" | "choice" | "many" | "page" | "status" | "date_time" | "who" | "file";
+/** A property in a collection. `name` is its word in the pages, and `called` what people call it. */
+export type Column = { name: string; id: string; called: string; kind: Kind; empty?: boolean; values?: string[]; choices?: { id: string; word: string }[]; unfit?: number };
+/** Who approved a page. `look` says that something changed since. */
+export type Checked = { by?: string | null; at: string; look: boolean; no_yes: boolean };
+/** A page in a collection. `both` has the properties for which it has two words that say different things. */
+export type RowOf = Omit<Listed, "checked"> & { key: string; checked?: Checked; fields: Record<string, Held>; both?: Record<string, { name: string; held: Held }[]>; unfit?: string[] };
+export type RowGroup = { name: string | null; count: number; rows: RowOf[]; next?: string };
+/** `/v1/ask/rows`. What a view is stands in `views/view.ts`. */
+export type Rows<View = unknown, Property = unknown> = {
+  groups: RowGroup[];
+  many: number;
+  month: string | null;
+  all: number;
+  total: number | null;
+  /** Nobody can say of these whether they are in the view. */
+  unclear?: { count: number; rows: RowOf[]; next?: string };
+  /** What the view asks for and is gone. Then there are no rows. */
+  gone?: { message: string; by?: Author; at?: string }[];
+  columns: Column[];
+  saw: number | null;
+  view: View;
+  collection: { format: number; properties?: Property[]; views?: View[] };
+  writes: boolean;
+  problem?: string;
+  upto: Commit;
+  complete: boolean;
+  next?: string | null;
+  unreadable?: { key: string; problem: string }[];
+};
+/** `/v1/do/collection.change`. */
+export type ChangedCollection<View = unknown> = { commit: Commit; saw?: number; tried: boolean; collection?: { format: number; properties?: unknown[]; views?: View[] } };
 
 /** `POST /v1/ask/names`: what people call these things. */
 export type Called = { names: Record<string, string> };

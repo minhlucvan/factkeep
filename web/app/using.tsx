@@ -11,11 +11,15 @@ export type Place = {
   query: URLSearchParams;
 };
 
+/** `beside` is another look at the same page: nothing moves, and the keyboard stays. `instead` does the same, and the way
+ * back leads past it. */
+export type How = "anew" | "beside" | "instead";
+
 export type Going = {
   place: Place;
   /** What a link to this address of the space needs. */
-  link: (to: string) => { href: string; onOpen: (event: MouseEvent) => void };
-  go: (to: string) => void;
+  link: (to: string, how?: How) => { href: string; onOpen: (event: MouseEvent) => void };
+  go: (to: string, how?: How) => void;
   /** From now on every address here names this space. */
   settle: (space: string) => void;
 };

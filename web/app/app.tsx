@@ -6,19 +6,23 @@ import { Space } from "../client/space.ts";
 import { Away, Refusal, Wire } from "../client/wire.ts";
 import { Toast, type Said } from "../design/toast.tsx";
 import { Agent } from "./agents/index.tsx";
+import { Folder } from "./folder/index.tsx";
 import { Found } from "./found/index.tsx";
 import { Frame } from "./frame/index.tsx";
 import { Journal } from "./journal/index.tsx";
 import { People } from "./people/index.tsx";
+import { placeIn } from "./questions.ts";
 import { SpacePage } from "./space/index.tsx";
 import { NewTask, OneTask, Tasks } from "./tasks/index.tsx";
 import { Today } from "./today/index.tsx";
-import { GoingContext, SpaceContext, TellingContext, type Going, type Place, type Telling } from "./using.tsx";
+import { GoingContext, SpaceContext, TellingContext, type Going, type How, type Place, type Telling } from "./using.tsx";
 import { nameOf, whyOf } from "./words.ts";
 
 /** What this app draws. The server has the same list, and sends an address that is not in it to the pages of today. */
 function drawn({ path, query }: Place): ReactNode {
   if (path === "/pages" && query.has("find")) return <Found words={query.get("find") ?? ""} />;
+  const folder = path === "/pages" || path.startsWith("/pages/") ? placeIn(path, query) : null;
+  if (folder) return <Folder key={folder} place={folder} query={query} />;
   if (path === "/pages") return <SpacePage />;
   if (path === "/people") return <People />;
   if (path === "/today") return <Today />;
@@ -147,23 +151,24 @@ function useWays(onGo: () => void): Going {
     return () => removeEventListener("popstate", back);
   }, []);
   return useMemo(() => {
-    const go = (to: string) => {
+    const go = (to: string, how: How = "anew") => {
       const address = place.before + to;
       if (!isOurs(new URL(to, location.origin).pathname)) return location.assign(address);
-      if (address !== location.pathname + location.search) history.pushState(null, "", address);
+      if (address !== location.pathname + location.search) history[how === "instead" ? "replaceState" : "pushState"](null, "", address);
       onGo();
       // The page has to be there before the keyboard can go to it.
       flushSync(() => setPlace(here()));
+      if (how !== "anew") return;
       scrollTo(0, 0);
       // A page to write in says where that begins.
       (document.querySelector<HTMLElement>("#main [data-begins]") ?? document.getElementById("main"))?.focus({ preventScroll: true });
     };
-    const link = (to: string) => ({
+    const link = (to: string, how?: How) => ({
       href: place.before + to,
       onOpen: (event: MouseEvent) => {
         if (!isForUs(event)) return;
         event.preventDefault();
-        go(to);
+        go(to, how);
       },
     });
     const settle = (space: string) => {
