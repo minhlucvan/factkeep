@@ -228,6 +228,8 @@ After the merge of `add-past-views` (87243a0), the first step takes the code its
 
 **Found by the full check on 4a7faba:** `only_a_file_with_a_mark_in_its_name_is_kept` failed on `main-Dr-GSSN9.js`. The program was right. The test took the mark from the last dash on, but the mark itself can hold a dash. It now counts the eight signs, and names this file as a case.
 
+**The full check on 938b281:** `cargo xtask verify` ended with `verify passed`, 2,252 tests of Rust and 0 failed.
+
 ## Not run
 
 - **All of it ran on one commit,** e362b32, after the merge of 8251294. `cargo xtask verify`: "verify passed", 2090 passed, 0 failed, 375 ignored, specs "36 passed, 0 failed". Then the walks: the 30 older ones and the 6 of the parts, 36 passed, 0 failed; the 10 of the trial, 10 passed, 0 failed. The tests that write pictures or wait for a person do nothing there unless they are asked to.
