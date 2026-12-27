@@ -2,7 +2,9 @@
 
 use std::collections::BTreeMap;
 
-use factkeep_contract::{Act, Dependency, Evidence, Key, Kind, Period, Place, Status, Timestamp, Version};
+use factkeep_contract::{
+    Act, Dependency, Evidence, FactId, Key, Kind, Period, Place, Status, Timestamp, Version,
+};
 use schemars::JsonSchema;
 use serde::Serialize;
 
@@ -34,6 +36,9 @@ pub struct Home {
 /// One artifact, and how it stands.
 #[derive(Debug, JsonSchema, Serialize)]
 pub struct ArtifactLine {
+    /// What it is, wherever it stands.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub id: Option<FactId>,
     /// Its name.
     pub key: Key,
     /// Its title, if it can be read.
@@ -67,6 +72,9 @@ pub struct ArtifactLine {
 /// A fact that needs attention.
 #[derive(Debug, JsonSchema, Serialize)]
 pub struct FactLine {
+    /// What it is, wherever it stands.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub id: Option<FactId>,
     /// Its name.
     pub key: Key,
     /// The newest version.
@@ -80,6 +88,9 @@ pub struct FactLine {
 /// A fact that waits for a yes.
 #[derive(Debug, JsonSchema, Serialize)]
 pub struct WaitingFact {
+    /// What it is, wherever it stands.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub id: Option<FactId>,
     /// Its name.
     pub key: Key,
     /// The newest version.
@@ -313,6 +324,9 @@ pub struct VersionShown {
 /// A fact that something rests on: the version that was used, and what it is now.
 #[derive(Debug, JsonSchema, Serialize)]
 pub struct SourceShown {
+    /// What it is, wherever it stands. Missing if that version is not there.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub id: Option<FactId>,
     /// Its name.
     pub key: Key,
     /// The version that was used.

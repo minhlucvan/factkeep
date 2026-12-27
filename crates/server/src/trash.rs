@@ -2,16 +2,21 @@
 //!
 //! It is kept in memory and follows the store, as the list of pages does, which leaves all of this out.
 
+use std::cmp::Reverse;
 use std::collections::BTreeMap;
 use std::sync::{Mutex, PoisonError};
 
 use axum::http::StatusCode;
-use factkeep_contract::{Artifact, Body, CommitId, Key, Record, Status, Store, Version};
+use factkeep_contract::{
+    Artifact, Author, Body, CommitId, FactId, Key, Record, Status, Store, Timestamp, Unreadable, Version,
+};
 use factkeep_review::field;
 use pollster::block_on;
-use serde::Deserialize;
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+use crate::api::lists::{Moment, Part, Question, cut, few};
 use crate::caller::Caller;
 use crate::editor::{gone, history, is_page, write};
 use crate::listing::is_listed;
@@ -22,21 +27,59 @@ use crate::routes::may_write;
 const PART: usize = 500;
 /// How many pages an answer has, if nobody says.
 const SHOWN: usize = 50;
+/// How many it can have.
+const MOST: usize = 200;
 
 #[derive(Default)]
 pub(crate) struct Trash(Mutex<Known>);
 
+#[derive(Default)]
 struct Known {
-    upto: CommitId,
+    at: Moment,
     /// Each page with the commit that moved it there, and what a list says about it.
-    pages: BTreeMap<Key, (CommitId, Value)>,
+    pages: BTreeMap<Key, (CommitId, Thrown)>,
 }
 
-impl Default for Known {
-    fn default() -> Self {
-        Self { upto: CommitId(0), pages: BTreeMap::new() }
-    }
+/// A page in the trash.
+#[derive(Clone, JsonSchema, Serialize)]
+pub(crate) struct Thrown {
+    /// What the page is, wherever it stands.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    id: Option<FactId>,
+    key: Key,
+    version: Version,
+    /// Who moved it there.
+    by: Author,
+    at: Timestamp,
+    title: String,
+    /// Whether it is a text.
+    opens: bool,
+    /// The file that it came from.
+    file: Option<String>,
 }
+
+/// The pages in the trash, the newest first.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct ThrownPages {
+    pages: Vec<Thrown>,
+    /// How many there are.
+    total: usize,
+}
+
+/// How much of the trash to look at.
+#[derive(Deserialize, JsonSchema, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct TrashAsk {
+    /// The `next` of the part before.
+    #[serde(default)]
+    cursor: Option<String>,
+    /// How many, 1 to 200. Without it, 50.
+    #[serde(default)]
+    limit: Option<usize>,
+}
+
+/// The place of a page in the list: its commit, and its key.
+type Place = (Reverse<CommitId>, Key);
 
 impl Known {
     fn hear(&mut self, record: Record) {
@@ -46,36 +89,65 @@ impl Known {
             self.pages.remove(&record.key);
             return;
         };
-        let told = json!({
-            "key": record.key, "version": record.version, "by": record.by, "at": record.recorded_at,
-            "title": artifact.title, "opens": matches!(artifact.body, Body::Markdown(_)),
-            "file": artifact.from_file.map(|file| file.path),
-        });
+        let told = Thrown {
+            id: record.id,
+            key: record.key.clone(),
+            version: record.version,
+            by: record.by,
+            at: record.recorded_at,
+            title: artifact.title,
+            opens: matches!(artifact.body, Body::Markdown(_)),
+            file: artifact.from_file.map(|file| file.path),
+        };
         self.pages.insert(record.key, (record.commit, told));
     }
 }
 
-/// The pages in the trash, the newest first.
-pub(crate) fn look(caller: &Caller, query: &str) -> Result<Value, Refused> {
-    let most = field(query, "most").map_or(Ok(SHOWN), |most| most.parse());
-    let most = most.map_err(|_| Refused::invalid("`most` is a number"))?;
+fn after(
+    caller: &Caller,
+    after: Option<&Place>,
+    most: usize,
+) -> Result<(ThrownPages, Option<Place>, CommitId, Vec<Unreadable>), Refused> {
     let mut known = caller.workspace.trash.0.lock().unwrap_or_else(PoisonError::into_inner);
     let mut goal = None;
     loop {
-        let news = block_on(caller.workspace.store.changed(known.upto, PART))?;
-        news.records.into_iter().for_each(|record| known.hear(record));
+        let news = block_on(caller.workspace.store.changed(known.at.upto, PART))?;
         // What others write meanwhile is for the next look, or this one may never end.
         let goal = *goal.get_or_insert(news.last);
-        let stands = news.upto == known.upto;
-        known.upto = news.upto;
-        if stands || news.upto >= goal {
+        let stands = news.upto == known.at.upto;
+        for bad in &news.unreadable {
+            known.pages.remove(&bad.key);
+        }
+        known.at.hear(&news);
+        news.records.into_iter().for_each(|record| known.hear(record));
+        if stands || known.at.upto >= goal {
             break;
         }
     }
-    let mut pages: Vec<&(CommitId, Value)> = known.pages.values().collect();
-    pages.sort_by_key(|(commit, _)| std::cmp::Reverse(*commit));
-    let shown: Vec<&Value> = pages.iter().take(most).map(|(_, told)| told).collect();
-    Ok(json!({"pages": shown, "total": pages.len()}))
+    let mut pages: Vec<(Place, &Thrown)> =
+        known.pages.iter().map(|(key, (commit, told))| ((Reverse(*commit), key.clone()), told)).collect();
+    pages.sort_by(|(one, _), (two, _)| one.cmp(two));
+    let total = pages.len();
+    let mut pages: Vec<_> =
+        pages.into_iter().filter(|(place, _)| after < Some(place)).take(most.saturating_add(1)).collect();
+    let more = cut(&mut pages, most);
+    let next = pages.last().filter(|_| more).map(|(place, _)| place.clone());
+    let pages = pages.into_iter().map(|(_, told)| told.clone()).collect();
+    Ok((ThrownPages { pages, total }, next, known.at.upto, known.at.bad(is_listed)))
+}
+
+pub(crate) fn look(caller: &Caller, query: &str) -> Result<Value, Refused> {
+    let most = field(query, "most").map_or(Ok(SHOWN), |most| most.parse());
+    let most = most.map_err(|_| Refused::invalid("`most` is a number"))?;
+    Ok(json!(after(caller, None, most)?.0))
+}
+
+pub(crate) fn part(caller: &Caller, ask: &TrashAsk) -> Result<Part<ThrownPages>, Refused> {
+    let question = Question::new("trash", ask)?;
+    let from = question.after(ask.cursor.as_deref())?;
+    let (pages, last, upto, bad) = after(caller, from.as_ref(), few(ask.limit, SHOWN, MOST)?)?;
+    let next = last.map(|last| question.next(&last)).transpose()?;
+    Ok(Part::new(pages, next, upto, bad))
 }
 
 #[derive(Deserialize)]

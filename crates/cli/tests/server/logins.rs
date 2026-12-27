@@ -223,6 +223,13 @@ impl World<'_> {
                 json!({"in": own, "views": {"views": [{"name": "All", "layout": "list"}]}}),
                 200,
             ),
+            // It may change what a property is called, as it may change the views.
+            (
+                "POST",
+                "/v1/do/collection.change",
+                json!({"in": "teas", "try": true, "what": {"views": [{"id": "", "name": "All", "layout": "list"}]}}),
+                200,
+            ),
             ("POST", "/api/page/under", json!({"page": "teas/none"}), 404),
             (
                 "POST",

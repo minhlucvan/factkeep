@@ -23,7 +23,7 @@ An action has an address of its own, and not one address for all with the action
 | --- | --- | --- |
 | `me`, `spaces` | `/v1/me`, `/v1/spaces` | as today |
 | `openapi.json` | nothing | new, without a key |
-| `page`: by `id` or `key`, `version`, `since` | `/api/page`, `/api/artifact` | `editor.rs`, `view.rs` |
+| `page`: by `id` or `key`, `version`, `since`, `form` | `/api/page`, `/api/artifact` | `editor.rs`, `view.rs` |
 | `page/versions`, `page/made` | `/api/made`, and the history in `/api/page` | `editor.rs`, `app.rs` |
 | `page/questions` | `/v1/team/under`, `/api/page/under` | `members.rs`, `asking.rs` |
 | `page/content`, `page/file` | `/api/content`, `/api/file` | `crates/review` |
@@ -56,7 +56,7 @@ An action has an address of its own, and not one address for all with the action
 | `page.still_right`, `page.seen` | `/api/page/still`, `/api/page/seen`, `/v1/team/seen` |
 | `page.show`: a ticket for a closed frame | `/api/frame` |
 | `suggestion.decide` | nothing |
-| `views.save` | `/api/collection/save` |
+| `collection.change`: what the properties are, and the views | `/api/collection/save` |
 | `question.ask`, `reply`, `keep`, `make_work`, `close` | `/v1/team/ask_page`, `/v1/team/reply`, `/v1/team/keep`, `/api/page/keep`, `/v1/team/make_work`, `/v1/team/close` |
 | `task.assign`, `claim`, `renew`, `hand_in`, `ask`, `answer`, `give_up` | `/v1/team/assign`, `/v1/team/claim`, `/v1/team/renew`, `/v1/team/push`, `/v1/team/ask`, `/v1/team/answer`, `/v1/team/give_up` |
 | `run.start`, `run.skip`, `run.stop` | `/v1/team/start`, `/v1/team/skip`, `/v1/team/stop` |
@@ -90,12 +90,18 @@ It is not worth moving the scripts of the old app, because `build-the-app-on-a-c
 - **An action answers shortly:** `commit`, and for each page `id`, `key`, `version`. Then what this action alone has to say, such as `joined` or `suggested`. The content is read with a read. So an answer stays below 64 KB and can be kept. `commit` is the newest commit of the space, and what the action wrote is in it or before it.
 - **One action gives content:** `task.claim` hands over the task with its tips and the instructions of the agent, because no read has these, and a second question would cost each agent a round. With instructions of 40,000 characters it can be larger than 64 KB, so 4.2 must keep it in another way.
 - **A page** is always `id`, `key`, and `version` where one is meant. `moved_from` comes only if a read used an older address. A change by an older address is refused, as `keep-identity` says, because the rights hang on the address. The refusal is `moved`, with the `id` and the new `key`. With an `id`, the server finds the address of now first and then checks the rights there. If a new page took the older address, that address means the new page.
+- **The text of a page** comes in one `form`: `markdown` as it is stored, which is the default, `editor` for the app, or `blocks` to judge it, with what changed. For the longest page of the example, 249 KB of text, all three together were 1,463 KB. A page that is not in Markdown always comes in blocks.
 - **An `id`** looks like `F1042-3-K9F2`. The capital shows that it is no key. Each fact has one, except an edit in a vault that is not committed yet, so it can be missing. In `rests_on` it is worked out for the answer: only key and version are stored.
 - **In a past view,** `key`, `rests_on` and `moved_from` are those of that date. Nothing tells of a later move.
 - **An address that another page left** is taken only with an explicit `anew`, in `page.save` and `task.hand_in`.
 - **How a version was made** is `made`, in the form of `keep-identity`: `page.save` and `task.hand_in` take it, and `page` gives it.
 - **A list** has `complete`, `next`, `upto`, and `unreadable` if there is something. `total` only where it is known without more work.
-- **`next`** holds the last entry and a hash of the question, so it fits no other question. It is given back as `cursor`. It has no time limit, and after a change the list goes on behind that entry.
+- **`next`** holds the last entry and a hash of the question, so it fits no other question. It is given back as `cursor`. It has no time limit, and after a change the list goes on behind that entry. A word that does not fit is `wrong_cursor`. The hash is no secret: whoever makes such a word up reads nothing that they could not read anyway.
+- **Several lists in one answer,** in `today` and in the groups of `rows`, have a `next` each. The answer is complete if all of them are.
+- **`rows`** keeps in `next` the last page as it was, and the kinds of the properties that the view uses. So a page that changes or goes, or a word among numbers, does not move the order half way. If someone saves the view anew, or changes a property that it uses, the word fits no more. `unclear`, the pages of which nobody can say whether they are in the view, has a `next` of its own. If the view asks for something that is gone, there are no rows, `gone` says what, and the answer is not complete.
+- **`unreadable`** also names what only may belong to the list, because nobody can say what it was. It stands in the last part. In `changes` each part names its own.
+- **`looks`** stands beside `called` in `today` and `journal`: the `icon` of a page and whether it is a `table`, as `pages` says them. A page that is not named there has the plain sign. A draft has none, only the page that it changes. For what a folder brought it is left out, since that can be thousands of pages.
+- **`inbox` and `waiting`** are no lists but a glance at several. They keep their totals, and the rest of the inbox is in `tasks`.
 - **`X-Factkeep-Min-Commit: 812`** on a read waits at most 2 seconds until the index stands there, and then refuses as `behind`, with 503. A commit that the store never had is `unknown_commit`. It is a header, so the address and its mark stay the same.
 - **News are hints:** a space, keys and a commit, and never a title, a text or a name of a person. What they do is in `save-the-index`. One line serves all spaces of a browser, so this address has no space in front.
 - **A cut text** has `cut` and `next_from`, as the tools say it today.

@@ -9,8 +9,8 @@ const samples = /* samples */ {
   "changes": {
     "changed": [
       {
-        "key": "teas/zhu", "version": 1, "status": "supported", "commit": 1, "at": "2026-02-06T09:00:00Z",
-        "by": { "person": "people/ana", "session": "run-1" }
+        "id": "0190a1b2", "key": "teas/zhu", "version": 1, "status": "supported", "commit": 1,
+        "at": "2026-02-06T09:00:00Z", "by": { "person": "people/ana", "session": "run-1" }
       }
     ],
     "upto": 1,

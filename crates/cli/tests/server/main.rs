@@ -24,6 +24,7 @@ mod keys;
 #[cfg(unix)]
 mod left_over;
 mod links;
+mod lists;
 mod logins;
 mod members;
 mod pages;
@@ -33,6 +34,7 @@ mod place;
 mod placing;
 mod playbooks;
 mod plugins;
+mod properties;
 mod protocol;
 mod questions;
 mod reads;

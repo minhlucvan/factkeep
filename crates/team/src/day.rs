@@ -27,8 +27,18 @@ fn admin() -> Key {
 }
 
 impl<S: Store> Team<S> {
-    /// What this person has to look at, after what they have seen. Needs `read`, and a person.
+    /// What this person has to look at, after what they have seen, the first of each. Needs `read`, and a person.
     pub async fn today(&self, who: &Who, seen: &SeenBy) -> Result<Today, Error> {
+        let mut today = self.whole_day(who, seen).await?;
+        today.own.truncate(SHOWN);
+        today.yes.truncate(SHOWN);
+        today.questions.truncate(SHOWN);
+        today.news.truncate(NEWS);
+        Ok(today)
+    }
+
+    /// The same with all that there is, for someone who gives it out in parts.
+    pub async fn whole_day(&self, who: &Who, seen: &SeenBy) -> Result<Today, Error> {
         self.may(who, Role::Read, "looking at the day")?;
         if is_agent(who) {
             return Err(Error::Invalid(format!(
@@ -47,21 +57,14 @@ impl<S: Store> Team<S> {
         let (mut own, mut yes): (Vec<_>, Vec<_>) =
             yes.into_values().partition(|one| index.is_all_their_own(one, who.name.as_str()));
         let mut news = index.news(who.name.as_str(), seen, &apart);
-        news.sort_by_key(|one| std::cmp::Reverse(when(one)));
+        news.sort_by_cached_key(|one| (std::cmp::Reverse(one.at()), one.about().clone()));
         for all in [&mut own, &mut yes] {
             all.sort_by(|one, other| (one.at, &one.what).cmp(&(other.at, &other.what)));
         }
-        let (mut questions, mut questions_total) = (Vec::new(), 0);
-        for key in index.questions(now) {
-            questions_total += 1;
-            if questions.len() < SHOWN {
-                questions.extend(index.line(key, now).map(|shown| shown.line));
-            }
-        }
+        let questions = index.questions(now).filter_map(|key| Some(index.line(key, now)?.line));
+        let questions: Vec<_> = questions.collect();
         let (yes_total, own_total, news_total) = (yes.len(), own.len(), news.len());
-        own.truncate(SHOWN);
-        yes.truncate(SHOWN);
-        news.truncate(NEWS);
+        let questions_total = questions.len();
         Ok(Today {
             yes,
             yes_total,
@@ -124,9 +127,23 @@ impl<S: Store> Team<S> {
     }
 }
 
-fn when(news: &News) -> Timestamp {
-    match news {
-        News::Page { at, .. } | News::Folder { at, .. } | News::Answer { at, .. } => *at,
+impl News {
+    /// When it was.
+    #[must_use]
+    pub fn at(&self) -> Timestamp {
+        match self {
+            Self::Page { at, .. } | Self::Folder { at, .. } | Self::Answer { at, .. } => *at,
+        }
+    }
+
+    /// The page, the rule of the folder or the question that it is about. No other news has the same.
+    #[must_use]
+    pub fn about(&self) -> &Key {
+        match self {
+            Self::Page { page, .. } => &page.key,
+            Self::Folder { folder, .. } => folder,
+            Self::Answer { question, .. } => question,
+        }
     }
 }
 

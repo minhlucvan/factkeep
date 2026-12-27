@@ -96,6 +96,12 @@ A property of the type page holds a link, such as `[[people/ana]]`. It is stored
 
 Format 1 is read as before: a word in a view means the property with this field. The first change by a person or an agent writes format 2, with an entry for each word that a view or a type uses. An older program refuses format 2, because it knows no such names, and says to update.
 
+**The page of today** still speaks the words of the files. The server puts each view into these words, and joins what comes back with what is stored: a part that the person did not change stays as it is. A filter with "or", a second sort and a removed property are therefore kept, and the page says that the view asks for more than it can show. This goes when the new client reads views by their ids.
+
+**A file that cannot be read** and names a format is never replaced by a save. The one before had no such word, so nonsense from a hand can still be replaced, as before.
+
+**Each change is one call,** the action `collection.change` in the form of `describe-one-interface`, with `try` to learn first how many pages have the property, how many values do not fit, and how many pages have two words for it. The first change of a choice makes an entry for each value that is there, or the others would no longer be choices.
+
 ## Risks / Trade-offs
 
 - **Two words for one thing in the files** after a rename. → The files are right for the program and odd for a reader. The property page lists both, and how many pages use which.

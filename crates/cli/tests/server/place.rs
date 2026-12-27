@@ -2,6 +2,7 @@
 
 use serde_json::{Value, json};
 
+use crate::actions::act;
 use crate::client::{Folder, HELLO, Server, commit};
 use crate::commands::{Someone, err};
 
@@ -60,6 +61,8 @@ fn an_agent_that_only_sees_writes_nowhere() {
     ] {
         server.post(&reader, &format!("/v1/team/{path}"), &ask).refused(403, "only_sees");
     }
+    let views = json!({"in": "notes", "what": {"views": [{"id": "", "name": "All", "layout": "list"}]}});
+    act(&server, &reader, "collection.change", &views).refused(403, "only_sees");
     let refused = server.post(&reader, "/v1/store/commit", &commit("notes/number", &json!(1), "proposed"));
     refused.refused(403, "forbidden");
     assert!(refused.text().contains("only sees"), "{}", refused.text());

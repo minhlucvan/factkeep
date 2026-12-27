@@ -6,7 +6,7 @@ use axum::Extension;
 use axum::extract::{RawQuery, Request, State};
 use axum::http::HeaderMap;
 use axum::response::Response;
-use factkeep_contract::{Key, Version};
+use factkeep_contract::{FactId, Key, Version};
 use factkeep_review::{ArtifactShown, FileShown, Form, Home, Saved};
 use factkeep_team::shapes::Outbox;
 use pollster::block_on;
@@ -14,7 +14,10 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::Server;
+use crate::api::lists::Part;
 use crate::api::reads::asked::asked;
+use crate::api::reads::lists::{Lost, whole};
+use crate::api::reads::named::{Stands, named};
 use crate::api::reads::on;
 use crate::app::{self, MadeBy, NamesAsk, NamesShown, StartAsk, StartText};
 use crate::caller::Caller;
@@ -27,30 +30,64 @@ use crate::{body, space, web};
 type Asker = Extension<Caller>;
 type Here = State<Arc<Server>>;
 
+/// Something about one page, and which one it is.
+#[derive(JsonSchema, Serialize)]
+#[schemars(rename = "{T}OfPage")]
+pub(crate) struct Of<T> {
+    #[serde(flatten)]
+    page: Stands,
+    #[serde(flatten)]
+    more: T,
+}
+
 /// Which page.
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct OfPage {
-    key: Key,
+    /// What the page is, wherever it stands.
+    #[serde(default)]
+    id: Option<FactId>,
+    /// Where it stands, or stood before. Name this or the `id`.
+    #[serde(default)]
+    key: Option<Key>,
 }
 
 pub(crate) async fn versions(
     State(server): Here,
     Extension(caller): Asker,
     query: RawQuery,
-) -> Answered<Versions> {
-    on(server, &caller, query, |_, caller, ask: &OfPage| editor::versions(caller, &ask.key)).await
+) -> Answered<Part<Of<Versions>>> {
+    whole(server, &caller, query, Lost::Nothing, |_, caller, ask: &OfPage| {
+        let page = named(caller, ask.id.as_ref(), ask.key.as_ref())?;
+        let more = editor::versions(caller, &page.key)?;
+        Ok(Of { page, more })
+    })
+    .await
 }
 
-pub(crate) async fn made(State(server): Here, Extension(caller): Asker, query: RawQuery) -> Answered<MadeBy> {
-    on(server, &caller, query, |_, caller, ask: &OfPage| app::made(caller, &ask.key)).await
+pub(crate) async fn made(
+    State(server): Here,
+    Extension(caller): Asker,
+    query: RawQuery,
+) -> Answered<Part<Of<MadeBy>>> {
+    whole(server, &caller, query, Lost::Nothing, |_, caller, ask: &OfPage| {
+        let page = named(caller, ask.id.as_ref(), ask.key.as_ref())?;
+        let more = app::made(caller, &page.key)?;
+        Ok(Of { page, more })
+    })
+    .await
 }
 
 /// What to save of a page.
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct ContentAsk {
-    key: Key,
+    /// What the page is, wherever it stands.
+    #[serde(default)]
+    id: Option<FactId>,
+    /// Where it stands, or stood before. Name this or the `id`.
+    #[serde(default)]
+    key: Option<Key>,
     /// Without it, the newest.
     #[serde(default)]
     version: Option<Version>,
@@ -67,14 +104,17 @@ pub(crate) async fn content(
     Extension(caller): Asker,
     RawQuery(query): RawQuery,
 ) -> Result<Response, Refused> {
-    let ContentAsk { key, version, path, all } = asked(query.as_deref().unwrap_or_default())?;
+    let ContentAsk { id, key, version, path, all } = asked(query.as_deref().unwrap_or_default())?;
     let part = match path {
         Some(_) if all => return Err(Refused::invalid("name a `path` or say `all`, and not both")),
         Some(path) => Saved::File(path),
         None if all => Saved::All,
         None => Saved::Body,
     };
-    let work = move |caller: &Caller| Ok(block_on(app::desk(caller).saved(&key, version, part))?);
+    let work = move |caller: &Caller| {
+        let page = named(caller, id.as_ref(), key.as_ref())?;
+        Ok(block_on(app::desk(caller).saved(&page.key, version, part))?)
+    };
     Ok(web::send(caller.run(&server, work).await?))
 }
 
@@ -91,27 +131,52 @@ pub(crate) async fn favourites(
     State(server): Here,
     Extension(caller): Asker,
     query: RawQuery,
-) -> Answered<Favourites> {
-    on(server, &caller, query, |server, caller, Nothing {}| favourites::look(server, caller)).await
+) -> Answered<Part<Favourites>> {
+    whole(server, &caller, query, Lost::Nothing, |server, caller, Nothing {}| {
+        favourites::look(server, caller)
+    })
+    .await
+}
+
+/// How the text of a page in Markdown is given. All three at once are six times as long as the text.
+#[derive(Clone, Copy, Default, Deserialize, JsonSchema, PartialEq)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum TextAs {
+    /// As it is stored, in `text.markdown`.
+    #[default]
+    Markdown,
+    /// As the editor of the app holds it, in `text.doc`.
+    Editor,
+    /// To judge it, in `review.blocks`, with what changed.
+    Blocks,
 }
 
 /// Which page to read.
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct PageAsk {
-    key: Key,
+    /// What the page is, wherever it stands.
+    #[serde(default)]
+    id: Option<FactId>,
+    /// Where it stands, or stood before. Name this or the `id`.
+    #[serde(default)]
+    key: Option<Key>,
     /// Without it, the newest.
     #[serde(default)]
     version: Option<Version>,
     /// The older version to compare with. Without it, the one that a person decided on last.
     #[serde(default)]
     since: Option<Version>,
+    /// The form of the text. A page that is not in Markdown always comes in `review.blocks`.
+    #[serde(default)]
+    form: TextAs,
 }
 
 /// A page, or any other fact.
 #[derive(JsonSchema, Serialize)]
 pub(crate) struct PageRead {
-    key: Key,
+    #[serde(flatten)]
+    page: Stands,
     version: Version,
     /// The newest version.
     newest: Version,
@@ -125,7 +190,8 @@ pub(crate) struct PageRead {
 #[derive(JsonSchema, Serialize)]
 pub(crate) struct PageText {
     /// The text as it is stored.
-    markdown: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    markdown: Option<String>,
     #[serde(flatten)]
     page: Opened,
 }
@@ -138,19 +204,26 @@ pub(crate) async fn page(
     on(server, &caller, query, |server, caller, ask: &PageAsk| {
         let desk = app::desk(caller);
         for _ in 0..TRIES {
-            let review = block_on(desk.artifact(&ask.key, ask.version, ask.since))?;
+            let stands = named(caller, ask.id.as_ref(), ask.key.as_ref())?;
+            let mut review = block_on(desk.artifact(&stands.key, ask.version, ask.since))?;
             let (version, newest) = (review.version, review.latest);
             let text = if review.kind == Form::Document {
-                let (markdown, page) = editor::with_text(server, caller, &ask.key, version)?;
+                let (markdown, mut page) = editor::with_text(server, caller, &stands.key, version)?;
                 if page.shown.newest != newest {
                     // Someone wrote between the two looks, so they are not of one moment.
                     continue;
                 }
-                Some(PageText { markdown, page })
+                if ask.form != TextAs::Editor {
+                    page.shown.doc = None;
+                }
+                if ask.form != TextAs::Blocks {
+                    review.blocks = None;
+                }
+                Some(PageText { markdown: (ask.form == TextAs::Markdown).then_some(markdown), page })
             } else {
                 None
             };
-            return Ok(PageRead { key: ask.key.clone(), version, newest, text, review });
+            return Ok(PageRead { page: stands, version, newest, text, review });
         }
         Err(Refused::busy("many people change this page at this moment: read it again"))
     })
@@ -161,7 +234,12 @@ pub(crate) async fn page(
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct FileOfPage {
-    key: Key,
+    /// What the page is, wherever it stands.
+    #[serde(default)]
+    id: Option<FactId>,
+    /// Where it stands, or stood before. Name this or the `id`.
+    #[serde(default)]
+    key: Option<Key>,
     version: Version,
     /// The older version to compare with.
     #[serde(default)]
@@ -175,8 +253,9 @@ pub(crate) async fn file(
     Extension(caller): Asker,
     query: RawQuery,
 ) -> Answered<FileShown> {
-    on(server, &caller, query, |_, caller, FileOfPage { key, version, since, path }: &FileOfPage| {
-        Ok(block_on(app::desk(caller).file(key, *version, *since, path))?)
+    on(server, &caller, query, |_, caller, ask: &FileOfPage| {
+        let page = named(caller, ask.id.as_ref(), ask.key.as_ref())?;
+        Ok(block_on(app::desk(caller).file(&page.key, ask.version, ask.since, &ask.path))?)
     })
     .await
 }

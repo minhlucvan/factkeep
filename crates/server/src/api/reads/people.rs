@@ -6,13 +6,14 @@ use std::sync::Arc;
 use axum::Extension;
 use axum::extract::{RawQuery, State};
 use factkeep_contract::Key;
-use factkeep_team::shapes::{AgentLine, Under, UnderAsk};
+use factkeep_team::shapes::AgentLine;
 use schemars::JsonSchema;
 use serde::Serialize;
 
 use crate::Server;
+use crate::api::lists::Part;
 use crate::api::reads::asked::asked;
-use crate::api::reads::on;
+use crate::api::reads::lists::{Lost, whole};
 use crate::app::{self, KeyList, MemberList};
 use crate::caller::Caller;
 use crate::login::{self, Logins};
@@ -45,8 +46,8 @@ pub(crate) async fn agents(
     State(server): Here,
     Extension(caller): Asker,
     query: RawQuery,
-) -> Answered<Agents> {
-    on(server, &caller, query, |server, caller, Nothing {}| {
+) -> Answered<Part<Agents>> {
+    whole(server, &caller, query, Lost::Others, |server, caller, Nothing {}| {
         let (keys, space) = (server.folder.keys(), &caller.key.workspace);
         let mut owners = keys.owners(space)?;
         let good = keys.good_ones(space)?;
@@ -65,35 +66,34 @@ pub(crate) async fn members(
     State(server): Here,
     Extension(caller): Asker,
     query: RawQuery,
-) -> Answered<MemberList> {
-    on(server, &caller, query, |server, caller, Nothing {}| app::member_list(server, caller)).await
+) -> Answered<Part<MemberList>> {
+    whole(server, &caller, query, Lost::Nothing, |server, caller, Nothing {}| {
+        app::member_list(server, caller)
+    })
+    .await
 }
 
 pub(crate) async fn keys(
     State(server): Here,
     Extension(caller): Asker,
     query: RawQuery,
-) -> Answered<KeyList> {
-    on(server, &caller, query, |server, caller, Nothing {}| app::key_list(server, caller)).await
+) -> Answered<Part<KeyList>> {
+    whole(server, &caller, query, Lost::Nothing, |server, caller, Nothing {}| app::key_list(server, caller))
+        .await
 }
 
 pub(crate) async fn logins(
     State(server): Here,
     Extension(caller): Asker,
     query: RawQuery,
-) -> Answered<Logins> {
-    on(server, &caller, query, |server, caller, Nothing {}| login::login_list(server, caller)).await
+) -> Answered<Part<Logins>> {
+    whole(server, &caller, query, Lost::Nothing, |server, caller, Nothing {}| {
+        login::login_list(server, caller)
+    })
+    .await
 }
 
 pub(crate) async fn ways(RawQuery(query): RawQuery) -> Answered<Ways> {
     let Nothing {} = asked(query.as_deref().unwrap_or_default())?;
     Ok(Json(start::ways()))
-}
-
-pub(crate) async fn questions(
-    State(server): Here,
-    Extension(caller): Asker,
-    query: RawQuery,
-) -> Answered<Under> {
-    on(server, &caller, query, |server, caller, ask: &UnderAsk| members::questions(server, caller, ask)).await
 }

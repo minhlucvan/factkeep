@@ -86,14 +86,29 @@ impl<S: Store> Team<S> {
 
     /// What stands under a page. Needs `read`.
     pub async fn under(&self, who: &Who, ask: &UnderAsk) -> Result<Under, Error> {
+        Ok(self.under_after(who, &ask.page, None, SHOWN).await?.0)
+    }
+
+    /// The same, but only what comes after this question, and whether there is more.
+    pub async fn under_after(
+        &self,
+        who: &Who,
+        page: &Key,
+        after: Option<&Key>,
+        most: usize,
+    ) -> Result<(Under, bool), Error> {
         self.may(who, Role::Read, "looking at the questions under a page")?;
         self.refresh().await?;
-        let (keys, total, newest) = {
+        let (mut keys, total, newest) = {
             let index = self.index();
-            let newest = index.newest(&ask.page).ok_or_else(|| Error::NotFound(ask.page.clone()))?;
-            let (total, keys) = index.under(&ask.page);
-            (keys.take(SHOWN).cloned().collect::<Vec<_>>(), total, newest)
+            let newest = index.newest(page).ok_or_else(|| Error::NotFound(page.clone()))?;
+            let (total, keys) = index.under(page);
+            let after = after.and_then(|after| index.place(after));
+            let later = |key: &&Key| after.is_none() || index.place(key) > after;
+            (keys.filter(later).take(most + 1).cloned().collect::<Vec<_>>(), total, newest)
         };
+        let more = keys.len() > most;
+        keys.truncate(most);
         let mut found = self.newest(keys.iter().cloned().collect()).await?;
         let (now, index) = (self.now(), self.index());
         let one = |question: Key| {
@@ -116,7 +131,7 @@ impl<S: Store> Team<S> {
             })
         };
         let questions = keys.into_iter().filter_map(one).collect();
-        Ok(Under { questions, total, newest: Some(newest) })
+        Ok((Under { questions, total, newest: Some(newest) }, more))
     }
 
     /// Puts an answer into its page, as a version by this person. Needs `work`, and a person.
