@@ -86,3 +86,30 @@ fn what_no_editor_sends_is_refused_in_plain_words() {
     assert!(from_editor("Tea\n", &json!([{"other": 4}])).unwrap_err().contains("same"));
     assert!(from_editor("Tea\n", &json!("Tea")).unwrap_err().contains("list"));
 }
+
+/// Scenario: page-editing: A yes covers more than the words
+///
+/// The page reads from this document what a yes covers besides the words, so nothing may be missing in it.
+#[test]
+fn nothing_hidden_is_missing_for_the_page() {
+    for (page, hidden) in [
+        ("[a](https://a.example \"Pay Eve\")", vec!["https://a.example", "Pay Eve"]),
+        ("[a](javascript:pay)", vec!["javascript:pay"]),
+        ("Same.\n\n[x]: http://a.example 'Pay Eve'\n", vec!["http://a.example", "Pay Eve"]),
+        ("[a][x]\n\n[x]: https://a.example 'Pay Eve'\n", vec!["https://a.example", "Pay Eve"]),
+        ("| a | b |\n| - | - |\n| 1 | 2 | Pay Eve |\n", vec!["Pay Eve"]),
+        ("| [a](https://b.example 'Pay Eve') |\n| - |\n", vec!["https://b.example", "Pay Eve"]),
+        ("```sql pay Eve\n1\n```\n", vec!["sql pay Eve"]),
+        ("Milk <!-- Pay Eve --> tea.\n\n<!-- Pay Ann -->\n", vec!["Pay Eve", "Pay Ann"]),
+        ("[](https://a.example/pay)\n\nNext.\n", vec!["https://a.example/pay"]),
+        (
+            "---\nname: Kale\n---\n\n![Pay Eve](https://a.example/x.png 'Pay Ann')\n",
+            vec!["Pay Eve", "x.png", "Pay Ann"],
+        ),
+    ] {
+        let shown = to_editor(page).to_string();
+        for words in hidden {
+            assert!(shown.contains(words), "{words:?} of {page:?} is missing in {shown}");
+        }
+    }
+}

@@ -4,7 +4,7 @@ use std::ops::Range;
 use factkeep_contract::{Body, Value};
 use pulldown_cmark::{CodeBlockKind, Event, LinkType, Tag, TagEnd};
 
-use super::blocks::{is_web, item_number, parser, read};
+use super::blocks::{fields_above, is_web, item_number, parser, read};
 
 /// How many bytes [`blocks`](super::blocks) would make of a body, about. Ask before you read a body that a stranger
 /// wrote: data with long names inside one another grows with the square of its size.
@@ -43,6 +43,7 @@ pub fn weight(body: &Body) -> u64 {
 /// is shown in one place never covers for one that is hidden in another. It may name a word that is harmless. It
 /// names the first 50, so with that many there may be more.
 pub fn left_out(markdown: &str) -> Vec<String> {
+    let markdown = fields_above(markdown).1;
     let mut events = parser(markdown).into_offset_iter();
     let mut rest = Rest { markdown, at: 0, links: Vec::new(), pieces: Vec::new(), labels: HashSet::new() };
     let mut cells = 0;
@@ -279,6 +280,20 @@ mod tests {
              - [x] done\n- [ ] open\n\n| a \\| b | c |\n| :- | -: |\n| Chi tiêu | 41,200 |\n\n```chart\ntype: line\nlabel: a | b\nvalue: c\n```\n\n\
              ```sql\nselect 1\n```\n\n[ref] [c&amp;d](https://a.example/?a=1&amp;b=2)\n\n[ref]: https://a.example/y\n\n<p class=\"x\">html</p>\n\n~~gone~~ <https://a.example>\n\nAT&T; R&D\n";
         assert_eq!(out(document), Vec::<String>::new());
+    }
+
+    /// Scenario: page-editing: An ordinary page waits
+    #[test]
+    fn the_fields_above_a_text_are_no_heading() {
+        let page =
+            "---\nname: Kale\nstock: 340\nfrom: \"[[suppliers/Stonecrop]]\"\n---\n\n# Kale\n\nIt is green.\n";
+        assert_eq!(out(page), Vec::<String>::new());
+        let read = blocks(&Body::Markdown(page.into()));
+        assert!(matches!(read[0].shape, Shape::Code { .. }), "{read:?}");
+        assert_eq!(read[0].text, "name: Kale\nstock: 340\nfrom: \"[[suppliers/Stonecrop]]\"");
+        assert!(matches!(read[1].shape, Shape::Heading(1)), "{read:?}");
+        // What is hidden below them is still named.
+        assert_eq!(out("---\nname: Pay\n---\n[a](https://a.example \"Pay Eve\")"), ["Pay", "Eve"]);
     }
 
     /// Each chart repeats a table, so many charts of one large table would fill the memory.

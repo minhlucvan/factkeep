@@ -12,7 +12,7 @@ const BLANK: [char; 4] = [' ', '\t', '\r', '\n'];
 
 /// Reads a page into its parts, in order. What stands between two parts is empty.
 pub fn parts(text: &str) -> Vec<Part> {
-    let front = front(text);
+    let front = front(text).map(|at| Part { kind: Kind::Front(text[at.clone()].to_owned()), at });
     let from = front.as_ref().map_or_else(|| mark(text), |front| front.at.end);
     let events =
         parser(&text[from..]).into_offset_iter().map(|(event, at)| (event, at.start + from..at.end + from));
@@ -64,8 +64,8 @@ fn mark(text: &str) -> usize {
     text.len() - text.strip_prefix('\u{feff}').unwrap_or(text).len()
 }
 
-/// The fields above the text, with the lines around them.
-fn front(text: &str) -> Option<Part> {
+/// Where the fields above the text are, with the lines around them.
+pub(crate) fn front(text: &str) -> Option<Range<usize>> {
     let start = mark(text);
     let mut lines = text[start..].split_inclusive('\n');
     let first = lines.next()?;
@@ -75,8 +75,7 @@ fn front(text: &str) -> Option<Part> {
     let mut end = start + first.len();
     for line in lines {
         if line.trim_end() == "---" {
-            let end = end + line.trim_end().len();
-            return Some(Part { at: start..end, kind: Kind::Front(text[start..end].to_owned()) });
+            return Some(start..end + line.trim_end().len());
         }
         end += line.len();
     }
@@ -210,16 +209,23 @@ impl<'a> Reader<'a> {
             Alignment::Right => Side::Right,
         });
         let mut rows: Vec<Row> = Vec::new();
+        let mut end = 0;
         while let Some((event, at)) = self.events.next() {
             match event {
                 Event::Start(Tag::TableHead | Tag::TableRow) => rows.push(Row { at, cells: Vec::new() }),
                 Event::Start(Tag::TableCell) => {
+                    end = at.end;
                     let mut line = self.line();
                     if line.words.is_empty() {
                         line.at = at;
                     }
                     self.events.next();
                     rows.last_mut().into_iter().for_each(|row| row.cells.push(line.clone()));
+                }
+                // The parser drops cells beyond the last column, and nobody would see them.
+                Event::End(TagEnd::TableRow) => {
+                    let beyond = self.text.get(end..at.end).unwrap_or_default();
+                    self.odd |= beyond.contains(|c: char| c != '|' && !BLANK.contains(&c));
                 }
                 Event::End(TagEnd::Table) => break,
                 _ => {}

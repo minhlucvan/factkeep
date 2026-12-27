@@ -20,7 +20,7 @@ const PIECES: &[&str] = &[
     "```rust,ignore\nfn main() {}\n\n```",
     "~~~~\n```\nfence in a fence\n```\n~~~~",
     "    indented code\n\n    goes on",
-    "| Name | Price |\n|:--|--:|\n| Milk \\| cream | `1|20` |\n| Bread |",
+    "| Name | Price |\n|:--|--:|\n| Milk \\| cream | `1\\|20` |\n| Bread |",
     "a | b\n--|:-:\n1 | 2",
     "<div class=\"x\">\n\n**inside**\n\n</div>",
     "<!-- a comment\n\nwith an empty line -->",
@@ -330,6 +330,8 @@ fn only_html_and_addresses_are_unknown() {
     for piece in PIECES {
         assert_eq!(known(piece), !piece.starts_with(['<']) && !piece.starts_with("[ref]"), "{piece}");
     }
+    // The parser drops what stands beyond the last column, here `20`. Nobody would see it, so all is as it is written.
+    assert!(!known("| Name | Price |\n|:--|--:|\n| Milk | `1|20` |\n"));
 }
 
 fn text(words: &str) -> Vec<Word> {

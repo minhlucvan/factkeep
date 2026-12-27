@@ -5,6 +5,7 @@ use pulldown_cmark::{CodeBlockKind, Event, Options, Parser, Tag, TagEnd};
 
 use super::Chart;
 use super::chart::{MOST_CHARTS, chart};
+use crate::editing::front;
 
 /// One paragraph, heading, list item, table or chart. Its text is plain: nothing in it is markup.
 #[derive(Clone, Debug, PartialEq)]
@@ -151,10 +152,24 @@ fn document(markdown: &str) -> Vec<Block> {
 /// words, and lines of a chart that mean nothing.
 pub(super) fn read(markdown: &str) -> (Vec<Block>, Vec<String>) {
     let mut reader = Reader::default();
+    // The fields above a text belong to the page. Markdown takes their last line for a sign that they are a heading.
+    let (fields, markdown) = fields_above(markdown);
+    if let Some(fields) = fields {
+        reader.text.push_str(fields);
+        reader.push(Shape::Code { problem: None });
+    }
     for (event, range) in parser(markdown).into_offset_iter() {
         reader.read(event, &markdown[range]);
     }
     (reader.blocks, reader.dropped)
+}
+
+/// The fields above a text without the lines around them, and the text below.
+pub(super) fn fields_above(markdown: &str) -> (Option<&str>, &str) {
+    let Some(at) = front(markdown) else { return (None, markdown) };
+    let fields =
+        markdown[at.clone()].trim_start_matches('-').trim_end_matches('-').trim_matches(['\r', '\n']);
+    (Some(fields).filter(|fields| !fields.trim().is_empty()), &markdown[at.end..])
 }
 
 /// The number that a list item is written with.

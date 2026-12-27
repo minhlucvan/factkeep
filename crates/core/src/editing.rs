@@ -13,6 +13,7 @@ use std::ops::Range;
 
 pub use join::joined;
 pub use links::{Leads, Link, Names, links};
+pub(crate) use read::front;
 pub use read::parts;
 pub use write::{below, saved};
 
