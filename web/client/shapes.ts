@@ -231,9 +231,10 @@ export type Places = { places: { key: string; page: Listed | null; below: number
 /** `GET /api/pages/find` */
 export type Found = { found: (Listed & { key: string; line: string | null })[]; total: number };
 
+/** `GET /v1/page/versions`: the newest first. What one person saved within a short time is one line, with its first and its last version. */
+export type Versions = { id: string; key: string; upto: number; complete: boolean; versions: { version: number; from: number; by: Author; at: string; folder?: string }[] };
+
 /** `GET /api/favourites` */
-/** `GET /v1/page/versions`: the newest first. What one person saved within a short time is one line, from `from` to `version`. */
-export type Versions = { versions: { version: number; from: number; by: Author; at: string; folder?: string }[] };
 export type Favourites = { favourites: { key: string; page: Listed | null; written: string | null }[] };
 
 /** `GET /v1/spaces`: those that this browser is signed in to. */

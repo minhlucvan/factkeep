@@ -234,6 +234,10 @@ fn wrong_file(source: &Source, ours: &[&str], used: &str) -> Option<(String, &'s
 fn imports(text: &str) -> Vec<(usize, Result<&str, &str>)> {
     let mut found = Vec::new();
     for at in places(text, "from") {
+        // The name of a value, as in `{ "from": 1 }`. No package has a name that begins with a colon.
+        if text[..at].ends_with('"') && text[at + 4..].starts_with("\":") {
+            continue;
+        }
         if let Some((name, _)) = quoted(after_gap(&text[at + 4..])) {
             found.push((at, Ok(name)));
         }
@@ -755,6 +759,7 @@ mod tests {
             "import \"react\";",
             "export * from 'react';",
             "export { a } from\"react\";",
+            "export * as \"a\"from\"react\";",
             "const a = await import(\"react\");",
             "const a = await import(`react`);",
             "const a = await import(\n\"react\");",
@@ -779,6 +784,7 @@ mod tests {
             "// a draft from “Ana”",
             "import.meta.url;",
             "reimport(x);",
+            "const a = { \"from\": 1, \"to\": \"b\" };",
         ] {
             passes(direction, "web/client/a.ts", text);
         }
@@ -800,7 +806,13 @@ mod tests {
         passes(direction, "web/node_modules/react/index.js", "module.exports = {};");
         passes(direction, "web/vite.config.ts", "import react from \"@vitejs/plugin-react\";");
         passes(direction, "web/vite.config.ts", "import { inRem } from \"./design/rem.ts\";");
-        fails(direction, "web/vite.config.ts", 1, "import { Tile } from \"./design/tile.tsx\";", "`design/tile.tsx`");
+        fails(
+            direction,
+            "web/vite.config.ts",
+            1,
+            "import { Tile } from \"./design/tile.tsx\";",
+            "`design/tile.tsx`",
+        );
         assert_eq!(found(direction, &[("README.md", "")]), [""; 0], "no `web` folder yet");
     }
 
