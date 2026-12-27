@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 use std::io;
 use std::path::Path;
 
-use crate::{Finding, notes};
+use crate::{Finding, notes, web};
 
 /// Every scenario in a living spec needs a test marked `/// Scenario: <capability>: <name>`, and the reverse.
 /// A change that is still open may have tests before its spec is archived. It may also retire a requirement, if it
@@ -21,6 +21,9 @@ pub fn covered(root: &Path) -> io::Result<Vec<Finding>> {
     let mut tested = BTreeSet::new();
     for file in notes::files(&root.join("crates"), "rs")? {
         tested.extend(marked(&std::fs::read_to_string(file)?));
+    }
+    for test in web::tests(root)? {
+        tested.extend(marked(&test));
     }
     Ok(compare(&living, &known, &tested))
 }
@@ -94,7 +97,7 @@ fn compare(living: &BTreeSet<String>, known: &BTreeSet<String>, tested: &BTreeSe
     });
     let unspecified = tested.difference(known).map(|scenario| {
         Finding::new(
-            format!("crates, {scenario}"),
+            format!("a test, {scenario}"),
             "a test names a scenario that no spec has",
             "use the scenario's exact name, or add the scenario through a change",
         )
@@ -126,6 +129,27 @@ mod tests {
     fn reads_titles_and_markers() {
         assert_eq!(titles("store", "#### Scenario: One\n### Scenario: not one"), ["store: One"]);
         assert_eq!(marked("    /// Scenario: store: One\n// Scenario: store: Two"), ["store: One"]);
+    }
+
+    /// The browser part marks its tests in the same way.
+    #[test]
+    fn a_test_below_web_keeps_a_promise_too() {
+        let root = std::env::temp_dir().join(format!("factkeep-web-tests-{}", std::process::id()));
+        let write = |file: &str, text: &str| {
+            let file = root.join(file);
+            std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+            std::fs::write(file, text).unwrap();
+        };
+        write("knowledge/specs/web/spec.md", "#### Scenario: A\n\n#### Scenario: B\n\n#### Scenario: C\n");
+        write("web/client/a.test.ts", "/// Scenario: web: A\n");
+        write("web/design/b.test.tsx", "  /// Scenario: web: B\n");
+        // Only a test keeps a promise, and nobody else's test does.
+        write("web/client/c.ts", "/// Scenario: web: C\n");
+        write("web/node_modules/x/c.test.ts", "/// Scenario: web: C\n");
+        let found = covered(&root).unwrap();
+        std::fs::remove_dir_all(&root).unwrap();
+        let found: Vec<_> = found.iter().map(|finding| &*finding.at).collect();
+        assert_eq!(found, ["knowledge/specs, web: C"]);
     }
 
     /// A promise may go only when an open change names it and says why.

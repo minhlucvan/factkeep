@@ -30,6 +30,9 @@ const KNOWN: [&str; 10] = [
     r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
 ];
 
+/// The key that goes with letters to give orders.
+const MOD: u32 = if cfg!(target_os = "macos") { 4 } else { 2 };
+
 pub struct Browser {
     child: Child,
     line: TcpStream,
@@ -114,15 +117,30 @@ impl Browser {
 
     /// Presses a key as a person does. A script in a page cannot: the browser ignores its Tab.
     pub fn press(&mut self, key: &str) {
-        let (name, back) = key.strip_prefix("Shift+").map_or((key, 0), |name| (name, 8));
+        let (key, held) = key.strip_prefix("Mod+").map_or((key, 0), |name| (name, MOD));
+        let (name, back) = key.strip_prefix("Shift+").map_or((key, held), |name| (name, held | 8));
+        // On a Mac the system turns these keys into orders, and a browser without a window hears none.
+        let order = match name {
+            "ArrowDown" => "moveDown",
+            "ArrowUp" => "moveUp",
+            "ArrowLeft" => "moveLeft",
+            "ArrowRight" => "moveRight",
+            "Backspace" => "deleteBackward",
+            _ => "",
+        };
         let (code, text) = match name {
+            "ArrowLeft" => (37, ""),
+            "ArrowUp" => (38, ""),
+            "ArrowRight" => (39, ""),
+            "ArrowDown" => (40, ""),
+            "Backspace" => (8, ""),
             "Tab" => (9, ""),
             "Enter" => (13, "\r"),
             "Escape" => (27, ""),
-            "ArrowUp" => (38, ""),
-            "ArrowDown" => (40, ""),
             " " => (32, " "),
-            other => (u32::from(other.to_ascii_uppercase().as_bytes()[0]), other),
+            other => {
+                (u32::from(other.to_ascii_uppercase().as_bytes()[0]), if held == 0 { other } else { "" })
+            }
         };
         let what = if name == " " { "Space" } else { name };
         let mut event = json!({"key": name, "code": what, "windowsVirtualKeyCode": code, "modifiers": back});
@@ -130,21 +148,34 @@ impl Browser {
         if !text.is_empty() {
             event["text"] = json!(text);
         }
+        if cfg!(target_os = "macos") && !order.is_empty() {
+            event["commands"] = json!([order]);
+        }
         self.call("Input.dispatchKeyEvent", &event);
         event["type"] = json!("keyUp");
-        event.as_object_mut().unwrap().remove("text");
+        for only_down in ["text", "commands"] {
+            event.as_object_mut().unwrap().remove(only_down);
+        }
         self.call("Input.dispatchKeyEvent", &event);
     }
 
-    fn call(&mut self, method: &str, given: &Value) {
+    /// What a script gives, run in the page. It may wait for something.
+    pub fn run(&mut self, script: &str) -> Value {
+        let given = json!({"expression": script, "awaitPromise": true, "returnByValue": true});
+        let said = self.call("Runtime.evaluate", &given);
+        assert!(said["exceptionDetails"].is_null(), "{script}: {}", said["exceptionDetails"]);
+        said["result"]["value"].clone()
+    }
+
+    pub fn call(&mut self, method: &str, given: &Value) -> Value {
         self.asked += 1;
         let ask = json!({"id": self.asked, "method": method, "params": given}).to_string();
         self.line.write_all(&frame(ask.as_bytes())).unwrap();
         loop {
-            let said: Value = serde_json::from_slice(&message(&mut self.line)).unwrap();
+            let mut said: Value = serde_json::from_slice(&message(&mut self.line)).unwrap();
             if said["id"] == self.asked {
                 assert!(said["error"].is_null(), "{method}: {}", said["error"]);
-                return;
+                return said["result"].take();
             }
         }
     }
@@ -201,7 +232,10 @@ fn frame(text: &[u8]) -> Vec<u8> {
             all.push(0x80 | 126);
             all.extend(long.to_be_bytes());
         }
-        Err(_) => panic!("no message is that long"),
+        Err(_) => {
+            all.push(0x80 | 127);
+            all.extend(u64::try_from(text.len()).unwrap().to_be_bytes());
+        }
     }
     all.extend([0; 4]);
     all.extend(text);
