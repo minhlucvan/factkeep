@@ -23,13 +23,14 @@ use crate::caller::{Caller, find};
 use crate::page::{Asking, ask_for_key};
 use crate::refused::Refused;
 use crate::space::{Named, place, split};
-use crate::{Server, app, body, editor, join, listing, login, start, texts};
+use crate::{Server, app, body, collection, editor, join, listing, login, start, texts};
 
 const PAGE: &str = include_str!("../page/index.html");
 const SCRIPT: &str = include_str!("../page/team.js");
 const START: &str = include_str!("../page/start.js");
 const STYLE: &str = include_str!("../page/team.css");
 const PEOPLE: &str = include_str!("../page/people.js");
+const COLLECTION: &str = include_str!("../page/collection.js");
 const PAGES: &str = include_str!("../page/pages.js");
 const PAGES_STYLE: &str = include_str!("../page/pages.css");
 
@@ -168,6 +169,7 @@ fn part(path: &str) -> Option<Answer> {
         "/start.js" => Some(Answer::script(START)),
         "/team.css" => Some(Answer::style(STYLE)),
         "/people.js" => Some(Answer::script(PEOPLE)),
+        "/collection.js" => Some(Answer::script(COLLECTION)),
         "/pages.js" => Some(Answer::script(PAGES)),
         "/pages.css" => Some(Answer::style(PAGES_STYLE)),
         _ => Answer::part(path),
@@ -235,6 +237,10 @@ fn data(
         (false, "/api/pages") => listing::places(caller, query),
         (false, "/api/pages/find") => listing::find(caller, query),
         (false, "/api/page") => editor::open(caller, query),
+        (true, "/api/collection") => collection::look(caller, &read(sent)?),
+        (true, "/api/collection/save") => collection::save(caller, &read(sent)?),
+        (true, "/api/page/field") => collection::set_field(caller, &read(sent)?),
+        (true, "/api/page/back") => editor::back(caller, &read(sent)?),
         (true, "/api/page/save") => editor::save(caller, &read(sent)?),
         (true, "/api/settle") => app::settle(caller, &read(sent)?),
         (false, "/api/agents") => app::agents(server, caller, &desk),

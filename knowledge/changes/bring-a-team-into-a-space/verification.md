@@ -203,6 +203,57 @@ Four tests of the server failed before the routes were there. The walk `pages` f
 
 The walk `spaces` failed before the pages were there. It failed again after a second space was made: the page that was open went on with addresses that name no space. A draft below `sys/` counted as a page until `a_draft_is_in_no_list`.
 
+### Pages of the handbook that have no words, 4.2
+
+Found by reading. `cargo test -p factkeep --test server starting`: `6 passed; 2 failed`.
+
+- One approved table or folder below `handbook/` stopped `factkeep start` for every agent of the space.
+- The order looked only at the first 50 pages, also those that nobody approved. So 50 proposals with early names pushed every approved rule out, without a word.
+
+### Collections and the trash, 3.4
+
+Each test failed before its part was there: the rule for fields, the rule for views, the five routes (404), and the three walks (`never: the table`). Later findings, each with a test or a picture first:
+
+- A small folder has too few pages to guess that a property is a choice, so an empty group vanished from the board.
+- A saved view stood on the old board as something that waits for a decision.
+- After each refresh the buttons of the view changed an old copy of it.
+- Seen only in a picture: the values of a table had the letters of large numbers, because both had the class `value`.
+
+### The folder, 1.5
+
+Four attacks on a round, and all four worked:
+
+```text
+$ cargo test -p factkeep-sync --test round
+test many_are_gone_in_small_steps ... FAILED
+test many_texts_change_in_the_space ... FAILED
+test a_copied_record_is_not_believed ... FAILED
+test two_computers_share_one_folder ... FAILED
+test result: FAILED. 44 passed; 4 failed
+```
+
+- **Small steps:** each round looked only at itself. With 20 pages at a time, a whole folder went to the trash of the computer, and the same with texts. Nobody was asked.
+- **A copied record** beside older files: the old text of the file went over the newer page.
+- **Two computers with one folder** used the same name for the helper file. One put the new text in its place, the other one put the old text back, and that went to the space as if someone had typed it. An edit was lost from the newest version.
+
+Then the trash and the views of a collection:
+
+```text
+$ cargo test --no-fail-fast -p factkeep-app --test asking -p factkeep-team --test day -p factkeep-core -p factkeep-sync --test round --test folder --lib
+test a_page_in_the_trash_is_in_no_list ... FAILED
+test artifact::standing::tests::what_a_person_let_go_to_the_trash_counts_no_more ... FAILED
+test no_file_is_the_views_of_a_collection ... FAILED
+test the_trash_is_never_told_by_a_task::memory ... FAILED
+test what_went_to_the_trash_says_so::memory ... FAILED
+$ cargo test -p factkeep-sync --test round
+test the_views_of_a_collection_are_no_file ... FAILED
+test result: FAILED. 48 passed; 1 failed
+```
+
+The last one passed at first, because a page of data never becomes a file. It failed after it also put a text at that key.
+
+The attacks with the real program in `crates/cli/tests/server/folders.rs` came after the code and found nothing more. So **they never had a red run of their own.**
+
 ## Broken on purpose
 
 ### A task that needs a yes, 2.2
@@ -383,6 +434,49 @@ The first, second and seventh survived at first. Their tests were written becaus
 | Everyone sees the choice of a right | the walk: who may not change it only reads it |
 | A right changes when it is chosen, without a second press | the walk: a person gets more rights, after a check was added |
 
+### Collections and the trash, 3.4
+
+| Broken | Noticed by |
+| --- | --- |
+| Every value counts as plain | `what_cannot_be_written_is_refused` |
+| Pages without a value come first | `the_order_follows_the_kind_and_nothing_comes_last` |
+| A group without pages is gone | `groups_are_there_even_when_empty` |
+| The value of someone else is written over | `a_page_moves_to_another_group` |
+| The views of someone else are written over | `a_view_is_there_for_everybody` |
+| The views are listed as a page | `a_view_is_there_for_everybody` |
+| Anything with the name of the views is hidden from those who decide | `a_view_is_there_for_everybody` |
+| A change by someone else takes away the field in which a person types | the walk `collection` |
+| What was typed goes when someone was faster | the walk `collection` |
+| All 5,000 pages are asked for at once | the walk `many_pages` |
+| A page in the trash can be changed | `a_page_in_the_trash_is_in_no_list_and_comes_back` |
+| A page in the trash stands in the list | `a_page_in_the_trash_is_in_no_list_and_comes_back` |
+
+Two breaks were not noticed. Without its check of the role, the route for saving views still refuses, because the team checks it too. The last look before a property is written is a net: no input that we know needs it.
+
+### The folder, 1.5, and the trash
+
+| Broken | Noticed by |
+| --- | --- |
+| Nothing of the last day counts | `many_are_gone_in_small_steps`, `many_texts_change_in_the_space` |
+| It is never forgotten | `many_are_gone_in_small_steps` |
+| A yes does not begin the count again | `many_are_gone_in_small_steps` |
+| Many texts are not noticed | `many_texts_change_in_the_space` |
+| What happened is not written down | `many_are_gone_in_small_steps`, `many_texts_change_in_the_space` |
+| A copied record is believed | `a_copied_record_is_not_believed` |
+| Two computers have one helper file | `a_text_that_a_round_left_is_not_lost` |
+| A file takes the place of the views | `no_file_is_the_views_of_a_collection`, `the_views_of_a_collection_are_no_file` |
+| The views of a collection become a file | `the_views_of_a_collection_are_no_file` |
+| A trashed page is in the lists | `a_page_in_the_trash_is_in_no_list` |
+| Any mark hides a fact | `a_page_in_the_trash_is_in_no_list` |
+| An approved page can leave without a yes | `what_went_to_the_trash_says_so` |
+| What nobody approved waits in the trash | `what_went_to_the_trash_says_so` |
+| A task hides what it moved to the trash | `the_trash_is_never_told_by_a_task`, `what_went_to_the_trash_says_so` |
+| The folder does not say how many went | **Missed at first.** The test took two answers for right. Now `the_trash_is_never_told_by_a_task` |
+| A trashed playbook is in the list | `what_went_to_the_trash_says_so` |
+| A yes to the trash brings back the old version | `what_a_person_let_go_to_the_trash_counts_no_more` |
+
+The 45 breaks of 1.1 to 1.4 ran once more, because the round changed a lot. All 45 were noticed.
+
 ### admin and agents by the command line, 4.2 and 4.3
 
 | Broken | Noticed by |
@@ -409,6 +503,10 @@ The first, second and seventh survived at first. Their tests were written becaus
 | Only the whole name of a tool counts | the same |
 | The tools of a version without a yes count | the same |
 | Damaged settings are shown in every window | Nothing at first. `a_window_without_an_agent_notices_nothing` now tries that |
+
+### Pages of the handbook that have no words, 4.2
+
+Four breaks, all noticed: such a page stops the start, only the first 50 pages are looked at, what does not fit is not named, and the command in the order gets the newest version instead of the approved one.
 
 ## Green
 
@@ -469,6 +567,30 @@ verify passed
 Each is one run on a computer that did other work too. At the end every file had its bytes again, in both folders. `--watch` rests ten times as long as a round took, and at least five seconds.
 
 The full check from an empty build folder, on the merged code, 26 December 2026: 1,712 tests passed, none failed, 279 were ignored. Two runs before it failed on one test: the help was 65 characters too long. It is shorter now, and the limit is the same.
+
+```text
+$ cargo xtask verify
+== format
+== lint
+== checks
+== tests
+== specs
+Totals: 32 passed, 0 failed (32 items)
+verify passed
+```
+
+### The folder, 1.5, and the trash
+
+49 tests of the round and 14 with the real program and a real server pass. Those that depend on timing, `harm_in_small_steps_ends_at_a_question` and `two_programs_watch_one_folder`, passed five more times in a row.
+
+- **Everything that is wrong at once:** `a_company_with_everything_that_is_wrong` takes the whole invented company with its keys, links, private files and orders. No key is in the folder of the server, in our record or in an answer of the program. A login that may only work then rewrites every page with orders and makes 17 pages with bad names. The server refuses each forged path. No file of the company changed, and none that an agent or a computer follows was made
+- **Small steps against `--watch`:** 15 pages to the trash and 15 new texts go through, and the next 15 of each wait for a person
+- **A lost and a copied record:** nothing was overwritten on either side, and a person is asked about the one page that differs
+- **Two programs on one folder:** 36 changes on both sides, and none is lost
+
+5,000 files once more, one run, while the computer had a load of 8: the first round 5.8 s, nothing changed 1.7 s, one file 1.6 s, one page 1.4 s, all into an empty folder **127.9 s instead of 67.7 s**. The code that writes one file is the same as before. Putting a file safely on the disk took 13 ms at that time, which is half of it. The old program was not timed again beside it, so the rest is not explained.
+
+The full check from an empty build folder, on the code merged with `add-past-views` at `2a6c157`, 27 December 2026: 1,829 tests passed, 0 failed, 305 were ignored.
 
 ```text
 $ cargo xtask verify
@@ -625,6 +747,10 @@ With the invented company and 5,000 more pages, on a build for tests: the first 
 
 The walk `spaces` in a real browser with 8 steps, also at 375 pixels, and `a_draft_is_in_no_list`. The test for saving also tries a draft. The server refused that before too, with words that did not fit.
 
+### Collections and the trash, 3.4
+
+The walk `collection` with 11 steps, the walk `many_pages` with 5,000 pages, and one more step in the walk `pages`. In the walk with 5,000 pages the first pages, a search and a board must each come within one second, and they do in a debug build too. `any_words_can_stand_in_any_field` writes 1,056 values in eight fields and reads each back.
+
 ### The whole journey, 5.1
 
 The walk `the_whole_journey` in a real browser, 13 steps in about 28 seconds, with the invented company as the folder and a server that begins with `factkeep server new`. The person is the script in the browser. The agents are stand-ins without a model. A stand-in can run only a command that stands word for word in a text it was given, with its own words where the text names a place for them. So an order that is not enough stops the walk.
@@ -661,7 +787,24 @@ Breaks on purpose, each noticed by the walk: the step that keeps the folder in s
 - The page of a draft does not say where it will stand, and a person cannot choose another place.
 - The board said that 152 things wait for the person, when Today said that none does. It counts each page of the folder, and the spec says that those wait for no yes.
 
+### The test that kills a writer at any moment
+
+`a_kill_at_any_moment_leaves_whole_commits` failed in two full runs here, with 24 and 26 commits where it wants more than 30. It now makes up to 60 more turns of the same kind until there are enough. The 30 turns, their waiting times and every check stay.
+
+| Tried | Before | Now |
+| --- | --- | --- |
+| Three runs at once with the background priority of macOS | 3 failed: 21, 25 and 26 commits | 3 passed: 31 commits each, after 39 to 44 turns |
+| Not slowed down | Passes | 91 commits after 30 turns |
+| A commit holds only one of the two facts | Not tried | Fails at turn 1 |
+| The same, but only after 20 commits | Not tried | Fails at turn 53 |
+| The store does not take back what a killed program left | Not tried | Fails at turn 0 |
+| The writer writes nothing | Not tried | Fails after 90 turns: "the writers made 0 commits, and more than 30 are needed" |
+
 ## Not run
+
+### Collections and the trash, 3.4
+
+No list on a page says who checked it: that comes with 3.5. A page is moved to the trash by the folder sync, and not yet in the app.
 
 - **The whole journey with a model.** That is 5.2. The stand-ins show that the orders name each command. They do not show that a real agent understands them, or that it does not obey a text that was planted in the folder.
 - **Changing a page in the browser, in the whole journey.** The editor is not there yet. The way from the space into the folder is walked with results that found their place.
@@ -674,6 +817,13 @@ Breaks on purpose, each noticed by the walk: the step that keeps the folder in s
 - **A walk by a script through a page with two spaces.** I went through the pages by hand in one browser. The 15 walks of the app passed with one space. The pages for several spaces come with part 3.
 - **The link behind a proxy with TLS.** The server cannot know its address there, so it prints `https://YOUR.ADDRESS`.
 - **The invented company on Windows and Linux.** On Windows it has no links, because not everybody may make them there.
+
+### The folder, 1.5, and the trash
+
+- The web app does not know the trash yet. That is another part
+- `factkeep check` still names a bad link in a note of a vault if the note is in the trash
+- Two real computers. Two programs with a record each ran on one Mac
+- A drive in a network. It can lack the swap of two files in one step
 
 ### The folder, 1.1 to 1.4
 

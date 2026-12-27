@@ -76,8 +76,11 @@ What [`factkeep folder`](folder.md) cannot do, or was not tested for:
 - **No link comes in,** also not one that stays inside the folder.
 - **A renamed file is a new page.** The old page goes to the trash with its history.
 - An editor that writes into an open file at the moment in which a file is replaced can lose that one save. Editors that write a new file and rename it do not.
-- A stopped program can leave a file that begins with `.factkeep-`. The next round moves its text to the trash of the computer.
-- The largest folder tried had 5,000 notes of about 2 KB. A computer that gets all of them for the first time needs about a minute, and nothing is shown until then.
+- A stopped program can leave a file that begins with `.factkeep-`. The next round on the same computer moves its text to the trash there. If another computer left it, or the record was lost, it is only named, and a person deletes it.
+- **Harm below the limit is not stopped.** Someone who may write in the space can change up to 20 files of a part each day, or a tenth of a large part. The texts from before stay as versions in the space.
+- A busy team can change more than a tenth of a part in one day. Then a person must agree, although nothing is wrong.
+- The count of the last day belongs to the record. On a new computer, or after the record is lost, it begins at zero.
+- The largest folder tried had 5,000 notes of about 2 KB. A computer that gets all of them for the first time needs one to two minutes, and nothing is shown until then.
 - Tried on macOS only, not on Linux or Windows, and only with invented folders.
 
 ## The review app

@@ -6,8 +6,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Bound;
 use std::sync::{Mutex, PoisonError};
 
-use factkeep_contract::{Artifact, At, Body, CommitId, Key, Record, Status, Store};
-use factkeep_review::field;
+use factkeep_contract::{Artifact, At, Body, CommitId, Key, Record, Status, Store, is_views};
+use factkeep_review::{Field, field, fields};
 use pollster::block_on;
 use serde_json::{Value, json};
 
@@ -37,8 +37,9 @@ impl Default for Known {
     }
 }
 
-struct Line {
-    title: String,
+pub(crate) struct Line {
+    pub(crate) title: String,
+    pub(crate) fields: Vec<Field>,
     /// Whether the editor can open it.
     opens: bool,
     shown: Value,
@@ -46,9 +47,9 @@ struct Line {
     words: [String; 2],
 }
 
-/// What we keep for ourselves is no page, such as a draft that waits for a yes.
+/// What we keep for ourselves is no page, such as a draft that waits for a yes, or the views of a collection.
 pub(crate) fn is_listed(key: &Key) -> bool {
-    key.as_str() != "sys" && !key.as_str().starts_with("sys/")
+    key.as_str() != "sys" && !key.as_str().starts_with("sys/") && !is_views(key)
 }
 
 impl Line {
@@ -57,16 +58,25 @@ impl Line {
             return None;
         }
         let (title, text) = match Artifact::read(&record.fact)? {
+            // It keeps its versions and its address, and stands in no list.
+            Ok(Artifact { trashed: true, .. }) => return None,
             Ok(Artifact { title, body: Body::Markdown(text), .. }) => (title, Some(text)),
             Ok(artifact) => (artifact.title, None),
             Err(_) => (record.key.to_string(), None),
         };
         let shown = json!({"version": record.version, "by": record.by, "at": record.recorded_at});
         let words = [title.to_lowercase(), text.as_deref().unwrap_or_default().to_lowercase()];
-        Some(Self { title, opens: text.is_some(), shown, words })
+        let fields = text.as_deref().map(fields).unwrap_or_default();
+        Some(Self { title, fields, opens: text.is_some(), shown, words })
     }
 
-    fn told(&self) -> Value {
+    /// Whether each of these words, in small letters, is in its name, its title or its text.
+    pub(crate) fn has(&self, key: &Key, wanted: &BTreeSet<&str>) -> bool {
+        let ([title, text], name) = (&self.words, key.as_str().to_lowercase());
+        wanted.iter().all(|word| title.contains(word) || name.contains(word) || text.contains(word))
+    }
+
+    pub(crate) fn told(&self) -> Value {
         let mut told = self.shown.clone();
         told["title"] = self.title.as_str().into();
         told["opens"] = self.opens.into();
@@ -76,7 +86,11 @@ impl Line {
 
 impl Listing {
     /// Reads what was written since the last look, and answers from it.
-    fn look<T>(&self, caller: &Caller, answer: impl FnOnce(&BTreeMap<Key, Line>) -> T) -> Result<T, Refused> {
+    pub(crate) fn look<T>(
+        &self,
+        caller: &Caller,
+        answer: impl FnOnce(&BTreeMap<Key, Line>) -> T,
+    ) -> Result<T, Refused> {
         let mut known = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         let store = &caller.workspace.store;
         let mut goal = None;
@@ -143,13 +157,13 @@ pub(crate) fn find(caller: &Caller, query: &str) -> Result<Value, Refused> {
         let mut found = Vec::new();
         for (key, line) in pages {
             let name = key.as_str().to_lowercase();
-            let [title, text] = &line.words;
+            let [title, _] = &line.words;
             let all = |fits: &dyn Fn(&str) -> bool| wanted.iter().all(|word| fits(word));
             let rank = if all(&|word| title.contains(word)) {
                 0
             } else if all(&|word| title.contains(word) || name.contains(word)) {
                 1
-            } else if all(&|word| title.contains(word) || name.contains(word) || text.contains(word)) {
+            } else if line.has(key, &wanted) {
                 2
             } else {
                 continue;
@@ -202,6 +216,7 @@ mod tests {
         for (key, listed) in [
             ("sys/drafts/may/1", false),
             ("sys", false),
+            ("teas/collection.views", false),
             ("system/x", true),
             ("teas/sys/x", true),
             ("teas", true),

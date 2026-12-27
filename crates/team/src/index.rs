@@ -91,6 +91,8 @@ struct Page {
     title: String,
     /// The folder outside whose file this version holds.
     folder: Option<Key>,
+    /// Whether it is in the trash.
+    trashed: bool,
 }
 
 impl Entry {
@@ -414,7 +416,15 @@ impl Index {
         let by = name(by);
         if let Some(Ok(read)) = read {
             let folder = came_from(&read);
-            let page = Page { version, commit, at, by: by.clone(), title: read.title, folder };
+            let page = Page {
+                version,
+                commit,
+                at,
+                by: by.clone(),
+                title: read.title,
+                folder,
+                trashed: read.trashed,
+            };
             // A draft stands only with its task, so it is no news.
             if !is_draft(&key) {
                 self.pages_by_age.insert((commit, key.clone()));

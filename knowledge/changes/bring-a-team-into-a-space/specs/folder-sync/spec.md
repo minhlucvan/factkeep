@@ -52,12 +52,25 @@ A change on one side SHALL reach the other as a new version or a written file. A
 - **THEN** both sides are the same as if nothing had happened
 
 ### Requirement: Nothing is deleted
-A file that is gone SHALL move its page to the trash with all its versions. A page in the trash SHALL move its file to a trash on that computer. If many files are gone at once, nothing SHALL move before a person agrees.
+A file that is gone SHALL move its page to the trash with all its versions. A page in the trash SHALL move its file to a trash on that computer. If many files are gone or many pages changed, at once or in small steps within a day, nothing more SHALL move or be written before a person agrees.
 
 #### Scenario: A disk is missing
 - **GIVEN** a part with 300 files
 - **WHEN** all are gone at the next round
 - **THEN** no page moves, and a person is asked
+
+#### Scenario: Harm comes in small steps
+- **GIVEN** a program that watches a part with 100 files
+- **WHEN** someone in the space moves pages to the trash, or changes their texts, a few at a time
+- **THEN** a person is asked as soon as those of one day are over the limit, and the rest stays as it is
+
+#### Scenario: The record of another computer
+- **WHEN** the record of a folder is copied to a computer where the files are older, or is lost
+- **THEN** no older text goes over a newer page, and where both differ a person is asked
+
+#### Scenario: Two computers share one folder
+- **WHEN** both keep it in step at the same time
+- **THEN** neither touches a file that the other one is writing, and no change is lost
 
 #### Scenario: One file is deleted and changed
 - **WHEN** a file is deleted while its page got a new version

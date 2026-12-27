@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use factkeep_contract::{
     Act, Artifact, Body, Cite, Evidence, Fact, Key, Place, Record, Review, Status, Store, StoreError,
-    Unreadable, Value, Version,
+    Unreadable, Value, Version, Views, is_views,
 };
 use factkeep_core::{
     Approval, Block, Grid, Mark, Reason, Shape, Spot, Standing, Style, approval, blocks, find, left_out,
@@ -39,6 +39,8 @@ impl<S: Store> Desk<S> {
         let mut bad = Bad::new();
         let mut all = self.latest(&self.keys(None).await?, &mut bad).await?;
         let mark = mark(&all, &bad);
+        // How a collection is shown waits for no decision. Anything else with such a name still does.
+        all.retain(|record| !is_views(&record.key) || Views::read(&record.fact).is_none());
         let present: BTreeSet<Key> = all.iter().map(|record| record.key.clone()).collect();
         let decided = |record: &&Record| {
             !Review::is_review_key(&record.key)
@@ -55,6 +57,13 @@ impl<S: Store> Desk<S> {
             all.iter().partition(|record| Review::is_review_key(&record.key));
         let (artifacts, facts): (Vec<_>, Vec<_>) =
             facts.into_iter().partition(|record| Artifact::read(&record.fact).is_some());
+        // What rests on a page in the trash is still weighed, but nobody is asked about the page itself.
+        let artifacts: Vec<_> = artifacts
+            .into_iter()
+            .filter(|record| {
+                !matches!(Artifact::read(&record.fact), Some(Ok(Artifact { trashed: true, .. })))
+            })
+            .collect();
 
         // Comments are counted as the page of the artifact counts them, whatever an agent wrote on top of one.
         let mut open: HashMap<&Key, usize> = HashMap::new();

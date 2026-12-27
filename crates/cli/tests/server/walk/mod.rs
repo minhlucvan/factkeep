@@ -156,6 +156,20 @@ fn a_person_looks_after_spaces() {
     walk("spaces");
 }
 
+/// The five views of a folder, its filter, order and groups, and one value at a time.
+#[test]
+#[ignore = "it needs a browser"]
+fn a_person_works_in_a_collection() {
+    walk("collection");
+}
+
+/// Scenario: page-editing: A large collection
+#[test]
+#[ignore = "it needs a browser"]
+fn a_collection_of_five_thousand_pages_is_quick() {
+    walk("many_pages");
+}
+
 /// Scenario: team-app: Many facts wait
 #[test]
 #[ignore = "it needs a browser"]

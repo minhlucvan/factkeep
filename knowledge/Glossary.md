@@ -25,6 +25,9 @@ One word for each thing, in code, specs and talk.
 | Due | When someone must look again | expiry |
 | Review | The list of facts that need attention, with reasons | audit |
 | Artifact | A document, page, table, data, file or folder made from facts. It is a fact itself | work, output |
+| Collection | The pages below one key, shown together with their properties | database, folder view |
+| Property | A field in the front matter of a page | attribute, metadata |
+| View | One way to look at a collection: how it is drawn, with its conditions, order and groups | |
 | Place | A passage, a cell or an element of an artifact | anchor, position |
 | Cite | To say which fact a place comes from | link, reference |
 | Lost | A place that is not in this version, or could be more than one | orphaned |

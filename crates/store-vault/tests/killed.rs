@@ -13,6 +13,13 @@ const CHILD_FOLDER: &str = "FACTKEEP_TEST_VAULT";
 /// Kills the program that started `git commit`. Git itself goes on, as it does after a real kill.
 const KILL: &str = "kill -9 $(ps -o ppid= -p $PPID)\nsleep 0.3";
 
+/// How often a writer is killed, each time a little later.
+const TURNS: u64 = 30;
+/// So many turns more, if there are too few commits by then.
+const MORE_TURNS: u64 = 60;
+/// Fewer commits would show little about a kill.
+const ENOUGH: usize = 30;
+
 /// Runs one of the ignored tests below as a separate program.
 fn child(test: &str, repo: &Repo) -> Child {
     let mut command = Command::new(std::env::current_exe().unwrap());
@@ -109,18 +116,27 @@ fn an_edit_after_the_kill_stays() {
 #[test]
 fn a_kill_at_any_moment_leaves_whole_commits() {
     let repo = Repo::new();
-    for turn in 0..30_u64 {
+    let made = || repo.git(&["rev-list", "--count", "--all"]).trim().parse::<usize>().unwrap();
+    let mut turn = 0;
+    // On a busy computer a writer gets less done before it is killed, so it takes more turns to kill enough of them.
+    while turn < TURNS || (made() <= ENOUGH && turn < TURNS + MORE_TURNS) {
         let mut writer = child("writes_for_ever", &repo);
-        std::thread::sleep(Duration::from_millis(60 + turn * 17));
+        std::thread::sleep(Duration::from_millis(60 + turn % TURNS * 17));
         writer.kill().unwrap();
         writer.wait().unwrap();
         let store = repo.open();
         assert_eq!(repo.git(&["status", "--porcelain", "--untracked-files=all"]), "", "turn {turn}");
         assert!(!repo.dir.path().join(".git/index.lock").exists(), "turn {turn}");
         let both = block_on(store.history(&[key("pair"), key("other")], At::Latest)).unwrap();
-        let commits = repo.git(&["rev-list", "--count", "--all"]).trim().parse::<usize>().unwrap();
+        let commits = made();
         assert_eq!([both[0].len(), both[1].len()], [commits, commits], "turn {turn}");
+        turn += 1;
     }
-    let made = repo.git(&["rev-list", "--count", "HEAD"]).trim().parse::<usize>().unwrap();
-    assert!(made > 30, "the writers were killed before they wrote: {made}");
+    let made = made();
+    assert!(
+        made > ENOUGH,
+        "after {turn} turns the writers made {made} commits, and more than {ENOUGH} are needed"
+    );
+    let on_branch = repo.git(&["rev-list", "--count", "HEAD"]).trim().parse::<usize>().unwrap();
+    assert!(on_branch > ENOUGH, "only {on_branch} of {made} commits are on the branch");
 }

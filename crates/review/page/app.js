@@ -124,8 +124,8 @@ async function ask(path, body, raw, secret = localStorage.getItem(SECRET) ?? "",
   }
   if (answer.ok) return raw ? answer.blob() : answer.json();
   if (answer.status === 401) host.signedOut();
-  const { problem, message } = await answer.json().catch(() => ({ problem: `the app answered ${answer.status}` }));
-  throw Object.assign(new Error(problem ?? message), { status: answer.status });
+  const more = await answer.json().catch(() => ({ problem: `the app answered ${answer.status}` }));
+  throw Object.assign(new Error(more.problem ?? more.message), { status: answer.status, more });
 }
 
 /** Runs what the person asked for, then shows the result or the reason it failed. */

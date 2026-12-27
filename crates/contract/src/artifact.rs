@@ -194,6 +194,13 @@ impl Artifact {
         }))
     }
 
+    /// Whether a fact is an artifact in the trash. No list and no search shows it, and who names it can still read it.
+    pub fn is_trashed(fact: &Fact) -> bool {
+        // Most are not, and reading each of them as a whole would take long.
+        fact.value[ARTIFACT]["trashed"] == true
+            && matches!(Self::read(fact), Some(Ok(Self { trashed: true, .. })))
+    }
+
     /// The value to store.
     pub fn to_value(&self) -> Value {
         wrap(self, ARTIFACT)

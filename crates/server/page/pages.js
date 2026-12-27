@@ -17,32 +17,32 @@ const parents = (name) => name.split("/").slice(0, -1).map((_, at, parts) => par
 const byWhom = (by) => host.who(by?.person ?? by?.agent);
 
 /** The places that are open in the list, and what stands in each. The first place of all has no name. */
-const tree = { open: new Set([""]), known: new Map(), turn: 0 };
+const tree = { open: new Set([""]), known: new Map(), more: new Map(), turn: 0 };
 
 function pagesPlace(path, query) {
   const name = path.slice(PAGES.length);
   const withTree = async (asked) => (await Promise.all([asked, loadTree()]))[0];
   if (!name && query.has("find")) return { ask: () => withTree(askFound(query.get("find"))), draw: drawFound, fresh: freshList };
   if (!name) return { ask: () => withTree(askBelow("")), draw: drawPlace, fresh: async (found) => { if (arePages(found)) await again(); } };
-  return { ask: () => askPage(name, query), draw: (view) => view.doc ? drawPage(view) : drawPlace(view), fresh: (found) => freshPage(name, found) };
+  return { ask: () => askPage(name, query), draw: (view) => view.doc ? drawPage(view) : drawFolder(view), fresh: (found) => freshPage(name, found) };
 }
 
 // ---- The list at the side ----
 
-/** Everything in one place, also if it comes in several parts. */
-async function placesIn(name) {
+/** What stands in one place, in so many parts. A folder can have thousands of pages, and nobody reads such a list. */
+async function placesIn(name, parts = Infinity) {
   const places = [];
-  for (;;) {
+  for (let at = 1; ; at++) {
     const { places: part, total } = await api("pages", { in: name, after: places.at(-1)?.key ?? "" });
     places.push(...part);
-    if (!part.length || places.length >= total) return places;
+    if (!part.length || places.length >= total || at >= parts) return { places, total };
   }
 }
 
 async function loadTree() {
   const turn = ++tree.turn;
   const names = [...tree.open];
-  const found = await Promise.all(names.map(placesIn));
+  const found = await Promise.all(names.map((name) => placesIn(name, tree.more.get(name) ?? 1)));
   if (turn !== tree.turn) return;
   names.forEach((name, at) => tree.known.set(name, found[at]));
   drawSide();
@@ -81,13 +81,18 @@ function drawSide() {
   if (!list || !tree.known.has("")) return;
   const pressed = list.contains(document.activeElement) ? document.activeElement.dataset.name : null;
   list.replaceChildren(drawPlaces(""));
-  if (!tree.known.get("").length) list.replaceChildren(h("p", { class: "soft small" }, "There are no pages yet."));
+  if (!tree.known.get("").places.length) list.replaceChildren(h("p", { class: "soft small" }, "There are no pages yet."));
   if (pressed) [...list.querySelectorAll("[data-name]")].find((it) => it.dataset.name === pressed)?.focus({ preventScroll: true });
 }
 
 function drawPlaces(place) {
   const here = pathHere().slice(PAGES.length);
-  return h("ul", {}, (tree.known.get(place) ?? []).map(({ key: name, page, below }) => {
+  const { places, total } = tree.known.get(place) ?? { places: [], total: 0 };
+  const more = () => {
+    tree.more.set(place, (tree.more.get(place) ?? 1) + 1);
+    loadTree().catch((error) => news(sentence(error.message)));
+  };
+  return h("ul", {}, places.map(({ key: name, page, below }) => {
     const title = page?.title ?? lastPart(name);
     const open = tree.open.has(name);
     const turn = () => {
@@ -101,7 +106,7 @@ function drawPlaces(place) {
         below ? h("button", { type: "button", class: "turn", "data-name": `turn ${name}`, "aria-expanded": String(open), "aria-label": `Pages below ${plain(title)}`, onclick: turn }) : h("span", { class: "turn" }),
         h("a", { href: placeAddress(name, page), "data-name": `go ${name}`, onclick: goTo, "aria-current": name === here ? "page" : null }, h("bdi", {}, title))),
       open && below ? drawPlaces(name) : null);
-  }));
+  }), places.length < total && h("li", {}, h("button", { type: "button", class: "plain small", "data-name": `more ${place}`, onclick: more }, `${(total - places.length).toLocaleString("en")} more`)));
 }
 
 /** What the editor cannot open, such as a table or an image, is still shown by the page that knows it. */
@@ -151,7 +156,7 @@ function drawFound({ words, found, total }) {
 
 // ---- One place ----
 
-const askBelow = async (name) => ({ key: name, places: await placesIn(name) });
+const askBelow = async (name) => ({ key: name, places: (await placesIn(name)).places });
 
 function belowList(places) {
   return h("ul", { class: "below" }, places.map(({ key: name, page, below }) => h("li", {},
@@ -159,19 +164,25 @@ function belowList(places) {
     h("span", { class: "soft small" }, below ? many(below, "page") + " below" : ""))));
 }
 
-function drawPlace({ key: name, places }) {
+function drawPlace({ places }) {
   header();
-  const title = name ? lastPart(name) : "Pages";
-  document.title = `${plain(title)} · Factkeep`;
-  const none = name ? "There is no page here. Look for it in the list." : "There are no pages yet.";
-  $("main").replaceChildren(crumbs(name), h("article", { class: "page" }, h("h1", {}, h("bdi", {}, title)),
-    places.length ? belowList(places) : h("p", { class: "soft" }, none)));
+  document.title = "Pages · Factkeep";
+  $("main").replaceChildren(h("article", { class: "page" }, h("h1", {}, "Pages"),
+    places.length ? belowList(places) : h("p", { class: "soft" }, "There are no pages yet.")));
+}
+
+/** A place without a page of its own. */
+function drawFolder({ key: name, below }) {
+  header();
+  document.title = `${plain(lastPart(name))} · Factkeep`;
+  $("main").replaceChildren(crumbs(name), h("article", { class: "page folder" }, h("h1", {}, h("bdi", {}, lastPart(name))),
+    below.all ? collection.box() : h("p", { class: "soft" }, "There is no page here. Look for it in the list.")));
 }
 
 /** The way down to a page. A place that has a page is called as that page. */
 function crumbs(name) {
   const called = (place) => {
-    const row = tree.known.get(place.includes("/") ? place.slice(0, place.lastIndexOf("/")) : "")?.find((one) => one.key === place);
+    const row = tree.known.get(place.includes("/") ? place.slice(0, place.lastIndexOf("/")) : "")?.places.find((one) => one.key === place);
     return row?.page?.title ?? lastPart(place);
   };
   return h("nav", { class: "crumbs", "aria-label": "Where this page lies" }, parents(name).map((place) => h("a", { href: pageAddress(place), onclick: goTo }, h("bdi", {}, called(place)))));
@@ -184,10 +195,10 @@ async function askPage(name, query) {
   const version = query.get("v");
   const [view, below] = await Promise.all([
     api("page", { key: name, ...(version ? { version } : {}) }).catch((error) => { if (error.status !== 404) throw error; }),
-    askBelow(name),
+    collection.askBelow(name, query),
     loadTree(),
   ]);
-  return view ? { ...view, places: below.places } : below;
+  return { key: name, ...view, below };
 }
 
 function drawPage(view) {
@@ -209,16 +220,28 @@ function drawPage(view) {
       h("button", { type: "button", class: "plain", "aria-expanded": "false", onclick: turn }, "History"),
       h("a", { href: address(view.key, older ? view.version : null), onclick: follow }, "Decide and comment")),
     history,
+    view.trashed && h("div", { class: "older row" }, h("p", {}, "This page is in the trash. It is in no list, and its versions are all here."),
+      view.writes && button("Bring it back", async (event) => {
+        const back = await send(event, "/api/page/back", { key: view.key, saw: view.newest });
+        if (!back) return;
+        window.history.replaceState(null, "", inside(pageAddress(view.key)));
+        open(false, () => $("main"));
+      })),
     older && h("p", { class: "older" }, `This is version ${view.version}, an older version. `, h("a", { href: pageAddress(view.key), onclick: goTo }, "Show the newest")),
-    h("article", { class: "page" }, h("h1", {}, h("bdi", {}, view.title)), partsOf(view.doc),
-      view.places.length > 0 && h("section", { "aria-label": "Pages below" }, h("h2", {}, "Pages below"), belowList(view.places)))]);
+    h("article", { class: "page" }, h("h1", {}, h("bdi", {}, view.title)), partsOf(view.doc)),
+    // A table needs more room than a text.
+    view.below.all > 0 && h("div", { class: "page folder" }, h("h2", {}, "Pages below"), collection.box())]);
 }
 
 /** The text never changes under the reader. The list may. */
 async function freshPage(name, found) {
   await freshList(found);
   const [view, turn] = [state.view, state.turn];
-  if (!view.doc) return arePages(found) ? again() : undefined;
+  if (!found.length || found.some((one) => one.key.startsWith(`${name}/`))) {
+    if (!view.below.all) return again();
+    await collection.refresh();
+  }
+  if (!view.doc) return found.some((one) => one.key === name) ? again() : undefined;
   if (found.length && !found.some((one) => one.key === name)) return;
   const { newest } = await api("page", { key: name });
   if (turn !== state.turn || newest === view.newest) return;

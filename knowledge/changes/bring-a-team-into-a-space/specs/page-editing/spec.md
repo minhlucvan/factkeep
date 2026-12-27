@@ -35,6 +35,14 @@ Pages below one place SHALL be shown as a collection with their properties, as a
 - **WHEN** a person moves a page on a board from one group to another
 - **THEN** that field of the front matter has the new value, and every other byte of the page is the same
 
+### Requirement: The trash loses nothing
+A page in the trash SHALL be in no list and in no search. Its address SHALL say that it is in the trash, and a person who may write SHALL be able to bring it back as a new version.
+
+#### Scenario: A page in the trash
+- **GIVEN** a page that was moved to the trash
+- **WHEN** a person lists, searches, and then opens its address
+- **THEN** only the address shows it, with all its versions. It cannot be changed there before it is brought back, and then its text is the same byte for byte
+
 ### Requirement: A page says what still holds
 A page SHALL mark a value that others changed, and say what it was, who changed it and when. An approved page that changed SHALL ask for a new look.
 

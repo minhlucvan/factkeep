@@ -45,6 +45,7 @@ impl Index {
                 at: draft.at,
                 task: self.maker(key, draft.version).cloned(),
                 place: None,
+                trashed: self.is_trashed(key),
             };
             all.insert(key.clone(), one);
         }
@@ -71,11 +72,22 @@ impl Index {
             at: page.map_or(entry.changed_at, |page| page.at),
             task: Some(task.clone()),
             place: entry.drafts.iter().find(|draft| draft.key == gave.key).map(|draft| draft.place.clone()),
+            trashed: page.is_some_and(|page| page.trashed),
         })
     }
 
+    /// Whether the newest version of a page is in the trash.
+    pub fn is_trashed(&self, key: &Key) -> bool {
+        self.pages.get(key).is_some_and(|page| page.trashed)
+    }
+
     fn wants(&self, key: &Key, draft: &Draft) -> Option<Wants> {
-        if Folder::is_place(key) {
+        // Also if the folder brought it: its keeper can be an agent, which says itself what the file holds.
+        let was_approved = || self.decided.get(key).is_some_and(|decision| decision.approves);
+        if self.is_trashed(key) && !was_approved() {
+            // It can go without a yes, because nobody gave it one.
+            None
+        } else if Folder::is_place(key) {
             Some(Wants::Folder)
         } else if !draft.artifact {
             None
@@ -84,9 +96,7 @@ impl Index {
         } else if self.playbooks.contains(key) {
             Some(Wants::Playbook)
         } else {
-            // Also if the folder brought it: its keeper can be an agent, which says itself what the file holds.
-            let was_approved = self.decided.get(key).is_some_and(|decision| decision.approves);
-            was_approved.then_some(Wants::Page)
+            was_approved().then_some(Wants::Page)
         }
     }
 
@@ -105,19 +115,26 @@ impl Index {
             }
             match self.came_from(page) {
                 Some(folder) => {
-                    let (pages, _) = folders.entry(folder.clone()).or_insert((0, page.at));
+                    let (pages, trashed, _) = folders.entry(folder.clone()).or_insert((0, 0, page.at));
                     *pages += 1;
+                    *trashed += usize::from(page.trashed);
                 }
                 None => news.push(News::Page {
                     page: Dependency { key: key.clone(), version: page.version },
                     title: page.title.clone(),
                     by: page.by.clone(),
                     at: page.at,
+                    trashed: page.trashed,
                 }),
             }
         }
         let folders = folders.into_iter();
-        news.extend(folders.map(|(folder, (pages, at))| News::Folder { folder, pages, at }));
+        news.extend(folders.map(|(folder, (pages, trashed, at))| News::Folder {
+            folder,
+            pages,
+            at,
+            trashed,
+        }));
         let asked = self.asked_by.get(name).into_iter().flatten().map(|(.., key)| key);
         news.extend(asked.filter_map(|question| {
             let (page, by, at, commit) = self.tasks.get(question)?.answered.clone()?;

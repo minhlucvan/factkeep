@@ -109,7 +109,11 @@ The page has the text of the file, byte for byte. `factkeep folder sync shop --w
 | same | in the trash | The file moves to a trash beside the settings of Factkeep. Nothing in it is ever deleted |
 | gone | changed | Nothing happens, and a person is asked |
 
-If many files are gone at once, a disk may be missing. Then no page moves, and the command ends with 1. If a person says that this is right, `--gone 300` agrees to exactly 300.
+If many files are gone, a disk may be missing. If many pages change or go to the trash, someone may do harm in the space. Then nothing more happens, and the command ends with 1 and says how many wait. If a person says that this is right, `--gone 300` agrees to exactly 300 that are gone, and `--changed 40` to exactly 40 new texts.
+
+**Many** is more than 20 files and more than a tenth of a part, all in the last 24 hours together. All files of a part are always many. After a yes, the count begins again.
+
+Two computers can keep the same pages in step, each with its own folder and its own record. Do not copy the record to another computer. If it is lost or copied, the next round begins as the first one did, and overwrites nothing.
 
 ## What never leaves the folder
 

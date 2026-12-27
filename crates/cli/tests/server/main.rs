@@ -6,6 +6,7 @@ mod app;
 mod attacks;
 mod bundles;
 mod client;
+mod collections;
 mod commands;
 mod computers;
 mod databases;

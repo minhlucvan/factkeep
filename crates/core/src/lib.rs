@@ -2,7 +2,9 @@
 
 mod artifact;
 mod bundles;
+mod collections;
 mod editing;
+mod fields;
 mod folder;
 mod past;
 mod plain;
@@ -24,12 +26,15 @@ pub use artifact::{
     blocks, by_a_person, find, left_out, number, problems, standing, verdicts, weight,
 };
 pub use bundles::{LONGEST_RUN, MOST_FOUND, answer_problem, bundle_problem};
+pub use collections::{Column, Group, PageRow, arranged, columns};
 pub use editing::{
     Clash, Item, Kind, Left, Line, Look, Part, Row, Says, Side, Unsaved, Word, joined, parts, saved,
 };
+pub use fields::{Field, FieldValue, Unwritten, fields, with_field};
 pub use folder::{
     Held, Step, folder_problem, gives_orders, goes_back, held_content, held_name, imports, is_page_of,
-    joined_lines, looks_like_a_key, loose, page_key, page_path, part_of, step, too_many_gone, twins,
+    joined_lines, looks_like_a_key, loose, page_key, page_path, part_of, step, too_many, too_many_gone,
+    twins,
 };
 pub use past::{public_by, versions_public_by};
 pub use plain::{cell, markdown, visible, visible_json};

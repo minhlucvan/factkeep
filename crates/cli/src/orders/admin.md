@@ -27,7 +27,7 @@ Run each command yourself, one at a time. Never give the person a command to typ
    ```text
    Run `factkeep start agent NAME`, and do what it prints.
    ```
-6. **Keep the folder in step.** Run `factkeep find --scope sys/folders`. If it names a folder, and the person said yes to it, run `factkeep folder sync NAME --watch` **in the background**, with what stands behind `sys/folders/` as NAME. It goes on for as long as this window is open, and uses no model. If it ends by itself, tell the person what it said last. If the yes comes later, run it then.
+6. **Keep the folder in step.** Run `factkeep find --scope sys/folders`. If it names a folder, and the person said yes to it, run `factkeep folder sync NAME --watch` **in the background**, with what stands behind `sys/folders/` as NAME. It goes on for as long as this window is open, and uses no model. If it ends by itself, tell the person what it said last. Never add `--gone` or `--changed` by yourself: only the person says that so many changes are right. If the yes comes later, run it then.
 7. Run `factkeep start next --wait` **in the background**, tell the person in one sentence that you wait for work, and end your turn. It uses no model while it waits. It ends when there is a task for you.
 8. Do what it prints. Then go back to step 7.
 
