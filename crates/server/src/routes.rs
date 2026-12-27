@@ -8,6 +8,7 @@ use std::time::Duration;
 use axum::Extension;
 use axum::Router;
 use axum::body::Body;
+use axum::extract::rejection::PathRejection;
 use axum::extract::{Path, RawQuery, Request, State};
 use axum::http::header::{CONTENT_DISPOSITION, CONTENT_LENGTH, CONTENT_TYPE};
 use axum::http::{HeaderValue, StatusCode};
@@ -285,7 +286,11 @@ pub(crate) async fn store_commit(
     ))
 }
 
-fn address(sha: &str) -> Result<Hash, Refused> {
+/// What stands in the address of a file. If it is no text, axum would answer in words of its own.
+type Sha = Result<Path<String>, PathRejection>;
+
+fn address(sha: Sha) -> Result<Hash, Refused> {
+    let Path(sha) = sha.map_err(|_| Refused::invalid("the address of a file is its SHA-256 in hex"))?;
     sha.parse().map_err(|error: factkeep_team::files::InvalidHash| Refused::invalid(error.to_string()))
 }
 
@@ -317,10 +322,10 @@ pub(crate) struct FileAsk {
 pub(crate) async fn file_get(
     State(server): State<Arc<Server>>,
     Extension(caller): Extension<Caller>,
-    Path(sha): Path<String>,
+    sha: Sha,
     RawQuery(query): RawQuery,
 ) -> Result<Response, Refused> {
-    let sha = address(&sha)?;
+    let sha = address(sha)?;
     let place = caller.download()?;
     // Only a type from our own list, which no browser takes for a page.
     let kind = factkeep_review::field(query.as_deref().unwrap_or_default(), "as");
@@ -352,11 +357,11 @@ pub(crate) struct Kept {
 pub(crate) async fn file_put(
     State(server): State<Arc<Server>>,
     Extension(caller): Extension<Caller>,
-    Path(sha): Path<String>,
+    sha: Sha,
     request: Request,
 ) -> Result<Response, Refused> {
     caller.run(&server, |caller| Ok(block_on(caller.workspace.team.may_send(&caller.who))?)).await?;
-    let sha = address(&sha)?;
+    let sha = address(sha)?;
     let files = Arc::clone(&caller.workspace.files);
     let most = server.most_file;
     let mut pieces = body::Coming::new(request.into_body(), most)?;

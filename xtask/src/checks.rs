@@ -1,7 +1,7 @@
 use std::io;
 use std::path::Path;
 
-use crate::{Finding, boundaries, notes, scenarios};
+use crate::{Finding, boundaries, notes, routes, scenarios};
 
 /// A rule the repository enforces on itself.
 pub struct Check {
@@ -25,6 +25,12 @@ pub const ALL: &[Check] = &[
         why: "the contract and the core must behave the same over every store, so they do no input or output",
         blind_spot: "that an outside crate they use is pure",
         run: boundaries::purity,
+    },
+    Check {
+        name: "routes",
+        why: "an address that nobody described gets rules of its own, and other programs cannot find it",
+        blind_spot: "that a route answers what its description says: the tests of the server compare that",
+        run: routes::described,
     },
     Check {
         name: "scenarios",

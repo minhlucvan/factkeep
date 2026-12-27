@@ -28,6 +28,12 @@ pub(crate) async fn give() -> Response {
     ([(CONTENT_TYPE, HeaderValue::from_static("application/json"))], DESCRIPTION.as_str()).into_response()
 }
 
+/// The description, for a test that compares it.
+#[cfg(test)]
+pub(super) fn now() -> Value {
+    describe(ROUTES)
+}
+
 /// The shape of a description, which is a standard and not described again.
 pub(crate) fn itself(_: &mut SchemaGenerator) -> Schema {
     json_schema!({"type": "object", "description": "OpenAPI 3.1.", "required": ["openapi", "info", "paths"]})
@@ -155,7 +161,7 @@ fn content(holds: Holds, shapes: &mut SchemaGenerator) -> Option<Value> {
     }
 }
 
-const PLACE: &str = "#/components/schemas/";
+pub(super) const PLACE: &str = "#/components/schemas/";
 
 /// The name that a schema points to, if it does no more than that.
 fn named(schema: &Value) -> Option<&str> {

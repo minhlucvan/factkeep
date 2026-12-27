@@ -3,6 +3,7 @@
 mod boundaries;
 mod checks;
 mod notes;
+mod routes;
 mod scenarios;
 
 use std::env;

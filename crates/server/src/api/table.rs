@@ -256,6 +256,7 @@ pub(crate) const ROUTES: &[Route] = &[
         takes: Holds::Bytes,
         gives: json::<routes::Kept>(),
         good: &[200, 201],
+        refuses: &[(403, "only_sees"), (403, "out")],
         ..Route::new(
             "PUT",
             "/v1/files/{sha}",

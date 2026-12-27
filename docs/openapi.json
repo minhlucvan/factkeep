@@ -1710,9 +1710,11 @@
                 }
               }
             },
-            "description": "Refused, with the code `forbidden`.",
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`.",
             "x-codes": [
-              "forbidden"
+              "forbidden",
+              "only_sees",
+              "out"
             ]
           },
           "404": {

@@ -70,6 +70,34 @@ docs/openapi.json does not say what the server does. If this change is meant, wr
 test api::openapi::tests::it_is_the_stored_one ... FAILED
 ```
 
+**1.5, the checks.** With a route `/v1/team/new` put into `day.rs`, `cargo xtask check`:
+
+```text
+FAIL  routes: an address that nobody described gets rules of its own, and other programs cannot find it
+  crates/server/src/day.rs:35
+    problem: `/v1/team/new` is not described
+```
+
+On their first run against all tests of the server, the real answers showed two mistakes, and one answer that no address gives:
+
+```text
+PUT /v1/files/f3877e8a… answers what docs/openapi.json does not say: the code "only_sees" is not there for 403
+test files::an_address_is_a_hash_and_nothing_else ... FAILED
+HTTP/1.1 400 Bad Request
+content-type: text/plain; charset=utf-8
+GET /v1/me answers what docs/openapi.json does not say: the status 431 is not there
+test result: FAILED. 365 passed; 3 failed; 32 ignored; 0 measured; 0 filtered out
+```
+
+The code was missing in the table. The answer in plain text came from the library, for an address such as `/v1/files/%ff`, and is now one of ours with a code. The connection itself gives 431, before there is an address.
+
+`breaks` found nothing at first when an address went away, because the test looked for it under a wrong name:
+
+```text
+thread 'api::breaks::a_break_is_named' panicked at crates/server/src/api/breaks.rs:315:9:
+/paths/~1v1~1me: ""
+```
+
 ## Green
 
 ## Not run
