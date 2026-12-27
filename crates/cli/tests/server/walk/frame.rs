@@ -845,6 +845,60 @@ fn the_side_shows_where_one_is() {
     tab.ends_clean();
 }
 
+/// A page has the same sign at the side and above its title. What is no sign is not shown as one, and runs nothing.
+#[test]
+#[ignore = "it needs a browser"]
+fn the_side_has_the_sign_of_each_page() {
+    let mut tab = Tab::new();
+    tab.page("plants/red", "Red", "\"🍅\"");
+    tab.page("plants/evil", "Evil", &json!("<img src=x onerror=window.broken.push(1)>").to_string());
+    tab.page("plants/letter", "Letter", "A");
+    tab.page("plants/someone", "Someone", "person");
+    let table =
+        json!({"_artifact": {"title": "Prices", "body": {"table": {"columns": ["a"], "rows": [["1"]]}}}});
+    let plain = json!({"_artifact": {"title": "North", "body": {"markdown": "# North\n\nWords.\n"}}});
+    tab.post(
+        "/v1/team/push",
+        &json!({"artifacts": [{"key": "plants/prices", "artifact": table}, {"key": "plants/north", "artifact": plain}]}),
+    );
+    let drawn = "(it) => it.querySelector('path')?.getAttribute('d') ?? it.textContent";
+    let at_the_side = |name: &str| {
+        format!(
+            "({drawn})([...document.querySelectorAll('#tree a')].find((it) => it.textContent.endsWith('{name}')).querySelector('.glyph'))"
+        )
+    };
+    tab.go(
+        "/pages?in=plants",
+        "[...document.querySelectorAll('#tree a')].some((it) => it.textContent.endsWith('North'))",
+    );
+    let [red, evil, letter, someone, prices, north, folder] =
+        ["Red", "Evil", "Letter", "Someone", "Prices", "North", "Plants"]
+            .map(|name| tab.run(&at_the_side(name)));
+    assert_eq!(red, "🍅");
+    assert_eq!((&evil, &letter), (&north, &north), "words are no sign");
+    let kinds: std::collections::BTreeSet<_> =
+        [&someone, &prices, &north, &folder].map(|sign| sign.as_str().unwrap().to_owned()).into();
+    assert_eq!(kinds.len(), 4, "a person, a table, a page and a folder look different");
+    for (key, name, sign) in
+        [("red", "Red", &red), ("evil", "Evil", &north), ("someone", "Someone", &someone)]
+    {
+        tab.go(
+            &format!("/pages?in=plants/{key}"),
+            &format!("document.querySelector('h1')?.textContent === '{name}' && document.querySelector('#main .pic')"),
+        );
+        assert_eq!(
+            &tab.run(&format!("({drawn})(document.querySelector('#main .pic'))")),
+            sign,
+            "above {name}"
+        );
+        tab.until(&format!(
+            "document.querySelector('#side [aria-current=\"page\"]')?.textContent.endsWith('{name}')"
+        ));
+        assert_eq!(&tab.run(&at_the_side(name)), sign, "beside {name}");
+    }
+    tab.ends_clean();
+}
+
 /// The page of a file says below its title which one, on a phone too. A page that was written here has no such line.
 #[test]
 #[ignore = "it needs a browser"]
