@@ -3678,7 +3678,7 @@ async function faces(step) {
     name.click();
     is("and back", names()[1] === "Stock g");
     await load("/pages/plants/p4");
-    is(`two that would look the same stay as they are: ${names()}`, names().join() === "Status,stock_g,Stock kept,stock-g");
+    is(`two that would look the same stay as they are: ${names()}`, names().join() === "Status,stock_g,Stock kept,stock-g,Icon");
     await load("/pages/shop");
     is("one word needs no press", names().join() === "Status" && !named("Status"));
     await load("/pages/plants");
