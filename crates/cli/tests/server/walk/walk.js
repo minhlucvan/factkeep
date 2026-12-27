@@ -1217,6 +1217,53 @@ async function narrow(step) {
   });
 }
 
+/** Every page of the app is one page: white, with the same title, width and sizes, and without a box in a box. */
+async function look(step) {
+  const [task] = await assign([work("North"), work("South", ["north"])]);
+  await push("agents/writer", [document_("notes/north", null, "Some words.\n\n".repeat(80), "North")], { held: await claim(task), done: true, note: "Written" });
+  await seat("agents/buyer", null, "# Role\n\nBuys seeds.\n", '[tools]\nshell = "no"\n');
+  await push("people/di", [document_("notes/gone", null, "Old", "Gone")]);
+  const gone = document_("notes/gone", 1, "Old", "Gone");
+  gone.artifact._artifact.trashed = true;
+  await push("people/di", [gone]);
+  const looks = () => {
+    const title = one("#main h1");
+    const { fontSize, fontWeight, letterSpacing, lineHeight, color } = view.getComputedStyle(title);
+    const holder = title.closest("article, .team, .home-page");
+    const { left, width } = holder.getBoundingClientRect();
+    return { title: [fontSize, fontWeight, letterSpacing, lineHeight, color].join(" "), text: view.getComputedStyle(holder).fontSize, left, width, top: Math.round(title.getBoundingClientRect().top), ground: view.getComputedStyle(page.body).backgroundColor };
+  };
+  // What a person types into or presses has a border of its own, and so does a table.
+  const isBox = (it) => {
+    if (!it.checkVisibility() || it.closest("svg, table, a, button, input, textarea, select, summary")) return false;
+    const { borderTopWidth, borderLeftWidth, borderRightWidth, backgroundColor } = view.getComputedStyle(it);
+    return [borderTopWidth, borderLeftWidth, borderRightWidth].every((wide) => parseFloat(wide) > 0) && backgroundColor !== "";
+  };
+  for (const width of [1100, 375]) await step(`every page has one look, ${width} pixels wide`, async () => {
+    let wanted;
+    const wrong = [];
+    for (const path of ["/pages/notes/north", "/today", "/journal", "/people", "/agents/buyer", addressOf(task), "/start", "/", "/new", "/trash", "/artifacts", "/agents", "/tips", "/plugins", "/activity", "/pages", "/pages?find=words"]) {
+      await load(path, width);
+      const found = looks();
+      // On a phone what stands above a title can take two lines.
+      if (width < 900) delete found.top;
+      wanted ??= found;
+      for (const [name, value] of Object.entries(found)) if (value !== wanted[name]) wrong.push(`${path} has ${name} ${value} and not ${wanted[name]}`);
+      wrong.push(...all("#main *").filter(isBox).map((it) => `${path} has a box: ${words(it)}`));
+    }
+    is(wrong.join("; "), !wrong.length);
+  });
+  await step("the side stays while the page moves, and moves by itself", async () => {
+    await load("/pages/notes/north");
+    view.scrollTo({ top: 3000, behavior: "instant" });
+    const { top, bottom } = one("#side").getBoundingClientRect();
+    is(`it fills the height: ${top} to ${bottom}`, view.scrollY > 1000 && top === 0 && bottom === view.innerHeight);
+    is("Today is in sight", named("Today").getBoundingClientRect().top >= 0);
+    const { overflowY, overscrollBehaviorY } = view.getComputedStyle(one("#side"));
+    is("it moves by itself", overflowY === "auto" && overscrollBehaviorY === "contain");
+  });
+}
+
 async function beginning(step) {
   const knock = async (computer) => {
     const answer = await fetch("/v1/join", { method: "POST", body: JSON.stringify(computer ? { computer } : {}) });
@@ -2663,7 +2710,7 @@ async function journey(step) {
 // ---- The start ----
 
 (async () => {
-  const walks = { together, output, stored, warnings, facts, texts, logins, beginning, scopes, tips, plugins, away, restarted, many, narrow, pages, links, spaces, collection, many_pages, today, questions, holds, attacks, agent, journey };
+  const walks = { together, output, stored, warnings, facts, texts, logins, beginning, scopes, tips, plugins, away, restarted, many, narrow, look, pages, links, spaces, collection, many_pages, today, questions, holds, attacks, agent, journey };
   let steps = 0;
   const step = async (name, run) => {
     try { await run(); } catch (error) { throw new Error(`${name} — ${error.message}`); }
