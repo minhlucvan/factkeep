@@ -85,11 +85,11 @@ A pure rule in `core`. It gets the Markdown of the page, that of the pages it li
 | Skip | As today | As today |
 | Stop | A person who may write, with a sentence. Never an agent | As today |
 
-**Signing names what was seen.** It lists each result with its version. If one is missing or newer, nothing is written, and the refusal names it. Each result goes to its place, to another one that the person gives, or stays.
+**Signing names what was seen.** It lists each result with its version. If one is missing or newer, nothing is written, and the refusal names it. It also names the place of each one, or that it stays. So nothing goes to a place that the person did not see, also if someone chose another one in the same moment. The run says where each should go, and the app sends that.
 
 **The place of a result.** If a yes comes later in the work, a new page is a draft. It has the place that the text says, or it stays with the work. What the agent wishes does not count here, because a person approved the text. A person can change it before the yes. If no yes comes later, a page with a place goes there at once as a proposal, like every page of an agent. A page without one stays a draft of the work. What stands somewhere already is never replaced by a draft.
 
-**Sent back** keeps everything: the run has a line with who, when, from where, to where and why. The step that is open again gets its earlier drafts, and a new version of the same draft is no second page. A page that an earlier yes has put in its place stays there, and gets the new version as a proposal. After three claims a step waits for a person, as today, so two agents cannot send work to and fro for ever.
+**Sent back** keeps everything: the run has a line with who, when, from where, to where and why. The step that is open again keeps what it gave, also if its agent hands in only one page of three again. A new version of the same draft is no second page. A page that an earlier yes has put in its place stays there, and gets the new version as a proposal. After three claims a step waits for a person, as today, so two agents cannot send work to and fro for ever. If a person sends it back, the claims are counted from there.
 
 **An agent on trial:** its step waits for a yes before the next one begins, as its other results do.
 

@@ -150,7 +150,7 @@ fn check_kinds(at: &Key, playbook: &Playbook, ask: &Start) -> Result<(), Error> 
     Ok(())
 }
 
-fn reason(why: &str, what: &str) -> Result<String, Error> {
+pub(crate) fn reason(why: &str, what: &str) -> Result<String, Error> {
     let why = why.trim();
     if why.is_empty() {
         return Err(Error::Invalid(format!("{what} needs a reason: say why, because everyone will read it")));

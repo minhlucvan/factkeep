@@ -317,4 +317,19 @@ fn work_that_follows_a_page() {
     })]);
     agrees::<DecideSteps>(&[json!({"key": "handbook/release", "saw": 1, "what": "refuse", "text": "t"})]);
     agrees::<PageSteps>(&[json!({"page": page, "approved": shown, "waits": shown, "is_older": true})]);
+    agrees::<Follow>(&[json!({"key": "handbook/release", "line": "Release 14", "list": "releases"})]);
+    agrees::<Followed>(&[json!({
+        "run": "sys/runs/1", "page": page, "list": page, "steps": at(), "tasks": {"step-1": "sys/tasks/1"},
+    })]);
+    agrees::<GiveStep>(&[json!({"run": "sys/runs/1", "step": "step-1", "to": "agents/checker"})]);
+    agrees::<StepDone>(&[json!({"run": "sys/runs/1", "step": "step-1", "note": "n"})]);
+    let signed = json!({"key": "sys/drafts/1/1", "saw": 1, "place": "news/fourteen"});
+    agrees::<Sign>(&[json!({"run": "sys/runs/1", "step": "step-4", "results": [signed], "note": "n"})]);
+    agrees::<PlaceResult>(&[json!({
+        "run": "sys/runs/1", "result": "sys/drafts/1/1", "saw": 1, "place": "news/fourteen",
+    })]);
+    agrees::<ToSign>(&[json!({
+        "what": at(), "title": "t", "is_draft": true, "place": "news/fourteen", "chosen_by": "people/ben", "why": "w",
+    })]);
+    agrees::<SendBack>(&[json!({"run": "sys/runs/1", "to": "step-1", "why": "w", "held": held()})]);
 }

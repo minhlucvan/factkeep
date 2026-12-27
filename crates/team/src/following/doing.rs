@@ -14,11 +14,12 @@ use crate::shapes::{GiveStep, RunStory, StepDone, Who};
 use crate::team::{ROUNDS, Team};
 
 /// A step that nobody works on, with what must not have moved.
-struct Free {
-    key: Key,
-    task: Task,
-    is_yes: bool,
-    unmoved: Vec<Expected>,
+pub(super) struct Free {
+    pub run: Run,
+    pub key: Key,
+    pub task: Task,
+    pub is_yes: bool,
+    pub unmoved: Vec<Expected>,
 }
 
 impl<S: Store> Team<S> {
@@ -26,7 +27,7 @@ impl<S: Store> Team<S> {
     pub async fn give_step(&self, who: &Who, ask: &GiveStep) -> Result<RunStory, Error> {
         self.may_as_a_person(who, "saying who does a step")?;
         for _ in 0..ROUNDS {
-            let Free { key, mut task, is_yes, unmoved } = self.free_step(&ask.run, &ask.step).await?;
+            let Free { key, mut task, is_yes, unmoved, .. } = self.free_step(&ask.run, &ask.step).await?;
             self.can_do(&ask.to, is_yes)?;
             let asked = match &task.state {
                 State::Waiting(question) => question.as_str(),
@@ -40,7 +41,7 @@ impl<S: Store> Team<S> {
             // A person said how it goes on, so the claims before count no more.
             task.tries = 0;
             if self.commit(who, vec![Write::new(key, task.fact())], unmoved).await?.is_some() {
-                return self.run_now(&ask.run).await;
+                return self.story(&ask.run).await;
             }
         }
         Err(Error::Busy)
@@ -52,41 +53,26 @@ impl<S: Store> Team<S> {
         self.may_as_a_person(who, "saying that a step is done")?;
         too_long(&ask.note, "the note")?;
         for _ in 0..ROUNDS {
-            let Free { key, mut task, is_yes, mut unmoved } = self.free_step(&ask.run, &ask.step).await?;
-            if is_yes {
+            let free = self.free_step(&ask.run, &ask.step).await?;
+            if free.is_yes {
                 return Err(Error::Invalid(format!(
                     "the step `{}` is a yes: sign it, and name each result that you saw",
                     ask.step
                 )));
             }
-            let known = self.newest(task.after.iter().cloned().collect()).await?;
-            let before = known.iter().filter_map(|(key, record)| Some((key.clone(), self.task_in(record)?)));
-            let first = self.first(&before.collect::<BTreeMap<_, _>>()).await?;
-            let states = task.after.iter().map(|key| (key, first.states.get(key)));
-            if let Turn::Blocked(first) = turn(&key, &task.state, task.tries, states, [], self.now()) {
-                let first: Vec<_> = first.iter().take(5).map(|key| format!("`{key}`")).collect();
-                return Err(Error::NotReady { task: key, why: format!("it waits for {}", first.join(", ")) });
-            }
-            unmoved.extend(first.unmoved);
-            unmoved.extend(
-                known.into_iter().map(|(key, record)| Expected { key, version: Some(record.version) }),
-            );
-            let by = who.name.to_string();
-            task.held_by.retain(|holder| holder.by != by);
-            task.held_by.push(Holder { by, instance: who.instance.clone(), at: self.now() });
-            if !ask.note.trim().is_empty() {
-                ask.note.trim().clone_into(&mut task.note);
-            }
-            task.state = State::Done;
+            let (_, more) = self.its_turn(&free).await?;
+            let Free { key, mut task, mut unmoved, .. } = free;
+            unmoved.extend(more);
+            self.end_by_hand(who, &mut task, &ask.note);
             if self.commit(who, vec![Write::new(key, task.fact())], unmoved).await?.is_some() {
-                return self.run_now(&ask.run).await;
+                return self.story(&ask.run).await;
             }
         }
         Err(Error::Busy)
     }
 
     /// A step of work that follows a page, if it is not over and nobody holds it.
-    async fn free_step(&self, run: &Key, step: &str) -> Result<Free, Error> {
+    pub(super) async fn free_step(&self, run: &Key, step: &str) -> Result<Free, Error> {
         let (version, run_now) = self.step_run(run).await?;
         let wrong = |why: String| Err(Error::Invalid(why));
         let Some(key) = run_now.tasks.get(step) else {
@@ -109,7 +95,38 @@ impl<S: Store> Team<S> {
             Expected { key: key.clone(), version: Some(at) },
         ];
         let is_yes = task.step.as_ref().is_some_and(|step| step.is_yes);
-        Ok(Free { key: key.clone(), task, is_yes, unmoved })
+        Ok(Free { key: key.clone(), run: run_now, task, is_yes, unmoved })
+    }
+
+    /// The tasks of the steps before this one, and what must not have moved so that it is still its turn. Refuses if one of
+    /// them is not over, or waits for a yes.
+    pub(super) async fn its_turn(&self, free: &Free) -> Result<(BTreeMap<Key, Task>, Vec<Expected>), Error> {
+        let Free { key, task, .. } = free;
+        let known = self.newest(task.after.iter().cloned().collect()).await?;
+        let before = known.iter().filter_map(|(key, record)| Some((key.clone(), self.task_in(record)?)));
+        let before: BTreeMap<Key, Task> = before.collect();
+        let first = self.first(&before).await?;
+        let states = task.after.iter().map(|key| (key, first.states.get(key)));
+        if let Turn::Blocked(first) = turn(key, &task.state, task.tries, states, [], self.now()) {
+            let first: Vec<_> = first.iter().take(5).map(|key| format!("`{key}`")).collect();
+            let why = format!("it waits for {}", first.join(", "));
+            return Err(Error::NotReady { task: key.clone(), why });
+        }
+        let mut unmoved = first.unmoved;
+        unmoved
+            .extend(known.into_iter().map(|(key, record)| Expected { key, version: Some(record.version) }));
+        Ok((before, unmoved))
+    }
+
+    /// Ends a task by the hand of this person.
+    pub(super) fn end_by_hand(&self, who: &Who, task: &mut Task, note: &str) {
+        let by = who.name.to_string();
+        task.held_by.retain(|holder| holder.by != by);
+        task.held_by.push(Holder { by, instance: who.instance.clone(), at: self.now() });
+        if !note.trim().is_empty() {
+            note.trim().clone_into(&mut task.note);
+        }
+        task.state = State::Done;
     }
 
     /// Work that follows a page and goes on.
@@ -124,10 +141,6 @@ impl<S: Store> Team<S> {
             return Err(Error::Invalid(format!("{} stopped this work: {}", said.by, said.why)));
         }
         Ok((version, run))
-    }
-
-    pub(super) async fn run_now(&self, key: &Key) -> Result<RunStory, Error> {
-        self.story(key).await
     }
 
     /// Refuses whoever cannot do a step. The team does not know which people there are.

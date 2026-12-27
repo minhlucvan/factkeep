@@ -7,13 +7,14 @@
 use std::collections::BTreeSet;
 
 use factkeep_contract::{
-    Act, At, Dependency, Drafted, Evidence, Expected, Fact, Key, Kind, Review, State, Status, Store, Task,
-    Write, mark,
+    Act, At, Dependency, Drafted, Evidence, Expected, Fact, Key, Kind, Record, Review, State, Status, Store,
+    Task, Write, mark,
 };
 use serde_json::Value;
 
 use crate::Error;
 use crate::claiming::Holding;
+use crate::following::stand;
 use crate::index::is_below;
 use crate::shapes::{Judge, Made, Push, Who};
 use crate::team::{Team, is_ours};
@@ -63,7 +64,8 @@ pub(crate) fn to(judge: &Judge) -> Result<Option<To<'_>>, Error> {
 
 impl<S: Store> Team<S> {
     /// The same push with each new page of a task that needs a yes, or of an agent on trial, as a draft of that task. The
-    /// task learns of them, and needs a yes from then on, whoever ends it.
+    /// task learns of them, and needs a yes from then on, whoever ends it. A new page of a step of work that follows a page is
+    /// a draft too, until a person signs that work.
     ///
     /// A page that is there already gets a new version as always, because a yes to that changes no other page. So does
     /// all of a run, whose playbook says where each result stands, and the answer of a tool, whose place its question says.
@@ -75,16 +77,28 @@ impl<S: Store> Team<S> {
     ) -> Result<Push, Error> {
         let mut push = push.clone();
         let mut known = Vec::new();
-        let waits =
-            |holding: &&mut Holding| holding.task.step.is_none() && (holding.task.needs_yes || is_on_trial);
-        if let Some(Holding { key: task, task: Task { needs_yes, question, drafts, .. }, .. }) =
-            holding.filter(waits)
+        // In work that follows a page, what an agent calls a new page is no place. A person approved the words that say it.
+        let signed = holding.as_ref().and_then(|holding| self.index().is_signed_later(&holding.key));
+        let waits = |holding: &&mut Holding| {
+            signed.is_some() || (holding.task.step.is_none() && (holding.task.needs_yes || is_on_trial))
+        };
+        if let Some(Holding {
+            key: task,
+            task: Task { needs_yes, question, drafts, step, outputs, .. },
+            ..
+        }) = holding.filter(waits)
         {
             let answer = question.as_ref().map(|question| question.answer(task));
             let pages = || push.artifacts.iter().filter(|made| is_page(&made.artifact));
             let there = self.newest(pages().map(|made| made.key.clone()).collect()).await?;
             for made in push.artifacts.iter_mut().filter(|made| is_page(&made.artifact)) {
                 let open = |draft: &&Drafted| draft.stands.is_none();
+                // What a person put somewhere is a page now, and the same name means that page.
+                let is_same = |draft: &&Drafted| draft.stays && draft.place == made.key;
+                if let Some(stands) = drafts.iter().find(is_same).and_then(|draft| draft.stands.as_ref()) {
+                    made.key.clone_from(&stands.key);
+                    continue;
+                }
                 let old =
                     drafts.iter().filter(open).find(|draft| draft.key == made.key || draft.place == made.key);
                 let key = match old {
@@ -95,18 +109,28 @@ impl<S: Store> Team<S> {
                     None if answer.as_ref() == Some(&made.key) => continue,
                     None => {
                         let key = Drafted::key(task, drafts.len() + 1);
-                        drafts.push(Drafted {
+                        let draft = Drafted {
                             key: key.clone(),
                             place: made.key.clone(),
                             stands: None,
-                            stays: false,
-                        });
-                        key
+                            stays: signed.is_some(),
+                            chosen: None,
+                        };
+                        let goes_to = step.as_ref().and_then(|step| self.index().goes_to(step, &draft).0);
+                        match goes_to.filter(|_| signed == Some(false)) {
+                            // Nobody signs, so it goes there at once, as a proposal like each page of an agent.
+                            Some(place) if outputs.iter().any(|one| one.key == place) => place,
+                            Some(place) => self.free_like(&place)?,
+                            None => {
+                                drafts.push(draft);
+                                key
+                            }
+                        }
                     }
                 };
                 made.key = key;
             }
-            *needs_yes |= !drafts.is_empty();
+            *needs_yes |= signed.is_none() && !drafts.is_empty();
             known = drafts.iter().map(|draft| draft.key.clone()).collect();
         }
         let mut keys = BTreeSet::new();
@@ -144,9 +168,8 @@ impl<S: Store> Team<S> {
         let of = Drafted::task(&draft.key).ok_or_else(missing)?;
         self.is_open(&draft.key).await?;
         let (version, mut task) = self.read_task(&of).await?;
-        let known = task.drafts.iter_mut().find(|one| one.key == draft.key).ok_or_else(missing)?;
-        let output = task.outputs.iter_mut().find(|output| *output == draft);
-        let Some(output) = output.filter(|_| task.state == State::Done) else {
+        let known = task.drafts.iter().find(|one| one.key == draft.key).ok_or_else(missing)?;
+        if task.state != State::Done || !task.outputs.contains(draft) {
             return Err(Error::Invalid(format!(
                 "`{of}` is not finished, or gave another version than {} of `{}`: look at the task again",
                 draft.version.0, draft.key
@@ -156,45 +179,71 @@ impl<S: Store> Team<S> {
         let place = match to {
             To::Nowhere => return Ok(Placed { expected: vec![unmoved], ..Placed::default() }),
             To::At(place) => place.clone(),
+            // The words or a person say where it goes, and that counts with the signature.
+            To::Suggested if known.stays => {
+                return Ok(Placed { expected: vec![unmoved], ..Placed::default() });
+            }
             To::Suggested => known.place.clone(),
         };
-        if is_ours(&place) {
+        let drafts = self.store().history(std::slice::from_ref(&draft.key), At::Latest).await?.pop();
+        let mut drafts = drafts.unwrap_or_default().into_iter();
+        let record = drafts.find(|record| record.version == draft.version).ok_or_else(missing)?;
+        let (mut writes, mut expected) = self.put(who, &record, &place).await?;
+        stand(&mut task, draft, &place);
+        writes.push(Write::new(of, task.fact()));
+        expected.push(unmoved);
+        let stands = Some(Dependency::new(place, factkeep_contract::Version(1)));
+        Ok(Placed { writes, expected, stands })
+    }
+
+    /// Writes this version of a draft as a new page, with the yes of this person to it.
+    pub(crate) async fn put(
+        &self,
+        who: &Who,
+        record: &Record,
+        place: &Key,
+    ) -> Result<(Vec<Write>, Vec<Expected>), Error> {
+        if is_ours(place) {
             return Err(Error::Invalid(format!("`{place}` belongs to Factkeep: choose another place")));
         }
-        let decision = Review::decision_key(&place);
-        let both = [draft.key.clone(), place.clone(), decision.clone()];
+        let decision = Review::decision_key(place);
+        let both = [place.clone(), decision.clone()];
         let histories = self.store().history(&both, At::Latest).await?;
-        let [drafts, there, decisions] = histories.as_slice() else { return Err(missing()) };
+        let [there, decisions] = histories.as_slice() else { return Err(Error::NotFound(place.clone())) };
         // Also if that page moved away since. Nobody who made this draft knew of it, so the person chooses.
         if let Some(newest) = there.last() {
             return Err(Error::PlaceTaken(newest.now().clone()));
         }
-        let record = drafts.iter().find(|record| record.version == draft.version).ok_or_else(missing)?;
         let mut fact = record.fact.clone();
-        self.files(&place, &fact.value).map_err(|problem| Error::Invalid(format!("`{place}`: {problem}")))?;
-        self.is_bundle(&place, &fact.value)?;
-        self.is_playbook(&place, &fact.value)?;
-        self.is_handbook(&place, &fact.value)?;
+        self.files(place, &fact.value).map_err(|problem| Error::Invalid(format!("`{place}`: {problem}")))?;
+        self.is_bundle(place, &fact.value)?;
+        self.is_playbook(place, &fact.value)?;
+        self.is_handbook(place, &fact.value)?;
         let maker = record.by.agent.clone().or_else(|| record.by.person.clone());
-        let sources = maker.into_iter().chain([format!("{}@{}", draft.key, draft.version.0)]);
+        let sources = maker.into_iter().chain([format!("{}@{}", record.key, record.version.0)]);
         fact.evidence.extend(sources.map(|source| Evidence { source, quote: None }));
         fact.status = Status::Supported;
-
-        let stands = Dependency::new(place.clone(), factkeep_contract::Version(1));
-        output.clone_from(&stands);
-        known.stands = Some(stands.clone());
-        let said = Review { act: Act::Approve, at: None, by: who.name.to_string(), seal: None };
-        let mut yes = Fact::new(said.to_value(), Kind::Asserted, Status::Supported);
-        yes.rests_on = vec![stands.clone()];
         let last = decisions.last().map(|record| record.version);
-        let mut expected = self.unlocked(std::slice::from_ref(&place), None).await?;
+        let mut expected = self.unlocked(std::slice::from_ref(place), None).await?;
         expected.extend([
-            unmoved,
             Expected { key: place.clone(), version: None },
             Expected { key: decision.clone(), version: last },
         ]);
-        let writes = vec![Write::new(place, fact), Write::new(decision, yes), Write::new(of, task.fact())];
-        Ok(Placed { writes, expected, stands: Some(stands) })
+        let yes = approved(who, Dependency::new(place.clone(), factkeep_contract::Version(1)));
+        Ok((vec![Write::new(place.clone(), fact), Write::new(decision, yes)], expected))
+    }
+
+    /// The yes of this person to exactly this version, which must still be the newest.
+    pub(crate) async fn yes_to(&self, who: &Who, record: &Record) -> Result<(Write, Vec<Expected>), Error> {
+        let decision = Review::decision_key(&record.key);
+        let decisions = self.history(std::slice::from_ref(&decision)).await?.pop().unwrap_or_default();
+        let yes = approved(who, Dependency::new(record.key.clone(), record.version));
+        let expected = vec![
+            Expected { key: record.key.clone(), version: Some(record.version) },
+            Expected { key: decision.clone(), version: decisions.last().map(|record| record.version) },
+        ];
+        // Another page stood here, and what people said about it went along.
+        Ok((Write { anew: !record.before.is_empty(), ..Write::new(decision, yes) }, expected))
     }
 
     /// What the approvals of drafts among these writes do. Each draft goes where its agent suggested.
@@ -220,6 +269,13 @@ impl<S: Store> Team<S> {
         }
         Ok(all)
     }
+}
+
+fn approved(who: &Who, about: Dependency) -> Fact {
+    let said = Review { act: Act::Approve, at: None, by: who.name.to_string(), seal: None };
+    let mut yes = Fact::new(said.to_value(), Kind::Asserted, Status::Supported);
+    yes.rests_on = vec![about];
+    yes
 }
 
 /// Whether this is a draft of a task.

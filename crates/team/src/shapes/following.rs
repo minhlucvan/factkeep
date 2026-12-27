@@ -7,7 +7,7 @@ use factkeep_core::Someone;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::{PageAt, Verdict};
+use super::{Held, PageAt, Verdict};
 
 /// Reads the steps of a page from its words. They wait for a yes then. Needs `work`.
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
@@ -153,4 +153,85 @@ pub struct StepDone {
     /// What came of it, if there is something to say.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub note: String,
+}
+
+/// Signs the yes that a step is. It names each result that was seen, and where each goes. Needs `approve`, and the person
+/// whose step it is.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Sign {
+    /// The run.
+    pub run: Key,
+    /// The name of the step.
+    pub step: String,
+    /// Every result that waits for this yes.
+    pub results: Vec<Signed>,
+    /// What to say with it.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub note: String,
+}
+
+/// One result in a signature.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Signed {
+    /// The draft or the page.
+    pub key: Key,
+    /// The version that was read.
+    pub saw: Version,
+    /// Where a draft goes. Without a place it stays with the work.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub place: Option<Key>,
+}
+
+/// Says where a result goes. Before it is signed that is a choice, which needs `work`. After that it goes there at once,
+/// which needs `approve`. Only a person can do it.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PlaceResult {
+    /// The run.
+    pub run: Key,
+    /// The draft.
+    pub result: Key,
+    /// The version that was read.
+    pub saw: Version,
+    /// The place. Without one it stays with the work.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub place: Option<Key>,
+}
+
+/// A result that waits for a signature.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct ToSign {
+    /// The draft or the page, at its newest version.
+    pub what: Dependency,
+    /// What people call it.
+    pub title: String,
+    /// Whether it is a new page, which can go to a place. Any other is there already.
+    pub is_draft: bool,
+    /// Where it goes. Without a place it stays with the work.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub place: Option<Key>,
+    /// Who chose that, if a person did.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chosen_by: Option<String>,
+    /// Why it does not go where the approved words say.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub why: Option<String>,
+}
+
+/// Sends work back to an earlier step. That step and all after it are done again. Needs `work`, and whoever has the step
+/// that the work is at.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SendBack {
+    /// The run.
+    pub run: Key,
+    /// The earlier step.
+    pub to: String,
+    /// What is not right. Whoever does the step again reads it.
+    pub why: String,
+    /// The claim of the step that finds it. A person whose step it is needs none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub held: Option<Held>,
 }

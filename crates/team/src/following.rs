@@ -3,7 +3,11 @@
 
 mod doing;
 mod reading;
+mod returning;
+mod signing;
 mod starting;
+
+pub(crate) use signing::stand;
 
 use factkeep_contract::{Key, Steps};
 

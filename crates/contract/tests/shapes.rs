@@ -243,7 +243,8 @@ fn work() {
             "question": {"bundle": dependency(), "tool": "sum", "event": {"on": "time", "trigger": "t", "day": "2026-12-25"}},
             "step": step, "under": {"page": dependency(), "answer": answer, "closed": {"by": "ana", "at": AT}},
             "needs_yes": true, "gives": [{"key": "a", "form": "one line"}], "given": ["a"], "earlier": [dependency()],
-            "drafts": [{"key": "sys/drafts/1/1", "place": "a", "stands": dependency(), "stays": true}], "reason": "r", "locks": ["a"],
+            "drafts": [{"key": "sys/drafts/1/1", "place": "a", "stands": dependency(), "stays": true,
+                "chosen": {"place": "b", "by": "ana"}}], "reason": "r", "locks": ["a"],
             "tries": 1, "held_by": [holder], "asked": 1, "state": state, "outputs": [dependency()], "note": "n",
         })
     }));

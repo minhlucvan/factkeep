@@ -44,6 +44,13 @@ test result: FAILED. 0 passed; 36 failed; 18 ignored
 test result: FAILED. 36 passed; 28 failed; 32 ignored
 ```
 
+**3.3 and 3.4,** each with functions that only say "busy". One of the 13 new tests of 3.3 passed at once, that of an agent on trial, because the rule for it holds for every task:
+
+```text
+test result: FAILED. 68 passed; 24 failed; 46 ignored
+test result: FAILED. 92 passed; 12 failed; 52 ignored
+```
+
 ## Green
 
 **1.1 and 1.2,** the same command: lib 71, `earlier` 4, `shapes` 9 and `tree` 14 passed, none failed. `cargo check -p factkeep-team --tests` finishes, so the shapes fit the code that builds them. The shapes test leaves out each optional field in turn, so runs, tasks and drafts of before are read as they were.
@@ -55,6 +62,8 @@ test result: FAILED. 36 passed; 28 failed; 32 ignored
 **3.1,** `cargo test -p factkeep-team`: 829 passed, none failed, in memory and in SQLite. The 18 tests of `following` passed over a vault too. Clippy finds nothing.
 
 **3.2,** `cargo test -p factkeep-team --test following`: 66 passed, and the same 33 tests over a vault passed. Clippy finds nothing.
+
+**3.3 and 3.4,** `cargo test -p factkeep-team --test following --test placing --test shapes`: 106, 40 and 9 passed. `cargo test -p factkeep-contract`: 100 passed. Clippy and `cargo xtask check` find nothing.
 
 ## Breaks on purpose
 
@@ -69,6 +78,10 @@ Each of 26 changes to `crates/core/src/steps*` was made alone in a copy, and at 
 **3.1:** 12 of 13 changes to reading and deciding failed a test: one that is out does a step, a try writes, each reading is a version, a changed line that is no step is forgotten, the words compared with the wrong version, each new version makes older, nothing makes older, linked pages forgotten, a page that moved on is read, an agent decides, steps by hand, Today silent. The 13th, a lower role in `decide_steps`, changes nothing, because `review` asks for the role again.
 
 **3.2:** 20 of 23 changes to starting, giving and done failed a test. One did not build. Without the refusal for a run that was stopped, the tests passed, because its tasks are over too: a test now looks at the reason. Offering a yes to whoever claims changes nothing, because the claim is refused.
+
+**3.3:** 20 of 22 changes to drafts and signing failed a test, two of them left over from 3.2. The other two have a second guard: a store takes no two writes for one place, and a yes asks for the right by itself.
+
+**3.4:** all 10 changes to sending back failed a test, three of them only after new cases: a person who sends it back often, someone else at the yes, and an agent without a claim.
 
 Three were not caught at first: code left out in silence, a name in the words of a link, and a number before a line. Each has a test now.
 

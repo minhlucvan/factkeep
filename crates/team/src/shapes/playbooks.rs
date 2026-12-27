@@ -7,7 +7,7 @@ use factkeep_core::{RunStage, StepStage};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::{Scope, none, place, whole_place};
+use super::{Scope, ToSign, none, place, whole_place};
 
 /// Starts a playbook: makes a run and the task of each step.
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
@@ -193,6 +193,9 @@ pub struct RunStory {
     pub why: String,
     /// Its steps, in the order of the playbook.
     pub steps: Vec<StepLine>,
+    /// What the next yes is about, in work that follows a page. A signature names each of them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sign: Vec<ToSign>,
     /// Who stopped it, and why.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stopped: Option<Said>,

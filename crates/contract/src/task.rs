@@ -169,10 +169,24 @@ pub struct Drafted {
     /// Where a yes put it, and as which version.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stands: Option<Dependency>,
-    /// Whether it stays with its task, because the approved words name no place for it and no person chose one. Then
-    /// `place` is only what its agent called it.
+    /// Whether its agent has no say in where it goes, because its task is a step of work that follows a page. Then `place`
+    /// is only what its agent called it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub stays: bool,
+    /// What a person said about where it goes, instead of what the approved words say.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chosen: Option<Chosen>,
+}
+
+/// Where a person wants a draft to go once it has a yes.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Chosen {
+    /// The place. Without one it stays with the work.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub place: Option<Key>,
+    /// Who chose it.
+    pub by: String,
 }
 
 impl Drafted {

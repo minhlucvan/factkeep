@@ -238,8 +238,16 @@ impl<S: Store> Team<S> {
         Ok(List { key: self.free_below(scope, &name_for(&format!("work {page}")))?, version: None })
     }
 
+    /// This address, or one like it with a number, where nothing stands or stood.
+    pub(crate) fn free_like(&self, key: &Key) -> Result<Key, Error> {
+        match key.as_str().rsplit_once('/') {
+            Some((place, name)) => self.free_below(Key::parse(place).ok().as_ref(), name),
+            None => self.free_below(None, key.as_str()),
+        }
+    }
+
     /// An address below this place where nothing stands or stood, and by which no agent works.
-    fn free_below(&self, place: Option<&Key>, name: &str) -> Result<Key, Error> {
+    pub(crate) fn free_below(&self, place: Option<&Key>, name: &str) -> Result<Key, Error> {
         let index = self.index();
         for number in 1..=MOST_ALIKE {
             let name = if number == 1 { name.to_owned() } else { format!("{name}-{number}") };

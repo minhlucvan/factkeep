@@ -157,8 +157,12 @@ impl<S: Store> Team<S> {
         if let Some(step) = task.step.as_ref().filter(|step| !step.part && self.is_free(&task)) {
             task.inputs = wanted_by(step);
         }
-        // Whoever takes it after a no changes what was refused, so they must have it.
-        let refused: Vec<Key> = refused(&task).map(|one| one.key.clone()).collect();
+        // Whoever takes it after a no changes what was refused, so they must have it. A step that is done again keeps what
+        // it gave.
+        let mut refused: Vec<Key> = refused(&task).map(|one| one.key.clone()).collect();
+        if self.index().is_signed_later(key).is_some() {
+            refused.extend(task.outputs.iter().map(|one| one.key.clone()));
+        }
         for key in refused {
             if self.is_free(&task) && !task.inputs.iter().any(|input| input.key == key) {
                 task.inputs.push(Input { key, version: None, newest: false });
@@ -263,7 +267,8 @@ impl<S: Store> Team<S> {
         let mut given = first.given;
         if let Some(step) = &task.step {
             // What it changes, it changes in the newest version, or it would undo the work of others.
-            given.retain(|one| !step.gives.contains(&one.key));
+            let own = |key: &Key| step.gives.contains(key) || task.outputs.iter().any(|one| one.key == *key);
+            given.retain(|one| !own(&one.key));
         }
         let newest = known.values().map(|record| (record.key.clone(), record.version)).collect();
         task.inputs = inputs(&task.inputs, &given, &newest);

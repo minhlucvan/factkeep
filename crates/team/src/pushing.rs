@@ -239,10 +239,15 @@ impl<S: Store> Team<S> {
         let seen: BTreeMap<&Key, Option<Version>> =
             seen.chain(facts.iter().map(|change| (&change.key, change.saw))).collect();
         // A draft is held to the place where it should stand.
+        let by_words =
+            holding.as_ref().and_then(|holding| self.index().is_signed_later(&holding.key)).is_some();
         let named: Vec<Key> = asked_for
             .artifacts
             .iter()
-            .map(|made| &made.key)
+            .zip(&push.artifacts)
+            // Unless its agent has no say in the place, and only gave it a name.
+            .filter(|(asked, made)| !by_words || asked.key == made.key)
+            .map(|(asked, _)| &asked.key)
             .filter(|key| !is_draft(key))
             .chain(facts.iter().map(|change| &change.key))
             .cloned()

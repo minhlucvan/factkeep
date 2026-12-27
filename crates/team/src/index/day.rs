@@ -121,7 +121,11 @@ impl Index {
             },
             at: page.map_or(entry.changed_at, |page| page.at),
             task: Some(task.clone()),
-            place: entry.drafts.iter().find(|draft| draft.key == gave.key).map(|draft| draft.place.clone()),
+            place: entry
+                .drafts
+                .iter()
+                .find(|draft| draft.key == gave.key && !draft.stays)
+                .map(|draft| draft.place.clone()),
             folder: None,
             trashed: page.is_some_and(|page| page.trashed),
         })

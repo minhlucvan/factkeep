@@ -67,7 +67,8 @@ pub use store::{
     StoreError, Unreadable, Which, Write, all_or_unreadable,
 };
 pub use task::{
-    Applied, Claim, Closed, Drafted, Holder, Input, Lock, PageAnswer, PageQuestion, State, Task, Tips, Wanted,
+    Applied, Chosen, Claim, Closed, Drafted, Holder, Input, Lock, PageAnswer, PageQuestion, State, Task,
+    Tips, Wanted,
 };
 pub use time::{Clock, InvalidTime, Timestamp};
 pub use tip::Tip;
