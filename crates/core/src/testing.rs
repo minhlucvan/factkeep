@@ -17,11 +17,11 @@ pub fn time(moment: i64) -> Timestamp {
 /// A supported, derived record, recorded at 0.
 pub fn record(name: &str, version: u64, rests_on: &[(&str, u64)]) -> Record {
     let mut fact = Fact::new(1, Kind::Derived, Status::Supported);
-    fact.rests_on = rests_on
-        .iter()
-        .map(|&(name, version)| Dependency { key: key(name), version: Version(version) })
-        .collect();
+    fact.rests_on =
+        rests_on.iter().map(|&(name, version)| Dependency::new(key(name), Version(version))).collect();
     Record {
+        trashed: false,
+        since: Vec::new(),
         id: None,
         made: None,
         addresses: Vec::new(),

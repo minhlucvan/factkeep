@@ -49,7 +49,7 @@ pub fn put(store: &impl Store, name: &str, fact: Fact) -> Version {
 
 /// The latest record of every fact, as an agent reads them.
 pub fn everything(store: &impl Store) -> Vec<Record> {
-    let page = Page { after: None, limit: usize::MAX };
+    let page = Page::first(usize::MAX);
     let keys = block_on(store.scan(None, page, At::Latest)).unwrap();
     block_on(store.get_many(&keys, At::Latest)).unwrap().into_iter().flatten().collect()
 }
@@ -68,10 +68,8 @@ pub fn number(value: impl Into<Value>, source: &str) -> Fact {
 pub fn artifact(title: &str, body: Body, cites: Vec<Cite>, rests_on: &[(&str, u64)]) -> Fact {
     let value = Artifact { title: title.into(), body, cites, from_file: None, trashed: false }.to_value();
     let mut fact = Fact::new(value, Kind::Derived, Status::Proposed);
-    fact.rests_on = rests_on
-        .iter()
-        .map(|&(name, version)| Dependency { key: key(name), version: Version(version) })
-        .collect();
+    fact.rests_on =
+        rests_on.iter().map(|&(name, version)| Dependency::new(key(name), Version(version))).collect();
     fact
 }
 

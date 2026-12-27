@@ -288,12 +288,17 @@ pub(crate) fn store(
 /// Changes the collection, or tries it, and says how many values fit before and after.
 pub(crate) fn change(caller: &Caller, ask: &ChangeCollection) -> Result<ChangedCollection, Refused> {
     may_write(&caller.who)?;
-    // Where a page goes is said by the page before it, and fits any version. So if someone else is faster, it is done anew.
-    if ask.saw.is_none() && matches!(ask.what, CollectionChange::Put { .. }) {
+    // Where a page goes is said by the page before it, and one setting of a page leaves the others. Both fit any version,
+    // so if someone else is faster, it is done anew.
+    let is_free = matches!(ask.what, CollectionChange::Put { .. } | CollectionChange::Page(_));
+    if let CollectionChange::Page(_) = ask.what {
+        only_a_person(caller)?;
+    }
+    if ask.saw.is_none() && is_free {
         for _ in 0..TRIES {
             let kept = kept(caller, ask.place.as_ref())?;
             if let Some(problem) = &kept.problem {
-                let help = format!("{problem}. Until then nobody can put the pages in order");
+                let help = format!("{problem}. Until then this cannot be changed either");
                 return Err(Refused::new(StatusCode::CONFLICT, "unreadable", help));
             }
             if let Some(changed) = changed(caller, ask, &kept)? {
@@ -307,6 +312,15 @@ pub(crate) fn change(caller: &Caller, ask: &ChangeCollection) -> Result<ChangedC
     changed(caller, ask, &kept)?.ok_or_else(faster)
 }
 
+/// How a page is shown is for people, with their own key. The team refuses agents too, in every other way that writes.
+fn only_a_person(caller: &Caller) -> Result<(), Refused> {
+    if caller.key.is_own() {
+        return Ok(());
+    }
+    let help = "how a page is shown is for a person alone: ask one to do it in the app";
+    Err(Refused::new(StatusCode::FORBIDDEN, "forbidden", help))
+}
+
 /// The change of what is kept, or `None` if someone else was faster.
 fn changed(
     caller: &Caller,
@@ -318,6 +332,14 @@ fn changed(
         if let CollectionChange::Put { page, after } = what {
             let pages = placed(pages, place.as_ref(), &kept.now.pages, page, after.as_ref())?;
             return Ok((Collection { pages, ..kept.now.clone() }, None, None));
+        }
+        if let CollectionChange::Page(change) = what {
+            let there = place.as_ref().filter(|place| pages.keys().any(|key| key.is_within(place)));
+            let help = "name in `in` the page or the folder that shall look like this: there is none at this address";
+            there.ok_or_else(|| Refused::not_found(help))?;
+            let mut now = kept.now.clone();
+            change.set(&mut now.page);
+            return Ok((now, None, None));
         }
         let below = |key: &Key| place.as_ref().is_none_or(|place| key != place && key.is_within(place));
         let rows: Vec<PageRow<'_>> =
@@ -400,7 +422,7 @@ fn with(
     ids: &mut Ids,
 ) -> Result<Option<usize>, Refused> {
     let at = match what {
-        CollectionChange::Put { .. } => return Ok(None),
+        CollectionChange::Put { .. } | CollectionChange::Page(_) => return Ok(None),
         CollectionChange::Views(views) => {
             with_views(all, views)?;
             return Ok(None);
@@ -440,7 +462,7 @@ fn with(
             choice_of(property, choice)?.removed = true;
         }
         CollectionChange::Remove { .. } => property.removed = true,
-        CollectionChange::Put { .. } | CollectionChange::Views(_) => {}
+        CollectionChange::Put { .. } | CollectionChange::Page(_) | CollectionChange::Views(_) => {}
     }
     // A try says it too, and not only the save.
     all.clash().map_or(Ok(Some(at)), |clash| Err(Refused::invalid(clash)))

@@ -170,7 +170,7 @@ impl Known {
     /// What cannot be read and may belong here. What it was, nobody can say.
     pub(crate) fn bad(&self, is_here: impl Fn(&Key) -> bool) -> Vec<Unreadable> {
         let here = self.unreadable.iter().filter(|(key, _)| is_here(key));
-        here.map(|(key, problem)| Unreadable { key: key.clone(), problem: problem.clone() }).collect()
+        here.map(|(key, problem)| Unreadable::new(key.clone(), problem.clone())).collect()
     }
 }
 

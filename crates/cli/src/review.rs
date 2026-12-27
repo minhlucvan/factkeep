@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use factkeep_app::{Address, AnyStore, Error, worker};
 use factkeep_contract::{
-    At, Author, Changed, Clock, CommitId, Committed, Expected, Key, Page, Record, Store, StoreError, Write,
+    At, Author, Changed, Clock, Commit, CommitId, Committed, Key, Page, Record, Store, StoreError,
 };
 use factkeep_review::{App, Options, StartError, start};
 use factkeep_team::Team;
@@ -56,12 +56,9 @@ impl Store for Decides {
         self.store.scan(scope, page, at).await
     }
 
-    async fn commit(
-        &self,
-        writes: Vec<Write>,
-        expected: Vec<Expected>,
-        by: Author,
-    ) -> Result<Committed, StoreError> {
+    async fn apply(&self, commit: Commit) -> Result<Committed, StoreError> {
+        commit.check_only_writes()?;
+        let Commit { writes, expected, by, .. } = commit;
         self.team.write_sealed(&self.who, writes, expected, by).await.map_err(|error| match error {
             factkeep_team::Error::Store(error) => error,
             other => StoreError::Backend(other.to_string()),

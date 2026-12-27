@@ -19,6 +19,8 @@ fn page(title: &str, text: &str) -> Artifact {
 
 fn record(name: &str, artifact: &Artifact) -> Record {
     Record {
+        trashed: false,
+        since: Vec::new(),
         id: Some(FactId::of(CommitId(4), 1, at())),
         key: key(name),
         version: Version(3),
@@ -33,7 +35,7 @@ fn record(name: &str, artifact: &Artifact) -> Record {
 }
 
 fn source(name: &str, version: u64) -> Dependency {
-    Dependency { key: key(name), version: Version(version) }
+    Dependency::new(key(name), Version(version))
 }
 
 fn from_file(path: &str) -> FromFile {

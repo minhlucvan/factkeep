@@ -186,6 +186,52 @@ pub struct Collection {
     /// that says something counts.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gives: Option<GivenType>,
+    /// How the page at this place is shown.
+    #[serde(default, skip_serializing_if = "Frame::is_plain")]
+    pub page: Frame,
+}
+
+/// How a page is shown to everybody. It stands beside the page and not in it, so no yes is lost. Only a person changes it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Frame {
+    /// The font, if it is not the one of the app.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub font: Option<Font>,
+    /// Whether it takes the full width.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub wide: bool,
+    /// Whether its text is small.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub small: bool,
+    /// Whether the app keeps people from writing in it by accident. It is no right, and nothing is refused for it.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub locked: bool,
+}
+
+/// A font that a person can choose for a page.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Font {
+    /// With serifs.
+    Serif,
+    /// Each sign as wide as the others.
+    Mono,
+}
+
+impl Frame {
+    /// Whether nobody chose anything.
+    #[must_use]
+    pub fn is_plain(&self) -> bool {
+        *self == Self::default()
+    }
+
+    /// What the views in this fact say about their page. Views in the trash, and those that cannot be read, say nothing.
+    #[must_use]
+    pub fn of(fact: &Fact) -> Self {
+        let read = Collection::read(fact).filter(|_| !Artifact::is_trashed(fact));
+        read.and_then(Result::ok).map(|one| one.page).unwrap_or_default()
+    }
 }
 
 /// What a place gives the pages below it.
@@ -206,6 +252,7 @@ impl Default for Collection {
             views: Vec::new(),
             pages: Vec::new(),
             gives: None,
+            page: Frame::default(),
         }
     }
 }

@@ -245,3 +245,96 @@ fn an_order_replaces_nothing_that_cannot_be_read() {
         assert_eq!(ana.names(), ["a", "b"]);
     }
 }
+
+/// Scenario: page-look: A person makes a page wide
+#[test]
+fn a_person_chooses_how_a_page_is_shown() {
+    let folder = Folder::new();
+    let key = folder.key("acme", "people/ana", "approve").1;
+    let other = folder.key("acme", "people/ben", "work").1;
+    let server = folder.serve();
+    let (ana, ben) = (Who(&server, key), Who(&server, other));
+    ana.write(&[("ash", "x")]);
+    let page = |change: Value| json!({"in": "teas/ash", "what": {"page": change}});
+    let version = ana.open("ash")["version"].clone();
+    std::thread::scope(|scope| {
+        scope.spawn(|| ana.act("collection.change", &page(json!({"wide": true}))).is(200));
+        scope.spawn(|| ben.act("collection.change", &page(json!({"font": "serif"}))).is(200));
+    });
+    let ash = ana.open("ash");
+    assert_eq!(ash["frame"], json!({"font": "serif", "wide": true}));
+    assert_eq!((&ash["version"], &ash["locked"]), (&version, &Value::Null));
+    ana.act("collection.change", &page(json!({"font": null}))).is(200);
+    assert_eq!(ben.open("ash")["frame"], json!({"wide": true}));
+    let nowhere = json!({"in": "teas/elm", "what": {"page": {"wide": true}}});
+    ana.act("collection.change", &nowhere).refused(404, "not_found");
+}
+
+/// Scenario: page-look: An agent tries it
+#[test]
+fn an_agent_changes_no_frame() {
+    let folder = Folder::new();
+    let key = folder.key("acme", "people/ana", "work").1;
+    let agent = folder.key("acme", "agents/sorter", "work").1;
+    let server = folder.serve();
+    let (ana, sorter) = (Who(&server, key), Who(&server, agent));
+    ana.write(&[("ash", "x"), ("elm", "x")]);
+    let change = |on: &str, what: Value| json!({"in": format!("teas/{on}"), "what": {"page": what}});
+    sorter.act("collection.change", &change("elm", json!({"wide": true}))).is(403);
+    ana.act("collection.change", &change("ash", json!({"locked": true}))).is(200);
+
+    let views =
+        |data: Value| json!({"_artifact": {"title": "The views of teas/ash", "body": {"json": data}}});
+    let push = |on: &str, saw: Value, data: Value| {
+        let made =
+            json!([{"key": format!("teas/{on}/collection.views"), "saw": saw, "artifact": views(data)}]);
+        server.post(&sorter.1, "/v1/team/push", &json!({"artifacts": made}))
+    };
+    let view = json!([{"id": "v-1", "name": "Low", "layout": "table"}]);
+    for (on, saw, data) in [
+        ("elm", Value::Null, json!({"format": 2, "page": {"wide": true}})),
+        ("ash", json!(1), json!({"format": 2})),
+        ("ash", json!(1), json!({"format": 2, "page": {"locked": true, "font": "mono"}})),
+        ("ash", json!(1), json!({"format": 9})),
+    ] {
+        let refused = push(on, saw.clone(), data.clone());
+        refused.is(403);
+        assert!(refused.text().contains("only a person"), "{}", refused.text());
+        let fact = json!({"value": views(data), "kind": "derived", "status": "proposed"});
+        let write = json!({"key": format!("teas/{on}/collection.views"), "fact": fact});
+        let commit = json!({"writes": [write], "expected": [], "by": {}});
+        server.post(&sorter.1, "/v1/store/commit", &commit).is(403);
+    }
+    assert_eq!(ana.open("ash")["frame"], json!({"locked": true}));
+    push("ash", json!(1), json!({"format": 2, "page": {"locked": true}, "views": view})).is(200);
+}
+
+/// Scenario: page-look: A page is locked
+#[test]
+fn a_lock_refuses_nothing_and_is_told() {
+    let folder = Folder::new();
+    let key = folder.key("acme", "people/ana", "work").1;
+    let other = folder.key("acme", "people/ben", "work").1;
+    let agent = folder.key("acme", "agents/sorter", "work").1;
+    let server = folder.serve();
+    let (ana, ben, sorter) = (Who(&server, key), Who(&server, other), Who(&server, agent));
+    ana.write(&[("ash", "x"), ("elm", "x")]);
+    let page = |change: Value| json!({"in": "teas/ash", "what": {"page": change}});
+    ana.act("collection.change", &page(json!({"locked": true}))).is(200);
+    // Whoever changes something else later did not lock it.
+    ben.act("collection.change", &page(json!({"wide": true}))).is(200);
+    assert_eq!(ben.open("ash")["locked"]["by"]["person"], "people/ana");
+    let save = |who: &Who<'_>, name: &str, saw: u64| {
+        let artifact = json!({"_artifact": {"title": name, "body": {"markdown": "Other words."}}});
+        let made = json!([{"key": format!("teas/{name}"), "saw": saw, "artifact": artifact}]);
+        server.post(&who.1, "/v1/team/push", &json!({"artifacts": made})).is(200).json()
+    };
+    let told = save(&sorter, "ash", 1);
+    assert_eq!(told["locked"][0]["key"], "teas/ash");
+    assert_eq!(told["locked"][0]["by"]["person"], "people/ana");
+    assert_eq!(save(&sorter, "elm", 1)["locked"], Value::Null);
+    ben.act("collection.change", &page(json!({"locked": false}))).is(200);
+    assert_eq!(save(&ben, "ash", 2)["locked"], Value::Null);
+    ben.act("collection.change", &page(json!({"locked": true}))).is(200);
+    assert_eq!(ana.open("ash")["locked"]["by"]["person"], "people/ben");
+}

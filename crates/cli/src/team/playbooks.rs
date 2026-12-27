@@ -93,7 +93,7 @@ fn told(story: &RunStory) -> Said {
     Said::new(show(story), json!(story))
 }
 
-fn at(Dependency { key, version }: &Dependency) -> String {
+fn at(Dependency { key, version, .. }: &Dependency) -> String {
     format!("{key}  version {}", version.0)
 }
 
@@ -209,7 +209,7 @@ fn whole(all: &PlaybookLine) -> String {
 }
 
 fn waits(decide: &[Dependency]) -> String {
-    let one = |Dependency { key, version }: &Dependency| {
+    let one = |Dependency { key, version, .. }: &Dependency| {
         format!("  waits for a yes: factkeep approve {key} --saw {}\n", version.0)
     };
     decide.iter().map(one).collect()

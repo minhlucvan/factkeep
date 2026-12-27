@@ -42,8 +42,8 @@ pub use bundle::{
     ToolRequest, Trigger,
 };
 pub use collection::{
-    Ask, Collection, Condition, FieldKind, GivenType, Layout, Only, Order, SavedView, Sort, Test, View,
-    Views, is_beside, is_views, place_of_views, views_of,
+    Ask, Collection, Condition, FieldKind, Font, Frame, GivenType, Layout, Only, Order, SavedView, Sort,
+    Test, View, Views, is_beside, is_views, place_of_views, views_of,
 };
 pub use edge::Edge;
 pub use face::{Color, Cover, Face};
@@ -61,8 +61,8 @@ pub use run::{Run, Said, Stays, StepOf};
 /// The type of [`Fact::value`], for crates that need no other part of `serde_json`.
 pub use serde_json::Value;
 pub use store::{
-    At, Changed, CommitId, Committed, Expected, MAX_KEY, MAX_NESTING, MAX_PART, Page, Store, StoreError,
-    Unreadable, Write, all_or_unreadable,
+    At, Changed, Commit, CommitId, Committed, Expected, MAX_KEY, MAX_NESTING, MAX_PART, Page, Store,
+    StoreError, Unreadable, Which, Write, all_or_unreadable,
 };
 pub use task::{
     Applied, Claim, Closed, Drafted, Holder, Input, Lock, PageAnswer, PageQuestion, State, Task, Tips, Wanted,

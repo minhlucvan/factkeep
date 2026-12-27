@@ -267,7 +267,7 @@ impl<S: Store> Facts<S> {
         history: bool,
     ) -> Result<Versions, Error> {
         // Most stores have none, and then no fact needs a second look.
-        let first = Page { after: None, limit: 1 };
+        let first = Page::first(1);
         if self.store.scan(Some(&Review::place()), first, at).await?.is_empty() {
             return Ok(Versions::new());
         }
@@ -325,7 +325,7 @@ impl<S: Store> Facts<S> {
     async fn scan(&self, scope: Option<&Key>, at: At) -> Result<Vec<Key>, StoreError> {
         let mut keys: Vec<Key> = Vec::new();
         loop {
-            let page = Page { after: keys.last().cloned(), limit: PAGE };
+            let page = Page::next(keys.last().cloned(), PAGE);
             let found = self.store.scan(scope, page, at).await?;
             if found.is_empty() {
                 return Ok(keys);
@@ -500,7 +500,7 @@ fn decided<'a>(
         // What was said before a move names the address of that day.
         let names = record.addresses.iter().map(|left| &left.key).chain([&record.key]);
         let names: BTreeSet<&Key> = names.collect();
-        let links = names.into_iter().map(|key| Dependency { key: key.clone(), version: record.version });
+        let links = names.into_iter().map(|key| Dependency::new(key.clone(), record.version));
         let links: Vec<Dependency> = links.filter(|link| is_this(record, link)).collect();
         let words = links.iter().filter_map(|link| said.get(link)).flatten().filter(with);
         let words = words.max_by_key(|comment| comment.commit);

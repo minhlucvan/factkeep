@@ -483,7 +483,7 @@ fn lists_like_a_plain_filter() {
                     .take(limit)
                     .cloned()
                     .collect();
-                let page = Page { after: after.cloned(), limit };
+                let page = Page::next(after.cloned(), limit);
                 let found = block_on(store.scan(scope, page, At::Latest)).unwrap();
                 assert_eq!(found, plain, "scope {scope:?}, after {after:?}, limit {limit}");
             }
@@ -517,7 +517,7 @@ fn a_file_that_holds_a_reserved_name_still_works() {
         )
         .unwrap();
     }
-    let page = Page { after: None, limit: 10 };
+    let page = Page::first(10);
     let names = block_on(store.scan(None, page, At::Latest)).unwrap();
     assert_eq!(names, [key("later"), key("spend"), key("sys/notes/a")]);
     assert_eq!(latest(&store, "later").unwrap().fact.value, json!({"_later": 1}));

@@ -3,10 +3,12 @@
 use std::collections::BTreeMap;
 
 use axum::http::StatusCode;
-use factkeep_contract::{Artifact, At, Author, Body, Face, FromFile, Key, Record, Timestamp, Version};
+use factkeep_contract::{
+    Artifact, At, Author, Body, Face, Frame, FromFile, Key, Record, Timestamp, Version, views_of,
+};
 use factkeep_review::{Clash, FieldValue, beside_fields, field, fields, from_editor, joined, to_editor};
 use factkeep_team::Error;
-use factkeep_team::shapes::{Made, Push, Role};
+use factkeep_team::shapes::{LockedPage, Made, Push, Role};
 use pollster::block_on;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -119,6 +121,11 @@ pub(crate) struct Shown {
     links_unknown: bool,
     /// The sign, the colour and the cover that somebody chose. They are no properties.
     look: Face,
+    /// The font, the width and the size of the text that a person chose. They are those of now, also for an old version.
+    frame: Frame,
+    /// Who locked it, if it is. The app then keeps people from writing in it by accident, and the server refuses nothing.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    locked: Option<LockedPage>,
     properties: Properties,
 }
 
@@ -478,7 +485,10 @@ fn shown(caller: &Caller, record: &Record, newest: Version) -> Result<Shown, Ref
     let (look, words) = Collections::of(caller, &record.key)?.apart(&record.key, &properties);
     let mut list = on_page(caller, &record.key, &properties)?;
     list.retain(|one| !words.contains(&*one.name));
+    let views = history(caller, &views_of(Some(record.now())))?;
     Ok(Shown {
+        frame: views.last().map(|views| Frame::of(&views.fact)).unwrap_or_default(),
+        locked: LockedPage::read(record.now(), &views),
         key: record.key.clone(),
         version: record.version,
         newest,

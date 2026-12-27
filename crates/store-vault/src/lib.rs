@@ -23,7 +23,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use factkeep_contract::{
-    At, Author, Clock, CommitId, Committed, Expected, Key, Page, Record, Store, StoreError, Timestamp, Write,
+    At, Author, Clock, Commit, CommitId, Committed, Key, Page, Record, Store, StoreError, Timestamp,
     all_or_unreadable,
 };
 
@@ -243,6 +243,7 @@ impl Store for VaultStore {
     }
 
     async fn scan(&self, scope: Option<&Key>, page: Page, at: At) -> Result<Vec<Key>, StoreError> {
+        page.check_only_words()?;
         self.view(at, |then| {
             // A key that cannot be read is listed too: reading it then says why.
             Ok(then
@@ -255,12 +256,9 @@ impl Store for VaultStore {
         })
     }
 
-    async fn commit(
-        &self,
-        writes: Vec<Write>,
-        expected: Vec<Expected>,
-        by: Author,
-    ) -> Result<Committed, StoreError> {
+    async fn apply(&self, commit: Commit) -> Result<Committed, StoreError> {
+        commit.check_only_writes()?;
+        let Commit { writes, expected, by, .. } = commit;
         store::commit(self, &writes, &expected, &by)
     }
 }

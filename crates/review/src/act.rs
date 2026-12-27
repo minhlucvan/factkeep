@@ -126,7 +126,7 @@ impl<S: Store> Desk<S> {
             let review = Review { act, at: None, by: self.by.clone(), seal: None };
             let under = if act == Act::Approve { under.as_str() } else { "" };
             self.room.trust.close(&key, next(last.or(reviewed.left)), &mut fact, review, record, under);
-            let still = |Dependency { key, version }| Expected { key, version: Some(version) };
+            let still = |Dependency { key, version, .. }| Expected { key, version: Some(version) };
             let mut expected: Vec<_> = unmoved.into_iter().map(still).collect();
             expected
                 .extend(writes.iter().map(|comment| Expected { key: comment.key.clone(), version: None }));
@@ -174,7 +174,7 @@ impl<S: Store> Desk<S> {
         if act == Act::Refuse && !spoken && !self.has_open_comment(record.version, &reviewed).await? {
             return Err(Refusal::new(400, "say what is wrong, so that an agent can fix it"));
         }
-        let mut still = vec![Dependency { key: said.key.clone(), version: record.version }];
+        let mut still = vec![Dependency::new(said.key.clone(), record.version)];
         if act == Act::Approve {
             let mut bad = Bad::new();
             let underneath = self.underneath(std::slice::from_ref(&record), &mut bad).await?;
@@ -313,7 +313,7 @@ impl<S: Store> Desk<S> {
 /// A fact that a person states about one exact version. It is open until its status says otherwise.
 fn on(key: &Key, version: Version) -> Fact {
     let mut fact = Fact::new(Value::Null, Kind::Asserted, Status::Proposed);
-    fact.rests_on = vec![Dependency { key: key.clone(), version }];
+    fact.rests_on = vec![Dependency::new(key.clone(), version)];
     fact
 }
 

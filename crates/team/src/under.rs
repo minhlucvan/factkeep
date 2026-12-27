@@ -195,7 +195,7 @@ impl<S: Store> Team<S> {
             expected.push(question);
             expected.extend(self.unlocked(std::slice::from_ref(&key), None).await?);
             if let Some(done) = self.commit(who, prepared.writes, expected).await? {
-                return Ok(Dependency { key, version: done.versions[0] });
+                return Ok(Dependency::new(key, done.versions[0]));
             }
         }
         Err(Error::Busy)
@@ -205,7 +205,7 @@ impl<S: Store> Team<S> {
     pub async fn make_work(&self, who: &Who, ask: &MakeWork) -> Result<Line, Error> {
         a_person(who, "makes work of an answer")?;
         self.may_work(who, "making work of an answer").await?;
-        let from = Dependency { key: ask.question.clone(), version: ask.saw };
+        let from = Dependency::new(ask.question.clone(), ask.saw);
         let new = |under: &PageQuestion| NewTask {
             name: "from-an-answer".into(),
             title: ask.title.clone(),
@@ -276,7 +276,7 @@ impl<S: Store> Team<S> {
     /// Refuses an answer that rests on something nobody could have read.
     async fn are_there(&self, rests_on: &[Dependency]) -> Result<(), Error> {
         let known = self.newest(rests_on.iter().map(|one| one.key.clone()).collect()).await?;
-        for (number, Dependency { key, version }) in rests_on.iter().enumerate() {
+        for (number, Dependency { key, version, .. }) in rests_on.iter().enumerate() {
             let wrong = |what: String| Err(Error::Invalid(format!("the answer rests on {what}")));
             if is_ours(key) {
                 return wrong(format!("`{key}`, which is no page: name the pages that you read"));

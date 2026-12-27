@@ -20,7 +20,9 @@ mod pages;
 mod playbooks;
 mod spaces;
 
-pub use collections::{ChangeCollection, ChangedCollection, CollectionChange, PropertyFit};
+pub use collections::{
+    ChangeCollection, ChangedCollection, CollectionChange, FrameChange, LockedPage, PropertyFit,
+};
 pub use pages::{
     CommentPage, CommentedPage, ConfirmedPage, DecidePage, DecidedPage, Framed, KeepAnswer, KeepAtHand,
     NO_ADDRESS, PageAt, SavePage, SavedPage, SetLook, SetProperty, SettleComment, ShowPage, StillRight,
@@ -641,6 +643,10 @@ pub struct Pushed {
     /// Those that existed before, with where they stand. Nothing in them was changed.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub existed: Vec<BoardLine>,
+    /// Those of the written pages that a person locked in the app. It is told to an agent and refuses nothing: say it to
+    /// the person, or take back what was not meant.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub locked: Vec<LockedPage>,
     /// The claim to name from now on, unless the task is finished.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub held: Option<Held>,
