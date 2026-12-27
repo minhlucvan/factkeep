@@ -90,6 +90,7 @@ impl<S: Store> Team<S> {
     ) -> Result<Committed, Error> {
         self.may(who, Role::Approve, "writing a decision")?;
         writes.iter().try_for_each(no_key_in_a_recipe)?;
+        writes.iter().flat_map(|write| write.from.iter().chain([&write.key])).try_for_each(no_today)?;
         for _ in 0..ROUNDS {
             let mut all = expected.clone();
             let moves = self.moves(who, &writes).await?;
@@ -206,11 +207,7 @@ impl<S: Store> Team<S> {
     fn may_write(&self, who: &Who, write: &Write, is_same: bool) -> Result<(), Error> {
         let Write { key, fact, .. } = write;
         let invalid = |what: String| Err(Error::Invalid(what));
-        if is_today(key) {
-            return invalid(format!(
-                "`{key}` belongs to the Today of a person: only they change it, in the app"
-            ));
-        }
+        no_today(key)?;
         if belongs_to_tasks(key) {
             return invalid(format!("`{key}` changes only when someone claims, pushes or answers"));
         }
@@ -287,4 +284,12 @@ impl<S: Store> Team<S> {
             unlocked => Ok(unlocked?),
         }
     }
+}
+
+/// Refuses what stands behind the Today of a person, to everybody: they themselves change it in another way.
+pub(crate) fn no_today(key: &Key) -> Result<(), Error> {
+    if !is_today(key) {
+        return Ok(());
+    }
+    Err(Error::Invalid(format!("`{key}` belongs to the Today of a person: only they change it, in the app")))
 }

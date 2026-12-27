@@ -101,6 +101,12 @@ pub fn is_today(key: &Key) -> bool {
     key.is_within(&Key::known(TODAY.into()))
 }
 
+/// Where the page behind the Today of this person is, by the name on their key. An agent has none.
+pub fn today_of(person: &Key) -> Option<Key> {
+    let is_agent = person.is_within(&Key::known("agents".into()));
+    (!is_agent).then(|| Key::known(format!("{TODAY}/{person}")))
+}
+
 /// The name of ours that an object holds, also beside other names. A store takes such an object as plain data, but
 /// it looks like an artifact and is none.
 pub fn mark(value: &Value) -> Option<&'static str> {
