@@ -10,7 +10,7 @@ use base64::prelude::BASE64_STANDARD;
 use common::{World, agent, ana, at, block_on, done, key, made, new, nothing, who};
 use factkeep_contract::{
     Act, Artifact, At, Author, Body, Bytes, CommitId, Dependency, Expected, Fact, File, Folder, FromFile,
-    Kind, Part, Status, Store, Version, Write, is_views,
+    Key, Kind, Part, Status, Store, Version, Write, is_views,
 };
 use factkeep_team::Error;
 use factkeep_team::files::Hash;
@@ -53,6 +53,12 @@ fn bo() -> Who {
 
 fn seen(upto: CommitId) -> SeenBy {
     SeenBy { upto, pages: BTreeMap::new() }
+}
+
+/// What a page is called where it stands what a person has seen.
+fn named<S: Store>(world: &World<S>, name: &str) -> Key {
+    let page = block_on(world.store.get_many(&[key(name)], At::Latest)).unwrap().remove(0).unwrap();
+    page.id.unwrap().address()
 }
 
 fn today<S: Store>(world: &World<S>, who: &Who, seen: &SeenBy) -> Today {
@@ -201,7 +207,7 @@ fn the_number_of_a_folder_stays_the_same<S: Store>(world: World<S>) {
     assert_eq!((line(&looked), steps()), (Some((6, 0, 0)), 6));
     // Opened, approved, changed by the folder after the yes, changed by this person, and changed by the folder.
     let open = |looked: &mut SeenBy, name: &str| {
-        looked.pages.insert(key(name), today(&world, &ana(), &SeenBy::default()).upto);
+        looked.pages.insert(named(&world, name), today(&world, &ana(), &SeenBy::default()).upto);
     };
     open(&mut looked, "notes/0");
     assert_eq!(line(&looked), Some((6, 0, 0)), "it was opened");
@@ -561,7 +567,8 @@ fn what_one_has_seen_is_new_for_the_other<S: Store>(world: World<S>) {
     let shown = today(&world, &bo(), &SeenBy::default());
     assert_eq!(today(&world, &bo(), &seen(shown.upto)).news_total, 0);
     assert_eq!(today(&world, &ana(), &SeenBy::default()).news_total, 2);
-    let one = SeenBy { pages: BTreeMap::from([(key("notes/plan"), shown.upto)]), ..SeenBy::default() };
+    let one =
+        SeenBy { pages: BTreeMap::from([(named(&world, "notes/plan"), shown.upto)]), ..SeenBy::default() };
     assert_eq!(today(&world, &bo(), &one).news_total, 1, "only this page was seen");
     page(&world, &agent("writer"), "notes/plan", Some(2), "Buy coffee");
     assert_eq!(today(&world, &bo(), &one).news_total, 2);

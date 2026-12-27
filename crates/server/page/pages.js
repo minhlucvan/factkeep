@@ -380,7 +380,7 @@ function seldomDone(view) {
   if (!view.writes || view.version !== view.newest || view.trashed) return moreOf(nameForPrograms(view.key));
   return moreOf(nameForPrograms(view.key),
     h("p", { class: "small" }, "In the trash, the page is out of every list. All its versions stay, and its address brings it back."),
-    file && h("p", { class: "small" }, "It is also a file: ", h("strong", {}, h("bdi", {}, file.path)), " in the folder ", key(file.folder), ". That file moves to the trash on that computer when the folder is next compared."),
+    file && h("p", { class: "small" }, "It is also a file: ", h("strong", {}, h("bdi", {}, file.path)), " in the folder ", key(file.folder), ". That file moves to the trash on that computer when the folder is next compared. If the page moves to another place, the file goes along in the same way, with the same name."),
     button("Move to the trash", async (event) => {
       if (await send(event, "/api/page/trash", { key: view.key, saw: view.version })) await open(false, () => $("main"));
     }));
@@ -717,8 +717,13 @@ function withLinks(text) {
 }
 
 /** A link to a page of this space, or the words with what is unclear about them. */
-function leading({ to, title, opens, heading, many: found, name }, words) {
+function leading({ to, title, opens, heading, many: found, name, one_of: pages = [] }, words) {
   if (to) return h("a", { href: placeAddress(to, { opens }) + (heading ? `#${encodeURIComponent(heading)}` : ""), title: plain(title), onclick: goTo }, words);
+  if (pages.length) {
+    // One of them left the address that another one has now, so a person says which one is meant.
+    const each = pages.map((page) => h("span", { class: "can-mean" }, h("a", { href: placeAddress(page.key, page), onclick: goTo }, h("bdi", {}, page.title)), " at ", h("bdi", {}, page.key)));
+    return h("span", { class: "unclear" }, words, h("small", {}, ` can be ${many(found, "page")}: `, each));
+  }
   if (found) return h("a", { class: "unclear", href: `${pageAddress()}?${new URLSearchParams({ find: name })}`, title: "Several pages have this name. Choose one", onclick: goTo }, words, h("small", {}, ` (${many(found, "page")})`));
   return h("span", { class: "no-page" }, words, h("small", {}, " no page yet"));
 }

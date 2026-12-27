@@ -4,9 +4,10 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_app::{Change, Fields, Source};
 use factkeep_contract::{
-    Artifact, Body, Dependency, Drafted, Evidence, Expected, Fact, Key, Kind, Record, Stands, State, Status,
-    Store, StoreError, Task, Tip, Version, Write, mark,
+    Artifact, Body, Dependency, Drafted, Evidence, Expected, Fact, Key, Kind, Recipe, Record, Stands, State,
+    Status, Store, StoreError, Task, Tip, Version, Write, mark,
 };
+use factkeep_core::looks_like_a_key;
 use serde_json::Value;
 
 use crate::artifact::{Laid, lay};
@@ -188,6 +189,28 @@ impl<S: Store> Team<S> {
         Ok(facts)
     }
 
+    /// Says of each result of a step or a question how it is made, if whoever made it does not say so. What was learned is
+    /// no result. A question that a recipe cannot hold, because it is too long or has a login in it, stays only in its
+    /// task: whoever answers did not write it, and the answer must not be lost for it.
+    async fn say_how(&self, holding: &Holding, changes: &mut [Change]) -> Result<(), Error> {
+        let Holding { key, task, .. } = holding;
+        let made = match (&task.step, &task.question) {
+            (Some(step), _) => self.made_by_step(step).await?,
+            (None, Some(question)) => self.made_by_query(key, task, question).await?,
+            (None, None) => None,
+        };
+        let can_stand = |made: &Recipe| {
+            made.problem().is_none() && !made.texts().iter().any(|(_, text)| looks_like_a_key(text))
+        };
+        let Some(made) = made.filter(can_stand) else { return Ok(()) };
+        for change in changes {
+            if change.made.is_none() && !change.set.value.as_ref().is_some_and(is_tip) {
+                change.made = Some(made.clone());
+            }
+        }
+        Ok(())
+    }
+
     /// `None` means that something moved while this was planned.
     async fn try_push(&self, who: &Who, push: &Push, facts: &[Change]) -> Result<Option<Pushed>, Error> {
         let mut holding = match &push.held {
@@ -244,6 +267,9 @@ impl<S: Store> Team<S> {
             }
         }
         changes.extend(facts.iter().cloned());
+        if let Some(holding) = &holding {
+            self.say_how(holding, &mut changes).await?;
+        }
         let (mut writes, mut expected, mut written) = (Vec::new(), Vec::new(), Vec::new());
         if !changes.is_empty() {
             let as_proposals = who.role < Role::Approve || is_agent(who);
@@ -460,7 +486,7 @@ fn change(
         evidence: Some(task.into_iter().collect()),
         ..Fields::default()
     };
-    Change { key: made.key.clone(), saw: made.saw, anew: false, set }
+    Change { key: made.key.clone(), saw: made.saw, anew: false, set, made: None }
 }
 
 /// An artifact that says which file of a folder outside it is, if the version before did. Whoever changes a page need not

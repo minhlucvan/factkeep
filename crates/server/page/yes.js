@@ -200,6 +200,7 @@ function inFoot() {
     !look && standing !== "approved" && !own?.closed && h("p", {}, means),
     !look && told.length > 0 && coversBox(told),
     alerts.length > 0 && h("div", { class: "alerts" }, alerts),
+    howMade(review, (name, version) => called.thing(name, address(name, version))),
     own?.part,
     row,
     review.unchecked ? h("p", { class: "soft small" }, "It can be approved when everything under it can be read.")

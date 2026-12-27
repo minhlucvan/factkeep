@@ -1,15 +1,18 @@
 import type { Reply } from "./acts.ts";
-import type { Answer, Commit, FieldSet, Head, Held, Me, NewsEvent, NewsTold, Page, Refused, Version } from "./shapes.ts";
+import type { Answer, Commit, FieldRefused, FieldSet, Head, Held, Me, NewsEvent, NewsTold, Page, Refused, Version } from "./shapes.ts";
 
 /** The server said no. */
 export class Refusal extends Error {
   readonly status: number;
   readonly code: string;
+  /** What stands there now, if someone else was faster with a value. */
+  readonly now: Held | undefined;
 
-  constructor(status: number, { code, message }: Refused) {
+  constructor(status: number, { code, message, now }: Refused & Partial<FieldRefused>) {
     super(message);
     this.status = status;
     this.code = code;
+    this.now = now;
   }
 
   /** Whether asking again can help. */
@@ -166,8 +169,8 @@ export class Wire {
     if (answer.ok) return answer;
     // Something between us and the server may speak in its place.
     const said: unknown = await answer.json().catch(() => null);
-    const { code = "unknown", message = `the server answered ${answer.status}` } = (said ?? {}) as Partial<Refused>;
-    throw new Refusal(answer.status, { code, message });
+    const { code = "unknown", message = `the server answered ${answer.status}`, ...more } = (said ?? {}) as Partial<FieldRefused>;
+    throw new Refusal(answer.status, { ...more, code, message });
   }
 }
 

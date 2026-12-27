@@ -1,10 +1,14 @@
 //! Where the links of a page lead. The text is only read here and never changed.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::ops::Range;
 
 use factkeep_contract::{FromFile, Key};
 
+use pulldown_cmark::{Event, LinkType, Tag, TagEnd};
+
 use super::{Kind, Line, Part, Says, parts};
+use crate::artifact::parser;
 use crate::folder::fold;
 
 /// What a page can be called by.
@@ -46,6 +50,8 @@ pub enum Leads<'a> {
     To(&'a Key),
     /// So many pages can be meant.
     Unclear(usize),
+    /// To one of these, and nobody can tell to which, because one left the address that another one has.
+    OneOf(Vec<&'a Key>),
     /// No page has the name.
     Nowhere,
 }
@@ -70,6 +76,73 @@ pub fn links(text: &str) -> BTreeMap<String, Link> {
             }
         }
     });
+    found
+}
+
+/// A link to a place on the same page, such as `[1.50](#price)`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Here {
+    /// The place, without the sign before it.
+    pub place: String,
+    /// The words of the link.
+    pub words: String,
+    /// Where exactly these words stand in the text. `None` if they are written in another way there, such as `1\.50`.
+    pub at: Option<Range<usize>>,
+}
+
+/// The links of a page to itself, in their order, from all that we understand: never from code, and not from what is only
+/// shown as it is written. A link whose words hold more than words, such as code or a picture, is left out.
+pub(crate) fn links_here(text: &str) -> Vec<Here> {
+    // Most pages have none, and need not be read a second time.
+    if !text.contains("](") || !text.contains('#') {
+        return Vec::new();
+    }
+    let all = parts(text);
+    let mut from = 0;
+    let mut unknown: Vec<Range<usize>> = Vec::new();
+    for part in &all {
+        match &part.kind {
+            Kind::Front(_) => from = part.at.end,
+            Kind::AsIs(_) => unknown.push(part.at.clone()),
+            _ => {}
+        }
+    }
+    let mut found = Vec::new();
+    // The place of the link that is open, its words so far, and where they stand.
+    let mut open: Option<(String, String, Option<Range<usize>>, bool)> = None;
+    for (event, at) in parser(&text[from..]).into_offset_iter() {
+        let at = at.start + from..at.end + from;
+        match event {
+            Event::Start(Tag::Link { link_type: LinkType::Inline, dest_url, .. }) => {
+                // The parts stand in their order.
+                let next = unknown.partition_point(|part| part.end <= at.start);
+                let is_known = unknown.get(next).is_none_or(|part| part.start >= at.end);
+                let place = dest_url.strip_prefix('#').filter(|place| !place.is_empty() && is_known);
+                open = place.map(|place| (decoded(place), String::new(), None, true));
+            }
+            Event::End(TagEnd::Link) => {
+                if let Some((place, words, at, true)) = open.take()
+                    && !words.is_empty()
+                {
+                    let at = at.filter(|at| text[at.clone()] == words);
+                    found.push(Here { place, words, at });
+                }
+            }
+            Event::Text(more) => {
+                if let Some((_, words, place, _)) = &mut open {
+                    words.push_str(&more);
+                    *place = Some(place.as_ref().map_or(at.start, |place| place.start)..at.end);
+                }
+            }
+            Event::Start(Tag::Strong | Tag::Emphasis | Tag::Strikethrough)
+            | Event::End(TagEnd::Strong | TagEnd::Emphasis | TagEnd::Strikethrough) => {}
+            _ => {
+                if let Some((.., is_plain)) = &mut open {
+                    *is_plain = false;
+                }
+            }
+        }
+    }
     found
 }
 
@@ -244,7 +317,8 @@ impl Link {
         BTreeSet::from([last_two(&name.folded).to_owned(), name.folded])
     }
 
-    /// Where it leads from this page, if these are the pages that are found under its words.
+    /// Where it leads from this page, if these are the pages that are found under its words. A page that moved is in it
+    /// once for each address, always with the key of now, and with the names that it has or had there.
     pub fn leads<'a>(&self, from: &Names, found: &[(&'a Key, &Names)]) -> Leads<'a> {
         if self.path.is_empty() {
             return Leads::Here;
@@ -273,12 +347,20 @@ impl Link {
         };
         let Some(best) = ranks.iter().flatten().min() else { return Leads::Nowhere };
         let named = found.iter().zip(&ranks).filter(|(_, rank)| rank.as_ref() == Some(best));
-        let named: Vec<(usize, &Key)> = named.map(|((key, names), _)| (from.far(names), *key)).collect();
-        let near = named.iter().map(|(far, _)| far).min();
-        let mut nearest = named.iter().filter(|(far, _)| Some(far) == near);
-        match (nearest.next(), nearest.next()) {
-            (Some((_, key)), None) => Leads::To(key),
-            _ => Leads::Unclear(named.len()),
+        let named: Vec<(usize, &Key, &Names)> =
+            named.map(|((key, names), _)| (from.far(names), *key, *names)).collect();
+        let near = named.iter().map(|(far, ..)| far).min();
+        let nearest: Vec<_> = named.iter().filter(|(far, ..)| Some(far) == near).collect();
+        // Whoever has or had the address of one of them is meant as well, however well its other names fit.
+        let at = |names: &Names| nearest.iter().any(|(.., one)| one.key == names.key);
+        let meant = found.iter().zip(&ranks).filter(|((_, names), rank)| rank.is_some() && at(names));
+        let meant: Vec<_> = meant.map(|(one, _)| one).collect();
+        let keys: BTreeSet<&Key> = meant.iter().map(|(key, _)| *key).collect();
+        let is_left = |(key, names): &&(&Key, &Names)| names.key != Name::new(key.as_str());
+        match keys.first() {
+            Some(key) if keys.len() == 1 => Leads::To(key),
+            _ if meant.iter().any(is_left) => Leads::OneOf(keys.into_iter().collect()),
+            _ => Leads::Unclear(named.iter().map(|(_, key, _)| key).collect::<BTreeSet<_>>().len()),
         }
     }
 }

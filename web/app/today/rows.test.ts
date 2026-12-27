@@ -48,6 +48,10 @@ test("what is new says what happened, who did it and when", () => {
   const page = (version: number, own = {}): NewsLine => ({ kind: "page", page: { key: "teas/zhu", version }, title: "Zhu", by: "people/ben", at, ...own });
   expect(says(page(1))).toEqual(["Zhu", "Ben made the page", null, "/pages/teas/zhu"]);
   expect(says(page(2))).toEqual(["Zhu", "Ben changed the page", null, "/pages/teas/zhu"]);
+  const price = { name: "price", was: "1.20", now: "1.50" };
+  expect(says(page(2, { changed: { values: [price], more: 0, text: false } }))[1]).toBe("Ben changed Price to 1.50, it was 1.20");
+  expect(says(page(2, { changed: { values: [], more: 0, text: true } }))[1]).toBe("Ben changed the title or the text");
+  expect(says(page(2, { page: { key: "agents/buyer", version: 2 }, changed: { values: [price], more: 0, text: false } })).slice(1, 3)).toEqual(["Ben changed its handbook", "Changed Price to 1.50, it was 1.20"]);
   expect(says(page(2, { trashed: true }))).toEqual(["Zhu", "Ben moved it to the trash", null, "/pages/teas/zhu"]);
   expect(says(page(1, { page: { key: "agents/buyer", version: 1 } }))).toEqual(["buyer", "Ben wrote its handbook", null, "/w/agents/buyer"]);
   expect(says(page(2, { page: { key: "sys/folders/shop", version: 2 } }))).toEqual(["The folder shop", "Ben changed what comes in", null, "/w/sys/folders/shop"]);

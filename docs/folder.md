@@ -108,8 +108,11 @@ The page has the text of the file, byte for byte. `factkeep folder sync shop --w
 | gone | same | The page goes to [the trash](server.md#pages). Its versions stay |
 | same | in the trash | The file moves to a trash beside the settings of Factkeep. Nothing in it is ever deleted |
 | gone | changed | Nothing happens, and a person is asked |
+| same or changed | moved | The file goes to the same place, with its name and its bytes. The folder that it left stays, also if it is empty now |
 
-If many files are gone, a disk may be missing. If many pages change or go to the trash, someone may do harm in the space. Then nothing more happens, and the command ends with 1 and says how many wait. If a person says that this is right, `--gone 300` agrees to exactly 300 that are gone, and `--changed 40` to exactly 40 new texts.
+A page that is a file can only move inside its part. Every other move is refused, and the message says which places are possible. So is one of a file with orders for agents. If a file is in the way, neither is touched, and a person is asked.
+
+If many files are gone, a disk may be missing. If many pages change, move or go to the trash, someone may do harm in the space. Then nothing more happens, and the command ends with 1 and says how many wait. If a person says that this is right, `--gone 300` agrees to exactly 300 that are gone, and `--changed 40` to exactly 40 new texts.
 
 **Many** is more than 20 files and more than a tenth of a part, all in the last 24 hours together. All files of a part are always many. After a yes, the count begins again.
 

@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use factkeep_contract::{
-    Act, Dependency, Evidence, FactId, Key, Kind, Period, Place, Status, Timestamp, Version,
+    Act, CommitId, Dependency, Evidence, FactId, How, Key, Kind, Period, Place, Status, Timestamp, Version,
 };
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -195,6 +195,9 @@ pub struct ArtifactShown {
     pub recorded_at: Timestamp,
     /// What it says about itself.
     pub terms: Terms,
+    /// How its writer says that it was made. The text does not show that. Nothing proves it, and a yes does not cover it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub made: Option<MadeShown>,
     /// Names exactly what is shown here. A decision names it too, so that it is about nothing else.
     pub shown: String,
     /// How this version stands.
@@ -327,8 +330,11 @@ pub struct SourceShown {
     /// What it is, wherever it stands. Missing if that version is not there.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub id: Option<FactId>,
-    /// Its name.
+    /// Its name in the page that rests on it.
     pub key: Key,
+    /// Where it stands now. It can have moved since.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stands: Option<Key>,
     /// The version that was used.
     pub version: Version,
     /// Whether that version is not there.
@@ -350,6 +356,39 @@ pub struct SourceShown {
     /// What was used.
     #[serde(flatten)]
     pub used: Option<UsedShown>,
+}
+
+/// How a version was made, as its writer says.
+#[derive(Debug, JsonSchema, Serialize)]
+pub struct MadeShown {
+    /// The kind of it.
+    pub how: How,
+    /// The formula, the query, or the name of the step.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub words: Option<String>,
+    /// When the query asked a source outside.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub at: Option<Timestamp>,
+    /// Up to which commit the query saw this store.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub commit: Option<CommitId>,
+    /// The file that holds the script.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub file: Option<String>,
+    /// The fact that holds the script, or the playbook.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub by: Option<MadeBy>,
+}
+
+/// The script or the playbook that made a version.
+#[derive(Debug, JsonSchema, Serialize)]
+pub struct MadeBy {
+    /// Where it stands now.
+    pub key: Key,
+    /// The version that was used.
+    pub version: Version,
+    /// Whether there is a newer version. That makes nothing stale.
+    pub newer: bool,
 }
 
 /// The version of a fact that was used.

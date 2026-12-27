@@ -110,7 +110,7 @@ Each of these changes is a commit in Git. You can also edit the notes by hand an
 
 ## Let your agents use it
 
-Give them the skill in `packages/claude-code/skills`, from the repository of the program. For Claude Code, install the whole package, as the guide `docs/for-agents.md` there explains. An agent adds facts as `idea`. A person accepts them.
+Give them the skill in `packages/claude-code/skills`, from the repository of the program. For Claude Code, install the whole package, as the guide `docs/start.md` there explains under "Teach your agent". An agent adds facts as `idea`. A person accepts them.
 
 ## Check every push
 

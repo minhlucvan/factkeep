@@ -8,7 +8,7 @@ use crate::editing::{Kind, parts};
 mod properties;
 
 pub(crate) use properties::is_empty;
-pub use properties::{Said, fits, said_of};
+pub use properties::{Said, fits, is_same_value, said_of};
 
 /// What a field holds.
 #[derive(Clone, Debug, PartialEq, Eq)]

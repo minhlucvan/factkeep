@@ -10,7 +10,7 @@ use factkeep_contract::{
 };
 use factkeep_team::Error;
 use factkeep_team::shapes::{
-    Decided, GiveUp, JournalAsk, Judge, NewTask, News, Push, SeenBy, SetMember, Wants,
+    BoardAsk, Decided, GiveUp, JournalAsk, Judge, NewTask, News, Push, SeenBy, SetMember, Stage, Wants,
 };
 use serde_json::json;
 
@@ -26,6 +26,7 @@ over_both! {
     each_of_two_results_finds_its_place
     a_yes_past_the_team_places_it_too
     a_no_after_the_yes_is_about_the_page
+    tasks_that_wait_for_a_yes_can_be_asked_for
     it_cannot_end_with_a_refused_draft
     a_no_past_the_team_sends_a_draft_back
     a_draft_claims_no_file_of_a_folder
@@ -233,6 +234,47 @@ fn each_of_two_results_finds_its_place<S: Store>(world: World<S>) {
     let inputs = world.claim(&agent("sender")).unwrap().task.inputs;
     let inputs: Vec<&str> = inputs.iter().map(|input| input.key.as_str()).collect();
     assert!(inputs.contains(&PAGE) && inputs.contains(&"reports/june"), "{inputs:?}");
+}
+
+/// Scenario: one-interface: Someone looks for what waits for a yes
+fn tasks_that_wait_for_a_yes_can_be_asked_for<S: Store>(world: World<S>) {
+    let (tasks, draft) = given(&world);
+    let more: Vec<Key> = (0..3)
+        .map(|n| {
+            // The list goes by the moment a task was asked for, so each has its own.
+            world.later(1);
+            let name = format!("more-{n}");
+            let task = world.assign(vec![NewTask { needs_yes: true, ..new(&name) }]).remove(0);
+            let held = world.claim_named(&agent("writer"), &task).unwrap().held;
+            let page = made(&format!("reports/{name}"), None, "More");
+            world.push(&agent("writer"), &Push { artifacts: vec![page], ..done(&held) }).unwrap();
+            task
+        })
+        .collect();
+    // Neither of these has a result that waits: one is done and needs no yes, and nobody has begun the other.
+    let plain = world.assign(vec![new("plain")]).remove(0);
+    let held = world.claim_named(&agent("writer"), &plain).unwrap().held;
+    let push = Push { artifacts: vec![made("notes/plain", None, "Plain")], ..done(&held) };
+    world.push(&agent("writer"), &push).unwrap();
+    world.assign(vec![NewTask { needs_yes: true, ..new("later") }]);
+
+    let asked = |ask: BoardAsk| {
+        let board = block_on(world.team.board(&ana(), &BoardAsk { needs_yes: true, ..ask })).unwrap();
+        let keys: Vec<Key> = board.lines.into_iter().map(|line| line.line.key).collect();
+        (keys, board.total, board.next)
+    };
+    let newest_first = [&more[2], &more[1], &more[0], &tasks[0]].map(Clone::clone);
+    let (keys, total, next) = asked(BoardAsk::default());
+    assert_eq!((keys.as_slice(), total, next), (newest_first.as_slice(), 4, None));
+    let (first, total, next) = asked(BoardAsk { limit: Some(3), ..BoardAsk::default() });
+    assert_eq!((first.as_slice(), total), (&newest_first[..3], 4), "a part says how many there are in all");
+    let (rest, _, next) = asked(BoardAsk { after: next, ..BoardAsk::default() });
+    assert_eq!((rest.as_slice(), next), (&newest_first[3..], None));
+    assert_eq!(asked(BoardAsk { stage: Some(Stage::Blocked), ..BoardAsk::default() }).1, 0);
+
+    yes(&world, &draft).unwrap();
+    let (keys, total, _) = asked(BoardAsk::default());
+    assert_eq!((keys.as_slice(), total), (&newest_first[..3], 3), "the yes takes it away");
 }
 
 fn it_cannot_end_with_a_refused_draft<S: Store>(world: World<S>) {

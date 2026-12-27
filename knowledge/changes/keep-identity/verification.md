@@ -172,6 +172,114 @@ test result: FAILED. 2 passed; 21 failed; 0 ignored; 0 measured; 46 filtered out
 
 The two that pass ask only for refusals. The breaks below show what they hold. The tests for a run of a playbook, for a bundle and over HTTP were written after the code, so they have no red run.
 
+**4.4, a login in a recipe.** Until now a server refused every recipe. `cargo test -p factkeep --test server recipes::`, then the past views in `factkeep-core`, then one in `factkeep-app`:
+
+```text
+test recipes::a_recipe_without_a_login_comes_back ... FAILED
+test recipes::a_login_in_a_recipe_comes_in_nowhere ... FAILED
+{"code":"forbidden","message":"this is not allowed: the write of `sales/total` brings a recipe, and a team does not let that through yet: write the fact without it"
+test past::tests::a_recipe_does_not_tell_of_a_later_move ... FAILED
+test past::tests::a_recipe_does_not_name_what_the_view_does_not_show ... FAILED
+ left: Script { script: Fact(Dependency { key: Key("secret-plan/sum"), version: Version(1) }) }
+right: Script { script: Fact(Dependency { key: Key("tools/sum"), version: Version(1) }) }
+test a_past_view_names_no_script_that_it_does_not_show ... FAILED
+```
+
+The tests of a login in `factkeep-team` and `factkeep-app`, and the one that the server writes nothing past the team, were written after the code. The breaks below show that they can fail.
+
+**Decisions, seals and the recipe beside the yes, 6.1**, `cargo test -p factkeep-review --test moving`:
+
+```
+test a_yes_and_its_seal_go_with_the_page ... FAILED
+test a_page_that_moved_gets_its_first_yes ... FAILED
+ left: 200
+right: 409
+test a_new_page_has_a_yes_of_its_own ... FAILED
+ left: 404
+right: 200
+test a_yes_covers_what_the_page_used_and_not_what_came_there ... FAILED
+ left: (String("waiting"), Array [String("spend/search")])
+right: (String("approved"), Array [])
+test a_seal_holds_for_the_words_that_the_person_saw ... FAILED
+test what_must_not_move_is_named_where_it_stands ... FAILED
+test a_page_says_beside_the_yes_how_it_was_made ... FAILED
+test a_page_says_that_a_newer_script_exists ... FAILED
+test result: FAILED. 1 passed; 8 failed
+```
+
+The one that passed is the copied decision. The test of a moved source that cannot be read was written after the code.
+
+**Lists, links and favourites, 7.2.** `cargo test -p factkeep-core --test links`, `cargo test -p factkeep-server --lib listing`, `cargo test -p factkeep --test server kept::`:
+
+```
+test a_page_is_found_by_the_address_that_it_left ... FAILED
+test result: FAILED. 6 passed; 1 failed
+test listing::tests::a_page_that_moved_leaves_no_old_line ... FAILED
+test listing::tests::a_page_holds_while_its_moved_source_does ... FAILED
+test listing::tests::a_page_in_the_trash_that_moved_is_there_once ... FAILED
+test listing::tests::an_unreadable_page_that_moved_is_not_told_twice ... FAILED
+test listing::tests::a_link_leads_on_to_a_page_that_moved ... FAILED
+test result: FAILED. 11 passed; 5 failed
+test kept::a_favourite_stays_the_page_that_it_was ... FAILED
+test kept::a_folder_that_moves_as_a_whole_stays_at_the_side ... FAILED
+test kept::what_an_older_program_kept_leads_on ... FAILED
+test kept::what_was_seen_goes_with_the_page ... FAILED
+test kept::a_link_in_words_leads_on ... FAILED
+test result: FAILED. 0 passed; 5 failed
+```
+
+The one of the older program failed only because its table was missing.
+
+The first version of the code then lost what someone had seen of a page that never moved. Three tests that were there before noticed it: `a_person_says_what_they_have_seen`, `what_one_person_has_seen_is_theirs_and_no_fact` and `a_page_is_seen_by_its_id`.
+
+**Steps and questions fill in the recipe, 7.3**, `cargo test -p factkeep-team --test playbooks --test bundles`:
+
+```
+test an_answer_says_what_was_asked_and_when::memory ... FAILED
+test an_answer_says_what_was_asked_and_when::sqlite ... FAILED
+ left: None
+right: Some(Query { words: "What sold best?", ran: Commit(CommitId(6)) })
+test a_result_of_a_step_says_which_step_made_it::memory ... FAILED
+test a_result_of_a_step_says_which_step_made_it::sqlite ... FAILED
+```
+
+The test of the step stopped at a mistake of its own: a tip with a wrong field, and then keys outside the scope of the step. So it never ran red against the missing recipe. The break "a step says nothing" below shows that it notices that.
+
+### 8.2, a page that moves takes its file along
+
+The tests of the round came before the code, but they name a field that did not exist, so they did not compile. Their first run was against the first version of the code: `a_page_that_left_its_part_touches_nothing` failed, because a page that went to another part was named twice, the second time with a wrong reason. That each of the others fails without its part of the code is shown by the breaks.
+
+The refusal of a move that a file cannot follow ran red in both places, against the old behaviour:
+
+```
+a_page_that_is_a_file_stays_in_its_part (app): called `Result::unwrap_err()` on an `Ok` value: Moved { ... to: Key("other/plan") ... files: [] }
+a_page_that_is_a_file_stays_in_its_part::memory and ::sqlite (team): called `Result::unwrap_err()` on an `Ok` value: Committed { commit: CommitId(5) ... }
+```
+
+A fault that a new case found: a page that moves between the look and the write stopped the whole round.
+
+```
+a_page_that_goes_away_meanwhile_gets_no_second_one: Store(Moved { from: Key("wiki/notes/a"), to: Key("wiki/notes/old/a") })
+```
+
+**Part 9.** The first measuring of 9.2 showed that a page that had moved opened faster than another one. It did, because its properties offered no choices any more. So each place that takes the key of a record was looked at again. On the code before:
+
+```text
+a_page_holds_on_to_a_source_that_moved       left: (["prices/milk"], false)   right: (["old/milk"], false)
+a_page_that_moved_is_at_home_where_it_stands left: ("shops/shop", [])         right: ("shops/shop", ["open"])
+an_open_comment_says_what_is_wrong_after_a_move::memory, ::sqlite             Err value: Busy
+```
+
+Then two spaces were compared: one where everything moved, and one with the same pages that never did. Every read of both ways to look must say the same. That found two more:
+
+```text
+a_folder_without_a_page_moves_with_its_views::memory, ::sqlite
+  Err(Invalid("`teas/collection.views` belongs to a page, so it moves only together with that, ..."))
+a_source_that_moved_is_no_change_of_the_page
+  left:  [{"name": "sources", "was": "spend/search version 1", "now": "costs/search version 1"}, {"name": "cited places", ...}]
+  right: []
+```
+
 ## Broken on purpose
 
 Each rule was broken by itself in a copy of the repository, and the tests were run. Each break was noticed.
@@ -286,6 +394,35 @@ Eight break nothing that a test of the team can see:
 - A page never comes back to an address that another one took, so its first and its last departure lead to the same page.
 - The task that made a page is read again after a move. The code that carried it over did nothing and is gone. So is a second check that an agent has no right to approve.
 
+**Recipes and the way to the store, 4.4.** 22 breaks, one at a time: no look for a login in the team, in its way for sealed reviews or in the app, a message that repeats what cannot be read, a field that nobody looks at, a tool that drops the recipe, each rule of what a past view may name, a server that writes past the team, and a review that changes or goes alone on its way through a move. 19 were noticed at once. Three were not, and have a test now: a playbook that the view does not show, a query of a commit later than the version itself, and a run that nobody loaded for the view.
+
+**Decisions and seals, 6.1.** 27 breaks, one at a time, in the seal, the first yes and the first comment at an address that another page left, the refusal at an old address, how a link finds its version, and what the page and the first screen show. 19 were noticed at once. Six were not, and have a test now: the number of the first yes, a comment that is settled at its old address, a comment about another page, which is shown on the page and counted on the first screen, a source that moved and whose own source changed, and an open comment on an older version. Two are never noticed, and need not be:
+
+- A seal without the address of the page. The sealed decision has the same link in it, so the address is under the seal twice.
+- A source that two pages share is read twice. That costs time and changes no answer.
+
+**Lists, links and favourites, 7.2.** 28 breaks, one at a time. 19 were noticed at once. Nine were not, and have a test now:
+
+- A page whose file fits the words of a link better than the page that left the address.
+- What stands at an address after its page moved and changed between two looks. The same for a source that has another page at its old address, and for one whose number is the same as that of the page that is meant.
+- A favourite with something below its address, and a folder that is let go where a kept page stood before.
+- A folder that went into one that is kept too, and gets a new page at its old address.
+- The values that someone had seen, with an older program and with two pages that had one address.
+
+**Steps and questions, 7.3.** 13 breaks, all noticed. For two of them the tests got a case before the run: a claim that ended without an answer, and a playbook that moves in the middle of a run.
+
+### 8.2
+
+25 breaks. 19 were noticed at once: no file moves; what a stopped round had moved is not found, in two places; a page out of its part is not marked; another part is as good as its own; a taken path is taken; orders move; the brake does not count them; a new page at the old address is heard of first, or takes the path of the file that leaves, or is forgotten; a page is named twice; without the index the old path counts; a new file takes a left address; the names of folders are those of keys; an order goes along; a rule without a yes counts; the team lets it out; the command names no file.
+
+Of the others, two showed code that did nothing, because another check covers it: parts never lie inside each other. It is gone, and the check that is left was broken and noticed. A page that still says its old path, a file with the right to run, and a page that moves at that moment got cases, and those breaks are noticed now. One more condition was double, because the store refuses the same, and is gone too.
+
+**Part 9.** 22 breaks, one at a time:
+
+- 9 in `holds.rs` and `editor.rs`: the newest version keeps the key where it was written, the page has the name that was asked, another page at the address is the source, and the link, the citation, the news, the value, what the page rests on and the old words keep the old address. All were noticed.
+- 13 in the team and the review app, by the comparison of two spaces and by the tests above. Two were missed at first, and have a test now: the views of a page leave alone, and a page comes to the place at the moment when its views leave (`a_page_that_comes_during_a_move_keeps_its_views`, which tries each moment).
+- One is missed for good, because it changes nothing: whether a source is gone can be asked at its old address too, because the store leads on.
+
 ## Green
 
 **1.1 and 1.2.** `cargo test -p factkeep-contract`: 54 passed, 0 failed.
@@ -348,9 +485,68 @@ A copy refuses, before it writes anything, a page that was new at an address out
 
 With all of it, `cargo test --workspace --no-fail-fast`: 2398 passed, 1 failed, 423 ignored. The one was `a_vault_with_a_folder_sys_can_be_used`. Since part 5 a vault takes a move that the scenario "A vault already has a folder sys" said it refuses, because a move no longer writes the note above. The scenario now says that the note stays as it is, byte for byte, and the test passes. Clippy and `cargo xtask check` pass.
 
+**4.4.** `cargo test -p factkeep --test server --test command_line -p factkeep-server`: 706 passed, 0 failed. `factkeep-core` and `factkeep-app`: 329 passed, 0 failed. Clippy passes.
+
+- A login comes in neither with `/v1/store/commit`, `/v1/team/push` nor the tool `write`, in none of four fields, also not beside a move or in a field where it makes the recipe unreadable. The test looks in the answers, the log and the files of the server.
+- A past view says `{"how": "hidden", "was": "script"}` for a recipe that names what it does not show. Nobody can write that kind.
+
+**No way around the team.** `Guarded::commit` lets a review pass its own check if it moves, because the team checks it. In the server, only the team holds the store that writes. All others hold one that refuses, so a new way past the team does not work. `a_move_goes_around_no_right` tries, with the key of an agent and of a person, to move a decision alone, to another page, and with other words, and nothing changes.
+
+**6.1.** `cargo test -p factkeep-review -p factkeep-team -p factkeep -p factkeep-server`: 1,594 passed, 0 failed. Clippy passes for the whole workspace. Two tests came after that run, and `tests/moving.rs` passes with them: 12 passed, 0 failed.
+
+- A yes, its seal and the comments go along with a page. Whoever has the old address open is told where the page stands now, and decides nothing before they looked there.
+- Both pages were looked at in a browser, with a query and with a script that has a newer version. The line stands beside the yes, and markup in a query stays text.
+
+**7.2 and 7.3.** The code of both together: `cargo test` for `factkeep` and `factkeep-server` 716 passed, for `factkeep-core`, `factkeep-review`, `factkeep-app` and `factkeep-contract` 503 passed, for `factkeep-team` 783 passed, 0 failed. After that only tests got new cases. Clippy passes for the whole workspace.
+
+- **The test that the lead asked for** is `a_page_that_moved_leaves_no_old_line`: once, twice between two looks, there and back, and with a new page at the old address. Each time the list that was kept equals one that begins now.
+- A link that can mean two pages was looked at in a browser, in the text and in a property. It names both with their addresses, and markup in a title stays text.
+- A favourite and what someone has seen are kept by the id. An older program kept them by the address, and they get the id once, when the space is opened.
+- A script gets its facts when its task is claimed. So the recipe names that commit, and not a later one of a renewal or of the answer. For a tool that needs a setting it names that moment.
+- The check `page links` refused two lines of the list. They were right, and the rule stands in the core now, as `Newest` beside `Sources`. The five breaks of it were done again there, and all were noticed.
+- 8.2: a page that moves takes its file along, also with another name, into a folder that is new or whose name has capitals, twice between two rounds, with changes on both sides, and without the index. A round that is killed at any call, before or after it, ends the same. Nothing is written over, a move of many files asks first, and a move out of the part is refused by the command and by the team, for people too.
+
+**9.1.** There is no single example to move. So `a_space_whose_pages_all_moved_says_the_same` makes two spaces with the same pages, sources, decisions, comments, views, favourites, a page in the trash, a question with its answer, and tasks with a result. In one of them all of it is made at other addresses and then moved in one commit. About 100 reads of the app and of `/v1` must answer the same, right after the move, and again after 20 actions of people and agents. Left out are ids, times, names of runs, and the words of a text as they are stored. Two things differ by right: a move is news, so what changed comes in another order, and the scope of a task is a place, so it stays.
+
+It found faults that no test of one place had:
+
+- The app offered no choices for the properties of a page that moved.
+- "Still right" wrote the old address of a source beside its new version.
+- An open comment could not be judged if the old address of its page had been given away.
+- A place that has views and no page of its own could not move.
+- A newer version that names a source by its address of now looked as if its sources and citations had changed.
+
+The attacks: an agent takes a rule away, a page of another space, and a yes that changes on the way are in `a_move_goes_around_no_right`. New are six who move one page at once, of whom one wins and the others hear where it is, and a page that takes the place of an approved one: an existing page never comes there, a new one waits for its own yes, and a yes for the old version does not count for it.
+
+The list of 4.3 is empty. The check `page links` has one list left, of places that are right, each with its reason.
+
+**9.2, what moves cost.** `evals/speed/moved.py` on 27 December 2026, release, macOS on 10 cores (arm64). Other programs kept 5 to 9 of them busy, so only the comparison of both sides counts, not the times.
+
+- Two spaces with the same 5,000 pages at the same addresses. In one, 1,000 of them came there by a move. Open, table, search, save, a table after a save, and the start: no difference shown. **The first table after a start is slower with moves in all five pairs,** in the middle 445 against 333 ms. On a quieter computer, before the last mends, it was 235 against 208 ms. The memory went from 92 to 96 MB.
+- The program before identity (`5492385`) against `a29ceec`, without any move: `speed.py compare` says "no difference shown" for each number of `pages` and `history`. With 5,000 pages some middle values rose by less than it can see: a table from 2.2 to 3.5 ms, opening from 1.6 to 2.5 ms. Many other joined branches lie between the two.
+
+One folder that gets another name, there and back, six times:
+
+| Pages in it | Entries | Commits | The move | First list after it | The same list again |
+| --- | --- | --- | --- | --- | --- |
+| 10 | 10 | 1 | 5.8 ms | 2.3 ms | 0.8 ms |
+| 1,000 | 1,000 | 2 | 161 ms | 74 ms | 1.3 ms |
+| 10,000 | 10,000 | 20 | 1.7 s | 0.87 s | 4.8 ms |
+
+**A server takes 1,000 names in one commit, so it moves at most 500 pages at once.** A larger folder goes in parts, and others can see it half moved. The scenario "A place moves with all that is in it" holds in the stores, and not over a server.
+
+After part 9: `cargo test` for the crates core, review, team, server, app, sync, the command line and `xtask`: 2,054 passed, 0 failed, 428 ignored. Clippy passes for the whole workspace.
+
 ## Not run
 
 - `cargo xtask verify` as a whole and the walks were not run after 7.1.
 - A claim, or the first comment on a page, can come at the very moment of a move, after its own look at the page. The store follows a key that is only read, so it does not refuse. No test covers that order.
 - Nothing here ran on Linux or Windows.
 - An edge does not notice if a page that is outside its scope now cannot be read at the ledger.
+- "A favourite moves out of sight" is tested with a page that no list shows, because it is in the trash. No rule says yet which person may see which place.
+- A page that moves and cannot be read at its new address keeps its old line until it can be read.
+- An answer names the commit of its claim. A fact that came at the same moment can be in that commit and not in the answer. The links of the answer name each version exactly.
+- 8.2: on a disk that cannot rename without writing over, the file gets a second name, and the first one goes to the trash here. No such disk was tried.
+- **Waits for the owner, and then replaced:** 8.1, a renamed file moves its page. `identity` says that an agent must not move a page that has a yes, and `folder-sync` says that a renamed file is the same page. Nothing of 8.1 is written. The change `keep-one-tree` answers it.
+- After the mends of part 9, the walks and `cargo xtask verify` as a whole were not run.
+- A folder with more than 500 pages does not move in one commit over a server. See 9.2.

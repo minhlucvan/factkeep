@@ -44,8 +44,10 @@ pub(crate) fn opened(
     let newest = history.iter().map(|record| record.version).max().ok_or_else(|| gone(key))?;
     let record = at(&history, version.unwrap_or(newest))?;
     let mut shown = shown(caller, record, newest)?;
-    // An older version says where it was written, and the page stands where it was found.
-    shown.key = key.clone();
+    // An older version says where it was written.
+    if let Some(newest) = history.last() {
+        shown.key.clone_from(&newest.key);
+    }
     let brought = holds::folders(caller, &history)?;
     let is_only = shown.from_file.as_ref().is_some_and(|from| record.fact.text == from.words());
     let trashed = is_trashed(at(&history, newest)?);
@@ -415,7 +417,12 @@ pub(crate) fn gone(key: &Key) -> Refused {
 }
 
 pub(crate) fn history(caller: &Caller, key: &Key) -> Result<Vec<Record>, Refused> {
-    Ok(caller.store().read_history(std::slice::from_ref(key), At::Latest)?.pop().unwrap_or_default())
+    let mut history =
+        caller.store().read_history(std::slice::from_ref(key), At::Latest)?.pop().unwrap_or_default();
+    if let Some(newest) = history.last_mut() {
+        newest.key = newest.now().clone();
+    }
+    Ok(history)
 }
 
 pub(crate) fn at(history: &[Record], version: Version) -> Result<&Record, Refused> {
@@ -448,7 +455,7 @@ pub(crate) fn page(record: &Record) -> Result<(Artifact, String), Refused> {
 
 fn shown(caller: &Caller, record: &Record, newest: Version) -> Result<Shown, Refused> {
     let (artifact, text) = page(record)?;
-    let mut links = leads(caller, &record.key, &artifact, &text);
+    let mut links = leads(caller, record, &artifact, &text);
     let properties = fields(&text);
     for field in &properties {
         let words = match &field.held {
@@ -458,7 +465,7 @@ fn shown(caller: &Caller, record: &Record, newest: Version) -> Result<Shown, Ref
         };
         // Each value is read alone, so none can change what another one says.
         for word in words.iter().filter(|word| word.contains("[[")) {
-            let more = leads(caller, &record.key, &artifact, word);
+            let more = leads(caller, record, &artifact, word);
             links = links.zip(more).map(|(mut links, more)| {
                 links.extend(more);
                 links

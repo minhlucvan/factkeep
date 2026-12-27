@@ -574,9 +574,10 @@ fn the_new_app_has_its_addresses_and_its_files_are_kept() {
     let get = |path: &str, more: &[(&str, &str)]| {
         server.ask("GET", path, &[&[("Cookie", &*cookie), HTML], more].concat(), b"").is(200)
     };
-    let list = "<meta name=\"answers\" content=\"/agents/ /journal /new /pages /people /t/ /tasks /today\">";
+    let list = "<meta name=\"answers\" content=\"/activity /agents /agents/ /journal /new /pages /people /t/ /tasks /tips /today\">";
     for (path, is_new) in [
-        ("/agents", false),
+        ("/activity", true),
+        ("/agents", true),
         ("/agents/x", true),
         ("/journal", true),
         ("/pages", true),
@@ -586,6 +587,8 @@ fn the_new_app_has_its_addresses_and_its_files_are_kept() {
         ("/tasks", true),
         ("/t/2026-02-06-1a2b3c/north", true),
         ("/", false),
+        ("/tips", true),
+        ("/plugins", false),
         ("/trash", false),
         ("/pages/teas", false),
     ] {

@@ -7,6 +7,7 @@ use factkeep_contract::{
     Act, Artifact, Author, Committed, Edge, Expected, Folder, Key, Lock, Review, Status, Store, StoreError,
     Tip, Write, belongs_to_tasks, mark,
 };
+use factkeep_core::no_key_in_a_recipe;
 
 use crate::Error;
 use crate::asking::is_agent;
@@ -40,9 +41,7 @@ impl<S: Store> Team<S> {
     ) -> Result<Committed, Error> {
         let by = Author { session: Some(session.to_owned()), ..author(who) };
         self.may_work(who, "writing a fact").await?;
-        for write in &writes {
-            no_recipe(write)?;
-        }
+        writes.iter().try_for_each(no_key_in_a_recipe)?;
         if let Some(lock) = expected.iter().find(|one| is_below(&one.key, Lock::SCOPE)) {
             return Err(Error::Invalid(format!(
                 "the write expects something of `{}`: leave that out, because every write checks the locks itself",
@@ -85,7 +84,7 @@ impl<S: Store> Team<S> {
         by: Author,
     ) -> Result<Committed, Error> {
         self.may(who, Role::Approve, "writing a decision")?;
-        writes.iter().try_for_each(no_recipe)?;
+        writes.iter().try_for_each(no_key_in_a_recipe)?;
         for _ in 0..ROUNDS {
             let mut all = expected.clone();
             let moves = self.moves(who, &writes).await?;
@@ -234,15 +233,4 @@ impl<S: Store> Team<S> {
             unlocked => Ok(unlocked?),
         }
     }
-}
-
-/// Refuses a recipe, until the rules of a server look at one too.
-fn no_recipe(write: &Write) -> Result<(), Error> {
-    if write.made.is_none() {
-        return Ok(());
-    }
-    Err(Error::Invalid(format!(
-        "the write of `{}` brings a recipe, and a team does not let that through yet: write the fact without it",
-        write.key
-    )))
 }

@@ -528,3 +528,31 @@ fn tasks_are_left_to_the_team() {
         assert_eq!(world.seen(name).record.version, Version(1));
     }
 }
+
+/// Scenario: recipes: A query holds a password
+#[test]
+fn a_login_in_a_recipe_is_refused_without_repeating_it() {
+    let world = World::new();
+    let set = json!({"value": 5, "kind": "observed"});
+    let made = |words: &str| json!({"how": "query", "words": words, "ran": {"commit": 1}});
+    for wrong in
+        [made("psql postgres://ana:Tr0ub4dor-7311@db.shop.test/sales"), json!({"how": "Tr0ub4dor-7311"})]
+    {
+        let batch = json!([{"key": "total", "set": set, "made": wrong}]).to_string();
+        for dry_run in [true, false] {
+            let refused = Change::batch(&batch, 0);
+            let refused = refused.and_then(|changes| block_on(world.facts.apply(&changes, dry_run)));
+            let said = refused.unwrap_err().to_string();
+            assert!(said.contains("`total`") && said.contains("recipe") && !said.contains("7311"), "{said}");
+        }
+    }
+    let told = block_on(
+        world.facts.apply(
+            &Change::batch(&json!([{"key": "total", "set": set, "made": made("select 1")}]).to_string(), 0)
+                .unwrap(),
+            false,
+        ),
+    );
+    told.unwrap();
+    assert_eq!(serde_json::to_value(world.seen("total").record.made).unwrap(), made("select 1"));
+}

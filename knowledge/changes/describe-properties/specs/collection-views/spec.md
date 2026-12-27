@@ -14,6 +14,18 @@ A view SHALL be able to join conditions with "and", "or" and "not", and to sort 
 - **WHEN** someone saves a view with 51 conditions, or with five levels
 - **THEN** it is refused, the message names the limit, and the view of before still works
 
+### Requirement: A view shows a folder or a type
+A view of a type SHALL show all pages of this type in the space, wherever they lie, with the same questions as a view of a folder.
+
+#### Scenario: All products
+- **GIVEN** products by their folder, one by its own word elsewhere, one in the trash, and an event in the folder of products
+- **WHEN** a person opens the products, and an agent asks for the same rows with a condition
+- **THEN** both get the same pages, with the one from elsewhere, and without the one in the trash and the event
+
+#### Scenario: A page is changed in such a view
+- **WHEN** a person changes a value of a page that lies in a folder where they may not write
+- **THEN** it is refused as in that folder, and nothing is written
+
 ### Requirement: A view never looks empty by mistake
 If a view asks for a property or a choice that is gone, it SHALL say so by name, and MUST NOT show an empty or a full table as its answer.
 

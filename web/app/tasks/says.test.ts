@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import type { TaskLine, TaskStep, TaskStory } from "../../client/shapes.ts";
-import { isWanted, whoHas, until, boxesOf, codeIn, countOf, happened, rowOf, stageOf, textOf } from "./says.ts";
+import { behind, isWanted, whoHas, until, boxesOf, codeIn, countOf, happened, rowOf, stageOf, textOf } from "./says.ts";
 
 const at = "2026-02-06T09:00:00Z";
 const ME = "people/ana";
@@ -81,6 +81,12 @@ test("until when somebody works on it", () => {
   const now = new Date(2026, 1, 6, 9).getTime();
   expect(until(new Date(2026, 1, 6, 14, 5).getTime(), now)).toBe("14:05");
   expect(until(new Date(2026, 1, 7, 0, 5).getTime(), now)).toBe("7 Feb 2026, 00:05");
+});
+
+test("it says when only the oldest that need a yes stand first", () => {
+  expect(behind(undefined)).toBeUndefined();
+  expect(behind({ list: [], total: 3, complete: true })).toBeUndefined();
+  expect(behind({ list: Array.from({ length: 50 }), total: 1200, complete: false })).toBe("1,200 pages wait for a yes. Tasks of the oldest 50 stand first here, and Today has them all.");
 });
 
 test("how many there are", () => {

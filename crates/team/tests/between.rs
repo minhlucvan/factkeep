@@ -12,7 +12,7 @@ use common::{World, agent, block_on, done, in_memory, key, made, new, nothing, w
 use factkeep_app::{Facts, Fields};
 use factkeep_contract::{
     Act as Judged, At, Author, Changed, CommitId, Committed, Dependency, Expected, Fact, Key, Kind, Page,
-    Record, Stands, State, Status, Store, StoreError, Version, Write,
+    Record, Stands, State, Status, Store, StoreError, Version, Write, views_of,
 };
 use factkeep_store_memory::MemoryStore;
 use factkeep_team::shapes::{
@@ -1040,4 +1040,37 @@ fn a_comment_that_comes_during_a_move_goes_along() {
             },
         );
     }
+}
+
+/// The views of a folder without a page may move by themselves. Those of a page may not, also if it comes just then.
+#[test]
+fn a_page_that_comes_during_a_move_keeps_its_views() {
+    let views = |place: &str| views_of(Some(&key(place)));
+    at_every_call(
+        |world| {
+            let push = Push { artifacts: vec![made(views("teas").as_str(), None, "how")], ..nothing(None) };
+            world.push(&agent("writer"), &push).unwrap();
+            let fact = world.get(views("teas").as_str()).unwrap().fact;
+            let expected = vec![
+                Expected { key: views("teas"), version: Some(Version(1)) },
+                Expected { key: views("drinks"), version: None },
+            ];
+            (vec![Write::new(views("drinks"), fact).moved_from(views("teas"))], expected)
+        },
+        |team, (writes, expected)| {
+            drop(block_on(team.write(&common::ana(), writes.clone(), expected.clone())));
+        },
+        |world, _| {
+            let push = Push { artifacts: vec![made("teas", None, "one")], ..nothing(None) };
+            world.push(&agent("writer"), &push).unwrap();
+        },
+        |world, _| {
+            let (page, views) = (world.get("teas").unwrap(), world.get(views("teas").as_str()).unwrap());
+            let left = views.addresses.last().map(|address| address.commit);
+            assert!(
+                left.is_none_or(|left| left < page.commit),
+                "the page came, and its views left after that"
+            );
+        },
+    );
 }

@@ -359,6 +359,8 @@ pub fn everything(folder: &Path) -> Vec<(PathBuf, Vec<u8>)> {
                     assert_eq!(fs::metadata(entry.path()).unwrap().len(), 0, "{:?}", entry.path());
                     Vec::new()
                 }
+                // SQLite removes files of its own beside the work, so one may be gone since the folder was read.
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
                 read => read.unwrap(),
             };
             all.push((entry.path(), bytes));

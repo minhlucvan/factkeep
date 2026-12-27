@@ -1057,6 +1057,7 @@ function decisionCard(view) {
   add(card, [view.unchecked && !old ? h("p", { class: "state moved" }, "Cannot be checked") : h("p", { class: `state ${view.moved.length && standing === "approved" ? "moved" : standing}` }, old ? `Version ${view.version} of ${view.latest}` : view.moved.length && standing === "approved" ? "Approved, but it no longer holds" : standingName(standing)), about]);
   const alerts = warnings(view);
   if (alerts.length) card.append(h("div", { class: "alerts" }, alerts));
+  add(card, [howMade(view)]);
   if (old || view.unreadable || view.gone || !host.decides) return card;
   const own = host.yes(view);
   if (own?.closed) {
@@ -1075,6 +1076,22 @@ function decisionCard(view) {
   if (view.unchecked) card.append(h("p", { class: "soft small" }, "It can be approved when everything under it can be read."));
   else if (view.moved.length && standing !== "approved") card.append(h("p", { class: "soft small" }, "It can be approved again when an agent has brought it up to date."));
   return card;
+}
+
+/** How a version was made, as its writer says. The text does not show that, so it stands beside the yes. All of it is
+    text, whatever it holds. `named` draws the script or the playbook. */
+function howMade({ made }, named = (name, version) => go(name, version)) {
+  if (!made) return null;
+  const { how, words: said, at, commit, file, by } = made;
+  const code = () => h("code", { class: "words" }, h("bdi", {}, said));
+  const which = by && [named(by.key, by.version), `, version ${by.version}`];
+  const told = {
+    formula: () => ["It was worked out: ", code()],
+    query: () => ["It answers a query", at ? [" that ran ", when(at)] : commit ? ` that saw this space up to its change ${commit}` : null, ": ", code()],
+    script: () => ["It was made by the script ", which ?? h("bdi", {}, file)],
+    step: () => ["It was made in the step “", h("bdi", {}, said), "” of the playbook ", which],
+  }[how];
+  return told && h("div", { class: "how-made small" }, h("p", {}, told()), by?.newer && h("p", { class: "alert" }, `There is a newer version of this ${how === "step" ? "playbook" : "script"}. The text still says what the older one made.`));
 }
 
 function refuse() {
