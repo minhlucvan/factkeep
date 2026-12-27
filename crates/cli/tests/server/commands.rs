@@ -118,10 +118,10 @@ pub fn err(output: &Output) -> String {
 }
 
 /// Two agents and a person who work together.
-struct Team {
-    asks: Someone,
-    works: Someone,
-    person: Someone,
+pub struct Team {
+    pub asks: Someone,
+    pub works: Someone,
+    pub person: Someone,
     /// Kept so that they last as long as the team.
     _place: (Option<(Server, Folder)>, TempDir),
 }
@@ -159,7 +159,7 @@ fn on_a_file() -> Team {
     }
 }
 
-fn both() -> [Team; 2] {
+pub fn both() -> [Team; 2] {
     [on_a_server(), on_a_file()]
 }
 

@@ -460,8 +460,36 @@ Agents and people give each other tasks. A **task** has a goal and inputs. One a
 | `factkeep runner` | Runs the scripts and starts the agents that answer such questions, on this computer, until Ctrl-C. With `--once` it answers what waits and ends. `factkeep runner allow` shows what is in a version, and allows it with `--saw`. Only a person can. What may run is in `runner.toml` in your settings folder, or in the file that `--settings` names. See [the limits](limits.md#scripts-of-a-team) |
 | `factkeep plugin test` | `factkeep plugin` has this one command. It tries the tools in a folder before you hand it in. **It runs the scripts of the folder at once, on this computer and with your rights, and nobody has approved them.** It opens no store and gives them no key. See [the example](../kits/shop-plugin/README.md) |
 | `factkeep agent pull` | `factkeep agent` has this one command. It makes a folder with the newest version of an agent that a person approved |
-| `factkeep artifact get` | `factkeep artifact` has two commands. This one makes a file or folder from an artifact, or from one version such as `reports/weekly@2` |
+| `factkeep artifact get` | `factkeep artifact` has three commands. This one makes a file or folder from an artifact, or from one version such as `reports/weekly@2` |
 | `factkeep artifact put` | Writes a file or folder as an artifact. `--saw` is the version that you changed, and `--title` its name for people. With `--approve`, a person also approves it at once |
+| `factkeep artifact edit` | Changes [a few words](#artifact-edit) of a page or a table, without sending all of it |
+
+### artifact edit
+
+```sh
+printf '# May\n\nBasil sold 440 pots.\n' > may.md
+export FACTKEEP_AGENT=writer
+factkeep artifact put reports/may may.md
+factkeep artifact edit reports/may --saw 1 --old '440 pots' --new '443 pots'
+```
+
+```text
+reports/may  version 1  written
+reports/may  version 2  written
+line 3: "440 pots" is now "443 pots"
+```
+
+It works for a page in Markdown or HTML, and for a table as it stands in CSV.
+
+- **The old words must stand there exactly once.** If they are there twice, give more of the words around them.
+- **Several edits are one version, or nothing.** Give `--old` and `--new` once for each, and they are made one after the other. If one does not fit, nothing is written, and the message says which one, why, and what to do.
+- **`--saw` is the version that you read.** If there is a newer one, nothing is written, and the message names it.
+- **`--dry-run` shows** the version that would be written and what would change, and writes nothing.
+- **The same words are the same bytes.** If the words stand there with other spaces, line ends, accents or capitals, the message names the line.
+- **Many or long edits** go as JSON, from a file or with `--edits -` from standard input: `[{"old": "440 pots", "new": "443 pots"}]`. `"new": ""` takes the old words away.
+- **For a task that you hold,** name your claim with `--claim`. The answer has the claim to name from then on. In the folder of a task, change the file and run `factkeep push`.
+
+All rules for a new version hold: an approved page waits for a yes again, and so on.
 
 ### playbook
 
@@ -848,7 +876,7 @@ factkeep set price/hosting --saw 3 --clear due --json
 
 ```json
 {
-  "commit": 11,
+  "commit": 13,
   "facts": [
     {
       "changed": true,
@@ -898,7 +926,7 @@ factkeep set price/hosting --saw 1 --value 30 --json
 {
   "code": "conflict",
   "current": {
-    "commit": 11,
+    "commit": 13,
     "fact": {
       "evidence": [
         {

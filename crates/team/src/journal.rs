@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use factkeep_contract::{
     Act, Artifact, At, CommitId, Dependency, Folder, Key, Record, Review, State, Store, StoreError, Task,
-    Timestamp, Tip,
+    Timestamp, Tip, is_views, place_of_views,
 };
 
 use crate::Error;
@@ -55,6 +55,8 @@ enum What {
     Changed(Vec<(Dependency, Option<Key>)>),
     /// Pages that one commit moved to the trash. No task tells about them, or someone could hide them in their work.
     Trashed(Vec<Dependency>),
+    /// How a collection is shown. No task tells about it either.
+    Views(Dependency),
     /// A decision or a comment, and what it is about.
     Said {
         about: Dependency,
@@ -72,6 +74,7 @@ struct Commit {
     learned: Vec<What>,
     changed: Vec<(Dependency, Option<Key>)>,
     trashed: Vec<Dependency>,
+    views: Vec<What>,
     said: BTreeMap<Dependency, (Option<Act>, Option<Dependency>)>,
 }
 
@@ -170,6 +173,7 @@ impl Commit {
             learned: Vec::new(),
             changed: Vec::new(),
             trashed: Vec::new(),
+            views: Vec::new(),
             said: BTreeMap::new(),
         }
     }
@@ -200,6 +204,8 @@ impl Commit {
             }
         } else if Tip::read(&record.fact).is_some() {
             self.learned.push(What::Learned(at(record)));
+        } else if is_views(&record.key) {
+            self.views.push(What::Views(at(record)));
         } else if Artifact::is_trashed(&record.fact)
             && !before.is_some_and(|old| Artifact::is_trashed(&old.fact))
         {
@@ -230,7 +236,7 @@ impl Commit {
             let act = act.or_else(|| words.as_ref().map(|_| Act::Comment))?;
             Some(What::Said { about, act, words })
         });
-        self.tasks.into_iter().chain(self.learned).chain(changed).chain(trashed).chain(said)
+        self.tasks.into_iter().chain(self.learned).chain(changed).chain(trashed).chain(self.views).chain(said)
     }
 }
 
@@ -238,7 +244,7 @@ impl Log {
     /// What must be read to say this in words. Of many pages, only the first gives its title.
     fn reads<'a>(&self, entry: &'a Entry) -> Vec<&'a Dependency> {
         match &entry.what {
-            What::Ended(at) | What::Asked(at) | What::Learned(at) => vec![at],
+            What::Ended(at) | What::Asked(at) | What::Learned(at) | What::Views(at) => vec![at],
             What::Changed(all) => self.left(entry.commit, all).take(1).collect(),
             What::Trashed(all) => all.iter().take(1).collect(),
             What::Said { about, words, .. } => std::iter::once(about).chain(words).collect(),
@@ -290,7 +296,11 @@ impl Log {
                         let others = answer.rests_on.into_iter().filter(|other| other.key != page.key);
                         (answer.text, std::iter::once(page.clone()).chain(others).collect())
                     }
-                    None => (task.note, task.outputs),
+                    // How a collection is shown has an entry of its own.
+                    None => {
+                        let pages = task.outputs.into_iter().filter(|page| !is_views(&page.key)).collect();
+                        (task.note, pages)
+                    }
                 };
                 let task_key = Some(at.key.clone());
                 JournalEntry { words: cut(words), pages, task: task_key, ..new(Did::Did, task.title) }
@@ -313,6 +323,11 @@ impl Log {
                 let record = read(pages.first()?)?;
                 let title = title(record);
                 JournalEntry { pages, ..new(Did::Did, title) }
+            }
+            What::Views(at) => {
+                let title =
+                    place_of_views(&at.key).map_or("the whole space".into(), |place| place.to_string());
+                JournalEntry { words: format!("changed how {title} is shown"), ..new(Did::Did, title) }
             }
             What::Trashed(all) => {
                 let title = title(read(all.first()?)?);

@@ -52,11 +52,13 @@ pub(crate) fn fill(space: &Workspace, person: &Key) -> Result<(), Error> {
         held: None,
         used: Vec::new(),
         artifacts,
+        edits: Vec::new(),
         facts: Vec::new(),
         done: false,
         note: String::new(),
         stays: BTreeMap::new(),
         next: Vec::new(),
+        dry_run: false,
     };
     let made = block_on(space.team.push(&who, &push)).map_err(|error| broken(error.to_string()))?;
     for page in made.written {

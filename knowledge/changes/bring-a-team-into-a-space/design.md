@@ -55,7 +55,7 @@ Two changes are joined only in a file that may be written from a page. For all o
 
 **What is in the trash** is in no list and no search. Who names it can still read it. Today and the journal say that it was moved there, also if a task did it. If a person agrees that an approved page goes, no older version of it works any more.
 
-**The views of a collection** are kept beside its pages at `collection.views`. That key is no page: it never becomes a file, and no file can take it.
+**The views of a collection** are kept beside its pages at `collection.views`. That key is no page: it never becomes a file, and no file can take it. It is no news in Today. The journal says who changed how the collection is shown, also if a task did it.
 
 **Exactly the same.** A file comes back byte for byte if nobody changed it. The path is kept with the page, so names with capitals and spaces survive.
 

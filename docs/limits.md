@@ -80,7 +80,7 @@ What [`factkeep folder`](folder.md) cannot do, or was not tested for:
 - **Harm below the limit is not stopped.** Someone who may write in the space can change up to 20 files of a part each day, or a tenth of a large part. The texts from before stay as versions in the space.
 - A busy team can change more than a tenth of a part in one day. Then a person must agree, although nothing is wrong.
 - The count of the last day belongs to the record. On a new computer, or after the record is lost, it begins at zero.
-- The largest folder tried had 5,000 notes of about 2 KB. A computer that gets all of them for the first time needs one to two minutes, and nothing is shown until then.
+- The largest folder tried had 5,000 notes of about 2 KB. A computer that gets all of them for the first time needs between half a minute and two minutes, as fast as its disk is, and nothing is shown until then.
 - Tried on macOS only, not on Linux or Windows, and only with invented folders.
 
 ## The review app
@@ -103,7 +103,9 @@ What [`factkeep folder`](folder.md) cannot do, or was not tested for:
 - **What you allow with `--allow-commands` is broad.** The agent can then send any file it can read to the server of the project, and write files where `factkeep pull` puts them, without asking you. It is only for Claude Code: Codex keeps asking in its own way.
 - **An agent program may hide the code.** Some show an agent what a command printed only when it ends, or stop it after two minutes. The text of the page "Start" says so. If you see no code, run `factkeep login` in your own terminal.
 - **Rights of files are not kept.** A script in an artifact is no longer executable after a pull. Empty folders are not sent.
-- **A table loses its types when an agent edits it as CSV:** every changed table comes back with text in each cell.
+- **A table loses its types when an agent edits it as CSV:** every changed table comes back with text in each cell. With `factkeep artifact edit`, only what changes can lose its type: a new cell is a number if its whole column holds numbers.
+- **`factkeep artifact edit` changes words, and nothing in an Office file or a PDF.** One call has at most 200 edits. A CSV or HTML file of more than 64 KB that a folder keeps in step is changed in the folder.
+- **An Excel, Word, PowerPoint or PDF file is a download.** Nothing here opens it, finds words in it, or shows what changed in it. A file with macros, such as `.xlsm`, is sent without a type.
 - What an agent changes in its own folder `agent/` is not sent, and no message says so. A new file there stops the push.
 - On Windows, Git takes no path of more than 260 letters unless you allow it. For long keys in a vault, run `git config core.longpaths true` in its repository.
 - On Windows, a file that was stored just before a power cut can be lost, although a fact names it. There, the folder cannot be written through to the disk. Send the file again.

@@ -140,6 +140,12 @@ pub fn views_of(place: Option<&Key>) -> Key {
     Key::known(place.map_or_else(|| VIEWS.to_owned(), |place| format!("{place}/{VIEWS}")))
 }
 
+/// The place whose views are kept at this key, or `None` for the whole space.
+#[must_use]
+pub fn place_of_views(key: &Key) -> Option<Key> {
+    key.as_str().strip_suffix(VIEWS)?.strip_suffix('/').map(|place| Key::known(place.to_owned()))
+}
+
 /// Whether the views of a collection are kept at this key. They are no page and no file, so no list, no search and no
 /// folder outside shows them.
 #[must_use]
@@ -157,7 +163,9 @@ mod tests {
         assert_eq!(views_of(Some(&key("teas/black"))), key("teas/black/collection.views"));
         assert_eq!(views_of(None), key("collection.views"));
         for place in [None, Some(key("teas"))] {
-            assert!(is_views(&views_of(place.as_ref())));
+            let views = views_of(place.as_ref());
+            assert!(is_views(&views));
+            assert_eq!(place_of_views(&views), place);
         }
         for page in ["teas", "teas/collection.views/x", "teas/my-collection.views", "teas/collection"] {
             assert!(!is_views(&key(page)), "{page}");

@@ -38,7 +38,7 @@ fn collect(value: &Value, all: &mut String) {
 }
 
 /// Lower case, without the accents of Latin letters.
-pub(crate) fn plain(text: &str) -> String {
+pub fn plain(text: &str) -> String {
     let marks = '\u{300}'..='\u{36f}';
     text.chars().flat_map(char::to_lowercase).filter(|letter| !marks.contains(letter)).map(base).collect()
 }

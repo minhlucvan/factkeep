@@ -423,6 +423,16 @@ A task in `assign` or `make_work` can say `"needs_yes": true`. It then cannot en
 - **A yes replaces nothing.** If something stands at the place, nothing is written: 409 `place_taken`. A draft of a task that is not finished cannot get a yes.
 - A page that stood there before the task gets a new version instead, as `proposed`. A yes to that is about this version.
 
+### Small edits
+
+`push` also takes `edits`, to change a page without sending all of it: `{"edits": [{"key": "reports/may", "saw": 3, "edits": [{"old": "440 pots", "new": "443 pots"}]}]}`.
+
+- [The command](commands.md#artifact-edit) uses this, and the same rules hold. An edited page counts as a page that was handed in whole, so all else on this page holds for it too. It can go together with `artifacts`, `facts` and the end of a task, all in one commit.
+- `edited` in the answer has the key, the new version, and for each edit the line and both words, cut after 80 letters.
+- Words that are not there, or there twice, give 400 `invalid`. A newer version gives 409 `conflict`, with the newest one in `moved`.
+- `"dry_run": true` makes every check of a push and gives the same answer, but writes nothing, makes no task and keeps your claim as it is.
+- The tool `push` over MCP takes neither.
+
 ### The place of an agent
 
 The folder of an agent, such as `agents/reader`, can hold a file `agent.toml` beside its `AGENTS.md`. Each line can be left out:
@@ -461,7 +471,7 @@ Both are worked out from versions, tasks and decisions. There are no messages, s
 - **What needs a yes:** results of tasks that ask for one, the folders of agents, the rules of folders outside, playbooks, and pages that changed after a person approved them. **Any other proposal waits for nobody** and stands under `news`.
 - **New pages from a folder outside** need no yes. Under `news`, all of one folder are one line with their number. Once a person approved such a page, each change of it waits for a yes, also one that the folder brought.
 - **The trash:** what was moved to the trash has `trashed`, in all three lists of `today` and in the journal. For a folder it is their number. If a person approved the page, it waits for a yes. Pages in the trash are in no list and no search, and whoever names one can still read it.
-- **An entry of the journal is one act.** The pages of a task stand with its end, and all pages of one commit are one entry. Those that it moved to the trash are another one, also if a task did it. Whoever claims, renews or gives back a task has no entry for that. A long text is cut after 2,000 characters.
+- **An entry of the journal is one act.** The pages of a task stand with its end, and all pages of one commit are one entry. Those that it moved to the trash are another one, also if a task did it. How a collection is shown is an entry without pages, with words such as `changed how teas is shown`, and never stands under `news`. Whoever claims, renews or gives back a task has no entry for that. A long text is cut after 2,000 characters.
 
 ### Routes that are not built yet
 

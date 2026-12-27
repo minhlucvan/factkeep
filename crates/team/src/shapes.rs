@@ -507,6 +507,50 @@ pub struct Made {
     pub artifact: Value,
 }
 
+/// A page that changes in small steps, without sending all of it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EditedPage {
+    /// The page, or the place where a draft of the held task should stand.
+    pub key: Key,
+    /// The version that was read.
+    pub saw: Version,
+    /// What changes, one after the other.
+    pub edits: Vec<Edit>,
+}
+
+/// Words that stand on a page exactly once, and what stands there instead.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Edit {
+    /// The old words, as they stand there.
+    pub old: String,
+    /// The new words, or nothing to take the old ones away.
+    pub new: String,
+}
+
+/// What the edits of one page did.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Edited {
+    /// The page, or its draft.
+    pub key: Key,
+    /// Its new version.
+    pub version: Version,
+    /// One for each edit, in the same order.
+    pub changes: Vec<Changed>,
+}
+
+/// What one edit did.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Changed {
+    /// Where the new words begin in the new version. The first line is 1.
+    pub line: usize,
+    /// The old words, cut if they are long.
+    pub old: String,
+    /// The new words, cut if they are long.
+    pub new: String,
+}
+
 /// Gives back what was made. All of it is written in one commit, or none.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -520,6 +564,9 @@ pub struct Push {
     /// Artifacts and tips, new or changed.
     #[serde(default)]
     pub artifacts: Vec<Made>,
+    /// Pages that change in small steps.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub edits: Vec<EditedPage>,
     /// Facts, each like a change in a batch.
     #[serde(default)]
     pub facts: Vec<Value>,
@@ -535,6 +582,9 @@ pub struct Push {
     /// Tasks that follow from this one.
     #[serde(default)]
     pub next: Vec<NewTask>,
+    /// Make every check and say what would be written, but write nothing.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub dry_run: bool,
 }
 
 /// What a push wrote.
@@ -545,6 +595,9 @@ pub struct Pushed {
     /// Those of them that are drafts. Each goes to its place when a person approves it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub drafts: Vec<Drafted>,
+    /// What the edits did, for each page in the order asked.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub edited: Vec<Edited>,
     /// The tasks that were made, in the order asked.
     pub tasks: Vec<Key>,
     /// Those that existed before, with where they stand. Nothing in them was changed.

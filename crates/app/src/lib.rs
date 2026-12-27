@@ -37,6 +37,7 @@ pub use shapes::{
     Reason, Search, Seen, Source, SourceSeen, View, Written, WrittenFact,
 };
 pub use surfaces::Surfaces;
+pub use words::plain;
 
 /// The facts of one store, seen through one view.
 ///
