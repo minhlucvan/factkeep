@@ -2,6 +2,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::{Act, Key, Kind, Record, Review, Status, Timestamp};
 
+use crate::artifact::{about, counts};
+use crate::sources::Sources;
 use crate::stale;
 
 /// Why a fact needs attention.
@@ -33,18 +35,21 @@ pub struct Finding {
 /// Lists the facts that need attention at `now`, in key order, given the latest record of each fact.
 pub fn review(latest: &[Record], now: Timestamp) -> Vec<Finding> {
     let current: BTreeMap<&Key, &Record> = latest.iter().map(|record| (&record.key, record)).collect();
+    let sources = Sources::new(latest.iter().collect());
     let stale = stale(latest);
     let examine = |record: &Record| {
         let fact = &record.fact;
         let mut moved = BTreeSet::new();
         let mut weak = BTreeSet::new();
         for source in &fact.rests_on {
-            let now = current.get(&source.key);
-            if stale.contains(&source.key) || now.is_none_or(|now| now.version != source.version) {
-                moved.insert(source.key.clone());
+            let now = sources.nearest(source).map(|place| &latest[place]);
+            // Where it stands now, because that is where someone has to look.
+            let key = now.map_or(&source.key, |now| &now.key);
+            if stale.contains(key) || now.is_none_or(|now| now.version != source.version) {
+                moved.insert(key.clone());
             }
             if now.is_some_and(|now| retired(now.fact.status) || now.fact.status == Status::Disputed) {
-                weak.insert(source.key.clone());
+                weak.insert(key.clone());
             }
         }
         let mut reasons = Vec::new();
@@ -81,7 +86,8 @@ fn approved(record: &Record, current: &BTreeMap<&Key, &Record>) -> bool {
     current.get(&Review::decision_key(&record.key)).is_some_and(|decision| {
         let review = Review::read(&decision.fact).and_then(Result::ok);
         review.is_some_and(|review| review.act == Act::Approve)
-            && Review::version_of(decision, &record.key) == Some(record.version)
+            && about(decision, record) == Some(record.version)
+            && counts(record, decision.commit)
     })
 }
 
@@ -95,7 +101,7 @@ mod tests {
     use factkeep_contract::Evidence;
 
     use super::*;
-    use crate::testing::{decision, key, record, time};
+    use crate::testing::{after, decision, key, moved, record, time};
 
     fn sourced(name: &str, version: u64) -> Record {
         let mut sourced = record(name, version, &[]);
@@ -182,6 +188,42 @@ mod tests {
         assert_eq!(reasons(&[proposal(2), approval], "report"), [Reason::Proposed]);
         let refusal = decision("report", 1, Act::Refuse, 1);
         assert_eq!(reasons(&[proposal(1), refusal], "report"), [Reason::Proposed]);
+    }
+
+    /// Scenario: staleness: A source has another address
+    #[test]
+    fn a_moved_source_is_named_where_it_stands() {
+        let mut spend = moved(1, sourced("costs/spend", 3), &[("spend", 2, 5)]);
+        spend.fact.status = Status::Wrong;
+        let new = after(sourced("spend", 4), 2, "spend", 2, 1);
+        let latest = [spend, new, record("pace", 1, &[("spend", 2)])];
+        let named = vec![key("costs/spend")];
+        assert_eq!(reasons(&latest, "pace"), [Reason::Stale(named.clone()), Reason::WeakSource(named)]);
+    }
+
+    /// Scenario: staleness: A new fact has the address of the source
+    #[test]
+    fn a_wrong_new_fact_is_not_the_source() {
+        let mut new = after(sourced("spend", 3), 2, "spend", 2, 1);
+        new.fact.status = Status::Wrong;
+        // Nobody read the fact that left, so all that is known is that the source is not here.
+        let latest = [new, record("pace", 1, &[("spend", 2)])];
+        assert_eq!(reasons(&latest, "pace"), [Reason::Stale(vec![key("spend")])]);
+    }
+
+    /// Scenario: artifact-reviews: An approved page moves
+    #[test]
+    fn an_approved_proposal_that_moved_is_not_waiting() {
+        let waits = |to: &str, said_at: u64| {
+            let mut page = moved(1, sourced(to, 1), &[("report", 1, 5)]);
+            page.fact.status = Status::Proposed;
+            let mut yes = decision("report", 1, Act::Approve, 1);
+            (yes.key, yes.commit) = (Review::decision_key(&key(to)), factkeep_contract::CommitId(said_at));
+            reasons(&[page, yes], to) == [Reason::Proposed]
+        };
+        assert!(!waits("archive/report", 2));
+        assert!(waits("handbook/report", 2), "the yes is from before it came there");
+        assert!(!waits("handbook/report", 6));
     }
 
     /// Scenario: review: A person must decide

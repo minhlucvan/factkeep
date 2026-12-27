@@ -33,8 +33,8 @@ pub use desk::{Desk, Room};
 pub use editor::{from_editor, to_editor};
 pub use factkeep_core::{
     Approval, Clash, Column, Field, FieldValue, Group, HOW_WE_WORK, Kind, Leads, Link, Names, PageRow, Part,
-    Renewed, approval, arranged, below, beside_fields, by_a_person, columns, fields, is_all_their_own,
-    joined, links, page_key, parts, renewed, repeats, verdicts, with_field,
+    Renewed, approval, arranged, artifacts, below, beside_fields, by_a_person, columns, fields,
+    is_all_their_own, joined, links, page_key, parts, renewed, repeats, verdicts, with_field,
 };
 pub use files::{Files, ReadFile};
 use http::Listener;

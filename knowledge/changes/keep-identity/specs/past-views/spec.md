@@ -19,3 +19,8 @@ A "public by" view SHALL show a fact under the key that it had at that date, or 
 - **GIVEN** `alert` rests on `pace`, which moved, and whose address a new fact has
 - **WHEN** someone asks for a view before and after the move
 - **THEN** `alert` is there whenever the version of `pace` that it used is, and the new fact changes nothing about it
+
+#### Scenario: Two facts would have one key
+- **GIVEN** `plan`, recorded in March and moved to `archive/plan` in July, and a new `plan` recorded in August that was public in April
+- **WHEN** someone asks what was public by June
+- **THEN** `plan` is the one from March. The new one is left out, with all that rests on it, because two facts cannot have one key and a missing fact does less harm than a wrong one

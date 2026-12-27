@@ -9,7 +9,7 @@ use factkeep_contract::{
     StoreError, Version, Write,
 };
 use factkeep_review::{
-    Approval, Asked, Desk, FieldValue, HOW_WE_WORK, New, Renewed, approval, by_a_person, fields,
+    Approval, Asked, Desk, FieldValue, HOW_WE_WORK, New, Renewed, approval, artifacts, by_a_person, fields,
     is_all_their_own, quoted, renew, renewed, verdicts, with_new,
 };
 use factkeep_team::shapes::Role;
@@ -133,8 +133,7 @@ fn decisions(caller: &Caller, newest: &Record) -> Result<Vec<Record>, Refused> {
 /// newest version.
 pub(crate) fn yes(history: &[Record], decisions: &[Record]) -> (Option<Yes>, bool) {
     let Some(newest) = history.last() else { return (None, false) };
-    let versions: Vec<Record> =
-        history.iter().filter(|record| Artifact::read(&record.fact).is_some()).cloned().collect();
+    let versions = artifacts(history);
     let said = verdicts(&versions, decisions, by_a_person);
     let is_refused = said.get(&newest.version).is_some_and(|(act, _)| *act == Act::Refuse);
     let Approval::Version(version) = approval(&versions, decisions, by_a_person) else {

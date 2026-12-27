@@ -103,7 +103,7 @@ Rejected: never give an address away. People move `plan` to the archive **becaus
 The yes stays, because the version is the same. Two things need care:
 
 - **The seal** covers the key. It is checked with the key that stands in the decision, not with the address of now.
-- **Places with power:** the handbook, `how-we-work` of any scope, a playbook, a tip, an agent. One function in `crates/core` says so. A decision made before the page came to such an address does not count there. Until the new yes, agents get what they get from a page that nobody approved. The app says this before the move.
+- **Places with power:** the handbook, `how-we-work` of any scope, a playbook, a tip, a plugin, an agent. One function in `crates/core` says so. A decision made before the page came to such an address does not count there. Until the new yes, agents get what they get from a page that nobody approved. The app says this before the move.
 
 A rule of a folder cannot move, because its pages name it.
 

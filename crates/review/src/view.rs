@@ -10,8 +10,8 @@ use factkeep_contract::{
     Unreadable, Value, Version, Views, is_views,
 };
 use factkeep_core::{
-    Approval, Block, Grid, Mark, Reason, Shape, Spot, Standing, Style, approval, blocks, find, left_out,
-    problems, review, weight,
+    Approval, Block, Grid, Mark, Reason, Shape, Spot, Standing, Style, approval, artifacts, blocks, find,
+    left_out, problems, review, weight,
 };
 use serde_json::json;
 
@@ -166,8 +166,7 @@ impl<S: Store> Desk<S> {
         let newest = reviewed.versions.last().filter(|record| Artifact::read(&record.fact).is_some())?;
         let stand = self.stand(newest, reviewed);
         // The same function that a claim asks, so that both name the same version.
-        let artifacts: Vec<Record> =
-            reviewed.versions.iter().filter(|one| Artifact::read(&one.fact).is_some()).cloned().collect();
+        let artifacts = artifacts(&reviewed.versions);
         let found =
             approval(&artifacts, &reviewed.decisions, |decision| self.decided_by_person(decision, reviewed));
         let approved = if let Approval::Version(version) = found { Some(version) } else { None };

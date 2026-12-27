@@ -242,7 +242,7 @@ impl<S: Store> Facts<S> {
             let every: Vec<Record> = all().flatten().cloned().collect();
             let mut public = Versions::new();
             for record in versions_public_by(&every, date) {
-                public.entry(record.key.clone()).or_default().push(record.clone());
+                public.entry(record.key.clone()).or_default().push(record);
             }
             Some(public)
         } else {
@@ -295,8 +295,15 @@ fn sources_outside(shown: &[Record], copied: Option<&Key>) -> Vec<Record> {
         for source in record.fact.rests_on.iter().filter(|source| outside(copied, &source.key)) {
             if newest.get(&source.key).is_none_or(|known| known.version < source.version) {
                 let fact = Fact::new(Value::Null, Kind::Asserted, Status::Supported);
-                let stand_in =
-                    Record { key: source.key.clone(), version: source.version, fact, ..record.clone() };
+                let stand_in = Record {
+                    id: None,
+                    key: source.key.clone(),
+                    version: source.version,
+                    addresses: Vec::new(),
+                    before: Vec::new(),
+                    fact,
+                    ..record.clone()
+                };
                 newest.insert(&source.key, stand_in);
             }
         }

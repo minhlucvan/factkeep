@@ -20,6 +20,10 @@
             "$ref": "#/components/schemas/Timestamp",
             "description": "When the store recorded the move."
           },
+          "to": {
+            "$ref": "#/components/schemas/Key",
+            "description": "Where it went from there. That of the last one is where it stands now."
+          },
           "version": {
             "$ref": "#/components/schemas/Version",
             "description": "The last version that it had there."
@@ -28,6 +32,7 @@
         "required": [
           "key",
           "version",
+          "to",
           "commit",
           "moved_at"
         ],

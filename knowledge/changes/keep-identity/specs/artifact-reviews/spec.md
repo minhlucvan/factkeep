@@ -20,7 +20,7 @@ A decision SHALL count for its version also after the page moved, with the same 
 - **THEN** the other page still waits
 
 ### Requirement: Power needs a yes in its place
-A place gives power if agents work by what stands there: the handbook, a page that says how work is done, a playbook, a tip and an agent. In such a place only a decision SHALL count that was made after the page came there. Until then the page MUST have no more effect than one that nobody approved.
+A place gives power if agents work by what stands there: the handbook, a page that says how work is done, a playbook, a tip, a plugin and an agent. In such a place only a decision SHALL count that was made after the page came there. Until then the page MUST have no more effect than one that nobody approved.
 
 #### Scenario: An approved page moves into the handbook
 - **GIVEN** an approved page outside the handbook

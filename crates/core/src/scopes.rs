@@ -2,6 +2,7 @@
 
 use factkeep_contract::{Applied, Artifact, Key, Record};
 
+use crate::artifact::kept;
 use crate::{Approval, Standing, approval, standing};
 
 /// The last part of the key of a page that says how work is done in a scope. Alone, it is the page of the workspace.
@@ -25,14 +26,14 @@ pub fn applied(
 ) -> Option<Applied> {
     let refused =
         |record: &Record| standing(record, versions, decisions, &trusted).standing == Standing::Refused;
-    let is_page = |record: &&Record| Artifact::read(&record.fact).is_some() && !refused(record);
-    let versions: Vec<Record> = versions.iter().filter(is_page).cloned().collect();
+    let is_page = |record: &Record| Artifact::read(&record.fact).is_some() && !refused(record);
+    let versions = kept(versions, is_page);
     let newest = versions.last()?;
     let (version, approved) = match approval(&versions, decisions, &trusted) {
         Approval::Version(version) => (version, true),
         Approval::Never | Approval::TakenBack => (newest.version, false),
     };
-    Some(Applied { key: newest.key.clone(), version, approved })
+    Some(Applied { key: newest.now().clone(), version, approved })
 }
 
 /// The first of these keys that is in none of the scopes.
@@ -46,7 +47,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::testing::{decision, key, record};
+    use crate::testing::{decision, key, moved, record};
 
     #[test]
     fn pages_come_from_the_workspace_down() {
@@ -96,6 +97,35 @@ mod tests {
         assert_eq!(which(std::slice::from_ref(&plain), &[]), None);
         assert_eq!(which(&[page(1), page(2), plain], &[]), Some((2, false)));
         assert_eq!(applied(&all, &[], |_| true).unwrap().version, Version(3));
+    }
+
+    /// Scenario: artifact-reviews: A rule moves to a wider scope
+    #[test]
+    fn a_rule_that_moved_waits_for_a_yes_in_its_new_place() {
+        let page = |version, name: &str| {
+            let mut page = record(name, version, &[]);
+            let value = json!({"_artifact": {"title": "How", "body": {"markdown": version.to_string()}}});
+            page.fact = Fact::new(value, Kind::Asserted, Status::Proposed);
+            page
+        };
+        let last = moved(1, page(2, "how-we-work"), &[("sales/how-we-work", 2, 5)]);
+        let all = [page(1, "sales/how-we-work"), crate::testing::written_at("sales/how-we-work", last)];
+        let yes = |about, commit| {
+            let mut yes = decision("sales/how-we-work", commit, Act::Approve, about);
+            yes.commit = factkeep_contract::CommitId(commit);
+            yes
+        };
+        let which = |decisions: &[Record]| {
+            applied(&all, decisions, |_| true)
+                .map(|page| (page.key.to_string(), page.version.0, page.approved))
+        };
+        let there = |version, approved| Some(("how-we-work".to_owned(), version, approved));
+        assert_eq!(which(&[yes(1, 3), yes(2, 4)]), there(2, false));
+        assert_eq!(which(&[yes(2, 4), yes(1, 6)]), there(1, true));
+        // What a person refused stays refused, and the move is still known without that version.
+        let mut no = decision("sales/how-we-work", 4, Act::Refuse, 2);
+        no.commit = factkeep_contract::CommitId(4);
+        assert_eq!(which(&[yes(1, 3), no]), there(1, false));
     }
 
     #[test]
