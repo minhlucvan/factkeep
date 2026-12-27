@@ -13,9 +13,13 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{MethodRouter, any, get, post, put};
 use factkeep_contract::wire::{Commit, Get, Histories, Keys, Records, Scan, Since};
 use factkeep_contract::{Changed, Committed};
-use factkeep_team::shapes::Role;
+use factkeep_team::shapes::{
+    Answer, Ask, Assign, Assigned, ClaimAsk, GiveUp, Line, Push, Pushed, Query, Role, RunLine, Skip, Start,
+    Started, Stop, TriggerAsk, Triggered,
+};
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 
+use crate::api::actions::{Did, work};
 use crate::api::openapi;
 use crate::caller::Caller;
 use crate::refused::Refused;
@@ -104,6 +108,15 @@ impl Route {
             refuses: &[],
             open,
         }
+    }
+
+    const fn action(
+        path: &'static str,
+        name: &'static str,
+        says: &'static str,
+        open: fn() -> MethodRouter<Arc<Server>>,
+    ) -> Self {
+        Self { refuses: ACTION, ..Self::new("POST", path, name, says, open) }
     }
 
     /// Whether it is one of the pages and doors that have rules of their own.
@@ -266,6 +279,117 @@ pub(crate) const ROUTES: &[Route] = &[
         )
     },
     Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<Assign>(),
+        gives: json::<Did<Assigned>>(),
+        ..Route::action("/v1/do/task.assign", "task_assign", "Asks for tasks, all or none.", || {
+            post(work::assign)
+        })
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<ClaimAsk>(),
+        gives: json::<Did<work::MaybeYours>>(),
+        ..Route::action(
+            "/v1/do/task.claim",
+            "task_claim",
+            "Takes the oldest task that is ready, or the one that is named.",
+            || post(work::claim),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<work::RenewAsk>(),
+        gives: json::<Did<work::Renewed>>(),
+        ..Route::action("/v1/do/task.renew", "task_renew", "Gives a claim more time.", || post(work::renew))
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<Push>(),
+        gives: json::<Did<Pushed>>(),
+        ..Route::action(
+            "/v1/do/task.hand_in",
+            "task_hand_in",
+            "Writes what was made, all of it or nothing, and ends the task if it is done.",
+            || post(work::hand_in),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<Ask>(),
+        gives: json::<Did<Line>>(),
+        ..Route::action(
+            "/v1/do/task.ask",
+            "task_ask",
+            "Asks a person about a claimed task, which then waits for the answer.",
+            || post(work::ask),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Approve),
+        takes: json::<Answer>(),
+        gives: json::<Did<Line>>(),
+        ..Route::action(
+            "/v1/do/task.answer",
+            "task_answer",
+            "Answers such a question, or drops the task.",
+            || post(work::answer),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<GiveUp>(),
+        gives: json::<Did<Line>>(),
+        ..Route::action("/v1/do/task.give_up", "task_give_up", "Gives a claimed task back.", || {
+            post(work::give_up)
+        })
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<Start>(),
+        gives: json::<Did<Started>>(),
+        ..Route::action(
+            "/v1/do/run.start",
+            "run_start",
+            "Starts a playbook, which makes the task of each step.",
+            || post(work::start),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Approve),
+        takes: json::<Skip>(),
+        gives: json::<Did<RunLine>>(),
+        ..Route::action("/v1/do/run.skip", "run_skip", "Skips a step of a run.", || post(work::skip))
+    },
+    Route {
+        needs: Needs::Role(Role::Approve),
+        takes: json::<Stop>(),
+        gives: json::<Did<RunLine>>(),
+        ..Route::action("/v1/do/run.stop", "run_stop", "Stops a run.", || post(work::stop))
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<Query>(),
+        gives: json::<Did<work::Questioned>>(),
+        ..Route::action(
+            "/v1/do/tool.ask",
+            "tool_ask",
+            "Asks a tool of a bundle. The answer comes later.",
+            || post(work::query),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<TriggerAsk>(),
+        gives: json::<Did<Triggered>>(),
+        ..Route::action(
+            "/v1/do/tool.trigger",
+            "tool_trigger",
+            "Asks what the triggers of these bundles ask, if it is time.",
+            || post(work::trigger),
+        )
+    },
+    Route {
         takes: Holds::Other,
         gives: Holds::Other,
         ..Route::new("POST", "/mcp", "mcp", "The tools, over MCP, which has versions of its own.", || {
@@ -281,6 +405,22 @@ pub(crate) const ROUTES: &[Route] = &[
     page("POST", "/sign-out", "sign_out", || post(page::sign_out)),
 ];
 
+/// Any action of the team. Which of them one can meet depends on what it changes.
+const ACTION: &[Refusal] = &[
+    (400, "unreadable"),
+    (403, "only_sees"),
+    (403, "out"),
+    (403, "outside_scope"),
+    (403, "withdrawn"),
+    (404, "not_found"),
+    (409, "conflict"),
+    (409, "exists"),
+    (409, "locked"),
+    (409, "lost"),
+    (409, "not_ready"),
+    (409, "place_taken"),
+    (409, "taken"),
+];
 const STORE: &[Refusal] = &[(400, "unreadable"), (404, "unknown_commit")];
 
 /// A page for a browser that nobody needs to be logged in for.

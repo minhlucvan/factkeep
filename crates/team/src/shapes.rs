@@ -571,6 +571,7 @@ pub struct Edited {
 
 /// What one edit did.
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[schemars(rename = "ChangedText")]
 pub struct Changed {
     /// Where the new words begin in the new version. The first line is 1.
     pub line: usize,

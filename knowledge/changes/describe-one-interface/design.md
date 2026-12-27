@@ -87,7 +87,8 @@ It is not worth moving the scripts of the old app, because `build-the-app-on-a-c
 
 ## Answers
 
-- **An action answers shortly:** `commit`, and for each page `id`, `key`, `version`. Then what this action alone has to say, such as `joined` or `suggested`. The content is read with a read. So an answer stays below 64 KB and can be kept.
+- **An action answers shortly:** `commit`, and for each page `id`, `key`, `version`. Then what this action alone has to say, such as `joined` or `suggested`. The content is read with a read. So an answer stays below 64 KB and can be kept. `commit` is the newest commit of the space, and what the action wrote is in it or before it.
+- **One action gives content:** `task.claim` hands over the task with its tips and the instructions of the agent, because no read has these, and a second question would cost each agent a round. With instructions of 40,000 characters it can be larger than 64 KB, so 4.2 must keep it in another way.
 - **A page** is always `id`, `key`, and `version` where one is meant. `moved_from` comes only if a read used an older address. A change by an older address is refused, as `keep-identity` says, because the rights hang on the address. The refusal is `moved`, with the `id` and the new `key`. With an `id`, the server finds the address of now first and then checks the rights there. If a new page took the older address, that address means the new page.
 - **An `id`** looks like `F1042-3-K9F2`. The capital shows that it is no key. Each fact has one, except an edit in a vault that is not committed yet, so it can be missing. In `rests_on` it is worked out for the answer: only key and version are stored.
 - **In a past view,** `key`, `rests_on` and `moved_from` are those of that date. Nothing tells of a later move.

@@ -143,6 +143,20 @@ test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 402 filtered out
 
 A first form of this test failed too, before and after the change, because it measured something else: each request of an agent took 7 ms, so all of them were done while the page was saved. Now each one takes a second.
 
+**3.1 Actions.** `cargo test -p factkeep --test server actions::`, before there was any code:
+
+```text
+test actions::a_claim_needs_the_name_of_a_program ... FAILED
+test actions::a_role_is_looked_at_before_anything_else ... FAILED
+test actions::an_action_that_does_not_exist ... FAILED
+test actions::a_task_from_its_beginning_to_its_end ... FAILED
+test actions::a_run_is_started_skipped_and_stopped ... FAILED
+test actions::a_tool_is_asked ... FAILED
+assertion `left == right` failed: HTTP/1.1 404 Not Found
+```
+
+Two of them had a mistake of their own, mended since. The one about roles asked for an agent with the role `approve`, which no key can have, so it stopped there and never showed its own red. The one about names sent a name.
+
 ## Green
 
 Parts 1 and 2, and 6.1 and 6.2, on 27 December 2026, after `add-past-views` (c0e629b) was merged in. `cargo clippy --workspace --all-targets --locked -- -D warnings` said nothing, and all checks of `cargo xtask check` were ok. `cargo test --locked --no-fail-fast -p NAME`, one crate after the other:
