@@ -6,7 +6,7 @@ The views of a place are an artifact at `PLACE/collection.views`, with the types
 
 ## Goals / Non-Goals
 
-**Goals:** a rename is one write in one place. The files of people stay as they wrote them.
+**Goals:** a rename is one write in one place. The files of people stay as they wrote them. What a page is does not depend on where it lies.
 **Non-goals:** a database with a fixed shape. Guessing for ever: a property is described once somebody uses it in a view or names it.
 
 ## 1. Where it stands
@@ -20,7 +20,7 @@ Two files in the place, because they need two rights:
 
 One file for both was rejected: an agent that adds a view could then take a rule away.
 
-The nearest place above a page that describes properties counts, and only that one. A view uses the properties of its own place.
+The nearest place above a page that describes properties counts, and only that one. If the page has a type, its properties come first: see 9. A view uses the properties of its own place.
 
 ## 2. A property
 
@@ -38,7 +38,7 @@ The nearest place above a page that describes properties counts, and only that o
 
 **A choice** works the same way: an id, the word, and older words. A page with the old word shows the new one.
 
-**A type** is one of: text, number, choice, several choices, status, date, date and time, yes or no, person or agent, page, file. A change of the type changes no value. What cannot be read as the new type stands there as it is written, with a mark, and the answer says how many there are, before the change and after.
+**The kind of its values** (`type` in the file) is one of: text, number, choice, several choices, status, date, date and time, yes or no, person or agent, page, file. A change of the kind changes no value. What cannot be read as the new type stands there as it is written, with a mark, and the answer says how many there are, before the change and after.
 
 ## 3. Missing, empty and wrong
 
@@ -102,7 +102,172 @@ Format 1 is read as before: a word in a view means the property with this field.
 
 **Each change is one call,** the action `collection.change` in the form of `describe-one-interface`, with `try` to learn first how many pages have the property, how many values do not fit, and how many pages have two words for it. The first change of a choice makes an entry for each value that is there, or the others would no longer be choices.
 
+## 9. Types
+
+### Where a type stands
+
+A type is the page at `types/NAME`, at the top of the space and one step deep. Two files below it are the ones that a folder has, too:
+
+| File | Holds | What counts |
+| --- | --- | --- |
+| `types/product` | In plain words what a product is | Agents work by it only after the yes of a person. Until then it is shown as proposed |
+| `types/product/collection.views` | Its properties, and the views of all products | The newest version |
+| `types/product/collection.rules` | What a yes waits for | Only a version that a person approved |
+
+So a type needs no new kind of file and no new address of the server: `collection.change` changes it, and whoever asks for the rows of `types/product` gets all products. **Over MCP agents cannot ask for rows today,** also not those of a folder, and their tools have hardly any room below 10,000 characters. Task 9.5 looks for it in `find`, and reports before anything else has to go out. **Rejected:** the properties in the front matter of the page. We cannot write lists in lists there without touching other bytes, and each new choice would cost the page its yes.
+
+A page at `types/NAME` without the second file is a type without properties. A page about the types of tea that somebody has there today is therefore harmless. What lies deeper is no type.
+
+### Which type a page has
+
+The first line that fits counts:
+
+| | In the page | The type |
+| --- | --- | --- |
+| 1 | `type:` with nothing behind it | None, on purpose |
+| 2 | `type: product`, and the address `types/product` means a type | That one |
+| 3 | The same, and that type is in the trash | None. The page says so. **Its folder does not step in** |
+| 4 | No word, or a word that was never a type here | That of the nearest folder above that names one, or that says "nothing" |
+
+- **Line 4 is why old notes keep working.** `type` is a common word: the Open Knowledge Format wants it in every note, and our own notes say `type: decision`. Without a type of that name it is a field like any other, and a view may group by it. A near word gets a hint, "did you mean `event`?".
+- **Line 3:** else each event in the folder of products would turn into a product when somebody throws `event` away.
+- Several words in `type` are no type. If one of them is a type, a hint says that a page has one.
+- **Never from a folder:** the page of that folder itself, a page in a place with power (a playbook in the folder of products is no product), and what is no page. A type has no type. A shortcut has none, and its item has the one of its own place.
+- `type` is also what `factkeep.toml` reads to find the kind of a fact. That goes on beside this and is not changed.
+
+**A new type can meet words that are there already.** So the try of a new type says how many pages say this word today, and in which folders.
+
+### A type gets another name, or goes away
+
+A page holds a word, and no id. What the word means is what `keep-one-tree` says of the whole address `types/WORD`: who stands there, else who stood there last. So:
+
+- `product` becomes `article`: old pages say `type: product` and are articles. No page changes.
+- Then a new `types/product` is made: old pages would change over to it. The store refuses an address that was left until the author says that it is on purpose, and this answer says how many pages it would take.
+- Trash: line 3 above. The values stay as they are written, views of the type say its name and who threw it away, and bringing it back brings all of it back.
+- Agents can do none of the three alone, because `types` has power.
+
+**In the past** the word, the folders, the type and its properties are all read as of that date. A type that was made in June gives no page a type as of March. For "public by" the date of the type counts, as with every page.
+
+### What a file holds more
+
+In `collection.views` of a folder: `gives`, the type of the pages below, or `nothing`. In a property: `means`, `to`, `unit`, `min`, `max`, `only_one`. All of them may be missing, so a file of today is right as it is. The format stays 2, because no program that writes 2 was ever released.
+
+**A reference to a type** is its id and the address as it was written. The id counts. If this space does not know the id, because the page was copied from another one, the address counts.
+
+### Two descriptions of one word
+
+A folder has described `stock_g`, and then it gives its pages the type product, which knows `stock_g` too. Then:
+
+- For a page **the type wins**: name, kind, choices, unit. A property of the folder counts only for words that the type does not have.
+- The property of the folder keeps its id, so its views go on. It takes name, kind and choices from the type of the folder. A choice is found by its word.
+- The try says which properties the two describe in different ways, before anything is written.
+- In a table of a folder a page of another type stands with those of its words that the columns know.
+
+### Meanings
+
+`when`, `until`, `who`, `status`, `amount`, `part_of`. **Each at most once in a type,** and only for a fitting kind: a day, a day, people, a status or choice, a number, a page. A second one is refused, as a word that is there twice is. If someone wrote the file by hand, neither counts and the type says so. A product with a delivery and a best-before date has two days, and a person says which one is `when`. **Rejected:** several of each. Then nobody can say which `until` belongs to which `when`.
+
+- "What comes next" lists `when` from today on, and what has begun and whose `until` is not over. Today is the day of the space, as on the page Today.
+- `part_of` shows the one page above. Nothing goes up the chain, so a circle does no harm.
+- A new meaning needs two real uses.
+
+### Units, limits and the only one
+
+- A value that ends with its unit, such as `1.50 EUR`, gets the hint "write only the number". `1,50` gets "did you mean `1.50`?". `1,500` gets no guess, because it can be two numbers.
+- **`1.500` is 1.5** in every YAML file, and some people mean fifteen hundred. The save that writes such a value says how it is read. Later saves do not repeat it.
+- **A new unit changes what each page says, and touches none.** So an agent cannot change a unit that is there. A person sees first how many pages it is about, and how many of them have a yes. See 11.
+- `only_one` compares numbers as numbers and words as they are, over all pages of the type that are not in the trash. The hint names one other page. The server asks the index. The command line reads the pages of the type once, as for the hints of today.
+
+### What a person sees before a move
+
+If a move changes the type of pages, the try says how many, from which type to which, and how many relations lead to them as pages of the old type. It offers to write the word into the pages. That is a new version of each and costs its yes, and the offer says so. **A page that has another word in `type` already keeps it.** We never write over a word of a person.
+
+### Ready to take
+
+| Type | Properties |
+| --- | --- |
+| `person` | `organisation` to an organisation, `role`, `email` |
+| `organisation` | `website`, `country` |
+| `product` | `price` (amount), `stock` not below 0, `supplier` to an organisation, `next_delivery` (when) |
+| `event` | `day` (when), `last_day` (until), `where`, `people` (who) |
+| `decision` | `decided_on` (when), `decided_by` (who) |
+| `measure` | `amount` (amount), `unit`, `measured_on` (when), `source` |
+
+They are part of the program and are in no space until somebody takes one. Taking one writes the page and its properties in one commit, and from then on they belong to the space. **None of these words is one that a vault reads for itself:** `key`, `kind`, `status`, `type`, `valid_from`, `valid_until`, `value`, `evidence`, `due`, `public`, `rests_on`. In a vault, `status: Open` is a mistake in the note, and `due` makes a fact old. Whoever describes such a word gets this as a hint. A relation to a type that nobody took gives no hint.
+
+## 10. A value in the text
+
+`We sell it for [1.50](#price) euro.` This is a tie: a Markdown link to the word of a property of the same page, also an older word. Capitals count, and what an address cannot hold is written as in every link.
+
+**Read from the parts of the page that we understand:** paragraphs, headings, lists, quotes and cells of tables, also if the words are bold. Never in code. HTML and other parts that we show as they are cannot be read, and a change names them if `](#price)` stands in there.
+
+**`#price` can also be a heading.** Then a click goes to the heading, as in every program. The link is a tie as well if its words are a value: `[1.50](#price)` is, `[see the prices](#price)` is not. Two fields for one property: no tie is judged until one of them is gone.
+
+**When it is judged**
+
+| Kind | Read | Never judged |
+| --- | --- | --- |
+| Number | Digits with `.` or `,`, groups with `.`, `,`, `'` or a space. Its own unit before or after | `about 5`, `1.5 million`, another unit |
+| Day | `2026-04-11` | `11 April`, `11.04.2026`, `04/11/2026` |
+| Choice, status | Exactly a word of a choice, also an older one | Any other words |
+| All others | Exactly the value | |
+
+**A number can be read in two ways:** `1.500` is 1.5 or 1500. It agrees if one way gives the property. It differs only if none does. So we never raise a false alarm, and miss one thing: a text that is wrong by exactly a thousand. Numbers are compared digit by digit and not as floating numbers, or two long ones that differ at the end would be the same.
+
+**When it follows.** Only when somebody changes the **property**: in the app, or with an action that sets a value. Then each tie that said the old value says the new one, in the same version. It is written as it was: `1,50` becomes `1,80`, and `1.500` becomes `2.000` if the property said 1500. If nobody can know how, as for `40` that becomes 40.5, the words stay and are named. **A text that is saved whole is stored as it was sent,** as promised for every save, and hints say what does not agree. In a vault it is the same.
+
+- If the same save changed the words of a tie by hand, they stay as written.
+- Two people at once: the text is joined as always, and then the ties are read once more.
+- In a heading a tie makes the heading another one, as every edit does. A link to its old words then leads to the page and not to the place.
+- The app offers "take it from the text" as well as "take it from the property". It never chooses.
+
+A model with 100,000 random numbers in five ways of writing gave no false alarm, no wrong number, and left 380 to a person.
+
+**The server guesses no numbers in sentences.** An agent proposes a property with its tie. On a page with a yes this is an edit like any other, so the page waits for a new one.
+
+## 11. What a yes covers
+
+| What changes | The yes | What people read |
+| --- | --- | --- |
+| A tie is added, moved or taken out, and no word changes | Is over, as after every edit | "only the ties changed", so a look is quick |
+| The property and its ties | Is over once, not twice | The value of before and now |
+| The name of a property, its order, a limit | Stays | |
+| The unit, the kind, the word of a choice, or which word a property has | Stays, because the page is the same | **"This was approved as 1.50 EUR and reads 1.50 USD now"** |
+| The type of the page by its folder or by a move | Stays | "This was approved as a product" |
+| The gate of the type | Stays. The next version needs it | |
+
+For the fourth line the page is read with the type as of the yes, and with the type of now. It is worked out when one page is opened, and not in lists. Without it, anyone who may write could turn an approved price into another one, and no page would show a new version. This is true for the properties of folders today.
+
+**A gate of a type is no wall against an agent.** An agent can write another word into `type`, and then the gate of that type counts. The person who says yes sees the type, where it comes from, and what it was at the last yes. Whoever wants a wall puts the gate on the folder: it holds for all pages in it, whatever their type is. If both have one, both count.
+
+## 12. The values in the index
+
+Loop builds this in `index.db`, and this change says what it needs. **One line for each value:** the page, the word **as it is written**, and the value as words, as a number if it is one, and as a day if it is one. For a relation also the words under which its link is looked for. Links in front matter are in no table today.
+
+- **The line holds the word and not the property.** So a new name, unit or kind changes no line, as `save-the-index` decided. A question is put into words first.
+- **The type that a page has from its folder is in no line.** Else a move of 10,000 pages would write them all. It is worked out from the folders in memory.
+- **The table finds candidates, and the rule in `core` decides.** `save-the-index` rejected filters in SQL, because two rules come apart. Views go on over the lines in memory. The table is for the other side of a relation, "what comes next" and `only_one`.
+
+The numbers in TYPES.md compare two ways in SQL. Neither was compared with the lines in memory. Task 9.4 measures that first.
+
+## 13. Who writes which file
+
+Proposed to the session of `keep-one-tree` and not answered yet.
+
+| | Files |
+| --- | --- |
+| `keep-one-tree` | `crates/contract/src/{tree,access,address,store,fact,wire,review,moves}.rs`, `crates/core/src/{sources,staleness,past,surface,power,scopes}.rs`, `crates/core/src/artifact/standing.rs` |
+| This change | `crates/contract/src/{property,collection,rules,types}.rs`, `crates/core/src/{fields,hints,nearest,shape,collections,types,ties,numbers}.rs` with their folders, `crates/core/src/editing/links.rs` |
+| Both, one line at a time in a commit of its own | `lib.rs` of both crates, `crates/contract/tests/shapes.rs` |
+
+Its task 3.2 names `collection.rs`, and the word `types` belongs into `power.rs`. One of us does each, and never both. The rule for the type of a page takes "what does this address mean" as an argument, so part 7 and 8 wait for no store.
+
 ## Risks / Trade-offs
+
+- **People think that a type is a form.** → No save ever fails for it, empty properties are folded away, and a page without a type gets no hint.
+- **The word "type" has two uses,** a page of the type product and a property of the type number. → People read "kind of value" for the second. The glossary says so.
+- **A folder gives a type to pages that are something else.** → `type:` with nothing behind it, a folder that gives nothing, and a try that says how many pages it is about.
+- **More to read for each save:** the type of a page, and the folders above it. → Measured in 6.2 against the build before.
 
 - **Two words for one thing in the files** after a rename. → The files are right for the program and odd for a reader. The property page lists both, and how many pages use which.
 - **Hints get ignored.** → Then nothing is worse than today. The gate before a yes is for what must not be missing.
@@ -112,7 +277,11 @@ Format 1 is read as before: a word in a view means the property with this field.
 
 The shapes first, then the rules without storage, then reading, then writing. No page is written by this change at any time.
 
+The files of format 2 that exist stay as they are. No space gets a type by an update.
+
 ## Open Questions
+
+- **Who may change a unit, or the word of a property:** people who may write, with a try first. Should it need the right to approve? Recommended: no, because section 11 shows it on the page.
 
 - **`pattern` in a shape:** refused for now. `D-schemas-help-pages` says why, and what would bring it back.
 - **A day in a filter:** if a person set the type date, a value such as "soon" still counts as later than every day, as it does today. For a number it counts as neither. It stays so, because old views promise the same rows.

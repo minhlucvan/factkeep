@@ -61,6 +61,36 @@ A save of a page SHALL succeed whatever its properties say. Its answer SHALL nam
 - **WHEN** it stands in a hint
 - **THEN** it is quoted as data, has at most 100 characters, and nothing runs
 
+### Requirement: A value has a unit, limits, and can be the only one
+A property SHALL be able to have a unit, a least and a most value, and a mark that no two pages have the same value. What does not fit MUST give a hint and nothing more. A save that writes a number which people can read in two ways SHALL say how it is read.
+
+#### Scenario: A price is written in many ways
+- **GIVEN** the property price in EUR, not below 0
+- **WHEN** pages are saved with `1.50 EUR`, `1,50`, `-1` and `1,500`
+- **THEN** each is stored as written. The hints are to write only the number, "did you mean `1.50`?", that it is below 0, and that it is no number, without a guess
+
+#### Scenario: A thousand or a unit
+- **WHEN** someone saves `price: 1.500`, and later another change of this page
+- **THEN** the first answer says that it is read as 1.5, and the second says nothing about it
+
+#### Scenario: Two pages have one article number
+- **GIVEN** two pages of a type in two folders with the same number, and a third one in the trash
+- **WHEN** one of the two is saved, in the app, with the command line and over MCP
+- **THEN** it is stored, and each answer names the other page and not the one in the trash
+
+### Requirement: A yes that reads differently now says so
+If an approved page reads differently because its unit, a kind of value, a choice, the word of a property or its type changed, the page SHALL show what it said at the time of the yes and what it says now.
+
+#### Scenario: Euros become dollars
+- **GIVEN** a page that was approved with a price of 1.50, and the unit EUR
+- **WHEN** a person tries the unit USD, and then sets it
+- **THEN** the try says how many pages it is about and how many have a yes. The page has no new version, is still approved, and says "approved as 1.50 EUR, reads 1.50 USD now"
+
+#### Scenario: Another word counts
+- **GIVEN** an approved page with `price: 1.50` and `cost: 0.90`
+- **WHEN** someone makes `cost` the word of the property price
+- **THEN** the page says beside its yes what the price was then and is now
+
 ### Requirement: The words of today still work
 A collection whose views an earlier program wrote SHALL show the same rows in the same order. It SHALL get the new form with the first change, and an earlier program MUST refuse that form instead of reading half of it.
 

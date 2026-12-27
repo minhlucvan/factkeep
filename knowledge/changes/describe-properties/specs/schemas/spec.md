@@ -42,6 +42,19 @@ An approved rule SHALL be able to name properties that a page needs before a yes
 - **WHEN** the rule comes after the yes
 - **THEN** the page is still approved, and the next version needs the property
 
+### Requirement: A type can ask for properties before a yes
+The approved rule of a type SHALL count for all its pages. If the folder has one too, both SHALL count. The page MUST show beside the yes which type it has, where from, and whether that differs from the last yes.
+
+#### Scenario: Both ask
+- **GIVEN** a type that asks for a price, and a folder that asks for a supplier
+- **WHEN** a person says yes to a product there that has neither
+- **THEN** it is refused, and names the price for the type and the supplier for the folder
+
+#### Scenario: An agent takes the type away
+- **GIVEN** a page that was approved as a product
+- **WHEN** an agent writes `type: note` into it, or changes what its folder gives
+- **THEN** the rule of the folder still holds, and the page says beside the yes that it was approved as a product
+
 ### Requirement: Only a person makes a rule
 A rule SHALL count only in a version that a person approved. Until the next version is approved the one before MUST hold. A place that moves SHALL keep its last approved rule.
 

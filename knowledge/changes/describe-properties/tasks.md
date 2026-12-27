@@ -2,12 +2,21 @@
 
 The owner said go on 27 December 2026. Each task is one sitting: the failing test first, breaks on purpose, then green. The runs go into `verification.md`. The files of a task are named, so that two tasks at the same time never write the same one.
 
-**Order:** 1 → 2 (its three parts at the same time) → 3 → 4 and 5 at the same time → 6. It can run beside `keep-identity`. The places where both write a file are named.
+**Order:** 1 → 2 (its three parts at the same time) → 3 → 4 and 5 at the same time → 6. **Parts 7 to 10 came on 27 December and stand before 6,** which proves all of it. What is still open runs beside `keep-one-tree`:
+
+| Its parts | What of this plan |
+| --- | --- |
+| 1, the contract | 1.2, 7, 8. Pure rules, no store. They wait for nothing |
+| 2 and 3, the stores and the ids | 3.3. Nothing else, because the same files change there |
+| 4 to 7, after gate A | 3.2, 4, 5, 9 |
+| The app | 10, then 6 |
+
+"After `keep-identity`" in a task now means after the part of `keep-one-tree` that writes the same file. The design says in 13 who writes which. What the open tasks of before do more is marked with **Types:**.
 
 ## 1. The shapes
 
 - [x] 1.1 Properties, choices, types, and views with their tree of conditions as format 2. Format 1 is read. Files: `crates/contract/src/collection.rs`, new `crates/contract/src/property.rs`. `cargo test -p factkeep-contract`
-- [ ] 1.2 The rule of a place, with the allowed words of JSON Schema. Files: new `crates/contract/src/rules.rs`, `crates/contract/src/lib.rs`. After 1.1 of `keep-identity`, which writes `lib.rs` too. `cargo test -p factkeep-contract`
+- [ ] 1.2 The rule of a place, with the allowed words of JSON Schema. Files: new `crates/contract/src/rules.rs`, `crates/contract/src/lib.rs`. After 1.1 of `keep-identity`, which writes `lib.rs` too. **Types:** the same shape stands beside a type, there only with `before_yes`. `facts` beside a type is refused by name, because a type is no wall. `cargo test -p factkeep-contract`
 
 ## 2. The rules without storage
 
@@ -18,25 +27,60 @@ The owner said go on 27 December 2026. Each task is one sitting: the failing tes
 ## 3. Reading and writing a collection
 
 - [x] 3.1 **Condition:** the first failing test is a save on a file of format 2. The server of today shows the plain view for such a file, and a save there replaces it, with all its properties. Nothing may write format 2 before this test is green. Then: read by property, rename, change of a type and of a choice with a try first, format 2 with the first change. Files: `crates/server/src/collection.rs`, new `crates/server/src/properties.rs`. Also `crates/review/src/view.rs`, which read the old format to know that views wait for no yes. The change is an action: `crates/server/src/api/actions/collections.rs`, `crates/team/src/shapes/collections.rs`. `cargo test -p factkeep-server`
-- [ ] 3.2 Hints with every save of a page. Files: `crates/server/src/editor.rs`, `crates/team/src/pushing.rs`. After 7.1 and 7.2 of `keep-identity`. `cargo test -p factkeep-server -p factkeep-team`
+- [ ] 3.2 Hints with every save of a page. Files: `crates/server/src/editor.rs`, `crates/team/src/pushing.rs`. After 7.1 and 7.2 of `keep-identity`. **Types:** it uses the properties of 9.1 from the start, so that no save is built twice. Do 9.1 first. The command line and MCP get the same hints, also over a store without a server: `crates/app/src/change.rs`, `crates/mcp/src/shown.rs`. `cargo test -p factkeep-server -p factkeep-team -p factkeep-app`
 - [ ] 3.3 A person's own views beside the logins. Files: `crates/server/src/keys.rs`, new `crates/server/src/views.rs`. `cargo test -p factkeep-server`
 
 ## 4. Walls
 
 - [ ] 4.1 A strict place, over every way in, with the version of the rule in the commit. Files: `crates/app/src/{change,load}.rs`, `crates/team/src/writing.rs`. After 5.1 of `keep-identity`. `cargo test -p factkeep-app -p factkeep-team`
-- [ ] 4.2 What a yes waits for. Files: `crates/review/src/act.rs`, `crates/team/src/reviewing.rs`. After 6.1 of `keep-identity`. `cargo test -p factkeep-review -p factkeep-team`
-- [ ] 4.3 `check` lists what does not fit. Files: `crates/app/src/ask.rs`, `docs/commands.md`. `cargo test -p factkeep-app`
+- [ ] 4.2 What a yes waits for. Files: `crates/review/src/act.rs`, `crates/team/src/reviewing.rs`. After 6.1 of `keep-identity`. **Types:** the rule of the type and the one of the folder both count, and the refusal says which asks for what. `cargo test -p factkeep-review -p factkeep-team`
+- [ ] 4.3 `check` lists what does not fit. Files: `crates/app/src/ask.rs`, `docs/commands.md`. **Types:** also pages that do not fit their type, ties that do not agree, and values that two pages have although they must not. `cargo test -p factkeep-app`
 
 ## 5. Relations and views in a page
 
-- [ ] 5.1 The other side of a relation, and an edit from there. It reads from the index of `save-the-index`, and waits for it. File: new `crates/server/src/relations.rs`. `cargo test -p factkeep-server`
-- [ ] 5.2 A view inside a page, and what the yes covers. Files: `crates/core/src/editing/links.rs`, `crates/server/src/holds.rs`. After 7.2 of `keep-identity`. `cargo test -p factkeep-core -p factkeep-server`
+- [ ] 5.1 The other side of a relation, and an edit from there. It reads from the index of `save-the-index`, and waits for it. **Types:** the index has no links from front matter today, so it waits for 9.4. A page of another type is left out by `to`. File: new `crates/server/src/relations.rs`. `cargo test -p factkeep-server`
+- [ ] 5.2 A view inside a page, and what the yes covers. Files: `crates/core/src/editing/links.rs`, `crates/server/src/holds.rs`. After 7.2 of `keep-identity`. **Types:** also a view of a type. `cargo test -p factkeep-core -p factkeep-server`
+
+## 7. Types, the rules without storage
+
+- [ ] 7.1 The shapes: `gives` in a collection, and `means`, `to`, `unit`, `min`, `max`, `only_one` in a property. A reference to a type. Two properties with one meaning, or a meaning that does not fit the kind, are a clash. Failing test first: a file of today reads as before, and each new word there and back. Files: `crates/contract/src/{property,collection}.rs`, `crates/contract/tests/shapes.rs`. `cargo test -p factkeep-contract`
+- [ ] 7.2 Which type a page has: the four lines of the design. What an address means comes in as an argument. Failing test first: each line, and that a type in the trash does not hand its pages to the folder. Files: new `crates/contract/src/types.rs`, new `crates/core/src/types.rs`. `cargo test -p factkeep-core types`
+- [ ] 7.3 The properties of a page from its type and its folder, and the columns of a folder that gives a type. Failing test first: a view of the folder has the same rows before and after. Files: `crates/core/src/types.rs`, `crates/core/src/collections.rs`. `cargo test -p factkeep-core`
+- [ ] 7.4 Hints for units, limits, `1,50`, `1.500`, a page of another type, a word that a vault reads for itself, and the value that another page has. That page comes in as an argument. Failing test first: one for each hint, and a page without a type that gets none. Files: `crates/core/src/hints.rs`, new `crates/core/src/numbers.rs`. `cargo test -p factkeep-core hints`
+- [ ] 7.5 What changes for the types if pages move or a type goes away: numbers, and no writing. Failing test first: a page with a word of its own is not counted. File: `crates/core/src/types.rs`. `cargo test -p factkeep-core types`
+
+## 8. Values in the text, the rules without storage
+
+- [ ] 8.1 Numbers as people write them: read in every way, compare digit by digit, write in the same way. Failing test first: the cases and the 100,000 random numbers of the model. File: `crates/core/src/numbers.rs`. `cargo test -p factkeep-core numbers`
+- [ ] 8.2 The ties of a page with their places, and whether they agree. Failing test first: heading, list, table, quote, bold words, code, HTML, a heading with the same name, an older word, two words for one property. Files: new `crates/core/src/ties.rs`, `crates/core/src/editing/links.rs`. `cargo test -p factkeep-core ties`
+- [ ] 8.3 One change for the property and its ties, and the names of those that stay. Failing test first: every other byte is as before, over random pages. Files: `crates/core/src/ties.rs`, `crates/core/src/fields.rs`. `cargo test -p factkeep-core ties`
+
+## 9. Types in a space
+
+After gate A of `keep-one-tree`.
+
+- [ ] 9.1 The type of a page and its properties from the store, now and as of a date, for each way in. Failing test first: a type of June does not show in March, also "public by". Files: new `crates/app/src/types.rs`, `crates/server/src/properties.rs`, `crates/core/src/power.rs` (only if `keep-one-tree` does not do it). `cargo test -p factkeep-app -p factkeep-server`
+- [ ] 9.2 The changes: what a folder gives, meaning, relation, unit, limits, the only one. Each with a try. An agent changes no unit that is there, also not by the calls of a store. A new type says how many pages have its word. Failing test first: the attack by the calls of a store. Files: `crates/team/src/shapes/collections.rs`, `crates/team/src/writing.rs`, `crates/server/src/api/actions/collections.rs`, `crates/server/src/properties.rs`, `docs/openapi.json`, `crates/cli/tests/server/types.rs`. `cargo test -p factkeep --test server types::`
+- [ ] 9.3 A change of a property brings its ties along, in every way that sets a value. A whole text stays as sent. Failing test first: two people at once. Files: `crates/server/src/{collection,editor}.rs`, `crates/team/src/pushing.rs`, `crates/cli/tests/server/ties.rs`. `cargo test -p factkeep --test server ties::`
+- [ ] 9.4 A line for each value in the index, by the session that owns the index. **First measure** views and "what comes next" over the lines in memory against a table, with 50,000 pages. If memory is as fast, the table is only for relations and `only_one`. Failing test first: an index that followed and a new one give the same. Files: `crates/server/src/index/{schema.sql,derive.rs,take.rs,same.rs}`, new `crates/server/src/index/values.rs`. `cargo test -p factkeep-server index::`
+- [ ] 9.5 Rows of a type, what comes next, the other side with `to`, and the only one. Over MCP the rows go into `find` if the tools stay below 10,000 characters. If not, stop and report. Failing test first: a page from elsewhere is there, one in the trash is not. Files: `crates/server/src/collection.rs`, `crates/server/src/api/reads/lists.rs`, `crates/server/src/relations.rs`, `crates/mcp/src/{calls,tools}.rs`, `docs/openapi.json`. `cargo test -p factkeep --test server types:: tools::`
+- [ ] 9.6 A yes that reads differently now, and the type beside the yes. Failing test first: euros become dollars. Files: `crates/server/src/holds.rs`, `crates/review/src/view.rs`. `cargo test -p factkeep-server -p factkeep-review`
+- [ ] 9.7 The six types to take, in one commit, and what a move says before. Failing test first: none of their words is one that a vault reads. Files: new `crates/core/src/ready_types.rs`, `crates/server/src/api/actions/collections.rs`, `crates/team/src/moving.rs` (after 4.2 of `keep-one-tree`). `cargo test -p factkeep-core -p factkeep-team`
+
+## 10. What people see
+
+By the session of the app. Each with a walk, and a picture beside the design.
+
+- [ ] 10.1 A page of a type: the properties above the text, empty ones folded away, a short list to pick from, hints as one quiet line. No form. `crates/server/web`
+- [ ] 10.2 The page of a type with its properties and views. A new type begins with words, and an agent proposes the properties. `crates/server/web`
+- [ ] 10.3 Ties in the editor: they read as words, show their property when touched, and offer both ways if they do not agree. `crates/server/web`
+- [ ] 10.4 "What comes next" on Today, and what a move does to types, before it happens. `crates/server/web`
 
 ## 6. Prove it
 
-- [ ] 6.1 Attacks: an agent opens a wall, a choice that is an order, a view without end, a view in an address for another space. The same page over the app, the command line and MCP gives the same hints. `cargo xtask verify`
-- [ ] 6.2 Before and after with the benchmark of `measure-every-step`: a table of 5,000 and 20,000 pages with format 1 and with format 2
-- [ ] 6.3 Words in the [Glossary](../../Glossary.md), and the state of the decision notes
+- [ ] 6.1 Attacks: an agent opens a wall, a choice that is an order, a view without end, a view in an address for another space. The same page over the app, the command line and MCP gives the same hints. **Types:** an order hidden in the words, a property and a choice of a type; an agent that renames, throws away or takes over a type, changes a unit, or leaves a gate by another `type`. Random pages, types and edits: no edit of a type changes a byte of a page, and a property and its ties agree after each change. Each rule of the design is broken once on purpose. Files: `crates/cli/tests/server/{attacks,types}.rs`. `cargo xtask verify`
+- [ ] 6.2 Before and after with the benchmark of `measure-every-step`: a table of 5,000, 20,000 and 50,000 pages with format 1 and with format 2, and of a type. A save of a page with and without a type, because it reads more now
+- [ ] 6.3 Words in the [Glossary](../../Glossary.md): type, tie, and kind of value, and the state of the decision notes
 
 ## What the owner decides
 
@@ -44,3 +88,9 @@ The owner said go on 27 December 2026. Each task is one sitting: the failing tes
 2. **A rename changes what people read, and not the word in the files.** The word in the files is a second step. Recommended, because it changes no page.
 3. **Walls and gates need the yes of a person.** Recommended. Views do not.
 4. **A person's own views are not in the history of the space.** Recommended.
+
+New with the types:
+
+5. **A gate of a type is no wall against an agent,** because an agent can write another word into `type`. The person sees it beside the yes. The gate of a folder holds. Recommended.
+6. **A new unit or another word for a property costs no yes,** and the page says what was approved and what it reads now. An agent cannot change a unit. Recommended, because it follows from 2.
+7. **A page at `types/…` that is there today becomes a type.** Recommended. It changes nothing in other pages, unless they say its name in `type`.
