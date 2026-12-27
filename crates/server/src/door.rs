@@ -58,7 +58,12 @@ impl Guest {
         self.asked.notified().await;
     }
 
-    /// Ends when it must make room for someone else.
+    /// Ends this connection, although its answer is not over.
+    pub(crate) fn leave(&self) {
+        self.leave.notify_one();
+    }
+
+    /// Ends when it must make room for someone else, or leave.
     pub(crate) async fn must_leave(&self) {
         self.leave.notified().await;
     }

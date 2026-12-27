@@ -979,7 +979,7 @@
           "event": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/Event"
+                "$ref": "#/components/schemas/Event2"
               },
               {
                 "type": "null"
@@ -3711,6 +3711,138 @@
         "type": "object"
       },
       "Event": {
+        "description": "One thing that a listener is told.",
+        "oneOf": [
+          {
+            "description": "The news begin here. It comes at once.",
+            "properties": {
+              "event": {
+                "const": "hello",
+                "type": "string"
+              },
+              "spaces": {
+                "items": {
+                  "$ref": "#/components/schemas/Standing"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "event",
+              "spaces"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "These changed. It is time to read what one shows of them.",
+            "properties": {
+              "event": {
+                "const": "changed",
+                "type": "string"
+              },
+              "more": {
+                "description": "Whether there are too many to name: read everything again that one shows.",
+                "type": "boolean"
+              },
+              "pages": {
+                "description": "Each once, the latest change last. Empty if there are more than 100.",
+                "items": {
+                  "$ref": "#/components/schemas/Named"
+                },
+                "type": "array"
+              },
+              "space": {
+                "type": "string"
+              },
+              "upto": {
+                "$ref": "#/components/schemas/CommitId",
+                "description": "The commit up to which this tells."
+              }
+            },
+            "required": [
+              "event",
+              "space",
+              "upto",
+              "pages",
+              "more"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "The role of whoever listens is another one now.",
+            "properties": {
+              "event": {
+                "const": "access",
+                "type": "string"
+              },
+              "role": {
+                "$ref": "#/components/schemas/Role"
+              },
+              "space": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "event",
+              "space",
+              "role"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "Whoever listens may no longer read this space.",
+            "properties": {
+              "event": {
+                "const": "ended",
+                "type": "string"
+              },
+              "space": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "event",
+              "space"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "The mark does not fit: the server started again since, or has another store. Forget what is known, and read\nagain.",
+            "properties": {
+              "event": {
+                "const": "again",
+                "type": "string"
+              },
+              "space": {
+                "type": "string"
+              },
+              "upto": {
+                "$ref": "#/components/schemas/CommitId"
+              }
+            },
+            "required": [
+              "event",
+              "space",
+              "upto"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "Nothing happened, and the line works.",
+            "properties": {
+              "event": {
+                "const": "beat",
+                "type": "string"
+              }
+            },
+            "required": [
+              "event"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "Event2": {
         "description": "Why a question was asked, if something happened. It is data for the tool, and gives no orders.",
         "oneOf": [
           {
@@ -5941,6 +6073,30 @@
         ],
         "type": "object"
       },
+      "Named": {
+        "description": "Something that changed.",
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FactId"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it is, wherever it stands. Missing if it cannot be read."
+          },
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "Where it stands now."
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "type": "object"
+      },
       "NamesAsk": {
         "additionalProperties": false,
         "description": "What shall be named.",
@@ -6284,6 +6440,27 @@
         ],
         "type": "object"
       },
+      "NewsAsk": {
+        "additionalProperties": false,
+        "description": "After which mark to tell what changed.",
+        "properties": {
+          "from": {
+            "description": "The `mark` of the answer before, or the last `id` of the line. Without it, the news begin now.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "wait": {
+            "default": 0,
+            "description": "Wait so many seconds for news, at most 60. Without it, answer at once.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "NewsNamed": {
         "description": "Something about pages, with what people call these and how they look.",
         "oneOf": [
@@ -6458,6 +6635,27 @@
           "list",
           "total",
           "complete"
+        ],
+        "type": "object"
+      },
+      "NewsTold": {
+        "description": "What a listener is told.",
+        "properties": {
+          "events": {
+            "description": "The same as on the line, and none if nothing happened.",
+            "items": {
+              "$ref": "#/components/schemas/Event"
+            },
+            "type": "array"
+          },
+          "mark": {
+            "description": "Ask on from here.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "events",
+          "mark"
         ],
         "type": "object"
       },
@@ -8024,7 +8222,7 @@
           "event": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/Event"
+                "$ref": "#/components/schemas/Event2"
               },
               {
                 "type": "null"
@@ -9609,6 +9807,27 @@
             "type": "string"
           }
         ]
+      },
+      "Standing": {
+        "description": "Where the news of a space begin.",
+        "properties": {
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          },
+          "space": {
+            "type": "string"
+          },
+          "upto": {
+            "$ref": "#/components/schemas/CommitId",
+            "description": "What changed after this commit is told."
+          }
+        },
+        "required": [
+          "space",
+          "role",
+          "upto"
+        ],
+        "type": "object"
       },
       "Stands": {
         "description": "How an agent stands in the team.",
@@ -12895,6 +13114,142 @@
           }
         },
         "summary": "Says what people call these things.",
+        "x-role": "read"
+      }
+    },
+    "/v1/ask/news": {
+      "post": {
+        "operationId": "ask_news",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewsAsk"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewsTold"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`.",
+            "x-codes": [
+              "forbidden"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`.",
+            "x-codes": [
+              "no_space"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          }
+        },
+        "summary": "Says what changed after a mark in all spaces of this login, and can wait for it.",
         "x-role": "read"
       }
     },
@@ -17427,6 +17782,86 @@
           }
         },
         "summary": "Lists everyone who has a good key, and what each may do.",
+        "x-role": "read"
+      }
+    },
+    "/v1/news": {
+      "get": {
+        "operationId": "news",
+        "responses": {
+          "200": {
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`.",
+            "x-codes": [
+              "no_space"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          }
+        },
+        "summary": "Tells as server-sent events what changes in all spaces of this login. The events are those of `ask_news`, and a mark in `Last-Event-ID` goes on from there.",
         "x-role": "read"
       }
     },

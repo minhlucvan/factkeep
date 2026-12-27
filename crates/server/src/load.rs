@@ -7,13 +7,18 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
+use factkeep_team::shapes::Role;
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
+use crate::Server;
 use crate::keys::KeyLine;
 use crate::refused::Refused;
 
 /// How long a request waits for its turn. Standing in line costs little, and a refusal makes the client come again.
 const PATIENCE: Duration = Duration::from_secs(30);
+
+/// How long someone who waits believes that a key is still good.
+pub(crate) const FRESH: Duration = Duration::from_millis(900);
 
 /// The most of each at once.
 struct Most {
@@ -98,8 +103,35 @@ pub(crate) struct Load {
     alone: Option<Arc<Places>>,
     /// Which ready tasks were offered to this name.
     pub(crate) offers: Arc<tokio::sync::Mutex<Offers>>,
-    /// When it was last seen that this very key is good. No other login of the name may answer for it.
-    pub(crate) looked: Arc<tokio::sync::Mutex<Option<Instant>>>,
+    /// What this very key was last seen to allow. No other login of the name may answer for it.
+    looked: Arc<tokio::sync::Mutex<Option<Look>>>,
+}
+
+/// One look at a key.
+struct Look {
+    /// Before it was looked at.
+    at: Instant,
+    /// Nothing, if the key has ended.
+    role: Option<Role>,
+}
+
+/// What a key allows now, or nothing if it has ended. Many may wait with one key, so one look counts for all of them: if
+/// it is not older than `since`, or else for a moment.
+pub(crate) async fn role_of(
+    server: &Arc<Server>,
+    load: &Load,
+    key: &str,
+    since: Option<Instant>,
+) -> Result<Option<Role>, Refused> {
+    let mut looked = load.looked.lock().await;
+    let is_new = |look: &&Look| since.map_or(look.at.elapsed() < FRESH, |since| look.at >= since);
+    if let Some(look) = looked.as_ref().filter(is_new) {
+        return Ok(look.role);
+    }
+    let at = Instant::now();
+    let role = server.still_good(key.to_owned()).await?.map(|line| line.role);
+    *looked = Some(Look { at, role });
+    Ok(role)
 }
 
 impl Load {
@@ -140,6 +172,12 @@ impl Load {
         self.wait_for(|places| &places.working).await
     }
 
+    /// A place to wait for news.
+    pub(crate) fn waits(&self) -> Result<Place, Refused> {
+        let help = "you, or all your logins together, wait too often at once: wait in one place";
+        self.try_for(|places| &places.waiting, help)
+    }
+
     /// A place to read a file, to keep until its last byte is sent.
     pub(crate) fn download(&self) -> Result<Place, Refused> {
         self.try_for(
@@ -175,8 +213,7 @@ impl Turn {
 
     /// Lets others run while this one waits, as long as the result lives.
     pub(crate) async fn wait(&self) -> Result<Place, Refused> {
-        let help = "you, or all your logins together, wait too often at once: wait in one place";
-        let place = self.load.try_for(|places| &places.waiting, help)?;
+        let place = self.load.waits()?;
         self.running.lock().await.clear();
         Ok(place)
     }
@@ -198,7 +235,7 @@ struct Known {
     names: HashMap<String, (Arc<Places>, Arc<tokio::sync::Mutex<Offers>>)>,
     people: HashMap<String, Arc<Places>>,
     alone: HashMap<String, Arc<Places>>,
-    looked: HashMap<String, Arc<tokio::sync::Mutex<Option<Instant>>>>,
+    looked: HashMap<String, Arc<tokio::sync::Mutex<Option<Look>>>>,
 }
 
 impl Loads {
@@ -221,10 +258,8 @@ impl Loads {
 
 #[cfg(test)]
 mod tests {
-    use factkeep_contract::{Key, Timestamp};
-    use factkeep_team::shapes::Role;
-
     use super::*;
+    use factkeep_contract::{Key, Timestamp};
 
     fn key(id: &str, name: &str, owner: Option<&str>) -> KeyLine {
         KeyLine {

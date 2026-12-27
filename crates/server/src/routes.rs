@@ -488,7 +488,7 @@ pub(crate) async fn inbox_after(server: &Arc<Server>, caller: &Caller, wait: u64
     caller.run(server, |caller| Ok(block_on(caller.workspace.team.inbox(&caller.who))?)).await
 }
 
-fn in_time(wait: u64) -> Result<(), Refused> {
+pub(crate) fn in_time(wait: u64) -> Result<(), Refused> {
     if wait <= MOST_WAIT {
         return Ok(());
     }
