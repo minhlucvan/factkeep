@@ -3,6 +3,7 @@
 //! This crate is the contract. Other crates and documents point here and never restate it.
 //! It performs no input or output.
 
+mod access;
 mod address;
 mod artifact;
 mod author;
@@ -25,6 +26,7 @@ mod rules;
 mod run;
 mod shared;
 mod store;
+mod suggestion;
 mod task;
 mod time;
 mod tip;
@@ -32,6 +34,7 @@ pub mod tree;
 mod types;
 pub mod wire;
 
+pub use access::{Access, Level, WrongAccess};
 pub use address::{Address, Before, FactId, InvalidId, Meant};
 pub use artifact::{
     Act, Artifact, Body, Bytes, Cite, File, FileRef, InvalidShape, Place, Review, Table, document_type,
@@ -64,6 +67,7 @@ pub use store::{
     At, Changed, Commit, CommitId, Committed, Expected, MAX_KEY, MAX_NESTING, MAX_PART, Page, Store,
     StoreError, Unreadable, Which, Write, all_or_unreadable,
 };
+pub use suggestion::{SaidOfTry, Suggestion, Tried, TryAct, TryState, Wrote};
 pub use task::{
     Applied, Claim, Closed, Drafted, Holder, Input, Lock, PageAnswer, PageQuestion, State, Task, Tips, Wanted,
 };

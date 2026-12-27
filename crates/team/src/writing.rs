@@ -7,13 +7,14 @@ use factkeep_contract::{
     Act, Artifact, Author, Committed, Edge, Expected, Folder, Frame, Key, Lock, Review, Status, Store,
     StoreError, Tip, Write, belongs_to_tasks, is_today, is_views, mark, views_of,
 };
-use factkeep_core::no_key_in_a_recipe;
+use factkeep_core::{OnlyPeople, no_key_in_a_recipe};
 
 use crate::Error;
 use crate::asking::is_agent;
 use crate::claiming::Holding;
 use crate::index::is_below;
 use crate::shapes::{LockedPage, Role, Who};
+use crate::suggesting::only_through;
 use crate::team::{ROUNDS, Team, author, role};
 
 impl<S: Store> Team<S> {
@@ -212,7 +213,7 @@ impl<S: Store> Team<S> {
             ));
         }
         if belongs_to_tasks(key) {
-            return invalid(format!("`{key}` changes only when someone claims, pushes or answers"));
+            return invalid(only_through(key));
         }
         if *key == Edge::key() {
             return invalid(format!("`{key}` says what a copy holds, and a server holds the original"));
@@ -222,7 +223,7 @@ impl<S: Store> Team<S> {
                 return self.may(who, Role::Approve, "writing a decision");
             }
             if fact.status != Status::Proposed {
-                return self.may(who, Role::Approve, "writing anything that is not proposed");
+                return self.may(who, Role::Approve, OnlyPeople::WriteDecided.words());
             }
         }
         if Tip::read(fact).is_some() || Folder::read(fact).is_some() {

@@ -423,3 +423,15 @@ export type KeyLine = {
 };
 export type Keys = { keys: (KeyLine & { kind: "hand" | "computer" | "agent" })[]; yours: string; complete: boolean; upto: Commit };
 export type MadeKey = { commit: Commit; key: KeyLine; secret: string };
+
+/** An approved policy, as it was when a person approved it. Without `only_for` it is for everyone. `unclear` names the days that nobody can read. */
+export type Policy = PageAt & { title: string; look?: Look; only_for: string[]; stands: "now" | "later" | "ended"; from?: string; until?: string; unclear?: string[]; approved_by?: string; approved_at: string; newer_waits?: boolean };
+
+/** A version below `policies` that nobody decided on. `is_newer` says that an approved one holds until then. */
+export type OpenPolicy = PageAt & { title: string; look?: Look; by?: string; at: string; is_newer: boolean; trashed?: boolean };
+
+/** Something that always needs a person. Both words go on a sentence. */
+export type FixedRule = { about: "rules" | "agents" | "rights" | "decided" | "waits"; words: string; needs: string };
+
+/** `/v1/trust`: the policies, what waits there, and what always needs a person. `more` counts the pages that it says nothing of. */
+export type Trust = { policies: Policy[]; waiting: OpenPolicy[]; more: number; rules: FixedRule[]; approvers: string[]; complete: boolean; upto: Commit; unreadable?: { key: string; problem: string }[] };

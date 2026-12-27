@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use factkeep_contract::{
     Act, Expected, Key, Member, Record, Review, Seat, Sees, Stands, Store, Task, Timestamp, Version, Write,
 };
-use factkeep_core::{Approval, Standing, about, approval, artifacts, standing};
+use factkeep_core::{Approval, OnlyPeople, Standing, about, approval, artifacts, standing};
 use serde_json::Value;
 
 use crate::Error;
@@ -54,7 +54,7 @@ impl<S: Store> Team<S> {
 
     /// Takes an agent into the team, puts it on trial, or takes it out. Needs `approve`.
     pub async fn set_member(&self, who: &Who, ask: &SetMember) -> Result<AgentLine, Error> {
-        self.may(who, Role::Approve, "deciding who is in the team")?;
+        self.may(who, Role::Approve, OnlyPeople::PlaceAgent.words())?;
         let place = Member::key(&ask.agent).filter(|_| is_an_agent(&ask.agent)).ok_or_else(|| {
             Error::Invalid(format!("`{}` is no agent: name one such as `agents/writer`", ask.agent))
         })?;

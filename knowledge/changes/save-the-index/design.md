@@ -116,7 +116,7 @@ What gets worse: signs no longer count, so "C++" looks for words that begin with
 
 ## Facts that agents find over MCP
 
-**A plan, nothing of it is built.** Asked by the lead on 28 December, because agents mostly come over MCP. The checker measured `21314fd` with 5,000 pages, once and on a busy computer: one `find` takes about 0.2 seconds, and with 8 agents at it a person waits 156 ms for a page instead of 3.
+**Built in 2.6 to 2.8.** Asked by the lead on 28 December, because agents mostly come over MCP. The checker measured `21314fd` with 5,000 pages, once and on a busy computer: one `find` takes about 0.2 seconds, and with 8 agents at it a person waits 156 ms for a page instead of 3.
 
 **Why it is slow.** `find` reads every fact of the space from the store with all that it rests on, does so a second time to see that nothing changed meanwhile, judges all of them, and then shows 20.
 
@@ -138,10 +138,10 @@ What gets worse: signs no longer count, so "C++" looks for words that begin with
 
 **How:**
 
-1. A new table `says` in `index.db`, one line for each fact that a list may show: text, value and evidence, prepared by `plain`, and the names of the writer. **The address is not in it**, so a move writes nothing here. It is compared beside, from `things`.
+1. A new table `says` in `index.db`, one line for each fact that a list may show: text, value and evidence, prepared by `plain`, and the names of the writer. **The address is not in it**, so a move changes nothing in it. It is compared beside, from `things`.
 2. A question goes through these lines and asks for each the function that `factkeep find` uses. It gives the addresses of the rows to show, and how many fit. So there is one rule and not two.
 3. The rows are read from the store **as of the commit of the index**. Such a reading is of one moment by itself, so nothing is read twice.
-4. If the index is behind for longer than the wait of 2.5, damaged or being built, `find` reads the whole space as today. It never says `behind`, because it never did.
+4. If the index is behind, damaged or being built, `find` reads the whole space as before. It never says `behind`, because it never did. A program waits for the index before it takes a place, as in 2.5. After that, and for a person at once, `find` gives it only 0.1 seconds more, because the facts can always answer.
 5. A scope inside `sys` goes the way of today too. That is rare, and these facts need no line.
 6. The question takes a function that says whether this reader may see an address. It says yes to all until `keep-one-tree` brings rights for a place. It is asked **before** anything is counted, so the rows, how many there are, `next` and what nobody can read all leave out the same. It is no setting.
 7. What goes into the trash loses its line in the transaction that takes in that commit, and gets it again when it comes back.
@@ -160,9 +160,23 @@ The groups help only if hardly anything has the word, and never with one or two 
 
 The file gets larger by about the text of the space. That is the price, and 5.1 measures it with the first building. **Rejected: these texts in memory**, 83 MB for one space, and a server has many. **Rejected: only the places of 2.5 for the search of today.** Then a person waits no longer, but 64 agents share the same 15 answers a second.
 
-**What still reads the whole space:** `check`, because a reason can depend on the time of day and on every source, and `explain`, because it asks who rests on this fact, over all versions. Both take the line and the places of 2.5 now. Later 3.2 can answer who rests on a fact, and 3.3 most of `check`. Reading as of one commit, as in 3 above, would halve both at once, and is tried in 2.8.
+**Measured on 28 December**, release build, 8 agents with 64 connections, invented facts of 2,900 letters, half of them pages. The Mac was busy with other work (load 11 to 30), so only the size of a difference says something. 2.9 measures again when it is quiet.
 
-**Also not known:** what a person waits while an index is built and 64 agents find over MCP. Each of them reads the whole space then, though never more at once than there are places. 2.8 measures it beside the whole index.
+| | 5,000 facts, two runs | 20,000 facts |
+| --- | --- | --- |
+| One `find`, a common word | 12 and 10 ms, before 161 and 149 | **55 ms**, before 981 |
+| One `find`, a rare part or none | 8 to 15 ms, before 140 to 272 | 37 to 41 ms, before 969 |
+| 64 agents find: a person opens a page in | 6 and 8 ms, 95 % under 36 and 48. Before 123 and 83, under 336 and 526 | 5 ms, 95 % under 59. Before 219, under 996 |
+| 64 agents find: answers a second | 239 and 202, before 12 and 13 | 52, before 1 |
+| `index.db`, of it `says` | 29 MB, 16 MB, for 25 MB of facts | 111 MB, 65 MB, for 88 MB of facts |
+| First building, alone | 3.5 and 6.0 s | 28 s |
+| **While it is built, 64 agents find:** a person opens a page in | 61 and 117 ms, 95 % under 257 and 439 | **273 ms, 95 % under 1,553** |
+| The building then takes | 6.7 and 16.5 s | **Not done after 77 s** |
+
+- **55 ms is over the 50 ms above.** Groups of three letters would not help here, since a common word is in every fact. So nothing is added before the number is measured on a quiet computer.
+- **Building beside many agents is bad in a large space.** Each `find` reads every fact then, and takes from the building what it needs. It happens at the first start and after each new format. What would help: fewer of these long reads at once while an index is built. That is not done, and it is the lead's choice whether it is needed for 0.1.
+
+**What still reads the whole space:** `check`, because a reason can depend on the time of day and on every source, and `explain`, because it asks who rests on this fact, over all versions. Both take the line and the places of 2.5 now. Later 3.2 can answer who rests on a fact, and 3.3 most of `check`. Reading as of one commit, as in 3 above, was tried in 2.8, with 5,000 facts: `check` took 40 to 45 ms and not 66 to 69, `explain` 41 to 44 and not 69 to 76. It is not built, because a store has to be asked first which commit is its last.
 
 **Can a row look different if fewer facts were read beside it?** The comparison in 2.7 found one case in 28,047 rows of 600 random stores, and there the old way was wrong. If `notes` was refused, `find` also read what was said about `notes/e`, and showed the words of its approval, which a list leaves out. It takes only the words of the fact itself now. Links to an address where several facts stood made no difference.
 

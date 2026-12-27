@@ -8,7 +8,7 @@ import { Menu, type MenuGroup } from "../../design/menu.tsx";
 import { Note } from "../../design/note.tsx";
 import { withChange } from "../../views/groups.ts";
 import type { Layout, View } from "../../views/view.ts";
-import { addressOf as addressAt, Page, Star, Versions, Waiting } from "../frame/index.tsx";
+import { addressOf as addressAt, Page, Star, Versions, Waiting, wayTo } from "../frame/index.tsx";
 import { lookOf } from "../looks.ts";
 import { belowOf, calledOf, folderAddress, pageOf, rowsOf } from "../questions.ts";
 import { usePlace } from "../place.ts";
@@ -50,7 +50,7 @@ export function Folder({ place, query }: { place: string; query: URLSearchParams
     </>
   );
   return (
-    <Page look={lookOf(place, own?.page ?? null)} title={title} way={above.map((key) => ({ name: called?.names[key] ?? placeName(key), to: folderAddress(key) }))} tools={tools} isWide>
+    <Page look={lookOf(place, own?.page ?? null)} title={title} way={above.map((key) => ({ name: called?.names[key] ?? placeName(key), to: wayTo(key) }))} tools={tools} isWide>
       {page && <LivesIn page={page} />}
       {page ? <Own page={page} title={title} /> : whyNot !== undefined && <p role="alert">{whyOf(whyNot)}</p>}
       {own?.page && !isText && <ToPage address={addressAt(place, own.page)}>Open what stands here</ToPage>}

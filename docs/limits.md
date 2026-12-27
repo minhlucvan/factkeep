@@ -170,6 +170,7 @@ What [`factkeep folder`](folder.md) cannot do, or was not tested for:
 - `utc_offset` is a fixed number. It does not follow summer time.
 - A fact without a public date counts as public from the day it was recorded. So `--public-by` can show less than was really public, but it should not show more.
 - That depends on the public dates that you write. If you write one that is too early, Factkeep believes it.
+- **The days of a rule are days in UTC.** `from` and `until` on a page change at midnight UTC for everyone, on the map and with a claimed task. In Hanoi, a rule with `until: 2026-05-31` still holds until 7 in the morning of 1 June. In New York, it ends at 8 in the evening of 31 May.
 
 ## Not tested
 

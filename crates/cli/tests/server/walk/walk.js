@@ -1609,7 +1609,7 @@ async function pages(step) {
   await step("a space without a page says so, in the list and beside it", async () => {
     await load("/pages");
     await until("both", () => text("#side").includes("There are no pages yet.") && text().includes("There are no pages yet."));
-    is("nothing else to press", all("#tree a").every((it) => it.pathname.endsWith("/pages")) && all("#main a").every((it) => it.closest('[aria-label="Who is here"], .members, .steps-card, .steps')));
+    is("nothing else to press", all("#tree a").every((it) => it.pathname.endsWith("/pages") || it.pathname.endsWith("/trust")) && all("#main a").every((it) => it.closest('[aria-label="Who is here"], .members, .steps-card, .steps')));
   });
   await push("people/di", [document_("teas/green", null, words, "Green tea"), document_("teas/black/assam", null, "Strong", "Assam"), document_("teas", null, "All of them", "Our teas"), document_("garden", null, "Grass", "Garden")]);
 

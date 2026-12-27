@@ -1,4 +1,6 @@
 //! What a search shows first. How well something fits and how far it can be trusted are never one number.
+//!
+//! Not used yet: it waits for the new `find`, part 2 of the change `find-and-explore`.
 
 use std::collections::{BTreeMap, HashMap};
 
