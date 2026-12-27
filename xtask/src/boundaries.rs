@@ -145,7 +145,9 @@ const MAY_USE_IN_TESTS: &[(&str, &[&str])] = &[
         &["factkeep-conformance", "factkeep-server", "factkeep-store-memory", "tempfile"],
     ),
     ("factkeep-app", &["pollster", "tempfile"]),
+    ("factkeep", &["factkeep-example"]),
     ("factkeep-example", &["tempfile"]),
+    ("factkeep", &["factkeep-example"]),
     ("factkeep-review", &["factkeep-store-memory", "tempfile"]),
     ("factkeep-sync", &["factkeep-example", "factkeep-store-memory", "pollster", "tempfile"]),
     (

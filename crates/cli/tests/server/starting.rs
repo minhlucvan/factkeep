@@ -60,7 +60,16 @@ pub fn give(server: &Server, key: &str, name: &str, to: &str) {
 fn a_new_space_has_admin_and_a_handbook() {
     let (space, someone) = begun();
     let order = text(&window(&someone, "one", &["start", "admin"]));
-    for part in ["Order: be admin", "How we work here", "I approve nothing", "factkeep start next --wait"] {
+    for part in [
+        "Order: be admin",
+        "How we work here",
+        "I approve nothing",
+        "factkeep start next --wait",
+        // Its handbook says that it brings the folder in, so the order says how.
+        "factkeep folder look",
+        "factkeep folder suggest",
+        "factkeep folder sync",
+    ] {
         assert!(order.contains(part), "no `{part}`: {order}");
     }
     assert!(!order.contains("fk_") && !order.contains('{'), "{order}");
@@ -259,4 +268,57 @@ fn nobody_else_writes_into_the_order() {
     }
     let order = text(&window(&someone, "one", &["start", "admin"]));
     assert!(order.contains("How we work here") && !order.contains("Zebra"), "{order}");
+}
+
+/// A person may approve any page, and one that has no words must not keep every agent of the space out.
+#[test]
+fn a_page_without_words_is_named_in_the_order() {
+    let (space, someone) = begun();
+    text(&window(&someone, "one", &["start", "admin"]));
+    std::fs::write(someone.work.join("prices.csv"), "name,price\ntea,4\n").unwrap();
+    std::fs::create_dir(someone.work.join("forms")).unwrap();
+    std::fs::write(someone.work.join("forms/order.txt"), "Name:\n").unwrap();
+    for (key, from) in [("handbook/prices", "prices.csv"), ("handbook/forms", "forms")] {
+        put(&someone, "one", key, 0, from);
+        approve(&space, key, 1).is(200);
+    }
+    // The newest version is no order, so the line must lead to the approved one.
+    std::fs::write(someone.work.join("prices.csv"), "name,price\ntea,400\n").unwrap();
+    put(&someone, "one", "handbook/prices", 1, "prices.csv");
+    let order = text(&window(&someone, "one", &["start", "admin"]));
+    for part in ["How we work here", "I approve nothing", "get handbook/prices@1`", "get handbook/forms@1`"] {
+        assert!(order.contains(part), "no `{part}`: {order}");
+    }
+    text(&window(&someone, "one", &["artifact", "get", "handbook/prices@1", "--into", "approved.csv"]));
+    assert!(std::fs::read_to_string(someone.work.join("approved.csv")).unwrap().contains("tea,4\n"));
+}
+
+/// What does not fit is named. What nobody approved takes no room.
+#[test]
+fn no_rule_is_left_out_without_a_word() {
+    let (space, someone) = begun();
+    text(&window(&someone, "one", &["start", "admin"]));
+    let pages = |name: &str, count: usize| -> Vec<Value> {
+        let page = |number| {
+            json!({"key": format!("handbook/{name}-{number:03}"), "artifact":
+            {"_artifact": {"title": name, "body": {"markdown": format!("Rule {name} {number}.")}}}})
+        };
+        (0..count).map(page).collect()
+    };
+    let push = |pages: Vec<Value>| {
+        space.server.post(&space.key, "/v1/team/push", &json!({"artifacts": pages})).is(200);
+    };
+    push(pages("a-proposal", 60));
+    push(pages("rule", 55));
+    for number in 0..55 {
+        approve(&space, &format!("handbook/rule-{number:03}"), 1).is(200);
+    }
+    let order = text(&window(&someone, "one", &["start", "admin"]));
+    assert!(!order.contains("a-proposal"), "nobody approved these: {order}");
+    for number in 0..55 {
+        let whole = order.contains(&format!("Rule rule {number}."));
+        let named = order.contains(&format!("factkeep artifact get handbook/rule-{number:03}@1`"));
+        assert!(whole || named, "rule {number} is left out: {order}");
+    }
+    assert!(order.contains("Rule rule 0.") && !order.contains("Rule rule 54."), "{order}");
 }

@@ -43,7 +43,8 @@ function is(what, right) {
   if (!right) throw new Error(`not: ${what}`);
 }
 
-async function load(path, width = 1100) {
+/** Opens a page that need not be one of the app. */
+async function show(path, width = 1100) {
   frame?.remove();
   frame = document.createElement("iframe");
   frame.style.cssText = `width: ${width}px; height: 750px; border: 0`;
@@ -52,6 +53,10 @@ async function load(path, width = 1100) {
   await new Promise((done) => frame.addEventListener("load", done, { once: true }));
   [page, view] = [frame.contentDocument, frame.contentWindow];
   view.addEventListener("message", () => { ran = true; });
+}
+
+async function load(path, width = 1100) {
+  await show(path, width);
   // Each word of the bar for news, also one that goes away at once.
   told = [];
   const hear = () => { if (news()) told.push(news()); };
@@ -1911,10 +1916,175 @@ async function questions(step) {
   });
 }
 
+// ---- The whole journey ----
+
+/** From the first link to the journal, on a server where nobody has a space yet. `journey.rs` plays the agents, and this
+    is the person. Where the app has no page yet, a step calls the route and says so with `noPage`. */
+async function journey(step) {
+  const go = async (part, given = {}) => {
+    const answer = await fetch(`/walk/journey/${part}`, { method: "POST", body: JSON.stringify(given) });
+    const said = await answer.json();
+    if (said.failed) throw new Error(said.failed);
+    return said;
+  };
+  // The agents print addresses of the server itself, and this browser goes through the door.
+  const inside = (address) => address.replace(/^https?:\/\/[^/]+/, "");
+  let space, pages, start;
+  /** What the app cannot do yet. Each such place is in the list of `verification.md`. */
+  const noPage = (path, body) => speak(space, "people/ana", path, body);
+  const turned = () => { [page, view] = [frame.contentDocument, frame.contentWindow]; };
+  const approve = async (address, words) => {
+    await load(inside(address));
+    // A handbook is a folder, and shows its text only when its file is opened.
+    named("Open AGENTS.md")?.click();
+    await until(`it shows ${words}`, () => words.every((one) => text().includes(one)));
+    await click("Approve version 1");
+    await until("approved", () => text(".decide .state") === "Approved");
+  };
+  const today = () => noPage("/v1/team/today", {});
+  const file = async (path) => (await go("file", { path })).text;
+  const give = async (title, goal, agent) => {
+    await load(`${space}/new`);
+    type(field("title 0"), title);
+    type(field("goal 0"), goal);
+    type(field("agent 0"), agent);
+    await click("Ask for it");
+    await until("the task", () => page.location.pathname.startsWith(`${space}/t/`));
+    return page.location.pathname;
+  };
+  /** Opens what a task gave, from the page of the task. */
+  const openResult = async (task) => {
+    await load(task);
+    (await until("what it gave", () => one('[aria-label="Gave"] a'))).click();
+    await until("the result", () => one(".decide"));
+  };
+
+  await step("the link of the terminal makes the first space", async () => {
+    const { link } = await go("link");
+    await show(link);
+    type(await until("the form", () => one("#name")), "Ana");
+    type(one("#space"), "Larkmoor Seeds");
+    await click("Make the space");
+    await until("it is ready", () => { turned(); return text("h1") === "Larkmoor Seeds is ready"; });
+    start = all("pre").map((it) => it.textContent).find((words) => words.includes("factkeep start admin"));
+    is("no key in what is pasted", !start.includes("fk_"));
+    named("Open Larkmoor Seeds").click();
+    await until("the space", () => { turned(); return page.location.pathname.startsWith("/s/") && one("#main"); });
+    space = /^\/s\/[^/]+/.exec(page.location.pathname)[0];
+  });
+  await step("admin shows a code, and the person lets it in", async () => {
+    const { page: where, code } = await go("paste", { window: "admin", text: start });
+    await load(inside(where));
+    type(await until("the box", () => field("code")), code);
+    await click("Go on");
+    await click("Let it in");
+    await until("it is in", () => text("#join").includes("Your computer is in"));
+  });
+  await step("admin suggests what comes in, and nothing has left the folder", async () => {
+    pages = await go("admin-looks");
+    const { yes } = await today();
+    is(`four things wait for a yes: ${JSON.stringify(yes)}`, yes.map((one) => one.kind).sort().join() === "agent,agent,agent,folder");
+    is("no page", (await noPage("/v1/store/get", { keys: ["readme"] })).records[0] === null);
+  });
+  await step("a person says yes to the folder, and its pages are there", async () => {
+    await approve(pages.rule, ["how we work", "agents/admin"]);
+    await go("folder-yes");
+    is("only the agents wait now", (await today()).yes_total === 3);
+    await load(`${space}/pages`);
+    type(await until("the search", () => field("find")), "a bit salty");
+    (await until("the page", () => all(".found a").find((it) => it.textContent === "Black Krim"))).click();
+    await until("its text", () => text(".page").includes("stock_g: 340"));
+  });
+  await step("a change in the folder comes into the page", async () => {
+    const path = "varieties/Black Krim.md";
+    await go("save", { path, text: (await file(path)).replace("stock_g: 340", "stock_g: 310") });
+    await until("the offer", () => news().includes("newer version"), 30000);
+    await click("Show it");
+    await until("the new number", () => text(".page").includes("stock_g: 310"));
+  });
+  await step("a person reads each handbook and says yes, and one agent begins on trial", async () => {
+    for (const [name, job] of [["reporter", "weekly report"], ["penna", "newsletter"], ["stock", "suppliers"]]) {
+      await approve(pages.agents[name], ["What I ask first", job]);
+    }
+    const set = await noPage("/v1/team/member", { agent: "agents/reporter", stands: { trial: { results: 1 } } });
+    is("it is on trial", set.trial.results === 1);
+    is("nothing waits", (await today()).yes_total === 0);
+  });
+  await step("the agents begin with one text", async () => {
+    // One text is from the server, for any computer. The other is from admin, for this one.
+    const texts = [["reporter", (await noPage("/v1/start", { agent: "agents/reporter" })).text], ["penna", pages.text.replace("NAME", "penna")]];
+    for (const [name, words] of texts) {
+      const { order } = await go("paste", { window: name, text: words });
+      is("its own order", order.includes(`# Order: be agents/${name}`) && order.includes("What I never do"));
+    }
+  });
+
+  let report;
+  await step("work wakes an agent, and its first result waits as a draft", async () => {
+    report = await give("Report of week 48", "Write the weekly report into `trials/2026/week-48.md`, on one page.", "agents/reporter");
+    await load(`${space}/`);
+    field("for").value = "agents/reporter";
+    field("for").dispatchEvent(new view.Event("change"));
+    await until("the board stays in its space", () => page.location.pathname.startsWith(space) && all(".tasks li").length === 1);
+    const { task, said } = await go("wakes", { window: "reporter", as: "week-48", text: "# Week 48\n\nThe beds are empty.\n", note: "Nobody weighed the peas" });
+    is("it knows of the trial", task.includes("You are on trial") && said.includes("is a draft"));
+    const [waiting] = (await today()).yes;
+    is("it says where it goes", waiting.kind === "result" && waiting.place === "trials/2026/week-48");
+    is("not there yet", await file("trials/2026/week-48.md") === null);
+  });
+  await step("with the yes it finds its place, also in the folder", async () => {
+    await openResult(report);
+    is("the draft, and where it goes", text().includes("The beds are empty") && field("place").value === "trials/2026/week-48");
+    await click("Approve version 1");
+    await until("the page", () => page.location.pathname === `${space}/pages/trials/2026/week-48` && text(".page").includes("The beds are empty"));
+    await until("the file", async () => await file("trials/2026/week-48.md") === "# Week 48\n\nThe beds are empty.\n", 30000);
+    const members = await noPage("/v1/team/agents", {});
+    const { trial } = members.agents.find((one) => one.agent === "agents/reporter");
+    is(`the trial is over: ${JSON.stringify(trial)}`, trial.good === 1 && trial.decide);
+    await noPage("/v1/team/member", { agent: "agents/reporter", stands: "team" });
+  });
+  await step("a no wakes the agent again with the words of the person", async () => {
+    const goal = "Write a note about frost into `notes/frost.md`.";
+    const { tasks: [task] } = await noPage("/v1/team/assign", { tasks: [{ name: "frost", title: "Frost", goal, for: "agents/penna", needs_yes: true }] });
+    const words = { window: "penna", note: "Nothing is open" };
+    await go("wakes", { ...words, as: "frost", text: "# Frost\n\nIt is cold.\n" });
+    await openResult(space + addressOf(task));
+    await click("Refuse");
+    type(one(".decide textarea"), "Say which beds");
+    await click("Refuse version 1");
+    await until("refused", () => text(".decide .state") === "Refused");
+    const again = await go("wakes", { ...words, as: "frost-again", text: "# Frost\n\nCover beds 2 and 3.\n" });
+    is("it reads why", again.task.includes("Say which beds"));
+    await openResult(space + addressOf(task));
+    await click("Approve version 2");
+    await until("the second one", () => page.location.pathname === `${space}/pages/notes/frost` && text(".page").includes("Cover beds 2 and 3"));
+  });
+  await step("a question under a page is answered beside admin", async () => {
+    const at = { key: "varieties/black-krim", version: 2 };
+    await noPage("/v1/team/ask_page", { page: at, for: "agents/stock", question: "How many grams do we have?" });
+    const { order } = await go("helps");
+    is("admin does not see the question", !order.includes("grams"));
+    const [{ answer }] = (await noPage("/v1/team/under", { page: at.key })).questions;
+    is(`the newest number: ${JSON.stringify(answer)}`, answer.text.includes("310 grams") && answer.rests_on[0].key === at.key);
+  });
+  await step("Today and the journal say what happened", async () => {
+    const day = await today();
+    is("nothing waits any more", day.yes_total === 0 && day.questions_total === 0);
+    const kinds = day.news.map((one) => one.kind);
+    is(`the folder is one line, and the answer is there: ${kinds}`, kinds.filter((kind) => kind === "folder").length === 1 && kinds.includes("answer"));
+    const strays = day.news.filter((one) => one.kind === "page" && one.by === "agents/admin" && !one.page.key.startsWith("agents/"));
+    is(`each page of the folder is in its line: ${JSON.stringify(strays)}`, !strays.length);
+    const { entries } = await noPage("/v1/team/journal", {});
+    const did = (by, words) => entries.some((one) => one.by === by && `${one.title} ${one.words}`.includes(words));
+    is(`who did what: ${JSON.stringify(entries).slice(0, 1500)}`, did("agents/reporter", "Nobody weighed the peas") && did("agents/penna", "Frost") && did("agents/stock", "310 grams"));
+  });
+  await step("every agent still waits, and nothing left the folder that should not", () => go("end"));
+}
+
 // ---- The start ----
 
 (async () => {
-  const walks = { together, output, stored, warnings, facts, texts, logins, beginning, scopes, tips, plugins, away, restarted, many, narrow, pages, spaces, collection, many_pages, today, questions };
+  const walks = { together, output, stored, warnings, facts, texts, logins, beginning, scopes, tips, plugins, away, restarted, many, narrow, pages, spaces, collection, many_pages, today, questions, journey };
   let steps = 0;
   const step = async (name, run) => {
     try { await run(); } catch (error) { throw new Error(`${name} — ${error.message}`); }

@@ -69,6 +69,9 @@ fn an_agent_answers_with_its_tools() {
 fn an_agent_answers_in_a_folder() {
     let all = asked();
     let someone = Someone::logged_in(&all.server, &all.reader);
+    // The order for the next task must not end a question as it ends other work.
+    let order = text(&someone.run(&["start", "next"]));
+    assert!(order.contains("a question"), "{order}");
     let folder = someone.json(&["pull"])["folder"].as_str().unwrap().to_owned();
     let folder = std::path::Path::new(&folder);
     let task = std::fs::read_to_string(folder.join("TASK.md")).unwrap();

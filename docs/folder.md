@@ -66,7 +66,8 @@ sys/folders/shop version 1 names 2 files:
   agents/folder keeps it in step, and nobody else may
 These stay here too:
   notes/door.md: something in it looks like a key or a password: take that out, or leave it here
-Nothing was sent. Ask a person to approve it, in the app or with `factkeep approve sys/folders/shop --saw 1`. Then: factkeep folder sync shop
+Nothing was sent. A person reads it, and says yes or no, at http://127.0.0.1:4600/w/sys/folders/shop
+After the yes: factkeep folder sync shop
 ```
 
 `--part` names a folder or a file, and the key that its pages go below. `--out 'notes/raw=raw data'` leaves something out inside a part, and says why. Anything that no part names stays here, such as `private` above.
@@ -108,7 +109,11 @@ The page has the text of the file, byte for byte. `factkeep folder sync shop --w
 | same | in the trash | The file moves to a trash beside the settings of Factkeep. Nothing in it is ever deleted |
 | gone | changed | Nothing happens, and a person is asked |
 
-If many files are gone at once, a disk may be missing. Then no page moves, and the command ends with 1. If a person says that this is right, `--gone 300` agrees to exactly 300.
+If many files are gone, a disk may be missing. If many pages change or go to the trash, someone may do harm in the space. Then nothing more happens, and the command ends with 1 and says how many wait. If a person says that this is right, `--gone 300` agrees to exactly 300 that are gone, and `--changed 40` to exactly 40 new texts.
+
+**Many** is more than 20 files and more than a tenth of a part, all in the last 24 hours together. All files of a part are always many. After a yes, the count begins again.
+
+Two computers can keep the same pages in step, each with its own folder and its own record. Do not copy the record to another computer. If it is lost or copied, the next round begins as the first one did, and overwrites nothing.
 
 ## What never leaves the folder
 

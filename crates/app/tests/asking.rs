@@ -4,12 +4,51 @@
 mod common;
 
 use common::{Restless, World, block_on, found, get, key, noon, scope, words};
-use factkeep_app::{Decision, Error, Facts, Reason, Search, View};
+use factkeep_app::{Decision, Error, Facts, Place, Reason, Search, View};
 use factkeep_contract::{Act, Dependency, Fact, Kind, Review, Status, Version};
 use serde_json::json;
 
 fn observed(value: i64) -> serde_json::Value {
     json!({"value": value, "kind": "observed", "status": "supported", "evidence": [{"source": "ledger"}]})
+}
+
+/// Scenario: trash: A page is in the trash
+#[test]
+fn a_page_in_the_trash_is_in_no_list() {
+    let world = World::new();
+    let page = |trashed: bool| json!({"_artifact": {"title": "Tea", "body": {"markdown": "Green"}, "trashed": trashed}});
+    let new = |value| json!({"value": value, "kind": "observed", "status": "proposed", "due": "2026-01-01T00:00:00Z"});
+    world.on("03-01").add("notes/tea", new(page(false)));
+    world.add("notes/plan", new(page(false)));
+    world.add("notes/collection.views", new(page(false)));
+    let facts = &world.facts;
+    assert_eq!(
+        found(facts, &scope("notes")),
+        ["notes/plan", "notes/tea"],
+        "the views of a collection are no page"
+    );
+    world.on("04-01").set("notes/tea", 1, json!({"value": page(true)}));
+
+    assert_eq!(found(facts, &Search::default()), ["notes/plan"]);
+    assert!(found(facts, &words("tea green notes/tea")).is_empty());
+    for all in [facts.review(None), facts.review(Some(&key("notes")))] {
+        let keys: Vec<_> = block_on(all).unwrap().into_iter().map(|one| one.key.to_string()).collect();
+        assert_eq!(keys, ["notes/plan"]);
+    }
+    assert_eq!(block_on(facts.due(None, 0)).unwrap().len(), 1);
+    let read = block_on(facts.read_places(&[Place::Folder(key("notes"))])).unwrap();
+    let keys: Vec<_> = read.facts.iter().map(|seen| seen.record.key.as_str()).collect();
+    assert_eq!(keys, ["notes/plan"]);
+
+    // Who names it still reads it with every version, and a past view shows it as it was.
+    assert_eq!(get(facts, "notes/tea").unwrap().record.fact.value, page(true));
+    assert_eq!(block_on(facts.history(&key("notes/tea"))).unwrap().len(), 2);
+    assert_eq!(found(&world.as_of("03-15"), &scope("notes")), ["notes/plan", "notes/tea"]);
+    world.set("notes/tea", 2, json!({"value": page(false)}));
+    assert_eq!(found(facts, &scope("notes")), ["notes/plan", "notes/tea"]);
+    // A mark on something that is no page hides nothing.
+    world.add("odd", new(json!({"_artifact": {"title": "x", "trashed": true}})));
+    assert!(found(facts, &words("odd")).len() == 1);
 }
 
 /// Scenario: asking: A question is asked as of a date

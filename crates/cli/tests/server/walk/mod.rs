@@ -9,9 +9,13 @@
 
 mod browser;
 mod door;
+mod journey;
+mod stand_in;
 
 use std::sync::mpsc;
 use std::time::Duration;
+
+use serde_json::Value;
 
 use browser::Browser;
 use door::Door;
@@ -22,7 +26,10 @@ const LONGEST: Duration = Duration::from_secs(180);
 /// Walks one way through the page, on a server with a workspace of its own.
 fn walk(name: &str) {
     let (say, hear) = mpsc::channel();
-    let door = Door::open(say);
+    go(name, Door::open(say), &hear);
+}
+
+fn go(name: &str, door: Door, hear: &mpsc::Receiver<Value>) {
     // Most people let pages move, so most walks do too. Only the one that looks after each key press cannot wait.
     let browser = Browser::open(&format!("http://{}/walk?{name}", door.address), name == "narrow");
     door.give(browser);
@@ -41,6 +48,15 @@ fn walk(name: &str) {
         }
         said["step"].as_str().unwrap_or_default().clone_into(&mut last);
     }
+}
+
+/// From the first command to the journal, with an invented company. The agents are stand-ins that use only the command
+/// line, and only the commands that they are told.
+#[test]
+#[ignore = "it needs a browser"]
+fn the_whole_journey() {
+    let (say, hear) = mpsc::channel();
+    go("journey", Door::journey(say), &hear);
 }
 
 /// Scenario: team-app: A person decides while they look

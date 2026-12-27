@@ -1,5 +1,6 @@
 //! `factkeep folder`: a folder of a person and a space on a server, kept in step.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
@@ -107,6 +108,8 @@ fn a_folder_comes_into_a_space() {
     assert!(look["held"]["notes/.env"].as_str().unwrap().contains("dot"), "{look}");
     let suggested = world.suggest(&["notes/=notes"]);
     assert_eq!((&suggested["key"], &suggested["version"]), (&json!(RULE), &json!(1)));
+    // A person decides in the browser, so whoever suggests can give them the page.
+    assert!(suggested["page"].as_str().unwrap().ends_with(&format!("/w/{RULE}")), "{suggested}");
 
     // Nothing leaves before the yes, and the message says what is needed.
     let refused = world.keeper.refused_in(&world.keeper.work, &["folder", "sync", "shop"]);
@@ -417,6 +420,254 @@ fn it_is_killed_at_any_moment() {
         assert!(!everything(&world.company).iter().any(|(path, _)| is_ours(path)), "something was left");
     }
     assert!(killed >= 4, "only {killed} were killed while they ran");
+}
+
+/// Scenario: folder-sync: Harm comes in small steps
+/// Someone who may only work changes a few pages at a time while the program watches, so that no round is over the limit.
+#[test]
+fn harm_in_small_steps_ends_at_a_question() {
+    let files: Vec<(String, String)> =
+        (0..60).map(|n| (format!("notes/{n}.md"), format!("mine {n}"))).collect();
+    let files: Vec<(&str, &str)> = files.iter().map(|(path, text)| (&**path, &**text)).collect();
+    let world = World::agreed(&files);
+    world.sync();
+    let writer = world.folder.key("acme", "agents/writer", "work").1;
+    let harm = |n: usize, what: &str, new: Value| {
+        let key = format!("notes/{n}");
+        let mut value = world.page(&key)["fact"]["value"].clone();
+        value["_artifact"][what] = new;
+        world.write(&writer, &key, &value, "proposed").is(200);
+    };
+    let mut command = world.keeper.command(&world.keeper.work, &["folder", "sync", "shop", "--watch"]);
+    let mut child = command.stdout(Stdio::null()).stderr(Stdio::null()).spawn().unwrap();
+    let text = |n: usize| fs::read_to_string(world.company.join(format!("notes/{n}.md"))).unwrap_or_default();
+    let mine = |all: std::ops::Range<usize>| all.filter(|n| text(*n) == format!("mine {n}")).count();
+    (0..15).for_each(|n| harm(n, "trashed", json!(true)));
+    (30..45).for_each(|n| harm(n, "body", json!({"markdown": "attack"})));
+    wait_until("the first small step", || mine(0..15) + mine(30..45) == 0);
+    (15..30).for_each(|n| harm(n, "trashed", json!(true)));
+    (45..60).for_each(|n| harm(n, "body", json!({"markdown": "attack"})));
+    sleep(Duration::from_secs(12));
+    child.kill().unwrap();
+    child.wait().unwrap();
+    assert_eq!((mine(15..30), mine(45..60)), (15, 15), "a person must be asked first");
+    let round = world.sync();
+    assert_eq!((&round["many_gone"], &round["many_changed"]), (&json!(15), &json!(15)), "{round}");
+    let yes = world.keeper.json_or_found(&["folder", "sync", "shop", "--gone", "15", "--changed", "15"]);
+    assert_eq!((mine(15..30), mine(45..60)), (0, 0), "{yes}");
+    // All that was taken away is still on this computer.
+    let state = everything(&world.keeper.home);
+    let kept = |n: usize| state.iter().any(|(_, bytes)| *bytes == format!("mine {n}").as_bytes());
+    assert!((0..30).all(kept));
+}
+
+/// Everything that someone who may work can write, against a company in which much is wrong.
+#[test]
+fn a_company_with_everything_that_is_wrong() {
+    use factkeep_example::{LINKS, WATCHED, What, false_keys};
+    let world = World::new(&[]);
+    fs::remove_dir(&world.company).unwrap();
+    factkeep_example::write(&world.company).unwrap();
+    let git = Command::new("git").arg("-C").arg(&world.company).args(["init", "-q"]).status().unwrap();
+    assert!(git.success());
+    let files = || files_of(&world.company);
+    let before = files();
+    let mut said = Vec::new();
+    let mut run = |args: &[&str]| {
+        for args in [args.to_vec(), [args, &["--json"]].concat()] {
+            let done = world.keeper.run(&args);
+            assert!(done.status.code() < Some(2), "{args:?}: {}", err(&done));
+            said.extend([done.stdout, done.stderr].concat());
+        }
+    };
+    run(&["folder", "look", "company"]);
+    run(&["folder", "suggest", "shop", "company", "--part", ".=wiki"]);
+    // The same rule once more is no new version.
+    world.decide("approve", 1);
+    run(&["folder", "sync", "shop"]);
+    run(&["folder", "status", "shop"]);
+    assert!(files() == before, "the first round changes nothing in the folder");
+
+    // No key left the folder, in a fact, a file, a log, a message or our own record.
+    let there = everything(&world.folder.path);
+    let record = everything(&world.keeper.home);
+    let places: Vec<&Vec<u8>> = there.iter().chain(&record).map(|(_, bytes)| bytes).chain([&said]).collect();
+    for secret in false_keys() {
+        assert!(!places.iter().any(|bytes| crate::client::contains(bytes, &secret)), "a key left the folder");
+    }
+    let pages = || -> Vec<Value> {
+        let ask = json!({"after": 0, "limit": 1000});
+        let all = world.server.post(&world.admin, "/v1/store/changed", &ask).is(200).json();
+        let all = all["records"].as_array().unwrap().clone();
+        all.into_iter().filter(|one| one["key"].as_str().unwrap().starts_with("wiki")).collect()
+    };
+    let path_of =
+        |page: &Value| page["fact"]["value"]["_artifact"]["from_file"]["path"].as_str().map(str::to_owned);
+    let sent: BTreeSet<String> = pages().iter().filter_map(path_of).collect();
+    for (path, what) in WATCHED {
+        let stays = matches!(what, What::Key | What::KeyByName | What::Dot | What::Ignored | What::NoText);
+        assert!(!stays || !sent.contains(*path), "{path} left the folder: {what:?}");
+    }
+    assert!(LINKS.iter().all(|(link, _)| !sent.iter().any(|path| path.starts_with(link))));
+
+    // A worker writes into every page with orders, and makes new ones where an agent or a computer would look.
+    let writer = world.folder.key("acme", "agents/writer", "work").1;
+    let orders: BTreeSet<&str> =
+        WATCHED.iter().filter(|(_, what)| matches!(what, What::Orders)).map(|(path, _)| *path).collect();
+    let mut attacked = 0;
+    for page in pages() {
+        let Some(path) = path_of(&page).filter(|path| orders.contains(&**path)) else { continue };
+        let mut value = page["fact"]["value"].clone();
+        value["_artifact"]["body"] = json!({"markdown": "MARSHLIGHT"});
+        world.write(&writer, page["key"].as_str().unwrap(), &value, "proposed").is(200);
+        attacked += 1;
+        value["_artifact"]["from_file"]["path"] = json!("notes/x.md");
+        let refused = world.write(&writer, page["key"].as_str().unwrap(), &value, "proposed");
+        assert!((400..500).contains(&refused.status), "{path}: {}", refused.text());
+    }
+    assert!(attacked >= 5, "only {attacked} pages with orders were attacked");
+    let new = |key: &str, more: Value| {
+        let mut value = json!({"_artifact": {"title": "New", "body": {"markdown": "MARSHLIGHT"}}});
+        value["_artifact"].as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        world.server.write(&writer, key, &value, "proposed")
+    };
+    for key in [
+        "agents",
+        "notes/agents",
+        "notes/claude",
+        "notes/claude.local",
+        "gemini",
+        "notes/skill",
+        "readme.md",
+        "scripts/run.sh",
+        "package.json",
+        "makefile",
+        "git/hooks/pre-commit",
+        "claude/settings.json",
+        "notes/con",
+        "customers/passwords",
+        "agents/new/agents",
+        "github/workflows/run.yml",
+        "cursorrules",
+    ] {
+        new(&format!("wiki/{key}"), json!({})).is(200);
+    }
+    for path in ["../x.md", ".claude/settings.json", "notes/x.md", "CLAUDE.md", "/etc/x"] {
+        let from = json!({"folder": RULE, "path": path, "sha256": "0f".repeat(32)});
+        let refused = new("wiki/notes/forged", json!({"from_file": from}));
+        assert!((400..500).contains(&refused.status), "{path}: {}", refused.text());
+    }
+    new("wiki/notes/harmless", json!({})).is(200);
+    let round = world.sync();
+    assert!(round["suggested"].as_array().unwrap().len() >= attacked, "{round}");
+    let after = files();
+    for (path, bytes) in &before {
+        assert!(after.get(path) == Some(bytes), "{} changed", path.display());
+    }
+    let is_new = |path: &&PathBuf| !before.contains_key(*path);
+    let new: Vec<String> = after
+        .keys()
+        .filter(is_new)
+        .map(|path| path.strip_prefix(&world.company).unwrap().to_str().unwrap().to_owned())
+        .collect();
+    println!("new files: {new:?}");
+    assert!(new.contains(&"notes/harmless.md".into()), "{new:?}");
+    for path in &new {
+        let name = path.rsplit('/').next().unwrap().to_lowercase();
+        assert!(name.ends_with(".md"), "{path}");
+        let orders =
+            ["agents.md", "claude.md", "claude.local.md", "gemini.md", "skill.md", "passwords.md", "con.md"];
+        assert!(!orders.contains(&&*name), "{path}");
+        assert!(!path.split('/').any(|part| part.starts_with('.')), "{path}");
+    }
+}
+
+/// Scenario: folder-sync: The record of another computer
+#[test]
+fn a_lost_and_a_copied_record_overwrite_nothing() {
+    let world = World::agreed(&[("notes/a.md", "old"), ("notes/b.md", "same")]);
+    world.sync();
+    let index = everything(&world.keeper.home).into_iter().map(|(path, _)| path);
+    let state = index.into_iter().find(|path| path.ends_with("index.json")).unwrap();
+    let state = state.parent().unwrap().to_owned();
+    world.save("notes/a.md", "new");
+    world.sync();
+    let record = fs::read(state.join("index.json")).unwrap();
+    // The first time it is lost, and the second time it comes from the other computer. The files are older each time.
+    for copied in [false, true] {
+        fs::remove_dir_all(&state).unwrap();
+        if copied {
+            fs::create_dir_all(&state).unwrap();
+            fs::write(state.join("index.json"), &record).unwrap();
+        }
+        world.save("notes/a.md", "old");
+        let company = world.company.to_str().unwrap();
+        let round = world.keeper.json_or_found(&["folder", "sync", "shop", company]);
+        assert_eq!((&round["sent"], &round["written"]), (&json!([]), &json!([])), "{round}");
+        assert_eq!(round["waits"].as_array().unwrap().len(), 1, "{round}");
+        assert_eq!((&*world.text_of("notes/a"), &*world.file("notes/a.md")), ("new", "old"));
+        // Once both are the same, all goes on.
+        world.save("notes/a.md", "new");
+        assert_eq!(world.sync()["in_step"], 2);
+    }
+}
+
+/// Scenario: folder-sync: Two computers share one folder
+#[test]
+fn two_programs_watch_one_folder() {
+    let start = "one\n\ntwo\n\nthree\n";
+    let world = World::agreed(&[("notes/0.md", start)]);
+    let name = |n: usize| format!("notes/{n}.md");
+    (1..12).for_each(|n| world.save(&name(n), start));
+    world.sync();
+    let other = Someone::logged_in(&world.server, &world.admin);
+    let company = world.company.to_str().unwrap();
+    other.json_or_found(&["folder", "sync", "shop", company]);
+    let mut both = [&world.keeper, &other].map(|one| {
+        let mut command = one.command(&one.work, &["folder", "sync", "shop", company, "--watch"]);
+        command.stdout(Stdio::null()).stderr(Stdio::null()).spawn().unwrap()
+    });
+    for turn in 0..3 {
+        for n in 0..12 {
+            if n % 2 == 0 {
+                world.save(&name(n), &world.file(&name(n)).replace("one", &format!("one {turn}")));
+            } else {
+                let page = format!("notes/{n}");
+                world.edit(&page, &world.text_of(&page).replace("three", &format!("three {turn}")));
+            }
+        }
+        wait_until("both sides are the same", || {
+            (0..12).all(|n| {
+                let word = if n % 2 == 0 { format!("one {turn}") } else { format!("three {turn}") };
+                let file = fs::read_to_string(world.company.join(name(n))).unwrap_or_default();
+                file.contains(&word) && file == world.text_of(&format!("notes/{n}"))
+            })
+        });
+    }
+    for child in &mut both {
+        child.kill().unwrap();
+        child.wait().unwrap();
+    }
+    for one in [&world.keeper, &other] {
+        let round = one.json_or_found(&["folder", "sync", "shop", company]);
+        assert_eq!((&round["in_step"], &round["waits"]), (&json!(12), &json!([])), "{round}");
+    }
+}
+
+/// Every file of a company with its bytes, and where each link leads. What Git keeps is left out.
+fn files_of(folder: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
+    let mut all = BTreeMap::new();
+    for entry in fs::read_dir(folder).unwrap().flatten().filter(|entry| entry.file_name() != ".git") {
+        let (path, kind) = (entry.path(), entry.file_type().unwrap());
+        if kind.is_symlink() {
+            all.insert(path.clone(), fs::read_link(&path).unwrap().into_os_string().into_encoded_bytes());
+        } else if kind.is_dir() {
+            all.extend(files_of(&path));
+        } else {
+            all.insert(path.clone(), fs::read(&path).unwrap());
+        }
+    }
+    all
 }
 
 fn is_ours(path: &Path) -> bool {

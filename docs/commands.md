@@ -296,6 +296,7 @@ tax/sales  v1  proposed    0.2  proposed, so someone must accept or refuse it
 
 - `--status stale` also finds facts whose sources moved, whatever status they have. So `--status supported` can return a stale fact: read the reason next to it.
 - Facts that are `wrong` or `superseded` are found too, without a reason. Look at the status.
+- A page in the trash is not found, and `check` and `due` leave it out too. `factkeep get KEY` still reads it.
 - `--by` finds only facts whose version you see was written by someone with this in a name. See [Who wrote it](#who-wrote-it).
 - `--limit` is 50 if you do not give it.
 
@@ -428,7 +429,8 @@ With `--json`, `commits` is how many commits were made now, `edge` says how far 
 | Option of `sync` | Meaning |
 | --- | --- |
 | `--watch` | Goes on, and looks again every few seconds until you press Ctrl-C |
-| `--gone NUMBER` | Agrees that so many are gone at once |
+| `--gone NUMBER` | Agrees that so many are gone in the last 24 hours |
+| `--changed NUMBER` | Agrees that so many files get another text from the space |
 | `--dry-run` | The same as `status` |
 
 `sync` and `status` end with 1 if something waits for a person. The text shows the first 20 names of a kind, and `--json` has all of them.
@@ -577,12 +579,12 @@ With a store of your own nothing is allowed this way, because no server would ch
 | `factkeep start workflow` | Asks what comes again and who decides, makes tasks of it, and tries them once with invented data |
 | `factkeep start task` | Makes one task from the words that you give, does it, and hands it in |
 | `factkeep start next` | Does the task that has waited longest |
-| `factkeep start admin` | Becomes admin, the first agent of a space. It looks at the folder, prepares a handbook for each agent that you want, and answers for those without a window. It approves nothing |
+| `factkeep start admin` | Becomes admin, the first agent of a space. It looks at the folder, suggests what of it comes in and keeps that in step, prepares a handbook for each agent that you want, and answers for those without a window. It approves nothing |
 | `factkeep start agent NAME` | Becomes this agent in this window, with the handbook that you approved, and waits for work. With `--once` it does the work that waits and stops, as a helper beside another agent |
 
 **The orders are a part of the program,** like its help. Nobody who can write on a server can change them.
 
-**An agent of a space needs your yes first.** Until you approved its handbook, `factkeep start agent NAME` prints no order and names the page to read. The order holds only versions that you approved. In a program that does not tell its windows apart, the order says how the agent names itself.
+**An agent of a space needs your yes first.** Until you approved its handbook, `factkeep start agent NAME` prints no order and names the page to read. The order holds only versions that you approved. The first 50 approved pages below `handbook/` stand in it with their words. The others, and those without words such as a table, are named with the command that gets the approved version. In a program that does not tell its windows apart, the order says how the agent names itself.
 
 `factkeep start next --wait` ends when there is work. It asks only the server while it waits, and no model. So an agent runs it in the background and ends its turn. After 50 tasks on one day it says so and ends with 1, and `--most` sets another number.
 

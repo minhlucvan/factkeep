@@ -5,16 +5,18 @@ mod common;
 
 use std::collections::BTreeMap;
 
+use base64::Engine as _;
+use base64::prelude::BASE64_STANDARD;
 use common::{World, agent, ana, at, block_on, done, key, made, new, nothing, who};
 use factkeep_contract::{
-    Act, Artifact, Author, Body, CommitId, Dependency, Expected, Fact, Folder, FromFile, Kind, Part, Status,
-    Store, Version, Write,
+    Act, Artifact, Author, Body, Bytes, CommitId, Dependency, Expected, Fact, File, Folder, FromFile, Kind,
+    Part, Status, Store, Version, Write,
 };
 use factkeep_team::Error;
 use factkeep_team::files::Hash;
 use factkeep_team::shapes::{
-    Answer, Ask, AskPage, Did, GiveUp, Journal, JournalAsk, Judged, Made, NewTask, News, Push, Reply, Role,
-    SeenBy, Today, Wants, Who,
+    Answer, Ask, AskPage, Did, GiveUp, Journal, JournalAsk, Judged, Made, NewTask, News, PlaybooksAsk, Push,
+    Reply, Role, SeenBy, Today, Wants, Who,
 };
 use serde_json::json;
 
@@ -22,6 +24,8 @@ over_both! {
     today_has_three_parts
     a_folder_is_one_line
     an_approved_page_that_changed_waits
+    what_went_to_the_trash_says_so
+    the_trash_is_never_told_by_a_task
     what_an_earlier_keeper_brought_still_came_from_the_folder
     someone_who_only_writes_has_nothing_to_approve
     what_one_has_seen_is_new_for_the_other
@@ -109,13 +113,15 @@ fn round<S: Store>(world: &World<S>, pages: impl Iterator<Item = (String, String
             path: format!("{name}.md"),
             sha256: Hash::of(text.as_bytes()).to_string(),
         };
-        let page = Artifact {
-            title: name.clone(),
-            body: Body::Markdown(text),
-            cites: Vec::new(),
-            from_file: Some(file),
-            trashed: false,
+        // A small file that is no Markdown lies in the fact as Base64.
+        let body = if name.ends_with(".txt") {
+            let bytes = Bytes::Base64(BASE64_STANDARD.encode(&text));
+            Body::File(File { name: "a.txt".into(), media: "text/plain".into(), bytes })
+        } else {
+            Body::Markdown(text)
         };
+        let page =
+            Artifact { title: name.clone(), body, cites: Vec::new(), from_file: Some(file), trashed: false };
         let write =
             Write { key: key(&name), fact: Fact::new(page.to_value(), Kind::Extracted, Status::Proposed) };
         (Expected { key: write.key.clone(), version: saw }, write)
@@ -136,7 +142,10 @@ fn a_folder_is_one_line<S: Store>(world: World<S>) {
     for part in 0..3 {
         round(
             &world,
-            (0..1_000).map(|number| (format!("notes/{part}-{number}"), format!("Page {number}"), None)),
+            (0..1_000).map(|number| {
+                let end = if number == 7 { ".txt" } else { "" };
+                (format!("notes/{part}-{number}{end}"), format!("Page {number}"), None)
+            }),
         );
     }
     let shown = today(&world, &who("people/bo", Role::Approve, "page"), &SeenBy::default());
@@ -165,6 +174,90 @@ fn an_approved_page_that_changed_waits<S: Store>(world: World<S>) {
     assert_eq!((shown.yes[0].kind, &shown.yes[0].what), (Wants::Page, &at("notes/a", 4)));
     let shown = today(&world, &bo(), &SeenBy::default());
     assert!(matches!(shown.news.as_slice(), [News::Page { .. }]), "{shown:?}");
+}
+
+/// Someone moves a page to the trash, and what it holds stays.
+fn trash<S: Store>(world: &World<S>, who: &Who, name: &str) {
+    let old = world.get(name).unwrap();
+    let artifact = Artifact { trashed: true, ..Artifact::read(&old.fact).unwrap().unwrap() }.to_value();
+    let made = Made { key: key(name), saw: Some(old.version), artifact };
+    world.push(who, &Push { artifacts: vec![made], ..nothing(None) }).unwrap();
+}
+
+/// Scenario: trash: An approved page goes to the trash
+fn what_went_to_the_trash_says_so<S: Store>(world: World<S>) {
+    let writer = agent("writer");
+    for name in ["notes/a", "notes/b"] {
+        page(&world, &writer, name, None, "One");
+    }
+    world.judge("notes/a", 1, Act::Approve);
+    world
+        .put("shop/playbooks/win", Fact::new(made("w", None, "x").artifact, Kind::Derived, Status::Proposed));
+    for name in ["notes/a", "notes/b", "shop/playbooks/win"] {
+        trash(&world, &writer, name);
+    }
+    let shown = today(&world, &ana(), &SeenBy::default());
+    let yes: Vec<_> = shown.yes.iter().map(|one| (one.kind, one.what.clone(), one.trashed)).collect();
+    assert_eq!(yes, [(Wants::Page, at("notes/a", 2), true)], "what nobody approved needs no yes to go");
+    let mut news: Vec<_> = shown
+        .news
+        .iter()
+        .map(|one| match one {
+            News::Page { page, trashed, .. } => (page.key.as_str(), *trashed),
+            other => panic!("{other:?}"),
+        })
+        .collect();
+    news.sort_unstable();
+    assert_eq!(news, [("notes/b", true), ("shop/playbooks/win", true)]);
+    let ask = PlaybooksAsk { scope: None };
+    assert!(block_on(world.team.playbooks(&ana(), &ask)).unwrap().playbooks.is_empty());
+    let shown = journal(&world, None).entries;
+    let of_b = shown.iter().filter(|one| one.pages[0].key.as_str() == "notes/b");
+    assert_eq!(of_b.map(|one| one.trashed).collect::<Vec<_>>(), [true, false]);
+
+    world.judge("notes/a", 2, Act::Approve);
+    assert_eq!(today(&world, &ana(), &SeenBy::default()).yes_total, 0);
+    page(&world, &writer, "notes/b", Some(2), "Two");
+    let shown = journal(&world, None).entries;
+    assert!(!shown[0].trashed, "it came back");
+}
+
+/// Of a folder, the line says how many. In the journal, what went to the trash stands apart from what changed.
+fn the_trash_is_never_told_by_a_task<S: Store>(world: World<S>) {
+    rule(&world, "agents/admin");
+    world.judge("sys/folders/shop", 1, Act::Approve);
+    round(&world, (0..5).map(|n| (format!("notes/{n}"), "One".into(), None)));
+    (0..2).for_each(|n| trash(&world, &agent("writer"), &format!("notes/{n}")));
+    trash(&world, &agent("admin"), "notes/2");
+    let news = today(&world, &ana(), &SeenBy::default()).news;
+    let lines = |news: &[News]| -> usize {
+        news.iter()
+            .map(|one| match one {
+                News::Folder { pages, trashed, .. } => pages * 10 + trashed,
+                News::Page { trashed, .. } => usize::from(*trashed),
+                other => panic!("{other:?}"),
+            })
+            .sum()
+    };
+    // What its keeper did is one line with the number. What someone else did stands alone.
+    assert_eq!((news.len(), lines(&news)), (3, 3 * 10 + 1 + 2), "{news:?}");
+
+    // An agent moves pages to the trash as its work, and changes another one.
+    let task = world.assign(vec![new("tidy")]).remove(0);
+    let held = world.claim_named(&agent("writer"), &task).unwrap().held;
+    let old = world.get("notes/3").unwrap();
+    let artifact = Artifact { trashed: true, ..Artifact::read(&old.fact).unwrap().unwrap() }.to_value();
+    let gone = Made { key: key("notes/3"), saw: Some(old.version), artifact };
+    let push = Push { artifacts: vec![gone, made("notes/4", Some(1), "Two")], ..done(&held) };
+    world.push(&agent("writer"), &push).unwrap();
+    let shown = journal(&world, None).entries;
+    let trashed: Vec<_> = shown.iter().filter(|one| one.trashed).flat_map(|one| &one.pages).collect();
+    assert_eq!(
+        trashed,
+        [&at("notes/3", 2), &at("notes/2", 2), &at("notes/1", 2), &at("notes/0", 2)],
+        "{shown:?}"
+    );
+    assert!(shown.iter().any(|one| one.task == Some(task.clone())));
 }
 
 /// Else a new keeper would make 3,000 pages new.

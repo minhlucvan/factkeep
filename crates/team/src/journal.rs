@@ -53,6 +53,8 @@ enum What {
     Learned(Dependency),
     /// The pages and facts of one commit, each with the task that it was made for.
     Changed(Vec<(Dependency, Option<Key>)>),
+    /// Pages that one commit moved to the trash. No task tells about them, or someone could hide them in their work.
+    Trashed(Vec<Dependency>),
     /// A decision or a comment, and what it is about.
     Said {
         about: Dependency,
@@ -69,6 +71,7 @@ struct Commit {
     tasks: Vec<What>,
     learned: Vec<What>,
     changed: Vec<(Dependency, Option<Key>)>,
+    trashed: Vec<Dependency>,
     said: BTreeMap<Dependency, (Option<Act>, Option<Dependency>)>,
 }
 
@@ -166,6 +169,7 @@ impl Commit {
             tasks: Vec::new(),
             learned: Vec::new(),
             changed: Vec::new(),
+            trashed: Vec::new(),
             said: BTreeMap::new(),
         }
     }
@@ -196,6 +200,10 @@ impl Commit {
             }
         } else if Tip::read(&record.fact).is_some() {
             self.learned.push(What::Learned(at(record)));
+        } else if Artifact::is_trashed(&record.fact)
+            && !before.is_some_and(|old| Artifact::is_trashed(&old.fact))
+        {
+            self.trashed.push(at(record));
         } else {
             let task =
                 record.fact.evidence.iter().find_map(|from| {
@@ -216,12 +224,13 @@ impl Commit {
             self.said.retain(|about, _| !(is_draft(&about.key) && approved.contains(about)));
         }
         let changed = (!self.changed.is_empty()).then_some(What::Changed(self.changed));
+        let trashed = (!self.trashed.is_empty()).then_some(What::Trashed(self.trashed));
         let said = self.said.into_iter().filter_map(|(about, (act, words))| {
             // Settling a comment is neither.
             let act = act.or_else(|| words.as_ref().map(|_| Act::Comment))?;
             Some(What::Said { about, act, words })
         });
-        self.tasks.into_iter().chain(self.learned).chain(changed).chain(said)
+        self.tasks.into_iter().chain(self.learned).chain(changed).chain(trashed).chain(said)
     }
 }
 
@@ -231,6 +240,7 @@ impl Log {
         match &entry.what {
             What::Ended(at) | What::Asked(at) | What::Learned(at) => vec![at],
             What::Changed(all) => self.left(entry.commit, all).take(1).collect(),
+            What::Trashed(all) => all.iter().take(1).collect(),
             What::Said { about, words, .. } => std::iter::once(about).chain(words).collect(),
         }
     }
@@ -268,6 +278,7 @@ impl Log {
             pages: Vec::new(),
             task: None,
             judged: None,
+            trashed: false,
         };
         Some(match &entry.what {
             What::Ended(at) => {
@@ -302,6 +313,10 @@ impl Log {
                 let record = read(pages.first()?)?;
                 let title = title(record);
                 JournalEntry { pages, ..new(Did::Did, title) }
+            }
+            What::Trashed(all) => {
+                let title = title(read(all.first()?)?);
+                JournalEntry { pages: all.clone(), trashed: true, ..new(Did::Did, title) }
             }
             What::Said { about, act, words } => {
                 let (record, comment) = (read(about)?, words.as_ref().and_then(read));
