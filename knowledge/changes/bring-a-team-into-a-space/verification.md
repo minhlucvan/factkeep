@@ -986,6 +986,21 @@ The walk `links` has 6 steps, one of them at 375 pixels with keys only: the hidd
 
 "Before" is the first version of the same code. It looked at each of the 5,000 pages for each link.
 
+The full check on this branch, 27 December 2026: 1,911 tests passed, 0 failed, 332 were ignored. All 24 walks in a browser passed after it.
+
+```text
+$ cargo xtask verify
+== format
+== lint
+== checks
+== tests
+== specs
+Totals: 33 passed, 0 failed (33 items)
+verify passed
+$ cargo test -p factkeep --test server -- --ignored walk::
+test result: ok. 24 passed; 0 failed
+```
+
 ## Not run
 
 ### Links between pages, 3.8
