@@ -234,7 +234,7 @@ After the merge of `add-past-views` (87243a0), the first step takes the code its
 
 - **All of it ran on one commit,** e362b32, after the merge of 8251294. `cargo xtask verify`: "verify passed", 2090 passed, 0 failed, 375 ignored, specs "36 passed, 0 failed". Then the walks: the 30 older ones and the 6 of the parts, 36 passed, 0 failed; the 10 of the trial, 10 passed, 0 failed. The tests that write pictures or wait for a person do nothing there unless they are asked to.
 - When the first load is over its budget, the gate names the files with their sizes, and not yet the packages that grew.
-- That run was before 2.1 and 2.2. A full `cargo xtask verify` with them comes next.
+- That run was before 2.1 and 2.2. The full check with them ran on 938b281. The 53 walks ran just before 3f029f0; after it only the 15 of the frame ran again.
 - Eight pages were eight frames of one window, over a line without TLS. Real tabs, and a line with TLS, were not tried.
 - In CI nothing has run. Its command to install was tried here: 61 packages of the spec tool, none of the app.
 - **Nobody has listened with a screen reader.** The tests read what Chrome would tell one, and not whether it makes sense. It is an open condition before the first release (task 3.5), for someone who knows a screen reader.
