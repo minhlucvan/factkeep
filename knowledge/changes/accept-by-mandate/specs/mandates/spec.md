@@ -191,7 +191,7 @@ A mandate SHALL cover, count and compare only behind the wall where its scope li
 - **GIVEN** an approved mandate, and facts that it compares with
 - **WHEN** the place of these facts gets members
 - **THEN** the mandate does not stop, and the next change waits, as if there were nothing to compare with
-- **AND** the stored answer names no other fact, neither in words nor in a link
+- **AND** the stored reason is "a check could not be made", as for a fact that never was, and names nothing, neither in words nor in a link
 - **AND** who may read the mandate and all that it compares with gets one more line that says why, without a number or the name of a fact, worked out when they ask and never stored
 - **AND** the answer for everybody else is the same byte by byte, with and without the closed place
 

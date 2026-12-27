@@ -251,7 +251,8 @@ fn ruled(rule: &Rule, offered: &Offered<'_>, other: Option<&Other<'_>>) -> (Says
         }
         Rule::AgreesWith { scope, percent, first } => {
             let Some(other) = other else {
-                return (Says::Unsure, format!("there is no fact with this name below `{scope}`"));
+                // The same words whether the fact never was or is closed. Any others would tell the two apart.
+                return (Says::Unsure, "a check could not be made".into());
             };
             let named = format!("`{}` version {}", other.record.key, other.record.version.0);
             if other.record.key == **key {

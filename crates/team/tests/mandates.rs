@@ -231,7 +231,7 @@ fn a_silent_or_stale_source<S: Store>(world: World<S>) {
     give(&world, "market", &market);
     write(&world, &agent("market"), "shop/market/tea", 4);
     let (by, words) = why(&world, "shop/market/tea");
-    assert!(by == StoppedBy::Check && words.contains("there is no fact with this name"), "{words}");
+    assert!(by == StoppedBy::Check && words == "a check could not be made", "{words}");
     assert_eq!(ruling(&world, "shop/market/tea").unwrap().checks[0].says, Says::Unsure);
 
     world.put("shop/list", proposed(1));
