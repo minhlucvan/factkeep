@@ -126,7 +126,7 @@ Also if the rule names it:
 
 `look`, `sync` and `status` name each of them with the reason, and never show what is in it.
 
-**It cannot know what is private.** It finds the keys of some well-known services and lines such as `password: ...`. It does not find a password in the middle of a sentence, or notes about a private person. So read the rule before you say yes.
+**It cannot know what is private.** It finds the keys of some well-known services and lines such as `password: ...`. It does not find a password in the middle of a sentence, one that is a single plain word, or notes about a private person. So read the rule before you say yes.
 
 ## What is never written from a page
 

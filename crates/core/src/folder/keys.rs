@@ -38,7 +38,7 @@ const STARTS: &[(&str, usize)] = &[
 ];
 
 /// Words before a value that make it a password, as they are written in a key. The longest name of one is 40 letters.
-const LABELS: &[&str] = &[
+const PASSWORDS: &[&str] = &[
     "password",
     "passwd",
     "passwort",
@@ -46,6 +46,12 @@ const LABELS: &[&str] = &[
     "passphrase",
     "passcode",
     "pwd",
+    "mat-khau",
+    "contrasena",
+];
+
+/// Words before any other key. A name of a setting often stands after them, as in `secret: shop-door-lock`.
+const KEYS: &[&str] = &[
     "secret",
     "token",
     "apikey",
@@ -56,8 +62,6 @@ const LABELS: &[&str] = &[
     "secret-key",
     "privatekey",
     "private-key",
-    "mat-khau",
-    "contrasena",
 ];
 
 /// What stands in a guide where the reader puts their own.
@@ -123,35 +127,54 @@ fn has_a_label(line: &str) -> bool {
         let skipped = |c: &char| c.is_whitespace() || "\"'`*_>".contains(*c);
         let after = &after[after.chars().take(60).take_while(skipped).map(char::len_utf8).sum::<usize>()..];
         // Most signs have no such value after them, so the words before are looked at only then.
-        !after.starts_with(is_sign) && is_a_password(after) && is_label(&line[..at])
+        let before = &line[..at];
+        !after.starts_with(is_sign)
+            && value(after).is_some_and(|value| {
+                (is_a_password(&value) && (is_label(before, PASSWORDS) || is_label(before, KEYS)))
+                    || (is_a_phrase(&value) && is_label(before, PASSWORDS))
+            })
     })
 }
 
-fn is_label(before: &str) -> bool {
+fn is_label(before: &str, labels: &[&str]) -> bool {
     let skipped = |c: char| c.is_whitespace() || "\"'`*_]):=|".contains(c);
     let letters: Vec<char> = before.chars().rev().take(100).collect();
     let words = super::loose(letters.into_iter().rev().collect::<String>().trim_end_matches(skipped));
     let words = words.replace(['_', '.'], "-");
     // `dbPassword` counts too, and `tokens` does not end with a label.
-    LABELS.iter().any(|label| words.ends_with(label))
+    labels.iter().any(|label| words.ends_with(label))
 }
 
-fn is_a_password(text: &str) -> bool {
+/// What stands at the start of a text, if it is no code and no address.
+fn value(text: &str) -> Option<String> {
     let end = |c: char| c.is_whitespace() || "\"'`,;|<>".contains(c);
     let mut value = String::new();
     for c in text.chars().take(200).take_while(|c| !end(*c)) {
         value.push(c);
-        // The value is code or an address. A long text can have many of them.
+        // A long text can have many of them.
         if "([{".contains(c) || value.ends_with("://") {
-            return false;
+            return None;
         }
     }
+    Some(value)
+}
+
+fn is_a_password(value: &str) -> bool {
     let has = |is: fn(&char) -> bool| value.chars().any(|c| is(&c));
     value.chars().count() >= 8
         && has(|c| c.is_alphabetic())
         && (has(char::is_ascii_digit) || has(|c| "!#%&^?+~$".contains(*c)))
         && !value.starts_with(['$', '%'])
-        && !is_stand_in(&value)
+        && !is_stand_in(value)
+}
+
+/// Three words or more, such as `correct-horse-battery`. With `_` or `.` between them it is mostly a name in code.
+fn is_a_phrase(value: &str) -> bool {
+    let is_word = |word: &str| !word.is_empty() && word.chars().all(char::is_alphabetic);
+    value.chars().count() >= 12
+        && value.split('-').count() >= 3
+        && value.split('-').all(is_word)
+        && !is_stand_in(value)
 }
 
 fn is_stand_in(value: &str) -> bool {

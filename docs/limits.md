@@ -71,7 +71,7 @@ The names of fields and settings can still change before 1.0. The [changelog](..
 
 What [`factkeep folder`](folder.md) cannot do, or was not tested for:
 
-- **It does not find every key.** It knows the keys of some well-known services and lines such as `password: ...`. A password in the middle of a sentence, or in a picture, leaves the folder if the rule names that file.
+- **It does not find every key.** It knows the keys of some well-known services and lines such as `password: ...`. A password in the middle of a sentence, one that is a single plain word such as `password: teapotlid`, or one in a picture leaves the folder if the rule names that file.
 - **It does not know every order.** It knows them by name and place, and by `@name` in `CLAUDE.md` or `AGENTS.md`. If such a file only says "read plan.md", then `plan.md` can still be written from its page. It also does not notice a block of code that a plugin of an editor runs.
 - **No link comes in,** also not one that stays inside the folder.
 - **A renamed file is a new page.** The old page goes to the trash with its history.
@@ -81,7 +81,8 @@ What [`factkeep folder`](folder.md) cannot do, or was not tested for:
 - A busy team can change more than a tenth of a part in one day. Then a person must agree, although nothing is wrong.
 - The count of the last day belongs to the record. On a new computer, or after the record is lost, it begins at zero.
 - The largest folder tried had 5,000 notes of about 2 KB. A computer that gets all of them for the first time needs between half a minute and two minutes, as fast as its disk is, and nothing is shown until then.
-- Tried on macOS only, not on Linux or Windows, and only with invented folders.
+- Tried on macOS only, not on Linux or Windows: with invented folders, and with a copy of one real folder of about 5,000 files.
+- **A link between notes is no link in the app yet.** `[[Autumn King]]` is shown as these words, and nothing opens when you press on it.
 
 ## The review app
 

@@ -160,6 +160,9 @@ fn a_text_with_something_like_a_key_is_noticed() {
         format!("\"client_secret\": \"{}\"", r(20)),
         format!("Mật khẩu: {}", r(9)),
         "password: correct!horse".into(),
+        "password: correct-horse-battery".into(),
+        "| Mật khẩu | mưa-trên-phố |".into(),
+        "DB_PASSPHRASE=Blue-teapot-window".into(),
     ];
     for text in &with_key {
         assert!(looks_like_a_key(text), "{text}");
@@ -167,6 +170,12 @@ fn a_text_with_something_like_a_key_is_noticed() {
     }
     for text in [
         "Use a password manager.",
+        "secret: shop-door-lock",
+        "token: name-of-token",
+        "password: company-managed",
+        "password: a-b-c",
+        "password = settings.shop.password",
+        "password: shop_door_password",
         "password: required",
         "| Password | string | required |",
         "token: the word of a model",

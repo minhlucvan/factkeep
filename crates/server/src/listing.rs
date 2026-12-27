@@ -6,6 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Bound;
 use std::sync::{Mutex, PoisonError};
 
+use factkeep_app::plain;
 use factkeep_contract::{Artifact, At, Body, CommitId, Key, Record, Status, Store, is_views};
 use factkeep_review::{Field, field, fields};
 use pollster::block_on;
@@ -43,7 +44,7 @@ pub(crate) struct Line {
     /// Whether the editor can open it.
     opens: bool,
     shown: Value,
-    /// Its title and its text in small letters.
+    /// Its title and its text as [`plain`] words.
     words: [String; 2],
 }
 
@@ -65,14 +66,14 @@ impl Line {
             Err(_) => (record.key.to_string(), None),
         };
         let shown = json!({"version": record.version, "by": record.by, "at": record.recorded_at});
-        let words = [title.to_lowercase(), text.as_deref().unwrap_or_default().to_lowercase()];
+        let words = [plain(&title), plain(text.as_deref().unwrap_or_default())];
         let fields = text.as_deref().map(fields).unwrap_or_default();
         Some(Self { title, fields, opens: text.is_some(), shown, words })
     }
 
-    /// Whether each of these words, in small letters, is in its name, its title or its text.
+    /// Whether each of these [`plain`] words is in its name, its title or its text.
     pub(crate) fn has(&self, key: &Key, wanted: &BTreeSet<&str>) -> bool {
-        let ([title, text], name) = (&self.words, key.as_str().to_lowercase());
+        let ([title, text], name) = (&self.words, plain(key.as_str()));
         wanted.iter().all(|word| title.contains(word) || name.contains(word) || text.contains(word))
     }
 
@@ -148,7 +149,7 @@ pub(crate) fn places(caller: &Caller, query: &str) -> Result<Value, Refused> {
 
 /// The pages that have all these words. First those with all of them in the title, then in the name, then anywhere.
 pub(crate) fn find(caller: &Caller, query: &str) -> Result<Value, Refused> {
-    let wanted = field(query, "words").unwrap_or_default().to_lowercase();
+    let wanted = plain(&field(query, "words").unwrap_or_default());
     let wanted: BTreeSet<&str> = wanted.split_whitespace().collect();
     if wanted.is_empty() {
         return Ok(json!({"found": [], "total": 0}));
@@ -156,7 +157,7 @@ pub(crate) fn find(caller: &Caller, query: &str) -> Result<Value, Refused> {
     let (total, best) = caller.workspace.listing.look(caller, |pages| {
         let mut found = Vec::new();
         for (key, line) in pages {
-            let name = key.as_str().to_lowercase();
+            let name = plain(key.as_str());
             let [title, _] = &line.words;
             let all = |fits: &dyn Fn(&str) -> bool| wanted.iter().all(|word| fits(word));
             let rank = if all(&|word| title.contains(word)) {
@@ -188,7 +189,7 @@ pub(crate) fn find(caller: &Caller, query: &str) -> Result<Value, Refused> {
 fn line_with(record: &Record, wanted: &BTreeSet<&str>) -> Option<String> {
     let Body::Markdown(text) = Artifact::read(&record.fact)?.ok()?.body else { return None };
     let count = |line: &str| {
-        let line = line.to_lowercase();
+        let line = plain(line);
         wanted.iter().filter(|word| line.contains(**word)).count()
     };
     let mut best = (0, "");
