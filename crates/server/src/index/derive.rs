@@ -2,8 +2,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use factkeep_app::{is_shown, searched, writers};
 use factkeep_contract::{
-    Artifact, Author, Body, Dependency, FactId, FromFile, Key, Record, Status, Timestamp, Version,
+    Artifact, Author, Body, Dependency, FactId, FromFile, Key, Record, Status, Timestamp, Version, is_kept,
 };
 use factkeep_review::{Field, FieldValue, Link, Names, fields, links};
 use serde::{Deserialize, Serialize};
@@ -13,7 +14,7 @@ use crate::listing::is_listed;
 
 /// Goes up whenever the lines of [`Derived`] change for a record that stayed the same, also if only a rule in the core
 /// did. An index with another number is built anew.
-pub(crate) const FORMAT: u32 = 2;
+pub(crate) const FORMAT: u32 = 4;
 
 /// The lines of one fact.
 #[derive(Debug, Default, PartialEq, Eq, Serialize)]
@@ -31,6 +32,15 @@ pub(crate) struct Derived {
     pub(crate) links: BTreeMap<String, BTreeSet<String>>,
     /// Its title, its address and its text, cut into words. Nothing if no search finds it.
     pub(crate) words: Option<[String; 3]>,
+    /// What whoever finds facts over MCP looks through. Nothing if no list of facts shows it.
+    pub(crate) says: Option<Says>,
+}
+
+/// What a fact says and who wrote it, both as a search compares them.
+#[derive(Debug, PartialEq, Eq, Serialize)]
+pub(crate) struct Says {
+    pub(crate) writers: Vec<String>,
+    pub(crate) says: String,
 }
 
 /// What lists and tables need of a page, without its text. It is kept as JSON.
@@ -66,6 +76,9 @@ impl Derived {
         let earlier: Vec<_> = record.addresses.iter().map(|left| (left.key.clone(), left.version)).collect();
         let rests_on = record.fact.rests_on.clone();
         let mut derived = Self { id: record.id.clone(), earlier, rests_on, ..Self::default() };
+        if is_shown(&record.key, &record.fact) && !is_kept(&record.key) {
+            derived.says = Some(Says { writers: writers(&record.by), says: searched(&record.fact) });
+        }
         if !is_listed(&record.key) || matches!(record.fact.status, Status::Wrong | Status::Superseded) {
             return derived;
         }

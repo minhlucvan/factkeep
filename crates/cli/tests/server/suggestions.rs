@@ -234,13 +234,13 @@ fn a_yes_writes_the_file_of_a_handbook() {
     let person = crate::commands::Someone::logged_in(&all.server, &all.ana).with("FACTKEEP_KEY", &all.ana);
     fs::create_dir(person.work.join("writer")).unwrap();
     person.write("writer/AGENTS.md", TEXT);
-    person.write("writer/agent.toml", "[tools]\nEmail = \"ask\"\n");
+    person.write("writer/agent.toml", "[tools]\nEmail = \"asks\"\n");
     person.json(&["artifact", "put", "agents/writer", "writer"]);
     person.json(&["approve", "agents/writer", "--saw", "1"]);
 
     let with = |path: &str, old: &str, new: &str| json!({"page": "agents/writer", "saw": 1, "path": path, "edits": [{"old": old, "new": new}], "why": "Why not"});
     let before = all.last();
-    let rights = with("agent.toml", "ask", "alone");
+    let rights = with("agent.toml", "asks", "alone");
     act(&all.server, &all.writer, "suggestion.begin", &rights).refused(400, "invalid");
     assert_eq!(all.last(), before);
     let on = all.done(&all.writer, "suggestion.begin", &with("AGENTS.md", OLD, NEW))["key"].clone();
@@ -258,7 +258,7 @@ fn a_yes_writes_the_file_of_a_handbook() {
     person.json(&["agent", "pull", "writer", "--into", "now"]);
     let read = |name: &str| fs::read_to_string(person.work.join("now").join(name)).unwrap();
     assert_eq!(read("AGENTS.md"), TEXT.replace(OLD, NEW));
-    assert_eq!(read("agent.toml"), "[tools]\nEmail = \"ask\"\n");
+    assert_eq!(read("agent.toml"), "[tools]\nEmail = \"asks\"\n");
 }
 
 /// Scenario: suggestions: Two agents try something on one page
@@ -283,11 +283,16 @@ fn they_are_listed_part_by_part() {
         (vec![json!(one)], &json!(true), &Value::Null)
     );
     list(&format!("by=agents/writer&cursor={next}")).refused(400, "wrong_cursor");
+    // The last one of a part leaves the list before the next part is asked for.
+    let open = list("state=open&limit=1").is(200).json();
+    all.done(&all.sorter, "suggestion.withdraw", &json!({"suggestion": two}));
+    let gone = list(&format!("state=open&limit=1&cursor={}", open["next"].as_str().unwrap()));
+    gone.refused(400, "wrong_cursor");
     assert_eq!(keys(&list("by=agents/writer").is(200).json()), [json!(one)]);
     assert_eq!(keys(&list("state=no").is(200).json()), [json!(null); 0]);
     list("limit=0").refused(400, "invalid");
     list("page=notes/none").refused(404, "not_found");
-    list("page=Notes%20None").refused(404, "unknown_name");
+    list("page=Notes%20None").refused(400, "invalid");
 }
 
 /// Scenario: suggestions: The agent takes its next task
@@ -319,7 +324,11 @@ fn an_agent_does_it_all_with_its_tools() {
     let done = push(held, &json!({"documents": document("offers/a"), "suggest": wrong})).unwrap();
     assert!(done["written"][0]["key"].is_string(), "{done}");
     let why = done["suggested"]["refused"].as_str().unwrap();
-    assert!(why.contains("your push is written") && why.contains("Nobody wrote this."), "{why}");
+    assert!(
+        why.contains("your push is written, and only `suggest` is not")
+            && why.contains("the old words are not there"),
+        "{why}"
+    );
     let done = push(&done["held"], &json!({"suggest": ask(NEW), "done": true})).unwrap();
     let on = done["suggested"]["suggestion"].as_str().unwrap().to_owned();
 
@@ -362,9 +371,9 @@ fn nobody_gets_around_the_person() {
     let plain = json!({"_suggestion": {"edits": [{"old": OLD, "new": NEW}], "why": "x", "wants": 1}});
     let team = |key: &str, action: &str, ask: &Value| act(&all.server, key, action, ask);
 
-    // Only an agent that writes suggests, and only about its own idea does it say more.
+    // Only an agent that writes suggests, and only about its own idea does it say more. A person changes the page.
     team(&all.reader, "suggestion.begin", &ask("Write three.")).refused(403, "forbidden");
-    team(&all.ana, "suggestion.begin", &ask("Write three.")).refused(403, "forbidden");
+    team(&all.ana, "suggestion.begin", &ask("Write three.")).refused(400, "invalid");
     all.page(&all.sorter, "offers/other", "Another text");
     let before = all.last();
     team(&all.sorter, "suggestion.tried", &named(&on, "offers/other")).refused(403, "forbidden");

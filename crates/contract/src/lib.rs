@@ -3,6 +3,7 @@
 //! This crate is the contract. Other crates and documents point here and never restate it.
 //! It performs no input or output.
 
+mod access;
 mod address;
 mod artifact;
 mod author;
@@ -33,6 +34,7 @@ pub mod tree;
 mod types;
 pub mod wire;
 
+pub use access::{Access, Level, WrongAccess};
 pub use address::{Address, Before, FactId, InvalidId, Meant};
 pub use artifact::{
     Act, Artifact, Body, Bytes, Cite, File, FileRef, InvalidShape, Place, Review, Table, document_type,

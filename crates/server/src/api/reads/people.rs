@@ -20,6 +20,7 @@ use crate::login::{self, Logins};
 use crate::members;
 use crate::routes::{Answered, Json, Nothing};
 use crate::start::{self, Ways};
+use crate::trust::{self, Trust};
 
 type Asker = Extension<Caller>;
 type Here = State<Arc<Server>>;
@@ -58,6 +59,18 @@ pub(crate) async fn agents(
             Agent { by_hand: owner.is_none() && by_hand.contains(&line.agent), owner, line }
         });
         Ok(Agents { agents: agents.collect() })
+    })
+    .await
+}
+
+/// What of the policies cannot be read is named, because one of them could hold.
+pub(crate) async fn trust(
+    State(server): Here,
+    Extension(caller): Asker,
+    query: RawQuery,
+) -> Answered<Part<Trust>> {
+    whole(server, &caller, query, Lost::Others, |server, caller, Nothing {}| {
+        trust::trust(server, caller, (server.clock())())
     })
     .await
 }

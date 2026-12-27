@@ -87,6 +87,7 @@ One word for each thing, in code, specs and talk.
 | Space | What people call a workspace on a server: the pages, the work and the agents of one team. It has a name for them, and an address that says nothing about it. It is a wall | room, organisation |
 | Map | What a space or a place says of itself at one look: its places, how much of each is approved, and the rules that hold there. It has a fixed size, and nobody writes it | overview, sitemap |
 | Rule | What a person approved in the handbook or below `policies`, or on a page that says how work is done. With `holds_for`, `from` and `until` it says for whom and when | policy, guideline |
+| Fixed rule | What always needs a person, whatever a space decides. The program holds it, and names it in the same words when it refuses | policy, permission |
 | Passage | A part of a page below one heading. A page is found by its passages | chunk |
 | Mark | The single name that starts with `_` and says that a value is ours, such as `_artifact` | tag |
 | Kit | A folder that works as it is and that a team copies and changes | template, starter |

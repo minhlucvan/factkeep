@@ -1235,6 +1235,45 @@
         ],
         "type": "object"
       },
+      "BeginTry": {
+        "additionalProperties": false,
+        "description": "Other words for a page, which only the agent that asks works with. The page stays as it is.",
+        "properties": {
+          "edits": {
+            "description": "What changes, one after the other. Each of the old words stands there once.",
+            "items": {
+              "$ref": "#/components/schemas/Tried"
+            },
+            "type": "array"
+          },
+          "page": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The page."
+          },
+          "path": {
+            "description": "The file, if the page is a folder, such as `AGENTS.md`. Only a file in Markdown can be tried.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "saw": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The version that was read."
+          },
+          "why": {
+            "description": "Why this is better, in a sentence.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "page",
+          "saw",
+          "edits",
+          "why"
+        ],
+        "type": "object"
+      },
       "Beginning": {
         "description": "How far a new space is. It is worked out from what is stored. What each agent needs stands in its own line.",
         "properties": {
@@ -3483,6 +3522,75 @@
         ],
         "type": "object"
       },
+      "DecideSuggestion": {
+        "additionalProperties": false,
+        "description": "What a person says about a suggestion.",
+        "properties": {
+          "act": {
+            "$ref": "#/components/schemas/TryAct",
+            "description": "Yes, longer, no, or taking a yes back."
+          },
+          "back": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Version"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The version of the page that comes back, if a yes is taken back. The person has read it."
+          },
+          "page_saw": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Version"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The version of the page that was read. A yes and taking it back need it."
+          },
+          "saw": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The version of the suggestion that was read."
+          },
+          "shown": {
+            "default": null,
+            "description": "What was on the screen, as `shown` of the suggestion says. With it, the decision holds only if nothing of that has\nchanged. A browser must send it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "suggestion": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The suggestion."
+          },
+          "text": {
+            "default": "",
+            "description": "The words. A no needs some.",
+            "type": "string"
+          },
+          "unmoved": {
+            "default": [],
+            "description": "What must still be at these versions, such as `judged` of the suggestion that was read.",
+            "items": {
+              "$ref": "#/components/schemas/Dependency"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "suggestion",
+          "saw",
+          "act"
+        ],
+        "type": "object"
+      },
       "Decided": {
         "description": "What a person decided about a computer.",
         "oneOf": [
@@ -4028,6 +4136,92 @@
           "version": {
             "$ref": "#/components/schemas/Version",
             "description": "The version."
+          }
+        },
+        "required": [
+          "commit",
+          "key",
+          "version"
+        ],
+        "type": "object"
+      },
+      "DidDecidedSuggestion": {
+        "description": "What an action did.",
+        "properties": {
+          "commit": {
+            "$ref": "#/components/schemas/CommitId",
+            "description": "The newest commit of the space. What this action wrote is in it or before it."
+          },
+          "id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FactId"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The item that is meant. If it is there, it counts and not the address, which may have another page now."
+          },
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The fact it rests on."
+          },
+          "page": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Dependency"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The page with its new version, if this wrote one."
+          },
+          "problem": {
+            "description": "What went wrong after the decision was written. The decision counts all the same.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The version that was used."
+          }
+        },
+        "required": [
+          "commit",
+          "key",
+          "version"
+        ],
+        "type": "object"
+      },
+      "DidDependency": {
+        "description": "What an action did.",
+        "properties": {
+          "commit": {
+            "$ref": "#/components/schemas/CommitId",
+            "description": "The newest commit of the space. What this action wrote is in it or before it."
+          },
+          "id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FactId"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The item that is meant. If it is there, it counts and not the address, which may have another page now."
+          },
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The fact it rests on."
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The version that was used."
           }
         },
         "required": [
@@ -7070,6 +7264,36 @@
           }
         ]
       },
+      "Kind2": {
+        "description": "Which kind of rule it is.",
+        "oneOf": [
+          {
+            "const": "rules",
+            "description": "The rules that people and agents work by.",
+            "type": "string"
+          },
+          {
+            "const": "agents",
+            "description": "What an agent is and may do.",
+            "type": "string"
+          },
+          {
+            "const": "rights",
+            "description": "What gives rights.",
+            "type": "string"
+          },
+          {
+            "const": "decided",
+            "description": "What a person decided.",
+            "type": "string"
+          },
+          {
+            "const": "waits",
+            "description": "Work that waits for a person.",
+            "type": "string"
+          }
+        ]
+      },
       "Layout": {
         "description": "How a view is drawn.",
         "oneOf": [
@@ -8095,6 +8319,25 @@
         ],
         "type": "object"
       },
+      "NameResult": {
+        "additionalProperties": false,
+        "description": "A page that came of the new words, for a person to judge.",
+        "properties": {
+          "result": {
+            "$ref": "#/components/schemas/Dependency",
+            "description": "The page or the draft, with the version that shows it."
+          },
+          "suggestion": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The suggestion."
+          }
+        },
+        "required": [
+          "suggestion",
+          "result"
+        ],
+        "type": "object"
+      },
       "Named": {
         "description": "Something that changed.",
         "properties": {
@@ -8816,6 +9059,57 @@
         "required": [
           "field",
           "test"
+        ],
+        "type": "object"
+      },
+      "OpenPolicy": {
+        "description": "A version below `policies` that nobody decided on.",
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "by": {
+            "description": "Who wrote it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "is_newer": {
+            "description": "Whether an approved version holds until then. If not, this would be a new policy.",
+            "type": "boolean"
+          },
+          "key": {
+            "$ref": "#/components/schemas/Key"
+          },
+          "look": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PageLook"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "trashed": {
+            "description": "Whether this version moves the policy to the trash.",
+            "type": "boolean"
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "What a yes would be to."
+          }
+        },
+        "required": [
+          "key",
+          "version",
+          "title",
+          "at",
+          "is_newer"
         ],
         "type": "object"
       },
@@ -10261,6 +10555,86 @@
         ],
         "type": "object"
       },
+      "Policy": {
+        "description": "An approved policy, with the words and the properties that it had when a person approved it.",
+        "properties": {
+          "approved_at": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "approved_by": {
+            "description": "Who approved it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "from": {
+            "description": "Its first day, such as `2026-06-01`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "key": {
+            "$ref": "#/components/schemas/Key"
+          },
+          "look": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PageLook"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "newer_waits": {
+            "description": "Whether a newer version waits for a yes. Until then, this one holds.",
+            "type": "boolean"
+          },
+          "only_for": {
+            "description": "For whom it is, in its own words. Empty if it is for everyone.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "stands": {
+            "$ref": "#/components/schemas/When",
+            "description": "Whether it holds on this day, in UTC."
+          },
+          "title": {
+            "type": "string"
+          },
+          "unclear": {
+            "description": "The properties `from` and `until` that are no day, so that nobody can say more.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "until": {
+            "description": "Its last day. It still holds then.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The version that a person approved."
+          }
+        },
+        "required": [
+          "key",
+          "version",
+          "title",
+          "only_for",
+          "stands",
+          "approved_at"
+        ],
+        "type": "object"
+      },
       "Properties": {
         "description": "What stands above the text of a page.",
         "properties": {
@@ -11411,6 +11785,29 @@
           "writes",
           "complete",
           "upto"
+        ],
+        "type": "object"
+      },
+      "RuleLine": {
+        "description": "Something that always needs a person.",
+        "properties": {
+          "about": {
+            "$ref": "#/components/schemas/Kind2",
+            "description": "Which kind of rule it is."
+          },
+          "needs": {
+            "description": "Which person, in words that go on a sentence.",
+            "type": "string"
+          },
+          "words": {
+            "description": "What only a person does. It goes on a sentence, and a refusal says it in the same words.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "about",
+          "words",
+          "needs"
         ],
         "type": "object"
       },
@@ -13861,6 +14258,194 @@
           }
         ]
       },
+      "SuggestionListPart": {
+        "description": "A list, or a part of one.",
+        "properties": {
+          "complete": {
+            "description": "Whether all of it is there, up to its end. If not, ask on with `next`, or look at `unreadable`.",
+            "type": "boolean"
+          },
+          "next": {
+            "description": "Give this as `cursor` to get what comes after this part.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "suggestions": {
+            "items": {
+              "$ref": "#/components/schemas/TryShown"
+            },
+            "type": "array"
+          },
+          "total": {
+            "description": "How many fit the question, in all parts.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "unreadable": {
+            "description": "What belongs here and cannot be read, or may belong here. A list that goes on names it in its last part.",
+            "items": {
+              "$ref": "#/components/schemas/Unreadable"
+            },
+            "type": "array"
+          },
+          "upto": {
+            "$ref": "#/components/schemas/CommitId",
+            "description": "The commit that this part was read at. A later part can be of a later one."
+          }
+        },
+        "required": [
+          "suggestions",
+          "total",
+          "complete",
+          "upto"
+        ],
+        "type": "object"
+      },
+      "SuggestionShown": {
+        "description": "One suggestion, with all that a person needs to decide about it.",
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "When it began."
+          },
+          "by": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The agent that tries it."
+          },
+          "can": {
+            "description": "What whoever asks can say about it now.",
+            "items": {
+              "$ref": "#/components/schemas/TryAct"
+            },
+            "type": "array"
+          },
+          "decides": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Key"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The person who decides. Without one, it is anyone who may approve."
+          },
+          "edits": {
+            "description": "What changes.",
+            "items": {
+              "$ref": "#/components/schemas/TriedWords"
+            },
+            "type": "array"
+          },
+          "hidden": {
+            "description": "How many more results there are that this caller may not read. Nothing else is said about them.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FactId"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The item that is meant. If it is there, it counts and not the address, which may have another page now."
+          },
+          "judged": {
+            "description": "The decisions about the results, as they are here. A yes gives them back as `unmoved`.",
+            "items": {
+              "$ref": "#/components/schemas/Dependency"
+            },
+            "type": "array"
+          },
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The fact it rests on."
+          },
+          "page": {
+            "$ref": "#/components/schemas/Dependency",
+            "description": "The page where it stands now, in its newest version."
+          },
+          "path": {
+            "description": "The file, if the page is a folder.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "results": {
+            "description": "The results so far.",
+            "items": {
+              "$ref": "#/components/schemas/TryResult"
+            },
+            "type": "array"
+          },
+          "said": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SaidOfTry"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What a person said last."
+          },
+          "shown": {
+            "description": "Names all that is shown here. Send it back with a decision, so that it holds only for what the person saw.",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/TryState",
+            "description": "How it stands."
+          },
+          "title": {
+            "description": "What a person calls the page.",
+            "type": "string"
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The version that was used."
+          },
+          "wants": {
+            "description": "How many results a person reads before they decide.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "why": {
+            "description": "Why the agent thinks that it is better.",
+            "type": "string"
+          },
+          "why_not": {
+            "description": "Why there is no yes now, or why a yes cannot be taken back.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "key",
+          "version",
+          "page",
+          "title",
+          "edits",
+          "why",
+          "by",
+          "at",
+          "state",
+          "wants",
+          "shown"
+        ],
+        "type": "object"
+      },
       "Task": {
         "additionalProperties": false,
         "description": "Something to do, that one agent claims. It is the value of a fact below `sys/tasks/`, under the name `_task`.",
@@ -14969,6 +15554,29 @@
         ],
         "type": "object"
       },
+      "TriedWords": {
+        "description": "Old words and new ones, and whether the old ones can still be changed.",
+        "properties": {
+          "new": {
+            "description": "The words that are tried.",
+            "type": "string"
+          },
+          "old": {
+            "description": "The words of the page.",
+            "type": "string"
+          },
+          "stands": {
+            "description": "Whether the old words stand on the page once, after the edits before this one.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "old",
+          "new",
+          "stands"
+        ],
+        "type": "object"
+      },
       "Trigger": {
         "additionalProperties": false,
         "description": "Asks a tool when something happens.",
@@ -15088,6 +15696,77 @@
         ],
         "type": "object"
       },
+      "TrustPart": {
+        "description": "A list, or a part of one.",
+        "properties": {
+          "approvers": {
+            "description": "The people who may approve here.",
+            "items": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "type": "array"
+          },
+          "complete": {
+            "description": "Whether all of it is there, up to its end. If not, ask on with `next`, or look at `unreadable`.",
+            "type": "boolean"
+          },
+          "more": {
+            "description": "How many more pages there are in `policies`, which this answer does not name: those that a person refused, those\nthat wait for the yes of someone else, the page `policies` itself, and what goes beyond 200.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "next": {
+            "description": "Give this as `cursor` to get what comes after this part.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "policies": {
+            "description": "What a person approved below `policies`, by key.",
+            "items": {
+              "$ref": "#/components/schemas/Policy"
+            },
+            "type": "array"
+          },
+          "rules": {
+            "description": "What always needs a person, by kind. The program holds these, and no space changes them.",
+            "items": {
+              "$ref": "#/components/schemas/RuleLine"
+            },
+            "type": "array"
+          },
+          "unreadable": {
+            "description": "What belongs here and cannot be read, or may belong here. A list that goes on names it in its last part.",
+            "items": {
+              "$ref": "#/components/schemas/Unreadable"
+            },
+            "type": "array"
+          },
+          "upto": {
+            "$ref": "#/components/schemas/CommitId",
+            "description": "The commit that this part was read at. A later part can be of a later one."
+          },
+          "waiting": {
+            "description": "What waits there for a yes, by key. Empty for someone who may not give one.",
+            "items": {
+              "$ref": "#/components/schemas/OpenPolicy"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "policies",
+          "waiting",
+          "more",
+          "rules",
+          "approvers",
+          "complete",
+          "upto"
+        ],
+        "type": "object"
+      },
       "TryAct": {
         "description": "What a person can say about a suggestion.",
         "oneOf": [
@@ -15147,6 +15826,188 @@
             "type": "string"
           }
         ]
+      },
+      "TryResult": {
+        "description": "A result of a suggestion.",
+        "properties": {
+          "good": {
+            "description": "Whether a person approved it or sent it back. Without it, nobody has judged it.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FactId"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The item that is meant. If it is there, it counts and not the address, which may have another page now."
+          },
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The fact it rests on."
+          },
+          "text": {
+            "description": "What they said.",
+            "type": "string"
+          },
+          "title": {
+            "description": "What a person calls it.",
+            "type": "string"
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The version that was used."
+          }
+        },
+        "required": [
+          "key",
+          "version",
+          "title"
+        ],
+        "type": "object"
+      },
+      "TryShown": {
+        "description": "One suggestion, with all that a person needs to decide.",
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "When it began."
+          },
+          "by": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The agent that tries it."
+          },
+          "can": {
+            "description": "What whoever asks can say about it now.",
+            "items": {
+              "$ref": "#/components/schemas/TryAct"
+            },
+            "type": "array"
+          },
+          "decides": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Key"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The person who decides. Without one, it is anyone who may approve."
+          },
+          "edits": {
+            "description": "What changes.",
+            "items": {
+              "$ref": "#/components/schemas/TriedWords"
+            },
+            "type": "array"
+          },
+          "hidden": {
+            "description": "How many more results there are that this caller may not read. Nothing else is said about them.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FactId"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The item that is meant. If it is there, it counts and not the address, which may have another page now."
+          },
+          "judged": {
+            "description": "The decisions about the results, as they are here. A yes gives them back as `unmoved`.",
+            "items": {
+              "$ref": "#/components/schemas/Dependency"
+            },
+            "type": "array"
+          },
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The fact it rests on."
+          },
+          "page": {
+            "$ref": "#/components/schemas/Dependency",
+            "description": "The page where it stands now, in its newest version."
+          },
+          "path": {
+            "description": "The file, if the page is a folder.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "results": {
+            "description": "The results so far.",
+            "items": {
+              "$ref": "#/components/schemas/TryResult"
+            },
+            "type": "array"
+          },
+          "said": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SaidOfTry"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What a person said last."
+          },
+          "state": {
+            "$ref": "#/components/schemas/TryState",
+            "description": "How it stands."
+          },
+          "title": {
+            "description": "What a person calls the page.",
+            "type": "string"
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The version that was used."
+          },
+          "wants": {
+            "description": "How many results a person reads before they decide.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "why": {
+            "description": "Why the agent thinks that it is better.",
+            "type": "string"
+          },
+          "why_not": {
+            "description": "Why there is no yes now, or why a yes cannot be taken back.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "key",
+          "version",
+          "page",
+          "title",
+          "edits",
+          "why",
+          "by",
+          "at",
+          "state",
+          "wants"
+        ],
+        "type": "object"
       },
       "TryState": {
         "description": "How a suggestion stands.",
@@ -15954,6 +16815,26 @@
         ],
         "type": "object"
       },
+      "When": {
+        "description": "Whether a policy holds on this day.",
+        "oneOf": [
+          {
+            "const": "now",
+            "description": "It does, as far as anyone can tell.",
+            "type": "string"
+          },
+          {
+            "const": "later",
+            "description": "Its first day is still to come.",
+            "type": "string"
+          },
+          {
+            "const": "ended",
+            "description": "Its last day is over.",
+            "type": "string"
+          }
+        ]
+      },
       "Which": {
         "description": "Which items a listing names.",
         "oneOf": [
@@ -16007,6 +16888,20 @@
           "role",
           "instance",
           "chosen"
+        ],
+        "type": "object"
+      },
+      "WithdrawTry": {
+        "additionalProperties": false,
+        "description": "Takes back an idea, before a person says anything.",
+        "properties": {
+          "suggestion": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The suggestion."
+          }
+        },
+        "required": [
+          "suggestion"
         ],
         "type": "object"
       },
@@ -22481,6 +23376,694 @@
         },
         "summary": "Makes one more space, for a person who looks after one. It needs no space in front.",
         "x-role": "read"
+      }
+    },
+    "/v1/do/suggestion.begin": {
+      "post": {
+        "operationId": "suggestion_begin",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BeginTry"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DidDependency"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "unreadable",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "x-codes": [
+              "forbidden",
+              "only_sees",
+              "out",
+              "outside_scope",
+              "withdrawn"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`.",
+            "x-codes": [
+              "no_space",
+              "not_found"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `conflict`, `locked`, `moved`, `words_gone`.",
+            "x-codes": [
+              "conflict",
+              "locked",
+              "moved",
+              "words_gone"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Begins to try other words for a page, which stays as it is. Only an agent does this.",
+        "x-role": "work"
+      }
+    },
+    "/v1/do/suggestion.decide": {
+      "post": {
+        "operationId": "suggestion_decide",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecideSuggestion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DidDecidedSuggestion"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "unreadable",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "x-codes": [
+              "forbidden",
+              "only_sees",
+              "out",
+              "outside_scope",
+              "withdrawn"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`.",
+            "x-codes": [
+              "no_space",
+              "not_found"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `conflict`, `locked`, `moved`, `words_gone`.",
+            "x-codes": [
+              "conflict",
+              "locked",
+              "moved",
+              "words_gone"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Says yes, longer or no to what an agent tries, or takes a yes back.",
+        "x-role": "approve"
+      }
+    },
+    "/v1/do/suggestion.tried": {
+      "post": {
+        "operationId": "suggestion_tried",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NameResult"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DidDependency"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "unreadable",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "x-codes": [
+              "forbidden",
+              "only_sees",
+              "out",
+              "outside_scope",
+              "withdrawn"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`.",
+            "x-codes": [
+              "no_space",
+              "not_found"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `conflict`, `locked`, `moved`, `words_gone`.",
+            "x-codes": [
+              "conflict",
+              "locked",
+              "moved",
+              "words_gone"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Names a page that came of the new words, for a person to judge.",
+        "x-role": "work"
+      }
+    },
+    "/v1/do/suggestion.withdraw": {
+      "post": {
+        "operationId": "suggestion_withdraw",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WithdrawTry"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DidDependency"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "unreadable",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "x-codes": [
+              "forbidden",
+              "only_sees",
+              "out",
+              "outside_scope",
+              "withdrawn"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`.",
+            "x-codes": [
+              "no_space",
+              "not_found"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `conflict`, `locked`, `moved`, `words_gone`.",
+            "x-codes": [
+              "conflict",
+              "locked",
+              "moved",
+              "words_gone"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Takes back what an agent tries. It stays in the history.",
+        "x-role": "work"
       }
     },
     "/v1/do/task.answer": {
@@ -29349,6 +30932,380 @@
         "x-role": "read"
       }
     },
+    "/v1/suggestion": {
+      "get": {
+        "operationId": "suggestion",
+        "parameters": [
+          {
+            "description": "Its key, as the list says it.",
+            "in": "query",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestionShown"
+                }
+              }
+            },
+            "description": "It is done.",
+            "headers": {
+              "ETag": {
+                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Nothing has changed since the answer with this mark.",
+            "headers": {
+              "ETag": {
+                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`.",
+            "x-codes": [
+              "forbidden"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`.",
+            "x-codes": [
+              "no_space",
+              "not_found"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Gives one of them, with its results and all that a person needs to decide.",
+        "x-role": "read"
+      }
+    },
+    "/v1/suggestions": {
+      "get": {
+        "operationId": "suggestions",
+        "parameters": [
+          {
+            "description": "Only those of this agent.",
+            "in": "query",
+            "name": "by",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Key"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            }
+          },
+          {
+            "description": "The `next` of the part before.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "default": null,
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "How many, 1 to 100. Without it, 50.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": null,
+              "format": "uint",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "Only those for the page at this address.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Key"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            }
+          },
+          {
+            "description": "Only those that stand like this. Without it, all of them.",
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/TryState"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestionListPart"
+                }
+              }
+            },
+            "description": "It is done.",
+            "headers": {
+              "ETag": {
+                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Nothing has changed since the answer with this mark.",
+            "headers": {
+              "ETag": {
+                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `which_space`, `wrong_cursor`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "which_space",
+              "wrong_cursor"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`.",
+            "x-codes": [
+              "forbidden"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`.",
+            "x-codes": [
+              "no_space",
+              "not_found"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `moved`.",
+            "x-codes": [
+              "moved"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Lists other words that agents try beside pages, the one that changed last first.",
+        "x-role": "read"
+      }
+    },
     "/v1/task": {
       "get": {
         "operationId": "task",
@@ -30516,6 +32473,140 @@
           }
         },
         "summary": "Lists the pages in the trash, the newest first.",
+        "x-role": "read"
+      }
+    },
+    "/v1/trust": {
+      "get": {
+        "operationId": "trust",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrustPart"
+                }
+              }
+            },
+            "description": "It is done.",
+            "headers": {
+              "ETag": {
+                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Nothing has changed since the answer with this mark.",
+            "headers": {
+              "ETag": {
+                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`.",
+            "x-codes": [
+              "forbidden"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`.",
+            "x-codes": [
+              "no_space"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `behind`, `busy`.",
+            "x-codes": [
+              "behind",
+              "busy"
+            ]
+          }
+        },
+        "summary": "Lists the policies of a space, those that wait for a yes, and what always needs a person.",
         "x-role": "read"
       }
     },

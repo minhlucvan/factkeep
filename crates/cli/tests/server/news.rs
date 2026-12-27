@@ -1,6 +1,6 @@
 //! What changed, over a line that stays open and by asking.
 
-use std::io::{BufRead, BufReader, Read, Write};
+use std::io::{BufRead, BufReader, ErrorKind, Read, Write};
 use std::net::TcpStream;
 use std::thread;
 use std::time::{Duration, Instant};
@@ -14,12 +14,16 @@ use crate::team::{assign, task};
 
 /// Ends a test that would never end.
 const NEVER: Duration = Duration::from_secs(20);
+/// The server cuts whoever takes nothing for so long: `PATIENCE` in `crates/server/src/line.rs`.
+const CUT_AFTER: Duration = Duration::from_secs(30);
 
 /// An open line, read as a browser does.
 struct Open {
     stream: BufReader<TcpStream>,
     text: String,
     mark: String,
+    /// Whether the server may have cut it, because it took nothing for so long. Then it ends anywhere.
+    may_be_cut: bool,
 }
 
 impl Open {
@@ -54,7 +58,7 @@ impl Open {
         assert_eq!(answer.header("content-type"), Some("text/event-stream"));
         assert_eq!(answer.header("x-accel-buffering"), Some("no"));
         assert_eq!(answer.header("cache-control"), Some("no-store"));
-        Ok(Self { stream, text: String::new(), mark: String::new() })
+        Ok(Self { stream, text: String::new(), mark: String::new(), may_be_cut: false })
     }
 
     /// Everything up to an empty line. Nothing if the line ended.
@@ -65,18 +69,30 @@ impl Open {
                 self.text = rest;
                 return Some(block);
             }
-            let mut size = String::new();
-            if self.stream.read_line(&mut size).expect("the line says something") == 0 {
-                return None;
-            }
-            let size = usize::from_str_radix(size.trim(), 16).unwrap();
-            let mut part = vec![0; size + 2];
-            self.stream.read_exact(&mut part).unwrap();
-            if size == 0 {
-                return None;
-            }
-            self.text += std::str::from_utf8(&part[..size]).unwrap();
+            let part = match self.part() {
+                Ok(part) => part?,
+                Err(error) if self.may_be_cut && is_cut(&error) => return None,
+                Err(error) => panic!("the line broke: {error}"),
+            };
+            self.text += std::str::from_utf8(&part).unwrap();
         }
+    }
+
+    /// What the server sent at once. Nothing if the line ended.
+    fn part(&mut self) -> std::io::Result<Option<Vec<u8>>> {
+        let mut size = String::new();
+        if self.stream.read_line(&mut size)? == 0 {
+            return Ok(None);
+        }
+        // A cut can go through the number too.
+        if !size.ends_with('\n') {
+            return Err(ErrorKind::UnexpectedEof.into());
+        }
+        let size = usize::from_str_radix(size.trim(), 16).unwrap();
+        let mut part = vec![0; size + 2];
+        self.stream.read_exact(&mut part)?;
+        part.truncate(size);
+        Ok((size > 0).then_some(part))
     }
 
     /// The next event but a beat.
@@ -116,6 +132,10 @@ impl Open {
         }
         told
     }
+}
+
+fn is_cut(error: &std::io::Error) -> bool {
+    matches!(error.kind(), ErrorKind::UnexpectedEof | ErrorKind::ConnectionReset)
 }
 
 fn keys(event: &Value) -> Vec<String> {
@@ -541,6 +561,7 @@ fn sleepers_hold_up_neither_others_nor_the_end() {
     let folder = Folder::new();
     let agent = folder.key("acme", "agents/writer", "work").1;
     let mut server = folder.serve();
+    let asleep_since = Instant::now();
     let mut asleep: Vec<Open> = (0..4).map(|_| Open::with_key(&server, &agent)).collect();
     let mut awake = Open::with_key(&server, &agent);
     awake.is("hello");
@@ -558,9 +579,28 @@ fn sleepers_hold_up_neither_others_nor_the_end() {
         while awake.is("changed")["upto"] != last {}
     }
     let mut woken = asleep.remove(0);
+    // On a slow computer the rounds take longer than the server waits for someone who takes nothing. An earlier end is
+    // still a mistake.
+    woken.may_be_cut = asleep_since.elapsed() >= CUT_AFTER;
     woken.is("hello");
     let mut events = 0;
-    while woken.is("changed")["upto"] != last {
+    loop {
+        let Some(event) = woken.next() else {
+            assert!(woken.may_be_cut, "the line ended before the last change");
+            // It asks again from where it was, as a browser does, and this time nothing cuts it.
+            woken = Open::new(
+                &server,
+                &[("Authorization", &format!("Bearer {agent}")), ("Last-Event-ID", &woken.mark)],
+            );
+            continue;
+        };
+        if event["event"] == "hello" {
+            continue;
+        }
+        assert_eq!(event["event"], "changed", "{event}");
+        if event["upto"] == last {
+            break;
+        }
         events += 1;
     }
     assert!(events < ROUNDS / 2, "{events} messages were kept for someone who slept through {ROUNDS} rounds");

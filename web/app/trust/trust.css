@@ -1,0 +1,57 @@
+/* The measures of the drawing, where the design has others. */
+.trust .grid2 thead th:first-child {
+  width: 36%;
+}
+/* A name is no heading of a table in a text. */
+.tiptap .trust .grid2 tbody th {
+  background: none;
+}
+@media (max-width: 800px) {
+  .tiptap .trust .grid2 {
+    table-layout: auto;
+  }
+}
+.tiptap .trust h3 {
+  margin-top: 18px;
+}
+.trust .coll {
+  margin-top: 20px !important;
+}
+.trust section > ul > li {
+  padding-block: 6px;
+}
+.trust .grid2 td .tag {
+  margin-inline-end: 4px;
+}
+.trust .always > summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  align-items: flex-start;
+  margin-inline: -8px;
+  padding: 7px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  list-style: none;
+}
+.trust .always > summary::-webkit-details-marker {
+  display: none;
+}
+.trust .always > summary:hover {
+  background: var(--hover);
+}
+.trust .always > ul {
+  margin: 0 0 8px;
+  padding-inline-start: 32px;
+  list-style: none;
+}
+.trust .always li {
+  padding-block: 2px;
+}
+.tiptap .trust .always ~ p {
+  margin-top: 10px;
+}
+/* A long name stays beside its sign. */
+.trust .always b {
+  max-width: calc(100% - 32px);
+}

@@ -1053,8 +1053,11 @@ impl Trial {
 
     /// Does it after the push. What it refuses is said beside what was written, and never looks like a push that failed.
     fn go_on(self, space: &Workspace, who: &Who, push: &Push, written: &[Dependency], shown: &mut Value) {
-        let not_done = |error: &factkeep_team::Error| {
-            format!("your push is written, and only this was not done: {error}")
+        // The words of the refusal are only about this second step.
+        let not_done = |what: &str, error: &factkeep_team::Error| {
+            format!(
+                "your push is written, and only {what} is not. Do not push the work again. The reason: {error}"
+            )
         };
         if let Some(suggestion) = self.tried {
             // Tips and facts are no results, and a draft has a key of its own.
@@ -1069,7 +1072,7 @@ impl Trial {
                 let ask = NameResult { suggestion: suggestion.clone(), result: result.clone() };
                 match block_on(space.team.name_result(who, &ask)) {
                     Ok(_) => named.push(format!("{}@{}", result.key, result.version.0)),
-                    Err(error) => refused.push(not_done(&error)),
+                    Err(error) => refused.push(not_done("`tried`", &error)),
                 }
             }
             shown["tried"] = json!({"suggestion": suggestion, "results": named});
@@ -1080,7 +1083,7 @@ impl Trial {
         if let Some(ask) = self.begins {
             shown["suggested"] = match block_on(space.team.begin_try(who, &ask)) {
                 Ok(began) => json!({"suggestion": began.key}),
-                Err(error) => json!({"refused": not_done(&error)}),
+                Err(error) => json!({"refused": not_done("`suggest`", &error)}),
             };
         }
     }

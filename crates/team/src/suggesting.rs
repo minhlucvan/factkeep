@@ -9,7 +9,9 @@ use factkeep_contract::{
     Act, Artifact, Body, Dependency, Evidence, Expected, Fact, FactId, FileRef, Key, Kind, Record, Review,
     SaidOfTry, Status, Store, StoreError, Suggestion, Tried, TryAct, TryState, Version, Write, Wrote,
 };
-use factkeep_core::{Approval, NotNow, approval, artifacts, asks, asks_the_same, can, judged, verdicts};
+use factkeep_core::{
+    Approval, NotNow, OnlyPeople, approval, artifacts, asks, asks_the_same, can, judged, verdicts,
+};
 
 use crate::artifact::to_csv;
 use crate::asking::{is_agent, too_long};
@@ -469,7 +471,7 @@ impl<S: Store> Team<S> {
 impl<S: Store> Team<S> {
     /// Says yes, longer or no, or takes a yes back. A person who decides about this agent, and may approve on the page.
     pub async fn decide_try(&self, who: &Who, ask: &DecideTry) -> Result<Dependency, Error> {
-        self.may(who, Role::Approve, "deciding what an agent tries")?;
+        self.may(who, Role::Approve, OnlyPeople::DecideTry.words())?;
         too_long(&ask.text, "the text")?;
         let text = ask.text.trim();
         for _ in 0..ROUNDS {
@@ -579,7 +581,7 @@ impl<S: Store> Team<S> {
 
     /// Refuses whoever does not decide. The caller has checked that this one may read the page.
     fn decides(&self, who: &Who, agent: &Key) -> Result<(), Error> {
-        self.may(who, Role::Approve, "deciding what an agent tries")?;
+        self.may(who, Role::Approve, OnlyPeople::DecideTry.words())?;
         match self.decider(agent)? {
             Some(person) if person.name != who.name && role(who) < Role::Manage => {
                 Err(StoreError::NotAllowed(format!(

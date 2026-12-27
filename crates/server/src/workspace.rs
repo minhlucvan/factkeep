@@ -8,7 +8,7 @@ use std::sync::{Arc, PoisonError, RwLock, RwLockReadGuard};
 use factkeep_app::Error;
 use factkeep_contract::{
     At, Changed, Clock, Commit, CommitId, Committed, Folder, Key, Lock, Page, Record, Review, Store,
-    StoreError,
+    StoreError, Suggestion,
 };
 use factkeep_review::Room;
 use factkeep_store_sqlite::SqliteStore;
@@ -298,6 +298,12 @@ pub(crate) fn is_within(key: &str, place: &str) -> bool {
 
 /// What to do instead of writing below `sys`.
 pub(crate) fn not_yours(key: &str) -> String {
+    if is_within(key, Suggestion::SCOPE) {
+        return format!(
+            "`{key}` holds what an agent tries: suggest other words with `factkeep suggestion begin`, and a person \
+             decides about them with `factkeep suggestion yes`"
+        );
+    }
     format!(
         "`{key}` belongs to Factkeep: use the calls for tasks, such as claim and push, and the page of the server \
          for reviews"

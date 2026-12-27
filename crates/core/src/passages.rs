@@ -1,4 +1,6 @@
 //! Cuts a page into passages, so that a search can show the part that fits and say under which headings it stands.
+//!
+//! Not used yet: it waits for the new `find`, part 2 of the change `find-and-explore`.
 
 use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
 

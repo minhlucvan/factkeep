@@ -51,6 +51,23 @@ power::tests::the_places_that_agents_work_by ... FAILED
 test result: FAILED. 6 passed; 2 failed
 ```
 
+### A rule vanished from the map, from 3.2
+
+Seen while the page for policies was made. The index forgets the yes to an earlier version when a person refuses the newest.
+
+```text
+$ cargo test -p factkeep --test server -- map::
+a_rule_still_holds_after_a_change_to_it_was_refused
+  left: []
+ right: ["policies/travel"]
+a_rule_in_the_trash_holds_until_a_person_says_yes
+  left: []
+ right: ["policies/travel"]
+a_rule_has_the_title_that_a_person_approved
+  left: "Travel as you like"
+ right: "policies/travel"
+```
+
 ## Green
 
 ### What a company expects, from 1.5
@@ -75,6 +92,15 @@ test result: ok. 5 passed; 0 failed
 ```
 
 On the test company, the map of the whole space names the page that answers 12 of 17 questions about which rule holds. Before `policies` counted, it was 2. This was seen before the final form of the order was chosen, so it is no blind result.
+
+### An approved rule holds until a person ends it, from 3.2
+
+```text
+$ cargo test -p factkeep --test server -- map::
+test result: ok. 8 passed; 0 failed
+```
+
+The index itself is as it was. So lists show no yes for a page whose newest version was refused, and the map does not count that page as approved.
 
 ## Not run
 

@@ -574,7 +574,7 @@ fn the_new_app_has_its_addresses_and_its_files_are_kept() {
     let get = |path: &str, more: &[(&str, &str)]| {
         server.ask("GET", path, &[&[("Cookie", &*cookie), HTML], more].concat(), b"").is(200)
     };
-    let list = "<meta name=\"answers\" content=\"/activity /agents /agents/ /journal /new /pages /people /t/ /tasks /tips /today\">";
+    let list = "<meta name=\"answers\" content=\"/activity /agents /agents/ /journal /new /pages /people /t/ /tasks /tips /today /trust\">";
     for (path, is_new) in [
         ("/activity", true),
         ("/agents", true),
