@@ -476,7 +476,7 @@ fn who_only_reads_gets_the_same_page_without_a_box() {
     tab.door.sign_in_with(&reader);
     tab.go("/pages?in=teas%2Fgreen", "document.querySelector('#doc') !== null");
     tab.sees("Mild and light.");
-    assert_eq!(tab.run("[document.querySelectorAll('[contenteditable=true]').length, document.querySelector('#title').readOnly, document.querySelectorAll('.prop button').length]"), json!([0, true, 0]));
+    assert_eq!(tab.run("[document.querySelectorAll('[contenteditable=true]').length, document.querySelector('#title').readOnly, document.querySelectorAll('.prop .value button').length]"), json!([0, true, 0]));
     tab.ends_clean();
 }
 

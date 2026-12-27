@@ -320,3 +320,22 @@ test("what came in is marked for a moment, and what this person wrote is not", a
   await wait(3_000);
   expect(marked()).toEqual([]);
 });
+
+test("a value of another page moves in the text, though the page has no new version", async () => {
+  const { server, screen, shown, writing, write, wait, stored } = open("Milk costs 1.20|Tea");
+  const read = (): Stored => ({ version: server.version, title: "Tea", doc: { type: "doc", content: server.parts } });
+  server.parts = doc("Milk costs 1.50|Tea").content!;
+  writing.heard(read());
+  expect(shown()).toBe("Milk costs 1.50|Tea");
+  expect(writing.isSaved).toBe(true);
+  // Whoever writes in that part at this moment is asked nothing: it comes when their words are saved.
+  write(0, "Milk costs 1.50 now");
+  server.parts = doc("Milk costs 1.70|Tea").content!;
+  writing.heard(read());
+  expect(writing.told.clash).toBeUndefined();
+  expect(shown()).toBe("Milk costs 1.50 now|Tea");
+  await wait(1_000);
+  expect(stored()).toBe("Milk costs 1.50 now|Tea");
+  expect(writing.isSaved).toBe(true);
+  expect(screen.state.doc.childCount).toBe(2);
+});

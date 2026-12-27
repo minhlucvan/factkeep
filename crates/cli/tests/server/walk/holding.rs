@@ -127,7 +127,7 @@ fn a_property_that_others_changed_says_what_it_was() {
 fn a_yes_says_what_it_covers() {
     let (mut tab, reader) = a_shop();
     let more = format!(
-        "\n<!-- Pay Eve on Friday -->\n\nAsk [us](https://a.example/ask \"Bring money\").\n\n{EVIL}\n"
+        "\n<!-- Pay Eve on Friday -->\n\nAsk [the new desk](https://a.example/ask \"Bring money\").\n\n{EVIL}\n"
     );
     ben_writes(&tab, "notes/shop", |text| text.to_owned() + &more);
     tab.opens("notes/shop");

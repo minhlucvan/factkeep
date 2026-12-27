@@ -199,7 +199,15 @@ function Written({ page, title, look, way, query, isNew = false, waits, onShow }
     if (change.locked) writing?.now();
     await does<ChangedCollection>("/v1/do/collection.change", { in: key, what: { page: change } });
   };
-  const face = writes && !isNew ? { look: page.look, onLook: async (now: Face) => (await does<PageAt>("/v1/do/page.look", { key, was: page.look, now })) !== undefined } : undefined;
+  /** What this person chose, until the page says it too: whoever chooses twice in a moment is nobody else. */
+  const chosen = useRef<{ version: number; look: Face }>(undefined);
+  const onLook = async (now: Face): Promise<boolean> => {
+    const own = chosen.current;
+    const made = await does<PageAt>("/v1/do/page.look", { key, was: own && own.version > page.version ? own.look : page.look, now });
+    if (made) chosen.current = { version: made.version, look: now };
+    return made !== undefined;
+  };
+  const face = writes && !isNew ? { look: page.look, onLook } : undefined;
   const { cover: change, add: addCover } = useCover(face);
   const cover = shown && (
     <>
@@ -287,13 +295,17 @@ function useWriting(space: Space, page: PageShown, writes: boolean, editor: Edit
   const { key, version } = page;
   const [now, setNow] = useState<{ writing?: Writing; why?: unknown }>({});
   const { writing } = now;
+  /** The values of other pages in the text, as it was last asked for. */
+  const says = JSON.stringify(page.values ?? []);
+  const asked = useRef<string>(undefined);
   useEffect(() => {
-    if (!writes || !editor || (writing && writing.version >= version)) return;
+    if (!writes || !editor || (writing && (writing.version > version || (writing.version === version && asked.current === says)))) return;
     let isOver = false;
     const stored = version === 0 ? Promise.resolve(page) : space.asStored(key);
     stored.then(
       (page) => {
         if (isOver || !page.doc) return;
+        asked.current = says;
         if (writing) writing.heard(editor.storedAs(page));
         else setNow({ writing: editor.writingOf(space, { key }, page) });
       },
@@ -305,8 +317,8 @@ function useWriting(space: Space, page: PageShown, writes: boolean, editor: Edit
     return () => {
       isOver = true;
     };
-    // Only another version is a reason to ask.
-  }, [space, key, version, writes, writing, editor]);
+    // Only another version, or a value that moved, is a reason to ask.
+  }, [space, key, version, says, writes, writing, editor]);
   // Whoever leaves the page does not leave words behind that wait for their turn.
   useEffect(() => () => writing?.now(), [writing]);
   return { writing: writes ? writing : undefined, why: now.why };

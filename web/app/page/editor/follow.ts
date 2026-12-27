@@ -111,9 +111,9 @@ export class Follow {
     return this.#version;
   }
 
-  /** The server has a newer version, by someone else. */
+  /** The server has a newer version, by someone else, or another value in the same one. */
   heard(version: number, theirs: readonly Part[]): void {
-    if (version <= this.#version) return;
+    if (version < this.#version) return;
     this.#version = version;
     this.#theirs = theirs;
   }

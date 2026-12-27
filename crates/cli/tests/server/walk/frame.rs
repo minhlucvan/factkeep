@@ -1030,7 +1030,7 @@ fn a_page_goes_to_the_trash_from_the_side_and_comes_back() {
     throws(&mut tab);
     assert_eq!(tab.run("location.pathname"), "/today", "the page that was open is gone");
     tab.run("document.querySelector('.toast button').click()");
-    tab.until(&format!("{is_there} && location.search === '?in=tea'"));
+    tab.until(&format!("{is_there} && location.pathname.endsWith('/pages/tea')"));
 
     // Someone else was faster, so nothing is undone.
     tab.go("/today", is_there);
@@ -1070,7 +1070,9 @@ fn the_trash_says_how_much_is_in_it_and_gives_it_back() {
     // The newest is the first one.
     tab.until("document.activeElement?.innerText === 'Cake'");
     tab.browser.press(&["ArrowDown", "Enter"]);
-    tab.until("location.search === '?in=tea' && document.querySelector('h1')?.textContent === 'Tea'");
+    tab.until(
+        "location.pathname.endsWith('/pages/tea') && document.querySelector('h1')?.textContent === 'Tea'",
+    );
     tab.until(&format!("{button}.textContent === 'Trash (1)'"));
     tab.until("document.querySelector('#side [aria-label=\"More for Tea\"]')");
     tab.ends_clean();

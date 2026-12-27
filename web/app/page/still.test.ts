@@ -13,6 +13,13 @@ test("only another text waits for the person who reads", () => {
   expect(movesText(page(), page({ doc: doc("Milder") })), "a value of another page").toBe("Something that this page rests on changed.");
 });
 
+test("whoever wrote here a moment ago has the page as it is now", () => {
+  const wrote = page({ writes: true });
+  const locked = page({ writes: true, version: 2, doc: doc("Mild. Good."), frame: { locked: true } });
+  expect(movesText(wrote, locked)).toBeUndefined();
+  expect(movesText(locked, page({ ...locked, version: 3 }))).toBe("There is a newer version.");
+});
+
 test("a page in the trash and another page are shown at once", () => {
   expect(movesText(page(), page({ version: 2, trashed: true }))).toBeUndefined();
   expect(movesText(page(), page({ key: "teas/black", doc: doc("Strong") }))).toBeUndefined();

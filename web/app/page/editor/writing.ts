@@ -134,9 +134,10 @@ export class Writing {
     this.#later(SETTLES, () => this.#go());
   }
 
-  /** Someone else changed the page, or this person did in another tab. */
+  /** Someone else changed the page, or this person did in another tab. A value of another page can move without a new version
+   * of this one. */
   heard(page: Stored): void {
-    if (page.version <= Math.max(this.#follow.version, this.#news?.version ?? 0)) return;
+    if (page.version < Math.max(this.#follow.version, this.#news?.version ?? 0)) return;
     this.#news = page;
     this.#go();
   }
@@ -182,6 +183,8 @@ export class Writing {
   /** Does what waits, unless a letter is being put together, or a save is on its way. Their end calls this again. */
   #go(): void {
     if (this.#isOver || this.#screen?.composing || this.#is === "sends") return;
+    // A value that moved is no other text, so it asks nothing of someone who writes there: it comes with their next save.
+    if (this.#news?.version === this.#follow.version && this.#follow.isTouched(this.#mine())) this.#news = undefined;
     if (this.#news) {
       const parts = partsOf(this.#news);
       this.#follow.heard(this.#news.version, parts);

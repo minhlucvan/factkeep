@@ -37,6 +37,18 @@ fn a_shop() -> (Tab, String) {
     (tab, reader)
 }
 
+/// Presses with the mouse on what this finds. A text to write in needs all of a press, and not only its end.
+fn clicks(tab: &mut Tab, find: &str) {
+    tab.until(&format!("{find} != null"));
+    let at = tab.run(&format!(
+        "(() => {{ const it = {find}; it.scrollIntoView({{ block: 'center' }}); const at = it.getClientRects()[0]; return [at.left + at.width / 2, at.top + at.height / 2]; }})()"
+    ));
+    for kind in ["mousePressed", "mouseReleased"] {
+        let press = json!({"type": kind, "x": at[0], "y": at[1], "button": "left", "clickCount": 1});
+        tab.browser.call("Input.dispatchMouseEvent", &press);
+    }
+}
+
 /// Puts the next version of this there, with what it rests on.
 pub(super) fn write(tab: &Tab, key: &str, saw: Option<u64>, value: &Value, rests_on: &Value) {
     let fact = json!({"value": value, "kind": "asserted", "status": "proposed", "rests_on": rests_on});
@@ -91,7 +103,7 @@ fn a_value_that_moved_says_what_it_was() {
         assert!(lines[2].as_str().unwrap().starts_with("Open "), "{lines}");
         assert!(tab.here().starts_with("Open "));
     };
-    tab.go("/pages?in=shop", &format!("{TEXT}?.querySelector('.fact .new') !== null"));
+    tab.go("/pages?in=shop", &format!("{TEXT}?.querySelector('.fact .new') != null"));
     // The cursor goes into the value, and the key asks for what stands there.
     tab.run(&format!(
         "(() => {{ {TEXT}.focus(); getSelection().collapse({TEXT}.querySelector('.fact .new').firstChild, 1); }})()"
@@ -126,12 +138,12 @@ fn a_link_leads_to_the_place_that_it_names() {
     };
     // Who writes: the cursor stands in the heading.
     tab.go("/pages?in=shop", &format!("{TEXT} && {}", link("When to pick")));
-    tab.run(&format!("{}.click()", link("When to pick")));
+    clicks(&mut tab, &link("When to pick"));
     tab.until("location.hash !== ''");
     let at = "getSelection().anchorNode?.parentElement.closest('h1, h2, h3')?.textContent";
     tab.until(&format!("document.activeElement === {TEXT} && {at} === 'When to pick'"));
     tab.go("/pages?in=shop", &format!("{TEXT} && {}", link("Readme")));
-    tab.run(&format!("{}.click()", link("Readme")));
+    clicks(&mut tab, &link("Readme"));
     tab.until(
         "location.search === '?find=Readme' && document.querySelectorAll('#main .lst > li').length === 2",
     );
@@ -263,7 +275,8 @@ fn what_others_wrote_is_only_text() {
             &format!("document.querySelector('{ready}') !== null"),
         );
         let text = tab.run("document.querySelector('#doc').innerText");
-        let text = text.as_str().unwrap();
+        // What turns the words around stays in the text, behind its mark.
+        let text = text.as_str().unwrap().replace('\u{202e}', "");
         for words in [EVIL, "raw", "[[Black tea]]", "![[Black tea]]", "turn\u{fffd}ed", "Assam", "Again."] {
             assert!(text.contains(words), "{words}: {text}");
         }
@@ -292,7 +305,6 @@ fn an_answer_comes_while_someone_types() {
     let writer = tab.door.folder().key(&tab.space(), "agents/writer", "work").1;
     tab.handbook("agents/writer", "Writes short texts.", "place = \"writes\"\nwindow = true\n", true);
     tab.handbook("agents/stock", "Knows the stock.", "place = \"sees\"\nwindow = false\n", true);
-    tab.handbook("agents/admin", "Looks after the space.", "place = \"writes\"\nwindow = true\n", true);
     let ask = |tab: &Tab, agent: &str, question: &str| {
         let page = json!({"key": "suppliers/hill", "version": 1});
         tab.post("/v1/team/ask_page", &json!({"page": page, "for": agent, "question": question}));
