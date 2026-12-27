@@ -30,7 +30,7 @@ pub use bundle::{
     AnswerFact, Bundle, Event, GivenAnswer, GivenFact, Mark, Marks, On, Question, Tool, ToolAnswer,
     ToolRequest, Trigger,
 };
-pub use collection::{FieldKind, Layout, Only, Sort, Test, View, Views, is_views, views_of};
+pub use collection::{FieldKind, Layout, Only, Sort, Test, View, Views, is_views, place_of_views, views_of};
 pub use edge::Edge;
 pub use fact::{Dependency, Evidence, Fact, Kind, Period, Record, Status, Version};
 pub use folder::{Folder, FromFile, LeftOut, Part};
