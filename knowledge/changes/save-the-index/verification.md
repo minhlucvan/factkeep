@@ -116,6 +116,7 @@ It has a test of its own now. The random order was then tried with 40 more seeds
 
 ## Not run
 
+- What 4.2 asks for beyond 4 lines that sleep: 100 lines of which 50 take nothing, and a proxy that holds everything back. So 4.2 stays open
 - The news behind a real proxy, with 1,000 open lines, or in a browser. The speed with many lines is not measured (5.1)
 - A move over HTTP: moves are still refused from outside, so only the test of the ring has them
 - Nothing uses `words.rs`, `derive.rs` and `file.rs` so far, so no line in the log says that an index was thrown away. 2.1 does both. The search of the app is still the one of before
