@@ -74,6 +74,11 @@ A page that is a file of a folder outside SHALL name the folder and the path of 
 - **WHEN** a person opens each of them
 - **THEN** below the title of the first stands its file, such as "shop/buying/Tea.md". Below the title of the second stands no such line
 
+#### Scenario: Who changed a file is not known
+- **GIVEN** a page that the program of a folder brought
+- **WHEN** a person opens its versions
+- **THEN** each version from the folder names the folder and whose program brought it, and names nobody as its writer. A version that was written here says who made it
+
 ### Requirement: People put the pages at the side in order
 Whoever may write SHALL be able to put a page at the side before or after the others of its place, with the mouse and with Alt and an arrow key. The order SHALL hold for everybody. The sentence about it SHALL have "Undo", which MUST change nothing if someone changed that list meanwhile. A page MUST open with its text wherever it stands in the order.
 

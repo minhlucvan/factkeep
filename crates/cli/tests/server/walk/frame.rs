@@ -915,10 +915,16 @@ fn a_page_says_which_file_it_is() {
     assert_eq!(tab.run("document.querySelector('#title').nextElementSibling.id"), "strip");
     let heard = tab.run("document.querySelector('#strip').textContent");
     assert_eq!(heard, "Its file: shop/buying/Tea.md", "nobody knows whether it is in step");
+    // Nobody knows who changed a file on a computer, so its versions name the folder and nobody as the writer.
+    let versions = "document.querySelector('#hist .v')?.textContent";
+    tab.run("document.querySelector('[aria-label=\"Versions\"]').click()");
+    tab.until(&format!("/^Came from the folder shopbrought by the program of /.test({versions})"));
     sized(&mut tab.browser, 375, 900);
     assert_eq!(tab.run("document.querySelector('#scroll').scrollWidth"), 375);
     tab.go("/pages?in=buying/coffee", "document.querySelector('#page').innerText.includes('Black.')");
     assert_eq!(tab.run("document.querySelector('#strip')"), Value::Null);
+    tab.run("document.querySelector('[aria-label=\"Versions\"]').click()");
+    tab.until(&format!("/ made the page/.test({versions}) && !/folder/.test({versions})"));
     tab.ends_clean();
 }
 
