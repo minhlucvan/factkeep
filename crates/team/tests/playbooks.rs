@@ -982,7 +982,7 @@ fn everyone_sees_how_far_a_run_is<S: Store>(world: World<S>) {
     assert_eq!(send.blocked_by, [run.tasks["offer"].clone()]);
     let other = office.start("win", "sales/red-inn");
     let ask = |scope: Option<&str>| {
-        let ask = RunsAsk { scope: scope.map(key), going: false };
+        let ask = RunsAsk { scope: scope.map(key), going: false, of: None };
         let runs = block_on(office.world.team.runs(&agent("reader"), &ask)).unwrap().runs;
         runs.into_iter().map(|line| (line.run, line.decide.len())).collect::<Vec<_>>()
     };
@@ -992,7 +992,7 @@ fn everyone_sees_how_far_a_run_is<S: Store>(world: World<S>) {
     assert_eq!(ask(Some(SCOPE)), [mine]);
     let stop = Stop { run: other.run.clone(), why: "They closed".into() };
     block_on(office.world.team.stop(&ana(), &stop)).unwrap();
-    let going = RunsAsk { going: true, scope: None };
+    let going = RunsAsk { going: true, scope: None, of: None };
     let going = block_on(office.world.team.runs(&agent("reader"), &going)).unwrap().runs;
     assert_eq!(going.iter().map(|line| &line.run).collect::<Vec<_>>(), [&run.run]);
     let missing = block_on(office.world.team.run(&ana(), &key("sys/runs/none")));

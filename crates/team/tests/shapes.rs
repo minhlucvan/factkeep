@@ -168,18 +168,21 @@ fn playbooks() {
     agrees::<Skip>(&[json!({"run": "sys/runs/1", "step": "a", "why": "w"})]);
     agrees::<Stop>(&[json!({"run": "sys/runs/1", "why": "w"})]);
     agrees::<PlaybooksAsk>(&[json!({"scope": "prices/"}), json!({})]);
-    agrees::<RunsAsk>(&[json!({"scope": "prices/", "going": true})]);
+    agrees::<RunsAsk>(&[json!({"scope": "prices/", "going": true, "of": "handbook/release"})]);
     let run = json!({
         "run": "sys/runs/1", "playbook": at(), "scope": "prices", "stage": "going", "started_by": "ana",
-        "started_at": AT, "decide": [at()],
+        "started_at": AT, "decide": [at()], "work": work_at(),
     });
     agrees::<RunList>(&[json!({"runs": [run]})]);
     agrees::<RunStory>(&[with(
         run,
         json!({
-            "works_on": {"month": "b"}, "why": "w", "stopped": said,
+            "works_on": {"month": "b"}, "why": "w", "stopped": said, "sign": [to_sign()],
+            "happened": [{
+                "what": "sent_back", "at": AT, "by": "x", "step": "step-2", "to": "step-1", "why": "w", "gave": [at()],
+            }],
             "steps": [{
-                "name": "a", "title": "A", "task": "sys/tasks/1", "stage": "undecided", "for": "agents/writer", "by": ["x"],
+                "name": "a", "title": "A", "says": "A, and B", "made": [to_sign()], "task": "sys/tasks/1", "stage": "undecided", "for": "agents/writer", "by": ["x"],
                 "gave": [at()], "stays": [{"key": "a", "version": 1, "why": "w"}], "blocked_by": ["a"], "decide": [at()],
                 "not_for": ["x"], "why": "w", "skipped": said, "noes": 1,
             }],
@@ -232,8 +235,10 @@ fn the_day() {
         {"kind": "folder", "folder": "a", "pages": 1, "at": AT, "changed": 1, "trashed": 1},
         {"kind": "answer", "question": "a", "page": at(), "by": "x", "at": AT},
     ]);
+    let mine = with(work_at(), json!({"run": "sys/runs/1", "is_yes": true, "why": "w", "at": AT}));
     agrees::<Today>(&[json!({
-        "yes": wants, "yes_total": 1, "own": wants, "own_total": 1, "questions": [line()], "questions_total": 1,
+        "yes": wants, "yes_total": 1, "own": wants, "own_total": 1, "mine": [mine], "mine_total": 1,
+        "questions": [line()], "questions_total": 1,
         "news": news, "news_total": 3, "upto": 9,
     })]);
     agrees::<SeenAsk>(&[json!({"upto": 9, "page": "a"})]);
@@ -316,7 +321,11 @@ fn work_that_follows_a_page() {
         "nobody_signs": "n",
     })]);
     agrees::<DecideSteps>(&[json!({"key": "handbook/release", "saw": 1, "what": "refuse", "text": "t"})]);
-    agrees::<PageSteps>(&[json!({"page": page, "approved": shown, "waits": shown, "is_older": true})]);
+    agrees::<PageSteps>(&[
+        json!({"page": page, "approved": shown, "waits": shown, "is_older": true, "at": [0, 2], "beside": 1,
+        "run": "sys/runs/1", "is_list": true}),
+    ]);
+    agrees::<Followable>(&[json!({"page": page, "title": "t", "steps": 4, "going": 1})]);
     agrees::<Follow>(&[json!({"key": "handbook/release", "line": "Release 14", "list": "releases"})]);
     agrees::<Followed>(&[json!({
         "run": "sys/runs/1", "page": page, "list": page, "steps": at(), "tasks": {"step-1": "sys/tasks/1"},
@@ -328,8 +337,19 @@ fn work_that_follows_a_page() {
     agrees::<PlaceResult>(&[json!({
         "run": "sys/runs/1", "result": "sys/drafts/1/1", "saw": 1, "place": "news/fourteen",
     })]);
-    agrees::<ToSign>(&[json!({
-        "what": at(), "title": "t", "is_draft": true, "place": "news/fourteen", "chosen_by": "people/ben", "why": "w",
-    })]);
+    agrees::<ToSign>(&[to_sign()]);
     agrees::<SendBack>(&[json!({"run": "sys/runs/1", "to": "step-1", "why": "w", "held": held()})]);
+}
+
+fn to_sign() -> Value {
+    json!({
+        "what": at(), "title": "t", "is_draft": true, "place": "news/fourteen", "chosen_by": "people/ben", "why": "w",
+    })
+}
+
+fn work_at() -> Value {
+    json!({
+        "page": {"id": "F1042-K9F2A7QX3M", "key": "releases/release-14", "version": 1}, "title": "Release 14",
+        "stage": "waits", "step": "step-4", "doing": "Reads all of it", "who": "people/ana",
+    })
 }

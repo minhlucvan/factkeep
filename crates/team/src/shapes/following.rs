@@ -2,8 +2,8 @@
 
 use std::collections::BTreeMap;
 
-use factkeep_contract::{Dependency, Key, Steps, Version};
-use factkeep_core::Someone;
+use factkeep_contract::{Dependency, Key, Steps, Timestamp, Version};
+use factkeep_core::{Someone, WorkStage};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -88,6 +88,18 @@ pub struct PageSteps {
     pub waits: Option<StepsAt>,
     /// Whether the words are others than those that a person saw when they last decided.
     pub is_older: bool,
+    /// How much work goes on at each of the approved steps, in their order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub at: Vec<usize>,
+    /// How much work goes on that began with other steps, at one that is not among these.
+    #[serde(default, skip_serializing_if = "super::none")]
+    pub beside: usize,
+    /// The run, if this is the page of one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub run: Option<Key>,
+    /// Whether the pages of runs were made below this one.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub is_list: bool,
 }
 
 /// Steps at one version.
@@ -234,4 +246,127 @@ pub struct SendBack {
     /// The claim of the step that finds it. A person whose step it is needs none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub held: Option<Held>,
+}
+
+/// Work that follows a page, as its line in the list says it.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct WorkAt {
+    /// Its own page.
+    pub page: PageAt,
+    /// What people call it, such as "Release 14".
+    pub title: String,
+    /// How it stands.
+    pub stage: WorkIs,
+    /// The step that it is at.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub step: Option<String>,
+    /// That step in a few words.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub doing: Option<String>,
+    /// Who has it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub who: Option<Key>,
+}
+
+/// How work that follows a page stands.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WorkIs {
+    /// An agent has its turn.
+    Running,
+    /// Only a person can go on.
+    Waits,
+    /// Every step was done or skipped.
+    Done,
+    /// A person stopped it.
+    Stopped,
+}
+
+impl From<WorkStage> for WorkIs {
+    fn from(stage: WorkStage) -> Self {
+        match stage {
+            WorkStage::Running => Self::Running,
+            WorkStage::WaitsForAPerson => Self::Waits,
+            WorkStage::Done => Self::Done,
+            WorkStage::Stopped => Self::Stopped,
+        }
+    }
+}
+
+/// Something that happened in work that follows a page. It is worked out from what is stored, and nobody writes it.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct Happened {
+    /// What.
+    pub what: RunEvent,
+    /// When.
+    pub at: Timestamp,
+    /// Who.
+    pub by: String,
+    /// The step.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub step: Option<String>,
+    /// The earlier step to which it went back, or who has the step now.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub to: Option<String>,
+    /// The reason, or what was said with it.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub why: String,
+    /// What came of it, or what was signed.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub gave: Vec<Dependency>,
+}
+
+/// What can happen in work that follows a page.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RunEvent {
+    /// It was started.
+    Started,
+    /// Someone began a step.
+    Taken,
+    /// A step was done.
+    Done,
+    /// A person signed.
+    Signed,
+    /// A person said who does a step.
+    Given,
+    /// A person refused what a step gave, so it is done again.
+    Refused,
+    /// It went back to an earlier step.
+    SentBack,
+    /// A person skipped a step.
+    Skipped,
+    /// A person stopped it.
+    Stopped,
+}
+
+/// Work that waits for this person: it is at a step of theirs, or at one for nobody in work that they started.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct WaitsForMe {
+    /// The run.
+    pub run: Key,
+    /// The page of the work, what people call it, and the step.
+    #[serde(flatten)]
+    pub work: WorkAt,
+    /// Whether the step is a yes, which is signed.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub is_yes: bool,
+    /// Why no agent does it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub why: Option<String>,
+    /// Since when.
+    pub at: Timestamp,
+}
+
+/// A page whose steps a person approved.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct Followable {
+    /// The page.
+    pub page: PageAt,
+    /// What people call it.
+    pub title: String,
+    /// How many steps there are.
+    pub steps: usize,
+    /// How much work that follows it goes on.
+    pub going: usize,
 }

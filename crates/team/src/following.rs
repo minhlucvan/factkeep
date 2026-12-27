@@ -1,11 +1,13 @@
 //! Work that follows a page: people write how it is done, the steps are read from their words, and a person says yes to
 //! exactly these steps.
 
+mod describing;
 mod doing;
 mod reading;
 mod returning;
 mod signing;
 mod starting;
+mod telling;
 
 pub(crate) use signing::stand;
 

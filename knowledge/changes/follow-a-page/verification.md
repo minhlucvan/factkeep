@@ -51,6 +51,20 @@ test result: FAILED. 68 passed; 24 failed; 46 ignored
 test result: FAILED. 92 passed; 12 failed; 52 ignored
 ```
 
+**3.5,** with the new shapes left empty: the six new tests and a harder one for a place that is gone fail, each over both stores.
+
+```text
+test result: FAILED. 104 passed; 14 failed; 59 ignored
+```
+
+**3.9,** without any code: `a_result_gets_the_properties_of_its_list` fails over both stores. The test that nothing else changes passes at once, as it must.
+
+```text
+test result: FAILED. 120 passed; 2 failed; 61 ignored
+```
+
+**3.6** is a test of what is there already, so it was green at once. The breaks below say whether it sees anything.
+
 ## Green
 
 **1.1 and 1.2,** the same command: lib 71, `earlier` 4, `shapes` 9 and `tree` 14 passed, none failed. `cargo check -p factkeep-team --tests` finishes, so the shapes fit the code that builds them. The shapes test leaves out each optional field in turn, so runs, tasks and drafts of before are read as they were.
@@ -64,6 +78,8 @@ test result: FAILED. 92 passed; 12 failed; 52 ignored
 **3.2,** `cargo test -p factkeep-team --test following`: 66 passed, and the same 33 tests over a vault passed. Clippy finds nothing.
 
 **3.3 and 3.4,** `cargo test -p factkeep-team --test following --test placing --test shapes`: 106, 40 and 9 passed. `cargo test -p factkeep-contract`: 100 passed. Clippy and `cargo xtask check` find nothing.
+
+**3.5, 3.6 and 3.9,** `cargo test -p factkeep-team --test following --test following_random --test placing --test playbooks --test day --test shapes`: 122, 2, 40, 108, 48 and 9 passed. `--test between`: 31 passed. The random test passed 11 times in a row. The 53 tests up to 3.4 and the nine that came or changed after them passed over a vault too. Clippy and `cargo xtask check` find nothing.
 
 ## Breaks on purpose
 
@@ -83,12 +99,18 @@ Each of 26 changes to `crates/core/src/steps*` was made alone in a copy, and at 
 
 **3.4:** all 10 changes to sending back failed a test, three of them only after new cases: a person who sends it back often, someone else at the yes, and an agent without a claim.
 
+**3.5:** 18 changes to the list, the story, Today and the counts. 16 failed a test at once, and two after new cases: a page that comes back from the trash after the signature, and a step that nobody ever began.
+
+**3.6 and signing at the same moment:** the random test misses nothing that `following` catches, but it did not see at first that someone changed a result between the look and the signature. It does that on purpose now. Four new tests in `between` let someone act before each single call to the store while Ana signs: a result changes, its place is taken, the work is stopped, or it goes back. All four expectations of a signature failed a test when they were left out.
+
+**3.9:** all 4 changes to the properties failed a test.
+
 Three were not caught at first: code left out in silence, a name in the words of a link, and a number before a line. Each has a test now.
 
 ## Not run
 
 - The role that `/v1/do/run.stop` asks for is still `approve`, so the app refuses a person who may only write until part 4
+- 3.8, the wall: no branch has the function of foundation yet
 - The whole of `cargo test -p factkeep-team` after 3.2: it waits for its turn on this computer
 - `cargo xtask verify`, the server and the command line: they need a slot for a large build
-
 - `docs/openapi.json` is not written anew. The new fields of a run, a step and a draft change it, and that needs a build of the server. Until then the test of the description fails

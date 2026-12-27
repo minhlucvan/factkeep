@@ -550,7 +550,7 @@ fn playbook(space: &Workspace, who: &Who, given: PlaybookInput) -> Result<Value,
     if matches!(what, DoRun::List) {
         let found = block_on(team.playbooks(who, &PlaybooksAsk { scope: scope.clone() }))?.playbooks;
         let playbooks: Vec<Value> = found.iter().map(playbook_shown).collect();
-        let mut runs = block_on(team.runs(who, &RunsAsk { scope, going: true }))?.runs;
+        let mut runs = block_on(team.runs(who, &RunsAsk { scope, going: true, of: None }))?.runs;
         let more = runs.len().saturating_sub(RUNS);
         runs.truncate(RUNS);
         let mut shown = json!({"playbooks": playbooks, "runs": runs});

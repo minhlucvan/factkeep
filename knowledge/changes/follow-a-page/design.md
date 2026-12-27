@@ -111,7 +111,9 @@ A run whose steps are older than the approved ones is counted at the step with t
 
 **For agents over MCP:** `playbook` with `start` takes the key of a page and the line. `hold` gets `send_back`. All descriptions together have 10,000 characters, and nearly all are used. The limit stays, so other words become shorter first.
 
-What happened is read from the versions of the tasks, at most 20 of them, and from the run. It is not written a second time.
+What happened is read from the versions of the tasks, at most 20 of them, and from the run. It is not written a second time. What a signature was about is read from the decisions of its commit.
+
+**On Today** a step of a person is a line for that person, and a step for nobody is one for whoever started the work. If an agent started it, it stands among the questions, for everyone. Each is said once.
 
 ## Decisions
 
@@ -133,6 +135,6 @@ What happened is read from the versions of the tasks, at most 20 of them, and fr
 1. **Stop is as in the design:** a person who may write stops a run, with a sentence. An agent never does. The reason is a word of the owner on the same day: the design is the truth until the next version. The promise "A person can skip and stop" in `run-playbooks` asks for the right to approve. It changes with part 3, for playbooks in a file too. Skipping stays as it is.
 2. **`playbook.toml` stays** for files. Tasks 3.1 to 3.3 of `run-playbooks` are replaced.
 3. **English only,** with the words of the rule in one table, `crates/core/src/steps/language.rs`. If no step is a yes, the reading and the question for the yes both say that nobody signs.
-4. **`Kind` and `Used in`** are filled at the placing of every draft. It is the last task of part 3.
+4. **`Kind` and `Used in`** are filled at the placing of every draft. It is the last task of part 3. The nearest place above the page that describes properties counts, as in the app. `Kind` is filled if it is a choice that has "Document", and `Used in` if it is a page: it links to the page of the work. What the author wrote stays. Only text has room for properties, so a picture or a table goes to its place without them.
 5. **A space is a page with members inside one workspace.** So a result can go to any place where the person who signs may write, and the choice says who can read it there and who cannot. foundation gives the function for it.
 6. **What `sys/steps` is about,** for the wall between spaces: the page, and each page in "read from". Whoever may not see one of them gets no steps.

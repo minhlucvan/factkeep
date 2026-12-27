@@ -3,10 +3,12 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::{
-    Artifact, At, Body, Expected, FactId, Key, PageRead, Record, Review, Stands, Steps, Store, Version, Write,
+    Artifact, At, Body, Dependency, Expected, FactId, Key, PageRead, Record, Review, Stands, Steps, Store,
+    Version, Write,
 };
 use factkeep_core::{
-    Approval, LinkedPage, Someone, approval, links, nobody_signs, read_steps, same_words, verdicts,
+    Approval, LinkedPage, Someone, approval, counted_at, links, nobody_signs, read_steps, same_words,
+    verdicts,
 };
 
 use crate::index::by_a_person;
@@ -46,6 +48,21 @@ impl Known {
     pub fn title(&self) -> String {
         let page = Artifact::read(&self.page.fact).and_then(Result::ok);
         page.map_or_else(|| self.page.key.to_string(), |page| page.title)
+    }
+
+    /// How much work stands at each approved step, and how much at none of them.
+    fn counted(&self, standing: &[(Dependency, usize)]) -> (Vec<usize>, usize) {
+        let of = |version: Option<Version>| self.versions.iter().find(|(at, _)| Some(*at) == version);
+        let approved = of(self.approved).map(|(_, steps)| steps.steps.as_slice()).unwrap_or_default();
+        let (mut at, mut beside) = (vec![0; approved.len()], 0);
+        for (began, place) in standing {
+            let step = of(Some(began.version)).and_then(|(_, steps)| steps.steps.get(*place));
+            match step.and_then(|step| counted_at(*place, step, approved)) {
+                Some(place) => at[place] += 1,
+                None => beside += 1,
+            }
+        }
+        (at, beside)
     }
 
     fn page_at(&self) -> PageAt {
@@ -150,11 +167,18 @@ impl<S: Store> Team<S> {
             Some((_, steps)) => !self.is_as_read(&steps.read_from).await?,
             None => false,
         };
+        self.refresh().await?;
+        let index = self.index();
+        let (at, beside) = known.counted(&index.standing(&Steps::key(&known.id), self.now()));
         Ok(PageSteps {
             page: known.page_at(),
             approved: known.at(known.approved),
             waits: known.at(newest.filter(|newest| known.decided.is_none_or(|decided| *newest > decided))),
             is_older,
+            at,
+            beside,
+            run: index.run_with_page(key).cloned(),
+            is_list: index.is_list(key),
         })
     }
 

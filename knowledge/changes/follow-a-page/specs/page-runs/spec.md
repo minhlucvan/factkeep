@@ -123,6 +123,11 @@ While a yes is still to come, a new page of a step SHALL be a draft of the work.
 - **WHEN** a person who may approve gives it a place
 - **THEN** it stands there, and says from which work it is
 
+#### Scenario: The list describes its pages
+- **GIVEN** a list whose properties are "Kind", with the choice "Document", and "Used in", a page
+- **WHEN** a result goes there, and its author said nothing of both
+- **THEN** it says "Document" and links to the page of the work, and a list without these properties changes no word of it
+
 ### Requirement: Work is sent back with a sentence
 The person or the agent whose step it is SHALL be able to send the work back to an earlier step with a reason. That step and all after it up to now SHALL be open again in one commit. Nothing that was made MUST be lost.
 

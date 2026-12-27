@@ -12,14 +12,15 @@ use common::{World, agent, block_on, done, in_memory, key, made, new, nothing, w
 use factkeep_app::{Facts, Fields};
 use factkeep_contract::{
     Act as Judged, At, Author, Changed, Commit, CommitId, Committed, Dependency, Expected, Fact, Key, Kind,
-    Page, Record, Stands, State, Status, Store, StoreError, Version, Write, views_of,
+    Page, Record, Review, Stands, State, Status, Store, StoreError, Version, Write, views_of,
 };
 use factkeep_store_memory::MemoryStore;
 use factkeep_team::shapes::{
-    Assign, ClaimAsk, Decided, Edit, EditedPage, Held, Judge, Made, NewTask, Push, Query, Role, SetMember,
-    Skip, Start, Started, Stop, Who,
+    Around, Assign, ClaimAsk, DecideSteps, Decided, Edit, EditedPage, Follow, Followed, Held, Judge, Made,
+    NewTask, Push, Query, ReadSteps, Role, RunIs, SendBack, SetMember, Sign, Signed, Skip, Start, Started,
+    Stop, Verdict, Who,
 };
-use factkeep_team::{Error, Team};
+use factkeep_team::{Error, Someone, Team};
 use serde_json::json;
 
 type Act = Box<dyn FnOnce() + Send>;
@@ -1059,4 +1060,103 @@ fn a_page_that_comes_during_a_move_keeps_its_views() {
             );
         },
     );
+}
+
+/// Work that follows a page, whose one result waits for the yes of Ana and then goes below News.
+fn waits_for_ana(world: &World<MemoryStore>) -> (Followed, Dependency) {
+    let ask = SetMember { agent: key("agents/writer"), stands: Stands::Team };
+    block_on(world.team.set_member(&common::ana(), &ask)).unwrap();
+    let text = "- Maker: writer\n\n1. The maker writes it, and puts it into [News](news.md)\n2. Ana signs it";
+    let pages = vec![made("news", None, "What is new."), made("release", None, text)];
+    world.push(&common::ana(), &Push { artifacts: pages, ..nothing(None) }).unwrap();
+    let ask = ReadSteps { key: key("release"), saw: None, is_try: false };
+    let around = Around {
+        people: vec![Someone { key: key("people/ana"), called: "ana".into() }],
+        links: [("news.md".to_owned(), key("news"))].into(),
+    };
+    block_on(world.team.read_steps(&common::ana(), &ask, &around)).unwrap();
+    let yes =
+        DecideSteps { key: key("release"), saw: Version(1), what: Verdict::Approve, text: String::new() };
+    block_on(world.team.decide_steps(&common::ana(), &yes)).unwrap();
+    let ask = Follow { key: key("release"), line: "Release 14".into(), list: None };
+    let work = block_on(world.team.follow(&common::ana(), &ask)).unwrap();
+    let held = world.claim(&agent("writer")).unwrap().held;
+    let push = Push { artifacts: vec![made("fourteen", None, "What Ana reads")], ..done(&held) };
+    let gave = world.push(&agent("writer"), &push).unwrap().written.remove(0);
+    (work, gave)
+}
+
+/// Ana signs while someone else does something. Either all of it counts or nothing, and Ana gets what Ana saw.
+fn signs_while(other: impl Fn(&World<MemoryStore>, &(Followed, Dependency)) + Clone + Send + 'static) {
+    let moment = Arc::new(AtomicU64::new(0));
+    let then = Arc::clone(&moment);
+    at_every_call(
+        waits_for_ana,
+        |team, (work, gave)| {
+            let place = Some(key("news/fourteen"));
+            let results = vec![Signed { key: gave.key.clone(), saw: gave.version, place }];
+            let ask = Sign { run: work.run.clone(), step: "step-2".into(), results, note: String::new() };
+            let signed = block_on(team.sign(&common::ana(), &ask));
+            assert!(!matches!(signed, Err(Error::Store(_) | Error::Busy)), "{signed:?}");
+        },
+        move |world, prepared| {
+            then.store(world.last().0, Ordering::SeqCst);
+            other(world, prepared);
+        },
+        |world, (work, gave)| {
+            let yes = world.get(work.tasks["step-2"].as_str()).unwrap();
+            let decision = world.get(Review::decision_key(&gave.key).as_str());
+            let story = block_on(world.team.run(&common::ana(), &work.run)).unwrap();
+            let page = world.get("news/fourteen");
+            if world.state(&work.tasks["step-2"]) == State::Done {
+                let page = page.unwrap();
+                let about = decision.unwrap();
+                assert_eq!((about.commit, page.commit), (yes.commit, yes.commit));
+                assert_eq!(about.fact.rests_on, [gave.clone()], "Ana read this version");
+                assert!(page.fact.value.to_string().contains("What Ana reads"));
+                // Whatever the other one did came after the signature, or had nothing to do with it.
+                let moment = moment.load(Ordering::SeqCst);
+                assert!(yes.commit.0 <= moment, "both counted");
+                assert_eq!(story.line.stage, RunIs::Kept);
+            } else {
+                assert!(decision.is_none(), "a yes was written, and the step is not over");
+                let signed = page.is_some_and(|page| page.fact.value.to_string().contains("What Ana reads"));
+                assert!(!signed, "a page stands there, and the step is not over");
+            }
+        },
+    );
+}
+
+/// Only its own task changes a draft, so this is another program, which writes past the team.
+#[test]
+fn a_result_changes_while_ana_signs() {
+    signs_while(|world, (_, gave)| {
+        let page = made(gave.key.as_str(), None, "Someone was faster").artifact;
+        world.put(gave.key.as_str(), Fact::new(page, Kind::Asserted, Status::Proposed));
+    });
+}
+
+#[test]
+fn the_place_is_taken_while_ana_signs() {
+    signs_while(|world, _| {
+        let page = made("news/fourteen", None, "Someone was faster");
+        drop(world.push(&common::ana(), &Push { artifacts: vec![page], ..nothing(None) }));
+    });
+}
+
+#[test]
+fn the_work_is_stopped_while_ana_signs() {
+    signs_while(|world, (work, _)| {
+        let ask = Stop { run: work.run.clone(), why: "We wait".into() };
+        drop(block_on(world.team.stop(&common::ana(), &ask)));
+    });
+}
+
+#[test]
+fn the_work_goes_back_while_ana_signs() {
+    signs_while(|world, (work, _)| {
+        let why = "It is not right".to_owned();
+        let ask = SendBack { run: work.run.clone(), to: "step-1".into(), why, held: None };
+        drop(block_on(world.team.send_back(&common::ana(), &ask)));
+    });
 }

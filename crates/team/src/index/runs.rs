@@ -2,13 +2,13 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use factkeep_contract::{Dependency, Drafted, FactId, Key, Run, Stands, State, StepOf, Timestamp};
+use factkeep_contract::{Dependency, Key, Run, State, Timestamp};
 use factkeep_core::{
     StepRecord, StepStage, Turn, barred, counts_as, is_stuck, passed_on, run_stage, stands_by, step_stage,
 };
 
 use super::{Entry, Index};
-use crate::shapes::{RunCount, RunIs, RunLine, RunStory, StepCount, StepLine, ToSign, TrialCount};
+use crate::shapes::{RunCount, RunIs, RunLine, RunStory, StepCount, StepLine, TrialCount};
 use crate::steps::way_out;
 
 impl Index {
@@ -162,105 +162,6 @@ impl Index {
         self.playbooks.iter().filter(is_in).cloned().collect()
     }
 
-    /// Why no agent gets this step of work that follows a page: its words name nobody, or somebody who has left since.
-    pub fn for_nobody(&self, step: &StepOf, agent: Option<&Key>) -> Option<String> {
-        if step.part || self.runs.get(&step.run)?.page.is_none() {
-            return None;
-        }
-        let Some(agent) = agent else {
-            return Some("this step names nobody, so a person must say who does it".into());
-        };
-        let is_out = self.member(agent).is_some_and(|(_, member)| member.stands == Stands::Out);
-        is_out.then(|| format!("`{agent}` has left the team, so a person must say who does this step"))
-    }
-
-    /// Whether a person still signs what this task makes. `None` means that it is no step of work that follows a page.
-    pub fn is_signed_later(&self, task: &Key) -> Option<bool> {
-        let entry = self.tasks.get(task)?;
-        let step = entry.step.as_ref().filter(|step| !step.part)?;
-        let run = self.runs.get(&step.run).filter(|run| run.page.is_some())?;
-        let signs = |(name, _, other): &(&str, &Key, &Entry)| {
-            other.number > entry.number
-                && other.step.as_ref().is_some_and(|step| step.is_yes)
-                && other.state != State::Done
-                && !run.skipped.contains_key(*name)
-        };
-        Some(run.stopped.is_none() && self.main_steps(run).iter().any(signs))
-    }
-
-    /// Where a draft of this step goes: where a person said, or else below the page that the approved words name. If it
-    /// cannot go there, this says why.
-    pub fn goes_to(&self, step: &StepOf, draft: &Drafted) -> (Option<Key>, Option<String>) {
-        if let Some(chosen) = &draft.chosen {
-            return (chosen.place.clone(), None);
-        }
-        let Some(to) = &step.to else { return (None, None) };
-        let stays = |why: &str| (None, Some(format!("{why}, so this stays with the work")));
-        let Some(page) = self.page_with(to) else {
-            return stays("the page where it should go is in the trash or gone");
-        };
-        let name = draft.place.as_str().rsplit('/').next().unwrap_or_default();
-        match Key::parse(&format!("{page}/{name}")) {
-            Ok(place) => (Some(place), None),
-            Err(_) => stays("its address there would be too long"),
-        }
-    }
-
-    /// What the next yes of this work is about, if that is what comes next.
-    fn to_sign(&self, run: &Run, now: Timestamp) -> Vec<ToSign> {
-        let steps = self.main_steps(run);
-        let is_over =
-            |name: &str, entry: &Entry| entry.state == State::Done || run.skipped.contains_key(name);
-        let is_yes = |entry: &Entry| entry.step.as_ref().is_some_and(|step| step.is_yes);
-        let Some(next) = steps.iter().position(|(name, _, entry)| !is_over(name, entry)) else {
-            return Vec::new();
-        };
-        let (_, task, entry) = steps[next];
-        let waits = matches!(self.turn(task, entry, now), Turn::Blocked(_));
-        if run.page.is_none() || run.stopped.is_some() || !is_yes(entry) || waits {
-            return Vec::new();
-        }
-        let first = steps[..next].iter().rposition(|(.., entry)| is_yes(entry)).map_or(0, |last| last + 1);
-        let mut all: BTreeMap<&Key, ToSign> = BTreeMap::new();
-        let mut order = Vec::new();
-        for (_, _, entry) in steps[first..next].iter().filter(|(name, ..)| !run.skipped.contains_key(*name)) {
-            for output in &entry.outputs {
-                let Some(page) = self.pages.get(&output.key).filter(|page| !page.trashed) else { continue };
-                let draft = entry.drafts.iter().find(|draft| draft.key == output.key);
-                let step = entry.step.as_ref();
-                let (place, why) =
-                    draft.zip(step).map_or((None, None), |(draft, step)| self.goes_to(step, draft));
-                let sign = ToSign {
-                    what: Dependency::new(output.key.clone(), page.version),
-                    title: page.title.clone(),
-                    is_draft: draft.is_some(),
-                    place,
-                    chosen_by: draft.and_then(|draft| Some(draft.chosen.as_ref()?.by.clone())),
-                    why,
-                };
-                if all.insert(&output.key, sign).is_none() {
-                    order.push(&output.key);
-                }
-            }
-        }
-        order.into_iter().filter_map(|key| all.remove(key)).collect()
-    }
-
-    /// The page below which the last work with these steps stands, if it is still there.
-    pub fn last_list(&self, steps: &Key) -> Option<Key> {
-        // The key of a run has only the day, and two can start at the same moment. The id of a page has its commit.
-        let began = |run: &&Run| Some(self.pages.get(&run.page.as_ref()?.key)?.id.as_ref()?.commit());
-        let last = self.runs.values().filter(|run| run.playbook.key == *steps).max_by_key(began)?;
-        let list = self.names.link(last.list.as_ref()?).key;
-        self.pages.get(&list).is_some_and(|page| !page.trashed).then_some(list)
-    }
-
-    /// Where the page with this id stands now, if it is not in the trash.
-    pub fn page_with(&self, id: &FactId) -> Option<Key> {
-        let mut pages = self.pages.iter().filter(|(_, page)| page.id.as_ref() == Some(id) && !page.trashed);
-        pages.next().map(|(key, _)| key.clone())
-    }
-
     /// Every run, the newest first.
     pub fn runs(&self) -> impl Iterator<Item = (&Key, &Run)> {
         self.runs.iter().rev()
@@ -275,7 +176,7 @@ impl Index {
     }
 
     /// The task of each step of a run, in the order of the playbook.
-    fn main_steps<'a>(&'a self, run: &'a Run) -> Vec<(&'a str, &'a Key, &'a Entry)> {
+    pub(super) fn main_steps<'a>(&'a self, run: &'a Run) -> Vec<(&'a str, &'a Key, &'a Entry)> {
         let steps = run.tasks.iter().filter_map(|(name, key)| {
             let (key, entry) = self.tasks.get_key_value(key)?;
             Some((name.as_str(), key, entry))
@@ -285,7 +186,7 @@ impl Index {
         steps
     }
 
-    fn stage(&self, turn: &Turn, entry: &Entry) -> StepStage {
+    pub(super) fn stage(&self, turn: &Turn, entry: &Entry) -> StepStage {
         step_stage(turn, &entry.state, self.is_skipped(entry), !self.waits_for_yes(entry).is_empty())
     }
 
@@ -320,6 +221,7 @@ impl Index {
             started_by: run.started_by.clone(),
             started_at: run.started_at,
             decide: decide.into_iter().collect(),
+            work: self.work_at(run, stage, now),
         })
     }
 
@@ -340,10 +242,14 @@ impl Index {
             }
             let names: BTreeSet<&String> = entry.held_by.iter().map(|holder| &holder.by).collect();
             let promised = entry.step.as_ref();
-            let is_promised = |one: &&Dependency| promised.is_some_and(|step| step.gives.contains(&one.key));
+            let is_promised = |one: &&Dependency| {
+                run.page.is_some() || promised.is_some_and(|step| step.gives.contains(&one.key))
+            };
             StepLine {
                 name: name.to_owned(),
                 title: entry.title.clone(),
+                says: None,
+                made: if run.page.is_some() { self.made(key, entry) } else { Vec::new() },
                 task: key.clone(),
                 stage,
                 agent: entry.agent.clone(),
@@ -365,6 +271,7 @@ impl Index {
             steps: self.main_steps(run).into_iter().map(step).collect(),
             sign: self.to_sign(run, now),
             stopped: run.stopped.clone(),
+            happened: Vec::new(),
         })
     }
 

@@ -26,6 +26,7 @@ use crate::shapes::{BoardLine, Line, Stage, StepAt, Who};
 use crate::steps::{noes, with_noes};
 
 mod day;
+mod following;
 pub(crate) mod names;
 mod runs;
 

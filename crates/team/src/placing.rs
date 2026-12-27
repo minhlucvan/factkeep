@@ -185,10 +185,11 @@ impl<S: Store> Team<S> {
             }
             To::Suggested => known.place.clone(),
         };
+        let work = task.step.as_ref().and_then(|step| self.index().page_of_run(&step.run));
         let drafts = self.store().history(std::slice::from_ref(&draft.key), At::Latest).await?.pop();
         let mut drafts = drafts.unwrap_or_default().into_iter();
         let record = drafts.find(|record| record.version == draft.version).ok_or_else(missing)?;
-        let (mut writes, mut expected) = self.put(who, &record, &place).await?;
+        let (mut writes, mut expected) = self.put(who, &record, &place, work.as_ref()).await?;
         stand(&mut task, draft, &place);
         writes.push(Write::new(of, task.fact()));
         expected.push(unmoved);
@@ -196,12 +197,14 @@ impl<S: Store> Team<S> {
         Ok(Placed { writes, expected, stands })
     }
 
-    /// Writes this version of a draft as a new page, with the yes of this person to it.
+    /// Writes this version of a draft as a new page, with the yes of this person to it. `work` is the page of the work that
+    /// made it.
     pub(crate) async fn put(
         &self,
         who: &Who,
         record: &Record,
         place: &Key,
+        work: Option<&Key>,
     ) -> Result<(Vec<Write>, Vec<Expected>), Error> {
         if is_ours(place) {
             return Err(Error::Invalid(format!("`{place}` belongs to Factkeep: choose another place")));
@@ -215,6 +218,7 @@ impl<S: Store> Team<S> {
             return Err(Error::PlaceTaken(newest.now().clone()));
         }
         let mut fact = record.fact.clone();
+        self.describe(&mut fact, place, work).await?;
         self.files(place, &fact.value).map_err(|problem| Error::Invalid(format!("`{place}`: {problem}")))?;
         self.is_bundle(place, &fact.value)?;
         self.is_playbook(place, &fact.value)?;

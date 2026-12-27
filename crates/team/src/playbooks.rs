@@ -396,7 +396,8 @@ impl<S: Store> Team<S> {
         self.refresh().await?;
         let artifacts = self.index().artifacts_of(std::slice::from_ref(key));
         self.read_all(artifacts).await?;
-        self.index().run_story(key, self.now()).ok_or_else(|| Error::NotFound(key.clone()))
+        let story = self.index().run_story(key, self.now());
+        self.as_it_went(story.ok_or_else(|| Error::NotFound(key.clone()))?).await
     }
 
     /// Every run, or those in a scope and below it, the newest first. Needs `read`.
@@ -405,7 +406,11 @@ impl<S: Store> Team<S> {
         self.refresh().await?;
         let (now, index) = (self.now(), self.index());
         let is_in = |run: &Run| ask.scope.as_ref().is_none_or(|scope| run.scope.is_within(scope));
-        let runs = index.runs().filter(|(_, run)| is_in(run)).filter_map(|(key, _)| index.run_line(key, now));
+        let is_of = |run: &Run| ask.of.as_ref().is_none_or(|page| index.is_run_of(run, page));
+        let runs = index
+            .runs()
+            .filter(|(_, run)| is_in(run) && is_of(run))
+            .filter_map(|(key, _)| index.run_line(key, now));
         Ok(RunList { runs: runs.filter(|line| !ask.going || line.stage == RunIs::Going).collect() })
     }
 

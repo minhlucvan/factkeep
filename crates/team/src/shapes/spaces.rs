@@ -4,7 +4,7 @@ use factkeep_contract::{Dependency, FactId, Key, PageAnswer, Seat, Stands, Times
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::{Held, Judged, Stage};
+use super::{Held, Judged, Stage, WaitsForMe};
 
 /// Asks an agent something under a page. Needs `work`, and a person.
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
@@ -211,6 +211,12 @@ pub struct Today {
     /// How many there are.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub own_total: usize,
+    /// The work that waits for this person, the oldest first, at most 50.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub mine: Vec<WaitsForMe>,
+    /// How many there are.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub mine_total: usize,
     /// What agents ask, the oldest first, at most 50.
     pub questions: Vec<super::Line>,
     /// How many there are.

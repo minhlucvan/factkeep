@@ -43,6 +43,7 @@ impl<S: Store> Team<S> {
             let results = self.results_of(&makers).await?;
             is_all(&named, &results)?;
 
+            let page = self.index().page_of_run(&ask.run);
             let (mut writes, mut places) = (Vec::new(), BTreeSet::new());
             let mut placed: BTreeSet<Key> = BTreeSet::new();
             for (at, record) in &results {
@@ -62,8 +63,8 @@ impl<S: Store> Team<S> {
                         "two results cannot both go to `{place}`: choose another place for one of them"
                     )));
                 }
-                let (page, unmoved) = self.put(who, record, place).await?;
-                writes.extend(page);
+                let (put, unmoved) = self.put(who, record, place, page.as_ref()).await?;
+                writes.extend(put);
                 unmoved_too(unmoved);
                 stand(made, &Dependency::new(at.clone(), record.version), place);
                 placed.insert(maker.clone());

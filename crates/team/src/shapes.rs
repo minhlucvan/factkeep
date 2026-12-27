@@ -23,8 +23,9 @@ mod spaces;
 
 pub use collections::{ChangeCollection, ChangedCollection, CollectionChange, PropertyFit};
 pub use following::{
-    Around, DecideSteps, Follow, Followed, GiveStep, PageSteps, PlaceResult, ReadFrom, ReadSteps, SendBack,
-    Sign, Signed, StepDone, StepsAt, ToSign, UnsureStep,
+    Around, DecideSteps, Follow, Followable, Followed, GiveStep, Happened, PageSteps, PlaceResult, ReadFrom,
+    ReadSteps, RunEvent, SendBack, Sign, Signed, StepDone, StepsAt, ToSign, UnsureStep, WaitsForMe, WorkAt,
+    WorkIs,
 };
 pub use pages::{
     CommentPage, CommentedPage, ConfirmedPage, DecidePage, DecidedPage, Framed, KeepAnswer, KeepAtHand,

@@ -7,7 +7,7 @@ use factkeep_core::{RunStage, StepStage};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::{Scope, ToSign, none, place, whole_place};
+use super::{Happened, Scope, ToSign, WorkAt, none, place, whole_place};
 
 /// Starts a playbook: makes a run and the task of each step.
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
@@ -80,6 +80,9 @@ pub struct RunsAsk {
     pub scope: Option<Key>,
     /// Only those that go on.
     pub going: bool,
+    /// Only those that follow this page, or whose pages were made below it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub of: Option<Key>,
 }
 
 /// The step of a run that a task belongs to.
@@ -153,6 +156,17 @@ impl From<RunStage> for RunIs {
     }
 }
 
+impl From<RunIs> for RunStage {
+    fn from(stage: RunIs) -> Self {
+        match stage {
+            RunIs::Going => Self::Going,
+            RunIs::Kept => Self::Kept,
+            RunIs::Skipped => Self::Skipped,
+            RunIs::Stopped => Self::Stopped,
+        }
+    }
+}
+
 /// Runs, the newest first.
 #[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct RunList {
@@ -178,6 +192,9 @@ pub struct RunLine {
     /// What a person must decide about before it goes on.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub decide: Vec<Dependency>,
+    /// Its page and the step that it is at, if it follows a page.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub work: Option<WorkAt>,
 }
 
 /// One run, with each step.
@@ -199,6 +216,9 @@ pub struct RunStory {
     /// Who stopped it, and why.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stopped: Option<Said>,
+    /// What happened in work that follows a page, in order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub happened: Vec<Happened>,
 }
 
 /// One step of a run.
@@ -208,6 +228,9 @@ pub struct StepLine {
     pub name: String,
     /// What a person calls it.
     pub title: String,
+    /// The whole sentence that a person approved, if it follows a page.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub says: Option<String>,
     /// Its task.
     pub task: Key,
     /// How far it is.
@@ -221,6 +244,9 @@ pub struct StepLine {
     /// What it gave.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub gave: Vec<Dependency>,
+    /// The pages that it made in work that follows a page, and where each goes.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub made: Vec<ToSign>,
     /// What it left as it was, and why.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub stays: Vec<Stays>,
