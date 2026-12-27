@@ -142,7 +142,7 @@ The first line that fits counts:
 A page holds a word, and no id. What the word means is what `keep-one-tree` says of the whole address `types/WORD`: who stands there, else who stood there last. So:
 
 - `product` becomes `article`: old pages say `type: product` and are articles. No page changes.
-- Then a new `types/product` is made: old pages would change over to it. The store refuses an address that was left until the author says that it is on purpose, and this answer says how many pages it would take.
+- Then a new `types/product` is made: old pages would change over to it. The store refuses an address that was left until the author says that it is on purpose, and this answer says how many pages it would take. A page with a yes then says what it was approved as. **Rejected:** name both types and choose none, as for links in words. Then no new page could ever say `product` again.
 - Trash: line 3 above. The values stay as they are written, views of the type say its name and who threw it away, and bringing it back brings all of it back.
 - Agents can do none of the three alone, because `types` has power.
 
@@ -233,7 +233,7 @@ A model with 100,000 random numbers in five ways of writing gave no false alarm,
 | The property and its ties | Is over once, not twice | The value of before and now |
 | The name of a property, its order, a limit | Stays | |
 | The unit, the kind, the word of a choice, or which word a property has | Stays, because the page is the same | **"This was approved as 1.50 EUR and reads 1.50 USD now"** |
-| The type of the page by its folder or by a move | Stays | "This was approved as a product" |
+| The type of the page, by its folder, by a move, or because another type took the name | Stays | "This was approved as a product" |
 | The gate of the type or the folder | Stays. The next version needs it | |
 | An approved page moves to a place whose gate it does not fulfil | Stays, as for a gate that comes later | "Approved before it came here. A supplier is missing" |
 
