@@ -47,6 +47,7 @@ impl<S: Store> Team<S> {
             locks: Vec::new(),
             needs_tip: false,
             needs_yes: false,
+            gives: Vec::new(),
             reason: None,
         };
         let under = PageQuestion { page: ask.page.clone(), answer: None, closed: None };
@@ -190,6 +191,7 @@ impl<S: Store> Team<S> {
             locks: Vec::new(),
             needs_tip: false,
             needs_yes: ask.needs_yes,
+            gives: Vec::new(),
             reason: None,
         };
         for _ in 0..ROUNDS {

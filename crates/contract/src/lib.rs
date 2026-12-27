@@ -49,7 +49,7 @@ pub use store::{
     Unreadable, Write,
 };
 pub use task::{
-    Applied, Claim, Closed, Drafted, Holder, Input, Lock, PageAnswer, PageQuestion, State, Task, Tips,
+    Applied, Claim, Closed, Drafted, Holder, Input, Lock, PageAnswer, PageQuestion, State, Task, Tips, Wanted,
 };
 pub use time::{Clock, InvalidTime, Timestamp};
 pub use tip::Tip;

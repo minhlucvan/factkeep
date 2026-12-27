@@ -64,6 +64,8 @@ fn speed() {
                 step: None,
                 under: None,
                 needs_yes: false,
+                gives: Vec::new(),
+                given: Vec::new(),
                 earlier: Vec::new(),
                 drafts: Vec::new(),
                 reason: None,

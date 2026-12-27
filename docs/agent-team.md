@@ -193,6 +193,7 @@ factkeep outbox
 - **The board and `outbox`** show where each task stands. The summary is blocked until the other three are done, but it does not wait until you approve them. If you want to read a result before anyone builds on it, assign the next task after you approved it.
 - **For an agent to take one certain task,** name it, as in [step 6](#6-when-an-agent-has-a-question). The page of the task and `outbox` show the name. A task without a `reason` gets one from the date. Without a name, `pull` takes the oldest, and `TASK.md` says which one it is.
 - **An agent can do the same.** While it works on a task, it writes such a list into `next.json` in the folder, and pushes it. So it can split a task that is too large.
+- **`gives`** names the results that you will look for, each with its form in words: `"gives": [{"key": "reports/office", "form": "one table with a sum"}]`. The task cannot end under another name. If a result cannot be given, the note says why, and `outbox` shows what is missing.
 - **`locks`** names keys that no other task may work on meanwhile. Without it, two agents may change one document, and the second push is refused.
 
 **Approve in any order.** An approval changes no version, so nothing that rests on the result becomes stale. If you correct a result instead, such as with `factkeep set price/power --saw 1 --value 90`, a report that was built on it is shown as stale.

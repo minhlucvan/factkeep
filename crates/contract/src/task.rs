@@ -58,6 +58,12 @@ pub struct Task {
     /// Whether a person must approve what it gave before it has passed. A step of a run says so in [`StepOf`].
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub needs_yes: bool,
+    /// The results that it must give, if whoever asked named them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub gives: Vec<Wanted>,
+    /// Which of them were written under the newest claim.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub given: Vec<Key>,
     /// What it ended with before a no opened it again, if it is no step.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub earlier: Vec<Dependency>,
@@ -87,6 +93,24 @@ pub struct Task {
     /// The last words about it: what was done, what is left, or the answer of a person.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub note: String,
+}
+
+/// A result that a task must give.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Wanted {
+    /// Its key.
+    pub key: Key,
+    /// The form that it must have, in words, such as "one line, and in it only the number".
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub form: String,
+}
+
+impl Task {
+    /// The results that it must give and that nobody has written under the newest claim.
+    pub fn missing(&self) -> impl Iterator<Item = &Key> {
+        self.gives.iter().map(|wanted| &wanted.key).filter(|key| !self.given.contains(key))
+    }
 }
 
 /// So that a task that was asked for alone has no number.

@@ -26,7 +26,7 @@ fn new_task() -> Value {
     json!({
         "name": "sum", "title": "Sum", "goal": "Add up", "for": "agents/writer", "after": ["read"],
         "inputs": [{"key": "a", "version": 1}], "scope": "prices/", "locks": ["a"], "needs_tip": true,
-        "needs_yes": true, "reason": "r",
+        "needs_yes": true, "gives": [{"key": "a", "form": "one line"}], "reason": "r",
     })
 }
 
@@ -42,7 +42,7 @@ fn line() -> Value {
         "key": "sys/tasks/1", "version": 1, "title": "Sum", "for": "agents/writer", "scope": "prices",
         "question": {"bundle": at(), "tool": "sum"}, "step": {"run": "sys/runs/1", "step": "a"}, "asked_by": "ana",
         "state": {"waiting": "Which month?"}, "blocked_by": ["sys/tasks/2"], "decide": [at()], "not_for": ["ana"],
-        "changed_at": AT,
+        "missing": ["prices/east"], "note": "No list", "changed_at": AT,
     })
 }
 

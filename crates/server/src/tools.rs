@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use factkeep_app::{Decision, Source};
 use factkeep_contract::{
-    Applied, At, Dependency, Input, Key, Record, Run, State, Store, Task, Timestamp, Version,
+    Applied, At, Dependency, Input, Key, Record, Run, State, Store, Task, Timestamp, Version, Wanted,
 };
 use factkeep_mcp::{Writes, nested};
 use factkeep_team::shapes::{
@@ -67,6 +67,10 @@ const REPLY: &str = "answer in words and change no page: call `hold` with the wh
 const HAND_IN: &str = "call `push` with the whole `held` below, what you made as `documents` and `facts`, a `note`, and \
                        `done`: true";
 
+/// What a task says that names its results.
+const GIVES: &str = ". It ends only when each result in `gives` is written under exactly its key. If one cannot be given, \
+                     name that key in `note` and say why";
+
 /// What `claim` answers. An agent reads it from the top, so it is in the order in which the agent needs it.
 #[derive(Serialize)]
 struct ClaimShown {
@@ -105,6 +109,9 @@ struct ClaimShown {
     #[serde(skip_serializing_if = "Option::is_none")]
     about_inputs: Option<&'static str>,
     inputs: Vec<Value>,
+    /// The results it must give, each with its form in words.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    gives: Vec<Wanted>,
     hand_in: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     until: Option<Timestamp>,
@@ -717,8 +724,10 @@ fn claim_shown(
             };
             let is_free = task.step.is_none() && task.question.is_none();
             let draft = if !yes.is_empty() && is_free { DRAFT } else { "" };
-            format!("{HAND_IN}{}{yes}{draft}", if task.tips.needed { NEEDS } else { "" })
+            let named = if task.gives.is_empty() { "" } else { GIVES };
+            format!("{HAND_IN}{named}{}{yes}{draft}", if task.tips.needed { NEEDS } else { "" })
         },
+        gives: task.gives,
         until,
         held,
     }

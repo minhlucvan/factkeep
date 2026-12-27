@@ -488,6 +488,7 @@ fn new_task(step: &PlaybookStep, ask: &Start) -> NewTask {
         locks: keys_of(&step.gives, &ask.works_on),
         needs_tip: false,
         needs_yes: false,
+        gives: Vec::new(),
         reason: None,
     }
 }

@@ -127,7 +127,7 @@ fn work() {
             "tips": {"needed": true, "given": [applied], "more": 2, "used": [dependency()], "learned": [dependency()]},
             "question": {"bundle": dependency(), "tool": "sum", "event": {"on": "time", "trigger": "t", "day": "2026-12-25"}},
             "step": step, "under": {"page": dependency(), "answer": answer, "closed": {"by": "ana", "at": AT}},
-            "needs_yes": true, "earlier": [dependency()],
+            "needs_yes": true, "gives": [{"key": "a", "form": "one line"}], "given": ["a"], "earlier": [dependency()],
             "drafts": [{"key": "sys/drafts/1/1", "place": "a", "stands": dependency()}], "reason": "r", "locks": ["a"],
             "tries": 1, "held_by": [holder], "asked": 1, "state": state, "outputs": [dependency()], "note": "n",
         })

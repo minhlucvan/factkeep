@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 
 use factkeep_contract::{
     Act, Author, Bundle, CommitId, Dependency, Drafted, Event, Input, Key, Place, Question, State, Status,
-    Task, Timestamp, Tip, Unreadable, Version,
+    Task, Timestamp, Tip, Unreadable, Version, Wanted,
 };
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::de::Error as _;
@@ -144,6 +144,9 @@ pub struct NewTask {
     /// Whether a person must approve what it gives before it has passed. A no opens it again.
     #[serde(default)]
     pub needs_yes: bool,
+    /// The results that it must give, each with its form in words. It cannot end without them, unless the note says why.
+    #[serde(default)]
+    pub gives: Vec<Wanted>,
     /// Why it is needed, such as an issue number. The same reason never makes a second task.
     #[serde(default)]
     pub reason: Option<String>,
@@ -195,6 +198,12 @@ pub struct Line {
     /// Who must not do it, because of what they did in the same run.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub not_for: Vec<String>,
+    /// The results that it had to give, if it ended without them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub missing: Vec<Key>,
+    /// The words with which it ended, if a result is missing.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub note: String,
     /// When it last changed.
     pub changed_at: Timestamp,
 }

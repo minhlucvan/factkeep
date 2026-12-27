@@ -43,14 +43,17 @@ ONCE=1 ./loop.sh "$PWD/writer.sh"
 ```text
 Report on May
   is in .../work/loop-..., with 1 new file. Read TASK.md there first.
+  You hold it until ...
 report-on-may  version 1  written
 The task is finished.
 Report on June
   is in .../work/loop-..., with 1 new file. Read TASK.md there first.
+  You hold it until ...
 report-on-june  version 1  written
 The task is finished.
 Compare the months
   is in .../work/loop-..., with 3 new files. Read TASK.md there first.
+  You hold it until ...
 compare-the-months  version 1  written
 The task is finished.
 No task is ready. To wait for one: factkeep inbox --wait

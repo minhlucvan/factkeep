@@ -56,10 +56,11 @@ impl Holding {
 impl<S: Store> Team<S> {
     /// Claims the task that is named, or the oldest that is ready. `None` if no task is ready. Needs `work`.
     ///
-    /// An instance that names a task it already holds gets the same claim again.
+    /// An instance that names a task it already holds gets the same claim again. If it names the minutes too, the claim
+    /// ends that long from now.
     pub async fn claim(&self, who: &Who, ask: &ClaimAsk) -> Result<Option<Claimed>, Error> {
         let place = self.may_answer(who, "claiming a task").await?;
-        let minutes = minutes(ask.minutes)?;
+        let time = (minutes(ask.minutes)?, ask.minutes);
         if ask.runner && ask.task.is_none() {
             return Err(Error::Invalid("a runner names the question that it takes: give its task".into()));
         }
@@ -69,7 +70,7 @@ impl<S: Store> Team<S> {
             let agent = self.working_as(who).await?;
             if let Some(task) = &ask.task {
                 only_answers(who, place, &self.read_task(task).await?.1)?;
-                match self.claim_one(who, task, minutes, &agent, ask.runner).await? {
+                match self.claim_one(who, task, time, &agent, ask.runner).await? {
                     Some(claimed) => return Ok(Some(claimed)),
                     None => continue,
                 }
@@ -84,7 +85,7 @@ impl<S: Store> Team<S> {
                 return Ok(None);
             }
             for task in oldest {
-                match self.claim_one(who, &task, minutes, &agent, false).await {
+                match self.claim_one(who, &task, time, &agent, false).await {
                     Ok(Some(claimed)) => return Ok(Some(claimed)),
                     // Someone was faster. The next one may still be free.
                     Ok(None) => {}
@@ -103,12 +104,13 @@ impl<S: Store> Team<S> {
         Err(Error::Busy)
     }
 
-    /// Claims one task, or says why not. `None` means that someone wrote at the same moment.
+    /// Claims one task for some minutes, or says why not. One that this instance holds gets a new end only if `again` gives
+    /// one. `None` means that someone wrote at the same moment.
     async fn claim_one(
         &self,
         who: &Who,
         key: &Key,
-        minutes: u32,
+        (minutes, again): (u32, Option<u32>),
         agent: &WorkingAs,
         runner: bool,
     ) -> Result<Option<Claimed>, Error> {
@@ -174,6 +176,15 @@ impl<S: Store> Team<S> {
         {
             (Turn::Ready, _) => {}
             (Turn::Held, State::Claimed(claim)) if is_mine(claim, who) => {
+                let mut version = version;
+                if let Some(minutes) = again {
+                    // Whoever names the minutes corrects the claim. It stays the same one, so it is no new try.
+                    let holding = self.held(who, &Held { task: key.clone(), claim: version }).await?;
+                    let Some((claim, corrected)) = self.set_until(who, holding, minutes).await? else {
+                        return Ok(None);
+                    };
+                    (version, task) = (claim, corrected.task);
+                }
                 let tips = self.given(&task.tips).await?;
                 let instructions = match task.question.as_ref().filter(|_| task.agent.is_some()) {
                     Some(question) => self.instructions(question).await?,
@@ -250,6 +261,7 @@ impl<S: Store> Team<S> {
         let newest = known.values().map(|record| (record.key.clone(), record.version)).collect();
         task.inputs = inputs(&task.inputs, &given, &newest);
         task.tries += 1;
+        task.given.clear();
         let until = later(now, minutes)?;
         task.state = State::Claimed(Claim {
             by: who.name.to_string(),
@@ -333,14 +345,9 @@ impl<S: Store> Team<S> {
         let place = self.may_answer(who, "renewing a claim").await?;
         let minutes = minutes(minutes_more)?;
         for _ in 0..ROUNDS {
-            let mut holding = self.held(who, held).await?;
+            let holding = self.held(who, held).await?;
             only_answers(who, place, &holding.task)?;
-            let until = later(self.now(), minutes)?;
-            if let State::Claimed(claim) = &mut holding.task.state {
-                claim.until = until;
-            }
-            remember(&mut holding.task, self.now());
-            if let Some(version) = self.write_held(who, &holding, Some(until)).await? {
+            if let Some((version, holding)) = self.set_until(who, holding, minutes).await? {
                 let held = Held { task: holding.key, claim: version };
                 return Ok(Claimed {
                     held,
@@ -353,6 +360,22 @@ impl<S: Store> Team<S> {
             }
         }
         Err(Error::Busy)
+    }
+
+    /// Lets a claim end so many minutes from now. `None` means that someone wrote at the same moment.
+    async fn set_until(
+        &self,
+        who: &Who,
+        mut holding: Holding,
+        minutes: u32,
+    ) -> Result<Option<(Version, Holding)>, Error> {
+        let until = later(self.now(), minutes)?;
+        if let State::Claimed(claim) = &mut holding.task.state {
+            claim.until = until;
+        }
+        remember(&mut holding.task, self.now());
+        let written = self.write_held(who, &holding, Some(until)).await?;
+        Ok(written.map(|version| (version, holding)))
     }
 
     /// Ends a claim with a question for a person. Needs `work`.

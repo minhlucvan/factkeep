@@ -423,6 +423,12 @@ A person asks an agent under a page, and only that agent gets the question. The 
 | `make_work` | A person | `question`, `saw`, `for`, `title`, `goal`, `needs_yes` | The task. Its inputs are the page and the answer, and `under` names it in `work` |
 | `close` | A person | `question`, `saw` | Nothing. The question no longer stands there, and stays in the history. One without an answer is over |
 
+### Results with a name
+
+A task in `assign` can say what it must give: `"gives": [{"key": "results/east", "form": "one line, only the number"}]`. A `push` with `done` is refused while one of them was not written under this claim, unless its `note` names the missing key and says why. The task then ends, and its line in `outbox` has the key in `missing`, and the `note`.
+
+`claim` with the `task` that the same instance holds and with `minutes` corrects the time: the claim ends that long from now, also earlier than before. It gives a new number for the claim, and counts as no new try.
+
 ### A result that needs a yes
 
 A task in `assign` or `make_work` can say `"needs_yes": true`. It then cannot end without a result, and `decide` in its line names what waits for a person. What comes after it begins when a person approved exactly these versions, or later ones. A no with `review` opens the task again in the same commit, with the words of the person as its note.
