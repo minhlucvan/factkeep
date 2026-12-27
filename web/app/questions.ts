@@ -55,8 +55,18 @@ export const startOf = (agent: string): string => `/v1/start ${JSON.stringify({ 
 export const fileOf = (key: string, version: number, path: string): string => `/v1/page/file?${new URLSearchParams({ key, version: String(version), path })}`;
 
 const [PAGES, BELOW] = ["/pages", "/pages/"];
-/** One address is a page or a folder. The pages are still drawn by the app of before, so `/pages/teas` leads there, and a
- * folder has an address of its own here. When the pages come, `folderAddress` gives `/pages/teas`, and nothing else
- * changes. */
-export const folderAddress = (place: string, query: readonly (readonly [string, string])[] = []): string => `${PAGES}?${new URLSearchParams([["in", place], ...query.map(([name, value]) => [name, value])])}`;
-export const placeIn = (path: string, query: URLSearchParams): string | null => (path.startsWith(BELOW) ? path.slice(BELOW.length) : query.get("in")) || null;
+/** What a key can be made of. Whatever else stands in an address stays one word, so that it leads nowhere else. */
+const KEY = /^[^/?#%.\\][^/?#%\\]*(\/[^/?#%.\\][^/?#%\\]*)*$/;
+/** The address of a place. A folder becomes a page with its first words, so both have the same one. */
+export function folderAddress(place: string, query: readonly (readonly [string, string])[] = []): string {
+  const asked = String(new URLSearchParams(query.map(([name, value]) => [name, value])));
+  return BELOW + (KEY.test(place) ? place : encodeURIComponent(place)) + (asked && `?${asked}`);
+}
+export const placeIn = (path: string, query: URLSearchParams): string | null => (path.startsWith(BELOW) ? path.slice(BELOW.length) : path === PAGES ? query.get("in") : null) || null;
+
+/** Where an address of before leads now, with all else that it says. */
+export function newAddress(path: string, query: URLSearchParams, hash: string): string | undefined {
+  const place = placeIn(path, query);
+  if (path !== PAGES || !place) return undefined;
+  return folderAddress(place, [...query].filter(([name]) => name !== "in")) + hash;
+}

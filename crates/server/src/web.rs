@@ -38,6 +38,7 @@ const NEW: &[&str] = &[
     "/journal",
     "/new",
     "/pages",
+    "/pages/",
     "/people",
     "/t/",
     "/tasks",

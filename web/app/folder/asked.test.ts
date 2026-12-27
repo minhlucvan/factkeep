@@ -19,8 +19,8 @@ test("a folder without a saved view has the one that the server shows", () => {
 
 test("the address says which view, and what a person changed in it", () => {
   const views = [ALL, BOARD];
-  expect(addressOf("teas", views, ALL, ALL)).toBe("/pages?in=teas");
-  expect(addressOf("teas", views, BOARD, BOARD)).toBe("/pages?in=teas&view=v-2");
+  expect(addressOf("teas", views, ALL, ALL)).toBe("/pages/teas");
+  expect(addressOf("teas", views, BOARD, BOARD)).toBe("/pages/teas?view=v-2");
   const mine: View = { ...ALL, sort: [{ property: "p-tested", down: true }], only: { all: [{ property: "p-kind", test: "is", choice: "c-1" }] } };
   const address = new URL(addressOf("teas", views, ALL, mine), "http://a.b");
   expect(placeIn(address.pathname, address.searchParams)).toBe("teas");
@@ -31,7 +31,7 @@ test("the address says which view, and what a person changed in it", () => {
 test("an address from before names a view by its name, and one without an id too", () => {
   expect(readView(new URLSearchParams("view=By+kind"), [ALL, BOARD])).toEqual({ view: BOARD, saved: BOARD, isChanged: false });
   const old = { ...BOARD, id: "" };
-  expect(addressOf("teas", [ALL, old], old, old)).toBe("/pages?in=teas&view=By+kind");
+  expect(addressOf("teas", [ALL, old], old, old)).toBe("/pages/teas?view=By+kind");
   expect(readView(new URLSearchParams("view=By+kind"), [ALL, old])).toEqual({ view: old, saved: old, isChanged: false });
   expect(readView(new URLSearchParams("view=gone"), [ALL])).toHaveProperty("problem");
 });

@@ -142,7 +142,7 @@ export function Skills() {
   const { value } = useAnswer<Answer>(placesIn(""));
   const one = value?.places.find(({ key }) => key === SKILLS);
   if (!one) return null;
-  return <Row look={lookOf(SKILLS, one.page)} name={one.page?.title ?? "Skills"} {...link(folderAddress(SKILLS))} isHere={place.query.get("in") === SKILLS} />;
+  return <Row look={lookOf(SKILLS, one.page)} name={one.page?.title ?? "Skills"} {...link(folderAddress(SKILLS))} isHere={placeIn(place.path, place.query) === SKILLS} />;
 }
 
 /** What holds for everybody: the handbook, as soon as there is one, and the policies with what always needs a person. */

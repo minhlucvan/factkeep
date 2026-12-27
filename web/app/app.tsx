@@ -12,7 +12,7 @@ import { Later, Part } from "./later.tsx";
 import { OnePage } from "./page/index.tsx";
 import { People } from "./people/index.tsx";
 import { toPage, useHeights } from "./heights.ts";
-import { placeIn } from "./questions.ts";
+import { newAddress, placeIn } from "./questions.ts";
 import { SpacePage } from "./space/index.tsx";
 import { OneTask, Tasks } from "./tasks/index.tsx";
 import { Today } from "./today/index.tsx";
@@ -27,7 +27,7 @@ const partOf = (path: string) => (path.startsWith("/agents/") ? AGENTS : ["/tips
 /** What this app draws. The server has the same list, and sends an address that is not in it to the pages of today. */
 function drawn({ path, query }: Place): ReactNode {
   if (path === "/pages" && query.has("find")) return <Found words={query.get("find") ?? ""} />;
-  const folder = path === "/pages" || path.startsWith("/pages/") ? placeIn(path, query) : null;
+  const folder = placeIn(path, query);
   if (folder) return <OnePage key={folder} place={folder} query={query} />;
   if (path === "/pages") return <SpacePage />;
   if (path === "/people") return <People isTable={query.get("view") === "table"} />;
@@ -51,6 +51,9 @@ const isOurs = (path: string): boolean => ANSWERS.some((one) => (one.endsWith("/
 const PREFIX = /^\/s\/[^/]+/;
 function here(): Place {
   const before = PREFIX.exec(location.pathname)?.[0] ?? "";
+  const now = newAddress(location.pathname.slice(before.length), new URLSearchParams(location.search), location.hash);
+  // Whoever has a link of before gets the same page, and the way back does not stop there.
+  if (now) history.replaceState(history.state, "", before + now);
   return { before, path: location.pathname.slice(before.length) || "/", query: new URLSearchParams(location.search) };
 }
 

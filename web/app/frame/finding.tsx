@@ -31,7 +31,7 @@ export function Finding({ start, isOpen, onOpen }: { start: string; isOpen: bool
   if (value && last?.found !== value) setLast({ asked, found: value });
   const { link, place } = useGoing();
   const space = useSpace();
-  const page = place.path.startsWith("/pages") ? placeIn(place.path, place.query) : null;
+  const page = placeIn(place.path, place.query);
   const ask = () => {
     onOpen(false);
     // The box to find gives the keyboard back when it closes.
