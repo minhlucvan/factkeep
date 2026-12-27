@@ -466,11 +466,20 @@ Agents and people give each other tasks. A **task** has a goal and inputs. One a
 
 ### artifact edit
 
-```bash
-factkeep artifact edit reports/may --saw 3 --old '440 pots' --new '443 pots'
+```sh
+printf '# May\n\nBasil sold 440 pots.\n' > may.md
+export FACTKEEP_AGENT=writer
+factkeep artifact put reports/may may.md
+factkeep artifact edit reports/may --saw 1 --old '440 pots' --new '443 pots'
 ```
 
-It prints the new version, and one line for each edit. It works for a page in Markdown or HTML, and for a table as it stands in CSV.
+```text
+reports/may  version 1  written
+reports/may  version 2  written
+line 3: "440 pots" is now "443 pots"
+```
+
+It works for a page in Markdown or HTML, and for a table as it stands in CSV.
 
 - **The old words must stand there exactly once.** If they are there twice, give more of the words around them.
 - **Several edits are one version, or nothing.** Give `--old` and `--new` once for each, and they are made one after the other. If one does not fit, nothing is written, and the message says which one, why, and what to do.
@@ -867,7 +876,7 @@ factkeep set price/hosting --saw 3 --clear due --json
 
 ```json
 {
-  "commit": 11,
+  "commit": 13,
   "facts": [
     {
       "changed": true,
@@ -917,7 +926,7 @@ factkeep set price/hosting --saw 1 --value 30 --json
 {
   "code": "conflict",
   "current": {
-    "commit": 11,
+    "commit": 13,
     "fact": {
       "evidence": [
         {

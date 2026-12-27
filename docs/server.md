@@ -421,11 +421,7 @@ A task in `assign` or `make_work` can say `"needs_yes": true`. It then cannot en
 
 ### Small edits
 
-`push` also takes `edits`, to change a page without sending all of it:
-
-```json
-{"edits": [{"key": "reports/may", "saw": 3, "edits": [{"old": "440 pots", "new": "443 pots"}]}]}
-```
+`push` also takes `edits`, to change a page without sending all of it: `{"edits": [{"key": "reports/may", "saw": 3, "edits": [{"old": "440 pots", "new": "443 pots"}]}]}`.
 
 - [The command](commands.md#artifact-edit) uses this, and the same rules hold. An edited page counts as a page that was handed in whole, so all else on this page holds for it too. It can go together with `artifacts`, `facts` and the end of a task, all in one commit.
 - `edited` in the answer has the key, the new version, and for each edit the line and both words, cut after 80 letters.
