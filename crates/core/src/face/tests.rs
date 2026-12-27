@@ -104,3 +104,21 @@ fn a_collection_takes_the_words_that_it_describes_or_asks_for() {
     assert!(all.takes("color") && all.takes("cover"));
     assert!(!all.takes("icon"), "a removed property gives its words free");
 }
+
+/// Whoever hides the column of the signs does not want a property, and the pages keep their signs.
+#[test]
+fn hiding_a_column_takes_no_word() {
+    let view = |more: serde_json::Value| -> Collection {
+        let mut view = json!({"id": "v", "name": "All", "layout": "table"});
+        view.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        let mut all: Collection = serde_json::from_value(json!({"format": 2, "views": [view]})).unwrap();
+        // As each save does it.
+        all.describe(|| "p-1".into());
+        all
+    };
+    assert!(!view(json!({"hide": ["field:icon"]})).takes("icon"));
+    assert!(view(json!({"by": "field:icon", "hide": ["field:icon"]})).takes("icon"));
+    let mut named = view(json!({"hide": ["field:icon"]}));
+    named.properties[0].name = Some("Sign of the brand".into());
+    assert!(named.takes("icon"));
+}

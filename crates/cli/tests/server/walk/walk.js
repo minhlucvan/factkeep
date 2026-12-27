@@ -3671,7 +3671,7 @@ async function faces(step) {
   await step("a property is called in words, and a press shows how it is written", async () => {
     await load("/pages/plants/p1");
     const names = () => all(".props dt").map((it) => it.textContent);
-    is(`words: ${names()}`, names().join() === "Status,Stock g,Stock kept,Icon");
+    is(`words: ${names()}`, names().join() === "Status,Stock g,Stock kept");
     const name = await until("its name", () => named("Stock g"));
     name.click();
     is("as it is written", names()[1] === "stock_g");

@@ -154,7 +154,7 @@ mod tests {
     /// Scenario: one-interface: A page cannot be read
     #[test]
     fn a_list_with_something_that_nobody_can_read_is_never_complete() {
-        let bad = || vec![Unreadable { key: Key::parse("notes/bad").unwrap(), problem: "line 3".into() }];
+        let bad = || vec![Unreadable::new(Key::parse("notes/bad").unwrap(), "line 3".into())];
         let told = |next: Option<&str>, bad| {
             json!(Part::new(json!({"pages": []}), next.map(str::to_owned), CommitId(7), bad))
         };

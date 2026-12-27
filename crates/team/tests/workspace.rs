@@ -224,7 +224,7 @@ impl Desk for Office {
             writes.push(Write::new(made.key.clone(), fact));
             expected.push(Expected { key: made.key.clone(), version: made.saw });
             let version = Version(made.saw.map_or(1, |saw| saw.0 + 1));
-            let one = factkeep_contract::Dependency { key: made.key.clone(), version };
+            let one = factkeep_contract::Dependency::new(made.key.clone(), version);
             let is_tip = made.artifact.get("_tip").is_some();
             if is_tip { &mut task.tips.learned } else { &mut task.outputs }.push(one);
         }
@@ -233,7 +233,7 @@ impl Desk for Office {
             let fact = Fact::new(change["set"]["value"].clone(), Kind::Observed, Status::Proposed);
             writes.push(Write::new(name.clone(), fact));
             expected.push(Expected { key: name.clone(), version: None });
-            task.outputs.push(factkeep_contract::Dependency { key: name, version: Version(1) });
+            task.outputs.push(factkeep_contract::Dependency::new(name, Version(1)));
         }
         task.tips.used.extend(push.used.iter().cloned());
         task.asked += push.next.len() as u32;
@@ -253,7 +253,15 @@ impl Desk for Office {
         let held = (!push.done).then_some(Held { claim, ..held });
         let mut written = task.outputs.split_off(before);
         written.extend(task.tips.learned.split_off(learned));
-        Ok(Pushed { written, drafts: vec![], edited: vec![], tasks: vec![], existed: vec![], held })
+        Ok(Pushed {
+            written,
+            drafts: vec![],
+            edited: vec![],
+            tasks: vec![],
+            existed: vec![],
+            locked: vec![],
+            held,
+        })
     }
 }
 
@@ -309,7 +317,7 @@ fn an_agent_gets_a_task() {
     // The newest version of an input is not the one of the claim.
     office.write("reports/draft", artifact("The draft", json!({"markdown": "# Third\n"})));
     if let State::Claimed(claim) = &mut claimed.task.state {
-        claim.agent = Some(factkeep_contract::Dependency { key: key("agents/writer"), version });
+        claim.agent = Some(factkeep_contract::Dependency::new(key("agents/writer"), version));
     }
     let place = tempfile::tempdir().unwrap();
     let root = place.path().join("weekly");

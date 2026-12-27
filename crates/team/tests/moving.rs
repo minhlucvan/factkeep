@@ -355,6 +355,12 @@ fn what_belongs_to_the_team_does_not_move<S: Store>(world: World<S>) {
         vec![Expected { key: key(&folder), version: None }],
         Author::default(),
     ));
+    let views = json!({"_artifact": {"title": "Views", "body": {"json": {"format": 2}}}});
+    for name in ["sys/today/people/ana", "sys/today/people/ana/collection.views"] {
+        let fact = Fact::new(views.clone(), Kind::Derived, Status::Proposed);
+        let expected = vec![Expected { key: key(name), version: None }];
+        block_on(world.store.commit(vec![Write::new(key(name), fact)], expected, Author::default())).unwrap();
+    }
     let before = world.last();
     let lock = Lock::key(&key("plan"));
     let mut all = vec![
@@ -364,6 +370,11 @@ fn what_belongs_to_the_team_does_not_move<S: Store>(world: World<S>) {
         ("free".into(), "sys/tasks/mine".into()),
         ("free".into(), "sys/free".into()),
         ("free".into(), "sys/drafts/a/b/1".into()),
+        ("sys/today/people/ana".into(), "sys/today/people/ben".into()),
+        ("sys/today/people/ana".into(), "mine".into()),
+        ("sys/today/people/ana/collection.views".into(), "sys/today/people/ben/collection.views".into()),
+        ("sys/today/people/ana/collection.views".into(), "free/collection.views".into()),
+        ("free".into(), "sys/today/people/ben".into()),
     ];
     all.extend(has_rule.is_ok().then(|| (folder.clone(), format!("{}/other", Folder::SCOPE))));
     for (from, to) in all {

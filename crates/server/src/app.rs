@@ -673,7 +673,7 @@ mod tests {
     #[test]
     fn the_team_learns_what_must_not_move() {
         let key = Key::parse("spend/search").unwrap();
-        let unmoved = vec![Dependency { key: key.clone(), version: Version(3) }];
+        let unmoved = vec![Dependency::new(key.clone(), Version(3))];
         let words = String::new();
         let checked = Checked {
             key,

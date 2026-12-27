@@ -62,7 +62,7 @@ async fn read(store: &impl Store, name: &str) -> Option<Record> {
 }
 
 async fn list(store: &impl Store, at: At) -> Vec<String> {
-    let keys = store.scan(None, Page { after: None, limit: 100 }, at).await.unwrap();
+    let keys = store.scan(None, Page::first(100), at).await.unwrap();
     keys.into_iter().map(String::from).collect()
 }
 
@@ -76,7 +76,7 @@ fn before(record: &Record) -> Vec<(&str, u64, FactId)> {
 
 /// Reads `name` and says which fact a link to this version means, as a reader of the link would.
 async fn follow(store: &impl Store, name: &str, version: u64) -> Option<Record> {
-    let link = Dependency { key: key(name), version: Version(version) };
+    let link = Dependency::new(key(name), Version(version));
     let found = read(store, name).await?;
     match found.meant_by(&link) {
         Meant::This => Some(found),
@@ -344,7 +344,7 @@ pub async fn never_passes_an_old_yes_to_a_new_fact(store: impl Store, _: TestClo
     put(&store, "plan", 1, None).await;
     let yes = "sys/reviews/plan/decision";
     let mut approve = Write::new(key(yes), fact(1));
-    approve.fact.rests_on = vec![Dependency { key: key("plan"), version: Version(1) }];
+    approve.fact.rests_on = vec![Dependency::new(key("plan"), Version(1))];
     store.commit(vec![approve.clone()], vec![saw(yes, None)], ana()).await.unwrap();
     let moved_yes = "sys/reviews/archive/plan/decision";
     let old = read(&store, "plan").await.unwrap();
@@ -367,7 +367,7 @@ pub async fn never_passes_an_old_yes_to_a_new_fact(store: impl Store, _: TestClo
 
     // The first yes of the new page is a new fact of its own.
     let mut second = Write::new(key(yes), fact(1)).anew();
-    second.fact.rests_on = vec![Dependency { key: key("plan"), version: new.version }];
+    second.fact.rests_on = vec![Dependency::new(key("plan"), new.version)];
     let done = store.commit(vec![second], vec![saw(yes, None)], ana()).await.unwrap();
     assert_eq!(done.versions, [Version(2)]);
     assert_eq!(new.meant_by(&read(&store, yes).await.unwrap().fact.rests_on[0]), Meant::This);
@@ -492,7 +492,7 @@ pub async fn says_in_a_history_where_a_fact_went(store: impl Store, _: TestClock
     for one in [last, &now] {
         assert_eq!(went(one), [("spend", "costs/spend"), ("costs/spend", "archive/spend")]);
         for name in ["spend", "costs/spend", "archive/spend"] {
-            let link = Dependency { key: key(name), version: Version(2) };
+            let link = Dependency::new(key(name), Version(2));
             assert_eq!(one.meant_by(&link), Meant::This, "{name}");
         }
     }
@@ -576,7 +576,7 @@ pub async fn moves_all_of_a_place(store: &impl Store, many: usize, limit: Durati
     assert_eq!(done.commit, CommitId(first.0 + 1));
     assert_eq!(news.records.len(), many);
     assert!(news.records.iter().all(|one| one.key.is_within(&key("new")) && one.version == Version(1)));
-    let page = Page { after: None, limit: 2 * many };
+    let page = Page::first(2 * many);
     let left = store.scan(Some(&key("old")), page.clone(), At::Latest).await.unwrap();
     assert!(left.is_empty(), "{} are still at the old place", left.len());
     assert_eq!(store.scan(None, page, At::Latest).await.unwrap().len(), many);
@@ -587,7 +587,7 @@ pub async fn moves_all_of_a_place(store: &impl Store, many: usize, limit: Durati
 
 /// Scenario: recipes: Each kind comes back
 pub async fn returns_every_recipe(store: impl Store, _: TestClock) {
-    let link = |name: &str| Dependency { key: key(name), version: Version(2) };
+    let link = |name: &str| Dependency::new(key(name), Version(2));
     let recipes = [
         Recipe::Formula { words: "spend / days\n# \"twice\" é".into() },
         Recipe::Query { words: "select 1;\n-- x: y".into(), ran: Ran::Commit(CommitId(7)) },

@@ -5,8 +5,7 @@ mod support;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use factkeep_contract::{
-    Act, At, Author, Committed, Expected, Key, Page, Record, Review, Status, Store, StoreError, Version,
-    Write,
+    Act, At, Commit, Committed, Key, Page, Record, Review, Status, Store, StoreError, Version,
 };
 use factkeep_core::{Reason, review};
 use factkeep_store_memory::MemoryStore;
@@ -320,13 +319,8 @@ impl Store for Altered {
         self.inner.scan(scope, page, at).await
     }
 
-    async fn commit(
-        &self,
-        writes: Vec<Write>,
-        expected: Vec<Expected>,
-        by: Author,
-    ) -> Result<Committed, StoreError> {
-        self.inner.commit(writes, expected, by).await
+    async fn apply(&self, commit: Commit) -> Result<Committed, StoreError> {
+        self.inner.apply(commit).await
     }
 }
 

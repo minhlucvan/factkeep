@@ -19,7 +19,7 @@ impl<S: Store, F: Files> Side<'_, S, F> {
         let files = &mut self.kept.index.files;
         let is_of = |key: &Key| {
             let path = by_key.get(key)?;
-            let link = Dependency { key: key.clone(), version: files.get(path)?.version? };
+            let link = Dependency::new(key.clone(), files.get(path)?.version?);
             (record.meant_by(&link) == Meant::This).then(|| (key.clone(), path.clone()))
         };
         let left = record.addresses.iter().rev().map(|left| &left.key).filter(|key| **key != record.key);
@@ -64,7 +64,7 @@ impl<S: Store, F: Files> Side<'_, S, F> {
     pub fn is_of_another(&self, record: &Record, by_key: &BTreeMap<Key, String>) -> bool {
         let known = by_key.get(&record.key).and_then(|path| self.kept.index.files.get(path));
         known.and_then(|known| known.version).is_some_and(|version| {
-            let link = Dependency { key: record.key.clone(), version };
+            let link = Dependency::new(record.key.clone(), version);
             matches!(record.meant_by(&link), Meant::Other(_))
         })
     }

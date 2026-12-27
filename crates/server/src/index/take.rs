@@ -170,7 +170,7 @@ impl<S: Store> Step<'_, S> {
             let line = params![key.as_str(), thing, version.0.cast_signed()];
             self.run("INSERT OR REPLACE INTO addresses VALUES (?1, ?2, ?3)", line)?;
         }
-        for Dependency { key, version } in &derived.rests_on {
+        for Dependency { key, version, .. } in &derived.rests_on {
             let line = params![thing, key.as_str(), version.0.cast_signed()];
             self.run("INSERT OR IGNORE INTO rests VALUES (?1, ?2, ?3, NULL, 1)", line)?;
         }
@@ -220,10 +220,7 @@ impl<S: Store> Step<'_, S> {
         for ((key, versions), record) in wanted.into_iter().zip(found) {
             let Some(record) = record.flatten() else { continue };
             for version in versions {
-                let link = Dependency {
-                    key: key.clone(),
-                    version: factkeep_contract::Version(version.cast_unsigned()),
-                };
+                let link = Dependency::new(key.clone(), factkeep_contract::Version(version.cast_unsigned()));
                 let id = match record.meant_by(&link) {
                     Meant::This => record.id.clone(),
                     Meant::Other(id) => Some(id),

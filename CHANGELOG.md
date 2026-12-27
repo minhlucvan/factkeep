@@ -26,6 +26,8 @@ The first release, 0.1.0.
 - `factkeep folder` keeps a folder of notes on a computer and the pages of a server in step, in both directions. A person approves what may come in, keys stay in the folder, and no page can change the orders of agents there.
 - The yes on the page itself, with what it covers and what changed, also for the handbook of an agent and the rule of a folder.
 - A trash for pages. What is in it is in no list and no search, keeps all its versions, and can come back. Today and the journal say what was moved there.
+- A map of a space, as the tool `map` and as `GET /v1/map`: its places, how much of each a person approved, and the rules that hold there today. A claimed task names the rules that hold for it.
+- The top place `policies` counts as much as `handbook`: what a person approved there is a rule, and an agent cannot move it or put it in the trash. If your space has pages there already: one that was approved elsewhere and then moved there needs a new yes, and each page has to name its type itself, because a type from the folder no longer reaches it.
 - Every command works on a server too, with `--store https://...` or after `factkeep login`.
 - Two kinds of login: a computer logs in with the key of a person, which is not kept and never decides there, and an agent logs in with `factkeep login --as agents/NAME` and needs no key.
 - A start with one pasted text: the page "Start" of a server, `factkeep start` with orders for an agent, `factkeep init --skills`, and `factkeep login` with a code instead of a key. In Claude Code, one yes lets the agent work without asking before each command.
@@ -37,6 +39,10 @@ The first release, 0.1.0.
 - Tasks for agents: tasks that wait for others, many at once, keys that a task locks, questions to a person, and a history of all of it. Each agent can have instructions of its own, and only a version that a person approved counts.
 - Scopes for tasks: a task can name the part of the workspace it belongs to. Its agent writes only there, and gets the rules that apply there with the task.
 - A web app on the server: a board of tasks, their chains, artifacts with two versions side by side, agents with their keys, and what happens now.
+
+### Fixed
+
+- `factkeep find` showed the words of an approval if the fact above it had been refused. Now a list never shows them. `factkeep get` does, as before.
 
 ### Known limits
 

@@ -82,11 +82,11 @@ mod tests {
     /// Scenario: page-look: A page goes away and comes back
     #[test]
     fn a_page_that_comes_back_stands_where_it_stood() {
-        let order = list(&["d", "b", "c", "a"]);
+        let order = list(&["d", "x", "c", "a"]);
         assert_eq!(shown(&["a", "c", "d"], &order), ["d", "c", "a"]);
         let moved = put_after(&order, &["a", "c", "d"], "a", None).unwrap();
         assert_eq!(shown(&["a", "c", "d"], &moved), ["a", "d", "c"]);
-        assert_eq!(shown(&["a", "b", "c", "d"], &moved), ["a", "d", "b", "c"], "after d, as before");
+        assert_eq!(shown(&["a", "c", "d", "x"], &moved), ["a", "d", "x", "c"], "after d, as before");
     }
 
     /// Scenario: page-look: The list is wrong

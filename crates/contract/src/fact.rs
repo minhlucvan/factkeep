@@ -47,6 +47,16 @@ pub struct Dependency {
     pub key: Key,
     /// The version that was used.
     pub version: Version,
+    /// The item that is meant. If it is there, it counts and not the address, which may have another page now.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<FactId>,
+}
+
+impl Dependency {
+    /// A link by its address, as its author writes it. The way to make one, so that a new field changes no other place.
+    pub fn new(key: Key, version: Version) -> Self {
+        Self { key, version, id: None }
+    }
 }
 
 /// Where a fact comes from.
@@ -140,6 +150,13 @@ pub struct Record {
     /// How it was made, as far as they said.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub made: Option<Recipe>,
+    /// Whether it is in the trash, by itself or with a page above it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub trashed: bool,
+    /// For each part of its key, the commit in which what stands there last got another place. Empty if the store does not
+    /// say.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub since: Vec<CommitId>,
     /// The addresses that the fact left, the oldest first. Only its newest version names them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub addresses: Vec<Address>,

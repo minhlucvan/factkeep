@@ -11,8 +11,8 @@ use std::sync::{Arc, Mutex};
 use common::{World, agent, block_on, done, in_memory, key, made, new, nothing, who};
 use factkeep_app::{Facts, Fields};
 use factkeep_contract::{
-    Act as Judged, At, Author, Changed, CommitId, Committed, Dependency, Expected, Fact, Key, Kind, Page,
-    Record, Stands, State, Status, Store, StoreError, Version, Write, views_of,
+    Act as Judged, At, Author, Changed, Commit, CommitId, Committed, Dependency, Expected, Fact, Key, Kind,
+    Page, Record, Stands, State, Status, Store, StoreError, Version, Write, views_of,
 };
 use factkeep_store_memory::MemoryStore;
 use factkeep_team::shapes::{
@@ -60,14 +60,9 @@ impl Store for Between {
         self.store.scan(scope, page, at).await
     }
 
-    async fn commit(
-        &self,
-        writes: Vec<Write>,
-        expected: Vec<Expected>,
-        by: Author,
-    ) -> Result<Committed, StoreError> {
+    async fn apply(&self, commit: Commit) -> Result<Committed, StoreError> {
         self.call();
-        self.store.commit(writes, expected, by).await
+        self.store.apply(commit).await
     }
 
     async fn changed(&self, after: CommitId, limit: usize) -> Result<Changed, StoreError> {
@@ -244,12 +239,8 @@ fn both_have_one_reason() {
         },
         move |world, ()| drop(world.assign(vec![because("b")])),
         |world, ()| {
-            let all = block_on(world.store.scan(
-                Some(&key("sys/tasks")),
-                Page { after: None, limit: 9 },
-                At::Latest,
-            ))
-            .unwrap();
+            let all =
+                block_on(world.store.scan(Some(&key("sys/tasks")), Page::first(9), At::Latest)).unwrap();
             assert_eq!(all.len(), 1);
             assert_eq!(world.get(all[0].as_str()).unwrap().version.0, 1);
         },
@@ -407,13 +398,8 @@ impl Store for Busy {
         self.store.scan(scope, page, at).await
     }
 
-    async fn commit(
-        &self,
-        writes: Vec<Write>,
-        expected: Vec<Expected>,
-        by: Author,
-    ) -> Result<Committed, StoreError> {
-        self.store.commit(writes, expected, by).await
+    async fn apply(&self, commit: Commit) -> Result<Committed, StoreError> {
+        self.store.apply(commit).await
     }
 
     async fn changed(&self, after: CommitId, limit: usize) -> Result<Changed, StoreError> {
@@ -707,7 +693,7 @@ fn nothing_goes_on_in_a_stopped_run() {
     at_every_call(passed, stop, |world, _| no(&world.team), check);
     at_every_call(begun, stop, |world, begun| ends(&world.team, begun), check);
     let all = |world: &World<MemoryStore>, begun: &Begun| {
-        let page = Page { after: None, limit: 99 };
+        let page = Page::first(99);
         let all = block_on(world.store.scan(Some(&key("sys/tasks")), page, At::Latest)).unwrap();
         for task in all {
             assert!(matches!(world.state(&task), State::Done | State::Dropped(_)), "{task} goes on");
@@ -737,7 +723,7 @@ fn nothing_goes_on_in_a_stopped_run() {
     };
     // After the stop the question belongs to no run, so only what came before it must have ended.
     let none_left = |world: &World<MemoryStore>, begun: &Begun| {
-        let page = Page { after: None, limit: 99 };
+        let page = Page::first(99);
         let all = block_on(world.store.scan(Some(&key("sys/tasks")), page, At::Latest)).unwrap();
         for key in all {
             let task = world.task(&key);
@@ -788,7 +774,7 @@ fn a_playbook_is_refused_while_it_starts() {
         |team, ()| drop(start(team)),
         |world, ()| world.judge("playbooks/write", 1, Judged::Refuse),
         |world, ()| {
-            let page = Page { after: None, limit: 9 };
+            let page = Page::first(9);
             let runs = block_on(world.store.scan(Some(&key("sys/runs")), page, At::Latest)).unwrap();
             let refused = world.get("sys/reviews/playbooks/write/decision").unwrap().commit;
             for run in runs {

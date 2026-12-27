@@ -38,7 +38,7 @@ impl Own {
     /// `None` means that the one who claimed has no approved version.
     pub(crate) fn of(space: &Workspace, task: &Task) -> Option<Self> {
         let State::Claimed(claim) = &task.state else { return None };
-        let Dependency { key, version } = claim.agent.clone()?;
+        let Dependency { key, version, .. } = claim.agent.clone()?;
         let mut own =
             Self { key, version, instructions: None, next_from: None, problem: None, files: Vec::new() };
         match own.read(space) {

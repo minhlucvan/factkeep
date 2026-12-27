@@ -5,14 +5,14 @@ use crate::HOW_WE_WORK;
 /// The place of the types. Only at the top of a space, and only what is below it: agents work by the words of a type.
 const TYPES: &str = "types";
 
-/// Where in an address the highest place begins that agents work by, counted in parts from the top: the handbook, a page
+/// Where in an address the highest place begins that agents work by, counted in parts from the top: the handbook, the policies, a page
 /// that says how work is done, a playbook, a tip, a plugin, a type, and an agent with all that is in its folder.
 fn place_of_power(key: &Key) -> Option<usize> {
     let mut parts = key.as_str().split('/').enumerate().peekable();
     while let Some((place, name)) = parts.next() {
         let holds = parts.peek().is_some();
         let gives = match name {
-            "handbook" | "agents" => place == 0,
+            "handbook" | "policies" | "agents" => place == 0,
             TYPES => place == 0 && holds,
             Playbook::FOLDER | Tip::FOLDER | Bundle::FOLDER => holds,
             HOW_WE_WORK => !holds,
@@ -69,6 +69,8 @@ mod tests {
         for name in [
             "handbook",
             "handbook/prices",
+            "policies",
+            "policies/travel",
             "handbook/a/b",
             "how-we-work",
             "sales/how-we-work",
@@ -87,6 +89,7 @@ mod tests {
         }
         for name in [
             "handbooks/a",
+            "sales/policies/travel",
             "notes/handbook",
             "how-we-work/old",
             "how-we-work-2",

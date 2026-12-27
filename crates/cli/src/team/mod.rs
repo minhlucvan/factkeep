@@ -455,7 +455,7 @@ pub fn run(command: TeamCommand, desktop: &Desktop) -> Result<Said, Problem> {
                 let version = version.ok_or_else(|| {
                     Error::Invalid(format!("`--rests-on {key}` has no version: write it as {key}@3"))
                 });
-                version.map(|version| Dependency { key, version })
+                version.map(|version| Dependency::new(key, version))
             });
             let rests_on = rests_on.collect::<Result<_, _>>()?;
             let (office, grip) = desktop.grip(claim)?;
@@ -636,7 +636,7 @@ fn put(office: &Office, made: Made, approve: bool) -> Result<Said, Problem> {
     let mut json = json!({"written": written});
     if approve {
         let mut decisions = Vec::new();
-        for Dependency { key, version } in &written {
+        for Dependency { key, version, .. } in &written {
             let judge = Judge {
                 key: key.clone(),
                 saw: *version,

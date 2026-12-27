@@ -26,6 +26,7 @@ macro_rules! store_tests {
     ($make:expr) => {
         $crate::store_tests!(@each $make;
             reads_back_in_order
+            refuses_what_needs_a_tree
             refuses_a_commit_that_saw_an_old_version
             writes_all_or_nothing
             refuses_a_write_without_an_expected_version

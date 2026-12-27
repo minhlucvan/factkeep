@@ -125,8 +125,9 @@ fn what_only_the_server_needs_is_left_out() {
     let shelf = Shelf::new();
     let place = format!("{}/x", Lock::SCOPE);
     let news = |name: &str, commit| Changed {
+        entries: Vec::new(),
         records: Vec::new(),
-        unreadable: vec![factkeep_contract::Unreadable { key: key(name), problem: "torn".into() }],
+        unreadable: vec![factkeep_contract::Unreadable::new(key(name), "torn".into())],
         upto: CommitId(commit),
         last: CommitId(commit),
     };
