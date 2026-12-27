@@ -14633,11 +14633,12 @@
                 }
               }
             },
-            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `which_space`.",
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `which_space`.",
             "x-codes": [
               "invalid",
               "old_client",
               "old_server",
+              "unknown_name",
               "which_space"
             ]
           },
