@@ -527,7 +527,7 @@ A **mandate** says which changes count at once: where, from whom, after which ch
 | `factkeep mandate undo` | Takes back what one accepted from a day on, or one version with `--only KEY@VERSION`. It shows what it would do, and does it with `--yes`: all of it, or nothing. Only for a person who may approve |
 
 - **One sentence says what a yes means,** for example "Up to 100 changes a day from all agents below shop/market count at once, and nobody looks at them before." It stands in `suggest`, `try` and `list`, and on the page where a person decides.
-- **Small steps do not add up.** `moves-at-most` measures from the last value that counts, and also from the last one that a person approved or wrote, or that a mandate without this rule accepted. So a price that drifts further than the limit waits once, and a yes sets the new start.
+- **Small steps do not add up.** `moves-at-most` measures from the last value that counts, and also from the last one that a person approved or wrote, or that a mandate without this rule accepted. So a price that drifts further than the limit waits once, and a yes sets the new start. Where there is no such value, only the step counts, and small steps can add up.
 - **A doubt goes to a person.** If a check says no or is not sure, the change waits, with the reason.
 - **What gives power always needs a person:** mandates, the rules of folders and collections, plugins, playbooks, agents, the handbook, and `how-we-work`. So does what a step or a task gives, as long as it or a later one in the same work still asks for a yes.
 - **What a person wrote or approved** waits for a person too, unless the mandate says `over_people = true`.

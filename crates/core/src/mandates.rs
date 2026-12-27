@@ -78,10 +78,16 @@ pub fn in_words(mandate: &Mandate) -> String {
     };
     let over =
         if *over_people { " That includes new versions of what people wrote or approved." } else { "" };
+    let has_steps = |check: &Check| matches!(check, Check::Rule(Rule::MovesAtMost { .. }));
+    let steps = if mandate.checks.iter().any(has_steps) {
+        " Small steps can add up where no person and no other check ever settled a value."
+    } else {
+        ""
+    };
     let closed = if covers.scope.is_none() { " Closed spaces need a mandate of their own." } else { "" };
     format!(
         "Up to {per_day} {changes} a day from {from} {place} {count} at once{checks}, and nobody looks at {them} \
-         before.{over}{closed}"
+         before.{over}{steps}{closed}"
     )
 }
 
@@ -308,15 +314,10 @@ fn is_equal(one: &Value, other: &Value) -> bool {
 /// How far a value moves from the one before, and from the one that counts without such a check.
 fn far(value: &Value, before: &Record, start: Option<&Record>, percent: &str) -> (Says, String) {
     let (says, why) = moved(value, before, percent);
-    let Some(start) = start else {
-        return (
-            Says::Unsure,
-            "no value counts without such a check, so nobody can tell how far it went".into(),
-        );
-    };
-    if says != Says::Yes || start.version == before.version {
+    // Without such a start only the step counts, and the sentence of the mandate says that small ones can add up.
+    let Some(start) = start.filter(|start| start.version != before.version && says == Says::Yes) else {
         return (says, why);
-    }
+    };
     match moved(value, start, percent) {
         (Says::Yes, _) => (says, why),
         (says, why) => {

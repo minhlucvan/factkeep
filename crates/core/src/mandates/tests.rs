@@ -186,8 +186,8 @@ fn small_steps_do_not_add_up() {
     // Another check, or a person, sets a new start.
     assert_eq!(says(&after_a_step("one-of"), &[], 5.5).0, Says::Yes);
     assert_eq!(says(&stepped, &[ana(1, Act::Approve, 2)], 5.5).0, Says::Yes);
-    // If a person refused the start, nobody can tell how far it went from there.
-    assert_eq!(says(&stepped, &[ana(1, Act::Refuse, 1)], 4.75).0, Says::Unsure);
+    // Without such a start only the step counts.
+    assert_eq!(says(&stepped, &[ana(1, Act::Refuse, 1)], 5.5).0, Says::Yes);
 }
 
 /// Else 4, 9 and 10 would be two steps, of which the second is small.
@@ -392,6 +392,8 @@ fn one_sentence_says_what_counts_without_a_look() {
         "Up to 100 changes a day from all agents below shop/market count at once if they pass 1 check, and nobody \
          looks at them before."
     );
+    let steps = mandate(&json!([{"rule": "moves-at-most", "percent": 20}]));
+    assert!(in_words(&steps).ends_with("where no person and no other check ever settled a value."));
 }
 
 #[test]
