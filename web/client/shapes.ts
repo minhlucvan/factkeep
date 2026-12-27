@@ -18,19 +18,17 @@ export type Held = string | string[] | { as_is: string } | null;
 /** Who wrote: a person, or an agent and for whom. */
 export type Author = { agent?: string; model?: string; session?: string; person?: string };
 
-export type Change = {
-  /** A space that is not carried over yet has none. */
-  id?: Id;
-  key: string;
-  version: number;
-  status: "proposed" | "supported" | "stale" | "disputed" | "superseded" | "wrong";
-  commit: Commit;
-  at: string;
-  by: Author;
-};
+/** What the server tells of all spaces that this browser is signed in to. It names what changed, and never the words. */
+export type NewsEvent =
+  | { event: "hello"; spaces: { space: string; role: Role; upto: Commit }[] }
+  | { event: "changed"; space: string; upto: Commit; pages: { id?: Id; key: string }[]; more: boolean }
+  | { event: "access"; space: string; role: Role }
+  | { event: "ended"; space: string }
+  | { event: "again"; space: string; upto: Commit }
+  | { event: "beat" };
 
-/** `POST /v1/team/changed` */
-export type Changes = { changed: Change[]; unreadable?: unknown[]; upto: Commit; more: boolean };
+/** `POST /v1/ask/news`. `GET /v1/news` tells the same events. */
+export type NewsTold = { events: NewsEvent[]; mark: string };
 
 /** `GET /api/activity`, of which only `upto` is in use. */
 export type Head = { changed: unknown[]; since: Commit; total: number; upto: Commit };

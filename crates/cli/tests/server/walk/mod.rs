@@ -11,6 +11,7 @@ mod browser;
 mod door;
 mod frame;
 mod journey;
+mod news;
 mod parts;
 mod stand_in;
 mod trial;

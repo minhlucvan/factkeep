@@ -2,9 +2,9 @@ import { useState } from "react";
 
 import type { Places as Answer } from "../../client/shapes.ts";
 import { Deep, Row } from "../../design/row.tsx";
-import { lookOf } from "../looks.ts";
+import { LOOKS, lookOf } from "../looks.ts";
 import { placesIn } from "../questions.ts";
-import { useAnswer, useGoing } from "../using.tsx";
+import { useAnswer, useGoing, useSpace } from "../using.tsx";
 import { namesIn } from "../words.ts";
 
 type Listed = Answer["places"][number];
@@ -12,8 +12,10 @@ type Listed = Answer["places"][number];
 /** What is no text, such as a table or an image, has a page of its own. */
 export const addressOf = (key: string, page: { opens: boolean } | null): string => (page && !page.opens ? `/w/${key}` : `/pages/${key}`);
 
-/** The pages that hold for everybody stand apart from the others. */
+/** The pages that hold for everybody. */
 const COMPANY = "handbook";
+/** What is no page of the space: "Company" has a place of its own at the side, and agents stand under "People and agents". */
+export const isApart = (key: string): boolean => key === COMPANY || key === "agents";
 
 /** So many are shown of an open place at first, so that one does not push all others away, and so many more at a press. The
  * first place is the list itself, and the server gives that many at once. */
@@ -50,7 +52,7 @@ function Part({ place, after, before, most, depth, next, onMore }: PartOwn) {
   const last = places.at(-1);
   return (
     <>
-      {shown.map((one, at) => (place === "" && one.key === COMPANY ? null : <Item key={one.key} one={one} name={nameOf(one.key)} depth={depth} isNext={before + at === next} />))}
+      {shown.map((one, at) => (place === "" && isApart(one.key) ? null : <Item key={one.key} one={one} name={nameOf(one.key)} depth={depth} isNext={before + at === next} />))}
       {end < total &&
         (end < most && last ? (
           <Part place={place} after={last.key} before={end} most={most} depth={depth} next={next} onMore={onMore} />
@@ -79,6 +81,27 @@ function Item({ one: { key, page, below }, name, depth, isNext = false }: { one:
 }
 
 const takeKeyboard = (it: HTMLLIElement | null): void => it?.querySelector("a")?.focus({ preventScroll: false });
+
+/** The space itself, and below it what stands in it. */
+export function Whole() {
+  const { me } = useSpace();
+  const { place, link } = useGoing();
+  const [isShown, setShown] = useState(true);
+  const { value } = useAnswer<Answer>(placesIn(""));
+  const hasPages = value !== undefined && (value.total > value.places.length || value.places.some(({ key }) => !isApart(key)));
+  return (
+    <>
+      <Row
+        look={LOOKS.space}
+        name={me.title}
+        inside={hasPages ? { isShown, onTurn: () => setShown(!isShown) } : undefined}
+        {...link("/pages")}
+        isHere={place.path === "/pages" && !place.query.has("find")}
+      />
+      {(isShown || !hasPages) && <Places place="" depth={1} />}
+    </>
+  );
+}
 
 export function Handbook() {
   const { value } = useAnswer<Answer>(placesIn(""));

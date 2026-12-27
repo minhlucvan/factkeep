@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import { Records } from "./records.ts";
-import type { Page } from "./shapes.ts";
+import type { NewsEvent, Page } from "./shapes.ts";
 import { Away, Refusal, Wire } from "./wire.ts";
 
 type Given = { path: string; body: unknown };
@@ -71,4 +71,60 @@ test("an own save does not hide what someone else wrote right after it", () => {
   expect(records.read("a")).toMatchObject({ state: "behind", version: 3 });
   records.heard("a", 2, 13);
   expect(records.read("a")).toMatchObject({ version: 3 });
+});
+
+/** A line that says these parts and then ends, or breaks. */
+function line(parts: string[], breaks = false) {
+  const given: RequestInit[] = [];
+  const wire = new Wire("/s/tea", async (_path, how) => {
+    given.push(how ?? {});
+    const left = parts.map((part) => new TextEncoder().encode(part));
+    return new Response(
+      new ReadableStream({
+        pull: (told) => {
+          const part = left.shift();
+          if (part) told.enqueue(part);
+          else if (breaks) told.error(new Error("broken"));
+          else told.close();
+        },
+      }),
+    );
+  });
+  const told: [NewsEvent["event"], string | undefined][] = [];
+  const open = (from?: string) => wire.open(from, (event, mark) => void told.push([event.event, mark]), new AbortController().signal);
+  return { given, open, told };
+}
+const event = (name: string, id: string) => `event: ${name}\nid: ${id}\ndata: {"event":"${name}"}\n\n`;
+
+/// Scenario: web-client: A network holds the line back
+test("a mark counts only when all of its message was told", async () => {
+  // Two events of one message have one mark, and the line breaks between them and the next.
+  const { given, open, told } = line([event("hello", "m1") + event("changed", "m1"), event("access", "m2"), event("beat", "m2"), event("changed", "m3")], true);
+  await expect(open("m0")).rejects.toBeInstanceOf(Away);
+  expect(told).toEqual([
+    ["hello", "m0"],
+    ["changed", "m0"],
+    ["access", "m1"],
+    ["beat", "m2"],
+    ["changed", "m2"],
+  ]);
+  expect(given[0]?.headers).toEqual({ "Last-Event-ID": "m0" });
+});
+
+test("a line is read however it is cut, and says how long to wait at its end", async () => {
+  const words = 'event: changed\nid: m1\ndata: {"event":"changed","pages":[{"key":"teas/đường: a"}]}\n\nretry: 2500\n\n';
+  const bytes = new TextEncoder().encode(words);
+  const heard: NewsEvent[] = [];
+  const wire = new Wire("/s/tea", async () => {
+    let at = 0;
+    return new Response(new ReadableStream({ pull: (told) => (at < bytes.length ? told.enqueue(bytes.slice(at, ++at)) : told.close()) }));
+  });
+  expect(await wire.open(undefined, (one) => void heard.push(one), new AbortController().signal)).toBe(2500);
+  expect(heard).toEqual([{ event: "changed", pages: [{ key: "teas/đường: a" }] }]);
+});
+
+test("a line that is refused says why", async () => {
+  const { asked, wire } = server([429, { code: "busy", message: "8 lines are open" }]);
+  await expect(wire.open(undefined, () => {}, new AbortController().signal)).rejects.toMatchObject({ status: 429, code: "busy" });
+  expect(asked[0]?.path).toBe("/v1/news");
 });

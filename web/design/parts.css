@@ -113,6 +113,15 @@
   color: var(--on);
   font-weight: 600;
 }
+/* A link that looks like a button. */
+a.button {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+a.button.line {
+  color: inherit;
+}
 .button.line:hover,
 .button.quiet:hover,
 .button.bare:hover {
@@ -416,6 +425,10 @@
   margin-top: 8px;
   font-weight: 400;
 }
+.steps .button.main {
+  padding: 5px 14px;
+  border: 0;
+}
 
 .yellow {
   display: flex;
@@ -576,6 +589,13 @@
   padding: 5px;
   overflow-y: auto;
   font-size: 0.90625rem;
+}
+/* Enter in the box opens the first. */
+.finder input:focus + .inside .line:first-child {
+  background: var(--hover);
+}
+.finder .line .about > a:first-child {
+  font-weight: 400;
 }
 .finder .inside > :is(p, a) {
   padding: 6px 9px;

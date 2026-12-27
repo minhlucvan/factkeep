@@ -321,7 +321,8 @@ fn pictures_of_each_part() {
                 &json!({"format": "png", "clip": at, "captureBeyondViewport": true}),
             );
             let id = if id.is_empty() { "all" } else { id };
-            std::fs::write(format!("{folder}/{id}-{name}.png.base64"), shot["data"].as_str().unwrap())
+            // The walk of the frame has pictures of its own that are called `people` and `side`.
+            std::fs::write(format!("{folder}/part-{id}-{name}.png.base64"), shot["data"].as_str().unwrap())
                 .unwrap();
             page.press(&["Escape"]);
         }

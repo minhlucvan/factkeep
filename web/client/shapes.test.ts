@@ -1,20 +1,18 @@
 import { expect, test } from "vitest";
 
-import type { Agents, AtWork, Beginning, Changes, Computer, Favourites, FieldRefused, FieldSet, Found, Head, Me, Members, Page, Places, RoleSet, SpaceMade, Spaces, StartText } from "./shapes.ts";
+import type { Agents, AtWork, Beginning, Computer, Favourites, FieldRefused, FieldSet, Found, Head, Me, Members, NewsTold, Page, Places, RoleSet, SpaceMade, Spaces, StartText } from "./shapes.ts";
 
 // A Rust test reads the part between the two marks as JSON, and compares each with a real answer. TypeScript compares
 // them with the types. So neither can change alone. `fr\u006fm` is written so that `cargo xtask check` does not take it
 // for an import.
 const samples = /* samples */ {
-  "changes": {
-    "changed": [
-      {
-        "id": "0190a1b2", "key": "teas/zhu", "version": 1, "status": "supported", "commit": 1,
-        "at": "2026-02-06T09:00:00Z", "by": { "person": "people/ana", "session": "run-1" }
-      }
+  "news": {
+    "events": [
+      { "event": "again", "space": "acme", "upto": 1 },
+      { "event": "hello", "spaces": [{ "space": "acme", "role": "approve", "upto": 1 }] },
+      { "event": "changed", "space": "acme", "upto": 1, "pages": [{ "id": "F1-2-V3H4", "key": "teas/zhu" }], "more": false }
     ],
-    "upto": 1,
-    "more": false
+    "mark": "run.acme:1:approve"
   },
   "head": { "changed": [], "since": 1, "total": 0, "upto": 1 },
   "me": {
@@ -110,7 +108,7 @@ const samples = /* samples */ {
   "spaces": { "spaces": [{ "address": "acme", "name": "Acme", "role": "manage", "you": "people/ana" }] },
   "made": { "address": "52963337affb55cd", "name": "Two", "secret": "fk_1", "you": "people/ana" }
 } /* end */ satisfies {
-  changes: Changes;
+  news: NewsTold;
   head: Head;
   me: Me;
   page: Page;

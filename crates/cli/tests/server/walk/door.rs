@@ -3,9 +3,10 @@
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
-use std::io::{BufRead, BufReader, Read, Write};
+use std::io::{BufRead, BufReader, ErrorKind, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
@@ -48,6 +49,10 @@ struct Room {
     upstream: Mutex<String>,
     cookie: Mutex<String>,
     away: Mutex<bool>,
+    /// Passes on nothing of an open line, as some networks do until an answer ends.
+    held: Mutex<bool>,
+    /// How many lines for news are open.
+    lines: AtomicUsize,
     browser: Mutex<Option<Browser>>,
     say: Mutex<Sender<Value>>,
     elsewhere: Elsewhere,
@@ -117,6 +122,8 @@ impl Door {
             server: Mutex::new(Some(server)),
             cookie: Mutex::default(),
             away: Mutex::default(),
+            held: Mutex::default(),
+            lines: AtomicUsize::new(0),
             browser: Mutex::default(),
             say: Mutex::new(say),
             elsewhere: Elsewhere::new(),
@@ -160,6 +167,16 @@ impl Door {
         self.room.act("/set", given);
     }
 
+    /// Stops the server and starts it on the same folder.
+    pub fn restart(&self) {
+        self.room.act("/restart", &Value::Null);
+    }
+
+    /// How many lines for news the browser has open.
+    pub fn lines(&self) -> usize {
+        self.room.lines.load(Ordering::SeqCst)
+    }
+
     pub fn give(&self, browser: Browser) {
         *self.room.browser.lock().unwrap() = Some(browser);
     }
@@ -179,7 +196,7 @@ impl Room {
         stream.read_line(&mut first).ok()?;
         let mut parts = first.split(' ');
         let (method, path) = (parts.next()?, parts.next()?);
-        let (mut length, mut kind, mut accept) = (0, String::new(), String::new());
+        let (mut length, mut kind, mut accept, mut mark) = (0, String::new(), String::new(), String::new());
         loop {
             let mut line = String::new();
             if stream.read_line(&mut line).ok()? == 0 {
@@ -190,6 +207,7 @@ impl Room {
                 "content-length" => length = value.trim().parse().ok()?,
                 "content-type" => value.trim().clone_into(&mut kind),
                 "accept" => value.trim().clone_into(&mut accept),
+                "last-event-id" => value.trim().clone_into(&mut mark),
                 _ => {}
             }
         }
@@ -242,6 +260,12 @@ impl Room {
                 "<!doctype html><title>A walk</title><body><script src=\"/walk/script\"></script>",
             ),
             None if *self.away.lock().unwrap() => return None,
+            None if path == "/v1/news" => {
+                self.lines.fetch_add(1, Ordering::SeqCst);
+                let _ = self.pass_on(&mark, stream.get_ref(), &mut out);
+                self.lines.fetch_sub(1, Ordering::SeqCst);
+                return None;
+            }
             None => {
                 let who = format!("Cookie: {}\r\nAccept: {accept}\r\n", self.cookie.lock().unwrap());
                 let answer = self.pass(method, path, &who, &kind, &body)?;
@@ -257,6 +281,35 @@ impl Room {
         out.write_all(&answer.body).ok()
     }
 
+    /// Passes an open line on as it comes, until one of the two ends it or the line is cut.
+    fn pass_on(&self, mark: &str, browser: &TcpStream, out: &mut TcpStream) -> Option<()> {
+        let to = self.upstream.lock().unwrap().clone();
+        let mut server = TcpStream::connect(&to).ok()?;
+        let cookie = self.cookie.lock().unwrap().clone();
+        let mark = if mark.is_empty() { String::new() } else { format!("Last-Event-ID: {mark}\r\n") };
+        write!(
+            server,
+            "GET /v1/news HTTP/1.1\r\nHost: {to}\r\nConnection: close\r\nCookie: {cookie}\r\n{mark}\r\n"
+        )
+        .ok()?;
+        server.set_read_timeout(Some(Duration::from_millis(30))).ok()?;
+        browser.set_read_timeout(Some(Duration::from_millis(1))).ok()?;
+        let mut part = [0; 4096];
+        loop {
+            // The browser says nothing more here, so this only shows whether it is still there.
+            if *self.away.lock().unwrap() || browser.peek(&mut [0]).is_ok_and(|size| size == 0) {
+                return None;
+            }
+            match server.read(&mut part) {
+                Ok(0) => return None,
+                Ok(_) if *self.held.lock().unwrap() => {}
+                Ok(size) => out.write_all(&part[..size]).ok()?,
+                Err(why) if matches!(why.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) => {}
+                Err(_) => return None,
+            }
+        }
+    }
+
     /// Does what the walk asks for.
     fn act(&self, what: &str, given: &Value) {
         match what {
@@ -266,6 +319,9 @@ impl Room {
                 }
                 if let Some(away) = given["away"].as_bool() {
                     *self.away.lock().unwrap() = away;
+                }
+                if let Some(held) = given["held"].as_bool() {
+                    *self.held.lock().unwrap() = held;
                 }
             }
             "/restart" => {
