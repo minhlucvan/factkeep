@@ -31,10 +31,10 @@ The rule that filters, sorts and groups stays one pure function in `crates/core`
 
 | Table | Holds |
 | --- | --- |
-| `about` | One line: format, `upto`, whether it is whole, and the witness: the address of one record, and a SHA-256 of all that the store says about it |
-| `things` | The newest state of every fact: `id`, `page`, `key`, `version`, `commit`, `heard` (the commit up to which the index had read when it learned of this state), and for pages the small line as JSON |
+| `about` | One line: `upto`, whether it is whole, and the witness: the address of one record, and a SHA-256 of all that the store says about it. The format is the `user_version` of the file |
+| `things` | The newest state of every fact: `id`, `page`, `key`, `version`, `commit`, `heard` (the commit up to which the index had read when it learned of this state), and for pages the small line and the yes as JSON |
 | `addresses` | Earlier addresses: `key` and the last version there, to a thing. Not the key alone, because a new page may stand there now |
-| `rests` | From a thing to a source: `to`, or its address if there is none, the version that was seen, and `moved` |
+| `rests` | From a thing to a source: `to`, or its address if there is none, the version that was seen, and `moved`. The address stays as it was written, also if there is a source |
 | `links` | From a page: how the link is written, and under which words it is looked for |
 | `words` | FTS5 with title, address and text, without a copy of the text |
 | `terms`, `inside` | Every word once, and an FTS5 table of their groups of three letters |

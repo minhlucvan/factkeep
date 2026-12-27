@@ -225,7 +225,10 @@ fn a_change_of_the_lines_needs_a_new_format() {
     let held: Value = serde_json::from_str(include_str!("../held.json")).unwrap();
     let lines: BTreeMap<String, Derived> =
         example().iter().map(|record| (record.key.to_string(), Derived::of(record))).collect();
-    let now = json!({"format": FORMAT, "lines": lines});
+    let tables: Vec<&str> =
+        include_str!("../schema.sql").lines().filter(|line| !line.trim_start().starts_with("--")).collect();
+    let now =
+        json!({"format": FORMAT, "tables": crate::keys::hash(tables.join("\n").as_bytes()), "lines": lines});
     if held == now {
         return;
     }

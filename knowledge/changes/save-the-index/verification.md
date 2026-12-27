@@ -40,6 +40,25 @@ test result: FAILED. 10 passed; 8 failed
 
 `what_someone_types_is_in_the_words` passed, because it had no words to look at. It now counts them and wants more than 15.
 
+### The file, from 1.1
+
+The tests ran against an opening that made the tables and looked at nothing.
+
+```text
+$ cargo test -p factkeep-server --lib index::
+the_index_of_another_space ... FAILED: it says nothing
+the_store_went_back ... FAILED: it says nothing
+a_store_that_went_its_own_way ... FAILED: it says nothing
+another_format_and_another_file ... FAILED: it says nothing
+a_file_that_cannot_be_read ... FAILED: it says nothing
+a_link_is_removed_and_never_followed ... FAILED: it says nothing
+damage_inside_is_found ... FAILED
+a_change_of_the_lines_needs_a_new_format ... FAILED: Raise the format
+test result: FAILED. 18 passed; 11 failed
+```
+
+`an_index_that_is_behind_still_fits` passed, because an opening that looks at nothing takes everything.
+
 ## Green
 
 ### Words, from 1.2
@@ -58,8 +77,20 @@ test result: ok. 43 passed; 0 failed
 
 18 of these are the index: nine for the words, nine for the lines. Then the code was broken in fifteen ways, one after the other: a draft, an ended page or the trash can be found, the mark of the trash, sources, addresses, id, file or table are lost, an own heading counts as a link, an unreadable page is missing, nothing reads as empty, a value as it is reads as a word, the address is not searched, and the format is raised alone. Each made a test fail. For the first fourteen that was also one beside the held example.
 
+### The file, from 1.1
+
+```text
+$ cargo test -p factkeep-server --lib
+test result: ok. 61 passed; 0 failed; 1 ignored
+```
+
+Thirteen breaks on purpose, each caught by a test: a link that is followed, a log that is left, a witness as of now, no proof, no witness, any format, any program, a witness that is only an address, a file that is removed because it could not be opened, damage that is not told, rights for everybody, an index that forgets that it is whole, a table that changes without a new format.
+
+The held example now holds the tables too. The format stays 1, because no server has written an index yet.
+
 ## Not run
 
-- Nothing uses `words.rs` and `derive.rs` so far. The search of the app is still the one of before
-- The full `cargo xtask verify` with 1.2. Only the tests and clippy of the server and `cargo xtask check` ran
+- Nothing uses `words.rs`, `derive.rs` and `file.rs` so far, so no line in the log says that an index was thrown away. 2.1 does both. The search of the app is still the one of before
+- The full `cargo xtask verify` with 1.1 and 1.2. Only the tests and clippy of the server and `cargo xtask check` ran
 - The lines were not compared with those of `listing.rs` by a program. No task asks for it yet: it fits 2.1, while the old list still stands
+- The rights of the file and links were looked at on macOS only

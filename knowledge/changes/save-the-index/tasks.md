@@ -6,7 +6,7 @@ The owner said go on 27 December 2026. Each task is one sitting, begins with fai
 
 ## 1. The file
 
-- [ ] 1.1 The tables, opening, the format, the witness, and removing what does not fit. Files: `crates/server/src/index.rs`, `crates/server/src/index/file.rs`, `crates/server/src/index/schema.sql`, `crates/server/src/lib.rs`. Test: `cargo test -p factkeep-server index::file`, with a copy of another space, an older and another history, a higher format, noise, half a file and a link
+- [x] 1.1 The tables, opening, the format, the witness, and removing what does not fit. Files: `crates/server/src/index.rs`, `crates/server/src/index/file.rs`, `crates/server/src/index/schema.sql`. Test: `cargo test -p factkeep-server index::file`, with a copy of another space, an older and another history, a higher format, noise, half a file and a link
 - [x] 1.2 What follows from a record: the small line, links, sources, words. Pure, no file. The held example that asks for a new format number. Files: `crates/server/src/index/derive.rs`, `crates/server/src/index/words.rs`, `crates/server/src/index/held.json`. Test: `cargo test -p factkeep-server index::derive index::words`, with 12 scripts
 
 ## 2. Following
