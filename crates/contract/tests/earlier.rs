@@ -75,7 +75,7 @@ impl Store {
     }
 
     fn meant(&self, at: &str, version: u64) -> Meant {
-        let link = Dependency { key: key(at), version: Version(version) };
+        let link = Dependency::new(key(at), Version(version));
         self.tree.now().meant(&link, |item, version| self.written(item, version))
     }
 

@@ -18,7 +18,7 @@ use crate::team::{ROUNDS, Team};
 use crate::{Error, Moved};
 
 fn at(record: &Record) -> Dependency {
-    Dependency { key: record.key.clone(), version: record.version }
+    Dependency::new(record.key.clone(), record.version)
 }
 
 /// How many keys one listing gives.
@@ -69,7 +69,7 @@ impl<S: Store> Team<S> {
             let say = |act, at, status, text: &str| {
                 let value = Review { act, at, by: who.name.to_string(), seal: None }.to_value();
                 let mut fact = Fact::new(value, Kind::Asserted, status);
-                fact.rests_on = vec![Dependency { key: key.clone(), version: *saw }];
+                fact.rests_on = vec![Dependency::new(key.clone(), *saw)];
                 text.clone_into(&mut fact.text);
                 fact
             };
@@ -118,10 +118,10 @@ impl<S: Store> Team<S> {
                     "" => said.unwrap_or_default(),
                     text => text.to_owned(),
                 };
-                no = self.no(who, &Dependency { key: key.clone(), version: *saw }, &words).await?;
+                no = self.no(who, &Dependency::new(key.clone(), *saw), &words).await?;
             }
             let placed = match to {
-                Some(to) => self.placed(who, &Dependency { key: key.clone(), version: *saw }, to).await?,
+                Some(to) => self.placed(who, &Dependency::new(key.clone(), *saw), to).await?,
                 None => Placed::default(),
             };
             writes.extend(placed.writes);
@@ -130,7 +130,7 @@ impl<S: Store> Team<S> {
             writes.extend(no.writes);
             expected.extend(no.expected.into_iter().map(|(key, version)| Expected { key, version }));
             if let (Some(done), Some(key)) = (self.commit(who, writes, expected).await?, first) {
-                let at = Dependency { key, version: done.versions[0] };
+                let at = Dependency::new(key, done.versions[0]);
                 let No { opened, begun, opened_tasks, begun_tasks, .. } = no;
                 return Ok(Decided { at, opened, begun, opened_tasks, begun_tasks, stands: placed.stands });
             }
@@ -241,7 +241,7 @@ impl<S: Store> Team<S> {
             let write = Write::new(comment.clone(), fact);
             let expected = Expected { key: comment.clone(), version: Some(last.version) };
             if let Some(done) = self.commit(who, vec![write], vec![expected]).await? {
-                return Ok(Dependency { key: comment.clone(), version: done.versions[0] });
+                return Ok(Dependency::new(comment.clone(), done.versions[0]));
             }
         }
         Err(Error::Busy)
@@ -301,7 +301,7 @@ impl<S: Store> Team<S> {
         let mut found = BTreeSet::new();
         let mut after = None;
         loop {
-            let keys = self.store().scan(Some(&scope), Page { after, limit: PAGE }, At::Latest).await?;
+            let keys = self.store().scan(Some(&scope), Page::next(after, PAGE), At::Latest).await?;
             after = keys.last().cloned();
             let last = keys.len() < PAGE;
             found.extend(keys);
@@ -334,7 +334,7 @@ impl<S: Store> Team<S> {
             let task = task_of(record)?;
             let steps = histories.get(&task)?;
             let pushed = steps.iter().position(|step| step.commit == record.commit)?;
-            let output = Dependency { key: key.clone(), version: record.version };
+            let output = Dependency::new(key.clone(), record.version);
             let made = self.task_in(&steps[pushed]).filter(|task| task.outputs.contains(&output))?;
             // The version before it holds the claim, also if this push finished the task.
             let before = self.task_in(&steps[pushed.checked_sub(1)?])?;

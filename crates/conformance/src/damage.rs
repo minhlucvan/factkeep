@@ -36,7 +36,7 @@ pub async fn names_what_cannot_be_read(store: impl Store) {
 pub async fn keeps_a_long_part_readable(store: impl Store, name: &str) {
     let old = key(name);
     assert!(name.split('/').any(|part| part.len() > 240));
-    let keys = store.scan(None, Page { after: None, limit: 10 }, At::Latest).await.unwrap();
+    let keys = store.scan(None, Page::first(10), At::Latest).await.unwrap();
     assert_eq!(keys, std::slice::from_ref(&old));
     let found = store.get_many(&keys, At::Latest).await.unwrap().remove(0).unwrap();
     assert_eq!(store.history(&keys, At::Latest).await.unwrap(), [vec![found.clone()]]);

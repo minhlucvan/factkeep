@@ -1,8 +1,6 @@
 use std::sync::Arc;
 
-use crate::{
-    At, Author, Changed, CommitId, Committed, Expected, Key, Page, Record, Store, StoreError, Write,
-};
+use crate::{At, Changed, Commit, CommitId, Committed, Key, Page, Record, Store, StoreError};
 
 /// A shared store is a store, so that several parts of a program can use one.
 impl<S: Store> Store for Arc<S> {
@@ -18,13 +16,8 @@ impl<S: Store> Store for Arc<S> {
         (**self).scan(scope, page, at).await
     }
 
-    async fn commit(
-        &self,
-        writes: Vec<Write>,
-        expected: Vec<Expected>,
-        by: Author,
-    ) -> Result<Committed, StoreError> {
-        (**self).commit(writes, expected, by).await
+    async fn apply(&self, commit: Commit) -> Result<Committed, StoreError> {
+        (**self).apply(commit).await
     }
 
     async fn changed(&self, after: CommitId, limit: usize) -> Result<Changed, StoreError> {

@@ -122,6 +122,8 @@ pub fn run(folder: &Path, now: Timestamp) -> Result<Said, Problem> {
         );
     }
     let record = Record {
+        trashed: false,
+        since: Vec::new(),
         id: None,
         made: None,
         addresses: Vec::new(),

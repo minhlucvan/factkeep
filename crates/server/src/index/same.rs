@@ -27,7 +27,7 @@ fn told(known: &Known) -> (Lines, Lines) {
 
 /// The same from the store, where each fact is read with all its versions, one after the other.
 fn by_hand(shelf: &Shelf) -> (Lines, Lines) {
-    let page = Page { after: None, limit: 10_000 };
+    let page = Page::first(10_000);
     let keys = block_on(shelf.scan(None, page, At::Latest)).unwrap();
     let now = block_on(shelf.get_many(&keys, At::Latest)).unwrap();
     let mut all = (Lines::new(), Lines::new());

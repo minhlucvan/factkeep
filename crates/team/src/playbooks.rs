@@ -196,7 +196,7 @@ impl<S: Store> Team<S> {
                 )?;
             let last = decisions.last().map(|record| record.version);
             return Ok(Approved {
-                at: Dependency { key: place.clone(), version },
+                at: Dependency::new(place.clone(), version),
                 playbook,
                 details,
                 unmoved: Expected { key: Review::decision_key(place), version: last },

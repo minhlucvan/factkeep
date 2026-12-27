@@ -654,7 +654,7 @@ impl<S: Store> Desk<S> {
         }
         let found = self.reviewed(std::slice::from_ref(key), bad).await?.pop();
         if let Some(problem) = bad.get(key) {
-            let unread = Unreadable { key: key.clone(), problem: problem.clone() };
+            let unread = Unreadable::new(key.clone(), problem.clone());
             return Err(StoreError::Unreadable(vec![unread]).into());
         }
         let found = found.filter(|reviewed| !reviewed.versions.is_empty());

@@ -295,5 +295,5 @@ fn plugins() {
             seen: Some(Seen { by: "ana".into(), at }),
         }],
     });
-    is_written_as_described(&Dependency { key: Key::parse("a").unwrap(), version: Version(1) });
+    is_written_as_described(&Dependency::new(Key::parse("a").unwrap(), Version(1)));
 }

@@ -51,7 +51,7 @@ fn answers(store: &impl factkeep_contract::Store) -> serde_json::Value {
     }
     let mut all = Vec::new();
     for at in &moments {
-        let page = Page { after: None, limit: 1_000 };
+        let page = Page::first(1_000);
         all.push(json!({"scan": at, "is": format!("{:?}", block_on(store.scan(None, page, *at)))}));
     }
     let names = [

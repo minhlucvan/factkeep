@@ -6,8 +6,8 @@ mod support;
 use std::sync::Arc;
 
 use factkeep_contract::{
-    At, Author, Body, Cite, CommitId, Committed, Dependency, Expected, Fact, Key, Page, Ran, Recipe, Record,
-    Review, Script, Store, StoreError, Unreadable, Version, Write,
+    At, Author, Body, Cite, Commit, CommitId, Committed, Dependency, Expected, Fact, Key, Page, Ran, Recipe,
+    Record, Review, Script, Store, StoreError, Unreadable, Version, Write,
 };
 use factkeep_review::{Asked, Files, Room};
 use factkeep_store_memory::MemoryStore;
@@ -201,10 +201,10 @@ fn a_source_that_moved_is_told_when_its_own_source_changes() {
     let store = &*desk.store;
     put(store, "raw/clicks", number(1, "clicks.csv"));
     let mut mid = number(2, "clicks.csv");
-    mid.rests_on = vec![Dependency { key: key("raw/clicks"), version: Version(1) }];
+    mid.rests_on = vec![Dependency::new(key("raw/clicks"), Version(1))];
     put(store, "spend/clicks", mid);
     let mut page = report("41,200", SENTENCE, 1);
-    page.rests_on.push(Dependency { key: key("spend/clicks"), version: Version(1) });
+    page.rests_on.push(Dependency::new(key("spend/clicks"), Version(1)));
     put(store, "reports/clicks", page);
     go(store, "spend/clicks", "costs/clicks");
     let moved = || desk.see("reports/clicks")["sources"]["spend/clicks"]["moved"].clone();
@@ -328,7 +328,7 @@ fn a_page_says_that_a_newer_script_exists() {
     let store = MemoryStore::new(clock());
     put(&store, "jobs/sum", number("print(1)", "a"));
     put(&store, "jobs/sum", number("print(2)", "a"));
-    let script = Dependency { key: key("jobs/sum"), version: Version(2) };
+    let script = Dependency::new(key("jobs/sum"), Version(2));
     made(&store, "page", Recipe::Script { script: Script::Fact(script.clone()) });
     let step = Recipe::Step { playbook: script, step: "sum".into(), run: Key::parse("sys/runs/r1").unwrap() };
     made(&store, "result", step);
@@ -357,7 +357,7 @@ impl Torn {
     fn readable(&self, keys: &[Key]) -> Result<(), StoreError> {
         let read = block(self.0.get_many(keys, At::Latest))?;
         if read.iter().flatten().any(|one| one.now().as_str() == self.1) {
-            let bad = Unreadable { key: key(self.1), problem: "it is torn".into() };
+            let bad = Unreadable::new(key(self.1), "it is torn".into());
             return Err(StoreError::Unreadable(vec![bad]));
         }
         Ok(())
@@ -379,8 +379,8 @@ impl Store for Torn {
         self.0.scan(scope, page, at).await
     }
 
-    async fn commit(&self, all: Vec<Write>, saw: Vec<Expected>, by: Author) -> Result<Committed, StoreError> {
-        self.0.commit(all, saw, by).await
+    async fn apply(&self, commit: Commit) -> Result<Committed, StoreError> {
+        self.0.apply(commit).await
     }
 }
 
