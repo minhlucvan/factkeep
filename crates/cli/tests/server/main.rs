@@ -27,6 +27,7 @@ mod logins;
 mod members;
 mod pages;
 mod people;
+mod people_first;
 mod place;
 mod placing;
 mod playbooks;

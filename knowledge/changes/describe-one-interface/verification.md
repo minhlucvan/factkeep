@@ -117,6 +117,18 @@ test result: FAILED. 367 passed; 2 failed; 33 ignored; 0 measured; 0 filtered ou
 
 Now the list is the same, byte for byte. The type of a task has two fields that the list does not name, `gives` and `reason`, because there are only 3 characters left.
 
+**6.1 and 6.2, places for people.** `cargo test -p factkeep --test server people_first::`, with the files of the server as they were before:
+
+```text
+thread 'people_first::a_person_does_not_stand_in_the_line_of_agents' panicked at crates/cli/tests/server/people_first.rs:83:5:
+32 requests of agents were answered first
+thread 'people_first::a_person_does_not_wait_for_their_own_agents' panicked at crates/cli/tests/server/people_first.rs:100:5:
+33 requests of their own agents were answered first
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 402 filtered out
+```
+
+A first form of this test failed too, before and after the change, because it measured something else: each request of an agent took 7 ms, so all of them were done while the page was saved. Now each one takes a second.
+
 ## Green
 
 ## Not run

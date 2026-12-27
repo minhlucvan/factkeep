@@ -197,6 +197,8 @@ Today: 32 places to work in a space, 16 for one name, and 16 for one person with
 | For one person with all their logins | 16 | 16 |
 | For the person alone, on top | 0 | 4 |
 
+Of the 24, people may take at most 16 and leave 8 to programs. Otherwise a few busy people could fill all 32, and the scenario "Many people are busy" would not hold.
+
 A person takes one of their own places first, and else one that everybody may have. The same split is made for the requests inside, today 256 for a person: 16 on top. A person is whoever has their own key or a browser signed in with it. The login of a computer counts as a program, since we cannot tell who types there.
 
 Places do not help while everybody waits for the one writer. At most 24 commits of agents can be before that of a person, so a person waits for 24 short writes. If the benchmark shows more than 250 ms for half of the saves, a second small line for the writers of agents comes, as task 6.3.

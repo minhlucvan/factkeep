@@ -44,8 +44,8 @@ Waits: 1 for nothing. 3 for 1. 4.3, 5.2 and 5.3 for 3.1. The pages by `id` in 3.
 
 ## 6. People before agents
 
-- [ ] 6.1 The places in a space and for a person. Files: `crates/server/src/load.rs`, `crates/server/src/workspace.rs`, `crates/server/src/caller.rs`. Test: `cargo test -p factkeep-server load::`
-- [ ] 6.2 Against a real server: agents hold every place, and a person opens and saves. Files: `crates/cli/tests/server/people_first.rs`. Test: `people_first::`
+- [x] 6.1 The places in a space and for a person. Files: `crates/server/src/load.rs`, `crates/server/src/workspace.rs`, `crates/server/src/caller.rs`. Test: `cargo test -p factkeep-server load::`
+- [x] 6.2 Against a real server: agents hold every place, and a person opens and saves. Files: `crates/cli/tests/server/people_first.rs`. Test: `people_first::`
 - [ ] 6.3 Only if `measure-every-step` shows more than 250 ms for half of the saves of people: a small line for the writers of agents. Files: `crates/server/src/workspace.rs`
 
 ## 7. The end
