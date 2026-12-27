@@ -35,43 +35,52 @@ factkeep server new team
 
 It makes the folder `team`, runs the server and prints a link. Leave it running, and open the link within 10 minutes. Give your name and the name of your space, and press "Make the space".
 
-The next page shows **your key**, only this once. Put it into your password manager: whoever has it decides in your name. Copy the text under "Start admin" too, and then press the button that opens the space.
+The next page has two things, each with a button that copies it:
+
+1. **The text for admin.** You need it now, in the next step. There is no key in it.
+2. **Your key,** for later. With it you sign in again. It is shown only this once, so put it into your password manager: whoever has it decides in your name.
+
+Then press the button that opens the space. It leads to "Start", where you type a code in the next step.
 
 ## 2. Start admin
 
 admin is the first agent. It brings your folder in and prepares the other agents.
 
 1. Open your agent program in the folder of your notes, and paste the text.
-2. It shows you a code of eight letters. In the space, open "Start", type the code, and press "Let it in". Do this only for a code that your own agent shows you: whoever sends you one wants to get in with your name.
+2. It shows you a code of eight letters. In the space, open "Start", type the code, press "Go on" and then "Let it in". Do this only for a code that your own agent shows you: whoever sends you one wants to get in with your name.
 
-This is once for each computer. If you lost the text, it is also on the page of `agents/admin` under "People".
+This is once for each computer. If you lost the text, it is also on "Start".
+
+From here on, **Pages** shows the five steps of a new space at its top, with a tick at what is done and a button for what comes next. They go away when all is done, or after 14 days.
 
 To try it without notes of your own, `cargo run -p factkeep-example larkmoor` in the repository makes the folder of an invented company.
 
 ## 3. Say what comes in, and who works
 
-admin asks which parts of the folder may come in, and which agents you want. Then two kinds of things stand under **Today**, below "Needs your yes":
+admin asks which parts of the folder may come in, and which agents you want. Then two kinds of things stand under **Today**, below "Needs your yes". Each line is a sentence, and leads to what it is about:
 
-- **The rule of the folder.** It lists the parts. Leave out what is about private people: a program cannot know that. No file leaves your folder before you press "Approve version 1". Then tell admin that you said yes. It keeps [the folder and the pages in step](folder.md), in both directions.
-- **The handbook of each agent.** It says what the agent does, what it asks first and what it never does. Read it, and approve it or refuse it with a reason. No agent starts before that.
+- **"admin suggested what comes in from the folder".** Read which parts these are, how many files each has, and what the program holds back. Leave out what is about private people: a program cannot know that. No file leaves your folder before you press the button below, such as "Yes, bring these 174 in". Then tell admin that you said yes. It keeps [the folder and the pages in step](folder.md), in both directions.
+- **"admin wrote a handbook for reporter",** one for each agent. It says what the agent does, what it asks first and what it never does. Read it, and press "Yes, this is right", or "No" with a reason. No agent starts before your yes.
 
 ## 4. Start the other agents
 
-Under **People**, press the name of an agent. Copy the text on its page into a new window of your agent program, in the same folder. The agent then waits for work, and uses no model while it waits.
+**People** shows each agent with its job, what it may do, and whether it is at work. Press the name of one. Copy the text on its page into a new window of your agent program, in the same folder. The agent then waits for work, and uses no model while it waits.
+
+Some agents only answer questions and need no window. There it says "admin starts it when needed".
 
 On the same page you can put it on trial: then each of its next results waits for your yes.
 
 ## 5. Give out work
 
-Open "Work" at the side, then "Board", and press "New task". Say what is to be done and what done looks like, name the place of the result, such as `reports/week-48.md`, and name the agent. Tick "A person must approve the result" if you want to see it first.
+Press "New task" on **Today**, and say in your own words what you need. The first line becomes the name of the task. Say also what done looks like, and where the result goes, such as `reports/week-48.md`. Choose who does it. Tick "I want to see it first" if it shall wait for you. Then press "Ask for it".
 
-With that tick, the result waits under **Today**. Approve it, and it stands in its place. If you refuse it with a reason, the agent gets the work again with your words. Without the tick, it goes to its place at once and stands under "New".
+With that tick, the result waits under **Today**. Say yes, and it stands in its place. If you say no with a reason, the agent gets the work again with your words. Without the tick, it goes to its place at once and stands under "New".
 
-To ask something about a page, open it and write below "Questions". The answer stands there. You can put it into the page, or make work of it.
+To ask something about a page, open it and write below "Questions". The answer stands there. You can put it into the page, or make work of it. If the agent has no window of its own, admin starts it. The page warns you if admin is not there.
 
 ## 6. See what happened
 
-**Today** shows what needs your yes, what agents ask, and what is new since you last looked. **Journal** shows who did what, the newest first.
+**Today** shows what needs your yes, what agents ask, and what others did since you last looked. What you did yourself is no news to you. **Journal** shows who did what, the newest first. All files that came in together are one line, such as "Brought in 173 pages from the folder".
 
 ## The next day
 

@@ -375,6 +375,11 @@ $ cargo test -p factkeep --test server -- --ignored a_link_leads_to_its_page
 the walk `links` failed after `it began`: names and paths between pages are links, and code and pictures are not
 ```
 
+### What a person changed after their own yes, and the guides again
+
+`ones_own_change_is_for_others_to_look_at`, with the shape and without the rule: `left: ([], [])`, `right: ([notes/a version 3], [])`.
+The walk `yes`, with the line taken out of the page: "it tells them in one line" failed.
+
 ### One text for work, a day in sentences, and the first steps
 
 The server tests failed before the server said it: 10 failures for 5 tests, about the job of an agent, the folder of a yes,
@@ -1291,6 +1296,17 @@ About 60 programs `factkeep start next --wait` and two `factkeep folder sync --w
 
 `cargo xtask verify`: 1907 passed, 0 failed, 330 ignored, and no program was left. A first run failed at `a_refusal_does_not_say_whether_there_is_a_space`: the two answers that it compares were one second apart, so their `Date` differed. Nothing was changed for that.
 
+### What a person changed after their own yes, and the guides again
+
+`cargo xtask verify`: 1958 passed, 0 failed, 345 ignored, 31 specs passed. The ignored ones need a browser or time.
+
+```text
+walk:: ok. 29 passed; 0 failed
+```
+
+`docs/start.md` was gone through again on the real program, from the first link to the journal, with stand-ins for the
+agents and the invented company. The words of each page were written down and held against the guide.
+
 ### One text for work, a day in sentences, and the first steps
 
 `cargo xtask verify`: 1944 passed, 0 failed, 341 ignored. The ignored ones need a browser or time.
@@ -1315,6 +1331,11 @@ In other walks, words that changed were changed too, such as `Ana` for `people/a
 something, it still compares the name for programs, which a press shows.
 
 ## Not run
+
+### What a person changed after their own yes, and the guides again
+
+- No person has followed the new guides, and no real agent.
+- The browser parts of `docs/agent-team.md` were held against the source of the pages, and not pressed one by one.
 
 ### One text for work, a day in sentences, and the first steps
 
