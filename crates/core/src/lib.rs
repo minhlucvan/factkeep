@@ -4,6 +4,7 @@ mod artifact;
 mod bundles;
 mod collections;
 mod editing;
+mod face;
 mod fields;
 mod folder;
 mod gates;
@@ -45,6 +46,7 @@ pub use editing::{
     Clash, Item, Kind, Leads, Left, Line, Link, Look, Names, Part, Row, Says, Side, Unsaved, Word, below,
     joined, links, parts, saved,
 };
+pub use face::{face, face_columns, face_words, with_face};
 pub use fields::{
     Field, FieldValue, Said, Unwritten, beside_fields, fields, fits, is_same_value, said_of, with_field,
 };

@@ -10,6 +10,7 @@ mod bundle;
 mod changed;
 mod collection;
 mod edge;
+mod face;
 mod fact;
 mod folder;
 mod key;
@@ -44,6 +45,7 @@ pub use collection::{
     is_beside, is_views, place_of_views, views_of,
 };
 pub use edge::Edge;
+pub use face::{Color, Cover, Face};
 pub use fact::{Dependency, Evidence, Fact, Kind, Period, Record, Status, Version};
 pub use folder::{Folder, FromFile, HeldBack, HeldFor, LeftOut, Part};
 pub use key::{InvalidKey, Key};

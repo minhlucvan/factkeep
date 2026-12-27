@@ -3,7 +3,7 @@
 use factkeep_conformance::shapes::{agrees, described};
 use factkeep_contract::wire::{Commit, Get, Histories, Keys, Records, Refusal, Scan, Since};
 use factkeep_contract::{
-    AnswerFact, Artifact, Bundle, Changed, Collection, Committed, Edge, Folder, Lock, Marks, Member,
+    AnswerFact, Artifact, Bundle, Changed, Collection, Committed, Edge, Face, Folder, Lock, Marks, Member,
     Playbook, Question, Recipe, Review, Rules, Run, Seat, Task, Tip, ToolAnswer, ToolRequest, Views, Write,
 };
 use serde_json::{Value, json};
@@ -36,6 +36,11 @@ fn record() -> Value {
 
 fn said() -> Value {
     json!({"by": "ana", "at": AT, "why": "Too early"})
+}
+
+#[test]
+fn the_look_of_a_page() {
+    agrees::<Face>(&[json!({}), json!({"icon": "cup", "color": "yellow", "cover": "sea"})]);
 }
 
 #[test]

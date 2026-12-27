@@ -374,6 +374,17 @@ impl Collection {
         all.next().filter(|one| all.next().is_none() && one.does_mean(means))
     }
 
+    /// Whether a word in the pages is a property here: somebody described it, or a view asks for it by its word.
+    #[must_use]
+    pub fn takes(&self, word: &str) -> bool {
+        let is_asked = |view: &SavedView| {
+            let mut found = false;
+            view.clone().each_property(&mut |id| found |= Property::word_in(id) == Some(word));
+            found
+        };
+        self.properties.iter().any(|one| !one.removed && one.has(word)) || self.views.iter().any(is_asked)
+    }
+
     /// Gives an entry and an id to each field that a view names by its word, and an id to each view without one.
     /// `new_id` makes ids that were never used.
     pub fn describe(&mut self, mut new_id: impl FnMut() -> String) {
