@@ -14,7 +14,7 @@ The owner asked for something like Linux: folders, links, rights on folders and 
 - **What hangs on an item names its id:** comments, decisions, views, favourites, what was seen, links between facts, and scopes of tasks. Nothing is carried along any more.
 - **Trash is an entry too,** so a page goes there with all below it, and comes back.
 - **Shortcuts:** an item that points to another one.
-- **Rights on an item,** which hold for all below it.
+- **Spaces with members, sharing and desks.** Who is no member gets nothing of a space, not even that it is there. See the [design](design.md), 9 and 9b.
 - **BREAKING:** a SQLite file gets format 4, a vault gets `format = 2` with the first move of a page that has others below it, and the wire gets protocol 2. Ids are made in another way. Files and vaults of today still open, and no stored row changes.
 
 ## Capabilities
@@ -22,7 +22,7 @@ The owner asked for something like Linux: folders, links, rights on folders and 
 ### New Capabilities
 
 - `tree`: items, entries, addresses, moves, trash and shortcuts
-- `access`: who may do what at a page and below it
+- `access`: who sees and does what, and a wall for reading
 
 ### Modified Capabilities
 
@@ -38,13 +38,14 @@ The owner asked for something like Linux: folders, links, rights on folders and 
 ## Impact
 
 - **Owner of the change:** `crates/contract`. The rules of the tree are pure and stand there, as `moves.rs` does now. No new crate, no new import rule, no sixth call of a store.
-- **Size:** see the table in the [design](design.md). In the end about 2,300 lines more than now, a quarter of them tests.
+- **Size:** see the table in the [design](design.md). In the end about 4,700 lines more than now, about a third of them tests.
 - **Other plans:** `save-the-index` keys its rows by id already, and needs one table more. `describe-one-interface` gets the actions. `build-the-app-on-a-client` gets the menu, the shortcut and the page about rights.
 
 ## Not in this change
 
-- **Hiding.** Everyone in a space reads all of it. Private things get a space of their own.
+- A wall for reading at a single page. It stands at a space and at a desk.
+- A wall against who runs the server, holds a backup or gives out keys.
 - A rule that denies. Rights only add.
-- A move from one space to another.
+- A move from one workspace to another.
 - Merging two pages by one move.
 - Types, properties and relations. They have a change of their own. A type is an ordinary item below `types/` and needs nothing new in a store.

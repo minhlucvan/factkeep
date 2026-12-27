@@ -185,12 +185,22 @@ A move needs the right to approve if the item has power before or after it, or i
 
 ## 9. Rights
 
-A right is a fact at `sys/access/ID`: who, and `work`, `approve` or `manage`, the words of the roles we have. So it has versions, a date and an author, and no store learns anything new. It holds for the item and all below.
+The final design has rights in three places only, so the plan has no more: the members of a space, a page that is shared with a space, and a desk. A right on any page, as this plan had it before, is gone.
 
-- Rights only add. What someone may do is the most that the role in the space and the rights on the way up give.
-- Only who may manage an item gives rights on it. Nobody gives more than they have. An agent never gets `approve` or `manage`.
-- **A move that changes who may write** is told before. An agent does not make it: it could give pages away, or take it from those who have a right only there.
-- One check at a page is enough for all below, except for power and for a page that a task holds. Both are few and are looked up.
+- **A space** is a page at the top with members. A fact at `sys/access/ID` holds them: each name with a level. The levels are `read`, `work`, `approve` and `manage`, the words of the roles that we have. An agent gets no more than `work`.
+- **In a space only its list counts.** The role in the workspace adds nothing there, else whoever may approve in the company could open each space.
+- **A page without members above it is open.** The role in the workspace counts there, as today. So nothing changes in a workspace that exists, until someone gives a page members.
+- **Sharing** is a fact at the page: with which spaces. Their members read it with all below it, and not more.
+- **A desk** is `people/NAME/desk` or `agents/NAME/desk`. Its owner writes there, and for an agent also the person who looks after it. It needs no fact, because the address says whose it is. The page of the agent above it, with its handbook, stays open to all.
+- A space does not lie inside another one, and a desk is not moved. So each page has one wall at most.
+- Only who has `manage` in a space changes its members or shares a page of it. The last one is not taken away. If that person is let go, whoever runs the server names another one on the command line, and the history says so.
+- **A new agent** sees nothing until a person lets it in. On trial it reads the spaces that it was given and the open pages, and writes on its desk only. Its drafts for a task go through the task, as today.
+
+**A move over the edge of a space** changes who reads and writes. An agent never makes one. A person needs `manage` in the space that the page leaves, because that is the same as opening it, and `work` where it goes. Sharing ends with such a move. The dry run says who reads it then that did not before, who no longer does, and that its history and comments come along.
+
+**A name is never given to somebody else.** Rights, desks, tasks, favourites and the author of each commit all name `people/ana`. The keys that ended are still in the list of keys, so the server knows each name that ever had one. Whoever makes a key for such a name must say that it is for the same person. Without that word it is refused, and the answer says to choose another name for somebody new.
+
+**Rejected:** a permanent id for each person. Rights could name it, but the author of each commit of today is a name, and no commit is changed. So a second Ana would still get the first one's pages in every list by author. A name that belongs to one person for ever closes all of it, with one check where keys are made.
 
 **Rejected:** a rule that denies. Then the order of rules counts, and a right cannot be read off one line.
 
@@ -206,6 +216,93 @@ A move writes no type into a page. That would be a new version for each page bel
 | `core`: `power.rs`, `scopes.rs`, `sources.rs`, `staleness.rs`, `past.rs`, `surface.rs`, `artifact/standing.rs` | `core`: `fields.rs`, `hints.rs`, `shape.rs`, `collections.rs`, `nearest.rs`, `editing/links.rs`, new `types.rs`, `ties.rs` and `numbers.rs` | `core`: `lib.rs`, one line each |
 
 Whoever needs a change in a file of the other one asks for it.
+
+## 9b. The wall for reading
+
+**It is possible as one place, but the store alone is not that place.** Four more things in the server keep a copy of what is in a workspace: the team in memory with tasks, runs and drafts, the index for lists and search, the files, and the ring of news. A store without the closed items would leave those four open. So one place *decides*, and one handle *gives*:
+
+- **`Walls`** in `core`, a pure rule: from the tree and the facts of access it says for a reader which walls are closed. That is a `Sight`. `sight.sees(item)` goes up from the item to the first wall and looks there. There is no second function that decides this.
+- **`View`** in the server is all that a route gets: `store`, `team`, `lists`, `files` and `news`, each bound to the same `Sight`. The fields of `Workspace` become private to the module of the view. **A route without the wall does not compile**, which is more than a check could do.
+- What *counts* is asked of the whole store: whether something is approved, whether a rule holds, whether a name is free. What is *told* comes from the view. The few functions that read the whole say so in their name, and `cargo xtask check` has the list of files that may call them.
+
+| Holds a copy | How the view closes it |
+| --- | --- |
+| Facts, also old versions, past views, `changed` and `scan` | A store around the store. It leaves out records, entries, keys and what cannot be read, and it asks for more until a part is full, so that nobody counts the gaps |
+| The team in memory | Its public questions get a glimpse of the index and never the index. A task, a run or a draft that is not seen is in no list, no total and no line |
+| Lists and search | The index asks the same `Sight` for each row, inside the question, before anything is counted or cut. No column of its own: it could be behind |
+| Files | A file is given to who sees a version that names it, or who brought it. The index gets a table of which version names which file |
+| News | Each listener gets only what they see. What they do not see wakes nobody |
+
+**What was measured.** In a throwaway test with 50,000 pages, 40 spaces and 100 desks, `sees` took 0.6 µs for a page, and all 50,000 took 28 ms in one thread. With an address instead of an id it took 1.5 to 3.3 µs. The sights of 100 agents took 0.6 to 1.2 ms together. They are kept until a fact of access changes or a page moves over an edge. A search asks for hits only, so 28 ms is its worst case, and 8.7 measures the real one with 100 agents.
+
+### What a fact of our own is about
+
+Everything below `sys/` tells about pages. The places become one enum in `reserved.rs`, and a `match` says for each what it is about. So **a new place without an answer does not compile.** One rule holds for all of them:
+
+> **A fact of ours is seen by who sees everything that it names.**
+
+If it names several pages, one sees all of them or nothing. So no fact ever holds a name that its reader may not know, and nothing has to be cut out of a stored version, which would break its seal. If it names nothing, everybody in the workspace sees it. If it names something that cannot be found, only who has `manage` in the workspace sees it.
+
+| Place | Names |
+| --- | --- |
+| `sys/reviews` | Its page: comments, decisions, seals, wishes |
+| `sys/tasks` | Its scope, inputs, results, drafts, the page that it is a question about, and the tasks and the run that it hangs on |
+| `sys/runs` | Its playbook, inputs and results |
+| `sys/drafts` | Its task, and the place where the page is to stand |
+| `sys/locks` | What is locked, and the task that holds it |
+| `sys/triggers` | Its bundle, and the page that started it |
+| `sys/folders` | The place that the folder is for |
+| `sys/access` | The page that has the members |
+| `sys/agents` | Nothing. All see who is in the team |
+| `sys/edge`, `sys/ids` | Nothing in a server, and the item |
+| `sys/suggestions` (planned) | Its page |
+| `sys/today/people/NAME` (planned) | One person. Only that person sees it |
+
+A tip lies in its scope as a page does. The journal is made from what the reader sees. A task with an input from a closed space therefore disappears for the others in the open one. Whoever asks for it is told so before.
+
+### What the answers say
+
+- **The same words for closed and for never there.** The view leaves out first, and the answer is made after that, by the code that answers for an address where nothing ever stood. So code, text and work are the same. The text of the page is never read. The test counts the calls to the store instead of a time, because a time in a test proves nothing.
+- **Refusals** can name an address: `Left`, `InTrash`, `Taken`, a lock, a conflict. One function gives the names in an error. If the reader does not see one, the refusal becomes the one for nobody.
+- **What finds a double** would tell too: a file that is already here, one reason that makes one task, a number added to a name. Each looks only at what the asker sees. Naming a file needs that one sees it or brought it. Else its hash alone would open it.
+- **A name at the top.** Who may write anywhere at the top could try names, and a taken one would tell. So once a workspace has a wall, only a person with `approve` or more in the workspace makes something new at the top. Everybody else gets the same refusal for every name. Those persons can learn that a name is in use, and nothing else. This is the one gap that stays, besides the number of a commit.
+- **The people at the top of the server.** Who gives out keys can make one in the name of a member. It is in the journal, and the owner of the name is told.
+
+### An agent that sees more than the one who asks
+
+A `Sight` can be made narrower and never wider. For work, the *home* is where its result will stand: the page of the question, the scope, and each place where a result or a draft goes. A task without one has the open pages as its home. The agent then sees a page only if **every reader of the home can read that page**. That is one comparison of two lists of readers for each wall, in the same function.
+
+- It holds from the claim to the end of the claim, for the running program that claimed. A program with the same key that has claimed nothing sees what all open claims of that key allow. So asking under another name does not help.
+- Results go to the home only. The agent cannot write elsewhere while it works.
+- Its own desk is closed then, unless it works for its desk. What it wrote there can come from any space.
+- What it read before, or has in its memory, nobody can hold back. The docs say that.
+
+### Links from an open page to a closed one
+
+A link by id would hide the address, but not the words of the link, and mostly those say the same. It would cost much: files on a disk would have links that no other program can follow. So **we only warn**. Saving gives back which links lead to a page that not all readers of this one can read. The app shows it, and an agent gets it with the answer. Who has written an address into an open page has told it. The same holds for a value that is taken over from a closed page.
+
+### The questions of the lead
+
+1. **A past view counts by the wall of today**, for all versions of a page. Else one would need the walls of each date, and a page that was closed yesterday would stay open in every past view. A page that moves out takes along its history, its comments and the names of its older places. The dry run says that, and offers the other way: a new page with the words of today, and nothing else.
+2. **Who may move a page out:** see 9. A link into a closed space looks like one to a page that never was, a source as well. What rests on it stays approved or stale as before, because that is asked of the whole.
+3. **Outside of the server** nobody can be kept from reading what lies on their disk. *We refuse:* a copy, a folder in step and the calls of a store come through the server with a key, so they get what this key sees. *We only say so:* in the docs, and where someone closes a space: whoever has the file of the server, its backup or a vault reads all, and what someone already copied stays with them. A vault has no wall at all: the server keeps its facts in SQLite, and who opens a vault has its files anyway.
+4. **What exists** has no members on any page, so all see all, as before. Closing a page says how many people will no longer read it.
+5. **100 agents:** see the measurement above.
+
+### Whoever follows from a commit on
+
+A copy, a folder in step and the app ask what changed after a commit. If a person becomes a member at commit 900, the pages from commit 100 are new to them, and no change tells it. If they are taken out, nothing tells that either. So `Changed` gets one more optional field, the newest commit that changed what this reader sees. Who followed from before it starts again. **A folder in step deletes nothing because of it:** pages that are not seen any more are not pages that were thrown away. It stops for them, leaves the files and says so.
+
+**What this changes for steps 1 to 4:** nothing in an item, an entry or a store. The field in `Changed` is optional, and a store never fills it. So step 2 does not have to wait.
+
+### How we know that it is closed
+
+**Two worlds.** One server gets a list of work. Another one gets the same list, and between it work in a closed space with a page, its versions, a move, the trash, comments, a task, a run, a file and a lock. A reader who is no member asks both of them everything. **Each answer must be the same, byte by byte,** apart from numbers of commits. They also ask for the closed names, ids and hashes, which in the first world never were. A member must get different answers, else the test sees nothing.
+
+- The questions come from the table of routes, the list of MCP tools, the commands and the five calls of a store. A route or a tool without a question in the test fails it.
+- The same with an agent that works for an open page and is a member of the closed space.
+- Random worlds with moves over the edge, sharing and members who come and go, each compared with a slow and simple rule.
+- Each of the five doors is opened once on purpose.
 
 ## 10. The stores
 
@@ -274,10 +371,12 @@ Lines without empty ones, estimated from the files of today. They are a plan and
 | `review` | 120 | 150 | `desk.rs`, `act.rs`, `view.rs`, `seal.rs` |
 | `team` | 350 | 550 | `moving.rs`, `writing.rs`, `placing.rs`, `index.rs`, `index/names.rs`, `claiming.rs`. New `access.rs` |
 | `server`, `sync`, `cli` | 300 | 600 | `listing.rs`, `trash.rs`, `holds.rs`, `kept.rs`, `index/`, `sync/{moving,round,send}.rs`, `cli/{args,edge}.rs` |
+| The wall for reading, in `contract`, `core`, `team`, `server`, `sync` and `app` | 100 | 1,300 | New `access.rs`, `walls.rs`, `about.rs`, `glimpse.rs`, `view.rs` |
+| Its tests | 0 | 1,200 | New `walls.rs` twice |
 | `xtask` | 160 | 60 | `links.rs` becomes a check that no code keeps an address |
 | Tests | 1,500 | 2,000 | |
 
-Together about 4,100 go and 6,400 come. Up to gate A, without rights and the app, about 4,000 go and 5,300 come. The code that carries things along has to get smaller in step 3. If it does not, the reason for this change is wrong, and we stop.
+Together about 4,200 go and 8,900 come. Up to gate A, without rights and the app, about 4,000 go and 5,300 come. The code that carries things along has to get smaller in step 3. If it does not, the reason for this change is wrong, and we stop.
 
 ## 13. What this replaces in keep-identity
 
@@ -290,7 +389,7 @@ Together about 4,100 go and 6,400 come. Up to gate A, without rights and the app
 | A page names the ones before it | Goes. A link holds the id |
 | What belongs to a page goes with it | Holds without any work. A page that a task holds still does not move |
 | Links in words lead on, what a person keeps stays | Stay |
-| Nobody moves around a rule | Changes in 5.3 only: a yes no longer stops an agent in an ordinary place |
+| Nobody moves around a rule | Changes in 5.11 only: a yes no longer stops an agent in an ordinary place |
 | A renamed file is the same page (8.1, not built) | Is built here |
 
 **A test goes only with its promise.** These are all, and every other test of keep-identity stays and is only told the new shapes:
@@ -302,7 +401,7 @@ Together about 4,100 go and 6,400 come. Up to gate A, without rights and the app
 | A record names the pages before it | `names_every_fact_before_this_one` and `follows_a_link_to_a_fact_that_moved_again` in `conformance/src/moving.rs` | The history names them, and the link holds the id |
 | `changed` gives a fact that only moved as a record | `says_that_a_fact_only_moved` in `conformance/src/moving.rs` | One entry |
 | A page whose number does not fit is refused at an edge | `a_page_with_a_number_that_does_not_fit_is_refused_before_anything_is_written` in `app/tests/edge.rs` | It comes in with its versions from 1 |
-| An agent moves nothing that has a yes, **only with 5.3** | A part of `an_agent_moves_nothing_that_a_person_approved` in `app/tests/moving.rs` and of `an_agent_moves_only_its_own_proposals` in `team/tests/moving.rs`. In a place with power both stay | Two guards |
+| An agent moves nothing that has a yes, **only with 5.11** | A part of `an_agent_moves_nothing_that_a_person_approved` in `app/tests/moving.rs` and of `an_agent_moves_only_its_own_proposals` in `team/tests/moving.rs`. In a place with power both stay | Two guards |
 
 Three promises of `bring-a-team-into-a-space` change with the trash. A page gets no version when it goes there or comes back (`trash`: "A page is in the trash", `page-editing`: "The trash loses nothing" and "A page is moved to the trash by hand"). Their tests are `a_page_in_the_trash_is_in_no_list` in `app/tests/asking.rs`, `the_trash_lists_what_is_in_it` in `cli/tests/server/trash.rs` and the walk `a_person_finds_and_reads_pages`. That a yes of a person is needed for an approved page stays. That change is not archived, so its words are changed there, when this plan is accepted.
 
@@ -322,5 +421,6 @@ Three promises of `bring-a-team-into-a-space` change with the trash. A page gets
 
 ## Open Questions
 
-1. **For the owner:** may an agent move a page that has a yes, in an ordinary place? The lead takes "compare and do what best" as a yes to it. That answer was to a wider question, and this loosens a MUST NOT, for which AGENTS.md wants the word of the owner. So it is a task of its own (5.3), the last of its step, and begins after a yes to this question in words. Until then the words about it in `specs/identity` are a proposal. Without a yes they get the promise of today back, and nothing else changes. Recommended: yes, with two guards. A new page at such an address says that an approved one stood there and where it is. And an agent makes no move that changes who may write.
-2. **For the lead:** is a move that changes who may write refused to agents only, or does it need `manage` for people too? Recommended: agents only. A person is told before, and can take it back.
+1. **For the owner:** may an agent move a page that has a yes, in an ordinary place? The lead takes "compare and do what best" as a yes to it. That answer was to a wider question, and this loosens a MUST NOT, for which AGENTS.md wants the word of the owner. So it is a task of its own (5.11), the last of its step, and begins after a yes to this question in words. Until then the words about it in `specs/identity` are a proposal. Without a yes they get the promise of today back, and nothing else changes. Recommended: yes, with two guards. A new page at such an address says that an approved one stood there and where it is. And an agent makes no move that changes who may write.
+2. **For the lead:** while an agent works for others, its own desk is closed to it (9b). That is the strict reading of the rule. The price: notes from earlier work do not help it then, only its handbook and the tips of a scope do. Recommended: strict for 0.1. It is easy to open later, and hard to close.
+3. **For the lead:** a person with `approve` in the workspace makes a new space. In the prototype every person does. Recommended as planned, because it closes the guessing of names.
