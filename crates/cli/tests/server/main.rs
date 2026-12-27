@@ -27,6 +27,7 @@ mod links;
 mod lists;
 mod logins;
 mod members;
+mod news;
 mod pages;
 mod people;
 mod people_first;

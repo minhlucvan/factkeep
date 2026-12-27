@@ -41,7 +41,7 @@ pub(crate) enum Lost {
 }
 
 /// Locks and marks are for the server alone.
-fn is_kept(key: &Key) -> bool {
+pub(crate) fn is_kept(key: &Key) -> bool {
     [Lock::SCOPE, Marks::SCOPE].iter().any(|scope| is_below(key, scope))
 }
 

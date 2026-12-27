@@ -1,6 +1,7 @@
 //! How a person signs in: once with a key, and then with a cookie that no script can read.
 
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -49,12 +50,34 @@ pub(crate) struct Sessions {
     open: Mutex<HashMap<String, Session>>,
     /// Whoever signs in has no key yet, so all of them together get few places and little time.
     starting: Semaphore,
+    /// How many cookies were given.
+    count: AtomicU64,
     secure: bool,
     /// The name of the cookie.
     name: String,
 }
 
+/// A browser as a line knows it.
+#[derive(Clone, Copy)]
+pub(crate) struct Browser {
+    /// It stays when the browser signs in to one more space.
+    pub(crate) number: u64,
+    /// Its cookie, by number. It gets a new one each time it signs in.
+    cookie: u64,
+}
+
+/// What a browser has for a space.
+pub(crate) enum Held {
+    Key(String),
+    Nothing,
+    /// It signed in once more since, and has another cookie.
+    Anew,
+}
+
 struct Session {
+    /// See [`Browser`].
+    number: u64,
+    cookie: u64,
     /// At most one for each space, in the order in which they came.
     seats: Vec<Seat>,
     /// The end if nothing more comes.
@@ -74,7 +97,13 @@ impl Sessions {
         // With `__Host-`, a browser takes the cookie only from this very host and only over TLS. Without TLS, the port
         // keeps two servers on one computer apart. That is order and no protection.
         let name = if secure { "__Host-factkeep".into() } else { format!("factkeep-{port}") };
-        Self { open: Mutex::default(), starting: Semaphore::new(STARTING), secure, name }
+        Self {
+            open: Mutex::default(),
+            starting: Semaphore::new(STARTING),
+            count: AtomicU64::new(0),
+            secure,
+            name,
+        }
     }
 
     /// When a session ends that is used now for the last time.
@@ -133,6 +162,27 @@ impl Sessions {
         look(&session.seats)
     }
 
+    /// The browser that is signed in, for a line that stays open.
+    pub(crate) fn browser(&self, headers: &HeaderMap) -> Option<Browser> {
+        let open = self.open.lock().unwrap_or_else(PoisonError::into_inner);
+        let session = open.get(&self.token(headers)?)?;
+        Some(Browser { number: session.number, cookie: session.cookie })
+    }
+
+    /// The id of the key that this browser has for a space now. A page that listens counts as use.
+    pub(crate) fn key_in(&self, browser: Browser, space: &str, clock: &Clock) -> Held {
+        let now = clock();
+        let mut open = self.open.lock().unwrap_or_else(PoisonError::into_inner);
+        let session = open.values_mut().find(|one| one.number == browser.number && now < one.until);
+        let Some(session) = session else { return Held::Nothing };
+        if session.cookie != browser.cookie {
+            return Held::Anew;
+        }
+        session.until = self.until(now, session.ends(now));
+        let seat = session.seats.iter().find(|seat| seat.space == space && now < seat.ends);
+        seat.map_or(Held::Nothing, |seat| Held::Key(seat.key.clone()))
+    }
+
     /// Signs a browser in with a key, beside the other spaces that it is signed in to. Gives the cookie and how many
     /// spaces there are now.
     pub(crate) fn sign_in(
@@ -147,6 +197,8 @@ impl Sessions {
         open.retain(|_, session| now < session.until);
         // The cookie from before ends, so whoever put it into this browser learns nothing from it.
         let before = self.token(headers).and_then(|token| open.remove(&token));
+        let cookie = self.count.fetch_add(1, Ordering::Relaxed);
+        let number = before.as_ref().map_or(cookie, |session| session.number);
         let mut seats = before.map(|session| session.seats).unwrap_or_default();
         seats.retain(|seat| now < seat.ends && seat.space != line.workspace);
         let too_many = (seats.len() + 1).saturating_sub(MOST_SPACES);
@@ -165,7 +217,7 @@ impl Sessions {
 
         seats.push(Seat { space: line.workspace.clone(), key: line.id.clone(), ends });
         let many = seats.len();
-        open.insert(hash(token.as_bytes()), Session { seats, until: self.until(now, ends) });
+        open.insert(hash(token.as_bytes()), Session { number, cookie, seats, until: self.until(now, ends) });
         Ok((self.header(&token, LASTS_SECONDS)?, many))
     }
 

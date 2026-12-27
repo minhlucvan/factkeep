@@ -17,6 +17,7 @@ mod files;
 mod folder;
 mod heard;
 mod holds;
+mod index;
 mod join;
 mod keys;
 mod line;
@@ -26,6 +27,7 @@ mod log;
 mod login;
 mod mcp;
 mod members;
+mod news;
 mod own;
 mod page;
 mod properties;
@@ -51,6 +53,7 @@ use tokio::sync::watch;
 
 use crate::join::Joins;
 use crate::load::Loads;
+use crate::news::line::Lines;
 use crate::page::Sessions;
 use crate::refused::Refused;
 use crate::space::Link;
@@ -70,6 +73,10 @@ pub(crate) struct Server {
     /// Opened when the first request for one comes, and kept.
     open: Mutex<HashMap<String, Arc<Place>>>,
     loads: Loads,
+    /// How many lines for news are open.
+    lines: Lines,
+    /// A word that is another one after each start. See [`news`].
+    run: String,
     sessions: Sessions,
     joins: Joins,
     /// How the first space is made. Without it nobody can make one here.
