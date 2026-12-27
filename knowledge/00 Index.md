@@ -99,6 +99,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[changes/bring-a-team-into-a-space/proposal|bring-a-team-into-a-space]]
 - [[changes/hand-in-documents-without-a-task/proposal|hand-in-documents-without-a-task]]
 - [[changes/learn-tips/proposal|learn-tips]]
+- [[changes/measure-every-step/proposal|measure-every-step]]
 - [[changes/run-playbooks/proposal|run-playbooks]]
 - [[changes/run-plugin-bundles/proposal|run-plugin-bundles]]
 - [[changes/start-with-one-line/proposal|start-with-one-line]]
