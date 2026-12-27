@@ -24,6 +24,7 @@ mod querying;
 mod reviewing;
 pub mod shapes;
 mod steps;
+mod suggesting;
 mod team;
 mod tips;
 mod today;

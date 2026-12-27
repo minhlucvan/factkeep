@@ -9,7 +9,7 @@ use factkeep_contract::wire::MOST_KEYS;
 use factkeep_contract::{
     Act, Artifact, At, CommitId, Key, Member, Record, Review, Stands, State, Store, Task, Tip,
 };
-use factkeep_review::{Answer, Asked, Checked, Desk, field};
+use factkeep_review::{Answer, Asked, Checked, Desk, OnlyPeople, field};
 use factkeep_team::shapes::{
     BoardAsk, ChangedFact, Decided, Doubt, Judge, Judged, Line, Origin, PluginLine, Reach, Role, Stage,
     Story, TipLine, TipsAsk,
@@ -361,12 +361,13 @@ fn about(record: &Record) -> Value {
     }
 }
 
+/// Whether this key looks after the space. Making keys and giving rights are fixed rules, and the refusal says so.
 fn may_manage(caller: &Caller) -> Result<(), Refused> {
     if caller.who.role >= Role::Manage {
         return Ok(());
     }
-    let message = "your key may not look after keys: ask a person whose key may manage";
-    Err(Refused::new(StatusCode::FORBIDDEN, "forbidden", message))
+    let next = "your key may not look after keys. Ask a person whose key may manage";
+    Err(Refused::only_people(OnlyPeople::GiveKeys, next))
 }
 
 /// The keys of the caller's own workspace. The server's file has those of all.
@@ -539,6 +540,12 @@ pub(crate) fn member_list(server: &Server, caller: &Caller) -> Result<MemberList
     let members = members.into_iter();
     let members = members.map(|(name, role)| MemberLine { stands: stands.remove(&name), name, role });
     Ok(MemberList { members: members.collect() })
+}
+
+/// The people whose key lets them approve, by name.
+pub(crate) fn approvers(server: &Server, caller: &Caller) -> Result<Vec<Key>, Refused> {
+    let is_one = |line: &MemberLine| line.stands.is_none() && line.role >= Role::Approve;
+    Ok(member_list(server, caller)?.members.into_iter().filter(is_one).map(|line| line.name).collect())
 }
 
 /// What a person may do from now on.

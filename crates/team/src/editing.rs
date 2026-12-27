@@ -88,7 +88,7 @@ impl<S: Store> Team<S> {
 }
 
 /// Puts the edits on one page.
-fn put_on(page: &EditedPage, mut artifact: Artifact) -> Result<(Artifact, Vec<Changed>), Error> {
+pub(crate) fn put_on(page: &EditedPage, mut artifact: Artifact) -> Result<(Artifact, Vec<Changed>), Error> {
     let EditedPage { key, saw, edits } = page;
     let whole = format!("hand in the whole page: factkeep artifact put {key} PATH --saw {}", saw.0);
     let wrong = |problem: String| Error::Invalid(problem);
@@ -156,8 +156,8 @@ struct Piece {
 
 /// A text after its edits.
 #[derive(Debug)]
-struct Edits {
-    text: String,
+pub(crate) struct Edits {
+    pub text: String,
     /// Where the new words of each edit begin now.
     starts: Vec<usize>,
     /// The parts of the text, in their order.
@@ -166,7 +166,7 @@ struct Edits {
 
 impl Edits {
     /// Puts one edit after the other on a text. The error has the number of the edit that does not fit.
-    fn on(text: &str, edits: &[Edit]) -> Result<Self, (usize, String)> {
+    pub fn on(text: &str, edits: &[Edit]) -> Result<Self, (usize, String)> {
         let first = Piece { at: 0, len: text.len(), was: Some(0) };
         let mut done = Self { text: text.to_owned(), starts: Vec::new(), pieces: vec![first] };
         for (number, Edit { old, new }) in (1..).zip(edits) {
@@ -284,7 +284,7 @@ impl Edits {
 }
 
 /// The only place where these words stand, or why they cannot be changed.
-fn once(text: &str, old: &str, new: &str) -> Result<usize, String> {
+pub(crate) fn once(text: &str, old: &str, new: &str) -> Result<usize, String> {
     if old.is_empty() {
         return Err("it has no old words: give those that stand there. Nothing was written".into());
     }

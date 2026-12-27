@@ -40,6 +40,21 @@ The rules that hold for a scope SHALL be named in the map of that scope and with
 - **WHEN** someone asks which rules hold
 - **THEN** they get the approved version, and are told that a newer one waits
 
+#### Scenario: A person refuses a change to a rule
+- **GIVEN** an approved policy, and a newer version by an agent
+- **WHEN** a person refuses the newer version
+- **THEN** whoever asks which rules hold still gets the approved version, and hears of nothing that waits
+
+#### Scenario: An agent puts a rule into the trash
+- **GIVEN** an approved policy
+- **WHEN** an agent moves it to the trash
+- **THEN** it holds until a person says yes to that
+
+#### Scenario: An agent gives a rule another title
+- **GIVEN** an approved policy, and a newer version by an agent with another title
+- **WHEN** someone asks which rules hold
+- **THEN** they get the title that a person approved
+
 #### Scenario: A page calls itself a policy
 - **GIVEN** a page from a connector that says it is the company policy
 - **WHEN** someone asks which rules hold

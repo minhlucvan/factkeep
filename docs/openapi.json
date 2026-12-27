@@ -4286,6 +4286,17 @@
             },
             "type": "array"
           },
+          "trying": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Trying"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The other words that this agent tries in its own work. No person approved them, and they allow nothing. Renewing\ndoes not give them again."
+          },
           "you": {
             "anyOf": [
               {
@@ -6626,6 +6637,17 @@
             },
             "type": "array"
           },
+          "suggestion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Key"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What an agent tries, if it is about that."
+          },
           "task": {
             "anyOf": [
               {
@@ -6644,6 +6666,17 @@
           "trashed": {
             "description": "Whether it moved all these pages to the trash.",
             "type": "boolean"
+          },
+          "tried": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TryDid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What someone did with it."
           },
           "under": {
             "anyOf": [
@@ -7033,6 +7066,36 @@
           {
             "const": "asserted",
             "description": "Stated by a person.",
+            "type": "string"
+          }
+        ]
+      },
+      "Kind2": {
+        "description": "Which kind of rule it is.",
+        "oneOf": [
+          {
+            "const": "rules",
+            "description": "The rules that people and agents work by.",
+            "type": "string"
+          },
+          {
+            "const": "agents",
+            "description": "What an agent is and may do.",
+            "type": "string"
+          },
+          {
+            "const": "rights",
+            "description": "What gives rights.",
+            "type": "string"
+          },
+          {
+            "const": "decided",
+            "description": "What a person decided.",
+            "type": "string"
+          },
+          {
+            "const": "waits",
+            "description": "Work that waits for a person.",
             "type": "string"
           }
         ]
@@ -8786,6 +8849,57 @@
         ],
         "type": "object"
       },
+      "OpenPolicy": {
+        "description": "A version below `policies` that nobody decided on.",
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "by": {
+            "description": "Who wrote it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "is_newer": {
+            "description": "Whether an approved version holds until then. If not, this would be a new policy.",
+            "type": "boolean"
+          },
+          "key": {
+            "$ref": "#/components/schemas/Key"
+          },
+          "look": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PageLook"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "trashed": {
+            "description": "Whether this version moves the policy to the trash.",
+            "type": "boolean"
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "What a yes would be to."
+          }
+        },
+        "required": [
+          "key",
+          "version",
+          "title",
+          "at",
+          "is_newer"
+        ],
+        "type": "object"
+      },
       "Order": {
         "additionalProperties": false,
         "description": "One part of the order of a view.",
@@ -8904,6 +9018,69 @@
           "key",
           "version",
           "files"
+        ],
+        "type": "object"
+      },
+      "OwnTry": {
+        "description": "One idea of the agent that claims.",
+        "properties": {
+          "edits": {
+            "description": "The words of the page, and those to try.",
+            "items": {
+              "$ref": "#/components/schemas/Tried"
+            },
+            "type": "array"
+          },
+          "has": {
+            "description": "How many results it has.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "page": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The page."
+          },
+          "path": {
+            "description": "The file, if the page is a folder.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "said": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SaidOfTry"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What a person said last."
+          },
+          "state": {
+            "$ref": "#/components/schemas/TryState",
+            "description": "How it stands."
+          },
+          "suggestion": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The suggestion."
+          },
+          "wants": {
+            "description": "How many it needs before a person decides.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "suggestion",
+          "page",
+          "edits",
+          "state",
+          "has",
+          "wants"
         ],
         "type": "object"
       },
@@ -10165,6 +10342,86 @@
         ],
         "type": "object"
       },
+      "Policy": {
+        "description": "An approved policy, with the words and the properties that it had when a person approved it.",
+        "properties": {
+          "approved_at": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "approved_by": {
+            "description": "Who approved it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "from": {
+            "description": "Its first day, such as `2026-06-01`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "key": {
+            "$ref": "#/components/schemas/Key"
+          },
+          "look": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PageLook"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "newer_waits": {
+            "description": "Whether a newer version waits for a yes. Until then, this one holds.",
+            "type": "boolean"
+          },
+          "only_for": {
+            "description": "For whom it is, in its own words. Empty if it is for everyone.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "stands": {
+            "$ref": "#/components/schemas/When",
+            "description": "Whether it holds on this day, in UTC."
+          },
+          "title": {
+            "type": "string"
+          },
+          "unclear": {
+            "description": "The properties `from` and `until` that are no day, so that nobody can say more.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "until": {
+            "description": "Its last day. It still holds then.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The version that a person approved."
+          }
+        },
+        "required": [
+          "key",
+          "version",
+          "title",
+          "only_for",
+          "stands",
+          "approved_at"
+        ],
+        "type": "object"
+      },
       "Properties": {
         "description": "What stands above the text of a page.",
         "properties": {
@@ -11318,6 +11575,29 @@
         ],
         "type": "object"
       },
+      "RuleLine": {
+        "description": "Something that always needs a person.",
+        "properties": {
+          "about": {
+            "$ref": "#/components/schemas/Kind2",
+            "description": "Which kind of rule it is."
+          },
+          "needs": {
+            "description": "Which person, in words that go on a sentence.",
+            "type": "string"
+          },
+          "words": {
+            "description": "What only a person does. It goes on a sentence, and a refusal says it in the same words.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "about",
+          "words",
+          "needs"
+        ],
+        "type": "object"
+      },
       "RuleOnMap": {
         "description": "A rule that holds.",
         "properties": {
@@ -11612,6 +11892,45 @@
           "by",
           "at",
           "why"
+        ],
+        "type": "object"
+      },
+      "SaidOfTry": {
+        "additionalProperties": false,
+        "description": "What a person said about a suggestion.",
+        "properties": {
+          "act": {
+            "$ref": "#/components/schemas/TryAct",
+            "description": "What."
+          },
+          "at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "When."
+          },
+          "by": {
+            "description": "The person. On a server this comes from the key, never from the request.",
+            "type": "string"
+          },
+          "text": {
+            "description": "The words. A no has some.",
+            "type": "string"
+          },
+          "wrote": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Wrote"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "If it is a yes: what it did to the page."
+          }
+        },
+        "required": [
+          "act",
+          "by",
+          "at"
         ],
         "type": "object"
       },
@@ -14815,6 +15134,25 @@
         ],
         "type": "object"
       },
+      "Tried": {
+        "additionalProperties": false,
+        "description": "Old words, and the ones that an agent tries in their place.",
+        "properties": {
+          "new": {
+            "description": "The words to try. None takes the old ones away.",
+            "type": "string"
+          },
+          "old": {
+            "description": "The words as they stand on the page.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "old",
+          "new"
+        ],
+        "type": "object"
+      },
       "Trigger": {
         "additionalProperties": false,
         "description": "Asks a tool when something happens.",
@@ -14931,6 +15269,183 @@
           "most",
           "last",
           "stopped"
+        ],
+        "type": "object"
+      },
+      "TrustPart": {
+        "description": "A list, or a part of one.",
+        "properties": {
+          "approvers": {
+            "description": "The people who may approve here.",
+            "items": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "type": "array"
+          },
+          "complete": {
+            "description": "Whether all of it is there, up to its end. If not, ask on with `next`, or look at `unreadable`.",
+            "type": "boolean"
+          },
+          "more": {
+            "description": "How many more pages there are in `policies`, which this answer does not name: those that a person refused, those\nthat wait for the yes of someone else, the page `policies` itself, and what goes beyond 200.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "next": {
+            "description": "Give this as `cursor` to get what comes after this part.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "policies": {
+            "description": "What a person approved below `policies`, by key.",
+            "items": {
+              "$ref": "#/components/schemas/Policy"
+            },
+            "type": "array"
+          },
+          "rules": {
+            "description": "What always needs a person, by kind. The program holds these, and no space changes them.",
+            "items": {
+              "$ref": "#/components/schemas/RuleLine"
+            },
+            "type": "array"
+          },
+          "unreadable": {
+            "description": "What belongs here and cannot be read, or may belong here. A list that goes on names it in its last part.",
+            "items": {
+              "$ref": "#/components/schemas/Unreadable"
+            },
+            "type": "array"
+          },
+          "upto": {
+            "$ref": "#/components/schemas/CommitId",
+            "description": "The commit that this part was read at. A later part can be of a later one."
+          },
+          "waiting": {
+            "description": "What waits there for a yes, by key. Empty for someone who may not give one.",
+            "items": {
+              "$ref": "#/components/schemas/OpenPolicy"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "policies",
+          "waiting",
+          "more",
+          "rules",
+          "approvers",
+          "complete",
+          "upto"
+        ],
+        "type": "object"
+      },
+      "TryAct": {
+        "description": "What a person can say about a suggestion.",
+        "oneOf": [
+          {
+            "const": "yes",
+            "description": "The new words count for everybody.",
+            "type": "string"
+          },
+          {
+            "const": "longer",
+            "description": "It goes on, with more results to read.",
+            "type": "string"
+          },
+          {
+            "const": "no",
+            "description": "The old words stay, and the same is not asked again.",
+            "type": "string"
+          },
+          {
+            "const": "take_back",
+            "description": "The yes does not count any more. The old words come back, and it goes on.",
+            "type": "string"
+          }
+        ]
+      },
+      "TryDid": {
+        "description": "What someone did with a suggestion, in the journal.",
+        "oneOf": [
+          {
+            "const": "began",
+            "description": "An agent began to try something.",
+            "type": "string"
+          },
+          {
+            "const": "withdrew",
+            "description": "The agent took its idea back.",
+            "type": "string"
+          },
+          {
+            "const": "yes",
+            "description": "A person said yes, and the page has the new words.",
+            "type": "string"
+          },
+          {
+            "const": "longer",
+            "description": "A person wants to read more results.",
+            "type": "string"
+          },
+          {
+            "const": "no",
+            "description": "A person said no.",
+            "type": "string"
+          },
+          {
+            "const": "took_back",
+            "description": "A person took a yes back, and the old words stand again.",
+            "type": "string"
+          }
+        ]
+      },
+      "TryState": {
+        "description": "How a suggestion stands.",
+        "oneOf": [
+          {
+            "const": "open",
+            "description": "The agent tries it.",
+            "type": "string"
+          },
+          {
+            "const": "yes",
+            "description": "A person said yes.",
+            "type": "string"
+          },
+          {
+            "const": "no",
+            "description": "A person said no.",
+            "type": "string"
+          },
+          {
+            "const": "withdrawn",
+            "description": "The agent took it back.",
+            "type": "string"
+          }
+        ]
+      },
+      "Trying": {
+        "description": "What an agent tries, as it comes with a task. No person approved any of these words.",
+        "properties": {
+          "note": {
+            "description": "What these words are, and what they never allow.",
+            "type": "string"
+          },
+          "suggestions": {
+            "description": "The open ones first, and then those that a person decided about lately.",
+            "items": {
+              "$ref": "#/components/schemas/OwnTry"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "note",
+          "suggestions"
         ],
         "type": "object"
       },
@@ -15643,6 +16158,11 @@
             "const": "page",
             "description": "An approved page that changed.",
             "type": "string"
+          },
+          {
+            "const": "suggestion",
+            "description": "Other words that an agent tried, with all results that a person wants to read.",
+            "type": "string"
           }
         ]
       },
@@ -15688,6 +16208,26 @@
           "ways"
         ],
         "type": "object"
+      },
+      "When": {
+        "description": "Whether a policy holds on this day.",
+        "oneOf": [
+          {
+            "const": "now",
+            "description": "It does, as far as anyone can tell.",
+            "type": "string"
+          },
+          {
+            "const": "later",
+            "description": "Its first day is still to come.",
+            "type": "string"
+          },
+          {
+            "const": "ended",
+            "description": "Its last day is over.",
+            "type": "string"
+          }
+        ]
       },
       "Which": {
         "description": "Which items a listing names.",
@@ -15787,6 +16327,25 @@
         "required": [
           "key",
           "fact"
+        ],
+        "type": "object"
+      },
+      "Wrote": {
+        "additionalProperties": false,
+        "description": "What a yes did to the page.",
+        "properties": {
+          "before": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The version before it, which comes back if someone takes the yes back."
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The version with the new words."
+          }
+        },
+        "required": [
+          "version",
+          "before"
         ],
         "type": "object"
       }
@@ -30232,6 +30791,140 @@
           }
         },
         "summary": "Lists the pages in the trash, the newest first.",
+        "x-role": "read"
+      }
+    },
+    "/v1/trust": {
+      "get": {
+        "operationId": "trust",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrustPart"
+                }
+              }
+            },
+            "description": "It is done.",
+            "headers": {
+              "ETag": {
+                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Nothing has changed since the answer with this mark.",
+            "headers": {
+              "ETag": {
+                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`.",
+            "x-codes": [
+              "forbidden"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`.",
+            "x-codes": [
+              "no_space"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `behind`, `busy`.",
+            "x-codes": [
+              "behind",
+              "busy"
+            ]
+          }
+        },
+        "summary": "Lists the policies of a space, those that wait for a yes, and what always needs a person.",
         "x-role": "read"
       }
     },

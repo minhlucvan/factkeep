@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
-use crate::client::{Folder, Server, commit};
+use crate::client::{Folder, Server, WAIT, commit};
 use crate::people_first::{PROGRAMS, slow_page};
 
 fn page(title: &str, text: &str) -> Value {
@@ -190,8 +190,7 @@ fn pages_open_and_are_saved_without_an_index() {
     fs::create_dir(&place).unwrap();
     fs::write(place.join("mine.txt"), "mine").unwrap();
     let server = folder.serve();
-    let header = format!("Bearer {ana}");
-    let ask = |path: &str| server.ask("GET", path, &[("Authorization", &header)], b"");
+    let ask = |path: &str| server.get_once(&ana, path);
     for path in ["/v1/find?words=see", "/v1/pages", "/v1/trash", "/v1/rows"] {
         let answer = ask(path);
         answer.refused(503, "behind");
@@ -244,6 +243,15 @@ fn behind(folder: &Folder, space: &str, server: &Server, key: &str) -> rusqlite:
     writer
 }
 
+/// Waits until the first of many has its answer. If each of them failed, nobody would ever end this.
+fn until_one_ended(ended: &AtomicUsize) {
+    let end = Instant::now() + WAIT;
+    while ended.load(Ordering::SeqCst) == 0 {
+        assert!(Instant::now() < end, "nobody got an answer");
+        thread::sleep(Duration::from_millis(5));
+    }
+}
+
 /// How many searches of agents may work at once at the most.
 fn most_at_once() -> usize {
     thread::available_parallelism().unwrap().get().saturating_sub(1).max(1)
@@ -267,11 +275,11 @@ fn fewer_searches_of_agents_work_at_once_than_there_are_cores() {
     let writers = [behind(&folder, "acme", &server, &ana), behind(&folder, "beta", &server, &bob)];
 
     let search = |key: &str, at: usize| match at % 5 {
-        0 => server.with(key, "GET", "/v1/find?words=bark", b""),
+        0 => server.get_once(key, "/v1/find?words=bark"),
         1 => server.post(key, "/v1/ask/rows", &json!({"words": "bark"})),
-        2 => server.with(key, "GET", "/api/pages/find?words=bark", b""),
+        2 => server.get_once(key, "/api/pages/find?words=bark"),
         3 => server.post(key, "/api/collection", &json!({"words": "bark"})),
-        _ => server.with(key, "GET", "/v1/rows", b""),
+        _ => server.get_once(key, "/v1/rows"),
     };
     // Those who wait take no place from what the same agent asks for besides.
     let open = |when: &str| {
@@ -299,9 +307,7 @@ fn fewer_searches_of_agents_work_at_once_than_there_are_cores() {
             let begun = Instant::now();
             (search(&ana, 0).status, begun.elapsed())
         });
-        while ended.load(Ordering::SeqCst) == 0 {
-            thread::sleep(Duration::from_millis(5));
-        }
+        until_one_ended(&ended);
         open("while some search and others wait");
         // Long enough for the next ones to have had their turn.
         thread::sleep(3 * HELD);
@@ -354,15 +360,13 @@ fn a_tool_that_reads_a_whole_space_stands_in_the_line_of_searches() {
     thread::scope(|scope| {
         for _ in 0..MANY {
             scope.spawn(|| {
-                let answer = server.with(&agents[0], "GET", "/v1/find?words=bark", b"");
+                let answer = server.get_once(&agents[0], "/v1/find?words=bark");
                 assert!([200, 503].contains(&answer.status), "{}", answer.text());
                 ended.fetch_add(1, Ordering::SeqCst);
             });
         }
         // Once some have an answer, the others stand in the line.
-        while ended.load(Ordering::SeqCst) == 0 {
-            thread::sleep(Duration::from_millis(5));
-        }
+        until_one_ended(&ended);
         let tools = whole.each_ref().map(|(tool, given)| {
             let (meanwhile, agent) = (&meanwhile, &agents[1]);
             (*tool, scope.spawn(move || meanwhile(agent, tool, given)))
@@ -382,7 +386,7 @@ fn a_tool_that_reads_a_whole_space_stands_in_the_line_of_searches() {
 
 /// Scenario: server: Many agents search over MCP
 #[test]
-fn many_agents_who_find_over_mcp_do_not_hold_up_another_space() {
+fn many_agents_over_mcp_do_not_hold_up_another_space() {
     const MANY: usize = 100;
     let folder = Folder::new();
     let ana = folder.key("acme", "people/ana", "manage").1;
@@ -405,14 +409,13 @@ fn many_agents_who_find_over_mcp_do_not_hold_up_another_space() {
         for at in 0..MANY {
             let (agent, ended, server) = (&agents[at % agents.len()], &ended, &server);
             scope.spawn(move || {
-                let found = server.tool(agent, "find", &json!({"words": "bark", "limit": 1})).unwrap();
-                assert_eq!(found["more"], 999, "{found}");
+                // One `find` is over too soon to be in the way. This stands in the same line and reads every fact.
+                let found = server.tool(agent, "check", &json!({})).unwrap();
+                assert_eq!(found["proposed"].as_array().map(Vec::len), Some(1_000), "{found}");
                 ended.fetch_add(1, Ordering::SeqCst);
             });
         }
-        while ended.load(Ordering::SeqCst) == 0 {
-            thread::sleep(Duration::from_millis(5));
-        }
+        until_one_ended(&ended);
         let before = ended.load(Ordering::SeqCst);
         let found = server.tool(&scout, "find", &json!({"words": "leaf"})).unwrap();
         let meanwhile = ended.load(Ordering::SeqCst) - before;
@@ -442,15 +445,13 @@ fn the_searches_of_one_space_do_not_hold_up_those_of_another() {
         for at in 0..MANY {
             let (agent, ended, server) = (&agents[at % agents.len()], &ended, &server);
             scope.spawn(move || {
-                let answer = server.with(agent, "GET", "/v1/find?words=bark", b"");
+                let answer = server.get_once(agent, "/v1/find?words=bark");
                 assert!([200, 503].contains(&answer.status), "{}", answer.text());
                 ended.fetch_add(1, Ordering::SeqCst);
             });
         }
         // Once some have an answer, the others stand in the line.
-        while ended.load(Ordering::SeqCst) == 0 {
-            thread::sleep(Duration::from_millis(5));
-        }
+        until_one_ended(&ended);
         let before = ended.load(Ordering::SeqCst);
         assert_eq!(find(&server, &scout, "leaf")["total"], 1);
         let meanwhile = ended.load(Ordering::SeqCst) - before;
@@ -484,9 +485,7 @@ fn a_search_that_waits_in_its_space_holds_up_no_other_space() {
                 ended.fetch_add(1, Ordering::SeqCst);
             });
         }
-        while ended.load(Ordering::SeqCst) == 0 {
-            thread::sleep(Duration::from_millis(5));
-        }
+        until_one_ended(&ended);
         for at in 0..most_at_once() + 4 {
             let (agent, server) = (&agents[at % agents.len()], &server);
             scope.spawn(move || server.with(agent, "GET", "/v1/find?words=steps", b"").is(200));

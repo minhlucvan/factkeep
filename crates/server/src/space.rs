@@ -13,7 +13,7 @@ use axum::http::uri::PathAndQuery;
 use axum::http::{HeaderMap, HeaderValue, StatusCode, Uri};
 use axum::response::{IntoResponse, Response};
 use factkeep_contract::{Clock, Key, Timestamp};
-use factkeep_review::{Answer, field};
+use factkeep_review::{Answer, OnlyPeople, field};
 use factkeep_team::shapes::Role;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -304,8 +304,7 @@ pub(crate) async fn add(State(server): State<Arc<Server>>, request: Request) -> 
     let (parts, sent) = request.into_parts();
     let caller = caller::find(&server, &parts).await?;
     if !(caller.key.is_own() && caller.who.role >= Role::Manage) {
-        let help = "only a person who looks after a space makes another one: ask one of them";
-        return Err(Refused::new(StatusCode::FORBIDDEN, "forbidden", help));
+        return Err(Refused::only_people(OnlyPeople::MakeSpace, "ask one of them"));
     }
     let NewSpace { name: typed } = read(sent, parts.uri.path().starts_with(ACTIONS)).await?;
     let title = title(&typed).map_err(Refused::invalid)?;

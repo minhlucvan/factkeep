@@ -46,6 +46,7 @@ mod texts;
 mod today;
 mod tools;
 mod trash;
+mod trust;
 mod web;
 mod workspace;
 

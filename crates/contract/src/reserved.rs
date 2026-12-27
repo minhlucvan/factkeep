@@ -5,7 +5,7 @@
 
 use serde_json::Value;
 
-use crate::{Drafted, Folder, Key, Lock, Marks, Member, Run, StoreError, Task, Tip};
+use crate::{Drafted, Folder, Key, Lock, Marks, Member, Run, StoreError, Suggestion, Task, Tip};
 
 pub(crate) const ARTIFACT: &str = "_artifact";
 pub(crate) const REVIEW: &str = "_review";
@@ -16,6 +16,7 @@ pub(crate) const TRIGGERS: &str = "_triggers";
 pub(crate) const RUN: &str = "_run";
 pub(crate) const FOLDER: &str = "_folder";
 pub(crate) const MEMBER: &str = "_member";
+pub(crate) const SUGGESTION: &str = "_suggestion";
 pub(crate) const EDGE: &str = "_edge";
 /// The place of every review.
 pub(crate) const REVIEWS: &str = "sys/reviews";
@@ -30,7 +31,7 @@ pub(crate) const TODAY: &str = "sys/today";
 const OLD_TIP: &str = "_playbook";
 
 /// The names a value may have. A new one is one more line here.
-const VALUES: &[&str] = &[ARTIFACT, REVIEW, TASK, LOCK, TIP, EDGE, TRIGGERS, RUN, FOLDER, MEMBER];
+const VALUES: &[&str] = &[ARTIFACT, REVIEW, TASK, LOCK, TIP, EDGE, TRIGGERS, RUN, FOLDER, MEMBER, SUGGESTION];
 /// The places below `sys/` that a fact may be in. A new one is one more line here.
 const PLACES: &[&str] = &[
     REVIEWS,
@@ -41,6 +42,7 @@ const PLACES: &[&str] = &[
     Folder::SCOPE,
     Member::SCOPE,
     Drafted::SCOPE,
+    Suggestion::SCOPE,
     TODAY,
 ];
 
@@ -89,11 +91,20 @@ pub fn is_kept(key: &Key) -> bool {
     key.as_str() == EDGE_KEY || PLACES.iter().any(|place| key.is_within(&Key::known((*place).into())))
 }
 
-/// Whether a key belongs to a task, a lock, a run, a member, a draft, the triggers of a bundle or the Today of a person. Only a team changes those, because each change has rules of its own.
+/// Whether a key belongs to a task, a lock, a run, a member, a draft, a suggestion, the triggers of a bundle or the Today of a person. Only a team changes those, because each change has rules of its own.
 pub fn belongs_to_tasks(key: &Key) -> bool {
-    [Task::SCOPE, Lock::SCOPE, Marks::SCOPE, Run::SCOPE, Member::SCOPE, Drafted::SCOPE, TODAY]
-        .iter()
-        .any(|place| key.is_within(&Key::known((*place).into())))
+    [
+        Task::SCOPE,
+        Lock::SCOPE,
+        Marks::SCOPE,
+        Run::SCOPE,
+        Member::SCOPE,
+        Drafted::SCOPE,
+        Suggestion::SCOPE,
+        TODAY,
+    ]
+    .iter()
+    .any(|place| key.is_within(&Key::known((*place).into())))
 }
 
 /// Whether a key is the page behind the Today of a person, or stands beside it.

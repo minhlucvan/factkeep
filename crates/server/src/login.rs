@@ -10,6 +10,7 @@ use axum::extract::{Request, State};
 use axum::http::StatusCode;
 use axum::routing::post;
 use factkeep_contract::{Artifact, At, Author, Key, MAX_NAME, Review, Timestamp};
+use factkeep_review::OnlyPeople;
 use factkeep_team::approved_version;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -54,8 +55,7 @@ pub(crate) fn for_computer(
     ComputerAsk { computer }: &ComputerAsk,
 ) -> Result<NewLogin, Refused> {
     if !caller.key.is_own() {
-        let help = "only a person's own key gives the login of a computer: log in again with that key";
-        return Err(forbidden(help));
+        return Err(Refused::only_people(OnlyPeople::LetComputerIn, "log in again with that key"));
     }
     if computer.as_ref().is_some_and(|name| !Author::fits(name)) {
         let help =
@@ -206,7 +206,8 @@ pub(crate) fn has_a_yes(server: &Server, caller: &Caller, name: &Key) -> Result<
         (_, None) => format!("nobody said yes to the handbook of `{name}` yet: a person reads it at"),
         _ => format!("the handbook of `{name}` changed after the yes: a person reads it again at"),
     };
-    let help = format!("{first} `/w/{name}`. No agent comes in before that");
+    let (rule, needs) = (OnlyPeople::LetAgentIn.words(), OnlyPeople::LetAgentIn.needs().words());
+    let help = format!("{first} `/w/{name}`. No agent comes in before that: {rule}, needs {needs}");
     Err(Refused::new(StatusCode::FORBIDDEN, "needs_yes", help))
 }
 

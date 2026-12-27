@@ -1,0 +1,218 @@
+//! What always needs a person. The program holds these rules, and nobody can change them in a space.
+//!
+//! The code that applies a rule names its entry here, so whoever is refused reads the same words as whoever looks at the
+//! list. A new entry without words does not compile.
+
+use crate::power::Power;
+
+/// Makes the list of all entries together with the entries, so that none can be left out of it.
+macro_rules! listed {
+    ($(#[$about:meta])* $name:ident { $($(#[$one_about:meta])* $one:ident,)+ }) => {
+        $(#[$about])*
+        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        pub enum $name { $($(#[$one_about])* $one,)+ }
+
+        impl $name {
+            /// All of them, in the order of a list for people.
+            pub const ALL: &[Self] = &[$(Self::$one,)+];
+        }
+    };
+}
+pub(crate) use listed;
+
+/// Which kind of rule it is, for a list in parts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum About {
+    /// The rules that people and agents work by.
+    Rules,
+    /// What an agent is and may do.
+    Agents,
+    /// What gives rights.
+    Rights,
+    /// What a person decided.
+    Decided,
+    /// Work that waits for a person.
+    Waits,
+}
+
+/// Which person it needs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Person {
+    /// One who may approve.
+    Approves,
+    /// One who looks after the space, with their own key.
+    Manages,
+    /// Anyone with their own key, for themselves.
+    OwnKey,
+}
+
+impl Person {
+    /// Who it is, in words that go on a sentence.
+    #[must_use]
+    pub fn words(self) -> &'static str {
+        match self {
+            Self::Approves => "a person who may approve",
+            Self::Manages => "a person who looks after the space, with their own key",
+            Self::OwnKey => "a person with their own key, for themselves",
+        }
+    }
+}
+
+listed! {
+    /// What only a person does, apart from moving things in the places that agents work by: see [`Power`].
+    OnlyPeople {
+        /// The first yes to the handbook of an agent, before it can log in.
+        LetAgentIn,
+        /// Taking an agent into the team, on trial, or out.
+        PlaceAgent,
+        /// What an agent on trial gives counts only after a yes.
+        PassTrial,
+        /// Letting in a computer.
+        LetComputerIn,
+        /// Making and ending the keys of others, and saying what a person may do.
+        GiveKeys,
+        /// Making one more space.
+        MakeSpace,
+        /// Approving or refusing a version.
+        Decide,
+        /// Writing anything that counts without a yes.
+        WriteDecided,
+        /// Moving what ever got a yes.
+        MoveApproved,
+        /// Settling a comment.
+        Settle,
+        /// Answering for a task that waits for a person.
+        Answer,
+        /// Skipping a step of a run.
+        SkipStep,
+        /// Stopping a run.
+        StopRun,
+    }
+}
+
+impl OnlyPeople {
+    /// What it is, in words that go on a sentence, such as "approving or refusing a version".
+    #[must_use]
+    pub fn words(self) -> &'static str {
+        match self {
+            Self::LetAgentIn => "letting an agent in for the first time, by a yes to its handbook",
+            Self::PlaceAgent => "deciding who is in the team",
+            Self::PassTrial => "a yes to what an agent on trial hands in",
+            Self::LetComputerIn => "letting a computer in",
+            Self::GiveKeys => "making a key for someone, or saying what a person may do",
+            Self::MakeSpace => "making another space",
+            Self::Decide => "approving or refusing a version",
+            Self::WriteDecided => "writing anything that is not proposed",
+            Self::MoveApproved => "moving what a person approved",
+            Self::Settle => "settling a comment",
+            Self::Answer => "answering for a task",
+            Self::SkipStep => "skipping a step",
+            Self::StopRun => "stopping a run",
+        }
+    }
+
+    /// Which kind of rule it is.
+    #[must_use]
+    pub fn about(self) -> About {
+        match self {
+            Self::LetAgentIn | Self::PlaceAgent | Self::PassTrial => About::Agents,
+            Self::LetComputerIn | Self::GiveKeys | Self::MakeSpace => About::Rights,
+            Self::Decide | Self::WriteDecided | Self::MoveApproved | Self::Settle => About::Decided,
+            Self::Answer | Self::SkipStep | Self::StopRun => About::Waits,
+        }
+    }
+
+    /// Which person it needs.
+    #[must_use]
+    pub fn needs(self) -> Person {
+        match self {
+            Self::LetComputerIn => Person::OwnKey,
+            Self::GiveKeys | Self::MakeSpace => Person::Manages,
+            Self::LetAgentIn
+            | Self::PlaceAgent
+            | Self::PassTrial
+            | Self::Decide
+            | Self::WriteDecided
+            | Self::MoveApproved
+            | Self::Settle
+            | Self::Answer
+            | Self::SkipStep
+            | Self::StopRun => Person::Approves,
+        }
+    }
+}
+
+/// One line of the list.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FixedRule {
+    /// Which kind it is.
+    pub about: About,
+    /// What only a person does. It goes on a sentence.
+    pub words: &'static str,
+    /// Which person.
+    pub needs: Person,
+}
+
+/// All that always needs a person, by kind. In a space where an agent logs in without a yes, `agents_need_a_yes` is not
+/// so, and the list does not claim it.
+#[must_use]
+pub fn fixed_rules(agents_need_a_yes: bool) -> Vec<FixedRule> {
+    let places = Power::ALL.iter().map(|place| FixedRule {
+        about: place.about(),
+        words: place.words(),
+        needs: Person::Approves,
+    });
+    let acts = OnlyPeople::ALL.iter().filter(|act| agents_need_a_yes || **act != OnlyPeople::LetAgentIn);
+    let acts = acts.map(|act| FixedRule { about: act.about(), words: act.words(), needs: act.needs() });
+    let mut all: Vec<_> = places.chain(acts).collect();
+    all.sort_by_key(|rule| rule.about);
+    all
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeSet;
+
+    use super::*;
+
+    /// Scenario: trust-page: A place gets power
+    /// Scenario: trust-page: A rule that is no place
+    #[test]
+    fn each_rule_has_words_of_its_own() {
+        let places = Power::ALL.iter().map(|one| (format!("{one:?}"), one.words()));
+        let acts = OnlyPeople::ALL.iter().map(|one| (format!("{one:?}"), one.words()));
+        let mut seen = BTreeSet::new();
+        for (name, words) in places.chain(acts) {
+            assert!(!words.is_empty(), "{name} has no words");
+            assert!(seen.insert(words), "{name} has the words of another rule: {words}");
+            // They stand inside a sentence in a refusal, and begin a line in the list.
+            assert!(words.starts_with(char::is_lowercase) && !words.ends_with('.'), "{name}: {words}");
+        }
+    }
+
+    #[test]
+    fn the_list_has_all_of_them_by_kind() {
+        let all = fixed_rules(true);
+        assert_eq!(all.len(), Power::ALL.len() + OnlyPeople::ALL.len());
+        assert!(all.is_sorted_by_key(|rule| rule.about), "{all:?}");
+        for about in [About::Rules, About::Agents, About::Rights, About::Decided, About::Waits] {
+            assert!(all.iter().any(|rule| rule.about == about), "{about:?} has no rule");
+        }
+        assert!(all.iter().all(|rule| !rule.needs.words().is_empty()));
+    }
+
+    #[test]
+    fn a_space_without_that_yes_does_not_claim_it() {
+        let without = fixed_rules(false);
+        assert_eq!(without.len() + 1, fixed_rules(true).len());
+        assert!(without.iter().all(|rule| rule.words != OnlyPeople::LetAgentIn.words()));
+    }
+
+    /// Whoever lets in a computer gives it their own rights and nothing more, so no right to manage is needed.
+    #[test]
+    fn it_says_which_person() {
+        assert_eq!(OnlyPeople::LetComputerIn.needs(), Person::OwnKey);
+        assert_eq!(OnlyPeople::GiveKeys.needs(), Person::Manages);
+        assert_eq!(OnlyPeople::Decide.needs(), Person::Approves);
+    }
+}
