@@ -3021,6 +3021,9 @@ async function journey(step) {
     await load(`${space}/journal`);
     const did = (by, words) => all(".journal li").some((row) => line_(row).includes(by) && row.textContent.includes(words));
     is(`the same words as Today, ${folder?.words}`, did("Brought in", "pages from the folder"));
+    const number = (words) => /Brought in ([\d,]+) pages/.exec(words)?.[1];
+    const told = all(".journal li").map((row) => number(row.textContent)).filter(Boolean);
+    is(`one number in both, although some of these pages were opened: ${folder?.words}, ${told}`, told.length === 1 && number(folder?.words) === told[0]);
     is(`who did what: ${text(".journal").slice(0, 1500)}`, did("reporter finished", "Nobody weighed the peas") && did("penna finished", "Frost") && did("stock answered", "310 grams"));
   });
   await step("every agent still waits, and nothing left the folder that should not", () => go("end"));

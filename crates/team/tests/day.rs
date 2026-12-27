@@ -23,6 +23,7 @@ use serde_json::json;
 over_both! {
     today_has_three_parts
     a_folder_is_one_line
+    the_number_of_a_folder_stays_the_same
     an_approved_page_that_changed_waits
     ones_own_change_is_for_others_to_look_at
     what_a_folder_or_nobody_known_wrote_is_no_change_of_ones_own
@@ -173,9 +174,60 @@ fn a_folder_is_one_line<S: Store>(world: World<S>) {
     assert_eq!((folder, *pages), (&key("sys/folders/shop"), 3_000));
     // A page that was here before is told apart from one that is new.
     round(&world, [("notes/0-0".into(), "Other words".into(), Some(Version(1)))].into_iter());
-    let shown = today(&world, &who("people/bo", Role::Approve, "page"), &SeenBy::default());
+    let shown = today(&world, &who("people/bo", Role::Approve, "page"), &seen(shown.upto));
     let [News::Folder { pages, changed, .. }] = shown.news.as_slice() else { panic!("{:?}", shown.news) };
-    assert_eq!((*pages, *changed), (3_000, 1));
+    assert_eq!((*pages, *changed), (1, 1));
+}
+
+/// Scenario: team-day: The number of a folder stays the same
+fn the_number_of_a_folder_stays_the_same<S: Store>(world: World<S>) {
+    page(&world, &ana(), "agents/admin", None, "Looks after the space");
+    rule(&world, "agents/admin");
+    world.judge("sys/folders/shop", 1, Act::Approve);
+    let before = today(&world, &ana(), &SeenBy::default()).upto;
+    round(&world, (0..6).map(|n| (format!("notes/{n}"), "One".into(), None)));
+    // How many it brought, how many of them were here before, and what the steps say.
+    let line = |seen: &SeenBy| {
+        let news = today(&world, &ana(), seen).news;
+        let mut lines = news.iter().filter_map(|one| match one {
+            News::Folder { pages, changed, trashed, .. } => Some((*pages, *changed, *trashed)),
+            _ => None,
+        });
+        let line = lines.next();
+        assert!(lines.next().is_none(), "{news:?}");
+        line
+    };
+    let steps = || block_on(world.team.beginning(&ana())).unwrap().folders[0].pages;
+    let mut looked = seen(before);
+    assert_eq!((line(&looked), steps()), (Some((6, 0, 0)), 6));
+    // Opened, approved, changed by the folder after the yes, changed by this person, and changed by the folder.
+    let open = |looked: &mut SeenBy, name: &str| {
+        looked.pages.insert(key(name), today(&world, &ana(), &SeenBy::default()).upto);
+    };
+    open(&mut looked, "notes/0");
+    assert_eq!(line(&looked), Some((6, 0, 0)), "it was opened");
+    world.judge("notes/1", 1, Act::Approve);
+    assert_eq!(line(&looked), Some((6, 0, 0)), "it was approved");
+    round(&world, [("notes/1".into(), "Two".into(), Some(Version(1)))].into_iter());
+    let waits = today(&world, &ana(), &looked).yes;
+    assert!(waits.iter().any(|one| one.what == at("notes/1", 2)), "{waits:?}");
+    assert_eq!(line(&looked), Some((6, 0, 0)), "it waits for a yes");
+    page(&world, &ana(), "notes/2", Some(1), "Two");
+    assert_eq!((line(&looked), steps()), (Some((6, 0, 0)), 6), "this person changed it");
+    round(&world, [("notes/3".into(), "Two".into(), Some(Version(1)))].into_iter());
+    assert_eq!(line(&looked), Some((6, 0, 0)), "it came and changed before anyone looked");
+    trash(&world, &ana(), "notes/2");
+    assert_eq!((line(&looked), steps()), (Some((5, 0, 0)), 5), "it is in the trash");
+    // Nothing of it is new any more.
+    for n in [3, 4, 5] {
+        open(&mut looked, &format!("notes/{n}"));
+    }
+    assert_eq!(line(&looked), None);
+    // After a look at all of it, only what comes next counts.
+    let looked = seen(today(&world, &ana(), &SeenBy::default()).upto);
+    round(&world, [("notes/4".into(), "Two".into(), Some(Version(1)))].into_iter());
+    round(&world, [("notes/6".into(), "One".into(), None)].into_iter());
+    assert_eq!((line(&looked), steps()), (Some((2, 1, 0)), 6));
 }
 
 /// Scenario: team-day: An approved page changed

@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use base64::Engine as _;
 use base64::prelude::BASE64_STANDARD;
-use factkeep_contract::{Artifact, At, Body, Bytes, CommitId, Key, Store, Timestamp};
+use factkeep_contract::{Artifact, At, Body, Bytes, CommitId, Key, Store, StoreError, Timestamp};
 
 use crate::Error;
 use crate::asking::is_agent;
@@ -40,6 +40,7 @@ impl<S: Store> Team<S> {
         self.look_up_decisions().await?;
         self.look_up_folders().await?;
         self.look_up_own(who.name.as_str()).await?;
+        self.look_up_new(seen).await?;
         let (now, index) = (self.now(), self.index());
         let yes = if role(who) >= Role::Approve { index.needs_a_person() } else { BTreeMap::new() };
         let apart: BTreeSet<Key> = yes.keys().cloned().collect();
@@ -72,6 +73,22 @@ impl<S: Store> Team<S> {
             news_total,
             upto: index.upto,
         })
+    }
+
+    /// Finds out which pages of folders came after this person looked. Each is looked up once.
+    async fn look_up_new(&self, seen: &SeenBy) -> Result<(), Error> {
+        let (upto, unsure) = self.index().maybe_new(seen);
+        for keys in unsure.chunks(SHOWN * 10) {
+            let found = match self.store().get_many(keys, At::Commit(upto)).await {
+                // It counts as one that was here, and is told as a change.
+                Err(StoreError::Unreadable(_)) => continue,
+                found => found?,
+            };
+            for (key, record) in keys.iter().zip(found) {
+                self.index().looked_up_new(key.clone(), upto, record.is_some());
+            }
+        }
+        Ok(())
     }
 
     /// Whether anything goes on only after a person approved this, as Today counts it. Needs `read`.
