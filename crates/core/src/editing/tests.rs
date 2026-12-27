@@ -83,19 +83,23 @@ const TYPED: &[&str] = &[
 /// What a reader sees, told without the code under test: the kind of each part, its words and how they look.
 fn seen(kind: &Kind) -> String {
     let line = |line: &Line| {
+        // With other words before it, the mark of a box is words. Whether one is a box, `a_box_says_what_it_is` asks.
         let word = |word: &Word| match &word.says {
-            Says::Text(text) => text
-                .chars()
-                .filter(|c| !c.is_whitespace())
-                .map(|c| {
-                    format!(
-                        "{c}{}{}{}",
-                        u8::from(word.look.strong),
-                        u8::from(word.look.emphasis),
-                        u8::from(word.look.struck)
-                    )
-                })
-                .collect(),
+            Says::Text(text) | Says::AsIs(text)
+                if matches!(word.says, Says::Text(_)) || text.starts_with("[!") =>
+            {
+                text.chars()
+                    .filter(|c| !c.is_whitespace())
+                    .map(|c| {
+                        format!(
+                            "{c}{}{}{}",
+                            u8::from(word.look.strong),
+                            u8::from(word.look.emphasis),
+                            u8::from(word.look.struck)
+                        )
+                    })
+                    .collect()
+            }
             Says::Wrap => String::new(),
             other => format!("{other:?}"),
         };
@@ -529,4 +533,184 @@ fn whatever_is_put_below_any_page_leaves_its_bytes_alone() {
         }
     }
     assert!(put > 1_000, "only {put}");
+}
+
+/// Scenario: page-forms: Words in a box are changed
+#[test]
+fn a_change_in_a_box_leaves_its_mark_alone() {
+    let page = "> [!note] Before you begin\n\n> [!my-own|left]- Hours\n> - 9 to 5\n> - closed\n";
+    let new = after(page, 1, |kind| {
+        let Kind::Quote(parts) = kind else { panic!("{kind:?}") };
+        let Kind::List(_, items) = &mut parts[1].kind else { panic!("{parts:?}") };
+        let Kind::Paragraph(line) = &mut items[0].parts[0].kind else { panic!("{items:?}") };
+        line.words = text("5 * 3 [now]");
+    });
+    assert_eq!(new, page.replace("9 to 5", "5 * 3 [now]"));
+    // These words can only be written with signs that mark them as plain.
+    for (title, wanted) in [("*now*", "\\*now\\*"), ("<b>", "\\<b\\>")] {
+        let new = after(page, 0, |kind| {
+            let Kind::Quote(parts) = kind else { panic!("{kind:?}") };
+            let Kind::Paragraph(line) = &mut parts[0].kind else { panic!("{parts:?}") };
+            let last = line.words.last_mut().unwrap();
+            last.says = Says::Text(match &last.says {
+                Says::Text(text) => text.replace("Before you begin", title),
+                other => panic!("{other:?}"),
+            });
+        });
+        assert_eq!(new, page.replace("Before you begin", wanted));
+    }
+}
+
+/// Scenario: page-forms: Somebody types the sign
+#[test]
+fn a_typed_sign_makes_no_box() {
+    let typed = |page: &str| {
+        after(page, 0, |kind| {
+            let Kind::Quote(parts) = kind else { panic!("{kind:?}") };
+            let Kind::Paragraph(line) = &mut parts[0].kind else { panic!("{parts:?}") };
+            line.words = text("[!note] said Ann");
+        })
+    };
+    assert_eq!(typed("> Said Ann\n"), "> \\[!note\\] said Ann\n");
+    // In a paragraph it means nothing, and stays as it was typed.
+    let new = after("Said Ann\n", 0, |kind| {
+        *kind = Kind::Paragraph(Line { at: 0..0, words: text("[!note] said Ann") })
+    });
+    assert_eq!(new, "[!note] said Ann\n");
+}
+
+/// The parts of the first quotation of a page.
+fn quoted(page: &str) -> Vec<Part> {
+    match parts(page).swap_remove(0).kind {
+        Kind::Quote(parts) => parts,
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn a_box_says_what_it_is() {
+    let one = |page: &str| boxed(&quoted(page)).unwrap_or_else(|| panic!("{page:?} is no box"));
+    let bare = one("> [!note]\n");
+    assert_eq!((bare.word.as_str(), bare.fold, bare.title.len(), bare.parts.len()), ("note", Fold::No, 0, 0));
+    let closed = one("> [!My own|left]- **New** here?\n> Read *this*\n>\n> - one\n");
+    assert_eq!(
+        (closed.word.as_str(), closed.fold, closed.next.clone()),
+        ("My own|left", Fold::Closed, Some(Says::Wrap))
+    );
+    assert_eq!(closed.title.last().unwrap().says, Says::Text(" here?".into()));
+    assert!(matches!(
+        closed.parts[..],
+        [Part { kind: Kind::Paragraph(_), .. }, Part { kind: Kind::List(..), .. }]
+    ));
+    let apart = one("> [!tip]+ Tea\n>\n> Words\n");
+    assert_eq!((apart.fold, apart.next, apart.parts.len()), (Fold::Open, None, 1));
+    for page in [
+        "> \\[!note] x",
+        "> [!note]x",
+        "> [!] x",
+        "> [! ] x",
+        "> [note] x",
+        "> **[!note]** x",
+        "> x [!note]",
+        ">\n> [!note] x",
+        "> [!no\\]te] x",
+        "> [!no&amp;te] x",
+        "> # [!note] x",
+        "> - [!note] x",
+    ] {
+        assert_eq!(boxed(&quoted(page)), None, "{page:?}");
+    }
+}
+
+/// Whoever gives a box back as it was changes no byte, and whoever changes its sign changes only that.
+#[test]
+fn boxes_come_back_from_any_page() {
+    fn rebox(kind: &mut Kind, word: Option<&str>, found: &mut usize) {
+        match kind {
+            Kind::Quote(parts) => {
+                if let Some(mut one) = boxed(parts) {
+                    *found += 1;
+                    if let Some(word) = word {
+                        one.word = word.into();
+                    }
+                    *parts = one.parts().unwrap();
+                }
+                parts.iter_mut().for_each(|part| rebox(&mut part.kind, word, found));
+            }
+            Kind::List(_, items) => {
+                items
+                    .iter_mut()
+                    .flat_map(|item| &mut item.parts)
+                    .for_each(|part| rebox(&mut part.kind, word, found));
+            }
+            _ => {}
+        }
+    }
+    let mut found = 0;
+    for text in pages() {
+        for word in [None, Some("other")] {
+            let left: Vec<Left> = parts(&text)
+                .into_iter()
+                .enumerate()
+                .map(|(number, mut part)| {
+                    rebox(&mut part.kind, word, &mut found);
+                    Left::New(Some(number), part.kind)
+                })
+                .collect();
+            let new = saved(&text, &left).unwrap();
+            let marks = |text: &str| {
+                ["note", "my-own|left", "tip", "warning"]
+                    .iter()
+                    .fold(text.to_owned(), |text, word| text.replace(&format!("> [!{word}]"), "> [!other]"))
+            };
+            match word {
+                None => assert_eq!(new, text),
+                Some(_) => assert_eq!(marks(&new), marks(&text)),
+            }
+        }
+    }
+    assert!(found > 2_000, "{found}");
+}
+
+#[test]
+fn a_new_box_is_written_as_others_write_it() {
+    let new = |fold, word: &str, title: &str| {
+        let below =
+            Part { at: 0..0, kind: Kind::Paragraph(Line { at: 0..0, words: text("Close the door.") }) };
+        let one =
+            Boxed { word: word.into(), fold, title: text(title), next: Some(Says::Wrap), parts: vec![below] };
+        Some(saved("", &[Left::New(None, Kind::Quote(one.parts()?))]).unwrap())
+    };
+    assert_eq!(
+        new(Fold::Closed, "tip", "The alarm goes off").unwrap(),
+        "> [!tip]- The alarm goes off\n> Close the door.\n"
+    );
+    assert_eq!(new(Fold::No, "note", "*now*").unwrap(), "> [!note] \\*now\\*\n> Close the door.\n");
+    assert_eq!(new(Fold::Open, "note", "").unwrap(), "> [!note]+\n> Close the door.\n");
+    for wrong in ["", " ", "a]b", "a\nb", "[a"] {
+        assert_eq!(new(Fold::No, wrong, "x"), None, "{wrong:?}");
+    }
+}
+
+/// A mark that somebody carried to another place is only words there, and nothing is refused for it.
+#[test]
+fn a_mark_in_another_place_is_words() {
+    let new = after("> [!note] Tea\n", 0, |kind| {
+        let Kind::Quote(parts) = kind else { panic!("{kind:?}") };
+        *kind = parts.swap_remove(0).kind;
+    });
+    assert_eq!(new, "[!note] Tea\n");
+    let new = after("> [!note] Tea\n", 0, |kind| {
+        let Kind::Quote(parts) = kind else { panic!("{kind:?}") };
+        let Kind::Paragraph(line) = &mut parts[0].kind else { panic!("{parts:?}") };
+        line.words.splice(..0, text("Hot "));
+    });
+    assert_eq!(new, "> Hot [!note] Tea\n");
+}
+
+#[test]
+fn each_colour_has_a_word() {
+    let words = ["quote", "danger", "warning", "question", "success", "tip", "note", "example"];
+    assert_eq!(words.map(tone), factkeep_contract::Color::ALL);
+    assert_eq!((tone("TIP|left"), tone("my-own")), (tone("tip"), tone("note")));
 }

@@ -8,7 +8,7 @@ Today SHALL show what needs the yes of this person, what agents ask, and what ot
 #### Scenario: Work is finished
 - **GIVEN** a result that waits, a question of an agent, and a page that an agent changed
 - **WHEN** a person opens Today
-- **THEN** each stands in its part, with who and when, and leads to the page
+- **THEN** each stands in its part, with who did it, and leads to the page. A question and a change say when at the right. What waits for a yes says it only under the pointer and to a screen reader
 
 #### Scenario: A folder came in
 - **GIVEN** a round of the folder that brought 3,000 pages
@@ -35,8 +35,8 @@ Today SHALL show what needs the yes of this person, what agents ask, and what ot
 - **THEN** they are on Today. A program that reads the first address still gets the board as text
 
 #### Scenario: A person has work to give
-- **WHEN** a person who may approve looks at Today, or at the page of an agent that does tasks
-- **THEN** a new task is one press away, and from the page of an agent it is for that agent
+- **WHEN** a person who may approve looks at the tasks, or opens "···" on the page of an agent that does tasks
+- **THEN** they give it there in one line, and from the page of an agent it is for that agent. Today has no button for it
 
 #### Scenario: Someone who cannot say yes
 - **WHEN** a person who only writes opens Today
@@ -52,8 +52,13 @@ Today SHALL show what needs the yes of this person, what agents ask, and what ot
 - **THEN** both say that the change came from the folder, and do not say that the agent that keeps the folder wrote it
 
 #### Scenario: Someone reads a day
-- **WHEN** a person opens Today or the journal
+- **WHEN** a person opens the journal
 - **THEN** each line is a sentence of who did what, such as "admin wrote a handbook for reporter"
+
+#### Scenario: Someone reads what is new
+- **GIVEN** a page in which an agent changed two values
+- **WHEN** a person opens Today
+- **THEN** each value has a line of its own, such as "Left 20, was 26", and who did it and when stand at the right
 
 #### Scenario: Two people
 - **WHEN** one person has seen a change

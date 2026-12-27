@@ -68,7 +68,10 @@ fn a_reader_sees_no_tool_that_writes() {
     let folder = Folder::new();
     let reader = folder.key("acme", "people/guest", "read").1;
     let server = folder.serve();
-    assert_eq!(names(&server, &reader), ["inbox", "read", "find", "get", "explain", "history", "check"]);
+    assert_eq!(
+        names(&server, &reader),
+        ["map", "inbox", "read", "find", "get", "explain", "history", "check"]
+    );
     let given = json!({"changes": [{"key": "a", "value": 1, "kind": "observed"}]});
     let held = json!({"task": "sys/tasks/a", "claim": 1});
     for (tool, given) in [
@@ -386,6 +389,7 @@ fn a_name_that_no_tool_has_is_refused_with_the_nearest() {
         assert!(said.contains(&format!("did you mean `{right}`")), "{tool}: {said}");
     };
     let slips = [
+        ("map", "inn", "in"),
         ("inbox", "wiat", "wait"),
         ("claim", "minuets", "minutes"),
         ("read", "verison", "version"),

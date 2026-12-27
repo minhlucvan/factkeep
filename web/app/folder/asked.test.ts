@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import type { Column } from "../../client/shapes.ts";
 import type { View } from "../../views/view.ts";
 import { placeIn } from "../questions.ts";
-import { asksAbout, addressOf, countOf, columnsIn, freeName, groupers, inWords, isBare, monthOf, pillsOf, readView, said, sorted, viewsOf, withLayout, withPills, type Rows } from "./asked.ts";
+import { asksAbout, addressOf, countOf, columnsIn, freeName, groupers, inWords, isBare, monthOf, pillsOf, readView, said, sorted, tickWords, viewsOf, whyQuiet, withLayout, withPills, type Rows } from "./asked.ts";
 
 const column = (name: string, kind: Column["kind"], own: Partial<Column> = {}): Column => ({ name, id: `p-${name}`, called: name, kind, ...own });
 const COLUMNS = [column("kind", "choice", { values: ["black", "green"], choices: [{ id: "c-1", word: "green" }] }), column("stock-left", "number"), column("tested", "date"), column("note", "words", { empty: true })];
@@ -144,4 +144,16 @@ test("nobody is asked to filter, sort or group by the sign before a name", () =>
   expect(groupers("list", [ICON, ...COLUMNS])).toEqual(COLUMNS);
   // One that is empty on every page can still be asked for.
   expect(asksAbout(COLUMNS)).toContain(COLUMNS[3]);
+});
+
+test("a tick is said in words", () => {
+  const checked = { name: "checked", id: "field:checked", called: "checked", kind: "check" } as const;
+  expect(tickWords(checked, "true")).toBe("Checked");
+  for (const value of ["false", null, undefined]) expect(tickWords(checked, value)).toBe("Not checked yet");
+});
+
+test("the colour of a tulip is a property like any other", () => {
+  const all = ["icon", "color", "price"].map((name) => ({ name, id: `field:${name}`, called: name, kind: "words" as const }));
+  expect(asksAbout(all).map(({ name }) => name)).toEqual(["color", "price"]);
+  expect(all.map((one) => whyQuiet(one) === undefined)).toEqual([false, true, true]);
 });

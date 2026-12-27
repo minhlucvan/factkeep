@@ -23,6 +23,10 @@ pub(crate) const REVIEWS: &str = "sys/reviews";
 /// The one key that says what an edge is a copy of. There is no place below it.
 pub(crate) const EDGE_KEY: &str = "sys/edge";
 
+/// The page behind the Today of each person, at `sys/today/people/NAME`, with its views beside it. It is about the person
+/// that the key names, and nobody else reads or writes it.
+pub(crate) const TODAY: &str = "sys/today";
+
 /// What a tip was called before 26 December 2026. A text that someone kept could still say it.
 const OLD_TIP: &str = "_playbook";
 
@@ -39,6 +43,7 @@ const PLACES: &[&str] = &[
     Folder::SCOPE,
     Member::SCOPE,
     Drafted::SCOPE,
+    TODAY,
 ];
 
 /// Refuses a name of ours that this version does not know, and a tip or a rule of a folder that is not whole or in no place for one.
@@ -86,11 +91,16 @@ pub fn is_kept(key: &Key) -> bool {
     key.as_str() == EDGE_KEY || PLACES.iter().any(|place| key.is_within(&Key::known((*place).into())))
 }
 
-/// Whether a key belongs to a task, a lock, a run, the steps of a page, a member, a draft or the triggers of a bundle. Only a team changes those, because each change has rules of its own.
+/// Whether a key belongs to a task, a lock, a run, the steps of a page, a member, a draft, the triggers of a bundle or the Today of a person. Only a team changes those, because each change has rules of its own.
 pub fn belongs_to_tasks(key: &Key) -> bool {
-    [Task::SCOPE, Lock::SCOPE, Marks::SCOPE, Run::SCOPE, Steps::SCOPE, Member::SCOPE, Drafted::SCOPE]
+    [Task::SCOPE, Lock::SCOPE, Marks::SCOPE, Run::SCOPE, Steps::SCOPE, Member::SCOPE, Drafted::SCOPE, TODAY]
         .iter()
         .any(|place| key.is_within(&Key::known((*place).into())))
+}
+
+/// Whether a key is the page behind the Today of a person, or stands beside it.
+pub fn is_today(key: &Key) -> bool {
+    key.is_within(&Key::known(TODAY.into()))
 }
 
 /// The name of ours that an object holds, also beside other names. A store takes such an object as plain data, but

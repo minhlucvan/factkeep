@@ -81,6 +81,8 @@ test result: FAILED. 120 passed; 2 failed; 61 ignored
 
 **3.5, 3.6 and 3.9,** `cargo test -p factkeep-team --test following --test following_random --test placing --test playbooks --test day --test shapes`: 122, 2, 40, 108, 48 and 9 passed. `--test between`: 31 passed. The random test passed 11 times in a row. The 53 tests up to 3.4 and the nine that came or changed after them passed over a vault too. Clippy and `cargo xtask check` find nothing.
 
+**On the base e726e20:** `cargo test -p factkeep-contract -p factkeep-core`: 435 passed. Ten test programs of `factkeep-team`, one by one (`following`, `following_random`, `between`, `placing`, `playbooks`, `day`, `shapes`, `workspace`, `hardened`, `moving`): none failed. This base keeps the mark of a box apart from its words, so a live part inside a step counted as its words. Two tests saw it, and a third one holds it now.
+
 ## Breaks on purpose
 
 Each of 26 changes to `crates/core/src/steps*` was made alone in a copy, and at least one test failed:

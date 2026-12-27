@@ -1,6 +1,6 @@
 import type { Journal, JournalEntry, PageAt } from "../../client/shapes.ts";
 import { changedInWords } from "./changed.ts";
-import { large, many, nameOf, namesIn, parents, placeName, sentence as whole } from "../words.ts";
+import { large, many, nameOf, namesIn, parents, placeName, plainTitle, sentence as whole } from "../words.ts";
 
 const [FOLDERS, DRAFTS, TASKS] = ["sys/folders/", "sys/drafts/", "sys/tasks/"];
 
@@ -106,7 +106,7 @@ function addressOf(one: Joined, first?: PageAt): string {
 
 function saysOf(one: JournalEntry, pages: readonly PageAt[]): string[] {
   const words = [one.words ?? "", one.changed ? large(changedInWords(one.changed)) : ""].filter(Boolean);
-  if (one.act === "not_sure") return one.words ? [`About ${one.title}`] : [];
+  if (one.act === "not_sure") return one.words ? [`About ${plainTitle(one.title)}`] : [];
   if (one.under) return [one.title, ...words];
   // How a collection is shown is no page, and then these words are the sentence.
   return one.task || pages.length ? words : [];
@@ -124,7 +124,7 @@ function thing({ key }: PageAt, title: string, isNew = false): Words {
 function sentenceOf(one: Joined, pages: readonly PageAt[], me: string): Words {
   if (one.folder) return broughtSentence(one, one.folder, pages);
   const [first] = pages;
-  const [who, own] = [whoDid(one.by, me), { own: one.title }];
+  const [who, own] = [whoDid(one.by, me), { own: plainTitle(one.title) }];
   if (one.act === "not_sure") return [`${who} ${who === "You" ? "are" : "is"} not sure: `, { own: one.words || one.title }];
   if (one.act === "learned") return [`${who} learned: `, own];
   if (one.under) return [`${who} answered a question under `, { own: one.called?.[one.under] ?? placeName(one.under) }];

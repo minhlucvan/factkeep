@@ -85,7 +85,11 @@ impl Index {
     /// Removes what is there, and begins an empty one.
     pub(crate) fn anew(folder: &Path) -> Result<Self, Error> {
         remove(folder)?;
-        Self::create(&path(folder)).map_err(|error| failed(&error))
+        let half = half(folder);
+        create(&half).map_err(|error| failed(&error))?;
+        let path = path(folder);
+        fs::rename(&half, &path).map_err(|error| unusable(&path, &error))?;
+        Ok(Self { connection: connect(&path).map_err(|error| failed(&error))? })
     }
 
     /// The index that is there, if it fits to the store.
@@ -146,23 +150,6 @@ impl Index {
         }
     }
 
-    fn create(path: &Path) -> rusqlite::Result<Self> {
-        // SQLite gives its files the rights of the first one.
-        let mut new = OpenOptions::new();
-        new.write(true).create_new(true);
-        #[cfg(unix)]
-        std::os::unix::fs::OpenOptionsExt::mode(&mut new, 0o600);
-        // If this fails, SQLite says what is wrong in the next line.
-        let _ = new.open(path);
-        let mut connection = connect(path)?;
-        let setup = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
-        setup.execute_batch(include_str!("schema.sql"))?;
-        setup.pragma_update(None, "application_id", APPLICATION)?;
-        setup.pragma_update(None, "user_version", FORMAT)?;
-        setup.commit()?;
-        Ok(Self { connection })
-    }
-
     /// Opens the file that is there, only to read it.
     pub(crate) fn reader(folder: &Path) -> rusqlite::Result<Self> {
         let connection = connect(&path(folder))?;
@@ -208,6 +195,28 @@ pub(crate) fn damage(folder: &Path) -> Result<Option<String>, Error> {
     }
 }
 
+/// Makes a whole and empty index under a name of its own. The server can be killed at any moment, and a file with half of
+/// its tables in the place of the index would look like a damaged one.
+fn create(path: &Path) -> rusqlite::Result<()> {
+    // SQLite gives its files the rights of the first one.
+    let mut new = OpenOptions::new();
+    new.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut new, 0o600);
+    // If this fails, SQLite says what is wrong in the next line.
+    let _ = new.open(path);
+    let flags = OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX;
+    let mut connection = Connection::open_with_flags(path, flags)?;
+    // Without a log beside it, there is one file to put in place, and none to leave behind.
+    connection.execute_batch("PRAGMA journal_mode = OFF; PRAGMA synchronous = FULL;")?;
+    let setup = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    setup.execute_batch(include_str!("schema.sql"))?;
+    setup.pragma_update(None, "application_id", APPLICATION)?;
+    setup.pragma_update(None, "user_version", FORMAT)?;
+    setup.commit()?;
+    connection.close().map_err(|(_, error)| error)
+}
+
 fn connect(path: &Path) -> rusqlite::Result<Connection> {
     // It never makes a file, so one that is gone meanwhile is noticed.
     let flags = OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX;
@@ -228,6 +237,11 @@ fn path(folder: &Path) -> PathBuf {
     folder.join(NAME)
 }
 
+/// Where a new index is made, before it takes its place.
+fn half(folder: &Path) -> PathBuf {
+    folder.join(format!("{NAME}-new"))
+}
+
 /// The logs that SQLite puts beside the file, and then the file.
 fn files(folder: &Path) -> [PathBuf; 3] {
     ["-wal", "-shm", ""].map(|end| folder.join(format!("{NAME}{end}")))
@@ -235,7 +249,7 @@ fn files(folder: &Path) -> [PathBuf; 3] {
 
 /// Removes what is there. The logs go first, so that a stop in between never leaves one beside a file of another time.
 fn remove(folder: &Path) -> Result<(), Error> {
-    for path in files(folder) {
+    for path in [half(folder)].into_iter().chain(files(folder)) {
         // A link is removed itself, and not what it leads to.
         let gone: io::Result<()> = fs::remove_file(&path);
         match gone {

@@ -81,6 +81,49 @@ Core: the tests and the code were written together. So each red run is the new t
 | Ties, read | The words are compared as they are written | 3 of 9 |
 | Ties, changed | The words stay | 6 of 9 |
 
+### How a page looks, 11.1 to 11.3
+
+The tests of the boxes ran before the code, with the reader and writer of before:
+
+```text
+$ cargo test -p factkeep-core --lib editing
+a_typed_sign_makes_no_box ... FAILED
+a_change_in_a_box_leaves_its_mark_alone ... FAILED
+  left: "> \\[!note\\] \\*now\\*…
+ right: "> [!note] \\*now\\*…
+test result: FAILED. 20 passed; 2 failed
+```
+
+So until now an edit with a sign such as `*` in a box took the box away in every other program.
+
+The look and the order were written together with their tests. Their red run is the new tests against the plain answer: every field with these words is the look (2 of 4 failed), and all pages stand by their names (4 of 4 failed).
+
+### Ties to another page, 11.4
+
+Written together with the tests. The red run is the plain answer, in which the newest value counts whether approved or not: `a_proposed_value_is_never_the_one_that_is_shown` and `only_the_places_that_said_the_same_change` failed.
+
+### A reference to a type, the rest of 7.1 and 7.4
+
+```text
+$ cargo test -p factkeep-contract
+a_folder_gives_a_type_and_a_property_leads_to_one ... FAILED
+unknown field `gives`, expected one of `format`, `properties`, `views`, `pages`
+```
+
+### The look and the order in the server, 12.1 and 12.2
+
+```text
+$ cargo test -p factkeep-server
+api::openapi::tests::it_is_the_stored_one ... FAILED
+index::same::the_lines_in_memory_are_those_of_the_store ... FAILED
+$ cargo test -p factkeep --test server
+looks::an_agent_and_a_person_order_at_once ... FAILED: HTTP/1.1 409 Conflict
+$ cargo test -p factkeep-contract --test face
+add ["find"] from `const PAGES = {` to `Face::SIGNS`
+```
+
+The race found a fault: whoever moved a page second was refused, although a move names no version. The other tests of `looks` were written after the code, so breaks on purpose show that they can fail.
+
 ## Green
 
 ### The shapes, 1.1
@@ -162,10 +205,56 @@ Broken on purpose: 6 breaks for gates, 11 for types, 10 for readings, 6 for numb
 - Two readings of one number that both fit. That cannot happen, so the check for it went away.
 - A tie in a part that is only shown as it is written, and code among the words of a tie. Both have a line in a test now, which catches them.
 
+### How a page looks, 11.1 to 11.3
+
+```text
+$ cargo test -p factkeep-contract
+test result: ok. 66 passed; 0 failed
+test result: ok. 8 passed; 0 failed
+$ cargo test -p factkeep-core
+test result: ok. 244 passed; 0 failed
+test result: ok. 18 passed; 0 failed
+test result: ok. 6 passed; 0 failed
+```
+
+- **Order:** 300 folders with 20 random moves each, compared with a plain list. No order names one page more than it needs.
+- **Boxes:** 5,000 random pages. Each box is taken apart and given back, and no byte differs. With another sign, only the sign differs.
+
+Broken on purpose: 7 breaks for the look, 6 for the order, 9 for the boxes. One of the order was not caught at first, a page that loses its place when it goes away. In the test it stood at the same place by its name. Now it does not, and the break is caught.
+
+### Ties to another page, 11.4
+
+```text
+$ cargo test -p factkeep-core
+test result: ok. 252 passed; 0 failed
+test result: ok. 18 passed; 0 failed
+test result: ok. 6 passed; 0 failed
+```
+
+12 breaks, among them the swap of approved and proposed. Two were not caught at first. One took away a check that another one does too, so it is gone. The other made links to other sites into ties, and has a test now.
+
+### A reference to a type, the rest of 7.1 and 7.4
+
+Six breaks, all caught: any page at the end is right, the address before the id, an unknown id means nothing, a type in the trash is given, a property of numbers leads to pages, any page is a type.
+
+### The look and the order in the server, 12.1 and 12.2
+
+```text
+$ cargo test -p factkeep-server --lib
+test result: ok. 115 passed; 0 failed; 1 ignored
+$ cargo test -p factkeep --test server
+507 passed, 0 failed, 95 ignored
+```
+
+The disk was nearly full, so this is put together from four runs on the same code, and not from one.
+
+Five breaks: a cursor of an older order, the look as columns, an order over views that cannot be read, a colour that is data, and somebody who was faster. The colour that is data was not caught at first: the page in the test was refused for another reason. It has a case of its own now.
+
 ## Not run
 
-- `to` and `gives`, and the hint for a page of another type. They wait for 1.4 of `keep-one-tree`
-- `docs/openapi.json` does not have the new fields of `Property` yet, so the test that compares it will fail until `cargo xtask openapi` ran. That is a large build
+- Ties to other pages in the server, the app, MCP and the command line (12.4). Rights, views of the past, the trash and what is approved are decided there, and handed to the pure part
+- **The walks in a browser with 12.1 and 12.2,** and the tests of `web/`, because this folder has no packages for them. The editor with 11.3. In the editor of today the mark of a box is a piece that cannot be typed into, until 12.3
+
 - No way in uses these rules yet, so no person and no agent sees them: 3.2, 4 and 9
 
 - An agent cannot ask for the rows of a view yet, so its refusal has no test. Hints with a save come with 3.2, walls with 4.1

@@ -4,6 +4,7 @@ import type { Computer } from "../../client/shapes.ts";
 import { Box } from "../../design/box.tsx";
 import { Button } from "../../design/button.tsx";
 import { AGENTS } from "../questions.ts";
+import { toPage } from "../heights.ts";
 import { useSpace, useWords } from "../using.tsx";
 import { whyOf } from "../words.ts";
 
@@ -33,7 +34,7 @@ export function LetIn({ onStage }: { onStage: (stage: Stage) => void }) {
   useLayoutEffect(() => {
     const part = own.current;
     return () => {
-      if (part?.contains(document.activeElement)) document.getElementById("main")?.focus();
+      if (part?.contains(document.activeElement)) toPage();
     };
   }, []);
 

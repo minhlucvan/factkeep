@@ -1,12 +1,21 @@
 /* Only the places of the parts. How they look is in `design`. */
+html,
+body {
+  display: block;
+  height: auto;
+  overflow: visible;
+}
 main {
   display: grid;
+  grid-template-rows: none;
+  height: auto;
   gap: 28px;
   max-width: 732px;
   margin: 0 auto;
   padding: 16px;
 }
 #side {
+  position: static;
   width: 248px;
   padding: 10px 8px;
   background: var(--side);

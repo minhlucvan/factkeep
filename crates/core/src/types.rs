@@ -3,7 +3,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use factkeep_contract::{Choice, CommitId, FactId, FieldKind, Key, Property, is_beside, is_type, type_at};
+use factkeep_contract::{
+    Choice, CommitId, FactId, FieldKind, GivenType, Key, Pointer, Property, is_beside, is_type, type_at,
+};
 
 use crate::fields::{FieldValue, is_empty};
 use crate::has_power;
@@ -19,7 +21,7 @@ pub struct Type {
 
 impl Type {
     /// Whether this is the same type, also under another name.
-    fn is(&self, other: &Self) -> bool {
+    pub(crate) fn is(&self, other: &Self) -> bool {
         match (&self.id, &other.id) {
             (Some(one), Some(two)) => one == two,
             _ => self.at == other.at,
@@ -38,6 +40,16 @@ pub enum Means {
     Trashed(Type),
 }
 
+impl Means {
+    /// The type that a reference means. What it is counts, wherever that stands now. A page that was copied from another
+    /// space names something that is not here, and then its address counts.
+    #[must_use]
+    pub fn of(to: &Pointer, by_id: &dyn Fn(&FactId) -> Self, at: &dyn Fn(&Key) -> Self) -> Self {
+        let known = to.id.as_ref().map(by_id).filter(|known| *known != Self::Nobody);
+        known.unwrap_or_else(|| at(&to.key))
+    }
+}
+
 /// What a folder gives the pages below it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Gives {
@@ -47,6 +59,23 @@ pub enum Gives {
     Trashed(Type),
     /// No type, whatever a folder above it gives.
     Nothing,
+}
+
+impl Gives {
+    /// What a folder gives by its collection. `means` says what a reference to a type means.
+    ///
+    /// If that type is not here, the pages have none. The folder above does not step in, as with a type in the trash.
+    #[must_use]
+    pub fn read(given: &GivenType, means: impl Fn(&Pointer) -> Means) -> Self {
+        match given {
+            GivenType::Nothing => Self::Nothing,
+            GivenType::Type(to) => match means(to) {
+                Means::Type(one) => Self::Type(one),
+                Means::Trashed(one) => Self::Trashed(one),
+                Means::Nobody => Self::Nothing,
+            },
+        }
+    }
 }
 
 /// What a space looks like at one moment, as far as types and gates go.
@@ -280,7 +309,15 @@ pub struct Apart {
     pub kinds: (Option<FieldKind>, Option<FieldKind>),
 }
 
-/// The properties whose name, kind, unit or choices are not the same in both.
+/// Whether these two lead to different types.
+fn leads_apart(one: Option<&Pointer>, other: Option<&Pointer>) -> bool {
+    match (one, other) {
+        (Some(Pointer { id: Some(one), .. }), Some(Pointer { id: Some(other), .. })) => one != other,
+        (one, other) => one.map(|to| &to.key) != other.map(|to| &to.key),
+    }
+}
+
+/// The properties whose name, kind, unit, choices or end are not the same in both.
 #[must_use]
 pub fn apart(of_type: &[Property], folder: &[Property]) -> Vec<Apart> {
     let words = |property: &Property| -> BTreeSet<String> {
@@ -291,6 +328,7 @@ pub fn apart(of_type: &[Property], folder: &[Property]) -> Vec<Apart> {
         folder.called() != of_type.called()
             || folder.kind != of_type.kind
             || folder.unit != of_type.unit
+            || leads_apart(folder.to.as_ref(), of_type.to.as_ref())
             || words(folder) != words(of_type)
     };
     both.filter(differs)

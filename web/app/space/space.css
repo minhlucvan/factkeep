@@ -1,10 +1,10 @@
-.page > .people {
+#page > .people {
   margin: 2px 0 14px;
 }
-.page > .steps {
+#page > .steps {
   margin: 18px 0;
 }
-.lines > .rest {
+.lst > .rest {
   padding: 8px;
 }
 .steps .paste {
@@ -56,7 +56,7 @@
   margin: 18px 0;
   font-size: 0.90625rem;
 }
-.set-up .sign {
+.set-up .i {
   width: 16px;
   height: 16px;
   margin-inline-end: 9px;
@@ -76,7 +76,7 @@
   font-size: 0.9375rem;
 }
 /* The signs stand below the heading, and only the ground under the mouse goes further out. */
-.pages-here + .lines {
+.pages-here + .lst {
   margin-inline: -8px;
 }
 @media (max-width: 800px) {

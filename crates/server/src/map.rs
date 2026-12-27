@@ -1,0 +1,303 @@
+//! The map of a space: what is there, how much of it a person approved, and which rules hold. It never grows with the
+//! space, so an agent can read it before anything else.
+//!
+//! Nothing here is made up. The line about a place is the first sentence of its own page, and a place without one is
+//! told as that, so that someone writes it.
+
+use std::cmp::Reverse;
+use std::collections::BTreeMap;
+
+use factkeep_contract::{Artifact, At, Body, Key, Record, Store, Timestamp, Version};
+use factkeep_review::{
+    Field, FieldValue, HOW_WE_WORK, Holds, fields, first_sentence, holds_now, is_rule_for,
+};
+use pollster::block_on;
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+use crate::caller::Caller;
+use crate::index::{Known, Line};
+use crate::listing::known;
+use crate::refused::Refused;
+
+/// How many places a map names.
+const PLACES: usize = 40;
+/// How many rules it names.
+const RULES: usize = 20;
+/// How many types it names.
+const TYPES: usize = 20;
+/// The longest title or word that it shows, in letters.
+const LONGEST: usize = 80;
+
+/// Which part of the space to show.
+#[derive(Default, Deserialize, JsonSchema, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub(crate) struct MapAsk {
+    /// Only this place. Without it, the whole space.
+    #[serde(rename = "in")]
+    pub(crate) place: Option<Key>,
+}
+
+/// What is in a space or in one place of it.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct Map {
+    #[serde(flatten)]
+    counts: Counts,
+    /// What stands directly below, by name.
+    places: Vec<PlaceOnMap>,
+    /// How many more places there are.
+    more_places: usize,
+    /// The words that pages have as their `type`, with how many have each, the most first.
+    types: Vec<TypeOnMap>,
+    /// The approved rules that hold here today. The nearest place comes first.
+    rules: Vec<RuleOnMap>,
+    /// How many more rules hold here.
+    more_rules: usize,
+    /// How to see what is left out, if something is.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    how_to_see_more: Option<&'static str>,
+}
+
+/// How much there is, and how far it can be trusted.
+#[derive(Clone, Copy, Default, JsonSchema, Serialize)]
+struct Counts {
+    /// How many pages there are.
+    pages: usize,
+    /// How many of them have a version that a person approved.
+    approved: usize,
+    /// How many of the approved ones have a newer version that nobody approved.
+    newer_waits: usize,
+    /// How many pages rest on something that has changed since.
+    stale: usize,
+}
+
+/// A place on the map.
+#[derive(JsonSchema, Serialize)]
+struct PlaceOnMap {
+    key: Key,
+    /// The first sentence of its own page.
+    about: Option<String>,
+    /// Whether nobody wrote what this place is for.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    says_nothing: bool,
+    /// Whether nobody approved the words in `about`.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    about_is_open: bool,
+    #[serde(flatten)]
+    counts: Counts,
+}
+
+/// A type on the map.
+#[derive(JsonSchema, Serialize)]
+struct TypeOnMap {
+    name: String,
+    pages: usize,
+}
+
+/// A rule that holds.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct RuleOnMap {
+    key: Key,
+    /// The version that a person approved.
+    version: Version,
+    title: String,
+    /// Its first sentence. Read the whole of it before you go by it.
+    about: Option<String>,
+    /// Whether a newer version waits for a yes. Until then, this one holds.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    newer_waits: bool,
+    /// Whether something that it rests on has changed.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    stale: bool,
+    /// For whom it is, in its own words, if that is not everyone here.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    only_for: Vec<String>,
+    /// The property `from` or `until` that is no day, so that nobody can say whether the rule still holds.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    unclear: Option<&'static str>,
+}
+
+impl Counts {
+    fn add(&mut self, line: &Line) {
+        self.pages += 1;
+        self.approved += usize::from(line.yes.is_some());
+        self.newer_waits += usize::from(newer_waits(line));
+        self.stale += usize::from(line.has_moved);
+    }
+}
+
+fn newer_waits(line: &Line) -> bool {
+    line.yes.as_ref().is_some_and(|yes| yes.version != line.version)
+}
+
+/// Draws the map as of now.
+pub(crate) fn map(caller: &Caller, ask: &MapAsk, now: Timestamp) -> Result<Map, Refused> {
+    let known = known(caller)?;
+    let place = ask.place.as_ref();
+    let start = place.map_or(0, |place| place.as_str().len() + 1);
+    let (mut counts, mut found) = (Counts::default(), BTreeMap::<&str, Counts>::new());
+    let mut types = BTreeMap::<&str, usize>::new();
+    for (key, line) in known.pages.iter().filter(|(key, _)| place.is_none_or(|place| key.is_within(place))) {
+        counts.add(line);
+        if let Some(name) = type_of(&line.fields) {
+            *types.entry(name).or_default() += 1;
+        }
+        if let Some(rest) = key.as_str().get(start..) {
+            let end = rest.find('/').map_or(key.as_str().len(), |end| start + end);
+            found.entry(&key.as_str()[..end]).or_default().add(line);
+        }
+    }
+    if let Some(place) = place.filter(|_| counts.pages == 0) {
+        return Err(Refused::not_found(format!(
+            "there is nothing in `{place}`: ask for the map without a place"
+        )));
+    }
+    let more_places = found.len().saturating_sub(PLACES);
+    let places = places(caller, &known, found.into_iter().take(PLACES))?;
+    let (rules, more_rules) = rules(caller, &known, place, now, |_| true)?;
+    let mut types: Vec<_> = types.into_iter().collect();
+    types.sort_by_key(|(_, pages)| Reverse(*pages));
+    let is_more = more_places > 0 || more_rules > 0;
+    Ok(Map {
+        counts,
+        places,
+        more_places,
+        types: types.into_iter().take(TYPES).map(|(name, pages)| TypeOnMap { name: short(name), pages }).collect(),
+        rules,
+        more_rules,
+        how_to_see_more: is_more.then_some(
+            "ask for the map of one place, or list all with `find` and a `scope`, or with `GET /v1/pages?in=PLACE`",
+        ),
+    })
+}
+
+/// The first places, each with what its own page says.
+fn places<'a>(
+    caller: &Caller,
+    known: &Known,
+    found: impl Iterator<Item = (&'a str, Counts)>,
+) -> Result<Vec<PlaceOnMap>, Refused> {
+    let found: Vec<(Key, Counts)> =
+        found.filter_map(|(name, counts)| Some((Key::parse(name).ok()?, counts))).collect();
+    let keys: Vec<Key> = found.iter().map(|(key, _)| key.clone()).collect();
+    // The texts of the same moment as the counts.
+    let records = block_on(caller.workspace.store.get_many(&keys, At::Commit(known.upto)))?;
+    let place = |((key, counts), record): ((Key, Counts), Option<Record>)| {
+        // Only what a list shows says something here, and nothing that is in the trash.
+        let line = known.pages.get(&key);
+        let about = line.and(record).and_then(|record| first_sentence(&text_of(&record)));
+        let is_approved = line.is_some_and(|line| line.yes.is_some() && !newer_waits(line));
+        PlaceOnMap {
+            says_nothing: about.is_none(),
+            about_is_open: about.is_some() && !is_approved,
+            key,
+            about,
+            counts,
+        }
+    };
+    Ok(found.into_iter().zip(records).map(place).collect())
+}
+
+/// The same rules for whoever begins with work in a place, apart from those that they have already.
+pub(crate) fn rules_for(
+    caller: &Caller,
+    place: Option<&Key>,
+    now: Timestamp,
+    is_wanted: impl Fn(&Key) -> bool,
+) -> Result<(Vec<RuleOnMap>, usize), Refused> {
+    rules(caller, &*known(caller)?, place, now, is_wanted)
+}
+
+/// The first rules that hold for a place on this day, and how many more there are. Only an approved version counts, with
+/// the words and the properties that it had when a person approved it.
+fn rules(
+    caller: &Caller,
+    known: &Known,
+    place: Option<&Key>,
+    now: Timestamp,
+    is_wanted: impl Fn(&Key) -> bool,
+) -> Result<(Vec<RuleOnMap>, usize), Refused> {
+    let today = &now.to_string()[..10];
+    let store = &caller.workspace.store;
+    let approved = known.pages.iter().filter_map(|(key, line)| Some((key, line, line.yes.as_ref()?.version)));
+    let mut approved: Vec<_> =
+        approved.filter(|(key, ..)| is_rule_for(key, place) && is_wanted(key)).collect();
+    // The nearest page about how work is done, up to that of the space, and then the handbook.
+    let depth = |key: &Key| key.as_str().matches('/').count();
+    let is_near = |key: &Key| key.as_str().rsplit('/').next() == Some(HOW_WE_WORK);
+    approved.sort_by_key(|(key, ..)| (!is_near(key), Reverse(if is_near(key) { depth(key) } else { 0 })));
+    // For most rules, the newest version is the approved one, and the list knows its properties.
+    let older: Vec<Key> =
+        approved.iter().filter(|(_, line, _)| newer_waits(line)).map(|(key, ..)| (*key).clone()).collect();
+    let mut texts = BTreeMap::new();
+    for (key, versions) in older.iter().zip(block_on(store.history(&older, At::Commit(known.upto)))?) {
+        let version = known.pages.get(key).and_then(|line| line.yes.as_ref()).map(|yes| yes.version);
+        if let Some(record) = versions.iter().find(|record| Some(record.version) == version) {
+            texts.insert(key.clone(), text_of(record));
+        }
+    }
+    let is_place = |key: &Key| {
+        let from_here = known.pages.range(key.clone()..).map(|(key, _)| key);
+        from_here.take_while(|one| one.as_str().starts_with(key.as_str())).any(|one| one.is_within(key))
+    };
+    let mut holding = Vec::new();
+    for (key, line, version) in approved {
+        let own = texts.get(key).map(|text| fields(text));
+        let (only_for, unclear, for_all) =
+            match holds_now(own.as_deref().unwrap_or(&line.fields), place, today, is_place) {
+                Holds::Yes { only_for, for_all } => (only_for, None, for_all),
+                Holds::Unclear(name) => (Vec::new(), Some(name), true),
+                Holds::Elsewhere | Holds::NotYet | Holds::Ended => continue,
+            };
+        // What is only for some comes before what is for everyone, because whoever it is for misses it more easily.
+        let place = (!is_near(key), for_all);
+        holding.push((
+            place,
+            RuleOnMap {
+                key: key.clone(),
+                version,
+                title: short(&line.title),
+                about: None,
+                newer_waits: newer_waits(line),
+                stale: line.has_moved,
+                only_for: only_for.iter().map(|word| short(word)).collect(),
+                unclear,
+            },
+        ));
+    }
+    holding.sort_by_key(|(place, _)| *place);
+    let mut holding: Vec<RuleOnMap> = holding.into_iter().map(|(_, rule)| rule).collect();
+    let more = holding.len().saturating_sub(RULES);
+    holding.truncate(RULES);
+    let plain: Vec<Key> =
+        holding.iter().filter(|rule| !rule.newer_waits).map(|rule| rule.key.clone()).collect();
+    let records = block_on(store.get_many(&plain, At::Commit(known.upto)))?;
+    texts.extend(plain.into_iter().zip(records).filter_map(|(key, record)| Some((key, text_of(&record?)))));
+    for rule in &mut holding {
+        rule.about = texts.get(&rule.key).and_then(|text| first_sentence(text));
+    }
+    Ok((holding, more))
+}
+
+/// The word that a page has as its type.
+fn type_of(fields: &[Field]) -> Option<&str> {
+    let held = fields.iter().find(|field| field.name == "type").map(|field| &field.held);
+    match held {
+        Some(FieldValue::One(name)) if !name.trim().is_empty() => Some(name.trim()),
+        _ => None,
+    }
+}
+
+fn text_of(record: &Record) -> String {
+    match Artifact::read(&record.fact) {
+        Some(Ok(Artifact { body: Body::Markdown(text), .. })) => text,
+        _ => String::new(),
+    }
+}
+
+fn short(words: &str) -> String {
+    if words.chars().count() <= LONGEST {
+        return words.to_owned();
+    }
+    words.chars().take(LONGEST - 1).chain(['…']).collect()
+}

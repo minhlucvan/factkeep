@@ -8,6 +8,9 @@ use crate::plain::obeyed;
 /// Parts of a page that the app fills by itself or that ask something, and that say nothing about how work is done.
 const NOT_WORDS: &[&str] = &["[!live]", "[!question]"];
 
+/// How the mark of a box begins.
+const MARK: &str = "[!";
+
 /// Words of a page on one line, with what they link to.
 #[derive(Clone, Debug, Default)]
 pub(super) struct Sentence {
@@ -50,14 +53,17 @@ impl Words {
     }
 }
 
-/// The first words of a box, such as `[!note]`.
-fn box_of(parts: &[Part]) -> Option<String> {
+/// The first words of a box, such as `[!note]`. The editor keeps the mark apart from them, but not one that has words right
+/// behind it.
+fn box_of(parts: &[Part]) -> Option<&str> {
     let Kind::Paragraph(line) = &parts.first()?.kind else { return None };
-    let says = Sentence::of(line).says;
-    says.starts_with("[!").then_some(says)
+    match &line.words.first()?.says {
+        Says::AsIs(text) | Says::Text(text) => Some(text.trim_start()).filter(|text| text.starts_with(MARK)),
+        _ => None,
+    }
 }
 
-fn is_words(starts: String) -> bool {
+fn is_words(starts: &str) -> bool {
     !NOT_WORDS.iter().any(|not| starts.starts_with(not))
 }
 
@@ -94,6 +100,8 @@ impl Sentence {
                 (Says::Text(text), None) => self.add_text(text),
                 (Says::Code(text), None) => self.push(text),
                 (Says::Wrap | Says::Break, _) => self.gap(),
+                // The mark of a box is for the app, and nobody misses it.
+                (Says::AsIs(mark), _) if mark.starts_with(MARK) => {}
                 (Says::AsIs(_), _) => self.lacks = true,
             }
         }
@@ -160,7 +168,7 @@ impl Sentence {
 
     /// Without the mark of a box, such as `[!note]- `.
     fn without_mark(self) -> Self {
-        match self.says.find(']').filter(|_| self.says.starts_with("[!")) {
+        match self.says.find(']').filter(|_| self.says.starts_with(MARK)) {
             Some(end) => {
                 let rest = self.says[end + 1..].trim_start_matches(['-', '+']);
                 self.part(self.says.len() - rest.len()..self.says.len())

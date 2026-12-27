@@ -20,7 +20,10 @@ fn told(known: &Known) -> (Lines, Lines) {
     let line = |(key, line): (&factkeep_contract::Key, &Line)| {
         let file = line.file.as_ref().map(|file| &file.path);
         let fields: Vec<_> = line.fields.iter().map(|one| format!("{one:?}")).collect();
-        (key.to_string(), json!([line.told(), line.commit, line.trashed, file, fields]))
+        (
+            key.to_string(),
+            json!([line.told(factkeep_contract::Face::default()), line.commit, line.trashed, file, fields]),
+        )
     };
     (known.pages.iter().map(line).collect(), known.trash.iter().map(line).collect())
 }
@@ -54,9 +57,6 @@ fn by_hand(shelf: &Shelf) -> (Lines, Lines) {
                 json!({"by": yes.by, "at": yes.at, "look": is_older || has_moved, "no_yes": is_older});
         }
         let fields: Vec<_> = small.fields.iter().map(|one| format!("{one:?}")).collect();
-        if !fields.is_empty() {
-            line["icon"] = "leaf".into();
-        }
         let list = if small.trashed { &mut all.1 } else { &mut all.0 };
         list.insert(at.to_string(), json!([line, record.commit, small.trashed, null, fields]));
     }

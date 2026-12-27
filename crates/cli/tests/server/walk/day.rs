@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use super::frame::{Tab, a_shop, shot};
 use super::parts::{READ, has, sized};
 
-const ROWS: &str = "document.querySelectorAll('#main .line').length";
+const ROWS: &str = "document.querySelectorAll('#main :is(.lst > li, .news li)').length";
 
 fn page(title: &str, icon: &str, words: &str) -> Value {
     json!({"_artifact": {"title": title, "body": {"markdown": format!("---\nicon: {icon}\n---\n\n{words}\n")}}})
@@ -63,7 +63,6 @@ fn today_and_the_journal_say_what_each_thing_is() {
     for wanted in [
         "main \"\"",
         "heading \"Today\" level=1",
-        "link \"New task\"",
         "heading \"Needs your yes\" level=2",
         "region \"Needs your yes\"",
         "list \"Needs your yes\"",
@@ -81,18 +80,17 @@ fn today_and_the_journal_say_what_each_thing_is() {
     assert_eq!(tab.run("document.title"), "Today · Factkeep");
     let marks = "[...document.querySelectorAll('[aria-current=page]')].map((it) => it.textContent)";
     assert_eq!(tab.run(marks), json!(["Today", "Today"]), "the row at the side, and the end of the way");
-    let signs = "[...document.querySelectorAll('svg, .tile, .mark')].every((one) => one.closest('[aria-hidden=true]'))";
+    let signs = "[...document.querySelectorAll('svg, .glyph, .pic, .mark')].every((one) => one.closest('[aria-hidden=true]'))";
     assert_eq!(tab.run(signs), true);
     // Who asks stands beside the question, and not on a line of its own.
-    let beside = "(() => { const at = (it) => it.getBoundingClientRect(); const row = [...document.querySelectorAll('#main .line')].find((it) => it.innerText.startsWith('The price list')); return at(row.querySelector('.when')).top < at(row.querySelector('a')).bottom; })()";
+    let beside = "(() => { const at = (it) => it.getBoundingClientRect(); const row = [...document.querySelectorAll('#main .news li')].find((it) => it.innerText.startsWith('The price list')); return at(row.querySelector('.r')).top < at(row.querySelector('a')).bottom; })()";
     assert_eq!(tab.run(beside), true);
     // The sign of a page is the one that it has at the side, and a draft has that of its page.
-    let same = "[...document.querySelectorAll('#main .line')].find((it) => it.innerText.startsWith('Spring offer')).querySelector('.tile').className";
+    let same = "[...document.querySelectorAll('#main .news li')].find((it) => it.innerText.startsWith('Spring offer')).querySelector('.glyph').className";
     let colour = tab.run(same);
-    tab.run("[...document.querySelectorAll('#tree button')].find((it) => it.ariaLabel === 'Pages in Shop').click()");
     tab.until("[...document.querySelectorAll('#tree a')].some((it) => it.textContent === 'Spring offer')");
     assert_eq!(
-        tab.run("[...document.querySelectorAll('#tree a')].find((it) => it.textContent === 'Spring offer').querySelector('.tile').className"),
+        tab.run("[...document.querySelectorAll('#tree a')].find((it) => it.textContent === 'Spring offer').querySelector('.glyph').className"),
         colour
     );
 
@@ -100,15 +98,23 @@ fn today_and_the_journal_say_what_each_thing_is() {
     let words = json!({"artifacts": [{"key": "shop/hours", "artifact": page("Opening hours", "clock", "From nine.")}]});
     tab.post_as(&ben, "/v1/team/push", &words);
     tab.until("document.querySelector('#main').innerText.includes('Opening hours')");
-    tab.run("document.querySelector('#main').focus()");
+    tab.run("document.querySelector('#scroll').focus()");
     let before = tab.tab_to("I have seen these");
     let at = |name: &str| {
         before.iter().position(|one| one == name).unwrap_or_else(|| panic!("{name} is not in {before:#?}"))
     };
-    assert!(at("New task") < at("Spring offer") && at("Spring offer") < at("Opening hours"), "{before:#?}");
+    assert!(at("Spring offer") < at("Opening hours"), "{before:#?}");
+    // The work to give stands with the tasks.
+    assert!(!before.iter().any(|one| one == "New task"), "{before:#?}");
+    // What waits for a yes says its time under the pointer alone, and what is new says who and when.
+    let mut row = |name: &str| {
+        tab.run(&format!("(() => {{ const row = [...document.querySelectorAll('#main .news li')].find((it) => it.querySelector('a').textContent === '{name}'); return [Boolean(row.querySelector('a').title), row.querySelector('.r')?.textContent.split(',')[0] ?? null]; }})()"))
+    };
+    assert_eq!(row("Spring offer"), json!([true, null]));
+    assert_eq!(row("Harbour Roast"), json!([false, "Ben"]));
     tab.browser.press(&["Enter"]);
     tab.until("!document.body.innerText.includes('New since you last looked')");
-    assert_eq!(tab.run("document.activeElement.id"), "main");
+    assert_eq!(tab.run("document.activeElement.id"), "scroll");
     assert_eq!(tab.run("document.querySelector('#main').innerText.includes('Needs your yes')"), true);
 
     tab.go("/journal", &format!("{ROWS} > 5"));
@@ -121,7 +127,7 @@ fn today_and_the_journal_say_what_each_thing_is() {
     ] {
         has(&heard, wanted);
     }
-    tab.run("document.querySelector('#main').focus()");
+    tab.run("document.querySelector('#scroll').focus()");
     tab.tab_to("Filter. Choose whose acts are shown");
     tab.browser.press(&["Enter"]);
     tab.until("document.querySelectorAll('[role=menuitem]').length > 3");
@@ -129,7 +135,7 @@ fn today_and_the_journal_say_what_each_thing_is() {
     tab.browser.write("stock");
     tab.browser.press(&["Enter"]);
     tab.until("location.search === '?by=agents%2Fstock-watcher' && !document.querySelector('[role=menu]')");
-    tab.until("[...document.querySelectorAll('#main .line')].length > 0 && [...document.querySelectorAll('#main .line .about > a:first-child')].every((it) => it.textContent.startsWith('stock-watcher'))");
+    tab.until("[...document.querySelectorAll('#main .lst > li')].length > 0 && [...document.querySelectorAll('#main .lst b > a')].every((it) => it.textContent.startsWith('stock-watcher'))");
     has(&tab.browser.heard(), "button \"Only stock-watcher (agent). Choose whose acts are shown\"");
     assert_eq!(tab.run("document.activeElement !== document.body"), true, "the keyboard is somewhere");
     tab.ends_clean();
@@ -155,11 +161,11 @@ fn a_line_says_what_changed_in_a_page() {
     tab.run(
         "[...document.querySelectorAll('button')].find((it) => it.innerText === 'I have seen these').click()",
     );
-    tab.until("!document.querySelector('#main .day-acts button')");
+    tab.until("!document.querySelector('#main .news .acts button')");
     write(&tab, json!(1), "price: 1.50\nleft: 4\nnote: <img src=x onerror=window.broken.push(1)>");
-    let says = "stock-watcher set Note to <img src=x onerror=window.broken.push(1)>; changed Price to 1.50, it was 1.20";
+    let says = "Note <img src=x onerror=window.broken.push(1)>\nPrice 1.50, was 1.20";
     tab.until(&format!("document.querySelector('#main').innerText.includes({})", json!(says)));
-    tab.go("/journal", "document.querySelector('#main .line')");
+    tab.go("/journal", "document.querySelector('#main .lst > li')");
     tab.until("document.querySelector('#main').innerText.includes('; changed Price to 1.50, it was 1.20')");
     assert_eq!(tab.run("document.querySelectorAll('#main img').length"), 0);
     tab.ends_clean();
@@ -193,14 +199,15 @@ fn both_pages_have_the_distances_of_the_design() {
     let (mut tab, address) = a_shop();
     a_day(&tab, &address);
     let at = "const at = (it) => document.querySelector(it).getBoundingClientRect();";
-    for (width, above) in [(1130, 15), (375, 23)] {
+    for width in [1130, 375] {
         sized(&mut tab.browser, width, 900);
         tab.go("/today", &format!("{ROWS} > 5"));
-        let date =
-            tab.run(&format!("(() => {{ {at} return at('.day-top').top - at('#main h1').bottom; }})()"));
-        assert_eq!(date.as_f64(), Some(f64::from(above)), "from the title to the date, at {width}");
+        let date = tab.run(&format!(
+            "(() => {{ {at} return Math.round(at('.news > p').top) - Math.round(at('#title').bottom); }})()"
+        ));
+        assert_eq!(date.as_f64(), Some(15.0), "from the title to the date, at {width}");
         tab.go("/journal", &format!("{ROWS} > 5"));
-        let bar = tab.run(&format!("(() => {{ {at} const bar = at('.journal-bar'); return [bar.height, at('#main .lines').top - bar.bottom]; }})()"));
+        let bar = tab.run(&format!("(() => {{ {at} const bar = at('.vbar'); return [bar.height, at('#main .lst').top - bar.bottom]; }})()"));
         assert_eq!(bar, json!([37, 8]), "the bar with its line, and what is below it, at {width}");
     }
     tab.ends_clean();
@@ -238,7 +245,7 @@ fn pictures_of_a_day() {
         let more =
             "[...document.querySelectorAll('button')].some((it) => /^Show \\d+ more$/.test(it.textContent))";
         shot(&mut tab, &folder, "today-more", look, "/today", more, "0");
-        let learned = "[...document.querySelectorAll('.label')].some((it) => it.textContent === 'Learned')";
+        let learned = "[...document.querySelectorAll('.tag')].some((it) => it.textContent === 'Learned')";
         shot(&mut tab, &folder, "journal-learned", look, "/journal", learned, "0");
     }
 }

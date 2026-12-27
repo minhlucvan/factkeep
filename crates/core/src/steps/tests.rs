@@ -258,6 +258,20 @@ fn what_stands_below_an_item_belongs_to_it() {
     );
 }
 
+/// The app fills a live part, and a question is no order. Neither says what is done, wherever it stands.
+#[test]
+fn a_live_part_is_never_a_part_of_a_step() {
+    for not in ["> [!live] journal\n> SECRET", "> [!live]\n> SECRET", "> [!question]- Why?\n> SECRET"] {
+        let inside = not.replace("> ", "   > ");
+        let read = read(&format!("1. The maker opens it\n\n{inside}\n2. Ana looks\n\n{not}"));
+        let says: Vec<_> = read.steps.iter().map(|step| step.says.as_str()).collect();
+        assert_eq!(says, ["The maker opens it", "Ana looks"]);
+    }
+    let read = read("1. The maker opens it\n\n   > [!note] Slowly\n   > and with care\n2. Ana looks");
+    assert_eq!(read.steps[0].says, "The maker opens it Slowly and with care");
+    assert!(!why(&read).contains("left out"), "the mark is no word that is missing");
+}
+
 #[test]
 fn code_in_a_step_is_said_to_be_missing() {
     let read = read(
@@ -298,8 +312,10 @@ fn random_pages() {
     const MORE: &[&str] = &[
         "- Tester: checker\n- Owner: Ana",
         "1. The tester tries [it](what-we-check.md), and puts it into [News](../news.md).\n2. Ana signs `it`",
-        "1. a\n   1. b\n      ```\n      SECRET\n      ```\n   - c\n2. Ana 茶 signs",
-        "```\n1. SECRET Ana\n```",
+        "1. a\n   1. b\n      ~~~~\n      SECRET\n      ~~~~\n   - c\n2. Ana 茶 signs",
+        // A page can leave a fence of the other kind open, and then this would be its end.
+        "~~~~\n1. SECRET Ana\n~~~~",
+        "1. The maker opens it\n\n   > [!live] journal\n   > SECRET\n2. Ana looks",
         "> [!live] journal\n> 1. SECRET Ana",
         "[[News]] and [[What|we]] check. The writer… goes to [[News]]",
     ];

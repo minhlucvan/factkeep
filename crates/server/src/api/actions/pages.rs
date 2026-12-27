@@ -10,8 +10,8 @@ use factkeep_contract::{Act, Key, Version};
 use factkeep_review::Asked;
 use factkeep_team::shapes::{
     CommentPage, CommentedPage, ConfirmedPage, DecidePage, Decided, DecidedPage, Edit, EditedPage, Framed,
-    Judge, PageAt, Push, SavePage, SavedPage, SeenAsk, SetProperty, SettleComment, ShowPage, StillRight,
-    TurnPage,
+    Judge, PageAt, Push, SavePage, SavedPage, SeenAsk, SetLook, SetProperty, SettleComment, ShowPage,
+    StillRight, TurnPage,
 };
 use pollster::block_on;
 use serde_json::{Value, json};
@@ -23,7 +23,7 @@ use crate::collection::{SetField, put_field};
 use crate::editor::{self, Now, Saved, is_page};
 use crate::refused::Refused;
 use crate::routes::Answered;
-use crate::{Server, app, day, holds, trash};
+use crate::{Server, app, day, faces, holds, trash};
 
 type Asker = Extension<Caller>;
 type Here = State<Arc<Server>>;
@@ -213,6 +213,19 @@ pub(crate) async fn set(
         let ask = SetField { key, name, place, was, now };
         let version = put_field(caller, &ask)?.version;
         Ok(told(caller, ask.key, version))
+    })
+    .await
+}
+
+pub(crate) async fn look(
+    State(server): Here,
+    Extension(caller): Asker,
+    request: Request,
+) -> Answered<Did<PageAt>> {
+    act_as(&server, &caller, request, |caller, SetLook { id, key, was, now }| {
+        let key = to_change(caller, id.as_ref(), key.as_ref())?;
+        let version = faces::put(caller, &key, &was, &now)?;
+        Ok(told(caller, key, version))
     })
     .await
 }
