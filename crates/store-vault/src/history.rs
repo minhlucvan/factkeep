@@ -3,13 +3,15 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
 
+use factkeep_contract::moves::{self, Log, Move, Moves, Stretch, Trace};
 use factkeep_contract::{
-    At, Author, CommitId, Dependency, Fact, Key, Record, StoreError, Timestamp, Unreadable, Version,
+    At, Author, CommitId, Dependency, Fact, FactId, Key, Recipe, Record, StoreError, Timestamp, Unreadable,
+    Version, all_or_unreadable,
 };
 use serde_json::Value;
 
 use crate::config::Config;
-use crate::git::{Git, failed};
+use crate::git::{Git, RawChange, RawCommit, failed};
 use crate::note::{self, Draft, Note, Source};
 use crate::{links, names};
 
@@ -37,6 +39,39 @@ pub struct State {
     /// The notes that say they are this fact. More than one is a mistake.
     owners: HashMap<Key, BTreeSet<String>>,
     pub facts: BTreeMap<Key, Timeline>,
+    pub moves: Moves,
+    /// The keys that each commit wrote a version at, in order.
+    wrote: BTreeMap<CommitId, Arc<[Key]>>,
+    /// What looks like a move and is none.
+    pub misses: Vec<Miss>,
+}
+
+/// What looks like a move in a commit, and does not count as one.
+#[derive(Clone, Debug)]
+pub struct Miss {
+    pub commit: CommitId,
+    /// The keys it is about, if they are keys.
+    pub keys: Vec<Key>,
+    pub why: Why,
+}
+
+#[derive(Clone, Debug)]
+pub enum Why {
+    /// A line of the commit names a move that the files do not show. This is what it says.
+    Line(String),
+    /// Notes with the same content were renamed: these paths went, and these came.
+    Same(Vec<String>, Vec<String>),
+}
+
+/// One commit, or the edits that will be in the next one.
+pub struct Step<'a> {
+    pub commit: CommitId,
+    pub recorded_at: Timestamp,
+    pub by: &'a Author,
+    /// How some of the facts were made.
+    pub made: BTreeMap<Key, Recipe>,
+    /// Whether Git has it. A fact gets its id from its first commit, so an edit has none yet.
+    pub is_recorded: bool,
 }
 
 #[derive(Clone)]
@@ -47,12 +82,26 @@ pub struct File {
 }
 
 /// One key over time.
-#[derive(Clone, Default)]
+#[derive(Clone)]
 pub struct Timeline {
+    /// Every version that was written here. After a move they can belong to more than one fact.
     pub records: Vec<Arc<Record>>,
-    /// What the last record was made from.
-    last: Option<Draft>,
+    /// The highest version that was ever here. A fact can bring it along from another key.
+    pub top: Version,
+    /// The newest version of what stands here, wherever it was written.
+    last: Option<Last>,
     standing: Vec<(CommitId, Standing)>,
+}
+
+/// What the newest version was made from.
+#[derive(Clone)]
+struct Last {
+    draft: Draft,
+    record: Arc<Record>,
+    /// Its value is the name of its file, because the note gives none.
+    is_named: bool,
+    /// It moved in the commit that is being read, so another name of its file is no new value.
+    has_moved: bool,
 }
 
 /// What a key was from one commit on.
@@ -101,7 +150,7 @@ impl History {
         let used: BTreeSet<&String> = commits
             .iter()
             .flat_map(|commit| &commit.changes)
-            .filter_map(|(_, object)| object.as_ref())
+            .filter_map(|change| change.now.as_ref())
             .collect();
         let mut notes = known.map(|known| known.notes.clone()).unwrap_or_default();
         let mut missing = Vec::new();
@@ -133,15 +182,69 @@ impl History {
             let recorded_at =
                 history.commits.last().map_or(commit.recorded_at, |last| commit.recorded_at.max(*last));
             history.commits.push(recorded_at);
+            let number = history.last();
+            let (moves, mut misses) = history.moves_of(&commit, recorded_at);
+            let made = commit.made.iter().filter_map(|line| recipe(line)).collect();
             let changes = commit
                 .changes
                 .into_iter()
-                .map(|(path, object)| (path, object.and_then(|object| history.notes.get(&object).cloned())))
+                .map(|RawChange { path, now, .. }| {
+                    (path, now.and_then(|object| history.notes.get(&object).cloned()))
+                })
                 .collect();
-            let number = history.last();
-            history.state.apply(changes, number, recorded_at, &commit.by);
+            let step = Step { commit: number, recorded_at, by: &commit.by, made, is_recorded: true };
+            for wrong in history.state.apply(changes, moves, step) {
+                misses.push(wrong);
+            }
+            history.state.misses.extend(misses);
         }
         Ok(Arc::new(history))
+    }
+
+    /// What this commit says or shows about moves: those to try, and those that cannot be one.
+    fn moves_of(&self, commit: &RawCommit, recorded_at: Timestamp) -> (Vec<Claim>, Vec<Miss>) {
+        let number = self.last();
+        let (mut claims, mut misses) = (Vec::new(), Vec::new());
+        for line in &commit.moved {
+            let keys: Vec<Key> = line.split(' ').filter_map(|key| Key::parse(key).ok()).collect();
+            let miss = Miss { commit: number, keys: keys.clone(), why: Why::Line(line.clone()) };
+            match <[Key; 2]>::try_from(keys) {
+                Ok([from, to]) if *line == format!("{from} {to}") => claims.push(Claim { from, to, miss }),
+                _ => misses.push(miss),
+            }
+        }
+        if self.config.follows_from.is_none_or(|from| recorded_at < from) {
+            return (claims, misses);
+        }
+        // Which paths a content left, and which it came to.
+        let mut contents: BTreeMap<&String, [Vec<(&String, Key)>; 2]> = BTreeMap::new();
+        for RawChange { path, before, now } in &commit.changes {
+            let (object, side) = match (before, now) {
+                (Some(object), None) => (object, 0),
+                (None, Some(object)) => (object, 1),
+                _ => continue,
+            };
+            // A note that names its own key keeps it under every name.
+            let is_named =
+                self.notes.get(object).is_some_and(|note| note.draft.is_some() && note.key.is_none());
+            let key = names::key(names::stem(path)).filter(|_| is_named);
+            let claimed = |key: &Key| claims.iter().any(|claim| claim.from == *key || claim.to == *key);
+            if let Some(key) = key.filter(|key| !claimed(key)) {
+                contents.entry(object).or_default()[side].push((path, key));
+            }
+        }
+        for [gone, new] in contents.into_values().filter(|sides| sides.iter().all(|side| !side.is_empty())) {
+            let paths = |side: &[(&String, Key)]| side.iter().map(|(path, _)| (*path).clone()).collect();
+            let why = Why::Same(paths(&gone), paths(&new));
+            let keys = gone.iter().chain(&new).map(|(_, key)| key.clone()).collect();
+            let miss = Miss { commit: number, keys, why };
+            match (&gone[..], &new[..]) {
+                ([(_, from)], [(_, to)]) if from == to => {}
+                ([(_, from)], [(_, to)]) => claims.push(Claim { from: from.clone(), to: to.clone(), miss }),
+                _ => misses.push(miss),
+            }
+        }
+        (claims, misses)
     }
 
     pub fn last(&self) -> CommitId {
@@ -165,6 +268,26 @@ impl History {
     }
 }
 
+/// A move that a commit says or shows, and what to tell if it is none.
+pub struct Claim {
+    pub from: Key,
+    pub to: Key,
+    pub miss: Miss,
+}
+
+/// A key and a recipe, as a line of a commit gives them.
+fn recipe(line: &str) -> Option<(Key, Recipe)> {
+    let (key, made) = line.split_once(' ')?;
+    let made: Recipe = serde_json::from_str(made).ok()?;
+    Some((Key::parse(key).ok()?, made)).filter(|(_, made)| made.problem().is_none())
+}
+
+impl Default for Timeline {
+    fn default() -> Self {
+        Self { records: Vec::new(), top: Version(0), last: None, standing: Vec::new() }
+    }
+}
+
 impl Timeline {
     pub fn standing(&self, at: CommitId) -> &Standing {
         let count = self.standing.partition_point(|(commit, _)| *commit <= at);
@@ -181,44 +304,156 @@ impl Timeline {
         }
     }
 
-    /// The record that is current, or why there is none to give.
-    pub fn record(&self, at: CommitId) -> Result<Option<&Arc<Record>>, &str> {
-        match self.standing(at) {
-            Standing::Absent => Ok(None),
-            Standing::Present(version) => Ok(self.version(*version)),
-            Standing::Broken(reason) => Err(reason),
-        }
-    }
-
     pub fn version(&self, version: Version) -> Option<&Arc<Record>> {
-        self.records.get(usize::try_from(version.0).ok()?.checked_sub(1)?)
+        self.records.get(self.records.binary_search_by_key(&version, |record| record.version).ok()?)
     }
 
-    fn next_version(&self) -> Version {
-        Version(self.records.len() as u64 + 1)
+    /// Whether anything here changed after this commit.
+    fn changed_after(&self, commit: CommitId) -> bool {
+        self.standing.last().is_some_and(|(last, _)| *last > commit)
+            || self.records.last().is_some_and(|record| record.commit > commit)
+    }
+}
+
+/// The notes as they were after one commit.
+pub struct Then<'a> {
+    pub state: &'a State,
+    pub at: CommitId,
+}
+
+impl<'a> Then<'a> {
+    fn stands(&self, key: &Key) -> &'a Standing {
+        self.state.facts.get(key).map_or(&Standing::Absent, |timeline| timeline.standing(self.at))
+    }
+
+    /// The keys that have something, in order, also if it cannot be read.
+    pub fn standing(&self) -> impl Iterator<Item = &'a Key> {
+        let at = self.at;
+        let standing = move |(_, timeline): &(&Key, &Timeline)| *timeline.standing(at) != Standing::Absent;
+        self.state.facts.iter().filter(standing).map(|(key, _)| key)
+    }
+
+    pub fn get(&self, key: &Key) -> Result<Option<Record>, StoreError> {
+        // A note that cannot be read is there, so it does not lead on to one that left this key.
+        self.holds(key)?;
+        let Some(trace) = Trace::find(self, key)? else { return Ok(None) };
+        if !self.holds(trace.key())? {
+            return Ok(None);
+        }
+        let newest = trace.newest(self)?.and_then(|(key, version)| self.state.version(key, version));
+        newest.map(|record| trace.complete(self, Record::clone(record))).transpose()
+    }
+
+    /// The records that are current, in the order asked, or every key among them that cannot be read.
+    pub fn records<'b>(
+        &self,
+        keys: impl Iterator<Item = &'b Key>,
+    ) -> Result<Vec<Option<Record>>, StoreError> {
+        all_or_unreadable(keys.map(|key| self.get(key)))
+    }
+
+    pub fn history(&self, key: &Key) -> Result<Vec<Record>, StoreError> {
+        // This fails if the key cannot be read now.
+        self.get(key)?;
+        let Some(trace) = Trace::find(self, key)? else { return Ok(Vec::new()) };
+        let id = trace.id(self)?;
+        let mut all = Vec::new();
+        for Stretch { key, above, left } in &trace.stretches {
+            let is_here = |record: &&Arc<Record>| {
+                record.version > *above && left.as_ref().is_none_or(|left| record.version <= left.version)
+            };
+            let here = self.versions(key).iter().filter(is_here);
+            all.extend(here.map(|record| Record { id: id.clone(), ..Record::clone(record) }));
+        }
+        if let Some(newest) = all.pop() {
+            all.push(Record { key: newest.key.clone(), ..trace.complete(self, newest)? });
+        }
+        Ok(all)
+    }
+
+    /// The versions that were written at a key.
+    fn versions(&self, key: &Key) -> &'a [Arc<Record>] {
+        let all = self.state.facts.get(key).map(|timeline| timeline.records.as_slice()).unwrap_or_default();
+        &all[..all.partition_point(|record| record.commit <= self.at)]
+    }
+}
+
+impl Log for Then<'_> {
+    fn left(&self, key: &Key, end: u64) -> Result<Option<Move>, StoreError> {
+        Ok(self.state.moves.left(key, end, self.at))
+    }
+
+    fn came(&self, key: &Key, end: u64) -> Result<Option<Move>, StoreError> {
+        Ok(self.state.moves.came(key, end, self.at))
+    }
+
+    fn next(&self, key: &Key, start: u64) -> Result<Option<Move>, StoreError> {
+        Ok(self.state.moves.next(key, start, self.at))
+    }
+
+    fn begun(&self, key: &Key, above: Version) -> Result<Option<FactId>, StoreError> {
+        // Each version holds the id of a fact that begins with it.
+        Ok(self.versions(key).iter().find(|record| record.version > above).and_then(|first| first.id.clone()))
+    }
+
+    fn written(&self, commit: CommitId, place: usize) -> Result<Option<(Key, u64)>, StoreError> {
+        let keys = self.state.wrote.get(&commit).filter(|_| commit <= self.at);
+        let key = keys.and_then(|keys| keys.get(place.checked_sub(1)?));
+        Ok(key.map(|key| (key.clone(), self.state.moves.upto(commit))))
+    }
+
+    fn newest(
+        &self,
+        key: &Key,
+        above: Version,
+        upto: Option<Version>,
+    ) -> Result<Option<Version>, StoreError> {
+        let fits = |version: &Version| upto.is_none_or(|upto| *version <= upto);
+        let newest = self.versions(key).iter().rev().map(|record| record.version).find(fits);
+        Ok(newest.filter(|version| *version > above))
+    }
+
+    fn holds(&self, key: &Key) -> Result<bool, StoreError> {
+        match self.stands(key) {
+            Standing::Absent => Ok(false),
+            Standing::Present(_) => Ok(true),
+            Standing::Broken(problem) => {
+                let bad = Unreadable { key: key.clone(), problem: problem.clone() };
+                Err(StoreError::Unreadable(vec![bad]))
+            }
+        }
     }
 }
 
 impl State {
-    /// The records that are current, in the order asked, or every key among them that cannot be read.
-    pub fn records<'a>(
-        &self,
-        keys: impl Iterator<Item = &'a Key>,
-        at: CommitId,
-    ) -> Result<Vec<Option<&Arc<Record>>>, StoreError> {
-        let mut unreadable = Vec::new();
-        let mut found = Vec::new();
-        for key in keys {
-            match self.facts.get(key).map_or(Ok(None), |timeline| timeline.record(at)) {
-                Ok(record) => found.push(record),
-                Err(problem) => unreadable.push(Unreadable { key: key.clone(), problem: problem.to_owned() }),
-            }
-        }
-        if unreadable.is_empty() { Ok(found) } else { Err(StoreError::Unreadable(unreadable)) }
+    /// Everything that this state knows.
+    pub fn now(&self) -> Then<'_> {
+        Then { state: self, at: CommitId(u64::MAX) }
     }
 
-    /// Moves on by one commit.
-    pub fn apply(&mut self, changes: Vec<Change>, commit: CommitId, recorded_at: Timestamp, by: &Author) {
+    pub fn version(&self, key: &Key, version: Version) -> Option<&Arc<Record>> {
+        self.facts.get(key)?.version(version)
+    }
+
+    /// What looked like a move, and nothing was done about it since.
+    pub fn open_misses(&self) -> impl Iterator<Item = &Miss> {
+        let settled = |miss: &Miss, key| {
+            self.facts.get(key).is_some_and(|timeline: &Timeline| timeline.changed_after(miss.commit))
+        };
+        self.misses.iter().filter(move |miss| !miss.keys.iter().any(|key| settled(miss, key)))
+    }
+
+    /// Moves on by one commit. Gives back what looked like a move and is none.
+    pub fn apply(&mut self, changes: Vec<Change>, moves: Vec<Claim>, step: Step<'_>) -> Vec<Miss> {
+        let mut touched = self.shift(changes);
+        let (moved, misses) = self.carry(moves, &step);
+        touched.extend(moved);
+        self.settle(touched, step);
+        misses
+    }
+
+    /// Puts other notes at these paths, and gives the keys that this is about.
+    pub fn shift(&mut self, changes: Vec<Change>) -> BTreeSet<Key> {
         let mut touched = BTreeSet::new();
         for (path, note) in changes {
             touched.extend(self.remove(&path));
@@ -226,48 +461,100 @@ impl State {
                 touched.extend(self.insert(path, note));
             }
         }
+        touched
+    }
 
+    /// Takes the facts along whose notes moved. A move counts only if the files show it, and if a store would do it.
+    pub fn carry(&mut self, claims: Vec<Claim>, step: &Step<'_>) -> (Vec<Key>, Vec<Miss>) {
+        let (mut moved, mut misses) = (Vec::new(), Vec::new());
+        for Claim { from, to, miss } in claims {
+            let before = Then { state: self, at: CommitId(step.commit.0 - 1) };
+            let shown = self.owners(&from).next().is_none() && self.owner(&to).is_some();
+            let is_first = !moved.contains(&from) && !moved.contains(&to);
+            let last = self.facts.get(&from).and_then(|timeline| timeline.last.clone());
+            let may = moves::may_go(&before, &from, &to).ok();
+            let (true, true, Some(last), Some((_, version))) = (shown, is_first, last, may) else {
+                misses.push(miss);
+                continue;
+            };
+            self.moves.add(Move {
+                number: 0,
+                commit: step.commit,
+                moved_at: step.recorded_at,
+                by: step.by.clone(),
+                from: from.clone(),
+                to: to.clone(),
+                version,
+            });
+            self.facts.entry(from.clone()).or_default().stand(step.commit, Standing::Absent);
+            let timeline = self.facts.entry(to.clone()).or_default();
+            timeline.top = timeline.top.max(version);
+            timeline.last = Some(Last { has_moved: true, ..last });
+            timeline.stand(step.commit, Standing::Present(version));
+            moved.extend([from, to]);
+        }
+        (moved, misses)
+    }
+
+    /// Gives a new version to each of these keys that says something new.
+    fn settle(&mut self, touched: BTreeSet<Key>, mut step: Step<'_>) {
+        let commit = step.commit;
         // First every new version gets its number, so that notes changed together can name each other.
         let mut fresh = BTreeMap::new();
-        for key in touched {
-            let standing = self.judge(&key);
+        for key in &touched {
+            let standing = self.judge(key);
             let timeline = self.facts.entry(key.clone()).or_default();
             let standing = match standing {
                 Ok(None) => Standing::Absent,
                 Err(reason) => Standing::Broken(reason),
-                Ok(Some(draft)) => {
-                    if *timeline.now() != Standing::Absent && timeline.last.as_ref() == Some(&draft) {
-                        Standing::Present(Version(timeline.records.len() as u64))
-                    } else {
-                        let version = timeline.next_version();
-                        fresh.insert(key, (draft, version));
-                        continue;
+                Ok(Some((draft, is_named))) => {
+                    let is_there = *timeline.now() != Standing::Absent;
+                    match timeline.last.as_mut().filter(|last| is_there && last.draft == draft) {
+                        Some(last) => {
+                            last.is_named = is_named;
+                            Standing::Present(timeline.top)
+                        }
+                        None => {
+                            let version = Version(timeline.top.0 + 1);
+                            fresh.insert(key.clone(), (draft, is_named, version));
+                            continue;
+                        }
                     }
                 }
             };
             timeline.stand(commit, standing);
         }
         let numbers: BTreeMap<_, _> =
-            fresh.iter().map(|(key, (_, version))| (key.clone(), *version)).collect();
-        for (key, (draft, version)) in fresh {
+            fresh.iter().map(|(key, (_, _, version))| (key.clone(), *version)).collect();
+        for (place, (key, (draft, is_named, version))) in fresh.into_iter().enumerate() {
             let from = self.owner(&key).unwrap_or_default().to_owned();
-            let fact = self.resolve(&draft, &from, &numbers, self.before(&key));
-            let record = Record {
-                id: None,
-                made: None,
+            let fact = self.resolve(&draft, is_named, &from, &numbers, self.before(&key));
+            let id = step.is_recorded.then(|| FactId::of(commit, place + 1, step.recorded_at));
+            let record = Arc::new(Record {
+                id,
+                made: step.made.remove(&key),
                 addresses: Vec::new(),
                 before: Vec::new(),
                 key: key.clone(),
                 version,
                 commit,
-                recorded_at,
-                by: by.clone(),
+                recorded_at: step.recorded_at,
+                by: step.by.clone(),
                 fact,
-            };
+            });
             let timeline = self.facts.entry(key).or_default();
-            timeline.records.push(Arc::new(record));
-            timeline.last = Some(draft);
+            timeline.records.push(Arc::clone(&record));
+            timeline.top = version;
+            timeline.last = Some(Last { draft, record, is_named, has_moved: false });
             timeline.stand(commit, Standing::Present(version));
+        }
+        for key in &touched {
+            if let Some(last) = self.facts.get_mut(key).and_then(|timeline| timeline.last.as_mut()) {
+                last.has_moved = false;
+            }
+        }
+        if step.is_recorded && !numbers.is_empty() {
+            self.wrote.insert(commit, numbers.into_keys().collect());
         }
     }
 
@@ -307,7 +594,7 @@ impl State {
     }
 
     /// What a key holds now: nothing, a fact, or something that cannot be read.
-    fn judge(&self, key: &Key) -> Result<Option<Draft>, String> {
+    fn judge(&self, key: &Key) -> Result<Option<(Draft, bool)>, String> {
         let owners: Vec<_> = self.owners(key).collect();
         match owners[..] {
             [] => Ok(None),
@@ -338,22 +625,20 @@ impl State {
     fn resolve(
         &self,
         draft: &Draft,
+        is_named: bool,
         from: &str,
         numbers: &BTreeMap<Key, Version>,
         before: Option<&Timeline>,
     ) -> Fact {
-        let last = before.and_then(|timeline| Some((timeline.last.as_ref()?, timeline.records.last()?)));
-        let last = last.filter(|(last, _)| last.fact.value == draft.fact.value);
+        let last = before.and_then(|timeline| timeline.last.as_ref());
+        let last = last.filter(|last| {
+            last.draft.fact.value == draft.fact.value || (last.has_moved && last.is_named && is_named)
+        });
         let kept = |link: &Source, key: &Key| {
-            let (last, record) = last?;
-            let index = last.sources.iter().position(|source| source == link)?;
+            let index = last?.draft.sources.iter().position(|source| source == link)?;
             // Version 0 stood for no fact, so nothing can have moved under it.
-            record
-                .fact
-                .rests_on
-                .get(index)
-                .filter(|kept| kept.key == *key && kept.version != Version(0))
-                .cloned()
+            let kept = last?.record.fact.rests_on.get(index).filter(|kept| kept.version != Version(0))?;
+            (kept.key == *key || self.leads_to(&kept.key).as_ref() == Some(key)).then(|| kept.clone())
         };
         let mut fact = draft.fact.clone();
         fact.rests_on = draft
@@ -364,7 +649,8 @@ impl State {
                 Source::Link(link) => {
                     let key = match self.find(link, from) {
                         Found::One(path) => self.files.get(path).and_then(|file| file.key.clone()),
-                        Found::Many(_) | Found::None => names::key(names::stem(link)),
+                        Found::Many(_) => names::key(names::stem(link)),
+                        Found::None => self.moved_to(link, from).or_else(|| names::key(names::stem(link))),
                     };
                     // A name that no key can be made from still has to show up as missing.
                     let key = key.or_else(|| Key::parse("unnamed").ok())?;
@@ -383,6 +669,38 @@ impl State {
         fact
     }
 
+    /// Where the fact stands that a read of this key gives. `None` if nothing ever moved away from it.
+    fn leads_to(&self, key: &Key) -> Option<Key> {
+        let now = self.now();
+        now.left(key, u64::MAX).ok()??;
+        Some(Trace::of(&now, key).ok()?.key().clone())
+    }
+
+    /// Where the note is now that a link meant before it moved. It never picks one of several.
+    pub fn moved_to(&self, link: &str, from: &str) -> Option<Key> {
+        let mut left = self.moves.left_keys().peekable();
+        left.peek()?;
+        let link = names::stem(link);
+        let is_relative = link.starts_with("./") || link.starts_with("../");
+        let link = if is_relative { links::joined(from, link)? } else { link.to_owned() };
+        let meant = names::key(link.trim_start_matches('/'))?;
+        let now = if let Some(to) = self.leads_to(&meant) {
+            Some(to)
+        } else if is_relative {
+            None
+        } else {
+            let below = format!("/{meant}");
+            let mut found: Vec<Key> = left
+                .filter(|key| key.as_str().ends_with(&below))
+                .filter_map(|key| self.leads_to(key))
+                .collect();
+            found.sort();
+            found.dedup();
+            <[Key; 1]>::try_from(found).ok().map(|[one]| one)
+        };
+        now.filter(|key| self.facts.get(key).is_some_and(|timeline| *timeline.now() != Standing::Absent))
+    }
+
     /// What the store will read from a note once it is committed.
     pub fn meaning(
         &self,
@@ -391,13 +709,12 @@ impl State {
         key: &Key,
         numbers: &BTreeMap<Key, Version>,
     ) -> Option<Fact> {
-        let draft = drafted(note, path).filter(|_| note.mistakes.is_empty())?;
-        match self.before(key) {
+        let (draft, is_named) = drafted(note, path).filter(|_| note.mistakes.is_empty())?;
+        let before = self.before(key);
+        match before.and_then(|timeline| timeline.last.as_ref()) {
             // The same words add no version, so their links keep the versions they had.
-            Some(timeline) if timeline.last.as_ref() == Some(&draft) => {
-                timeline.records.last().map(|record| record.fact.clone())
-            }
-            timeline => Some(self.resolve(&draft, path, numbers, timeline)),
+            Some(last) if last.draft == draft => Some(last.record.fact.clone()),
+            _ => Some(self.resolve(&draft, is_named, path, numbers, before)),
         }
     }
 
@@ -431,13 +748,14 @@ impl State {
     }
 }
 
-/// The fact in a note, with its title or its name as the value if it gives none.
-fn drafted(note: &Note, path: &str) -> Option<Draft> {
+/// The fact in a note, with its title or its name as the value if it gives none, and whether that is its name.
+fn drafted(note: &Note, path: &str) -> Option<(Draft, bool)> {
     let mut draft = note.draft.clone()?;
+    let is_named = !draft.has_value && note.title.is_none();
     if !draft.has_value {
         let title = note.title.clone().unwrap_or_else(|| names::title(path).to_owned());
         draft.fact.value = Value::String(title);
         draft.has_value = true;
     }
-    Some(draft)
+    Some((draft, is_named))
 }

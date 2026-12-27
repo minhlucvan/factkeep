@@ -51,6 +51,30 @@ fn writes_for_ever() {
     }
 }
 
+/// Moves a note to and fro, with new words each second time.
+#[test]
+#[ignore = "another test starts it as a program of its own"]
+fn moves_for_ever() {
+    let store = child_store();
+    loop {
+        for (from, to) in [("a/one", "b/two"), ("b/two", "a/one")] {
+            let Some(now) = get(&store, from, At::Latest).filter(|now| now.key == key(from)) else {
+                continue;
+            };
+            let mut fact = now.fact;
+            if to == "a/one" {
+                fact.text = format!("{}.\n", now.version.0);
+            }
+            let write = Write::new(key(to), fact).moved_from(key(from));
+            let seen = vec![
+                Expected { key: key(from), version: Some(now.version) },
+                Expected { key: key(to), version: None },
+            ];
+            block_on(store.commit(vec![write], seen, Author::default())).unwrap();
+        }
+    }
+}
+
 /// A person has other work in the same folder, staged and not, and finds it as it was.
 fn killed_in(hook: &str) -> (Repo, Snapshot) {
     let repo = Repo::new();
@@ -139,4 +163,32 @@ fn a_kill_at_any_moment_leaves_whole_commits() {
     );
     let on_branch = repo.git(&["rev-list", "--count", "HEAD"]).trim().parse::<usize>().unwrap();
     assert!(on_branch > ENOUGH, "only {on_branch} of {made} commits are on the branch");
+}
+
+/// The note is at one of its two places, whole, and never at both or none.
+///
+/// Scenario: vault-store: The program is killed while it writes
+#[test]
+fn a_kill_in_the_middle_of_a_move_loses_nothing() {
+    let repo = Repo::new();
+    repo.put("a/one.md", "---\nstatus: supported\nvalue: 1\nown: field\n---\nWords.\n");
+    repo.commit_all();
+    let id = get(&repo.open(), "a/one", At::Latest).unwrap().id;
+    let count = || repo.git(&["rev-list", "--count", "HEAD"]).trim().parse::<usize>().unwrap();
+    for turn in 0..TURNS {
+        let mut writer = child("moves_for_ever", &repo);
+        std::thread::sleep(Duration::from_millis(60 + turn * 17));
+        writer.kill().unwrap();
+        writer.wait().unwrap();
+        let store = repo.open();
+        assert_eq!(repo.git(&["status", "--porcelain", "--untracked-files=all"]), "", "turn {turn}");
+        let files = ["a/one.md", "b/two.md"].map(|name| repo.vault.join(name).exists());
+        assert!(files[0] != files[1], "turn {turn}: {files:?}");
+        let found = get(&store, "a/one", At::Latest).unwrap();
+        assert_eq!((found.key == key("a/one"), found.id), (files[0], id.clone()), "turn {turn}");
+        assert_eq!(found.addresses.len() + 1, count(), "turn {turn}: each commit is one move");
+        let left = std::fs::read_dir(repo.vault.join(if files[0] { "a" } else { "b" })).unwrap().count();
+        assert_eq!(left, 1, "turn {turn}: something is left beside the note");
+    }
+    assert!(count() > 10, "only {} commits", count());
 }
