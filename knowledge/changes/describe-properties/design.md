@@ -70,7 +70,9 @@ Facts that machines read may need a wall. So `collection.rules` can hold:
 
 A fact that is no page and does not fit cannot move into such a place, for a person either. Else a move would be the way around the wall.
 
-If a place moves, its rule moves along and waits for a new yes, as each page that gives power does in `keep-identity`. Until then the last approved rule still holds there, because a wall must not fall by a move.
+If a place moves, its rule goes along and keeps its yes, because it has power by its own name. So the wall never falls by a move, and nobody has to say yes again.
+
+**A gate reads a property as a person approved it.** The rule names an id, and what that is stands in `collection.views`, where the newest version counts. An agent could give the property `supplier` an older word that every page has, and the gate would find a value. So the gate takes the description as of the yes of the rule, or a later version of it that a person approved. If the newest one differs, the page says so to the person who is about to say yes. The price: after a person changes the word of such a property, the description needs a yes before pages with the new word pass.
 
 A commit names the version of the rule that it was checked against. So a rule that changes at the same moment is not missed. A vault that is changed by hand is not stopped by anything: `check` lists what does not fit.
 
@@ -116,9 +118,9 @@ A type is the page at `types/NAME`, at the top of the space and one step deep. T
 | `types/product/collection.views` | Its properties, and the views of all products | The newest version |
 | `types/product/collection.rules` | What a yes waits for | Only a version that a person approved |
 
-**The exception to the rule of the tree.** In `keep-one-tree`, everything with content in a place with power counts only with a yes. In one sentence, for its task 1.5: *an item whose last name is `collection.views` counts in its newest version, wherever it stands, and everything else in a place with power needs its yes.* This is so in the handbook today. For moves and the trash it is no exception: the file stands in a place with power, so an agent does not move it or throw it away. `collection.rules` needs a yes everywhere, also outside of such places.
+**What counts where** is agreed with `keep-one-tree` and stands in its design, section 8. `collection.views` has no power in any place, so its newest version counts, as in the handbook today. `collection.rules` has power in every place by its own name, so it needs a yes everywhere. Neither moves or goes to the trash by itself, only with its page.
 
-The newest version may count because of a rule below: an agent can add to it, and cannot change what a page already says.
+The newest version of the first may count because of a rule below: an agent can add to it, and cannot change what a page already says. **It holds no words that agents work by.** If a property ever gets a description in words, that belongs on the page of the type.
 
 So a type needs no new kind of file and no new address of the server: `collection.change` changes it, and whoever asks for the rows of `types/product` gets all products. **Over MCP agents cannot ask for rows today,** also not those of a folder, and their tools have hardly any room below 10,000 characters. Task 9.5 looks for it in `find`, and reports before anything else has to go out. **Rejected:** the properties in the front matter of the page. We cannot write lists in lists there without touching other bytes, and each new choice would cost the page its yes.
 
@@ -190,6 +192,7 @@ A new unit changes what each page says and touches none. So does a choice that i
 > What a value says is the name of its property, its word or its choice, its kind, its unit and its meaning. If a change makes one value that is there say something else, an agent is refused.
 
 - **It compares, and has no list of forbidden changes:** each value in use is read by the description before and after. So it also holds for a file that is written as a whole, for a type that an agent makes for a word that pages have already, for what a folder gives, and for a property that is taken out.
+- **A property that said nothing on a page and says something now** counts as changed too. So an agent cannot give a property one more word that pages have already.
 - **An agent may add:** a property for a word that nobody described, with its first name, kind and meaning, a choice, a limit, a view. A first name is new and not another one. A unit only if no page has a value yet: 1.50 is something else than 1.50 EUR.
 - The refusal names the change, how many pages it is about, and what to ask a person.
 - **A person** sees that number before, in the app and on the command line, and how many of these pages have a yes. The action itself says it with `try`.

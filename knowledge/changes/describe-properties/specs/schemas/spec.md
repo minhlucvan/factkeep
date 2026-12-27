@@ -69,9 +69,22 @@ The approved rule of a type SHALL count for all its pages. If the folder has one
 - **THEN** the rule of the folder still holds, and the page says beside the yes that it was approved as a product
 
 ### Requirement: Only a person makes a rule
-A rule SHALL count only in a version that a person approved. Until the next version is approved the one before MUST hold. A place that moves SHALL keep its last approved rule.
+A rule SHALL count only in a version that a person approved. Until the next version is approved the one before MUST hold. A place that moves SHALL keep its approved rule without a new yes. A rule MUST read a property by a description that a person approved with it or later.
 
 #### Scenario: An agent opens the wall
 - **GIVEN** a strict place
 - **WHEN** an agent writes a new version of the rule without the shape, moves the rule away or puts it into the trash, and then writes a value that does not fit
 - **THEN** the value is refused, and a person is asked about the change of the rule
+
+#### Scenario: An agent goes around the gate by the description
+- **GIVEN** an approved rule that asks for a supplier, and a page without one
+- **WHEN** an agent gives the property supplier an older word that the page has, marks it as removed, changes its kind, or describes that word for the first time, and a person then says yes to the page
+- **THEN** the yes is refused as before. If a description that differs got there in any way, the person is told so
+
+#### Scenario: A person changes the word
+- **WHEN** a person changes the word of that property, and approves the description
+- **THEN** a page with the new word gets its yes, and the rule needed no new one
+
+#### Scenario: The place moves
+- **WHEN** a person moves the place with its rule elsewhere and back
+- **THEN** the rule holds all the time, and nobody is asked for a new yes

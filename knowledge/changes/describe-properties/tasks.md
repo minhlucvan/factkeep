@@ -16,7 +16,7 @@ The owner said go on 27 December 2026. Each task is one sitting: the failing tes
 ## 1. The shapes
 
 - [x] 1.1 Properties, choices, types, and views with their tree of conditions as format 2. Format 1 is read. Files: `crates/contract/src/collection.rs`, new `crates/contract/src/property.rs`. `cargo test -p factkeep-contract`
-- [ ] 1.2 The rule of a place, with the allowed words of JSON Schema. Files: new `crates/contract/src/rules.rs`, `crates/contract/src/lib.rs`. After 1.1 of `keep-identity`, which writes `lib.rs` too. **Types:** the same shape stands beside a type, there only with `before_yes`. `facts` beside a type is refused by name, because a type is no wall. `cargo test -p factkeep-contract`
+- [ ] 1.2 The rule of a place, with the allowed words of JSON Schema. Files: new `crates/contract/src/rules.rs`, `crates/contract/src/lib.rs`. After 1.1 of `keep-identity`, which writes `lib.rs` too. **Types:** the same shape stands beside a type, there only with `before_yes`. `facts` beside a type is refused by name, because a type is no wall. `collection.rules` has power by its own name in every place: its line in `has_power` and its row in the test are ours, after 1.5 of `keep-one-tree`, in `crates/core/src/power.rs`. `cargo test -p factkeep-contract -p factkeep-core`
 
 ## 2. The rules without storage
 
@@ -33,7 +33,7 @@ The owner said go on 27 December 2026. Each task is one sitting: the failing tes
 ## 4. Walls
 
 - [ ] 4.1 A strict place, over every way in, with the version of the rule in the commit. Files: `crates/app/src/{change,load}.rs`, `crates/team/src/writing.rs`. After 5.1 of `keep-identity`. A move of a fact into the place is asked too, in `crates/team/src/moving.rs`, after 3.4 of `keep-one-tree`. `cargo test -p factkeep-app -p factkeep-team`
-- [ ] 4.2 What a yes waits for. Files: `crates/review/src/act.rs`, `crates/team/src/reviewing.rs`. After 6.1 of `keep-identity`. **Types:** the rule of the type and the one of the folder both count, and the refusal says which asks for what. `cargo test -p factkeep-review -p factkeep-team`
+- [ ] 4.2 What a yes waits for. Files: `crates/review/src/act.rs`, `crates/team/src/reviewing.rs`. After 6.1 of `keep-identity`. **Types:** the rule of the type and the one of the folder both count, and the refusal says which asks for what. A gate reads a property as a person approved it. Failing test first: an agent gives the property one more word. `cargo test -p factkeep-review -p factkeep-team`
 - [ ] 4.3 `check` lists what does not fit. Files: `crates/app/src/ask.rs`, `docs/commands.md`. **Types:** also pages that do not fit their type, ties that do not agree, and values that two pages have although they must not. `cargo test -p factkeep-app`
 
 ## 5. Relations and views in a page
@@ -80,7 +80,7 @@ By the session of the app. Each with a walk, and a picture beside the design.
 
 ## 6. Prove it
 
-- [ ] 6.1 Attacks: an agent opens a wall, a choice that is an order, a view without end, a view in an address for another space. The same page over the app, the command line and MCP gives the same hints. **Types:** an order hidden in the words, a property and a choice of a type; an agent that renames, throws away or takes over a type, changes what pages say in each way of 7.6, or leaves a gate by another `type`. Random pages, types and edits: no edit of a type changes a byte of a page, and a property and its ties agree after each change. Each rule of the design is broken once on purpose. Files: `crates/cli/tests/server/{attacks,types}.rs`. `cargo xtask verify`
+- [ ] 6.1 Attacks: an agent opens a wall, a choice that is an order, a view without end, a view in an address for another space. The same page over the app, the command line and MCP gives the same hints. **Types:** an order hidden in the words, a property and a choice of a type; an agent that renames, throws away or takes over a type, changes what pages say in each way of 7.6, goes around a gate by the description, or leaves a gate by another `type`. Random pages, types and edits: no edit of a type changes a byte of a page, and a property and its ties agree after each change. Each rule of the design is broken once on purpose. Files: `crates/cli/tests/server/{attacks,types}.rs`. `cargo xtask verify`
 - [ ] 6.2 Before and after with the benchmark of `measure-every-step`: a table of 5,000, 20,000 and 50,000 pages with format 1 and with format 2, and of a type. A save of a page with and without a type, because it reads more now. The lists where the unit of every page changed after its yes
 - [ ] 6.3 Words in the [Glossary](../../Glossary.md): type, tie, and kind of value, and the state of the decision notes
 
