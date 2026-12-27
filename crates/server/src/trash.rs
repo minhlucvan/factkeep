@@ -125,6 +125,14 @@ pub(crate) fn titles(store: &impl Store) -> Vec<String> {
     known.pages.into_values().map(|(_, told)| told.title).collect()
 }
 
+/// The same with all that an answer says, to compare it with the index.
+#[cfg(test)]
+pub(crate) fn told_all(store: &impl Store) -> BTreeMap<String, Value> {
+    let mut known = Known::default();
+    known.follow(store).unwrap_or_else(|_| panic!("the store can be read"));
+    known.pages.into_iter().map(|(key, (_, told))| (key.to_string(), json!(told))).collect()
+}
+
 fn after(
     caller: &Caller,
     after: Option<&Place>,

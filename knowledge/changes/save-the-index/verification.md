@@ -155,6 +155,32 @@ The main test makes 500 random steps: pages in several scripts, sources, moves, 
 
 24 breaks on purpose. 21 were caught at once, one of them because the tests never ended. For three the tests were sharpened, and catch them now: no wake after a save, the same trouble in the log again and again, and an old trouble that still refuses. The others are, among them: whole too early, no witness, lines and their place saved apart, the commit of a record as its place, words or links of before that stay, a yes read as "newest", a refusal that does not count, one torn source that stops all, damage that nobody looks for, and a panic that ends the worker.
 
+### The search, from 3.1
+
+Red, against a search that finds nothing:
+
+```text
+$ cargo test -p factkeep-server --lib -- index::search
+test result: FAILED. 2 passed; 8 failed
+```
+
+The two that passed were empty: the random test had nothing to compare with. It now also asks that more than 60 of its 300 searches find something. It compares each search with one that reads every page, for an index that followed and for one that was built anew. 25 other orders passed too.
+
+16 breaks on purpose, all caught, one of them because the test did not end. It ends now. Among them: `bm25` as the order, a yes for another version, a source that changed, words that no page has any more, and a missing "not complete".
+
+`things` has the title in its form for the order now. The format stays 1, because no server has written an index yet.
+
+### The same as the lists of today, from 2.2
+
+500 random steps, and in between every line of the lists and of the trash is compared. This found two faults, and both were in the lists of today, over HTTP too:
+
+- After a move, a page stood at both addresses until the next start. Found by reading, before the comparison ran
+- A page that was approved at its new address had no approval in a list. The comparison found this one
+
+Both are mended in the lists of today. 15 other orders passed after that.
+
+One difference stays until 2.3, and the comparison leaves it out: if a source moved, the lists of today do not see that it changed later. The index does.
+
 ## Not run
 
 - What 4.2 asks for beyond 4 lines that sleep: 100 lines of which 50 take nothing, and a proxy that holds everything back. So 4.2 stays open

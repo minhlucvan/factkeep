@@ -2,6 +2,7 @@
 
 use std::collections::BTreeSet;
 
+use factkeep_app::plain;
 use factkeep_contract::{At, Changed, CommitId, Dependency, Key, Meant, Record, Review, Store, StoreError};
 use pollster::block_on;
 use rusqlite::{Connection, OptionalExtension as _, TransactionBehavior, params};
@@ -113,10 +114,12 @@ impl<S: Store> Step<'_, S> {
         let heard = if touched > after { touched } else { self.news.upto };
         let small = derived.small.as_ref().map(|small| json!(small).to_string());
         let query =
-            "INSERT INTO things (page, key, version, commit_id, heard, small) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+            "INSERT INTO things (page, key, version, commit_id, heard, title, small)
+            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
             ON CONFLICT (page) DO UPDATE SET key = excluded.key, version = excluded.version,
-                commit_id = excluded.commit_id, heard = excluded.heard, small = excluded.small, yes = NULL
+                commit_id = excluded.commit_id, heard = excluded.heard, title = excluded.title, small = excluded.small, yes = NULL
             RETURNING id";
+        let title = derived.small.as_ref().map(|small| plain(&small.title));
         let version = record.version.0.cast_signed();
         let thing: i64 = self.lines.prepare_cached(query)?.query_row(
             params![
@@ -125,6 +128,7 @@ impl<S: Store> Step<'_, S> {
                 version,
                 record.commit.0.cast_signed(),
                 heard.0.cast_signed(),
+                title,
                 small
             ],
             |row| row.get(0),

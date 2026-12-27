@@ -426,6 +426,13 @@ impl Listing {
     }
 }
 
+/// Every line as an answer has it, to compare them with those of the index.
+#[cfg(test)]
+pub(crate) fn told_all(listing: &Listing, store: &impl Store, goal: CommitId) -> BTreeMap<String, Value> {
+    let known = listing.upto(store, goal).unwrap_or_else(|_| panic!("the store can be read"));
+    known.pages.iter().map(|(key, line)| (key.to_string(), json!(line.told()))).collect()
+}
+
 /// Where the links in a text lead that stands on this page, each by how it is written there. Only what this space lists
 /// is looked at, so a link to anything else is told like one to nothing.
 pub(crate) fn leads(
