@@ -224,13 +224,15 @@ function Waits({ line: { agent, approved, waits, stands }, decides }: { line: Li
 }
 
 /** Says how an agent stands from now on. That happens at once, and the sentence about it has the way back. */
-function usePlacing({ agent, stands: before }: Line, title: string): { isSending: boolean; place: (stands: Stands) => void } {
+function usePlacing({ agent, stands: before, trial }: Line, title: string): { isSending: boolean; place: (stands: Stands) => void } {
   const space = useSpace();
   const { say, tell } = useTelling();
   const { go } = useGoing();
   const [isSending, setSending] = useState(false);
   const old = [AGENTS, AT_WORK, TODAY];
   const words = (stands: Stands): string => (stands === "out" ? `${title} is not in the team, and gets no work.` : stands === "team" ? `${title} is in the team. Its results need no yes of their own.` : `${title} is on trial. Its next ${stands.trial.results} results wait for a yes.`);
+  // The server counts from the time of the newest decision, also if that one is an undo.
+  const again = trial?.good ? " If you undo this, its good results are counted from 0 again." : "";
   /** Someone may have decided otherwise before the way back is pressed, and then nothing is undone. */
   const back = async (from: Stands) => {
     try {
@@ -252,7 +254,7 @@ function usePlacing({ agent, stands: before }: Line, title: string): { isSending
     setSending(true);
     try {
       await space.act("/v1/do/member.place", { agent, stands }, old);
-      say({ says: words(stands), undo: () => void back(stands) });
+      say({ says: words(stands) + again, undo: () => void back(stands) });
       // What was pressed is gone now, and the keyboard would go with it.
       if (stands === "out") go("/people");
       else toPage();

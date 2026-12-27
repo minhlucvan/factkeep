@@ -290,6 +290,8 @@ fn a_person_puts_an_agent_on_trial_and_lets_it_go() {
     tab.tab_to("Read five more");
     tab.browser.press(&["Enter"]);
     tab.until("document.querySelector('#try').innerText.includes('0 of 5 good')");
+    // One was good, and an undo would count from 0. That is said before anyone presses it.
+    tab.until(&format!("{TOAST}?.includes('its good results are counted from 0 again')"));
 
     tab.run(
         "document.querySelector('#try details').open = true; document.querySelector('#try summary').focus()",
@@ -298,6 +300,8 @@ fn a_person_puts_an_agent_on_trial_and_lets_it_go() {
     tab.browser.press(&["Enter"]);
     tab.until("!document.querySelector('#try')");
     assert_eq!(stands(&tab), json!("team"));
+    tab.until(&format!("{TOAST}?.startsWith('writer is in the team.')"));
+    assert_eq!(tab.run(&format!("{TOAST}.includes('counted from 0')")), false, "none was good yet");
 
     // Letting it go counts at once, and "Undo" takes it back.
     from_the_menu(&mut tab, "Let it go");
