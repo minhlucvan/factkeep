@@ -64,7 +64,7 @@ pub fn waits_for_a_yes(fact: &Fact) -> bool {
 #[must_use]
 pub fn in_words(mandate: &Mandate) -> String {
     let Mandate { covers, per_day, checks, over_people, .. } = mandate;
-    let place = covers.scope.as_ref().map_or("in the whole space".into(), |scope| format!("below {scope}"));
+    let place = covers.scope.as_ref().map_or("in all open pages".into(), |scope| format!("below {scope}"));
     let from: Vec<&str> = covers.from.iter().map(Key::as_str).collect();
     let from = from.iter().map(|one| if *one == "agents" { "all agents" } else { one });
     let from = from.collect::<Vec<_>>().join(" and ");
@@ -78,9 +78,10 @@ pub fn in_words(mandate: &Mandate) -> String {
     };
     let over =
         if *over_people { " That includes new versions of what people wrote or approved." } else { "" };
+    let closed = if covers.scope.is_none() { " Closed spaces need a mandate of their own." } else { "" };
     format!(
         "Up to {per_day} {changes} a day from {from} {place} {count} at once{checks}, and nobody looks at {them} \
-         before.{over}"
+         before.{over}{closed}"
     )
 }
 

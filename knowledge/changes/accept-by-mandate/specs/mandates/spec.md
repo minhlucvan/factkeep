@@ -137,41 +137,36 @@ A mandate MUST NOT cover what a task or a step of a run gives, as long as that t
 - **WHEN** an agent hands in what the first step gives
 - **THEN** no mandate accepts it, and what a step gives after that yes is accepted again
 
-### Requirement: A mandate compares only with what its readers can read
-A mandate SHALL compare only with facts that whoever approves it may read, and that everyone may read who may read or write what it covers. Else a writer could find a closed value by trying which changes are accepted. If that ends later, it MUST accept nothing more until a person approves it again.
+### Requirement: A mandate works behind one wall
+A mandate SHALL cover, count and compare only behind the wall where its scope lies. One for the whole workspace MUST NOT reach into a closed space or a desk. An address behind another wall MUST be treated as if nothing were there, and that is asked of the address before anything is read. For a page that is shared, everybody who may read or write it MUST be able to read what it is compared with.
 
-#### Scenario: Whoever gives it cannot read what it compares with
-- **GIVEN** a mandate that compares with facts in a closed space
-- **WHEN** a person who is no member there approves it
-- **THEN** the approval is refused in the words for a page that never was
+#### Scenario: A mandate for the whole workspace
+- **GIVEN** an approved mandate without a scope, and a closed space
+- **WHEN** an agent writes in an open page and in the closed space
+- **THEN** only the first change is accepted, no number of the mandate counts the second, and the sentence before the yes says that closed spaces need a mandate of their own
 
-#### Scenario: An open page is compared with a closed one
-- **GIVEN** a mandate for open pages that compares with facts in a closed space
-- **WHEN** a member of that space approves it
-- **THEN** the approval is refused, and the answer says that writers could find the closed values by trying
-
-#### Scenario: A space is closed later
-- **GIVEN** an approved mandate, and facts that it compares with
-- **WHEN** the place of these facts gets members, and some readers of what it covers are not among them
-- **THEN** the next change waits for a person, and who may read the facts sees why
+#### Scenario: Closed looks like never there
+- **GIVEN** a mandate for open pages that compares with a scope, which is closed in one server and never was in another
+- **WHEN** the same change is written in both
+- **THEN** both answers are the same byte by byte apart from numbers of commits, and both servers read their store equally often
 
 #### Scenario: Someone tries numbers
-- **GIVEN** an approved mandate that compares with a fact which not everybody may read who may read or write what it covers
+- **GIVEN** a mandate that names a fact behind another wall
 - **WHEN** a writer hands in one value that would fit and one that would not
-- **THEN** both wait, both answers are the same byte by byte apart from the value handed in, and the reason says only that a check could not be made
+- **THEN** both wait, and both answers are the same byte by byte apart from the value handed in
 
-#### Scenario: A task lets an agent in
-- **GIVEN** an approved mandate, and an agent that may write what it covers only through its task
-- **WHEN** the agent cannot read what the mandate compares with, and hands in a change
-- **THEN** the change waits for a person, and the agent learns no more than that
+#### Scenario: A shared page is compared
+- **GIVEN** a page of a closed space that is shared with another space, and a mandate that compares it with a page that is not shared
+- **WHEN** a change of the shared page is written
+- **THEN** it waits, as if there were nothing to compare with
 
-### Requirement: A reason is as closed as what it names
-A reason, a check and a try MUST name a fact, or a value of it, only to who may read that fact now. Everybody else learns only that the change waits for a person.
+#### Scenario: A wall changes later
+- **GIVEN** an approved mandate that accepted something
+- **WHEN** a place that it covers or compares with gets members
+- **THEN** the mandate stops until a person approves it again, who may read it sees why, and what it accepted stays accepted
 
-#### Scenario: Someone reads why a change waits
-- **GIVEN** a change that waits because of a fact that its reader may no longer read
-- **WHEN** they ask why, in the app, with a command or with a tool
-- **THEN** each answer says only that it waits for a person, and names neither the fact nor its value
+### Requirement: What a mandate did is as closed as its pages
+A mandate, its counts, a reason, a trial, a list and a stored ruling SHALL be told only to who may read all that they name, by the walls of now. Everybody else gets the answer for something that never was.
 
 #### Scenario: Someone tries a mandate on what is closed
 - **GIVEN** a closed space, and somebody who may read outside of it only
@@ -180,8 +175,23 @@ A reason, a check and a try MUST name a fact, or a value of it, only to who may 
 
 #### Scenario: The fact itself was closed since
 - **GIVEN** a price that waits because it moved from 4 to 9, with both numbers in the reason
-- **WHEN** its place gets members, and somebody else asks for the price or for the reason
+- **WHEN** its place gets members, and somebody else asks for the price or for the reason, also in an old view
 - **THEN** each answer is the one for a page that never was, and holds neither number
+
+#### Scenario: An agent writes where it may not read
+- **GIVEN** an approved mandate, and an agent that may write a page through its task and may not read it
+- **WHEN** it hands in a change
+- **THEN** the answer says that it is written, and not whether it counts
+
+#### Scenario: What is taken back holds up a closed page
+- **GIVEN** a closed page that rests on what a mandate accepted
+- **WHEN** a person who may not read that page takes the acceptance back
+- **THEN** the answer does not name the page, and the page is stale for those who may read it
+
+#### Scenario: The name of a mandate is taken
+- **GIVEN** a mandate that somebody may not read
+- **WHEN** they suggest one with the same name
+- **THEN** theirs gets an address with a random ending, as it would with a free name
 
 ### Requirement: Any accepted fact can be traced
 From an accepted version a person SHALL reach, in the app and with one command, the mandate and who gave it, each check with its answer, the writer, and the source with its quote.

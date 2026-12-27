@@ -353,8 +353,9 @@ fn one_sentence_says_what_counts_without_a_look() {
     (wide.per_day, wide.over_people) = (1, true);
     assert_eq!(
         in_words(&wide),
-        "Up to 1 change a day from agents/reader and sys/sources/tea-news in the whole space counts at once, and \
-         nobody looks at it before. That includes new versions of what people wrote or approved."
+        "Up to 1 change a day from agents/reader and sys/sources/tea-news in all open pages counts at once, and \
+         nobody looks at it before. That includes new versions of what people wrote or approved. Closed \
+         spaces need a mandate of their own."
     );
     let checked = mandate(&json!([{"rule": "one-of", "values": [4]}]));
     assert_eq!(
