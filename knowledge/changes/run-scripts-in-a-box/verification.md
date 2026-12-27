@@ -98,9 +98,10 @@ $ node box/try/rules.mjs
 
 ## Not done
 
-- **1.2:** no box is built and nothing is measured. The programs of the trial are written and not compiled yet. They wait for a turn to build on this computer, which other work shares, and for room: 9 GB of disk are free, and builds stop below 27.
+- **1.2:** no box is built and nothing is measured. The programs of the trial are written and not compiled yet. They wait for a turn to build on this computer, which other work shares, and for a low load.
 - **Javy:** not compared, for the reason above.
 - **1.3:** dropped, see above.
 - **1.4:** no recommendation yet, because there are no numbers.
 - **Parts 2 and 3:** the contract, both crates, the process of its own, the attacks, the box itself, the comparison with Python and with `crates/core`, the guide and the commands.
 - **A question that 1.2 decides:** the workspace forbids `unsafe`, and Rust counts already the usual way to give a WebAssembly program its entrances, `#[unsafe(no_mangle)]`, as such. A way without it starts QuickJS anew for each call, as an ordinary program with input and output, and cannot use a prepared copy. The time of a cold start says whether that is good enough.
+- **Written and never run:** `box/attacks.json` with 62 hostile scripts for 2.6, and the five jobs of the trial as scripts with cases in `box/jobs`. The load of this computer was above the limit for tests, so not even Node ran them. The answers they name are what we want, and may hold mistakes.

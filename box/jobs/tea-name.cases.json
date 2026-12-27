@@ -1,0 +1,6 @@
+[
+  {"says": "capitals and a comma", "input": {"item": {"text": "GREEN  tea,100g"}}, "gives": {"name": "green tea", "grams": 100}},
+  {"says": "kilograms", "input": {"item": {"text": "green tea (0.1 kg)"}}, "gives": {"name": "green tea", "grams": 100}},
+  {"says": "a capital unit", "input": {"item": {"text": "Green Tea 100 G"}}, "gives": {"name": "green tea", "grams": 100}},
+  {"says": "no weight", "input": {"item": {"text": "Teapot"}}, "gives": {"name": "teapot", "grams": null}}
+]

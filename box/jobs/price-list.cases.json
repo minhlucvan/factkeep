@@ -1,0 +1,4 @@
+[
+  {"says": "two lines and a title", "input": {"item": {"text": "Prices of May\nSencha 100 g .... 4,20 EUR\nEarl Grey 250 g .... 6,00 EUR"}}, "gives": [{"name": "sencha", "value": {"number": 4.2, "unit": "EUR"}, "quote": "4,20 EUR", "at": 32, "text": "Sencha, 100 g"}, {"name": "earl-grey", "value": {"number": 6, "unit": "EUR"}, "quote": "6,00 EUR", "at": 61, "text": "Earl Grey, 250 g"}]},
+  {"says": "nothing to read", "input": {"item": {"text": "Closed in May"}}, "gives": []}
+]

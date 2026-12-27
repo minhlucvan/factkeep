@@ -1,0 +1,4 @@
+[
+  {"says": "two teas, not in order", "input": {"rows": [{"value": {"tea": "green", "day": "2026-05-03", "moved": -4}}, {"value": {"tea": "green", "day": "2026-05-01", "moved": 10}}, {"value": {"tea": "black", "day": "2026-05-01", "moved": 3}}, {"value": {"tea": "green", "day": "2026-05-04", "moved": 5}}]}, "gives": [{"tea": "black", "day": "2026-05-01", "left": 3}, {"tea": "green", "day": "2026-05-03", "left": 6}]},
+  {"says": "a sale and a delivery on one day", "input": {"rows": [{"value": {"tea": "green", "day": "2026-05-01", "moved": -2}}, {"value": {"tea": "green", "day": "2026-05-01", "moved": 9}}]}, "gives": [{"tea": "green", "day": "2026-05-01", "left": 7}]}
+]
