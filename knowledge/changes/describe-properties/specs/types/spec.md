@@ -35,7 +35,7 @@ No change of a type, its properties or its place MUST change a byte of another p
 
 #### Scenario: The old name is taken again
 - **WHEN** someone makes a new `types/product` after that
-- **THEN** it is refused until they say that it is on purpose, and the answer says how many pages would change over
+- **THEN** it is refused until they say that it is on purpose, and the answer says how many pages would change over. After that each page from before says what the word meant when it was written, and a page from later does not
 
 #### Scenario: A type goes to the trash and comes back
 - **GIVEN** an event in a folder that gives the type product

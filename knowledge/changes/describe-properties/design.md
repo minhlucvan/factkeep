@@ -142,7 +142,7 @@ The first line that fits counts:
 A page holds a word, and no id. What the word means is what `keep-one-tree` says of the whole address `types/WORD`: who stands there, else who stood there last. So:
 
 - `product` becomes `article`: old pages say `type: product` and are articles. No page changes.
-- Then a new `types/product` is made: old pages would change over to it. The store refuses an address that was left until the author says that it is on purpose, and this answer says how many pages it would take. A page with a yes then says what it was approved as. **Rejected:** name both types and choose none, as for links in words. Then no new page could ever say `product` again.
+- Then a new `types/product` is made: old pages would change over to it. The store refuses an address that was left until the author says that it is on purpose, and this answer says how many pages it would take. A page that was written before the new type came says "`product` meant `article` when this was written", and so does the answer to its next save. `Tree` says who else stood at the address, so this holds also if someone did it by hand in a vault. **Rejected:** name both types and choose none, as for links in words. Then no new page could ever say `product` again.
 - Trash: line 3 above. The values stay as they are written, views of the type say its name and who threw it away, and bringing it back brings all of it back.
 - Agents can do none of the three alone, because `types` has power.
 
@@ -261,7 +261,7 @@ Agreed with the session of `keep-one-tree`. The list has one home, section 9 of 
 - A reference to a type is their pointer to an item without a version, from their 1.4. Until it is there, 7.1 waits with `to` and `gives`, and with nothing else.
 - `Tree` says what an address means, and who else stood there. We take that as an argument, so 7.2 waits for no store.
 - We write the call in the try of a move that says what happens to types and gates, after their 3.4.
-- There a folder is a page with others below it, maybe without words of its own. "Folder" here means the same.
+- There a folder is a page with others below it, maybe without words of its own. "Folder" here means the same: the nearest folder that gives a type is the nearest page above that does.
 
 ## Risks / Trade-offs
 
