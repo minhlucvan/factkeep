@@ -169,13 +169,13 @@ A move needs the right to approve if the item has power before or after it, or i
 | `…/collection.views` in a place with power | The newest version | As something with power. An agent does neither |
 | `types/product`, and all else below `types/` | Only a version with a yes. Until then its words are shown as proposed | As something with power |
 | `types` itself, `shop/types/product` | As every page | As every page |
-| `…/collection.rules`, everywhere | Only a version with a yes. That check belongs to the plan for types, and `power.rs` does not know the name | With its page |
+| `…/collection.rules`, everywhere | Only a version with a yes. That check belongs to the plan for types, which also adds the name to `has_power` | As something with power, in every place |
 
 - **Two questions, two functions.** `has_power` says what a move and the trash need, and is true for views too. Only the function that asks for a yes lets them through.
 - **It is how the program works today.** It reads the newest version of `handbook/collection.views` and `agents/writer/collection.views`, asks nobody for a yes, and lets an agent write them, but not move them.
 - **It is safe because an agent can only add to a description there.** What makes a value say something else is refused for it, by the plan for types. And views hold no words that agents work by: what a type means in words stands on its page.
-- **Neither file moves by itself.** Each place is a page now, so they go where their page goes, for everybody. The case of today, views of a place without a page that move alone, goes away.
-- **A wall does not fall by a move.** The check for `collection.rules` must not ask whether the yes is younger than a move above. Else the rule of `shop` would stop working when `shop` goes into the handbook, until somebody says yes.
+- **Neither file moves or goes into the trash by itself,** in no place and for nobody, also over the calls of a store. Each place is a page now, so they go where their page goes. Else an agent could take a whole description away with one entry in an ordinary place. The case of today, views of a place without a page that move alone, goes away.
+- **A wall does not fall by a move.** A page with an approved rule below it has something with power below, so an agent does not move it. Else it could move `shop` away and begin a new `shop` without the wall. And the check for `collection.rules` must not ask whether the yes is younger than a move above. Else the rule of `shop` would stop working when `shop` goes into the handbook, until somebody says yes.
 
 ## 9. Rights
 
