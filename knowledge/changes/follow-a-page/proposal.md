@@ -39,5 +39,4 @@ None in the archived specs. Two plans that are not archived yet are touched:
 - An event that starts work, steps side by side, branches, and rights for the lead. The lead is shown, and has no more rights than any agent
 - Reading by a model. The rule knows English words for "signs" and "puts it into". Numbered lists and names work in every language
 - A second place to correct a step. Whoever wants another step changes the text
-- Moving a result to another space, and saying who gains or loses sight of it. In 0.1 a result stays in its space
 - `playbook.toml` with its kinds of artifacts and `not_by`. It stays for teams that keep it in files, and the app does not draw it

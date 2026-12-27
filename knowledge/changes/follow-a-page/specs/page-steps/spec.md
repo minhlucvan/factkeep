@@ -36,6 +36,10 @@ Steps SHALL be read from a page by a fixed rule, and each step MUST name the who
 - **WHEN** the sentence says that an agent approves something
 - **THEN** it is an ordinary step and no yes, and the answer says that only a person gives one
 
+#### Scenario: Nobody signs
+- **WHEN** no sentence of a page is a yes by a person, or its word for that is of a language that the rule does not know
+- **THEN** the reading and the question for the yes both say that nobody signs, and that results go to their place without a yes
+
 #### Scenario: There is no step, or there are too many
 - **WHEN** a page has no words outside code and live parts, or its lists have 21 items
 - **THEN** nothing is written, and the refusal says what to change in the text

@@ -1,8 +1,6 @@
 use super::*;
 
-#[path = "pages.rs"]
-mod written;
-use written::{Dice, PIECES, page};
+use super::written::{Dice, PIECES, page};
 
 /// The pages that people wrote for this repository are tried in `crates/review/tests/pages_stay.rs`.
 fn pages() -> Vec<String> {

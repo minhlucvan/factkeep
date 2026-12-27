@@ -12,10 +12,38 @@ lib:    FAILED. 69 passed; 2 failed
 shapes: FAILED. 8 passed; 1 failed
 ```
 
+**2.1 and 2.2,** `cargo test -p factkeep-core --lib steps::`, with functions that give nothing:
+
+```text
+test result: FAILED. 0 passed; 18 failed; 239 filtered out
+```
+
+The first rule failed one of them for a real reason: the fields above a page left an empty line in the words that are compared, so each page with fields was older at once.
+
+`a_large_page_is_read_quickly` came later. The first rule needed more than 30 seconds for one line of 340 KB, and was stopped by the alarm.
+
+**The table of words and "nobody signs",** with a function that gives nothing: 23 passed, `that_nobody_signs_is_said` failed. Another person in a role made the steps older from the start, because the words of whole pages are compared.
+
 ## Green
 
 **1.1 and 1.2,** the same command: lib 71, `earlier` 4, `shapes` 9 and `tree` 14 passed, none failed. `cargo check -p factkeep-team --tests` finishes, so the shapes fit the code that builds them. The shapes test leaves out each optional field in turn, so runs, tasks and drafts of before are read as they were.
 
+**2.1 and 2.2,** `cargo test -p factkeep-core`: lib 262, `steps` 1, `folder` 18, `links` 7, `power` 3, `unshown_words` 1, `views` 1, none failed. 4,000 random pages are read in each run. Clippy finds nothing in the two crates, `cargo check -p factkeep-team --tests` finishes, and `cargo xtask check` passes.
+
+## Breaks on purpose
+
+Each of 26 changes to `crates/core/src/steps*` was made alone in a copy, and at least one test failed:
+
+- **Who:** a name inside another word, a role in small letters without "the", the first of two with one name, the last name, a name in the words of a link, a role of the page itself forgotten, the page that filled a role forgotten
+- **What:** live parts and questions read, quotations read, code left out in silence, 21 steps, a dead link in silence, the place of a result taken as a page to use, no article before a place
+- **Yes:** an agent signs, an agent's yes in silence, "nobody signs" in silence, "says yes" not known, "designs" taken for "signs"
+- **How it stands:** fields make steps older, the target of a link does not count, a number before a line does not count, a return opens one step only, a run waits for nobody, a run counted by its number alone
+- **Time:** all text before a word is read again at each word
+
+Three were not caught at first: code left out in silence, a name in the words of a link, and a number before a line. Each has a test now.
+
 ## Not run
+
+- `cargo xtask verify`, the server and the command line: they need a slot for a large build
 
 - `docs/openapi.json` is not written anew. The new fields of a run, a step and a draft change it, and that needs a build of the server. Until then the test of the description fails

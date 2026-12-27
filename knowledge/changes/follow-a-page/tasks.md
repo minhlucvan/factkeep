@@ -13,8 +13,8 @@ No code before the lead has read this plan. Each task begins with its failing te
 
 ## 2. The rules without storage
 
-- [ ] 2.1 Reading steps: each scenario of "Steps are read from the words of a page", the five steps of "How we release", and random pages. Files: new `crates/core/src/steps.rs`, new `crates/core/src/steps/{roles,sentences,tests}.rs`, one line in `lib.rs`. `cargo test -p factkeep-core steps`
-- [ ] 2.2 Older than the text, which steps a return opens, the state of a run for the list, and where an older run is counted. File: new `crates/core/src/steps/standing.rs`. `cargo test -p factkeep-core steps`
+- [x] 2.1 Reading steps: each scenario of "Steps are read from the words of a page", the five steps of "How we release", and random pages. Files: new `crates/core/src/steps.rs`, new `crates/core/src/steps/{language,roles,sentences,tests}.rs`, one line in `lib.rs`, and `in_brackets` of `editing/links.rs` shared inside the crate, and `crates/core/tests/steps.rs` for a large page. `cargo test -p factkeep-core steps`
+- [x] 2.2 Older than the text, which steps a return opens, the state of a run for the list, and where an older run is counted. File: new `crates/core/src/steps/standing.rs`. `cargo test -p factkeep-core steps`
 
 ## 3. The team
 
@@ -24,6 +24,9 @@ No code before the lead has read this plan. Each task begins with its failing te
 - [ ] 3.4 Sending back, by a person and by an agent that holds the step. Files: new `crates/team/src/following/returning.rs`. `cargo test -p factkeep-team --test following`
 - [ ] 3.5 What people look at: the list, a run with what happened, the counts, and Today. Files: new `crates/team/src/index/following.rs`, `crates/team/src/day.rs` (two kinds of lines). `cargo test -p factkeep-team --test following --test day`
 - [ ] 3.6 Random work: 20 runs with agents and people who hand in, sign, send back, give and stop, while steps are read anew. No result is lost, none is signed that was not named, and no run changes its steps. File: new `crates/team/tests/following_random.rs`. `cargo test -p factkeep-team --test following_random`
+- [ ] 3.7 Stop by a person who may write, for playbooks in a file too: the promise in `run-playbooks`, its scenario and the check. An agent of any role is refused. `cargo test -p factkeep-team --test playbooks --test following`
+- [ ] 3.8 What `sys/steps` is about, in the list of foundation: the page and each page in "read from". Whoever may not see one gets no steps. And a result that goes to another space says who can read it there. Needs the branch of foundation. `cargo test -p factkeep-team --test following`
+- [ ] 3.9 `Kind` and `Used in` when any draft goes to its place, only where the list has the property. Ask mcp-server how one is set. `cargo test -p factkeep-team`
 
 ## 4. The server, for the app and for agents
 
@@ -33,7 +36,7 @@ No code before the lead has read this plan. Each task begins with its failing te
 
 ## 5. The end
 
-- [ ] 5.1 Breaks on purpose, each caught by a test: a yes from an agent, a signature that names too little, a place that an agent chose, a run that takes the newest steps, a return that forgets a step, code read as a step, a list below `handbook`
+- [ ] 5.1 Breaks on purpose, each caught by a test: a yes from an agent, a signature that names too little, a place that an agent chose, a run that takes the newest steps, a return that forgets a step, code read as a step, a list below `handbook`, another person in a role of a linked page that leaves the steps young or changes a run, a name of a person and an agent that gives one of them
 - [ ] 5.2 "Older" and the list with 1,000 pages with steps and 10,000 runs. Only measured, and nothing is read from the store for each run. File: `crates/cli/tests/measure`
 - [ ] 5.3 The words "in a file" in `bring-a-team-into-a-space`, 3.1 to 3.3 of `run-playbooks` marked as replaced, the Glossary, `docs/for-agents.md`, `docs/limits.md`: English words only. `cargo test -p factkeep --test documents`
 - [ ] 5.4 Everything. `cargo xtask verify`

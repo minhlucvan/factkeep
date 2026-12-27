@@ -22,7 +22,7 @@ The steps lie beside the page, at `sys/steps/PAGE_ID`, under the single name `_s
 | Part | Holds |
 | --- | --- |
 | The page | Its id, so a move changes nothing |
-| Read from | The page, and each page that a step or a role names, at exact versions |
+| Read from | The page, and each page that filled a role or that a step uses, at exact versions. A place of a result is not among them: News changes with each release, and the steps do not |
 | Lead | An agent or a person, if the text names one |
 | Steps, 1 to 20 | The whole sentence, a short title, the role, who, the page to use, the place of the result, whether it is a yes |
 | Who read them, and when | From the key, as everywhere |
@@ -40,11 +40,12 @@ The steps lie beside the page, at `sys/steps/PAGE_ID`, under the single name `_s
 A pure rule in `core`. It gets the Markdown of the page, that of the pages it links to, and the names of the members. It gives the steps, and what it did not understand.
 
 1. **Roles.** A line that is only `Tester: checker` fills a role. It stands on the page, or on a page that it links to. The first one counts. The role "Lead" leads.
-2. **Which sentences.** The items of the numbered lists, in order. Without such a list, the sentences that name a member or a role. Without those, each sentence. Code, live parts and questions are left out. An item below another belongs to the words of that one.
-3. **Who.** The first member or role in the sentence. If a name fits two members, nobody, and it says so. Someone who has left is not taken.
-4. **The page to use, and the place.** A link after "puts it into" or "goes to" is the place. The first other link is the page to use.
+2. **Which sentences.** The items of the numbered lists, in order. Without such a list, the sentences that name a member or a role. Without those, each sentence. Code, live parts, questions and quotations are left out, and if a step has code, the reading says that it is missing. An item below another belongs to the words of that one.
+3. **Who.** The first member or role in the sentence. If a name fits two members, nobody, and it says so. Someone who has left is not taken. A name counts only as a whole word, as it is written or with a large first letter. A role counts as it is written, or after "the" in any letters: "in plain words" does not mean the role "Words". The words of a link name nobody, unless the link leads to the page of a member.
+4. **The page to use, and the place.** A link after "puts it into" or "goes to" is the place. The first other link is the page to use. The rule says which links do not count, and which lead nowhere.
 5. **A yes.** The sentence says "signs", "approves" or "says yes", and the one who does it is no agent. If it is an agent, it is an ordinary step, and the reading says so.
-6. **The title** is the sentence without its first name, up to the first comma, at most 48 characters. It is for the map only. An agent gets the whole sentence.
+6. **Nobody signs.** If no step is a yes, the reading says so, and so does the question for the yes: results go to their place without one. The rule may not know the word for it.
+7. **The title** is the sentence without its first name, up to the first comma, at most 48 characters. It is for the map only. An agent gets the whole sentence.
 
 "How we release" of the design gives five steps:
 
@@ -81,7 +82,8 @@ A pure rule in `core`. It gets the Markdown of the page, that of the pages it li
 | Give | A person who may write | Who does the step now. A yes only to a person |
 | Sign | The person the step names, if they may approve | A yes to each result at the version shown, each one at its place, and the end of the step |
 | Send back | The person or agent whose step it is now | The chosen step and all after it up to now are open again, with the sentence |
-| Skip, stop | As today | As today |
+| Skip | As today | As today |
+| Stop | A person who may write, with a sentence. Never an agent | As today |
 
 **Signing names what was seen.** It lists each result with its version. If one is missing or newer, nothing is written, and the refusal names it. Each result goes to its place, to another one that the person gives, or stays.
 
@@ -120,11 +122,16 @@ What happened is read from the versions of the tasks, at most 20 of them, and fr
 
 ## Risks / Trade-offs
 
+- **The rule knows only English words** for a yes and for a place. In a text in another language a person finds no yes in the try, and must write that word in English.
 - **The rule reads something wrong.** Nothing runs before a yes, the whole sentence stands beside each step, and the try says what was not understood.
 - **A text that looks like orders.** An agent can change a page, but no run follows the change without a yes to its steps.
 - **Other sessions work in the same files.** Most of this is in new files. The lines in shared ones are named in the tasks.
 
-## For the lead
+## Answers of the lead, 28 December 2026
 
-1. **Stop:** the design shows it to everyone who writes. The promise in `runs` asks for the right to approve. This plan keeps the promise. Loosening it needs the owner.
-2. **`Kind` and `Used in`:** the prototype fills them when a result goes to its place, for tasks too. That belongs to the placing of every draft, not to runs, and is not planned here.
+1. **Stop is as in the design:** a person who may write stops a run, with a sentence. An agent never does. The reason is a word of the owner on the same day: the design is the truth until the next version. The promise "A person can skip and stop" in `run-playbooks` asks for the right to approve. It changes with part 3, for playbooks in a file too. Skipping stays as it is.
+2. **`playbook.toml` stays** for files. Tasks 3.1 to 3.3 of `run-playbooks` are replaced.
+3. **English only,** with the words of the rule in one table, `crates/core/src/steps/language.rs`. If no step is a yes, the reading and the question for the yes both say that nobody signs.
+4. **`Kind` and `Used in`** are filled at the placing of every draft. It is the last task of part 3.
+5. **A space is a page with members inside one workspace.** So a result can go to any place where the person who signs may write, and the choice says who can read it there and who cannot. foundation gives the function for it.
+6. **What `sys/steps` is about,** for the wall between spaces: the page, and each page in "read from". Whoever may not see one of them gets no steps.

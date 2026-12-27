@@ -12,7 +12,7 @@ use std::fmt;
 use std::ops::Range;
 
 pub use join::joined;
-pub(crate) use links::{Here, links_here};
+pub(crate) use links::{Here, in_brackets, links_here};
 pub use links::{Leads, Link, Names, links};
 pub(crate) use read::front;
 pub use read::parts;
@@ -178,3 +178,6 @@ impl std::error::Error for Unsaved {}
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+#[path = "editing/pages.rs"]
+pub(crate) mod written;

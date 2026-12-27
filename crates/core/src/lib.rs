@@ -25,6 +25,7 @@ mod shape;
 mod sources;
 mod spread;
 mod staleness;
+mod steps;
 mod surface;
 mod tasks;
 #[cfg(test)]
@@ -76,6 +77,10 @@ pub use scopes::{HOW_WE_WORK, applied, outside, pages};
 pub use shape::{Misfit, misfits, shape_problem};
 pub use sources::{Newest, Sources};
 pub use staleness::stale;
+pub use steps::{
+    LinkedPage, Someone, StepsRead, Unsure, WorkStage, counted_at, nobody_signs, opened_again, read_steps,
+    same_words, work_stage,
+};
 pub use surface::{Rendered, Surface, render};
 pub use tasks::{
     Brake, LONGEST_CLAIM, MOST_ASKED, MOST_DEPTH, MOST_TRIES, Turn, brake, circle, holds, inputs, turn,
