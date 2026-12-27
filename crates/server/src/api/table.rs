@@ -212,6 +212,7 @@ pub(crate) const ROUTES: &[Route] = &[
     Route {
         needs: Needs::AnyLogin,
         gives: json::<space::Spaces>(),
+        refuses: &[(403, "out")],
         ..Route::read(
             "/v1/spaces",
             "spaces",
@@ -222,6 +223,7 @@ pub(crate) const ROUTES: &[Route] = &[
     Route {
         needs: Needs::AnyLogin,
         gives: Holds::Other,
+        refuses: &[(403, "out")],
         ..Route::new(
             "GET",
             "/v1/news",

@@ -16,7 +16,7 @@ use crate::team::{assign, task};
 const NEVER: Duration = Duration::from_secs(20);
 
 /// An open line, read as a browser does.
-struct Open {
+pub struct Open {
     stream: BufReader<TcpStream>,
     text: String,
     mark: String,
@@ -27,7 +27,7 @@ impl Open {
         Self::try_new(server, headers).unwrap_or_else(|refused| panic!("{}", refused.text()))
     }
 
-    fn with_key(server: &Server, key: &str) -> Self {
+    pub fn with_key(server: &Server, key: &str) -> Self {
         Self::new(server, &[("Authorization", &format!("Bearer {key}"))])
     }
 
@@ -80,7 +80,7 @@ impl Open {
     }
 
     /// The next event but a beat.
-    fn next(&mut self) -> Option<Value> {
+    pub fn next(&mut self) -> Option<Value> {
         let end = Instant::now() + NEVER;
         loop {
             assert!(Instant::now() < end, "only beats, and nothing else");
@@ -102,7 +102,7 @@ impl Open {
     }
 
     #[track_caller]
-    fn is(&mut self, event: &str) -> Value {
+    pub fn is(&mut self, event: &str) -> Value {
         let next = self.next().unwrap_or_else(|| panic!("the line ended before {event}"));
         assert_eq!(next["event"], event, "{next}");
         next
@@ -128,7 +128,7 @@ fn page(title: &str) -> Value {
 }
 
 /// Saves the next version of a page, and gives the commit.
-fn save(server: &Server, key: &str, name: &str, title: &str) -> u64 {
+pub fn save(server: &Server, key: &str, name: &str, title: &str) -> u64 {
     let before = server.post(key, "/v1/store/get", &json!({"keys": [name], "at": "latest"})).is(200).json();
     let version = before["records"][0]["version"].clone();
     let mut write = crate::client::commit(name, &page(title), "proposed");
