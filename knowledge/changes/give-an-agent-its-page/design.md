@@ -20,6 +20,8 @@ I ran the hook of a finished program against invented settings in a folder of it
 
 **It is nearly one check.** Every request of a program goes through `caller::find`, which finds the login and opens the space. There the server asks the team whether this name is out. The team knows that from its index, so it costs no read when nothing was written.
 
+It is one function of the team, `reads_nothing(who)`. `foundation` builds one place that says what a reader sees. That place can call this function later, and an agent that is out then sees nothing there either.
+
 Two more places need it, or a request that is already open goes on:
 
 - `Caller::check_key`, which is asked before each piece of work and each second while a request waits.
@@ -44,13 +46,17 @@ On a store without a server there is no login, so there is nothing to refuse. Th
 - **A newer version that waits** changes nothing: the last approved one is named, with a line that a newer one waits.
 - **One that nobody approved,** that lost its yes, is in the trash or gone, is not named as a skill. A line says which one and why.
 - **A skill that moved** is found at its new address, as links are today.
+- **The page offers** the approved pages below `skills`. That is only what it offers: the server also takes other approved pages, and a folder can name them.
+- **One that the agent may not see** comes with the wall for reading. It is not named to the agent, and the person who gives it is told.
 - **"Used by"** is worked out from the approved folders of all agents that are not out. It is stored nowhere. A skill that waits in a new version of a folder does not count.
 
 **An older program and the new field.** A command line from before refuses the whole `agent.toml` because of `skills`, and `Office::seat` turns that into "no tools are set". So a "no" would be lost in silence. In this change a file that cannot be read stops the start with a sentence. For programs from before, the server must refuse to serve the old start, or the first release has the field from the beginning. 0.1 is the first release, so the second holds if this lands in 0.1.
 
 ## 3. Changing it on the page
 
-One action, `agent.change`, for a person:
+**Who may:** the person who looks after this agent, and whoever may manage the space. The design says "Only who looks after this agent can do that". Everybody else is refused, also if they may approve.
+
+One action, `agent.change`:
 
 | Field | |
 | --- | --- |
@@ -59,10 +65,23 @@ One action, `agent.change`, for a person:
 | `yes`, `shown` | Whether this is also the yes |
 
 - It writes a new version of the folder in which only `agent.toml` is different. The handbook and all other files stay byte for byte.
-- **The yes in one step** is allowed if the person may approve and the version that they read is the approved one. If something else waits in that folder, a yes here would also approve that. So the change is saved, and the page asks for the yes to all of it.
+- **The yes in one step** is allowed if the person may also approve and the version that they read is the approved one. If something else waits in that folder, a yes here would also approve that. So the change is saved, and the page asks for the yes to all of it.
 - Without the yes the change waits, and the approved version goes on to count. This is so for a "no" too. The page says it in one line, because a person who presses "no" expects that it holds.
 - An agent cannot use this action. It hands in its folder as today, and that waits.
 - `agent.toml` is written anew from its fields, so a comment in it is gone in the new version. The old version keeps it. A library that keeps comments is not here, and I add none.
+
+### Giving an agent to another person
+
+Today nobody can change who looks after an agent. The server works it out from the logins: it is the person through whom the agent logged in last. So it is in the file with the keys and has no history.
+
+- `_member` gets the field `owner`. If it is there, it counts, else the login does as today. Each change is a version with who and when, so the history tells it, and the journal gets a line.
+- One action beside the other, `agent.give`, with `agent`, `to` and the version of `_member` that was read. It is apart from `agent.change` because it changes no handbook and needs no yes.
+- **Who may:** the person who looks after it now, and whoever may manage the space. An agent never can.
+- **To whom:** a person with a good login in this space who may work.
+- Everything that asks who looks after an agent asks one function: this page, the list of people and agents, a new login of the agent, and who decides about what it tries. So the server gives `with_carers` this answer.
+- `member.place` writes `_member` too, and must keep `owner`.
+
+**The logins that are there** belong to the computer and the login of the person before. If they went on, that person would still have the agent at work, in the name of someone else. I suggest that they end when the agent is given away, and the new person starts it on their own computer. A task that it holds goes back when its claim ends.
 
 ## 4. Tools, and who stops them
 
@@ -101,6 +120,8 @@ The hook knows the names that Claude Code uses, such as `WebFetch`. "Website, li
 
 The last line is on purpose. A window that is no agent must not notice the plugin, and a damaged file must not stop the person's own work. A window that set `FACTKEEP_AGENT` counts as marked. If someone deletes both the mark and the settings, nothing on that computer can tell any more.
 
+The damaged settings come before the rest of this change, because they break a promise of today. `verification.md` has what a finished program did.
+
 **A new "no" reaches an open window.** Every answer of the server to an agent has the version of its folder that counts, in one header. The command line kept the version together with the tools. If they differ, it reads the approved folder again and keeps the new list, and then the hook has it. The server knows the version from its memory, so this costs one line in each answer and one read after a change.
 
 A window that waits for work asks the server all the time, so there it takes seconds. An agent that works for an hour without asking gets it with its next `factkeep` command. One that uses only MCP has no command line that could write the list, so the page says "from its next start or its next `factkeep` command".
@@ -110,18 +131,25 @@ A window that waits for work asks the server all the time, so there it takes sec
 | Crate | New | A few lines in |
 | --- | --- | --- |
 | `contract` | | `src/member.rs` |
-| `team` | `src/outfit.rs` (skills, who uses them, who stops a tool, the change), `tests/outfit.rs` | `src/members.rs`, `src/querying.rs`, `src/error.rs`, `src/shapes/spaces.rs`, `src/lib.rs` |
-| `server` | `src/api/actions/agents.rs` | `src/caller.rs`, `src/news.rs`, `src/refused.rs`, `src/api/table.rs`, `src/api/reads/people.rs`, `docs/openapi.json` |
+| `team` | `src/outfit.rs` (skills, who uses them, who stops a tool, the change, giving an agent away), `tests/outfit.rs` | `src/members.rs`, `src/querying.rs`, `src/error.rs`, `src/shapes/spaces.rs`, `src/lib.rs` |
+| `server` | `src/api/actions/agents.rs` | `src/caller.rs`, `src/keys.rs`, `src/login.rs`, `src/members.rs`, `src/app.rs`, `src/news.rs`, `src/refused.rs`, `src/api/table.rs`, `src/api/reads/people.rs`, `docs/openapi.json` |
 | `cli` | `tests/server/outfit.rs`, `tests/server/out.rs` | `src/start.rs`, `src/hook.rs`, `src/settings.rs`, `src/team/office.rs`, `src/orders/agent.md`, `src/orders/once.md`, `tests/server/hooks.rs` |
 
 `querying.rs` and `members.rs` belong to nobody else that I know of. The app is not in here: it can be drawn against `docs/openapi.json` after 3.1.
 
 ## New words for the older requirement
 
-For "Tools are not promised" in `bring-a-team-into-a-space`: "The page of an agent SHALL say of each tool who stops it: the server, a hook in its window, or nobody. It MUST NOT call a tool stopped that the server would carry out." This promises more than before, and takes nothing away.
+For "Tools are not promised" in `bring-a-team-into-a-space`: "The page of an agent SHALL say of each tool who stops it: the server, a hook in its window, or nobody. It MUST NOT call a tool stopped that the server would carry out." This promises more than before, and takes nothing away. They stand in that change now.
+
+## Decided
+
+Decided by the lead on 28 December 2026:
+
+1. Skills come at the start as a list with a command, and not with all their words. The other way was to put short skills into the order whole, and a hook may say only 9,000 characters.
+2. A "no" to a tool waits for a yes like every change.
+3. Someone who may approve can change and say yes in one step, if nothing else waits.
+4. Only who looks after the agent, or may manage the space, changes it.
 
 ## To decide
 
-1. **Skills come as a list with a command, and not with all their words.** I suggest this because of the 9,000 characters of a hook. The other way is to put short skills into the order whole.
-2. **A "no" waits for a yes like every change.** The other way is that a person who may work, and not approve, can make a tool stricter at once. I would not do it: two rules for one list are hard to explain.
-3. **`agent.change` with the yes in one step,** if nothing else waits. I suggest it, because the same person would press twice otherwise.
+Whether the logins of an agent end when it is given to another person. I suggest yes, for the reason above.

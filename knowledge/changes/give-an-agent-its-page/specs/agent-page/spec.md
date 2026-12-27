@@ -44,6 +44,12 @@ The folder of an agent SHALL be able to name pages as its skills. At its start t
 - **WHEN** a skill has another address since the yes to the agent
 - **THEN** the agent gets it from there
 
+#### Scenario: A skill that the agent may not see
+This comes with the wall for reading, and not before.
+- **GIVEN** a skill in a place that the agent may not read
+- **WHEN** a person gives it to the agent, and the agent starts
+- **THEN** the person is told, and the agent does not hear of that skill
+
 #### Scenario: Something that cannot be a skill
 - **WHEN** a folder names the handbook of an agent, that of the space, a place of Factkeep, or more than 20 skills
 - **THEN** it is refused with the reason
@@ -57,12 +63,16 @@ The folder of an agent SHALL be able to name pages as its skills. At its start t
 A person SHALL be able to change the skills, the tools and the place of an agent on its page. The change MUST NOT count before a person who may approve said yes, and an agent MUST NOT be able to do it for itself.
 
 #### Scenario: A person gives a skill
-- **GIVEN** an approved agent, and a person who may approve and has its page open
+- **GIVEN** an approved agent, and the person who looks after it, who may also approve and has its page open
 - **WHEN** they add a skill and say yes
 - **THEN** a new approved version has it, and every other file of the folder is the same
 
-#### Scenario: Someone who may not approve changes it
-- **WHEN** a person who may only write sets a tool to "no"
+#### Scenario: Someone who does not look after the agent
+- **WHEN** a person changes an agent that someone else looks after, and may not manage the space
+- **THEN** it is refused, also if they may approve, and the message names who looks after it
+
+#### Scenario: Whoever looks after it may not approve
+- **WHEN** the person who looks after the agent may not approve, and sets a tool to "no"
 - **THEN** the change waits, the approved version goes on to count, and the page says so
 
 #### Scenario: Something else waits in the folder
@@ -77,6 +87,31 @@ A person SHALL be able to change the skills, the tools and the place of an agent
 #### Scenario: An agent wants more
 - **WHEN** an agent uses this action, for itself or for another one
 - **THEN** it is refused, and nothing is stored
+
+### Requirement: An agent can be given to another person
+The person who looks after an agent, and whoever may manage the space, SHALL be able to give it to another person of the space. The history MUST tell who gave it to whom and when, and an agent MUST NOT be able to give away itself or another one.
+
+#### Scenario: Ana gives the agent to Ben
+- **GIVEN** an agent that Ana looks after
+- **WHEN** Ana gives it to Ben
+- **THEN** Ben looks after it on its page and in the list, Ben and not Ana can change it, and the history says who did it and when
+
+#### Scenario: What it tries goes along
+- **GIVEN** a suggestion of this agent that waits for Ana
+- **WHEN** Ana gives the agent to Ben, who may approve
+- **THEN** it waits for Ben
+
+#### Scenario: Someone else gives it away
+- **WHEN** a person who neither looks after the agent nor may manage the space, or any agent, gives it to someone
+- **THEN** it is refused, and nothing is stored
+
+#### Scenario: To someone who cannot look after it
+- **WHEN** the new one is an agent, is not in the space, or may only read
+- **THEN** it is refused with the reason
+
+#### Scenario: How it stands changes later
+- **WHEN** a person puts the agent on trial after it was given away
+- **THEN** Ben goes on to look after it
 
 ### Requirement: Each tool says who stops it
 The page SHALL say for each tool whether the server stops it, a hook in the window does, or the agent is only told. The server MUST refuse a tool of a plugin bundle that the approved folder of the asking agent sets to "no".

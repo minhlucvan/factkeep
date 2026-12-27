@@ -11,6 +11,7 @@ Two things are also weaker than they look. An agent that a person took out of th
 - **Whoever is out reads nothing,** from its next question on.
 - **An agent has skills.** They are a list of pages in its folder. It gets the approved version of each when it starts, and each skill says who uses it.
 - **A person changes skills, tools and the place on the page.** A yes makes the change count.
+- **An agent can be given to another person,** who looks after it from then on.
 - **Each tool says truthfully who stops it.** The server refuses a tool of our own plugin bundles that is set to "no".
 - **The hook asks if it cannot know.** And a new "no" reaches an open window soon.
 
