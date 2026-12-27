@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use factkeep_app::Grip;
 use factkeep_contract::{
     Act, Artifact, Author, Committed, Edge, Expected, Folder, Frame, Key, Lock, Review, Status, Store,
-    StoreError, Tip, Write, belongs_to_tasks, is_views, mark, views_of,
+    StoreError, Tip, Write, belongs_to_tasks, is_today, is_views, mark, views_of,
 };
 use factkeep_core::no_key_in_a_recipe;
 
@@ -206,6 +206,11 @@ impl<S: Store> Team<S> {
     fn may_write(&self, who: &Who, write: &Write, is_same: bool) -> Result<(), Error> {
         let Write { key, fact, .. } = write;
         let invalid = |what: String| Err(Error::Invalid(what));
+        if is_today(key) {
+            return invalid(format!(
+                "`{key}` belongs to the Today of a person: only they change it, in the app"
+            ));
+        }
         if belongs_to_tasks(key) {
             return invalid(format!("`{key}` changes only when someone claims, pushes or answers"));
         }
