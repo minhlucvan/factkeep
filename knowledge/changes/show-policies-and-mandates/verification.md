@@ -115,7 +115,19 @@ Three walks name what stands at the side, and have "Policies" there now.
 
 Measured in a browser: 700 wide, 36 percent for the name, 35.6 for a row that waits, 20 above the views, 18 above a heading, and nothing runs over at 375.
 
+### Everything, on `9441334`
+
+```text
+$ cargo xtask verify
+== format == lint == checks == app types == app types of the views == app tests == app == tests == specs
+2776 passed; 0 failed; 469 ignored
+Totals: 40 passed, 0 failed (40 items)
+verify passed
+```
+
+Three runs before that failed, each in tests that broke under load and not in this page: one was stopped after a test of the index failed that has passed since, one met lists that were behind (`8b55627`), and one met a race in a test of the index (`9441334`).
+
 ## Not run
 
-- The whole suite with this page.
+- The walks after `1d9ee91`. Since then only tests changed.
 - The wall, 1.5: it waits for 5.5 of `keep-one-tree`.
