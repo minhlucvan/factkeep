@@ -418,7 +418,7 @@ fn pictures_of_an_agent() {
         sized(&mut tab.browser, width, 1300);
         let wanted = json!({"features": [{"name": "prefers-color-scheme", "value": scheme}]});
         tab.browser.call("Emulation.setEmulatedMedia", &wanted);
-        let ready = "document.querySelector('.list-bar button')";
+        let ready = "document.querySelector('.vbar button.new')";
         shot(&mut tab, &folder, "people-new", look, "/people", ready, &format!("{ready}.click()"));
         for (name, row) in [("people-new-agent", 0), ("people-new-person", 1)] {
             let press = format!(

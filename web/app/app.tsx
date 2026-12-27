@@ -26,9 +26,9 @@ function drawn({ path, query }: Place): ReactNode {
   const folder = path === "/pages" || path.startsWith("/pages/") ? placeIn(path, query) : null;
   if (folder) return <Folder key={folder} place={folder} query={query} />;
   if (path === "/pages") return <SpacePage />;
-  if (path === "/people") return <People />;
+  if (path === "/people") return <People isTable={query.get("view") === "table"} />;
   if (path === "/today") return <Today />;
-  if (path === "/journal") return <Journal by={query.get("by") || null} />;
+  if (path === "/journal") return <Journal by={query.get("by") || null} isByKind={query.get("view") === "kind"} />;
   if (path === "/tips") return <Tips scope={query.get("scope") ?? ""} />;
   if (path === "/activity") return <Activity />;
   if (path === "/agents") return <Logins />;

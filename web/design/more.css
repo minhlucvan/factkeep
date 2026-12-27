@@ -179,6 +179,15 @@ a.nav {
 .vbar a:hover {
   color: var(--ink);
 }
+.vbar .sp.new {
+  margin-inline-start: auto;
+}
+.vbar a.new {
+  min-height: 0;
+  padding: 4px 12px;
+  border-radius: 6px;
+  color: var(--on);
+}
 .vbar [aria-current] {
   border-radius: 0;
   box-shadow: 0 2px 0 var(--ink);
@@ -217,9 +226,16 @@ a.nav {
   background: var(--hover);
 }
 .grid2 td > span {
-  display: block;
+  display: inline-flex;
+  align-items: center;
+  width: 100%;
+  min-height: 36px;
   min-width: 88px;
   padding: 6px 9px;
+}
+/* An empty box stands on its lower edge, and an empty button on that of its inside. */
+.grid2 td > span:empty {
+  vertical-align: -6px;
 }
 /* The table cuts what stands over its edge. */
 .grid2 :focus-visible {

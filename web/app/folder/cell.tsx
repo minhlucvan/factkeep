@@ -4,6 +4,7 @@ import type { Column, Held, RowOf } from "../../client/shapes.ts";
 import { Refusal } from "../../client/wire.ts";
 import { Label } from "../../design/label.tsx";
 import { Menu } from "../../design/menu.tsx";
+import { isTurned } from "../apart.tsx";
 import { toneOf } from "../looks.ts";
 import { useTelling } from "../using.tsx";
 import { whyOf } from "../words.ts";
@@ -15,9 +16,6 @@ const isAsIs = (value: Held | undefined): value is { as_is: string } => typeof v
 
 /** What the pages are called to which the values lead. */
 export const LinkedContext = createContext<Readonly<Record<string, string>>>({});
-
-/** Words of a script that goes from right to left. They must not turn what stands beside them. */
-const isTurned = (words: string): boolean => /[\u0590-\u08ff\ufb1d-\ufefc]/.test(words);
 
 /** Several values in one line. What is plain text becomes one piece, so that the letters stand as close as in the design. */
 export function Values({ all }: { all: readonly { value: Held | undefined; kind: Column["kind"] }[] }) {

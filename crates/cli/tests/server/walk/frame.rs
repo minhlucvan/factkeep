@@ -962,3 +962,58 @@ pub(super) fn shot(
     let shot = tab.browser.call("Page.captureScreenshot", &json!({"format": "png"}));
     std::fs::write(format!("{folder}/{name}-{look}.png.base64"), shot["data"].as_str().unwrap()).unwrap();
 }
+
+/// Each part does what it says, or says why it cannot.
+#[test]
+#[ignore = "it needs a browser"]
+fn the_bar_keeps_a_page_at_hand_and_shows_its_versions() {
+    let mut tab = Tab::new();
+    tab.page("tea", "Tea", "leaf");
+    tab.go("/pages?in=tea", "document.querySelector('#bar [aria-label=Favourite]')");
+    let star = "document.querySelector('#bar [aria-label=Favourite]')";
+    tab.run(&format!("{star}.focus()"));
+    tab.browser.press(&["Enter"]);
+    tab.until(&format!(
+        "{star}.ariaPressed === 'true' && document.querySelector('#favourites')?.textContent.includes('Tea')"
+    ));
+    tab.browser.press(&["Enter"]);
+    tab.until(&format!(
+        "{star}.ariaPressed === 'false' && !document.querySelector('#favourites')?.textContent.includes('Tea')"
+    ));
+    let clock = "document.querySelector('#bar [aria-label=Versions]')";
+    tab.run(&format!("{clock}.focus()"));
+    tab.browser.press(&["Enter"]);
+    tab.until("document.querySelectorAll('#hist a').length === 1");
+    tab.browser.press(&["Escape"]);
+    tab.until(&format!("!document.querySelector('#hist') && document.activeElement === {clock}"));
+    // Today is no page yet, so its star stays as it was, and a sentence says why.
+    tab.go("/today", star);
+    tab.run(&format!("{star}.click()"));
+    tab.until("document.body.innerText.includes('The server cannot keep that for Today yet.')");
+    assert_eq!(tab.run(&format!("{star}.ariaPressed")), "false");
+    tab.ends_clean();
+}
+
+/// Each of the three lists has a second way to look at it, and it holds the same.
+#[test]
+#[ignore = "it needs a browser"]
+fn a_list_can_be_looked_at_in_another_way() {
+    let (mut tab, _) = a_shop();
+    let shown = "document.querySelector('.vbar [aria-current]').textContent.trim()";
+    for (path, other, address, there) in [
+        ("/people", "Table", "/people?view=table", ".grid2 tbody th a"),
+        ("/journal", "By kind", "/journal?view=kind", ".board .card a"),
+        ("/tasks", "Board", "/tasks?view=board", ".board"),
+    ] {
+        tab.go(path, "document.querySelector('.vbar')");
+        assert_eq!(tab.run(shown), "All");
+        tab.run(&format!(
+            "[...document.querySelectorAll('.vbar a')].find((it) => it.textContent.trim() === '{other}').click()"
+        ));
+        tab.until(&format!(
+            "location.pathname + location.search === '{address}' && document.querySelector('{there}')"
+        ));
+        assert_eq!(tab.run(shown), other);
+    }
+    tab.ends_clean();
+}

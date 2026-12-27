@@ -6,6 +6,8 @@ import { Label } from "../../design/label.tsx";
 import { Line, Lines } from "../../design/line.tsx";
 import { Menu } from "../../design/menu.tsx";
 import type { Look } from "../../design/tile.tsx";
+import { Board, Views } from "../../design/views.tsx";
+import { inOneLine } from "../apart.tsx";
 import { Page, Waiting } from "../frame/index.tsx";
 import { LOOKS } from "../looks.ts";
 import { MEMBERS } from "../questions.ts";
@@ -19,18 +21,31 @@ const TONES = { Did: "grey", Learned: "green", "Not sure": "yellow" } as const s
 
 /** What everyone did, the newest first. Nobody writes here: it is worked out from what is stored. `by` is the only one whose
  * acts are shown. */
-export function Journal({ by }: { by: string | null }) {
+export function Journal({ by, isByKind }: { by: string | null; isByKind: boolean }) {
+  const { link } = useGoing();
   return (
     <Page look={LOOKS.journal} title="Journal" isWide>
-      <div className="journal-bar">
-        <Who by={by} />
+      <div className="coll">
+        <Views
+          all={[
+            { name: "All", sign: "list", isShown: !isByKind, ...link(addressOf(by, false)) },
+            { name: "By kind", sign: "board", isShown: isByKind, ...link(addressOf(by, true)) },
+          ]}
+        >
+          <Who by={by} isByKind={isByKind} />
+        </Views>
+        <Acts key={by} by={by} isByKind={isByKind} />
       </div>
-      <Acts key={by} by={by} />
     </Page>
   );
 }
 
-function Who({ by }: { by: string | null }) {
+const addressOf = (by: string | null, isByKind: boolean): string => {
+  const query = new URLSearchParams({ ...(isByKind && { view: "kind" }), ...(by && { by }) });
+  return `/journal${query.size ? `?${query}` : ""}`;
+};
+
+function Who({ by, isByKind }: { by: string | null; isByKind: boolean }) {
   const { value } = useAnswer<Members>(MEMBERS);
   const { go } = useGoing();
   const { me } = useSpace();
@@ -40,17 +55,17 @@ function Who({ by }: { by: string | null }) {
   return (
     <Menu
       trigger={
-        <Button kind="quiet" aria-label={by ? `Only ${by === me.name ? "you" : called(by)}. Choose whose acts are shown` : "Filter. Choose whose acts are shown"}>
+        <button type="button" className="sp" aria-label={by ? `Only ${by === me.name ? "you" : called(by)}. Choose whose acts are shown` : "Filter. Choose whose acts are shown"}>
           {by ? `Only ${by === me.name ? "you" : called(by)}` : "Filter"}
-        </Button>
+        </button>
       }
       groups={[{ items }]}
-      onChoose={(name) => go(`/journal${name && `?${new URLSearchParams({ by: name })}`}`)}
+      onChoose={(name) => go(addressOf(name || null, isByKind))}
     />
   );
 }
 
-function Acts({ by }: { by: string | null }) {
+function Acts({ by, isByKind }: { by: string | null; isByKind: boolean }) {
   const { me } = useSpace();
   const { parts, why, more, isAsking } = useParts(by);
   const rows = rowsOf(parts?.flatMap(({ entries }) => entries) ?? [], me.name, !more);
@@ -60,7 +75,7 @@ function Acts({ by }: { by: string | null }) {
   useEffect(() => {
     if (from.current === undefined || isAsking) return;
     const lines = list.current?.querySelector("ul")?.children;
-    lines?.[Math.min(from.current, rows.length - 1)]?.querySelector("a")?.focus({ preventScroll: true });
+    if (!isByKind) lines?.[Math.min(from.current, rows.length - 1)]?.querySelector("a")?.focus({ preventScroll: true });
     from.current = undefined;
   });
   if (!parts) return <Waiting why={why} />;
@@ -68,11 +83,15 @@ function Acts({ by }: { by: string | null }) {
   const lost = parts.reduce((sum, { unreadable = [] }) => sum + unreadable.length, 0);
   return (
     <div ref={list} className="acts-done">
-      <Lines label="What everyone did, the newest first">
-        {rows.map((row) => (
-          <Act key={row.id} row={row} />
-        ))}
-      </Lines>
+      {isByKind ? (
+        <ByKind rows={rows} isWhole={!more} />
+      ) : (
+        <Lines label="What everyone did, the newest first">
+          {rows.map((row) => (
+            <Act key={row.id} row={row} />
+          ))}
+        </Lines>
+      )}
       {more && (
         <Button
           kind="quiet"
@@ -88,6 +107,18 @@ function Acts({ by }: { by: string | null }) {
       {lost > 0 && <p className="soft small">{`${lost} ${lost === 1 ? "act" : "acts"} cannot be read.`}</p>}
     </div>
   );
+}
+
+/** The same acts, a column for each kind. How many there are is said only when all of them are here. */
+function ByKind({ rows, isWhole }: { rows: readonly JournalRow[]; isWhole: boolean }) {
+  const { link } = useGoing();
+  const kinds = Object.keys(TONES) as JournalRow["kind"][];
+  const columns = kinds.map((kind) => {
+    const own = rows.filter((row) => row.kind === kind);
+    const cards = own.map((row) => ({ id: row.id, look: { ...LOOKS.journal, tone: TONES[kind] }, name: <Said words={row.sentence} />, says: [row.place, ago(Date.parse(row.at), Date.now())].filter(Boolean).join(" · "), ...link(row.to) }));
+    return { name: kind, tone: TONES[kind], cards, ...(isWhole && { count: own.length }) };
+  });
+  return <Board name="What everyone did, by kind" columns={columns} />;
 }
 
 export function Act({ row }: { row: JournalRow }) {
@@ -119,15 +150,15 @@ export function Act({ row }: { row: JournalRow }) {
       says={
         <>
           {row.says.map((words, place) => (
-            <p key={place} className="small">
+            <span key={place} className="w">
               <bdi>{words}</bdi>
-            </p>
+            </span>
           ))}
           {others.length > 0 && (
-            <p className="soft small">
+            <span className="w soft">
               {others}
               {row.more > 0 && ` and ${row.more} more`}
-            </p>
+            </span>
           )}
         </>
       }
@@ -136,5 +167,5 @@ export function Act({ row }: { row: JournalRow }) {
 }
 
 function Said({ words }: { words: Words }) {
-  return words.map((part, at) => (typeof part === "string" ? part : <bdi key={at}>{part.own}</bdi>));
+  return inOneLine(words);
 }

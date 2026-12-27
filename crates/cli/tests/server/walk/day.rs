@@ -207,7 +207,7 @@ fn both_pages_have_the_distances_of_the_design() {
         ));
         assert_eq!(date.as_f64(), Some(15.0), "from the title to the date, at {width}");
         tab.go("/journal", &format!("{ROWS} > 5"));
-        let bar = tab.run(&format!("(() => {{ {at} const bar = at('.journal-bar'); return [bar.height, at('#main .lines').top - bar.bottom]; }})()"));
+        let bar = tab.run(&format!("(() => {{ {at} const bar = at('.vbar'); return [bar.height, at('#main .lst').top - bar.bottom]; }})()"));
         assert_eq!(bar, json!([37, 8]), "the bar with its line, and what is below it, at {width}");
     }
     tab.ends_clean();
