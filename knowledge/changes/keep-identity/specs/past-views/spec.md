@@ -1,0 +1,21 @@
+# Spec Delta
+
+## ADDED Requirements
+
+### Requirement: A view does not tell of a later move
+A "public by" view SHALL show a fact under the key that it had at that date, or under its first key if it was recorded later. It MUST NOT name a later key, and a read of a later key MUST give nothing.
+
+#### Scenario: A fact moved after the date
+- **GIVEN** `bets/tea`, public and recorded in March, that moved to `failed/tea` in July
+- **WHEN** someone asks what was public by June, for the list and for both keys
+- **THEN** it stands there as `bets/tea`, `failed/tea` gives nothing, and no part of the answer has the word `failed`
+
+#### Scenario: A fact was recorded and moved after it was public
+- **GIVEN** a price public in April, recorded in December and moved in January
+- **WHEN** someone asks what was public by June
+- **THEN** it is there under the key that it had in December
+
+#### Scenario: A conclusion rests on a fact that moved
+- **GIVEN** `alert` rests on `pace`, which moved, and whose address a new fact has
+- **WHEN** someone asks for a view before and after the move
+- **THEN** `alert` is there whenever the version of `pace` that it used is, and the new fact changes nothing about it
