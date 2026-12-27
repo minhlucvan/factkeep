@@ -31,6 +31,9 @@ const cell = (name: string, tag: string) =>
     renderHTML: ({ node }: Own) => [tag, SIDES.includes(node.attrs["side"]) ? { class: `to-${node.attrs["side"]}` } : {}, 0],
   });
 
+/** Only these lead out of the app. Any other address is no link that a browser may follow. */
+export const OUTSIDE = /^(https?:\/\/|mailto:)/i;
+
 export const PARTS: AnyExtension[] = [
   Node.create({ name: "doc", topNode: true, content: "front? block*" }),
   // The first one is what the editor makes when it needs an empty part.
@@ -43,8 +46,8 @@ export const PARTS: AnyExtension[] = [
   block("heading", "h2", "inline*", {
     defining: true,
     addAttributes: attrs({ level: 2 }),
-    // The title of the page is above all of them.
-    renderHTML: ({ node }: Own) => [`h${Math.min(Number(node.attrs["level"]) + 1, 6)}`, { class: `size-${Math.min(Number(node.attrs["level"]), 3)}` }, 0],
+    // The elements are those of the design. The title of the page is above all of them, and a screen reader hears that.
+    renderHTML: ({ node }: Own) => [`h${Math.min(Number(node.attrs["level"]), 3)}`, { "aria-level": Math.min(Number(node.attrs["level"]) + 1, 6) }, 0],
   }),
   block("blockquote", "blockquote", "block*", { defining: true }),
   block("horizontalRule", "hr", "", { renderHTML: () => ["hr"] }),
@@ -67,14 +70,14 @@ export const PARTS: AnyExtension[] = [
     name: "link",
     inclusive: false,
     addAttributes: attrs({ href: "", title: "" }),
-    renderHTML: ({ mark }) => ["a", { title: String(mark.attrs["href"]) }, 0],
+    renderHTML: ({ mark }) => ["a", { title: String(mark.attrs["href"]), ...(OUTSIDE.test(String(mark.attrs["href"])) && { href: String(mark.attrs["href"]) }) }, 0],
   }),
   // A value of another page as it is now. If nobody writes in it, the page keeps the words that it has.
   Mark.create({
     name: "value",
     inclusive: false,
     addAttributes: attrs({ cite: null, shown: "", stored: "" }),
-    renderHTML: ({ mark }) => ["span", { class: "value", title: `The page says ${String(mark.attrs["stored"])}` }, 0],
+    renderHTML: ({ mark }) => ["span", { class: "fact", title: `The page says ${String(mark.attrs["stored"])}` }, 0],
   }),
 ];
 

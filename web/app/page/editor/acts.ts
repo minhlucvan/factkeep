@@ -1,9 +1,10 @@
 import type { Node as Part, NodeType, ResolvedPos, Schema } from "@tiptap/pm/model";
 import { liftListItem, wrapInList } from "@tiptap/pm/schema-list";
-import { EditorState, Selection, TextSelection, type Command, type Transaction } from "@tiptap/pm/state";
+import { EditorState, NodeSelection, Selection, TextSelection, type Command, type Transaction } from "@tiptap/pm/state";
 import { lift, wrapIn } from "@tiptap/pm/commands";
 
-import { leafWords } from "./schema.ts";
+import type { SignName } from "../../../design/signs.tsx";
+import { leafWords, OUTSIDE } from "./schema.ts";
 
 /** What a part with words can be. */
 export const KINDS = ["text", "h1", "h2", "h3", "bullets", "numbers", "todo", "quote", "code"] as const;
@@ -11,20 +12,20 @@ export type Kind = (typeof KINDS)[number];
 /** What can be put into a page. */
 export type BlockName = Kind | "line" | "table";
 /** `also` are other words that a person may look for. */
-export type Block = { id: BlockName; name: string; says?: string; also?: string };
+export type Block = { id: BlockName; sign: SignName; name: string; says?: string; also?: string };
 
 export const BLOCKS: readonly Block[] = [
-  { id: "text", name: "Text", says: "Plain words", also: "paragraph" },
-  { id: "h1", name: "Heading 1", says: "Large", also: "title" },
-  { id: "h2", name: "Heading 2", says: "Middle", also: "title" },
-  { id: "h3", name: "Heading 3", says: "Small", also: "title" },
-  { id: "bullets", name: "Bullet list", also: "points" },
-  { id: "numbers", name: "Numbered list", also: "ordered steps" },
-  { id: "todo", name: "To-do list", also: "checkbox tick task" },
-  { id: "quote", name: "Quote", also: "citation" },
-  { id: "code", name: "Code", also: "program" },
-  { id: "line", name: "Line", says: "Separates two parts", also: "divider rule" },
-  { id: "table", name: "Table", says: "A simple one, for words", also: "grid rows columns" },
+  { id: "text", sign: "text", name: "Text", says: "Plain words", also: "paragraph" },
+  { id: "h1", sign: "h1", name: "Heading 1", says: "Large", also: "title" },
+  { id: "h2", sign: "h2", name: "Heading 2", says: "Middle", also: "title" },
+  { id: "h3", sign: "h3", name: "Heading 3", says: "Small", also: "title" },
+  { id: "bullets", sign: "bullet", name: "Bullet list", also: "points" },
+  { id: "numbers", sign: "ordered", name: "Numbered list", also: "ordered steps" },
+  { id: "todo", sign: "tick", name: "To-do list", also: "checkbox tick task" },
+  { id: "quote", sign: "quote", name: "Quote", also: "citation" },
+  { id: "code", sign: "code", name: "Code", also: "program" },
+  { id: "line", sign: "line", name: "Line", says: "Separates two parts", also: "divider rule" },
+  { id: "table", sign: "table", name: "Table", says: "A simple one, for words", also: "grid rows columns" },
 ];
 
 const LISTS = ["bulletList", "orderedList"];
@@ -180,6 +181,108 @@ function asList(all: Several, at: number, name: string, isTodo: boolean): void {
   list.forEach((item, inside) => tr.setNodeAttribute(at + 1 + inside, "done", isTodo ? (item.attrs["done"] ?? false) : null));
   all.add(tr);
 }
+
+/** The address of the link in what is chosen. */
+export function linkOf({ doc, selection: { from, to } }: EditorState): string | undefined {
+  let href: string | undefined;
+  doc.nodesBetween(from, to, (node) => {
+    const own = node.marks.find(({ type }) => type.name === "link");
+    href ??= own && String(own.attrs["href"]);
+  });
+  return href;
+}
+
+/** Gives the chosen words a link, or takes it away. A link that is only partly chosen changes as a whole. */
+export const link =
+  (href: string | null): Command =>
+  (state, dispatch) => {
+    const { selection, schema, tr, doc } = state;
+    if (selection.empty || !(selection instanceof TextSelection)) return false;
+    const type = schema.marks["link"]!;
+    let [from, to] = [selection.from, selection.to];
+    doc.nodesBetween(from, to, (node, at) => {
+      if (!node.isTextblock) return true;
+      let [start, end, mark] = [0, 0, null as Part["marks"][number] | null];
+      const widen = () => {
+        if (mark && at + 1 + start < selection.to && at + 1 + end > selection.from) [from, to] = [Math.min(from, at + 1 + start), Math.max(to, at + 1 + end)];
+      };
+      node.forEach((inner, place) => {
+        const own = type.isInSet(inner.marks) ?? null;
+        if (own !== null && mark?.eq(own)) end = place + inner.nodeSize;
+        else {
+          widen();
+          [start, end, mark] = [place, place + inner.nodeSize, own];
+        }
+      });
+      widen();
+      return false;
+    });
+    tr.removeMark(from, to, type);
+    if (href) tr.addMark(from, to, type.create({ href }));
+    dispatch?.(tr.scrollIntoView());
+    return true;
+  };
+
+/** An address as a person writes it. Without its beginning, it is a page of the web. */
+export const addressFrom = (words: string): string | null => {
+  const address = words.trim();
+  if (!address || /\s/.test(address)) return null;
+  if (OUTSIDE.test(address)) return address;
+  return /^[a-z][a-z0-9+.-]*:(?!\d)/i.test(address) ? null : `https://${address}`;
+};
+
+/** Ticks a to-do, or takes the tick away. */
+export const tick: Command = (state, dispatch) => {
+  const { $from } = state.selection;
+  const item = around($from, "listItem");
+  if (!item || item.node.attrs["done"] === null) return false;
+  dispatch?.(state.tr.setNodeAttribute($from.before(item.depth), "done", !item.node.attrs["done"]));
+  return true;
+};
+
+/** Chooses the part of the page with this number, for whatever is done to it next. */
+export const choose =
+  (number: number): Command =>
+  (state, dispatch) => {
+    const { doc, tr } = state;
+    const part = doc.maybeChild(number);
+    if (!part) return false;
+    const at = placeOf(doc, number);
+    const near = part.isAtom ? NodeSelection.create(doc, at) : Selection.near(doc.resolve(at + 1));
+    dispatch?.(tr.setSelection(near));
+    return true;
+  };
+/** Chooses a part, if not all that is chosen lies in it already. In a list, the item with the cursor is what turns. */
+export const chooseOnly =
+  (number: number): Command =>
+  (state, dispatch) => {
+    const { $from, $to } = state.selection;
+    const isInside = $from.depth > 0 && $to.depth > 0 && $from.index(0) === number && $to.index(0) === number;
+    return !isInside && choose(number)(state, dispatch);
+  };
+
+/** Where the part with this number begins. */
+export function placeOf(doc: Part, number: number): number {
+  let place = 0;
+  for (let before = 0; before < number; before++) place += doc.child(before).nodeSize;
+  return place;
+}
+
+/** Puts a part before another one, or last. This is what dragging does. */
+export const carry =
+  (from: number, to: number): Command =>
+  (state, dispatch) => {
+    const { doc, tr } = state;
+    const part = doc.maybeChild(from);
+    const first = doc.firstChild?.type.name === "front" ? 1 : 0;
+    if (!part || from < first || to < first || to > doc.childCount || to === from || to === from + 1) return false;
+    const at = placeOf(doc, from);
+    tr.delete(at, at + part.nodeSize);
+    const place = tr.mapping.map(placeOf(doc, to));
+    tr.insert(place, part);
+    dispatch?.(tr.setSelection(Selection.near(tr.doc.resolve(Math.min(place + 1, tr.doc.content.size)))).scrollIntoView());
+    return true;
+  };
 
 /** The parts of the page that are chosen, from this number up to before that one, and where they stand. */
 function chosen({ doc, selection }: EditorState): { first: number; end: number; from: number; to: number } | undefined {

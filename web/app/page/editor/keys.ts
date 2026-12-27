@@ -4,7 +4,7 @@ import { keymap } from "@tiptap/pm/keymap";
 import { liftListItem, sinkListItem, splitListItem } from "@tiptap/pm/schema-list";
 import { Plugin, PluginKey, type Command } from "@tiptap/pm/state";
 
-import { around, cellBelow, cellBeside, emptyCells, evenRows, kindOf, lineBreak, move, turnInto, type Kind } from "./acts.ts";
+import { around, cellBelow, cellBeside, emptyCells, evenRows, kindOf, lineBreak, move, tick, turnInto, type Kind } from "./acts.ts";
 import { schema } from "./schema.ts";
 import { typed } from "./typed.ts";
 
@@ -38,7 +38,7 @@ export const KEYS: Record<string, Command> = {
   ...baseKeymap,
   Enter: chainCommands(cellBelow, nextItem, baseKeymap["Enter"]!),
   "Shift-Enter": chainCommands(lineBreak, baseKeymap["Enter"]!),
-  "Mod-Enter": chainCommands(exitCode, cellBelow),
+  "Mod-Enter": chainCommands(tick, exitCode, cellBelow),
   Backspace: chainCommands(emptyCells, plainer, baseKeymap["Backspace"]!),
   Delete: chainCommands(emptyCells, baseKeymap["Delete"]!),
   Tab: chainCommands(cellBeside(1), sinkListItem(ITEM)),
@@ -117,8 +117,13 @@ export const even = new Plugin({
   appendTransaction: (all, before, now) => (all.some(({ docChanged }) => docChanged) ? evenRows(before.doc, now) : null),
 });
 
+/** What takes a key before the text does, such as an open menu. Whoever is open sets it. */
+export type First = { current: ((event: KeyboardEvent) => boolean) | undefined };
+const before = (first: First): Plugin => new Plugin({ props: { handleKeyDown: (_, event) => !event.isComposing && (first.current?.(event) ?? false) } });
+
 /** All that answers to keys, in the order in which it is asked. */
-export const plugins = (): Plugin[] => [
+export const plugins = (first: First): Plugin[] => [
+  before(first),
   leaving,
   signs,
   even,

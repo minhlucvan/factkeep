@@ -49,6 +49,14 @@ const TOOLS = {
   number: "M9 4L7 20M17 4l-2 16M4 9h16M3 15h16",
   choice: "M12 21a9 9 0 100-18 9 9 0 000 18zM9 11l3 3 3-3",
   link: "M7 17L17 7M9 7h8v8",
+  h1: "M4 6v12M12 6v12M4 12h8M17 10l3-2v10",
+  h2: "M4 6v12M11 6v12M4 12h7M15 10c1-3 5-2 5 0 0 3-5 4-5 8h5",
+  h3: "M4 6v12M11 6v12M4 12h7M15 8h5l-3 4c4 0 4 6 0 6-1 0-2 0-2-1",
+  bullet: PAGES.list,
+  ordered: "M10 6h10M10 12h10M10 18h10M4 5l1-1v4M4 12h2l-2 4h2",
+  quote: "M6 5v14M10 8h9M10 12h9M10 16h5",
+  code: "M9 8l-4 4 4 4M15 8l4 4-4 4",
+  line: "M4 12h16",
 } as const;
 
 const SIGNS = { ...PAGES, ...TOOLS };
@@ -59,8 +67,9 @@ export const isPageSign = (name: string): name is PageSign => Object.hasOwn(PAGE
 
 /** It is never the only word for something, so a screen reader passes over it. */
 export function Sign({ name }: { name: SignName }) {
+  // `i` is its name in the approved design. `sign` goes when the last screen has the style of the design.
   return (
-    <svg className="sign" viewBox="0 0 24 24" aria-hidden="true">
+    <svg className="sign i" viewBox="0 0 24 24" aria-hidden="true">
       <path d={SIGNS[name]} />
     </svg>
   );

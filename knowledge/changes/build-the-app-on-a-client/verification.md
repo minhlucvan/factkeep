@@ -414,7 +414,30 @@ The page keeps two states: what the screen and the server had in common, and wha
 
 **Not in the text:** the design also has a toggle, a box that stands out, two columns and a color for a part. A stored page has no form for them, so the menu leaves them out.
 
-**Not tried:** the keys in a real browser, Escape and then Tab, writing over several cells, and the round trip through `from_editor`.
+**Not tried:** writing over several cells, and the round trip through `from_editor`.
+
+## The menus of the editor (2.6, a part)
+
+The `/` menu, the bar over chosen words, and the handle beside a part. They have the elements, names and classes of the approved prototype, and no style of their own. No page uses them yet, and nothing is saved.
+
+**Green:** `vitest run`: 162 passed, 0 failed, 12 of them new. `cargo xtask check`: no problem.
+
+**Tried in Chrome 29 steps,** on a throwaway page with the `app.css` of the prototype and a header without inline styles: what `/` finds, arrows, Enter and Escape, bold, a link and a bad address, "Turn into", dragging and undo, the menu of a part, a tick by a press, Alt and Enter, Escape and then Tab. All were right.
+
+**Against the prototype, by pixel:** 0 different pixels. That was the text at 1440 and 375 wide, to write and to read only, and at 1440 wide each open menu, the bar and the handle, all in light and dark. The other picture was its CSS with the elements that its `app.js` writes, and not the running prototype. This script is not in the repository: the lasting test is the one for all screens.
+
+**What only the browser showed:**
+
+- An arrow key in the `/` menu emptied the page. This Chrome answers `scrollIntoView` with a promise, and React took it for what to do at the end.
+- The boxes of to-dos were paler for a person who may only read.
+- The signs had no size, because their class was `sign` and not `i`.
+- The first comparison said 0 and compared two empty pictures. The script now stops if a picture has no words.
+
+**Faults on purpose:** 18, one at a time. One was missed at first, words that begin where a link ends. It has a test now, and all 18 were caught.
+
+**Differs from the prototype:** no underline, toggle, box that stands out, two columns or color, because a stored page has no form for them. A menu has names for a screen reader, and a bad address is refused with words.
+
+**Not tried:** the round button for touch, dragging on a page that scrolls, writing over several cells, a phone, Safari, and the round trip through `from_editor`.
 
 ## Not run
 
