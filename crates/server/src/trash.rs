@@ -92,6 +92,12 @@ impl Known {
     }
 
     fn hear(&mut self, record: Record) {
+        for left in record.addresses.iter().filter(|left| left.key != record.key) {
+            // Another page may stand at the address by now, and that one stays.
+            if self.pages.get(&left.key).is_some_and(|(_, told)| told.id == record.id) {
+                self.pages.remove(&left.key);
+            }
+        }
         let artifact = Artifact::read(&record.fact).and_then(Result::ok).filter(|artifact| artifact.trashed);
         let is_ended = matches!(record.fact.status, Status::Wrong | Status::Superseded);
         let Some(artifact) = artifact.filter(|_| is_listed(&record.key) && !is_ended) else {

@@ -325,8 +325,18 @@ impl Known {
     }
 
     fn take(&mut self, record: &Record) {
-        let key = &record.key;
-        let line = Line::new(record);
+        // Another page may stand at the address by now, and that one stays.
+        let is_it = |line: &Line| line.id == record.id;
+        for left in record.addresses.iter().filter(|left| left.key != record.key) {
+            if self.pages.get(&left.key).is_some_and(is_it) {
+                self.put(&left.key, None);
+            }
+        }
+        self.put(&record.key, Line::new(record));
+    }
+
+    /// What stands at an address now, or that nothing does.
+    fn put(&mut self, key: &Key, line: Option<Line>) {
         let names = line.as_ref().map(|line| line.names.index()).unwrap_or_default();
         let before = match line {
             Some(line) => self.pages.insert(key.clone(), line),
