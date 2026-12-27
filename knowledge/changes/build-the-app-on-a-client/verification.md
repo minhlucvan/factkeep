@@ -312,7 +312,7 @@ The walk `today` holds the rest, and that the keyboard goes on with the first ne
 
 **What the older walks ask is the same otherwise.** They look for the new words. The journey lets a person decide after one of five results, because the page has no free number any more.
 
-**app-design judged twice.** Five points, then three, and all are mended: the distances, "works now" under the title, the sizes of the headings, "New" as large as in the design, and "Still holds" for an agent that was let go. It has not seen the last three yet.
+**app-design says yes to 7f43091,** wide, on a phone and dark. Before that it named five points, then three, and all are mended: the distances, "works now" under the title, the sizes of the headings, "New" as large as in the design, and "Still holds" for an agent that was let go.
 
 **On the last state:** 66 walks without those of the trial, 465 tests of the server from outside and 99 from inside, 15 of the documents, 104 of the browser part, clippy, the repository checks, the description of the interface, and openspec. All passed. `cargo xtask verify` as a whole did not run on it.
 

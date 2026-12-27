@@ -567,6 +567,10 @@ a.button.line {
   gap: 12px;
   margin-bottom: 8px;
 }
+/* A sentence above something to write or to copy. */
+.dialog > .soft:has(+ :is(.box, form)) {
+  margin-bottom: 14px;
+}
 .dialog h2 {
   font-size: 1.125rem;
 }
