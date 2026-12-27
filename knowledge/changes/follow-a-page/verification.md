@@ -83,6 +83,8 @@ test result: FAILED. 120 passed; 2 failed; 61 ignored
 
 **On the base e726e20:** `cargo test -p factkeep-contract -p factkeep-core`: 435 passed. Ten test programs of `factkeep-team`, one by one (`following`, `following_random`, `between`, `placing`, `playbooks`, `day`, `shapes`, `workspace`, `hardened`, `moving`): none failed. This base keeps the mark of a box apart from its words, so a live part inside a step counted as its words. Two tests saw it, and a third one holds it now.
 
+**Parts 1 to 3 together,** the whole of `cargo test -p factkeep-team` on `3a117e31`: 921 passed, none failed, 412 ignored. The ignored ones are mostly the same tests over a vault, and were not run on this base.
+
 ## Breaks on purpose
 
 Each of 26 changes to `crates/core/src/steps*` was made alone in a copy, and at least one test failed:
@@ -113,6 +115,6 @@ Three were not caught at first: code left out in silence, a name in the words of
 
 - The role that `/v1/do/run.stop` asks for is still `approve`, so the app refuses a person who may only write until part 4
 - 3.8, the wall: no branch has the function of foundation yet
-- The whole of `cargo test -p factkeep-team` after 3.2: it waits for its turn on this computer
+- The tests over a vault on the base e726e20
 - `cargo xtask verify`, the server and the command line: they need a slot for a large build
 - `docs/openapi.json` is not written anew. The new fields of a run, a step and a draft change it, and that needs a build of the server. Until then the test of the description fails
