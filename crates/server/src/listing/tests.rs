@@ -79,12 +79,39 @@ impl Shelf {
         self.write(vec![(key(name), page(title))]);
     }
 
+    /// Moves a page, with what people decided about it.
+    fn go(&self, from: &str, to: &str) {
+        let both = [(key(from), key(to)), (Review::decision_key(&key(from)), Review::decision_key(&key(to)))];
+        let (mut writes, mut seen) = (Vec::new(), Vec::new());
+        for (from, to) in both {
+            let now =
+                block_on(self.store.get_many(std::slice::from_ref(&from), At::Latest)).unwrap().remove(0);
+            let Some(page) = now.filter(|page| page.key == from) else { continue };
+            writes.push(Write::new(to.clone(), page.fact).moved_from(from.clone()));
+            seen.push(Expected { key: from, version: Some(page.version) });
+            seen.push(Expected { key: to, version: None });
+        }
+        block_on(self.store.commit(writes, seen, Author::default())).unwrap();
+    }
+
+    /// Writes a new page at an address that another one left.
+    fn anew(&self, name: &str, fact: Fact) {
+        let seen = vec![Expected { key: key(name), version: None }];
+        let ana = Author { person: Some("people/ana".into()), ..Author::default() };
+        block_on(self.store.commit(vec![Write::new(key(name), fact).anew()], seen, ana)).unwrap();
+    }
+
     fn approve(&self, name: &str) {
         let now = block_on(self.store.get_many(&[key(name)], At::Latest)).unwrap().remove(0).unwrap();
         let review = Review { act: Act::Approve, at: None, by: "people/ana".into(), seal: None };
         let mut fact = Fact::new(review.to_value(), Kind::Asserted, Status::Supported);
         fact.rests_on = vec![Dependency { key: now.key.clone(), version: now.version }];
-        self.write(vec![(Review::decision_key(&now.key), fact)]);
+        let decision = Review::decision_key(&now.key);
+        let there = block_on(self.store.get_many(std::slice::from_ref(&decision), At::Latest)).unwrap();
+        match &there[0] {
+            Some(left) if left.key != decision => self.anew(decision.as_str(), fact),
+            _ => self.write(vec![(decision, fact)]),
+        }
     }
 }
 
@@ -379,7 +406,7 @@ fn a_link_to_a_page_that_cannot_be_read_leads_nowhere() {
     let (shelf, listing) = (Shelf::new(), Listing::default());
     shelf.save("teas/ash", "Green tea");
     shelf.save("teas/elm", "Elm");
-    let from = Names::new(&key("teas/elm"), "Elm", None);
+    let from = [Names::new(&key("teas/elm"), "Elm", None)];
     let to = || {
         let known = listing.upto(&shelf, shelf.last()).unwrap();
         let links = links("[[Green tea]]");
@@ -401,4 +428,190 @@ fn a_link_to_a_page_that_cannot_be_read_leads_nowhere() {
     *shelf.torn.lock().unwrap() = None;
     shelf.save("teas/ash", "Green tea");
     assert_eq!(to(), "one of 2");
+}
+
+fn keys_of(known: &Known) -> Vec<String> {
+    known.pages.keys().map(ToString::to_string).collect()
+}
+
+/// The list that was kept, and one that begins now, say the same.
+fn both(kept: &Listing, shelf: &Shelf) -> Arc<Known> {
+    let kept = kept.upto(shelf, shelf.last()).unwrap();
+    let anew = Listing::default().upto(shelf, shelf.last()).unwrap();
+    assert_eq!(told(&kept), told(&anew));
+    assert_eq!(*kept.called, *anew.called);
+    kept
+}
+
+/// Scenario: identity: A page moves
+#[test]
+fn a_page_that_moved_leaves_no_old_line() {
+    let (shelf, listing) = (Shelf::new(), Listing::default());
+    for name in ["a/one", "a/two", "a/three", "a/four"] {
+        shelf.save(name, name);
+        shelf.approve(name);
+    }
+    both(&listing, &shelf);
+    shelf.go("a/one", "b/one");
+    assert_eq!(keys_of(&both(&listing, &shelf)), ["a/four", "a/three", "a/two", "b/one"]);
+    // Twice between two looks, and there and back again.
+    shelf.go("b/one", "c/one");
+    shelf.go("c/one", "d/one");
+    shelf.go("a/two", "b/two");
+    shelf.go("b/two", "a/two");
+    let known = both(&listing, &shelf);
+    assert_eq!(keys_of(&known), ["a/four", "a/three", "a/two", "d/one"]);
+    assert!(known.pages.values().all(|line| line.holds), "{:?}", told(&known));
+    // A new page takes the address. It is not the one that left, whichever of the two is heard of last.
+    shelf.go("a/three", "b/three");
+    shelf.anew("a/three", page("New"));
+    let known = both(&listing, &shelf);
+    assert_eq!(keys_of(&known), ["a/four", "a/three", "a/two", "b/three", "d/one"]);
+    assert!(known.pages[&key("a/three")].yes.is_none() && known.pages[&key("b/three")].holds);
+    shelf.go("a/four", "b/four");
+    shelf.anew("a/four", page("New"));
+    shelf.approve("a/four");
+    shelf.save("b/four", "Changed");
+    let known = both(&listing, &shelf);
+    assert!(known.pages[&key("a/four")].holds && !known.pages[&key("b/four")].holds);
+    // The new one changes too. The one that left holds what it held.
+    shelf.save("a/four", "Changed");
+    shelf.save("a/three", "Changed");
+    let known = both(&listing, &shelf);
+    assert!(!known.pages[&key("a/four")].holds && known.pages[&key("b/three")].holds);
+}
+
+/// A page rests on a version, wherever that stands now.
+#[test]
+fn a_page_holds_while_its_moved_source_does() {
+    let (shelf, listing) = (Shelf::new(), Listing::default());
+    shelf.save("price", "Price");
+    let mut report = page("Report");
+    report.rests_on = vec![Dependency { key: key("price"), version: Version(1) }];
+    shelf.write(vec![(key("report"), report)]);
+    shelf.approve("report");
+    let holds = || both(&listing, &shelf).pages[&key("report")].holds;
+    assert!(holds());
+    shelf.go("price", "old/price");
+    assert!(holds(), "the same version stands somewhere else");
+    shelf.anew("price", page("Another price"));
+    assert!(holds(), "a new page at the old address is not what the report rests on");
+    shelf.go("old/price", "older/price");
+    assert!(holds());
+    shelf.save("older/price", "Dearer");
+    assert!(!holds(), "it changed where it stands now");
+}
+
+/// The versions of two pages that had one address have different numbers there, and each counts for its own page alone.
+#[test]
+fn a_page_rests_on_one_of_two_that_had_an_address() {
+    let (shelf, listing) = (Shelf::new(), Listing::default());
+    let rests_on = |name: &str, version: u64| {
+        let mut report = page(name);
+        report.rests_on = vec![Dependency { key: key("price"), version: Version(version) }];
+        shelf.write(vec![(key(name), report)]);
+        shelf.approve(name);
+    };
+    let holds = |name: &str| both(&listing, &shelf).pages[&key(name)].holds;
+    shelf.save("price", "Price");
+    rests_on("report", 1);
+    assert!(holds("report"));
+    // It moves and changes between two looks.
+    shelf.go("price", "old/price");
+    shelf.save("old/price", "Dearer");
+    assert!(!holds("report"));
+    // The new page there has version 2, as the one that left it has at its own place.
+    shelf.anew("price", page("New"));
+    rests_on("other", 2);
+    assert!(holds("other"));
+    shelf.save("price", "New and changed");
+    assert!(!holds("other"), "the one that left has version 2 too, and is not meant");
+    rests_on("third", 3);
+    shelf.save("old/price", "Cheaper");
+    assert!(holds("third"), "only the one that left changed");
+}
+
+/// What could not be read is told until it is read again, also if that is somewhere else.
+#[test]
+fn an_unreadable_page_that_moved_is_not_told_twice() {
+    let (shelf, listing) = (Shelf::new(), Listing::default());
+    shelf.save("a", "One");
+    *shelf.torn.lock().unwrap() = Some(key("a"));
+    let bad = || {
+        let known = listing.upto(&shelf, shelf.last()).unwrap();
+        known.at.bad(|_| true).into_iter().map(|bad| bad.key.to_string()).collect::<Vec<_>>()
+    };
+    assert_eq!(bad(), ["a"]);
+    *shelf.torn.lock().unwrap() = None;
+    shelf.go("a", "b");
+    assert_eq!(bad(), [""; 0]);
+    // It left the address before another one came there that cannot be read.
+    shelf.go("b", "c");
+    shelf.anew("b", page("New"));
+    *shelf.torn.lock().unwrap() = Some(key("b"));
+    assert_eq!(bad(), ["b"]);
+    shelf.save("c", "Changed");
+    assert_eq!(bad(), ["b"], "it is still there and cannot be read");
+}
+
+/// Scenario: identity: A page moves
+#[test]
+fn a_page_in_the_trash_that_moved_is_there_once() {
+    let shelf = Shelf::new();
+    let mut known = crate::trash::Known::default();
+    let mut look = || {
+        known.follow(&shelf).unwrap_or_else(|_| panic!("the store can be read"));
+        known.keys()
+    };
+    let thrown = |title: &str| {
+        let body = Body::Markdown("Text".into());
+        let page = Artifact { title: title.into(), body, cites: Vec::new(), from_file: None, trashed: true };
+        Fact::new(page.to_value(), Kind::Asserted, Status::Proposed)
+    };
+    shelf.write(vec![(key("a"), thrown("One"))]);
+    assert_eq!(look(), ["a"]);
+    shelf.go("a", "b");
+    shelf.go("b", "c");
+    assert_eq!(look(), ["c"]);
+    shelf.anew("a", thrown("New"));
+    shelf.go("c", "d");
+    assert_eq!(look(), ["a", "d"]);
+}
+
+/// Scenario: identity: A link names a page that moved
+/// Scenario: identity: The address has a new page
+#[test]
+fn a_link_leads_on_to_a_page_that_moved() {
+    let (shelf, listing) = (Shelf::new(), Listing::default());
+    shelf.save("people/ana", "Ana");
+    shelf.save("notes/plan", "Plan");
+    shelf.save("notes/next", "Next");
+    let to = |words: &str| {
+        let known = both(&listing, &shelf);
+        let links = links(words);
+        let from = known.pages.values().find(|line| line.title == "Plan").unwrap().froms();
+        match known.leads(links.values().next().unwrap(), &from) {
+            Leads::To(key) => key.to_string(),
+            Leads::OneOf(keys) => keys.iter().map(ToString::to_string).collect::<Vec<_>>().join(" or "),
+            other => format!("{other:?}"),
+        }
+    };
+    assert_eq!(to("[[people/ana]]"), "people/ana");
+    shelf.go("people/ana", "former/ana-b");
+    assert_eq!(to("[[people/ana]]"), "former/ana-b");
+    assert_eq!(to("[[ana]]"), "former/ana-b");
+    assert_eq!(to("[x](../people/ana)"), "former/ana-b");
+    assert_eq!(to("[[former/ana-b]]"), "former/ana-b");
+    shelf.anew("people/ana", page("Another"));
+    for words in ["[[people/ana]]", "[[ana]]", "[x](../people/ana)"] {
+        assert_eq!(to(words), "former/ana-b or people/ana", "{words}");
+    }
+    assert_eq!(to("[[Another]]"), "people/ana", "a title was never the address");
+    // The page with the link moves. Its words were written where it stood.
+    assert_eq!(to("[x](next)"), "notes/next");
+    shelf.save("old/next", "Not meant");
+    shelf.go("notes/plan", "old/plan");
+    assert_eq!(to("[x](next)"), "notes/next");
+    shelf.go("notes/next", "old/deep/next");
+    assert_eq!(to("[x](next)"), "old/deep/next");
 }

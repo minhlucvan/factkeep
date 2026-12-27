@@ -63,7 +63,8 @@ impl<T> Part<T> {
 #[derive(Clone, Default)]
 pub(crate) struct Moment {
     pub(crate) upto: CommitId,
-    unreadable: BTreeMap<Key, String>,
+    /// What cannot be read, why, and a commit that is not before the one that wrote it.
+    unreadable: BTreeMap<Key, (String, CommitId)>,
 }
 
 impl Moment {
@@ -72,16 +73,23 @@ impl Moment {
         if !self.unreadable.is_empty() {
             for record in &news.records {
                 self.unreadable.remove(&record.key);
+                for left in &record.addresses {
+                    // If it left after that, it was the one that nobody could read, or came after it.
+                    if self.unreadable.get(&left.key).is_some_and(|(_, heard)| left.commit > *heard) {
+                        self.unreadable.remove(&left.key);
+                    }
+                }
             }
         }
-        self.unreadable.extend(news.unreadable.iter().map(|bad| (bad.key.clone(), bad.problem.clone())));
+        let bad = news.unreadable.iter().map(|bad| (bad.key.clone(), (bad.problem.clone(), news.upto)));
+        self.unreadable.extend(bad);
         self.upto = news.upto;
     }
 
     /// What cannot be read and may belong here. What it was, nobody can say.
     pub(crate) fn bad(&self, is_here: impl Fn(&Key) -> bool) -> Vec<Unreadable> {
         let here = self.unreadable.iter().filter(|(key, _)| is_here(key));
-        here.map(|(key, problem)| Unreadable { key: key.clone(), problem: problem.clone() }).collect()
+        here.map(|(key, (problem, _))| Unreadable { key: key.clone(), problem: problem.clone() }).collect()
     }
 }
 

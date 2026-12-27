@@ -323,7 +323,7 @@ fn is_zero(count: &usize) -> bool {
 pub struct SeenBy {
     /// Everything up to here.
     pub upto: factkeep_contract::CommitId,
-    /// Single pages, up to a later commit.
+    /// Single pages, up to a later commit. A page is named by the address of its id, or by its key if it has none.
     pub pages: std::collections::BTreeMap<Key, factkeep_contract::CommitId>,
 }
 

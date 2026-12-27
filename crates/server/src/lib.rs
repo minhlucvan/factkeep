@@ -19,6 +19,7 @@ mod heard;
 mod holds;
 mod index;
 mod join;
+mod kept;
 mod keys;
 mod line;
 mod listing;
@@ -122,6 +123,7 @@ impl Server {
         }
         let workspace =
             Arc::new(Workspace::open(&self.folder.workspace(name), &space::place(name), self.clock())?);
+        kept::name_pages(self.folder.keys(), name, &*workspace.store)?;
         *place = Some(Arc::clone(&workspace));
         Ok(workspace)
     }

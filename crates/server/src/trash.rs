@@ -31,7 +31,7 @@ const MOST: usize = 200;
 pub(crate) struct Trash(Mutex<Known>);
 
 #[derive(Default)]
-struct Known {
+pub(crate) struct Known {
     at: Moment,
     /// Each page with the commit that moved it there, and what a list says about it.
     pages: BTreeMap<Key, (CommitId, Thrown)>,
@@ -80,7 +80,7 @@ type Place = (Reverse<CommitId>, Key);
 
 impl Known {
     /// Takes in what was written since.
-    fn follow(&mut self, store: &impl Store) -> Result<(), Refused> {
+    pub(crate) fn follow(&mut self, store: &impl Store) -> Result<(), Refused> {
         read_news(store, self.at.upto, |news| {
             for bad in &news.unreadable {
                 self.pages.remove(&bad.key);
@@ -92,6 +92,12 @@ impl Known {
     }
 
     fn hear(&mut self, record: Record) {
+        for left in record.addresses.iter().filter(|left| left.key != record.key) {
+            // Another page may be there by now.
+            if self.pages.get(&left.key).is_some_and(|(_, thrown)| thrown.id == record.id) {
+                self.pages.remove(&left.key);
+            }
+        }
         let artifact = Artifact::read(&record.fact).and_then(Result::ok).filter(|artifact| artifact.trashed);
         let is_ended = matches!(record.fact.status, Status::Wrong | Status::Superseded);
         let Some(artifact) = artifact.filter(|_| is_listed(&record.key) && !is_ended) else {
@@ -109,6 +115,13 @@ impl Known {
             file: artifact.from_file.map(|file| file.path),
         };
         self.pages.insert(record.key, (record.commit, told));
+    }
+}
+
+#[cfg(test)]
+impl Known {
+    pub(crate) fn keys(&self) -> Vec<String> {
+        self.pages.keys().map(ToString::to_string).collect()
     }
 }
 

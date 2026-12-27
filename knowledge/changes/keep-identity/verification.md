@@ -209,6 +209,42 @@ test result: FAILED. 1 passed; 8 failed
 
 The one that passed is the copied decision. The test of a moved source that cannot be read was written after the code.
 
+**Lists, links and favourites, 7.2.** `cargo test -p factkeep-core --test links`, `cargo test -p factkeep-server --lib listing`, `cargo test -p factkeep --test server kept::`:
+
+```
+test a_page_is_found_by_the_address_that_it_left ... FAILED
+test result: FAILED. 6 passed; 1 failed
+test listing::tests::a_page_that_moved_leaves_no_old_line ... FAILED
+test listing::tests::a_page_holds_while_its_moved_source_does ... FAILED
+test listing::tests::a_page_in_the_trash_that_moved_is_there_once ... FAILED
+test listing::tests::an_unreadable_page_that_moved_is_not_told_twice ... FAILED
+test listing::tests::a_link_leads_on_to_a_page_that_moved ... FAILED
+test result: FAILED. 11 passed; 5 failed
+test kept::a_favourite_stays_the_page_that_it_was ... FAILED
+test kept::a_folder_that_moves_as_a_whole_stays_at_the_side ... FAILED
+test kept::what_an_older_program_kept_leads_on ... FAILED
+test kept::what_was_seen_goes_with_the_page ... FAILED
+test kept::a_link_in_words_leads_on ... FAILED
+test result: FAILED. 0 passed; 5 failed
+```
+
+The one of the older program failed only because its table was missing.
+
+The first version of the code then lost what someone had seen of a page that never moved. Three tests that were there before noticed it: `a_person_says_what_they_have_seen`, `what_one_person_has_seen_is_theirs_and_no_fact` and `a_page_is_seen_by_its_id`.
+
+**Steps and questions fill in the recipe, 7.3**, `cargo test -p factkeep-team --test playbooks --test bundles`:
+
+```
+test an_answer_says_what_was_asked_and_when::memory ... FAILED
+test an_answer_says_what_was_asked_and_when::sqlite ... FAILED
+ left: None
+right: Some(Query { words: "What sold best?", ran: Commit(CommitId(6)) })
+test a_result_of_a_step_says_which_step_made_it::memory ... FAILED
+test a_result_of_a_step_says_which_step_made_it::sqlite ... FAILED
+```
+
+The test of the step stopped at a mistake of its own: a tip with a wrong field, and then keys outside the scope of the step. So it never ran red against the missing recipe. The break "a step says nothing" below shows that it notices that.
+
 ## Broken on purpose
 
 Each rule was broken by itself in a copy of the repository, and the tests were run. Each break was noticed.
@@ -330,6 +366,16 @@ Eight break nothing that a test of the team can see:
 - A seal without the address of the page. The sealed decision has the same link in it, so the address is under the seal twice.
 - A source that two pages share is read twice. That costs time and changes no answer.
 
+**Lists, links and favourites, 7.2.** 28 breaks, one at a time. 19 were noticed at once. Nine were not, and have a test now:
+
+- A page whose file fits the words of a link better than the page that left the address.
+- What stands at an address after its page moved and changed between two looks. The same for a source that has another page at its old address, and for one whose number is the same as that of the page that is meant.
+- A favourite with something below its address, and a folder that is let go where a kept page stood before.
+- A folder that went into one that is kept too, and gets a new page at its old address.
+- The values that someone had seen, with an older program and with two pages that had one address.
+
+**Steps and questions, 7.3.** 13 breaks, all noticed. For two of them the tests got a case before the run: a claim that ended without an answer, and a playbook that moves in the middle of a run.
+
 ## Green
 
 **1.1 and 1.2.** `cargo test -p factkeep-contract`: 54 passed, 0 failed.
@@ -404,9 +450,20 @@ With all of it, `cargo test --workspace --no-fail-fast`: 2398 passed, 1 failed, 
 - A yes, its seal and the comments go along with a page. Whoever has the old address open is told where the page stands now, and decides nothing before they looked there.
 - Both pages were looked at in a browser, with a query and with a script that has a newer version. The line stands beside the yes, and markup in a query stays text.
 
+**7.2 and 7.3.** The code of both together: `cargo test` for `factkeep` and `factkeep-server` 716 passed, for `factkeep-core`, `factkeep-review`, `factkeep-app` and `factkeep-contract` 503 passed, for `factkeep-team` 783 passed, 0 failed. After that only tests got new cases. Clippy passes for the whole workspace.
+
+- **The test that the lead asked for** is `a_page_that_moved_leaves_no_old_line`: once, twice between two looks, there and back, and with a new page at the old address. Each time the list that was kept equals one that begins now.
+- A link that can mean two pages was looked at in a browser, in the text and in a property. It names both with their addresses, and markup in a title stays text.
+- A favourite and what someone has seen are kept by the id. An older program kept them by the address, and they get the id once, when the space is opened.
+- A script gets its facts when its task is claimed. So the recipe names that commit, and not a later one of a renewal or of the answer. For a tool that needs a setting it names that moment.
+- The check `page links` refused two lines of the list. They were right, and the rule stands in the core now, as `Newest` beside `Sources`. The five breaks of it were done again there, and all were noticed.
+
 ## Not run
 
 - `cargo xtask verify` as a whole and the walks were not run after 7.1.
 - A claim, or the first comment on a page, can come at the very moment of a move, after its own look at the page. The store follows a key that is only read, so it does not refuse. No test covers that order.
 - Nothing here ran on Linux or Windows.
 - An edge does not notice if a page that is outside its scope now cannot be read at the ledger.
+- "A favourite moves out of sight" is tested with a page that no list shows, because it is in the trash. No rule says yet which person may see which place.
+- A page that moves and cannot be read at its new address keeps its old line until it can be read.
+- An answer names the commit of its claim. A fact that came at the same moment can be in that commit and not in the answer. The links of the answer name each version exactly.

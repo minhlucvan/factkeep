@@ -11,10 +11,10 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use factkeep_app::plain;
 use factkeep_contract::{
-    Artifact, At, Author, Body, CommitId, Dependency, FactId, Folder, Key, Part as FolderPart, Record,
-    Review, Status, Store, Timestamp, Unreadable, Version, is_views,
+    Address, Artifact, At, Author, Body, CommitId, Dependency, FactId, Folder, Key, Part as FolderPart,
+    Record, Review, Status, Store, Timestamp, Unreadable, Version, is_views,
 };
-use factkeep_review::{Field, FieldValue, Leads, Link, Names, field, fields, links, page_key};
+use factkeep_review::{Field, FieldValue, Leads, Link, Names, Newest, field, fields, links, page_key};
 use pollster::block_on;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -23,6 +23,7 @@ use serde_json::{Value, json};
 use crate::api::lists::{Moment, Part, Question, cut, few, read_news};
 use crate::caller::Caller;
 use crate::holds::{self, Yes};
+use crate::kept;
 use crate::refused::Refused;
 
 /// Of how many pages all versions are in memory at once. Nobody knows before how large they are.
@@ -56,8 +57,8 @@ struct Known {
 struct Follower {
     /// It is behind while the news are taken in. Readers get it only when it is whole.
     next: Arc<Known>,
-    /// The newest version of everything, also of what is no page, to know what moved under one.
-    versions: BTreeMap<Key, Version>,
+    /// The newest version of everything, also of what is no page, to know what changed under one.
+    versions: Newest,
     /// What someone decided about.
     decided: BTreeSet<Key>,
     /// The ones of these that have to be read again.
@@ -87,7 +88,8 @@ impl Follower {
     }
 
     fn hear(&mut self, record: Record) {
-        self.versions.insert(record.key.clone(), record.version);
+        self.leave(&record);
+        self.versions.take(&record);
         if let Some(of) = Review::decides(&record.key) {
             self.unread.insert(of.clone());
             self.decided.insert(of);
@@ -95,6 +97,17 @@ impl Follower {
             self.unread.insert(record.key.clone());
         }
         Arc::make_mut(&mut self.next).take(&record);
+    }
+
+    /// Takes away what is known of a fact at the addresses that it left. Another one may stand there by now, whichever of
+    /// the two was heard of first.
+    fn leave(&mut self, record: &Record) {
+        let Some(id) = &record.id else { return };
+        for Address { key, .. } in record.addresses.iter().filter(|left| left.key != record.key) {
+            if self.next.pages.get(key).is_some_and(|line| line.id.as_ref() == Some(id)) {
+                Arc::make_mut(&mut self.next).set(key, None);
+            }
+        }
     }
 
     /// Finds who approved the pages that changed, and whether each approved page still is as they approved it.
@@ -105,22 +118,19 @@ impl Follower {
         for part in pages.chunks(HISTORIES) {
             let decisions: Vec<Key> = part.iter().map(Review::decision_key).collect();
             let histories = block_on(store.history(part, At::Latest))?;
-            for (history, decisions) in histories.iter().zip(block_on(store.history(&decisions, At::Latest))?)
-            {
+            let decisions = block_on(store.history(&decisions, At::Latest))?;
+            for ((key, history), decisions) in part.iter().zip(&histories).zip(decisions) {
                 let (yes, is_refused) = holds::yes(history, &decisions);
-                let line = history.last().and_then(|record| next.pages.get_mut(&record.key));
-                if let Some(line) = line {
+                if let Some(line) = next.pages.get_mut(key) {
                     line.yes = yes.filter(|_| !is_refused).map(Arc::new);
                 }
             }
         }
         self.unread.clear();
-        for (key, line) in next.pages.iter_mut().filter(|(_, line)| line.yes.is_some()) {
-            let is_newest = |key: &Key, version: Version| self.versions.get(key) == Some(&version);
-            let approved = line.yes.as_ref().is_some_and(|yes| is_newest(key, yes.version));
+        for line in next.pages.values_mut().filter(|line| line.yes.is_some()) {
+            let approved = line.yes.as_ref().is_some_and(|yes| yes.version == line.version);
             line.no_yes = !approved;
-            line.holds =
-                approved && line.rests_on.iter().all(|source| is_newest(&source.key, source.version));
+            line.holds = approved && line.rests_on.iter().all(|link| self.versions.has(link));
         }
         Ok(())
     }
@@ -164,6 +174,10 @@ pub(crate) struct Says {
     /// Its title and its text as [`plain`] words.
     words: [String; 2],
     names: Names,
+    /// The names that it had at each address that it left, the first one first.
+    left: Vec<Names>,
+    /// Which of these addresses it had when someone wrote this version, if it moved since.
+    written_at: Option<usize>,
 }
 
 /// A page as a list says it.
@@ -211,6 +225,13 @@ pub(crate) struct AtHand {
     written: Option<String>,
 }
 
+impl AtHand {
+    /// By what a person keeps it: a page by what it is, and a folder by its address.
+    pub(crate) fn name(&self) -> Key {
+        kept::name(self.page.as_ref().and_then(|page| page.id.as_ref()), &self.key)
+    }
+}
+
 /// Where a link in a text leads.
 #[derive(JsonSchema, Serialize)]
 #[serde(untagged)]
@@ -232,7 +253,19 @@ pub(crate) enum LeadsTo {
         /// What the link says, if it could be several.
         #[serde(skip_serializing_if = "Option::is_none")]
         name: Option<String>,
+        /// These pages, if one of them left the address that another one has now.
+        #[serde(skip_serializing_if = "Vec::is_empty")]
+        one_of: Vec<CanMean>,
     },
+}
+
+/// A page that a link can mean.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct CanMean {
+    key: Key,
+    title: String,
+    /// Whether it is a text.
+    opens: bool,
 }
 
 /// What we keep for ourselves is no page, such as a draft that waits for a yes, or the views of a collection.
@@ -266,7 +299,10 @@ impl Line {
             _ => None,
         };
         let rests_on = record.fact.rests_on.clone();
-        let names = Names::new(&record.key, &title, file.as_ref());
+        let names = |key: &Key| Names::new(key, &title, file.as_ref());
+        let left = record.addresses.iter().map(|left| names(&left.key)).collect();
+        let written_at = record.addresses.iter().position(|left| left.version == record.version);
+        let names = names(&record.key);
         let path = file.map(|file| file.path);
         let says = Says {
             id: record.id.clone(),
@@ -282,6 +318,8 @@ impl Line {
             path,
             words,
             names,
+            left,
+            written_at,
         };
         Some(Self { says: Arc::new(says), yes: None, holds: false, no_yes: false })
     }
@@ -290,6 +328,18 @@ impl Line {
     pub(crate) fn has(&self, key: &Key, wanted: &BTreeSet<&str>) -> bool {
         let ([title, text], name) = (&self.words, plain(key.as_str()));
         wanted.iter().all(|word| title.contains(word) || name.contains(word) || text.contains(word))
+    }
+
+    /// Under which words it is looked for: by its names of now, and by those that it had where it stood before.
+    fn called(&self) -> BTreeSet<String> {
+        std::iter::once(&self.names).chain(&self.left).flat_map(Names::index).collect()
+    }
+
+    /// From where the links on it are read: from where these words were written. Someone can have written them after a
+    /// move and left a link as it was, so then from where it stood before.
+    fn froms(&self) -> Vec<Names> {
+        let written = self.written_at.map(|at| &self.left[at]);
+        written.into_iter().chain([&self.names]).chain(self.left.iter().rev()).cloned().collect()
     }
 
     pub(crate) fn told(&self) -> PageLine {
@@ -314,25 +364,40 @@ impl Line {
 }
 
 impl Known {
-    /// Where a link leads that stands on the page with these names.
-    fn leads(&self, link: &Link, from: &Names) -> Leads<'_> {
+    /// Where a link leads that stands on the page with these names, the first of them that lead anywhere.
+    fn leads(&self, link: &Link, froms: &[Names]) -> Leads<'_> {
+        froms
+            .iter()
+            .map(|from| self.leads_from(link, from))
+            .find(|to| *to != Leads::Nowhere)
+            .unwrap_or(Leads::Nowhere)
+    }
+
+    fn leads_from(&self, link: &Link, from: &Names) -> Leads<'_> {
         let wanted = link.wanted(from);
         let keys: BTreeSet<&Key> = wanted.iter().filter_map(|name| self.called.get(name)).flatten().collect();
         // The names of a page that cannot be read any more stay in `called`, but it is no page.
-        let found: Vec<(&Key, &Names)> =
-            keys.into_iter().filter_map(|key| Some((key, &self.pages.get(key)?.names))).collect();
+        let pages = keys.into_iter().filter_map(|key| self.pages.get_key_value(key));
+        let found: Vec<(&Key, &Names)> = pages
+            .flat_map(|(key, line)| {
+                [&line.names].into_iter().chain(&line.left).map(move |names| (key, names))
+            })
+            .collect();
         link.leads(from, &found)
     }
 
     fn take(&mut self, record: &Record) {
-        let key = &record.key;
-        let line = Line::new(record);
-        let names = line.as_ref().map(|line| line.names.index()).unwrap_or_default();
+        self.set(&record.key, Line::new(record));
+    }
+
+    /// Puts this line at the address, or takes away what is there.
+    fn set(&mut self, key: &Key, line: Option<Line>) {
+        let names = line.as_ref().map(Line::called).unwrap_or_default();
         let before = match line {
             Some(line) => self.pages.insert(key.clone(), line),
             None => self.pages.remove(key),
         };
-        let before = before.map(|line| line.names.index()).unwrap_or_default();
+        let before = before.as_ref().map(Line::called).unwrap_or_default();
         if names == before {
             return;
         }
@@ -420,7 +485,7 @@ impl Listing {
 /// is looked at, so a link to anything else is told like one to nothing.
 pub(crate) fn leads(
     caller: &Caller,
-    key: &Key,
+    record: &Record,
     page: &Artifact,
     text: &str,
 ) -> Result<BTreeMap<String, LeadsTo>, Refused> {
@@ -428,8 +493,11 @@ pub(crate) fn leads(
     if links.is_empty() {
         return Ok(BTreeMap::new());
     }
-    let from = Names::new(key, &page.title, page.from_file.as_ref());
+    let key = &record.key;
     caller.workspace.listing.read(caller, |known| {
+        let line = known.pages.get(key).filter(|line| line.id == record.id && line.version == record.version);
+        let from =
+            line.map_or_else(|| vec![Names::new(key, &page.title, page.from_file.as_ref())], Line::froms);
         let mut places = BTreeMap::new();
         let told = links.iter().filter_map(|(written, link)| {
             let to = |key: &Key, title: &str, opens: bool| LeadsTo::Page {
@@ -442,9 +510,20 @@ pub(crate) fn leads(
                 Leads::Here => to(key, &page.title, true),
                 Leads::To(key) => known.pages.get(key).map(|line| to(key, &line.title, line.opens))?,
                 Leads::Unclear(many) => {
-                    LeadsTo::Nowhere { to: (), many: *many, name: Some(link.name().to_owned()) }
+                    let name = Some(link.name().to_owned());
+                    LeadsTo::Nowhere { to: (), many: *many, name, one_of: Vec::new() }
                 }
-                Leads::Nowhere if link.is_page => LeadsTo::Nowhere { to: (), many: 0, name: None },
+                Leads::OneOf(keys) => {
+                    let line = |key: &&Key| {
+                        let Says { title, opens, .. } = &*known.pages.get(*key)?.says;
+                        Some(CanMean { key: (*key).clone(), title: title.clone(), opens: *opens })
+                    };
+                    let one_of = keys.iter().filter_map(line).collect();
+                    LeadsTo::Nowhere { to: (), many: keys.len(), name: Some(link.name().to_owned()), one_of }
+                }
+                Leads::Nowhere if link.is_page => {
+                    LeadsTo::Nowhere { to: (), many: 0, name: None, one_of: Vec::new() }
+                }
                 Leads::Nowhere => return None,
             };
             Some((written.clone(), told))
@@ -493,9 +572,15 @@ fn written<'a>(place: &str, page: &Key, path: &'a str) -> Option<&'a str> {
     (page_key(&whole, name, false).as_str() == format!("x/{last}")).then_some(name)
 }
 
-/// These pages and folders as a list says them, in the same order. What is not there is left out.
+/// These pages and folders as a list says them, in the same order. What is not there is left out. A page can be named by
+/// what it is: see [`crate::kept`].
 pub(crate) fn lines(caller: &Caller, keys: &[Key]) -> Result<Vec<AtHand>, Refused> {
+    let ids: BTreeMap<FactId, &Key> = keys.iter().filter_map(|key| Some((FactId::at(key)?, key))).collect();
     caller.workspace.listing.look(caller, |pages| {
+        let named = pages.iter().filter(|_| !ids.is_empty());
+        let named: BTreeMap<&Key, &Key> =
+            named.filter_map(|(key, line)| Some((*ids.get(line.id.as_ref()?)?, key))).collect();
+        let keys = keys.iter().map(|key| named.get(key).copied().unwrap_or(key));
         let line = |key: &Key| {
             let start = format!("{key}/");
             // Names that only begin alike, such as `teas-old`, can stand before what is below a place.
@@ -512,7 +597,7 @@ pub(crate) fn lines(caller: &Caller, keys: &[Key]) -> Result<Vec<AtHand>, Refuse
                 written: name.map(str::to_owned),
             })
         };
-        keys.iter().filter_map(line).collect()
+        keys.filter_map(line).collect()
     })
 }
 

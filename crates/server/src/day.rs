@@ -18,6 +18,7 @@ use serde_json::{Value, json};
 
 use crate::api::reads::named::named;
 use crate::caller::Caller;
+use crate::kept;
 use crate::keys::{Keys, failed};
 use crate::listing::called;
 use crate::refused::Refused;
@@ -26,9 +27,9 @@ use crate::{Server, body};
 
 /// Stands for all pages in the table. No page has this key.
 const ALL: &str = "";
-/// Stands before the key of a page, for its values that changed. To open a page takes no mark away from them. No page has
+/// Stands before the name of a page, for its values that changed. To open a page takes no mark away from them. No page has
 /// such a key.
-const VALUES: &str = "values ";
+pub(crate) const VALUES: &str = "values ";
 
 pub(crate) fn router() -> Router<Arc<Server>> {
     Router::new()
@@ -168,8 +169,9 @@ pub(crate) fn see(server: &Server, caller: &Caller, ask: &SeenAsk) -> Result<(),
     }
     is_here(caller, ask.upto)?;
     let mut ask = ask.clone();
-    if ask.id.is_some() {
-        ask.page = Some(named(caller, ask.id.as_ref(), ask.page.as_ref())?.key);
+    if ask.id.is_some() || ask.page.is_some() {
+        let page = named(caller, ask.id.as_ref(), ask.page.as_ref())?;
+        ask.page = Some(kept::name(page.id.as_ref(), &page.key));
     }
     Ok(server.folder.keys().see(&caller.key.workspace, &caller.key.name, &ask)?)
 }

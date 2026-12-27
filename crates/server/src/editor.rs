@@ -444,7 +444,7 @@ pub(crate) fn page(record: &Record) -> Result<(Artifact, String), Refused> {
 
 fn shown(caller: &Caller, record: &Record, newest: Version) -> Result<Shown, Refused> {
     let (artifact, text) = page(record)?;
-    let mut links = leads(caller, &record.key, &artifact, &text)?;
+    let mut links = leads(caller, record, &artifact, &text)?;
     let properties = fields(&text);
     for field in &properties {
         let words = match &field.held {
@@ -454,7 +454,7 @@ fn shown(caller: &Caller, record: &Record, newest: Version) -> Result<Shown, Ref
         };
         // Each value is read alone, so none can change what another one says.
         for word in words.iter().filter(|word| word.contains("[[")) {
-            links.extend(leads(caller, &record.key, &artifact, word)?);
+            links.extend(leads(caller, record, &artifact, word)?);
         }
     }
     let list = on_page(caller, &record.key, &properties)?;

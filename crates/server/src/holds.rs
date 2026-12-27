@@ -23,6 +23,7 @@ use crate::app;
 use crate::caller::Caller;
 use crate::collection::{PropertyValue, told};
 use crate::editor::{Opened, at, gone, history, opened, page, stands};
+use crate::kept;
 use crate::refused::Refused;
 use crate::routes::is_here;
 use crate::workspace::Guarded;
@@ -346,7 +347,8 @@ fn marks(
     brought: &BTreeMap<Version, Key>,
     since: Version,
 ) -> Result<Vec<ChangedField>, Refused> {
-    let seen = server.folder.keys().values_seen(&caller.key.workspace, &caller.key.name, &history[0].key)?;
+    let name = kept_as(history);
+    let seen = server.folder.keys().values_seen(&caller.key.workspace, &caller.key.name, &name)?;
     let now = (server.clock())().as_millis();
     let mut last: BTreeMap<String, (FieldValue, FieldValue, &Record)> = BTreeMap::new();
     let mut before: Option<String> = None;
@@ -382,6 +384,12 @@ pub(crate) fn folders(caller: &Caller, versions: &[Record]) -> Result<BTreeMap<V
     Ok(block_on(caller.workspace.team.brought(versions))?)
 }
 
+/// What this page, which has versions, is called where it stands what a person has seen.
+fn kept_as(history: &[Record]) -> Key {
+    let one = &history[0];
+    kept::name(one.id.as_ref(), &one.key)
+}
+
 /// What the page sends with a yes or a no, as far as it matters here.
 #[derive(Deserialize)]
 struct Decided {
@@ -408,7 +416,8 @@ pub(crate) fn take_marks(server: &Server, caller: &Caller, key: &Key, version: V
 }
 
 fn read_until(server: &Server, caller: &Caller, key: &Key, version: Version) -> Result<(), Refused> {
-    let upto = at(&history(caller, key)?, version)?.commit;
+    let history = history(caller, key)?;
+    let (upto, key) = (at(&history, version)?.commit, &kept_as(&history));
     let (keys, workspace, name) = (server.folder.keys(), &caller.key.workspace, &caller.key.name);
     if keys.values_seen(workspace, name, key)? < upto {
         keys.see_values(workspace, name, key, upto)?;
@@ -426,12 +435,13 @@ pub(crate) struct SeenAsk {
 
 /// Takes the marks away from the values of a page, for this person alone.
 pub(crate) fn seen(server: &Server, caller: &Caller, ask: &SeenAsk) -> Result<Value, Refused> {
-    history(caller, &ask.key)?.first().ok_or_else(|| gone(&ask.key))?;
+    let history = history(caller, &ask.key)?;
+    history.first().ok_or_else(|| gone(&ask.key))?;
     is_here(caller, ask.upto)?;
     if caller.key.is_agent() {
         return Err(Refused::invalid("only for a person is it kept what they have seen"));
     }
-    server.folder.keys().see_values(&caller.key.workspace, &caller.key.name, &ask.key, ask.upto)?;
+    server.folder.keys().see_values(&caller.key.workspace, &caller.key.name, &kept_as(&history), ask.upto)?;
     Ok(json!({}))
 }
 

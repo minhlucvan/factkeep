@@ -20,6 +20,7 @@ mod folders;
 mod holds;
 mod hooks;
 mod joining;
+mod kept;
 mod keys;
 #[cfg(unix)]
 mod left_over;

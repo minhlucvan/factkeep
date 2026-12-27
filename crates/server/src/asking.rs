@@ -28,14 +28,14 @@ pub(crate) fn look(server: &Server, caller: &Caller, ask: &UnderAsk) -> Result<V
             history.iter().filter(|record| record.fact.evidence.iter().any(|from| names(&from.source)));
         first.map(|record| record.version).min()
     };
-    let (about, _) =
-        page(history.iter().max_by_key(|record| record.version).ok_or_else(|| gone(&ask.page))?)?;
+    let newest = history.iter().max_by_key(|record| record.version).ok_or_else(|| gone(&ask.page))?;
+    let (about, _) = page(newest)?;
     let told = |one: &factkeep_team::shapes::UnderPage| {
         let mut told = json!(one);
         if let Some(answer) = &one.answer {
             told["doc"] = to_editor(&answer.text);
             // It goes into this page, so its links are read from there.
-            told["links"] = json!(leads(caller, &ask.page, &about, &answer.text)?);
+            told["links"] = json!(leads(caller, newest, &about, &answer.text)?);
         }
         told["kept"] = json!(kept(&one.question));
         Ok(told)

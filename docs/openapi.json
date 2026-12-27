@@ -1757,6 +1757,27 @@
         ],
         "type": "object"
       },
+      "CanMean": {
+        "description": "A page that a link can mean.",
+        "properties": {
+          "key": {
+            "$ref": "#/components/schemas/Key"
+          },
+          "opens": {
+            "description": "Whether it is a text.",
+            "type": "boolean"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "opens"
+        ],
+        "type": "object"
+      },
       "CannotRead": {
         "description": "A fact that cannot be read.",
         "properties": {
@@ -6410,6 +6431,13 @@
                   "string",
                   "null"
                 ]
+              },
+              "one_of": {
+                "description": "These pages, if one of them left the address that another one has now.",
+                "items": {
+                  "$ref": "#/components/schemas/CanMean"
+                },
+                "type": "array"
               },
               "to": {
                 "type": "null"
