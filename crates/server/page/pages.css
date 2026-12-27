@@ -208,3 +208,28 @@ button.turn[aria-expanded="true"]::before { rotate: 90deg; margin: 3px 0 0; }
 .more-of { position: relative; }
 .more-of > summary { cursor: pointer; color: var(--act); }
 .more-of > .card { position: absolute; right: 0; z-index: 3; width: min(22rem, calc(100vw - 2rem)); display: grid; gap: .6rem; justify-items: start; box-shadow: 0 6px 24px rgb(0 0 0 / .14); }
+
+/* The yes: a quiet line above the text, and the part below it. */
+.yes-line { display: flex; flex-wrap: wrap; gap: .2rem .9rem; color: var(--soft); font-size: 15px; }
+.yes-part { max-width: 46rem; margin: 2.2rem auto 0; font-size: 15px; line-height: 1.55; overflow-wrap: anywhere; }
+.yes-part:has(> h2, > .no, > .remark) { padding: 14px 18px; border: 1px solid var(--line); border-radius: 12px; }
+.yes-part:focus { outline: none; }
+.yes-part:focus-visible { outline: 2px solid var(--act); outline-offset: 4px; border-radius: 12px; }
+.yes-part > * + *, .yes-part .quiet > div > * + * { margin-top: .7rem; }
+.yes-part h2 { font-size: 18px; line-height: 1.35; }
+.yes-part h3, .covers h3 { margin: 0; font-size: 15px; font-weight: 650; }
+.yes-part .row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.yes-part textarea { display: block; width: 100%; min-height: 5rem; margin-top: .5rem; padding: .5rem .6rem; border: 1px solid var(--line); border-radius: 6px; background: var(--sheet); font: inherit; color: inherit; resize: vertical; }
+.yes-part :is(.no, .remark) .row { margin-top: .6rem; }
+.yes-part .quiet > summary { width: fit-content; color: var(--soft); cursor: pointer; }
+.yes-part .state { white-space: normal; }
+.covers ul, .page .covers ul { list-style: disc; padding-inline-start: 1.2rem; margin-top: .3rem; }
+.covers li + li { margin-top: .25rem; }
+.before-now { margin-top: .6rem; }
+.before-now > summary { width: fit-content; cursor: pointer; }
+.before-now .file { margin-top: .5rem; padding: .2rem .9rem .9rem 1.4rem; border-radius: 8px; background: var(--sheet); }
+.before-now .was { display: block; border: 0; background: none; padding: 0; margin: .75rem 0 0; }
+.as-page > .file > .block:first-child { margin-top: 0; }
+.as-page .was { display: block; border: 0; background: none; padding: 0; margin: .75rem 0 0; }
+.as-page .rule-of-folder h2, .as-page .rule-changes h2, .as-page section > h2 { font-size: 20px; margin-top: 1.7rem; }
+@media (max-width: 900px) { .yes-part .quiet > summary, .before-now > summary { padding-block: .5rem; } .yes-part textarea { font-size: 16px; } .yes-line .plain { min-height: 2.5rem; } }

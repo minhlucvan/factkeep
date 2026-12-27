@@ -188,6 +188,18 @@ fn a_person_says_that_a_page_is_still_right() {
     walk("holds");
 }
 
+/// Scenario: page-editing: An ordinary page waits
+/// Scenario: page-editing: A yes covers more than the words
+/// Scenario: page-editing: A person says no to a page
+/// Scenario: page-editing: A comment on some words
+/// Scenario: page-editing: Nothing waits
+/// Scenario: page-editing: A person changes what they approved
+#[test]
+#[ignore = "it needs a browser"]
+fn a_page_gets_its_yes_where_it_is_read() {
+    walk("yes");
+}
+
 /// Scenario: page-editing: A page tries to act
 #[test]
 #[ignore = "it needs a browser"]
@@ -196,6 +208,9 @@ fn what_others_wrote_does_nothing() {
 }
 
 /// Scenario: agent-onboarding: A person reads the tools
+/// Scenario: agent-onboarding: A person reads a handbook before the yes
+/// Scenario: folder-sync: A person reads the rule
+/// Scenario: folder-sync: A rule gets a second version
 #[test]
 #[ignore = "it needs a browser"]
 fn a_person_looks_after_an_agent() {

@@ -238,12 +238,15 @@ impl<'a> Reader<'a> {
     fn line(&mut self) -> Line {
         let mut line = Line::default();
         let mut looks = vec![Look::default()];
+        // How many words there were when the last link began.
+        let mut before = 0;
         while let Some((event, at)) = self.events.next_if(|(event, _)| goes_on(event)) {
             // The sign that makes the first letter mean itself is no event.
             let marked = line.at.is_empty() && self.text[..at.start].ends_with('\\');
             let at = at.start - usize::from(marked)..at.end;
             line.at = if line.at.is_empty() { at.clone() } else { line.at.start..line.at.end.max(at.end) };
             let look = looks.last().cloned().unwrap_or_default();
+            let count = line.words.len();
             let mut say = |says| line.words.push(Word { says, look: look.clone() });
             match event {
                 Event::Text(text) => say(Says::Text(text.into_string())),
@@ -254,12 +257,19 @@ impl<'a> Reader<'a> {
                 Event::Start(Tag::Emphasis) => looks.push(Look { emphasis: true, ..look }),
                 Event::Start(Tag::Strikethrough) => looks.push(Look { struck: true, ..look }),
                 Event::Start(Tag::Link { link_type, dest_url, title, .. }) if stands_alone(link_type) => {
+                    before = count;
                     let to = if link_type == LinkType::Email {
                         format!("mailto:{dest_url}")
                     } else {
                         dest_url.into_string()
                     };
                     looks.push(Look { link: Some((to, title.into_string())), ..look });
+                }
+                // A link without words would stand nowhere.
+                Event::End(TagEnd::Link) if count == before => {
+                    looks.pop();
+                    line.words
+                        .push(Word { says: Says::AsIs(self.text[at].to_owned()), look: Look::default() });
                 }
                 Event::End(_) => {
                     looks.pop();

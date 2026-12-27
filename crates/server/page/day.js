@@ -34,7 +34,8 @@ function drawToday(view) {
     items.length ? h("ul", { class: "rows" }, items.map((item) => h("li", {}, item))) : h("p", { class: "soft" }, none),
     total > items.length && h("p", { class: "soft small" }, `${items.length} of ${total.toLocaleString("en-GB")} are shown.`));
   const row = (href, title, ...about) => h("a", { href, onclick: follow }, h("bdi", { class: "name" }, title), about);
-  const yes = view.yes.map((one) => row(address(one.key), one.title, stage("waiting", one.trashed ? "It went to the trash" : WANTS[one.kind] ?? one.kind),
+  // A page gets its yes where it is read. One that cannot be read there leads on to where it can.
+  const yes = view.yes.map((one) => row(/^(sys|agents)\//.test(one.key) ? address(one.key) : spacePages.pageAddress(one.key), one.title, stage("waiting", one.trashed ? "It went to the trash" : WANTS[one.kind] ?? one.kind),
     h("span", { class: "about" }, by(one.by), when(one.at), one.place && h("span", {}, "goes to ", key(one.place)))));
   const questions = view.questions.map((line) => row(taskAddress(line.key), line.title, stage("waiting", "Asks"),
     line.state.waiting && h("span", { class: "why" }, h("bdi", {}, start(line.state.waiting, 400))),

@@ -29,6 +29,10 @@ const host = {
   yes: () => null,
   /** What stands in place of the value of a fact, if a person can read it better than as it is stored. */
   words: () => null,
+  /** Draws an artifact in another way, and says whether it did. */
+  page: () => false,
+  /** What stands beside an artifact, or below it, in place of the usual cards. */
+  side: () => null,
   /** Whether this evidence of an artifact is shown in another place. */
   shows: () => false,
   signedOut: () => {},
@@ -355,6 +359,7 @@ function grow(parent, items, make, part = 150) {
 // ---- An artifact ----
 
 function drawArtifact(view) {
+  if (host.page(view)) return;
   header(view.title ?? view.key);
   drawn = { blocks: new Map(), frame: null };
   const old = view.version !== view.latest;
@@ -989,7 +994,7 @@ function drawSide() {
   const { view, place } = state;
   const side = document.querySelector("aside");
   if (!side || !view?.key) return;
-  side.replaceChildren(...[place && placeCard(view, place), decisionCard(view), ...host.cards(view), commentsCard(view), sourcesCard(view), versionsCard(view), help()].filter(Boolean));
+  side.replaceChildren(...(host.side(view, place) ?? [place && placeCard(view, place), decisionCard(view), ...host.cards(view), commentsCard(view), sourcesCard(view), versionsCard(view), help()]).filter(Boolean));
   hideDock();
 }
 
@@ -1018,7 +1023,7 @@ function warnings(view) {
   return [
     view.gone && h("p", { class: "alert bad" }, "This is no longer in the store. You are reading its last version."),
     cannotRead(view, view.unchecked ? "So nobody can say where this artifact stands." : "It may be a comment on this artifact."),
-    view.moved.length > 0 && !view.unchecked && h("p", { class: "alert" }, "This artifact no longer holds. ", many(view.moved.length, "source"), view.moved.length === 1 ? " moved or is gone: " : " moved or are gone: ", list(view.moved.map((name) => go(name)))),
+    view.moved.length > 0 && !view.unchecked && h("p", { class: "alert" }, "It no longer holds. ", many(view.moved.length, "source"), view.moved.length === 1 ? " moved or is gone: " : " moved or are gone: ", list(view.moved.map((name) => go(name)))),
     view.weak.length > 0 && h("p", { class: "alert" }, "It rests on a fact that is wrong or disputed: ", list(view.weak.map((name) => go(name)))),
     view.ignored > 0 && host.proved && h("p", { class: "alert bad" }, `${many(view.ignored, "decision was", "decisions were")} not made by a person, or not for what is stored now, and ${view.ignored === 1 ? "does" : "do"} not count.`),
     view.ignored > 0 && !host.proved && h("p", { class: "alert bad" }, `${many(view.ignored, "decision has", "decisions have")} no seal of yours for what is stored now, and ${view.ignored === 1 ? "does" : "do"} not count. Someone else wrote ${view.ignored === 1 ? "it" : "them"}, or changed this version or a source after you decided.`),

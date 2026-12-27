@@ -38,6 +38,7 @@ const STYLE: &str = include_str!("../page/team.css");
 const PEOPLE: &str = include_str!("../page/people.js");
 const COLLECTION: &str = include_str!("../page/collection.js");
 const PAGES: &str = include_str!("../page/pages.js");
+const YES: &str = include_str!("../page/yes.js");
 const PAGES_STYLE: &str = include_str!("../page/pages.css");
 
 const MARKDOWN: &str = "text/markdown; charset=utf-8";
@@ -181,6 +182,7 @@ fn part(path: &str) -> Option<Answer> {
         "/people.js" => Some(Answer::script(PEOPLE)),
         "/collection.js" => Some(Answer::script(COLLECTION)),
         "/pages.js" => Some(Answer::script(PAGES)),
+        "/yes.js" => Some(Answer::script(YES)),
         "/pages.css" => Some(Answer::style(PAGES_STYLE)),
         _ => Answer::part(path),
     }
