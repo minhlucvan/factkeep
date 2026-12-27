@@ -3,13 +3,13 @@
 
 mod common;
 
-use common::{World, agent, ana, block_on, key, made, nothing};
+use common::{World, after, agent, ana, block_on, done, key, made, new, nothing};
 use factkeep_contract::{
     Act, At, Expected, Fact, Key, Kind, Mandate, Record, Ruling, Says, Status, StoppedBy, Store, Tally,
     Version, Write,
 };
 use factkeep_team::Error;
-use factkeep_team::shapes::{Push, Who};
+use factkeep_team::shapes::{NewTask, Push, Who};
 use serde_json::{Value, json};
 
 over_both! {
@@ -22,6 +22,7 @@ over_both! {
     two_sources
     a_silent_or_stale_source
     what_gives_power_waits
+    what_a_task_asks_a_person_waits
     what_a_person_approved_waits
     a_full_day
     nobody_writes_an_acceptance
@@ -268,6 +269,35 @@ fn what_gives_power_waits<S: Store>(world: World<S>) {
     assert!(is_accepted(&world, "shop/report"));
     let waiting = block_on(world.team.waits_for_people()).unwrap();
     assert_eq!((waiting.facts_total, waiting.artifacts_total), (1, 5));
+}
+
+/// Scenario: mandates: A step asks for a yes
+fn what_a_task_asks_a_person_waits<S: Store>(world: World<S>) {
+    give(&world, "all", &json!({"covers": {"from": ["agents"]}}));
+    // The page is there, so what the task gives is no draft and stands in its place at once.
+    let before = Push { artifacts: vec![made("shop/offer", None, "Before")], ..nothing(None) };
+    world.push(&agent("writer"), &before).unwrap();
+    assert!(is_accepted(&world, "shop/offer"));
+    let asks = NewTask { needs_yes: true, ..new("write") };
+    let tasks = world.assign(vec![asks, after("send", &["write"])]);
+    let writer = agent("writer");
+    let claimed = world.claim_named(&writer, &tasks[0]).unwrap();
+    let push = Push { artifacts: vec![made("shop/offer", Some(1), "First")], ..done(&claimed.held) };
+    world.push(&writer, &push).unwrap();
+    assert_eq!(ruling(&world, "shop/offer"), None);
+    assert!(world.claim_named(&agent("sender"), &tasks[1]).is_err(), "nobody has said yes");
+    // Nor does a later version that is written past the task.
+    let push = Push { artifacts: vec![made("shop/offer", Some(2), "Second")], ..nothing(None) };
+    world.push(&writer, &push).unwrap();
+    assert_eq!(ruling(&world, "shop/offer"), None);
+    world.judge("shop/offer", 3, Act::Approve);
+    assert!(world.claim_named(&agent("sender"), &tasks[1]).is_ok());
+    // A task that asks nobody is as before.
+    let free = world.assign(vec![new("list")]).remove(0);
+    let claimed = world.claim_named(&writer, &free).unwrap();
+    let push = Push { artifacts: vec![made("shop/list", None, "First")], ..done(&claimed.held) };
+    world.push(&writer, &push).unwrap();
+    assert!(is_accepted(&world, "shop/list"));
 }
 
 fn what_a_person_approved_waits<S: Store>(world: World<S>) {

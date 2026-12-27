@@ -106,6 +106,11 @@ fn what_gives_power_is_covered_by_nothing() {
         "shop/playbooks/order",
         "shop/tips/round",
         "types/price",
+        "agents/reader/skills/read",
+        "agents/reader/tools/fetch",
+        "agents/reader/places",
+        "prices/collection.rules",
+        "collection.rules",
     ] {
         assert!(!covered(place, &agent("agents/reader"), &[], "agents", None), "{place}");
     }
