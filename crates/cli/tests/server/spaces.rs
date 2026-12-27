@@ -22,7 +22,7 @@ pub struct Space {
     pub place: String,
     /// The key of the person, which may manage.
     pub key: String,
-    _temp: tempfile::TempDir,
+    pub temp: tempfile::TempDir,
 }
 
 impl Space {
@@ -31,7 +31,7 @@ impl Space {
         let key = key(&new.send(new.code(), "Ana", "Seeds").is(200).text());
         let me = new.server.with(&key, "GET", "/v1/me", b"").is(200).json();
         let place = format!("/s/{}", me["workspace"].as_str().unwrap());
-        Self { server: new.server, place, key, _temp: new.temp }
+        Self { server: new.server, place, key, temp: new.temp }
     }
 }
 

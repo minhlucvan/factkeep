@@ -29,5 +29,8 @@ serde.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true
 
+[target.'cfg(unix)'.dependencies]
+rustix.workspace = true
+
 [dev-dependencies]
 factkeep-example.workspace = true

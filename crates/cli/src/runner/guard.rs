@@ -91,9 +91,14 @@ pub fn apart(command: &mut Command) {
     tree::apart(command);
 }
 
+/// Whether this program is around ours: it started ours, or it started one that did.
+pub fn is_around(other: u32) -> bool {
+    tree::is_around(other)
+}
+
 #[cfg(unix)]
 mod tree {
-    use std::collections::BTreeSet;
+    use std::collections::{BTreeMap, BTreeSet};
     use std::os::unix::process::CommandExt;
     use std::process::{Command, Stdio};
 
@@ -146,6 +151,20 @@ mod tree {
         command.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status().ok();
     }
 
+    pub fn is_around(other: u32) -> bool {
+        let parents: BTreeMap<u32, u32> = running().into_iter().map(|(id, parent, _)| (id, parent)).collect();
+        let mut id = std::process::id();
+        // Numbers are given again, so what was seen one after the other can form a ring.
+        for _ in 0..parents.len() {
+            match parents.get(&id) {
+                Some(parent) if *parent == other => return other > 1,
+                Some(parent) => id = *parent,
+                None => return false,
+            }
+        }
+        false
+    }
+
     /// Everything that runs: its number, that of its parent and that of its group.
     fn running() -> Vec<(u32, u32, u32)> {
         if let Some(found) = in_proc() {
@@ -196,4 +215,9 @@ mod tree {
 
     /// Windows does not tell what a program that has ended had started.
     pub fn end_rest(_root: u32) {}
+
+    /// Windows does not tell it without more tools.
+    pub fn is_around(_other: u32) -> bool {
+        false
+    }
 }

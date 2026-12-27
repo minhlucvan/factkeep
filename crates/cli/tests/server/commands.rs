@@ -59,6 +59,8 @@ impl Someone {
         ] {
             command.env_remove(name);
         }
+        // As in a window of Claude Code. What still waits when the tests are over, or are killed, ends with them.
+        command.env("CLAUDE_PID", std::process::id().to_string());
         command.current_dir(folder).env("HOME", &self.home).env("APPDATA", &self.home);
         command.envs(self.env.iter().map(|(name, value)| (name, value)));
         command

@@ -19,6 +19,7 @@ use crate::args::Dry;
 use crate::locate::{self, Located, locate};
 use crate::problem::Problem;
 use crate::team::{Desktop, files_of, page_of};
+use crate::window::{Window, is_removed};
 use crate::{Said, settings, show};
 
 /// How long `--watch` waits after each round, and at least so many times as long as the round took. So a large folder
@@ -356,6 +357,8 @@ impl<'a> Job<'a> {
 
     /// Goes on until it is stopped. Whatever is wrong is said once, and the next round tries again.
     fn watch(&self, json: bool) -> Result<Said, Problem> {
+        // Only one that an agent started for its window ends with it. A person may close the terminal.
+        let window = Window::around();
         let mut begun = Instant::now();
         let mut last = self.round(false, None, None)?;
         let mut trouble: Option<String> = None;
@@ -369,6 +372,9 @@ impl<'a> Job<'a> {
         show(&last);
         while is_open.get() {
             sleep(PAUSE.max(begun.elapsed() * REST));
+            if window.as_ref().is_some_and(|window| window.is_gone() || is_removed(&self.desktop.here)) {
+                break;
+            }
             begun = Instant::now();
             match self.round(false, None, None) {
                 Ok(round) => {

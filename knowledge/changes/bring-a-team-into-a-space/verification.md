@@ -885,6 +885,32 @@ Breaks on purpose, each noticed by the walk: the step that keeps the folder in s
 - **Every block of the guides is run by `cargo test -p factkeep --test documents`,** and what it prints is compared. The blocks that it cannot run stand in `NOT_RUN` with the reason.
 - **Not checked by a program:** the words between the blocks, and the names of buttons in the guides.
 
+### A program that waits ends with its window, 27 December 2026
+
+About 60 programs `factkeep start next --wait` and two `factkeep folder sync --watch` were left on one Mac by tests, some for hours.
+
+**What it did before,** tried with the real program and a stand-in for the window:
+
+| What happened | What the program that waited did |
+| --- | --- |
+| The window was killed with `kill -9` | It went on. The same window, opened again, was told "Another program waits already", so nobody waited for it |
+| The server was stopped and started again | It went on, as it should |
+| Work came after the window was gone | It printed the order to nobody, and ended. It counts one of the 50 tasks of the day. **It claimed nothing:** the task was still open |
+| Its folder was removed | It went on |
+
+**How Claude Code starts it.** A command in the background is a child of a shell, and that is a child of the window. A hook is a child of the window itself. Each has a process group of its own, so a signal to the window does not reach it. Both get `CLAUDE_PID`, the number of the window. [The documents of Claude Code](https://code.claude.com/docs/en/env-vars) promise it from 2.1.214 on. Seen with 2.1.318 for a hook, with `--init-only` and without a model, and with 2.1.358 for a command.
+
+**Red:** `1 passed; 3 failed`, "it still waits, and nobody listens" twice, and "it still watches for a window that is gone". The test that a program goes on through a restart of the server and the early end of its shell passed before and passes now. **Green:** `4 passed`.
+
+| Broken on purpose | What noticed it |
+| --- | --- |
+| A window counts that is only named, and is not around the program | `what_waits_goes_on_as_long_as_it_can_be_heard` |
+| A folder with another name counts as gone | `what_waits_ends_with_its_folder` |
+
+**In a real window** of Claude Code 2.1.318, killed with `kill -9`: the hook that waited was gone when we looked 3 seconds later. A run of the tests that was killed with `kill -9` left no program that waits, but it left its servers.
+
+`cargo xtask verify`: 1907 passed, 0 failed, 330 ignored, and no program was left. A first run failed at `a_refusal_does_not_say_whether_there_is_a_space`: the two answers that it compares were one second apart, so their `Date` differed. Nothing was changed for that.
+
 ## Not run
 
 ### Collections and the trash, 3.4
@@ -907,6 +933,12 @@ No list on a page says who checked it: that comes with 3.5.
 - **A walk by a script through a page with two spaces.** I went through the pages by hand in one browser. The 15 walks of the app passed with one space. The pages for several spaces come with part 3.
 - **The link behind a proxy with TLS.** The server cannot know its address there, so it prints `https://YOUR.ADDRESS`.
 - **The invented company on Windows and Linux.** On Windows it has no links, because not everybody may make them there.
+
+### A program that waits ends with its window
+
+- A command in the background of a real window that is closed. Only its start was seen there, and a stand-in was closed
+- A computer that sleeps. The program compares no times, so nothing in it can run out meanwhile
+- Windows and Linux. On Windows such a program still stays
 
 ### The folder, 1.5, and the trash
 

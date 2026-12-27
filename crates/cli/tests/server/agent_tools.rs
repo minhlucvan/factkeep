@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
-use super::bundles::{BEST, BUNDLE, PASSWORD, PYTHON, Shop, is_still, until, with_a_child};
+use super::bundles::{BEST, BUNDLE, PASSWORD, PYTHON, Running, Shop, is_still, until, with_a_child};
 use super::client::{contains, everything};
 use super::commands::{Someone, err};
 
@@ -236,10 +236,9 @@ fn an_agent_ends_with_its_runner() {
     let beat = marks.path().join("beat");
     let agency = Agency::ready("", &with_a_child(&beat, ""));
     agency.ask();
-    let mut runner = agency.command().stdout(std::process::Stdio::null()).spawn().unwrap();
+    let runner = Running(agency.command().stdout(std::process::Stdio::null()).spawn().unwrap());
     until("the agent never ran", || beat.exists());
-    runner.kill().unwrap();
-    runner.wait().unwrap();
+    drop(runner);
     until("the agent goes on without its runner", || is_still(&beat));
 }
 

@@ -382,6 +382,7 @@ dependencies = [
  "factkeep-sync",
  "factkeep-team",
  "pollster",
+ "rustix",
  "serde",
  "serde_json",
  "tempfile",
