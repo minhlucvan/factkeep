@@ -1,0 +1,30 @@
+       1  201 tasks refused
+       0  answered after three claims
+     450  changes of shared artifacts
+      24  claim without an answer
+    2526  claims
+      78  claims after one that ended
+     529  claims with agents/counter@1
+     836  claims with agents/counter@2
+    1161  claims with agents/writer@1
+      19  conflict
+      10  deepest
+       1  done to it: agent
+      60  done to it: kill
+       3  done to it: restart
+      78  dropped
+       1  eleventh level refused
+      12  ended late, nobody had taken over
+      41  fan-outs
+      30  late push refused
+     157  locks taken
+    1867  outputs worked out again
+    2362  push accepted
+       7  push without an answer
+    2317  pushes with artifacts
+     169  seconds
+    2370  tasks
+    2370  tasks done
+       1  versions
+
+seed 5: 0 findings
