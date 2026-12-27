@@ -11,6 +11,7 @@ mod browser;
 mod door;
 mod journey;
 mod stand_in;
+mod trial;
 
 use std::sync::mpsc;
 use std::time::Duration;

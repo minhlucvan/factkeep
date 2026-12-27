@@ -26,6 +26,11 @@ pub fn folders(folder: &Path) -> io::Result<Vec<PathBuf>> {
     entries(folder, fs::FileType::is_dir)
 }
 
+/// The files directly inside `folder`, without links.
+pub fn plain_files(folder: &Path) -> io::Result<Vec<PathBuf>> {
+    entries(folder, fs::FileType::is_file)
+}
+
 fn entries(folder: &Path, keep: fn(&fs::FileType) -> bool) -> io::Result<Vec<PathBuf>> {
     let mut found = Vec::new();
     if folder.exists() {

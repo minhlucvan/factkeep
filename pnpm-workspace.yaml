@@ -1,3 +1,16 @@
+packages:
+  - web
+# Only versions that are at least seven days old. Harmful ones are mostly found before that.
+minimumReleaseAge: 10080
+minimumReleaseAgeExclude:
+  # These two were here before this rule, and are from 21 December 2026. Remove both after 28 December.
+  - '@fission-ai/openspec@2.4.2'
+  - chardet@2.2.1
+# No package runs a script of its own when it is installed. Each one that wants to has a line here.
+allowBuilds:
+  fsevents: false
 overrides:
   # OpenSpec 2.4.2 brings in tar 7, which has known security flaws. Remove this once it uses 8.0.2 or later.
   tar: 8.0.2
+  # Vitest would like this one on Windows. Nobody allowed it, and the tests run without it.
+  napi-windows-process-start-time: '-'
