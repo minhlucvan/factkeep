@@ -196,6 +196,7 @@ mod tests {
             checks: Vec::new(),
             sample: false,
             again: None,
+            also: Vec::new(),
         };
         let about = |version| Record {
             key: Ruling::key(&key("tea")),

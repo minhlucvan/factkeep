@@ -524,7 +524,7 @@ A **mandate** says which changes count at once: where, from whom, after which ch
 | `factkeep mandate list` | Shows each mandate: who gave it, what it accepted, and how often people corrected it. With a name, the facts that it accepted and that still stand |
 | `factkeep mandate pause` | Stops one, or all with `--all`. Every change waits for a person again. Only for a person who may approve |
 | `factkeep mandate resume` | Goes on with one that was stopped. Only for a person who may approve |
-| `factkeep mandate undo` | Takes back what one accepted from a day on, or one version with `--only KEY@VERSION`. It shows what it would do, and does it with `--yes`: all of it, or nothing. Only for a person who may approve |
+| `factkeep mandate undo` | Takes back what one accepted from a day on with `--since DATE`, or one version with `--only KEY@VERSION`. It shows what it would do, and does it with `--yes`: all of it, or nothing. Only for a person who may approve |
 
 - **One sentence says what a yes means,** for example "Up to 100 changes a day from all agents below shop/market count at once, and nobody looks at them before." It stands in `suggest`, `try` and `list`, and on the page where a person decides.
 - **Small steps do not add up.** `moves-at-most` measures from the last value that counts, and also from the last one that a person approved or wrote, or that a mandate without this rule accepted. So a price that drifts further than the limit waits once, and a yes sets the new start. Where there is no such value, only the step counts, and small steps can add up.

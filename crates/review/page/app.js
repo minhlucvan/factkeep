@@ -1052,10 +1052,11 @@ const list = (items) => items.flatMap((item, index) => (index ? [", ", item] : [
 /** What a mandate said about this version. A source can bring the words, so they are only text. */
 function ruled({ ruling }) {
   if (!ruling) return null;
-  const { mandate, given_by: by, stopped, checks = [] } = ruling;
+  const { mandate, given_by: by, stopped, checks = [], also = [] } = ruling;
   return h("div", { class: "soft small" },
     h("p", {}, stopped ? "It is covered by " : "Accepted under ", go(mandate.key, mandate.version), `, version ${mandate.version}, given by ${host.who(by)}`, stopped ? ", and waits all the same: " : ".", stopped && h("bdi", {}, stopped.why)),
-    checks.length > 0 && h("ul", { class: "list" }, checks.map((one) => h("li", {}, `${one.check}: ${one.says.replace("_", " ")}, `, h("bdi", {}, one.why)))));
+    checks.length > 0 && h("ul", { class: "list" }, checks.map((one) => h("li", {}, `${one.check}: ${one.says.replace("_", " ")}, `, h("bdi", {}, one.why)))),
+    also.map((one) => h("p", {}, "Left to a person by ", go(one.mandate.key, one.mandate.version), " too: ", h("bdi", {}, one.stopped.why))));
 }
 
 function decisionCard(view) {

@@ -9,8 +9,8 @@ use std::sync::Arc;
 
 use factkeep_app::{Reason, Seen as SeenFact};
 use factkeep_contract::{
-    Act, At, Author, CommitId, Dependency, Expected, Fact, Key, Mandate, Pause, Record, Review, Ruling, Says,
-    Status, Stopped, StoppedBy, Store, StoreError, Tally, Task, Timestamp, Version, Write,
+    Act, AlsoLeft, At, Author, CommitId, Dependency, Expected, Fact, Key, Mandate, Pause, Record, Review,
+    Ruling, Says, Status, Stopped, StoppedBy, Store, StoreError, Tally, Task, Timestamp, Version, Write,
 };
 use factkeep_core::{
     Against, Offered, Past, by_a_person, checked, compares_with, covers, day_of, is_corrected,
@@ -209,11 +209,20 @@ impl<S: Store> Team<S> {
                 let count = &counts[&given.key];
                 said.push(self.answer_of(who, count, &offered, &candidates, now).await?);
             }
-            let Some(ruling) = foremost(said) else { continue };
+            let Some((mut ruling, others)) = foremost(said) else { continue };
             let about = Dependency::new(candidate.write.key.clone(), candidate.version);
-            if let Some(count) = counts.get_mut(&ruling.mandate.key) {
-                counted(count, &ruling, &about);
+            // If one accepts it, nothing is left to anybody. Else each that left it counts that by its own reason.
+            let left = others.into_iter().filter(|other| !ruling.accepted && other.stopped.is_some());
+            let left: Vec<Ruling> = left.collect();
+            for said in std::iter::once(&ruling).chain(&left) {
+                if let Some(count) = counts.get_mut(&said.mandate.key) {
+                    counted(count, said, &about);
+                }
             }
+            let also = left
+                .into_iter()
+                .filter_map(|Ruling { mandate, stopped, .. }| Some(AlsoLeft { mandate, stopped: stopped? }));
+            ruling.also = also.collect();
             for checked in &ruling.checks {
                 // A fact of the same commit needs no word, because nothing can come between.
                 let with = checked.with.iter().filter(|with| !writes.iter().any(|one| one.key == with.key));
@@ -258,6 +267,7 @@ impl<S: Store> Team<S> {
             checks: Vec::new(),
             sample: false,
             again: None,
+            also: Vec::new(),
         };
         let name = given.key.as_str().rsplit('/').next().unwrap_or_default();
         let stopped = |by, why| Some(Stopped { by, why });
@@ -528,8 +538,8 @@ impl Candidate<'_> {
 }
 
 /// Which answer goes for a change that several mandates cover. A check that says no or is in doubt holds it, whatever
-/// others say. Else the first that accepts it counts, and else the first reason.
-fn foremost(said: Vec<Ruling>) -> Option<Ruling> {
+/// others say. Else the first that accepts it counts, and else the first reason. The others come after it.
+fn foremost(mut said: Vec<Ruling>) -> Option<(Ruling, Vec<Ruling>)> {
     let rank = |ruling: &Ruling| match &ruling.stopped {
         Some(Stopped { by: StoppedBy::Check, .. }) => 0,
         None => 1,
@@ -538,7 +548,9 @@ fn foremost(said: Vec<Ruling>) -> Option<Ruling> {
         Some(Stopped { by: StoppedBy::Person, .. }) => 4,
         Some(Stopped { by: StoppedBy::End, .. }) => 5,
     };
-    said.into_iter().min_by_key(rank)
+    let place = (0..said.len()).min_by_key(|place| rank(&said[*place]))?;
+    let first = said.remove(place);
+    Some((first, said))
 }
 
 fn counted(count: &mut Count, ruling: &Ruling, about: &Dependency) {

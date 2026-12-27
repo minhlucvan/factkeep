@@ -180,8 +180,15 @@ impl Index {
     pub fn held_back(&self) -> BTreeMap<Key, usize> {
         let mut counts = BTreeMap::new();
         for (_, ruled, by) in self.held_changes() {
-            if matches!(by, StoppedBy::Day | StoppedBy::Pause | StoppedBy::End) {
-                *counts.entry(ruled.ruling.mandate.key.clone()).or_default() += 1;
+            let is_held = |by| matches!(by, StoppedBy::Day | StoppedBy::Pause | StoppedBy::End);
+            if !is_held(by) {
+                continue;
+            }
+            // Each mandate that had no room for it has a line, and it waits in all of them.
+            let Ruling { mandate, also, .. } = &ruled.ruling;
+            let others = also.iter().filter(|other| is_held(other.stopped.by)).map(|other| &other.mandate);
+            for mandate in std::iter::once(mandate).chain(others) {
+                *counts.entry(mandate.key.clone()).or_default() += 1;
             }
         }
         counts

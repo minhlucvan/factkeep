@@ -41,6 +41,7 @@ fn ruling(about: u64, accepted: bool, again: Option<u64>) -> Record {
         checks: Vec::new(),
         sample: false,
         again: again.map(Version),
+        also: Vec::new(),
     };
     let commit = factkeep_contract::CommitId(about);
     Record {

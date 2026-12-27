@@ -786,6 +786,15 @@ fn ruled(ruling: &Value) -> Vec<String> {
         Some(why) => format!("it waits although {mandate}, given by {given}, covers it: {}", quoted(why)),
         None => format!("accepted under {mandate}, given by {given}"),
     }];
+    lines.extend(list(&ruling["also"]).iter().map(|one| {
+        let (mandate, why) = (&one["mandate"], word(&one["stopped"]["why"]));
+        format!(
+            "/w/{}?v={} left it to a person too: {}",
+            word(&mandate["key"]),
+            mandate["version"],
+            quoted(why)
+        )
+    }));
     lines.extend(list(&ruling["checks"]).iter().map(|one| {
         let with = one["with"]["key"].as_str();
         let with = with.map(|key| format!(" | /w/{key}?v={}", one["with"]["version"])).unwrap_or_default();

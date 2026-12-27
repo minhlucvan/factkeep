@@ -10,7 +10,7 @@ use factkeep_app::{
     Built, Check, Decision, Explanation, Finding, Found, Moved, Problem, Read, Reason, Seen, UnderMandate,
     Went, Written, WrittenFact, visible, visible_json,
 };
-use factkeep_contract::{Act, Edge, Fact, Key, Record, Says};
+use factkeep_contract::{Act, Dependency, Edge, Fact, Key, Record, Says};
 use serde_json::{Value, json};
 
 use crate::Said;
@@ -95,7 +95,11 @@ fn under(fact: &Seen) -> Option<String> {
     accepted.or_else(|| {
         let said = fact.held.as_ref()?;
         let why = said.why.as_deref().map(|why| format!(": {}", visible(why))).unwrap_or_default();
-        Some(format!("waits for a person under {}{why}", given(said)))
+        let also = said.also.iter().map(|one| {
+            let Dependency { key, version, .. } = &one.mandate;
+            format!(", and under `{key}` version {}: {}", version.0, visible(&one.stopped.why))
+        });
+        Some(format!("waits for a person under {}{why}{}", given(said), also.collect::<String>()))
     })
 }
 

@@ -9,7 +9,7 @@ use factkeep_contract::{
     Version, Write,
 };
 use factkeep_team::Error;
-use factkeep_team::shapes::{AcceptedAsk, NewTask, Push, Who};
+use factkeep_team::shapes::{AcceptedAsk, NewTask, Push, SeenBy, Who};
 use serde_json::{Value, json};
 
 over_both! {
@@ -30,6 +30,8 @@ over_both! {
     nobody_writes_an_acceptance
     a_ruling_moves_with_its_page
     an_accepted_page_comes_to_power
+    all_that_left_a_change_are_named
+    who_accepts_leaves_nothing
     a_value_that_nobody_approved_is_named
     two_facts_of_one_commit
     a_mandate_lasts_at_most_a_year
@@ -433,6 +435,60 @@ fn a_ruling_moves_with_its_page<S: Store>(world: World<S>) {
     let new = world.get("shop/market/report").unwrap();
     assert_eq!(last.fact.rests_on[0].version, new.version);
     assert_eq!(block_on(world.team.waits_for_people()).unwrap().artifacts_total, 0);
+}
+
+/// Two mandates left the same change, and each has its own reason.
+fn all_that_left_a_change_are_named<S: Store>(world: World<S>) {
+    let of = |values: &Value| json!({"check": [{"rule": "one-of", "values": values}]});
+    give(&world, "four", &of(&json!([4])));
+    give(&world, "five", &of(&json!([5])));
+    give(&world, "full", &json!({"per_day": 1}));
+    write(&world, &agent("writer"), "shop/market/tea", 9);
+    let said = ruling(&world, "shop/market/tea").unwrap();
+    assert!(!said.accepted, "a check that says no holds it, whoever would accept it");
+    let first = (said.mandate.key.to_string(), said.stopped.unwrap().why);
+    let mut all: Vec<_> =
+        said.also.into_iter().map(|one| (one.mandate.key.to_string(), one.stopped.why)).collect();
+    all.push(first);
+    all.sort();
+    let named = |name: &str, why: &str| (format!("sys/mandates/{name}"), why.to_owned());
+    assert_eq!(all, [named("five", "`9` is none of `5`"), named("four", "`9` is none of `4`")]);
+    for name in ["four", "five"] {
+        let count = tally(&world, name);
+        assert_eq!((count.stopped, count.over, count.accepted), (1, 0, 0), "{name}");
+    }
+    assert_eq!(waits(&world), 1, "it is one change");
+}
+
+/// One accepts and one has no room: nothing is left to anybody.
+fn who_accepts_leaves_nothing<S: Store>(world: World<S>) {
+    give(
+        &world,
+        "small",
+        &json!({"per_day": 1, "covers": {"scope": "shop/market", "from": ["agents/writer"]}}),
+    );
+    write(&world, &agent("writer"), "shop/market/a", 4);
+    give(&world, "wide", &json!({}));
+    write(&world, &agent("writer"), "shop/market/b", 4);
+    let said = ruling(&world, "shop/market/b").unwrap();
+    assert_eq!((said.accepted, said.mandate.key.as_str()), (true, "sys/mandates/wide"));
+    assert_eq!(said.also, []);
+    assert_eq!((tally(&world, "small").over, tally(&world, "wide").accepted), (0, 1));
+    // Both are full now, so both left it, and each counts that for its day.
+    give(&world, "more", &json!({"per_day": 1, "covers": {"scope": "shop/salt", "from": ["agents"]}}));
+    give(&world, "less", &json!({"per_day": 1, "covers": {"scope": "shop/salt", "from": ["agents"]}}));
+    for name in ["shop/salt/a", "shop/salt/b", "shop/salt/c"] {
+        write(&world, &agent("writer"), name, 4);
+    }
+    let said = ruling(&world, "shop/salt/c").unwrap();
+    assert_eq!((said.stopped.unwrap().by, said.also.len()), (StoppedBy::Day, 1));
+    assert_eq!((tally(&world, "more").over, tally(&world, "less").over), (1, 1));
+    let day = block_on(world.team.today(&ana(), &SeenBy::default())).unwrap();
+    let waits = |name: &str| {
+        let line = day.mandates.iter().find(|line| line.mandate.as_str().ends_with(name));
+        line.map(|line| line.waits)
+    };
+    assert_eq!((waits("more"), waits("less")), (Some(1), Some(1)), "each has a line for it");
 }
 
 /// Scenario: mandates: An accepted page moves to where agents work by it

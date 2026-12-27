@@ -322,6 +322,19 @@ pub struct Ruling {
     /// The version that stands here again, because a person took back what came after it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub again: Option<Version>,
+    /// The other mandates that left the version to a person too, each with its own reason. Nothing if it is accepted.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub also: Vec<AlsoLeft>,
+}
+
+/// Another mandate that covers a change and left it to a person.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AlsoLeft {
+    /// The mandate, at the version that a person had approved.
+    pub mandate: Dependency,
+    /// Why it left the change.
+    pub stopped: Stopped,
 }
 
 /// Why a change waits for a person although a mandate covers it.
@@ -573,6 +586,17 @@ mod tests {
         assert_eq!(Tally::read(&one.fact()), Some(one));
     }
 
+    /// No mandate asks yet whether a page is closed. So nobody may close one, or a mandate would tell of it. This goes
+    /// away with the scenarios of "A mandate works behind one wall".
+    #[test]
+    fn nothing_can_be_closed_while_no_mandate_asks_for_it() {
+        for at in ["sys/access", "sys/access/shop", "sys/access/shop/staff"] {
+            for value in [json!(1), json!({"_access": {"members": {"people/ana": "read"}}})] {
+                assert!(write(at, value).is_err(), "{at}");
+            }
+        }
+    }
+
     #[test]
     fn a_ruling_stands_beside_the_decision() {
         let link = |name: &str, version| Dependency::new(key(name), Version(version));
@@ -590,9 +614,12 @@ mod tests {
             checks: vec![checked.clone(), checked],
             sample: false,
             again: None,
+            also: Vec::new(),
         };
         let stored = ruling.fact(link("shop/market/tea", 2));
         assert_eq!(Ruling::read(&stored), Some(ruling));
+        // Without such a list nothing is written about it, so an older answer reads as before.
+        assert!(!stored.value.to_string().contains("also"), "{}", stored.value);
         let rests: Vec<_> = stored.rests_on.iter().map(|link| link.key.as_str()).collect();
         assert_eq!(rests, ["shop/market/tea", "sys/mandates/tea-prices", "shop/supplier/tea"]);
         let at = Ruling::key(&key("shop/market/tea"));

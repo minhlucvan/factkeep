@@ -52,8 +52,8 @@ pub use fact::{Dependency, Evidence, Fact, Kind, Period, Record, Status, Version
 pub use folder::{Folder, FromFile, HeldBack, HeldFor, LeftOut, Part};
 pub use key::{InvalidKey, Key};
 pub use mandate::{
-    AskJudge, AskTool, Check, Checked, Corrections, Covers, Mandate, Pause, Rule, Ruling, Says, Stopped,
-    StoppedBy, Tally,
+    AlsoLeft, AskJudge, AskTool, Check, Checked, Corrections, Covers, Mandate, Pause, Rule, Ruling, Says,
+    Stopped, StoppedBy, Tally,
 };
 pub use member::{Leave, Member, Seat, Sees, Stands};
 pub use path::problem as path_problem;

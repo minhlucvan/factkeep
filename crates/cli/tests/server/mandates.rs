@@ -91,7 +91,7 @@ fn terms(more: &Value) -> Value {
 }
 
 /// A day about a month from now. The program has the clock of this computer.
-fn in_a_month() -> String {
+pub(crate) fn in_a_month() -> String {
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis();
     let then = i64::try_from(now).unwrap() + 30 * 24 * 3_600_000;
     let then = factkeep_contract::Timestamp::from_millis(then).unwrap().to_string();
@@ -116,8 +116,8 @@ fn an_agent_reads_an_accepted_price() {
     // The tools without a server, and the commands.
     let agent = shop.agent();
     let got = agent.json(&["get", TEA]);
-    let accepted = &got[0]["accepted"];
-    assert_eq!((&accepted["mandate"], &got[0]["decision"]), (&json!(PLACE), &Value::Null), "{got}");
+    let one = &got["facts"][0];
+    assert_eq!((&one["accepted"]["mandate"], &one["decision"]), (&json!(PLACE), &Value::Null), "{got}");
     let words = text(&agent.run(&["get", TEA]));
     assert!(
         words.contains("accepted under `sys/mandates/tea-prices` version 1, given by people/ana"),
@@ -216,6 +216,7 @@ fn nobody_makes_an_acceptance() {
     }
     let alone =
         Someone::new().with("FACTKEEP_PERSON", "people/ana").with("FACTKEEP_STORE", "sqlite://facts.db");
+    assert!(alone.run(&["init"]).status.success());
     alone.write("batch.json", &batch.to_string());
     let refused = alone.refused_in(&alone.work, &["apply", "batch.json"]);
     assert!(refused["message"].as_str().unwrap().contains("only the ledger writes that"), "{refused}");
@@ -296,17 +297,37 @@ fn the_whole_way_of_a_fact() {
         assert!(words.contains(part), "{part} is missing in:\n{words}");
     }
     let whole = agent.json(&["explain", TEA]);
-    let accepted = &whole["accepted"];
+    let accepted = &whole["fact"]["accepted"];
     assert_eq!(accepted["checks"][1]["with"], json!({"key": "shop/supplier/tea", "version": 1}), "{whole}");
     // The page of the app says it too.
-    let page = shop.server.ask(
-        "GET",
-        &format!("/w/{TEA}.md"),
-        &[("Authorization", &format!("Bearer {}", shop.ana))],
-        b"",
-    );
+    let page = shop.server.with(&shop.ana, "GET", &format!("/w/{TEA}"), b"");
     assert!(page.status == 200, "{}", page.text());
     assert!(page.text().contains("accepted under"), "{}", page.text());
+}
+
+/// Two mandates left one change to a person. Whoever asks reads both, each with its reason.
+#[test]
+fn all_that_left_a_change_are_shown() {
+    let shop = Shop::with(&json!({"sample": 0, "check": [{"rule": "one-of", "values": [4]}]}));
+    let other = json!({"_mandate": {
+        "covers": {"scope": "shop/market", "from": ["agents"]},
+        "until": in_a_month(), "sample": 0, "check": [{"rule": "one-of", "values": [5]}],
+    }});
+    let second = "sys/mandates/tea-other";
+    shop.write(&shop.writer, second, &other);
+    shop.judge(second, 1, "approve");
+    shop.write(&shop.writer, TEA, &json!(9));
+    let agent = shop.agent();
+    let held = agent.json(&["explain", TEA])["fact"]["held"].clone();
+    let named = [&held["mandate"], &held["also"][0]["mandate"]["key"]];
+    assert!(named.contains(&&json!(PLACE)) && named.contains(&&json!(second)), "{held}");
+    let words = text(&agent.run(&["explain", TEA]));
+    let page = shop.server.with(&shop.ana, "GET", &format!("/w/{TEA}"), b"").text();
+    for (what, says) in [("the command", words), ("the page", page)] {
+        for part in [PLACE, second, "`9` is none of `4`", "`9` is none of `5`"] {
+            assert!(says.contains(part), "{what} does not say {part}:\n{says}");
+        }
+    }
 }
 
 /// Scenario: mandates: Someone tries before the yes
@@ -381,9 +402,7 @@ fn a_mandate_from_the_file_to_the_undo() {
 /// Scenario: mandates: A look afterwards
 #[test]
 fn today_shows_exceptions_first() {
-    let shop = Shop::with(
-        &json!({"sample": 100, "check": [{"rule": "one-of", "values": [4]}], "until": "2099-01-01"}),
-    );
+    let shop = Shop::with(&json!({"sample": 100, "check": [{"rule": "one-of", "values": [4]}]}));
     let today = || shop.server.with(&shop.ana, "GET", "/v1/today", b"").is(200).json();
     for number in 0..5 {
         shop.write(&shop.writer, &format!("shop/market/{number}"), &json!(4));

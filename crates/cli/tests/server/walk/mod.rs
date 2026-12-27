@@ -14,6 +14,7 @@ mod door;
 mod folder;
 mod frame;
 mod journey;
+mod mandates;
 mod news;
 mod parts;
 mod stand_in;

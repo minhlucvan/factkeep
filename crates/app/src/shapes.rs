@@ -5,8 +5,8 @@ use std::marker::PhantomData;
 use std::str::FromStr;
 
 use factkeep_contract::{
-    Act, Checked, CommitId, Dependency, Edge, Evidence, Fact, InvalidKey, Key, Kind, Period, Recipe, Record,
-    Ruling, Status, Timestamp, Version,
+    Act, AlsoLeft, Checked, CommitId, Dependency, Edge, Evidence, Fact, InvalidKey, Key, Kind, Period,
+    Recipe, Record, Ruling, Status, Timestamp, Version,
 };
 use factkeep_store_vault::Problem;
 use serde::de::value::{MapAccessDeserializer, StrDeserializer};
@@ -124,12 +124,15 @@ pub struct UnderMandate {
     /// The version that stands here again, because a person took back what came after it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub again: Option<Version>,
+    /// The other mandates that left it to a person too, each with its own reason.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub also: Vec<AlsoLeft>,
 }
 
 impl From<Ruling> for UnderMandate {
-    fn from(Ruling { mandate, given_by, stopped, checks, again, .. }: Ruling) -> Self {
+    fn from(Ruling { mandate, given_by, stopped, checks, again, also, .. }: Ruling) -> Self {
         let Dependency { key, version, .. } = mandate;
-        Self { mandate: key, version, given_by, why: stopped.map(|stopped| stopped.why), checks, again }
+        Self { mandate: key, version, given_by, why: stopped.map(|stopped| stopped.why), checks, again, also }
     }
 }
 
