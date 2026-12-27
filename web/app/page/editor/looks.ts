@@ -1,14 +1,20 @@
 import type { NodeViewRenderer } from "@tiptap/core";
 import { Plugin, type EditorState } from "@tiptap/pm/state";
-import { Decoration, DecorationSet } from "@tiptap/pm/view";
+import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 
 import { around } from "./acts.ts";
+import type { Spot } from "./menu.tsx";
+import { slash } from "./slash.ts";
 
 /** What a part says while nobody wrote in it. */
 const EMPTY = "Write, or type / for blocks";
 
 /** What the page draws beside its own parts, as the design does: which lists are to-dos, and what an empty part says. */
-export function looks({ doc, selection: { $from } }: EditorState, writes: boolean): Decoration[] {
+export function looks(state: EditorState, writes: boolean): Decoration[] {
+  const {
+    doc,
+    selection: { $from },
+  } = state;
   const all: Decoration[] = [];
   doc.descendants((node, at) => {
     if (node.type.name === "bulletList" && node.firstChild?.attrs["done"] !== null) all.push(Decoration.node(at, at + node.nodeSize, { "data-type": "taskList" }));
@@ -18,7 +24,16 @@ export function looks({ doc, selection: { $from } }: EditorState, writes: boolea
   if (writes && $from.depth && !parent.content.size && ["paragraph", "heading"].includes(parent.type.name) && !around($from, "table")) {
     all.push(Decoration.node($from.before(), $from.after(), { class: "is-empty", "data-placeholder": parent.type.name === "heading" ? "Heading" : EMPTY }));
   }
+  const asked = writes && slash(state);
+  if (asked) all.push(Decoration.inline(asked.from, asked.to, { nodeName: "span", class: "suggestion" }));
   return all;
+}
+
+/** Where the menu for a `/` belongs. The words from the `/` on have an element of their own, whose place is exact. */
+export function placeOfSlash(view: EditorView, from: number): Spot {
+  const { node } = view.domAtPos(from, 1);
+  const element = node instanceof Element ? node : node.parentElement;
+  return element && element !== view.dom && element.tagName === "SPAN" ? element.getBoundingClientRect() : view.coordsAtPos(from);
 }
 
 export const drawn = (writes: () => boolean): Plugin => new Plugin({ props: { decorations: (state) => DecorationSet.create(state.doc, looks(state, writes())) } });

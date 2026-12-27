@@ -3,6 +3,7 @@ import { useEffect, useId, useState } from "react";
 
 import { insert } from "./acts.ts";
 import type { First } from "./keys.ts";
+import { placeOfSlash } from "./looks.ts";
 import { goal, Offers, optionId } from "./menu.tsx";
 import { found, slash } from "./slash.ts";
 
@@ -50,7 +51,7 @@ export function SlashMenu({ editor, first }: { editor: Editor; first: First }) {
       <p className="unseen" role="status">
         {chosen ? `${lines.length === 1 ? "1 block" : `${lines.length} blocks`}. Arrow keys choose, and Enter takes one.` : ""}
       </p>
-      {chosen && asked && <Offers id={id} lines={lines} at={lines.indexOf(chosen)} spot={editor.view.coordsAtPos(editor.state.selection.from)} onChoose={choose} />}
+      {chosen && asked && <Offers id={id} lines={lines} at={lines.indexOf(chosen)} spot={placeOfSlash(editor.view, asked.from)} onChoose={choose} />}
     </>
   );
 }

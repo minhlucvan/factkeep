@@ -426,9 +426,18 @@ The `/` menu, the bar over chosen words, and the handle beside a part. They have
 
 **Green:** `vitest run`: 162 passed, 0 failed, 12 of them new. `cargo xtask check`: no problem.
 
-**Tried in Chrome 29 steps,** on a throwaway page with the `app.css` of the prototype and a header without inline styles: what `/` finds, arrows, Enter and Escape, bold, a link and a bad address, "Turn into", dragging and undo, the menu of a part, a tick by a press, Alt and Enter, Escape and then Tab. All were right.
+**Tried in Chrome 34 steps,** on a throwaway page with the `app.css` of the prototype and a header without inline styles: what `/` finds, arrows, Enter and Escape, bold, a link and a bad address, "Turn into", dragging and undo, the menu of a part, a tick by a press, Alt and Enter, Escape and then Tab, and "đường" after a `/`. All were right.
 
-**Against the prototype, by pixel:** 0 different pixels. That was the text at 1440 and 375 wide, to write and to read only, and at 1440 wide each open menu, the bar and the handle, all in light and dark. The other picture was its CSS with the elements that its `app.js` writes, and not the running prototype. This script is not in the repository: the lasting test is the one for all screens.
+**Against the prototype, by pixel.** The first comparison used its CSS with elements written after its `app.js`, and said 0. The second used the prototype while it runs, with the same words, mouse and keys: 14 states at 1440 and 375 wide, in light and dark. It said 10 of 56 pictures are the same, and found four faults:
+
+- a table had no `tableWrapper`, so it and all below it stood at another height,
+- the `/` menu walked to the right while one wrote,
+- the handle came up while the mouse was on the bar,
+- the handle lay in the page, so the page counted as touched.
+
+They are mended, and 30 of 56 were the same. The rest are menus where the prototype has more: underline, a color, a toggle, a box, two columns, and blocks such as "Collection", "Picture or file" and "Ask". Against a copy of the prototype without these, 56 of 56 are the same. The scripts are not in the repository: the lasting test is the one for all screens.
+
+A fault that no picture showed: where scroll bars take room, the handle stood 7.5 pixels too far left.
 
 **What only the browser showed:**
 
@@ -439,7 +448,7 @@ The `/` menu, the bar over chosen words, and the handle beside a part. They have
 
 **Faults on purpose:** 18, one at a time. One was missed at first, words that begin where a link ends. It has a test now, and all 18 were caught.
 
-**Differs from the prototype:** no underline, toggle, box that stands out, two columns or color, because a stored page has no form for them. A menu has names for a screen reader, and a bad address is refused with words.
+**Differs from the prototype:** a menu has names for a screen reader, and a bad address is refused with words.
 
 **Not tried:** the round button for touch, dragging on a page that scrolls, writing over several cells, a phone, Safari, and the round trip through `from_editor`.
 

@@ -1,13 +1,14 @@
 import type { Editor } from "@tiptap/core";
 import { TextSelection } from "@tiptap/pm/state";
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as Pressed } from "react";
+import { createPortal } from "react-dom";
 
 import { carry, chooseOnly, duplicate, insert, kindOf, move, placeOf, remove, turnInto, type BlockName, BLOCKS, type Kind } from "./acts.ts";
 import { turns } from "./bubble.tsx";
 import { Choices, type Line, type Spot } from "./menu.tsx";
 
-/** So far left of the text is the handle, and so far may the pointer be from it. */
-const [LEFT, REACH] = [44, 84];
+/** So far left of the text is the handle, and so far beside the page may the pointer be. */
+const [LEFT, REACH] = [44, 20];
 /** A press that moves less is no dragging. */
 const STILL = 5;
 
@@ -48,24 +49,29 @@ export function Grip({ editor, opens, onOpened }: { editor: Editor; opens: numbe
   const pressed = useRef<{ from: number; y: number; moves: boolean }>(undefined);
   const { view } = editor;
   const doc = editor.state.doc;
+  // The handle stands beside the page, in what scrolls. In the page it would keep the page touched.
+  const page = view.dom.closest("#page") ?? view.dom;
+  const scroll = view.dom.closest<HTMLElement>("#scroll") ?? document.body;
   const elements = () => Array.from({ length: doc.childCount }, (_, at) => view.nodeDOM(placeOf(doc, at)) as HTMLElement | null);
   const rows = () => elements().map((one) => one?.getBoundingClientRect() ?? new DOMRect());
 
   useEffect(() => {
     const look = (event: PointerEvent) => {
-      if (pressed.current || menu || !editor.isEditable || event.pointerType === "touch" || grip.current?.contains(event.target as Node)) return;
-      const { left, right } = view.dom.getBoundingClientRect();
+      if (pressed.current || !editor.isEditable || event.pointerType === "touch" || grip.current?.contains(event.target as Node)) return;
+      const { left, right } = page.getBoundingClientRect();
       const at = event.clientX < left - REACH || event.clientX > right ? undefined : partAt(rows(), event.clientY);
       if (at !== undefined) setOver(at);
     };
-    document.addEventListener("pointermove", look);
-    return () => document.removeEventListener("pointermove", look);
+    scroll.addEventListener("pointermove", look);
+    return () => scroll.removeEventListener("pointermove", look);
   });
   useLayoutEffect(() => {
     const own = grip.current;
     const part = over === undefined ? undefined : elements()[over];
     const from = own?.offsetParent;
     if (!own || !part || !from) return;
+    // Out of the way first. Below the page it would bring up a scroll bar, and that moves the part.
+    own.style.left = own.style.top = "0";
     const [box, around] = [part.getBoundingClientRect(), from.getBoundingClientRect()];
     own.style.left = `${Math.max(0, box.left - around.left - LEFT)}px`;
     own.style.top = `${box.top - around.top + from.scrollTop + parseFloat(getComputedStyle(part).paddingTop)}px`;
@@ -74,6 +80,7 @@ export function Grip({ editor, opens, onOpened }: { editor: Editor; opens: numbe
     const own = drop.current;
     const from = own?.offsetParent;
     if (!own || !from || target === undefined) return;
+    own.style.left = own.style.top = "0";
     const all = rows();
     const box = all[target] ?? all.at(-1);
     if (!box) return;
@@ -130,7 +137,6 @@ export function Grip({ editor, opens, onOpened }: { editor: Editor; opens: numbe
     if (!menu) return;
     if (id === "turn") return setMenu({ ...menu, step: "turn" });
     setMenu(undefined);
-    setOver(undefined);
     chooseOnly(menu.at)(editor.state, dispatch);
     const all = { double: duplicate, up: move(-1), down: move(1), remove }[id];
     if (all) all(editor.state, dispatch);
@@ -142,19 +148,24 @@ export function Grip({ editor, opens, onOpened }: { editor: Editor; opens: numbe
   const first = doc.firstChild?.type.name === "front" ? 1 : 0;
   return (
     <>
-      <div ref={grip} id="grip" hidden={!editor.isEditable || over === undefined || over < first || over >= doc.childCount}>
-        <button type="button" id="add" tabIndex={-1} aria-label="Insert a block below" onClick={add}>
-          <svg className="i" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M12 5v14M5 12h14" />
-          </svg>
-        </button>
-        <button type="button" id="drag" tabIndex={-1} aria-label="Move this block, or open its menu" aria-haspopup="menu" aria-expanded={menu !== undefined} onPointerDown={press} onPointerMove={drag} onPointerUp={letGo} onPointerCancel={() => (pressed.current = undefined, setTarget(undefined))}>
-          <svg className="i" viewBox="0 0 24 24" aria-hidden="true">
-            <path strokeWidth="2.6" d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" />
-          </svg>
-        </button>
-      </div>
-      <div ref={drop} id="drop" hidden={target === undefined} />
+      {createPortal(
+        <>
+          <div ref={grip} id="grip" hidden={!editor.isEditable || over === undefined || over < first || over >= doc.childCount}>
+            <button type="button" id="add" tabIndex={-1} aria-label="Insert a block below" onClick={add}>
+              <svg className="i" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 5v14M5 12h14" />
+              </svg>
+            </button>
+            <button type="button" id="drag" tabIndex={-1} aria-label="Move this block, or open its menu" aria-haspopup="menu" aria-expanded={menu !== undefined} onPointerDown={press} onPointerMove={drag} onPointerUp={letGo} onPointerCancel={() => (pressed.current = undefined, setTarget(undefined))}>
+              <svg className="i" viewBox="0 0 24 24" aria-hidden="true">
+                <path strokeWidth="2.6" d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" />
+              </svg>
+            </button>
+          </div>
+          <div ref={drop} id="drop" hidden={target === undefined} />
+        </>,
+        scroll,
+      )}
       {menu && (
         <Choices
           name={menu.step ? "Turn into" : "This block"}

@@ -1,5 +1,6 @@
 import { Editor, type JSONContent } from "@tiptap/core";
 import { useEffect, useId, useReducer, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 import { Bubble } from "./bubble.tsx";
 import { Grip } from "./grip.tsx";
@@ -59,13 +60,17 @@ export function PageText({ doc, writes, onAsk }: { doc: JSONContent; writes: boo
           Escape and then Tab leaves the text. Alt and Enter opens the menu of a part.
         </p>
       )}
-      {editor && writes && (
-        <>
-          <SlashMenu editor={editor} first={first} />
-          <Bubble editor={editor} onAsk={onAsk} />
-          <Grip editor={editor} opens={opens} onOpened={() => setOpens(undefined)} />
-        </>
-      )}
+      {/* Beside the page and not in it: else the page counts as touched while the mouse is on a menu. */}
+      {editor &&
+        writes &&
+        createPortal(
+          <>
+            <SlashMenu editor={editor} first={first} />
+            <Bubble editor={editor} onAsk={onAsk} />
+            <Grip editor={editor} opens={opens} onOpened={() => setOpens(undefined)} />
+          </>,
+          document.body,
+        )}
     </>
   );
 }

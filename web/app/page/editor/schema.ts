@@ -55,7 +55,7 @@ export const PARTS: AnyExtension[] = [
   block("bulletList", "ul", "listItem+"),
   block("orderedList", "ol", "listItem+", { addAttributes: attrs({ start: 1 }), renderHTML: ({ node }: Own) => ["ol", { start: node.attrs["start"] }, 0] }),
   Node.create({ name: "listItem", content: "block+", defining: true, addAttributes: attrs({ done: null }), renderHTML: () => ["li", 0] }),
-  block("table", "table", "tableRow+", { isolating: true, renderHTML: () => ["table", ["tbody", 0]] }),
+  block("table", "table", "tableRow+", { isolating: true, renderHTML: () => ["div", { class: "tableWrapper" }, ["table", ["tbody", 0]]] }),
   Node.create({ name: "tableRow", content: "(tableHeader | tableCell)*", renderHTML: () => ["tr", 0] }),
   cell("tableHeader", "th"),
   cell("tableCell", "td"),

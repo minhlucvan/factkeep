@@ -86,6 +86,8 @@ test("to-dos and an empty part have the names that the design gives them", () =>
   expect(told(open([todo(true, "a"), todo(null, "b")], 3))).toEqual([[0, { "data-type": "taskList" }]]);
   expect(told(open([p()]))).toEqual([[0, { class: "is-empty", "data-placeholder": "Write, or type / for blocks" }]]);
   expect(told(open([{ type: "heading", attrs: { level: 1 } }]))).toEqual([[0, { class: "is-empty", "data-placeholder": "Heading" }]]);
+  // The words from a `/` on are an element, so that the menu knows its place.
+  expect(told(open([p(words("ab /he"))], 7))).toEqual([[4, { nodeName: "span", class: "suggestion" }]]);
   // Nobody is asked to write who may not. A cell stays empty, and so does a part without the cursor.
   expect(told(open([p()]), false)).toEqual([]);
   expect(told(open([{ type: "table", content: [{ type: "tableRow", content: [{ type: "tableCell", content: [p()] }] }] }], 4))).toEqual([]);
