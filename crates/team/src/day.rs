@@ -51,9 +51,14 @@ impl<S: Store> Team<S> {
         self.look_up_folders().await?;
         self.look_up_own(who.name.as_str()).await?;
         self.look_up_new(seen).await?;
+        // Before the index is held below.
+        let asked = self.tries_that_ask(who);
         let (now, index) = (self.now(), self.index());
-        let yes = if role(who) >= Role::Approve { index.needs_a_person() } else { BTreeMap::new() };
-        let apart: BTreeSet<Key> = yes.keys().cloned().collect();
+        let mut yes = if role(who) >= Role::Approve { index.needs_a_person() } else { BTreeMap::new() };
+        let mut apart: BTreeSet<Key> = yes.keys().cloned().collect();
+        // A page that only shows how other words work is no news of its own.
+        apart.extend(index.only_tried());
+        yes.extend(asked);
         let (mut own, mut yes): (Vec<_>, Vec<_>) =
             yes.into_values().partition(|one| index.is_all_their_own(one, who.name.as_str()));
         let mut news = index.news(who.name.as_str(), seen, &apart);

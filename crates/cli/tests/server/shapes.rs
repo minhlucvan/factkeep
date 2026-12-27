@@ -236,9 +236,33 @@ fn of_the_rest() -> Value {
         "activity": activity,
         "tips": ask(&server, "/api/tips?scope="),
         "trash": trash,
+        "trust": of_policies(),
         "compared": compared,
         "logins": logins,
     })
+}
+
+/// A policy that holds while a newer version waits, and one that has ended. Of the rules the first one is enough.
+fn of_policies() -> Value {
+    let folder = Folder::new();
+    let ana = folder.key("acme", "people/ana", "manage").1;
+    let writer = folder.key("acme", "agents/writer", "work").1;
+    let server = folder.serve();
+    let push = |key: &str, at: &str, saw: Value, title: &str, text: &str| {
+        let page = json!({"_artifact": {"title": title, "body": {"markdown": text}}});
+        let one = json!({"key": at, "saw": saw, "artifact": page});
+        server.post(key, "/v1/team/push", &json!({"artifacts": [one]})).is(200);
+    };
+    let travel = "---\nicon: leaf\nholds_for: sales\nfrom: 2020-01-01\nuntil: soon\n---\n\nUp to 80.";
+    push(&ana, "policies/travel", Value::Null, "Travel", travel);
+    push(&ana, "policies/old", Value::Null, "Old", "---\nuntil: 2020-05-31\n---\n\nOver.");
+    for at in ["policies/travel", "policies/old"] {
+        server.post(&ana, "/v1/team/review", &json!({"key": at, "saw": 1, "act": "approve"})).is(200);
+    }
+    push(&writer, "policies/travel", json!(1), "Travel", &travel.replace("80", "90"));
+    let mut told = server.with(&ana, "GET", "/v1/trust", b"").is(200).json();
+    told["rules"].as_array_mut().unwrap().truncate(1);
+    told
 }
 
 /// Tasks as people and agents leave them: one in a chain that was taken, asked, finished and waits for a yes.

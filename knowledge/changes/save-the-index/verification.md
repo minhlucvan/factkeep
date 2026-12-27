@@ -75,6 +75,16 @@ a_page_that_changes_during_the_first_look_is_in_the_trash ... FAILED
 
 This is mended without the saved index, in `read_news` of `crates/server/src/api/lists.rs`: a look ends where an answer reaches its own end.
 
+### Someone who sleeps longer than the server waits
+
+`news::sleepers_hold_up_neither_others_nor_the_end` failed on a busy computer. With 35 seconds of sleep before the first look, which are not in the suite, it fails each time, because the server cuts whoever takes nothing for 30 seconds.
+
+```text
+$ cargo test -p factkeep --test server -- news::sleepers
+panicked at crates/cli/tests/server/news.rs:74:47: UnexpectedEof, "failed to fill whole buffer"
+test result: FAILED. 0 passed; 1 failed; finished in 81.28s
+```
+
 ## Green
 
 ### Words, from 1.2
@@ -334,6 +344,59 @@ No other reader mixes the words of two facts. `crates/team` looks at what a comm
 
 `cargo test -p factkeep-app`: all passed, 4 ignored that only measure.
 
+### `find` over MCP from the index, from 2.8
+
+Red. The table did not exist, so nothing but the facts could answer:
+
+```text
+$ cargo test -p factkeep --test server mcp_find::the_index_says_which_facts_fit
+no such table: says
+```
+
+The other two tests in `mcp_find.rs` passed before too, because answers may not change. They ask 45 questions, once with the index and once on a server that can never have one, and look at pairs of facts while someone writes.
+
+**The random comparison** in `index/says/tests.rs` asks the index and the facts the same, with moves, trash, decisions, changed sources and facts that nobody can read. 30 runs with different seeds were equal. Each run takes a new seed and names it if it fails.
+
+**Mistakes that the tests found in 2.8:**
+
+- A person waited 2 seconds for an index that is behind, though the facts could answer. Now it is 0.1 seconds.
+- The shelf in the tests gave out a broken fact if it was asked by an old address. A store refuses that, and now the shelf does.
+- A server that was killed while it made its index left an empty file. The next start said that an index was thrown away. It came up once in a full run on a busy computer. With a pause of 0.3 seconds at that place it failed 3 of 3 times, and since the file gets its name only when it is whole, it passes 3 of 3 with the same pause. An older test wants an emptied file to be told, and it still is. The second join had the same mend with better tests, so that one stays and mine is gone.
+- A test with a hundred agents never ended when all of them failed, and left its server behind. All waits of this kind have an end now.
+
+**`find` became too fast for the test with a hundred agents** from 2.6, so they call `check` there, which still reads every fact. The bound is the same. It passes 6 of 6 times, and fails 6 of 6 without the line.
+
+12 breaks on purpose. 11 were caught at once. One was not: rows of now for facts that fit at an earlier commit. Two words now change places in each commit, and that break fails 4 of 4 times, with `birch` in the answer for `walnut`.
+
+`cargo test -p factkeep-server`: 121 passed, 1 ignored. `cargo test -p factkeep --test server`: 506 passed, 95 ignored. `cargo test -p factkeep --test documents`: 15 passed. The tests of the app, of MCP and of the command line passed, and so did clippy for the workspace, `cargo xtask check` and OpenSpec. **Not run here:** the whole `cargo xtask verify` and the walks.
+
+The measurements stand in the design, with the two that are not good.
+
+### A no to a change takes no earlier yes away
+
+Found by the session of `find-and-explore`: after a no to a newer version, the index forgot the yes to the earlier one. The map then left out a rule that still holds. Red, with the new column there and not filled:
+
+```text
+index::take::tests::a_yes_belongs_to_the_version_that_a_person_saw ... FAILED
+called `Option::unwrap()` on a `None` value
+index::same::the_lines_in_memory_are_those_of_the_store ... FAILED
+the store says something else
+```
+
+The test for the map, `a_no_to_a_change_takes_no_earlier_yes_away`, first stopped at a mistake in its own helper, so it has no red run from before. The first break below is the old code, and it fails there.
+
+`a_yes_belongs_to_the_version_that_a_person_saw` expected no yes in the index after a no. It now expects the yes to version 1, and beside it that the newest version was refused.
+
+6 breaks on purpose, all caught: the yes goes away as before, the no stays on a new version, the no is never kept, a refused version waits, a place shows refused words as approved, a rule has the refused words.
+
+**A list still shows no yes after a no.** `a_list_says_who_checked_a_page_and_whether_it_changed_since` asks for that with the words "a refused page does not ask for a yes". Whether that should change is a question for the owner.
+
+### The server tests on a busy Mac
+
+After the second join, five full runs of the server tests had 3 to 8 failures each. One of all these was real, the list above. One was a connection that ended in the middle of an answer, in `sleepers_hold_up_neither_others_nor_the_end`. Every other one that was looked at was 503, "the lists of this space are being prepared": the index of a new space was not there within 2 seconds. Each of those tests passed 3 of 3 times alone where that was tried. With four tests at a time (`RUST_TEST_THREADS=4`) the whole run is green: 521 passed, 0 failed, 99 ignored, in 455 seconds. No test and no limit was changed for it.
+
+Two suspects in how the index file is made were tried with timers, on 64 tests. Without the forced write to the disk a new space still took up to 2.3 seconds. The rename took 26 ms at most. The same code took 235 ms in one round and 491 ms in the next, so the state of the Mac decides, and nothing was changed.
+
 ### Pages that move, joined with the index
 
 `c0cbeba` changed the lists of before, which 2.3 had replaced. Its six new tests of those lists ask the lines of the index now, in `index/lines/tests.rs`, and `moved.rs`, `after_a_move.rs` and `kept.rs` came over as they were. None is dropped.
@@ -358,6 +421,17 @@ test result: ok. 15 passed; 0 failed; 0 ignored
 ```
 
 13 breaks on purpose, in what was written for the merge. The tests caught 12. "What is seen after a backup counts" was not caught, and has a test of its own now, so there are 115 tests of the server crate.
+
+### Whoever was cut asks again
+
+With the same 35 seconds the test passes: whoever was cut asks again with its mark, and hears the last change in fewer than 30 messages. An end before the 30 seconds is still a failure.
+
+```text
+$ cargo test -p factkeep --test server -- news::sleepers
+test result: ok. 1 passed; 0 failed; finished in 56.54s
+$ cargo test -p factkeep --test server -- news::
+test result: ok. 16 passed; 0 failed; 3 ignored
+```
 
 ## Not run
 

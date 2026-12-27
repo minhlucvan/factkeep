@@ -257,6 +257,7 @@ fn the_keyboard_never_gets_lost() {
         "More for Teas",
         "Zhu",
         "More for Zhu",
+        "Policies",
         "People and agents",
         "Tasks",
         "Journal",
@@ -266,7 +267,7 @@ fn the_keyboard_never_gets_lost() {
     assert_eq!(order, wanted);
 
     // The menu of the space: it opens, Escape closes it, and the last thing in it is to sign out.
-    tab.browser.press(&["Shift+Tab"; 14]);
+    tab.browser.press(&["Shift+Tab"; 15]);
     assert_eq!(tab.here(), "acme");
     tab.browser.press(&["Enter"]);
     tab.until("document.querySelectorAll('[role=menuitem]').length > 10");
@@ -787,8 +788,8 @@ fn forty_agents_push_nothing_away() {
     sized(&mut tab.browser, 1130, 900);
     // The first places stand directly below "Spaces", as in the design. A few of them begin open, and can be closed.
     let first = "[...document.querySelectorAll('#tree .row:not(:has(.deep)) a')].map((it) => it.innerText)";
-    tab.go("/pages", &format!("{first}.length === 2 && document.querySelector('#tree .deep')"));
-    assert_eq!(tab.run(first), json!(["Buying", "Handbook"]));
+    tab.go("/pages", &format!("{first}.length === 3 && document.querySelector('#tree .deep')"));
+    assert_eq!(tab.run(first), json!(["Buying", "Handbook", "Policies"]));
     tab.tab_to("Pages in Buying");
     has(&tab.browser.heard(), "button \"Pages in Buying\" focused=true expanded=true");
     let rows = tab.run("document.querySelectorAll('#tree .row').length").as_u64().unwrap();

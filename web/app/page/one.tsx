@@ -4,7 +4,7 @@ import type { Called, ChangedCollection, Column, Face, Held, Kind, Page as PageS
 import type { Space } from "../../client/space.ts";
 import { Refusal } from "../../client/wire.ts";
 import { Below, hasWords, isBare, LinkedContext, linkedIn, partsOf, Text, type Rows } from "../folder/index.tsx";
-import { addressOf, Adds, Page, PageMenu, type KindOfProperty, type PageLook, Star, Versions, Waiting } from "../frame/index.tsx";
+import { addressOf, Adds, Page, PageMenu, type KindOfProperty, type PageLook, Star, Versions, Waiting, wayTo } from "../frame/index.tsx";
 import { lookOf } from "../looks.ts";
 import { belowOf, besidesOf, calledOf, folderAddress, pageOf, placesIn, reviewOf, rowsOf, touchedBy, versionsOf } from "../questions.ts";
 import { goesToo } from "../trash/index.tsx";
@@ -53,7 +53,7 @@ export function OnePage({ place, query }: { place: string; query: URLSearchParam
   const title = page?.title ?? own?.page?.title ?? placeName(place, own?.written);
   // The page knows best how it looks, also one of before or in the trash.
   const look = lookOf(place, page ? { ...(own?.page?.table && { table: true }), ...page.look } : (own?.page ?? null));
-  const way = above.map((key) => ({ name: called?.names[key] ?? placeName(key), to: folderAddress(key) }));
+  const way = above.map((key) => ({ name: called?.names[key] ?? placeName(key), to: wayTo(key) }));
   // What lies in it comes with the text above it, so that nothing jumps.
   const isThere = isAsked ? page !== undefined || why !== undefined : beside !== undefined || whyNoPlace !== undefined;
   const isNone = version === undefined && (own?.page === null || isMissing(why));
