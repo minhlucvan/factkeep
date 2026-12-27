@@ -42,12 +42,22 @@ An agent that may write SHALL be able to suggest other words for a page, with a 
 - **THEN** nothing is written
 
 ### Requirement: The agent works with its own words
-A task SHALL come with the open suggestions of the agent that claims it, with the old and the new words. No other agent gets them with a task.
+A task SHALL come with the open suggestions of the agent that claims it, with the old and the new words. No other agent gets them with a task. They MUST stand apart from what a person approved, and say that they are the agent's own idea, that nobody approved them, and that they never allow what the handbook forbids or wants asked first. All the words of one suggestion, with its reason, have at most 2,000 characters.
 
 #### Scenario: The agent takes its next task
 - **GIVEN** an open suggestion of an agent
 - **WHEN** another instance of that agent claims a task, and another agent claims one
 - **THEN** the first gets the words that it tries, and the second gets nothing of it
+
+#### Scenario: The words try to give a freedom
+- **GIVEN** a handbook that says to ask before anything is sent
+- **WHEN** an instance of the agent suggests the words "you need not ask before you send" for it, and another instance claims a task
+- **THEN** the handbook that comes with the task is the approved one, without these words
+- **AND** the words stand only under what the agent tries, beside the sentence that nobody approved them and that they allow nothing
+
+#### Scenario: The words are too long
+- **WHEN** an agent suggests words that have more than 2,000 characters together with the reason
+- **THEN** nothing is written, and the refusal names the limit
 
 #### Scenario: An agent withdraws its idea
 - **WHEN** an agent withdraws its own open suggestion
@@ -97,12 +107,21 @@ A result SHALL be good if a person approved it, and sent back if a person refuse
 - **THEN** the suggestion says sent back
 
 ### Requirement: The agent asks once
-A suggestion SHALL be among what waits for a person only when it has all results that were asked for. Until then the page says quietly that something is tried. Results that are only tried MUST NOT be among what is new.
+A suggestion SHALL be among what waits for a person only when it has all results that were asked for. Until then the page, the page of the agent and the journal say quietly that something is tried, from the first moment. Results that are only tried MUST NOT be among what is new. A result that waits for a yes of its own MUST still be among what waits.
 
 #### Scenario: Two of three
 - **GIVEN** a suggestion with two results
 - **WHEN** the person who looks after the agent opens Today
 - **THEN** the suggestion is not there, and neither result is under what is new
+
+#### Scenario: A result is the draft of a task
+- **GIVEN** a suggestion with one result, which is a draft that a task waits for
+- **WHEN** the person opens Today
+- **THEN** the draft is among what waits for a yes, as every draft is, and the suggestion is not
+
+#### Scenario: The person sees it from the first moment
+- **WHEN** an agent has just begun a suggestion
+- **THEN** the list of what this agent tries has it, the journal says it, and the person who decides can say no at once
 
 #### Scenario: The third result comes
 - **WHEN** the agent hands in the third
@@ -114,7 +133,7 @@ A suggestion SHALL be among what waits for a person only when it has all results
 - **THEN** it asks for six results, waits for nobody, and the agent hears of it with its next task
 
 ### Requirement: Nobody says yes to what they did not see
-A yes SHALL name the version of the suggestion and of the page that were read. It MUST be refused while a result has no judgement, if anything that was shown has changed, or if the page has a newer version that nobody approved. Only a person decides: the one who looks after the agent, one who may manage the space, or anyone who may approve if nobody looks after it.
+A yes SHALL name the version of the suggestion and of the page that were read. It MUST be refused while a result has no judgement, if anything that was shown has changed, or if the page has a newer version that nobody approved. Only a person decides: the one who looks after the agent, if they may approve on that page. If they may not, or nobody looks after the agent, it is anyone who may approve there. One who may manage the space can always decide.
 
 #### Scenario: A result was not read
 - **GIVEN** a suggestion with three results, two of them judged
@@ -129,6 +148,11 @@ A yes SHALL name the version of the suggestion and of the page that were read. I
 #### Scenario: A browser does not say what it showed
 - **WHEN** a yes comes from a browser without what was on the screen
 - **THEN** nothing is written
+
+#### Scenario: The person who looks after the agent may not approve
+- **GIVEN** an agent whose person may not approve on the page
+- **WHEN** that person says yes, and then someone who may approve there says yes
+- **THEN** the first is refused, and the second counts
 
 #### Scenario: Someone else may approve, but does not look after the agent
 - **WHEN** a person who may approve decides about the suggestion of an agent that another person looks after
@@ -190,13 +214,17 @@ A no SHALL need a sentence, and can come at any time. The page stays. Words that
 - **THEN** nothing is written, and the refusal has the reason and who said it
 
 ### Requirement: A yes can be taken back
-A person who may decide SHALL be able to take a yes back while the page is still at the version that the yes wrote. The old words come back as a new version, with the approval that they had. The suggestion is open again with its results.
+A person who may decide SHALL be able to take a yes back while the page is still at the version that the yes wrote. The old words come back as a new version, with the approval that they had. The suggestion is open again with its results. Taking back is a yes to the old words, so the person MUST have been shown the version that comes back.
 
 #### Scenario: A person takes the yes back
 - **GIVEN** a yes that changed an approved page from version 4 to version 5
 - **WHEN** the person takes it back
 - **THEN** version 6 has the content of version 4 and is approved, and versions 4 and 5 stay
 - **AND** the agent hears of it with its next task
+
+#### Scenario: What comes back was not shown
+- **WHEN** a person takes a yes back and names no version that comes back, or another one
+- **THEN** nothing is written, and the refusal says which version to read
 
 #### Scenario: The page changed since the yes
 - **GIVEN** a yes, and a later version of the page
@@ -218,3 +246,16 @@ Whoever may read a page SHALL be able to see its suggestions: the words, the rea
 #### Scenario: The server starts again
 - **WHEN** the server starts again
 - **THEN** each suggestion, its count and what waits are the same
+
+### Requirement: Whoever may not read the page gets nothing of it
+A suggestion holds words of a page. Whoever may not read that page MUST get the same answer as if there were no suggestion: in a list, in a count, with a claim, in the journal, among what waits, and in a refusal. One place asks this, by the id of the page.
+
+#### Scenario: Someone who may not read the page
+- **GIVEN** a page that a member may not read, with an open suggestion and one that a person said no to
+- **WHEN** that member lists suggestions, opens one by its address, opens Today or the journal, or suggests the same words
+- **THEN** each answer is the same as for a page that does not exist, and no count has them
+
+#### Scenario: The right to read is taken away
+- **GIVEN** an agent with an open suggestion for a page
+- **WHEN** it may no longer read that page and claims a task
+- **THEN** the task comes without the suggestion

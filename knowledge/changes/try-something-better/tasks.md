@@ -1,6 +1,6 @@
 # Tasks
 
-Building starts after the lead has read this plan. Each task begins with its failing tests, and its red run goes into `verification.md`. Tasks 1.1 and 1.2 are small builds. 2.1 to 2.3 need a slot, or a word that `factkeep-team` alone is small enough. 3.1 to 3.4 and 4.3 need a slot.
+The lead read this plan and said go on 28 December 2026. Each task begins with its failing tests, and its red run goes into `verification.md`. 1.1 to 2.3 are small builds, one after the other. 3.1 to 3.4 and 4.3 need a slot.
 
 ## 1. The shape and the rule
 
@@ -24,6 +24,6 @@ After 3.1 the app can be drawn against `docs/openapi.json`.
 
 ## 4. The end
 
-- [ ] 4.1 Breaks on purpose, each noticed by a test: a yes with a result that nobody judged, a result counted twice, a page of someone else as a result, a judgement by an agent, a yes over a change that waits, a yes without `shown`, the same words after a no
+- [ ] 4.1 Breaks on purpose, each noticed by a test: a yes with a result that nobody judged, a result counted twice, a page of someone else as a result, a judgement by an agent, a yes over a change that waits, a yes without `shown`, the same words after a no, a claim that mixes tried words with the handbook, a list that forgets who may read
 - [ ] 4.2 Guides and words: `docs/for-agents.md`, `docs/commands.md`, and "Suggestion" and "Result of a try" in `knowledge/Glossary.md`
 - [ ] 4.3 `cargo xtask verify`, in a slot

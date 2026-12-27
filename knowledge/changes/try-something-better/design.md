@@ -12,7 +12,7 @@ One value, `_suggestion`, at `sys/suggestions/PAGE_ID/AGENT/NUMBER`, such as `sy
 | --- | --- |
 | `path` | The file, if the page is a folder, such as `AGENTS.md` |
 | `edits` | Old words and new words, 1 to 10 |
-| `why` | The reason of the agent |
+| `why` | The reason of the agent. With all words of `edits` at most 2,000 characters |
 | `wants` | How many results. 3 at first, and 3 more each time a person says to try longer, at most 30 |
 | `results` | Pages with the version that was named |
 | `state` | `open`, `yes`, `no` or `withdrawn`, with who, when and the words. A yes names the version that it wrote |
@@ -44,7 +44,7 @@ The fact rests on the version of the page that the agent read. Each act adds a v
 | No | A person who decides | There is no sentence |
 | Take back | A person who decides | The page is no longer at the version that the yes wrote |
 
-- **Who decides** is the person who looks after the agent, as the design says "Ana decides about this". The server knows that from the logins. One who may manage the space can decide too, or a suggestion would be stuck when that person is gone. Nobody looks after an agent whose key was made by hand, so there anyone who may approve decides.
+- **Who decides** is the person who looks after the agent, if they may approve on that page, as the design says "Ana decides about this". The server knows from the logins who that is, and gives it to the team with each question. If they may not approve, or nobody looks after the agent, anyone who may approve there decides. One who may manage the space always can, or a suggestion would be stuck when that person is away. Once there are rights for each place, "may approve" means there.
 - **The scope of a task does not stop a suggestion.** A skill lies outside of the scope of nearly every task, and nothing on the page changes. A result is held to the scope, because it is a page.
 - **Only files with words** can be tried: a page in Markdown, HTML or a table, and `.md` files in a folder. So nobody widens the place of an agent in `agent.toml`, or a script, this way.
 
@@ -61,7 +61,7 @@ For a file in a folder the server keeps the new file before the commit, as an up
 
 `shown` covers the suggestion, the page and the decisions about the results. It must come from a browser, as with `page.decide`. The marks of new values are taken away as after every yes.
 
-**Taking back** writes the content of the version before the yes. It does not turn the words around, because deleted words have no place to come back to. If the page has moved on, a person sees what else would be lost only on the page itself.
+**Taking back** writes the content of the version before the yes. It does not turn the words around, because deleted words have no place to come back to. If the page has moved on, a person sees what else would be lost only on the page itself. It is a yes too, so it names the version that comes back, and a browser says that it showed it.
 
 ## The same words again
 
@@ -70,6 +70,12 @@ Words are the same if old and new are, after spaces are folded and capitals are 
 ## What the agent hears
 
 `claim` gets `trying`: its open suggestions, and those that a person decided about since it last held a task, at most five, with the words and the reason. The last claim is known from the tasks, so nothing new is stored. A no also comes with each refusal of the same words. Whoever builds "What people corrected" reads `suggestions` with `by`.
+
+**These words reach every later instance of the agent, and nobody approved them.** One instance that a page led astray could give orders to all others. So `trying` stands apart from the handbook, which comes as it was approved, and begins with a fixed sentence: this is your own idea, nobody approved it, and it never allows what your handbook forbids or wants asked first. That is a help and no wall, because a model reads it. What limits the harm: only words can be tried and no `agent.toml`, they are short, the results wait as always, and the person sees the idea from the first moment and can say no.
+
+## The wall for reading
+
+A suggestion holds words of a page. `foundation` plans spaces and desks that only members read. So one function answers whether this caller may read the page with this id. Lists, counts, claims, Today, the journal and the refusal for words that were refused before all go through it. Today everybody in a workspace reads all of it, so it says yes to whoever may read. When the wall comes, only this function changes. For whoever may not read, a page is not there, and a suggestion for it neither.
 
 ## Reads and actions
 
@@ -109,8 +115,10 @@ Not touched: `pushing.rs`, `reviewing.rs`, `writing.rs`, `placing.rs`, every sto
 - **The page of a try can be long gone.** A result in the trash still has its versions, and its judgement stays.
 - **Three is a guess** of the design.
 
-## Open points for the lead
+## Decided
 
-1. **Who decides.** The person who looks after the agent, and one who may manage. The alternative is anyone who may approve, as with every other yes.
-2. **The ordinary save** stays in `describe-one-interface`. If it must be in 0.1 too, I can build it after this.
-3. **A good draft goes to its place** with that same yes, since it is the same decision. If "Good" must only count for the try, the app sends `leave`, and the draft stays with its task.
+Decided by the lead on 28 December 2026:
+
+1. The person who looks after the agent decides, and only if they may also approve on that page. Else see "Who does what".
+2. The ordinary save stays out of 0.1.
+3. A good draft goes to its place with the same yes.
