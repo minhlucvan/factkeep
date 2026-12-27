@@ -47,6 +47,7 @@ The report is `evals/results/<time>/report.md`, beside every run and transcript.
 | `plugins/` | Do agents answer better with a bundle of tools than with a script of their own? Only the rules. Not built and not run yet |
 | `SELECTOR.md` | The plan for testing selectors with `find` |
 | `links/` | Five fresh agents with only an address and a login must find one report. Not run yet |
+| `journey/` | The whole journey, from the first link to the journal, with real windows of Claude Code. Rules, script and proof. Not run yet |
 | `DESIGN-2.md` | The second evaluation: harder cases, rules first, on hold until the next build |
 
 Agents work in a temporary folder. Their shell has no network and cannot read this repository; `wall` tests that. A run that still names the repository or the home folder is thrown away.
