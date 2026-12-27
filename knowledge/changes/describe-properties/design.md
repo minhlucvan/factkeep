@@ -390,6 +390,99 @@ In a table the column goes only if it is for the look on every page that has it.
 
 **The pure part** gets the words of the link, the property and the value of the other page, and judges as section 10 does. Which page is meant, what the reader may see and which day it is, all comes in from outside. So the pure part cannot tell anything that it was not given.
 
+## 16. How a page is shown, and Today
+
+Added on 28 December 2026. **Waits for the word of the lead,** because it takes another place for Today than was decided.
+
+### Font, width, small text and lock
+
+`collection.views` gets `page`: `{"font": "serif", "wide": true, "small": true, "locked": true}`. Each can be missing. `font` is `serif` or `mono`.
+
+- **One action sets one of them,** and needs no `saw`. So two people who change two of them at once both get what they want.
+- **Agents are refused where every write of the team passes,** and not only in the action: `page` before and after must be the same. So an agent may still save a view in the same file.
+- **Locked is no right.** The server refuses nothing for it. An agent that saves is told that the page was locked, because else it would undo a wish without knowing.
+- A view of the past uses the font of now. It is no fact.
+
+### The page behind Today
+
+**Decided was `people/NAME/today`. Recommended is `sys/today/people/NAME`.** I tried to break the first one, and this is what happens:
+
+| Attack | At `people/ana/today` | At `sys/today/people/ana` |
+| --- | --- | --- |
+| Somebody makes the page first | They have it. Ana gets no Today of her own, for ever, and an agent can do it to everybody | Every store refuses the place today. The new place gets one line in `belongs_to_tasks`, and then only the team writes there |
+| An old page with words | Ana has no Today, or we must tell her words from Today by a mark that others can write too | Nothing stands there in any space, because stores refuse such an address |
+| Not in lists, counts, search, news, journal, what waits, files, copies | One exception in each of these places. One that is forgotten shows it | None of them shows anything below `sys` today |
+| Ben moves a page there, or moves `people/ana` away | A rule for each kind of move | Nothing moves there or from there |
+| `people/ana` moves to `team/ana` | Today goes along or is lost | Nothing happens |
+| It is read as a page about Ana | It has an address that people would link to | It has none. The app has `/today` |
+
+**What it costs:** the other way round, five things must open for this one place: open, save, look, property and star. Each asks one function in `team`, `own_today(who, key)`. That is one list of places that may, and not a list of places that may not. A forgotten one refuses, and shows nothing.
+
+- **Who may:** the key is of a person, and no key below another one, as for favourites.
+- **Reading.** Whoever reads the space with the calls of the store can still read the words that somebody writes on their Today, until the wall for reading stands. So the app must not call it private before. For the wall this place says whom it is about: the name in it.
+- **A name that is given again:** whoever gets the name `people/ana` gets this Today, as they get the favourites, the tasks and the authorship today. The server knows only keys, so it cannot tell a new Ana from Ana with a new key. Recommended for 0.1: whoever gives out a key for a name that had one before is told so. A real answer needs people as items of their own.
+- **No yes:** it is never proposed to anybody. The app does not say "not approved" there.
+
+## 17. One form for everything in a text
+
+Added on 28 December 2026. **Waits for the word of the lead.** Boxes are built (11.3). This makes them the one form.
+
+| Written | Is | Only if |
+| --- | --- | --- |
+| `[!note]`, `[!note\|blue]`, with `-` or `+` | a box, or a part that opens | always. Without a known colour, the word gives it |
+| `[!line\|green]` | the parts in it, in this colour | nothing stands behind it on its line, and the colour is known |
+| `[!columns]`, in it only `[!column]` | columns | no title, nothing beside the columns, 2 to 4 of them, not in another part |
+| `[!question]`, `[!question\|17]` | a question, and which one it is | only words in it |
+| `[!live] journal` | what the app draws | the word is in the list, and nothing stands below it |
+| `<u>words</u>` | underlined | without attributes, both ends in one line of text |
+
+**The one rule:** *a form that would hide a word is no form.* Then it is an ordinary box, and all of its words are shown. So nobody can hide an order for agents, or something from a person who is asked for a yes. It also leaves alone what other programs mean by the same words.
+
+**One reader, one writer:** `form(&Boxed) -> Form` in `core` tells which one it is, and asks nothing from outside. Writing is what boxes do already. Nothing new can stand in a page, so there is no second rule for bytes that nobody changed.
+
+### What a yes covers
+
+The text as it is written, for every form alike. The colour, the word and the number are in the text, so a change of them is a change of the page. What the app adds is not covered: answers, live parts, values and rows of other pages. **The page says it in the line that says "Approved":** "Approved, without 1 live part". One sentence for all kinds, with their numbers. The part itself has the small mark that all live parts have.
+
+**An agent gets only the text.** Over MCP, HTTP and the command line nothing live is put into it. One line behind the text names each live part and how to ask for the same: "`[!live] journal` is drawn in the app and is no part of this page: ask with `journal`". So an agent has nothing there to take for approved words.
+
+### Live parts
+
+The list: `pages`, `journal`, `desk`, `may`, `work`, `new`, `begin`, `join`. It has one home, in `contract`, and a guard compares it with what the app can draw.
+
+- Each is an answer that the server has already, asked with the rights of the reader. A live part gets no way in of its own, so the wall for reading holds there too.
+- In a view of the past it says only its name. The journal of now would show things before their date.
+- It is about the page in which it stands. It takes no address, so nobody can point one at another place.
+
+### Questions
+
+The text holds the words. The question, its answer, who closed it and work that comes of it stay in the one task that they are in today, `under` a page. So an answer changes no page, and there is one place to answer.
+
+- **What ties them together is the number in the mark.** Words alone do not do it: two questions can have the same, and a changed word would lose the answer in silence.
+- **The number is only a hint.** The answer is drawn if the task with this number is a question under this page. A number of another page, or a copy, shows nothing.
+- **If the words are not those that were asked,** the answer is not drawn below them. The box says "changed after it was answered", and the answer stands under the page with the words of then. Else a "Yes" would stand below another question.
+- **Asking:** the task first, then the number into the text. If the second fails, the question stands under the page, and nothing is lost. The number is a new version of the page. So asking in an approved page costs its yes, once, as each new word does. The answer costs nothing.
+- A question that an agent or a vault wrote has no number. It is a box with words until a person presses "Ask". So an agent cannot make other agents work by writing a page.
+
+**This corrects the table in `release/ALL-GAPS.md`,** which has the answer in the text.
+
+### Two people at once
+
+`joined` goes one step further down: if both changed the same box, all three texts have the same first line, and it is `[!columns]`, a column or a part that opens, then its parts are joined as those of the page are. Else it stays one part. **The editor changes nothing:** it sends a touched box whole, as today, and the server joins. A conflict shows the smallest part that both changed. `follow.ts` still takes the whole box anew.
+
+### For the editor
+
+Asked by its session, and each fits:
+
+- A box is their `callout`. More attributes, given back as they came: `next`, the colour as it is written, and the word as it is written, also a foreign one.
+- `columns` and `column`, `line`, and `question` with its number, are nodes with content. An old editor that does not know one gets a `callout`.
+- A live part, a collection and a value of another page are one node each without content, with the written words in an attribute.
+- Underlined words are a mark `underline` without attributes.
+
+### Limits
+
+Twelve levels, as the reader has today. Columns only at the top of a page, at most four. At most 20 live parts are drawn in one page, because each costs a question to the server. What goes beyond is shown as it is written, and each byte stays.
+
 ## Risks / Trade-offs
 
 - **People think that a type is a form.** → No save ever fails for it, empty properties are folded away, and a page without a type gets no hint.

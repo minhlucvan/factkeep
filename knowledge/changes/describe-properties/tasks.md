@@ -75,6 +75,25 @@ After the joined base, by the session named.
 - [ ] 12.3 Boxes in the document of the editor, together with the editor that shows them, by the session of the editor. Files: `crates/review/src/editor.rs`, `crates/server/web`
 - [ ] 12.4 Ties to other pages in each way in, after 9.1, 9.4 and the rights of `keep-one-tree` (5.1). Failing test first: the reader without a right, byte for byte, and a proposed value that is never shown as the approved one. Files: `crates/server/src/{listing,holds,editor}.rs`, `crates/mcp/src/shown.rs`, `crates/cli/src/show.rs`, `crates/cli/tests/server/ties.rs`
 
+## 13. How a page is shown, and Today
+
+After the word of the lead to section 16 of the design.
+
+- [ ] 13.1 `page` in a collection: font, width, small text, lock. Failing test first: a file of today reads as before. Files: `crates/contract/src/collection.rs`, `crates/contract/tests/shapes.rs`. `cargo test -p factkeep-contract`
+- [ ] 13.2 The action for one of them, and the rule for agents where every write passes. Failing test first: an agent with each way of writing, and two people at once. Files: `crates/team/src/{writing.rs,shapes/collections.rs}`, `crates/server/src/{properties,editor}.rs`, `docs/openapi.json`, `crates/cli/tests/server/looks.rs`. `cargo test -p factkeep --test server looks::`
+- [ ] 13.3 The page behind Today. Failing test first: each attack of the table, and all lists, numbers and news before and after byte for byte. Files: `crates/contract/src/reserved.rs` (with the session of `keep-one-tree`), new `crates/team/src/today.rs`, `crates/server/src/{editor,faces,favourites,listing}.rs`, `docs/openapi.json`, new `crates/cli/tests/server/todays.rs`. `cargo test -p factkeep --test server todays::`
+
+## 14. One form for everything in a text
+
+After the word of the lead to section 17 of the design.
+
+- [ ] 14.1 `form`: which one a box is, and that none hides a word. The list of live parts. Failing test first: the four places where a word could hide, and random boxes, in which each word of the text is in what is shown. Files: new `crates/contract/src/live.rs`, `crates/core/src/editing/boxes.rs`. `cargo test -p factkeep-core editing`
+- [ ] 14.2 Underlined words. Failing test first: only the bold word is different, over random paragraphs. Files: `crates/core/src/editing/{read,write}.rs`. `cargo test -p factkeep-core editing`
+- [ ] 14.3 Joining inside a box. Failing test first: left and right column. Then random pages and edits of two people: no word of either is lost. File: `crates/core/src/editing/join.rs`. `cargo test -p factkeep-core editing`
+- [ ] 14.4 The document of the editor, with 12.3, by its session. Files: `crates/review/src/editor.rs`, `web/`
+- [ ] 14.5 Questions: the number, and when an answer is drawn. Files: `crates/team/src/under.rs`, `crates/server/src/{asking,editor}.rs`, `docs/openapi.json`. `cargo test -p factkeep --test server`
+- [ ] 14.6 What a page says about its yes, and the line behind the text for agents. Failing test first: an order in the journal that no way in shows. Files: `crates/server/src/{holds,editor}.rs`, `crates/mcp/src/shown.rs`, `crates/cli/src/show.rs`. `cargo test -p factkeep --test server`
+
 ## 9. Types in a space
 
 After gate A of `keep-one-tree`.

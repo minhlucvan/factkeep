@@ -36,20 +36,29 @@ A collection SHALL be able to keep an order of the pages below it, as a list of 
 - **WHEN** someone writes an id twice, an id of another folder, or words that are no id
 - **THEN** the first of the two counts, the others do nothing, and the views of the folder can still be read
 
-### Requirement: A box and a part that opens are plain Markdown
-A quotation whose first line begins with `[!word]` SHALL be read as a box, with `-` behind it as one that is closed, and with `+` as one that is open and can be closed. An edit SHALL change no byte that nobody changed, also in a box with a word that this program does not know. Words that somebody types MUST NOT become a box by themselves.
+#### Scenario: Two order the same pages at once
+- **GIVEN** a folder with a saved view
+- **WHEN** an agent and a person each move pages ten times at the same moment
+- **THEN** no move is refused because of the other one, each page stands there once, and the view is still there
 
-#### Scenario: Words in a box are changed
-- **GIVEN** a page with `> [!note] Before you begin` and `> [!my-own|left]- Hours` with a list in it
-- **WHEN** a person changes one item of the list to `5 * 3 [now]`
-- **THEN** only this item differs, and both are still boxes in every program that knows them
+#### Scenario: The views cannot be read
+- **GIVEN** a folder whose saved views somebody broke by hand
+- **WHEN** a person drags a page in it
+- **THEN** the move is refused with the reason, and nothing replaces what stands there
 
-#### Scenario: Somebody types the sign
-- **GIVEN** a quotation
-- **WHEN** a person types `[!note]` at its beginning, and another page has `\[!note]` there
-- **THEN** both are quotations with these words
+### Requirement: A person chooses how a page is shown
+A page SHALL be able to have a font, full width, small text and a lock, which all readers see. They SHALL stand beside the page: a change of them MUST NOT make a version of the page, end a yes, or count as news. Only a person SHALL change them, in every way that writes. An agent MAY read them. The lock is no right: it MUST NOT refuse a write, and no word of the program may say that it protects a page.
 
-#### Scenario: A closed part hides words
-- **GIVEN** an agent that wrote an order for agents into a closed part
-- **WHEN** a person is asked for a yes to this page
-- **THEN** the part is open there, and over MCP and on the command line the words are in the text as in every page
+#### Scenario: A person makes a page wide
+- **GIVEN** an approved page
+- **WHEN** one person makes it wide, and another one gives it a serif font at the same moment
+- **THEN** it is wide with a serif font for everybody, it has the same version, and it is still approved
+
+#### Scenario: An agent tries it
+- **WHEN** an agent changes the font by an action, writes the file with the views as a whole, moves such a file to the page, or writes it with the calls of the store
+- **THEN** each is refused and says that only a person does this, and an agent that changes a view in the same file and leaves the rest as it was is not refused
+
+#### Scenario: A page is locked
+- **GIVEN** a page that a person locked
+- **WHEN** an agent saves it, and another person unlocks and saves it
+- **THEN** both saves are written, and the answer to the agent says that the page was locked and by whom

@@ -537,7 +537,7 @@ fn whatever_is_put_below_any_page_leaves_its_bytes_alone() {
     assert!(put > 1_000, "only {put}");
 }
 
-/// Scenario: page-look: Words in a box are changed
+/// Scenario: page-forms: Words in a box are changed
 #[test]
 fn a_change_in_a_box_leaves_its_mark_alone() {
     let page = "> [!note] Before you begin\n\n> [!my-own|left]- Hours\n> - 9 to 5\n> - closed\n";
@@ -563,7 +563,7 @@ fn a_change_in_a_box_leaves_its_mark_alone() {
     }
 }
 
-/// Scenario: page-look: Somebody types the sign
+/// Scenario: page-forms: Somebody types the sign
 #[test]
 fn a_typed_sign_makes_no_box() {
     let typed = |page: &str| {
