@@ -232,7 +232,7 @@ fn bad(at: usize, error: impl std::error::Error + Send + Sync + 'static) -> rusq
 }
 
 impl Index {
-    fn unreadable(&self) -> rusqlite::Result<BTreeMap<Key, String>> {
+    pub(super) fn unreadable(&self) -> rusqlite::Result<BTreeMap<Key, String>> {
         let mut query = self.connection.prepare_cached("SELECT key, problem FROM unreadable")?;
         query.query_map([], |row| Ok((parsed(row, 0, Key::parse)?, row.get(1)?)))?.collect()
     }

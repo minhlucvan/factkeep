@@ -1,6 +1,8 @@
 //! Does what a tool was called for. Everything here may block.
 
-use factkeep_app::{AnyStore, Change, Error, Facts, Place, Problem, Reason, Search, Seen, View, nearest};
+use factkeep_app::{
+    AnyStore, Change, Error, Facts, Found, Place, Problem, Reason, Search, Seen, View, nearest,
+};
 use factkeep_contract::{
     Artifact, Author, Fact, Key, Kind, Recipe, Review, Status, Store, StoreError, Version,
 };
@@ -24,6 +26,9 @@ const VERSIONS: usize = 10;
 /// Finds what is wrong with the notes under the facts and with the files made from them, if there are any.
 pub(crate) type Problems = Box<dyn Fn() -> Result<Vec<Problem>, Error> + Send + Sync>;
 
+/// Finds facts faster than by reading all of them. Nothing if it cannot do so now.
+pub(crate) type Finder = Box<dyn Fn(&Search, usize) -> Option<Found> + Send + Sync>;
+
 /// What the caller may write.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Writes {
@@ -41,6 +46,8 @@ pub(crate) struct Calls<S = AnyStore> {
     pub view: View,
     pub writes: Writes,
     problems: Problems,
+    /// Who is asked first when an agent finds.
+    pub finder: Option<Finder>,
     utc_offset: i32,
     /// Whether the store lets nobody decide under a name that is not theirs.
     proved: bool,
@@ -183,7 +190,7 @@ impl<S: Store> Calls<S> {
         problems: Problems,
     ) -> Self {
         let writes = if view == View::Latest { writes } else { Writes::Nothing };
-        Self { facts, view, writes, problems, utc_offset, proved, author }
+        Self { facts, view, writes, problems, finder: None, utc_offset, proved, author }
     }
 
     /// Answers with JSON, also when it refuses. The client is the name that the caller gave itself.
@@ -224,7 +231,11 @@ impl<S: Store> Calls<S> {
 
     fn find(&self, Find { words, scope, by, limit, after }: Find) -> Result<String, Error> {
         let search = Search { words, scope, by, after, ..Search::default() };
-        let found = block_on(self.facts.find(&search, limit.unwrap_or(ROWS)))?;
+        let limit = limit.unwrap_or(ROWS);
+        let found = match self.finder.as_ref().and_then(|find| find(&search, limit)) {
+            Some(found) => found,
+            None => block_on(self.facts.find(&search, limit))?,
+        };
         let mut rows = fit(found.facts.into_iter().map(|seen| Shown::row(seen, self.proved)).collect());
         if search.by.is_none() {
             // Who wrote it is only worth its words when someone asks.

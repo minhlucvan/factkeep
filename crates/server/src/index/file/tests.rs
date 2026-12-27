@@ -202,6 +202,23 @@ fn another_format_and_another_file() {
     }
 }
 
+/// The server was killed while it made the file. Nothing is lost, so nobody is told, and nothing of it stays.
+/// Scenario: saved-index: The server is killed while it builds
+#[test]
+fn a_file_that_was_only_begun_is_none() {
+    let place = Place::new();
+    let store = place.store();
+    save(&store, "teas/ash", "leaf", None);
+    for begun in ["", "half of a file"] {
+        fs::write(place.0.join("index.db.new"), begun).unwrap();
+        let (index, why) = Index::open(&place.0, &store).unwrap();
+        assert_eq!((index.stands().unwrap().upto, why), (CommitId(0), None));
+        assert!(!place.0.join("index.db.new").exists());
+        drop(index);
+        remove(&place.0).unwrap();
+    }
+}
+
 /// Scenario: saved-index: Bytes were overwritten
 #[test]
 fn a_file_that_cannot_be_read() {

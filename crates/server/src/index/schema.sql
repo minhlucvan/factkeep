@@ -76,6 +76,15 @@ CREATE VIRTUAL TABLE inside USING fts5 (
     word, content = 'terms', content_rowid = 'id', tokenize = 'trigram case_sensitive 1'
 );
 
+-- What a fact says and who wrote it, as whoever finds facts over MCP compares them. Only for those that a list of facts
+-- shows, so also for what is no page, and not for the trash.
+CREATE TABLE says (
+    thing INTEGER PRIMARY KEY REFERENCES things (id),
+    -- A list of names, as JSON.
+    writers TEXT NOT NULL,
+    says TEXT NOT NULL
+) STRICT;
+
 -- What nobody can read, and why.
 CREATE TABLE unreadable (
     key TEXT PRIMARY KEY,

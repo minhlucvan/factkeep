@@ -9,7 +9,7 @@ mod shown;
 mod takes;
 mod tools;
 
-use factkeep_app::{Error, Facts, View};
+use factkeep_app::{Error, Facts, Found, Search, View};
 use factkeep_contract::{Author, Store};
 use pollster::block_on;
 use rmcp::model::{JsonObject, Tool};
@@ -31,7 +31,7 @@ pub fn serve(facts: &Facts, view: View, utc_offset: i32, author: Author, proved:
     server::run(calls::Calls::new(seen, view, Writes::All, utc_offset, author, proved, problems))
 }
 
-/// Whether a tool with this name reads every fact for its answer, so that a server can bound how many do so at once.
+/// Whether a tool with this name can read every fact for its answer, so that a server can bound how many do so at once.
 pub fn reads_all(tool: &str) -> bool {
     tools::Name::of(Writes::All).any(|name| name.as_str() == tool && name.reads_all())
 }
@@ -46,6 +46,14 @@ impl<S: Store> Tools<S> {
         // Only a vault has notes, and no server has a vault.
         let problems = Box::new(|| Ok(Vec::new()));
         Self(calls::Calls::new(facts, View::Latest, writes, 0, author, true, problems))
+    }
+
+    /// Asks this first when an agent finds. If it gives nothing, every fact is read as before. Whatever it gives must be
+    /// what [`Facts::find`] would say.
+    #[must_use]
+    pub fn finding(mut self, find: impl Fn(&Search, usize) -> Option<Found> + Send + Sync + 'static) -> Self {
+        self.0.finder = Some(Box::new(find));
+        self
     }
 
     /// What this caller may use.

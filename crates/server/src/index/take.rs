@@ -9,7 +9,7 @@ use pollster::block_on;
 use rusqlite::{Connection, OptionalExtension as _, TransactionBehavior, params};
 use serde_json::json;
 
-use super::derive::Derived;
+use super::derive::{Derived, Says};
 use super::file::{Index, Stands, Unfit, stand};
 use super::lines::{Changes, parsed};
 use crate::holds;
@@ -114,6 +114,7 @@ impl<S: Store> Step<'_, S> {
             "DELETE FROM rests WHERE thing = ?1",
             "DELETE FROM links WHERE thing = ?1",
             "DELETE FROM words WHERE rowid = ?1",
+            "DELETE FROM says WHERE thing = ?1",
         ] {
             self.run(query, [thing])?;
         }
@@ -181,6 +182,12 @@ impl<S: Store> Step<'_, S> {
         }
         if let Some(words) = &derived.words {
             self.put_words(thing, words)?;
+        }
+        if let Some(Says { writers, says }) = &derived.says {
+            self.run(
+                "INSERT INTO says VALUES (?1, ?2, ?3)",
+                params![thing, json!(writers).to_string(), says],
+            )?;
         }
         Ok(())
     }

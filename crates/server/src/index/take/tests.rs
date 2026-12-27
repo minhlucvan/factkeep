@@ -148,10 +148,14 @@ impl Shelf {
 
 impl Store for Shelf {
     async fn get_many(&self, keys: &[Key], at: At) -> Result<Vec<Option<Record>>, StoreError> {
-        if let Some(torn) = self.torn.lock().unwrap().as_ref().filter(|torn| keys.contains(torn)) {
+        let found = self.store.get_many(keys, at).await?;
+        // Also if someone asks for it by its id or by an address that it left.
+        let is_asked =
+            |torn: &&Key| keys.contains(torn) || found.iter().flatten().any(|record| record.key == **torn);
+        if let Some(torn) = self.torn.lock().unwrap().as_ref().filter(is_asked) {
             return Err(StoreError::Unreadable(vec![Unreadable::new(torn.clone(), "torn".into())]));
         }
-        self.store.get_many(keys, at).await
+        Ok(found)
     }
 
     async fn history(&self, keys: &[Key], at: At) -> Result<Vec<Vec<Record>>, StoreError> {
@@ -222,6 +226,7 @@ pub(crate) fn picture(index: &Index) -> String {
         ),
         ("links", "SELECT page, written, wanted FROM links JOIN things ON id = thing ORDER BY 1, 2, 3"),
         ("words", "SELECT page, term, col, offset FROM said JOIN things ON id = doc ORDER BY 1, 3, 4, 2"),
+        ("says", "SELECT page, writers, says FROM says JOIN things ON id = thing ORDER BY page"),
         ("unreadable", "SELECT key, problem FROM unreadable ORDER BY key"),
     ] {
         writeln!(picture, "== {name}").unwrap();
