@@ -226,6 +226,8 @@ verify passed
 - `artifacts`, `standing` and the others say where a page stands from its newest version. So nobody may leave that one out by hand.
 - Two facts can have one key at a date that is public by. The one that was there first is shown.
 
+With `add-past-views` at `eea5333` merged, `cargo test --workspace --no-fail-fast`: 2259 passed, 0 failed, 378 ignored. Clippy and `cargo xtask check` pass. `cargo xtask verify` as a whole and the ignored tests, such as the walks, were not run on this state.
+
 The check `page links` has 42 lines left in 19 files. They are in the app, the review app, the team and the server, which are parts 5 to 7.
 
 ## Not run
