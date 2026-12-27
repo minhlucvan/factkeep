@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { choose, chosen, secret } from "./kept.ts";
+import { areStepsHidden, choose, chosen, hideSteps, secret } from "./kept.ts";
 
 const kept = new Map<string, string>();
 beforeEach(() => {
@@ -34,4 +34,11 @@ test("a browser that keeps nothing breaks nothing", () => {
   vi.stubGlobal("localStorage", undefined);
   choose("look", "dark");
   expect([chosen("look"), secret()]).toEqual([undefined, undefined]);
+});
+
+test("the first steps of a space stay hidden, also for the pages of today", () => {
+  expect(areStepsHidden("/s/tea")).toBe(false);
+  hideSteps("/s/tea");
+  expect([areStepsHidden("/s/tea"), areStepsHidden("")]).toEqual([true, false]);
+  expect([...kept.keys()]).toEqual(["steps hidden /s/tea"]);
 });

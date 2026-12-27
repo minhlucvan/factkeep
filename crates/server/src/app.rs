@@ -470,7 +470,8 @@ pub(crate) fn start_text(
         Refused::invalid(format!("`{agent}` is not the name of an agent: use one such as agents/researcher"))
     })?;
     login::has_a_yes(server, caller, agent)?;
-    Ok(StartText { agent: agent.clone(), text: start::agent(address, name) })
+    let space = server.folder.keys().title(&caller.key.workspace)?;
+    Ok(StartText { agent: agent.clone(), text: start::agent(address, &space, name) })
 }
 
 /// Everyone who has a good key.

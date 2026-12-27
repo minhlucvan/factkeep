@@ -14,6 +14,7 @@ use crate::step;
 const BUILT: &str = "crates/review/built";
 /// Where Vite writes. The names are in `web/vite.config.ts`.
 const FRESH: &str = "target/web-app";
+const PACKED: &str = "target/web-packed";
 const LIST: &str = "list.rs";
 const LICENCES: &str = "licences.txt";
 const ENTRY: &str = "app/main.tsx";
@@ -55,7 +56,9 @@ pub fn compare(root: &Path) -> Result<(), String> {
         }
         return Err(format!("{missing}: run `pnpm install`"));
     }
-    let wrong = differences(&read(&root.join(BUILT))?, &build(root)?);
+    let (built, fresh) = (read(&root.join(BUILT))?, build(root)?);
+    let mut wrong = differences(&built, &fresh);
+    wrong.extend(unlike(root)?);
     if wrong.is_empty() { Ok(()) } else { Err(wrong.join("\n")) }
 }
 
@@ -64,6 +67,8 @@ fn differences(built: &Files, fresh: &Files) -> Vec<String> {
     let judge = |name: &&String| {
         let problem = match (built.get(*name), fresh.get(*name)) {
             (Some(one), Some(other)) if one == other => return None,
+            // Another Node may pack the same content in another way. `unlike` looks at what is in it.
+            (Some(_), Some(_)) if name.ends_with(".gz") => return None,
             (Some(_), Some(_)) => "is not what its source gives",
             (Some(_), None) => "comes from no source",
             _ => "is missing",
@@ -88,13 +93,17 @@ fn build(root: &Path) -> Result<Files, String> {
     let manifest = files.remove("manifest.json").ok_or("Vite wrote no manifest.json")?;
     let manifest: Value = serde_json::from_slice(&manifest).map_err(|error| error.to_string())?;
     let loads = Loads::read(&manifest)?;
-    let sizes = packed(&root.join(FRESH))?;
-    let heavy = loads.too_heavy(&sizes);
+    let licences = licences(root)?;
+    fs::write(root.join(FRESH).join(LICENCES), &licences).map_err(|error| error.to_string())?;
+    files.insert(LICENCES.into(), licences.into());
+    let mut packed = pack(root)?;
+    packed.retain(|name, _| files.contains_key(name));
+    let heavy = loads.too_heavy(&packed.iter().map(|(name, bytes)| (name.clone(), bytes.len())).collect());
     if !heavy.is_empty() {
         return Err(heavy.join("\n"));
     }
-    files.insert(LICENCES.into(), licences(root)?.into());
     let list = list(&loads, &files);
+    files.extend(packed.into_iter().map(|(name, bytes)| (format!("{name}.gz"), bytes)));
     files.insert(LIST.into(), list.into());
     Ok(files)
 }
@@ -172,14 +181,40 @@ fn together(manifest: &Value, source: &str, styles: &mut BTreeSet<String>) -> BT
     found
 }
 
-/// How many bytes each file has when it is packed. Node does it, because nothing else here can.
-fn packed(folder: &Path) -> Result<BTreeMap<String, usize>, String> {
-    const SCRIPT: &str = "const fs = require('fs'), zlib = require('zlib'), at = process.argv[1]; \
-                          console.log(JSON.stringify(Object.fromEntries(fs.readdirSync(at).map((name) => \
-                          [name, zlib.gzipSync(fs.readFileSync(at + '/' + name)).length]))))";
-    let said = Command::new("node").args(["-e", SCRIPT]).arg(folder).output();
+/// Each file as it is sent. Node packs it, because nothing else here can.
+fn pack(root: &Path) -> Result<Files, String> {
+    // The tenth byte names the system that packed it, and here it names none.
+    const SCRIPT: &str = "const fs = require('fs'), zlib = require('zlib'), [from, to] = process.argv.slice(1); \
+                          fs.rmSync(to, { recursive: true, force: true }); fs.mkdirSync(to, { recursive: true }); \
+                          for (const name of fs.readdirSync(from)) { \
+                          const all = zlib.gzipSync(fs.readFileSync(from + '/' + name), { level: 9 }); \
+                          all[9] = 255; fs.writeFileSync(to + '/' + name, all); }";
+    node(SCRIPT, &[&root.join(FRESH), &root.join(PACKED)])?;
+    read(&root.join(PACKED))
+}
+
+/// The packed files in the program that hold something else than the plain ones beside them.
+fn unlike(root: &Path) -> Result<Vec<String>, String> {
+    const SCRIPT: &str = "const fs = require('fs'), zlib = require('zlib'), at = process.argv[1] + '/'; \
+                          const same = (name) => { try { return zlib.gunzipSync(fs.readFileSync(at + name)) \
+                          .equals(fs.readFileSync(at + name.slice(0, -3))); } catch { return false; } }; \
+                          for (const name of fs.readdirSync(at)) \
+                          if (name.endsWith('.gz') && !same(name)) console.log(name);";
+    let said = node(SCRIPT, &[&root.join(BUILT)])?;
+    let say = |name: &str| {
+        format!("{BUILT}/{name} holds something else than the file without `.gz`: run `cargo xtask app`")
+    };
+    Ok(said.lines().map(say).collect())
+}
+
+fn node(script: &str, given: &[&Path]) -> Result<String, String> {
+    let said = Command::new("node").args(["-e", script]).args(given).output();
     let said = said.map_err(|error| format!("`node` did not start: {error}"))?;
-    serde_json::from_slice(&said.stdout).map_err(|_| String::from_utf8_lossy(&said.stderr).into_owned())
+    if said.status.success() {
+        Ok(String::from_utf8_lossy(&said.stdout).into_owned())
+    } else {
+        Err(String::from_utf8_lossy(&said.stderr).into_owned())
+    }
 }
 
 /// The licence texts of every package that is in the app.
@@ -223,16 +258,20 @@ fn licences(root: &Path) -> Result<String, String> {
 /// The files as Rust.
 fn list(loads: &Loads, files: &Files) -> String {
     let styles: Vec<_> = loads.styles.iter().map(|name| format!("{name:?}")).collect();
-    let files: String =
-        files.keys().map(|name| format!("    ({name:?}, include_bytes!({name:?})),\n")).collect();
+    let files: String = files
+        .keys()
+        .map(|name| {
+            format!("    ({name:?}, include_bytes!({name:?}), include_bytes!({:?})),\n", format!("{name}.gz"))
+        })
+        .collect();
     format!(
         "// Written by `cargo xtask app`. Never change it by hand.\n\n\
          /// The script that a page of the app starts with.\n\
          pub const SCRIPT: &str = {:?};\n\
          /// The styles that a page of the app starts with.\n\
          pub const STYLES: &[&str] = &[{}];\n\
-         /// Every built file by its name.\n\
-         pub const FILES: &[(&str, &[u8])] = &[\n{files}];\n",
+         /// Every built file by its name, plain and packed with gzip.\n\
+         pub const FILES: &[(&str, &[u8], &[u8])] = &[\n{files}];\n",
         loads.script,
         styles.join(", "),
     )
@@ -274,6 +313,34 @@ mod tests {
         );
     }
 
+    /// The same content can be packed in more than one way, and one that nobody packed is still missing.
+    #[test]
+    fn a_packed_file_is_judged_by_what_is_in_it() {
+        let fresh = files(&[("main-A.js", "one"), ("main-A.js.gz", "packed here")]);
+        assert!(
+            differences(&files(&[("main-A.js", "one"), ("main-A.js.gz", "packed there")]), &fresh).is_empty()
+        );
+        assert_eq!(differences(&files(&[("main-A.js", "one")]), &fresh).len(), 1);
+
+        let root = std::env::temp_dir().join(format!("factkeep-packed-{}", std::process::id()));
+        let built = root.join(BUILT);
+        fs::create_dir_all(&built).unwrap();
+        fs::create_dir_all(root.join(FRESH)).unwrap();
+        for folder in [&built, &root.join(FRESH)] {
+            fs::write(folder.join("main-A.js"), "one").unwrap();
+        }
+        // Without Node nothing can be packed, and nothing is compared.
+        if Command::new("node").arg("--version").output().is_err() {
+            return;
+        }
+        fs::write(built.join("main-A.js.gz"), &pack(&root).unwrap()["main-A.js"]).unwrap();
+        assert_eq!(unlike(&root).unwrap(), [""; 0]);
+        fs::write(built.join("main-A.js"), "two").unwrap();
+        let wrong = unlike(&root).unwrap();
+        fs::remove_dir_all(&root).unwrap();
+        assert!(wrong.len() == 1 && wrong[0].contains("main-A.js.gz holds something else"), "{wrong:?}");
+    }
+
     fn manifest() -> Value {
         json!({
             "app/main.tsx": {"file": "main-A.js", "css": ["main-A.css"], "isEntry": true, "imports": ["_shared.js"],
@@ -289,7 +356,11 @@ mod tests {
         assert_eq!(loads.script, "main-A.js");
         assert_eq!(loads.styles.iter().collect::<Vec<_>>(), ["main-A.css", "shared-B.css"]);
         let written = list(&loads, &files(&[("main-A.js", "")]));
-        assert!(written.contains("(\"main-A.js\", include_bytes!(\"main-A.js\"))"), "{written}");
+        assert!(
+            written
+                .contains("(\"main-A.js\", include_bytes!(\"main-A.js\"), include_bytes!(\"main-A.js.gz\"))"),
+            "{written}"
+        );
         assert!(Loads::read(&json!({})).is_err());
     }
 

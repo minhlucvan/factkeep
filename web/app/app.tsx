@@ -1,0 +1,165 @@
+import { useEffect, useMemo, useReducer, useState, type MouseEvent, type ReactNode } from "react";
+import { flushSync } from "react-dom";
+
+import { thisTab } from "../client/news.ts";
+import { Space } from "../client/space.ts";
+import { Away, Refusal, Wire } from "../client/wire.ts";
+import { Toast, type Said } from "../design/toast.tsx";
+import { Found } from "./found/index.tsx";
+import { Frame } from "./frame/index.tsx";
+import { People } from "./people/index.tsx";
+import { SpacePage } from "./space/index.tsx";
+import { GoingContext, SpaceContext, TellingContext, type Going, type Place, type Telling } from "./using.tsx";
+import { nameOf, whyOf } from "./words.ts";
+
+/** What this app draws. The server has the same list, and sends an address that is not in it to the pages of today. */
+function drawn({ path, query }: Place): ReactNode {
+  if (path === "/pages" && query.has("find")) return <Found words={query.get("find") ?? ""} />;
+  if (path === "/pages") return <SpacePage />;
+  if (path === "/people") return <People />;
+  return null;
+}
+
+/** The addresses that the server sends to this app. All others load anew. */
+const ANSWERS = new Set(document.querySelector<HTMLMetaElement>('meta[name="answers"]')?.content.split(" "));
+
+const PREFIX = /^\/s\/[^/]+/;
+function here(): Place {
+  const before = PREFIX.exec(location.pathname)?.[0] ?? "";
+  return { before, path: location.pathname.slice(before.length) || "/", query: new URLSearchParams(location.search) };
+}
+
+/** Whoever wants another tab or another window gets it from the browser. */
+const isForUs = (event: MouseEvent): boolean => !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button);
+
+export function App() {
+  const [space, setSpace] = useState<Space>();
+  const [why, setWhy] = useState<string>();
+  useEffect(() => {
+    let isOver = false;
+    const begin = async () => {
+      const wire = new Wire(here().before);
+      try {
+        const [me, at] = await Promise.all([wire.me(), wire.head()]);
+        if (!isOver) setSpace(new Space(me, at, wire, thisTab()));
+      } catch (error) {
+        if (isOver) return;
+        // The server knows which page a person sees who is not signed in.
+        if (error instanceof Refusal && error.status === 401) return location.reload();
+        if (error instanceof Away || (error instanceof Refusal && error.isPassing)) {
+          setWhy("The server does not answer. This page tries again by itself.");
+          setTimeout(() => void begin(), 2_000);
+        } else {
+          setWhy(whyOf(error));
+        }
+      }
+    };
+    void begin();
+    return () => {
+      isOver = true;
+    };
+  }, []);
+  if (space) return <Inside space={space} />;
+  return (
+    <main id="main" className="alone">
+      {why === undefined ? <p className="soft opening">Opening…</p> : <p role="alert">{why}</p>}
+    </main>
+  );
+}
+
+function Inside({ space }: { space: Space }) {
+  const [, draw] = useReducer((turn: number) => turn + 1, 0);
+  useEffect(() => space.watch(draw), [space]);
+  const [said, setSaid] = useState<Said>();
+  const [news, setNews] = useState("");
+  const telling = useMemo<Telling>(() => ({ say: setSaid, tell: setNews }), []);
+  const going = useWays(() => setNews(""));
+
+  const { state } = space.access;
+  if (state.is === "covered") {
+    return (
+      <Alone title="You are signed out">
+        <p>What you typed is still in this tab. Sign in again as {nameOf(space.me.name)}, and this page goes on.</p>
+        <p>
+          <a href="/sign-in" target="_blank" rel="noopener">
+            Sign in, in a new tab
+          </a>
+        </p>
+      </Alone>
+    );
+  }
+  if (state.is === "left") {
+    const title = { "signed out": "You are signed out", "no longer in": "You are no longer in this space", "someone else": "Someone else signed in" }[state.why];
+    return (
+      <Alone title={title}>
+        <p>This tab knows nothing of the space any more.{state.lost > 0 && " Something that you typed was not saved, and it is lost."}</p>
+        <p>
+          <a href="/">Open Factkeep again</a>
+        </p>
+      </Alone>
+    );
+  }
+  const { place } = going;
+  const at = `${place.path}?${place.query}`;
+  return (
+    <SpaceContext value={space}>
+      <GoingContext value={going}>
+        <TellingContext value={telling}>
+          <Frame at={at} news={space.isAway ? "The server does not answer. This page tries again by itself." : news} onNews={space.isAway ? undefined : () => setNews("")}>
+            {drawn(place)}
+          </Frame>
+          <Toast said={said} onEnd={() => setSaid(undefined)} />
+        </TellingContext>
+      </GoingContext>
+    </SpaceContext>
+  );
+}
+
+function Alone({ title, children }: { title: string; children: ReactNode }) {
+  useEffect(() => {
+    document.title = `${title} · Factkeep`;
+  }, [title]);
+  return (
+    <main id="main" className="alone">
+      <h1>{title}</h1>
+      {children}
+    </main>
+  );
+}
+
+/** Where one is, and the ways from there. */
+function useWays(onGo: () => void): Going {
+  const [place, setPlace] = useState(here);
+  useEffect(() => {
+    const back = () => (ANSWERS.has(here().path) ? setPlace(here()) : location.reload());
+    addEventListener("popstate", back);
+    return () => removeEventListener("popstate", back);
+  }, []);
+  return useMemo(() => {
+    const go = (to: string) => {
+      const address = place.before + to;
+      if (!ANSWERS.has(new URL(to, location.origin).pathname)) return location.assign(address);
+      if (address !== location.pathname + location.search) history.pushState(null, "", address);
+      onGo();
+      // The page has to be there before the keyboard can go to it.
+      flushSync(() => setPlace(here()));
+      scrollTo(0, 0);
+      document.getElementById("main")?.focus({ preventScroll: true });
+    };
+    const link = (to: string) => ({
+      href: place.before + to,
+      onOpen: (event: MouseEvent) => {
+        if (!isForUs(event)) return;
+        event.preventDefault();
+        go(to);
+      },
+    });
+    const settle = (space: string) => {
+      if (place.before) return;
+      history.replaceState(null, "", `/s/${space}${location.pathname}${location.search}${location.hash}`);
+      setPlace(here());
+    };
+    return { place, go, link, settle };
+    // `onGo` only clears what stands above the page.
+  }, [place]);
+}

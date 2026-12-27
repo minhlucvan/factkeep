@@ -561,6 +561,53 @@ fn the_page_holds_nothing_from_a_store_and_loads_nothing_from_elsewhere() {
     }
 }
 
+/// Two apps share the addresses, and each knows the list. The files of the new one come packed, and once.
+#[test]
+fn the_new_app_has_its_addresses_and_its_files_are_kept() {
+    let folder = Folder::new();
+    let person = folder.key("acme", "people/ana", "manage").1;
+    let server = folder.serve();
+    let cookie = sign_in(&server, &person);
+    let get = |path: &str, more: &[(&str, &str)]| {
+        server.ask("GET", path, &[&[("Cookie", &*cookie), HTML], more].concat(), b"").is(200)
+    };
+    let list = "<meta name=\"answers\" content=\"/pages /people\">";
+    for (path, is_new) in [("/pages", true), ("/people", true), ("/today", false), ("/pages/teas", false)] {
+        let page = get(path, &[]);
+        let text = page.text();
+        assert_eq!((text.contains("/built/"), text.contains("/team.js")), (is_new, !is_new), "{path}");
+        assert!(text.contains(list), "{path}: {text}");
+        assert!(!text.contains("acme") || !is_new, "{path}: the page itself says nothing of a space");
+        assert_eq!(page.header("cache-control"), Some("no-store"), "{path}");
+        assert!(page.header("content-security-policy").unwrap().contains("script-src 'self';"), "{path}");
+    }
+    let page = get("/people", &[]).text();
+    let files: Vec<_> = page.split('"').filter(|part| part.starts_with("/built/")).collect();
+    assert!(files.len() >= 2, "{page}");
+    for path in files {
+        let (plain, packed) = (get(path, &[]), get(path, &[("Accept-Encoding", "br, gzip;q=0.8")]));
+        assert_eq!(
+            (plain.header("content-encoding"), packed.header("content-encoding")),
+            (None, Some("gzip"))
+        );
+        assert!(packed.body.len() * 2 < plain.body.len(), "{path}");
+        for answer in [&plain, &packed] {
+            assert!(answer.header("cache-control").unwrap().contains("immutable"), "{path}");
+            assert_eq!(answer.header("vary"), Some("Accept-Encoding"), "{path}");
+        }
+        assert_eq!(get(path, &[("Accept-Encoding", "gzip;q=0")]).header("content-encoding"), None);
+        let text = plain.text();
+        for danger in ["://", "outerHTML", "insertAdjacentHTML", "document.write", "eval(", "new Function"] {
+            let ours = ["http://www.w3.org/", "https://react.dev/", "https://base-ui.com/"];
+            let foreign = text.split(danger).skip(1).count();
+            let known: usize = ours.iter().map(|one| text.matches(one).count()).sum();
+            assert_eq!(foreign, if danger == "://" { known } else { 0 }, "{path} has {danger}");
+        }
+    }
+    assert_eq!(server.ask("GET", "/built/no.js", &[("Cookie", &*cookie)], b"").status, 404);
+    assert!(!server.ask("GET", "/people", &[HTML], b"").text().contains("/built/"), "a stranger gets no app");
+}
+
 /// What is wrong inside the server is for its log, and not for a browser.
 #[test]
 fn a_broken_store_tells_the_page_nothing_of_the_inside() {

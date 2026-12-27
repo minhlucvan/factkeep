@@ -1,42 +1,39 @@
 import { Combobox } from "@base-ui/react/combobox";
-import { useId, useState } from "react";
+import type { ReactElement } from "react";
 
-import { Tile, type Look } from "./tile.tsx";
+import { Sign, type SignName } from "./signs.tsx";
 
-export type Found = { id: string; name: string; look?: Look };
+/** `says` stands small below the name, and finds it too. */
+export type Found = { id: string; name: string; sign: SignName; says?: string };
 
-/** A box that finds one of many while a person types. `counted` says how many there are, such as "3 people". */
-export function Search({ name, hint, all, chosen, onChoose, counted }: { name: string; hint: string; all: readonly Found[]; chosen: string | undefined; onChoose: (id: string | undefined) => void; counted: (many: number) => string }) {
-  const id = useId();
-  const { contains } = Combobox.useFilter();
-  const now = all.find((one) => one.id === chosen) ?? null;
-  const [typed, setTyped] = useState(now?.name ?? "");
-  // What stands there after a choice is no question, so all of them are offered again.
-  const found = typed === now?.name ? all : all.filter((one) => contains(one.name, typed));
+/** A menu with a box on top, to choose one of many. `trigger` is the button that opens it, and it has the keyboard again
+ * when it closes. `name` is what a person chooses. `counted` says how many there are, such as "3 people". Only a screen
+ * reader says that: everyone else sees the list get shorter. */
+export function Search({ trigger, name, hint, all, chosen, onChoose, counted }: { trigger: ReactElement; name: string; hint: string; all: readonly Found[]; chosen: string | undefined; onChoose: (id: string) => void; counted: (many: number) => string }) {
   return (
     <Combobox.Root
       items={all}
-      filteredItems={found}
-      value={now}
-      itemToStringLabel={(one: Found) => one.name}
-      onValueChange={(one) => onChoose(one?.id)}
-      inputValue={typed}
-      onInputValueChange={setTyped}
+      value={all.find((one) => one.id === chosen) ?? null}
+      itemToStringLabel={(one: Found) => (one.says ? `${one.name} ${one.says}` : one.name)}
+      onValueChange={(one) => one && onChoose(one.id)}
       autoHighlight
     >
-      <div className="box">
-        <label htmlFor={id}>{name}</label>
-        <Combobox.Input id={id} placeholder={hint} />
-      </div>
+      <Combobox.Trigger render={trigger} aria-label={name} />
       <Combobox.Portal>
         <Combobox.Positioner sideOffset={4} align="start" collisionPadding={8} className="above">
-          <Combobox.Popup className="menu">
-            <Combobox.Status className="group">{counted(found.length)}</Combobox.Status>
+          <Combobox.Popup className="menu" aria-label={name}>
+            <Combobox.Input placeholder={hint} aria-label={name} />
+            <Combobox.Status className="unseen">
+              <Count counted={counted} />
+            </Combobox.Status>
             <Combobox.List>
               {(one: Found) => (
                 <Combobox.Item key={one.id} value={one} className="item">
-                  {one.look && <Tile look={one.look} />}
-                  <span>{one.name}</span>
+                  <Sign name={one.sign} />
+                  <span>
+                    {one.name}
+                    {one.says && <small>{one.says}</small>}
+                  </span>
                 </Combobox.Item>
               )}
             </Combobox.List>
@@ -45,4 +42,8 @@ export function Search({ name, hint, all, chosen, onChoose, counted }: { name: s
       </Combobox.Portal>
     </Combobox.Root>
   );
+}
+
+function Count({ counted }: { counted: (many: number) => string }) {
+  return counted(Combobox.useFilteredItems().length);
 }

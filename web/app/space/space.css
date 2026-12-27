@@ -1,0 +1,55 @@
+.page > .people {
+  margin: 2px 0 14px;
+}
+.page > .steps {
+  margin: 18px 0;
+}
+.lines > .rest {
+  padding: 8px;
+}
+.steps .paste {
+  margin: 8px 0 0;
+  padding: 9px 12px;
+  border-radius: 7px;
+  background: var(--hover);
+  overflow-wrap: anywhere;
+}
+.steps .acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+}
+/* It has the keyboard only so that it is read. Nothing can be pressed there. */
+.steps .let-in p[tabindex] {
+  outline: none;
+}
+.steps .let-in .paste + p {
+  margin-top: 8px;
+}
+.steps .let-in form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+  margin-top: 12px;
+}
+.steps .let-in form .box {
+  flex: 0 1 260px;
+}
+.steps .mates li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  padding: 9px 0;
+}
+.steps .mates li:first-child {
+  border-top: 0;
+}
+.steps a:not(.button) {
+  padding-block: 3px;
+  color: inherit;
+}
+.steps > .hide {
+  padding: 4px 0;
+}

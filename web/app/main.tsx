@@ -1,11 +1,12 @@
 import { createRoot } from "react-dom/client";
 
-import "../design/base.css";
+import { Setting } from "../design/setting.tsx";
+import { App } from "./app.tsx";
 
-/** No address leads here yet. The first page of the app takes this place. */
-function App() {
-  return <h1>Factkeep</h1>;
-}
-
-const main = document.getElementById("main");
-if (main) createRoot(main).render(<App />);
+const holder = document.getElementById("app");
+if (holder)
+  createRoot(holder).render(
+    <Setting>
+      <App />
+    </Setting>,
+  );

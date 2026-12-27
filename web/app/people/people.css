@@ -1,0 +1,16 @@
+.right {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  /* The words begin where those of all other lines do. */
+  margin: -4px 0 -4px -8px;
+}
+.running a,
+.more-people a {
+  padding-block: 3px;
+  color: inherit;
+}
+.more-people {
+  margin-top: 14px;
+}

@@ -7,7 +7,7 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::mpsc::Sender;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::Duration;
 
@@ -80,8 +80,9 @@ impl Elsewhere {
 
 impl Drop for Door {
     fn drop(&mut self) {
-        self.room.browser.lock().unwrap().take();
-        self.room.server.lock().unwrap().take();
+        // A walk that failed may have held one of them.
+        self.room.browser.lock().unwrap_or_else(PoisonError::into_inner).take();
+        self.room.server.lock().unwrap_or_else(PoisonError::into_inner).take();
     }
 }
 
@@ -130,6 +131,33 @@ impl Door {
             }
         });
         Self { address, room }
+    }
+
+    /// The server itself, for what others do meanwhile.
+    pub fn server(&self) -> MutexGuard<'_, Option<Server>> {
+        self.room.server.lock().unwrap()
+    }
+
+    pub fn folder(&self) -> &Folder {
+        self.room.folder.as_ref().unwrap()
+    }
+
+    /// From now on the browser is whoever has this key.
+    pub fn sign_in_with(&self, key: &str) {
+        let cookie = sign_in(self.server().as_ref().unwrap(), key);
+        *self.room.cookie.lock().unwrap() = cookie;
+    }
+
+    pub fn sign_out(&self) {
+        self.room.cookie.lock().unwrap().clear();
+    }
+
+    pub fn key_of(&self, who: &str) -> &str {
+        &self.room.keys[who]
+    }
+
+    pub fn set(&self, given: &Value) {
+        self.room.act("/set", given);
     }
 
     pub fn give(&self, browser: Browser) {
@@ -248,7 +276,7 @@ impl Room {
                 again.address.clone_into(&mut self.upstream.lock().unwrap());
                 *server = Some(again);
             }
-            "/press" => self.browser.lock().unwrap().as_mut().unwrap().press(given["key"].as_str().unwrap()),
+            "/press" => self.browser.lock().unwrap().as_mut().unwrap().key(given["key"].as_str().unwrap()),
             "/say" => self.say.lock().unwrap().send(given.clone()).unwrap_or_default(),
             other => {
                 let failed = json!({"failed": format!("the door knows no {other}")});

@@ -29,13 +29,19 @@ export type SetField = { name: string; was: Held; now: Held };
  * asked: it stands there or later, and never earlier. */
 export class Wire {
   #known: Commit = 0;
-  readonly #space: string;
+  #space: string;
   readonly #fetch: typeof fetch;
 
   /** `space` is what stands before each address, such as `/s/tea`. */
   constructor(space: string, ask: typeof fetch = (...given) => fetch(...given)) {
     this.#space = space;
     this.#fetch = ask;
+  }
+
+  /** From now on each question names this space. Without a name the server does not know which one is meant, as soon as
+   * this browser is signed in to a second one. */
+  stay(space: string): void {
+    this.#space = space;
   }
 
   /** The space stands at this commit, or later. */
@@ -77,6 +83,11 @@ export class Wire {
         ? await this.#get<unknown>(question)
         : await this.#post<unknown>(question.slice(0, end), JSON.parse(question.slice(end + 1)));
     return { at, value };
+  }
+
+  /** Does something that is no commit, such as giving a right. */
+  act<Value>(path: string, body: unknown): Promise<Value> {
+    return this.#post<Value>(path, body);
   }
 
   /** Sent twice, it is done once: the server sees that the new value stands there already. */

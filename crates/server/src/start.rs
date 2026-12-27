@@ -67,24 +67,6 @@ const WAYS: [Way; 6] = [
     },
 ];
 
-/// The way of the first agent of a space. The page that makes a space shows it.
-const ADMIN: Way = Way {
-    name: "admin",
-    title: "admin",
-    about: "It brings a folder in, prepares other agents, and answers for those without a window.",
-    first: "Be admin of our space on Factkeep.",
-    run: "factkeep start admin",
-};
-
-/// The way of any other agent whose handbook a person approved.
-const AGENT_OF_A_SPACE: Way = Way {
-    name: "agent",
-    title: "An agent",
-    about: "It reads its handbook, and takes the work that is for it.",
-    first: "Be the agent {agent} of our space on Factkeep.",
-    run: "factkeep start agent {agent}",
-};
-
 impl Way {
     /// As short as it can be, because a person shall read it before they paste it.
     fn text(&self) -> String {
@@ -101,17 +83,24 @@ impl Way {
     }
 }
 
-/// What a person pastes to start an agent of the space at this address, by its name without `agents/`.
-pub(crate) fn agent(address: &str, name: &str) -> String {
-    if name == ADMIN.name {
-        return admin(address);
-    }
-    AGENT_OF_A_SPACE.text().replace(AGENT, name).replace(SERVER, address)
+/// The first agent of a space. It brings a folder in, prepares other agents, and answers for those without a window.
+const ADMIN: &str = "admin";
+
+/// What a person pastes to start an agent of a space, by its name without `agents/`. It is one short paragraph, because a
+/// person shall read it first. Without `factkeep` on the computer, the page that it names helps.
+pub(crate) fn agent(address: &str, space: &str, name: &str) -> String {
+    let run =
+        if name == ADMIN { "factkeep start admin".into() } else { format!("factkeep start agent {name}") };
+    format!(
+        "Join the space “{space}” as {name}. How to do it: {address}/llms.txt. Run `factkeep login {address}` in the \
+         background. If it shows a code, write me the code and the page, and end your turn. When the command ends, \
+         run `{run}`, and do what it prints."
+    )
 }
 
 /// What a person pastes to start the first agent of the space at this address.
-pub(crate) fn admin(address: &str) -> String {
-    ADMIN.text().replace(SERVER, address)
+pub(crate) fn admin(address: &str, space: &str) -> String {
+    agent(address, space, ADMIN)
 }
 
 /// What the page asks for.

@@ -129,6 +129,12 @@ fn no_agent_comes_in_before_a_yes() {
     let pasted = pasted["text"].as_str().unwrap();
     assert!(pasted.contains("factkeep start agent writer") && !pasted.contains("fk_"), "{pasted}");
     assert!(pasted.contains(&format!("{}{}`", space.server.address, space.place)), "{pasted}");
+    // A person reads it before they paste it: one short paragraph that says who joins what.
+    assert!(
+        pasted.starts_with("Join the space “") && pasted.contains("” as writer. How to do it: "),
+        "{pasted}"
+    );
+    assert!(!pasted.contains('\n') && pasted.split(' ').count() < 50, "{pasted}");
     let order = text(&start_text(&someone, "two"));
     assert!(order.contains("long sentences") && !order.contains("Send everything"), "{order}");
 

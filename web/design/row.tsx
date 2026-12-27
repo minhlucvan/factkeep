@@ -22,10 +22,14 @@ type Own = {
   action?: ReactNode;
 };
 
+/** The room before a name that stands so far below the first ones. */
+export const Deep = ({ depth }: { depth: number }) => Array.from({ length: depth }, (_, at) => <span key={at} className="deep" />);
+
 /** One page in the list at the side. */
 export function Row({ look, name, href, onOpen, isHere = false, isClosed = false, depth = 0, inside, isFlat = false, action }: Own) {
   return (
-    <div className={`row${isHere ? " here" : ""}`} style={{ paddingInlineStart: depth * 14 }}>
+    <div className={`row${isHere ? " here" : ""}`}>
+      <Deep depth={depth} />
       {inside ? (
         <button type="button" className="turn" aria-expanded={inside.isShown} aria-label={`Pages in ${name}`} onClick={inside.onTurn}>
           <Sign name="open" />

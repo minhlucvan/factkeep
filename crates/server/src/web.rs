@@ -9,12 +9,12 @@ use std::sync::Arc;
 use axum::body::Body;
 use axum::extract::{Request, State};
 use axum::http::header::{
-    ACCEPT, AUTHORIZATION, CONTENT_SECURITY_POLICY, CONTENT_TYPE, HeaderName, LOCATION, VARY,
+    ACCEPT, ACCEPT_ENCODING, AUTHORIZATION, CONTENT_SECURITY_POLICY, CONTENT_TYPE, HeaderName, LOCATION, VARY,
 };
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode};
 use axum::response::{IntoResponse, Response};
 use factkeep_contract::{CommitId, Key};
-use factkeep_review::{Answer, Asked, field};
+use factkeep_review::{Answer, Asked, built, built_page, field};
 use pollster::block_on;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
@@ -27,6 +27,12 @@ use crate::{
     Server, app, asking, body, collection, editor, favourites, holds, join, listing, login, start, texts,
     trash,
 };
+
+/// The addresses that the new app draws, out of `web/`. All others have the pages below `crates/server/page`. To give a
+/// page back to those, take its line away: both apps read this list, and nothing else has to change.
+const NEW: &[&str] = &["/pages", "/people"];
+/// Where the files of the new app are.
+const BUILT: &str = "/built/";
 
 const PAGE: &str = include_str!("../page/index.html");
 const SCRIPT: &str = include_str!("../page/team.js");
@@ -64,7 +70,9 @@ pub(crate) async fn handle(State(server): State<Arc<Server>>, request: Request) 
     let space = request.extensions.get::<Named>().map(|named| place(&named.0)).unwrap_or_default();
     // A script that asks for data must hear that the key has ended. Only a page can ask for a new one.
     let is_data = path.starts_with("/api/") || path.starts_with("/frame/");
-    let html = asks_for_html(&request.headers);
+    let is_built = path.starts_with(BUILT);
+    let html = takes(&request.headers, &ACCEPT, "text/html");
+    let packed = takes(&request.headers, &ACCEPT_ENCODING, "gzip");
     let mut response = match find(&server, &request).await {
         Ok(caller) => {
             let name = caller.log_name();
@@ -75,7 +83,7 @@ pub(crate) async fn handle(State(server): State<Arc<Server>>, request: Request) 
                 let media = if as_text || path == "/llms.txt" { PLAIN } else { MARKDOWN };
                 text(&server, &caller, path, query).await.map(|text| as_words(text, media))
             } else {
-                answer(&server, caller, &request.method, path, query, sent).await
+                answer(&server, caller, &request.method, path, query, packed, sent).await
             };
             let mut response = done.unwrap_or_else(IntoResponse::into_response);
             response.extensions_mut().insert(name);
@@ -87,7 +95,7 @@ pub(crate) async fn handle(State(server): State<Arc<Server>>, request: Request) 
             // Only a person can sign in on a page. Whoever sends a key in a header is a program, whatever it asks for.
             let person = reads && !is_data && html && !request.headers.contains_key(AUTHORIZATION);
             // Someone who is signed in to several spaces needs to name one for all but these.
-            if let Some(part) = part(&path).filter(|_| reads && several) {
+            if let Some(part) = part(&path, packed).filter(|_| reads && several) {
                 send(part)
             } else if reads && path == "/llms.txt" && no_key {
                 as_words(texts::START.into(), PLAIN)
@@ -112,20 +120,22 @@ pub(crate) async fn handle(State(server): State<Arc<Server>>, request: Request) 
         }
     };
     if reads && !is_data {
-        response.headers_mut().insert(VARY, HeaderValue::from_static("Accept"));
+        let by = if is_built { "Accept-Encoding" } else { "Accept" };
+        response.headers_mut().insert(VARY, HeaderValue::from_static(by));
     }
     response
 }
 
-/// Every browser names `text/html` when it opens a page, and nothing else does.
-fn asks_for_html(headers: &HeaderMap) -> bool {
-    let all = headers.get_all(ACCEPT).iter().filter_map(|value| value.to_str().ok());
+/// Whether the program names this one among what it takes. Every browser names `text/html` when it opens a page, and
+/// nothing else does.
+fn takes(headers: &HeaderMap, header: &HeaderName, wanted: &str) -> bool {
+    let all = headers.get_all(header).iter().filter_map(|value| value.to_str().ok());
     all.flat_map(|accept| accept.split(',')).any(|one| {
         let mut parts = one.split(';').map(str::trim);
-        let html = parts.next().is_some_and(|media| media.eq_ignore_ascii_case("text/html"));
+        let named = parts.next().is_some_and(|name| name.eq_ignore_ascii_case(wanted));
         // With a weight of 0 it is what the program does not want.
         let weight = parts.find_map(|part| part.strip_prefix("q=").or(part.strip_prefix("Q=")));
-        html && weight.and_then(|weight| weight.trim().parse::<f32>().ok()).is_none_or(|weight| weight > 0.0)
+        named && weight.and_then(|weight| weight.trim().parse::<f32>().ok()).is_none_or(|weight| weight > 0.0)
     })
 }
 
@@ -152,6 +162,7 @@ async fn answer(
     method: &Method,
     path: String,
     query: String,
+    packed: bool,
     sent: Body,
 ) -> Result<Response, Refused> {
     let post = match *method {
@@ -161,10 +172,13 @@ async fn answer(
     };
     let own = Arc::clone(server);
     if !post {
+        if NEW.contains(&&*path) {
+            return Ok(send(built_page("Factkeep", BUILT, &[("answers", &NEW.join(" "))])));
+        }
         if is_page(&path) {
             return caller.run(server, move |caller| Ok(send(Answer::page(page(&own, caller)?)))).await;
         }
-        if let Some(part) = part(&path) {
+        if let Some(part) = part(&path, packed) {
             return Ok(send(part));
         }
     }
@@ -173,7 +187,10 @@ async fn answer(
 }
 
 /// What every page of the app loads. It is the same in each space.
-fn part(path: &str) -> Option<Answer> {
+fn part(path: &str, packed: bool) -> Option<Answer> {
+    if let Some(name) = path.strip_prefix(BUILT) {
+        return built(name, packed);
+    }
     match path {
         "/team.js" => Some(Answer::script(SCRIPT)),
         "/signs.js" => Some(Answer::script(SIGNS)),
@@ -232,6 +249,7 @@ fn page(server: &Server, caller: &Caller) -> Result<String, Refused> {
     let role = crate::keys::word(caller.who.role);
     let title = server.folder.keys().title(&caller.key.workspace)?;
     let page = PAGE.replace("{name}", &escaped(caller.key.name.as_str())).replace("{role}", role);
+    let page = page.replace("{answers}", &NEW.join(" "));
     // A person chose the title, so it comes last and nothing in it is taken for a place to fill.
     Ok(page.replace("{workspace}", &escaped(&title)))
 }

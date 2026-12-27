@@ -155,7 +155,7 @@ pub(crate) async fn make(State(server): State<Arc<Server>>, request: Request) ->
         ("{person}", line.name.as_str()),
         ("{key}", &secret),
         ("{place}", &place),
-        ("{admin}", &start::admin(&address)),
+        ("{admin}", &start::admin(&address, space.trim())),
         // What a person typed comes last, so nothing in it is taken for a place to fill.
         ("{space}", space.trim()),
     ];

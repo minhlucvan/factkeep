@@ -6,6 +6,8 @@ const meta = (name) => document.querySelector(`meta[name="${name}"]`).content;
 const me = { workspace: meta("workspace"), name: meta("person"), role: meta("role") };
 const decides = me.role === "approve" || me.role === "manage";
 const manages = me.role === "manage";
+/** The addresses that the new app draws. A link to one of them loads the page anew. */
+const ANSWERS = new Set(meta("answers").split(" "));
 
 const STAGES = { ready: "Ready", blocked: "Blocked", claimed: "In work", waiting: "Waits for a person", done: "Done", dropped: "Dropped" };
 const LOOKS = { ready: "waiting", blocked: "quiet", claimed: "working", waiting: "moved", done: "approved", dropped: "refused" };
@@ -163,6 +165,7 @@ Object.assign(host, {
   who: called.words,
   bar,
   above: () => face(PLACE_LOOKS.artifacts),
+  isElsewhere: (to) => ANSWERS.has(new URL(to, location.origin).pathname.slice(SPACE.length)),
   // Without it the artifact can still be read, so a failure here is no failure of the page.
   also: (name) => ask(`/api/made?${new URLSearchParams({ key: name })}`).catch(() => null),
   cards: (view) => [doubtCard(view), madeCard(view)],
