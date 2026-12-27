@@ -1112,7 +1112,7 @@ fn signs_while(other: impl Fn(&World<MemoryStore>, &(Followed, Dependency)) + Cl
                 let page = page.unwrap();
                 let about = decision.unwrap();
                 assert_eq!((about.commit, page.commit), (yes.commit, yes.commit));
-                assert_eq!(about.fact.rests_on, [gave.clone()], "Ana read this version");
+                assert_eq!(about.fact.rests_on, std::slice::from_ref(gave), "Ana read this version");
                 assert!(page.fact.value.to_string().contains("What Ana reads"));
                 // Whatever the other one did came after the signature, or had nothing to do with it.
                 let moment = moment.load(Ordering::SeqCst);
