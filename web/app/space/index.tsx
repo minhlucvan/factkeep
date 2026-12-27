@@ -1,6 +1,6 @@
 import type { Places } from "../../client/shapes.ts";
 import { Line, Lines } from "../../design/line.tsx";
-import { addressOf, Page, Waiting } from "../frame/index.tsx";
+import { addressOf, isApart, Page, Waiting } from "../frame/index.tsx";
 import { LOOKS, lookOf } from "../looks.ts";
 import { PeopleHere } from "../people/index.tsx";
 import { placesIn } from "../questions.ts";
@@ -26,13 +26,20 @@ function Below() {
   const { value, why } = useAnswer<Places>(placesIn(""));
   if (!value) return <Waiting why={why} />;
   const nameOf = namesIn(value.places);
-  if (!value.places.length) return <p className="soft">There are no pages yet.</p>;
+  const places = value.places.filter(({ key }) => !isApart(key));
   return (
-    <Lines label="Pages">
-      {value.places.map(({ key, page, below }) => (
+    <>
+      <h2 className="pages-here">Pages</h2>
+      {places.length ? (
+        <Lines label="Pages">
+      {places.map(({ key, page, below }) => (
         <Line key={key} look={lookOf(key, page)} name={<bdi>{nameOf(key)}</bdi>} {...link(addressOf(key, page))} beside={below > 0 && <span className="soft small">{many(below, "page")}</span>} />
       ))}
       {value.total > value.places.length && <li className="soft small rest">{`${many(value.total - value.places.length, "more place", "more places")} at the side`}</li>}
-    </Lines>
+        </Lines>
+      ) : (
+        <p className="soft">There are no pages yet.</p>
+      )}
+    </>
   );
 }

@@ -89,6 +89,27 @@ impl Tab {
         }
     }
 
+    /// What admin suggests from the folder of the shop, and after a yes its pages.
+    #[track_caller]
+    fn folder(&self, address: &str, is_approved: bool) -> String {
+        let admin = self.door.folder().key(address, "agents/admin", "work").1;
+        let parts = json!([{"path": "buying", "to": "buying", "files": 1}]);
+        let rule = json!({"_folder": {"kept_by": "agents/admin", "parts": parts}});
+        let server = self.door.server();
+        let server = server.as_ref().unwrap();
+        server.write(&admin, "sys/folders/shop", &rule, "proposed").is(200);
+        if is_approved {
+            let yes = json!({"key": "sys/folders/shop", "saw": 1, "act": "approve"});
+            server.post(&self.key, "/v1/team/review", &yes).is(200);
+            let from =
+                json!({"folder": "sys/folders/shop", "path": "buying/Tea.md", "sha256": "a".repeat(64)});
+            let page = json!({"title": "Tea", "body": {"markdown": "# Tea\n\nGreen.\n"}, "from_file": from});
+            let push = json!({"artifacts": [{"key": "buying/tea", "artifact": {"_artifact": page}}]});
+            server.post(&admin, "/v1/team/push", &push).is(200);
+        }
+        admin
+    }
+
     #[track_caller]
     fn work(&self, agent: &str, key: &str, title: &str) {
         let task = json!({"name": "work", "title": title, "goal": "Do it.", "for": agent});
@@ -228,6 +249,7 @@ fn the_keyboard_never_gets_lost() {
         "Hide this list",
         "Find or ask",
         "Today",
+        "Pages in acme",
         "acme",
         "Pages in Teas",
         "Teas",
@@ -239,7 +261,7 @@ fn the_keyboard_never_gets_lost() {
     assert_eq!(order, wanted);
 
     // The menu of the space: it opens, Escape closes it, and the last thing in it is to sign out.
-    tab.browser.press(&["Shift+Tab"; 11]);
+    tab.browser.press(&["Shift+Tab"; 12]);
     assert_eq!(tab.here(), "acme");
     tab.browser.press(&["Enter"]);
     tab.until("document.querySelectorAll('[role=menuitem]').length > 10");
@@ -258,7 +280,7 @@ fn the_keyboard_never_gets_lost() {
     assert_eq!(tab.here(), "Zhu");
 
     // Hidden and shown again.
-    tab.browser.press(&["Shift+Tab"; 6]);
+    tab.browser.press(&["Shift+Tab"; 7]);
     assert_eq!(tab.here(), "Hide this list");
     tab.browser.press(&["Enter"]);
     tab.until("document.activeElement.ariaLabel === 'Menu' && !document.getElementById('side')");
@@ -291,7 +313,7 @@ fn the_way_back_leads_to_the_same_place() {
         tab.page(&format!("tea-{at}"), &format!("Tea {at}"), "leaf");
     }
     let space = format!("/s/{address}");
-    let there = "document.querySelectorAll('#main .lines .line').length > 50";
+    let there = "document.querySelectorAll('#main .lines .line').length === 50";
     tab.go(&format!("{space}/pages"), there);
     let press = |name: &str| {
         format!(
@@ -574,6 +596,10 @@ fn admin_starts_where_the_steps_are() {
         ask(tab, "join/wait", &json!({"secret": which["secret"]}))["state"].clone()
     };
     tab.go("/pages", "document.querySelector('.steps .paste')");
+    tab.until("document.querySelector('.pages-here')");
+    // The handbook stands under Company at the side, and is no page of this space.
+    let below = "[...document.querySelector('.pages-here').parentElement.children].slice(-2).map((it) => it.innerText)";
+    assert_eq!(tab.run(below), json!(["Pages", "There are no pages yet."]));
     let words = tab.run("document.body.innerText").to_string();
     assert!(!words.contains("stranger") && !words.contains(one["code"].as_str().unwrap()), "{words}");
 
@@ -611,6 +637,7 @@ fn admin_starts_where_the_steps_are() {
     tab.browser.press(&["Enter"]);
     tab.until("document.activeElement.innerText.includes('The computer is in')");
     assert_eq!(state(&tab, &two), "allowed");
+    assert_eq!(tab.run("!!document.querySelector('.steps .paste')"), false, "nobody is to paste it again");
     assert_eq!(tab.run("!!document.querySelector('.steps li.done')"), false, "admin has said nothing yet");
 
     // The tick comes by itself, and the keyboard does not go with what it replaces.
@@ -643,6 +670,126 @@ fn each_word_can_be_read() {
             }
         }
     }
+    tab.ends_clean();
+}
+
+/// The rows of the agents in the steps: the name, and what stands at the end.
+const MATES: &str = "[...document.querySelectorAll('.steps .mates li')].map((it) => [it.querySelector('strong').innerText, it.lastElementChild.innerText])";
+const WINDOW: &str = "place = \"writes\"\nwindow = true\n";
+
+/// Each agent stands once, and its row says what comes next for it. When all is done, one line is left.
+#[test]
+#[ignore = "it needs a browser"]
+fn an_agent_goes_on_in_its_own_row() {
+    let (mut tab, address) = Tab::in_a_new_space("Corner shop");
+    tab.folder(&address, true);
+    tab.handbook("agents/stock", "Watches the stock.", WINDOW, false);
+    tab.handbook("agents/writer", "Writes the shop texts.", WINDOW, true);
+    tab.handbook("agents/helper", "Answers questions.", "place = \"writes\"\nwindow = false\n", true);
+    tab.go("/pages", "document.querySelectorAll('.steps .mates li').length === 3");
+    assert_eq!(tab.run("document.querySelectorAll('.steps ol > li').length"), 4);
+    let rows = |first: &str, second: &str| {
+        json!([["stock", first], ["writer", second], ["helper", "admin starts it when needed"]])
+    };
+    assert_eq!(tab.run(MATES), rows("Read its handbook", "Start it"));
+    has(&tab.browser.heard(), "link \"Read its handbook, stock\"");
+
+    let buttons = "[...document.querySelectorAll('.steps .mates a.button')].map((it) => [Math.floor(it.getBoundingClientRect().height), getComputedStyle(it).textDecorationLine])";
+    assert_eq!(tab.run(buttons), json!([[34, "none"], [34, "none"]]), "a link that looks like a button");
+
+    tab.post("/v1/team/review", &json!({"key": "agents/stock", "saw": 1, "act": "approve"}));
+    let writer = tab.door.folder().key(&address, "agents/writer", "work").1;
+    tab.work("agents/writer", &writer, "Text for spring");
+    let begun = json!([
+        ["stock", "Start it"],
+        ["helper", "admin starts it when needed"],
+        ["writer", "Works on Text for spring"]
+    ]);
+    tab.until(&format!("JSON.stringify({MATES}) === JSON.stringify({begun})"));
+
+    let stock = tab.door.folder().key(&address, "agents/stock", "work").1;
+    tab.post_as(&stock, "/v1/team/inbox", &json!({}));
+    tab.until("document.querySelector('.set-up') && !document.querySelector('.steps')");
+    let line = tab.run("document.querySelector('.set-up').innerText").to_string();
+    assert!(line.contains("In step with the folder shop, 1 page."), "{line}");
+    // On a phone the sign of the folder stands before the first word, and not above it.
+    sized(&mut tab.browser, 375, 900);
+    let ends = "(() => { const words = document.createRange(); words.selectNodeContents(document.querySelector('.set-up strong').parentElement); \
+                const first = [...words.getClientRects()].find((it) => it.width > 40), sign = document.querySelector('.set-up .sign').getBoundingClientRect(); \
+                return [sign.right <= first.left, sign.bottom > first.top && sign.top < first.bottom]; })()";
+    assert_eq!(tab.run(ends), json!([true, true]));
+    sized(&mut tab.browser, 1130, 900);
+    tab.tab_to("How it was set up");
+    tab.browser.press(&["Enter"]);
+    assert_eq!(tab.run("document.querySelectorAll('.steps ol > li.done').length"), 4);
+    assert_eq!(tab.here(), "Hide this", "the keyboard goes where the card can be closed again");
+    tab.browser.press(&["Enter"]);
+    assert_eq!(tab.here(), "How it was set up");
+    tab.ends_clean();
+}
+
+/// Agents are no pages of the team: their handbooks stand under People and agents, and finding still finds them. And many
+/// of them push nothing else away.
+#[test]
+#[ignore = "it needs a browser"]
+fn forty_agents_push_nothing_away() {
+    let (mut tab, address) = Tab::in_a_new_space("Corner shop");
+    tab.folder(&address, true);
+    for at in 10..50 {
+        tab.handbook(&format!("agents/helper-{at}"), "Helps.", WINDOW, at != 49);
+    }
+    for (width, most) in [(1130, 120), (375, 200)] {
+        sized(&mut tab.browser, width, 900);
+        tab.go("/pages", "document.querySelector('.steps .mates') && document.querySelector('.lines')");
+        let people = "[...document.querySelectorAll('.people > li')]";
+        assert_eq!(tab.run(&format!("[{people}.length, {people}.at(-1).innerText]")), json!([9, "All 42"]));
+        let tall = tab.run("document.querySelector('.people').offsetHeight").as_i64().unwrap();
+        assert!(tall <= most, "{tall} at {width}");
+        // Who waits for a person stands first.
+        assert_eq!(
+            tab.run(&format!("[{MATES}.length, {MATES}[0]]")),
+            json!([8, ["helper-49", "Read its handbook"]])
+        );
+        assert_eq!(tab.run("document.querySelector('.steps .more-mates').innerText"), "All 40");
+        assert_eq!(tab.run(READ)["wrong"], json!([]), "{width}");
+    }
+    let named = "[...document.querySelectorAll('.lines .about a')].map((it) => it.innerText)";
+    assert_eq!(tab.run(named), json!(["Buying"]));
+    // The signs stand on one line with the heading.
+    let lefts = "['.pages-here', '.pages-here + .lines .tile'].map((it) => document.querySelector(it).getBoundingClientRect().left)";
+    let lefts = tab.run(lefts);
+    assert_eq!(lefts[0], lefts[1]);
+    has(&tab.browser.heard(), "heading \"Pages\"");
+    sized(&mut tab.browser, 1130, 900);
+    tab.go("/pages", "document.querySelectorAll('#tree .row').length === 3");
+    assert_eq!(
+        tab.run("[...document.querySelectorAll('#tree .row a')].map((it) => it.innerText)"),
+        json!(["Corner shop", "Buying", "Handbook"])
+    );
+
+    // The space can be closed, like any place in it.
+    tab.tab_to("Pages in Corner shop");
+    has(&tab.browser.heard(), "button \"Pages in Corner shop\" focused=true expanded=true");
+    tab.browser.press(&["Enter"]);
+    assert_eq!(tab.run("document.querySelectorAll('#tree .row').length"), 2);
+    has(&tab.browser.heard(), "button \"Pages in Corner shop\" focused=true expanded=false");
+
+    // One row is marked in the menu of the space, and it is the first.
+    tab.run("document.querySelector('#side .space').focus()");
+    tab.browser.press(&["Enter"]);
+    tab.until("document.activeElement.role === 'menuitem'");
+    let marked = "[...document.querySelectorAll('[role=menuitem]')].map((it) => [it.hasAttribute('data-highlighted'), it === document.activeElement]).flatMap(([marked, here], at) => marked || here ? [[at, marked, here]] : [])";
+    assert_eq!(tab.run(marked), json!([[0, true, true]]));
+    assert!(tab.here().starts_with("Corner shop"), "{}", tab.here());
+    tab.browser.press(&["Escape"]);
+
+    // Enter opens the first that is found, so that one looks chosen.
+    tab.browser.press(&["Mod+k"]);
+    tab.browser.write("helper");
+    tab.until("document.querySelectorAll('.finder .line').length > 1");
+    let grounds = "new Set([...document.querySelectorAll('.finder .line')].slice(0, 2).map((it) => getComputedStyle(it).backgroundColor)).size";
+    assert_eq!(tab.run(grounds), 2);
+    assert_eq!(tab.run("document.querySelector('.finder .line').innerText.split('\\n').at(-1)"), "in Agents");
     tab.ends_clean();
 }
 
@@ -689,6 +836,31 @@ fn pictures_of_the_frame() {
     let Ok(folder) = std::env::var("FACTKEEP_PICTURES") else { return };
     let (mut tab, _) = a_shop();
     let (mut begun, address) = Tab::in_a_new_space("Corner shop");
+    let later =
+        [("choose", false, 0), ("agents", true, 3), ("all-done", true, 2)].map(|(name, is_in, most)| {
+            let (tab, address) = Tab::in_a_new_space("Corner shop");
+            tab.folder(&address, is_in);
+            let all = [
+                ("agents/writer", "Writes the shop texts"),
+                ("agents/helper", "Answers questions"),
+                ("agents/stock-watcher", "Watches the stock"),
+            ];
+            for (agent, job) in &all[..most] {
+                let is_read = *agent != "agents/stock-watcher";
+                tab.handbook(agent, &format!("{job}."), WINDOW, is_read);
+                if is_read && (most == 2 || *agent == "agents/writer") {
+                    let key = tab.door.folder().key(&address, agent, "work").1;
+                    tab.work(agent, &key, "Text for spring");
+                }
+            }
+            (name, tab)
+        });
+    let (many, full) = Tab::in_a_new_space("Corner shop");
+    many.folder(&full, true);
+    for at in 10..50 {
+        many.handbook(&format!("agents/helper-{at}"), "Helps.", WINDOW, at != 49);
+    }
+    let mut later: Vec<_> = later.into_iter().chain([("forty", many)]).collect();
     for (look, width, scheme) in [("wide", 1130, "light"), ("phone", 375, "light"), ("dark", 1130, "dark")] {
         for tab in [&mut tab, &mut begun] {
             sized(&mut tab.browser, width, 900);
@@ -715,6 +887,18 @@ fn pictures_of_the_frame() {
         begun.browser.press(&["Enter"]);
         begun.until("document.activeElement.innerText.includes('ana-laptop')");
         shot(&mut begun, &folder, "let-in", look, "", "true", "0");
+        begun.tab_to("Yes, let it in");
+        begun.browser.press(&["Enter"]);
+        begun.until("document.activeElement.innerText.includes('The computer is in')");
+        shot(&mut begun, &folder, "came-in", look, "", "true", "0");
+        for (name, tab) in &mut later {
+            sized(&mut tab.browser, width, 900);
+            let wanted = json!({"features": [{"name": "prefers-color-scheme", "value": scheme}]});
+            tab.browser.call("Emulation.setEmulatedMedia", &wanted);
+            let wanted =
+                "document.querySelector('.steps li.done, .set-up') && document.querySelector('.people')";
+            shot(tab, &folder, name, look, "/pages", wanted, "0");
+        }
         for (name, path, wanted, open) in [
             ("space", "/pages", "document.querySelector('.people') && document.querySelector('.steps')", "0"),
             ("people", "/people", "document.querySelectorAll('#main .line').length > 5", "0"),

@@ -67,7 +67,7 @@ function AboutAgent({ one, hasAdmin }: { one: One; hasAdmin: boolean }) {
 }
 
 /** How an agent stands now, and what it works on. */
-function Standing({ one: { line, works }, hasAdmin }: { one: One; hasAdmin: boolean }) {
+export function Standing({ one: { line, works }, hasAdmin }: { one: One; hasAdmin: boolean }) {
   const { link } = useGoing();
   if (line?.stands === "out") return <Label>Let go</Label>;
   const [work] = works?.works ?? [];

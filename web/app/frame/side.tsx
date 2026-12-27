@@ -6,10 +6,10 @@ import { Row } from "../../design/row.tsx";
 import { Sign } from "../../design/signs.tsx";
 import { LOOKS, lookOf } from "../looks.ts";
 import { FAVOURITES } from "../questions.ts";
-import { useAnswer, useGoing, useSpace } from "../using.tsx";
+import { useAnswer, useGoing } from "../using.tsx";
 import { namesIn } from "../words.ts";
 import { Account } from "./account.tsx";
-import { addressOf, Handbook, Places } from "./places.tsx";
+import { addressOf, Handbook, Whole } from "./places.tsx";
 
 type Side = {
   isShown: boolean;
@@ -23,7 +23,6 @@ export const SideContext = createContext<Side>({ isShown: true, isAbove: false, 
 
 /** The list of everything, beside every page. What is for every day stays in sight, and only the pages move. */
 export function SideList({ onHide, onFind }: { onHide: () => void; onFind: () => void }) {
-  const { me } = useSpace();
   const { place, link } = useGoing();
   const [box, cut] = useCut();
   const row = (to: string) => {
@@ -46,8 +45,7 @@ export function SideList({ onHide, onFind }: { onHide: () => void; onFind: () =>
         <div id="tree">
           <Kept />
           <h2>Spaces</h2>
-          <Row look={LOOKS.space} name={me.title} {...row("/pages")} isHere={place.path === "/pages" && !place.query.has("find")} />
-          <Places place="" depth={1} />
+          <Whole />
           <Handbook />
         </div>
       </div>

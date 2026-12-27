@@ -171,7 +171,7 @@ The server asks views in the first format today: one list of conditions and one 
 
 ## The frame, the page of a space, and People and agents (2.1 and 2.2)
 
-`/pages`, `/pages?find=…` and `/people` come from the new app now. The first load is 135,458 bytes packed, of 200,000.
+`/pages`, `/pages?find=…` and `/people` come from the new app now. The first load is 136,238 bytes packed, of 200,000.
 
 **Red, for the four parts that the design had and we did not:** 6 of 8 tests of the parts failed, each for its own reason. Then 8 passed. Five faults on purpose, all caught.
 
@@ -218,6 +218,25 @@ After the merge of `add-past-views` (87243a0), the first step takes the code its
 - **Faults on purpose:** 7, and all were caught: typing alone lets it in, "No" lets it in, a wrong code is not said, a refusal is not said, the tick is not said, and the keyboard lost with a stage or with the tick.
 - **A fault of the walk, mended:** it measured the width while the list at the side was still folding away.
 
+### After the first judgement of app-design
+
+- **Red:** `an_agent_goes_on_in_its_own_row` found five steps where the design has four. `forty_agents_push_nothing_away` found 40 rows in the last step. `admin_starts_where_the_steps_are` found the text to paste again after the yes.
+- **Green:** the same three. Handbooks stand under "People and agents" and no longer among the pages, the space at the side can be closed, one row is marked in its menu, and one line is left when all steps are done. With 40 agents the page shows 8 names and 8 rows, and who waits for a person stands first.
+- **Seen in a picture and not by a walk:** links that look like buttons were underlined and too low. The walk now measures them.
+- **Faults on purpose:** 11, one at a time, and all were caught. All 53 walks passed together, without those of the trial.
+- **Changed in the walk of a whole day:** it expects four steps and not five, and four signs at the side and not five, because the owner did not want agents among the pages.
+
+**Found by the full check on 4a7faba:** `only_a_file_with_a_mark_in_its_name_is_kept` failed on `main-Dr-GSSN9.js`. The program was right. The test took the mark from the last dash on, but the mark itself can hold a dash. It now counts the eight signs, and names this file as a case.
+
+**The full check on 938b281:** `cargo xtask verify` ended with `verify passed`, 2,252 tests of Rust and 0 failed.
+
+### After the yes of app-design
+
+- **Red:** the list of pages held "Handbook" in `forty_agents_push_nothing_away`, and the sign of the folder stood above its words on a phone in `an_agent_goes_on_in_its_own_row`.
+- **Green:** both. The handbook stands only under "Company", the signs stand on one line with the heading "Pages", and the sign of the folder stands before the first word. A space with no page of its own keeps the heading.
+- **Faults on purpose:** 4, one at a time, and all were caught.
+- **Two walks counted the handbook in that list.** `the_way_back_leads_to_the_same_place` waits for the 50 pages now, and the whole journey for the heading.
+
 ## Today and the journal (2.3)
 
 `/today` and `/journal` come from the new app now. They read `/v1/today` and `/v1/journal` of `describe-one-interface` (ccfa40c), and "I have seen these" is the act `page.seen`. The first load is 139,730 bytes packed, of 200,000.
@@ -254,7 +273,7 @@ The walk `today` holds the rest, and that the keyboard goes on with the first ne
 
 - **All of it ran on one commit,** e362b32, after the merge of 8251294. `cargo xtask verify`: "verify passed", 2090 passed, 0 failed, 375 ignored, specs "36 passed, 0 failed". Then the walks: the 30 older ones and the 6 of the parts, 36 passed, 0 failed; the 10 of the trial, 10 passed, 0 failed. The tests that write pictures or wait for a person do nothing there unless they are asked to.
 - When the first load is over its budget, the gate names the files with their sizes, and not yet the packages that grew.
-- That run was before 2.1 and 2.2. A full `cargo xtask verify` with them comes next.
+- That run was before 2.1 and 2.2. The full check with them ran on 938b281. The 53 walks ran just before 3f029f0; after it only the 15 of the frame ran again.
 - Eight pages were eight frames of one window, over a line without TLS. Real tabs, and a line with TLS, were not tried.
 - In CI nothing has run. Its command to install was tried here: 61 packages of the spec tool, none of the app.
 - **Nobody has listened with a screen reader.** The tests read what Chrome would tell one, and not whether it makes sense. It is an open condition before the first release (task 3.5), for someone who knows a screen reader.

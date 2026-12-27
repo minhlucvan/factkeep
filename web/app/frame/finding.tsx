@@ -41,8 +41,8 @@ export function Finding({ start, isOpen, onOpen }: { start: string; isOpen: bool
         <p role="alert">{whyOf(why)}</p>
       ) : (
         <>
-          {shown && <FoundLines found={shown.found.slice(0, MOST)} onOpen={away} />}
-          <p className="soft" role="status">
+          {shown && <FoundLines isShort found={shown.found.slice(0, MOST)} onOpen={away} />}
+          <p className={shown?.total ? "unseen" : "soft"} role="status">
             {!asked ? "Type a word of the page that you look for." : !shown ? "" : shown.total ? many(shown.total, "page") : "No page has these words. Try fewer, or another one."}
           </p>
           {shown && shown.total > 0 && (
