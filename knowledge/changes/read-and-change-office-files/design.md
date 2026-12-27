@@ -26,11 +26,11 @@ Sizes and dependencies are from crates.io and the cargo cache on 27 December 202
 | Choice | On this computer | Brings | For | Against |
 | --- | --- | --- | --- | --- |
 | `zip` 9.10.1 with `flate2` | No | Always: `crc32fast`, `indexmap`, `memchr`, `typed-path`, `constant_time_eq`, `getrandom`, `libc`, `nix`, `zeroize`, and `windows-sys` on Windows | Widely used, reads every odd ZIP | Random numbers and system calls in a library that must be pure. We must still check names, overlaps and limits ourselves |
-| **Our own package reader with `miniz_oxide` 0.9.1 (my choice)** | Yes, 71 KB, and `adler2` 2.0.1, 13 KB | Nothing more | Pure Rust. Refuses all that Office does not write. Copies parts as they lie | We own about 300 lines that read hostile bytes |
+| **Our own package reader with `miniz_oxide` 0.9.1 (my choice)** | Yes, 71 KB, and `adler2` 2.0.1, 13 KB | Nothing more | Pure Rust. Refuses all that Office does not write. Copies parts as they lie | We own about 330 lines that read hostile bytes |
 | Our own DEFLATE too | Nothing needed | Nothing | No question to the owner | A mistake there damages files. A tested library is safer |
 | `quick-xml` 0.43.0 | No, 250 KB | `memchr`, which we already use | Fast, widely used | We must add the checks for document types, entities, depth and control characters |
 | `roxmltree` 0.20.0 | Yes, 55 KB | Nothing | Gives the bytes of each element | Builds a tree of the whole sheet in memory. An old version |
-| **Our own XML reader (my choice)** | Nothing needed | Nothing | Knows only what Office writes, and refuses the rest | We own about 300 lines |
+| **Our own XML reader (my choice)** | Nothing needed | Nothing | Knows only what Office writes, and refuses the rest | We own about 400 lines |
 
 **Which is safer?** For DEFLATE clearly the library. For the ZIP list, ours: the danger there is two programs that read one file in two ways, and the cure is to refuse everything unusual, which a general library does not do. For XML it is close. Ours is small, checks everything we rely on, and stands in one file, so `quick-xml` can replace it later without a change to the rest.
 
