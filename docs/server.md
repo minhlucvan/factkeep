@@ -490,11 +490,12 @@ The folder of an agent, such as `agents/reader`, can hold a file `agent.toml` be
 - **If a person takes back every approval,** the last place stays, so nobody gains by it.
 - **Nobody can enforce the tools from here.** The agent is told them.
 - **A file that nobody can read** is refused when it is handed in. If one gets in another way and is approved, that agent writes nothing until a better one is approved.
+- **A decision about an agent can be taken back.** The line of an agent names its newest decision in `decided`. Send that as `undo` instead of `stands`, and the agent stands as before it. A trial counts on from where it was. If someone decided meanwhile, nothing changes: 409 `conflict`. A new `stands` with a trial begins at zero. Before the first decision there is none to go back to.
 
 | Route | Needs | Takes | Gives |
 | --- | --- | --- | --- |
-| `agents` | `read` | Nothing | Each agent with a folder, a login or work: `approved` and `waits`, two versions of its folder, `seat`, `stands`, `trial`, `heard_at` and `quiet` |
-| `member` | `approve` | `agent`, and `stands`: `"team"`, `{"trial": {"results": 5}}` or `"out"` | The line of that agent |
+| `agents` | `read` | Nothing | Each agent with a folder, a login or work: `approved` and `waits`, two versions of its folder, `seat`, `stands`, `decided`, `trial`, `heard_at` and `quiet` |
+| `member` | `approve` | `agent`, and `stands`: `"team"`, `{"trial": {"results": 5}}` or `"out"`. Or `undo`, the version in `decided` | The line of that agent |
 
 - **On trial,** each result waits for a yes, as [above](#a-result-that-needs-a-yes). `trial` counts the `good` ones and those that were `sent_back` since the person said so. A result is all that one task gave. When `decide` is true, a person chooses: into the team, as many again, or out. Until then the next results wait too. A new page in a task is a draft until the yes. Pages that it writes outside a task are proposals, and do not wait for a yes.
 - **Out** means that it gets no work and writes nothing. Its login still reads. End the login to stop that.

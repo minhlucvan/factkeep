@@ -467,6 +467,19 @@ A look beside the design then found four more: blue links everywhere, the steps 
 side that ended in grey words. These were mended before the walks asked for them, so there is no red output. Each was
 broken again on purpose instead, below. The space also had a picture that nobody chose, and it has none now.
 
+### The undo of a decision about an agent, 4.5
+
+The shape was there, and the undo was not:
+
+```text
+$ cargo test -p factkeep-team --test members undo
+an_undone_decision_leaves_the_count_where_it_was (memory, sqlite): FAILED
+an_undo_that_does_not_fit_changes_nothing (memory, sqlite): called `Result::unwrap_err()` on an `Ok` value
+test result: FAILED. 0 passed; 4 failed; 2 ignored
+```
+
+The first one stopped at a mistake in the test, before it came to the undo: it asked for the line of an agent that nobody knew yet. So only the breaks show that it notices a wrong count.
+
 ## Broken on purpose
 
 ### The faults that the video showed
@@ -976,6 +989,15 @@ looks for them now.
 
 Two were not noticed at first: an agent with favourites, and a menu that stays open while the keyboard goes on. A test and
 the walk look for them now.
+
+### The undo of a decision about an agent, 4.5
+
+| Broken on purpose | What noticed it |
+| --- | --- |
+| The trial begins anew after an undo | `an_undone_decision_leaves_the_count_where_it_was` |
+| The line of an agent does not name its newest decision | the same |
+| An older decision can be undone too | `an_undo_that_does_not_fit_changes_nothing` |
+| The first decision can be undone | the same |
 
 ## Green
 
@@ -1500,6 +1522,15 @@ After the four mended faults and the joined walks, `verify` printed the same, an
 large walks the one with 10,000 tasks failed once, while other builds used the computer, and then passed three times of
 three. It has a limit of one second. The message of the failure was not kept, so the load is likely and not proven.
 
+### The undo of a decision about an agent, 4.5
+
+```text
+$ cargo test -p factkeep -p factkeep-server -p factkeep-mcp -p factkeep-team -p factkeep-app -p factkeep-contract -p factkeep-core
+2248 passed, 0 failed, 504 ignored
+$ cargo test -p factkeep-team --test members --test todays --test frames -- --ignored (the new tests, on a vault)
+9 passed, 0 failed
+```
+
 ## Not run
 
 ### The look of the design, and favourites
@@ -1616,3 +1647,7 @@ three. It has a limit of one second. The message of the failure was not kept, so
 - **Tiptap, 3.1 and the rest of 3.2.** It is not on this computer yet. So nobody has shown that it takes the parts of a page and gives them back as they were.
 - **Changing a page in a browser,** and what happens there when someone was faster or the connection is lost. That waits for the editor.
 - **A page with keys only.** The walk `pages` opens the list on a narrow screen, and presses no key.
+
+### The undo of a decision about an agent, 4.5
+
+- "Undo" in the app. It takes `decided` from the answer, and sends it as `undo`.

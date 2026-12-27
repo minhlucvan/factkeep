@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
-import type { Called, ChangedCollection, Column, Commit, Face, Held, Kind, Page as PageShown, PageAt, PlaceIn, Places, Reviewed } from "../../client/shapes.ts";
+import type { Called, ChangedCollection, Column, Commit, Face, Held, Kind, Page as PageShown, PageAt, PlaceIn, Reviewed } from "../../client/shapes.ts";
 import type { Space } from "../../client/space.ts";
 import { Refusal } from "../../client/wire.ts";
-import { apart, Below, hasWords, isBare, LinkedContext, linkedIn, OUTSIDE, partsOf, Text, whereTo, type Rows } from "../folder/index.tsx";
+import { apart, Below, hasWords, isBare, LinkedContext, linkedIn, LivesIn, OUTSIDE, partsOf, Text, whereTo, type Rows } from "../folder/index.tsx";
 import { addressOf, Adds, Page, PageMenu, type KindOfProperty, type PageLook, Star, Versions, Waiting, wayTo } from "../frame/index.tsx";
 import { toPage } from "../heights.ts";
 import { lookOf } from "../looks.ts";
+import { usePlace } from "../place.ts";
 import { belowOf, besidesOf, calledOf, folderAddress, pageOf, placesIn, reviewOf, rowsOf, TODAY, touchedBy, versionsOf } from "../questions.ts";
 import { goesToo } from "../trash/index.tsx";
 import { copyName, forPrograms } from "../programs.ts";
@@ -48,10 +49,9 @@ const seen = (query: URLSearchParams): number | undefined => {
 export function OnePage({ place, query }: { place: string; query: URLSearchParams }) {
   const { me } = useSpace();
   const version = seen(query);
-  const { value: beside, why: whyNoPlace, isFresh: isBesideFresh, at: besideAt } = useAnswer<Places>(besidesOf(place));
-  const own = beside?.places.find(({ key }) => key === place);
+  const { one: own, isKnown, why: whyNoPlace, isFresh: isBesideFresh, at: besideAt } = usePlace(place);
   // A page in the trash is in no list, but its address still leads to it.
-  const isAsked = beside !== undefined && (own ? own.page?.opens === true : true);
+  const isAsked = isKnown && (own ? own.page?.opens === true : true);
   const { value: came, why, isFresh, at } = useAnswer<PageShown>(isAsked ? pageOf(place, version) : null);
   const { page, waits, show } = useStill(came, version);
   // Whoever opens the newest version has seen it. So has whoever opens what the app cannot draw, and is led to it.
@@ -64,7 +64,7 @@ export function OnePage({ place, query }: { place: string; query: URLSearchParam
   const look = lookOf(place, page ? { ...(own?.page?.table && { table: true }), ...page.look } : (own?.page ?? null));
   const way = above.map((key) => ({ name: called?.names[key] ?? placeName(key), to: wayTo(key) }));
   // What lies in it comes with the text above it, so that nothing jumps.
-  const isThere = isAsked ? page !== undefined || why !== undefined : beside !== undefined || whyNoPlace !== undefined;
+  const isThere = isAsked ? page !== undefined || why !== undefined : isKnown || whyNoPlace !== undefined;
   const isNone = version === undefined && (own?.page === null || isMissing(why));
   // Whoever writes the first words goes on in the same text while the page is made.
   const [hasBegun, setBegun] = useState(false);
@@ -246,6 +246,7 @@ function Written({ page, title, look: lookOfPage, way, query, isNew = false, wai
   const parts = page.doc ? partsOf(page.doc, page.title) : [];
   return (
     <Page look={look} title={title} way={way} tools={tools} heading={heading} tile={face && <IconMenu {...face} shown={look} />} cover={cover} adds={adds || undefined} isWide={isWide} font={frame.font} isSmall={frame.small}>
+      <LivesIn page={page} />
       <div role="status">
         {waits && (
           <Banner>

@@ -11,13 +11,13 @@ use factkeep_review::{Field, face, face_words, fields, with_face};
 use serde_json::json;
 
 use crate::caller::Caller;
-use crate::collection::newest;
-use crate::editor::{TRIES, gone, is_page, page, stands, write};
+use crate::editor::{TRIES, stands, write};
 use crate::index::Line;
 use crate::listing::PageLine;
 use crate::properties::kept_above;
 use crate::refused::Refused;
 use crate::routes::may_write;
+use crate::today::{may_change, not_begun, stands_now};
 
 /// The collections above some pages. One that cannot be read says nothing here.
 pub(crate) struct Collections(BTreeMap<Key, (Version, Collection)>);
@@ -96,15 +96,14 @@ impl Collections {
 /// Gives a page another look. Every other byte of it stays.
 pub(crate) fn put(caller: &Caller, key: &Key, was: &Face, now: &Face) -> Result<Version, Refused> {
     may_write(&caller.who)?;
-    is_page(key)?;
+    may_change(caller, key)?;
     for _ in 0..TRIES {
-        let record = newest(caller, key)?.ok_or_else(|| gone(key))?;
-        let (mut artifact, text) = page(&record)?;
+        let (saw, mut artifact, text) = stands_now(caller, key)?;
         stands(key, &artifact)?;
         let above = Collections::of(caller, key)?;
         let held = above.apart(key, &fields(&text)).0;
         if held == *now {
-            return Ok(record.version);
+            return saw.ok_or_else(not_begun);
         }
         let new = with_face(&text, now, &|word| above.takes(word));
         let new = new.map_err(|problem| Refused::invalid(problem.to_string()))?;
@@ -114,7 +113,7 @@ pub(crate) fn put(caller: &Caller, key: &Key, was: &Face, now: &Face) -> Result<
             return Err(Refused::with(StatusCode::CONFLICT, "both", message, json!({"now": held})));
         }
         artifact.body = Body::Markdown(new);
-        if let Some(version) = write(caller, key, Some(record.version), &artifact)? {
+        if let Some(version) = write(caller, key, saw, &artifact)? {
             return Ok(version);
         }
     }

@@ -10,8 +10,8 @@ use factkeep_contract::{
 };
 use factkeep_mcp::{Writes, nested, takes};
 use factkeep_team::shapes::{
-    Ask, Assign, Assigned, ClaimAsk, Claimed, GiveUp, Given, Held, Inbox, Line, Made, NewTask, PlaybookLine,
-    PlaybooksAsk, Push, Query, Reply, Role, RunsAsk, Skip, Start, Stop, Trying, Who,
+    Ask, Assign, Assigned, ClaimAsk, Claimed, GiveUp, Given, Held, Inbox, Line, LockedPage, Made, NewTask,
+    PlaybookLine, PlaybooksAsk, Push, Query, Reply, Role, RunsAsk, Skip, Start, Stop, Trying, Who,
 };
 use pollster::block_on;
 use rmcp::model::{JsonObject, Tool, ToolAnnotations};
@@ -494,6 +494,9 @@ pub(crate) async fn call(
                 let mut shown = json!({"written": pushed.written});
                 if !pushed.drafts.is_empty() {
                     shown["drafts"] = json!(pushed.drafts);
+                }
+                if let Some(told) = LockedPage::told(&pushed.locked) {
+                    shown["locked"] = json!(told);
                 }
                 if let Some(held) = pushed.held {
                     shown["held"] = held_shown(caller, &who, &held);

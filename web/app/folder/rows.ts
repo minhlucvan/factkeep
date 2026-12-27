@@ -1,7 +1,7 @@
-import { useEffect, useReducer, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import type { RowGroup } from "../../client/shapes.ts";
-import { useSpace } from "../using.tsx";
+import { useSpace, useWatching } from "../using.tsx";
 import type { Rows } from "./asked.ts";
 
 /** The groups have names of people, and one has none. */
@@ -22,7 +22,6 @@ export type Shown = {
  * stays until the next one is here. `ask` gives the question for the part that begins at a cursor. */
 export function useRows(ask: ((cursor?: string) => string) | null): Shown {
   const { answers } = useSpace();
-  const [, tell] = useReducer((turn: number) => turn + 1, 0);
   const first = ask?.() ?? "";
   const [kept, setWanted] = useState<{ of: string; parts: Record<string, number> }>({ of: first, parts: {} });
   // Another question begins with one part of each again.
@@ -64,11 +63,7 @@ export function useRows(ask: ((cursor?: string) => string) | null): Shown {
     value = { ...whole, groups, ...(unclear && { unclear }) };
   }
 
-  const all = questions.join("\n");
-  useEffect(() => {
-    const ends = all.split("\n").filter(Boolean).map((question) => answers.watch(question, tell));
-    return () => ends.forEach((end) => end());
-  }, [answers, all]);
+  useWatching(questions);
   const last = useRef<Rows>(undefined);
   useEffect(() => {
     if (!isAsking) last.current = value;

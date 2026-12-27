@@ -529,6 +529,20 @@ fn tasks_are_left_to_the_team() {
     }
 }
 
+/// Scenario: today-page: Somebody else tries
+#[test]
+fn nobody_writes_todays_as_a_fact() {
+    let world = World::new();
+    for name in ["sys/today/people/ana", "sys/today/people/ana/plan"] {
+        for dry_run in [true, false] {
+            let new = given(json!({"value": 2, "kind": "observed"}));
+            let refused = block_on(world.facts.add(key(name), new, dry_run)).unwrap_err().to_string();
+            assert!(refused.contains(name) && refused.contains("belongs to"), "{refused}");
+        }
+        assert!(get(&world.facts, name).is_none(), "{name}");
+    }
+}
+
 /// Scenario: recipes: A query holds a password
 #[test]
 fn a_login_in_a_recipe_is_refused_without_repeating_it() {

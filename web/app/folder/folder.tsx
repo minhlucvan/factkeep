@@ -117,7 +117,7 @@ export function Below({ place, title, query }: { place: string; title: string; q
     // Whoever looks at something else by now stays there.
     // The first view of a page gets its id only now, and this person may be at it under the new one already.
     const now = newest.current.here;
-    if (kept && now !== undefined && (now === id || now === kept.id)) go(addressOf(place, all ?? newest.current.views, kept, next !== mine && next?.id === id ? { ...next.view, id: kept.id, name: kept.name } : kept), "instead");
+    if (kept && now !== undefined && (now === id || now === kept.id)) go(addressOf(place, all ?? newest.current.views, kept, next !== mine && (next?.id === id || next?.id === kept.id) ? { ...next.view, id: kept.id, name: kept.name } : kept), "instead");
   };
   const { value: linked } = useAnswer<Called>(calledOf(value ? linkedIn(value) : []));
   if (!base) return <Waiting why={start.why} />;

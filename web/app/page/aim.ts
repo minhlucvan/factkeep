@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 
+import { letGo } from "../heights.ts";
 import { useGoing } from "../using.tsx";
 
 /** The place in a page that an address names behind its `#`. Not every `%` there stands for a sign. */
@@ -74,5 +75,7 @@ function to(found: HTMLElement): void {
     found.tabIndex = -1;
     found.focus({ preventScroll: true });
   }
+  // The way back may still hold the height of then.
+  letGo();
   found.scrollIntoView({ block: text || found.matches("h1, h2, h3, h4, h5, h6") ? "start" : "center" });
 }

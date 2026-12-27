@@ -6,7 +6,8 @@ import { SignButton } from "../../design/button.tsx";
 import { Menu, type MenuGroup } from "../../design/menu.tsx";
 import { FAVOURITES, versionsOf } from "../questions.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
-import { ago, nameOf, whyOf } from "../words.ts";
+import { ago, whyOf } from "../words.ts";
+import { toldOf } from "./told.ts";
 import { Waiting } from "./waiting.tsx";
 
 const SAVED = { all: "Saved", "on its way": "Saving…", "not all": "" } as const;
@@ -87,12 +88,23 @@ function Lines({ place, addressOf, now, none }: Past) {
   const { value, why } = useAnswer<History>(versionsOf(place));
   const { link } = useGoing();
   if (!value) return none && isMissing(why) ? <p className="soft">{none}</p> : <Waiting why={why} />;
-  return value.versions.map(({ version, from, by, at }) => {
+  return value.versions.map((one) => {
+    const { version, at } = one;
+    const { what, folder, beside } = toldOf(one);
     const { href, onOpen } = link(addressOf(version));
     return (
       <a key={version} className="v" href={href} aria-current={version === now || undefined} onClick={onOpen}>
-        {nameOf(by.agent ?? by.person ?? "someone")} {from === 1 ? "made" : "changed"} the page
-        <small>{ago(Date.parse(at), Date.now())}</small>
+        {what}
+        {folder !== undefined && (
+          <>
+            {" "}
+            <bdi>{folder}</bdi>
+          </>
+        )}
+        <small>
+          {beside && `${beside}, `}
+          {ago(Date.parse(at), Date.now())}
+        </small>
       </a>
     );
   });

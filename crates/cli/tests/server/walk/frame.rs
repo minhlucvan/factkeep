@@ -101,9 +101,11 @@ impl Tab {
         if is_approved {
             let yes = json!({"key": "sys/folders/shop", "saw": 1, "act": "approve"});
             server.post(&self.key, "/v1/team/review", &yes).is(200);
-            let from =
-                json!({"folder": "sys/folders/shop", "path": "buying/Tea.md", "sha256": "a".repeat(64)});
-            let page = json!({"title": "Tea", "body": {"markdown": "# Tea\n\nGreen.\n"}, "from_file": from});
+            let text = "# Tea\n\nGreen.\n";
+            // Only the very bytes of the file count as brought by the folder.
+            let sha = crate::running::sha256(text.as_bytes());
+            let from = json!({"folder": "sys/folders/shop", "path": "buying/Tea.md", "sha256": sha});
+            let page = json!({"title": "Tea", "body": {"markdown": text}, "from_file": from});
             let push = json!({"artifacts": [{"key": "buying/tea", "artifact": {"_artifact": page}}]});
             server.post(&admin, "/v1/team/push", &push).is(200);
         }
@@ -329,6 +331,8 @@ fn the_way_back_leads_to_the_same_place() {
             "[...document.querySelectorAll('#side a')].find((it) => it.textContent.trim() === '{name}').click()"
         )
     };
+    // What comes in above the list later would move the page, so that the same rows stay in sight.
+    tab.until("document.querySelector('#main .steps')?.textContent.includes('/llms.txt')");
     tab.run("document.querySelector('#scroll').scrollTop = 900");
     tab.run(&press("People and agents"));
     tab.until(
@@ -336,6 +340,37 @@ fn the_way_back_leads_to_the_same_place() {
     );
     tab.run("history.back()");
     tab.until(&format!("{there} && document.querySelector('#scroll').scrollTop === 900"));
+
+    // Something changed meanwhile, so all is asked again, and the card above the list comes after the list.
+    tab.run(&press("People and agents"));
+    tab.until("document.title.startsWith('People and agents')");
+    tab.run(
+        "{ const old = window.fetch; window.fetch = async (to, how) => { const isLate = String(to?.url ?? to).includes('/v1/team/agents'); const it = await old(to, how); if (isLate) await new Promise((done) => setTimeout(done, 700)); return it; }; } 0",
+    );
+    tab.page("tea-10/one", "One", "leaf");
+    tab.until("document.querySelector('#side [aria-label=\"Pages in Tea 10\"]')");
+    tab.run("history.back()");
+    tab.until(
+        "!document.querySelector('#main .steps') && document.querySelector('#scroll').scrollTop === 900",
+    );
+    tab.until("document.querySelector('#main .steps')");
+    std::thread::sleep(std::time::Duration::from_millis(200));
+    assert_eq!(tab.run("document.querySelector('#scroll').scrollTop"), 900, "what comes late moves nobody");
+
+    // Whoever presses a key goes on alone, and is not taken back when the card comes.
+    tab.run(&press("People and agents"));
+    tab.until("document.title.startsWith('People and agents')");
+    tab.page("tea-11/one", "One", "leaf");
+    tab.until("document.querySelector('#side [aria-label=\"Pages in Tea 11\"]')");
+    tab.run("history.back()");
+    tab.until(
+        "!document.querySelector('#main .steps') && document.querySelector('#scroll').scrollTop === 900",
+    );
+    tab.browser.press(&["ArrowDown"]);
+    tab.run("document.querySelector('#scroll').scrollTop = 300");
+    tab.until("document.querySelector('#main .steps')");
+    std::thread::sleep(std::time::Duration::from_millis(200));
+    assert_ne!(tab.run("document.querySelector('#scroll').scrollTop"), 900, "nobody is taken back");
 
     // The older page of the trash is still at its address, though nothing at the side leads there.
     tab.run(&format!("location.assign('{space}/trash')"));
@@ -407,7 +442,8 @@ fn a_right_changes_only_after_a_second_press() {
     tab.browser.press(&["Enter"]);
     has(&tab.browser.heard(), "menuitem \"sees , chosen\"");
     tab.browser.press(&["ArrowDown", "ArrowDown", "Enter"]);
-    assert_eq!(tab.here(), "Bo says yes. Choose what they may do");
+    // The button says the old right until the server has the new one.
+    tab.until(&format!("({HERE}) === 'Bo says yes. Choose what they may do'"));
     tab.until("document.querySelector('.toast').innerText.includes('Bo now says yes.')");
     assert_eq!(role(&tab, "people/bo"), "approve");
     assert_eq!(tab.here(), "Bo says yes. Choose what they may do", "the keyboard stays where it was");
@@ -691,6 +727,226 @@ fn each_word_can_be_read() {
             }
         }
     }
+    tab.ends_clean();
+}
+
+/// The names of the pages in Buying, as they stand at the side.
+const BUYING: &str = "[...[...document.querySelectorAll('#side li')].find((it) => it.querySelector('.go > span[title]').title === 'Buying').querySelectorAll(':scope li .go > span[title]')].map((it) => it.title).join()";
+
+/// Scenario: web-pages: A page is put first with the keyboard
+/// Scenario: web-pages: A page is dragged
+#[test]
+#[ignore = "it needs a browser"]
+fn people_put_the_pages_at_the_side_in_order() {
+    let (mut tab, address) = Tab::in_a_new_space("Corner shop");
+    for name in ["Ash", "Elm", "Oak"] {
+        let page = json!({"title": name, "body": {"markdown": format!("# {name}\n\nWords of {name}.\n")}});
+        let key = format!("buying/{}", name.to_lowercase());
+        tab.post("/v1/team/push", &json!({"artifacts": [{"key": key, "artifact": {"_artifact": page}}]}));
+    }
+    tab.go("/pages/buying/oak", &format!("{BUYING} === 'Ash,Elm,Oak'"));
+    let oak = "[...document.querySelectorAll('#side .go')].find((it) => it.innerText === 'Oak')";
+    tab.run(&format!("{oak}.focus()"));
+    let up = "document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', altKey: true, bubbles: true, cancelable: true }))";
+    // The second press does not wait for the first.
+    tab.run(up);
+    tab.run(up);
+    tab.until(&format!("{BUYING} === 'Oak,Ash,Elm'"));
+    assert_eq!(tab.run("document.activeElement.innerText"), "Oak", "the keyboard went with it");
+    tab.until(
+        "document.querySelector('.toast')?.textContent.startsWith('Oak stands first now, for everybody.')",
+    );
+    // It is out of the order of the names now, and is still a page with a text.
+    tab.go("/pages/buying/oak", "document.querySelector('#page').innerText.includes('Words of Oak.')");
+    tab.until(&format!("{BUYING} === 'Oak,Ash,Elm'"));
+
+    tab.run(&format!("{oak}.focus()"));
+    tab.run(&up.replace("ArrowUp", "ArrowDown"));
+    tab.until(&format!("{BUYING} === 'Ash,Oak,Elm' && document.querySelector('.toast button')"));
+    tab.run("document.querySelector('.toast button').click()");
+    tab.until(&format!("{BUYING} === 'Oak,Ash,Elm'"));
+
+    // Elm goes over the upper half of Oak: first a line, and nothing has moved.
+    let drag = |kind: &str, name: &str| {
+        format!(
+            "(() => {{ const it = [...document.querySelectorAll('#side .go')].find((one) => one.innerText === '{name}'); const {{ top, left }} = it.getBoundingClientRect(); it.dispatchEvent(new DragEvent('{kind}', {{ bubbles: true, cancelable: true, clientX: left + 5, clientY: top + 3, dataTransfer: new DataTransfer() }})); }})()"
+        )
+    };
+    tab.run(&drag("dragstart", "Elm"));
+    tab.until("true");
+    tab.run(&drag("dragover", "Oak"));
+    tab.until("document.querySelectorAll('.drop-line').length === 1");
+    assert_eq!(tab.run(BUYING), "Oak,Ash,Elm");
+    tab.run(&drag("drop", "Oak"));
+    tab.until(&format!("{BUYING} === 'Elm,Oak,Ash' && !document.querySelector('.drop-line')"));
+
+    let guest = tab.door.folder().key(&address, "people/guest", "read").1;
+    tab.door.sign_in_with(&guest);
+    tab.go("/pages/buying/ash", &format!("{BUYING} === 'Elm,Oak,Ash'"));
+    assert_eq!(tab.run("document.querySelectorAll('#side [aria-keyshortcuts]').length"), 0);
+    tab.run(&drag("dragstart", "Ash"));
+    tab.run(&drag("dragover", "Elm"));
+    assert_eq!(tab.run("document.querySelectorAll('.drop-line').length"), 0);
+    tab.ends_clean();
+}
+
+/// Scenario: web-pages: The page that is read stands far down
+#[test]
+#[ignore = "it needs a browser"]
+fn the_side_shows_where_one_is() {
+    let mut tab = Tab::new();
+    let all: Vec<_> = (10..89)
+        .map(|at| {
+            let words = json!({"markdown": format!("# Plant {at}\n\nWords about plant {at}.\n")});
+            json!({"key": format!("plants/p{at}"), "artifact": {"_artifact": {"title": format!("Plant {at}"), "body": words}}})
+        })
+        .collect();
+    for some in all.chunks(40) {
+        tab.post("/v1/team/push", &json!({"artifacts": some}));
+    }
+    tab.page("tools/spade", "Spade", "leaf");
+    for at in 1..8 {
+        tab.page(&format!("beds/b{at}"), &format!("Bed {at}"), "leaf");
+        tab.page(&format!("cups/c{at}"), &format!("Cup {at}"), "leaf");
+    }
+    tab.page("prices", "Price lists", "leaf");
+    tab.page("price-lists", "Price lists", "leaf");
+    let plants = "[...document.querySelectorAll('#side .go')].map((it) => it.textContent).filter((it) => it.startsWith('Plant '))";
+    let in_sight = "(() => { const [own, side] = [document.querySelector('#side [aria-current=\"page\"]'), document.querySelector('#side')].map((it) => it.getBoundingClientRect()); return own.top >= side.top && own.bottom <= side.bottom; })()";
+
+    sized(&mut tab.browser, 1130, 420);
+    tab.go("/pages/plants/p80", &format!("{plants}.length === 9"));
+    let first = "Plant 10,Plant 11,Plant 12,Plant 13,Plant 14,Plant 15,Plant 16,Plant 17,Plant 80";
+    assert_eq!(tab.run(&format!("{plants}.join()")), first);
+    assert_eq!(tab.run("document.querySelector('#side [aria-current=\"page\"]').textContent"), "Plant 80");
+    tab.until(in_sight);
+    assert!(tab.run("document.querySelector('#side').scrollTop").as_i64().unwrap() > 0, "the side moved");
+    assert_eq!(tab.run("scrollY"), 0, "and not the window");
+
+    let more = "[...document.querySelectorAll('#side button')].find((it) => it.textContent === '70 more')";
+    tab.run(&format!("{more}.focus()"));
+    tab.browser.press(&["Enter"]);
+    tab.until("document.activeElement.textContent === 'Plant 18'");
+    tab.until(&format!("{plants}.length === 49 && {plants}.at(-1) === 'Plant 80'"));
+    tab.run(
+        "[...document.querySelectorAll('#side button')].find((it) => it.textContent === '30 more').click()",
+    );
+    tab.until(&format!("{plants}.length === 79 && new Set({plants}).size === 79"));
+
+    // The lists above it come late. It stays in sight, and whoever moves the side themself is not taken back.
+    let late = "{ const old = window.fetch; window.fetch = async (to, how) => { const it = await old(to, how); const asked = String(to?.url ?? to); await new Promise((done) => setTimeout(done, asked.includes('in=beds') ? 600 : asked.includes('in=cups') ? 2000 : 0)); return it; }; }";
+    tab.browser.call("Page.addScriptToEvaluateOnNewDocument", &json!({"source": late}));
+    let has = |name: &str| {
+        format!("[...document.querySelectorAll('#side .go')].some((it) => it.textContent === '{name}')")
+    };
+    tab.go("/pages/plants/p80", &format!("{plants}.length === 9 && !{}", has("Bed 1")));
+    tab.until(&has("Bed 1"));
+    tab.until(in_sight);
+    assert_eq!(tab.run(&has("Cup 1")), false, "one list is still on its way");
+    tab.run("{ const side = document.querySelector('#side'); side.dispatchEvent(new WheelEvent('wheel', { bubbles: true })); side.scrollTop = 0; } 0");
+    tab.until(&has("Cup 1"));
+    std::thread::sleep(std::time::Duration::from_millis(200));
+    assert_eq!(tab.run("document.querySelector('#side').scrollTop"), 0, "nobody is taken back");
+
+    // Two that look the same say more, and what a person opened stays open on the next page.
+    sized(&mut tab.browser, 1130, 900);
+    tab.go("/pages/plants/p10", &format!("{plants}.length === 8"));
+    let names = "[...document.querySelectorAll('#side .go')].map((it) => it.textContent).filter((it) => it.startsWith('Price')).sort().join()";
+    assert_eq!(tab.run(names), "Price lists (price-lists),Price lists (prices)");
+    let tools = "document.querySelector('#side [aria-label=\"Pages in Tools\"]')";
+    let is_open = format!(
+        "{tools}.ariaExpanded === 'true' && [...document.querySelectorAll('#side .go')].some((it) => it.textContent === 'Spade')"
+    );
+    tab.run(&format!("{tools}.ariaExpanded === 'true' || {tools}.click()"));
+    tab.until(&is_open);
+    tab.run("[...document.querySelectorAll('#side a')].find((it) => it.textContent.trim() === 'People and agents').click()");
+    tab.until("document.title.startsWith('People and agents')");
+    assert_eq!(tab.run(&is_open), true, "still open");
+    tab.run(&format!("{tools}.click()"));
+    tab.until(&format!("{tools}.ariaExpanded === 'false'"));
+    tab.ends_clean();
+}
+
+/// A page has the same sign at the side and above its title. What is no sign is not shown as one, and runs nothing.
+#[test]
+#[ignore = "it needs a browser"]
+fn the_side_has_the_sign_of_each_page() {
+    let mut tab = Tab::new();
+    tab.page("plants/red", "Red", "\"🍅\"");
+    tab.page("plants/evil", "Evil", &json!("<img src=x onerror=window.broken.push(1)>").to_string());
+    tab.page("plants/letter", "Letter", "A");
+    tab.page("plants/someone", "Someone", "person");
+    let table =
+        json!({"_artifact": {"title": "Prices", "body": {"table": {"columns": ["a"], "rows": [["1"]]}}}});
+    let plain = json!({"_artifact": {"title": "North", "body": {"markdown": "# North\n\nWords.\n"}}});
+    tab.post(
+        "/v1/team/push",
+        &json!({"artifacts": [{"key": "plants/prices", "artifact": table}, {"key": "plants/north", "artifact": plain}]}),
+    );
+    let drawn = "(it) => it.querySelector('path')?.getAttribute('d') ?? it.textContent";
+    let at_the_side = |name: &str| {
+        format!(
+            "({drawn})([...document.querySelectorAll('#tree a')].find((it) => it.textContent.endsWith('{name}')).querySelector('.glyph'))"
+        )
+    };
+    tab.go(
+        "/pages/plants",
+        "[...document.querySelectorAll('#tree a')].some((it) => it.textContent.endsWith('North'))",
+    );
+    let [red, evil, letter, someone, prices, north, folder] =
+        ["Red", "Evil", "Letter", "Someone", "Prices", "North", "Plants"]
+            .map(|name| tab.run(&at_the_side(name)));
+    assert_eq!(red, "🍅");
+    assert_eq!((&evil, &letter), (&north, &north), "words are no sign");
+    let kinds: std::collections::BTreeSet<_> =
+        [&someone, &prices, &north, &folder].map(|sign| sign.as_str().unwrap().to_owned()).into();
+    assert_eq!(kinds.len(), 4, "a person, a table, a page and a folder look different");
+    for (key, name, sign) in
+        [("red", "Red", &red), ("evil", "Evil", &north), ("someone", "Someone", &someone)]
+    {
+        tab.go(
+            &format!("/pages/plants/{key}"),
+            &format!("document.querySelector('h1')?.textContent === '{name}' && document.querySelector('#main .pic')"),
+        );
+        assert_eq!(
+            &tab.run(&format!("({drawn})(document.querySelector('#main .pic'))")),
+            sign,
+            "above {name}"
+        );
+        tab.until(&format!(
+            "document.querySelector('#side [aria-current=\"page\"]')?.textContent.endsWith('{name}')"
+        ));
+        assert_eq!(&tab.run(&at_the_side(name)), sign, "beside {name}");
+    }
+    tab.ends_clean();
+}
+
+/// The page of a file says below its title which one, on a phone too. A page that was written here has no such line.
+#[test]
+#[ignore = "it needs a browser"]
+fn a_page_says_which_file_it_is() {
+    let (mut tab, address) = Tab::in_a_new_space("Corner shop");
+    tab.folder(&address, true);
+    let page = json!({"title": "Coffee", "body": {"markdown": "# Coffee\n\nBlack.\n"}});
+    tab.post(
+        "/v1/team/push",
+        &json!({"artifacts": [{"key": "buying/coffee", "artifact": {"_artifact": page}}]}),
+    );
+    tab.go("/pages/buying/tea", "document.querySelector('#strip')");
+    assert_eq!(tab.run("document.querySelector('#strip bdi').textContent"), "shop/buying/Tea.md");
+    assert_eq!(tab.run("document.querySelector('#title').nextElementSibling.id"), "strip");
+    let heard = tab.run("document.querySelector('#strip').textContent");
+    assert_eq!(heard, "Its file: shop/buying/Tea.md", "nobody knows whether it is in step");
+    // Nobody knows who changed a file on a computer, so its versions name the folder and nobody as the writer.
+    let versions = "document.querySelector('#hist .v')?.textContent";
+    tab.run("document.querySelector('[aria-label=\"Versions\"]').click()");
+    tab.until(&format!("/^Came from the folder shopbrought by the program of /.test({versions})"));
+    sized(&mut tab.browser, 375, 900);
+    assert_eq!(tab.run("document.querySelector('#scroll').scrollWidth"), 375);
+    tab.go("/pages/buying/coffee", "document.querySelector('#page').innerText.includes('Black.')");
+    assert_eq!(tab.run("document.querySelector('#strip')"), Value::Null);
+    tab.run("document.querySelector('[aria-label=\"Versions\"]').click()");
+    tab.until(&format!("/ made the page/.test({versions}) && !/folder/.test({versions})"));
     tab.ends_clean();
 }
 
@@ -986,7 +1242,7 @@ const KEPT: &str = "[...document.querySelectorAll('#tree h2')].find((it) => it.t
 fn the_bar_keeps_a_page_at_hand_and_shows_its_versions() {
     let mut tab = Tab::new();
     tab.page("tea", "Tea", "leaf");
-    tab.go("/pages?in=tea", "document.querySelector('#bar [aria-label=Favourite]')");
+    tab.go("/pages/tea", "document.querySelector('#bar [aria-label=Favourite]')");
     let star = "document.querySelector('#bar [aria-label=Favourite]')";
     tab.until(&format!("{star}.ariaDisabled !== 'true'"));
     tab.run(&format!("{star}.focus()"));
@@ -1015,7 +1271,7 @@ fn a_page_goes_to_the_trash_from_the_side_and_comes_back() {
     let mut tab = Tab::new();
     tab.page("tea", "Tea", "leaf");
     tab.page("cake", "Cake", "star");
-    tab.go("/pages?in=tea", "document.querySelector('#side [aria-label=\"More for Tea\"]')");
+    tab.go("/pages/tea", "document.querySelector('#side [aria-label=\"More for Tea\"]')");
     let dots = "document.querySelector('#side [aria-label=\"More for Tea\"]')";
     let is_there = "Boolean(document.querySelector('#side [aria-label=\"More for Tea\"]'))";
     let throws = |tab: &mut Tab| {

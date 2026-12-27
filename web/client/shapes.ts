@@ -81,8 +81,13 @@ export type ChangedField = { name: string; was: Held; now: Held; by: Author; at:
 export type ApprovedPage = { version: number; by: string | null; at: string; words: boolean; fields: { name: string; was: Held; now: Held }[]; look: boolean; own: boolean; agents_get: number };
 export type Standing = "waiting" | "approved" | "refused";
 
-/** `GET /api/page`. What is `unknown` is not in use yet: the page that uses it says what it is. */
-/** A locked page is no right: only the app keeps people from writing in it by accident. */
+/** Who locked a page, and when. The server refuses nothing for it. */
+export type LockedPage = { key: string; by: Author; at: string };
+/** The change of one setting of a page, as `what` of `/v1/do/collection.change` with the page as `in`. Only for a person. */
+export type FrameChange = { page: { font: "serif" | "mono" | null } | { wide: boolean } | { small: boolean } | { locked: boolean } };
+
+/** How a page is shown to everybody. What is missing is as in the rest of the app. A locked page is no right: only the app
+ * keeps people from writing in it by accident. */
 export type Frame = { font?: "serif" | "mono"; wide?: true; small?: true; locked?: true };
 export type Page = {
   key: string;
@@ -98,13 +103,15 @@ export type Page = {
   look: Face;
   /** How it is shown to everybody. It is that of now, also for an old version. */
   frame: Frame;
+  locked?: LockedPage;
   properties: { list: { name: string; held: Held; choice?: true }[]; beside: string[] };
   /** Left out if it cannot be read as one. */
   doc?: Doc;
   links: Record<string, LeadsTo>;
   /** Nobody can say yet where they lead. Then `links` is empty. */
   links_unknown?: true;
-  from_file: unknown;
+  /** The file of a folder outside that it is. */
+  from_file: { folder: string; path: string } | null;
   history: { version: number; from: number; by: Author; at: string; folder?: string }[];
   only_words_of_folder: boolean;
   /** Only the newest version has these, and only if it is not in the trash. */
@@ -210,6 +217,8 @@ export type Agents = {
     /** The first sentence of its handbook. */
     job?: string;
     stands: Stands;
+    /** The version of the newest decision about that. `member.place` takes it as `undo`. */
+    decided?: number;
     /** `decide` says that enough of its results were read. */
     trial?: { results: number; good: number; sent_back?: number; decide?: boolean };
     heard_at?: string;
@@ -503,7 +512,8 @@ export type KeyLine = {
   computer: string | null;
 };
 export type Keys = { keys: (KeyLine & { kind: "hand" | "computer" | "agent" })[]; yours: string; complete: boolean; upto: Commit };
-export type MadeKey = { commit: Commit; key: KeyLine; secret: string };
+/** `earlier` says what to know before somebody gets it, if this name had a key before. */
+export type MadeKey = { commit: Commit; key: KeyLine; secret: string; earlier?: string };
 
 /** `/api/page/under`: what stands under a page. `kept` is the version of the page that an answer went into. */
 export type Under = {

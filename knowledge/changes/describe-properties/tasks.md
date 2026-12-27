@@ -77,19 +77,19 @@ After the joined base, by the session named.
 
 ## 13. How a page is shown, and Today
 
-- [ ] 13.1 `page` in a collection: font, width, small text, lock. Failing test first: a file of today reads as before. Files: `crates/contract/src/collection.rs`, `crates/contract/tests/shapes.rs`. `cargo test -p factkeep-contract`
-- [ ] 13.2 The action for one of them, and the rule for agents where every write passes. Failing test first: an agent with each way of writing, and two people at once. Files: `crates/team/src/{writing.rs,shapes/collections.rs}`, `crates/server/src/{properties,editor}.rs`, `docs/openapi.json`, `crates/cli/tests/server/looks.rs`. `cargo test -p factkeep --test server looks::`
-- [ ] 13.3 The page behind Today. Failing test first: each attack of the table, and all lists, numbers and news before and after byte for byte. Files: `crates/contract/src/reserved.rs` (with the session of `keep-one-tree`), new `crates/team/src/today.rs`, `crates/server/src/{editor,faces,favourites,listing}.rs`, `docs/openapi.json`, new `crates/cli/tests/server/todays.rs`. `cargo test -p factkeep --test server todays::`
+- [x] 13.1 `page` in a collection: font, width, small text, lock. Failing test first: a file of today reads as before. Files: `crates/contract/src/collection.rs`, `crates/contract/tests/shapes.rs`. `cargo test -p factkeep-contract`
+- [x] 13.2 The action for one of them, and the rule for agents where every write passes. Failing test first: an agent with each way of writing, and two people at once. Files: `crates/team/src/{writing.rs,shapes/collections.rs}`, `crates/server/src/{properties,editor}.rs`, `docs/openapi.json`, `crates/cli/tests/server/looks.rs`. `cargo test -p factkeep --test server looks::`
+- [x] 13.3 The page behind Today. Failing test first: each attack of the table, and all lists, numbers and news before and after byte for byte. Files: `crates/contract/src/reserved.rs` (with the session of `keep-one-tree`), new `crates/team/src/today.rs`, `crates/server/src/{editor,faces,favourites,listing}.rs`, `docs/openapi.json`, new `crates/cli/tests/server/todays.rs`. `cargo test -p factkeep --test server todays::`
 
 ## 15. Views of the other lists, a new property, and "Undo"
 
 By the word of the lead, after 13 and before 14.
 
-- [ ] 15.1 `add` in a change of a collection. Failing test first: a word that is there, and one of before. A test for a view without groups. Files: `crates/team/src/shapes/collections.rs`, `crates/server/src/properties.rs`, `docs/openapi.json`, `crates/cli/tests/server/collections.rs`. `cargo test -p factkeep --test server collections::`
+- [ ] 15.1 `add` in a change of a collection. Failing test first: a word that is there, and one of before. A test for a board without groups. Files: `crates/team/src/shapes/collections.rs`, `crates/server/src/properties.rs`, `docs/openapi.json`, `crates/cli/tests/server/collections.rs`. `cargo test -p factkeep --test server collections::`
 - [ ] 15.2 `was` and `back` for what was seen. Failing test first: a page that was opened in between. Files: `crates/team/src/shapes/*.rs`, `crates/server/src/day.rs`, `docs/openapi.json`, `crates/cli/tests/server/day.rs`. `cargo test -p factkeep --test server day::`
 - [ ] 15.3 The three places, and the words of their columns. Failing test first: each thing that is no view, by each way to write, and all lists and news before and after. Files: `crates/contract/src/reserved.rs`, new `crates/contract/src/listed.rs`, `crates/server/src/{properties,collection}.rs`, `docs/openapi.json`, new `crates/cli/tests/server/kept_views.rs`. `cargo test -p factkeep --test server kept_views::`
 - [ ] 15.4 Who changed a value or a tick, when, and what it was: a plan first, with the cost for a table of 5,000 pages
-- [ ] 15.5 A new choice with its first page: `add` in `page.set`, one commit for the page and the views. Asked by the app, waits for the word of the lead. Failing test first: a value that was changed in between, and two people with the same word. Files: `crates/team/src/shapes/pages.rs`, `crates/server/src/{collection,properties}.rs`, `docs/openapi.json`, `crates/cli/tests/server/collections.rs`. `cargo test -p factkeep --test server collections::`
+- [ ] 15.5 A new choice with its first page: `add` in `page.set`, one commit for the page and the views. The lead said yes on 28 December 2026. If someone else added the same choice meanwhile, that one is taken. Failing test first: a value that was changed in between, and two people with the same word. Files: `crates/team/src/shapes/pages.rs`, `crates/server/src/{collection,properties}.rs`, `docs/openapi.json`, `crates/cli/tests/server/collections.rs`. `cargo test -p factkeep --test server collections::`
 
 ## 14. One form for everything in a text
 
@@ -144,5 +144,5 @@ New with the types. The lead said yes to 5, 6 and 7 on 27 December:
 
 By the word of the lead, after the join that brings `map`. The limit of 10,000 characters stays, and `the_tools_are_short` holds it.
 
-- [ ] 18.1 One table: how many characters each tool has now, how many it may have, and what is free. With room for a start from a page in `playbook` and for `send_back` in `hold`. What does not fit is told to the lead before anything is cut. File: `verification.md`
-- [ ] 18.2 The words after that table. Look again at what `map` shortened: `hold` no longer says that `give_up` lets another one try. A test names the tool that is over its share. Files: `crates/server/src/tools.rs`, `crates/cli/tests/server/tools.rs`. `cargo test -p factkeep --test server tools::`
+- [ ] 18.1 One table: how many characters each tool has now, how many it may have, and what is free. With room for a start from a page in `playbook` and for `send_back` in `hold`. If it does not fit, first shorten what a schema says twice. Ask the lead before a tool loses a sentence. File: `verification.md`
+- [ ] 18.2 The words after that table. Meaning goes before room: `hold` says again that `give_up` is for another to try. Look again at all that `map` shortened. A test names the tool that is over its share. Files: `crates/server/src/tools.rs`, `crates/cli/tests/server/tools.rs`. `cargo test -p factkeep --test server tools::`

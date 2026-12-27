@@ -1,5 +1,6 @@
 export { apart, calledIn, columnOf, isBare, isDay, KIND, linkedIn, said, type Rows } from "./asked.ts";
 export { LinkedContext, OneValue, Value } from "./cell.tsx";
 export { Below } from "./folder.tsx";
+export { LivesIn } from "./lives.tsx";
 export { toldOf } from "./moved.ts";
 export { hasWords, OUTSIDE, partsOf, Text, whereTo } from "./text.tsx";

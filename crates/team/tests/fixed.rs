@@ -63,7 +63,7 @@ fn tries<S: Store>(world: &World<S>, act: OnlyPeople) -> Option<Result<(), Error
         }
         OnlyPeople::StopRun => block_on(team.stop(me, &Stop { run: key("sys/runs/a"), why })).map(drop),
         OnlyPeople::PlaceAgent => {
-            let ask = SetMember { agent: key("agents/scout"), stands: Stands::Team };
+            let ask = SetMember { agent: key("agents/scout"), stands: Some(Stands::Team), undo: None };
             block_on(team.set_member(me, &ask)).map(drop)
         }
         // `placing.rs` shows that what it hands in is a draft.

@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import type { Column } from "../../client/shapes.ts";
 import type { View } from "../../views/view.ts";
 import { placeIn } from "../questions.ts";
-import { apart, asksAbout, calledIn, addressOf, countOf, columnsIn, freeName, groupers, inWords, isBare, monthOf, pillsOf, readView, said, sorted, tickWords, viewsOf, whereIs, whyQuiet, withLayout, withPills, type Rows } from "./asked.ts";
+import { apart, calledIn, addressOf, countOf, columnsIn, freeName, groupers, inWords, isBare, monthOf, pillsOf, readView, said, sorted, tickWords, viewsOf, whereIs, whyQuiet, withLayout, withPills, type Rows } from "./asked.ts";
 
 const column = (name: string, kind: Column["kind"], own: Partial<Column> = {}): Column => ({ name, id: `p-${name}`, called: name, kind, ...own });
 const COLUMNS = [column("kind", "choice", { values: ["black", "green"], choices: [{ id: "c-1", word: "green" }] }), column("stock-left", "number"), column("tested", "date"), column("note", "words", { empty: true })];
@@ -58,8 +58,7 @@ test("the columns: hidden ones and empty ones are away, and the order of the vie
   const names = (view: Partial<View>, asked: string[] = []) => columnsIn(COLUMNS, { ...ALL, ...view }, new Set(asked)).map(({ name }) => name);
   expect(names({})).toEqual(["kind", "stock-left", "tested"]);
   expect(names({}, ["p-note"])).toEqual(["kind", "stock-left", "tested", "note"]);
-  expect(columnsIn([ICON], ALL, new Set())).toEqual([]);
-  expect(columnsIn([ICON], ALL, new Set(["p-icon"]))).toEqual([ICON]);
+  expect(columnsIn([ICON], ALL, new Set()), "the server sends it only when it is no sign").toEqual([ICON]);
   expect(names({ hide: ["p-kind", "field:tested"] })).toEqual(["stock-left"]);
   expect(names({ order: ["p-tested"] })).toEqual(["tested", "kind", "stock-left"]);
 });
@@ -152,11 +151,8 @@ test("a page with nothing below it shows no views, and an emptied one keeps thos
   expect(isBare(rows({ unreadable: [{ key: "a/b", problem: "x" }] }))).toBe(false);
 });
 
-test("nobody is asked to filter, sort or group by the sign before a name", () => {
-  expect(asksAbout([ICON, ...COLUMNS])).toEqual(COLUMNS);
-  expect(groupers("list", [ICON, ...COLUMNS])).toEqual(COLUMNS);
-  // One that is empty on every page can still be asked for.
-  expect(asksAbout(COLUMNS)).toContain(COLUMNS[3]);
+test("one that is empty on every page can still be asked for", () => {
+  expect(groupers("list", COLUMNS)).toContain(COLUMNS[3]);
 });
 
 test("a tick is said in words", () => {
@@ -165,8 +161,8 @@ test("a tick is said in words", () => {
   for (const value of ["false", null, undefined]) expect(tickWords(checked, value)).toBe("Not checked yet");
 });
 
-test("the colour of a tulip is a property like any other", () => {
+test("the icon and the colour of a tulip are properties like any other", () => {
   const all = ["icon", "color", "price"].map((name) => ({ name, id: `field:${name}`, called: name, kind: "words" as const }));
-  expect(asksAbout(all).map(({ name }) => name)).toEqual(["color", "price"]);
-  expect(all.map((one) => whyQuiet(one) === undefined)).toEqual([false, true, true]);
+  expect(groupers("list", all)).toEqual(all);
+  expect(all.map(whyQuiet)).toEqual([undefined, undefined, undefined]);
 });
