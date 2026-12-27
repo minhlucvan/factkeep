@@ -82,7 +82,7 @@ A suggestion holds words of a page. `foundation` plans spaces and desks that onl
 
 | | |
 | --- | --- |
-| `GET /v1/suggestions` | With `page`, `by` or `state`. A list like the others, with `complete` and `next` |
+| `GET /v1/suggestions` | With `page`, `by` or `state`. A list like the others, with `complete` and `next`. One that nobody can read is named apart, with what is wrong |
 | `GET /v1/suggestion` | One, with all that a person needs: `edits` and whether each old one stands there now, `results` with title, `good` or `back` and the sentence, `wants`, `decides`, `can`, `why_not`, `shown` |
 | `suggestion.begin`, `suggestion.tried`, `suggestion.withdraw` | For the agent |
 | `suggestion.decide` | `act` is `yes`, `longer`, `no` or `take_back`, with `saw`, `page_saw`, `text` and `shown` |

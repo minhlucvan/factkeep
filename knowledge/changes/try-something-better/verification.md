@@ -23,9 +23,32 @@ With the rules, 98 tests of `factkeep-contract` and 273 of `factkeep-core` pass,
 
 ## 2.1 to 2.3, the team
 
-Work in progress. The first run over 2.1 and 2.2 had 42 of 46 tests green. What was added after it has not been built yet, because the disk was too full.
+The code was written before its tests again. So the red runs were made afterwards: each rule was taken out alone, and `cargo test -p factkeep-team --test suggesting` had to notice it.
 
-Two tests failed in it, each over two stores. Both expected something wrong:
+| Taken out | Red |
+| --- | --- |
+| Only the agent itself names results and withdraws | `only_the_agent_itself_names_results`, `the_agent_takes_its_idea_back` |
+| A page of someone else is no result | `results_are_its_own_work` |
+| A result counts once | `results_are_its_own_work` |
+| A page from before is no result | `results_are_its_own_work` |
+| The same words after a no, and one idea at a time | `a_no_is_kept`, `one_idea_at_a_time_for_a_page` |
+| `agent.toml` cannot be tried | `the_words_can_be_in_a_handbook` |
+| A plain push writes no suggestion | `nobody_writes_one_as_a_fact` |
+| No yes while a result is not judged | `a_yes_to_what_nobody_read_is_refused`, `trying_longer` |
+| No yes over a change that waits | `a_yes_after_the_page_changed` |
+| A yes says which page was read | `a_yes_to_what_nobody_read_is_refused` |
+| A judgement that changed is noticed | `a_yes_to_what_nobody_read_is_refused` |
+| A suggestion that changed is noticed | `a_yes_to_what_nobody_read_is_refused`, `two_people_decide_at_once` |
+| What comes back is named | `a_yes_is_taken_back` |
+| The person who looks after the agent decides | `who_decides`, `it_waits_for_a_person_once` |
+
+### Tests that were wrong
+
+The first run over 2.1 and 2.2 had 42 of 46 green. Two tests failed in it, each over two stores, and both expected something wrong:
 
 - `results_are_its_own_work` looked for the words "is for" in the refusal of the page itself as a result. The refusal was right, and says "it is the page that the new words are for". The test now looks for "that the new words are for". The code did not change.
 - `a_page_that_moved_is_locked_or_went` wrote pages without saying which version it had read. The store refused the test's own write with `MissingExpectation`, before any suggestion was asked about. The test now names each version. What it asks of a suggestion did not change.
+
+### A mistake that a test found
+
+With its own writes right, `a_page_that_moved_is_locked_or_went` failed once more, and this time the code was wrong. For a page in the trash the refusal said "decide about that version first", which helps nobody. The trash is now named first. The test did not change.
