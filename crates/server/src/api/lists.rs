@@ -59,7 +59,7 @@ impl<T> Part<T> {
 }
 
 /// How far something kept in memory follows the store, and what it could not read on the way.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(crate) struct Moment {
     pub(crate) upto: CommitId,
     unreadable: BTreeMap<Key, String>,

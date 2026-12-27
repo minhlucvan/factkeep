@@ -1,10 +1,13 @@
 //! The pages of one workspace, to list them place by place and to find words in them.
 //!
 //! It is kept in memory and follows the store, so that a list of thousands does not read each page again.
+//!
+//! Whoever reads takes the state of now and holds up nobody. The news go into a copy, which takes the place of that state
+//! when it is whole. So nobody ever sees a half, and an error changes nothing for the readers.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::ops::Bound;
-use std::sync::{Mutex, PoisonError};
+use std::ops::{Bound, Deref};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use factkeep_app::plain;
 use factkeep_contract::{
@@ -24,6 +27,8 @@ use crate::refused::Refused;
 
 /// How many facts are read at once.
 const PART: usize = 500;
+/// Of how many pages all versions are in memory at once. Nobody knows before how large they are.
+const HISTORIES: usize = 10;
 /// How many names one answer has.
 const MOST: usize = 200;
 /// How many pages one search shows.
@@ -32,23 +37,63 @@ const MOST_FOUND: usize = 50;
 const MOST_LINE: usize = 200;
 
 #[derive(Default)]
-pub(crate) struct Listing(Mutex<Known>);
+pub(crate) struct Listing {
+    /// What readers take. It is locked only to take it or to put another in its place.
+    now: Mutex<Arc<Known>>,
+    /// Whoever holds this takes in the news for all who wait for them.
+    follower: Mutex<Follower>,
+}
 
-#[derive(Default)]
+/// What the lists say as of one commit. A copy of it costs no page: only the addresses are copied.
+#[derive(Clone, Default)]
 struct Known {
     at: Moment,
     pages: BTreeMap<Key, Line>,
+    /// Which pages can be called so. Most changes leave it as it is.
+    called: Arc<BTreeMap<String, BTreeSet<Key>>>,
+}
+
+/// Reads what changed, and has what only that needs.
+#[derive(Default)]
+struct Follower {
+    /// It is behind while the news are taken in. Readers get it only when it is whole.
+    next: Arc<Known>,
     /// The newest version of everything, also of what is no page, to know what moved under one.
     versions: BTreeMap<Key, Version>,
     /// What someone decided about.
     decided: BTreeSet<Key>,
     /// The ones of these that have to be read again.
     unread: BTreeSet<Key>,
-    /// Which pages can be called so.
-    called: BTreeMap<String, BTreeSet<Key>>,
+    /// Whether something was heard since the approvals were looked at.
+    is_unchecked: bool,
 }
 
-impl Known {
+impl Follower {
+    /// Takes in all that was written up to this commit. After an error it goes on from where it was.
+    fn follow(&mut self, store: &impl Store, goal: CommitId) -> Result<(), Refused> {
+        // What others write meanwhile is for the next look, or this one may never end.
+        while self.next.at.upto < goal {
+            let news = block_on(store.changed(self.next.at.upto, PART))?;
+            self.is_unchecked |= !news.records.is_empty();
+            let stands = news.upto == self.next.at.upto;
+            let next = Arc::make_mut(&mut self.next);
+            for bad in &news.unreadable {
+                next.pages.remove(&bad.key);
+            }
+            next.at.hear(&news);
+            news.records.into_iter().for_each(|record| self.hear(record));
+            if stands {
+                break;
+            }
+        }
+        // A page changes only with a commit, so without one nothing is to do.
+        if self.is_unchecked {
+            self.check(store)?;
+            self.is_unchecked = false;
+        }
+        Ok(())
+    }
+
     fn hear(&mut self, record: Record) {
         self.versions.insert(record.key.clone(), record.version);
         if let Some(of) = Review::decides(&record.key) {
@@ -57,27 +102,28 @@ impl Known {
         } else if self.decided.contains(&record.key) {
             self.unread.insert(record.key.clone());
         }
-        self.take(record);
+        Arc::make_mut(&mut self.next).take(&record);
     }
 
     /// Finds who approved the pages that changed, and whether each approved page still is as they approved it.
-    fn check(&mut self, caller: &Caller) -> Result<(), Refused> {
+    fn check(&mut self, store: &impl Store) -> Result<(), Refused> {
+        let next = Arc::make_mut(&mut self.next);
         let pages: Vec<Key> =
-            self.unread.iter().filter(|key| self.pages.contains_key(*key)).cloned().collect();
-        for part in pages.chunks(PART) {
+            self.unread.iter().filter(|key| next.pages.contains_key(*key)).cloned().collect();
+        for part in pages.chunks(HISTORIES) {
             let decisions: Vec<Key> = part.iter().map(Review::decision_key).collect();
-            let store = caller.store();
-            let histories = store.read_history(part, At::Latest)?;
-            for (history, decisions) in histories.iter().zip(store.read_history(&decisions, At::Latest)?) {
+            let histories = block_on(store.history(part, At::Latest))?;
+            for (history, decisions) in histories.iter().zip(block_on(store.history(&decisions, At::Latest))?)
+            {
                 let (yes, is_refused) = holds::yes(history, &decisions);
-                let line = history.last().and_then(|record| self.pages.get_mut(&record.key));
+                let line = history.last().and_then(|record| next.pages.get_mut(&record.key));
                 if let Some(line) = line {
-                    line.yes = yes.filter(|_| !is_refused);
+                    line.yes = yes.filter(|_| !is_refused).map(Arc::new);
                 }
             }
         }
         self.unread.clear();
-        for (key, line) in self.pages.iter_mut().filter(|(_, line)| line.yes.is_some()) {
+        for (key, line) in next.pages.iter_mut().filter(|(_, line)| line.yes.is_some()) {
             let is_newest = |key: &Key, version: Version| self.versions.get(key) == Some(&version);
             let approved = line.yes.as_ref().is_some_and(|yes| is_newest(key, yes.version));
             line.no_yes = !approved;
@@ -88,7 +134,28 @@ impl Known {
     }
 }
 
+/// What a list knows of a page. A copy shares what the page itself says.
+#[derive(Clone)]
 pub(crate) struct Line {
+    says: Arc<Says>,
+    /// Who approved it, if that counts.
+    yes: Option<Arc<Yes>>,
+    /// Whether it is still as they approved it.
+    holds: bool,
+    /// Whether the newest version is not the approved one.
+    no_yes: bool,
+}
+
+impl Deref for Line {
+    type Target = Says;
+
+    fn deref(&self) -> &Says {
+        &self.says
+    }
+}
+
+/// What a page says of itself.
+pub(crate) struct Says {
     id: Option<FactId>,
     pub(crate) title: String,
     pub(crate) fields: Vec<Field>,
@@ -99,12 +166,6 @@ pub(crate) struct Line {
     at: Timestamp,
     is_table: bool,
     icon: Option<String>,
-    /// Who approved it, if that counts.
-    yes: Option<Yes>,
-    /// Whether it is still as they approved it.
-    holds: bool,
-    /// Whether the newest version is not the approved one.
-    no_yes: bool,
     rests_on: Vec<Dependency>,
     /// The path of its file, if it came from a folder outside.
     path: Option<String>,
@@ -215,7 +276,7 @@ impl Line {
         let rests_on = record.fact.rests_on.clone();
         let names = Names::new(&record.key, &title, file.as_ref());
         let path = file.map(|file| file.path);
-        Some(Self {
+        let says = Says {
             id: record.id.clone(),
             title,
             fields,
@@ -225,14 +286,12 @@ impl Line {
             at: record.recorded_at,
             is_table,
             icon,
-            yes: None,
-            holds: false,
-            no_yes: false,
             rests_on,
             path,
             words,
             names,
-        })
+        };
+        Some(Self { says: Arc::new(says), yes: None, holds: false, no_yes: false })
     }
 
     /// Whether each of these [`plain`] words is in its name, its title or its text.
@@ -263,34 +322,35 @@ impl Line {
 }
 
 impl Known {
-    fn take(&mut self, record: Record) {
-        let line = Line::new(&record);
+    fn take(&mut self, record: &Record) {
+        let key = &record.key;
+        let line = Line::new(record);
+        let names = line.as_ref().map(|line| line.names.index()).unwrap_or_default();
         let before = match line {
-            Some(line) => {
-                for name in line.names.index() {
-                    self.called.entry(name).or_default().insert(record.key.clone());
-                }
-                self.pages.insert(record.key.clone(), line)
-            }
-            None => self.pages.remove(&record.key),
+            Some(line) => self.pages.insert(key.clone(), line),
+            None => self.pages.remove(key),
         };
-        let mut gone = before.map(|line| line.names.index()).unwrap_or_default();
-        if let Some(line) = self.pages.get(&record.key) {
-            gone = &gone - &line.names.index();
+        let before = before.map(|line| line.names.index()).unwrap_or_default();
+        if names == before {
+            return;
         }
-        for name in gone {
-            if let Some(keys) = self.called.get_mut(&name) {
-                keys.remove(&record.key);
+        let called = Arc::make_mut(&mut self.called);
+        for name in before.difference(&names) {
+            if let Some(keys) = called.get_mut(name) {
+                keys.remove(key);
                 if keys.is_empty() {
-                    self.called.remove(&name);
+                    called.remove(name);
                 }
             }
+        }
+        for name in names.difference(&before) {
+            called.entry(name.clone()).or_default().insert(key.clone());
         }
     }
 }
 
 impl Listing {
-    /// Reads what was written since the last look, and answers from it.
+    /// Takes in what was written before now, and answers from it.
     pub(crate) fn look<T>(
         &self,
         caller: &Caller,
@@ -309,31 +369,48 @@ impl Listing {
     }
 
     fn read<T>(&self, caller: &Caller, answer: impl FnOnce(&Known) -> T) -> Result<T, Refused> {
-        let mut known = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        let store = &caller.workspace.store;
-        let mut goal = None;
-        let mut changed = false;
-        loop {
-            let news = block_on(store.changed(known.at.upto, PART))?;
-            let is_new = !news.records.is_empty();
-            for bad in &news.unreadable {
-                known.pages.remove(&bad.key);
-            }
-            // What others write meanwhile is for the next look, or this one may never end.
-            let goal = *goal.get_or_insert(news.last);
-            let stands = news.upto == known.at.upto;
-            known.at.hear(&news);
-            let upto = news.upto;
-            news.records.into_iter().for_each(|record| known.hear(record));
-            // A page changes only with a commit, so without one nothing is to do.
-            changed |= is_new;
-            if stands || upto >= goal {
-                if changed || !known.unread.is_empty() {
-                    known.check(caller)?;
-                }
-                return Ok(answer(&known));
-            }
+        let store = &*caller.workspace.store;
+        // No lock is held while it answers, however long that takes.
+        Ok(answer(&*self.upto(store, store.last())?))
+    }
+
+    /// A state that has everything up to this commit.
+    fn upto(&self, store: &impl Store, goal: CommitId) -> Result<Arc<Known>, Refused> {
+        let now = self.now();
+        if now.at.upto >= goal {
+            return Ok(now);
         }
+        let mut follower = self.follower();
+        // Whoever was here before may have taken in the news for us too.
+        let now = self.now();
+        if now.at.upto >= goal {
+            return Ok(now);
+        }
+        follower.follow(store, goal)?;
+        let next = Arc::clone(&follower.next);
+        let old = std::mem::replace(&mut *self.lock(), Arc::clone(&next));
+        // If nobody reads it any more, it goes away here, and not while others wait to take the new one.
+        drop(old);
+        Ok(next)
+    }
+
+    fn now(&self) -> Arc<Known> {
+        Arc::clone(&self.lock())
+    }
+
+    /// It is always whole, because it is only replaced.
+    fn lock(&self) -> MutexGuard<'_, Arc<Known>> {
+        self.now.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// One that broke in the middle may have half of something, so it begins anew.
+    fn follower(&self) -> MutexGuard<'_, Follower> {
+        self.follower.lock().unwrap_or_else(|broken| {
+            self.follower.clear_poison();
+            let mut follower = broken.into_inner();
+            *follower = Follower::default();
+            follower
+        })
     }
 }
 
@@ -661,22 +738,4 @@ fn line_with(record: &Record, wanted: &BTreeSet<&str>) -> Option<String> {
 }
 
 #[cfg(test)]
-mod tests {
-    use factkeep_contract::Key;
-
-    use super::is_listed;
-
-    #[test]
-    fn a_draft_is_in_no_list() {
-        for (key, listed) in [
-            ("sys/drafts/may/1", false),
-            ("sys", false),
-            ("teas/collection.views", false),
-            ("system/x", true),
-            ("teas/sys/x", true),
-            ("teas", true),
-        ] {
-            assert_eq!(is_listed(&Key::parse(key).unwrap()), listed, "{key}");
-        }
-    }
-}
+mod tests;
