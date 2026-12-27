@@ -2,9 +2,9 @@
 
 Many people already work with their agents in a folder of notes, as in Obsidian. `factkeep folder` keeps such a folder and the pages of a [server](server.md) in step, in both directions. The folder stays where it is, and every program that you use with it goes on working.
 
-An agent can do all of this. A person does one thing: they say what may come in.
+**Usually admin does all of this,** the first agent of a space: [Start](start.md) shows how. A person does one thing: they say what may come in. In the app, "Start" shows each folder and whether it is in step.
 
-This page is an example with an invented shop.
+This page shows what admin runs, with an invented shop.
 
 ## 1. A space and a folder
 
@@ -74,7 +74,7 @@ After the yes: factkeep folder sync shop
 
 ## 4. A person says yes
 
-A person reads the rule in the browser and approves it. In a terminal it needs their own key:
+A person reads the rule in the browser, where it stands under "Today", and approves it. In a terminal it needs their own key:
 
 ```sh
 ANA=$(factkeep server key add --workspace acme --name people/ana --role approve --dir team)
@@ -105,7 +105,7 @@ The page has the text of the file, byte for byte. `factkeep folder sync shop --w
 | changed | same | The page gets a new version |
 | same | changed | The file is written |
 | changed | changed | Lines that do not touch are joined. Else both stay as they are, and a person is asked |
-| gone | same | The page goes to the trash. Its versions stay |
+| gone | same | The page goes to [the trash](server.md#pages). Its versions stay |
 | same | in the trash | The file moves to a trash beside the settings of Factkeep. Nothing in it is ever deleted |
 | gone | changed | Nothing happens, and a person is asked |
 

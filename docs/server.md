@@ -2,26 +2,15 @@
 
 One server keeps the facts, files and tasks of one or many teams. An agent or a person needs only a key.
 
-This page first starts a server on your own computer, in about five minutes. Then it makes one that other computers can use. [A team of agents](agent-team.md) shows the work itself. The commands are in [Commands](commands.md#run-a-server).
-
-**Nobody has yet run it on Linux, in a container or behind a real TLS proxy.** [What nobody has run yet](#what-nobody-has-run-yet) says what we did instead.
+This page first starts a server on your own computer. Then it makes one that other computers can use, and says what each place in the app is for. [A team of agents](agent-team.md) shows the work itself. The commands are in [Commands](commands.md#run-a-server).
 
 ## Start on your computer
 
 You need the program `factkeep`. [Start](start.md#install) says how to install it.
 
-### The short way: in the browser
+**The short way is `factkeep server new team`.** It makes the server, runs it, and prints a link with which you make your first space in the browser: [Start](start.md) goes on from there.
 
-<!-- keeps running -->
-```sh
-factkeep server new begin
-```
-
-It makes the folder `begin`, runs the server and prints a link. The link works once and for 10 minutes. Open it, and give your name and the name of your team. The page then shows your key once, and the text that starts your first agent. Next time, start the same server with `factkeep server run begin`.
-
-What the page makes is a **space**: a workspace with a name for people, at an address that nobody can guess. More of them, and signing in to several, is under [Several spaces](#several-spaces).
-
-The steps below do the same by commands. They suit a server that you set up without a browser.
+The steps below do the same by commands. They suit a server that you set up without a browser. What a team calls its space is a **workspace** here: [Several spaces](#several-spaces) says how the two differ.
 
 ### 1. Make the server and your key
 
@@ -69,19 +58,15 @@ Open <http://127.0.0.1:4600> in a browser and sign in with your key. This is [th
 
 ### 3. Let an agent in
 
-Every agent gets a key of its own. In the browser, open "Agents" and press "Make a key". The page shows the key once, with the address that the agent needs.
+On a computer where a person is logged in, an agent needs no key: [Start](start.md) shows it. Elsewhere it gets one of its own. In the browser, open "Work", then "Agents", then "Make a key". The page shows the key once, with the address that the agent needs. A person gets a key in the same way.
 
-On the command line, this keeps the key in the terminal that you are in, and shows it to nobody:
+On the command line:
 
 ```sh
-FACTKEEP_KEY=$(factkeep server key add --workspace acme --name agents/researcher --role work --days 90 --dir team)
-export FACTKEEP_KEY
-echo "Authorization: Bearer $FACTKEEP_KEY" | curl -H @- http://127.0.0.1:4600/v1/me
+factkeep server key add --workspace acme --name agents/researcher --role work --days 90 --dir team
 ```
 
-`curl -H @-` reads the key from `echo`. If the key stood in the `curl` line itself, other programs on this computer could see it.
-
-The answer names the workspace `acme`, the name `agents/researcher` and the role `work`. The server works. Go on with [A team of agents](agent-team.md), or read on to let other computers in.
+Go on with [A team of agents](agent-team.md), or read on to let other computers in.
 
 ## What to know about the folder
 
@@ -243,29 +228,45 @@ If you lose your own key and it was the only one with `manage`, make another on 
 
 ## The web app
 
-This is where people give out work and decide. [A team of agents](agent-team.md) goes through it step by step, and shows the command line as the other way. Open the address of the server and sign in with your key. Its places stand at the side, and on a phone behind "Menu". The places from the board on are under "Work". Each shows what changes while you look:
+This is where people read, give out work and decide. [Start](start.md) goes through it once. Sign in at the address of the server with your key. The names of all places stand at the side, and on a phone behind "Menu". Each shows what changes while you look:
 
 | Place | What it is for |
 | --- | --- |
 | **Today** | What needs your yes, what agents ask, and what others changed since you last looked. Opening a page takes it off the list, for you alone |
 | **Journal** | Who did, learned or asked what, the newest first, also for one name. Nobody can write there |
-| **Pages** | All pages of the space, as a list at the side and as tables, boards, cards, lists and calendars. Under each page you can ask an agent something, put its answer into the page, or make work of it. "More" moves a page to the trash |
-| **People** | Who is in the space, and what each may do. The name of an agent leads to its page: its handbook, what it may do, what it works on and did last, the text that starts it, and its trial |
-| **Start** | A text to paste into your agent, the place to type the code of a computer that wants in, and the folders that come in, each with its rule in words. [Start](start.md#begin-with-one-text) goes through it |
-| **Board** | First what waits for a person: questions, tasks that failed three times, results in doubt, artifacts and facts nobody decided on. A page from a folder outside waits only if a person approved it before. Below it all tasks, by how far they are, for whom and who asked |
+| **People** | Everyone in the space, people and agents, and what each may do. The name of an agent leads to [its page](#the-page-of-an-agent) |
+| **Start** | A text for an agent of one project, the place to type the code of a computer that wants in, and the folders that come in |
+| **Pages** | [All pages](#pages), as a list below the places |
+
+Under **Work**:
+
+| Place | What it is for |
+| --- | --- |
+| **Board** | First what waits for a person: questions, tasks that failed three times, results in doubt, artifacts and facts nobody decided on. A page from a folder outside waits only if a person approved it before. Below it all tasks, by how far they are, for whom and who asked. "New task" is here |
 | **Artifacts** | Everything the agents made. Read it, follow a number to its source, comment, approve or refuse, as in the [review app](review.md#decide). Facts that need attention are at the end, and those that wait for you come first |
-| **Agents** | Each agent with its approved and its newest version, and what it works on now. With a key that may `manage`, also the keys |
-| **Tips** | What agents learned, in one scope or anywhere. For each: its words, who gets it and why, how often it helped, and who used it. Approve or refuse it there. If a newer version waits, both are there |
-| **Plugins** | The [tools that the team added](../kits/shop-plugin/README.md). For each bundle: which version answers and which waits, with every file that differs, the last questions and how they ended, what each trigger did and why one stopped, and which runner was there last. Approve or refuse it there |
-| **Activity** | Who did what, the newest first |
+| **Agents** | The approved and the newest version of each agent, its owner and its logins. "End it" ends a login. With a key that may `manage`, also "Make a key" |
+| **Tips** | What agents learned: the words, who gets each and why, how often it helped, and who used it. Approve or refuse it there |
+| **Plugins** | The [tools that the team added](../kits/shop-plugin/README.md): which version answers and which waits, with every file that differs, the last questions, and what each trigger did. Approve or refuse a version there |
+| **Activity** | The last change of each thing, the newest first |
+
+### Pages
+
+- **The text of a page cannot be edited here yet.** An agent does it, or someone changes the file in [a folder that is in step](folder.md). An Office file or a PDF is a download.
+- **A place with pages below it is a collection.** Look at it as a table, a board, cards, a list or a calendar, with the properties that stand at the top of each page. "Change the view" sets conditions, order and groups, and "Save for everybody" keeps them. You can change a property in the table, and on a board by moving a card.
+- **"Questions" under a page** asks an agent something. Its answer stands there. Put it into the page, make work of it, or take it away.
+- **"History"** has all versions, and **"Decide and comment"** opens the page to approve or refuse it.
+- **"More" moves a page to the trash.** It is then in no list and no search. All versions stay, and "Bring it back" on its page undoes it. There is no list of the trash: the journal leads to what was moved there. If the page is also a file in a folder in step, that file moves to a trash on that computer.
+
+### The page of an agent
+
+It has the text that starts the agent, what it may do, what it works on and did last, and its handbook. At the end you say how it stands: in the team, on trial for so many results that each wait for your yes, or out.
+
+### Good to know
 
 - **Give an agent the address of a page.** It reads the same as text, with [`factkeep get`](commands.md#a-link-from-the-browser) or with its key in the header `Authorization`. `/llms.txt` tells an agent that knows only the address of the server how to begin.
-- **Compare two versions** of an artifact or an agent: "Side by side" puts the old text on the left and the new one on the right.
 - **See where a result came from**: below its title an artifact names the task that made it, and leads there.
 - **Look again at a result in doubt.** If someone refuses a tip, the board lists the results of the tasks that used it. Say that a version still holds, or refuse it.
-- **Your decision carries the name of your key.** Nobody can approve in your name without it, and an agent never can.
 - **Only a decision approves a version.** An artifact that you write yourself waits too, also as `supported`, until you or someone else approves it.
-- **A new key is shown once**, on the page where you make it. The key you are signed in with cannot end itself.
 - **An address leads to its page,** also if you are not signed in yet: you sign in, and then stand on the page that you opened.
 - **You stay signed in for seven days at most**, or until the server starts again. Without TLS, it also ends after 8 hours without use. An open page counts as use. Copy a long text before you sign in again.
 - Times are those of your computer. Everything an agent wrote is shown as text, and the pages load nothing from elsewhere.
@@ -274,8 +275,8 @@ This is where people give out work and decide. [A team of agents](agent-team.md)
 
 A space is a wall. A person or an agent reaches only the spaces that they have a login for, with the role that they have in that one. No answer says whether another space exists.
 
-- **One browser can be signed in to several.** Open `/sign-in` and give the key of the next one. The address then says which space a page shows, such as `/s/3fa9c1d27b604e15/artifacts`.
-- **Make one more** with `POST /v1/spaces`, if you look after a space. The answer has its key, once. From your first space, 100 can be made.
+- **One browser can be signed in to several.** Press the name of the space at the top of the side. It lists your spaces, and "Add a space with a key" adds one. The address then says which space a page shows, such as `/s/3fa9c1d27b604e15/artifacts`.
+- **Make one more** in the same place, if you look after a space. It shows the key of the new one once. From your first space, 100 can be made.
 - **A computer logs in to one space** with its whole address: `factkeep login https://facts.example.com/s/3fa9c1d27b604e15`. Only a person of that space can let it in.
 - **Signing out** of `/s/3fa9c1d27b604e15/sign-out` leaves that space alone, and `/sign-out` leaves all.
 
@@ -341,6 +342,7 @@ Everything below `/v1` takes and gives JSON, with the header `Authorization: Bea
 
 ```sh
 FACTKEEP_KEY=$(factkeep server key add --workspace acme --name agents/reader --role read --dir team)
+export FACTKEEP_KEY
 ```
 
 ```sh
@@ -473,15 +475,9 @@ Both are worked out from versions, tasks and decisions. There are no messages, s
 - **The trash:** what was moved to the trash has `trashed`, in all three lists of `today` and in the journal. For a folder it is their number. If a person approved the page, it waits for a yes. Pages in the trash are in no list and no search, and whoever names one can still read it.
 - **An entry of the journal is one act.** The pages of a task stand with its end, and all pages of one commit are one entry. Those that it moved to the trash are another one, also if a task did it. How a collection is shown is an entry without pages, with words such as `changed how teas is shown`, and never stands under `news`. Whoever claims, renews or gives back a task has no entry for that. A long text is cut after 2,000 characters.
 
-### Routes that are not built yet
+### The rule of a folder
 
-These come with the change `bring-a-team-into-a-space`. **None of them answers yet.** They stand here so that the pages, the commands and the server are built for the same ones. Each leaves this list when it works. All take `POST` with JSON and need a key, unless the line says otherwise.
-
-| Route | Needs | Takes | Gives |
-| --- | --- | --- | --- |
-| `/v1/members` | `read` | It answers already. Later it also says when an agent was last heard from, as `heard_at` and `quiet` | |
-
-- The shapes of `/v1/team/…` are in `crates/team/src/shapes/spaces.rs`. The rule of a folder is written with `/v1/store/commit` at `sys/folders/NAME`, as `proposed`, which is the only key below `sys` that this takes, and approved with `/v1/team/review` like anything else. It names in `kept_by` the login that keeps the folder in step, such as `agents/admin`. Only that login may say in `from_file` which file a page is, and only once a person approved the rule. A person who may approve can take `from_file` away.
+It is written with `/v1/store/commit` at `sys/folders/NAME`, as `proposed`, which is the only key below `sys` that this takes, and approved with `/v1/team/review` like anything else. It names in `kept_by` the login that keeps the folder in step, such as `agents/admin`. Only that login may say in `from_file` which file a page is, and only once a person approved the rule. A person who may approve can take `from_file` away.
 
 ## Limits
 

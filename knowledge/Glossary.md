@@ -14,7 +14,6 @@ One word for each thing, in code, specs and talk.
 | Stale | Something it rests on has moved | expired, dirty |
 | Store | A place that keeps records | backend, database |
 | Account | A customer or tenant. Nothing crosses it | workspace |
-| Space | A scope that one agent, team or project writes to. It is no wall before there is a sign-in | bucket |
 | Valid date | When a fact was true | effective date |
 | Public date | When anyone could have known it | published, released |
 | Recorded date | When the store wrote it down. Only the store sets it | created, timestamp |
@@ -51,13 +50,24 @@ One word for each thing, in code, specs and talk.
 | Surface | What a projection gives, or any other place where facts are shown, such as the review app | output, frontend |
 | Refresh | To repeat every step that needs no judgement | sync, run |
 | Task | Something to do about some facts, that one agent claims | job, ticket |
+| Page | A document as people see it in the app: an artifact at a key | note, file |
 | Page of a scope | The artifact `how-we-work` in a scope, which says how work is done there | rulebook, guideline |
 | Tip | What an agent learned: when it applies, what to do, why, and what would show that it is wrong | lesson, playbook, note |
-| Playbook | How a kind of work is done: its steps, who does each, and where a person must say yes. It owns no outcome. **Not built yet:** it comes with the change `run-playbooks` | workflow, team play, routine |
-| Run | One use of a playbook in one scope. **Not built yet:** it comes with the change `run-playbooks` | instance, process |
+| Playbook | How a kind of work is done: its steps, who does each, and where a person must say yes. It owns no outcome | workflow, team play, routine |
+| Run | One use of a playbook in one scope | instance, process |
 | Record of a tip | How many judged tasks used it, and how many of them it helped. It is counted, never written. Say "record" alone only for a version of a fact | score, rating |
 | Agent | A folder with instructions, below `agents/`, whose approved version works | bot, assistant |
+| admin | The first agent of a space, `agents/admin`. It brings the folder in and prepares the others. It approves nothing | root, owner |
+| Handbook | The `AGENTS.md` in the folder of an agent: its role, how it works, and what it asks first. The pages below `handbook/` are the handbook of the space, and hold for everyone | prompt, persona |
+| Place of an agent | Whether it only sees or also writes, and whether it has a window of its own. The file `agent.toml` says it. Say "place" alone only for a place in an artifact | permission |
+| Helper | A window or program that does the work of an agent without a window of its own, beside another one | subagent |
+| Trial | The time in which each result of an agent waits for a yes | probation |
 | Instance | One running copy of an agent | worker, process |
+| Question | What a person asks an agent under a page. The answer is words and changes no page. What an agent asks a person about its task is a question too | comment, chat |
+| Draft | A new page that waits with its task until a person approves it. The yes puts it in its place | |
+| Today | What needs a person's yes, what agents ask, and what is new since that person looked | notifications, feed |
+| Journal | Who did, learned or asked what. It is worked out, never written | log, activity |
+| Trash | Where a page is that no list and no search shows. Its versions stay, and it can come back | deleted, archive |
 | Claim | The right of one instance to work on a task until a time | lease |
 | Lock | What a claimed task holds, so that no other task changes it | mutex |
 | Inbox | The tasks that an agent can claim now, and those it holds | queue |
@@ -67,7 +77,7 @@ One word for each thing, in code, specs and talk.
 | Rule of a folder | Which parts of a folder on a computer come into a space, and what stays out. It counts after a person approved it | mapping, config |
 | Round | One look at a folder and its pages, that puts both in step | pass, cycle |
 | Workspace | One store with its files and keys. On a computer, the folder of a pulled task | tenant, project |
-| Space | What people call a workspace on a server. It has a name for them, and an address that says nothing about it | room, organisation |
+| Space | What people call a workspace on a server: the pages, the work and the agents of one team. It has a name for them, and an address that says nothing about it. It is a wall | room, organisation |
 | Mark | The single name that starts with `_` and says that a value is ours, such as `_artifact` | tag |
 | Kit | A folder that works as it is and that a team copies and changes | template, starter |
 | Package | The skill and the MCP server together, for one agent program | plugin |

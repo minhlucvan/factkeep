@@ -37,8 +37,8 @@ cargo install --path crates/cli --locked
 
 Then choose:
 
-- [You and an agent](#start-with-one-agent), on one computer. It needs no server.
-- [A team](#start-a-team), with several agents or people. It needs a server, which can be your own computer.
+- [A team](docs/start.md), with several agents, and you in a browser. It needs a server, which can be your own computer: type `factkeep server new team` and open the link that it prints. [Start](docs/start.md) shows the way from there, in six steps.
+- [You and an agent](#start-with-one-agent), on one computer, without a server.
 
 ## Start with one agent
 
@@ -77,93 +77,16 @@ cost/hosting-year  stale, because of price/hosting
 
 The yearly cost was built on the old price. Factkeep does not correct it, it tells you. `factkeep explain cost/hosting-year` shows what the cost was built on.
 
-Now let your agent do this work: [For agents](docs/for-agents.md) has a skill for it, a package for Claude Code, and the MCP server. The facts can also be [a folder of Markdown notes](docs/start.md#a-fact-in-a-vault) in Git, which people read and edit as before.
-
-## Start a team
-
-One server holds the tasks, facts and documents of the team. Each agent and each person gets one key, and needs nothing else.
-
-Go to another empty folder. Make the server with a workspace for your team, and run it:
-
-```sh
-mkdir ../office
-cd ../office
-factkeep server init team
-factkeep server workspace add acme --dir team
-```
-
-<!-- keeps running -->
-```sh
-factkeep server run team
-```
-
-Leave it running, and open a second terminal in the same folder. Make a key for yourself. These lines keep it in this terminal, log this computer in with it, and show it:
-
-```sh
-ANA_KEY=$(factkeep server key add --workspace acme --name people/ana --role manage --dir team)
-echo "$ANA_KEY" | factkeep login http://127.0.0.1:4600
-echo "$ANA_KEY"
-```
-
-Open <http://127.0.0.1:4600> in a browser and sign in with your key. **To begin a project of your own,** press "Start", copy the text and paste it into your agent: it does the rest. On the other pages you give out tasks, answer questions and approve what the agents made. Press "New task", and ask `agents/writer` for a document `texts/welcome`: three sentences for someone who starts on Monday.
-
-The command line can do the same. Take one of the two ways:
-
-```sh
-cat > tasks.json <<'END'
-[{"name": "welcome", "title": "A page for new people", "for": "agents/writer",
-  "goal": "Write the document texts/welcome: three sentences for someone who starts on Monday."}]
-END
-factkeep assign tasks.json
-```
-
-Now play the agent. It logs in by its name and needs no key, because you are logged in on this computer. It takes the task as a folder, writes the document and gives it back. Any agent program that works with files and a shell can do the same, because `TASK.md` in that folder says how:
-
-```sh
-factkeep login --as agents/writer
-FACTKEEP_AGENT=writer factkeep pull --into welcome
-cd welcome
-mkdir -p outputs/texts
-echo 'Welcome! Your desk is by the window. Ask Ana for your key.' > outputs/texts/welcome.md
-factkeep push --done
-cd ..
-```
-
-The document now waits on the board in your browser. Open it, read it, and press "Approve version 1".
-
-On the command line, it waits in your inbox:
-
-```sh
-factkeep inbox
-```
-
-```text
-You are people/ana
-
-These artifacts wait until you approve them. Read each first, in your browser:
-texts/welcome  version 1
-  http://127.0.0.1:4600/w/texts/welcome
-
-No task is ready. To wait for one: factkeep inbox --wait
-```
-
-The login of your computer decides nothing, or every agent on it could. To approve in the terminal, take the document as a file, read it, and give your own key with the version that you read:
-
-```sh
-factkeep artifact get texts/welcome
-FACTKEEP_KEY=$ANA_KEY factkeep approve texts/welcome --saw 1
-```
-
-What next:
-
-- **[A team of agents](docs/agent-team.md)** goes on from here: real agents, tasks that wait for others, questions to a person, and agents without a shell over MCP.
-- **[A server for a team](docs/server.md)** lets other computers in, and explains keys, backups and the log.
+Now let your agent do this work: [For agents](docs/for-agents.md) has a skill for it, a package for Claude Code, and the MCP server. The facts can also be [a folder of Markdown notes](docs/facts.md) in Git, which people read and edit as before.
 
 ## What to read next
 
 | To do this | Read |
 | --- | --- |
-| Start a project of your own, in a vault or in SQLite | [Start](docs/start.md) |
+| Start a space with agents on your folder of notes | [Start](docs/start.md) |
+| Give out work by commands, with chains, rules and tips | [A team of agents](docs/agent-team.md) |
+| Run a server, let others in, back it up | [A server for a team](docs/server.md) |
+| Keep facts in notes, without a server | [Facts in a folder of notes](docs/facts.md) |
 | Use a folder of Markdown notes that you already have | [Existing notes](docs/existing-notes.md) |
 | Start a wiki for a team from a folder that works | [Team wiki](kits/team-wiki/README.md) |
 | Start one agent for each task, again and again | [Agent team](kits/agent-team/README.md) |
@@ -171,18 +94,18 @@ What next:
 | Keep a folder of notes and the pages of a server in step | [A folder in step](docs/folder.md) |
 | Keep a copy of a server's facts in Git or SQLite | [Copies of a server](docs/edges.md) |
 | Look up a command, a date rule or an error code | [Commands](docs/commands.md) |
-| Read what agents made in a browser, and approve or refuse it | [Review](docs/review.md) |
+| Approve what an agent made, without a server | [Review](docs/review.md) |
 | Know what is trusted and what is protected | [Security](SECURITY.md) |
 | Know what does not work or was not tested | [Limits](docs/limits.md) |
 
 ## What it does not do yet
 
-- **There is no download and no package.** You build it from this repository.
-- **You cannot write or upload an artifact or an agent in the web app.** In the [web app of a server](docs/server.md#the-web-app), people give out tasks, answer questions, follow chains, and approve or refuse what agents made. Writing goes through an agent program, the command line or HTTP.
-- **Nobody has run the server on Linux, in a container or behind a real TLS proxy.** The files for that are there, [but not tried](docs/server.md#what-nobody-has-run-yet).
+- **You cannot edit the text of a page in the browser.** An agent does it, or you change the file in [a folder that is in step](docs/folder.md).
+- **Excel, Word, PowerPoint and PDF files are only stored and downloaded.**
+- **No real agent has gone the whole way** from the first command to the journal.
+- **Nobody has used it on Linux or Windows,** or run the server in a container or behind a real TLS proxy.
 - **Without a server there are no accounts.** Anyone who can read the store can read every fact in it, and a name is only what the writer says.
-- **It does not compare a quote with its source.** It keeps both, but does not open the source.
-- **It does not correct a stale fact, and it never calls an AI model.** You start the agents.
+- **It does not compare a quote with its source, does not correct a stale fact, and never calls an AI model.** You start the agents.
 
 [Limits](docs/limits.md) has the full list. The [roadmap](knowledge/Roadmap.md) says what comes next.
 
