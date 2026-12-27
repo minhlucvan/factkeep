@@ -20,15 +20,15 @@ const COUNT: &str = "window.broken = []; for (const [on, name] of [[document, 's
                      on.addEventListener(name, (event) => window.broken.push(`${name}: ${event.effectiveDirective ?? event.message ?? event.reason}`));";
 
 /// A browser on the pages of a space, and the server behind it.
-struct Tab {
-    browser: Browser,
-    door: Door,
+pub(super) struct Tab {
+    pub(super) browser: Browser,
+    pub(super) door: Door,
     /// Of the one who looks after the space.
-    key: String,
+    pub(super) key: String,
 }
 
 impl Tab {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         let door = Door::open(mpsc::channel().0);
         let key = door.key_of("people/ana").to_owned();
         let mut browser = Browser::open("about:blank", true);
@@ -41,7 +41,7 @@ impl Tab {
     }
 
     /// In a new space with this name, made by Ana.
-    fn in_a_new_space(name: &str) -> (Self, String) {
+    pub(super) fn in_a_new_space(name: &str) -> (Self, String) {
         let mut tab = Self::new();
         let made = tab.post("/v1/spaces", &json!({"name": name}));
         made["secret"].as_str().unwrap().clone_into(&mut tab.key);
@@ -55,19 +55,19 @@ impl Tab {
     }
 
     #[track_caller]
-    fn post(&self, path: &str, body: &Value) -> Value {
+    pub(super) fn post(&self, path: &str, body: &Value) -> Value {
         self.post_as(&self.key, path, body)
     }
 
     #[track_caller]
-    fn post_as(&self, key: &str, path: &str, body: &Value) -> Value {
+    pub(super) fn post_as(&self, key: &str, path: &str, body: &Value) -> Value {
         let server = self.door.server();
         let server = server.as_ref().unwrap();
         server.post(key, path, body).is(200).json()
     }
 
     #[track_caller]
-    fn page(&self, key: &str, title: &str, icon: &str) {
+    pub(super) fn page(&self, key: &str, title: &str, icon: &str) {
         let text = format!("---\nicon: {icon}\n---\n\n# {title}\n\nWords about {title}.\n");
         let page =
             json!({"key": key, "artifact": {"_artifact": {"title": title, "body": {"markdown": text}}}});
@@ -75,7 +75,7 @@ impl Tab {
     }
 
     #[track_caller]
-    fn handbook(&self, agent: &str, job: &str, seat: &str, is_approved: bool) {
+    pub(super) fn handbook(&self, agent: &str, job: &str, seat: &str, is_approved: bool) {
         let files = {
             let server = self.door.server();
             let server = server.as_ref().unwrap();
@@ -97,7 +97,7 @@ impl Tab {
     }
 
     #[track_caller]
-    fn go(&mut self, path: &str, wanted: &str) {
+    pub(super) fn go(&mut self, path: &str, wanted: &str) {
         let address = format!("http://{}{path}", self.door.address);
         self.browser.call("Page.navigate", &json!({"url": address}));
         self.until(wanted);
@@ -105,7 +105,7 @@ impl Tab {
 
     /// Waits until this is true in the page.
     #[track_caller]
-    fn until(&mut self, wanted: &str) {
+    pub(super) fn until(&mut self, wanted: &str) {
         let begun = Instant::now();
         // While one page goes and the next one comes, neither can be asked.
         let script = format!("Boolean((() => {{ try {{ return {wanted}; }} catch {{ return false; }} }})())");
@@ -118,17 +118,17 @@ impl Tab {
         }
     }
 
-    fn run(&mut self, script: &str) -> Value {
+    pub(super) fn run(&mut self, script: &str) -> Value {
         self.browser.run(script)
     }
 
-    fn here(&mut self) -> String {
+    pub(super) fn here(&mut self) -> String {
         self.run(HERE).as_str().unwrap().to_owned()
     }
 
     /// Goes on with Tab until this has the keyboard, and gives what came before.
     #[track_caller]
-    fn tab_to(&mut self, wanted: &str) -> Vec<String> {
+    pub(super) fn tab_to(&mut self, wanted: &str) -> Vec<String> {
         let mut before = Vec::new();
         for _ in 0..60 {
             self.browser.press(&["Tab"]);
@@ -142,13 +142,13 @@ impl Tab {
     }
 
     #[track_caller]
-    fn ends_clean(mut self) {
+    pub(super) fn ends_clean(mut self) {
         assert_eq!(self.run("window.broken"), json!([]));
     }
 }
 
 /// A list row whose name begins so.
-fn line(name: &str) -> String {
+pub(super) fn line(name: &str) -> String {
     format!("[...document.querySelectorAll('#main .line')].find((it) => it.innerText.startsWith('{name}'))")
 }
 
@@ -304,14 +304,14 @@ fn the_way_back_leads_to_the_same_place() {
     tab.run("history.back()");
     tab.until(&format!("{there} && scrollY === 900"));
 
-    tab.run(&press("Journal"));
-    tab.until("document.querySelector('h1')?.textContent === 'Journal' && !document.getElementById('app')");
-    assert_eq!(tab.run("location.pathname"), format!("{space}/journal"));
+    tab.run(&press("Trash"));
+    tab.until("document.querySelector('h1')?.textContent === 'Trash' && !document.getElementById('app')");
+    assert_eq!(tab.run("location.pathname"), format!("{space}/trash"));
     assert_eq!(tab.run("document.querySelector('#side').textContent.includes('Corner shop')"), true);
     tab.run(&press("People and agents"));
     tab.until("document.getElementById('app') && document.querySelector('#main .line')");
     tab.run("history.back()");
-    tab.until("document.querySelector('h1')?.textContent === 'Journal'");
+    tab.until("document.querySelector('h1')?.textContent === 'Trash'");
     tab.run("history.go(-1)");
     tab.until(&format!("{there} && location.pathname === '{space}/pages'"));
     tab.ends_clean();
@@ -647,7 +647,7 @@ fn each_word_can_be_read() {
 }
 
 /// A shop as the approved design shows it, as far as these pages know such things.
-fn a_shop() -> (Tab, String) {
+pub(super) fn a_shop() -> (Tab, String) {
     let (tab, address) = Tab::in_a_new_space("Corner shop");
     for (key, title, icon) in [
         ("shop", "Shop", "cup"),
@@ -749,7 +749,15 @@ fn pictures_of_the_frame() {
     }
 }
 
-fn shot(tab: &mut Tab, folder: &str, name: &str, look: &str, path: &str, wanted: &str, open: &str) {
+pub(super) fn shot(
+    tab: &mut Tab,
+    folder: &str,
+    name: &str,
+    look: &str,
+    path: &str,
+    wanted: &str,
+    open: &str,
+) {
     if !path.is_empty() {
         tab.go(path, wanted);
     }
