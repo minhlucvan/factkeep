@@ -24,6 +24,7 @@ The first release, 0.1.0.
 - Artifacts: documents, tables, pages, data and files that agents make, each resting on exact versions of facts. A person approves or refuses one version, with a command or in the browser with `factkeep review`.
 - Commands for a team of agents: log in with a key, look into the inbox, pull a task as a folder of plain files, push what changed, and give tasks to others. They work on a server and on a store of your own.
 - `factkeep folder` keeps a folder of notes on a computer and the pages of a server in step, in both directions. A person approves what may come in, keys stay in the folder, and no page can change the orders of agents there.
+- The yes on the page itself, with what it covers and what changed, also for the handbook of an agent and the rule of a folder.
 - A trash for pages. What is in it is in no list and no search, keeps all its versions, and can come back. Today and the journal say what was moved there.
 - Every command works on a server too, with `--store https://...` or after `factkeep login`.
 - Two kinds of login: a computer logs in with the key of a person, which is not kept and never decides there, and an agent logs in with `factkeep login --as agents/NAME` and needs no key.

@@ -28,6 +28,40 @@ A person who may write SHALL change a page where they read it. Only the parts th
 - **WHEN** the server cannot be reached while a person types
 - **THEN** the page says that it is not saved, keeps the words, and saves them when the server is back
 
+### Requirement: Properties are read as a list
+The front matter of a page SHALL stand below its title as a list of names and values, always open. A link in a value SHALL lead to its page. What the list cannot show, such as a value of several levels or a note, MUST stand there as it is written.
+
+#### Scenario: A person reads the properties of a page
+- **GIVEN** a page with a number, a day, a list, a link to another page, a value of two levels and a note
+- **WHEN** a person opens it
+- **THEN** each property stands there with its value, the link leads to that page, and the value of two levels and the note stand there as they are written
+
+### Requirement: Names are written for people
+The app SHALL call a person, an agent and a folder as people do, and mark which one is an agent. The name for programs SHALL be one press away. Two names that differ MUST not look the same where both stand. No address and no stored name changes.
+
+#### Scenario: A folder has a name with capitals and spaces
+- **GIVEN** pages from a folder that is called "How We Work", and a place `price-lists` that is no folder of anyone
+- **WHEN** a person looks at the list at the side
+- **THEN** the first is called "How We Work", the second "Price lists", and their addresses are as before
+
+#### Scenario: Two places would be called the same
+- **GIVEN** a page with the title "Price lists" beside the place `price-lists`
+- **WHEN** a person looks at the list at the side
+- **THEN** each of the two also shows its name for programs
+
+#### Scenario: A person and an agent have the same name
+- **GIVEN** `people/ana` and `agents/ana`
+- **WHEN** a person reads who did what
+- **THEN** the person is called Ana, the agent ana with the mark of an agent, and a press on it shows `agents/ana`
+
+### Requirement: The side stays calm
+The list at the side SHALL stay in sight while a page moves. An open folder SHALL show its first pages, and more when a person asks. What a person seldom needs MUST stay closed until they open it.
+
+#### Scenario: A folder with many pages is open
+- **GIVEN** a folder of 78 pages between two others
+- **WHEN** a person opens a page of it
+- **THEN** a few of its pages stand at the side, this page is one of them, and the next folder is still in sight. A press shows more
+
 ### Requirement: Folders are collections
 Pages below one place SHALL be shown as a collection with their properties, as a table, a board, a gallery, a list or a calendar. A person SHALL be able to filter, sort, group and hide, and the view SHALL be there again for everybody.
 
@@ -35,6 +69,11 @@ Pages below one place SHALL be shown as a collection with their properties, as a
 - **GIVEN** a collection of 5,000 pages
 - **WHEN** a person opens it, and searches in it
 - **THEN** the first pages are there within a second, and so is what was found
+
+#### Scenario: A table is wider than the window
+- **GIVEN** a table with more columns than fit, and one that is empty on each page
+- **WHEN** a person looks at it
+- **THEN** the table shows that it goes on to the right, the name of each page stays in sight, and the empty column is there only after a press that says its name
 
 #### Scenario: A property is changed
 - **WHEN** a person moves a page on a board from one group to another

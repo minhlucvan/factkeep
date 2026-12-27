@@ -10,22 +10,32 @@ body.sided > #main:not(:has(.artifact-page)) { padding: 1rem 1.5rem 6rem; max-wi
 #side { grid-column: 1; grid-row: 1 / -1; position: sticky; top: 0; align-self: start; height: 100dvh; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: .8rem .6rem 3rem; background: var(--paper); border-inline-end: 1px solid var(--line); font-size: 14px; min-width: 0; }
 #side input { width: 100%; padding: .4rem .6rem; border: 1px solid var(--line); border-radius: 6px; background: var(--sheet); margin-bottom: .7rem; }
 #side ul ul { padding-inline-start: .9rem; }
+.icon { flex: none; width: 1.1em; height: 1.1em; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+#side .icon { width: 17px; height: 17px; color: var(--soft); }
+.who { display: inline; }
+.who .icon { margin-inline-start: .22em; vertical-align: -.17em; color: var(--soft); }
+button.who { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: inherit; cursor: pointer; overflow-wrap: anywhere; border-radius: 3px; }
+button.who:hover { text-decoration: underline; text-decoration-color: var(--soft); text-underline-offset: 3px; }
 .places { display: grid; margin-bottom: .5rem; }
-#side :is(.places a, .all-of-them) { display: block; padding: .3rem .5rem; border-radius: 6px; color: inherit; text-decoration: none; }
+#side :is(.places a, .all-of-them) { display: flex; align-items: center; gap: .5rem; padding: .3rem .5rem; border-radius: 6px; color: inherit; text-decoration: none; }
 #side :is(.places a, .all-of-them):hover { background: var(--rise); }
 #side :is(.places a, .all-of-them)[aria-current] { font-weight: 650; }
 #side .places a[aria-current] { background: var(--act-soft); }
 .behind-it { margin-bottom: .8rem; }
-.behind-it > summary { padding: .3rem .5rem; cursor: pointer; border-radius: 6px; color: var(--soft); }
+.behind-it > summary { display: flex; align-items: center; padding: .3rem .5rem; cursor: pointer; border-radius: 6px; color: var(--soft); }
+.behind-it > summary .icon { margin-inline-end: .5rem; }
+.behind-it > summary .at { white-space: pre; }
+.behind-it > summary::-webkit-details-marker { display: none; }
 .behind-it > summary:hover { background: var(--rise); }
-.behind-it .places { padding-inline-start: .9rem; margin: 0; }
+.behind-it .places { padding-inline-start: 1.6rem; margin: 0; }
 #side .all-of-them { color: var(--soft); margin-bottom: .3rem; }
 .place-row { display: flex; align-items: center; border-radius: 6px; }
 .place-row:hover { background: var(--rise); }
-.place-row a { flex: 1; min-width: 0; padding: .28rem .3rem; color: inherit; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.place-row a .icon { display: inline-block; vertical-align: -.25em; margin-inline-end: .4rem; }
+.place-row a { flex: 1; min-width: 0; padding: .28rem .3rem .28rem .1rem; color: inherit; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .place-row a[aria-current] { font-weight: 650; }
 .place-row:has([aria-current]) { background: var(--act-soft); }
-.turn { flex: none; width: 1.5rem; height: 1.7rem; padding: 0; border: 0; background: none; cursor: pointer; display: grid; place-items: center; }
+.turn { flex: none; width: 1.3rem; height: 1.7rem; padding: 0; border: 0; background: none; cursor: pointer; display: grid; place-items: center; }
 span.turn { cursor: default; }
 button.turn::before { content: ""; border: 4px solid transparent; border-inline-start: 6px solid var(--soft); margin-inline-start: 4px; }
 button.turn[aria-expanded="true"]::before { rotate: 90deg; margin: 3px 0 0; }
@@ -60,13 +70,28 @@ button.turn[aria-expanded="true"]::before { rotate: 90deg; margin: 3px 0 0; }
 .page :not(pre) > code { padding: .05rem .3rem; border-radius: 4px; background: var(--rise); }
 .page hr { border: 0; border-top: 1px solid var(--line); margin: 1.2rem 0; }
 .page .wide { overflow-x: auto; }
+.wide-box { position: relative; min-width: 0; }
+/* The table goes on there. */
+.goes-on { position: absolute; inset-block: 0; right: 0; width: 3.2rem; padding: 2.6rem 0 1rem; border: 0; display: flex; justify-content: flex-end; align-items: flex-start; color: var(--ink); background: linear-gradient(to right, transparent, var(--sheet) 75%); cursor: pointer; }
+.goes-on[hidden] { display: none; }
+.goes-on span { position: sticky; top: 45vh; width: 1.7rem; height: 1.7rem; border: 1px solid var(--line); border-radius: 50%; background: var(--sheet); font-size: 20px; line-height: 1.3rem; text-align: center; }
+.goes-on:hover span { background: var(--rise); }
 .page table { border-collapse: collapse; min-width: 100%; }
 .page :is(th, td) { border: 1px solid var(--line); padding: .35rem .6rem; text-align: start; vertical-align: top; min-width: 5rem; }
 .page th { background: var(--rise); }
 .page .to-center { text-align: center; } .page .to-right { text-align: right; } .page .to-left { text-align: left; }
 .page span.as-is { font: .87em var(--code); color: var(--soft); }
 .page pre.as-is { color: var(--soft); }
-.page .front { color: var(--soft); font-size: 14px; }
+.props { font-size: 15px; line-height: 1.5; }
+.props dl { margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: .1rem; }
+.props dl > div { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); gap: .8rem; padding: .22rem 0; }
+.props dt { color: var(--soft); }
+.props dd { margin: 0; min-width: 0; }
+.props .several { display: flex; flex-wrap: wrap; gap: .25rem .4rem; }
+.props .several > span { padding: 0 .5rem; border-radius: 4px; background: var(--rise); }
+.props .written { display: block; white-space: pre-wrap; }
+.props .beside { margin-top: .4rem; }
+.page .props + * { margin-top: 1.4rem; }
 .new-value { padding: 0 .2rem; border: 0; border-bottom: 2px solid var(--act); border-radius: 3px 3px 0 0; background: var(--act-soft); color: inherit; font: inherit; text-align: inherit; cursor: pointer; overflow-wrap: anywhere; }
 .was { display: inline-block; margin: .1rem .4rem; padding: .15rem .6rem; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); font-size: 14px; line-height: 1.45; }
 .was[hidden] { display: none; }
@@ -105,6 +130,7 @@ button.turn[aria-expanded="true"]::before { rotate: 90deg; margin: 3px 0 0; }
   body.side-open #side { display: block; }
   .place-row a { padding-block: .55rem; }
   .turn { width: 2.5rem; height: 2.5rem; }
+  .props dl > div { grid-template-columns: 7.6rem minmax(0, 1fr); }
   #side input { font-size: 16px; padding: .6rem; }
   .page h1, .team h1, .home-page h1 { font-size: 31px; }
 }
@@ -148,6 +174,9 @@ button.turn[aria-expanded="true"]::before { rotate: 90deg; margin: 3px 0 0; }
 .panel .columns label { min-width: 0; overflow-wrap: anywhere; }
 
 .collection .wide { overflow-x: auto; }
+.collection table { border-collapse: separate; border-spacing: 0; }
+/* The name of a page stays while the rest moves. A phone has no room for both. */
+@media (min-width: 801px) { .collection .wide tr > th:first-child { position: sticky; left: 0; z-index: 1; background: var(--sheet); } }
 .collection :is(th, td) { border-width: 0 0 1px; padding: .1rem .3rem; min-width: 6rem; max-width: 22rem; vertical-align: middle; overflow-wrap: break-word; }
 .collection thead th { color: var(--soft); font-weight: 500; font-size: 13px; background: none; padding-block: .35rem; }
 .collection tbody th { background: none; font-weight: 600; min-width: 11rem; }
@@ -225,8 +254,6 @@ button.turn[aria-expanded="true"]::before { rotate: 90deg; margin: 3px 0 0; }
 .yes-part .state { white-space: normal; }
 .covers ul, .page .covers ul { list-style: disc; padding-inline-start: 1.2rem; margin-top: .3rem; }
 .covers li + li { margin-top: .25rem; }
-.yes-part .state-of > p:first-child::first-letter { text-transform: uppercase; }
-.yes-line > span::first-letter { text-transform: uppercase; }
 .before-now, .look-again .covers { margin-top: .6rem; }
 .before-now > summary { width: fit-content; cursor: pointer; }
 .before-now .file { margin-top: .5rem; padding: .2rem .9rem .9rem 1.4rem; border-radius: 8px; background: var(--sheet); }

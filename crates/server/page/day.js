@@ -25,7 +25,7 @@ function andLooked(place, path, query) {
 
 const WANTS = { result: "A result", agent: "The handbook of an agent", folder: "The rule of a folder", playbook: "A playbook", page: "An approved page changed" };
 const day = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long" });
-const by = (name) => name && h("bdi", {}, host.who(name));
+const by = (name) => name && called.inLink(name);
 
 function drawToday(view) {
   header();
@@ -92,7 +92,7 @@ function drawJournal(view) {
   const choice = h("select", { "data-name": "by", onchange: () => {
     history.pushState(null, "", inside(`/journal${choice.value ? `?${new URLSearchParams({ by: choice.value })}` : ""}`));
     open(false, () => document.querySelector('[data-name="by"]'));
-  } }, h("option", { value: "" }, "Everyone"), view.names.map((name) => h("option", { value: name, selected: name === view.who }, name)));
+  } }, h("option", { value: "" }, "Everyone"), view.names.map((name) => h("option", { value: name, selected: name === view.who }, called.words(name))));
   $("main").replaceChildren(h("div", { class: "team" }, h("h1", {}, "Journal"),
     h("p", { class: "soft" }, "Who did, learned or asked what, the newest first. It is worked out from what is stored, so nobody writes it."),
     h("div", { class: "choices" }, field("Who", choice)),
@@ -116,7 +116,7 @@ function entryRows(entries) {
   return joined.map(entryRow);
 }
 
-const entryRow = (one) => h("li", {}, h("p", { class: "top" }, h("span", {}, stage(...DID[one.act] ?? ["", one.act]), " ", h("strong", {}, by(one.by)), " ", JUDGED_AS[one.judged],
+const entryRow = (one) => h("li", {}, h("p", { class: "top" }, h("span", {}, stage(...DID[one.act] ?? ["", one.act]), " ", h("strong", {}, called.who(one.by)), " ", JUDGED_AS[one.judged],
   one.trashed && "moved to the trash: ", one.folder ? link(address(one.folder), fromFolder(one.pages.length)) : one.task ? taskLink(one.task, one.title) : h("bdi", {}, one.title)), when(one.at)),
 one.words && h("p", { class: "words small" }, one.words),
 one.pages?.length > 0 && h("p", { class: "small soft" }, list(one.pages.slice(0, 3).map(pageOf)), one.pages.length > 3 && ` and ${one.pages.length - 3} more`));

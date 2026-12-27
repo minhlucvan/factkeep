@@ -11,7 +11,9 @@ let now = null;
 
 const YES = "Yes, this is right";
 const ID = "yes";
-const byWhom = (name) => h("bdi", {}, host.who(name));
+const byWhom = (name) => called.who(name);
+/** The same where a sentence begins. */
+const whom = (name) => name === me.name ? "You" : called.who(name);
 /** Where all that is stored of one version is shown as it is stored. */
 const storedAt = (name, version) => `${address(name, version)}&stored=1`;
 
@@ -42,7 +44,7 @@ function top(view) {
   if (yes?.version === view.version) return h("p", { class: "approved-by soft small" }, "Approved by ", byWhom(yes.by), ", ", when(yes.at));
   if (!review || review.problem) return null;
   if (yes?.own) return line("You changed this after your yes, and nobody approved this version yet.", host.decides && "Say yes to it");
-  if (view.standing === "refused") return line([byWhom(review.decision.by), " said no to this version."], "Read why");
+  if (view.standing === "refused") return line([whom(review.decision.by), " said no to this version."], "Read why");
   if (view.waits) return line(host.decides ? "This waits for your yes. Read it first." : "This waits for the yes of a person.", host.decides && "Go to the yes");
   return null;
 }
@@ -212,7 +214,7 @@ function verdict({ decision, standing, moved, version }) {
   const said_ = decision.act === "approve" ? " said yes" : " said no";
   const isHere = decision.version === version;
   return h("div", { class: `state-of ${isHere ? standing : "before"}` },
-    h("p", { class: isHere ? `state ${standing === "approved" && moved.length ? "moved" : standing}` : "soft small" }, byWhom(decision.by), said_, isHere ? null : ` to version ${decision.version}`, ", ", when(decision.recorded_at)),
+    h("p", { class: isHere ? `state ${standing === "approved" && moved.length ? "moved" : standing}` : "soft small" }, whom(decision.by), said_, isHere ? null : ` to version ${decision.version}`, ", ", when(decision.recorded_at)),
     decision.words && h("p", { class: "words" }, h("bdi", {}, decision.words)));
 }
 
@@ -365,7 +367,7 @@ function drawAs(view) {
   now = { key: view.key, review: view, asked: view.standing === "waiting", means: "" };
   if (host.decides && view.standing === "waiting" && !host.yes(view)?.closed) text.append(line(view.before ? `Version ${view.before} counts until you say yes to this one.` : "This waits for your yes. Read it first.", "Go to the yes"));
   else if (view.standing === "approved") text.append(h("p", { class: "approved-by soft small" }, "Approved by ", byWhom(view.decision.by), ", ", when(view.decision.recorded_at)));
-  else if (view.standing === "refused") text.append(line([byWhom(view.decision.by), " said no to this version."], "Read why"));
+  else if (view.standing === "refused") text.append(line([whom(view.decision.by), " said no to this version."], "Read why"));
   Promise.resolve(as.draw(view, text)).then((more) => {
     if (state.view !== view) return;
     Object.assign(now, more);
@@ -491,12 +493,16 @@ async function drawRule(view, text) {
 
 // ---- A draft ----
 
-function drawDraft(view, text) {
+async function drawDraft(view, text) {
+  // The fields above the text stand there as on every page. Where they changed or have a source, they stay as written.
+  const [first, ...rest] = view.blocks ?? [];
+  const isPlain = first?.shape === "code" && !first.change && !first.marks.length && !view.cites.some((cite) => cite.spot?.block === first.n);
+  const known = isPlain ? await ask(`/api/page?${new URLSearchParams({ key: view.key, version: view.version })}`).catch(() => null) : null;
+  const fields = known?.version === view.version && known.doc.content[0]?.type === "front" ? spacePages.properties(known) : null;
   const holder = h("div", { class: "file" });
-  text.append(holder);
-  add(text, [besides(view)]);
+  add(text, [fields, holder, besides(view)]);
   if (view.cites?.some((cite) => cite.spot && !cite.spot.element)) holder.append(h("p", { class: "soft small" }, h("span", { class: "sample" }, "Underlined"), " places have a source. Press one to see it."));
-  body(holder, view);
+  body(holder, fields ? { ...view, blocks: rest } : view);
   return { means: "Yes means that this text is right as it stands here." };
 }
 

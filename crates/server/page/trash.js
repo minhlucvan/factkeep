@@ -33,7 +33,7 @@ const trashRow = (one) => h("li", {}, h("p", { class: "top" }, link(one.opens ? 
       return left[Math.min(at, left.length - 1)] ?? $("main");
     });
   }, { "aria-label": `Bring back ${plain(one.title)}` })),
-h("p", { class: "small soft" }, key(one.key), " moved here by ", h("bdi", {}, host.who(one.by?.person ?? one.by?.agent)), ", ", when(one.at)),
+h("p", { class: "small soft" }, key(one.key), " moved here by ", called.who(one.by?.person ?? one.by?.agent), ", ", when(one.at)),
 one.file && h("p", { class: "small soft" }, "It is also the file ", h("bdi", {}, one.file), " of a folder, which comes back there too."));
 
 const place = host.place;

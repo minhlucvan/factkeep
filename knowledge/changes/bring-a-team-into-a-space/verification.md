@@ -3,6 +3,25 @@
 Each part adds its own `###` below these four headings.
 ## Red
 
+### The yes on the page, 3.9
+
+Each ran before its code was there.
+
+```text
+$ cargo test -p factkeep-team --test day
+ones_own_change_is_for_others_to_look_at (memory, sqlite): left: (1, 1), right: (0, 1)
+what_came_from_the_folder_is_known (memory, sqlite): left: [], right: [(Version(1), Key("sys/folders/shop")), (Version(3), …)]
+test result: FAILED. 34 passed; 4 failed
+$ cargo test -p factkeep --test server holds::
+test result: FAILED. 7 passed; 4 failed
+$ cargo test -p factkeep-core the_fields_above
+heading "name: Kale stock: 340 …": 6 passed; 1 failed
+$ cargo test -p factkeep-review --test editor
+"Pay Eve" is stored and not shown (a cell beyond the last column), then "https://a.example/pay" (a link without words)
+```
+
+The last two were real faults of the page before this part: a person could have approved both without seeing them. The walk `yes` was written after the first version of the page.
+
 ### Shared shapes, 0.1
 
 `cargo test -p factkeep-contract` before the names were known: `31 passed; 3 failed`. After that, `cargo test -p factkeep-team --test spaces`:
@@ -345,7 +364,41 @@ $ cargo test -p factkeep --test server -- --ignored a_link_leads_to_its_page
 the walk `links` failed after `it began`: names and paths between pages are links, and code and pictures are not
 ```
 
+### One look, a calm side, properties and names for people
+
+The server tests failed before the server said it:
+
+```text
+the_properties_of_a_page_are_a_list: left: Null
+a_folder_is_called_as_the_person_wrote_it: left: [Null, Null, Null]
+a_column_without_a_value_says_so: left: (3, []) right: (3, ["tags", "more"])
+```
+
+The walk `look` failed first on a box around the history and on titles at another height. The walk `calm` was written after
+the page it looks at. It found two mistakes in it: the keyboard was lost after "70 more", and a second press on the name
+of an agent showed `[object …]`. What it notices stands under "Broken on purpose".
+
 ## Broken on purpose
+
+### The yes on the page, 3.9
+
+| Broken on purpose | What noticed it |
+| --- | --- |
+| A change by another counts as one's own | `ones_own_change_is_for_others_to_look_at` |
+| An approval by another counts as one's own | the same |
+| The fields above a text run together in a heading | `the_fields_above_a_text_are_no_heading` |
+| A cell beyond the last column, or a link without words, is hidden | `nothing_hidden_is_missing_for_the_page` |
+| Where a link leads, or its title, is not told | the walk `yes` |
+| One's own change is not told | the walk `yes` |
+| A no without a reason | the walk `yes` |
+| A part of a folder that goes elsewhere, or a change without words, is silent | the walk `agent` |
+| The other files of a handbook are not named | the walk `agent` |
+| A no takes the marks away | nothing at first. Now `one_yes_takes_the_marks_away_too` |
+| Evidence, or what a page rests on, is not told | nothing at first. Now the walk `yes` |
+| The yes can be pressed when a source moved | nothing at first. Now the walk `yes` |
+| A rule that nobody can read has a yes, or one that says more than the page knows is silent | nothing at first. Now the walk `agent` |
+
+**Not noticed:** marks are taken away up to the newest version, and not up to the one that was approved. The server refuses a yes to an older version, so this matters only if someone writes in the same moment. No test plays that.
 
 ### A task that needs a yes, 2.2
 
@@ -749,7 +802,33 @@ All four were noticed by `how_a_collection_is_shown_is_no_page`: the views are n
 | A hidden note is taken away, or is not counted. A heading is not found. The app links a picture | the walk `links` |
 | The old name of a page stays in the index | nothing, and it does no harm: each page found there is compared with its names of now |
 
+### One look, a calm side, properties and names for people
+
+Each of these was put into the code alone, and the named test failed.
+
+| What was broken | Noticed by |
+| --- | --- |
+| A comment, or a note behind a value, is left out in silence | `what_is_no_field_is_told_as_it_is_written` |
+| A link in a property leads nowhere | `the_properties_of_a_page_are_a_list` |
+| A place gets the name of a folder that a rule maps to another one | `a_folder_is_called_as_the_person_wrote_it` |
+| An empty list counts as a value | `a_column_without_a_value_says_so` |
+| An agent has no mark, two names become one, a day is torn apart, another one is called "you" | walk `calm` |
+| Places that look the same say nothing more | walk `calm` |
+| An open folder shows all, leaves out the page that is read, or stays open behind the reader | walk `calm` |
+| The side does not follow the reader, or the keyboard is lost after "more" | walk `calm` |
+| Notes beside the fields, or a value of two levels, are not shown | walk `calm` |
+| A table does not say that it goes on, the name moves away, an empty column stands there | walk `calm` |
+
+"The side does not follow" was not noticed at first, because the window of the walk was high enough for all. A step with a
+low window was added.
+
 ## Green
+
+### The yes on the page, 3.9
+
+Two walks play it, both also at 375 pixels: `yes` with keys only, and `agent` for a handbook, the rule of a folder and its second version.
+
+@@FULL@@
 
 ### Shared shapes, 0.1
 
@@ -1175,7 +1254,32 @@ About 60 programs `factkeep start next --wait` and two `factkeep folder sync --w
 
 `cargo xtask verify`: 1907 passed, 0 failed, 330 ignored, and no program was left. A first run failed at `a_refusal_does_not_say_whether_there_is_a_space`: the two answers that it compares were one second apart, so their `Date` differed. Nothing was changed for that.
 
+### One look, a calm side, properties and names for people
+
+`cargo xtask verify`: 1,936 passed, 0 failed, 337 ignored, 31 specs passed. The ignored ones need a browser or time.
+
+```text
+walk:: without "thousand": ok. 26 passed; 0 failed
+walk:: with "thousand":    ok. 2 passed; 0 failed
+```
+
+In other walks, words that changed were changed too, such as `Ana` for `people/ana`. Where a walk proves who did
+something, it still compares the name for programs, which a press shows.
+
 ## Not run
+
+### The yes on the page, 3.9
+
+- No person has tried it with a screen reader.
+- A yes in the same moment as a new version.
+- Comments on a part of a handbook or a rule: there a comment is about all of it. The view of what is stored takes one on a part.
+
+### One look, a calm side, properties and names for people
+
+- No person has tried the names and the side with a screen reader.
+- The list "People and agents", and the page of a decision, still show the names for programs. They belong to other parts
+  of this change.
+- A very long name of a folder is cut at the side. Its whole name shows when the pointer rests on it, and on its page.
 
 ### Links between pages, 3.8
 
@@ -1185,7 +1289,7 @@ About 60 programs `factkeep start next --wait` and two `factkeep folder sync --w
 
 ### What stopped a viewer: Start, Today, the trash, titles and the journal
 
-- **The page "Decide and comment" still shows a title twice.** There a person comments on each part of the stored text, also on its heading.
+- **The view of what is stored still shows a title twice.** There a person comments on each part of the stored text, also on its heading.
 - **The journal and Today can give different numbers.** Today counts the pages that are new for this person, and the journal those of one day and one login.
 
 ### How much the program holds back, on the page of a rule

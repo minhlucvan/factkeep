@@ -14,10 +14,16 @@ const api = (path, query) => ask(`/api/${path}${query ? `?${new URLSearchParams(
 
 const lastPart = (name) => name.slice(name.lastIndexOf("/") + 1);
 const parents = (name) => name.split("/").slice(0, -1).map((_, at, parts) => parts.slice(0, at + 1).join("/"));
-const byWhom = (by) => host.who(by?.person ?? by?.agent);
+const byWhom = (by) => called.who(by?.person ?? by?.agent);
 
-/** The places that are open in the list, and what stands in each. The first place of all has no name. */
-const tree = { open: new Set([""]), known: new Map(), more: new Map(), turn: 0 };
+/** The places that a person opened in the list, the way to the page they read, and what stands in each. The way closes
+    again behind them. The first place of all has no name. */
+const tree = { open: new Set([""]), way: new Set(), known: new Map(), most: new Map(), turn: 0, seen: null };
+const isOpen = (name) => tree.open.has(name) || tree.way.has(name);
+/** So many are shown of an open place at first, so that one does not push all others away, and so many more at a press.
+    The first place is the list itself. */
+const [FIRST, FURTHER, PART_OF_LIST] = [8, 40, 200];
+const mostOf = (place) => tree.most.get(place) ?? (place ? FIRST : PART_OF_LIST);
 
 function pagesPlace(path, query) {
   const name = path.slice(PAGES.length);
@@ -41,8 +47,8 @@ async function placesIn(name, parts = Infinity) {
 
 async function loadTree() {
   const turn = ++tree.turn;
-  const names = [...tree.open];
-  const found = await Promise.all(names.map((name) => placesIn(name, tree.more.get(name) ?? 1)));
+  const names = [...new Set([...tree.open, ...tree.way])];
+  const found = await Promise.all(names.map((name) => placesIn(name, Math.ceil(mostOf(name) / PART_OF_LIST))));
   if (turn !== tree.turn) return;
   names.forEach((name, at) => tree.known.set(name, found[at]));
   drawSide();
@@ -51,6 +57,7 @@ async function loadTree() {
 /** What a person comes for each day, and what stands behind it. Each has its address, its name, and what else belongs to
     it. */
 const PLACES = [["/today", "Today"], ["/journal", "Journal"], ["/people", "People", "/agents/"], ["/start", "Start"]];
+const DRAWN = { "/today": "day", "/journal": "journal", "/people": "people", "/start": "start" };
 const WORK = [["/", "Board", "/t/", "/new"], ["/artifacts", "Artifacts", "/w/"], ["/agents", "Agents"], ["/tips", "Tips"], ["/plugins", "Plugins"], ["/activity", "Activity"]];
 
 /** Marks the place that is open. The links stay the same ones, so the keyboard does too. With a second space each
@@ -65,22 +72,25 @@ function markPlace(path) {
     const is = here === own || starts.some((start) => here.startsWith(start));
     if (is) it.setAttribute("aria-current", "page");
     else it.removeAttribute("aria-current");
-    if (is && it.closest("details")) it.closest("details").open = true;
   }
+  // What stands behind the work stays closed. Its name says where the reader is.
+  const at = $("side").querySelector(".behind-it [aria-current]");
+  $("side").querySelector(".behind-it .at").textContent = at ? ` · ${at.textContent}` : "";
 }
 
 /** The side stands beside every page. Only a page of the space takes the whole width. */
 function showSide(here) {
   document.body.classList.toggle("paged", inPages(here));
+  if (!inPages(here)) tree.way.clear();
   if (!$("side")) {
     document.body.classList.add("sided");
-    const names = (all) => h("ul", { class: "places" }, all.map(([href, name, ...more]) => h("li", {}, h("a", { href, onclick: goTo, "data-at": [href, ...more].join(" ") }, name))));
+    const names = (all) => h("ul", { class: "places" }, all.map(([href, name, ...more]) => h("li", {}, h("a", { href, onclick: goTo, "data-at": [href, ...more].join(" ") }, DRAWN[href] && icon(DRAWN[href]), name))));
     const find = h("input", { type: "search", "data-name": "find", placeholder: "Find a page", "aria-label": "Find a page", oninput: soon });
     const list = h("div", { id: "tree" });
     const side = h("nav", { id: "side", "aria-label": "This space", onkeydown: (event) => { if (event.key === "Escape") toggleSide(false); } }, people.chooser(),
-      names(PLACES), h("details", { class: "behind-it" }, h("summary", {}, "Work"), names(WORK)),
-      h("a", { href: pageAddress(), class: "all-of-them", onclick: goTo, "data-at": `${pageAddress()} ${PAGES}` }, "Pages"), find, list,
-      h("a", { href: "/trash", class: "all-of-them", onclick: goTo, "data-at": "/trash" }, "Trash"));
+      names(PLACES), h("details", { class: "behind-it" }, h("summary", {}, icon("work"), "Work", h("span", { class: "at" })), names(WORK)),
+      h("a", { href: pageAddress(), class: "all-of-them", onclick: goTo, "data-at": `${pageAddress()} ${PAGES}` }, icon("pages"), "Pages"), find, list,
+      h("a", { href: "/trash", class: "all-of-them", onclick: goTo, "data-at": "/trash" }, icon("trash"), "Trash"));
     $("main").before(h("button", { type: "button", id: "all-pages", class: "plain", "aria-controls": "side", "aria-expanded": "false", onclick: () => toggleSide() }, "Menu"), side);
     // A page of the space reads the list by itself.
     if (!inPages(here)) loadTree().catch((error) => error.status === 401 ? null : news(sentence(error.message)));
@@ -108,20 +118,51 @@ function drawSide() {
   list.replaceChildren(drawPlaces(""));
   if (!tree.known.get("").places.length) list.replaceChildren(h("p", { class: "soft small" }, "There are no pages yet."));
   if (pressed) [...list.querySelectorAll("[data-name]")].find((it) => it.dataset.name === pressed)?.focus({ preventScroll: true });
+  keepInSight(list.querySelector("[aria-current]"));
+}
+
+/** Moves only the side, and only when the reader came to another page. Whoever moved it themselves looks for something. */
+function keepInSight(row) {
+  if (!row || tree.seen === row.dataset.name) return;
+  tree.seen = row.dataset.name;
+  const [side, at] = [$("side").getBoundingClientRect(), row.getBoundingClientRect()];
+  if (at.bottom > side.bottom || at.top < side.top) $("side").scrollTop += at.top - side.top - side.height / 2;
+}
+
+/** The names of what stands in one place. Where two would look the same, each says its own for programs too. */
+function namesIn(places) {
+  const names = new Map(places.map(({ key: name, page, written }) => [name, page?.title ?? called.place(name, written)]));
+  const isAlike = called.alike([...names.values()]);
+  return ({ key: name }) => [h("bdi", {}, names.get(name)), isAlike(names.get(name)) && h("span", { class: "soft small machine" }, " ", lastPart(name))];
 }
 
 function drawPlaces(place) {
   const here = inPages(pathHere()) ? pathHere().slice(PAGES.length) : null;
-  const { places, total } = tree.known.get(place) ?? { places: [], total: 0 };
+  const { places: all, total } = tree.known.get(place) ?? { places: [], total: 0 };
+  const most = mostOf(place);
+  const isHere = ({ key: name }) => name === here || here?.startsWith(`${name}/`);
+  // A few more take less room than the words that say so.
+  const places = all.length <= most + 2 ? [...all] : all.filter((one, at) => at < most || isHere(one));
+  // Of a very long place only the first part is known, and the page that is open can be further down.
+  const rest = place ? here?.startsWith(`${place}/`) && here.slice(place.length + 1) : here;
+  if (rest && all.length < total && !all.some(isHere)) {
+    const name = (place ? `${place}/` : "") + rest.split("/")[0];
+    places.push({ key: name, page: name === here && state.view?.key === here && state.view.title ? { title: state.view.title, opens: true } : null, below: name === here ? 0 : 1 });
+  }
+  const nameOf_ = namesIn(all.concat(places.filter((one) => !all.includes(one))));
   const more = () => {
-    tree.more.set(place, (tree.more.get(place) ?? 1) + 1);
-    loadTree().catch((error) => news(sentence(error.message)));
+    tree.most.set(place, most + (place ? FURTHER : PART_OF_LIST));
+    drawSide();
+    // The keyboard goes on with the first one that is new.
+    const next = all.find((one, at) => at >= most && !isHere(one));
+    [...$("tree").querySelectorAll("a")].find((it) => it.dataset.name === `go ${next?.key}`)?.focus({ preventScroll: true });
+    if (mostOf(place) > all.length && all.length < total) loadTree().catch((error) => news(sentence(error.message)));
   };
-  return h("ul", {}, places.map(({ key: name, page, below }) => {
-    const title = page?.title ?? lastPart(name);
-    const open = tree.open.has(name);
+  return h("ul", {}, places.map(({ key: name, page, below, written }) => {
+    const title = page?.title ?? called.place(name, written);
+    const open = isOpen(name);
     const turn = () => {
-      if (open) tree.open.delete(name);
+      if (open) [tree.open, tree.way].forEach((all) => all.delete(name));
       else tree.open.add(name);
       drawSide();
       if (!open) loadTree().catch((error) => news(sentence(error.message)));
@@ -129,7 +170,7 @@ function drawPlaces(place) {
     return h("li", {},
       h("div", { class: "place-row" },
         below ? h("button", { type: "button", class: "turn", "data-name": `turn ${name}`, "aria-expanded": String(open), "aria-label": `Pages below ${plain(title)}`, onclick: turn }) : h("span", { class: "turn" }),
-        h("a", { href: placeAddress(name, page), "data-name": `go ${name}`, onclick: goTo, "aria-current": name === here ? "page" : null }, h("bdi", {}, title))),
+        h("a", { href: placeAddress(name, page), "data-name": `go ${name}`, onclick: goTo, title: name, "aria-current": name === here ? "page" : null }, icon(page ? "page" : "folder"), nameOf_({ key: name }))),
       open && below ? drawPlaces(name) : null);
   }), places.length < total && h("li", {}, h("button", { type: "button", class: "plain small", "data-name": `more ${place}`, onclick: more }, `${(total - places.length).toLocaleString("en")} more`)));
 }
@@ -184,8 +225,9 @@ function drawFound({ words, found, total }) {
 const askBelow = async (name) => ({ key: name, places: (await placesIn(name)).places });
 
 function belowList(places) {
+  const nameOf_ = namesIn(places);
   return h("ul", { class: "below" }, places.map(({ key: name, page, below }) => h("li", {},
-    h("a", { href: placeAddress(name, page), onclick: goTo }, h("bdi", {}, page?.title ?? lastPart(name))),
+    h("a", { href: placeAddress(name, page), onclick: goTo, title: name }, nameOf_({ key: name })),
     h("span", { class: "soft small" }, below ? many(below, "page") + " below" : ""))));
 }
 
@@ -199,24 +241,27 @@ function drawPlace({ places }) {
 /** A place without a page of its own. */
 function drawFolder({ key: name, below }) {
   header();
-  document.title = `${plain(lastPart(name))} · Factkeep`;
-  $("main").replaceChildren(crumbs(name), h("article", { class: "page folder" }, h("h1", {}, h("bdi", {}, lastPart(name))),
+  const title = calledAt(name);
+  document.title = `${plain(title)} · Factkeep`;
+  $("main").replaceChildren(h("div", { class: "page-bar" }, crumbs(name), more(nameForPrograms(name))), h("article", { class: "page folder" }, h("h1", {}, h("bdi", {}, title)),
     below.all ? collection.box() : h("p", { class: "soft" }, "There is no page here. Look for it in the list.")));
 }
 
-/** The way down to a page. A place that has a page is called as that page. */
+/** What a place is called. One that has a page is called as that page. */
+function calledAt(place) {
+  const row = tree.known.get(place.includes("/") ? place.slice(0, place.lastIndexOf("/")) : "")?.places.find((one) => one.key === place);
+  return row?.page?.title ?? called.place(place, row?.written);
+}
+
+/** The way down to a page. */
 function crumbs(name) {
-  const called = (place) => {
-    const row = tree.known.get(place.includes("/") ? place.slice(0, place.lastIndexOf("/")) : "")?.places.find((one) => one.key === place);
-    return row?.page?.title ?? lastPart(place);
-  };
-  return h("nav", { class: "crumbs", "aria-label": "Where this page lies" }, parents(name).map((place) => h("a", { href: pageAddress(place), onclick: goTo }, h("bdi", {}, called(place)))));
+  return h("nav", { class: "crumbs", "aria-label": "Where this page lies" }, parents(name).map((place) => h("a", { href: pageAddress(place), title: place, onclick: goTo }, h("bdi", {}, calledAt(place)))));
 }
 
 // ---- One page ----
 
 async function askPage(name, query) {
-  [...parents(name), name].forEach((place) => tree.open.add(place));
+  tree.way = new Set([...parents(name), name]);
   const version = query.get("v");
   const [view, below] = await Promise.all([
     api("page", { key: name, ...(version ? { version } : {}) }).catch((error) => {
@@ -238,15 +283,19 @@ function goElsewhere(name) {
   open(true);
 }
 
+const more = (...children) => h("details", { class: "more-of" }, h("summary", {}, "More"), h("div", { class: "card" }, children));
+const nameForPrograms = (name) => h("p", { class: "small" }, "Its name for programs is ", key(name), ".");
+
 /** What a person seldom does with a page. It says what a press does before the press. */
 function moreOf(view) {
   const { from_file: file } = view;
-  return h("details", { class: "more-of" }, h("summary", {}, "More"), h("div", { class: "card" },
+  if (!view.writes || view.version !== view.newest || view.trashed) return more(nameForPrograms(view.key));
+  return more(nameForPrograms(view.key),
     h("p", { class: "small" }, "In the trash, the page is out of every list. All its versions stay, and its address brings it back."),
     file && h("p", { class: "small" }, "It is also a file: ", h("strong", {}, h("bdi", {}, file.path)), " in the folder ", key(file.folder), ". That file moves to the trash on that computer when the folder is next compared."),
     button("Move to the trash", async (event) => {
       if (await send(event, "/api/page/trash", { key: view.key, saw: view.version })) await open(false, () => $("main"));
-    })));
+    }));
 }
 
 function drawPage(view) {
@@ -256,7 +305,7 @@ function drawPage(view) {
   const history = h("section", { class: "history", hidden: true, "aria-label": "History" }, h("h2", {}, "History"),
     h("ol", {}, view.history.map(({ version, from, by, at, folder }) => h("li", {},
       h("a", { href: pageAddress(view.key, version === view.newest ? null : version), onclick: goTo, "aria-current": version === view.version ? "true" : null }, from === version ? `Version ${version}` : `Versions ${from} to ${version}`),
-      h("span", { class: "soft small" }, folder ? broughtBy(by, folder) : h("bdi", {}, byWhom(by)), ", ", when(at))))));
+      h("span", { class: "soft small" }, folder ? broughtBy(by, folder) : byWhom(by), ", ", when(at))))));
   const turn = (event) => {
     history.hidden = !history.hidden;
     event.currentTarget.setAttribute("aria-expanded", String(!history.hidden));
@@ -268,7 +317,7 @@ function drawPage(view) {
   add($("main"), [
     h("div", { class: "page-bar" }, crumbs(view.key),
       h("button", { type: "button", class: "plain", "aria-expanded": "false", onclick: turn }, "History"),
-      view.writes && !older && !view.trashed && moreOf(view)),
+      moreOf(view)),
     history,
     view.trashed && h("div", { class: "older row" }, h("p", {}, "This page is in the trash. It is in no list, and its versions are all here."),
       view.writes && button("Bring it back", async (event) => {
@@ -278,7 +327,7 @@ function drawPage(view) {
         open(false, () => $("main"));
       })),
     older && h("p", { class: "older" }, `This is version ${view.version}, an older version. `, h("a", { href: pageAddress(view.key), onclick: goTo }, "Show the newest")),
-    h("article", { class: "page", id: "text" }, h("h1", {}, h("bdi", {}, view.title)), yesPart.top(view), changedFields(view), shown(withoutTitle(view), view.links, yesPart.isAsked(view))),
+    h("article", { class: "page", id: "text" }, h("h1", {}, h("bdi", {}, view.title)), yesPart.top(view), properties(view), changedFields(view), shown(withoutTitle(view), view.links, yesPart.isAsked(view))),
     yesPart.foot(view),
     // A table needs more room than a text.
     view.below.all > 0 && h("div", { class: "page folder" }, h("h2", {}, "Pages below"), collection.box()),
@@ -299,9 +348,33 @@ function withoutTitle({ doc, title }) {
   const at = parts.findIndex(({ type }) => type !== "front");
   const words = parts[at]?.type === "heading" ? parts[at].content ?? [] : [];
   // What is more than words, such as a link or a value, is said nowhere else.
+  // The properties stand below the title.
+  const rest = parts.filter(({ type }, place) => type !== "front" && place !== at);
   const only = words.length > 0 && words.every(({ type, marks = [] }) => type === "text" && !marks.some((mark) => ["link", "value"].includes(mark.type)));
   const same = (text) => text.replace(/\s+/g, " ").trim();
-  return only && same(words.map(({ text }) => text).join("")) === same(title) ? { ...doc, content: parts.toSpliced(at, 1) } : doc;
+  return only && same(words.map(({ text }) => text).join("")) === same(title) ? { ...doc, content: rest } : { ...doc, content: parts.filter(({ type }) => type !== "front") };
+}
+
+/** What is known about the page, below its title. The server reads it, as it does for a table of pages. What it cannot
+    read as a name and a value stands there as it is written. */
+function properties({ properties: { list, beside }, links }) {
+  if (!list.length && !beside.length) return null;
+  leads = links ?? {};
+  const one = (text) => {
+    const written = /^\[\[([^[\]|]+)\]\]$/.test(text) && Object.hasOwn(leads, text) && leads[text];
+    // A link that says only where it leads is called as that page.
+    if (written?.to) return leading(written, h("bdi", {}, written.title));
+    if (OUTSIDE.test(text) && !/\s/.test(text)) return h("a", { href: text, target: "_blank", rel: "noopener noreferrer" }, h("bdi", {}, text));
+    return h("bdi", {}, text === "true" ? "Yes" : text === "false" ? "No" : withLinks(text));
+  };
+  const value = (held) => {
+    if (held === null || held.length === 0) return h("span", { class: "soft" }, "Empty");
+    if (Array.isArray(held)) return h("span", { class: "several" }, held.map((text) => h("span", {}, one(text))));
+    return typeof held === "string" ? one(held) : h("span", { class: "written" }, held.as_is);
+  };
+  return h("section", { class: "props", "aria-label": "Properties" },
+    list.length > 0 && h("dl", {}, list.map(({ name, held }) => h("div", {}, h("dt", {}, h("bdi", {}, name)), h("dd", {}, value(held))))),
+    beside.length > 0 && h("div", { class: "soft small beside" }, "Also written there:", h("span", { class: "written" }, beside.join("\n"))));
 }
 
 let jumped = null;
@@ -343,8 +416,8 @@ function changed(shown, words, told) {
 
 const said = (value) => value === null ? "nothing" : typeof value === "string" ? value : Array.isArray(value) ? value.join(", ") : value.as_is;
 /** Nobody knows who changed a file on a computer, so this names the program that brought it, and no person. */
-const broughtBy = (by, folder) => ["from the folder ", h("bdi", {}, lastPart(folder)), ", brought by ", h("bdi", {}, byWhom(by))];
-const wasBy = (one) => [one.folder ? h("span", { class: "soft" }, "Changed ", broughtBy(one.by, one.folder)) : [h("span", { class: "soft" }, "Changed by "), h("bdi", {}, byWhom(one.by))], ", ", one.at && when(one.at)];
+const broughtBy = (by, folder) => ["from the folder ", h("bdi", {}, lastPart(folder)), ", brought by ", byWhom(by)];
+const wasBy = (one) => [one.folder ? h("span", { class: "soft" }, "Changed ", broughtBy(one.by, one.folder)) : [h("span", { class: "soft" }, "Changed by "), byWhom(one.by)], ", ", one.at && when(one.at)];
 const sourceOf = (one) => h("a", { href: address(one.key), onclick: follow }, h("bdi", {}, one.title ?? one.key));
 
 const toldValue = (one) => [one.now === null ? "Nobody can tell what these words say now. " : ["It was ", h("strong", {}, h("bdi", {}, one.was)), ". "],
@@ -396,7 +469,6 @@ function shown(doc, links, all = false) {
   [leads, notes] = [links ?? {}, []];
   const parts = partsOf(doc);
   const hidden = notes;
-  if (all) for (const it of parts) if (it.matches("details.front")) it.open = true;
   if (!hidden.length) return parts;
   for (const note of hidden) note.hidden = !all;
   const turn = (event) => {
@@ -438,7 +510,7 @@ const SIDES = new Set(["left", "center", "right"]);
 
 function part(node) {
   switch (node.type) {
-    case "front": return h("details", { class: "front" }, h("summary", {}, "Properties"), h("pre", {}, node.attrs.text));
+    case "front": return asIs("pre", node.attrs.text);
     case "paragraph": return h("p", {}, line(node));
     case "heading": return h(`h${Math.min(node.attrs.level + 1, 6)}`, {}, line(node));
     case "blockquote": return h("blockquote", {}, partsOf(node));
@@ -446,9 +518,21 @@ function part(node) {
     case "codeBlock": return h("pre", {}, h("code", {}, (node.content ?? []).map(({ text }) => text)));
     case "bulletList": return h("ul", {}, node.content.map(item));
     case "orderedList": return h("ol", { start: node.attrs.start }, node.content.map(item));
-    case "table": return h("div", { class: "wide", tabindex: "0", role: "region", "aria-label": "Table" }, h("table", {}, node.content.map((row) => h("tr", {}, row.content.map(cell)))));
+    case "table": return wide(h("table", {}, node.content.map((row) => h("tr", {}, row.content.map(cell)))));
     default: return asIs("pre", node.attrs?.text ?? "");
   }
+}
+
+/** A table that can be wider than its page. It moves by itself, and shows that it goes on. */
+function wide(table) {
+  const holder = h("div", { class: "wide", tabindex: "0", role: "region", "aria-label": "Table" }, table);
+  const on = h("button", { type: "button", class: "goes-on", hidden: true, title: "The table goes on to the right", "aria-label": "Show more of the table to the right", onclick: () => holder.scrollBy({ left: holder.clientWidth * .7 }) }, h("span", {}, "›"));
+  const look = () => { on.hidden = holder.scrollWidth - holder.clientWidth - holder.scrollLeft < 4; };
+  holder.addEventListener("scroll", look, { passive: true });
+  const sizes = new ResizeObserver(look);
+  sizes.observe(holder);
+  sizes.observe(table);
+  return h("div", { class: "wide-box" }, holder, on);
 }
 
 function item(node) {
@@ -507,5 +591,5 @@ function leading({ to, title, opens, heading, many: found, name }, words) {
   return h("span", { class: "no-page" }, words, h("small", {}, " no page yet"));
 }
 
-return { freshList, inPages, pagesPlace, showSide, pageAddress, partsOf: shown, said, sourceOf, PAGES };
+return { freshList, inPages, pagesPlace, showSide, pageAddress, partsOf: shown, properties, said, sourceOf, wide, PAGES };
 })();

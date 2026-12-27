@@ -254,7 +254,11 @@ Under **Work**:
 - **The text of a page cannot be edited here yet.** An agent does it, or someone changes the file in [a folder that is in step](folder.md). An Office file or a PDF is a download.
 - **A place with pages below it is a collection.** Look at it as a table, a board, cards, a list or a calendar, with the properties that stand at the top of each page. "Change the view" sets conditions, order and groups, and "Save for everybody" keeps them. You can change a property in the table, and on a board by moving a card.
 - **"Questions" under a page** asks an agent something. Its answer stands there. Put it into the page, make work of it, or take it away.
-- **"History"** has all versions, and **"Decide and comment"** opens the page to approve or refuse it.
+- **You say yes on the page itself,** below its text. "Is this right?" stands there when it waits for you, with what a yes means. What a yes also covers and the text does not show stands beside it: where links lead, evidence, sources. A no needs a reason. On other pages the same is behind "Say yes or no, or comment".
+- **Select some words to comment on them.**
+- **"Look again"** means that others changed a page after its approval. "See what changed" shows it there. "Still right" approves the page as it is now and takes your marks away. If you change a page that you approved yourself, only others are asked to look again. The new version still counts as approved only after a yes.
+- **The handbook of an agent and the rule of a folder** are read the same way: first the words, then what they allow, then the yes. "Versions, sources and how it is stored" shows everything else.
+- **"History"** has all versions. What a folder brought says so, with the program that brought it. Nobody knows which person changed the file.
 - **"More" moves a page to the trash.** It is then in no list and no search. All versions stay, and "Bring it back" on its page undoes it. There is no list of the trash: the journal leads to what was moved there. If the page is also a file in a folder in step, that file moves to a trash on that computer.
 
 ### The page of an agent

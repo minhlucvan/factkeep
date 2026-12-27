@@ -74,6 +74,13 @@ pub(crate) fn look(caller: &Caller, look: &Look) -> Result<Value, Refused> {
         let all: Vec<(&Key, &Line)> = pages.iter().filter(|(key, _)| below(key)).collect();
         let rows: Vec<PageRow<'_>> = all.iter().map(row).collect();
         let columns = columns(&rows, kinds);
+        let has_value = |field: &&Field| match &field.held {
+            FieldValue::Nothing => false,
+            FieldValue::Many(words) => !words.is_empty(),
+            FieldValue::One(_) | FieldValue::AsIs(_) => true,
+        };
+        let filled: BTreeSet<&str> =
+            rows.iter().flat_map(|row| row.fields.iter().filter(has_value)).map(|field| &*field.name).collect();
         let found: Vec<PageRow<'_>> = if words.is_empty() {
             rows
         } else {
@@ -110,7 +117,7 @@ pub(crate) fn look(caller: &Caller, look: &Look) -> Result<Value, Refused> {
         });
         json!({
             "groups": groups.collect::<Vec<_>>(), "many": many, "month": month, "all": all.len(), "total": found.len(),
-            "columns": columns.iter().map(told_column).collect::<Vec<_>>(),
+            "columns": columns.iter().map(|column| told_column(column, !filled.contains(column.name.as_str()))).collect::<Vec<_>>(),
         })
     })?;
     answer["saw"] = json!(saw);
@@ -128,8 +135,11 @@ fn row<'a>((key, line): &(&'a Key, &'a Line)) -> PageRow<'a> {
     PageRow { key, title: &line.title, fields: &line.fields }
 }
 
-fn told_column(column: &Column) -> Value {
+fn told_column(column: &Column, empty: bool) -> Value {
     let mut told = json!({"name": column.name, "kind": column.kind});
+    if empty {
+        told["empty"] = true.into();
+    }
     if !column.values.is_empty() {
         told["values"] = json!(column.values);
     }

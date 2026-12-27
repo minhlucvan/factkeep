@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use axum::http::StatusCode;
 use factkeep_contract::{Artifact, At, Author, Body, Key, Record, Version};
-use factkeep_review::{Clash, field, from_editor, joined, to_editor};
+use factkeep_review::{Clash, FieldValue, beside_fields, field, fields, from_editor, joined, to_editor};
 use factkeep_team::Error;
 use factkeep_team::shapes::{Made, Push, Role};
 use pollster::block_on;
@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 
 use crate::Server;
 use crate::caller::Caller;
+use crate::collection::told as told_value;
 use crate::holds;
 use crate::listing::{is_listed, leads};
 use crate::refused::Refused;
@@ -281,10 +282,29 @@ pub(crate) fn page(record: &Record) -> Result<(Artifact, String), Refused> {
 
 fn shown(caller: &Caller, record: &Record, newest: Version) -> Result<Value, Refused> {
     let (artifact, text) = page(record)?;
-    let links = leads(caller, &record.key, &artifact, &text)?;
+    let mut links = leads(caller, &record.key, &artifact, &text)?;
+    let properties = fields(&text);
+    for field in &properties {
+        let words = match &field.held {
+            FieldValue::One(word) => std::slice::from_ref(word),
+            FieldValue::Many(words) => words,
+            FieldValue::Nothing | FieldValue::AsIs(_) => &[],
+        };
+        // Each value is read alone, so none can change what another one says.
+        for word in words.iter().filter(|word| word.contains("[[")) {
+            if let (Some(links), Value::Object(more)) =
+                (links.as_object_mut(), leads(caller, &record.key, &artifact, word)?)
+            {
+                links.extend(more);
+            }
+        }
+    }
+    let list = properties.iter().map(|field| json!({"name": field.name, "held": told_value(&field.held)}));
+    let properties = json!({"list": list.collect::<Vec<_>>(), "beside": beside_fields(&text)});
     Ok(json!({
         "key": record.key, "version": record.version, "newest": newest, "title": artifact.title,
         "by": record.by, "at": record.recorded_at, "from_file": artifact.from_file,
         "writes": caller.who.role >= Role::Work, "doc": to_editor(&text), "links": links,
+        "properties": properties,
     }))
 }

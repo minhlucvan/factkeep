@@ -116,6 +116,16 @@ The owner decided on 26 December 2026: in Claude Code this goes through our plug
 
 **What the documents of Claude Code do not say,** looked up on 26 December 2026: whether a hook with `asyncRewake` wakes a window that is idle, how long a hook may wait, and whether a refusal holds when the person turned all questions off. So 4.2 begins with a trial of these three. In this order we take what works: a hook with `asyncRewake` that waits, then a `Stop` hook that waits itself, then the order that waits in the background. Not chosen: monitors of plugins. They are marked as an experiment.
 
+## The yes
+
+It stands on the page, because a person approves what they have just read.
+
+- **An ordinary page has no warning.** What a yes covers and the text does not show is one list beside the button: where links lead, evidence, sources, words about it. If the list is empty, it is not there.
+- **What the page cannot say in words is never silent.** A change of a rule that has no words here says so and leads to what is stored. A rule or handbook that cannot be read has no yes on this page.
+- **One's own change asks only others.** This approves nothing. If the approval that counts and every version after it are by the same person, that person gets no "Look again". The page says that nobody approved the version yet.
+- **The folder is no person.** A version that a rule brought in is named by its folder and the program.
+- **The old view stays** at `/w/KEY?stored=1`, for versions side by side, files and hashes.
+
 ## Today and the journal
 
 Both are worked out from versions, tasks and decisions. No messages are stored. Only what a person has seen is kept, for each person, in the file of the server and not as a fact.

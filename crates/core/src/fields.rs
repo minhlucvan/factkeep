@@ -60,6 +60,13 @@ pub fn fields(text: &str) -> Vec<Field> {
     read(text).map(|front| front.found.into_iter().map(|found| found.field).collect()).unwrap_or_default()
 }
 
+/// The lines of the front matter that [`fields`] does not tell in full, as they are written: a line that is no field, a
+/// comment, and a value with a note behind it.
+#[must_use]
+pub fn beside_fields(text: &str) -> Vec<String> {
+    read(text).map(|front| front.beside).unwrap_or_default()
+}
+
 /// The text of the page with another value in one field. Every other byte stays.
 ///
 /// # Errors
@@ -149,6 +156,8 @@ struct Front {
     end: usize,
     /// Whether a line is there that is no field.
     odd: bool,
+    /// The lines that say more than the fields.
+    beside: Vec<String>,
 }
 
 fn breaks(sign: char) -> bool {
@@ -172,12 +181,16 @@ fn read(text: &str) -> Option<Front> {
     }
     let end = lines.last()?.start;
     let lines = lines.get(1..lines.len() - 1).unwrap_or_default();
-    let mut read = Front { found: Vec::new(), end, odd: false };
+    let mut read = Front { found: Vec::new(), end, odd: false, beside: Vec::new() };
     let mut next = 0;
     while let Some(line) = lines.get(next) {
         next += 1;
         let words = &text[line.clone()];
-        if words.trim().is_empty() || words.starts_with('#') {
+        if words.trim().is_empty() {
+            continue;
+        }
+        if words.starts_with('#') {
+            read.beside.push(words.to_owned());
             continue;
         }
         let colon = words
@@ -186,6 +199,7 @@ fn read(text: &str) -> Option<Front> {
             .find(|at| words[*at..].is_empty() || words[*at..].starts_with([' ', '\t']));
         let Some(colon) = colon.filter(|colon| is_plain(&words[..colon - 1])) else {
             read.odd = true;
+            read.beside.push(words.to_owned());
             continue;
         };
         // What belongs to it is set in, or is a list. Empty lines count only between such lines.
@@ -203,6 +217,10 @@ fn read(text: &str) -> Option<Front> {
         let name = words[..colon - 1].to_owned();
         let colon = line.start + colon;
         let (value, held, style) = held(text, colon..line.end, below);
+        // Behind the value stands a note, or nothing.
+        if value.end < line.end && !text[value.end..line.end].trim().is_empty() {
+            read.beside.push(words.to_owned());
+        }
         read.found.push(Found { field: Field { name, held }, colon, value, style });
     }
     Some(read)

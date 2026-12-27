@@ -338,11 +338,7 @@ fn one_yes_takes_the_marks_away_too() {
     // Nobody can say yes to a version that is not the newest, and a no is no sign that the values are right.
     set("Tuesday", "Thursday");
     assert!(ana.yes(SHOP, 4).text().contains("version 5 arrived"));
-    assert_eq!(
-        ana.open(SHOP)["fields"][0]["now"],
-        "Thursday",
-        "the refused yes takes no mark away"
-    );
+    assert_eq!(ana.open(SHOP)["fields"][0]["now"], "Thursday", "the refused yes takes no mark away");
     let shown = ana.look(SHOP, 5);
     let no =
         json!({"act": "refuse", "key": SHOP, "version": 5, "shown": shown, "words": "Closed on Thursday"});

@@ -2,7 +2,7 @@
 
 An agent writes a report from your facts. You read it in your browser, follow each number to its source, and approve it or send it back.
 
-**This page is for a store on your own computer, without a server.** A server has [an app of its own](server.md#the-web-app) for a team. There, "Decide and comment" on a page opens the same view as below.
+**This page is for a store on your own computer, without a server.** A server has [an app of its own](server.md#the-web-app) for a team. There you decide on the page itself, and "Versions, sources and how it is stored" opens the same view as below.
 
 You need `factkeep`: [Start](start.md#install) says how to install it.
 
