@@ -11,7 +11,7 @@ import { Page, Waiting } from "../frame/index.tsx";
 import { LOOKS } from "../looks.ts";
 import { MEMBERS } from "../questions.ts";
 import { useGoing, useSpace, useTelling } from "../using.tsx";
-import { ago, isAgent, MAY, nameOf, whyOf, wholeTime } from "../words.ts";
+import { ago, isAgent, MAY, nameOf, plainTitle, whyOf, wholeTime } from "../words.ts";
 import { may, pageOf, useEveryone, type One } from "./everyone.ts";
 import { New } from "./new.tsx";
 import "./people.css";
@@ -112,7 +112,7 @@ export function Standing({ one: { line, works }, hasAdmin }: { one: One; hasAdmi
         <span>
           Works on{" "}
           <a {...own(link(`/t/${work.task.replace(/^sys\/tasks\//, "")}`))}>
-            <bdi>{work.title}</bdi>
+            <bdi>{plainTitle(work.title)}</bdi>
           </a>
           {works.works_total > 1 && ` and ${works.works_total - 1} more`}
         </span>

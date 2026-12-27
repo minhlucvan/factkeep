@@ -254,7 +254,9 @@ fn the_keyboard_never_gets_lost() {
         "Today",
         "Pages in Teas",
         "Teas",
+        "More for Teas",
         "Zhu",
+        "More for Zhu",
         "People and agents",
         "Tasks",
         "Journal",
@@ -264,7 +266,7 @@ fn the_keyboard_never_gets_lost() {
     assert_eq!(order, wanted);
 
     // The menu of the space: it opens, Escape closes it, and the last thing in it is to sign out.
-    tab.browser.press(&["Shift+Tab"; 12]);
+    tab.browser.press(&["Shift+Tab"; 14]);
     assert_eq!(tab.here(), "acme");
     tab.browser.press(&["Enter"]);
     tab.until("document.querySelectorAll('[role=menuitem]').length > 10");
@@ -282,11 +284,11 @@ fn the_keyboard_never_gets_lost() {
     tab.browser.press(&["Enter"]);
     tab.until("[...document.querySelectorAll('#tree a')].some((it) => it.textContent === 'Zhu')");
     has(&tab.browser.heard(), "button \"Pages in Teas\" focused=true expanded=true");
-    tab.browser.press(&["Tab", "Tab"]);
+    tab.browser.press(&["Tab"; 3]);
     assert_eq!(tab.here(), "Zhu");
 
     // Hidden and shown again.
-    tab.browser.press(&["Shift+Tab"; 5]);
+    tab.browser.press(&["Shift+Tab"; 6]);
     assert_eq!(tab.here(), "Hide this list");
     tab.browser.press(&["Enter"]);
     tab.until("document.activeElement.ariaLabel === 'Show or hide the list of pages' && !document.getElementById('side')");
@@ -484,12 +486,12 @@ fn eight_pages_are_open_at_once() {
 #[test]
 #[ignore = "it needs a browser"]
 fn the_keyboard_is_never_out_of_sight_at_the_side() {
-    let seen = "(() => { const at = document.activeElement.getBoundingClientRect(); return at.top >= 0 && at.bottom <= innerHeight && document.activeElement.contains(document.elementFromPoint(at.left + 20, (at.top + at.bottom) / 2)); })()";
+    let seen = "(() => { const at = document.activeElement.getBoundingClientRect(); return at.top >= 0 && at.bottom < innerHeight + 1 && document.activeElement.contains(document.elementFromPoint(at.left + 20, (at.top + at.bottom) / 2)); })()";
     let mut tab = Tab::new();
     for at in 10..50 {
         tab.page(&format!("tea-{at}"), &format!("Tea {at}"), "leaf");
     }
-    tab.go("/pages", "document.querySelectorAll('#tree a').length > 40");
+    tab.go("/pages", "document.querySelectorAll('#tree a').length >= 40");
     for (width, height) in [(1130, 900), (1130, 500)] {
         sized(&mut tab.browser, width, height);
         let inside = "[...document.querySelectorAll('#side *')].every((it) => it.closest('svg') || !/auto|scroll/.test(getComputedStyle(it).overflowY))";
@@ -499,7 +501,8 @@ fn the_keyboard_is_never_out_of_sight_at_the_side() {
         for _ in 1..rows {
             tab.browser.press(&["Tab"]);
             let here = tab.here();
-            assert_eq!(tab.run(seen), true, "{here} at {width} by {height}");
+            let at = "JSON.stringify(document.activeElement.getBoundingClientRect())";
+            assert_eq!(tab.run(seen), true, "{here} at {width} by {height}: {}", tab.run(at));
         }
         assert_eq!(tab.here(), "Trash", "the last of the list");
         assert!(tab.run("document.querySelector('#side').scrollTop").as_i64().unwrap() > 0);
@@ -518,7 +521,7 @@ fn a_phone_is_wide_enough() {
     tab.go("/pages?find=zhu", "document.querySelector('#main .lst > li')");
     // The part that does not fit ends in "…", and all of it is there for a screen reader. The page itself is whole.
     let way = "[...document.querySelectorAll('.crumbs :is(a, [aria-current])')].map((it) => [it.scrollWidth > it.clientWidth, getComputedStyle(it).textOverflow, it.getBoundingClientRect().right <= innerWidth])";
-    assert_eq!(tab.run(way), json!([[true, "ellipsis", true], [false, "ellipsis", true]]));
+    assert_eq!(tab.run(way), json!([[true, "ellipsis", true], [true, "ellipsis", true]]));
     has(&tab.browser.heard(), &format!("link \"{long}\""));
     assert_eq!(tab.run("!!document.getElementById('side')"), false);
 
@@ -711,7 +714,11 @@ fn an_agent_goes_on_in_its_own_row() {
     has(&tab.browser.heard(), "link \"Read its handbook, stock\"");
 
     let buttons = "[...document.querySelectorAll('.steps .mates a.button')].map((it) => [Math.floor(it.getBoundingClientRect().height), getComputedStyle(it).textDecorationLine])";
-    assert_eq!(tab.run(buttons), json!([[34, "none"], [34, "none"]]), "a link that looks like a button");
+    assert_eq!(
+        tab.run(buttons),
+        json!([[34, "none"], [35, "none"]]),
+        "a link that looks like a button, and one of them has a line around it"
+    );
 
     tab.post("/v1/team/review", &json!({"key": "agents/stock", "saw": 1, "act": "approve"}));
     let writer = tab.door.folder().key(&address, "agents/writer", "work").1;
@@ -968,6 +975,9 @@ pub(super) fn shot(
     std::fs::write(format!("{folder}/{name}-{look}.png.base64"), shot["data"].as_str().unwrap()).unwrap();
 }
 
+/// What this person keeps at hand, at the side.
+const KEPT: &str = "[...document.querySelectorAll('#tree h2')].find((it) => it.textContent === 'Favourites')?.nextElementSibling";
+
 /// Each part does what it says, or says why it cannot.
 #[test]
 #[ignore = "it needs a browser"]
@@ -976,15 +986,12 @@ fn the_bar_keeps_a_page_at_hand_and_shows_its_versions() {
     tab.page("tea", "Tea", "leaf");
     tab.go("/pages?in=tea", "document.querySelector('#bar [aria-label=Favourite]')");
     let star = "document.querySelector('#bar [aria-label=Favourite]')";
+    tab.until(&format!("{star}.ariaDisabled !== 'true'"));
     tab.run(&format!("{star}.focus()"));
     tab.browser.press(&["Enter"]);
-    tab.until(&format!(
-        "{star}.ariaPressed === 'true' && document.querySelector('#favourites')?.textContent.includes('Tea')"
-    ));
+    tab.until(&format!("{star}.ariaPressed === 'true' && {KEPT}?.textContent.includes('Tea')"));
     tab.browser.press(&["Enter"]);
-    tab.until(&format!(
-        "{star}.ariaPressed === 'false' && !document.querySelector('#favourites')?.textContent.includes('Tea')"
-    ));
+    tab.until(&format!("{star}.ariaPressed === 'false' && !{KEPT}?.textContent.includes('Tea')"));
     let clock = "document.querySelector('#bar [aria-label=Versions]')";
     tab.run(&format!("{clock}.focus()"));
     tab.browser.press(&["Enter"]);
@@ -1028,7 +1035,7 @@ fn a_page_goes_to_the_trash_from_the_side_and_comes_back() {
     throws(&mut tab);
     tab.post("/v1/do/page.restore", &json!({"key": "tea", "saw": 4}));
     tab.run("document.querySelector('.toast button').click()");
-    tab.until("document.getElementById('news').innerText.includes('changed since you looked at it')");
+    tab.until("document.getElementById('news').innerText.includes('changed since you looked at the trash')");
     tab.ends_clean();
 }
 

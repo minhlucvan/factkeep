@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState, useSyncExternalStore, type KeyboardEvent, type MouseEvent } from "react";
+import { useCallback, useRef, useState, useSyncExternalStore, type KeyboardEvent, type MouseEvent, type Ref } from "react";
 
 import type { Favourites, Versions as History } from "../../client/shapes.ts";
 import { Refusal } from "../../client/wire.ts";
@@ -112,10 +112,12 @@ type Dots = {
   /** The page of a row at the side. Without it the menu is that of the page in sight. */
   of?: string;
   onOpen?: (isOpen: boolean) => void;
+  /** The button itself, for whoever opens something else at it. */
+  button?: Ref<HTMLButtonElement>;
 };
 
 /** "···": how the page looks, and below it `more` of what one can do with this page. */
-export function PageMenu({ look = {}, onLook, more = [], onMore, says, of, onOpen }: Dots) {
+export function PageMenu({ look = {}, onLook, more = [], onMore, says, of, onOpen, button }: Dots) {
   const changes: Record<string, PageLook> = {
     sans: { font: undefined },
     serif: { font: "serif" },
@@ -144,7 +146,7 @@ export function PageMenu({ look = {}, onLook, more = [], onMore, says, of, onOpe
   const below: MenuGroup = { ...(says && { name: says }), items: more };
   const groups = onLook ? [...looks, below] : [below];
   const choose = (id: string, event: MouseEvent) => (changes[id] ? onLook?.({ ...look, ...changes[id] }) : onMore?.(id, event));
-  return <Menu trigger={<SignButton sign="more" name={of ? `More for ${of}` : "More"} isInRow={of !== undefined} />} groups={groups} onChoose={choose} {...(onOpen && { onOpen })} />;
+  return <Menu trigger={<SignButton {...(button && { ref: button })} sign="more" name={of ? `More for ${of}` : "More"} isInRow={of !== undefined} />} groups={groups} onChoose={choose} {...(onOpen && { onOpen })} />;
 }
 
 const KINDS = [

@@ -1,3 +1,4 @@
 export { changedInLines } from "./changed.ts";
+export type { Words } from "./entries.ts";
 export { broughtBy, folderName, isFolder, pageAddress, rowsOf, taskAddress, whoDid } from "./entries.ts";
-export { Act, Journal } from "./journal.tsx";
+export { Journal, TONES } from "./journal.tsx";

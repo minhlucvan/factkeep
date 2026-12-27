@@ -21,6 +21,7 @@ test("each act is a sentence", () => {
     [{ pages: one, judged: "refused", words: "June is missing" }, "writer refused May"],
     [{ pages: one, words: "Too long" }, "writer said about May"],
     [{ pages: one, task: "sys/tasks/a" }, "writer finished May"],
+    [{ pages: one, task: "sys/tasks/a", title: "Write `reports/may.md`" }, "writer finished Write reports/may.md"],
     [{ pages: one, task: "sys/tasks/a", under: "teas/zhu", called: { "teas/zhu": "Zhu" }, words: "Yes." }, "writer answered a question under Zhu"],
     [{ pages: one, task: "sys/tasks/a", under: "teas/zhu-cha" }, "writer answered a question under Zhu cha"],
     [{ act: "not_sure", task: "sys/tasks/a", words: "Which money?" }, "writer is not sure: Which money?"],

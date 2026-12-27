@@ -5,20 +5,24 @@ import { thisTab } from "../client/news.ts";
 import { Space } from "../client/space.ts";
 import { Away, Refusal, Wire } from "../client/wire.ts";
 import { Toast, type Said } from "../design/toast.tsx";
-import { Agent } from "./agents/index.tsx";
 import { Folder } from "./folder/index.tsx";
 import { Found } from "./found/index.tsx";
 import { Frame } from "./frame/index.tsx";
 import { Journal } from "./journal/index.tsx";
+import { Later, Part } from "./later.tsx";
 import { People } from "./people/index.tsx";
 import { toPage, useHeights } from "./heights.ts";
 import { placeIn } from "./questions.ts";
-import { Activity, Logins, Tips } from "./rest/index.tsx";
 import { SpacePage } from "./space/index.tsx";
-import { NewTask, OneTask, Tasks } from "./tasks/index.tsx";
+import { OneTask, Tasks } from "./tasks/index.tsx";
 import { Today } from "./today/index.tsx";
 import { GoingContext, SpaceContext, TellingContext, type Going, type How, type Place, type Telling } from "./using.tsx";
 import { nameOf, whyOf } from "./words.ts";
+
+const AGENTS = new Part(() => import("./agents/index.tsx"));
+const REST = new Part(() => import("./rest/index.tsx"));
+/** The part that an address needs. The app waits for it before it draws anything, so the way back finds its height. */
+const partOf = (path: string) => (path.startsWith("/agents/") ? AGENTS : ["/tips", "/activity", "/agents"].includes(path) ? REST : undefined);
 
 /** What this app draws. The server has the same list, and sends an address that is not in it to the pages of today. */
 function drawn({ path, query }: Place): ReactNode {
@@ -29,13 +33,13 @@ function drawn({ path, query }: Place): ReactNode {
   if (path === "/people") return <People isTable={query.get("view") === "table"} />;
   if (path === "/today") return <Today />;
   if (path === "/journal") return <Journal by={query.get("by") || null} isByKind={query.get("view") === "kind"} />;
-  if (path === "/tips") return <Tips scope={query.get("scope") ?? ""} />;
-  if (path === "/activity") return <Activity />;
-  if (path === "/agents") return <Logins />;
-  if (path === "/tasks") return <Tasks query={query} />;
-  if (path === "/new") return <NewTask wanted={query.get("for")} like={query.get("like")} />;
+  if (path === "/tips") return <Later part={REST}>{({ Tips }) => <Tips scope={query.get("scope") ?? ""} />}</Later>;
+  if (path === "/activity") return <Later part={REST}>{({ Activity }) => <Activity />}</Later>;
+  if (path === "/agents") return <Later part={REST}>{({ Logins }) => <Logins />}</Later>;
+  // A task has no page before it is made. An address of before still leads to where one makes it.
+  if (path === "/tasks" || path === "/new") return <Tasks query={path === "/new" ? new URLSearchParams() : query} />;
   if (path.startsWith("/t/")) return <OneTask key={path} name={`sys/tasks/${path.slice("/t/".length)}`} />;
-  if (path.startsWith("/agents/")) return <Agent name={path.slice(1)} />;
+  if (path.startsWith("/agents/")) return <Later part={AGENTS}>{({ Agent }) => <Agent name={path.slice(1)} />}</Later>;
   return null;
 }
 
@@ -60,8 +64,13 @@ export function App() {
     const begin = async () => {
       const wire = new Wire(here().before);
       try {
-        const [me, at] = await Promise.all([wire.me(), wire.head()]);
-        if (!isOver) setSpace(new Space(me, at, wire, thisTab()));
+        // A part that does not come says so itself, on its own page.
+        const part = partOf(here().path)?.get().catch(() => undefined);
+        const [me, at] = await Promise.all([wire.me(), wire.head(), part]);
+        if (isOver) return;
+        setSpace(new Space(me, at, wire, thisTab()));
+        // The others come now, while nobody waits for them.
+        for (const one of [AGENTS, REST]) one.get().catch(() => undefined);
       } catch (error) {
         if (isOver) return;
         // The server knows which page a person sees who is not signed in.
@@ -174,10 +183,7 @@ function useWays(onGo: () => void): Going {
       flushSync(() => setPlace(here()));
       if (how !== "anew") return;
       heights.begin();
-      // A page to write in says where that begins.
-      const begins = document.querySelector<HTMLElement>("#main [data-begins]");
-      if (begins) begins.focus({ preventScroll: true });
-      else toPage();
+      toPage();
     };
     const link = (to: string, how?: How) => ({
       href: place.before + to,

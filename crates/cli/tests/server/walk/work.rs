@@ -1,4 +1,4 @@
-//! Tasks, one task and a new one in a real browser. What a program can hold about them is held here: name, role and state,
+//! Tasks, one task and the line that gives work in a real browser. What a program can hold about them is held here: name, role and state,
 //! the order of the keyboard, and where it is afterwards. Nobody has listened to them with a screen reader, and Safari
 //! was not tried.
 
@@ -83,7 +83,7 @@ fn the_tasks_say_what_each_thing_is() {
         "heading \"Tasks\" level=1",
         "status \"\" live=\"polite\"",
         "button \"Filter\" hasPopup=\"menu\" expanded=false",
-        "link \"New task\"",
+        "button \"New task\" hasPopup=\"menu\" expanded=false",
         "list \"Tasks\"",
         "link \"Read the price list\"",
     ] {
@@ -133,7 +133,7 @@ fn the_tasks_say_what_each_thing_is() {
     tab.browser.press(&["Enter"]);
     tab.until(&format!("location.search === '?for=agents%2Fstock-watcher' && {ROWS} === 2 && !document.querySelector('[role=menu]')"));
     has(&tab.browser.heard(), "button \"Only for stock-watcher. Take this away\"");
-    assert_eq!(tab.run("document.querySelector('#main [role=status]').textContent"), "2 tasks");
+    assert_eq!(tab.run("document.querySelector('.coll [role=status]').textContent"), "2 tasks");
     assert_eq!(tab.run("document.activeElement !== document.body"), true, "the keyboard is somewhere");
     tab.run("[...document.querySelectorAll('#main button')].find((it) => it.ariaLabel?.startsWith('Only for')).click()");
     tab.until(&format!("location.pathname.endsWith('/tasks') && !location.search && {ROWS} === 10"));
@@ -165,7 +165,7 @@ fn a_task_tells_its_story() {
         "link \"Letter about opening hours\"",
         "list \"What happened\"",
         "region \"What to do\"",
-        "link \"Ask for it again\"",
+        "button \"Ask for it again\" hasPopup=\"dialog\" expanded=false",
     ] {
         has(&heard, wanted);
     }
@@ -246,69 +246,50 @@ fn a_task_tells_its_story() {
     tab.ends_clean();
 }
 
-/// An empty page with a title and a text, and two rows. Nothing on it looks like a form.
+/// Scenario: web-pages: A person gives work from the tasks
+/// Who does it, and then one line. No page with fields comes in between, and keys alone are enough.
 #[test]
 #[ignore = "it needs a browser"]
-fn a_new_task_is_an_empty_page() {
+fn work_is_given_in_one_line() {
+    let line = "document.activeElement.ariaLabel === 'What should reporter do?'";
     let (mut tab, address) = a_shop();
     let _ = some_work(&tab, &address);
     tab.handbook("agents/reporter", "Writes the report of each week.", "", true);
-    tab.go("/tasks", "[...document.querySelectorAll('#main a')].some((it) => it.textContent === 'New task')");
-    tab.run("[...document.querySelectorAll('#main a')].find((it) => it.textContent === 'New task').click()");
-    tab.until(
-        "location.pathname.endsWith('/new') && document.activeElement.ariaLabel === 'What should be done?'",
-    );
+    tab.go("/tasks", &format!("{ROWS} > 9"));
+    let choose = |tab: &mut Tab| {
+        tab.browser.press(&["Enter"]);
+        tab.until("document.activeElement.matches('[role=menuitem]')");
+        tab.browser.write("repo");
+        tab.until("document.activeElement.textContent.startsWith('reporter')");
+        tab.browser.press(&["Enter"]);
+        tab.until(line);
+    };
+    tab.run("document.querySelector('#scroll').focus()");
+    tab.tab_to("New task");
+    tab.browser.press(&["Enter"]);
+    tab.until("document.activeElement.matches('[role=menuitem]')");
     let heard = tab.browser.heard();
-    for wanted in [
-        "heading \"New task\" level=1",
-        "textbox \"What should be done?\"",
-        "textbox \"What you need\"",
-        "\"Given to Anyone\"",
-        "checkbox \"Needs your yes\"",
-        "button \"Start\"",
-        "button \"+ Add\" hasPopup=\"menu\" expanded=false",
-    ] {
-        has(&heard, wanted);
-    }
-    assert_eq!(tab.run("[...document.querySelectorAll('#main :is(input, textarea, select, form)')].filter((it) => !it.closest('[aria-hidden=true]')).length"), 3, "a title, a text and a tick");
-    let shown = "[...document.querySelectorAll('#main textarea')].map((it) => it.placeholder)";
-    assert_eq!(tab.run(shown), json!(["What should be done?", "Say what you need, in your own words."]));
+    has(&heard, "group \"Who does it?\"");
+    has(&heard, "menuitem \"reporter Agent\"");
+    tab.browser.press(&["Escape"]);
+    tab.until("!document.querySelector('[role=menuitem]')");
+    assert_eq!(tab.here(), "New task");
 
-    // With keys alone, from the title to the button.
-    tab.browser.press(&["Tab"]);
-    let before = tab.tab_to("Start");
-    assert_eq!(before, ["Given to Anyone", "Needs your yes"]);
+    // An empty line is no task, and what is typed stays when the line closes.
+    choose(&mut tab);
+    has(&tab.browser.heard(), "dialog \"What should reporter do?\"");
+    assert_eq!(tab.run("document.activeElement.placeholder"), "One line");
     tab.browser.press(&["Enter"]);
-    tab.until("document.querySelector('#news').textContent.includes('Say in a few words')");
-    assert_eq!(
-        tab.run("document.activeElement.ariaLabel"),
-        "What should be done?",
-        "it says what is missing, and goes there"
-    );
+    assert_eq!(tab.run(line), true);
     tab.browser.write("Report of week 48");
+    tab.browser.press(&["Escape"]);
+    tab.until("!document.querySelector('[role=dialog]')");
+    assert_eq!(tab.here(), "New task");
+    choose(&mut tab);
+    assert_eq!(tab.run("document.activeElement.value"), "Report of week 48");
     tab.browser.press(&["Enter"]);
-    assert_eq!(tab.run("document.activeElement.ariaLabel"), "What you need");
-    tab.browser.write("Three sentences, and what we still wait for.");
-    tab.browser.press(&["Tab", "Enter"]);
-    tab.until("document.querySelectorAll('[role=option]').length > 3");
-    tab.browser.write("repo");
-    tab.until("document.querySelectorAll('[role=option]').length === 1");
-    has(&tab.browser.heard(), "option \"reporter Writes the report of each week.\"");
-    tab.browser.press(&["Enter"]);
-    tab.until("document.activeElement.ariaLabel === 'Given to reporter'");
-    tab.browser.press(&["Tab"]);
-    tab.browser.write(" ");
-    has(&tab.browser.heard(), "checkbox \"Needs your yes\" focused=true checked=\"true\"");
-
-    // What is typed stays while one looks elsewhere.
-    tab.run("[...document.querySelectorAll('#side a')].find((it) => it.textContent === 'Journal').click()");
-    tab.until("document.title.startsWith('Journal')");
-    tab.run("history.back()");
-    tab.until("document.querySelector('#main textarea')?.value === 'Report of week 48' && document.querySelector('#main [type=checkbox]').checked");
-    tab.run(
-        "[...document.querySelectorAll('#main button')].find((it) => it.textContent === 'Start').click()",
-    );
     tab.until("location.pathname.includes('/t/') && document.querySelector('#main h1')?.textContent === 'Report of week 48'");
+    assert_eq!(tab.run("document.activeElement.id"), "scroll");
     let says = tab.run(SAYS);
     let says = says.as_str().unwrap();
     for wanted in [
@@ -316,43 +297,13 @@ fn a_new_task_is_an_empty_page() {
         "Reads it and says yes Ana",
         "It waits until reporter takes it.",
         "You started it just now",
-        "Three sentences, and what we still wait for.",
     ] {
         assert!(says.contains(wanted), "{wanted} is not in {says}");
     }
 
-    // The next one is empty. More than one stands on the same page, one below the other.
-    tab.go("/new", "document.querySelector('#main textarea')");
-    tab.until("document.activeElement.ariaLabel === 'What should be done?'");
-    tab.browser.write("Bake");
-    for (title, begins) in [("Brew", true), ("Open", false)] {
-        tab.run(
-            "[...document.querySelectorAll('#main button')].find((it) => it.textContent === '+ Add').focus()",
-        );
-        tab.browser.press(&["Enter"]);
-        tab.until("document.querySelectorAll('[role=menuitem]').length === 3");
-        tab.browser.write("One");
-        tab.browser.press(&["Enter"]);
-        tab.until("document.activeElement.ariaLabel?.startsWith('What should be done?, task') && !document.activeElement.value");
-        tab.browser.write(title);
-        if begins {
-            tab.tab_to("Begins after what stands above");
-            tab.browser.press(&["Enter"]);
-            tab.until("document.querySelectorAll('[role=menuitem]').length === 2");
-            tab.browser.write("Tog");
-            tab.browser.press(&["Enter"]);
-            tab.until("document.activeElement.ariaLabel === 'Begins together with the one above'");
-        }
-    }
-    has(&tab.browser.heard(), "region \"Task 3\"");
-    has(&tab.browser.heard(), "button \"Take task 3 out\"");
-    tab.run("[...document.querySelectorAll('#main button')].find((it) => it.textContent === 'Start these 3 tasks').click()");
-    tab.until("document.querySelectorAll('.chain path[marker-end]').length === 2");
-    let nodes = "[...document.querySelectorAll('.chain a')].map((it) => it.ariaLabel ?? it.getAttribute('aria-label')).sort()";
-    assert_eq!(
-        tab.run(nodes),
-        json!(["Bake, anyone, Ready, this task", "Brew, anyone, Ready", "Open, anyone, Comes later"])
-    );
+    // An address of before still leads to where work is given.
+    tab.go("/new?for=agents%2Freporter", &format!("{ROWS} > 9"));
+    assert_eq!(tab.run("document.querySelector('h1').textContent"), "Tasks");
     tab.ends_clean();
 }
 
@@ -368,7 +319,6 @@ fn each_word_about_work_can_be_read() {
             ["letter", "poster", "list", "count", "print"]
                 .map(|name| (at(name), "document.querySelector('#main summary')".to_owned())),
         )
-        .chain([("/new".to_owned(), "document.querySelector('#main textarea')".to_owned())])
         .collect::<Vec<_>>();
     for (width, scheme) in [(1130, "light"), (1130, "dark"), (375, "light"), (375, "dark")] {
         sized(&mut tab.browser, width, 900);
@@ -376,12 +326,6 @@ fn each_word_about_work_can_be_read() {
         tab.browser.call("Emulation.setEmulatedMedia", &wanted);
         for (path, open) in &pages {
             tab.go(path, open);
-            if path == "/new" && width == 375 {
-                assert_eq!(tab.run(cut), json!([]), "the hint takes two lines here");
-                // Words of more than one line, in the title too. They are still there the next time.
-                tab.run("document.querySelector('#main textarea').focus()");
-                tab.browser.write("Tell each customer who asked about the spring offer");
-            }
             for size in ["", "200%"] {
                 tab.run(&format!("document.documentElement.style.fontSize = '{size}'"));
                 let found = tab.run(READ);
@@ -417,7 +361,8 @@ fn pictures_of_work() {
             "document.querySelector('#main').innerText.includes('Letter about opening hours')",
             "0",
         );
-        shot(&mut tab, &folder, "new-task", look, "/new", "document.querySelector('#main textarea')", "0");
+        let new = "document.querySelector('.vbar button.new').click()";
+        shot(&mut tab, &folder, "new-task", look, "/tasks", &format!("{ROWS} === 10"), new);
         for (name, task) in [
             ("task-asks", "list"),
             ("task-chain", "print"),

@@ -13,6 +13,7 @@ import { useAll, useParts } from "../parts.ts";
 import { taskOf, tasksOf, TODAY } from "../questions.ts";
 import { useAnswer, useGoing, useSpace } from "../using.tsx";
 import { ago, nameOf, wayName, wholeTime } from "../words.ts";
+import { NewWork } from "./giving.tsx";
 import { behind, countOf, isStage, isWanted, rowOf, STAGES, type TaskRow } from "./says.ts";
 import { Written } from "./words.tsx";
 import "./tasks.css";
@@ -30,7 +31,6 @@ export function Tasks({ query }: { query: URLSearchParams }) {
   const decides = me.role === "approve" || me.role === "manage";
   const chosen: ReadonlyMap<Choice, string> = new Map(ALL.flatMap((name) => (query.get(name) ? [[name, query.get(name) ?? ""] as const] : [])));
   const isBoard = query.get("view") === "board";
-  const make = link(`/new${chosen.has("for") ? `?${new URLSearchParams({ for: chosen.get("for") ?? "" })}` : ""}`);
   return (
     <Page look={LOOKS.tasks} title="Tasks" isWide>
       <div className="coll">
@@ -41,11 +41,7 @@ export function Tasks({ query }: { query: URLSearchParams }) {
           ]}
         >
           <Bar chosen={chosen} isBoard={isBoard} />
-          {decides && (
-            <a className="new" aria-label="New task" href={make.href} onClick={make.onOpen}>
-              New
-            </a>
-          )}
+          {decides && <NewWork />}
         </Views>
         <Chosen chosen={chosen} isBoard={isBoard} />
         {/* Another choice is another list, which begins at its top. */}
