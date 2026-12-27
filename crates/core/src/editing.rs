@@ -12,6 +12,7 @@ use std::fmt;
 use std::ops::Range;
 
 pub use join::joined;
+pub(crate) use links::{Here, links_here};
 pub use links::{Leads, Link, Names, links};
 pub(crate) use read::front;
 pub use read::parts;

@@ -70,6 +70,8 @@ Facts that machines read may need a wall. So `collection.rules` can hold:
 
 A fact that is no page and does not fit cannot move into such a place, for a person either. Else a move would be the way around the wall.
 
+**Which gates ask a page:** those of all folders above it, and that of its type. A folder further down does not take away what one above it asks. The page of a folder is not in it, so its own gate does not ask it.
+
 If a place moves, its rule goes along and keeps its yes. The check for a rule takes the last approved version. It does not ask whether the yes is younger than a move of a page above, as the rule for power does. So the wall never falls by a move, and nobody has to say yes again.
 
 **A gate reads a property as a person approved it.** The rule names an id, and what that is stands in `collection.views`, where the newest version counts. An agent could give the property `supplier` an older word that every page has, and the gate would find a value. So the gate takes the description as of the yes of the rule, or a later version of it that a person approved. If the newest one differs, the page says so to the person who is about to say yes. The price: after a person changes the word of such a property, the description needs a yes before pages with the new word pass.
@@ -195,6 +197,7 @@ A new unit changes what each page says and touches none. So does a choice that i
 
 - **It compares, and has no list of forbidden changes:** each value in use is read by the description before and after. So it also holds for a file that is written as a whole, for a type that an agent makes for a word that pages have already, for what a folder gives, and for a property that is taken out.
 - **A property that said nothing on a page and says something now** counts as changed too. So an agent cannot give a property one more word that pages have already.
+- **The first property for a word takes in only that word.** If it also names an older word that pages have, it makes two fields one, and that is a change. A first name, kind or meaning for a property that had none is an addition.
 - **An agent may add:** a property for a word that nobody described, with its first name, kind and meaning, a choice, a limit, a view. A first name is new and not another one. A unit only if no page has a value yet: 1.50 is something else than 1.50 EUR.
 - The refusal names the change, how many pages it is about, and what to ask a person.
 - **A person** sees that number before, in the app and on the command line, and how many of these pages have a yes. The action itself says it with `try`.
@@ -252,7 +255,7 @@ They are part of the program and are in no space until somebody takes one. Takin
 
 **A number can be read in two ways:** `1.500` is 1.5 or 1500. It agrees if one way gives the property. It differs only if none does. So we never raise a false alarm, and miss one thing: a text that is wrong by exactly a thousand. Numbers are compared digit by digit and not as floating numbers, or two long ones that differ at the end would be the same.
 
-**When it follows.** Only when somebody changes the **property**: in the app, or with an action that sets a value. Then each tie that said the old value says the new one, in the same version. It is written as it was: `1,50` becomes `1,80`, and `1.500` becomes `2.000` if the property said 1500. If nobody can know how, as for `40` that becomes 40.5, the words stay and are named. **A text that is saved whole is stored as it was sent,** as promised for every save, and hints say what does not agree. In a vault it is the same.
+**When it follows.** Only when somebody changes the **property**: in the app, or with an action that sets a value. Then each tie that said the old value says the new one, in the same version. It is written as it was: `1,50` becomes `1,80`, and `1.500` becomes `2.000` if the property said 1500. It keeps its places too: `1.5` becomes `1.8` if the property goes from 1.50 to 1.80. If nobody can know how, as for `40` that becomes 40.5, the words stay and are named. **A text that is saved whole is stored as it was sent,** as promised for every save, and hints say what does not agree. In a vault it is the same.
 
 - If the same save changed the words of a tie by hand, they stay as written.
 - Two people at once: the text is joined as always, and then the ties are read once more.

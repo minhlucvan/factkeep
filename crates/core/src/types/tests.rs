@@ -125,7 +125,6 @@ fn moved<'a>(from: &'a str, to: &'a str) -> impl Fn(&Key) -> Key + 'a {
     }
 }
 
-/// Scenario: types: A move says what it does to types
 /// Scenario: types: A product leaves its folder
 #[test]
 fn a_page_with_a_word_of_its_own_is_not_counted() {
