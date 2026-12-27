@@ -48,9 +48,7 @@ pub(crate) fn with_boxes(mut node: Value) -> Value {
         let tone = (kind == "callout" || word != "note").then(|| tone(&word));
         node = json!({"type": kind, "attrs": {"word": word, "tone": tone, "fold": fold, "next": next}});
     }
-    if !content.is_empty() {
-        node["content"] = content.into_iter().map(with_boxes).collect();
-    }
+    node["content"] = content.into_iter().map(with_boxes).collect();
     node
 }
 

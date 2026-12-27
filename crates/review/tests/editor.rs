@@ -92,6 +92,11 @@ fn a_box_and_a_part_that_opens_have_a_shape_of_their_own() {
 }
 
 #[test]
+fn an_empty_page_has_an_empty_list_of_parts() {
+    assert_eq!(to_editor(""), json!({"type": "doc", "content": []}));
+}
+
+#[test]
 fn a_new_box_is_written_and_a_bad_one_is_refused() {
     let written = |node: Value| from_editor("Tea\n", &json!([{"same": 0}, {"node": node}]));
     let words = json!({"type": "paragraph", "content": [{"type": "text", "text": "Close the door."}]});

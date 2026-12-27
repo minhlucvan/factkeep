@@ -5,7 +5,7 @@ import { EditorState, type Transaction } from "@tiptap/pm/state";
 import { later as soon, waitAfter, type Later } from "../../../client/later.ts";
 import { Refusal } from "../../../client/wire.ts";
 import { MOMENT, tellCame } from "./came.ts";
-import { Follow, type Change, type Clash, type Left } from "./follow.ts";
+import { Follow, taking, type Change, type Clash, type Left } from "./follow.ts";
 import { LAID } from "./keys.ts";
 import { asLinks, asWords, type Links } from "./links.ts";
 import { isUnseen, schema } from "./schema.ts";
@@ -152,7 +152,7 @@ export class Writing {
     if (this.#screen?.composing) return;
     const [clash] = this.#look().clashes;
     if (!clash) return;
-    if (whose === "theirs") this.#lay([{ ...clash, parts: clash.theirs }]);
+    if (whose === "theirs") this.#lay([taking(clash)]);
     else this.#follow.shown([clash]);
     this.#wantsSave = true;
     this.#go();
@@ -277,13 +277,21 @@ export class Writing {
     if (!changes.length) return;
     const { tr, doc } = this.#state;
     const came: { from: number; to: number; after: number }[] = [];
-    const starts = [0];
-    doc.forEach((part, at) => starts.push(at + part.nodeSize));
-    for (const { from, to, parts } of changes.toReversed()) {
-      tr.replaceWith(starts[from]!, starts[to]!, [...parts]);
-      let at = starts[from]!;
-      for (const part of parts) came.push({ from: at, to: (at += part.nodeSize), after: tr.steps.length });
-    }
+    // From the end, so that no change moves the place of another.
+    const put = (into: Part, start: number, changes: readonly Change[]) => {
+      const starts = [start];
+      into.forEach((part, at) => starts.push(start + at + part.nodeSize));
+      for (const { from, to, parts, inside } of changes.toReversed()) {
+        let at = starts[from]!;
+        if (inside) {
+          put(into.child(from), at + 1, inside);
+          continue;
+        }
+        tr.replaceWith(at, starts[to]!, [...parts]);
+        for (const part of parts) came.push({ from: at, to: (at += part.nodeSize), after: tr.steps.length });
+      }
+    };
+    put(doc, 0, changes);
     const last = tr.doc.lastChild;
     if (!last || isUnseen(last)) tr.insert(tr.doc.content.size, schema.nodes["paragraph"]!.create());
     tr.setMeta("addToHistory", false).setMeta(LAID, true);
