@@ -405,14 +405,12 @@ fn a_mandate_that_agents_try_stands_in_the_line_of_searches() {
     thread::scope(|scope| {
         for _ in 0..MANY {
             scope.spawn(|| {
-                let answer = server.with(&agents[0], "GET", "/v1/find?words=bark", b"");
+                let answer = server.get_once(&agents[0], "/v1/find?words=bark");
                 assert!([200, 503].contains(&answer.status), "{}", answer.text());
                 ended.fetch_add(1, Ordering::SeqCst);
             });
         }
-        while ended.load(Ordering::SeqCst) == 0 {
-            thread::sleep(Duration::from_millis(5));
-        }
+        until_one_ended(&ended);
         let of_an_agent = scope.spawn(|| meanwhile(&agents[1]));
         let begun = Instant::now();
         meanwhile(&ana);
