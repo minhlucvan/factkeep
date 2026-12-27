@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::{
-    Choice, CommitId, FactId, FieldKind, Given, Key, Pointer, Property, is_beside, is_type, type_at,
+    Choice, CommitId, FactId, FieldKind, GivenType, Key, Pointer, Property, is_beside, is_type, type_at,
 };
 
 use crate::fields::{FieldValue, is_empty};
@@ -66,10 +66,10 @@ impl Gives {
     ///
     /// If that type is not here, the pages have none. The folder above does not step in, as with a type in the trash.
     #[must_use]
-    pub fn read(given: &Given, means: impl Fn(&Pointer) -> Means) -> Self {
+    pub fn read(given: &GivenType, means: impl Fn(&Pointer) -> Means) -> Self {
         match given {
-            Given::Nothing => Self::Nothing,
-            Given::Type(to) => match means(to) {
+            GivenType::Nothing => Self::Nothing,
+            GivenType::Type(to) => match means(to) {
                 Means::Type(one) => Self::Type(one),
                 Means::Trashed(one) => Self::Trashed(one),
                 Means::Nobody => Self::Nothing,

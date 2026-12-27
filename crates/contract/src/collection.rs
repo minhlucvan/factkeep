@@ -185,13 +185,13 @@ pub struct Collection {
     /// The type that the pages below this place have, if they do not say one themselves. Without it, the next place above
     /// that says something counts.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub gives: Option<Given>,
+    pub gives: Option<GivenType>,
 }
 
 /// What a place gives the pages below it.
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
-pub enum Given {
+pub enum GivenType {
     /// This type.
     Type(Pointer),
     /// No type, whatever a place above it gives.
@@ -415,8 +415,8 @@ impl Collection {
             no_type(to).or_else(|| (!is_link).then(help))
         };
         let given = match &self.gives {
-            Some(Given::Type(to)) => no_type(to),
-            Some(Given::Nothing) | None => None,
+            Some(GivenType::Type(to)) => no_type(to),
+            Some(GivenType::Nothing) | None => None,
         };
         given.or_else(|| self.properties.iter().filter(|one| !one.removed).find_map(of_property))
     }

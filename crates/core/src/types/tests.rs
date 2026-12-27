@@ -305,9 +305,9 @@ fn a_reference_means_what_it_is_and_then_where_it_stood() {
         "it came from another space"
     );
     assert_eq!(means(&to(None, "firm")), Means::Type(other.clone()));
-    let gives = |given: Given| Gives::read(&given, means);
-    assert_eq!(gives(Given::Type(to(None, "firm"))), Gives::Type(other.clone()));
-    assert_eq!(gives(Given::Type(to(Some("F2-2-V3H4"), "event"))), Gives::Trashed(trashed.clone()));
-    assert_eq!(gives(Given::Type(to(None, "nobody"))), Gives::Nothing);
-    assert_eq!(gives(Given::Nothing), Gives::Nothing);
+    let gives = |given: GivenType| Gives::read(&given, means);
+    assert_eq!(gives(GivenType::Type(to(None, "firm"))), Gives::Type(other.clone()));
+    assert_eq!(gives(GivenType::Type(to(Some("F2-2-V3H4"), "event"))), Gives::Trashed(trashed.clone()));
+    assert_eq!(gives(GivenType::Type(to(None, "nobody"))), Gives::Nothing);
+    assert_eq!(gives(GivenType::Nothing), Gives::Nothing);
 }

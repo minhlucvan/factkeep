@@ -57,9 +57,6 @@ fn by_hand(shelf: &Shelf) -> (Lines, Lines) {
                 json!({"by": yes.by, "at": yes.at, "look": is_older || has_moved, "no_yes": is_older});
         }
         let fields: Vec<_> = small.fields.iter().map(|one| format!("{one:?}")).collect();
-        if !fields.is_empty() {
-            line["icon"] = "leaf".into();
-        }
         let list = if small.trashed { &mut all.1 } else { &mut all.0 };
         list.insert(at.to_string(), json!([line, record.commit, small.trashed, null, fields]));
     }

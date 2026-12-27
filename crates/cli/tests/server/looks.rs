@@ -40,7 +40,7 @@ impl Who<'_> {
     }
 
     fn open(&self, name: &str) -> Value {
-        look(self.0, &self.1, &format!("page?key=teas/{name}")).is(200).json()
+        look(self.0, &self.1, &format!("page?key=teas/{name}")).is(200).json()["text"].clone()
     }
 }
 
@@ -193,4 +193,52 @@ fn a_list_in_parts_misses_no_page() {
     let late = look(&server, &ana.1, &format!("pages?in=teas&cursor={next}"));
     late.refused(400, "wrong_cursor");
     assert!(late.text().contains("another order"), "{}", late.text());
+}
+
+/// Scenario: page-look: Two order the same pages at once
+#[test]
+fn an_agent_and_a_person_order_at_once() {
+    let folder = Folder::new();
+    let key = folder.key("acme", "people/ana", "work").1;
+    let agent = folder.key("acme", "agents/sorter", "work").1;
+    let server = folder.serve();
+    let (ana, sorter) = (Who(&server, key), Who(&server, agent));
+    ana.write(&[("a", "x"), ("b", "x"), ("c", "x"), ("d", "x")]);
+    let kept = json!({"views": [{"id": "", "name": "Low", "layout": "table"}]});
+    ana.act("collection.change", &json!({"in": "teas", "what": kept})).is(200);
+    let [a, b, c, d] = ["a", "b", "c", "d"].map(|name| ana.id(name));
+    std::thread::scope(|scope| {
+        for (who, first, second) in [(&ana, &a, &b), (&sorter, &c, &d)] {
+            scope.spawn(move || {
+                for _ in 0..10 {
+                    who.put(first, &Value::Null).is(200);
+                    who.put(second, first).is(200);
+                }
+            });
+        }
+    });
+    let now = ana.rows()["collection"].clone();
+    assert_eq!(now["views"].as_array().unwrap().len(), 1, "{now}");
+    let mut names = ana.names();
+    let place = |name: &str| names.iter().position(|one| one == name).unwrap();
+    assert!(place("a") < place("b") && place("c") < place("d"), "{names:?}");
+    names.sort();
+    assert_eq!(names, ["a", "b", "c", "d"], "each page stands there once");
+}
+
+/// Scenario: page-look: The views cannot be read
+#[test]
+fn an_order_replaces_nothing_that_cannot_be_read() {
+    let folder = Folder::new();
+    let key = folder.key("acme", "people/ana", "work").1;
+    let server = folder.serve();
+    let ana = Who(&server, key);
+    ana.write(&[("a", "x"), ("b", "x")]);
+    for (saw, data) in [(None, json!({"views": "Low"})), (Some(1), json!({"format": 3, "views": []}))] {
+        let artifact = json!({"_artifact": {"title": "The views of teas", "body": {"json": data}}});
+        let made = json!([{"key": "teas/collection.views", "saw": saw, "artifact": artifact}]);
+        server.post(&ana.1, "/v1/team/push", &json!({"artifacts": made})).is(200);
+        ana.put(&ana.id("b"), &Value::Null).refused(409, "unreadable");
+        assert_eq!(ana.names(), ["a", "b"]);
+    }
 }

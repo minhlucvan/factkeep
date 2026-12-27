@@ -42,8 +42,8 @@ pub use bundle::{
     ToolRequest, Trigger,
 };
 pub use collection::{
-    Ask, Collection, Condition, FieldKind, Given, Layout, Only, Order, SavedView, Sort, Test, View, Views,
-    is_beside, is_views, place_of_views, views_of,
+    Ask, Collection, Condition, FieldKind, GivenType, Layout, Only, Order, SavedView, Sort, Test, View,
+    Views, is_beside, is_views, place_of_views, views_of,
 };
 pub use edge::Edge;
 pub use face::{Color, Cover, Face};

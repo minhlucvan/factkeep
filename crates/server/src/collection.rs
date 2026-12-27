@@ -25,8 +25,8 @@ use crate::faces::Collections;
 use crate::index::Line;
 use crate::listing::{Having, PageLine, Searched, having, if_known, is_listed, look as look_at_pages};
 use crate::properties::{
-    GoneShown, Kept, above, by_now, in_words, is_unfit, joined, kept, meant, names, others, row, store,
-    told_gone, with_kinds, with_words, without_order,
+    GoneShown, Kept, above, by_now, faster, in_words, is_unfit, joined, kept, meant, names, others, row,
+    store, told_gone, with_kinds, with_words, without_order,
 };
 use crate::refused::Refused;
 use crate::routes::may_write;
@@ -874,7 +874,7 @@ pub(crate) fn save(caller: &Caller, Save { place, saw, views }: &Save) -> Result
     if kept.saw.is_some() && kept.problem.is_none() && after == kept.now {
         return Ok(json!({"saw": kept.saw}));
     }
-    let (written, _) = store(caller, place.as_ref(), kept.saw, after)?;
+    let (written, _) = store(caller, place.as_ref(), kept.saw, after)?.ok_or_else(faster)?;
     Ok(json!({"saw": written}))
 }
 

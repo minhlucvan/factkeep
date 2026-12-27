@@ -19,7 +19,7 @@ use serde_json::json;
 
 use crate::api::unknown::unknown;
 use crate::caller::Caller;
-use crate::editor::{history, write};
+use crate::editor::{TRIES, history, write};
 use crate::index::Line;
 use crate::keys::random;
 use crate::listing::look;
@@ -76,7 +76,7 @@ impl Kept {
     }
 }
 
-fn faster() -> Refused {
+pub(crate) fn faster() -> Refused {
     let help = "someone else changed the views of this collection: look at them again, and then change them";
     Refused::new(StatusCode::CONFLICT, "conflict", help)
 }
@@ -255,13 +255,13 @@ impl Ids {
     }
 }
 
-/// Writes the collection in the format of now, with an id for each word that it names.
+/// Writes the collection in the format of now, with an id for each word that it names. `None` if someone else was faster.
 pub(crate) fn store(
     caller: &Caller,
     place: Option<&Key>,
     saw: Option<Version>,
     mut now: Collection,
-) -> Result<(Version, Collection), Refused> {
+) -> Result<Option<(Version, Collection)>, Refused> {
     let mut ids = Ids::new()?;
     now.describe(|| ids.next());
     let has_no_name = |view: &SavedView| view.name.trim().is_empty() || view.name.chars().count() > MOST_NAME;
@@ -281,20 +281,38 @@ pub(crate) fn store(
     let title = format!("The views of {}", place.map_or("the space", Key::as_str));
     let body = Body::Json(json!(now));
     let artifact = Artifact { title, body, cites: Vec::new(), from_file: None, trashed: false };
-    let written = write(caller, &views_of(place), saw, &artifact)?.ok_or_else(faster)?;
-    Ok((written, now))
+    let written = write(caller, &views_of(place), saw, &artifact)?;
+    Ok(written.map(|written| (written, now)))
 }
 
 /// Changes the collection, or tries it, and says how many values fit before and after.
-pub(crate) fn change(
-    caller: &Caller,
-    ChangeCollection { place, saw, is_try, what }: &ChangeCollection,
-) -> Result<ChangedCollection, Refused> {
+pub(crate) fn change(caller: &Caller, ask: &ChangeCollection) -> Result<ChangedCollection, Refused> {
     may_write(&caller.who)?;
-    let kept = kept(caller, place.as_ref())?;
-    // Where a page goes is said by the page before it, and fits any version.
-    let is_free = saw.is_none() && matches!(what, CollectionChange::Put { .. });
-    kept.may_change(if is_free { kept.saw } else { *saw })?;
+    // Where a page goes is said by the page before it, and fits any version. So if someone else is faster, it is done anew.
+    if ask.saw.is_none() && matches!(ask.what, CollectionChange::Put { .. }) {
+        for _ in 0..TRIES {
+            let kept = kept(caller, ask.place.as_ref())?;
+            if let Some(problem) = &kept.problem {
+                let help = format!("{problem}. Until then nobody can put the pages in order");
+                return Err(Refused::new(StatusCode::CONFLICT, "unreadable", help));
+            }
+            if let Some(changed) = changed(caller, ask, &kept)? {
+                return Ok(changed);
+            }
+        }
+        return Err(Refused::busy("many people change this collection at this moment: try it again"));
+    }
+    let kept = kept(caller, ask.place.as_ref())?;
+    kept.may_change(ask.saw)?;
+    changed(caller, ask, &kept)?.ok_or_else(faster)
+}
+
+/// The change of what is kept, or `None` if someone else was faster.
+fn changed(
+    caller: &Caller,
+    ChangeCollection { place, is_try, what, .. }: &ChangeCollection,
+    kept: &Kept,
+) -> Result<Option<ChangedCollection>, Refused> {
     let mut ids = Ids::new()?;
     let (after, before_fit, after_fit) = look(caller, |pages| {
         if let CollectionChange::Put { page, after } = what {
@@ -327,11 +345,11 @@ pub(crate) fn change(
         collection: None,
     };
     if !is_try && after != kept.now {
-        let (written, now) = store(caller, place.as_ref(), kept.saw, after)?;
+        let Some((written, now)) = store(caller, place.as_ref(), kept.saw, after)? else { return Ok(None) };
         answer.saw = Some(written);
         answer.collection = Some(without_order(&now));
     }
-    Ok(answer)
+    Ok(Some(answer))
 }
 
 /// A collection as an answer has it. The order of the pages is the order of `pages`, and the ids here could name one that
