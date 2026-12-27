@@ -76,8 +76,11 @@ fn the_first_change_begins_it_and_no_list_shows_it() {
     server.write(&ana.1, "people/ana", &page("Ana", "About Ana, at the sea."), "proposed").is(200);
     let before = (ana.sees(), ben.sees());
 
-    ana.open(ANA).refused(404, "not_found");
-    ana.open(ANA).refused(404, "not_found");
+    for _ in 0..2 {
+        let refused = ana.open(ANA);
+        refused.refused(404, "not_found");
+        assert!(refused.text().contains("the first thing that you change there begins it"));
+    }
     ana.cover(ANA, &json!({}), &json!({})).refused(404, "not_found");
     ana.act("page.save", &json!({"key": ANA, "text": ""})).refused(404, "not_found");
     let nothing = json!({"key": ANA, "name": "mood", "was": null, "now": null});
@@ -102,6 +105,12 @@ fn the_first_change_begins_it_and_no_list_shows_it() {
     assert_eq!(ana.act("page.save", &save).is(200).json()["version"], 3);
     let opened = ana.open(ANA).is(200).json();
     assert_eq!(opened["text"]["properties"]["list"][0]["name"], "mood", "{opened}");
+
+    // Ana may approve, and is asked for no yes to their own Today.
+    let shown = server.with(&ana.1, "GET", &format!("/api/page?key={ANA}"), b"").is(200).json();
+    assert_eq!((&shown["version"], &shown["may_approve"]), (&json!(3), &Value::Null), "{shown}");
+    let beside = server.with(&ana.1, "GET", "/api/page?key=people/ana", b"").is(200).json();
+    assert_eq!(beside["may_approve"], true, "{beside}");
 
     let after = (ana.sees(), ben.sees());
     for (after, before) in [(after.0, before.0), (after.1, before.1)] {
@@ -202,7 +211,9 @@ fn it_is_not_there_for_anybody_else() {
             assert!(answer.json()["code"].is_string(), "{name}: {}", answer.text());
             (name, answer.json())
         });
-        (reads, changes)
+        let old = server.with(&who.1, "GET", &format!("/api/page?key={ANA}"), b"");
+        assert!(old.json()["code"].is_string(), "{}", old.text());
+        (reads, changes, old.json())
     };
     let before: Vec<_> = others.iter().map(asks).collect();
     let first = ana.cover(ANA, &json!({}), &json!({"cover": "sea"})).is(200).json();
