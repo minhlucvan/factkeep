@@ -9,7 +9,7 @@ use factkeep_contract::{
     StoreError, Tally, Timestamp, Version, Write,
 };
 use factkeep_core::{
-    Offered, Other, Past, accepted_by, checked, compares_with, covers, day_of, is_corrected,
+    Offered, Other, Past, accepted_by, checked, compares_with, covers, day_of, in_words, is_corrected,
     kept_by_a_person, needs_a_person_always, ruling_on, verdicts, waits_for_a_yes,
 };
 
@@ -156,6 +156,7 @@ impl<S: Store> Team<S> {
             approved,
             waits: newest.filter(is_open).map(|record| record.version),
             given_by: given.map(|given| given.by.clone()),
+            in_words: says.as_ref().map(in_words),
             says,
             problem,
             over: given.is_some_and(|given| given.ends().is_none_or(|ends| self.now() > ends)),
@@ -420,7 +421,7 @@ impl<S: Store> Team<S> {
             }
         }
         changes.sort_by_key(|(record, ..)| (record.commit, &record.key));
-        let mut tried = Tried { changes: changes.len(), ..Tried::default() };
+        let mut tried = Tried { in_words: in_words(&ask.says), changes: changes.len(), ..Tried::default() };
         let mut days: BTreeMap<String, u32> = BTreeMap::new();
         for (record, sources, story) in changes {
             let past = story.past().before(record.version);

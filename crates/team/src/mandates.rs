@@ -162,7 +162,7 @@ impl<S: Store> Team<S> {
         let ends: Vec<Task> = writes.iter().filter_map(|write| Task::read(&write.fact)).collect();
         let is_asked = |key: &Key| {
             ends.iter().any(|task| task.needs_yes && task.outputs.iter().any(|gave| gave.key == *key))
-                || self.index().asks_a_person_about(key)
+                || self.index().is_before_a_yes(key, who.name.as_str())
         };
         let asked: Vec<&Write> = asked.into_iter().filter(|write| !is_asked(&write.key)).collect();
         if asked.is_empty() {

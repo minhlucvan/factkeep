@@ -28,6 +28,9 @@ pub struct MandateLine {
     /// What it says: the approved version, or else the one that waits.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub says: Option<Mandate>,
+    /// What a yes to that means, in one sentence.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub in_words: Option<String>,
     /// Why nobody can read it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub problem: Option<String>,
@@ -146,6 +149,8 @@ fn a_month() -> u32 {
 /// What a mandate would have done.
 #[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct Tried {
+    /// What a yes to it means, in one sentence.
+    pub in_words: String,
     /// How many changes it covers in that time.
     pub changes: usize,
     /// How many of them it would have accepted.

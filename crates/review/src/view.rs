@@ -6,12 +6,12 @@ use std::ops::Range;
 use std::time::{Duration, Instant};
 
 use factkeep_contract::{
-    Act, Artifact, Body, Cite, Collection, Dependency, Evidence, Fact, Key, Place, Ran, Recipe, Record,
-    Review, Script, Status, Store, StoreError, Unreadable, Value, Version, is_views,
+    Act, Artifact, Body, Cite, Collection, Dependency, Evidence, Fact, Key, Mandate, Place, Ran, Recipe,
+    Record, Review, Script, Status, Store, StoreError, Unreadable, Value, Version, is_views,
 };
 use factkeep_core::{
     Approval, Block, Grid, Mark, Reason, Shape, Sources, Spot, Standing, Style, about, approval, artifacts,
-    blocks, find, left_out, problems, review, weight,
+    blocks, find, in_words, left_out, problems, review, weight,
 };
 use serde_json::json;
 
@@ -323,6 +323,7 @@ impl<S: Store> Desk<S> {
             standing: self.stood(record, &reviewed, stand.standing),
             before: before(stand.standing),
             decision,
+            lets_through: Mandate::read(&record.fact).and_then(Result::ok).map(|one| in_words(&one)),
             ruling: self.ruling(record, &reviewed),
             ignored: stand.ignored,
             moved: ground.moved,

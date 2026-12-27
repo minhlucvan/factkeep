@@ -209,6 +209,9 @@ pub struct ArtifactShown {
     pub before: Option<Version>,
     /// The newest decision that counts.
     pub decision: Option<Decision>,
+    /// If it is a mandate: what a yes to it means, in one sentence.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lets_through: Option<String>,
     /// What a mandate said about this version: that it accepts it, or why it waits for a person.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ruling: Option<Ruling>,

@@ -311,6 +311,8 @@ fn a_mandate_from_the_file_to_the_undo() {
 
     let suggested = agent.json(&["mandate", "suggest", "tea.toml"]);
     assert_eq!(suggested, json!({"mandate": PLACE, "version": 1}));
+    let says = "count at once if they pass 1 check, and nobody looks at them before.";
+    assert!(text(&agent.run(&["mandate", "list"])).contains(says), "whoever decides reads what a yes means");
     shop.write(&shop.writer, TEA, &json!(4));
     assert!(!shop.is_accepted(TEA), "nobody approved it yet");
     ana.json(&["approve", PLACE, "--saw", "1"]);

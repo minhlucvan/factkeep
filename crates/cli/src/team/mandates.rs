@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use factkeep_app::{Error, from_toml, visible};
+use factkeep_app::{Error, from_toml, in_words, visible};
 use factkeep_contract::{Dependency, Fact, Key, Kind, Mandate, Status, Timestamp};
 use factkeep_team::shapes::{
     AcceptedAsk, AcceptedList, MandateLine, PauseMandate, ResumeMandate, Tried, TryMandate, UndoMandate,
@@ -110,9 +110,10 @@ fn suggest(file: &Path, desktop: &Desktop) -> Result<Said, Problem> {
     let fact = Fact::new(mandate.to_value(), Kind::Asserted, Status::Proposed);
     let version = office.suggest(&key, fact)?;
     let text = format!(
-        "{key}  version {}\nIt accepts nothing before a person {}\nTo see what it would have done:\n  factkeep mandate \
+        "{key}  version {}\nA yes to it means: {}\nIt accepts nothing before a person {}\nTo see what it would have done:\n  factkeep mandate \
          try {}\n",
         version.0,
+        visible(&in_words(&mandate)),
         office.how_to_approve(&key, version),
         file.display()
     );
@@ -148,6 +149,9 @@ fn line(one: &MandateLine) -> String {
     };
     if let Some(problem) = &one.problem {
         text += &format!("  {}\n", visible(problem));
+    }
+    if let Some(words) = &one.in_words {
+        text += &format!("  {}\n", visible(words));
     }
     if let Some(says) = &one.says {
         let scope = says.covers.scope.as_ref().map_or("the whole space".into(), |scope| format!("{scope}/"));
@@ -216,8 +220,12 @@ fn undo(undone: &Undone) -> String {
 
 fn trial(tried: &Tried, days: u32) -> String {
     let mut text = format!(
-        "In the last {days} days it would have accepted {} of {} changes. People decided about {} of these.\n",
-        tried.accepted, tried.changes, tried.decided
+        "A yes to it means: {}\nIn the last {days} days it would have accepted {} of {} changes. People decided about \
+         {} of these.\n",
+        visible(&tried.in_words),
+        tried.accepted,
+        tried.changes,
+        tried.decided
     );
     if tried.mistakes_total > 0 {
         text += &format!("It would have accepted {} that a person did not:\n", tried.mistakes_total);

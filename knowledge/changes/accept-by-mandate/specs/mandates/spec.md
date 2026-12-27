@@ -112,12 +112,20 @@ A check by an agent SHALL answer yes, no or not sure, with a reason. The judge M
 - **THEN** the text comes apart from the instructions, marked as text to read
 
 ### Requirement: Some things always need a person
-A mandate MUST NOT cover what gives power: a mandate, a bundle, a source, the rule of a folder, a key, the folder of an agent, the handbook, or a page `how-we-work`. Nor MUST it cover the skills, tools and places of an agent, the rules of a collection, words that an agent only suggests, or what a task or a step of a run gives if that, or anything that comes after it in the same work, still asks for the yes of a person. It MUST NOT cover anything that Factkeep itself keeps below `sys/`. It MUST NOT cover a new version of what a person wrote or approved, unless it says so by name.
+A mandate MUST NOT cover what gives power: a mandate, a bundle, a source, the rule of a folder, a key, the folder of an agent, the handbook, or a page `how-we-work`. Nor MUST it cover the skills, tools and places of an agent, the rules of a collection, or words that an agent only suggests, nor anything that Factkeep keeps below `sys/`. It MUST NOT cover a new version of what a person wrote or approved, unless it says so by name.
 
 #### Scenario: A mandate for everything
 - **GIVEN** an approved mandate for the whole space
 - **WHEN** an agent hands in a new version of itself, a bundle and a wider mandate
 - **THEN** all three wait for a person
+
+#### Scenario: A person had approved the price
+- **GIVEN** a price that a person approved, and a mandate that does not name such facts
+- **WHEN** a source brings a new price
+- **THEN** the new version waits, and the reason says that a person approved the one before
+
+### Requirement: A yes that work asks for stays with a person
+A mandate MUST NOT cover what a task or a step of a run gives, as long as that task, or one that comes after it in the same work, still asks for the yes of a person.
 
 #### Scenario: A step asks for a yes
 - **GIVEN** an approved mandate for the whole space, and a step of a run that a person must approve
@@ -128,11 +136,6 @@ A mandate MUST NOT cover what gives power: a mandate, a bundle, a source, the ru
 - **GIVEN** an approved mandate for the whole space, and a run whose second step a person must approve
 - **WHEN** an agent hands in what the first step gives
 - **THEN** no mandate accepts it, and what a step gives after that yes is accepted again
-
-#### Scenario: A person had approved the price
-- **GIVEN** a price that a person approved, and a mandate that does not name such facts
-- **WHEN** a source brings a new price
-- **THEN** the new version waits, and the reason says that a person approved the one before
 
 ### Requirement: A mandate tells nobody what they may not read
 A mandate SHALL compare only with facts that whoever approves it may read, and that everyone may read who may read what it covers. Else a writer could find a closed value by trying which changes are accepted. If that ends later, it MUST accept nothing more until a person approves it again. A reason, a check and a try MUST name a fact and its value only to who may read that fact. Everybody else learns only that the change waits for a person.

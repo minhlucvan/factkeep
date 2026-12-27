@@ -390,6 +390,7 @@ impl Page<'_> {
                 word(&decision["recorded_at"])
             ));
         }
+        lines.extend(told("a yes to it means", &view["lets_through"]));
         lines.extend(ruled(&view["ruling"]));
         if view["ignored"].as_u64().is_some_and(|ignored| ignored > 0) {
             lines.extend(told("decisions that do not count, because no person made them", &view["ignored"]));

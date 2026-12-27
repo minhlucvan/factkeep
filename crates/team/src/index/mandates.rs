@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use factkeep_contract::{Dependency, Key, Record, Ruling, State, StoppedBy, Timestamp, Version};
 
-use super::{Entry, Index, Ruled, Seen};
+use super::{Index, Ruled, Seen, chain};
 use crate::mandates::Given;
 use crate::shapes::{AcceptedFact, NeedsYes, Sampled, Wants};
 
@@ -118,14 +118,39 @@ impl Index {
             .collect()
     }
 
-    /// Whether a task or a step of a run gives this and wants the yes of a person for it, who has not said it yet.
-    pub fn asks_a_person_about(&self, key: &Key) -> bool {
-        let asks = |entry: &Entry| entry.needs_yes || entry.step.as_ref().is_some_and(|step| step.needs_yes);
-        self.tasks.values().filter(|entry| asks(entry)).any(|entry| match entry.state {
+    /// Whether this belongs to work in which a person still has to say yes, now or later: a task gives it or gave it, or
+    /// whoever writes has claimed one.
+    pub fn is_before_a_yes(&self, key: &Key, writer: &str) -> bool {
+        let promised = self.promised.get(key).into_iter().flatten();
+        let gave = self.made.get(key).map(|(_, task)| task);
+        // Also if the time of the claim is over. Else what was written late would count.
+        let claimed = self.claimed_by.get(writer).into_iter().flatten().map(|(.., task)| task);
+        promised.chain(gave).chain(claimed).any(|task| self.leads_to_a_yes(task))
+    }
+
+    /// Whether this task, one whose work asked for it, or one that comes after these, waits for a yes.
+    fn leads_to_a_yes(&self, task: &Key) -> bool {
+        let next = |task: &Key| {
+            let above = self.tasks.get(task).and_then(|entry| entry.parent.as_ref());
+            let below = self.below.get(task).into_iter().flatten().map(|(.., below)| below);
+            let comes_after =
+                |below: &&Key| self.tasks.get(*below).is_some_and(|entry| entry.after.contains(task));
+            above.into_iter().chain(below.filter(comes_after)).collect()
+        };
+        let Some((task, _)) = self.tasks.get_key_value(task) else { return false };
+        let (later, is_cut) = chain(task, next);
+        // What was not followed to its end can hold a yes.
+        is_cut || std::iter::once(task).chain(&later).any(|task| self.wants_a_yes(task))
+    }
+
+    fn wants_a_yes(&self, task: &Key) -> bool {
+        let Some(entry) = self.tasks.get(task) else { return false };
+        let asks = entry.needs_yes || entry.step.as_ref().is_some_and(|step| step.needs_yes);
+        asks && match entry.state {
             State::Dropped(_) => false,
-            State::Done => self.waits_for_yes(entry).iter().any(|gave| gave.key == *key),
-            _ => entry.promised().any(|promised| promised == key),
-        })
+            State::Done => !self.waits_for_yes(entry).is_empty(),
+            _ => true,
+        }
     }
 
     /// What a check, or an earlier yes of a person, stopped, and what nobody has decided since.

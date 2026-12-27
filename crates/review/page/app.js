@@ -272,10 +272,12 @@ function drawHome(view) {
   const waits = (artifact) => !artifact.aside && artifact.standing === "waiting" && !artifact.moved.length && !artifact.needs_no_yes;
   const kept = (artifact) => !artifact.aside && artifact.needs_no_yes && !artifact.moved.length;
   const good = (artifact) => !artifact.aside && artifact.standing === "approved" && !artifact.moved.length;
+  const passed = (artifact) => !artifact.aside && artifact.standing === "accepted" && !artifact.moved.length;
   const groups = [
     host.decides ? ["Waiting for you", view.artifacts.filter(waits), "Nothing waits for you."] : ["Waiting for a person", view.artifacts.filter(waits), "Nothing waits for a person."],
-    ["Waiting for an agent", view.artifacts.filter((artifact) => !artifact.aside && !waits(artifact) && !good(artifact) && !kept(artifact)), null],
+    ["Waiting for an agent", view.artifacts.filter((artifact) => !artifact.aside && !waits(artifact) && !good(artifact) && !passed(artifact) && !kept(artifact)), null],
     ["Approved", view.artifacts.filter(good), null],
+    ["Accepted under a mandate, and approved by nobody", view.artifacts.filter((artifact) => passed(artifact) && !kept(artifact)), null],
     ["From a folder, and no yes is needed", view.artifacts.filter(kept), null],
     ["Set aside by an agent", view.artifacts.filter((artifact) => artifact.aside), null],
   ];
@@ -319,7 +321,7 @@ function cannotRead(view, so) {
 function artifactRow(artifact) {
   const stale = artifact.moved.length > 0;
   const [name, label] = artifact.unchecked ? ["moved", "Cannot be checked"] : stale ? ["moved", artifact.standing === "approved" ? "Approved, no longer holds" : "No longer holds"]
-    : { waiting: ["waiting", artifact.before ? "New version" : "New"], approved: ["approved", "Approved"], refused: ["refused", "Refused"] }[artifact.standing];
+    : { waiting: ["waiting", artifact.before ? "New version" : "New"], approved: ["approved", "Approved"], accepted: ["accepted", "Accepted under a mandate"], refused: ["refused", "Refused"] }[artifact.standing];
   return h("li", {}, h("a", { href: address(artifact.key), onclick: follow },
     h("bdi", { class: "name" }, artifact.title || artifact.key), h("span", { class: `state ${name}` }, label),
     h("span", { class: "about" }, key(artifact.key), h("span", {}, `${artifact.kind}, version ${artifact.version}`), when(artifact.recorded_at),
@@ -1025,7 +1027,7 @@ async function decide(act_, box, at) {
   await open(false, () => side("Decision"));
 }
 
-const standingName = (standing) => ({ waiting: host.decides ? "Waiting for your decision" : "Waiting for a person's decision", approved: "Approved", refused: "Refused" })[standing];
+const standingName = (standing) => ({ waiting: host.decides ? "Waiting for your decision" : "Waiting for a person's decision", approved: "Approved", accepted: "Accepted under a mandate, and approved by nobody", refused: "Refused" })[standing];
 
 function warnings(view) {
   return [
@@ -1047,6 +1049,15 @@ const claims = (wrote) => list(wrote.map(([what, name]) => h("span", {}, `${what
 const says = () => host.proved ? "By " : "Says it is by ";
 const list = (items) => items.flatMap((item, index) => (index ? [", ", item] : [item]));
 
+/** What a mandate said about this version. A source can bring the words, so they are only text. */
+function ruled({ ruling }) {
+  if (!ruling) return null;
+  const { mandate, given_by: by, stopped, checks = [] } = ruling;
+  return h("div", { class: "soft small" },
+    h("p", {}, stopped ? "It is covered by " : "Accepted under ", go(mandate.key, mandate.version), `, version ${mandate.version}, given by ${host.who(by)}`, stopped ? ", and waits all the same: " : ".", stopped && h("bdi", {}, stopped.why)),
+    checks.length > 0 && h("ul", { class: "list" }, checks.map((one) => h("li", {}, `${one.check}: ${one.says.replace("_", " ")}, `, h("bdi", {}, one.why)))));
+}
+
 function decisionCard(view) {
   const old = view.version !== view.latest;
   const { decision, standing } = view;
@@ -1057,7 +1068,7 @@ function decisionCard(view) {
   add(card, [view.unchecked && !old ? h("p", { class: "state moved" }, "Cannot be checked") : h("p", { class: `state ${view.moved.length && standing === "approved" ? "moved" : standing}` }, old ? `Version ${view.version} of ${view.latest}` : view.moved.length && standing === "approved" ? "Approved, but it no longer holds" : standingName(standing)), about]);
   const alerts = warnings(view);
   if (alerts.length) card.append(h("div", { class: "alerts" }, alerts));
-  add(card, [howMade(view)]);
+  add(card, [view.lets_through && !old && h("p", { class: "alert" }, h("strong", {}, "A yes to it means: "), h("bdi", {}, view.lets_through)), ruled(view), howMade(view)]);
   if (old || view.unreadable || view.gone || !host.decides) return card;
   const own = host.yes(view);
   if (own?.closed) {
@@ -1121,7 +1132,7 @@ function dock(view) {
   // What has to be chosen stands beside the buttons in the card, so these would only be in the way.
   if (host.yes(view)) return "";
   const stale = view.unchecked || view.moved.length > 0;
-  return h("div", { class: "dock" }, h("span", { class: `state ${stale ? "moved" : view.standing}` }, view.unchecked ? "Cannot be checked" : stale ? "No longer holds" : { waiting: "Waiting", approved: "Approved", refused: "Refused" }[view.standing]),
+  return h("div", { class: "dock" }, h("span", { class: `state ${stale ? "moved" : view.standing}` }, view.unchecked ? "Cannot be checked" : stale ? "No longer holds" : { waiting: "Waiting", approved: "Approved", accepted: "Accepted", refused: "Refused" }[view.standing]),
     h("div", { class: "row" }, view.standing !== "refused" && button("Refuse", refuse),
       view.standing !== "approved" && button(`Approve version ${view.version}`, () => decide("approve"), { class: "button main", disabled: stale })));
 }

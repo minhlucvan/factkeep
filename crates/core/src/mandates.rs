@@ -60,6 +60,30 @@ pub fn waits_for_a_yes(fact: &Fact) -> bool {
     fact.status == Status::Proposed || (fact.status == Status::Supported && Artifact::read(fact).is_some())
 }
 
+/// What a yes to this mandate means, in one sentence for whoever decides.
+#[must_use]
+pub fn in_words(mandate: &Mandate) -> String {
+    let Mandate { covers, per_day, checks, over_people, .. } = mandate;
+    let place = covers.scope.as_ref().map_or("in the whole space".into(), |scope| format!("below {scope}"));
+    let from: Vec<&str> = covers.from.iter().map(Key::as_str).collect();
+    let from = from.iter().map(|one| if *one == "agents" { "all agents" } else { one });
+    let from = from.collect::<Vec<_>>().join(" and ");
+    let (changes, count, them) =
+        if *per_day == 1 { ("change", "counts", "it") } else { ("changes", "count", "them") };
+    let passes = if *per_day == 1 { "it passes" } else { "they pass" };
+    let checks = match checks.len() {
+        0 => String::new(),
+        1 => format!(" if {passes} 1 check"),
+        many => format!(" if {passes} {many} checks"),
+    };
+    let over =
+        if *over_people { " That includes new versions of what people wrote or approved." } else { "" };
+    format!(
+        "Up to {per_day} {changes} a day from {from} {place} {count} at once{checks}, and nobody looks at {them} \
+         before.{over}"
+    )
+}
+
 /// Whether nothing at this key can ever count by a mandate, because it gives power or belongs to Factkeep.
 #[must_use]
 pub fn needs_a_person_always(key: &Key) -> bool {
