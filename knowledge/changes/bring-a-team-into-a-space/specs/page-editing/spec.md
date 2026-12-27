@@ -114,6 +114,16 @@ A page SHALL mark a value that others changed, and say what it was, who changed 
 - **WHEN** the same person changes it, or puts an answer into it
 - **THEN** neither the page nor Today asks them to look again. The page says that the newest version has no yes yet, and offers one. Everyone else who may approve is asked, and the version that counts is still the approved one
 
+#### Scenario: Nobody else can say the missing yes
+- **GIVEN** a page that a person approved and changed since, and no other person who may approve
+- **WHEN** this person looks at the page or at a list with it
+- **THEN** the list says quietly that the newest version has no yes. The page says which version agents get: of the handbook and of `how-we-work` the approved one, and of every other page the newest one
+
+#### Scenario: A change is not surely their own
+- **GIVEN** a page that a person approved
+- **WHEN** a version after it was written by an agent, by someone who is not known, or by the program of a folder, also if that program works under the name of this person
+- **THEN** it counts as the change of someone else, and this person is asked to look again
+
 #### Scenario: The folder brings a change
 - **WHEN** a change comes into a page from a file of the folder
 - **THEN** its mark and its line in the history say that it came from the folder, and which login brought it. They name no person, because nobody knows who changed the file

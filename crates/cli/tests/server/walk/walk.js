@@ -1233,6 +1233,7 @@ async function look(step) {
   const gone = document_("notes/gone", 1, "Old", "Gone");
   gone.artifact._artifact.trashed = true;
   await push("people/di", [gone]);
+  await suggest([{ path: "Notes", to: "notes", files: 2 }], [{ path: "Keys", why: "Keys" }], []);
   const looks = () => {
     const title = one("#main h1");
     const { fontSize, fontWeight, letterSpacing, lineHeight, color } = view.getComputedStyle(title);
@@ -1249,7 +1250,7 @@ async function look(step) {
   for (const width of [1100, 375]) await step(`every page has one look, ${width} pixels wide`, async () => {
     let wanted;
     const wrong = [];
-    for (const path of ["/pages/notes/north", "/today", "/journal", "/people", "/agents/buyer", addressOf(task), "/start", "/", "/new", "/trash", "/artifacts", "/agents", "/tips", "/plugins", "/activity", "/pages", "/pages?find=words"]) {
+    for (const path of ["/pages/notes/north", "/today", "/journal", "/people", "/agents/buyer", "/w/agents/buyer", "/w/sys/folders/shop", addressOf(task), "/start", "/", "/new", "/trash", "/artifacts", "/agents", "/tips", "/plugins", "/activity", "/pages", "/pages?find=words"]) {
       await load(path, width);
       const found = looks();
       // On a phone what stands above a title can take two lines.
@@ -2263,7 +2264,7 @@ async function holds(step) {
     await click("Both versions side by side");
     await until("both versions", () => page.location.pathname === `/w/${name}` && page.location.search.includes("since=") && text().includes("Closed in May"));
     await load("/pages/notes");
-    is("the list says that it changed", text(`[data-key="${name}"]`).includes("Changed since you approved it"));
+    is("the list says that it changed", text(`[data-key="${name}"]`).includes("Changed since you approved it, and the newest version has no yes"));
     await load(`/pages/${name}`);
     await click("Still right");
     await until("it holds", () => !one(".look-again"));
@@ -2359,6 +2360,9 @@ async function yes(step) {
     await fetch("/api/page/field", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: kale, name: "stock", was: "340", now: "310" }) }).then((answer) => is(`it is saved: ${answer.status}`, answer.ok));
     await load(`/pages/${kale}`, 375);
     is("told once", text(".yes-line").includes("You changed this after your yes, and nobody approved this version yet") && !one(".look-again") && !one(".approved-by"));
+    is("which version agents get", text(".yes-line").includes("already read the new version"));
+    await load("/pages/seeds", 375);
+    await until("the list says it quietly", () => text(`[data-key="${kale}"]`).includes("Changed since you approved it, and the newest version has no yes"));
     await load("/today", 375);
     is("Today does not ask them", !text('[aria-label="Needs your yes"]').includes("Kale"));
     is("another one is asked", (await as("people/cy", "/v1/team/today", {})).yes.some((one_) => one_.key === kale));

@@ -384,6 +384,54 @@ fn ones_own_change_asks_only_others_to_look_again() {
     );
 }
 
+/// Scenario: page-editing: Nobody else can say the missing yes
+#[test]
+fn ones_own_change_without_a_yes_is_told_quietly() {
+    let world = World::new();
+    let ana = Person::new(&world.server, &world.ana);
+    let words = |text: &str| json!({"_artifact": {"title": "Rules", "body": {"markdown": text}}});
+    // Which version agents get. They work by the approved one only where the page is a rule for them.
+    for (key, get) in [("handbook/prices", 1), ("teas/how-we-work", 1), ("notes/how-we-worked", 2)] {
+        world.set(key, None, &words("One"), "proposed");
+        world.approve(key, 1);
+        assert_eq!(ana.open(key)["approved"]["agents_get"], json!(1), "{key}");
+        let (place, _) = key.split_once('/').unwrap();
+        let checked = || {
+            let list = ana.post("/api/collection", &json!({"in": place})).is(200).json();
+            let rows = list["groups"][0]["rows"].as_array().unwrap().clone();
+            rows.into_iter().find(|row| row["key"] == key).unwrap()["checked"].clone()
+        };
+        assert_eq!(checked()["no_yes"], json!(false), "{key}");
+        let push = json!({"artifacts": [{"key": key, "saw": 1, "artifact": words("Two")}]});
+        world.server.post(&world.ana, "/v1/team/push", &push).is(200);
+        let approved = ana.open(key)["approved"].clone();
+        assert_eq!((&approved["own"], &approved["agents_get"]), (&json!(true), &json!(get)), "{key}");
+        assert_eq!(checked()["no_yes"], json!(true), "{key}");
+    }
+}
+
+/// Scenario: page-editing: A change is not surely their own
+#[test]
+fn what_the_folder_of_a_person_brought_is_not_their_own_change() {
+    let world = World::new();
+    let ana = Person::new(&world.server, &world.ana);
+    let rule = json!({"_folder": {"kept_by": "people/ana", "parts": [{"path": "Notes", "to": "seeds", "files": 1}]}});
+    world.set("sys/folders/shop", None, &rule, "proposed");
+    world.approve("sys/folders/shop", 1);
+    let bring = |saw: Value, text: &str| {
+        let file =
+            json!({"folder": "sys/folders/shop", "path": "Notes/Kale.md", "sha256": sha256(text.as_bytes())});
+        let page = json!({"_artifact": {"title": "Kale", "body": {"markdown": text}, "from_file": file}});
+        let push = json!({"artifacts": [{"key": "seeds/kale", "saw": saw, "artifact": page}]});
+        world.server.post(&world.ana, "/v1/team/push", &push).is(200);
+    };
+    bring(Value::Null, "One");
+    world.approve("seeds/kale", 1);
+    bring(json!(1), "Two");
+    let approved = &ana.open("seeds/kale")["approved"];
+    assert_eq!((&approved["own"], &approved["look"]), (&json!(false), &json!(true)));
+}
+
 /// Scenario: page-editing: The folder brings a change
 #[test]
 fn a_change_from_the_folder_says_so() {

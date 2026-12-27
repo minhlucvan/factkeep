@@ -241,7 +241,7 @@ button.turn[aria-expanded="true"]::before { rotate: 90deg; margin: 3px 0 0; }
 /* The yes: a quiet line above the text, and the part below it. */
 .yes-line { display: flex; flex-wrap: wrap; gap: .2rem .9rem; color: var(--soft); font-size: 15px; }
 .yes-part { display: block; max-width: 46rem; margin: 2.2rem auto 0; font-size: 15px; line-height: 1.55; overflow-wrap: anywhere; }
-.yes-part:has(> h2, > .no, > .remark) { padding: 14px 18px; border: 1px solid var(--line); border-radius: 12px; }
+.yes-part:has(> h2, > .no, > .remark) { padding-top: 1.4rem; border-top: 1px solid var(--line); }
 .yes-part:focus { outline: none; }
 .yes-part:focus-visible { outline: 2px solid var(--act); outline-offset: 4px; border-radius: 12px; }
 .yes-part > * + *, .yes-part .quiet > div > * + * { margin-top: .7rem; }

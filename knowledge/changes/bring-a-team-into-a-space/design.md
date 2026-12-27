@@ -122,7 +122,8 @@ It stands on the page, because a person approves what they have just read.
 
 - **An ordinary page has no warning.** What a yes covers and the text does not show is one list beside the button: where links lead, evidence, sources, words about it. If the list is empty, it is not there.
 - **What the page cannot say in words is never silent.** A change of a rule that has no words here says so and leads to what is stored. A rule or handbook that cannot be read has no yes on this page.
-- **One's own change asks only others.** This approves nothing. If the approval that counts and every version after it are by the same person, that person gets no "Look again". The page says that nobody approved the version yet.
+- **One's own change asks only others.** This approves nothing. If the approval that counts and every version after it are by the same person, that person gets no "Look again". The page and the lists say that nobody approved the version yet, because no other person may be there to be asked. What a folder brought is never their own, also if its program works under their name.
+- **Which version agents get differs.** They work by the approved one of `handbook/` and `how-we-work`. Of every other page they get the newest one, so the page does not promise more.
 - **The folder is no person.** A version that a rule brought in is named by its folder and the program.
 - **The old view stays** at `/w/KEY?stored=1`, for versions side by side, files and hashes.
 

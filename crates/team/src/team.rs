@@ -445,7 +445,9 @@ impl<S: Store> Team<S> {
             // Someone can be faster, and then the next look finds out.
             let is_seen = |all: &[Record], seen| all.last().is_some_and(|record| record.version == seen);
             if is_seen(versions, draft) && is_seen(decisions, decision) {
-                let own = is_all_their_own(versions, decisions, by_a_person, name);
+                let brought = self.brought(versions).await?;
+                let is_brought = |version| brought.contains_key(&version);
+                let own = is_all_their_own(versions, decisions, by_a_person, is_brought, name);
                 self.index().looked_up_own(key, draft, decision, own);
             }
         }

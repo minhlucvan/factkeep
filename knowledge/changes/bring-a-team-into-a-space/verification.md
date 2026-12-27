@@ -20,7 +20,18 @@ $ cargo test -p factkeep-review --test editor
 "Pay Eve" is stored and not shown (a cell beyond the last column), then "https://a.example/pay" (a link without words)
 ```
 
-The last two were real faults of the page before this part: a person could have approved both without seeing them. The walk `yes` was written after the first version of the page.
+Later, for a folder kept under the name of a person, and for the yes that is missing:
+
+```text
+$ cargo test -p factkeep-team --test day
+what_a_folder_or_nobody_known_wrote_is_no_change_of_ones_own (memory, sqlite): left: 0, right: 1: the folder brought this one
+$ cargo test -p factkeep --test server holds::
+ones_own_change_without_a_yes_is_told_quietly: left: Null, right: Number(1)
+what_the_folder_of_a_person_brought_is_not_their_own_change: left: (true, false), right: (false, true)
+test result: FAILED. 11 passed; 2 failed
+```
+
+The cell and the link of the first runs were real faults of the page before this part: a person could have approved both without seeing them. The walk `yes` was written after the first version of the page.
 
 ### Shared shapes, 0.1
 
@@ -393,6 +404,8 @@ of an agent showed `[object …]`. What it notices stands under "Broken on purpo
 | A no without a reason | the walk `yes` |
 | A part of a folder that goes elsewhere, or a change without words, is silent | the walk `agent` |
 | The other files of a handbook are not named | the walk `agent` |
+| Every page says that agents work by the approved version | `ones_own_change_without_a_yes_is_told_quietly` |
+| A list does not say that the yes is missing | the same, and the walks `yes` and `holds` |
 | A no takes the marks away | nothing at first. Now `one_yes_takes_the_marks_away_too` |
 | Evidence, or what a page rests on, is not told | nothing at first. Now the walk `yes` |
 | The yes can be pressed when a source moved | nothing at first. Now the walk `yes` |
@@ -836,7 +849,7 @@ $ cargo test -p factkeep --test server -- --ignored walk:: --test-threads 3
 test result: ok. 29 passed; 0 failed
 ```
 
-1,946 tests passed, 0 failed, 340 were ignored. A first run failed five tests in `review.rs`, "the app went on after its terminal closed". It had been started with `nohup`, which makes every program ignore a closed terminal. Without `nohup` they passed, and no code was changed.
+1,950 tests passed, 0 failed, 341 were ignored. A first run failed five tests in `review.rs`, "the app went on after its terminal closed". It had been started with `nohup`, which makes every program ignore a closed terminal. Without `nohup` they passed, and no code was changed.
 
 ### Shared shapes, 0.1
 

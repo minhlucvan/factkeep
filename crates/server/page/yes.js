@@ -43,7 +43,8 @@ function top(view) {
   if (yes?.look) return lookAgain(view);
   if (yes?.version === view.version) return h("p", { class: "approved-by soft small" }, "Approved by ", byWhom(yes.by), ", ", when(yes.at));
   if (!review || review.problem) return null;
-  if (yes?.own) return line("You changed this after your yes, and nobody approved this version yet.", host.decides && "Say yes to it");
+  if (yes?.own) return line(["You changed this after your yes, and nobody approved this version yet. ", yes.agents_get === yes.version
+    ? `Agents still work by version ${yes.version}, which you approved.` : "Agents that open the page already read the new version."], host.decides && "Say yes to it");
   if (view.standing === "refused") return line([whom(review.decision.by), " said no to this version."], "Read why");
   if (view.waits) return line(host.decides ? "This waits for your yes. Read it first." : "This waits for the yes of a person.", host.decides && "Go to the yes");
   return null;

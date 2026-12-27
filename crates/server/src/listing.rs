@@ -89,6 +89,7 @@ impl Known {
         for (key, line) in self.pages.iter_mut().filter(|(_, line)| line.yes.is_some()) {
             let is_newest = |key: &Key, version: Version| self.versions.get(key) == Some(&version);
             let approved = line.yes.as_ref().is_some_and(|yes| is_newest(key, yes.version));
+            line.no_yes = !approved;
             line.holds =
                 approved && line.rests_on.iter().all(|source| is_newest(&source.key, source.version));
         }
@@ -106,6 +107,8 @@ pub(crate) struct Line {
     yes: Option<Yes>,
     /// Whether it is still as they approved it.
     holds: bool,
+    /// Whether the newest version is not the approved one.
+    no_yes: bool,
     rests_on: Vec<Dependency>,
     /// The path of its file, if it came from a folder outside.
     path: Option<String>,
@@ -146,6 +149,7 @@ impl Line {
             shown,
             yes: None,
             holds: false,
+            no_yes: false,
             rests_on,
             path,
             words,
@@ -164,7 +168,7 @@ impl Line {
         told["title"] = self.title.as_str().into();
         told["opens"] = self.opens.into();
         if let Some(yes) = &self.yes {
-            told["checked"] = json!({"by": yes.by, "at": yes.at, "look": !self.holds});
+            told["checked"] = json!({"by": yes.by, "at": yes.at, "look": !self.holds, "no_yes": self.no_yes});
         }
         told
     }

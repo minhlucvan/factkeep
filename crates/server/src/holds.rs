@@ -9,8 +9,8 @@ use factkeep_contract::{
     StoreError, Version, Write,
 };
 use factkeep_review::{
-    Approval, Asked, Desk, FieldValue, New, Renewed, approval, by_a_person, fields, is_all_their_own, quoted,
-    renew, renewed, verdicts, with_new,
+    Approval, Asked, Desk, FieldValue, HOW_WE_WORK, New, Renewed, approval, by_a_person, fields,
+    is_all_their_own, quoted, renew, renewed, verdicts, with_new,
 };
 use factkeep_team::shapes::Role;
 use pollster::block_on;
@@ -146,6 +146,13 @@ pub(crate) fn yes(history: &[Record], decisions: &[Record]) -> (Option<Yes>, boo
     (yes, is_refused)
 }
 
+/// Whether agents work by the approved version of this page: the handbook that they start with, and the rules that come
+/// with a task. Of every other page they get the newest version.
+fn works_by_approved(key: &Key) -> bool {
+    let name = key.as_str();
+    name.starts_with("handbook/") || name.rsplit('/').next() == Some(HOW_WE_WORK)
+}
+
 /// Says in the answer what still holds. The page comes with the values as they are now, each with a mark.
 pub(crate) fn add(
     server: &Server,
@@ -160,8 +167,9 @@ pub(crate) fn add(
     let news = news(&artifact, &text, &moved);
     let decisions = decisions(caller, newest)?;
     let (yes, is_refused) = yes(history, &decisions);
-    let own =
-        moved.is_empty() && is_all_their_own(history, &decisions, by_a_person, caller.key.name.as_str());
+    let is_brought = |version| brought.contains_key(&version);
+    let own = moved.is_empty()
+        && is_all_their_own(history, &decisions, by_a_person, is_brought, caller.key.name.as_str());
     let from: Vec<Record> = moved.iter().filter_map(|one| one.newest.clone()).collect();
     let from = from.iter().map(|one| Ok((&one.key, folders(caller, std::slice::from_ref(one))?)));
     let from: BTreeMap<&Key, BTreeMap<Version, Key>> = from.collect::<Result<_, Refused>>()?;
@@ -222,6 +230,7 @@ pub(crate) fn add(
         answer["approved"] = json!({
             "version": yes.version, "by": yes.by, "at": yes.at, "words": words, "fields": fields, "look": look,
             "own": own && !is_refused,
+            "agents_get": if works_by_approved(&newest.key) { yes.version } else { newest.version },
         });
     }
     Ok(())
