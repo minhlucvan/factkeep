@@ -12,6 +12,7 @@ import { TRUST } from "../questions.ts";
 import { useAnswer, useGoing, useSpace } from "../using.tsx";
 import { daysAgo, large, many, nameOf, wholeTime } from "../words.ts";
 import { ALWAYS, approversIn, dayOf, rulesOf, unreadFirst, VIEWS, viewOf, waitsFor } from "./words.ts";
+import "./trust.css";
 
 /** What people want from agents here, and what always needs a person. */
 export function Trust({ view }: { view: string }) {
@@ -28,7 +29,7 @@ export function Trust({ view }: { view: string }) {
 
 function Parts({ all: { policies, waiting, more, rules, approvers, unreadable = [] }, view }: { all: Answer; view: string }) {
   return (
-    <div className="news">
+    <div className="news trust">
       {waiting.length > 0 && (
         <Part name="Waits for you">
           <ul aria-label="Waits for you">
