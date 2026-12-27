@@ -291,6 +291,43 @@ The walk `today` holds the rest, and that the keyboard goes on with the first ne
 - **Green:** all three. A handbook has the place "People and agents".
 - **Not mended, because the server does not give it:** what changed in a page ("Price 1.50, was 1.20"), and "Soon".
 
+## The page of an agent, and "New" (2.5)
+
+**Red:** five of six new walks failed on 509c3a2, because the old page answered at `/agents/writer`: "this never came: … document.querySelector('#main .handbook')". The sixth only takes pictures. The walk for "New" was written later and came after the first lines of its code, so it has no red run of its own. The faults below show that it can fail.
+
+**Green:** 7 of 7 in `walk::agents`, with their pictures.
+
+| What a walk holds | Walk |
+| --- | --- |
+| What stands first on each day: waits for a yes, never started, at work | `the_page_of_an_agent_begins_with_what_comes_next` |
+| The whole handbook as text, and nothing in it runs or leads away unasked | `a_handbook_is_the_text_of_its_page` |
+| A trial, five more, into the team, letting go after one more question, taking back. The keyboard is never lost | `a_person_puts_an_agent_on_trial_and_lets_it_go` |
+| Whoever only reads changes nothing. A quiet agent says how to start it again | `who_only_reads_and_an_agent_that_is_quiet` |
+| A new agent is a task for admin. A new person gets a key, shown once, and only sees | `someone_new_comes_in` |
+| Contrast, size, and letters twice as large, light and dark, 1130 and 375 pixels | `each_word_about_an_agent_can_be_read` |
+
+**Found by the pictures and mended:** a quiet agent said "works now" beside "Start it again". The walk now asks for "Away since", and failed before the change.
+
+**Two texts said different things.** The scenario in `web-pages` promises the whole handbook, and the task said "the first words". The scenario counts, and the design picture shows the same. The scenario "A person opens the page of an agent" of `team-day`, in `bring-a-team-into-a-space`, still promises the short form with a press. One of the two has to change before both are archived. The step in the walk `beginning` now asks for the whole handbook.
+
+**What the older walks ask is the same otherwise.** They look for the new words. The journey lets a person decide after one of five results, because the page has no free number any more.
+
+**app-design judged twice.** Five points, then three, and all are mended: the distances, "works now" under the title, the sizes of the headings, "New" as large as in the design, and "Still holds" for an agent that was let go. It has not seen the last three yet.
+
+**On the last state:** 66 walks without those of the trial, 465 tests of the server from outside and 99 from inside, 15 of the documents, 104 of the browser part, clippy, the repository checks, the description of the interface, and openspec. All passed. `cargo xtask verify` as a whole did not run on it.
+
+**Known differences from the approved design:**
+
+- "Let in by" stands in the place of "Looked after by": the program knows who logged the agent in, and not who looks after it.
+- The program does not know on which computer an agent works, so the page does not say it.
+- "Read five more" in the place of a free number of results.
+- "Take in an agent yourself", star, history, cover and "Add a property" come with 2.7, and the views of the list with 2.8.
+
+**Faults on purpose:** 17, one at a time. 15 were caught by a walk and one, an address that is no safe link, by a test of the reader.
+
+- One was not caught at first: a new key that stays in memory and stands there again when "Add a person" opens the next time. The walk now opens it twice, and catches it.
+- One is not caught and is no gap: a press that does not ask for the new state itself. The open line of the news brings it to the page anyway.
+
 ## Not run
 
 - **All of it ran on one commit,** e362b32, after the merge of 8251294. `cargo xtask verify`: "verify passed", 2090 passed, 0 failed, 375 ignored, specs "36 passed, 0 failed". Then the walks: the 30 older ones and the 6 of the parts, 36 passed, 0 failed; the 10 of the trial, 10 passed, 0 failed. The tests that write pictures or wait for a person do nothing there unless they are asked to.

@@ -5,6 +5,7 @@ import { thisTab } from "../client/news.ts";
 import { Space } from "../client/space.ts";
 import { Away, Refusal, Wire } from "../client/wire.ts";
 import { Toast, type Said } from "../design/toast.tsx";
+import { Agent } from "./agents/index.tsx";
 import { Found } from "./found/index.tsx";
 import { Frame } from "./frame/index.tsx";
 import { Journal } from "./journal/index.tsx";
@@ -21,11 +22,13 @@ function drawn({ path, query }: Place): ReactNode {
   if (path === "/people") return <People />;
   if (path === "/today") return <Today />;
   if (path === "/journal") return <Journal by={query.get("by") || null} />;
+  if (path.startsWith("/agents/")) return <Agent name={path.slice(1)} />;
   return null;
 }
 
-/** The addresses that the server sends to this app. All others load anew. */
-const ANSWERS = new Set(document.querySelector<HTMLMetaElement>('meta[name="answers"]')?.content.split(" "));
+/** The addresses that the server sends to this app. All others load anew. One that ends with a slash is all below it. */
+const ANSWERS = document.querySelector<HTMLMetaElement>('meta[name="answers"]')?.content.split(" ") ?? [];
+const isOurs = (path: string): boolean => ANSWERS.some((one) => (one.endsWith("/") ? path.startsWith(one) : path === one));
 
 const PREFIX = /^\/s\/[^/]+/;
 function here(): Place {
@@ -135,14 +138,14 @@ function Alone({ title, children }: { title: string; children: ReactNode }) {
 function useWays(onGo: () => void): Going {
   const [place, setPlace] = useState(here);
   useEffect(() => {
-    const back = () => (ANSWERS.has(here().path) ? setPlace(here()) : location.reload());
+    const back = () => (isOurs(here().path) ? setPlace(here()) : location.reload());
     addEventListener("popstate", back);
     return () => removeEventListener("popstate", back);
   }, []);
   return useMemo(() => {
     const go = (to: string) => {
       const address = place.before + to;
-      if (!ANSWERS.has(new URL(to, location.origin).pathname)) return location.assign(address);
+      if (!isOurs(new URL(to, location.origin).pathname)) return location.assign(address);
       if (address !== location.pathname + location.search) history.pushState(null, "", address);
       onGo();
       // The page has to be there before the keyboard can go to it.

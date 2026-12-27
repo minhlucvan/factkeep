@@ -11,6 +11,7 @@ import { MEMBERS } from "../questions.ts";
 import { useGoing, useSpace, useTelling } from "../using.tsx";
 import { ago, isAgent, MAY, nameOf, whyOf, wholeTime } from "../words.ts";
 import { may, pageOf, useEveryone, type One } from "./everyone.ts";
+import { New } from "./new.tsx";
 import "./people.css";
 
 /** Everyone in the space, what they may do here, and what they do now. */
@@ -18,10 +19,10 @@ export function People() {
   const { all, hasAdmin, why } = useEveryone();
   const { me } = useSpace();
   const { link } = useGoing();
-  const keys = link("/agents");
   const isManager = me.role === "manage";
   return (
     <Page look={LOOKS.people} title="People and agents" isWide>
+      {all && <New all={all} hasAdmin={hasAdmin} />}
       {all ? (
         <Lines label="People and agents">
           {all.map((one) => (
@@ -37,11 +38,6 @@ export function People() {
         </Lines>
       ) : (
         <Waiting why={why} />
-      )}
-      {isManager && (
-        <p className="soft small more-people">
-          To let someone in, <a href={keys.href} onClick={keys.onOpen}>make a key for them</a>.
-        </p>
       )}
     </Page>
   );

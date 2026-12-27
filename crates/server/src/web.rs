@@ -29,8 +29,9 @@ use crate::{
 };
 
 /// The addresses that the new app draws, out of `web/`. All others have the pages below `crates/server/page`. To give a
-/// page back to those, take its line away: both apps read this list, and nothing else has to change.
-const NEW: &[&str] = &["/journal", "/pages", "/people", "/today"];
+/// page back to those, take its line away: both apps read this list, and nothing else has to change. One that ends with
+/// `/` is all that is below it.
+const NEW: &[&str] = &["/agents/", "/journal", "/pages", "/people", "/today"];
 /// Where the files of the new app are.
 const BUILT: &str = "/built/";
 
@@ -172,7 +173,7 @@ async fn answer(
     };
     let own = Arc::clone(server);
     if !post {
-        if NEW.contains(&&*path) {
+        if is_new(&path) {
             return Ok(send(built_page("Factkeep", BUILT, &[("answers", &NEW.join(" "))])));
         }
         if is_page(&path) {
@@ -208,6 +209,12 @@ fn part(path: &str, packed: bool) -> Option<Answer> {
         "/pages.css" => Some(Answer::style(PAGES_STYLE)),
         _ => Answer::part(path),
     }
+}
+
+/// Whether the new app draws this page.
+fn is_new(path: &str) -> bool {
+    let has = |one: &&str| if one.ends_with('/') { path.starts_with(one) } else { path == *one };
+    is_page(path) && NEW.iter().any(has)
 }
 
 /// The pages of the app. The script reads the address and draws what it names.

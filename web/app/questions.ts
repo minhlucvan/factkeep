@@ -10,4 +10,8 @@ export const foundBy = (words: string): string => `/api/pages/find?${new URLSear
 /** What a person looks at first. */
 export const TODAY = "/v1/today";
 /** One part of the journal. `after` is where the part before it ends. */
-export const journalOf = (by: string | null, after?: string | null): string => `/v1/journal?${new URLSearchParams({ limit: "50", ...(by && { by }), ...(after && { cursor: after }) })}`;
+export const journalOf = (by: string | null, after?: string | null, most = 50): string => `/v1/journal?${new URLSearchParams({ limit: String(most), ...(by && { by }), ...(after && { cursor: after }) })}`;
+/** What a person pastes to start this agent. */
+export const startOf = (agent: string): string => `/v1/start ${JSON.stringify({ agent })}`;
+/** One file of a page that is a folder. */
+export const fileOf = (key: string, version: number, path: string): string => `/v1/page/file?${new URLSearchParams({ key, version: String(version), path })}`;

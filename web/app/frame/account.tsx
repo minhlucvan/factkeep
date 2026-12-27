@@ -5,6 +5,7 @@ import { Box } from "../../design/box.tsx";
 import { Button } from "../../design/button.tsx";
 import { Dialog } from "../../design/dialog.tsx";
 import { Menu, type MenuGroup } from "../../design/menu.tsx";
+import { Secret } from "../../design/secret.tsx";
 import { Tile } from "../../design/tile.tsx";
 import { LOOKS } from "../looks.ts";
 import { SPACES } from "../questions.ts";
@@ -144,33 +145,5 @@ function NewSpace({ isOpen, onClose, back }: { isOpen: boolean; onClose: () => v
         </Button>
       </form>
     </Dialog>
-  );
-}
-
-function Secret({ words, onDone }: { words: string; onDone: () => void }) {
-  const holder = useRef<HTMLInputElement>(null);
-  const [said, setSaid] = useState("");
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(words);
-      setSaid("The key is copied.");
-    } catch {
-      holder.current?.select();
-      setSaid("The browser did not allow it. The key is selected: copy it yourself.");
-    }
-  };
-  return (
-    <>
-      <Box ref={holder} name="Your key" isNameSeen={false} readOnly value={words} onFocus={(event) => event.target.select()} />
-      <p role="status" className="soft">
-        {said}
-      </p>
-      <div className="acts">
-        <Button kind="main" onClick={() => void copy()}>
-          Copy the key
-        </Button>
-        <Button onClick={onDone}>I have it</Button>
-      </div>
-    </>
   );
 }

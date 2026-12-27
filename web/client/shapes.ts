@@ -102,7 +102,8 @@ export type Agents = {
     /** The first sentence of its handbook. */
     job?: string;
     stands: Stands;
-    trial?: { results: number; good: number };
+    /** `decide` says that enough of its results were read. */
+    trial?: { results: number; good: number; sent_back?: number; decide?: boolean };
     heard_at?: string;
     quiet: boolean;
   }[];
@@ -114,13 +115,14 @@ export type AtWork = {
     key: string;
     works: { task: string; title: string; instance: string; until: string; agent: unknown }[];
     works_total: number;
-    title?: unknown;
+    title?: string | null;
     version?: unknown;
     standing?: unknown;
     approved?: unknown;
     recorded_at?: unknown;
     taken_back?: unknown;
-    owner: unknown;
+    /** The person who logged it in. */
+    owner: string | null;
     by_hand: unknown;
   }[];
   more: boolean;
@@ -131,6 +133,25 @@ export type Beginning = { is_new: boolean; folders?: { key: string; approved: bo
 
 /** `POST /v1/start`: what a person pastes to start an agent. */
 export type StartText = { agent: string; text: string };
+
+/** How a part of a text looks, from one place in it to another. A link has its address too. */
+export type Mark = [from: number, to: number, look: "strong" | "em" | "code" | "s"] | [from: number, to: number, look: "link", address: string];
+
+/** One block of a text. `text` holds its words. */
+export type Block = { n?: number | null; text: string; marks: Mark[] } & (
+  | { shape: "heading"; level: number }
+  | { shape: "paragraph" | "quote" | "rule" }
+  | { shape: "item"; depth: number; marker: string }
+  | { shape: "code"; problem?: string | null }
+  | { shape: "table"; heading: string | null; columns: string[]; rows: string[][] }
+  | { shape: "chart"; label: string; value: string; table: number; points: [string, number][]; line: boolean }
+);
+
+/** `GET /v1/page/file`: one file of a page that is a folder. `left_out` is what the source says and the blocks do not. */
+export type TextFile = { path: string; show: string; size?: number; too_large?: boolean; left_out?: string[]; blocks?: Block[]; change?: unknown; source?: unknown; not_compared?: unknown };
+
+/** `POST /v1/do/key.add`: a key for a person. `secret` stands only here. */
+export type KeyMade = { secret: string };
 
 /** `POST /api/join`: the computer that shows a code and waits. The name is its own word for itself. */
 export type Computer = { computer: string | null; ends_at: string };

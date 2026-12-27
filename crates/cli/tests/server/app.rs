@@ -90,12 +90,13 @@ fn a_stranger_sees_nothing() {
     ];
     for path in pages {
         let page = ana.get(path).is(200);
-        assert!(page.text().contains("/team.js"), "{path}");
+        let script = if path == "/agents/x" { "/built/" } else { "/team.js" };
+        assert!(page.text().contains(script), "{path}");
         let policy = page.header("content-security-policy").unwrap();
         assert!(policy.starts_with("default-src 'none'") && !policy.contains("unsafe"), "{policy}");
         assert!(policy.contains("require-trusted-types-for 'script'"), "{policy}");
         let stranger = server.ask("GET", path, &[HTML], b"");
-        assert!(!stranger.text().contains("acme") && !stranger.text().contains("/team.js"), "{path}");
+        assert!(!stranger.text().contains("acme") && !stranger.text().contains(script), "{path}");
     }
     for path in [
         "/api/home",
@@ -571,8 +572,10 @@ fn the_new_app_has_its_addresses_and_its_files_are_kept() {
     let get = |path: &str, more: &[(&str, &str)]| {
         server.ask("GET", path, &[&[("Cookie", &*cookie), HTML], more].concat(), b"").is(200)
     };
-    let list = "<meta name=\"answers\" content=\"/journal /pages /people /today\">";
+    let list = "<meta name=\"answers\" content=\"/agents/ /journal /pages /people /today\">";
     for (path, is_new) in [
+        ("/agents", false),
+        ("/agents/x", true),
         ("/journal", true),
         ("/pages", true),
         ("/people", true),
