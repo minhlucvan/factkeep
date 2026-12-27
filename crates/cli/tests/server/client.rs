@@ -158,8 +158,12 @@ impl Server {
         head += &format!("Content-Length: {}\r\n\r\n", body.len());
         stream.write_all(head.as_bytes()).unwrap();
         // A server that refuses early may close before it has read everything.
-        let _ = stream.write_all(body);
-        Answer::read(stream, method == "HEAD").unwrap_or_else(|| panic!("no answer to {method} {path}"))
+        let sent = stream.write_all(body);
+        let started = Instant::now();
+        let answer = Answer::told(stream, method == "HEAD");
+        answer.unwrap_or_else(|why| {
+            panic!("no answer to {method} {path} after {:?}: {why}, sent: {sent:?}", started.elapsed())
+        })
     }
 
     pub fn with(&self, key: &str, method: &str, path: &str, body: &[u8]) -> Answer {
@@ -262,26 +266,32 @@ pub struct Answer {
 impl Answer {
     /// Reads one answer. `None` means that the connection ended without one.
     pub fn read(stream: TcpStream, only_head: bool) -> Option<Self> {
+        Self::told(stream, only_head).ok()
+    }
+
+    /// The same, and why there is no answer.
+    fn told(stream: TcpStream, only_head: bool) -> Result<Self, String> {
         let mut stream = BufReader::new(stream);
         let mut head = String::new();
         loop {
             let mut line = String::new();
-            if stream.read_line(&mut line).ok()? == 0 {
-                return None;
+            if stream.read_line(&mut line).map_err(|error| error.to_string())? == 0 {
+                return Err(format!("the connection ended after {head:?}"));
             }
             if line == "\r\n" {
                 break;
             }
             head += &line;
         }
-        let status = head.split(' ').nth(1)?.parse().ok()?;
+        let status = head.split(' ').nth(1).and_then(|status| status.parse().ok());
+        let status = status.ok_or_else(|| format!("no status in {head:?}"))?;
         let mut answer = Self { status, head, body: Vec::new() };
         let length = answer.header("content-length").map_or(0, |length| length.parse().unwrap());
         if !only_head {
             answer.body = vec![0; length];
-            stream.read_exact(&mut answer.body).ok()?;
+            stream.read_exact(&mut answer.body).map_err(|error| error.to_string())?;
         }
-        Some(answer)
+        Ok(answer)
     }
 
     pub fn header(&self, name: &str) -> Option<&str> {
