@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Power needs a yes in its place
-A place gives power if agents work by what stands there: the handbook, a page that says how work is done, a playbook, a tip, a plugin, an agent, and a type below `types/` at the top of the space. The views of a place give none, wherever they are: their newest version counts. In such a place only a decision SHALL count that is younger than every entry from the page up to the highest place that gives power. Until then the page MUST have no more effect than one that nobody approved.
+A place gives power if agents work by what stands there: the handbook, a page that says how work is done, a playbook, a tip, a plugin, an agent, and a type below `types/` at the top of the space. Only the views of a place count there in their newest version, but a move and the trash need the same right for them as for all else there. In such a place only a decision SHALL count that is younger than every entry from the page up to the highest place that gives power. Until then the page MUST have no more effect than one that nobody approved.
 
 #### Scenario: A page becomes a place with power
 - **GIVEN** `drafts` with approved pages below it
@@ -38,6 +38,10 @@ A place gives power if agents work by what stands there: the handbook, a page th
 - **GIVEN** `types/product` and `handbook` with a yes, each with views beside it
 - **WHEN** an agent changes the views, and then tries to change the words of both pages
 - **THEN** the new views count at once and nobody is asked. The new words wait for a yes, and the old ones count until then
+
+#### Scenario: An agent takes views away
+- **WHEN** an agent moves `types/product/collection.views`, or puts it into the trash
+- **THEN** both are refused, and the views count as before
 
 #### Scenario: Views go with their page
 - **WHEN** a person moves `teas` with its views to `types/tea`, and later out again

@@ -162,19 +162,20 @@ A move needs the right to approve if the item has power before or after it, or i
 
 `types/` at the top of a space is such a place too, because agents work by the words of a type. It is only at the top, like the handbook: a page `types` further down is an ordinary one.
 
-**The files beside a page.** A place can have `collection.views` and, by the plan for types, `collection.rules`. What counts there is decided by the last part of the address, before all else, and is the same in every place:
+**The files beside a page.** An item whose last name is `collection.views` counts in its newest version, wherever it stands. Everything else in a place with power needs its yes. Agreed with the author of the types.
 
-| Address | Power | What counts |
+| Address | Counts | Moves and the trash |
 | --- | --- | --- |
-| `…/collection.views`, also in `types/`, `handbook/` and `agents/` | No | The newest version |
-| `…/collection.rules`, in every place | Yes, by its own name, as `how-we-work` | Only a version with a yes |
-| `types/product`, and all else below `types/` | Yes | Only a version with a yes. Until then its words are shown as proposed |
-| `types` itself, `shop/types/product` | No | As every page |
+| `…/collection.views` in a place with power | The newest version | As something with power. An agent does neither |
+| `types/product`, and all else below `types/` | Only a version with a yes. Until then its words are shown as proposed | As something with power |
+| `types` itself, `shop/types/product` | As every page | As every page |
+| `…/collection.rules`, everywhere | Only a version with a yes. That check belongs to the plan for types, and `power.rs` does not know the name | With its page |
 
-- **Today it is the same for views, but only half said.** The program reads the newest version of `handbook/collection.views` and `agents/writer/collection.views`, asks nobody for a yes, and lets an agent write them. Only `has_power` says that they have power, so an agent could not move what it may write. With this rule both say the same.
-- **It is safe as long as views hold no words that agents work by.** Names of properties and choices are shown as data. What a type means in words stands on its page, and that one needs a yes.
+- **Two questions, two functions.** `has_power` says what a move and the trash need, and is true for views too. Only the function that asks for a yes lets them through.
+- **It is how the program works today.** It reads the newest version of `handbook/collection.views` and `agents/writer/collection.views`, asks nobody for a yes, and lets an agent write them, but not move them.
+- **It is safe because an agent can only add to a description there.** What makes a value say something else is refused for it, by the plan for types. And views hold no words that agents work by: what a type means in words stands on its page.
 - **Neither file moves by itself.** Each place is a page now, so they go where their page goes, for everybody. The case of today, views of a place without a page that move alone, goes away.
-- A rule of a place keeps its yes when the place or something above it moves, because the rule has power by its own name. So a wall does not fall by a move, and nobody has to say yes again for nothing.
+- **A wall does not fall by a move.** The check for `collection.rules` must not ask whether the yes is younger than a move above. Else the rule of `shop` would stop working when `shop` goes into the handbook, until somebody says yes.
 
 ## 9. Rights
 
