@@ -4894,8 +4894,8 @@
         "type": "object"
       },
       "FactId": {
-        "description": "What a fact is, wherever it stands, such as `F1042-3-K9F2`. Read nothing out of it.",
-        "pattern": "^F[1-9][0-9]{0,18}-[1-9][0-9]{0,18}-[0-9A-HJKMNP-TV-Z]{4}$",
+        "description": "What an item is, wherever it stands, such as `F1042-K9F2A7QX3M`. Read nothing out of it.",
+        "pattern": "^F[1-9][0-9]{0,18}-([0-9A-HJKMNP-TV-Z]{10}|[1-9][0-9]{0,18}-[0-9A-HJKMNP-TV-Z]{4})$",
         "type": "string"
       },
       "FactLine": {

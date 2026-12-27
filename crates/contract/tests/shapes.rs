@@ -3,8 +3,9 @@
 use factkeep_conformance::shapes::{agrees, described};
 use factkeep_contract::wire::{Commit, Get, Histories, Keys, Records, Refusal, Scan, Since};
 use factkeep_contract::{
-    AnswerFact, Artifact, Bundle, Changed, Collection, Committed, Edge, Folder, Lock, Marks, Member,
-    Playbook, Question, Recipe, Review, Run, Seat, Task, Tip, ToolAnswer, ToolRequest, Views, Write,
+    AnswerFact, Artifact, Bundle, Change, Changed, Collection, Committed, Edge, Entry, Folder, Lock, Marks,
+    Member, Playbook, Pointer, Question, Recipe, Review, Run, Seat, Still, Task, Tip, ToolAnswer,
+    ToolRequest, Views, Write,
 };
 use serde_json::{Value, json};
 
@@ -73,6 +74,30 @@ fn a_move_and_how_a_version_was_made() {
     agrees::<Recipe>(&recipes);
     agrees::<Write>(&recipes.map(|made| json!({"key": "b", "fact": fact(), "from": "a", "made": made})));
     agrees::<Write>(&[json!({"key": "b", "fact": fact(), "anew": true})]);
+}
+
+#[test]
+fn where_things_stand() {
+    const ITEM: &str = "F1042-K9F2A7QX3M";
+    let stands = |name: &str, trashed: bool| json!({"parent": ITEM, "name": name, "trashed": trashed});
+    agrees::<Entry>(&[
+        json!({"item": ITEM, "now": {"name": "teas"}, "commit": 7, "recorded_at": AT}),
+        json!({
+            "item": ITEM, "shortcut": ITEM, "was": stands("green", false), "now": stands("green.2", true),
+            "commit": 7, "recorded_at": AT, "by": {"person": "ana"},
+        }),
+    ]);
+    agrees::<Change>(&[
+        json!({"move": {"from": "teas", "to": "drinks"}}),
+        json!({"make": {"at": "teas"}}),
+        json!({"make": {"at": "teas", "anew": true}}),
+        json!({"shortcut": {"at": "desk/teas", "to": "teas"}}),
+        json!({"trash": {"at": "teas"}}),
+        json!({"bring_back": {"item": ITEM}}),
+        json!({"bring_back": {"item": ITEM, "to": "drinks"}}),
+    ]);
+    agrees::<Still>(&[json!({"key": "teas/green", "since": 7})]);
+    agrees::<Pointer>(&[json!({"key": "types/product"}), json!({"key": "types/product", "id": ITEM})]);
 }
 
 #[test]

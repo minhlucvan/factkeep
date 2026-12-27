@@ -77,11 +77,11 @@ A commit holds writes, entries and what the author saw. All of it counts, or not
 struct Entry {
     item: FactId,
     shortcut: Option<FactId>,  // the item that it points to. The same in each entry of an item
-    was: Option<Place>,        // none: the item is new
-    now: Place,
+    was: Option<Spot>,         // none: the item is new
+    now: Spot,
     commit: CommitId, recorded_at: Timestamp, by: Author,
 }
-struct Place { parent: Option<FactId>, name: String, trashed: bool }
+struct Spot { parent: Option<FactId>, name: Key, trashed: bool }  // a name is one part of a key
 
 struct Changed { entries: Vec<Entry>, records: Vec<Record>, unreadable, upto, last }
 ```
