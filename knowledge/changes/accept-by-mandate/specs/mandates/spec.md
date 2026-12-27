@@ -155,6 +155,11 @@ A mandate SHALL compare only with facts that whoever approves it may read, and t
 - **WHEN** the place of these facts gets members, and some readers of what it covers are not among them
 - **THEN** the next change waits for a person, and who may read the facts sees why
 
+#### Scenario: Someone tries numbers
+- **GIVEN** an approved mandate that compares with a fact which not everybody may read who may read or write what it covers
+- **WHEN** a writer hands in one value that would fit and one that would not
+- **THEN** both wait, both answers are the same byte by byte apart from the value handed in, and the reason says only that a check could not be made
+
 #### Scenario: A task lets an agent in
 - **GIVEN** an approved mandate, and an agent that may write what it covers only through its task
 - **WHEN** the agent cannot read what the mandate compares with, and hands in a change
@@ -167,6 +172,11 @@ A reason, a check and a try MUST name a fact, or a value of it, only to who may 
 - **GIVEN** a change that waits because of a fact that its reader may no longer read
 - **WHEN** they ask why, in the app, with a command or with a tool
 - **THEN** each answer says only that it waits for a person, and names neither the fact nor its value
+
+#### Scenario: Someone tries a mandate on what is closed
+- **GIVEN** a closed space, and somebody who may read outside of it only
+- **WHEN** they try a mandate about that space, or one that compares with facts in it
+- **THEN** the answer is the one for a space that never was, with no key, no count and no value of it
 
 #### Scenario: The fact itself was closed since
 - **GIVEN** a price that waits because it moved from 4 to 9, with both numbers in the reason
