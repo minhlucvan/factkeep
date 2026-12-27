@@ -318,7 +318,7 @@ fn a_new_field_in_a_stored_shape_disturbs_nobody() {
     let store = RemoteStore::new(client(&address, "secret"));
     let read = block_on(store.get_many(&[key("a")], At::Latest)).unwrap().remove(0).unwrap();
     assert_eq!(read.fact.value, json!({"new": 1}), "what someone wrote stays as it is");
-    let write = Write { key: key("a"), fact: Fact::new(json!(1), Kind::Observed, Status::Proposed) };
+    let write = Write::new(key("a"), Fact::new(json!(1), Kind::Observed, Status::Proposed));
     let refused = block_on(store.commit(vec![write], vec![], Author::default())).unwrap_err();
     assert!(matches!(refused, StoreError::Conflict { .. }), "{refused:?}");
 }

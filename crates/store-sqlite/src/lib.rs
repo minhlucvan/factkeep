@@ -111,6 +111,10 @@ fn record(key: &Key, (version, commit, recorded_at, author, fact): Stored) -> Re
         StoreError::Unreadable(vec![Unreadable { key: key.clone(), problem }])
     };
     Ok(Record {
+        id: None,
+        made: None,
+        addresses: Vec::new(),
+        before: Vec::new(),
         key: key.clone(),
         version: Version(count(version)?),
         commit: CommitId(count(commit)?),

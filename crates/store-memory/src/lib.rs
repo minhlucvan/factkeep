@@ -157,7 +157,18 @@ impl Store for MemoryStore {
                     Some(record) => Version(record.version.0 + 1),
                     None => Version(1),
                 };
-                let record = Record { key: key.clone(), version, commit, recorded_at, by: by.clone(), fact };
+                let record = Record {
+                    id: None,
+                    made: None,
+                    addresses: Vec::new(),
+                    before: Vec::new(),
+                    key: key.clone(),
+                    version,
+                    commit,
+                    recorded_at,
+                    by: by.clone(),
+                    fact,
+                };
                 history.records.entry(key).or_default().push(record);
                 version
             })

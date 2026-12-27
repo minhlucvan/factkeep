@@ -1,7 +1,7 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::{Author, CommitId, Key, Timestamp};
+use crate::{Address, Author, Before, CommitId, FactId, Key, Recipe, Timestamp};
 
 /// Counts the versions of one key, starting at 1.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, JsonSchema, Serialize, Deserialize)]
@@ -122,7 +122,11 @@ impl Fact {
 /// One stored version of a fact.
 #[derive(Clone, Debug, PartialEq, JsonSchema, Serialize, Deserialize)]
 pub struct Record {
-    /// The fact's name.
+    /// Which fact this is, wherever it stands. A store gives it, and leaves it out only for a change in a vault that is
+    /// not recorded yet.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<FactId>,
+    /// Where it stands now. In a history it is where this version was written.
     pub key: Key,
     /// Which version this is.
     pub version: Version,
@@ -133,6 +137,22 @@ pub struct Record {
     /// Who wrote it, as far as they said.
     #[serde(default, skip_serializing_if = "Author::is_empty")]
     pub by: Author,
+    /// How it was made, as far as they said.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub made: Option<Recipe>,
+    /// The addresses that the fact left, the oldest first. Only its newest version names them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub addresses: Vec<Address>,
+    /// Other facts that stood at one of its addresses before, the oldest first. Only its newest version names them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub before: Vec<Before>,
     /// What was written.
     pub fact: Fact,
+}
+
+impl Record {
+    /// The commit that changed or moved the fact last. A move adds no version, so `commit` can be older.
+    pub fn touched(&self) -> CommitId {
+        self.addresses.iter().map(|address| address.commit).fold(self.commit, CommitId::max)
+    }
 }

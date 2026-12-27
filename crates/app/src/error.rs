@@ -173,6 +173,7 @@ impl Error {
             Self::NotFound(_) => "not_found",
             Self::Exists(_) => "exists",
             Self::Conflict { .. } | Self::Store(StoreError::Conflict { .. }) => "conflict",
+            Self::Store(StoreError::Moved { .. }) => "moved",
             Self::Locked { .. } => "locked",
             Self::OutsideScope { .. } => "outside_scope",
             Self::PastView => "past_view",
@@ -188,6 +189,8 @@ impl Error {
                 | StoreError::WrongFolder { .. }
                 | StoreError::ReservedKey(_)
                 | StoreError::ReservedMove { .. }
+                | StoreError::WrongMove { .. }
+                | StoreError::WrongRecipe { .. }
                 | StoreError::WrongName(_)
                 | StoreError::LongKey { .. }
                 | StoreError::LongPart { .. },

@@ -3,6 +3,7 @@
 //! This crate is the contract. Other crates and documents point here and never restate it.
 //! It performs no input or output.
 
+mod address;
 mod artifact;
 mod author;
 mod bundle;
@@ -13,8 +14,10 @@ mod fact;
 mod folder;
 mod key;
 mod member;
+pub mod moves;
 mod path;
 mod playbook;
+mod recipe;
 mod reserved;
 mod run;
 mod shared;
@@ -24,6 +27,7 @@ mod time;
 mod tip;
 pub mod wire;
 
+pub use address::{Address, Before, FactId, InvalidId, Meant};
 pub use artifact::{
     Act, Artifact, Body, Bytes, Cite, File, FileRef, InvalidShape, Place, Review, Table, document_type,
 };
@@ -40,6 +44,7 @@ pub use key::{InvalidKey, Key};
 pub use member::{Leave, Member, Seat, Sees, Stands};
 pub use path::problem as path_problem;
 pub use playbook::{Playbook, PlaybookStep};
+pub use recipe::{MAX_RECIPE, Ran, Recipe, Script};
 pub use reserved::{belongs_to_tasks, check_move, is_kept, mark};
 pub use run::{Run, Said, Stays, StepOf};
 /// The type of [`Fact::value`], for crates that need no other part of `serde_json`.

@@ -252,7 +252,18 @@ impl State {
         for (key, (draft, version)) in fresh {
             let from = self.owner(&key).unwrap_or_default().to_owned();
             let fact = self.resolve(&draft, &from, &numbers, self.before(&key));
-            let record = Record { key: key.clone(), version, commit, recorded_at, by: by.clone(), fact };
+            let record = Record {
+                id: None,
+                made: None,
+                addresses: Vec::new(),
+                before: Vec::new(),
+                key: key.clone(),
+                version,
+                commit,
+                recorded_at,
+                by: by.clone(),
+                fact,
+            };
             let timeline = self.facts.entry(key).or_default();
             timeline.records.push(Arc::new(record));
             timeline.last = Some(draft);
