@@ -12,7 +12,7 @@ use common::{block_on, get, given, key, scope};
 use factkeep_app::{AnyStore, Copied, Error, Facts, Hand, NotPushed, Origin, Search, Seen, View, copy, look};
 use factkeep_contract::{
     Act, At, Author, Changed, Clock, CommitId, Committed, Dependency, Edge, Expected, Fact, Key, Kind,
-    MAX_PART, Page, Record, Review, Status, Store, StoreError, Timestamp, Version, Write,
+    MAX_PART, Page, Recipe, Record, Review, Status, Store, StoreError, Timestamp, Version, Write,
 };
 use factkeep_store_memory::MemoryStore;
 use factkeep_store_sqlite::SqliteStore;
@@ -230,39 +230,302 @@ fn seen(facts: Vec<Seen>) -> Vec<(Key, Version, Fact, Vec<factkeep_app::Reason>)
         .collect()
 }
 
-/// A copy under the key of before would show the page where nobody finds it on the server.
-#[test]
-fn a_page_that_moved_stops_the_copy() {
-    // Within the scope, out of it, and into it.
-    for (from, to) in
-        [("shop/spend", "shop/costs"), ("shop/spend", "power/spend"), ("power/price", "shop/price")]
-    {
-        let move_it = |ledger: &Ledger| {
-            let keys = [key(from), key(to)];
-            let now = block_on(ledger.store.get_many(&keys, At::Latest)).unwrap().remove(0).unwrap();
-            let seen = [Some(now.version), None];
-            let seen = keys.iter().zip(seen).map(|(key, version)| Expected { key: key.clone(), version });
-            let write = Write::new(key(to), now.fact).moved_from(key(from));
-            block_on(ledger.store.commit(vec![write], seen.collect(), Author::default())).unwrap();
-        };
-        let refused = |ledger: &Ledger, place: &Place| {
-            let error = place.copy(ledger).unwrap_err().to_string();
-            for part in [from, to, "moved", "nothing was copied"] {
-                assert!(error.contains(part), "{part}: {error}");
-            }
-        };
-        let (ledger, place) = (shop(), Place::new());
-        move_it(&ledger);
-        refused(&ledger, &place);
-        assert_eq!(place.commits(), 0, "{from} to {to}");
-        // The same for a copy that began before the move. It stays as it was.
-        let (ledger, place) = (shop(), Place::new());
-        place.copy(&ledger).unwrap();
-        let (commits, was) = (place.commits(), versions(&place.open().0));
-        move_it(&ledger);
-        refused(&ledger, &place);
-        assert_eq!((place.commits(), versions(&place.open().0)), (commits, was), "{from} to {to}");
+/// Moves these pages in one commit, and writes what stands beside them.
+fn go(ledger: &Ledger, later: i64, by: &str, moves: &[(&str, &str)], facts: Vec<(&str, Fact)>) {
+    ledger.time.fetch_add(later, Ordering::SeqCst);
+    let (mut writes, mut expected) = (Vec::new(), Vec::new());
+    for (from, to) in moves {
+        let now = block_on(ledger.store.get_many(&[key(from)], At::Latest)).unwrap().remove(0).unwrap();
+        // A page can change in the commit that moves it.
+        let fact = facts.iter().find(|(name, _)| name == to).map_or(now.fact, |(_, fact)| fact.clone());
+        writes.push(Write::new(key(to), fact).moved_from(key(from)));
+        expected.push(Expected { key: key(from), version: Some(now.version) });
+        expected.push(Expected { key: key(to), version: None });
     }
+    let by = Author { agent: Some(format!("agents/{by}")), session: Some("run".into()), ..Author::default() };
+    block_on(ledger.store.commit(writes, expected, by)).unwrap();
+}
+
+/// New versions that say how they were made.
+fn by_recipe(ledger: &Ledger, later: i64, facts: &[(&str, Fact)]) {
+    ledger.time.fetch_add(later, Ordering::SeqCst);
+    let (mut writes, mut expected) = (Vec::new(), Vec::new());
+    for (name, fact) in facts {
+        let now = block_on(ledger.store.get_many(&[key(name)], At::Latest)).unwrap().remove(0).unwrap();
+        writes.push(Write::new(key(name), fact.clone()).made(Recipe::Formula { words: "last + 1".into() }));
+        expected.push(Expected { key: key(name), version: Some(now.version) });
+    }
+    let by = Author { agent: Some("agents/writer".into()), session: Some("run".into()), ..Author::default() };
+    block_on(ledger.store.commit(writes, expected, by)).unwrap();
+}
+
+/// A new page at an address that another one left.
+fn anew(ledger: &Ledger, name: &str, fact: Fact) {
+    let expected = vec![Expected { key: key(name), version: None }];
+    let by = Author { agent: Some("agents/writer".into()), ..Author::default() };
+    block_on(ledger.store.commit(vec![Write::new(key(name), fact).anew()], expected, by)).unwrap();
+}
+
+/// Moves of every kind, some of them within one second.
+fn moves() -> Vec<fn(&Ledger)> {
+    vec![
+        |ledger| {
+            let yes = review(Act::Approve, "shop/spend", 3);
+            ledger.write(700, "ana", vec![("sys/reviews/shop/spend/decision", yes)]);
+            let yes = review(Act::Approve, "power/price", 2);
+            ledger.write(100, "ana", vec![("sys/reviews/power/price/decision", yes)]);
+            by_recipe(ledger, 300, &[("shop/spend", fact(4)), ("power/price", fact(32))]);
+        },
+        // Within the scope, with its decision. A new page takes the address.
+        |ledger| {
+            let with = [
+                ("shop/spend", "shop/costs"),
+                ("sys/reviews/shop/spend/decision", "sys/reviews/shop/costs/decision"),
+            ];
+            go(ledger, 400, "mover", &with, vec![]);
+        },
+        |ledger| anew(ledger, "shop/spend", fact("another page")),
+        // Out of it, and changed there.
+        |ledger| {
+            let with = [
+                ("shop/costs", "power/secret-plan"),
+                ("sys/reviews/shop/costs/decision", "sys/reviews/power/secret-plan/decision"),
+            ];
+            go(ledger, 2_300, "mover", &with, vec![("power/secret-plan", fact("nobody at the edge knows"))]);
+        },
+        |ledger| {
+            ledger.write(10, "writer", vec![("power/secret-plan", fact(7))]);
+        },
+        // Into it.
+        |ledger| {
+            let with = [
+                ("power/price", "shop/price"),
+                ("sys/reviews/power/price/decision", "sys/reviews/shop/price/decision"),
+            ];
+            go(ledger, 1_500, "mover", &with, vec![]);
+        },
+        |ledger| {
+            ledger.write(
+                0,
+                "writer",
+                vec![("shop/bill", resting(3, &[("power/price", 3), ("shop/price", 3)]))],
+            );
+        },
+        // And back, by way of a third address.
+        |ledger| go(ledger, 5_000, "mover", &[("power/secret-plan", "power/later")], vec![]),
+        |ledger| {
+            let with = [
+                ("power/later", "shop/back"),
+                ("sys/reviews/power/secret-plan/decision", "sys/reviews/shop/back/decision"),
+            ];
+            go(ledger, 100, "mover", &with, vec![("shop/back", fact(8))]);
+        },
+        |ledger| go(ledger, 100, "mover", &[("shop/pace", "power/pace")], vec![]),
+    ]
+}
+
+fn open_database(file: &Path) -> AnyStore {
+    AnyStore::Sqlite(SqliteStore::open(file, Hand::new(moment(START)).clock()).unwrap())
+}
+
+/// The edge must show the scope as the ledger has it, at each whole second of all this time.
+fn assert_same_views(ledger: &Ledger, edge: impl Fn() -> AnyStore) {
+    let end = ledger.time.load(Ordering::SeqCst) + 2_000;
+    for millis in (START + 58_000..end).step_by(1_000) {
+        assert_same_view(ledger, edge(), millis);
+    }
+}
+
+fn assert_same_view(ledger: &Ledger, edge: AnyStore, millis: i64) {
+    // What a page rests on may be elsewhere now, and then the edge does not know what became of it.
+    let plain = |facts: Vec<Seen>| -> Vec<_> {
+        seen(facts).into_iter().map(|(key, version, fact, _)| (key, version, fact)).collect()
+    };
+    let view = View::AsOf(moment(millis));
+    let here = Facts::new(Arc::clone(&ledger.store), ledger.clock()).at(view).unwrap();
+    let there = Facts::new(edge, ledger.clock()).at(view).unwrap();
+    let here = plain(block_on(here.find(&scope("shop"), 100)).unwrap().facts);
+    assert_eq!(plain(block_on(there.find(&scope("shop"), 100)).unwrap().facts), here, "{millis}");
+}
+
+/// Every fact of a store with all its versions and the addresses that it left, but not the numbers of commits.
+fn whole_store(store: &impl Store) -> Vec<Vec<Record>> {
+    let keys = block_on(store.scan(None, Page { after: None, limit: 10_000 }, At::Latest)).unwrap();
+    let mut all = block_on(store.history(&keys, At::Latest)).unwrap();
+    for record in all.iter_mut().flatten() {
+        record.id = None;
+        record.before.clear();
+        for address in &mut record.addresses {
+            address.commit = CommitId(0);
+        }
+    }
+    all
+}
+
+/// Scenario: edge-stores: A page moves within the scope
+/// Scenario: edge-stores: A page leaves and comes back
+/// Scenario: edge-stores: An edge is begun after the moves
+#[test]
+fn a_copy_takes_every_move_along() {
+    let (ledger, place, folder) = (shop(), Place::new(), tempfile::tempdir().unwrap());
+    let into = |name: &str| {
+        let hand = Hand::new(moment(START));
+        let store = SqliteStore::open(&folder.path().join(name), hand.clock()).unwrap();
+        let copied = block_on(look(&ledger, &store, &origin()))
+            .and_then(|ahead| block_on(copy(&store, &hand, ahead, &mut |_| {})));
+        (copied.unwrap_or_else(|error| panic!("{name}: {error}")).commits, whole_store(&store))
+    };
+    into("edge.db");
+    place.copy(&ledger).unwrap();
+    for (step, change) in moves().into_iter().enumerate() {
+        change(&ledger);
+        let (_, copied) = into("edge.db");
+        assert_eq!(copied, into(&format!("new-{step}.db")).1, "step {step}");
+        assert_eq!(into("edge.db").0, 0, "step {step}");
+        place.copy(&ledger).unwrap_or_else(|error| panic!("step {step}: {error}"));
+    }
+    let fresh = Place::new();
+    fresh.copy(&ledger).unwrap();
+    assert_eq!(whole_store(&place.open().0), whole_store(&fresh.open().0));
+    assert_eq!(place.commits(), fresh.commits());
+    assert_eq!(place.git(&["status", "--porcelain", "--untracked-files=all"]), "");
+    assert_same_views(&ledger, || place.open().0);
+    // A database keeps the very date.
+    for millis in (START + 61_000..ledger.time.load(Ordering::SeqCst)).step_by(50) {
+        assert_same_view(&ledger, open_database(&folder.path().join("edge.db")), millis);
+    }
+
+    // The page that went away and came back has each version once.
+    let of = |store: &dyn Fn(&[Key]) -> Vec<Vec<Record>>, name: &str| -> Vec<_> {
+        let all = store(&[key(name)]).remove(0);
+        all.into_iter().map(|one| (one.version, one.fact, one.by, one.made)).collect()
+    };
+    let there = |keys: &[Key]| block_on(ledger.store.history(keys, At::Latest)).unwrap();
+    let here = |keys: &[Key]| block_on(place.open().0.history(keys, At::Latest)).unwrap();
+    for name in ["shop/back", "shop/price", "shop/spend", "power/price", "sys/reviews/shop/back/decision"] {
+        assert_eq!(of(&here, name), of(&there, name), "{name}");
+    }
+    assert!(there(&[key("shop/back")])[0].iter().any(|one| one.made.is_some()));
+    let edge = Facts::new(place.open().0, ledger.clock());
+    let bill = get(&edge, "shop/bill").unwrap();
+    assert_eq!((bill.not_here, bill.reasons), (vec![], vec![]));
+}
+
+/// Scenario: edge-stores: A page leaves the scope
+#[test]
+fn a_page_that_left_is_gone_and_nobody_learns_where_it_went() {
+    let (ledger, place) = (shop(), Place::new());
+    place.copy(&ledger).unwrap();
+    for change in moves().into_iter().take(5) {
+        change(&ledger);
+        place.copy(&ledger).unwrap();
+    }
+    let edge = Facts::new(place.open().0, ledger.clock());
+    assert_eq!(get(&edge, "shop/costs"), None);
+    let all = block_on(edge.find(&Search::default(), 100)).unwrap().facts;
+    let all: Vec<&str> = all.iter().map(|seen| seen.record.key.as_str()).collect();
+    assert_eq!(all, ["shop", "shop/deep/er", "shop/pace", "shop/spend"]);
+    // It rests on the page that left, and not on the one that took its first address.
+    let pace = get(&edge, "shop/pace").unwrap();
+    let source = Dependency { key: key("shop/spend"), version: Version(3) };
+    assert_eq!(pace.not_here, [source]);
+    let explained = block_on(edge.explain(&key("shop/pace"))).unwrap().rests_on;
+    assert!(
+        explained[0].not_here && explained[0].current.is_none() && explained[0].fact.is_none(),
+        "{explained:?}"
+    );
+    let before = Facts::new(place.open().0, ledger.clock());
+    let before = before.at(View::AsOf(whole(moment(START + 65_000)))).unwrap();
+    assert_eq!(get(&before, "shop/costs").unwrap().record.version, Version(4));
+
+    let everything = place.git(&["log", "--all", "--format=%B%an%ae", "-p"]);
+    for word in ["secret", "nobody at the edge"] {
+        assert!(!everything.contains(word), "{word} is in the edge");
+    }
+    // It names nothing that it does not have, so it can be told from a page that nobody ever wrote.
+    assert!(place.git(&["ls-files"]).contains("moved-out/"));
+}
+
+/// Scenario: edge-stores: A page comes into the scope
+#[test]
+fn a_page_that_comes_in_brings_its_versions() {
+    let (ledger, place) = (shop(), Place::new());
+    place.copy(&ledger).unwrap();
+    moves()[0](&ledger);
+    moves()[5](&ledger);
+    let moved_at = moment(ledger.time.load(Ordering::SeqCst));
+    place.copy(&ledger).unwrap();
+    let store = place.open().0;
+    let all = block_on(store.history(&[key("shop/price")], At::Latest)).unwrap().remove(0);
+    let told: Vec<_> = all.iter().map(|one| (one.key.as_str(), one.version.0, one.recorded_at)).collect();
+    let date = whole(moved_at);
+    assert_eq!(told, [("power/price", 1, date), ("power/price", 2, date), ("power/price", 3, date)]);
+    let there = block_on(ledger.store.history(&[key("shop/price")], At::Latest)).unwrap().remove(0);
+    assert!(all.iter().zip(&there).all(|(here, there)| (&here.by, &here.fact) == (&there.by, &there.fact)));
+    let decision = block_on(store.get_many(&[key("sys/reviews/shop/price/decision")], At::Latest)).unwrap();
+    assert_eq!(decision[0].as_ref().unwrap().fact, review(Act::Approve, "power/price", 2));
+    // The version of the yes is shown as approved, once it is the newest at the ledger too.
+    let edge = Facts::new(store, ledger.clock());
+    let before = edge.at(View::AsOf(moment(date.as_millis() - 1_000))).unwrap();
+    assert_eq!(get(&before, "shop/price"), None);
+    assert_eq!(get(&before, "power/price"), None);
+}
+
+/// Scenario: edge-stores: The copy stops while a page comes in
+#[test]
+fn a_copy_can_stop_between_any_two_commits() {
+    let ledger = shop();
+    for change in moves() {
+        change(&ledger);
+    }
+    let whole = Place::new();
+    whole.copy(&ledger).unwrap();
+    let place = Place::new();
+    let total = whole.commits();
+    for made in 1..=total {
+        // Someone kills it as soon as one commit is there.
+        let (edge, hand) = place.open();
+        let ahead =
+            block_on(look(&ledger, &edge, &origin())).unwrap_or_else(|error| panic!("{made}: {error}"));
+        assert_eq!(ahead.commits(), total + 1 - made);
+        let stop = std::panic::AssertUnwindSafe(|| {
+            block_on(copy(&edge, &hand, ahead, &mut |_| std::panic::resume_unwind(Box::new("stop"))))
+        });
+        assert!(std::panic::catch_unwind(stop).is_err());
+        assert_eq!(place.commits(), made);
+    }
+    assert_eq!(place.copy(&ledger).unwrap().commits, 0);
+    assert_eq!(whole_store(&place.open().0), whole_store(&whole.open().0));
+    assert_eq!(progress(&place), progress(&whole));
+}
+
+/// Scenario: edge-stores: A number does not fit
+#[test]
+fn a_page_with_a_number_that_does_not_fit_is_refused_before_anything_is_written() {
+    let (ledger, place) = (shop(), Place::new());
+    place.copy(&ledger).unwrap();
+    let was = place.commits();
+    go(&ledger, 100, "mover", &[("power/price", "power/old")], vec![]);
+    anew(&ledger, "power/price", fact(40));
+    go(&ledger, 100, "mover", &[("power/price", "shop/price")], vec![]);
+    let refused = place.copy(&ledger).unwrap_err().to_string();
+    for part in ["shop/price", "nothing was copied", "version 3", "a scope that holds"] {
+        assert!(refused.contains(part), "{part}: {refused}");
+    }
+    assert_eq!(place.commits(), was);
+}
+
+/// Scenario: edge-stores: An edge is begun after the moves
+#[test]
+fn a_new_edge_says_how_many_pages_left() {
+    let ledger = shop();
+    for change in moves().into_iter().take(5) {
+        change(&ledger);
+    }
+    let place = Place::new();
+    let ahead = block_on(look(&ledger, &place.open().0, &origin())).unwrap();
+    // `shop`, `shop/deep/er`, `shop/pace`, the new `shop/spend`, and the old one that is elsewhere.
+    assert_eq!((ahead.facts, ahead.left), (5, 1));
 }
 
 /// Scenario: edge-stores: A scope is copied to Git

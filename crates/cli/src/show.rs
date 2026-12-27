@@ -312,9 +312,13 @@ fn problem(text: &mut String, found: &Problem) {
 }
 
 pub fn check(check: &Check) -> String {
-    let copy = check.edge.as_ref().map(|Edge { ledger, workspace, scope, commit, recorded_at }| {
+    let copy = check.edge.as_ref().map(|Edge { ledger, workspace, scope, commit, recorded_at, left }| {
+        let whole = match left {
+            0 => "",
+            _ => "The copy stopped while a fact came into the scope. Run `factkeep edge` again, or some facts are not whole\n",
+        };
         format!(
-            "This is a copy of `{scope}` from the workspace {} at {}. It goes up to commit {} there, of {recorded_at}\n",
+            "This is a copy of `{scope}` from the workspace {} at {}. It goes up to commit {} there, of {recorded_at}\n{whole}",
             visible(workspace),
             visible(ledger),
             commit.0

@@ -62,6 +62,8 @@ pub(crate) struct Loaded {
     /// The addresses that these facts left, and where each of them leads.
     left: BTreeMap<Key, Key>,
     copied: Option<Key>,
+    /// The sources that a copy does not have, as far as it knows them.
+    outside: Vec<Record>,
 }
 
 /// Whether a copy of this scope never has this key.
@@ -78,9 +80,10 @@ impl Loaded {
         self.facts.get(name).or_else(|| self.facts.get(self.left.get(name)?))
     }
 
-    /// Whether this store is a copy of one scope, and the key lies outside it.
-    pub fn is_outside(&self, key: &Key) -> bool {
-        outside(self.copied.as_ref(), key)
+    /// Whether this store is a copy of one scope, and the source lies outside it or left it.
+    pub fn is_outside(&self, link: &Dependency) -> bool {
+        outside(self.copied.as_ref(), &link.key)
+            || Sources::new(self.outside.iter().collect()).nearest(link).is_some()
     }
 
     /// The facts in a scope that cannot be read, as findings.
@@ -135,8 +138,8 @@ impl<S: Store> Facts<S> {
         let Found { versions, unreadable, names } = self.with_sources(next, asked, at, history).await?;
         let named: BTreeSet<&Key> = asked.iter().filter_map(|key| names.get(key)?.as_ref()).collect();
         let decisions = self.decisions(&versions, &named, at, history).await?;
-        let is_missing = names.values().any(Option::is_none);
-        let copied = if is_missing { self.edge().await?.map(|edge| edge.scope) } else { None };
+        let may_be_copy = names.values().any(Option::is_none) || versions.keys().any(Edge::may_be_outside);
+        let copied = if may_be_copy { self.edge().await?.map(|edge| edge.scope) } else { None };
         Ok(Read { versions, unreadable, decisions, copied })
     }
 
@@ -344,16 +347,22 @@ impl<S: Store> Facts<S> {
             Some(public) => public.values().filter_map(newest).collect(),
             None => all().filter_map(newest).collect(),
         };
+        // A copy keeps what it has of a page that left the scope, and shows it only as of before.
+        let has_left =
+            |one: &Record| copied.as_ref().is_some_and(|scope| Edge::id_outside(scope, &one.key).is_some());
+        let (gone, shown): (Vec<Record>, Vec<Record>) = shown.into_iter().partition(has_left);
         let mut decided = decided(&shown, |key| match &public {
             Some(public) => public.get(key),
             None => decisions.get(key).or_else(|| versions.get(key)),
         });
-        let outside = sources_outside(&shown, copied.as_ref());
+        let outside = sources_outside(&shown, gone, copied.as_ref());
         let known = [&shown[..], &outside].concat();
+        let all_known = Sources::new(known.iter().collect());
         let mut reasons: BTreeMap<Key, Vec<Reason>> = review(&known, self.horizon(within_days)?)
             .into_iter()
             .map(|finding| (finding.key, finding.reasons.into_iter().map(Reason::from).collect()))
             .collect();
+        let here = shown.len();
         let seen = |record: Record| {
             let mut reasons = reasons.remove(&record.key).unwrap_or_default();
             let decision = decided.remove(&record.key);
@@ -365,13 +374,13 @@ impl<S: Store> Facts<S> {
                 reasons.push(Reason::Refused { by: by.clone(), why: why.clone() });
             }
             let sources = record.fact.rests_on.iter();
-            let not_here =
-                sources.filter(|link| outside.iter().any(|one| one.key == link.key)).cloned().collect();
+            let is_outside = |link: &&Dependency| all_known.nearest(link).is_some_and(|place| place >= here);
+            let not_here = sources.filter(is_outside).cloned().collect();
             (record.key.clone(), Seen { record, reasons, not_here, decision })
         };
         let left = left(&shown);
         let facts = shown.into_iter().map(seen).collect();
-        Ok(Loaded { facts, versions: public.unwrap_or(versions), unreadable, left, copied })
+        Ok(Loaded { facts, versions: public.unwrap_or(versions), unreadable, left, copied, outside })
     }
 
     fn horizon(&self, days: u32) -> Result<factkeep_contract::Timestamp, Error> {
@@ -395,11 +404,11 @@ fn left(shown: &[Record]) -> BTreeMap<Key, Key> {
 
 /// The sources that a copy cannot have, at the newest version that a fact here rests on. That one was there, so only
 /// who rests on an older one is known to be behind.
-fn sources_outside(shown: &[Record], copied: Option<&Key>) -> Vec<Record> {
+fn sources_outside(shown: &[Record], gone: Vec<Record>, copied: Option<&Key>) -> Vec<Record> {
     if copied.is_none() {
         return Vec::new();
     }
-    let here = Sources::new(shown.iter().collect());
+    let here = Sources::new(shown.iter().chain(&gone).collect());
     let mut newest: BTreeMap<&Key, (Version, &Record)> = BTreeMap::new();
     for record in shown {
         for link in &record.fact.rests_on {
@@ -421,7 +430,10 @@ fn sources_outside(shown: &[Record], copied: Option<&Key>) -> Vec<Record> {
         fact: Fact::new(Value::Null, Kind::Asserted, Status::Supported),
         ..record.clone()
     };
-    newest.into_iter().map(stand_in).collect()
+    let blank = || Fact::new(Value::Null, Kind::Asserted, Status::Supported);
+    let mut all: Vec<Record> = newest.into_iter().map(stand_in).collect();
+    all.extend(gone.into_iter().map(|one| Record { fact: blank(), ..one }));
+    all
 }
 
 fn act(record: &Record) -> Option<Act> {

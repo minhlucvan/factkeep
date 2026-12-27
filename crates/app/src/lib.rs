@@ -14,6 +14,7 @@ mod locks;
 mod moving;
 mod output;
 mod project;
+mod replay;
 mod scopes;
 mod shapes;
 mod surfaces;

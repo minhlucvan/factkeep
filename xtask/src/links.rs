@@ -29,7 +29,7 @@ const OLD_WAY: &str = "Review::version_of(";
 /// `keep-identity` ends with an empty list.
 const LEFT: &[(&str, usize)] = &[
     ("crates/app/src/change.rs", 4),
-    ("crates/app/src/load.rs", 2),
+    ("crates/app/src/load.rs", 1),
     ("crates/review/src/act.rs", 2),
     ("crates/review/src/desk.rs", 3),
     ("crates/review/src/view.rs", 6),

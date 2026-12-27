@@ -435,6 +435,7 @@ pub async fn accepts_the_names_it_knows(store: impl Store, _: TestClock) {
         scope: key("reports"),
         commit: CommitId(7),
         recorded_at: time("2026-03-02T12:00:00.250Z"),
+        left: 0,
     };
     for (key, value) in [
         (key("reports/july"), artifact.to_value()),

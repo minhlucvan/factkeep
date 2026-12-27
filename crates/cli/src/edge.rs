@@ -166,8 +166,13 @@ impl Job<'_> {
             ""
         };
         let facts = if ahead.facts == 1 { "1 fact".into() } else { format!("{} facts", ahead.facts) };
+        let left = match ahead.left {
+            0 => String::new(),
+            1 => " (1 of them left it since, and comes along as it was there)".into(),
+            left => format!(" ({left} of them left it since, and come along as they were there)"),
+        };
         Ok(format!(
-            "nothing is copied yet. {facts} in `{scope}`, with every old version, who wrote it and what was decided \
+            "nothing is copied yet. {facts} in `{scope}`{left}, with every old version, who wrote it and what was decided \
              about it, would be copied from the workspace {workspace} at {ledger} to {}{push}.\nThe rights of the \
              server do not hold there: whoever can open that place reads all of it{forever}.\nIf you want that, run the same command again with --yes",
             self.place

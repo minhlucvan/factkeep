@@ -129,6 +129,18 @@ test result: FAILED. 1 passed; 14 failed; 0 ignored; 0 measured; 0 filtered out;
 
 The one that passes says that facts of an earlier program stay as they are. The random test, and the one about the reason of a refusal, were written after the code. The tests of `init` were too, and were broken on purpose.
 
+**7.4, a copy of a scope.** The new tests against the copy that refused every move, `cargo test -p factkeep-app --test edge`. Each said "a copy cannot take a move along yet":
+
+```text
+    a_copy_can_stop_between_any_two_commits
+    a_copy_takes_every_move_along
+    a_new_edge_says_how_many_pages_left
+    a_page_that_comes_in_brings_its_versions
+    a_page_that_left_is_gone_and_nobody_learns_where_it_went
+    a_page_with_a_number_that_does_not_fit_is_refused_before_anything_is_written
+test result: FAILED. 14 passed; 6 failed; 0 ignored; 0 measured; 0 filtered out; finished in 26.05s
+```
+
 ## Broken on purpose
 
 Each rule was broken by itself in a copy of the repository, and the tests were run. Each break was noticed.
@@ -203,7 +215,7 @@ Two were not noticed at first. **An edit at the old place is taken along:** the 
 | A step along the moves goes past the view, in the common rules or in SQLite | At first by no test in SQLite, and in memory only by a read by id. Now by `says_in_a_history_where_a_fact_went`, which reads by the oldest name between two moves |
 | A step back along the moves goes past the view | the same: a view of before named an address that came later |
 | A move, a left address or a recipe comes in from outside | `no_key_moves_a_page`, for each of the three |
-| A copy to an edge looks only at the key of now, or only at those of before | `a_page_that_moved_stops_the_copy` |
+| A copy to an edge looks only at the key of now, or only at those of before | `a_page_that_moved_stops_the_copy`, until 7.4 took its place |
 
 **Moving by command.** 23 breaks in `crates/app`, one at a time. 19 were noticed at once: comments that stay behind or go along from the page below, an agent that moves into or out of a place with power or a page with a yes, a move that does not say what needs a new yes or is still stale, a place that moves into itself, a lock that nobody looks at, a write that leads on, an address taken without the word, a source kept under an old name, a needless version for a new spelling, an old name that finds nothing, a public view that forgets who stood there or shows later versions, `explain` by the key, and `init` that switches renames on always or never. The others now have a test:
 
@@ -213,6 +225,12 @@ Two were not noticed at first. **An edit at the old place is taken along:** the 
 | Who reads one fact follows its link to the page that stands there now | `an_address_is_given_away_only_by_word`, after it reads that one fact alone |
 | The comment with the reason of a refusal is not found after a move | `the_reason_of_a_refusal_goes_along`, new |
 | A list of a place in the past leaves out what moved away | `a_view_of_the_past_is_as_it_was`, after a fact was added on which nothing rests. The first try of this break did not fit the code and broke nothing |
+
+**Moves in a copy, 7.4.** 16 breaks in `crates/app`, one at a time. 15 were noticed at once: a page that leaves keeps its new address or is still shown, moves without a new version left out, a stopped copy that brings a step twice, leaves the rest of a commit out or does not say what is left, a number that does not fit found too late, a page that left and that nobody looks for or that counts as missing, a new page at an old address without the word for it, no comparison with the ledger, old versions with their old date, reviews left behind, no count of those that left, and a page written twice. One was not:
+
+| Broken | Noticed by |
+| --- | --- |
+| The recipe of a version stays behind | `a_copy_takes_every_move_along`, after two of its pages got a recipe |
 
 ## Green
 
@@ -262,8 +280,13 @@ With `add-past-views` at `eea5333` merged, `cargo test --workspace --no-fail-fas
 
 The check `page links` has 42 lines left in 19 files. They are in the app, the review app, the team and the server, which are parts 5 to 7.
 
+**Part 5.** `cargo test -p factkeep-app --test moving`: 17 passed, 0 failed. One of them compares random moves of pages, places and links with a small model.
+
+**7.4.** `cargo test -p factkeep-app --test edge`: 20 passed, 0 failed. After each of ten steps a copy that was continued equals one that was begun anew, in SQLite, and at the end in a vault. A page keeps the versions, links, recipes and writers that it has at the ledger. A page that left stands at the edge under a name made of its id. So a new edge holds it too, up to the version that it left with, and the question before the copy says how many there are.
+
+A copy refuses, before it writes anything, a page that was new at an address outside the scope which another page had left. It begins with a version above 1 there, and no store takes that number without the page before it.
+
 ## Not run
 
-- No app and no command moves a fact yet. That is part 4.
 - Nothing here ran on Linux or Windows.
-- **The copy of a scope to an edge knows no move.** `crates/app/src/edge.rs` writes each version at the key that it was written at. No task of this plan names it.
+- An edge does not notice if a page that is outside its scope now cannot be read at the ledger.

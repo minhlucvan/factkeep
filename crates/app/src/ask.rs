@@ -170,7 +170,7 @@ impl<S: Store> Facts<S> {
                 key: key.clone(),
                 used: link.version,
                 current: now.map(|now| now.record.version),
-                not_here: now.is_none() && loaded.is_outside(key),
+                not_here: now.is_none() && loaded.is_outside(link),
                 fact: used.cloned().map(|mut fact| {
                     fact.text.clear();
                     fact
