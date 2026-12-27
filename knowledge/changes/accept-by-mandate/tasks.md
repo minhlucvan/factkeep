@@ -5,20 +5,20 @@ The owner accepted this plan on 28 December 2026 and said to start parts 1 and 2
 ## 1. Pass-through and built-in rules
 
 - [x] 1.1 Contract: a mandate, its checks, and an acceptance, with their places below `sys/`. `cargo test -p factkeep-contract`
-- [ ] 1.2 A failing test for each scenario of this part, with the red run in `verification.md`. `cargo test -p factkeep-core -p factkeep-team`
-- [ ] 1.3 Core: what a mandate covers, what it never covers, the five rules, and when it pauses, as pure rules. `cargo test -p factkeep-core`
-- [ ] 1.4 Team: accept in the same commit, wait with a reason, count for the day. `cargo test -p factkeep-team`
-- [ ] 1.5 Review and answers: accepted beside approved, in every place that shows a decision today. `cargo test -p factkeep-core -p factkeep-mcp -p factkeep`
-- [ ] 1.6 Attacks: an acceptance by `write`, by a push, by a store over HTTP and by a folder in step; a mandate that covers itself. `cargo test -p factkeep`
+- [x] 1.2 A failing test for each scenario of this part, with the red run in `verification.md`. `cargo test -p factkeep-core -p factkeep-team`
+- [x] 1.3 Core: what a mandate covers, what it never covers, the five rules, and when it pauses, as pure rules. `cargo test -p factkeep-core`
+- [x] 1.4 Team: accept in the same commit, wait with a reason, count for the day. `cargo test -p factkeep-team`
+- [x] 1.5 Review and answers: accepted beside approved, in every place that shows a decision today. `cargo test -p factkeep-core -p factkeep-mcp -p factkeep`
+- [x] 1.6 Attacks: an acceptance by `write`, by a push, by a store over HTTP and by a folder in step; a mandate that covers itself. `cargo test -p factkeep`
 
 ## 2. Control
 
-- [ ] 2.1 `mandate list`, `pause`, `--all`, and the pause after corrections. `cargo test -p factkeep-team -p factkeep`
-- [ ] 2.2 `mandate undo`, with a kill in the middle: all or nothing. `cargo test -p factkeep`
-- [ ] 2.3 The whole way of a fact in `explain`. `cargo test -p factkeep`
-- [ ] 2.4 `mandate try` on the past. `cargo test -p factkeep`
-- [ ] 2.5 "Today": exceptions first, one line for each mandate, the sample. `cargo test -p factkeep --test server`
-- [ ] 2.6 The answer names every mandate that left a change to a person. See "Decided by the lead" in `verification.md`. `cargo test -p factkeep-contract -p factkeep-team -p factkeep`
+- [x] 2.1 `mandate list`, `pause`, `--all`, and the pause after corrections. `cargo test -p factkeep-team -p factkeep`
+- [x] 2.2 `mandate undo`, with a kill in the middle: all or nothing. `cargo test -p factkeep`
+- [x] 2.3 The whole way of a fact in `explain`. `cargo test -p factkeep`
+- [x] 2.4 `mandate try` on the past. `cargo test -p factkeep`
+- [x] 2.5 "Today": exceptions first, one line for each mandate, the sample. `cargo test -p factkeep --test server`
+- [ ] 2.6 The answer names every mandate that left a change to a person. Built. It stays open for one test, a reader who may not see one of them: that waits for the wall. See "Decided by the lead" in `verification.md`. `cargo test -p factkeep-contract -p factkeep-team -p factkeep`
 
 ## 3. Scripts and judges
 

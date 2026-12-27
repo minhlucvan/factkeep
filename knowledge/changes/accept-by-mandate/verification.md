@@ -69,6 +69,24 @@ On the base e726e20. The tests of the team over a vault are left out, as in the 
 - Contract, core and app: 553 tests. Team: 867, with the kill and the moments in between.
 - The command line, the documents and MCP: 46, 15 and 52.
 - The walks for mandates and for Today in a real browser: 8.
+- In the two full runs of the server's tests before that, a few tests got "the lists of this space are being prepared" on a busy computer, each time others. Alone they passed, and in the run below too.
+
+`cargo xtask verify` on the commit "Say it as the lint wants it", on 28 December 2026:
+
+```text
+== format
+== lint
+== checks        (14 checks, all ok)
+== app types
+== app types of the views
+== app tests
+== app
+== tests         2860 passed, 0 failed, 505 ignored
+== specs         Totals: 42 passed, 0 failed (42 items)
+verify passed
+```
+
+Most of the ignored ones run over a vault or need a browser.
 ## Added to the plan
 
 The scenario "A step asks for a yes" came from the session that leads the release, and was not in the plan that the owner accepted. The requirement now also names the skills, tools and places of an agent, the rules of a collection, and suggested words. All of these follow from "what gives power needs a person". The first four are closed by rules that were there before. **Suggested words have no type in this base:** a test for them waits for the new base. Nothing below `sys/` is ever covered, and the rest is asked of `has_power` alone, so a mandate has no list of its own.
