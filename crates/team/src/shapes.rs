@@ -16,11 +16,16 @@ use serde_json::Value;
 use crate::files::Hash;
 
 mod collections;
+mod mandates;
 mod pages;
 mod playbooks;
 mod spaces;
 
 pub use collections::{ChangeCollection, ChangedCollection, CollectionChange, PropertyFit};
+pub use mandates::{
+    AcceptedAsk, AcceptedFact, AcceptedList, KeptBack, MandateDay, MandateLine, MandateList, PauseMandate,
+    ResumeMandate, Sampled, TakenBack, Tried, TryMandate, UndoMandate, Undone, WouldAccept, WouldStop,
+};
 pub use pages::{
     CommentPage, CommentedPage, ConfirmedPage, DecidePage, DecidedPage, Framed, KeepAnswer, KeepAtHand,
     NO_ADDRESS, PageAt, SavePage, SavedPage, SetProperty, SettleComment, ShowPage, StillRight, TurnPage,

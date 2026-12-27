@@ -4,7 +4,7 @@ use factkeep_contract::{Dependency, FactId, Key, PageAnswer, Seat, Stands, Times
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::{Held, Judged, Stage};
+use super::{Held, Judged, MandateDay, Sampled, Stage};
 
 /// Asks an agent something under a page. Needs `work`, and a person.
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
@@ -204,6 +204,22 @@ pub struct Today {
     pub yes: Vec<NeedsYes>,
     /// How many there are.
     pub yes_total: usize,
+    /// What a mandate covers and left to a person, each with the reason, the oldest first, at most 50. These come before
+    /// all others, and are not among them. Empty for someone who may not say yes.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub stopped: Vec<NeedsYes>,
+    /// How many there are.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub stopped_total: usize,
+    /// What each mandate accepted, one line for each that did something lately, is paused or ends soon.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub mandates: Vec<MandateDay>,
+    /// Some accepted changes to look at afterwards, the newest first, at most 50. Nothing waits for that.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sample: Vec<Sampled>,
+    /// How many there are.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub sample_total: usize,
     /// The approved pages that only this person changed since they approved them, the oldest first, at most 50. They
     /// ask for nothing, and are not among the others.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -250,6 +266,9 @@ pub struct NeedsYes {
     /// Whether this version moved it to the trash.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub trashed: bool,
+    /// Why a mandate that covers it did not accept it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub why: Option<String>,
 }
 
 /// Why something needs a yes.
@@ -266,6 +285,10 @@ pub enum Wants {
     Playbook,
     /// An approved page that changed.
     Page,
+    /// A mandate, which lets changes count ahead of time.
+    Mandate,
+    /// A change that a mandate covers and did not accept.
+    Stopped,
 }
 
 /// Something new.

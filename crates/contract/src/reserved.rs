@@ -5,7 +5,7 @@
 
 use serde_json::Value;
 
-use crate::{Drafted, Folder, Key, Lock, Marks, Member, Run, StoreError, Task, Tip};
+use crate::{Drafted, Folder, Key, Lock, Mandate, Marks, Member, Ruling, Run, StoreError, Tally, Task, Tip};
 
 pub(crate) const ARTIFACT: &str = "_artifact";
 pub(crate) const REVIEW: &str = "_review";
@@ -16,6 +16,9 @@ pub(crate) const TRIGGERS: &str = "_triggers";
 pub(crate) const RUN: &str = "_run";
 pub(crate) const FOLDER: &str = "_folder";
 pub(crate) const MEMBER: &str = "_member";
+pub(crate) const MANDATE: &str = "_mandate";
+pub(crate) const RULING: &str = "_ruling";
+pub(crate) const TALLY: &str = "_tally";
 pub(crate) const EDGE: &str = "_edge";
 /// The place of every review.
 pub(crate) const REVIEWS: &str = "sys/reviews";
@@ -26,7 +29,8 @@ pub(crate) const EDGE_KEY: &str = "sys/edge";
 const OLD_TIP: &str = "_playbook";
 
 /// The names a value may have. A new one is one more line here.
-const VALUES: &[&str] = &[ARTIFACT, REVIEW, TASK, LOCK, TIP, EDGE, TRIGGERS, RUN, FOLDER, MEMBER];
+const VALUES: &[&str] =
+    &[ARTIFACT, REVIEW, TASK, LOCK, TIP, EDGE, TRIGGERS, RUN, FOLDER, MEMBER, MANDATE, RULING, TALLY];
 /// The places below `sys/` that a fact may be in. A new one is one more line here.
 const PLACES: &[&str] = &[
     REVIEWS,
@@ -37,6 +41,8 @@ const PLACES: &[&str] = &[
     Folder::SCOPE,
     Member::SCOPE,
     Drafted::SCOPE,
+    Mandate::SCOPE,
+    Tally::SCOPE,
 ];
 
 /// Refuses a name of ours that this version does not know, and a tip or a rule of a folder that is not whole or in no place for one.
@@ -63,6 +69,9 @@ pub(crate) fn check(key: &Key, value: &Value) -> Result<(), StoreError> {
     if let Some(problem) = problem {
         return Err(StoreError::WrongFolder { key: key.clone(), problem });
     }
+    if let Some(problem) = about_mandates(key, value) {
+        return Err(StoreError::WrongMandate { key: key.clone(), problem });
+    }
     let fields = value.as_object().filter(|fields| fields.len() == 1);
     match fields.and_then(|fields| fields.keys().next()) {
         Some(name) if name == OLD_TIP => Err(StoreError::WrongTip {
@@ -78,15 +87,35 @@ pub(crate) fn check(key: &Key, value: &Value) -> Result<(), StoreError> {
     }
 }
 
+/// A mandate, what one said and how far it is each have one place, and nothing else lies there.
+fn about_mandates(key: &Key, value: &Value) -> Option<String> {
+    let has = |name: &str| value.as_object().is_some_and(|it| it.len() == 1 && it.contains_key(name));
+    match (Mandate::read_value(value), Mandate::is_place(key)) {
+        (Some(Err(problem)), _) => return Some(problem.to_string()),
+        (Some(Ok(_)), false) => return Some(format!("a mandate lies at `{}/NAME`", Mandate::SCOPE)),
+        (None, true) => return Some(format!("only a mandate lies here: write `{MANDATE}`")),
+        _ => {}
+    }
+    let places = [(RULING, Ruling::about(key).is_some()), (TALLY, Tally::is_place(key))];
+    places.into_iter().find(|&(name, is_place)| has(name) != is_place).map(|(name, is_place)| {
+        if is_place {
+            format!("only `{name}` lies here, and only the ledger writes it: use another key")
+        } else {
+            format!("`{name}` has a place of its own, and only the ledger writes it: use another value")
+        }
+    })
+}
+
 /// Whether a key is in a place where Factkeep keeps something, such as a review or a task. Other facts below `sys`
 /// can only be those that someone had before.
 pub fn is_kept(key: &Key) -> bool {
     key.as_str() == EDGE_KEY || PLACES.iter().any(|place| key.is_within(&Key::known((*place).into())))
 }
 
-/// Whether a key belongs to a task, a lock, a run, a member, a draft or the triggers of a bundle. Only a team changes those, because each change has rules of its own.
+/// Whether a key belongs to a task, a lock, a run, a member, a draft, the triggers of a bundle or the
+/// tally of a mandate. Only a team changes those, because each change has rules of its own.
 pub fn belongs_to_tasks(key: &Key) -> bool {
-    [Task::SCOPE, Lock::SCOPE, Marks::SCOPE, Run::SCOPE, Member::SCOPE, Drafted::SCOPE]
+    [Task::SCOPE, Lock::SCOPE, Marks::SCOPE, Run::SCOPE, Member::SCOPE, Drafted::SCOPE, Tally::SCOPE]
         .iter()
         .any(|place| key.is_within(&Key::known((*place).into())))
 }

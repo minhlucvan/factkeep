@@ -5,7 +5,9 @@ mod common;
 
 use common::{Restless, World, block_on, found, get, key, noon, scope, words};
 use factkeep_app::{Decision, Error, Facts, Place, Reason, Search, View};
-use factkeep_contract::{Act, Dependency, Fact, Kind, Review, Status, Version};
+use factkeep_contract::{
+    Act, Checked, Dependency, Fact, Kind, Review, Ruling, Says, Status, Stopped, StoppedBy, Version,
+};
 use serde_json::json;
 
 fn observed(value: i64) -> serde_json::Value {
@@ -388,6 +390,68 @@ fn every_answer_knows_an_approval_from_its_date_on() {
 
     world.set("team/may", 1, json!({"value": 2}));
     assert!(waits(&world.facts), "nobody has approved version 2");
+}
+
+/// What the mandate `tea` said about version 1 of `team/may`.
+fn ruling(accepted: bool) -> Fact {
+    let link = |name: &str| Dependency { key: key(name), version: Version(1) };
+    let said = Checked {
+        check: "moves-at-most".into(),
+        says: if accepted { Says::Yes } else { Says::No },
+        why: "it moves from 4 to 9".into(),
+        with: None,
+    };
+    let why = said.why.clone();
+    Ruling {
+        mandate: link("sys/mandates/tea"),
+        given_by: "people/ana".into(),
+        accepted,
+        stopped: (!accepted).then_some(Stopped { by: StoppedBy::Check, why }),
+        checks: vec![said],
+        sample: false,
+        again: None,
+    }
+    .fact(link("team/may"))
+}
+
+/// Scenario: mandates: An earlier view
+#[test]
+fn an_acceptance_is_seen_from_its_date_on() {
+    let world = World::new();
+    let place = Ruling::key(&key("team/may"));
+    world.on("04-01").add("team/may", json!({"value": 1, "kind": "asserted", "status": "proposed"}));
+    let terms = json!({"_mandate": {"covers": {"from": ["agents"]}, "until": "2026-06-30"}});
+    world.add("sys/mandates/tea", json!({"value": terms, "kind": "asserted", "status": "proposed"}));
+    world.on("05-01").put(place.as_str(), ruling(true));
+    for facts in [world.as_of("04-15"), world.public_by("04-15")] {
+        let one = get(&facts, "team/may").unwrap();
+        assert_eq!((one.accepted, &*one.reasons), (None, &[Reason::Proposed][..]));
+    }
+    for facts in [world.as_of("05-15"), world.public_by("05-15"), world.facts.at(View::Latest).unwrap()] {
+        let one = get(&facts, "team/may").unwrap();
+        let under = one.accepted.clone().unwrap();
+        assert_eq!((under.mandate.as_str(), &*under.given_by), ("sys/mandates/tea", "people/ana"));
+        assert_eq!(
+            (&one.decision, &one.held, &*one.reasons),
+            (&None, &None, &[][..]),
+            "no person approved it"
+        );
+        assert_eq!(one.record.fact.status, Status::Proposed);
+        assert_eq!(block_on(facts.find(&Search::default(), 10)).unwrap().facts, [one]);
+        assert!(block_on(facts.review(Some(&key("team")))).unwrap().is_empty());
+    }
+    world.set("team/may", 1, json!({"value": 2}));
+    assert_eq!(world.seen("team/may").accepted, None, "version 2 is another one");
+}
+
+#[test]
+fn what_a_mandate_held_says_why() {
+    let world = World::new();
+    world.add("team/may", json!({"value": 1, "kind": "asserted", "status": "proposed"}));
+    world.put(Ruling::key(&key("team/may")).as_str(), ruling(false));
+    let one = world.seen("team/may");
+    assert_eq!((one.accepted, &*one.reasons), (None, &[Reason::Proposed][..]));
+    assert_eq!(one.held.unwrap().why.as_deref(), Some("it moves from 4 to 9"));
 }
 
 /// Scenario: review: Someone reads what was approved

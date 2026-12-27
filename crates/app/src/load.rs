@@ -4,11 +4,11 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::{
     Act, At, CommitId, Dependency, Edge, Fact, FactId, Key, Kind, Meant, Page, Recipe, Record, Review,
-    Status, Store, StoreError, Unreadable, Value, Version, is_kept,
+    Ruling, Status, Store, StoreError, Unreadable, Value, Version, is_kept,
 };
-use factkeep_core::{Sources, Standing, review, standing, versions_public_by};
+use factkeep_core::{Sources, Standing, about, review, standing, versions_public_by};
 
-use crate::{Decision, Error, Facts, Finding, Reason, Seen, View};
+use crate::{Decision, Error, Facts, Finding, Reason, Seen, UnderMandate, View};
 
 const PAGE: usize = 1_000;
 const READINGS: usize = 10;
@@ -256,8 +256,8 @@ impl<S: Store> Facts<S> {
         Ok(found.and_then(|record| Edge::read(&record.fact)?.ok()))
     }
 
-    /// The decisions about these facts. One that cannot be read decides nothing. The words of a refusal come with it.
-    /// Those of an approval come only for the facts that were `named`, because a list may hold thousands that are
+    /// The decisions about these facts, and what mandates said. One that cannot be read decides nothing. The words of a
+    /// refusal come with it. Those of an approval come only for the facts that were `named`, because a list may hold thousands that are
     /// approved, and each would be one more look into the store.
     async fn decisions(
         &self,
@@ -272,12 +272,23 @@ impl<S: Store> Facts<S> {
             return Ok(Versions::new());
         }
         let theirs = about.keys().filter(|key| !is_kept(key));
-        let mut keys: Vec<Key> =
-            theirs.map(Review::decision_key).filter(|key| !about.contains_key(key)).collect();
+        let mut keys: Vec<Key> = theirs
+            .flat_map(|key| [Review::decision_key(key), Ruling::key(key)])
+            .filter(|key| !about.contains_key(key))
+            .collect();
         let mut decisions = self.readable(std::mem::take(&mut keys), at, history).await?;
         if !history {
             let hidden = hidden_decisions(about, &decisions);
             decisions.extend(self.readable(hidden, at, true).await?);
+        }
+        if matches!(self.view, View::PublicBy(_)) {
+            // What a mandate said rests on it and on what it compared, and has a public date only with those.
+            let said = decisions.values().flatten().filter(|record| Ruling::about(&record.key).is_some());
+            let links = said.flat_map(|record| &record.fact.rests_on).map(|link| link.key.clone());
+            let below =
+                links.filter(|key| !about.contains_key(key) && !decisions.contains_key(key)).collect();
+            let below = self.with_sources(below, &[], at, history).await?.versions;
+            decisions.extend(below.into_iter().filter(|(key, _)| !about.contains_key(key)));
         }
         let has_words = |page: &&Key| {
             let said = decisions.get(&Review::decision_key(page)).into_iter().flatten();
@@ -359,10 +370,12 @@ impl<S: Store> Facts<S> {
         let has_left =
             |one: &Record| copied.as_ref().is_some_and(|scope| Edge::id_outside(scope, &one.key).is_some());
         let (gone, shown): (Vec<Record>, Vec<Record>) = shown.into_iter().partition(has_left);
-        let mut decided = decided(&shown, |key| match &public {
+        let said = |key: &Key| match &public {
             Some(public) => public.get(key),
             None => decisions.get(key).or_else(|| versions.get(key)),
-        });
+        };
+        let mut decided = decided(&shown, said);
+        let mut ruled = ruled(&shown, said);
         let outside = sources_outside(&shown, gone, copied.as_ref());
         let known = [&shown[..], &outside].concat();
         let all_known = Sources::new(known.iter().collect());
@@ -374,7 +387,14 @@ impl<S: Store> Facts<S> {
         let seen = |record: Record| {
             let mut reasons = reasons.remove(&record.key).unwrap_or_default();
             let decision = decided.remove(&record.key);
-            if decision.is_some() {
+            // Whatever a mandate said, a person has the last word.
+            let ruling = ruled.remove(&record.key);
+            let is_refused = decision.as_ref().is_some_and(|decision| decision.act == Act::Refuse);
+            let (accepted, held) = match ruling {
+                Some(ruling) if ruling.accepted => (Some(ruling).filter(|_| !is_refused), None),
+                held => (None, held.filter(|_| decision.is_none())),
+            };
+            if decision.is_some() || accepted.is_some() {
                 reasons.retain(|reason| *reason != Reason::Proposed);
             }
             let retired = matches!(record.fact.status, Status::Wrong | Status::Superseded);
@@ -384,7 +404,8 @@ impl<S: Store> Facts<S> {
             let sources = record.fact.rests_on.iter();
             let is_outside = |link: &&Dependency| all_known.nearest(link).is_some_and(|place| place >= here);
             let not_here = sources.filter(is_outside).cloned().collect();
-            (record.key.clone(), Seen { record, reasons, not_here, decision })
+            let (accepted, held) = (accepted.map(UnderMandate::from), held.map(UnderMandate::from));
+            (record.key.clone(), Seen { record, reasons, not_here, decision, accepted, held })
         };
         let left = left(&shown);
         let facts = shown.into_iter().map(seen).collect();
@@ -509,4 +530,15 @@ fn decided<'a>(
         Some((record.key.clone(), Decision { act, by, why }))
     };
     shown.iter().filter_map(decided).collect()
+}
+
+/// What a mandate said about the shown version of each fact. Only the ledger writes that, always with the version itself,
+/// so the newest one tells.
+fn ruled<'a>(shown: &[Record], rulings: impl Fn(&Key) -> Option<&'a Vec<Record>>) -> BTreeMap<Key, Ruling> {
+    let ruled = |record: &Record| {
+        let ruling = rulings(&Ruling::key(&record.key))?.last()?;
+        let is_about = about(ruling, record) == Some(record.version);
+        Some((record.key.clone(), Ruling::read(&ruling.fact).filter(|_| is_about)?))
+    };
+    shown.iter().filter(|record| !is_kept(&record.key)).filter_map(ruled).collect()
 }

@@ -4,13 +4,16 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_app::Decision;
 use factkeep_contract::{
-    Act, Artifact, At, Bundle, Dependency, Expected, Fact, Folder, Key, Kind, Page, Record, Review, State,
-    Status, Store, StoreError, Task, Tip, Version, Write, is_kept,
+    Act, Artifact, At, Bundle, Dependency, Expected, Fact, Folder, Key, Kind, Mandate, Page, Record, Review,
+    Ruling, State, Status, Store, StoreError, Task, Tip, Version, Write, is_kept,
 };
-use factkeep_core::{Approval, Standing, about, approval, artifacts, blocks, find, standing, verdicts};
+use factkeep_core::{
+    Approval, Standing, about, approval, artifacts, blocks, find, ruling_on, standing, verdicts,
+};
 
 use crate::asking::too_long;
 use crate::index::{by_a_person, is_below};
+use crate::mandates::too_far;
 use crate::placing::{self, Placed, is_draft};
 use crate::shapes::{Decided, Doubt, Judge, Origin, Role, StepAt, Who};
 use crate::steps::No;
@@ -42,7 +45,7 @@ impl<S: Store> Team<S> {
         if text.is_empty() && at.is_some() {
             return Err(Error::Invalid("there is a place without a text: say what you mean there".into()));
         }
-        if is_kept(key) && !Folder::is_place(key) && !is_draft(key) {
+        if is_kept(key) && !Folder::is_place(key) && !Mandate::is_place(key) && !is_draft(key) {
             return Err(Error::Invalid(format!(
                 "`{key}` belongs to the team itself: name a fact or an artifact"
             )));
@@ -66,6 +69,9 @@ impl<S: Store> Team<S> {
             let record = versions.iter().find(|record| record.version == *saw).ok_or_else(|| {
                 Error::Invalid(format!("`{key}` has no version {}: name the version you read", saw.0))
             })?;
+            if let (Act::Approve, Some(Ok(mandate))) = (act, Mandate::read(&record.fact)) {
+                too_far(&mandate, self.now())?;
+            }
             let say = |act, at, status, text: &str| {
                 let value = Review { act, at, by: who.name.to_string(), seal: None }.to_value();
                 let mut fact = Fact::new(value, Kind::Asserted, status);
@@ -191,6 +197,24 @@ impl<S: Store> Team<S> {
             found.push(Some(Decision { act, by: decision.by.person.clone(), why }));
         }
         Ok(found)
+    }
+
+    /// What a mandate said about exactly these versions, in the same order. Whoever shows it shows it apart from what a
+    /// person decided. Needs `read`.
+    pub async fn rulings(&self, who: &Who, about: &[Record]) -> Result<Vec<Option<Ruling>>, Error> {
+        self.may(who, Role::Read, "asking what a mandate said")?;
+        self.refresh().await?;
+        let about: Vec<(Key, Version)> = {
+            let index = self.index();
+            about.iter().map(|record| (index.names.link(&at(record)).key, record.version)).collect()
+        };
+        let keys: Vec<Key> = about.iter().flat_map(|(key, _)| [key.clone(), Ruling::key(key)]).collect();
+        let histories = self.history(&keys).await?;
+        let said = |((_, version), both): (&(Key, Version), &[Vec<Record>])| {
+            let [versions, rulings] = both else { return None };
+            ruling_on(*version, versions, rulings).map(|(_, ruling)| ruling)
+        };
+        Ok(about.iter().zip(histories.chunks(2)).map(said).collect())
     }
 
     /// The words that came with a decision. Those of an approval are written together with it. A refusal rests on the

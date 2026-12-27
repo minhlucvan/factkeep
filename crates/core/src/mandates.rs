@@ -1,0 +1,385 @@
+//! What a mandate covers, what its built-in rules say, and when it stops itself.
+//!
+//! Everything here answers from what it is given. Who made a mandate count, and which day it is, the caller knows.
+
+use factkeep_contract::{
+    Act, Artifact, Author, Check, Checked, Corrections, Dependency, Fact, Key, Mandate, Record, Review, Rule,
+    Ruling, Says, Status, Stopped, StoppedBy, Value, Version,
+};
+
+use crate::artifact::{Approval, about, approval, by_a_person, verdicts};
+use crate::power::has_power;
+
+mod amounts;
+
+use amounts::{Amount, Apart, short};
+
+/// All that is known about one fact before a change: every version of it, of the decision about it and of what mandates
+/// said about it, oldest first.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Past<'a> {
+    /// The versions of the fact.
+    pub versions: &'a [Record],
+    /// The versions of the decision.
+    pub decisions: &'a [Record],
+    /// The versions of the ruling.
+    pub rulings: &'a [Record],
+}
+
+/// A new version that someone wants to write.
+#[derive(Clone, Copy, Debug)]
+pub struct Offered<'a> {
+    /// Where.
+    pub key: &'a Key,
+    /// What.
+    pub fact: &'a Fact,
+    /// Who.
+    pub by: &'a Author,
+    /// The sources that it comes from, such as `sys/sources/tea-news`. The caller must know that this is true, because
+    /// anybody can name a source.
+    pub sources: &'a [Key],
+    /// What was there before.
+    pub past: Past<'a>,
+}
+
+/// The fact that a rule compares with.
+#[derive(Clone, Copy, Debug)]
+pub struct Other<'a> {
+    /// Its newest version.
+    pub record: &'a Record,
+    /// The sources that it comes from.
+    pub sources: &'a [Key],
+    /// Why nobody should rely on it, such as that it is stale.
+    pub doubt: Option<&'a str>,
+}
+
+/// Whether a person, or a mandate, has to accept what is written so. The status `supported` is no approval of an
+/// artifact, but it is all that a fact needs.
+#[must_use]
+pub fn waits_for_a_yes(fact: &Fact) -> bool {
+    fact.status == Status::Proposed || (fact.status == Status::Supported && Artifact::read(fact).is_some())
+}
+
+/// Whether nothing at this key can ever count by a mandate, because it gives power or belongs to Factkeep.
+#[must_use]
+pub fn needs_a_person_always(key: &Key) -> bool {
+    key.as_str() == "sys" || key.as_str().starts_with("sys/") || has_power(key)
+}
+
+/// Whether a mandate is about this change. It says nothing about the checks.
+#[must_use]
+pub fn covers(mandate: &Mandate, offered: &Offered<'_>) -> bool {
+    let Offered { key, by, sources, .. } = offered;
+    let writer = by.agent.as_ref().or(by.person.as_ref()).and_then(|name| Key::parse(name).ok());
+    let comes_from = |from: &Key| writer.iter().chain(*sources).any(|one| one.is_within(from));
+    !needs_a_person_always(key)
+        && mandate.covers.scope.as_ref().is_none_or(|scope| key.is_within(scope))
+        && mandate.covers.from.iter().any(comes_from)
+}
+
+/// What a mandate said about this version last, wherever the fact stood then.
+#[must_use]
+pub fn ruling_on<'a>(
+    version: Version,
+    versions: &[Record],
+    rulings: &'a [Record],
+) -> Option<(&'a Record, Ruling)> {
+    let newest = versions.last()?;
+    rulings.iter().rev().find_map(|record| {
+        let ruling = Ruling::read(&record.fact)?;
+        (about(record, newest) == Some(version)).then_some((record, ruling))
+    })
+}
+
+/// The ruling by which this version is accepted now. `None` if there is none, if a person refused the version, or if
+/// someone found out that the value is wrong.
+#[must_use]
+pub fn accepted_by(version: Version, past: Past<'_>) -> Option<(&Record, Ruling)> {
+    let Past { versions, decisions, rulings } = past;
+    let (record, ruling) = ruling_on(version, versions, rulings).filter(|(_, ruling)| ruling.accepted)?;
+    let value = &versions.iter().find(|one| one.version == version)?.fact.value;
+    let is_wrong = |later: &Record| {
+        later.version >= version && is_retired(later.fact.status) && later.fact.value == *value
+    };
+    let is_refused = verdicts(versions, decisions, by_a_person)
+        .get(&version)
+        .is_some_and(|(act, commit)| *act == Act::Refuse && *commit >= record.commit);
+    (!is_refused && !versions.iter().any(is_wrong)).then_some((record, ruling))
+}
+
+fn is_retired(status: Status) -> bool {
+    matches!(status, Status::Wrong | Status::Superseded)
+}
+
+impl<'a> Past<'a> {
+    /// The same past as it was before this version came.
+    #[must_use]
+    pub fn before(self, version: Version) -> Self {
+        let Some(place) = self.versions.iter().position(|record| record.version >= version) else {
+            return self;
+        };
+        let commit = self.versions[place].commit;
+        let until = |all: &'a [Record]| &all[..all.partition_point(|record| record.commit < commit)];
+        Self {
+            versions: &self.versions[..place],
+            decisions: until(self.decisions),
+            rulings: until(self.rulings),
+        }
+    }
+
+    /// The newest version that counts: one that a person approved, that a mandate accepted, or that nobody had to decide
+    /// about. A version that waits does not count, or two small steps would do what one large step may not.
+    #[must_use]
+    pub fn counts(self) -> Option<&'a Record> {
+        let said = verdicts(self.versions, self.decisions, by_a_person);
+        self.versions.iter().rev().find(|record| {
+            let version = record.version;
+            match said.get(&version) {
+                Some((act, _)) => *act == Act::Approve,
+                None if waits_for_a_yes(&record.fact) => accepted_by(version, self).is_some(),
+                None => matches!(record.fact.status, Status::Supported | Status::Stale),
+            }
+        })
+    }
+
+    /// The versions that a person ever approved, with the name of who did.
+    fn approved(self) -> impl Iterator<Item = (Version, &'a str)> {
+        let newest = self.versions.last();
+        self.decisions.iter().rev().filter(|one| by_a_person(one)).filter_map(move |decision| {
+            let act = Review::read(&decision.fact)?.ok()?.act;
+            let version = about(decision, newest?)?;
+            (act == Act::Approve).then_some((version, decision.by.person.as_deref()?))
+        })
+    }
+
+    /// Whether this version only brings an earlier one back, because a person took back what came after it.
+    fn is_brought_back(self, version: Version) -> bool {
+        ruling_on(version, self.versions, self.rulings).is_some_and(|(_, ruling)| ruling.again.is_some())
+    }
+}
+
+/// Why a person decides about this change, whatever the checks say: they refused this value, or wrote or approved what is
+/// there.
+#[must_use]
+pub fn kept_by_a_person(mandate: &Mandate, offered: &Offered<'_>) -> Option<Stopped> {
+    let Offered { fact, past, .. } = offered;
+    let stopped = |why| Some(Stopped { by: StoppedBy::Person, why });
+    for (version, (act, _)) in verdicts(past.versions, past.decisions, by_a_person).iter().rev() {
+        let is_same =
+            |record: &&Record| record.version == *version && is_equal(&record.fact.value, &fact.value);
+        if *act == Act::Refuse && past.versions.iter().any(|record| is_same(&record)) {
+            return stopped(format!("a person refused this value in version {}", version.0));
+        }
+    }
+    if mandate.over_people {
+        return None;
+    }
+    if let Some((version, name)) = past.approved().next() {
+        return stopped(format!("{name} approved version {}, which came before", version.0));
+    }
+    let is_theirs = |record: &&Record| by_a_person(record) && !past.is_brought_back(record.version);
+    let theirs = past.versions.iter().rfind(is_theirs)?;
+    let name = theirs.by.person.as_deref().unwrap_or("a person");
+    stopped(format!("{name} wrote version {}, which came before", theirs.version.0))
+}
+
+/// The fact that this check compares with: the one with the same name in the other scope.
+#[must_use]
+pub fn compares_with(mandate: &Mandate, check: &Check, key: &Key) -> Option<Key> {
+    let Check::Rule(Rule::AgreesWith { scope, .. }) = check else { return None };
+    let rest = mandate.covers.scope.as_ref().and_then(|own| key.as_str().strip_prefix(own.as_str()));
+    let rest = rest.and_then(|rest| rest.strip_prefix('/')).filter(|rest| !rest.is_empty());
+    let name = rest.or_else(|| key.as_str().rsplit('/').next())?;
+    Key::parse(&format!("{scope}/{name}")).ok()
+}
+
+/// What one check says about a change. `other` is the fact that [`compares_with`] names, if there is one.
+///
+/// A script or another agent is not asked here. Until something asks them, that is a doubt.
+#[must_use]
+pub fn checked(check: &Check, offered: &Offered<'_>, other: Option<&Other<'_>>) -> Checked {
+    let (says, why) = match check {
+        Check::Rule(rule) => ruled(rule, offered, other),
+        Check::Tool(_) => (Says::Unsure, "no script can be asked here yet".into()),
+        Check::Judge(_) => (Says::Unsure, "no other agent can be asked here yet".into()),
+    };
+    let with =
+        other.map(|Other { record, .. }| Dependency { key: record.key.clone(), version: record.version });
+    Checked { check: check.name(), says, why, with }
+}
+
+fn ruled(rule: &Rule, offered: &Offered<'_>, other: Option<&Other<'_>>) -> (Says, String) {
+    let Offered { key, fact, by, sources, past } = offered;
+    match rule {
+        Rule::MovesAtMost { percent } => match past.counts() {
+            None => (Says::Unsure, "no value before it counts, so nobody can tell how far it moves".into()),
+            Some(before) => moved(&fact.value, before, &percent.to_string()),
+        },
+        Rule::OneOf { values } => {
+            let value = short(&fact.value);
+            if values.iter().any(|one| is_equal(one, &fact.value)) {
+                (Says::Yes, format!("`{value}` is one of the values"))
+            } else {
+                let all: Vec<String> = values.iter().map(|one| format!("`{}`", short(one))).collect();
+                (Says::No, format!("`{value}` is none of {}", all.join(", ")))
+            }
+        }
+        Rule::AgreesWith { scope, percent, first } => {
+            let Some(other) = other else {
+                return (Says::Unsure, format!("there is no fact with this name below `{scope}`"));
+            };
+            let named = format!("`{}` version {}", other.record.key, other.record.version.0);
+            if other.record.key == **key {
+                return (Says::Unsure, "it would be compared with itself".into());
+            }
+            if let Some(doubt) = other.doubt {
+                return (Says::Unsure, format!("{named} {doubt}"));
+            }
+            if is_one_origin((by, sources), (&other.record.by, other.sources)) {
+                return (Says::Unsure, format!("{named} comes from the same source, so it proves nothing"));
+            }
+            let ranks = |scope: &Key| first.as_ref().is_some_and(|first| scope.is_within(first));
+            agrees(
+                &fact.value,
+                &other.record.fact.value,
+                &percent.to_string(),
+                &named,
+                ranks(scope),
+                ranks(key),
+            )
+        }
+        Rule::SaidBy { names } => said_by(fact, names),
+        Rule::NewOnly {} => match past.versions.last() {
+            None => (Says::Yes, "it replaces nothing".into()),
+            Some(last) => (Says::No, format!("it replaces version {}", last.version.0)),
+        },
+    }
+}
+
+/// Whether both say the same, so 4 is 4.0 and `4 EUR` is `4.00 EUR`.
+fn is_equal(one: &Value, other: &Value) -> bool {
+    let is_alike = std::mem::discriminant(one) == std::mem::discriminant(other);
+    let both = || Amount::read(one).ok().zip(Amount::read(other).ok()).filter(|_| is_alike);
+    let is_none_apart = |(one, other): (Amount, Amount)| {
+        one.has_the_unit_of(&other) && matches!(one.apart(&other, "0"), Apart::Within(_))
+    };
+    one == other || both().is_some_and(is_none_apart)
+}
+
+fn moved(value: &Value, before: &Record, percent: &str) -> (Says, String) {
+    let (new, old) = match (Amount::read(value), Amount::read(&before.fact.value)) {
+        (Ok(new), Ok(old)) => (new, old),
+        (Err(why), _) | (_, Err(why)) => return (Says::Unsure, why),
+    };
+    let moves = format!("it moves from {} to {}", old.shown, new.shown);
+    if !new.has_the_unit_of(&old) {
+        return (Says::No, format!("{moves}, and that changes more than the number"));
+    }
+    match new.apart(&old, percent) {
+        Apart::Within(by) => (Says::Yes, format!("{moves}, by {by}, and {percent} percent is the limit")),
+        Apart::Beyond(by) => (Says::No, format!("{moves}, by {by}, and {percent} percent is the limit")),
+        Apart::Unknown(why) => (Says::Unsure, format!("{moves}: {why}")),
+    }
+}
+
+fn agrees(
+    own: &Value,
+    other: &Value,
+    percent: &str,
+    named: &str,
+    other_ranks: bool,
+    own_ranks: bool,
+) -> (Says, String) {
+    let both = format!("it says {}, and {named} says {}", short(own), short(other));
+    let apart = match (Amount::read(own), Amount::read(other)) {
+        _ if own == other => return (Says::Yes, format!("{both}: that is the same")),
+        (Ok(one), Ok(two)) if one.has_the_unit_of(&two) => match one.apart(&two, percent) {
+            Apart::Within(by) => {
+                return (Says::Yes, format!("{both}: {by} apart, and {percent} percent is the limit"));
+            }
+            Apart::Beyond(by) => format!("{by} apart, and {percent} percent is the limit"),
+            Apart::Unknown(why) => return (Says::Unsure, format!("{both}: {why}")),
+        },
+        (Ok(_), Ok(_)) => return (Says::Unsure, format!("{both}: that is more than another number")),
+        (Err(_), Err(_)) => "that is not the same".into(),
+        _ => return (Says::Unsure, format!("{both}: only one of them is a number")),
+    };
+    if other_ranks {
+        (Says::No, format!("{both}: {apart}. {named} ranks higher, so {} counts", short(other)))
+    } else if own_ranks {
+        (Says::Yes, format!("{both}: {apart}. This one ranks higher, so {} counts", short(own)))
+    } else {
+        (Says::No, format!("{both}: {apart}. Neither ranks higher, so a person decides"))
+    }
+}
+
+/// Whether both come from one place. Two facts by one agent are one opinion, unless each comes from a source of its own.
+fn is_one_origin(one: (&Author, &[Key]), other: (&Author, &[Key])) -> bool {
+    if one.1.is_empty() || other.1.is_empty() {
+        let name = |by: &Author| by.agent.clone().or_else(|| by.person.clone());
+        return name(one.0) == name(other.0);
+    }
+    one.1.iter().any(|source| other.1.contains(source))
+}
+
+fn said_by(fact: &Fact, names: &[Key]) -> (Says, String) {
+    let quotes = || {
+        fact.evidence.iter().filter(|one| one.quote.as_ref().is_some_and(|words| !words.trim().is_empty()))
+    };
+    let is_named = |source: &str| {
+        names.iter().any(|name| {
+            source == name.as_str() || Key::parse(source).is_ok_and(|source| source.is_within(name))
+        })
+    };
+    match (quotes().find(|one| is_named(&one.source)), quotes().next()) {
+        (Some(said), _) => (Says::Yes, format!("it quotes `{}`", said.source)),
+        (None, Some(other)) => {
+            (Says::No, format!("it quotes `{}`, which the mandate does not name", other.source))
+        }
+        (None, None) => (Says::Unsure, "it quotes nobody".into()),
+    }
+}
+
+/// The version of a mandate that counts, and who gave it: the newest that a person approved and that nobody took back.
+#[must_use]
+pub fn mandate_that_counts<'a>(
+    versions: &'a [Record],
+    decisions: &'a [Record],
+) -> Option<(&'a Record, Mandate, &'a Record)> {
+    let Approval::Version(version) = approval(versions, decisions, by_a_person) else { return None };
+    let record = versions.iter().find(|record| record.version == version)?;
+    let mandate = Mandate::read(&record.fact)?.ok()?;
+    let (_, commit) = verdicts(versions, decisions, by_a_person).remove(&version)?;
+    let decision = decisions.iter().find(|decision| decision.commit == commit)?;
+    Some((record, mandate, decision))
+}
+
+/// Whether people corrected or took back this version: they refused it, or the next version is one of a person with
+/// another value, or says that it is wrong. That does not become untrue later.
+#[must_use]
+pub fn is_corrected(version: Version, versions: &[Record], decisions: &[Record]) -> bool {
+    let (Some(newest), Some(place)) =
+        (versions.last(), versions.iter().position(|record| record.version == version))
+    else {
+        return false;
+    };
+    let refuses = |decision: &Record| {
+        let act = Review::read(&decision.fact).and_then(Result::ok).map(|review| review.act);
+        by_a_person(decision) && act == Some(Act::Refuse) && about(decision, newest) == Some(version)
+    };
+    let corrects = |next: &Record| {
+        let is_same = is_equal(&next.fact.value, &versions[place].fact.value);
+        by_a_person(next)
+            && (!is_same || is_retired(next.fact.status) || next.fact.status == Status::Disputed)
+    };
+    decisions.iter().any(refuses) || versions.get(place + 1).is_some_and(corrects)
+}
+
+/// Whether so many corrections stop a mandate.
+#[must_use]
+pub fn stops(corrected: usize, corrections: Corrections) -> bool {
+    corrected > corrections.allowed as usize
+}
+
+#[cfg(test)]
+mod tests;

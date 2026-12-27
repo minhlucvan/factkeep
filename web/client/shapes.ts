@@ -250,8 +250,8 @@ type Named = { called?: Record<string, string>; looks?: Record<string, Look> };
 /** One of several lists in an answer. `total` counts also what is not there. */
 export type Few<One> = { list: One[]; total: number; complete: boolean; next?: string | null };
 
-/** Something that needs the yes of a person. `place` is where that puts a draft. */
-export type NeedsYes = PageAt & Named & { kind: "result" | "agent" | "folder" | "playbook" | "page"; title: string; by?: string | null; at: string; task?: string | null; place?: string | null; folder?: string | null; trashed?: boolean };
+/** Something that needs the yes of a person. `place` is where that puts a draft. `why` is the reason why a mandate left it. */
+export type NeedsYes = PageAt & Named & { kind: "result" | "agent" | "folder" | "playbook" | "page" | "mandate" | "stopped"; why?: string; title: string; by?: string | null; at: string; task?: string | null; place?: string | null; folder?: string | null; trashed?: boolean };
 
 /** A task in which an agent asks a person. */
 export type AgentAsks = { key: string; version: number; title: string; state: string | { waiting: string }; asked_by: string; for?: string | null; changed_at: string };
@@ -265,8 +265,17 @@ export type NewsLine = Named & { at: string } & (
     | { kind: "answer"; page: PageAt; question: string; by?: string | null }
   );
 
-/** `/v1/today`: what a person has to look at. `own` is what they changed after their own yes. */
-export type Today = { yes?: Few<NeedsYes>; own?: Few<NeedsYes>; questions?: Few<AgentAsks>; news?: Few<NewsLine>; upto: Commit; complete: boolean; unreadable?: { key: string; problem: string }[] };
+/** What a mandate did on `day`, in one line. `waits` counts what it covers and left because the day was full, or because it is paused or over. */
+export type MandateDay = { mandate: string; day: string; accepted: number; waits: number; paused?: { by: string; at: string; why: string } | null; until?: string | null; sample: number; looked: number };
+
+/** An accepted change that a person may look at afterwards. Nothing waits for that. */
+export type Sampled = PageAt & { title: string; at: string; mandate: string };
+
+/** `/v1/accepted`: what a mandate accepted and that still stands. */
+export type Accepted = { accepted: (PageAt & { title: string; at: string })[]; total: number };
+
+/** `/v1/today`: what a person has to look at. `own` is what they changed after their own yes, and `stopped` what a mandate left to them. */
+export type Today = { stopped?: Few<NeedsYes>; mandates?: MandateDay[]; sample?: Sampled[]; yes?: Few<NeedsYes>; own?: Few<NeedsYes>; questions?: Few<AgentAsks>; news?: Few<NewsLine>; upto: Commit; complete: boolean; unreadable?: { key: string; problem: string }[] };
 
 /** One act. `folder` is the one outside that brought all of its pages. */
 export type JournalEntry = Named & { at: string; by: string; act: "did" | "learned" | "not_sure"; title: string; words?: string; pages?: PageAt[]; folder?: string | null; task?: string | null; under?: string | null; judged?: "approved" | "refused" | "waiting" | null; trashed?: boolean; changed?: ChangedPage };

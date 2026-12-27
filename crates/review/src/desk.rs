@@ -7,10 +7,12 @@ use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use factkeep_contract::{
-    Act, At, Dependency, Key, Meant, Page, Record, Review, Status, Store, StoreError, Timestamp, Unreadable,
-    Version, is_kept,
+    Act, At, Dependency, Key, Meant, Page, Record, Review, Ruling, Status, Store, StoreError, Timestamp,
+    Unreadable, Version, is_kept,
 };
-use factkeep_core::{Finding, Reason, Sources, Stand, about, review, standing};
+use factkeep_core::{
+    Finding, Past, Reason, Sources, Stand, Standing, about, accepted_by, review, ruling_on, standing,
+};
 
 use crate::files::Files;
 use crate::seal::{Trust, digest, secret};
@@ -85,6 +87,8 @@ pub type Bad = BTreeMap<Key, String>;
 pub struct Reviewed {
     pub versions: Vec<Record>,
     pub decisions: Vec<Record>,
+    /// What mandates said about it. Empty where nothing proves who wrote them.
+    pub rulings: Vec<Record>,
     /// The last version of the decision that was here before, if its page left this address and nobody decided since.
     pub left: Option<Version>,
     /// What each approved version rests on, as it is stored now. A version is missing if that cannot be read.
@@ -286,12 +290,22 @@ impl<S: Store> Desk<S> {
         let decisions: Vec<Key> = now.map(Review::decision_key).collect();
         let decided = self.histories(&decisions, bad).await?;
         let decided = decisions.iter().zip(decided).map(|(key, all)| here(key, all));
+        // A ruling has no seal. So it only counts in a store where nobody but the ledger can write one.
+        let rulings = if matches!(self.room.trust, Trust::Author) {
+            let now = keys.iter().zip(&versions).map(|(key, all)| all.last().map_or(key, Record::now));
+            let keys: Vec<Key> = now.map(Ruling::key).collect();
+            self.histories(&keys, bad).await?
+        } else {
+            vec![Vec::new(); keys.len()]
+        };
         let mut found: Vec<Reviewed> = versions
             .into_iter()
             .zip(decided)
-            .map(|(versions, (decisions, left))| Reviewed {
+            .zip(rulings)
+            .map(|((versions, (decisions, left)), rulings)| Reviewed {
                 versions,
                 decisions,
+                rulings,
                 left,
                 under: BTreeMap::new(),
             })
@@ -383,6 +397,17 @@ impl<S: Store> Desk<S> {
         standing(record, &reviewed.versions, &reviewed.decisions, |decision| {
             self.decided_by_person(decision, reviewed)
         })
+    }
+
+    /// What a mandate said about this version, if no person decided on it.
+    pub(crate) fn ruling(&self, record: &Record, reviewed: &Reviewed) -> Option<Ruling> {
+        let Reviewed { versions, decisions, rulings, .. } = reviewed;
+        if !matches!(self.stand(record, reviewed).standing, Standing::Waiting(_)) {
+            return None;
+        }
+        let (_, ruling) = ruling_on(record.version, versions, rulings)?;
+        let holds = || accepted_by(record.version, Past { versions, decisions, rulings }).is_some();
+        (!ruling.accepted || holds()).then_some(ruling)
     }
 
     /// Changes when anything a person sees about this fact may have changed.

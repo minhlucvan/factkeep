@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::{
-    Act, Edge, Expected, FactId, Folder, Key, Record, Review, Store, StoreError, Version, Write,
+    Act, Edge, Expected, FactId, Folder, Key, Mandate, Record, Review, Store, StoreError, Version, Write,
     belongs_to_tasks, check_move, place_of_views, views_of,
 };
 use factkeep_core::has_power;
@@ -139,6 +139,8 @@ fn is_movable(from: &Key, to: &Key) -> Result<(), Error> {
             || FactId::at(key).is_some()
             || key.as_str() == Folder::SCOPE
             || is_below(key, Folder::SCOPE)
+            || key.as_str() == Mandate::SCOPE
+            || is_below(key, Mandate::SCOPE)
     };
     match [from, to].into_iter().find(|key| is_fixed(key)) {
         Some(key) => Err(Error::Invalid(format!(

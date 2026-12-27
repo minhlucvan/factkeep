@@ -57,6 +57,9 @@
 .day .calm {
   margin-top: 20px;
 }
+.mandate > summary {
+  padding-block: 5px;
+}
 .own-changes {
   margin-top: 14px;
 }

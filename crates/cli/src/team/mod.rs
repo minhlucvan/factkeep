@@ -1,6 +1,7 @@
 //! What an agent does with its tasks, on a server or on a store without one.
 
 mod args;
+mod mandates;
 mod office;
 mod playbooks;
 mod show;
@@ -489,6 +490,7 @@ pub fn run(command: TeamCommand, desktop: &Desktop) -> Result<Said, Problem> {
             Said::new(show::tips(&all.tips), json!(all))
         }
         TeamCommand::Playbook { command } => playbooks::run(command, desktop)?,
+        TeamCommand::Mandate { command } => mandates::run(command, desktop)?,
         TeamCommand::Agent { command: AgentCommand::Pull { name, into } } => {
             let office = desktop.office()?.0;
             saved(&office, office.agent(&name)?, into)?

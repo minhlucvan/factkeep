@@ -1,0 +1,524 @@
+//! How a person looks at the mandates of a space, stops them, takes back what they did, and tries one on the past.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
+
+use factkeep_app::{Search, View};
+use factkeep_contract::{
+    Act, Dependency, Expected, Fact, Key, Kind, Mandate, Pause, Record, Review, Ruling, Says, Status, Store,
+    StoreError, Tally, Timestamp, Version, Write,
+};
+use factkeep_core::{
+    Offered, Other, Past, accepted_by, checked, compares_with, covers, day_of, is_corrected,
+    kept_by_a_person, needs_a_person_always, ruling_on, verdicts, waits_for_a_yes,
+};
+
+use crate::Error;
+use crate::index::by_a_person;
+use crate::mandates::{Given, doubt};
+use crate::shapes::{
+    AcceptedAsk, AcceptedList, KeptBack, MandateLine, MandateList, PauseMandate, ResumeMandate, Role,
+    TakenBack, Tried, TryMandate, UndoMandate, Undone, Who, WouldAccept, WouldStop,
+};
+use crate::team::{ROUNDS, Team, author};
+
+/// So many histories are read at once.
+const PART: usize = 300;
+/// So many are named in one answer.
+const NAMED: usize = 50;
+const LISTED: usize = 500;
+const DAY: i64 = 24 * 3_600_000;
+
+/// All that is known about one fact.
+#[derive(Default)]
+struct Story {
+    versions: Vec<Record>,
+    decisions: Vec<Record>,
+    rulings: Vec<Record>,
+}
+
+/// What an undo writes about one fact.
+struct Back {
+    from: Record,
+    again: Option<Record>,
+    /// What stands beside the new version, so that it counts as the old one did.
+    beside: Option<(Key, Fact)>,
+    decision: Option<Version>,
+    ruling: Option<Version>,
+}
+
+impl Story {
+    fn past(&self) -> Past<'_> {
+        Past { versions: &self.versions, decisions: &self.decisions, rulings: &self.rulings }
+    }
+
+    fn is_approved(&self, version: Version) -> bool {
+        self.said(version) == Some(Act::Approve)
+    }
+
+    fn said(&self, version: Version) -> Option<Act> {
+        verdicts(&self.versions, &self.decisions, by_a_person).get(&version).map(|(act, _)| *act)
+    }
+
+    /// Whether this mandate accepted that version from this moment on. One that an undo brought back was accepted when the
+    /// first one was.
+    fn is_by(&self, version: Version, mandate: &Key, since: Option<Timestamp>) -> bool {
+        let mut version = version;
+        loop {
+            let Some((record, ruling)) = ruling_on(version, &self.versions, &self.rulings) else {
+                return false;
+            };
+            if !ruling.accepted || ruling.mandate.key != *mandate {
+                return false;
+            }
+            match ruling.again {
+                Some(again) if again < version => version = again,
+                _ => return since.is_none_or(|since| record.recorded_at >= since),
+            }
+        }
+    }
+
+    /// The newest version that counted before all that is taken back.
+    fn before(&self, version: Version, is_taken: impl Fn(Version) -> bool) -> Option<&Record> {
+        let mut place = version;
+        loop {
+            let found = self.past().before(place).counts()?;
+            if self.is_approved(found.version) || !is_taken(found.version) {
+                return Some(found);
+            }
+            place = found.version;
+        }
+    }
+
+    /// What someone did after this version was accepted, so that it must stay.
+    fn since(&self, accepted: Version) -> Option<String> {
+        let newest = self.versions.last()?;
+        if newest.version != accepted {
+            let by = newest.by.person.as_deref().or(newest.by.agent.as_deref()).unwrap_or("someone");
+            return Some(format!("{by} wrote version {} since", newest.version.0));
+        }
+        match self.said(accepted)? {
+            Act::Approve => Some("a person approved it since".into()),
+            Act::Refuse => Some("a person refused it since".into()),
+            Act::Comment => None,
+        }
+    }
+}
+
+fn a_mandate(key: &Key) -> Result<(), Error> {
+    if Mandate::is_place(key) {
+        return Ok(());
+    }
+    Err(Error::Invalid(format!("`{key}` is no mandate: name one, such as `{}/tea-prices`", Mandate::SCOPE)))
+}
+
+impl<S: Store> Team<S> {
+    /// Every mandate of the space, and how far each is. Needs `read`.
+    pub async fn mandates(&self, who: &Who) -> Result<MandateList, Error> {
+        self.may(who, Role::Read, "looking at the mandates")?;
+        self.refresh().await?;
+        let keys: BTreeSet<Key> = self.index().mandates_suggested().cloned().collect();
+        let (records, unreadable) = self.readable(keys.clone()).await?;
+        let given = self.mandates_given().await?;
+        let mut mandates = Vec::new();
+        for key in keys {
+            let newest = records.get(&key);
+            let given = given.iter().find(|given| given.key == key);
+            if newest.is_none() && given.is_none() && !unreadable.iter().any(|one| one.key == key) {
+                continue;
+            }
+            mandates.push(self.mandate_line(key, newest, given).await?);
+        }
+        Ok(MandateList { mandates })
+    }
+
+    async fn mandate_line(
+        &self,
+        key: Key,
+        newest: Option<&Record>,
+        given: Option<&Arc<Given>>,
+    ) -> Result<MandateLine, Error> {
+        let suggested = newest.map(|record| Mandate::read(&record.fact));
+        let (says, problem) = match (given, suggested) {
+            (Some(given), _) => (Some(given.mandate.clone()), None),
+            (None, Some(Some(Ok(mandate)))) => (Some(mandate), None),
+            (None, Some(Some(Err(wrong)))) => (None, Some(wrong.to_string())),
+            (None, Some(None)) => (None, Some("it holds no mandate".into())),
+            (None, None) => (None, Some("it cannot be read".into())),
+        };
+        let approved = given.map(|given| given.version);
+        let is_open = |record: &&Record| {
+            Some(record.version) > approved
+                && !matches!(record.fact.status, Status::Wrong | Status::Superseded)
+        };
+        let mut line = MandateLine {
+            mandate: key,
+            approved,
+            waits: newest.filter(is_open).map(|record| record.version),
+            given_by: given.map(|given| given.by.clone()),
+            says,
+            problem,
+            over: given.is_some_and(|given| given.ends().is_none_or(|ends| self.now() > ends)),
+            paused: None,
+            today: 0,
+            accepted: 0,
+            stopped: 0,
+            corrected: 0,
+            of_last: 0,
+        };
+        let Some(given) = given else { return Ok(line) };
+        let Tally { day, today, accepted, stopped, last, paused, .. } = self.count(given).await?.tally;
+        line.today = if day == day_of(self.now()) { today } else { 0 };
+        (line.accepted, line.stopped, line.paused) = (accepted, stopped, paused);
+        (line.corrected, line.of_last) = (self.corrected(&last).await?.len(), last.len());
+        Ok(line)
+    }
+
+    /// Stops one mandate, or all. Nothing is accepted by them after that, also not what is being written just now, because
+    /// each change is stored only if the tally of its mandate did not move. Needs `approve`.
+    pub async fn pause_mandates(&self, who: &Who, ask: &PauseMandate) -> Result<MandateList, Error> {
+        let why = match ask.why.trim() {
+            "" => format!("{} stopped it", who.name),
+            why => why.to_owned(),
+        };
+        let pause = Pause { by: Some(who.name.to_string()), at: self.now(), why, corrected: Vec::new() };
+        self.change_tallies(who, ask.mandate.as_ref(), "pausing a mandate", |tally| {
+            if tally.paused.is_none() {
+                tally.paused = Some(pause.clone());
+            }
+        })
+        .await
+    }
+
+    /// Goes on with a mandate, whoever or whatever stopped it. Needs `approve`.
+    pub async fn resume_mandate(&self, who: &Who, ask: &ResumeMandate) -> Result<MandateList, Error> {
+        self.change_tallies(who, Some(&ask.mandate), "going on with a mandate", |tally| {
+            if tally.paused.take().is_some() {
+                // Else the same corrections would stop it again at once.
+                tally.last.clear();
+            }
+        })
+        .await
+    }
+
+    async fn change_tallies(
+        &self,
+        who: &Who,
+        only: Option<&Key>,
+        what: &'static str,
+        change: impl Fn(&mut Tally) + Send + Sync,
+    ) -> Result<MandateList, Error> {
+        self.may(who, Role::Approve, what)?;
+        only.map_or(Ok(()), a_mandate)?;
+        for _ in 0..ROUNDS {
+            self.refresh().await?;
+            let mut given = self.mandates_given().await?;
+            if let Some(only) = only {
+                given.retain(|given| given.key == *only);
+                if given.is_empty() {
+                    return Err(Error::Invalid(format!(
+                        "no person approved a mandate at `{only}`, so it accepts nothing: `factkeep mandate list` \
+                         shows all"
+                    )));
+                }
+            }
+            let (mut writes, mut expected) = (Vec::new(), Vec::new());
+            for given in &given {
+                let mut count = self.count(given).await?;
+                let before = count.tally.clone();
+                change(&mut count.tally);
+                if count.tally != before {
+                    let (write, still) = count.write();
+                    writes.push(write);
+                    expected.push(still);
+                }
+            }
+            if !writes.is_empty() {
+                match self.store().commit(writes, expected, author(who)).await {
+                    Err(StoreError::Conflict { .. }) => continue,
+                    done => drop(done?),
+                }
+            }
+            return self.mandates(who).await;
+        }
+        Err(Error::Busy)
+    }
+
+    /// The facts that a mandate accepted and that still stand as it accepted them. Needs `read`.
+    pub async fn accepted(&self, who: &Who, ask: &AcceptedAsk) -> Result<AcceptedList, Error> {
+        self.may(who, Role::Read, "looking at what a mandate accepted")?;
+        a_mandate(&ask.mandate)?;
+        self.refresh().await?;
+        let mut accepted = self.index().accepted_under(&ask.mandate, ask.since);
+        accepted.sort_by(|one, other| (other.at, &one.what.key).cmp(&(one.at, &other.what.key)));
+        let total = accepted.len();
+        accepted.truncate(LISTED);
+        Ok(AcceptedList { accepted, total })
+    }
+
+    /// Takes back what a mandate accepted, all of it in one commit or nothing. Without `yes` it only says what it would do.
+    /// Needs `approve`.
+    pub async fn undo(&self, who: &Who, ask: &UndoMandate) -> Result<Undone, Error> {
+        self.may(who, Role::Approve, "taking back what a mandate accepted")?;
+        a_mandate(&ask.mandate)?;
+        if ask.since.is_some() == ask.only.is_some() {
+            return Err(Error::Invalid(
+                "say either since when, or which one version is taken back, and not both".into(),
+            ));
+        }
+        for _ in 0..ROUNDS {
+            self.refresh().await?;
+            let (back, kept) = self.to_take_back(who, ask).await?;
+            let mut undone = Undone {
+                done: false,
+                rests: self.resting_on(&back).await?,
+                back: back
+                    .iter()
+                    .map(|one| TakenBack {
+                        from: Dependency { key: one.from.key.clone(), version: one.from.version },
+                        again: one.again.as_ref().map(|again| again.version),
+                        now: None,
+                    })
+                    .collect(),
+                kept,
+            };
+            if !ask.yes || back.is_empty() {
+                return Ok(undone);
+            }
+            let (mut writes, mut expected, mut beside) = (Vec::new(), Vec::new(), Vec::new());
+            for one in back {
+                let key = one.from.key.clone();
+                let expect = |key, version| Expected { key, version };
+                expected.push(expect(key.clone(), Some(one.from.version)));
+                expected.push(expect(Review::decision_key(&key), one.decision));
+                expected.push(expect(Ruling::key(&key), one.ruling));
+                let words = taken_back(who, &one, ask.why.trim());
+                let made = one.again.as_ref().and_then(|again| again.made.clone());
+                let mut fact = match one.again {
+                    Some(again) => again.fact,
+                    None => Fact { status: Status::Wrong, ..one.from.fact },
+                };
+                fact.text = if fact.text.is_empty() { words } else { format!("{words}\n\n{}", fact.text) };
+                writes.push(Write { made, ..Write::new(key, fact) });
+                beside.extend(one.beside.map(|(key, fact)| Write::new(key, fact)));
+            }
+            writes.extend(beside);
+            let expected = self.as_the_store_sees(&writes, expected);
+            match self.store().commit(writes, expected, author(who)).await {
+                Err(StoreError::Conflict { .. }) => {}
+                done => {
+                    let versions = done?.versions;
+                    for (one, version) in undone.back.iter_mut().zip(versions) {
+                        one.now = Some(version);
+                    }
+                    undone.done = true;
+                    self.stop_corrected(who).await;
+                    return Ok(undone);
+                }
+            }
+        }
+        Err(Error::Busy)
+    }
+
+    async fn stories(&self, keys: &[Key]) -> Result<Vec<Story>, Error> {
+        let mut found = Vec::new();
+        for part in keys.chunks(PART) {
+            let all = part.iter().flat_map(|key| [key.clone(), Review::decision_key(key), Ruling::key(key)]);
+            let mut all = self.history(&all.collect::<Vec<_>>()).await?.into_iter();
+            while let (Some(versions), Some(decisions), Some(rulings)) = (all.next(), all.next(), all.next())
+            {
+                found.push(Story { versions, decisions, rulings });
+            }
+        }
+        Ok(found)
+    }
+
+    async fn to_take_back(&self, who: &Who, ask: &UndoMandate) -> Result<(Vec<Back>, Vec<KeptBack>), Error> {
+        let keys = match &ask.only {
+            Some(only) => vec![self.index().names.link(only).key],
+            None => self.index().ever_ruled(&ask.mandate),
+        };
+        let only = ask.only.as_ref().map(|only| only.version);
+        let (mut back, mut kept) = (Vec::new(), Vec::new());
+        for story in self.stories(&keys).await? {
+            let is_taken = |version: Version| {
+                only.is_none_or(|only| only == version) && story.is_by(version, &ask.mandate, ask.since)
+            };
+            let Some(newest) = story.versions.last() else { continue };
+            let Some(accepted) = story.versions.iter().rfind(|one| is_taken(one.version)) else { continue };
+            if let Some(why) = story.since(accepted.version) {
+                kept.push(KeptBack {
+                    now: Dependency { key: newest.key.clone(), version: newest.version },
+                    accepted: accepted.version,
+                    why,
+                });
+                continue;
+            }
+            let again = story.before(accepted.version, is_taken);
+            let next = Dependency { key: newest.key.clone(), version: Version(newest.version.0 + 1) };
+            back.push(Back {
+                from: newest.clone(),
+                beside: again.and_then(|again| story.beside(who, again, next)),
+                again: again.cloned(),
+                decision: story.decisions.last().map(|last| last.version),
+                ruling: story.rulings.last().map(|last| last.version),
+            });
+        }
+        if back.is_empty()
+            && kept.is_empty()
+            && let Some(only) = &ask.only
+        {
+            return Err(Error::Invalid(format!(
+                "`{}` did not accept version {} of `{}`: `factkeep explain {}` says how it came",
+                ask.mandate, only.version.0, only.key, only.key
+            )));
+        }
+        Ok((back, kept))
+    }
+
+    /// What rests on these versions now.
+    async fn resting_on(&self, back: &[Back]) -> Result<Vec<Dependency>, Error> {
+        if back.is_empty() {
+            return Ok(Vec::new());
+        }
+        let taken: BTreeSet<(&Key, Version)> =
+            back.iter().map(|one| (&one.from.key, one.from.version)).collect();
+        let found = self.facts().find(&Search::default(), usize::MAX).await?;
+        let rests = found.facts.into_iter().map(|seen| seen.record).filter(|record| {
+            !taken.contains(&(&record.key, record.version))
+                && record.fact.rests_on.iter().any(|link| taken.contains(&(&link.key, link.version)))
+        });
+        Ok(rests.map(|record| Dependency { key: record.key, version: record.version }).collect())
+    }
+
+    /// What a mandate would have done with the changes of the last days. It writes nothing. Needs `read`.
+    pub async fn try_mandate(&self, who: &Who, ask: &TryMandate) -> Result<Tried, Error> {
+        self.may(who, Role::Read, "trying a mandate")?;
+        if !(1..=366).contains(&ask.days) {
+            return Err(Error::Invalid(format!("{} days cannot be tried: give 1 to 366", ask.days)));
+        }
+        self.refresh().await?;
+        let since = self.now().as_millis() - i64::from(ask.days) * DAY;
+        let mandate = &ask.says;
+        let keys: Vec<Key> = {
+            let index = self.index();
+            let scope = mandate.covers.scope.as_ref();
+            let keys = index.keys().filter(|key| scope.is_none_or(|scope| key.is_within(scope)));
+            keys.filter(|key| !needs_a_person_always(key)).cloned().collect()
+        };
+        let stories = self.stories(&keys).await?;
+        let mut changes = Vec::new();
+        for story in &stories {
+            for record in story.versions.iter().filter(|record| record.recorded_at.as_millis() >= since) {
+                let sources = self.sources_of(&record.fact);
+                let past = story.past().before(record.version);
+                let offered =
+                    Offered { key: &record.key, fact: &record.fact, by: &record.by, sources: &sources, past };
+                if waits_for_a_yes(&record.fact) && covers(mandate, &offered) {
+                    changes.push((record, sources, story));
+                }
+            }
+        }
+        changes.sort_by_key(|(record, ..)| (record.commit, &record.key));
+        let mut tried = Tried { changes: changes.len(), ..Tried::default() };
+        let mut days: BTreeMap<String, u32> = BTreeMap::new();
+        for (record, sources, story) in changes {
+            let past = story.past().before(record.version);
+            let offered =
+                Offered { key: &record.key, fact: &record.fact, by: &record.by, sources: &sources, past };
+            let what = Dependency { key: record.key.clone(), version: record.version };
+            let said = story.said(record.version);
+            let is_corrected = is_corrected(record.version, &story.versions, &story.decisions);
+            tried.decided += usize::from(is_corrected || said.is_some());
+            let today = days.entry(day_of(record.recorded_at)).or_default();
+            let why = match self.would_stop(mandate, &offered, record.recorded_at).await? {
+                None if *today >= mandate.per_day => {
+                    Some(format!("{} were accepted on that day, which is the limit", mandate.per_day))
+                }
+                why => why,
+            };
+            if let Some(why) = why {
+                tried.stopped.push(WouldStop { what, why });
+                continue;
+            }
+            *today += 1;
+            tried.accepted += 1;
+            if is_corrected {
+                tried.mistakes.push(WouldAccept { what, refused: said == Some(Act::Refuse) });
+            }
+        }
+        tried.mistakes_total = tried.mistakes.len();
+        tried.mistakes.truncate(NAMED);
+        tried.stopped.reverse();
+        tried.stopped.truncate(NAMED);
+        Ok(tried)
+    }
+
+    /// Why a mandate would have left this change to a person at that time.
+    async fn would_stop(
+        &self,
+        mandate: &Mandate,
+        offered: &Offered<'_>,
+        at: Timestamp,
+    ) -> Result<Option<String>, Error> {
+        if let Some(stopped) = kept_by_a_person(mandate, offered) {
+            return Ok(Some(stopped.why));
+        }
+        let mut checks: Vec<_> = mandate.checks.iter().collect();
+        checks.sort_by_key(|check| check.turn());
+        for check in checks {
+            let other = match compares_with(mandate, check, offered.key) {
+                Some(key) => {
+                    let then = self.facts().at(View::AsOf(at))?;
+                    let seen = then.get(std::slice::from_ref(&key)).await?.pop().flatten();
+                    seen.map(|seen| {
+                        let (sources, doubt) = (self.sources_of(&seen.record.fact), doubt(&seen));
+                        (seen.record, sources, doubt)
+                    })
+                }
+                None => None,
+            };
+            let other = other.as_ref().map(|(record, sources, doubt)| Other {
+                record,
+                sources,
+                doubt: doubt.as_deref(),
+            });
+            let said = checked(check, offered, other.as_ref());
+            if said.says != Says::Yes {
+                return Ok(Some(said.why));
+            }
+        }
+        Ok(None)
+    }
+}
+
+impl Story {
+    /// What makes the version that comes back count as it did: the yes of whoever brings it back, if a person had approved
+    /// it, or the word of the mandate that had accepted it.
+    fn beside(&self, who: &Who, again: &Record, next: Dependency) -> Option<(Key, Fact)> {
+        if self.is_approved(again.version) {
+            let review = Review { act: Act::Approve, at: None, by: who.name.to_string(), seal: None };
+            let mut fact = Fact::new(review.to_value(), Kind::Asserted, Status::Supported);
+            fact.text = format!("Version {} of it was approved, and it stands here again.", again.version.0);
+            let key = Review::decision_key(&next.key);
+            fact.rests_on = vec![next];
+            return Some((key, fact));
+        }
+        let (_, ruling) = accepted_by(again.version, self.past()).filter(|_| waits_for_a_yes(&again.fact))?;
+        let ruling = Ruling { sample: false, again: Some(again.version), ..ruling };
+        Some((Ruling::key(&next.key), ruling.fact(next)))
+    }
+}
+
+/// The words that stand with the new version.
+fn taken_back(who: &Who, one: &Back, why: &str) -> String {
+    let why = if why.is_empty() { String::new() } else { format!(": {why}") };
+    let version = one.from.version.0;
+    match &one.again {
+        Some(again) => format!(
+            "{} took back version {version}{why}\nThis is the value of version {} again.",
+            who.name, again.version.0
+        ),
+        None => format!("{} took back version {version}{why}\nThere was no value before it.", who.name),
+    }
+}

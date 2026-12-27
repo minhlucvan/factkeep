@@ -107,12 +107,17 @@ A check by an agent SHALL answer yes, no or not sure, with a reason. The judge M
 - **THEN** the text comes apart from the instructions, marked as text to read
 
 ### Requirement: Some things always need a person
-A mandate MUST NOT cover what gives power: a mandate, a bundle, a source, the rule of a folder, a key, the folder of an agent, the handbook, or a page `how-we-work`. It MUST NOT cover a new version of what a person wrote or approved, unless it says so by name.
+A mandate MUST NOT cover what gives power: a mandate, a bundle, a source, the rule of a folder, a key, the folder of an agent, the handbook, or a page `how-we-work`. Nor MUST it cover the skills, tools and places of an agent, the rules of a collection, words that an agent only suggests, or what a task or a step of a run gives if that asks for the yes of a person. It MUST NOT cover a new version of what a person wrote or approved, unless it says so by name.
 
 #### Scenario: A mandate for everything
 - **GIVEN** an approved mandate for the whole space
 - **WHEN** an agent hands in a new version of itself, a bundle and a wider mandate
 - **THEN** all three wait for a person
+
+#### Scenario: A step asks for a yes
+- **GIVEN** an approved mandate for the whole space, and a step of a run that a person must approve
+- **WHEN** an agent hands in what the step gives
+- **THEN** no mandate accepts it, and the next step begins only after a person says yes
 
 #### Scenario: A person had approved the price
 - **GIVEN** a price that a person approved, and a mandate that does not name such facts
