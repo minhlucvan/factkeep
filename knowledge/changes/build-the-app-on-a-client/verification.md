@@ -375,6 +375,83 @@ The sample of a task has no arrows: the check of imports reads the name `from` i
 - One was not caught at first: a new key that stays in memory and stands there again when "Add a person" opens the next time. The walk now opens it twice, and catches it.
 - One is not caught and is no gap: a press that does not ask for the new state itself. The open line of the news brings it to the page anyway.
 
+## Before the editor: a letter in the middle, and cells (0.6)
+
+The page keeps two states: what the screen and the server had in common, and what the server has now (`web/trial/page-follow.ts`). From these it works out what to send, what can be laid in, and where both changed the same part. A save sends along what others changed, also before the person looked at it.
+
+**Red:** the test by chance found that only the first of two changes at one place was sent: `expected [ 't1162-3', 'o1', 'o2', …(2) ] to include 't1162-2'`.
+
+**Green, without the server:** `pnpm --dir web test`: 131 passed, 0 failed. Among them are 5,000 pages that two people change by chance: no word of either is lost, or the person is asked.
+
+**Green, in Chrome, by a script that is not in the repository.** It plays the server in a simple form and has a policy like ours, not our own headers:
+
+| Tried | Result |
+| --- | --- |
+| News and a save after each key of "đường" and "Zoë" | Both wait for the end of the word. The words arrive once |
+| The answer to a save, and more news, in the middle of the next letter | The same. The change of the other person is offered and not laid in |
+| Undoing after that | Takes back only what this person wrote |
+| News while nobody writes | The page takes them by itself, and the cursor stays in its word |
+| A space at the end, which the server does not keep | It stays on the screen |
+| Both changed one part | Nothing is saved until the person chooses |
+| Two saves | The second waits for the answer to the first |
+| Cells of a spreadsheet | A table, and undone in one step. 1,000 rows of 8 cells took 38 and 50 ms |
+
+**Faults on purpose:** eight, one at a time. Six were caught at first. The script then learned the clash and the two saves, and all eight were caught.
+
+**Green, as walks,** with the real reader and writer of pages and our own headers: `cargo test -p factkeep --test server walk::trial -- --ignored --test-threads=1`: 15 passed, 0 failed. One of the 15 waits for a person who listens, and does nothing unless it is asked to. 1,000 rows of 8 cells took 38 ms.
+
+The first run of the walks was red twice: "| Ta	b c	dea |", because cells that are pasted into a cell kept their tabs, and a clash that seemed to be saved. The second was a request of the round before, which the trial page still held. Both are mended.
+
+**Faults on purpose, with the walks:** ten, one at a time. Nine were caught. The tenth, a line break inside a cell, changes nothing in the stored page, because the server writes a space there. A unit test asks for it.
+
+**Limits:** Chrome's own commands played the input method. No real one, no phone and no Safari was tried. In a cell of a table, pasted cells become words. Cells without any word in the first column stay words with spaces between them, because lines of a program look the same.
+
+## The editor, what needs no browser (2.6, a part)
+
+`web/app/page/editor/`: the parts of a page, what a person can do to them, the keys, the signs that make a part, and what `/` finds. No page uses it yet, and there is no menu to see.
+
+**Red:** 400 rows of acts by chance found that deleting over several cells left a table with rows of unequal width: `expected 2 to be 1`. A fault on purpose found that signs such as `**tea**` did nothing in a heading.
+
+**Green:** `vitest run app/page`: 19 passed, 0 failed. All tests of the browser part: 150 passed, 0 failed. `cargo xtask check`: no problem. By chance also: whatever a person does in any order, the page has only what the server takes, and turning or moving loses no letter.
+
+**Faults on purpose:** 14, one at a time. At first one of 13 was missed, signs in code. It has a test now, and all 14 were caught.
+
+**Not in the text:** the design also has a toggle, a box that stands out, two columns and a color for a part. A stored page has no form for them, so the menu leaves them out.
+
+**Not tried:** writing over several cells, and the round trip through `from_editor`.
+
+## The menus of the editor (2.6, a part)
+
+The `/` menu, the bar over chosen words, and the handle beside a part. They have the elements, names and classes of the approved prototype, and no style of their own. No page uses them yet, and nothing is saved.
+
+**Green:** `vitest run`: 162 passed, 0 failed, 12 of them new. `cargo xtask check`: no problem.
+
+**Tried in Chrome 34 steps,** on a throwaway page with the `app.css` of the prototype and a header without inline styles: what `/` finds, arrows, Enter and Escape, bold, a link and a bad address, "Turn into", dragging and undo, the menu of a part, a tick by a press, Alt and Enter, Escape and then Tab, and "đường" after a `/`. All were right.
+
+**Against the prototype, by pixel.** The first comparison used its CSS with elements written after its `app.js`, and said 0. The second used the prototype while it runs, with the same words, mouse and keys: 14 states at 1440 and 375 wide, in light and dark. It said 10 of 56 pictures are the same, and found four faults:
+
+- a table had no `tableWrapper`, so it and all below it stood at another height,
+- the `/` menu walked to the right while one wrote,
+- the handle came up while the mouse was on the bar,
+- the handle lay in the page, so the page counted as touched.
+
+They are mended, and 30 of 56 were the same. The rest are menus where the prototype has more: underline, a color, a toggle, a box, two columns, and blocks such as "Collection", "Picture or file" and "Ask". Against a copy of the prototype without these, 56 of 56 are the same. The scripts are not in the repository: the lasting test is the one for all screens.
+
+A fault that no picture showed: where scroll bars take room, the handle stood 7.5 pixels too far left.
+
+**What only the browser showed:**
+
+- An arrow key in the `/` menu emptied the page. This Chrome answers `scrollIntoView` with a promise, and React took it for what to do at the end.
+- The boxes of to-dos were paler for a person who may only read.
+- The signs had no size, because their class was `sign` and not `i`.
+- The first comparison said 0 and compared two empty pictures. The script now stops if a picture has no words.
+
+**Faults on purpose:** 18, one at a time. One was missed at first, words that begin where a link ends. It has a test now, and all 18 were caught.
+
+**Differs from the prototype:** a menu has names for a screen reader, and a bad address is refused with words.
+
+**Not tried:** the round button for touch, dragging on a page that scrolls, writing over several cells, a phone, Safari, and the round trip through `from_editor`.
+
 ## Folders with five views (2.8)
 
 **Red first:** the rules of a view without a browser (`asked.test.ts`: "Cannot find module"), the words for more than 50 pages that need a yes ("behind is not a function"), and the walks on a page that did not draw yet.
@@ -406,6 +483,87 @@ The sample of a task has no arrows: the check of imports reads the name `from` i
 **Found by the first walks over them:** 6 of 82 failed, all because of what the walks themselves expected: the old class names, part of a name instead of a name, and the values of a page in another order than the server gives them. They prove the same as before.
 
 **Faults on purpose:** 13. Six do not build, because the types or the unit tests stop them, and seven turn a walk red. Two were not noticed at first: "End it" worked while the page did not name yet what ends with it. The walk `logins` watches for that now.
+
+## Saving, pasting and both texts (2.6, a part)
+
+**Red first:** `writing.test.ts`: 2 of 11 failed, one of them because a page that was forgotten kept its words when it left the screen. `pasting.test.ts`: 1 of 5 failed, because an empty form that says it is ours swallowed the words.
+
+**What holds it:** 239 unit tests of the app, 0 failed. Of these, `writing.test.ts` has a server, a screen and a clock of its own, and `follow.test.ts` goes through 5,000 changes by two people. Then two scripts in Chrome under the headers of our server, against a server that is made up in the page: 35 steps for saving, a letter in the middle, both choices, leaving, pasting and copying, and the 34 steps from before for the menus. All good, no refused style. 28 of 28 pictures are the same as before, at 1440 pixels, light and dark.
+
+**Faults on purpose:** 26, one at a time, all caught by the unit tests. Four were not noticed at first. Three tests look at them now, and one check was not needed and is gone.
+
+**Found on the way:**
+
+- The running editor made a second schema for itself. So no part was ever the same as before: every save would have sent the whole page. For the same reason Command and B, and Tab in a list, could not work. The unit tests had only one schema and saw none of it. Chrome did. The editor takes ours now.
+- The server takes only the address for a save, and not the id. The app sends the address.
+- Answers have a mark in the place of signs that nobody sees. Whoever saves such a text would write the mark into the page. So the editor asks for the text as it is stored, and draws the mark itself.
+- "Select all" and Backspace could have taken the properties away, which stand hidden before the text. They cannot now.
+
+**The same as in the trial:** which parts are sent, how changes of others are laid in, nothing in the middle of a letter, one save after the other, undo only for what one wrote, and what pasting does. `follow.ts` and `cells.ts` are the files of the trial with their tests. The trial keeps its own until it goes (3.2).
+
+**Other than in the trial:**
+
+- It saves by itself one second after the last key, and at once when the page leaves the screen.
+- Nobody is offered the changes of others. They come in with the save, a second after the last key, or at once if nothing was written.
+- The text outlives the page on the screen. What was not saved is there again when the page opens, and counts for the question before signing out.
+- Without an answer, or when the login ended, it tries again after 1, 2, 4 and then every 15 seconds. After another no it says why, and waits until the person writes on.
+- Both texts stand above the page, with "Keep mine" and "Take theirs". Meanwhile nothing is saved.
+
+**Not run:** the walk `writing`, which needs an address that shows the editor (2.7). So no save of this editor has gone to the real server yet. The comparison of the shape of a saved page with a real answer is written in `shapes.rs` and has not run. `cargo xtask verify` has not run on it.
+
+## What a yes covers and the text does not show (2.7, a part)
+
+`web/app/page/covers.ts` says it in lines, as values and without drawing them. No page uses it yet. **Red first:** "Cannot find module './covers.ts'". Then 6 passed. **Faults on purpose:** 12, one at a time, all caught.
+
+Other than on the page of before, a source that cannot be read says so, and a list that is cut says how many there are.
+
+## "@" for a page (2.6, a part)
+
+An `@` offers pages, and "New page …" below the page that is written. The chosen one is stored as `[[teas/zhu|Zhu]]`, the form that the server already reads. Such a link is drawn as its words now, and no longer with its brackets. Two brackets that someone types make the same.
+
+**Red first:** `links.test.ts` was written after `links.ts` and never red by itself. The faults below take that place. The old test of the menus was red, because the list has a name of its own now.
+
+**What holds it:** `links.test.ts` and `making.test.ts`, and 23 steps in Chrome against a server made up in the page. The 35 steps for saving and the 34 for the menus ran again, all good. 28 of 28 pictures are the same as before.
+
+**Faults on purpose:** 22, one at a time, all caught. At first three were not noticed: one test looks at the looks of a typed link now, one line was not needed and is gone, and one fault changed nothing.
+
+**Found on the way:** the design keeps a space at the end of a line only because the editing library puts its own rules into the page of the prototype. Our app does not let it, so the space behind a chosen page was lost. The tries ran with these rules. The app has them once they stand in `more.css`, and until then this fault is there.
+
+**What it does not do:** offer values of other pages, which waits for the ties, and open a page by itself: the page around the editor does that (2.7). While the answer is on its way, Enter takes nothing. A name ends at a space, as in the design.
+
+**Not run:** a new page on the real server, and `cargo xtask verify`.
+
+## The page around the editor (2.7, a part)
+
+Built: the title, the properties with a value that changes where it stands, the line above the text that says whether one can trust it, the yes and the no, comments, questions with their answers, older versions, the trash, a copy, and a place where the first words make the page. It stands at `/pages?in=`.
+
+- **Server tests:** `cargo test -p factkeep --test server`: 502 passed, 0 failed, 112 ignored. It ran after the merge of 0ed3d04. After it only styles, the width of the page and the walks changed.
+- **The walk `writing`,** nine ways with real keys in Chrome, on a real server: all passed. They hold the names and roles, one save for title and text, the cursor and "undo" while someone else writes, a value with every other letter unchanged, the first words, yes and no and comment, questions, versions and trash, a person who only reads, and a server that does not give the file of the editor. Two of them hold contrast and size in both themes, on a wide window and on a phone.
+- **First red, and then mended:** the app looked for the styles of a later part at a wrong address, so that no page opened at all. Quiet words on yellow had 3.62 to 1 in the dark theme. A copy kept the old title in its text. Lists had lost their signs. The large table waited for the code of the page (1184 ms, then 824 and 669 ms, and once 3106 ms while other builds ran).
+- **Faults on purpose:** 20 of 20 found by the tests of `says`, `asked` and `making`, after one more case for a comment on words that stand there three times.
+- **The walk `folder`:** all but one way passed. `who_only_reads_looks_in_their_own_way_and_a_phone_is_wide_enough` is **red**: the boxes with a tick in a table are 17 by 17, and the check wants 22. Nobody can press them, because the cell around them is the button. The check was left as it is.
+- **Changed in the walk `folder`:** it looks for "Skills" in the whole side, because the part `.foot` went away with 573e668, and for the box that a person writes in, and not for a box with a tick.
+- **Known:** a version that comes back, and a copy, are written anew from their parts. The words stay, and the blank lines between parts become the usual ones.
+- **"Add a property",** built after those runs: a kind, a name, and then the value. In a folder it is one write to the folder and none to a page. 5 tests, 9 of 9 faults found. Its way in the walk `writing` is written and **has not run**, and the app was not built with it.
+- **"Add a cover",** the five of the design, chosen from their pictures. It asks `page.look`, which came with the join of `look-of-a-page`. 6 tests, one of them in `crates/contract`, which holds that server and app have the same five. 10 of 10 new faults found. The five drawings were compared with the prototype once, part by part: the same. Its way in the walk `writing` is written and **has not run**.
+- **"Change the icon":** a press on the large tile offers the 21 signs and 8 colours of the design, with the same call as a cover. A colour alone keeps the sign that is seen, because the server takes no colour without one. 5 tests, 12 of 12 faults found. Its way in the walk `writing` **has not run**.
+- **How a page is shown (after the join e726e20):** font, full width, small text and the lock, in the menu with three dots. It is one write beside the page, so the page gets no version. The server refuses nothing for a lock and leaves it to the app: then title, text and properties can only be read, and an old version cannot be brought back. 2 tests, 7 of 7 faults found, two of them in the properties. Its way in the walk `writing` **has not run**, and the walks were not compiled after the join.
+- **"Toggle" and "Callout":** the document of the editor has a node for each, `toggle` and `callout`, with the word of the box, its colour, and what stands between title and words, as they are written. In the page both stay a quotation with `[!note]-` or `[!note|grey]`. First red: "a page cannot hold `callout` as a part". `factkeep-core` and `factkeep-review` pass, with 3,000 random pages that come back from the document as their own parts would write them. A colour behind `|` goes before that of the word. In the editor: both in the menu for `/` and in "Turn into", "Colour" in the menu of a box, Enter from the title into the part, and Command and Enter to open and close it. Opening changes no page, and the cursor is never in something that is hidden. Where a page waits for a yes, and in an older version, all parts are open; the line above the text names each closed one, and each word of a box that is no usual one.
+- **Tried in Chrome** on a page made up for it, beside the elements of the prototype with its styles: places, sizes and colours of every part are the same at 1440 light and dark and at 375, and both pictures at 1440 are the same byte for byte. 20 steps with real keys passed. 16 new tests in `web`, 26 of 26 faults found. The way in the walk `writing` has run and passed. So has the walk `trial`, whose editor knows both parts now too.
+- **Judged by app-design** on 3282b9c, without a server: the same but for the corners of a grey box and a heading that lost its size in a box or a quotation. Both are mended, each with a test that was red first; 8 of 8 new faults found. My own comparison had missed the corners, because the box of the design had got a grey tone in it.
+- **Works in another way than the prototype, and app-design keeps it:** words that become a toggle become its title, as in Notion, and in a new one Enter leads into it. In the prototype the words move inside, and Enter leads below it. "Colour" for text, headings and quotations waits for the form `[!line|green]`.
+- **Two people in one part that opens, or in two columns:** the editor joins what each wrote in it, by the rule of section 17 in `describe-properties`, and asks only about the smallest part that both changed. What others write comes in beside the cursor, and the part stays open. The ten cases of `crates/core/tests/joining.json` hold here too: `crates/review/tests/joining.rs` makes the documents for `web/app/page/editor/joining.json` from them, and fails if they differ. 16 tests, one of them with 2,000 random pairs of edits, and 15 of 15 faults found. **The server does not have the rule yet** (14.3 there): it still refuses such a save, and the editor then reads, joins and sends again. That way back was not tried against a server.
+- **Found by these cases and mended:** since 3282b9c an empty page was sent with nothing in the place of its list of parts.
+- **The trash is a menu at the side, as in the design, and no page:** "Trash (2)" says how much is in it, "Click to bring back" lists the pages, the newest first, and a press brings one back and opens it. After 50 pages it leads on to the older ones. Who can only read sees the list and can press nothing. Throwing a page away and bringing it back now refresh the favourites and the trash too, and both menus say when the file of a page goes with it. 8 new tests in `web`, red first. In Chrome, with a made-up server and real keys, 24 steps passed, and 14 of 14 faults were found by the two together. A page there has the sign and the colour that a person chose, red first: `[Null, Null]` in the place of `["leaf", "green"]`. The older page is still at `/trash`, and nothing at the side leads there.
+- **Run on 28 December, on a server:** all 519 server tests but two, 117 of `factkeep-server`, and the walks `writing` and `frame`. Red were, and mended is:
+  - `shapes`: the answer to a save also says `frame` and `look`, and the browser did not know it. Green now.
+  - A new property in a folder: the server describes no word that no page has, so "+ Add a property" gave an error there. Now it is on the page until its first value, and then the folder gets its kind. `add` (15.1 of `describe-properties`) can take the place of this. Until then an empty new property is seen by nobody else.
+  - A cover that is taken away leaves `cover:` without a word, as `factkeep-core` promises. The walk had wanted the line gone.
+  - The menu of the icon was measured in the moment in which the window got another size. The walk waits 300 ms there now.
+  - "Select all" was never heard by a box in the walk, on a Mac. It sends the order now, as for the arrows.
+- **Unproven:** `search::a_table_and_a_search_find_the_same` got 503 `behind`, and the walk `a_right_changes_only_after_a_second_press` looked before the new name was there. Both passed when they ran again with fewer others. After these changes `shapes`, `trash`, `search` and the walks `writing`, `frame`, `trial` and `parts` ran again, all green, and the other server tests did not. No `verify`.
+- **Over its limit:** `five_thousand_pages_are_there_within_a_second`, all else in the walk `folder` passed. With a load of 9 to 13 the app of the base took 1,320 to 1,569 ms in four of four runs. This one, in turns with it, kept to 1,000 ms twice, and took 1,068 and 1,271 ms. So it is not slower, and the limit stays. It has to run when the machine is quiet.
+- **Not built yet:** "Linked from", the rule of a folder, a handbook that waits, a draft, asking from the box to find, hidden notes for agents beside the yes, and the address `/pages/…`. The walks `pages`, `yes`, `holds`, `links`, `questions` and `attacks` still go to the old pages.
 
 ## The design counts, what changed (28 December)
 
@@ -452,6 +610,8 @@ The walk makes one of the two lists 600 ms late and the other 2 seconds. Red wit
 
 A press on the scroll bar itself lets go too. Tried with real presses on a small page in the browser of the desktop app, which is a Chromium: dragging the bar told `pointerdown` and `mousedown` before the first `scroll` (0, then 210, then 420), and a press on its empty part told both as well. So `hold` needed no change. Tried only with bars that take their own room, not with the thin ones that lie above the page, and not in Safari or Firefox.
 
+**The page and the side together** (354d2087 merged after 197ccd12): types, 401 web tests and `openspec validate --strict` pass. No walk, no `verify` and no Rust build ran on this merge, because the slot was taken.
+
 ## Not run
 
 - **All of it ran on one commit,** e362b32, after the merge of 8251294. `cargo xtask verify`: "verify passed", 2090 passed, 0 failed, 375 ignored, specs "36 passed, 0 failed". Then the walks: the 30 older ones and the 6 of the parts, 36 passed, 0 failed; the 10 of the trial, 10 passed, 0 failed. The tests that write pictures or wait for a person do nothing there unless they are asked to.
@@ -461,6 +621,6 @@ A press on the scroll bar itself lets go too. Tried with real presses on a small
 - In CI nothing has run. Its command to install was tried here: 61 packages of the spec tool, none of the app.
 - **Nobody has listened with a screen reader.** The tests read what Chrome would tell one, and not whether it makes sense. It is an open condition before the first release (task 3.5), for someone who knows a screen reader.
 - **Nobody has tried Safari.** The same condition. The trial ran only in Chrome on a Mac. Not Firefox, no phone, no real input method.
-- Not tried in the editor: news or a save while a letter is put together, moving a part with keys, a table from a spreadsheet, marks for old values, and the end of a page that is emptied.
+- Not tried in the editor: moving a part with keys, marks for old values, and the end of a page that is emptied.
 - Built only on a Mac. Whether Linux and Windows build the same bytes is not known.
 - The check reads words. It does not notice a forbidden word that is put together from two parts. The rules of the server still stop that in the browser.

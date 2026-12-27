@@ -1,0 +1,2350 @@
+[
+  {
+    "before": [
+      {
+        "content": [
+          {
+            "text": "Top.",
+            "type": "text"
+          }
+        ],
+        "type": "paragraph"
+      },
+      {
+        "attrs": {
+          "fold": null,
+          "next": null,
+          "tone": "blue",
+          "word": "columns"
+        },
+        "content": [
+          {
+            "attrs": {
+              "fold": null,
+              "next": "wrap",
+              "tone": "blue",
+              "word": "column"
+            },
+            "content": [
+              {
+                "content": [
+                  {
+                    "text": "Left",
+                    "type": "text"
+                  }
+                ],
+                "type": "paragraph"
+              }
+            ],
+            "type": "callout"
+          },
+          {
+            "attrs": {
+              "fold": null,
+              "next": "wrap",
+              "tone": "blue",
+              "word": "column"
+            },
+            "content": [
+              {
+                "content": [
+                  {
+                    "text": "Right",
+                    "type": "text"
+                  }
+                ],
+                "type": "paragraph"
+              }
+            ],
+            "type": "callout"
+          }
+        ],
+        "type": "callout"
+      },
+      {
+        "content": [
+          {
+            "text": "End.",
+            "type": "text"
+          }
+        ],
+        "type": "paragraph"
+      }
+    ],
+    "joined": [
+      {
+        "content": [
+          {
+            "text": "Top.",
+            "type": "text"
+          }
+        ],
+        "type": "paragraph"
+      },
+      {
+        "attrs": {
+          "fold": null,
+          "next": null,
+          "tone": "blue",
+          "word": "columns"
+        },
+        "content": [
+          {
+            "attrs": {
+              "fold": null,
+              "next": "wrap",
+              "tone": "blue",
+              "word": "column"
+            },
+            "content": [
+              {
+                "content": [
+                  {
+                    "text": "Mine",
+                    "type": "text"
+                  }
+                ],
+                "type": "paragraph"
+              }
+            ],
+            "type": "callout"
+          },
+          {
+            "attrs": {
+              "fold": null,
+              "next": "wrap",
+              "tone": "blue",
+              "word": "column"
+            },
+            "content": [
+              {
+                "content": [
+                  {
+                    "text": "Theirs",
+                    "type": "text"
+                  }
+                ],
+                "type": "paragraph"
+              }
+            ],
+            "type": "callout"
+          }
+        ],
+        "type": "callout"
+      },
+      {
+        "content": [
+          {
+            "text": "End.",
+            "type": "text"
+          }
+        ],
+        "type": "paragraph"
+      }
+    ],
+    "mine": [
+      {
+        "content": [
+          {
+            "text": "Top.",
+            "type": "text"
+          }
+        ],
+        "type": "paragraph"
+      },
+      {
+        "attrs": {
+          "fold": null,
+          "next": null,
+          "tone": "blue",
+          "word": "columns"
+        },
+        "content": [
+          {
+            "attrs": {
+              "fold": null,
+              "next": "wrap",
+              "tone": "blue",
+              "word": "column"
+            },
+            "content": [
+              {
+                "content": [
+                  {
+                    "text": "Mine",
+                    "type": "text"
+                  }
+                ],
+                "type": "paragraph"
+              }
+            ],
+            "type": "callout"
+          },
+          {
+            "attrs": {
+              "fold": null,
+              "next": "wrap",
+              "tone": "blue",
+              "word": "column"
+            },
+            "content": [
+              {
+                "content": [
+                  {
+                    "text": "Right",
+                    "type": "text"
+                  }
+                ],
+                "type": "paragraph"
+              }
+            ],
+            "type": "callout"
+          }
+        ],
+        "type": "callout"
+      },
+      {
+        "content": [
+          {
+            "text": "End.",
+            "type": "text"
+          }
+        ],
+        "type": "paragraph"
+      }
+    ],
+    "theirs": [
+      {
+        "content": [
+          {
+            "text": "Top.",
+            "type": "text"
+          }
+        ],
+        "type": "paragraph"
+      },
+      {
+        "attrs": {
+          "fold": null,
+          "next": null,
+          "tone": "blue",
+          "word": "columns"
+        },
+        "content": [
+          {
+            "attrs": {
+              "fold": null,
+              "next": "wrap",
+              "tone": "blue",
+              "word": "column"
+            },
+            "content": [
+              {
+                "content": [
+                  {
+                    "text": "Left",
+                    "type": "text"
+                  }
+                ],
+                "type": "paragraph"
+              }
+            ],
+            "type": "callout"
+          },
+          {
+            "attrs": {
+              "fold": null,
+              "next": "wrap",
+              "tone": "blue",
+              "word": "column"
+            },
+            "content": [
+              {
+                "content": [
+                  {
+                    "text": "Theirs",
+                    "type": "text"
+                  }
+                ],
+                "type": "paragraph"
+              }
+            ],
+            "type": "callout"
+          }
+        ],
+        "type": "callout"
+      },
+      {
+        "content": [
+          {
+            "text": "End.",
+            "type": "text"
+          }
+        ],
+        "type": "paragraph"
+      }
+    ],
+    "what": "the left and the right column"
+  },
+  {
+    "before": [
+      {
+        "content": [
+          {
+            "text": "Top.",
+            "type": "text"
+          }
+        ],
+        "type": "paragraph"
+      },
+      {
+        "attrs": {
+          "fold": null,
+          "next": null,
+          "tone": "blue",
+          "word": "columns"
+        },
+        "content": [
+          {
+            "attrs": {
+              "fold": null,
+              "next": "wrap",
+              "tone": "blue",
+              "word": "column"
+            },
+            "content": [
+              {
+                "content": [
+                  {
+                    "text": "Left",
+                    "type": "text"
+                  }
+                ],
+                "type": "paragraph"
+              }
+            ],
+            "type": "callout"
+          },
+          {
+            "attrs": {
+              "fold": null,
+              "next": "wrap",
+              "tone": "blue",
+              "word": "column"
+            },
+            "content": [
+              {
+                "content": [
+                  {
+                    "text": "Right",
+                    "type": "text"
+                  }
+                ],
+                "type": "paragraph"
+              }
+            ],
+            "type": "callout"
+          }
+        ],
+        "type": "callout"
+      },
+      {
+        "content": [
+          {
+            "text": "End.",
+            "type": "text"
+          }
+        ],
+        "type": "paragraph"
+      }
+    ],
+    "clashes": [
+      {
+        "before": [
+          {
+            "content": [
+              {
+                "text": "Left",
+                "type": "text"
+              }
+            ],
+            "type": "paragraph"
+          }
+        ],
+        "mine": [
+          {
+            "content": [
+              {
+                "text": "Mine",
+                "type": "text"
+              }
+            ],
+            "type": "paragraph"
+          }
+        ],
+        "theirs": [
+          {
+            "content": [
+              {
+                "text": "Theirs",
+                "type": "text"
+              }
+            ],
+            "type": "paragraph"
+          }
+        ]
+      }
+    ],
+    "mine": [
+      {
+        "content": [
+          {
+            "text": "Top.",
+            "type": "text"
+          }
+        ],
+        "type": "paragraph"
+      },
+      {
+        "attrs": {
+          "fold": null,
+          "next": null,
+          "tone": "blue",
+          "word": "columns"
+        },
+        "content": [
+          {
+            "attrs": {
+              "fold": null,
+              "next": "wrap",
+              "tone": "blue",
+              "word": "column"
+            },
+            "content": [
+              {
+                "content": [
+                  {
+                    "text": "Mine",
+                    "type": "text"
+                  }
+                ],
+                "type": "paragraph"
+              }
+            ],
+            "type": "callout"
+          },
+          {
+            "attrs": {
+              "fold": null,
+              "next": "wrap",
+              "tone": "blue",
+              "word": "column"
+            },
+            "content": [
+              {
+                "content": [
+                  {
+                    "text": "Right",
+                    "type": "text"
+                  }
+                ],
+                "type": "paragraph"
+              }
+            ],
+            "type": "callout"
+          }
+        ],
+        "type": "callout"
+      },
+      {
+        "content": [
+          {
+            "text": "End.",
+            "type": "text"
+          }
+        ],
+        "type": "paragraph"
+      }
+    ],
+    "theirs": [
+      {
+        "content": [
+          {
+            "text": "Top.",
+            "type": "text"
+          }
+        ],
+        "type": "paragraph"
+      },
+      {
+        "attrs": {
+          "fold": null,
+          "next": null,
+          "tone": "blue",
+          "word": "columns"
+        },
+        "content": [
+          {
+            "attrs": {
+              "fold": null,
+              "next": "wrap",
+              "tone": "blue",
+              "word": "column"
+            },
+            "content": [
+              {
+                "content": [
+                  {
+                    "text": "Theirs",
+                    "type": "text"
+                  }
+                ],
+                "type": "paragraph"
+              }
+            ],
+            "type": "callout"
+          },
+          {
+            "attrs": {
+              "fold": null,
+              "next": "wrap",
+              "tone": "blue",
+              "word": "column"
+            },
+            "content": [
+              {
+                "content": [
+                  {
+                    "text": "Right",
+                    "type": "text"
+                  }
+                ],
+                "type": "paragraph"
+              }
+            ],
+            "type": "callout"
+          }
+        ],
+        "type": "callout"
+      },
+      {
+        "content": [
+          {
+            "text": "End.",
+            "type": "text"
+          }
+        ],
+        "type": "paragraph"
+      }
+    ],
+    "what": "the same column"
+  },
+  {
+    "before": [
+      {
+        "content": [
+          {
+            "text": "Top.",
+            "type": "text"
+          }
+        ],
+        "type": "paragraph"
+      },
+      {
+        "attrs": {
+          "fold": null,
+          "next": null,
+          "tone": "blue",
+          "word": "columns"
+        },
+        "content": [
+          {
+            "attrs": {
+              "fold": null,
+              "next": "wrap",
+              "tone": "blue",
+              "word": "column"
+            },
+            "content": [
+              {
+                "content": [
+                  {
+                    "text": "Left",
+                    "type": "text"
+                  }
+                ],
+                "type": "paragraph"
+              }
+            ],
+            "type": "callout"
+          },
+          {
+            "attrs": {
+              "fold": null,
+              "next": "wrap",
+              "tone": "blue",
+              "word": "column"
+            },
+            "content": [
+              {
+                "content": [
+                  {
+                    "text": "Right",
+                    "type": "text"
+                  }
+                ],
+                "type": "paragraph"
+              }
+            ],
+            "type": "callout"
+          }
+        ],
+        "type": "callout"
+      },
+      {
+        "content": [
+          {
+            "text": "End.",
+            "type": "text"
+          }
+        ],
+        "type": "paragraph"
+      }
+    ],
+    "joined": [
+      {
+        "content": [
+          {
+            "text": "Top.",
+            "type": "text"
+          }
+        ],
+        "type": "paragraph"
+      },
+      {
+        "attrs": {
+          "fold": null,
+          "next": null,
+          "tone": "blue",
+          "word": "columns"
+        },
+        "content": [
+          {
+            "attrs": {
+              "fold": null,
+              "next": "wrap",
+              "tone": "blue",
+              "word": "column"
+            },
+            "content": [
+              {
+                "content": [
+                  {
+                    "text": "Same",
+                    "type": "text"
+                  }
+                ],
+                "type": "paragraph"
+              }
+            ],
+            "type": "callout"
+          },
+          {
+            "attrs": {
+              "fold": null,
+              "next": "wrap",
+              "tone": "blue",
+              "word": "column"
+            },
+            "content": [
+              {
+                "content": [
+                  {
+                    "text": "Right",
+                    "type": "text"
+                  }
+                ],
+                "type": "paragraph"
+              }
+            ],
+            "type": "callout"
+          }
+        ],
+        "type": "callout"
+      },
+      {
+        "content": [
+          {
+            "text": "End.",
+            "type": "text"
+          }
+        ],
+        "type": "paragraph"
+      }
+    ],
+    "mine": [
+      {
+        "content": [
+          {
+            "text": "Top.",
+            "type": "text"
+          }
+        ],
+        "type": "paragraph"
+      },
+      {
+        "attrs": {
+          "fold": null,
+          "next": null,
+          "tone": "blue",
+          "word": "columns"
+        },
+        "content": [
+          {
+            "attrs": {
+              "fold": null,
+              "next": "wrap",
+              "tone": "blue",
+              "word": "column"
+            },
+            "content": [
+              {
+                "content": [
+                  {
+                    "text": "Same",
+                    "type": "text"
+                  }
+                ],
+                "type": "paragraph"
+              }
+            ],
+            "type": "callout"
+          },
+          {
+            "attrs": {
+              "fold": null,
+              "next": "wrap",
+              "tone": "blue",
+              "word": "column"
+            },
+            "content": [
+              {
+                "content": [
+                  {
+                    "text": "Right",
+                    "type": "text"
+                  }
+                ],
+                "type": "paragraph"
+              }
+            ],
+            "type": "callout"
+          }
+        ],
+        "type": "callout"
+      },
+      {
+        "content": [
+          {
+            "text": "End.",
+            "type": "text"
+          }
+        ],
+        "type": "paragraph"
+      }
+    ],
+    "theirs": [
+      {
+        "content": [
+          {
+            "text": "Top.",
+            "type": "text"
+          }
+        ],
+        "type": "paragraph"
+      },
+      {
+        "attrs": {
+          "fold": null,
+          "next": null,
+          "tone": "blue",
+          "word": "columns"
+        },
+        "content": [
+          {
+            "attrs": {
+              "fold": null,
+              "next": "wrap",
+              "tone": "blue",
+              "word": "column"
+            },
+            "content": [
+              {
+                "content": [
+                  {
+                    "text": "Same",
+                    "type": "text"
+                  }
+                ],
+                "type": "paragraph"
+              }
+            ],
+            "type": "callout"
+          },
+          {
+            "attrs": {
+              "fold": null,
+              "next": "wrap",
+              "tone": "blue",
+              "word": "column"
+            },
+            "content": [
+              {
+                "content": [
+                  {
+                    "text": "Right",
+                    "type": "text"
+                  }
+                ],
+                "type": "paragraph"
+              }
+            ],
+            "type": "callout"
+          }
+        ],
+        "type": "callout"
+      },
+      {
+        "content": [
+          {
+            "text": "End.",
+            "type": "text"
+          }
+        ],
+        "type": "paragraph"
+      }
+    ],
+    "what": "both wrote the same"
+  },
+  {
+    "before": [
+      {
+        "attrs": {
+          "fold": "closed",
+          "next": null,
+          "tone": null,
+          "word": "note"
+        },
+        "content": [
+          {
+            "content": [
+              {
+                "text": "Hours",
+                "type": "text"
+              }
+            ],
+            "type": "boxTitle"
+          },
+          {
+            "content": [
+              {
+                "text": "One",
+                "type": "text"
+              }
+            ],
+            "type": "paragraph"
+          },
+          {
+            "content": [
+              {
+                "text": "Two",
+                "type": "text"
+              }
+            ],
+            "type": "paragraph"
+          }
+        ],
+        "type": "toggle"
+      }
+    ],
+    "joined": [
+      {
+        "attrs": {
+          "fold": "closed",
+          "next": null,
+          "tone": null,
+          "word": "note"
+        },
+        "content": [
+          {
+            "content": [
+              {
+                "text": "Hours",
+                "type": "text"
+              }
+            ],
+            "type": "boxTitle"
+          },
+          {
+            "content": [
+              {
+                "text": "Mine",
+                "type": "text"
+              }
+            ],
+            "type": "paragraph"
+          },
+          {
+            "content": [
+              {
+                "text": "Theirs",
+                "type": "text"
+              }
+            ],
+            "type": "paragraph"
+          }
+        ],
+        "type": "toggle"
+      }
+    ],
+    "mine": [
+      {
+        "attrs": {
+          "fold": "closed",
+          "next": null,
+          "tone": null,
+          "word": "note"
+        },
+        "content": [
+          {
+            "content": [
+              {
+                "text": "Hours",
+                "type": "text"
+              }
+            ],
+            "type": "boxTitle"
+          },
+          {
+            "content": [
+              {
+                "text": "Mine",
+                "type": "text"
+              }
+            ],
+            "type": "paragraph"
+          },
+          {
+            "content": [
+              {
+                "text": "Two",
+                "type": "text"
+              }
+            ],
+            "type": "paragraph"
+          }
+        ],
+        "type": "toggle"
+      }
+    ],
+    "theirs": [
+      {
+        "attrs": {
+          "fold": "closed",
+          "next": null,
+          "tone": null,
+          "word": "note"
+        },
+        "content": [
+          {
+            "content": [
+              {
+                "text": "Hours",
+                "type": "text"
+              }
+            ],
+            "type": "boxTitle"
+          },
+          {
+            "content": [
+              {
+                "text": "One",
+                "type": "text"
+              }
+            ],
+            "type": "paragraph"
+          },
+          {
+            "content": [
+              {
+                "text": "Theirs",
+                "type": "text"
+              }
+            ],
+            "type": "paragraph"
+          }
+        ],
+        "type": "toggle"
+      }
+    ],
+    "what": "two paragraphs of a part that opens"
+  },
+  {
+    "before": [
+      {
+        "attrs": {
+          "fold": "closed",
+          "next": null,
+          "tone": null,
+          "word": "note"
+        },
+        "content": [
+          {
+            "content": [
+              {
+                "text": "Hours",
+                "type": "text"
+              }
+            ],
+            "type": "boxTitle"
+          },
+          {
+            "content": [
+              {
+                "text": "One",
+                "type": "text"
+              }
+            ],
+            "type": "paragraph"
+          },
+          {
+            "content": [
+              {
+                "text": "Two",
+                "type": "text"
+              }
+            ],
+            "type": "paragraph"
+          }
+        ],
+        "type": "toggle"
+      }
+    ],
+    "clashes": [
+      {
+        "before": [
+          {
+            "content": [
+              {
+                "text": "One",
+                "type": "text"
+              }
+            ],
+            "type": "paragraph"
+          }
+        ],
+        "mine": [
+          {
+            "content": [
+              {
+                "text": "Mine",
+                "type": "text"
+              }
+            ],
+            "type": "paragraph"
+          }
+        ],
+        "theirs": [
+          {
+            "content": [
+              {
+                "text": "Theirs",
+                "type": "text"
+              }
+            ],
+            "type": "paragraph"
+          }
+        ]
+      }
+    ],
+    "mine": [
+      {
+        "attrs": {
+          "fold": "closed",
+          "next": null,
+          "tone": null,
+          "word": "note"
+        },
+        "content": [
+          {
+            "content": [
+              {
+                "text": "Hours",
+                "type": "text"
+              }
+            ],
+            "type": "boxTitle"
+          },
+          {
+            "content": [
+              {
+                "text": "Mine",
+                "type": "text"
+              }
+            ],
+            "type": "paragraph"
+          },
+          {
+            "content": [
+              {
+                "text": "Two",
+                "type": "text"
+              }
+            ],
+            "type": "paragraph"
+          }
+        ],
+        "type": "toggle"
+      }
+    ],
+    "theirs": [
+      {
+        "attrs": {
+          "fold": "closed",
+          "next": null,
+          "tone": null,
+          "word": "note"
+        },
+        "content": [
+          {
+            "content": [
+              {
+                "text": "Hours",
+                "type": "text"
+              }
+            ],
+            "type": "boxTitle"
+          },
+          {
+            "content": [
+              {
+                "text": "Theirs",
+                "type": "text"
+              }
+            ],
+            "type": "paragraph"
+          },
+          {
+            "content": [
+              {
+                "text": "Two",
+                "type": "text"
+              }
+            ],
+            "type": "paragraph"
+          }
+        ],
+        "type": "toggle"
+      }
+    ],
+    "what": "only the paragraph that both changed is asked about"
+  },
+  {
+    "before": [
+      {
+        "attrs": {
+          "fold": null,
+          "next": null,
+          "tone": "blue",
+          "word": "note"
+        },
+        "content": [
+          {
+            "content": [
+              {
+                "text": "Hours",
+                "type": "text"
+              }
+            ],
+            "type": "boxTitle"
+          },
+          {
+            "content": [
+              {
+                "text": "One",
+                "type": "text"
+              }
+            ],
+            "type": "paragraph"
+          },
+          {
+            "content": [
+              {
+                "text": "Two",
+                "type": "text"
+              }
+            ],
+            "type": "paragraph"
+          }
+        ],
+        "type": "callout"
+      }
+    ],
+    "clashes": [
+      {
+        "before": [
+          {
+            "attrs": {
+              "fold": null,
+              "next": null,
+              "tone": "blue",
+              "word": "note"
+            },
+            "content": [
+              {
+                "content": [
+                  {
+                    "text": "Hours",
+                    "type": "text"
+                  }
+                ],
+                "type": "boxTitle"
+              },
+              {
+                "content": [
+                  {
+                    "text": "One",
+                    "type": "text"
+                  }
+                ],
+                "type": "paragraph"
+              },
+              {
+                "content": [
+                  {
+                    "text": "Two",
+                    "type": "text"
+                  }
+                ],
+                "type": "paragraph"
+              }
+            ],
+            "type": "callout"
+          }
+        ],
+        "mine": [
+          {
+            "attrs": {
+              "fold": null,
+              "next": null,
+              "tone": "blue",
+              "word": "note"
+            },
+            "content": [
+              {
+                "content": [
+                  {
+                    "text": "Hours",
+                    "type": "text"
+                  }
+                ],
+                "type": "boxTitle"
+              },
+              {
+                "content": [
+                  {
+                    "text": "Mine",
+                    "type": "text"
+                  }
+                ],
+                "type": "paragraph"
+              },
+              {
+                "content": [
+                  {
+                    "text": "Two",
+                    "type": "text"
+                  }
+                ],
+                "type": "paragraph"
+              }
+            ],
+            "type": "callout"
+          }
+        ],
+        "theirs": [
+          {
+            "attrs": {
+              "fold": null,
+              "next": null,
+              "tone": "blue",
+              "word": "note"
+            },
+            "content": [
+              {
+                "content": [
+                  {
+                    "text": "Hours",
+                    "type": "text"
+                  }
+                ],
+                "type": "boxTitle"
+              },
+              {
+                "content": [
+                  {
+                    "text": "One",
+                    "type": "text"
+                  }
+                ],
+                "type": "paragraph"
+              },
+              {
+                "content": [
+                  {
+                    "text": "Theirs",
+                    "type": "text"
+                  }
+                ],
+                "type": "paragraph"
+              }
+            ],
+            "type": "callout"
+          }
+        ]
+      }
+    ],
+    "mine": [
+      {
+        "attrs": {
+          "fold": null,
+          "next": null,
+          "tone": "blue",
+          "word": "note"
+        },
+        "content": [
+          {
+            "content": [
+              {
+                "text": "Hours",
+                "type": "text"
+              }
+            ],
+            "type": "boxTitle"
+          },
+          {
+            "content": [
+              {
+                "text": "Mine",
+                "type": "text"
+              }
+            ],
+            "type": "paragraph"
+          },
+          {
+            "content": [
+              {
+                "text": "Two",
+                "type": "text"
+              }
+            ],
+            "type": "paragraph"
+          }
+        ],
+        "type": "callout"
+      }
+    ],
+    "theirs": [
+      {
+        "attrs": {
+          "fold": null,
+          "next": null,
+          "tone": "blue",
+          "word": "note"
+        },
+        "content": [
+          {
+            "content": [
+              {
+                "text": "Hours",
+                "type": "text"
+              }
+            ],
+            "type": "boxTitle"
+          },
+          {
+            "content": [
+              {
+                "text": "One",
+                "type": "text"
+              }
+            ],
+            "type": "paragraph"
+          },
+          {
+            "content": [
+              {
+                "text": "Theirs",
+                "type": "text"
+              }
+            ],
+            "type": "paragraph"
+          }
+        ],
+        "type": "callout"
+      }
+    ],
+    "what": "a box that cannot be closed stays one part"
+  },
+  {
+    "before": [
+      {
+        "attrs": {
+          "fold": "closed",
+          "next": null,
+          "tone": null,
+          "word": "note"
+        },
+        "content": [
+          {
+            "content": [
+              {
+                "text": "Hours",
+                "type": "text"
+              }
+            ],
+            "type": "boxTitle"
+          },
+          {
+            "content": [
+              {
+                "text": "One",
+                "type": "text"
+              }
+            ],
+            "type": "paragraph"
+          },
+          {
+            "content": [
+              {
+                "text": "Two",
+                "type": "text"
+              }
+            ],
+            "type": "paragraph"
+          }
+        ],
+        "type": "toggle"
+      }
+    ],
+    "clashes": [
+      {
+        "before": [
+          {
+            "attrs": {
+              "fold": "closed",
+              "next": null,
+              "tone": null,
+              "word": "note"
+            },
+            "content": [
+              {
+                "content": [
+                  {
+                    "text": "Hours",
+                    "type": "text"
+                  }
+                ],
+                "type": "boxTitle"
+              },
+              {
+                "content": [
+                  {
+                    "text": "One",
+                    "type": "text"
+                  }
+                ],
+                "type": "paragraph"
+              },
+              {
+                "content": [
+                  {
+                    "text": "Two",
+                    "type": "text"
+                  }
+                ],
+                "type": "paragraph"
+              }
+            ],
+            "type": "toggle"
+          }
+        ],
+        "mine": [
+          {
+            "attrs": {
+              "fold": "closed",
+              "next": null,
+              "tone": null,
+              "word": "note"
+            },
+            "content": [
+              {
+                "content": [
+                  {
+                    "text": "Times",
+                    "type": "text"
+                  }
+                ],
+                "type": "boxTitle"
+              },
+              {
+                "content": [
+                  {
+                    "text": "One",
+                    "type": "text"
+                  }
+                ],
+                "type": "paragraph"
+              },
+              {
+                "content": [
+                  {
+                    "text": "Two",
+                    "type": "text"
+                  }
+                ],
+                "type": "paragraph"
+              }
+            ],
+            "type": "toggle"
+          }
+        ],
+        "theirs": [
+          {
+            "attrs": {
+              "fold": "closed",
+              "next": null,
+              "tone": null,
+              "word": "note"
+            },
+            "content": [
+              {
+                "content": [
+                  {
+                    "text": "Hours",
+                    "type": "text"
+                  }
+                ],
+                "type": "boxTitle"
+              },
+              {
+                "content": [
+                  {
+                    "text": "One",
+                    "type": "text"
+                  }
+                ],
+                "type": "paragraph"
+              },
+              {
+                "content": [
+                  {
+                    "text": "Theirs",
+                    "type": "text"
+                  }
+                ],
+                "type": "paragraph"
+              }
+            ],
+            "type": "toggle"
+          }
+        ]
+      }
+    ],
+    "mine": [
+      {
+        "attrs": {
+          "fold": "closed",
+          "next": null,
+          "tone": null,
+          "word": "note"
+        },
+        "content": [
+          {
+            "content": [
+              {
+                "text": "Times",
+                "type": "text"
+              }
+            ],
+            "type": "boxTitle"
+          },
+          {
+            "content": [
+              {
+                "text": "One",
+                "type": "text"
+              }
+            ],
+            "type": "paragraph"
+          },
+          {
+            "content": [
+              {
+                "text": "Two",
+                "type": "text"
+              }
+            ],
+            "type": "paragraph"
+          }
+        ],
+        "type": "toggle"
+      }
+    ],
+    "theirs": [
+      {
+        "attrs": {
+          "fold": "closed",
+          "next": null,
+          "tone": null,
+          "word": "note"
+        },
+        "content": [
+          {
+            "content": [
+              {
+                "text": "Hours",
+                "type": "text"
+              }
+            ],
+            "type": "boxTitle"
+          },
+          {
+            "content": [
+              {
+                "text": "One",
+                "type": "text"
+              }
+            ],
+            "type": "paragraph"
+          },
+          {
+            "content": [
+              {
+                "text": "Theirs",
+                "type": "text"
+              }
+            ],
+            "type": "paragraph"
+          }
+        ],
+        "type": "toggle"
+      }
+    ],
+    "what": "another title is another first line"
+  },
+  {
+    "before": [
+      {
+        "attrs": {
+          "fold": "closed",
+          "next": null,
+          "tone": null,
+          "word": "note"
+        },
+        "content": [
+          {
+            "content": [
+              {
+                "text": "Hours",
+                "type": "text"
+              }
+            ],
+            "type": "boxTitle"
+          },
+          {
+            "content": [
+              {
+                "text": "One",
+                "type": "text"
+              }
+            ],
+            "type": "paragraph"
+          },
+          {
+            "content": [
+              {
+                "text": "Two",
+                "type": "text"
+              }
+            ],
+            "type": "paragraph"
+          }
+        ],
+        "type": "toggle"
+      }
+    ],
+    "clashes": [
+      {
+        "before": [
+          {
+            "attrs": {
+              "fold": "closed",
+              "next": null,
+              "tone": null,
+              "word": "note"
+            },
+            "content": [
+              {
+                "content": [
+                  {
+                    "text": "Hours",
+                    "type": "text"
+                  }
+                ],
+                "type": "boxTitle"
+              },
+              {
+                "content": [
+                  {
+                    "text": "One",
+                    "type": "text"
+                  }
+                ],
+                "type": "paragraph"
+              },
+              {
+                "content": [
+                  {
+                    "text": "Two",
+                    "type": "text"
+                  }
+                ],
+                "type": "paragraph"
+              }
+            ],
+            "type": "toggle"
+          }
+        ],
+        "mine": [
+          {
+            "attrs": {
+              "fold": "closed",
+              "next": null,
+              "tone": "red",
+              "word": "note|red"
+            },
+            "content": [
+              {
+                "content": [
+                  {
+                    "text": "Hours",
+                    "type": "text"
+                  }
+                ],
+                "type": "boxTitle"
+              },
+              {
+                "content": [
+                  {
+                    "text": "One",
+                    "type": "text"
+                  }
+                ],
+                "type": "paragraph"
+              },
+              {
+                "content": [
+                  {
+                    "text": "Two",
+                    "type": "text"
+                  }
+                ],
+                "type": "paragraph"
+              }
+            ],
+            "type": "toggle"
+          }
+        ],
+        "theirs": [
+          {
+            "attrs": {
+              "fold": "closed",
+              "next": null,
+              "tone": null,
+              "word": "note"
+            },
+            "content": [
+              {
+                "content": [
+                  {
+                    "text": "Hours",
+                    "type": "text"
+                  }
+                ],
+                "type": "boxTitle"
+              },
+              {
+                "content": [
+                  {
+                    "text": "One",
+                    "type": "text"
+                  }
+                ],
+                "type": "paragraph"
+              },
+              {
+                "content": [
+                  {
+                    "text": "Theirs",
+                    "type": "text"
+                  }
+                ],
+                "type": "paragraph"
+              }
+            ],
+            "type": "toggle"
+          }
+        ]
+      }
+    ],
+    "mine": [
+      {
+        "attrs": {
+          "fold": "closed",
+          "next": null,
+          "tone": "red",
+          "word": "note|red"
+        },
+        "content": [
+          {
+            "content": [
+              {
+                "text": "Hours",
+                "type": "text"
+              }
+            ],
+            "type": "boxTitle"
+          },
+          {
+            "content": [
+              {
+                "text": "One",
+                "type": "text"
+              }
+            ],
+            "type": "paragraph"
+          },
+          {
+            "content": [
+              {
+                "text": "Two",
+                "type": "text"
+              }
+            ],
+            "type": "paragraph"
+          }
+        ],
+        "type": "toggle"
+      }
+    ],
+    "theirs": [
+      {
+        "attrs": {
+          "fold": "closed",
+          "next": null,
+          "tone": null,
+          "word": "note"
+        },
+        "content": [
+          {
+            "content": [
+              {
+                "text": "Hours",
+                "type": "text"
+              }
+            ],
+            "type": "boxTitle"
+          },
+          {
+            "content": [
+              {
+                "text": "One",
+                "type": "text"
+              }
+            ],
+            "type": "paragraph"
+          },
+          {
+            "content": [
+              {
+                "text": "Theirs",
+                "type": "text"
+              }
+            ],
+            "type": "paragraph"
+          }
+        ],
+        "type": "toggle"
+      }
+    ],
+    "what": "another colour is another first line"
+  },
+  {
+    "before": [
+      {
+        "attrs": {
+          "fold": "closed",
+          "next": null,
+          "tone": null,
+          "word": "note"
+        },
+        "content": [
+          {
+            "content": [
+              {
+                "text": "Hours",
+                "type": "text"
+              }
+            ],
+            "type": "boxTitle"
+          },
+          {
+            "content": [
+              {
+                "text": "One",
+                "type": "text"
+              }
+            ],
+            "type": "paragraph"
+          },
+          {
+            "content": [
+              {
+                "text": "Two",
+                "type": "text"
+              }
+            ],
+            "type": "paragraph"
+          }
+        ],
+        "type": "toggle"
+      }
+    ],
+    "joined": [
+      {
+        "attrs": {
+          "fold": "closed",
+          "next": null,
+          "tone": null,
+          "word": "note"
+        },
+        "content": [
+          {
+            "content": [
+              {
+                "text": "Hours",
+                "type": "text"
+              }
+            ],
+            "type": "boxTitle"
+          },
+          {
+            "content": [
+              {
+                "text": "Theirs",
+                "type": "text"
+              }
+            ],
+            "type": "paragraph"
+          },
+          {
+            "content": [
+              {
+                "text": "Two",
+                "type": "text"
+              }
+            ],
+            "type": "paragraph"
+          },
+          {
+            "content": [
+              {
+                "text": "Added",
+                "type": "text"
+              }
+            ],
+            "type": "paragraph"
+          }
+        ],
+        "type": "toggle"
+      }
+    ],
+    "mine": [
+      {
+        "attrs": {
+          "fold": "closed",
+          "next": null,
+          "tone": null,
+          "word": "note"
+        },
+        "content": [
+          {
+            "content": [
+              {
+                "text": "Hours",
+                "type": "text"
+              }
+            ],
+            "type": "boxTitle"
+          },
+          {
+            "content": [
+              {
+                "text": "One",
+                "type": "text"
+              }
+            ],
+            "type": "paragraph"
+          },
+          {
+            "content": [
+              {
+                "text": "Two",
+                "type": "text"
+              }
+            ],
+            "type": "paragraph"
+          },
+          {
+            "content": [
+              {
+                "text": "Added",
+                "type": "text"
+              }
+            ],
+            "type": "paragraph"
+          }
+        ],
+        "type": "toggle"
+      }
+    ],
+    "theirs": [
+      {
+        "attrs": {
+          "fold": "closed",
+          "next": null,
+          "tone": null,
+          "word": "note"
+        },
+        "content": [
+          {
+            "content": [
+              {
+                "text": "Hours",
+                "type": "text"
+              }
+            ],
+            "type": "boxTitle"
+          },
+          {
+            "content": [
+              {
+                "text": "Theirs",
+                "type": "text"
+              }
+            ],
+            "type": "paragraph"
+          },
+          {
+            "content": [
+              {
+                "text": "Two",
+                "type": "text"
+              }
+            ],
+            "type": "paragraph"
+          }
+        ],
+        "type": "toggle"
+      }
+    ],
+    "what": "a paragraph is added below and another one is changed"
+  },
+  {
+    "before": [
+      {
+        "content": [
+          {
+            "text": "Top.",
+            "type": "text"
+          }
+        ],
+        "type": "paragraph"
+      },
+      {
+        "attrs": {
+          "fold": null,
+          "next": null,
+          "tone": "blue",
+          "word": "columns"
+        },
+        "content": [
+          {
+            "attrs": {
+              "fold": null,
+              "next": "wrap",
+              "tone": "blue",
+              "word": "column"
+            },
+            "content": [
+              {
+                "content": [
+                  {
+                    "text": "Left",
+                    "type": "text"
+                  }
+                ],
+                "type": "paragraph"
+              }
+            ],
+            "type": "callout"
+          },
+          {
+            "attrs": {
+              "fold": null,
+              "next": "wrap",
+              "tone": "blue",
+              "word": "column"
+            },
+            "content": [
+              {
+                "content": [
+                  {
+                    "text": "Right",
+                    "type": "text"
+                  }
+                ],
+                "type": "paragraph"
+              }
+            ],
+            "type": "callout"
+          }
+        ],
+        "type": "callout"
+      },
+      {
+        "content": [
+          {
+            "text": "End.",
+            "type": "text"
+          }
+        ],
+        "type": "paragraph"
+      }
+    ],
+    "clashes": [
+      {
+        "before": [
+          {
+            "attrs": {
+              "fold": null,
+              "next": null,
+              "tone": "blue",
+              "word": "columns"
+            },
+            "content": [
+              {
+                "attrs": {
+                  "fold": null,
+                  "next": "wrap",
+                  "tone": "blue",
+                  "word": "column"
+                },
+                "content": [
+                  {
+                    "content": [
+                      {
+                        "text": "Left",
+                        "type": "text"
+                      }
+                    ],
+                    "type": "paragraph"
+                  }
+                ],
+                "type": "callout"
+              },
+              {
+                "attrs": {
+                  "fold": null,
+                  "next": "wrap",
+                  "tone": "blue",
+                  "word": "column"
+                },
+                "content": [
+                  {
+                    "content": [
+                      {
+                        "text": "Right",
+                        "type": "text"
+                      }
+                    ],
+                    "type": "paragraph"
+                  }
+                ],
+                "type": "callout"
+              }
+            ],
+            "type": "callout"
+          }
+        ],
+        "mine": [
+          {
+            "attrs": {
+              "fold": null,
+              "next": null,
+              "tone": "blue",
+              "word": "columns"
+            },
+            "content": [
+              {
+                "attrs": {
+                  "fold": null,
+                  "next": "wrap",
+                  "tone": "blue",
+                  "word": "column"
+                },
+                "content": [
+                  {
+                    "content": [
+                      {
+                        "text": "Mine",
+                        "type": "text"
+                      }
+                    ],
+                    "type": "paragraph"
+                  }
+                ],
+                "type": "callout"
+              },
+              {
+                "attrs": {
+                  "fold": null,
+                  "next": "wrap",
+                  "tone": "blue",
+                  "word": "column"
+                },
+                "content": [
+                  {
+                    "content": [
+                      {
+                        "text": "Right",
+                        "type": "text"
+                      }
+                    ],
+                    "type": "paragraph"
+                  }
+                ],
+                "type": "callout"
+              }
+            ],
+            "type": "callout"
+          }
+        ],
+        "theirs": []
+      }
+    ],
+    "mine": [
+      {
+        "content": [
+          {
+            "text": "Top.",
+            "type": "text"
+          }
+        ],
+        "type": "paragraph"
+      },
+      {
+        "attrs": {
+          "fold": null,
+          "next": null,
+          "tone": "blue",
+          "word": "columns"
+        },
+        "content": [
+          {
+            "attrs": {
+              "fold": null,
+              "next": "wrap",
+              "tone": "blue",
+              "word": "column"
+            },
+            "content": [
+              {
+                "content": [
+                  {
+                    "text": "Mine",
+                    "type": "text"
+                  }
+                ],
+                "type": "paragraph"
+              }
+            ],
+            "type": "callout"
+          },
+          {
+            "attrs": {
+              "fold": null,
+              "next": "wrap",
+              "tone": "blue",
+              "word": "column"
+            },
+            "content": [
+              {
+                "content": [
+                  {
+                    "text": "Right",
+                    "type": "text"
+                  }
+                ],
+                "type": "paragraph"
+              }
+            ],
+            "type": "callout"
+          }
+        ],
+        "type": "callout"
+      },
+      {
+        "content": [
+          {
+            "text": "End.",
+            "type": "text"
+          }
+        ],
+        "type": "paragraph"
+      }
+    ],
+    "theirs": [
+      {
+        "content": [
+          {
+            "text": "Top.",
+            "type": "text"
+          }
+        ],
+        "type": "paragraph"
+      },
+      {
+        "content": [
+          {
+            "text": "End.",
+            "type": "text"
+          }
+        ],
+        "type": "paragraph"
+      }
+    ],
+    "what": "somebody took the columns away"
+  }
+]

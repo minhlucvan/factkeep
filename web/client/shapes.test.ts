@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import type { Agents, Assigned, AtWork, Beginning, Called, ChangedCollection, Computer, Favourites, FieldRefused, FieldSet, Found, Head, Journal, Keys, Logins, MadeKey, Me, Members, NewsTold, Page, Places, RoleSet, Rows, SpaceMade, Spaces, StartText, TaskLine, TaskStory, Tasks, TextFile, Tips, Today, Trust, Versions } from "./shapes.ts";
+import type { Agents, Assigned, AtWork, Beginning, Called, ChangedCollection, Computer, Favourites, FieldRefused, FieldSet, Found, Head, Journal, Keys, Logins, MadeKey, Me, Members, NewsTold, Page, PageSaved, Places, Reviewed, RoleSet, Rows, SpaceMade, Spaces, StartText, TaskLine, TaskStory, Tasks, TextFile, Tips, Today, Trash, Trust, Versions } from "./shapes.ts";
 
 // A Rust test reads the part between the two marks as JSON, and compares each with a real answer. TypeScript compares
 // them with the types. So neither can change alone. `fr\u006fm` is written so that `cargo xtask check` does not take it
@@ -46,6 +46,65 @@ const samples = /* samples */ {
     ],
     "standing": "waiting", "waits": false, "may_approve": true, "fields": [], "values": [], "moved": [], "rests_on": [],
     "upto": 1
+  },
+  "reviewed": {
+    "before": null,
+    "blocks": [{"marks": [], "n": 0, "problem": null, "shape": "code", "text": "kind: green\nseen: [ana, ben]\nraw: {a: 1}\nleft:"}, {"level": 1, "marks": [], "n": 1, "shape": "heading", "text": "Zhu"}],
+    "by": "people/ana",
+    "cannot_read": [],
+    "cannot_read_total": 0,
+    "cites": [],
+    "cites_hidden": 0,
+    "comments": [],
+    "comments_hidden": 0,
+    "decision": null,
+    "due": null,
+    "evidence": [],
+    "gone": false,
+    "ignored": 0,
+    "key": "teas/zhu",
+    "kind": "document",
+    "latest": 1,
+    "left_out": [],
+    "mark": "1008c234",
+    "moved": [],
+    "problems": [],
+    "recorded_at": "2026-02-06T09:00:00Z",
+    "shown": "85fc1e58",
+    "since": null,
+    "sources": {},
+    "sources_total": 0,
+    "standing": "waiting",
+    "terms": {"due": null, "kind": "asserted", "public_at": null, "status": "supported", "valid": null},
+    "text": "",
+    "title": "Zhu",
+    "title_cut": false,
+    "unchecked": false,
+    "utc_offset": 0,
+    "version": 1,
+    "versions": [{"act": null, "act_by": null, "recorded_at": "2026-02-06T09:00:00Z", "version": 1, "wrote": [["session", "run-1"], ["person", "people/ana"]]}],
+    "weak": []
+  },
+  "saved": {
+    "key": "teas/zhu", "version": 1, "newest": 1, "title": "Zhu", "at": "2026-02-06T09:00:00Z",
+    "by": { "person": "people/ana", "session": "run-1" },
+    "writes": true, "from_file": null, "frame": {}, "look": {}, "links": {}, "written": false, "joined": false,
+    "properties": {
+      "beside": [],
+      "list": [
+        { "name": "kind", "held": "green" },
+        { "name": "seen", "held": ["ana", "ben"], "choice": true },
+        { "name": "raw", "held": { "as_is": "{a: 1}" } },
+        { "name": "left", "held": null }
+      ]
+    },
+    "doc": {
+      "type": "doc",
+      "content": [
+        { "type": "front", "attrs": { "text": "kind: green" } },
+        { "type": "heading", "attrs": { "level": 1 }, "content": [{ "type": "text", "text": "Zhu" }] }
+      ]
+    }
   },
   "field": {
     "key": "teas/zhu", "version": 2,
@@ -123,8 +182,8 @@ const samples = /* samples */ {
     "total": 1
   },
   "versions": {
-    "id": "F1-1-V3H4", "key": "teas/zhu", "upto": 1, "complete": true,
-    "versions": [{ "version": 1, "from": 1, "by": { "person": "people/ana", "session": "run-1" }, "at": "2026-02-06T09:00:00Z" }]
+    "id": "F1-2-V3H4", "key": "teas/zhu", "upto": 1, "complete": true,
+    "versions": [{ "version": 1, "fr\u006fm": 1, "by": { "person": "people/ana", "session": "run-1" }, "at": "2026-02-06T09:00:00Z" }]
   },
   "favourites": {
     "favourites": [
@@ -132,6 +191,13 @@ const samples = /* samples */ {
         "id": "F1-2-V3H4", "title": "Zhu", "opens": true, "icon": "leaf", "version": 1, "at": "2026-02-06T09:00:00Z",
         "by": { "person": "people/ana", "session": "run-1" } } }
     ]
+  },
+  "trash": {
+    "pages": [
+      { "id": "F1-2-V3H4", "key": "teas/pu", "version": 2, "title": "Pu", "opens": true, "icon": "leaf", "color": "green", "file": null, "at": "2026-02-06T09:00:00Z",
+        "by": { "person": "people/ana", "session": "run-1" } }
+    ],
+    "total": 1, "complete": true, "upto": 1
   },
   "spaces": { "spaces": [{ "address": "acme", "name": "Acme", "role": "manage", "you": "people/ana" }] },
   "made": { "address": "52963337affb55cd", "name": "Two", "secret": "fk_1", "you": "people/ana" },
@@ -554,6 +620,7 @@ const samples = /* samples */ {
   head: Head;
   me: Me;
   page: Page;
+  saved: PageSaved;
   field: FieldSet;
   refused: FieldRefused;
   members: Members;
@@ -569,7 +636,9 @@ const samples = /* samples */ {
   places: Places;
   found: Found;
   versions: Versions;
+  reviewed: Reviewed;
   favourites: Favourites;
+  trash: Trash;
   spaces: Spaces;
   made: SpaceMade;
   journal: Journal;

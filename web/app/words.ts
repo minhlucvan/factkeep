@@ -13,7 +13,7 @@ export const large = (words: string): string => words.slice(0, 1).toUpperCase() 
 const part = (name: string): string => large(/--|-$/.test(name) ? name : name.replace(/(?<!\d)-|-(?!\d)/g, " "));
 
 /** The name of a property, as it stands in a file, in words. */
-export const nameInWords = part;
+export const nameInWords = (name: string): string => part(name.replace(/(?<=\p{L})_(?=[\p{L}\p{N}])|(?<=\p{N})_(?=\p{L})/gu, " "));
 
 export const isAgent = (name: string): boolean => name.startsWith(AGENTS);
 
@@ -97,3 +97,9 @@ export function ago(at: number, now: number): string {
 export const CODE = /(?<!`)`(?!`)([^`\n]+)`(?!`)/;
 /** A title where only text can stand, such as the name of the window or a sentence. */
 export const plainTitle = (title: string): string => title.split(CODE).join("");
+
+/** What a screen reader says for a box, because its colour says it to nobody else. */
+export function calledBox(word: string): string {
+  const name = word.split("|")[0]!.trim().toLowerCase();
+  return name === "note" || !name ? "Note" : name[0]!.toUpperCase() + name.slice(1);
+}

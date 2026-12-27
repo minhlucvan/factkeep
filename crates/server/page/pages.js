@@ -646,6 +646,9 @@ function part(node) {
     case "paragraph": return h("p", {}, line(node));
     case "heading": return h(`h${Math.min(node.attrs.level + 1, 6)}`, {}, line(node));
     case "blockquote": return h("blockquote", {}, partsOf(node));
+    case "callout":
+    case "toggle": return h("blockquote", {}, h("p", {}, asIs("span", `[!${node.attrs.word}]`)), partsOf(node));
+    case "boxTitle": return h("p", {}, h("strong", {}, line(node)));
     case "horizontalRule": return h("hr");
     case "codeBlock": return h("pre", {}, h("code", {}, (node.content ?? []).map(({ text }) => text)));
     case "bulletList": return h("ul", {}, node.content.map(item));

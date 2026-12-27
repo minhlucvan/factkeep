@@ -1,0 +1,251 @@
+import { useEffect, useRef, useState, type FormEvent } from "react";
+
+import type { Agents, Called, Page as PageShown, PageAt, Under as UnderShown } from "../../client/shapes.ts";
+import { Menu } from "../../design/menu.tsx";
+import { Paste } from "../../design/paste.tsx";
+import { Sign } from "../../design/signs.tsx";
+import { partsOf, Text } from "../folder/index.tsx";
+import { AGENTS, calledOf, folderAddress, pageOf, startOf, taskOf } from "../questions.ts";
+import { useAnswer, useSpace, useTelling, useWords } from "../using.tsx";
+import { isAgent, many, nameOf, placeName, whyOf } from "../words.ts";
+import { joined, offer } from "../asking.ts";
+import { Press } from "./above.tsx";
+import { answerers, named, underOf, waitsFor } from "./asked.ts";
+import { To, When } from "./parts.tsx";
+
+type Question = UnderShown["questions"][number];
+/** Does it, says so, and gives whether it worked. */
+type Does = (path: string, body: unknown, says: string) => Promise<boolean>;
+
+/** The questions under a page: a person asks an agent, reads its answer, and puts it into the page or makes work of it. */
+export function Under({ page }: { page: PageShown }) {
+  const space = useSpace();
+  const { tell, say } = useTelling();
+  const { key } = page;
+  const { value: under, why } = useAnswer<UnderShown>(underOf(key));
+  const { value: agents } = useAnswer<Agents>(AGENTS);
+  const pages = [...new Set((under?.questions ?? []).flatMap(({ answer }) => (answer?.rests_on ?? []).map(({ key }) => key)))];
+  const { value: called } = useAnswer<Called>(calledOf(pages));
+  if (!under || !agents) return why === undefined ? null : <section id="under" aria-label="Questions about this page"><p role="alert">{whyOf(why)}</p></section>;
+  const does: Does = async (path, body, says) => {
+    try {
+      await space.act(path, body, [underOf(key), pageOf(key)]);
+      say({ says });
+      return true;
+    } catch (error) {
+      tell(whyOf(error));
+      return false;
+    }
+  };
+  const { questions, total, newest } = under;
+  // Only a person asks, and only who may write.
+  const asks = page.writes && !isAgent(space.me.name);
+  if (!asks && !questions.length) return null;
+  return (
+    <section id="under" aria-label="Questions about this page">
+      <h2>Questions about this page</h2>
+      <div className="tk">
+        {questions.map((one) => (
+          <One key={one.question} one={one} page={page} newest={newest} agents={agents} names={called?.names ?? {}} asks={asks} does={does} />
+        ))}
+        {total > questions.length && <p className="soft">{many(total, "question")} stand here, and the newest {questions.length} are shown.</p>}
+      </div>
+      {asks && <Ask page={page} agents={agents} does={does} />}
+    </section>
+  );
+}
+
+function Ask({ page, agents, does }: { page: PageShown; agents: Agents; does: Does }) {
+  const all = answerers(agents);
+  const [words, setWords] = useWords(page.key, "question");
+  const [to, setTo] = useWords(page.key, "who answers");
+  const box = useRef<HTMLInputElement>(null);
+  const { tell } = useTelling();
+  const who = all.find(({ agent }) => agent === to) ?? all[0];
+  const canAsk = who !== undefined;
+  const space = useSpace();
+  const { key, title } = page;
+  useEffect(() => {
+    if (!canAsk) return undefined;
+    const take = (more: string) => {
+      space.words.type(key, "question", joined(space.words.at(key, "question"), more));
+      box.current?.focus();
+      box.current?.scrollIntoView({ block: "center" });
+    };
+    return offer({ title, take });
+  }, [canAsk, space, key, title]);
+  if (!who)
+    return (
+      <p className="soft">
+        No agent is here yet that could answer. <To to="/people">Bring in an agent</To>
+      </p>
+    );
+  const ask = async (event: FormEvent) => {
+    event.preventDefault();
+    const { to: other, question } = named(words, all);
+    if (!question) {
+      box.current?.focus();
+      return tell("Write your question first.");
+    }
+    const answers = other ?? who.agent;
+    const body = { page: { key: page.key, version: page.version }, for: answers, question };
+    if (!(await does("/v1/team/ask_page", body, `${nameOf(answers)} gets your question.`))) return;
+    setWords("");
+    setTo(answers);
+  };
+  return (
+    <form onSubmit={(event) => void ask(event)}>
+      <Who all={all} chosen={who.agent} name="Choose who answers" title="Who should answer?" onChoose={(agent) => { setTo(agent); setWords(words.replace(/@[\w-]*$/, "")); box.current?.focus(); }} />
+      <input ref={box} id="ask-here" aria-label="Your question" placeholder="Ask about this page. Write @ and a name to choose who answers" maxLength={10000} value={words} onChange={(event) => setWords(event.target.value)} />
+      <button type="submit" className="line">
+        Ask
+      </button>
+    </form>
+  );
+}
+
+function Who({ all, chosen, name, title, onChoose }: { all: ReturnType<typeof answerers>; chosen: string; name: string; title: string; onChoose: (agent: string) => void }) {
+  const items = all.map(({ agent, job }) => ({ id: agent, name: nameOf(agent), sign: "agent" as const, isChosen: agent === chosen, isLeading: true, ...(job && { says: job }) }));
+  return (
+    <Menu
+      trigger={
+        <button type="button" className="who2" aria-label={`${name}: ${nameOf(chosen)}`}>
+          <Sign name="agent" />
+          {nameOf(chosen)}
+        </button>
+      }
+      groups={[{ name: title, items }]}
+      onChoose={onChoose}
+    />
+  );
+}
+
+type OneOwn = { one: Question; page: PageShown; newest: number | null; agents: Agents; names: Record<string, string>; asks: boolean; does: Does };
+
+function One({ one, page, newest, agents, names, asks, does }: OneOwn) {
+  const { answer } = one;
+  const [isGiven, setGiven] = useState(false);
+  const is = { question: one.question, saw: one.version };
+  const title = ({ key }: PageAt) => names[key] ?? placeName(key);
+  return (
+    <div className="t1" id={one.question} role="group" aria-label={`${nameOf(one.asked_by)} asks ${nameOf(one.for)}`} tabIndex={-1}>
+      <p>
+        <b>{nameOf(one.asked_by)}</b>{" "}
+        <span className="soft">
+          asks {nameOf(one.for)}, <When at={one.asked_at} />
+          {one.about !== newest && (
+            <>
+              , about <To to={folderAddress(page.key, [["v", String(one.about)]])}>an older version</To>
+            </>
+          )}
+        </span>
+      </p>
+      <p>{one.text}</p>
+      {answer ? (
+        <div className="an">
+          <p>
+            <b>{nameOf(answer.by)}</b>{" "}
+            <span className="soft">
+              <When at={answer.at} />
+            </span>
+          </p>
+          {one.doc && <Text parts={partsOf(one.doc, "")} links={one.links ?? {}} />}
+          {!!answer.rests_on?.length && (
+            <p className="soft sr">
+              From{" "}
+              {answer.rests_on.map((source, at) => (
+                <span key={source.key}>
+                  {at > 0 && ", "}
+                  <To to={folderAddress(source.key, [["v", String(source.version)]])}>{title(source)}</To>
+                </span>
+              ))}
+            </p>
+          )}
+          {one.kept !== null && <p className="soft">It stands in the page now.</p>}
+          {!!one.work?.length && (
+            <p className="soft">
+              Work that came of it: {one.work.map((task, at) => <TaskName key={task} task={task} isFirst={at === 0} />)}
+            </p>
+          )}
+        </div>
+      ) : (
+        <Waiting one={one} agents={agents} />
+      )}
+      {asks && (
+        <div className="acts">
+          {answer && one.kept === null && <Press onClick={() => void does("/api/page/keep", { key: page.key, page: page.version, ...is }, "The answer stands at the end of the page.")}>Put it in the page</Press>}
+          {answer && <Press aria-expanded={isGiven} onClick={() => setGiven(!isGiven)}>Make it work for someone</Press>}
+          <button type="button" className="more" onClick={() => void does("/v1/team/close", is, "Folded away. It stays in the history.")}>
+            Done
+          </button>
+        </div>
+      )}
+      {isGiven && <Give one={one} agents={agents} does={does} onDone={() => setGiven(false)} />}
+    </div>
+  );
+}
+
+function TaskName({ task, isFirst }: { task: string; isFirst: boolean }) {
+  const { value } = useAnswer<{ task: { title: string } }>(taskOf(task));
+  return (
+    <>
+      {!isFirst && ", "}
+      <To to={`/t/${task.slice(task.lastIndexOf("/") + 1)}`}>{value?.task.title ?? "a task"}</To>
+    </>
+  );
+}
+
+function Waiting({ one, agents }: { one: Question; agents: Agents }) {
+  const waits = waitsFor(one, agents);
+  const [isOpen, setOpen] = useState(false);
+  const { value: start, why } = useAnswer<{ text: string }>(isOpen && waits.is === "start" ? startOf(waits.start) : null);
+  const who = nameOf(one.for);
+  if (waits.is !== "start") {
+    if (waits.is === "read") return <p className="soft wait">{who} reads the page…</p>;
+    const says = { dropped: "Nobody answers it any more.", soon: "Nobody has answered yet. It stays here.", "by admin": `Nobody has answered yet. Admin will start ${who}.` };
+    return <p className="soft">{says[waits.is]}</p>;
+  }
+  const starts = nameOf(waits.start);
+  return (
+    <>
+      <p className="soft">
+        {waits.start === one.for ? `${who} is not here now.` : `${starts} starts ${who}, and is not here now.`} The question stays here.
+      </p>
+      <div className="acts">
+        <Press aria-expanded={isOpen} onClick={() => setOpen(!isOpen)}>How to start {starts}</Press>
+      </div>
+      {start && <Paste name={`What starts ${starts}`} text={start.text} />}
+      {why !== undefined && <p role="alert">{whyOf(why)}</p>}
+    </>
+  );
+}
+
+/** Someone does what the answer says. The first line is the name of the work. */
+function Give({ one, agents, does, onDone }: { one: Question; agents: Agents; does: Does; onDone: () => void }) {
+  const all = answerers(agents);
+  const [goal, setGoal] = useWords(one.question, "work");
+  const [to, setTo] = useState(one.for);
+  const { tell } = useTelling();
+  const box = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => box.current?.focus(), []);
+  const give = async (event: FormEvent) => {
+    event.preventDefault();
+    const title = goal.trim().split("\n")[0]?.slice(0, 200);
+    if (!title) {
+      box.current?.focus();
+      return tell("Say what to do, so that it is clear when it is done.");
+    }
+    if (!(await does("/v1/team/make_work", { question: one.question, saw: one.version, for: to, title, goal: goal.trim() }, `${nameOf(to)} gets the work.`))) return;
+    setGoal("");
+    onDone();
+  };
+  return (
+    <form onSubmit={(event) => void give(event)}>
+      <Who all={all} chosen={to} name="Choose who does it" title="Who should do it?" onChoose={(agent) => { setTo(agent); box.current?.focus(); }} />
+      <textarea ref={box} aria-label="What to do" placeholder="What should be done with this answer?" rows={2} maxLength={10000} value={goal} onChange={(event) => setGoal(event.target.value)} />
+      <button type="submit" className="line">
+        Give it
+      </button>
+    </form>
+  );
+}

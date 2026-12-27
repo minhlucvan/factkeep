@@ -63,13 +63,16 @@ fn answers(server: &Server, key: &str) -> Value {
     let set = |was: &str, now: &str| {
         ask("POST", "/api/page/field", &json!({"key": "teas/zhu", "name": "kind", "was": was, "now": now}))
     };
+    let same = json!({"key": "teas/zhu", "saw": 1, "left": [{"same": 0}, {"same": 1}]});
     json!({
         "news": told,
         "head": ask("GET", "/api/activity?since=9007199254740991", &Value::Null).is(200).json(),
         "me": ask("GET", "/v1/me", &Value::Null).is(200).json(),
         "page": ask("GET", "/api/page?key=teas/zhu", &Value::Null).is(200).json(),
+        "saved": ask("POST", "/api/page/save", &same).is(200).json(),
         // Before the page changes below.
         "versions": ask("GET", "/v1/page/versions?key=teas/zhu", &Value::Null).is(200).json(),
+        "reviewed": ask("GET", "/api/artifact?key=teas/zhu&version=1", &Value::Null).is(200).json(),
         "field": set("green", "black").is(200).json(),
         "refused": set("green", "white").is(409).json(),
     })
@@ -227,11 +230,16 @@ fn of_the_rest() -> Value {
         server.post(&ana, "/v1/team/push", &json!({"artifacts": [one]})).is(200);
     }
     let compared = ask(&server, "/v1/page/file?key=agents/writer&version=2&since=1&path=AGENTS.md");
+    let pu = json!({"_artifact": {"title": "Pu", "body": {"markdown": "---\nicon: leaf\ncolor: green\n---\n\nDark.\n"}}});
+    server.post(&ana, "/v1/team/push", &json!({"artifacts": [{"key": "teas/pu", "artifact": pu}]})).is(200);
+    server.post(&ana, "/v1/do/page.trash", &json!({"key": "teas/pu", "saw": 1})).is(200);
+    let trash = ask(&server, "/v1/trash?limit=50");
     json!({
         "keys": keys,
         "made_key": made_key,
         "activity": activity,
         "tips": ask(&server, "/api/tips?scope="),
+        "trash": trash,
         "trust": of_policies(),
         "compared": compared,
         "logins": logins,

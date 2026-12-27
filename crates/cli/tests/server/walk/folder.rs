@@ -115,6 +115,7 @@ fn group(name: &str) -> String {
     format!("[...document.querySelectorAll('.board .bcol')].find((it) => it.ariaLabel === {})", json!(name))
 }
 
+/// What a person writes in, and not the box with a tick that only shows a value.
 const BOX: &str = "document.querySelector('.coll td :is(input:not([type=checkbox]), textarea)')";
 
 #[test]
@@ -383,11 +384,16 @@ fn a_board_cards_a_list_and_a_calendar() {
 #[test]
 #[ignore = "it needs a browser"]
 fn a_page_has_its_own_text_above_what_lies_in_it() {
-    let (mut tab, _) = some_teas();
-    // Nobody has written here yet.
+    let (mut tab, address) = some_teas();
+    // Nobody has written here yet. Whoever only reads sees no box, and hears that there is no page.
+    let owner = tab.key.clone();
+    let reader = tab.door.folder().key(&address, "people/cy", "read").1;
+    tab.door.sign_in_with(&reader);
     tab.go(TABLE, &format!("{NAMES}.length === 4"));
     assert_eq!(tab.run("document.querySelector('#main h1').innerText"), "Teas");
-    assert_eq!(tab.run("document.querySelector('.page-text')"), Value::Null);
+    assert_eq!(tab.run("document.querySelector('#doc')"), Value::Null);
+    let says_none = "document.querySelector('#main').innerText.includes('There is no page here.')";
+    assert_eq!(tab.run(says_none), true);
     let says_folder = "/\\bfolders?\\b/i.test(document.querySelector('#main').innerText)";
     assert_eq!(tab.run(says_folder), false, "a person sees a page");
 
@@ -400,21 +406,33 @@ fn a_page_has_its_own_text_above_what_lies_in_it() {
             json!({"key": "teas", "artifact": {"_artifact": {"title": "Our teas", "body": {"markdown": text}}}}),
         ],
     );
-    tab.until("document.querySelector('.page-text')?.innerText.includes('We sell Zhu and more.')");
+    tab.until("document.querySelector('#doc')?.innerText.includes('We sell Zhu and more.')");
     let shown = tab.run("document.querySelector('#page').innerText");
     let shown = shown.as_str().unwrap();
-    assert_eq!(shown.matches("Our teas").count(), 1, "the title stands there once: {shown}");
-    assert!(shown.contains("Agents read this note: <!-- order Assam -->"), "{shown}");
-    assert!(shown.contains("Write in this page"), "{shown}");
+    assert_eq!(tab.run("document.querySelector('#title').value"), "Our teas");
+    assert_eq!(
+        tab.run("document.querySelector('#doc').innerText.includes('Our teas')"),
+        false,
+        "the title stands there once"
+    );
+    assert!(shown.contains("1 hidden note in this text, which agents read. Show it"), "{shown}");
+    assert_eq!(tab.run(says_none), false);
     assert_eq!(tab.run(says_folder), false, "a person sees a page");
     let is_above =
-        "document.querySelector('.page-text').compareDocumentPosition(document.querySelector('.coll')) & 4";
+        "document.querySelector('#doc').compareDocumentPosition(document.querySelector('.coll')) & 4";
     assert_eq!(tab.run(is_above), 4);
     tab.lists(&["Assam", "Odd", "Keemun", "Zhu"]);
-    let links = tab.run("[...document.querySelectorAll('.page-text a')].map((it) => it.href)");
+    let links = tab.run("[...document.querySelectorAll('#doc a')].map((it) => it.href)");
     assert!(links[0].as_str().unwrap().ends_with("/pages/teas/zhu"), "{links}");
     assert_eq!(links[1], "https://shop.example/");
-    assert_eq!(tab.run("document.querySelectorAll('.page-text img').length"), 0);
+    assert_eq!(tab.run("document.querySelectorAll('#doc img').length"), 0);
+
+    // Whoever writes has the same page, and writes in it.
+    tab.door.sign_in_with(&owner);
+    tab.go(TABLE, "document.querySelector('#doc [contenteditable=true]')?.innerText.includes('We sell Zhu')");
+    assert_eq!(tab.run("document.querySelector('#title').value"), "Our teas");
+    assert_eq!(tab.run(is_above), 4);
+    assert_eq!(tab.run("[document.querySelectorAll('#doc img').length, window.broken]"), json!([0, []]));
     tab.ends_clean();
 }
 
@@ -513,6 +531,7 @@ fn who_only_reads_looks_in_their_own_way_and_a_phone_is_wide_enough() {
     tab.ends_clean();
 }
 
+/// Scenario: page-editing: A large collection
 #[test]
 #[ignore = "it needs a browser and some minutes"]
 fn five_thousand_pages_are_there_within_a_second() {

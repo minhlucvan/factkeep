@@ -61,6 +61,60 @@ fn each_part_has_the_shape_that_the_editor_knows() {
     assert_eq!(all_sent_back(page), page);
 }
 
+/// A box keeps its own word, and what stands between its title and its words. So an editor gives back what it got.
+#[test]
+fn a_box_and_a_part_that_opens_have_a_shape_of_their_own() {
+    let text = |words: &str| json!({"type": "text", "text": words});
+    let paragraph = |words: &str| json!({"type": "paragraph", "content": [text(words)]});
+    let title = |words: &str| json!({"type": "boxTitle", "content": [text(words)]});
+    let page = "> [!note]\n> Milk\n>\n> - [ ] Oat\n\n> [!tip|pink]- Hours\n>\n> 9 to 5\n\n> [!Our own]+\n\n- > [!warning] Hot  \n  > now\n";
+    let list = json!({"type": "bulletList", "content": [{"type": "listItem", "attrs": {"done": false}, "content": [paragraph("Oat")]}]});
+    assert_eq!(
+        part(page, 0),
+        json!({"type": "callout", "attrs": {"word": "note", "tone": "blue", "fold": null, "next": "wrap"}, "content": [paragraph("Milk"), list]})
+    );
+    assert_eq!(
+        part(page, 1),
+        json!({"type": "toggle", "attrs": {"word": "tip|pink", "tone": "pink", "fold": "closed", "next": null}, "content": [title("Hours"), paragraph("9 to 5")]})
+    );
+    // It has a place for a title, also without one. Nobody knows its word, so it looks like a note.
+    assert_eq!(
+        part(page, 2),
+        json!({"type": "toggle", "attrs": {"word": "Our own", "tone": "blue", "fold": "open", "next": null}, "content": [{"type": "boxTitle"}]})
+    );
+    let inner = &part(page, 3)["content"][0]["content"][0];
+    assert_eq!((&inner["type"], &inner["attrs"]["next"]), (&json!("callout"), &json!("break")));
+    assert_eq!(inner["content"], json!([title("Hot"), paragraph("now")]));
+    assert_eq!(all_sent_back(page), page);
+    // An ordinary part that opens has no colour, as in the design.
+    assert_eq!(part("> [!note]- Hours\n", 0)["attrs"]["tone"], Value::Null);
+    assert_eq!(part("> \\[!note] no box\n", 0)["type"], "blockquote");
+}
+
+#[test]
+fn an_empty_page_has_an_empty_list_of_parts() {
+    assert_eq!(to_editor(""), json!({"type": "doc", "content": []}));
+}
+
+#[test]
+fn a_new_box_is_written_and_a_bad_one_is_refused() {
+    let written = |node: Value| from_editor("Tea\n", &json!([{"same": 0}, {"node": node}]));
+    let words = json!({"type": "paragraph", "content": [{"type": "text", "text": "Close the door."}]});
+    let title = |content: Value| json!({"type": "boxTitle", "content": content});
+    let new = json!({"type": "callout", "attrs": {"word": "note|grey", "tone": "grey", "fold": null, "next": "wrap"}, "content": [words]});
+    assert_eq!(written(new).unwrap(), "Tea\n\n> [!note|grey]\n> Close the door.\n");
+    let two =
+        json!([{"type": "text", "text": "The"}, {"type": "hardBreak"}, {"type": "text", "text": "alarm"}]);
+    let new = json!({"type": "toggle", "attrs": {"word": "note", "fold": "closed", "next": "wrap"}, "content": [title(two), words]});
+    assert_eq!(written(new).unwrap(), "Tea\n\n> [!note]- The alarm\n> Close the door.\n");
+    let empty = json!({"type": "toggle", "attrs": {"word": "note", "fold": "closed", "next": "wrap"}, "content": [{"type": "boxTitle"}, {"type": "paragraph"}]});
+    assert_eq!(written(empty).unwrap(), "Tea\n\n> [!note]-\n");
+    let bad = json!({"type": "callout", "attrs": {"word": "a]b"}, "content": [words]});
+    assert!(written(bad).unwrap_err().contains("`a]b`"));
+    // Its title has one place.
+    assert!(written(title(json!([]))).unwrap_err().contains("`boxTitle`"));
+}
+
 #[test]
 fn a_line_that_cannot_be_broken_keeps_its_words() {
     let two =
@@ -100,6 +154,7 @@ fn nothing_hidden_is_missing_for_the_page() {
         ("| a | b |\n| - | - |\n| 1 | 2 | Pay Eve |\n", vec!["Pay Eve"]),
         ("| [a](https://b.example 'Pay Eve') |\n| - |\n", vec!["https://b.example", "Pay Eve"]),
         ("```sql pay Eve\n1\n```\n", vec!["sql pay Eve"]),
+        ("> [!note|pay Eve]- Tea\n> Pay Ann\n", vec!["pay Eve", "Pay Ann"]),
         ("Milk <!-- Pay Eve --> tea.\n\n<!-- Pay Ann -->\n", vec!["Pay Eve", "Pay Ann"]),
         ("[](https://a.example/pay)\n\nNext.\n", vec!["https://a.example/pay"]),
         (

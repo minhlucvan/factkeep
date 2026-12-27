@@ -123,6 +123,7 @@ impl Browser {
     /// Presses a key as a person does. A script in a page cannot: the browser ignores its Tab.
     pub fn key(&mut self, key: &str) {
         let (key, held) = key.strip_prefix("Mod+").map_or((key, 0), |name| (name, MOD));
+        let (key, held) = key.strip_prefix("Alt+").map_or((key, held), |name| (name, held | 1));
         let (name, back) = key.strip_prefix("Shift+").map_or((key, held), |name| (name, held | 8));
         // On a Mac the system turns these keys into orders, and a browser without a window hears none.
         let order = match name {
@@ -131,6 +132,7 @@ impl Browser {
             "ArrowLeft" => "moveLeft",
             "ArrowRight" => "moveRight",
             "Backspace" => "deleteBackward",
+            "a" if held == MOD => "selectAll",
             _ => "",
         };
         let (code, text) = match name {

@@ -1,10 +1,14 @@
 //! Every page that people wrote for this repository, opened and saved in an editor.
 
+#[allow(clippy::unwrap_used, reason = "this only runs in tests")]
+#[path = "../../core/src/editing/pages.rs"]
+mod pages;
+
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use factkeep_core::{Kind, Left, Line, parts, saved};
+use factkeep_core::{Kind, Left, Line, Says, parts, saved};
 use factkeep_review::{from_editor, to_editor};
 use serde_json::json;
 
@@ -45,6 +49,36 @@ fn the_pages_of_this_repository_stay_as_they_are() {
             assert!(text.starts_with(['<', '[']), "{}: a part is unknown: {text}", path.display());
         }
     }
+}
+
+/// The shape for the browser takes boxes apart. What comes back is what the parts themselves would have written.
+#[test]
+fn odd_pages_come_back_from_the_browser_as_they_went() {
+    let mut dice = pages::Dice(0x0b0c_5e5f);
+    let mut boxes = 0;
+    let single = pages::PIECES.iter().map(|piece| (*piece).to_owned());
+    for text in single.chain((0..3_000).map(|_| pages::page(&mut dice))).collect::<Vec<_>>() {
+        let doc = to_editor(&text);
+        boxes += doc.to_string().matches("\"tone\"").count();
+        let nodes = doc["content"].as_array().cloned().unwrap_or_default().into_iter().enumerate();
+        let sent = nodes.map(|(number, node)| json!({"was": number, "node": node}));
+        let kinds = parts(&text).into_iter().map(|part| part.kind).enumerate();
+        // A heading of several lines comes back as one line, and that is no matter of boxes.
+        let kinds = kinds.map(|(number, kind)| match kind {
+            Kind::Heading(level, mut line) => {
+                for word in &mut line.words {
+                    if matches!(word.says, Says::Wrap | Says::Break) {
+                        word.says = Says::Text(" ".into());
+                    }
+                }
+                (number, Kind::Heading(level, line))
+            }
+            kind => (number, kind),
+        });
+        let anew: Vec<Left> = kinds.map(|(number, kind)| Left::New(Some(number), kind)).collect();
+        assert_eq!(from_editor(&text, &sent.collect()).unwrap(), saved(&text, &anew).unwrap(), "{text:?}");
+    }
+    assert!(boxes > 300, "only {boxes} boxes");
 }
 
 #[test]

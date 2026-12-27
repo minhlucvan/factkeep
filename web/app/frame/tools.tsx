@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState, useSyncExternalStore, type KeyboardEvent, type MouseEvent, type Ref } from "react";
+import { useCallback, useRef, useState, useSyncExternalStore, type KeyboardEvent, type MouseEvent, type ReactElement, type Ref } from "react";
 
 import type { Favourites, Versions as History } from "../../client/shapes.ts";
 import { Refusal } from "../../client/wire.ts";
@@ -181,7 +181,12 @@ export function Adds({ onCover, onProperty }: { onCover?: () => void; onProperty
           Add a cover
         </button>
       )}
-      <Menu trigger={<button type="button">Add a property</button>} groups={[{ name: "New property", items: KINDS }]} onChoose={(id) => onProperty(id as KindOfProperty)} />
+      <NewProperty trigger={<button type="button">Add a property</button>} onChoose={onProperty} />
     </>
   );
 }
+
+/** Asks what a new property holds. The keyboard goes on to its name. */
+export const NewProperty = ({ trigger, onChoose }: { trigger: ReactElement; onChoose: (kind: KindOfProperty) => void }) => (
+  <Menu trigger={trigger} groups={[{ name: "New property", items: KINDS.map((one) => ({ ...one, isLeading: true })) }]} onChoose={(id) => onChoose(id as KindOfProperty)} />
+);

@@ -2,11 +2,12 @@ import { Access, type State } from "./access.ts";
 import { Answers } from "./answers.ts";
 import { News, type Tab } from "./news.ts";
 import { plainly } from "./plain.ts";
-import type { Commit, Me, Role } from "./shapes.ts";
+import type { Commit, Id, Me, Page, Role } from "./shapes.ts";
 import { Watchers } from "./watchers.ts";
 import { Refusal, type Wire } from "./wire.ts";
 import { Words } from "./words.ts";
 
+type Kept = { readonly isSaved: boolean; now: () => void; forget: () => void; watch: (tell: () => void) => () => void };
 const SAVED = "saved";
 
 /** All that this tab knows of one space, for one person. */
@@ -15,6 +16,8 @@ export class Space {
   readonly answers: Answers;
   readonly words = new Words();
   readonly access: Access;
+  /** What a person changes on a page and what is saved piece by piece, by page. It outlives the page on the screen. */
+  readonly #kept = new Map<Id, { one: Kept; end: () => void }>();
   isAway = false;
   #news: News | undefined;
   #hasBegun = false;
@@ -37,9 +40,15 @@ export class Space {
       return { at: stood, value: plainly(value) };
     });
     const known = {
-      unsaved: () => (this.words.isEmpty ? 0 : 1),
+      unsaved: () => this.unsaved,
       forget: () => {
         this.words.forget();
+        for (const { one, end } of this.#kept.values()) {
+          end();
+          one.forget();
+        }
+        this.#kept.clear();
+        this.#watchers.tell(SAVED);
         this.answers.forget();
         wire.forget();
       },
@@ -64,10 +73,21 @@ export class Space {
     }
   }
 
+  /** Says that this person has looked at a page as it was at `upto`: it is no news for them any more. What came later stays
+   * new. It is no work of theirs, so nothing shows that it is on its way or that it did not arrive. */
+  async looked(page: string, upto: Commit, touches: readonly string[]): Promise<void> {
+    try {
+      await this.#watched(this.#wire.act("/v1/do/page.seen", { upto, page }));
+      for (const question of touches) this.answers.again(question);
+    } catch {
+      // The page stays new, and the next look says it again.
+    }
+  }
+
   /** Whether the server has all that this person did here. Words that nobody sent yet are `not all`. */
   get saved(): "all" | "on its way" | "not all" {
     if (this.#sending > 0) return "on its way";
-    return this.words.isEmpty ? "all" : "not all";
+    return this.unsaved ? "not all" : "all";
   }
 
   watchSaved(tell: () => void): () => void {
@@ -80,6 +100,26 @@ export class Space {
     const was = this.#sending > 0;
     this.#sending += more;
     if (this.#sending > 0 !== was) this.#watchers.tell(SAVED);
+  }
+
+  /** One page as it is stored, letter by letter. Answers have a mark in the place of what nobody sees, and whoever gives a
+   * text back must not write that mark. */
+  async asStored(key: string, version?: number): Promise<Page> {
+    return (await this.#watched(this.#wire.page(key, version))).value;
+  }
+
+  /** What is saved piece by piece on this page. */
+  keptAt(page: Id): Kept | undefined {
+    return this.#kept.get(page)?.one;
+  }
+  keep(page: Id, one: Kept): void {
+    this.#kept.get(page)?.end();
+    this.#kept.set(page, { one, end: one.watch(() => this.#watchers.tell(SAVED)) });
+  }
+
+  /** How much is not saved. */
+  get unsaved(): number {
+    return (this.words.isEmpty ? 0 : 1) + [...this.#kept.values()].filter(({ one }) => !one.isSaved).length;
   }
 
   /** Calls when the server is away or back, and when this person may no longer read, or may again. */

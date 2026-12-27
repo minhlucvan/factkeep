@@ -1,52 +1,21 @@
 import { Editor, type JSONContent } from "@tiptap/core";
 import { history, redo, undo } from "@tiptap/pm/history";
 import { keymap } from "@tiptap/pm/keymap";
-import { Fragment, Slice, type Node as Part } from "@tiptap/pm/model";
+import { Fragment, Slice } from "@tiptap/pm/model";
 import { liftListItem, sinkListItem, splitListItem } from "@tiptap/pm/schema-list";
 import { TextSelection } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 
+import { cellsOf } from "./page-cells.ts";
+import type { Left } from "./page-follow.ts";
+import { children, Sharing, type Stored, type Waits } from "./page-sharing.ts";
 import { SCHEMA } from "./schema.ts";
 import "./trial.css";
 
 /** Our own form on the clipboard. Only a page of ours writes it. */
 const OURS = "application/x-factkeep-parts";
-
-/** What the server takes for each part: its number if nobody touched it, or what stands there now. */
-type Left = { same: number } | { was?: number; node: JSONContent };
-
-const children = (of: Part): Part[] => of.content.content.slice();
-
-/** Finds each part of the page that was opened. Undoing makes new objects, so they are compared by what they say. */
-function left(opened: Part, now: Part): Left[] {
-  const [old, all] = [children(opened), children(now)];
-  const is = (one: Part | undefined, other: Part | undefined) => !!one && !!other && (one === other || one.eq(other));
-  const found: (number | undefined)[] = all.map(() => undefined);
-  let first = 0;
-  while (first < all.length && is(old[first], all[first])) found[first] = first++;
-  let last = 0;
-  while (last < Math.min(all.length, old.length) - first && is(old[old.length - 1 - last], all[all.length - 1 - last])) {
-    found[all.length - 1 - last] = old.length - 1 - last;
-    last++;
-  }
-  const free = new Set(old.keys());
-  for (const at of found) if (at !== undefined) free.delete(at);
-  all.forEach((part, at) => {
-    if (found[at] !== undefined) return;
-    const same = [...free].find((number) => is(old[number], part));
-    if (same === undefined) return;
-    found[at] = same;
-    free.delete(same);
-  });
-  return all.map((part, at) => {
-    const same = found[at];
-    if (same !== undefined) return { same };
-    const was = at > 0 ? (found[at - 1] ?? -2) + 1 : 0;
-    return { ...(free.has(was) ? { was } : {}), node: part.toJSON() as JSONContent };
-  });
-}
 
 /** Words of others stay words: no HTML of the clipboard is ever read. */
 function put(view: EditorView, data: DataTransfer): "whole" | "words" | "nothing" {
@@ -69,7 +38,23 @@ function put(view: EditorView, data: DataTransfer): "whole" | "words" | "nothing
     return "words";
   }
   const paragraph = schema.nodes["paragraph"]!;
-  const lines = words.split(/\n+/).filter(Boolean);
+  const cells = cellsOf(words);
+  if (cells) {
+    tr.deleteSelection();
+    const { $from } = tr.selection;
+    const inTable = Array.from({ length: $from.depth }, (_, depth) => $from.node(depth + 1)).some(({ type }) => type.name === "table");
+    if (!inTable) {
+      const row = (of: string[], kind: string) => schema.nodes["tableRow"]!.create(null, of.map((cell) => schema.nodes[kind]!.create(null, paragraph.create(null, cell ? schema.text(cell) : null))));
+      const table = schema.nodes["table"]!.create(null, cells.map((of, at) => row(of, at === 0 ? "tableHeader" : "tableCell")));
+      // Only a paragraph is parted for a table. It stands behind a list or a quotation, and not in it.
+      if ($from.depth === 1 && $from.parent.type === paragraph) tr.replaceRangeWith($from.pos, $from.pos, table);
+      else tr.insert($from.depth ? $from.after(1) : $from.pos, table);
+      view.dispatch(tr.scrollIntoView());
+      return "whole";
+    }
+  }
+  // Only code keeps a tab. Elsewhere it would look different before and after saving.
+  const lines = words.replace(/\t+/g, " ").split(/\n+/).filter(Boolean);
   const parts = lines.map((line) => paragraph.create(null, schema.text(line)));
   view.dispatch(tr.replaceSelection(new Slice(Fragment.from(parts), 1, 1)).scrollIntoView());
   return data.types.includes("text/html") ? "words" : "whole";
@@ -158,21 +143,41 @@ const FIRST: JSONContent = {
 function Page() {
   const place = useRef<HTMLDivElement>(null);
   const [note, setNote] = useState("");
+  const [waits, setWaits] = useState<Waits>({ offer: false, clash: false });
+  const page = useRef<Sharing>(undefined);
   useEffect(() => {
     if (!place.current) return;
     const element = place.current;
-    let editor = open(element, FIRST, setNote);
-    let opened = editor.state.doc;
+    // The test stands for the server: it sees what is asked, and answers when it wants to.
+    let asked: { saw: number; left: Left[]; answer: (page: Stored) => void } | null = null;
+    const ask = (saw: number, left: Left[]) =>
+      new Promise<Stored>((answer) => {
+        asked = { saw, left, answer };
+      });
+    const begin = (stored: Stored) => {
+      const made = open(element, stored.doc, setNote);
+      const parts = made.schema.nodeFromJSON(stored.doc);
+      return { editor: made, opened: parts, sharing: (page.current = new Sharing(made, stored, ask, setWaits)) };
+    };
+    let { editor, opened, sharing } = begin({ version: 1, doc: FIRST });
     // Only the test of the trial asks for these.
     Object.assign(window, {
       trial: {
-        open: (content: JSONContent) => {
+        open: (doc: JSONContent) => {
           editor.destroy();
-          editor = open(element, content, setNote);
-          opened = editor.state.doc;
+          asked = null;
+          ({ editor, opened, sharing } = begin({ version: 1, doc }));
         },
-        left: () => left(opened, editor.state.doc),
+        left: () => sharing.look().left,
         all: () => children(editor.state.doc).map((part) => part.toJSON()),
+        save: () => sharing.save(),
+        asked: () => asked && { saw: asked.saw, left: asked.left },
+        answer: (page: Stored) => {
+          asked?.answer(page);
+          asked = null;
+        },
+        heard: (page: Stored) => sharing.heard(page),
+        isComposing: () => editor.view.composing,
         words: () => editor.state.doc.textBetween(0, editor.state.doc.content.size, "\n", "\n"),
         /** Puts the cursor behind the first letter of a part. `false` if nobody can write there. */
         goTo: (number: number) => {
@@ -206,6 +211,22 @@ function Page() {
       <p id="note" role="status">
         {note}
       </p>
+      {waits.offer && (
+        <button type="button" id="offer" onClick={() => page.current?.show()}>
+          Show what someone else changed
+        </button>
+      )}
+      {waits.clash && (
+        <p id="clash">
+          Someone else changed the same part.{" "}
+          <button type="button" id="mine" onClick={() => page.current?.choose("mine")}>
+            Keep mine
+          </button>{" "}
+          <button type="button" id="theirs" onClick={() => page.current?.choose("theirs")}>
+            Take theirs
+          </button>
+        </p>
+      )}
       <button type="button" id="after">
         Ask a question
       </button>

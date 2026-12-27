@@ -1,0 +1,81 @@
+/* The design presses the name of a property and its value. Here a name is only read, and what was there before stands
+ * beside the value, so both get the room that the buttons have. */
+.prop > span {
+  padding: 5px 8px;
+  min-height: 33px;
+  overflow-wrap: anywhere;
+}
+.prop > .name {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--soft);
+}
+.prop > .value:has(.held) {
+  padding: 0;
+}
+.prop > .value > .held {
+  display: inline-block;
+  min-width: 60px;
+}
+.prop > .value > .held:has(+ .soft) {
+  min-width: 0;
+  padding-inline-end: 0;
+}
+.props .beside bdi {
+  white-space: pre-wrap;
+}
+/* The yes stands below the text, as the questions of the design do. */
+#yes {
+  outline: 0;
+  margin-top: 46px;
+  overflow-wrap: anywhere;
+}
+#yes > * + * {
+  margin-top: 10px;
+}
+#yes h2 {
+  font-size: 1rem;
+  font-weight: 600;
+}
+#yes textarea {
+  width: 100%;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  outline: 0;
+  resize: vertical;
+}
+#yes textarea:focus {
+  border-color: var(--act);
+}
+#yes .acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#yes blockquote {
+  margin: 0;
+  padding-inline-start: 12px;
+  border-inline-start: 3px solid var(--line);
+}
+:is(#yes, .banner) ul {
+  margin: 0;
+  padding-inline-start: 20px;
+}
+/* What to do with an answer takes more words than a question. */
+#under textarea {
+  flex: 1 1 100%;
+  order: -1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  resize: vertical;
+  background: none;
+}
+/* A finger needs more than the letters of a link. */
+:is(#yes, #under, .banner, .approved) a {
+  color: inherit;
+  padding-block: 4px;
+}
