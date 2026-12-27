@@ -33,18 +33,13 @@ const KNOWN: [&str; 10] = [
 /// The key that goes with letters to give orders.
 const MOD: u32 = if cfg!(target_os = "macos") { 4 } else { 2 };
 
+/// One tab of a browser. The first one is the program too, and ends it.
 pub struct Browser {
-    child: Child,
+    _program: Option<(Killed, TempDir)>,
+    /// Where the browser listens for tests.
+    door: String,
     line: TcpStream,
     asked: u64,
-    _profile: TempDir,
-}
-
-impl Drop for Browser {
-    fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
-    }
 }
 
 fn program() -> PathBuf {
@@ -98,9 +93,9 @@ impl Browser {
             .unwrap_or_else(|error| panic!("{} did not start: {error}", program.display()));
         let mut child = Killed(Some(child));
         let end = Instant::now() + WAIT;
-        let line = loop {
-            if let Some(line) = connect(&profile) {
-                break line;
+        let (door, line) = loop {
+            if let Some(found) = first(&profile) {
+                break found;
             }
             if let Some(status) = child.0.as_mut().unwrap().try_wait().unwrap() {
                 panic!("{} ended at once: {status}", program.display());
@@ -108,11 +103,21 @@ impl Browser {
             assert!(Instant::now() < end, "{} opened no page", program.display());
             thread::sleep(Duration::from_millis(50));
         };
-        let mut browser = Self { child: child.0.take().unwrap(), line, asked: 0, _profile: profile };
+        Self { _program: Some((child, profile)), door, line, asked: 0 }.at_address(address)
+    }
+
+    /// One more tab of the same browser, which has the same cookies, locks and channels.
+    pub fn beside(&self, address: &str) -> Self {
+        let made = asks(&self.door, "PUT", "/json/new?about:blank").expect("the browser opens a tab");
+        let line = speaks(&self.door, &made).expect("the new tab listens");
+        Self { _program: None, door: self.door.clone(), line, asked: 0 }.at_address(address)
+    }
+
+    fn at_address(mut self, address: &str) -> Self {
         // Without a window, a page would believe that the person looks elsewhere.
-        browser.call("Emulation.setFocusEmulationEnabled", &json!({"enabled": true}));
-        browser.call("Page.navigate", &json!({"url": address}));
-        browser
+        self.call("Emulation.setFocusEmulationEnabled", &json!({"enabled": true}));
+        self.call("Page.navigate", &json!({"url": address}));
+        self
     }
 
     /// Presses a key as a person does. A script in a page cannot: the browser ignores its Tab.
@@ -232,24 +237,34 @@ impl Drop for Killed {
     }
 }
 
-/// The line to the first page. `None` as long as there is none.
-fn connect(profile: &TempDir) -> Option<TcpStream> {
+/// Where the browser listens, and the line to its first page. `None` as long as there is none.
+fn first(profile: &TempDir) -> Option<(String, TcpStream)> {
     let port = fs::read_to_string(profile.path().join("DevToolsActivePort")).ok()?;
-    let address = format!("127.0.0.1:{}", port.lines().next()?);
-    let dial = || {
-        let line = TcpStream::connect(&address).ok()?;
-        line.set_read_timeout(Some(WAIT)).ok()?;
-        Some(line)
-    };
-    let mut line = dial()?;
-    write!(line, "GET /json/list HTTP/1.1\r\nHost: {address}\r\nConnection: close\r\n\r\n").ok()?;
-    let pages = Answer::read(line, false)?.json();
-    let page = pages.as_array()?.iter().find(|page| page["type"] == "page")?;
-    let path = page["webSocketDebuggerUrl"].as_str()?.split_once(&address)?.1.to_owned();
-    let mut line = dial()?;
+    let door = format!("127.0.0.1:{}", port.lines().next()?);
+    let pages = asks(&door, "GET", "/json/list")?;
+    let line = speaks(&door, pages.as_array()?.iter().find(|page| page["type"] == "page")?)?;
+    Some((door, line))
+}
+
+fn dial(door: &str) -> Option<TcpStream> {
+    let line = TcpStream::connect(door).ok()?;
+    line.set_read_timeout(Some(WAIT)).ok()?;
+    Some(line)
+}
+
+fn asks(door: &str, method: &str, path: &str) -> Option<Value> {
+    let mut line = dial(door)?;
+    write!(line, "{method} {path} HTTP/1.1\r\nHost: {door}\r\nConnection: close\r\n\r\n").ok()?;
+    Some(Answer::read(line, false)?.json())
+}
+
+/// The line to one page.
+fn speaks(door: &str, page: &Value) -> Option<TcpStream> {
+    let path = page["webSocketDebuggerUrl"].as_str()?.split_once(door)?.1.to_owned();
+    let mut line = dial(door)?;
     write!(
         line,
-        "GET {path} HTTP/1.1\r\nHost: {address}\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\
+        "GET {path} HTTP/1.1\r\nHost: {door}\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\
          Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: AAAAAAAAAAAAAAAAAAAAAA==\r\n\r\n"
     )
     .ok()?;

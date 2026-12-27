@@ -4,7 +4,7 @@ import type { Computer } from "../../client/shapes.ts";
 import { Box } from "../../design/box.tsx";
 import { Button } from "../../design/button.tsx";
 import { AGENTS } from "../questions.ts";
-import { useSpace } from "../using.tsx";
+import { useSpace, useWords } from "../using.tsx";
 import { whyOf } from "../words.ts";
 
 export type Stage = "typing" | "asked" | "in" | "refused";
@@ -17,7 +17,8 @@ export function LetIn({ onStage }: { onStage: (stage: Stage) => void }) {
   const words = useRef<HTMLParagraphElement>(null);
   const box = useRef<HTMLInputElement>(null);
   const [stage, setStage] = useState<Stage>("typing");
-  const [code, setCode] = useState("");
+  // It stays when the login ends while someone types, and is there again after they signed in.
+  const [code, setCode] = useWords("join", "code");
   const [computer, setComputer] = useState<string | null>(null);
   const [why, setWhy] = useState("");
   const [isSending, setSending] = useState(false);

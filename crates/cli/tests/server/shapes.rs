@@ -45,12 +45,21 @@ fn answers(server: &Server, key: &str) -> Value {
     let text = "---\nkind: green\nseen: [ana, ben]\nraw: {a: 1}\nleft:\n---\n\n# Zhu\n";
     let page =
         json!({"key": "teas/zhu", "artifact": {"_artifact": {"title": "Zhu", "body": {"markdown": text}}}});
+    let news = |from: Option<&Value>| {
+        let given = from.map_or_else(|| json!({}), |from| json!({"from": from}));
+        ask("POST", "/v1/ask/news", &given).is(200).json()
+    };
+    let begun = news(None);
     server.post(key, "/v1/team/push", &json!({"artifacts": [page]})).is(200);
+    let mut told = news(Some(&begun["mark"]));
+    let all = [&begun["events"], &news(Some(&json!("another.acme:1:approve")))["events"], &told["events"]];
+    let all: Vec<Value> = all.iter().flat_map(|events| events.as_array().unwrap().clone()).collect();
+    told["events"] = json!(all);
     let set = |was: &str, now: &str| {
         ask("POST", "/api/page/field", &json!({"key": "teas/zhu", "name": "kind", "was": was, "now": now}))
     };
     json!({
-        "changes": ask("POST", "/v1/team/changed", &json!({"since": 0, "limit": 200, "wait": 15})).is(200).json(),
+        "news": told,
         "head": ask("GET", "/api/activity?since=9007199254740991", &Value::Null).is(200).json(),
         "me": ask("GET", "/v1/me", &Value::Null).is(200).json(),
         "page": ask("GET", "/api/page?key=teas/zhu", &Value::Null).is(200).json(),

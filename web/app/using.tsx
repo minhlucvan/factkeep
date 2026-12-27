@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useReducer, useSyncExternalStore, type MouseEvent } from "react";
+import { createContext, useCallback, useContext, useEffect, useReducer, useSyncExternalStore, type MouseEvent } from "react";
 
 import type { Space } from "../client/space.ts";
 import type { Said } from "../design/toast.tsx";
@@ -48,6 +48,13 @@ export function useAnswer<Value>(question: string | null): { value: Value | unde
   const told = question === null ? undefined : answers.read(question);
   // The server says what each question brings. A Rust test compares that with `client/shapes.ts`.
   return { value: told?.answer?.value as Value | undefined, why: told?.why };
+}
+
+/** What someone types and has not sent, by page and box. News, another page and a login that ended leave it alone. */
+export function useWords(id: string, box: string): [string, (words: string) => void] {
+  const { words } = useSpace();
+  const typed = useSyncExternalStore(useCallback((tell: () => void) => words.watch(id, box, tell), [words, id, box]), () => words.at(id, box));
+  return [typed, useCallback((now: string) => words.type(id, box, now), [words, id, box])];
 }
 
 export function useMedia(rule: string): boolean {

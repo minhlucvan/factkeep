@@ -237,12 +237,27 @@ After the merge of `add-past-views` (87243a0), the first step takes the code its
 - **Faults on purpose:** 4, one at a time, and all were caught.
 - **Two walks counted the handbook in that list.** `the_way_back_leads_to_the_same_place` waits for the 50 pages now, and the whole journey for the heading.
 
+## The news over the open line (2.3a)
+
+`pnpm --dir web test`: 88 passed. `walk::news`: 3 passed. `shapes::`: 1 passed, with real answers of `/v1/ask/news`.
+
+- **Red:** with the news of before, the new tests of `client/news.test.ts` failed. Then 4 of 14 still failed: a line that broke before its first mark begins anew with `hello`, and the client took the new place without telling anyone what came between.
+- **Two real tabs of one browser:** `two_tabs_on_one_page_hear_of_a_change`. The change stands in both without a load, over one line. When the tab with the line goes away, the other one takes it.
+- **Someone who types:** `who_types_keeps_every_letter`. The words and the place of the cursor stay while others write and while the line is cut. When it is back, two missed pages appear by themselves.
+- **The server starts again:** the same walk. The server forgets the logins on purpose, so the page is covered. After the same person signed in again, it goes on without a load, shows what it missed, and the words are there. Before this the words in the box for a code were lost, although the page said that they are kept.
+- **A network that passes nothing on:** `where_a_network_holds_the_line_back_it_asks`. The change is there within 20 seconds, and the next one at once.
+- **Many orders:** 500 random orders of writing, tabs, lost words, cuts, new starts and refusals, in two spaces. Each tab ends with every change.
+- **Faults on purpose:** 17 in the browser part, one at a time, all caught by its tests in the end. 5 in a real browser, caught by the walks: words kept only in the box, a lock for each tab, tabs that do not speak, silence that is not seen, a cut line that is not opened again. Two more are caught only by the tests of the browser part, because a new start of the server always ends the login first: `again` is ignored, and `again` forgets all answers.
+- **Two faults were not noticed at first,** and each got a test: a word lost between tabs just before a beat, and a line that never says its first word. A third showed a line of code that was not needed, and it is gone.
+
+**Not shown here:** no page of the new app has a text to write in yet. So "the page offers the new version" to someone who writes is not built, and no test claims it. It comes with 2.6 and 2.7. A line with TLS and Safari were not tried.
+
 ## Not run
 
 - **All of it ran on one commit,** e362b32, after the merge of 8251294. `cargo xtask verify`: "verify passed", 2090 passed, 0 failed, 375 ignored, specs "36 passed, 0 failed". Then the walks: the 30 older ones and the 6 of the parts, 36 passed, 0 failed; the 10 of the trial, 10 passed, 0 failed. The tests that write pictures or wait for a person do nothing there unless they are asked to.
 - When the first load is over its budget, the gate names the files with their sizes, and not yet the packages that grew.
 - That run was before 2.1 and 2.2. The full check with them ran on 938b281. The 53 walks ran just before 3f029f0; after it only the 15 of the frame ran again.
-- Eight pages were eight frames of one window, over a line without TLS. Real tabs, and a line with TLS, were not tried.
+- Eight pages were eight frames of one window, over a line without TLS. Two real tabs were tried with 2.3a. A line with TLS was not.
 - In CI nothing has run. Its command to install was tried here: 61 packages of the spec tool, none of the app.
 - **Nobody has listened with a screen reader.** The tests read what Chrome would tell one, and not whether it makes sense. It is an open condition before the first release (task 3.5), for someone who knows a screen reader.
 - **Nobody has tried Safari.** The same condition. The trial ran only in Chrome on a Mac. Not Firefox, no phone, no real input method.

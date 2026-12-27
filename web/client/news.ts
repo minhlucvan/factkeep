@@ -1,11 +1,19 @@
 import { later as soon, waitAfter, type Later } from "./later.ts";
-import type { Change, Changes, Commit } from "./shapes.ts";
+import type { Commit, NewsEvent, NewsTold, Role } from "./shapes.ts";
 import { Refusal } from "./wire.ts";
+
+/** Up to where someone heard, for all spaces of this browser. Only the server can read it. */
+type Mark = string;
 
 /** What the news needs of the server. */
 export type Line = {
-  head: (signal?: AbortSignal) => Promise<Commit>;
-  changed: (since: Commit, wait: number, signal?: AbortSignal) => Promise<Changes>;
+  /** Keeps a line open and tells what comes. Everything up to `mark` is told by then. It ends when the server closes the
+   * line, and gives how many milliseconds the server wants us to wait. */
+  open: (from: Mark | undefined, tell: (event: NewsEvent, mark: Mark | undefined) => void, signal: AbortSignal) => Promise<number | undefined>;
+  /** The same by asking. Without news, the server answers after `wait` seconds. */
+  ask: (from: Mark | undefined, wait: number, signal: AbortSignal) => Promise<NewsTold>;
+  /** Is refused if the login ended, or if this person is no longer in the space. */
+  me: () => Promise<unknown>;
 };
 
 /** What the news needs of the browser. A test gives its own. */
@@ -20,60 +28,71 @@ export type Tab = {
 };
 
 export type Rules = {
-  /** These changed, and the space stands at `upto`. */
-  changed: (changed: Change[], upto: Commit) => void;
-  /** The server was put back to an older state: whatever is known may be wrong. */
+  /** The space stands at `upto`, and something in it is new. */
+  changed: (upto: Commit) => void;
+  /** The news begin here. If it is not the first time, whatever is known may be wrong. */
   afresh: (upto: Commit) => void;
+  /** What this person may do here. */
+  access: (role: Role) => void;
   /** Whether the server answers. */
   away: (isAway: boolean) => void;
   /** The login ended, or this person is no longer in the space. */
   ended: (why: Refusal) => void;
 };
 
-/** One tab to the others. `isAfresh` means that the server was put back. */
-type Told = { changed: Change[]; from: Commit; upto: Commit; isAfresh?: true };
+/** One tab to the others. `before` says up to where the line had told of each space, and `mark` goes with that. */
+type Told = { before: Record<string, Commit>; event: NewsEvent; mark: Mark | undefined };
 
-/** How long the server may hold a question without news, in seconds. */
-const WAIT = 15;
-/** How many milliseconds an answer may be late. After that, something between here and the server holds it back. */
+/** The lock and the channel are for all tabs of the browser, whichever space they show. */
+const NAME = "news";
+/** The line says something at least this often, in milliseconds. */
+const BEAT = 8_000;
+/** How many milliseconds something may be late. After that, something between here and the server holds it back. */
 const LATE = 5_000;
 /** After this many milliseconds without a word, a tab asks by itself. */
-export const SILENCE = WAIT * 1_000 + LATE;
+export const SILENCE = BEAT + LATE;
+/** How often it asks and waits before it tries the line again. That is about a minute without news. */
+const TURNS = 8;
 
-/** Tells what changed. One tab of the browser asks the server, and tells the others.
+/** Tells what changed. One tab of the browser has the line, and tells the others.
  *
  * Each tab knows by itself up to where it heard. So whatever is lost on the way between two tabs, it asks for it. */
 export class News {
   #at: Commit | undefined;
+  #mark: Mark | undefined;
+  /** Up to where the line told of each space. Only the tab with the line has it. */
+  #stands: Record<string, Commit> = {};
   #isAway = false;
-  /** The server had more than it told at once. */
-  #hasMore = false;
   #tries = 0;
   /** Counts what was heard, so that silence is noticed. */
   #heard = 0;
+  /** Ends the line, and it opens again. */
+  #cut: AbortController | undefined;
   readonly #end = new AbortController();
+  readonly #space: string;
   readonly #line: Line;
   readonly #rules: Rules;
   readonly #tab: Tab;
   readonly #later: Later;
   readonly #channel: ReturnType<Tab["channel"]>;
 
-  constructor(name: string, line: Line, rules: Rules, tab: Tab, later: Later = soon) {
+  constructor(space: string, line: Line, rules: Rules, tab: Tab, later: Later = soon) {
+    this.#space = space;
     this.#line = line;
     this.#rules = rules;
     this.#tab = tab;
     this.#later = later;
-    this.#channel = tab.channel(`news ${name}`);
+    this.#channel = tab.channel(NAME);
     this.#channel.onmessage = ({ data }: MessageEvent<Told>) => void this.#told(data);
     const { signal } = this.#end;
     if (tab.alone) {
       // The name of a lock is for all tabs, and it goes to the next tab when this one closes.
-      tab.alone(`news ${name}`, signal, () => this.#ask(() => true)).catch(() => undefined);
+      tab.alone(NAME, signal, () => this.#lead(() => true)).catch(() => undefined);
       const unwatch = tab.watchSeen(() => void this.#catchUp());
       signal.addEventListener("abort", unwatch);
       this.#listen();
     } else {
-      void this.#ask(() => tab.isSeen());
+      void this.#lead(() => tab.isSeen());
     }
   }
 
@@ -84,94 +103,178 @@ export class News {
     this.#channel.close();
   }
 
-  /** Asks and waits, over and over, while `may` says so. */
-  async #ask(may: () => boolean): Promise<void> {
+  /** Has the line while `may` says so, or asks and waits where no line comes through. */
+  async #lead(may: () => boolean): Promise<void> {
     const { signal } = this.#end;
+    let turns = 0;
     while (!signal.aborted) {
       if (!may()) {
         await this.#changesSight();
         continue;
       }
       // A tab that leaves sight gives its connection back, or many tabs would hold up all others.
-      const stop = new AbortController();
-      const unwatch = this.#tab.watchSeen(() => void (may() || stop.abort()));
-      const isGood = await this.#once(this.#isAway ? 0 : WAIT, stop.signal);
+      const cut = (this.#cut = new AbortController());
+      const unwatch = this.#tab.watchSeen(() => void (may() || cut.abort()));
+      let isGood: boolean;
+      if (turns > 0) {
+        const wait = turns === TURNS || this.#isAway || this.#mark === undefined ? 0 : BEAT / 1_000;
+        isGood = await this.#ask(wait, cut.signal, (event, mark) => this.#tell(event, mark));
+        turns--;
+      } else {
+        const how = await this.#open(cut.signal);
+        if (how === "held back") turns = TURNS;
+        isGood = how !== "failed";
+      }
       unwatch();
-      if (!isGood && !stop.signal.aborted) await this.#pause(waitAfter(++this.#tries));
+      if (!isGood && !cut.signal.aborted) await this.#pause(waitAfter(++this.#tries));
+    }
+  }
+
+  /** One line, until it ends. */
+  async #open(cut: AbortSignal): Promise<"ended" | "held back" | "failed"> {
+    const quiet = new AbortController();
+    let words = 0;
+    let isOver = false;
+    const expect = (wait: number) => {
+      const before = words;
+      this.#later(wait, () => void (isOver || words !== before || quiet.abort()));
+    };
+    expect(LATE);
+    try {
+      const tell = (event: NewsEvent, mark: Mark | undefined) => {
+        if (isOver || cut.aborted || this.#end.signal.aborted) return;
+        words++;
+        expect(SILENCE);
+        this.#isGood();
+        this.#tell(event, mark);
+      };
+      const wait = await this.#line.open(this.#mark, tell, AbortSignal.any([this.#end.signal, cut, quiet.signal]));
+      if (words === 0) return "held back";
+      await this.#pause(wait ?? 1_000);
+      return "ended";
+    } catch (error) {
+      if (this.#end.signal.aborted || cut.aborted) return "ended";
+      // There are too many lines, or nothing came through this one.
+      if (quiet.signal.aborted || (error instanceof Refusal && error.status === 429)) return "held back";
+      this.#failed(error);
+      return "failed";
+    } finally {
+      isOver = true;
     }
   }
 
   /** One question. Gives whether an answer came. */
-  async #once(wait: number, stop?: AbortSignal): Promise<boolean> {
+  async #ask(wait: number, cut: AbortSignal | undefined, tell: (event: NewsEvent, mark: Mark | undefined) => void): Promise<boolean> {
     const { signal: end } = this.#end;
-    const stopped = new AbortController();
-    const signal = AbortSignal.any([end, stopped.signal, ...(stop ? [stop] : [])]);
+    const late = new AbortController();
     let isOver = false;
-    this.#later(wait * 1_000 + LATE, () => void (isOver || stopped.abort()));
+    this.#later(wait * 1_000 + LATE, () => void (isOver || late.abort()));
     try {
-      if (this.#at === undefined) {
-        const upto = await this.#line.head(signal);
-        if (end.aborted) return true;
-        // Two parts of this tab may ask at the same time, and it begins once.
-        if (this.#at === undefined) this.#begin(upto);
-      } else {
-        const from = this.#at;
-        const { changed, upto, more } = await this.#line.changed(from, wait, signal);
-        if (end.aborted) return true;
-        this.#hasMore = more;
-        this.#take({ changed, from, upto });
-        this.#channel.postMessage({ changed, from, upto } satisfies Told);
-        // Many agents write all the time, and one drawing for each second is enough.
-        if (changed.length && !more && wait) await this.#pause(1_000);
-      }
-      this.#tries = 0;
-      this.#answers(true);
+      const { events, mark } = await this.#line.ask(this.#mark, wait, AbortSignal.any([end, late.signal, ...(cut ? [cut] : [])]));
+      if (end.aborted || cut?.aborted) return true;
+      this.#isGood();
+      for (const event of events) if (!end.aborted) tell(event, undefined);
+      // Only now is all of it told.
+      if (!end.aborted) tell({ event: "beat" }, mark);
+      // Many agents write all the time, and one drawing for each second is enough.
+      if (wait && events.length) await this.#pause(1_000);
       return true;
     } catch (error) {
-      if (end.aborted || stop?.aborted) return false;
-      if (error instanceof Refusal && (error.status === 401 || error.code === "no_space")) {
-        this.end();
-        this.#rules.ended(error);
-      } else if (error instanceof Refusal && error.code === "unknown_commit") {
-        this.#at = undefined;
-        this.#isPutBack = true;
-      } else {
-        this.#answers(false);
-      }
+      if (!end.aborted && !cut?.aborted) this.#failed(error);
       return false;
     } finally {
       isOver = true;
     }
   }
 
-  #isPutBack = false;
+  #isGood(): void {
+    this.#tries = 0;
+    this.#answers(true);
+  }
+
+  #failed(error: unknown): void {
+    if (error instanceof Refusal && (error.status === 401 || error.code === "no_space")) {
+      this.end();
+      this.#rules.ended(error);
+    } else {
+      this.#answers(false);
+    }
+  }
+
+  /** What the line says, to the other tabs and to this one. */
+  #tell(event: NewsEvent, mark: Mark | undefined): void {
+    if (event.event === "hello") this.#stands = Object.fromEntries(event.spaces.map(({ space, upto }) => [space, upto]));
+    this.#channel.postMessage({ before: { ...this.#stands }, event, mark } satisfies Told);
+    if (event.event === "changed" || event.event === "again") this.#stands[event.space] = event.upto;
+    if (event.event === "ended") delete this.#stands[event.space];
+    this.#mark = mark ?? this.#mark;
+    this.#hear(event);
+  }
+
+  /** Another tab has the line, and says what came. */
+  async #told({ before, event, mark }: Told): Promise<void> {
+    const from = before[this.#space];
+    // This tab begins where it asks for the first time. Later it asks if it missed a word, or if the line does not know
+    // its space.
+    if (this.#at === undefined || from === undefined || from > this.#at) return this.#catchUp();
+    this.#hear(event);
+    this.#mark = mark ?? this.#mark;
+    this.#answers(true);
+  }
+
+  /** What an event means for the space of this tab. */
+  #hear(event: NewsEvent): void {
+    this.#heard++;
+    if (event.event === "hello") {
+      const own = event.spaces.find(({ space }) => space === this.#space);
+      if (!own) return void this.#look();
+      if (this.#at === undefined) this.#begin(own.upto);
+      // A line that broke before its first mark begins anew, and what came between is not told.
+      else this.#reaches(own.upto);
+      this.#rules.access(own.role);
+    } else if (event.event !== "beat" && event.space === this.#space) {
+      if (event.event === "again") this.#begin(event.upto);
+      if (event.event === "access") this.#rules.access(event.role);
+      if (event.event === "ended") void this.#look();
+      if (event.event === "changed") this.#reaches(event.upto);
+    }
+  }
+
+  #reaches(upto: Commit): void {
+    if (upto <= (this.#at ?? 0)) return;
+    this.#at = upto;
+    this.#rules.changed(upto);
+  }
 
   #begin(upto: Commit): void {
     this.#at = upto;
     this.#rules.afresh(upto);
-    if (this.#isPutBack) this.#channel.postMessage({ changed: [], from: upto, upto, isAfresh: true } satisfies Told);
-    this.#isPutBack = false;
   }
 
-  /** Another tab asked. */
-  async #told(told: Told): Promise<void> {
-    this.#heard++;
-    if (told.isAfresh) return this.#begin(told.upto);
-    // This tab begins where it asks for the first time, and not where another one is.
-    if (this.#at === undefined || told.from > this.#at) await this.#catchUp();
-    else this.#take(told);
-    this.#answers(true);
-  }
+  #isLooking = false;
 
-  #take({ changed, upto }: Told): void {
-    this.#heard++;
-    const at = this.#at ?? 0;
-    if (upto <= at) return;
-    this.#at = upto;
-    this.#rules.changed(
-      changed.filter((one) => one.commit > at),
-      upto,
-    );
+  /** The news of this space ended. They do not say why, so this tab asks. */
+  async #look(): Promise<void> {
+    if (this.#isLooking) return;
+    this.#isLooking = true;
+    try {
+      while (!this.#end.signal.aborted) {
+        try {
+          await this.#line.me();
+          if (this.#end.signal.aborted) return;
+          // Meanwhile this person signed in again, or was let in again.
+          this.#at = this.#mark = undefined;
+          this.#cut?.abort();
+          return;
+        } catch (error) {
+          if (this.#end.signal.aborted) return;
+          this.#failed(error);
+          await this.#pause(waitAfter(++this.#tries));
+        }
+      }
+    } finally {
+      this.#isLooking = false;
+    }
   }
 
   #isCatching = false;
@@ -180,12 +283,14 @@ export class News {
   async #catchUp(): Promise<void> {
     if (this.#isCatching || this.#end.signal.aborted || !this.#tab.isSeen()) return;
     this.#isCatching = true;
-    this.#hasMore = false;
-    while ((await this.#once(0)) && this.#hasMore);
+    await this.#ask(0, undefined, (event, mark) => {
+      this.#mark = mark ?? this.#mark;
+      this.#hear(event);
+    });
     this.#isCatching = false;
   }
 
-  /** The tab that asks may be stopped by the browser, or say nothing. */
+  /** The tab with the line may be stopped by the browser, or say nothing. */
   #listen(): void {
     const heard = this.#heard;
     this.#later(SILENCE, () => {

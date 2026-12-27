@@ -2,14 +2,14 @@ import { Access, type State } from "./access.ts";
 import { Answers } from "./answers.ts";
 import { News, type Tab } from "./news.ts";
 import { plainly } from "./plain.ts";
-import type { Commit, Me } from "./shapes.ts";
+import type { Commit, Me, Role } from "./shapes.ts";
 import { Watchers } from "./watchers.ts";
 import { Refusal, type Wire } from "./wire.ts";
 import { Words } from "./words.ts";
 
 /** All that this tab knows of one space, for one person. */
 export class Space {
-  readonly me: Me;
+  me: Me;
   readonly answers: Answers;
   readonly words = new Words();
   readonly access: Access;
@@ -25,7 +25,7 @@ export class Space {
   /** `at` is where the space stood before anything else was asked. Without it, each first answer would count as old. */
   constructor(me: Me, at: Commit, wire: Wire, tab: Tab) {
     this.me = me;
-    this.#at = at;
+    this.#at = this.#shown = at;
     this.#wire = wire;
     this.#tab = tab;
     wire.stay(`/s/${me.workspace}`);
@@ -69,22 +69,28 @@ export class Space {
 
   #listen(): void {
     this.#news?.end();
-    this.#hasBegun = false;
     const rules = {
-      changed: (_: unknown, upto: Commit) => {
+      changed: (upto: Commit) => {
         this.#at = upto;
         this.#wire.heard(upto);
         this.#show();
       },
       afresh: (upto: Commit) => {
-        // The first word is no news, unless the server was put back meanwhile.
-        const isPutBack = this.#hasBegun || upto < this.#at;
-        this.#hasBegun = true;
-        this.#at = upto;
+        const isPutBack = upto < this.#at;
+        this.#at = this.#shown = upto;
         if (isPutBack) this.#wire.forget();
         this.#wire.heard(upto);
         if (isPutBack) this.answers.afresh(upto);
+        // The first word is no news.
+        else if (this.#hasBegun) this.answers.renew(upto);
         else this.answers.changed(upto);
+        this.#hasBegun = true;
+      },
+      access: (role: Role) => {
+        if (role === this.me.role) return;
+        this.me = { ...this.me, role };
+        this.answers.renew(this.#at);
+        this.#watchers.tell("");
       },
       away: (isAway: boolean) => {
         this.isAway = isAway;
@@ -92,12 +98,29 @@ export class Space {
       },
       ended: (why: Refusal) => this.#ended(why),
     };
-    this.#news = new News(this.me.workspace, this.#wire, rules, this.#tab);
+    const line = {
+      open: this.#wire.open.bind(this.#wire),
+      ask: this.#wire.askNews.bind(this.#wire),
+      me: () => this.#wire.me(),
+    };
+    this.#news = new News(this.me.workspace, line, rules, this.#tab);
   }
 
-  /** A tab that nobody looks at asks for nothing. Many agents write all the time, and many tabs are open. */
+  #isResting = false;
+  /** Up to where the answers in sight were told. */
+  #shown: Commit;
+
+  /** A tab that nobody looks at asks for nothing. Many agents write all the time, and many tabs are open. So one drawing for
+   * each second is enough, and the first comes at once. */
   #show(): void {
-    if (this.#tab.isSeen()) this.answers.changed(this.#at);
+    if (this.#isResting || this.#shown === this.#at || !this.#tab.isSeen()) return;
+    this.#shown = this.#at;
+    this.answers.changed(this.#at);
+    this.#isResting = true;
+    setTimeout(() => {
+      this.#isResting = false;
+      this.#show();
+    }, 1_000);
   }
 
   /** Any answer can say that the login ended, and not only the news. */

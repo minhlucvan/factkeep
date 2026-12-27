@@ -1,5 +1,5 @@
 import type { Reply } from "./acts.ts";
-import type { Answer, Changes, Commit, FieldSet, Head, Held, Me, Page, Refused, Version } from "./shapes.ts";
+import type { Answer, Commit, FieldSet, Head, Held, Me, NewsEvent, NewsTold, Page, Refused, Version } from "./shapes.ts";
 
 /** The server said no. */
 export class Refusal extends Error {
@@ -59,9 +59,39 @@ export class Wire {
     return upto;
   }
 
-  /** What changed after a commit. Without news, the server answers after `wait` seconds. */
-  changed(since: Commit, wait: number, signal?: AbortSignal): Promise<Changes> {
-    return this.#post<Changes>("/v1/team/changed", { since, limit: 200, wait }, signal);
+  /** What changed in all spaces of this browser. Without news, the server answers after `wait` seconds. */
+  askNews(from: string | undefined, wait: number, signal: AbortSignal): Promise<NewsTold> {
+    return this.#read(this.#send("/v1/ask/news", posted({ ...(from !== undefined && { from }), wait }, signal)));
+  }
+
+  /** Keeps the line for news open, and tells what comes. The browser has a part for that, but it cannot go on where
+   * another tab stopped, and does not say why the server refused.
+   *
+   * `mark` is how far all has been told. The events of one message have the same mark, and the line can break between two
+   * of them. So a mark counts when the next message comes. A beat is a message of its own. */
+  async open(from: string | undefined, tell: (event: NewsEvent, mark: string | undefined) => void, signal: AbortSignal): Promise<number | undefined> {
+    const answer = await this.#send("/v1/news", { signal, headers: from === undefined ? {} : { "Last-Event-ID": from } });
+    const body = answer.body?.getReader();
+    const letters = new TextDecoder();
+    let [rest, mark, last, wait] = ["", from, from, undefined as number | undefined];
+    for (;;) {
+      const part = await body?.read().catch((why: unknown) => {
+        throw new Away("the line broke off", { cause: why });
+      });
+      if (!part || part.done) return wait;
+      const blocks = (rest + letters.decode(part.value, { stream: true })).split("\n\n");
+      rest = blocks.pop() ?? "";
+      for (const block of blocks) {
+        const said = new Map(block.split("\n").map((line) => [line.slice(0, line.indexOf(": ")), line.slice(line.indexOf(": ") + 2)]));
+        if (said.has("retry")) wait = Number(said.get("retry"));
+        const [id, data] = [said.get("id"), said.get("data")];
+        if (data === undefined) continue;
+        const event = JSON.parse(data) as NewsEvent;
+        if (id !== undefined && id !== last) [mark, last] = [last, id];
+        if (event.event === "beat") mark = last;
+        tell(event, mark);
+      }
+    }
   }
 
   me(): Promise<Me> {
@@ -111,26 +141,39 @@ export class Wire {
   }
 
   #get<Value>(path: string, signal?: AbortSignal): Promise<Value> {
-    return this.#send(path, { ...(signal && { signal }) });
+    return this.#read(this.#send(this.#space + path, { ...(signal && { signal }) }));
   }
 
-  #post<Value>(path: string, body: unknown, signal?: AbortSignal): Promise<Value> {
-    const headers = { "Content-Type": "application/json" };
-    return this.#send(path, { method: "POST", headers, body: JSON.stringify(body), ...(signal && { signal }) });
+  #post<Value>(path: string, body: unknown): Promise<Value> {
+    return this.#read(this.#send(this.#space + path, posted(body)));
   }
 
-  async #send<Value>(path: string, how: RequestInit): Promise<Value> {
+  async #read<Value>(sent: Promise<Response>): Promise<Value> {
+    // It may break off in the middle.
+    const said: unknown = await (await sent).json().catch(() => null);
+    if (said === null) throw new Away("the answer broke off");
+    return said as Value;
+  }
+
+  /** Gives only an answer that is no refusal. */
+  async #send(path: string, how: RequestInit): Promise<Response> {
     let answer: Response;
     try {
-      answer = await this.#fetch(this.#space + path, { ...how, cache: "no-store" });
+      answer = await this.#fetch(path, { ...how, cache: "no-store" });
     } catch (why) {
       throw new Away("the server does not answer", { cause: why });
     }
-    // It may break off in the middle, or something between us and the server may speak in its place.
+    if (answer.ok) return answer;
+    // Something between us and the server may speak in its place.
     const said: unknown = await answer.json().catch(() => null);
-    if (answer.ok && said !== null) return said as Value;
-    if (answer.ok) throw new Away("the answer broke off");
     const { code = "unknown", message = `the server answered ${answer.status}` } = (said ?? {}) as Partial<Refused>;
     throw new Refusal(answer.status, { code, message });
   }
 }
+
+const posted = (body: unknown, signal?: AbortSignal): RequestInit => ({
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(body),
+  ...(signal && { signal }),
+});

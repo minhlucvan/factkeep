@@ -83,6 +83,13 @@ export class Answers {
     for (const question of this.#watchers.names()) this.#start(question);
   }
 
+  /** The server started again, or the news begin anew. Everything in sight is asked again, and until the answers are here
+   * the last ones stay: whoever writes in a page must not lose it. */
+  renew(at: Commit): void {
+    this.#least = Math.max(this.#least, at);
+    for (const question of [...this.#kept.keys()]) this.again(question);
+  }
+
   forget(): void {
     this.#age++;
     this.#least = 0;

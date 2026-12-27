@@ -91,11 +91,16 @@ words.at(id, "question")             // what someone typed and did not send
 ### News
 
 - **Our server speaks HTTP/1.1, and a browser opens at most six connections to one address.** With one open line for each tab, the seventh tab would stand still. So one line for each browser is a must.
-- With TLS or on `localhost`, one tab holds a lock of the browser and the line, and tells the others over a `BroadcastChannel`. If it closes, another takes over.
+- With TLS or on `localhost`, one tab holds a lock of the browser and the line, and tells the others over a `BroadcastChannel`. If it closes, another takes over. The line tells of all spaces of the browser, so tabs of different spaces share it.
 - Without TLS there is no such lock. Then only the tab in sight has a line, and a tab that comes into sight asks for what it missed.
 - A shared worker is not possible: our header refuses the address of its script.
-- Until `save-the-index` has the line, `client` asks and waits as today. That is also the way back, so it stays tested.
-- The server may hold a question for 15 seconds, and an answer may be 5 seconds late. After that the tab says that the server does not answer, and tries again. So a line that is held back is noticed after 20 seconds.
+- **We read the line with `fetch` and not with `EventSource`.** That one cannot go on from the mark of another tab, and does not say why the server refused.
+- The first word must come within 5 seconds. Otherwise, or if too many lines are open, the tab asks `/v1/ask/news` and waits 8 seconds each time. After about a minute without news it tries the line again.
+- The line says something at least every 8 seconds, and may be 5 seconds late. After 13 seconds of silence it is closed. So a line that is held back is noticed within 20 seconds.
+- **A mark counts only when the next message or a beat comes.** All events of one message have the same mark, and the line can break between two of them.
+- After a new start of the server, the answers in sight are asked again and stay until the new ones are here. They are forgotten only if the server stands at an earlier commit than before. Whoever types keeps the words.
+- **The server forgets the logins when it starts again.** So the app goes on by itself after the person signed in again, and not before.
+- However much is written, a tab asks again at most once a second.
 - Each tab knows by itself up to where it heard. If a word between two tabs is lost, or the tab that asks is stopped, the others ask for what they missed.
 - **Today's answers do not say at which commit they stand.** `wire` gives each the newest commit that was known before it was asked, so it stands there or later. After a save it asks where the space stands, which is one more question for each save until `describe-one-interface` brings the commit.
 - **Within one page, the number of the version decides what is newer,** and the commit only for a page that is gone.
