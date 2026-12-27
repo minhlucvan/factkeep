@@ -1,0 +1,152 @@
+import { useRef, useState } from "react";
+
+import type { Role } from "../../client/shapes.ts";
+import { Button } from "../../design/button.tsx";
+import { Label } from "../../design/label.tsx";
+import { Line, Lines } from "../../design/line.tsx";
+import { Menu } from "../../design/menu.tsx";
+import { Page, Waiting } from "../frame/index.tsx";
+import { LOOKS } from "../looks.ts";
+import { MEMBERS } from "../questions.ts";
+import { useGoing, useSpace, useTelling } from "../using.tsx";
+import { ago, isAgent, MAY, nameOf, whyOf, wholeTime } from "../words.ts";
+import { may, pageOf, useEveryone, type One } from "./everyone.ts";
+import "./people.css";
+
+/** Everyone in the space, what they may do here, and what they do now. */
+export function People() {
+  const { all, hasAdmin, why } = useEveryone();
+  const { me } = useSpace();
+  const { link } = useGoing();
+  const keys = link("/agents");
+  const isManager = me.role === "manage";
+  return (
+    <Page look={LOOKS.people} title="People and agents" isWide>
+      {all ? (
+        <Lines label="People and agents">
+          {all.map((one) => (
+            <Line
+              key={one.name}
+              look={isAgent(one.name) ? LOOKS.agent : LOOKS.person}
+              name={<bdi>{nameOf(one.name)}</bdi>}
+              {...link(pageOf(one.name))}
+              beside={isAgent(one.name) ? <AboutAgent one={one} hasAdmin={hasAdmin} /> : <AboutPerson one={one} isMe={one.name === me.name} isManager={isManager} />}
+              says={one.line?.job && <p>{one.line.job}</p>}
+            />
+          ))}
+        </Lines>
+      ) : (
+        <Waiting why={why} />
+      )}
+      {isManager && (
+        <p className="soft small more-people">
+          To let someone in, <a href={keys.href} onClick={keys.onOpen}>make a key for them</a>.
+        </p>
+      )}
+    </Page>
+  );
+}
+
+function AboutPerson({ one, isMe, isManager }: { one: One; isMe: boolean; isManager: boolean }) {
+  return (
+    <>
+      {isMe && <span className="soft">you</span>}
+      {isManager && one.role ? <Right name={one.name} role={one.role} /> : <span className="soft">{may(one)}</span>}
+    </>
+  );
+}
+
+function AboutAgent({ one, hasAdmin }: { one: One; hasAdmin: boolean }) {
+  return (
+    <>
+      <Label tone="teal">Agent</Label>
+      <Standing one={one} hasAdmin={hasAdmin} />
+      <span className="soft">{may(one)}</span>
+    </>
+  );
+}
+
+/** How an agent stands now, and what it works on. */
+function Standing({ one: { line, works }, hasAdmin }: { one: One; hasAdmin: boolean }) {
+  const { link } = useGoing();
+  if (line?.stands === "out") return <Label>Let go</Label>;
+  const [work] = works?.works ?? [];
+  if (work && works) {
+    return (
+      <span className="running">
+        <span>
+          Works on{" "}
+          <a {...own(link(`/t/${work.task.replace(/^sys\/tasks\//, "")}`))}>
+            <bdi>{work.title}</bdi>
+          </a>
+          {works.works_total > 1 && ` and ${works.works_total - 1} more`}
+        </span>
+      </span>
+    );
+  }
+  if (line?.waits && !line.approved) return <Label tone="yellow">Waits for a yes</Label>;
+  if (line?.trial) return <Label tone="yellow">{`On trial, ${line.trial.good} of ${line.trial.results} good`}</Label>;
+  if (line?.approved && !line.seat.window) return hasAdmin ? <span className="soft">admin starts it when needed</span> : <Label tone="yellow">Waits for admin</Label>;
+  if (!line?.heard_at) return <Label tone="yellow">Not started yet</Label>;
+  if (!line.quiet) return <span className="soft">Here, nothing to do</span>;
+  const at = Date.parse(line.heard_at);
+  return (
+    <Label tone="yellow">
+      Away since{" "}
+      <time dateTime={line.heard_at} title={wholeTime(at)}>
+        {ago(at, Date.now())}
+      </time>
+    </Label>
+  );
+}
+const own = ({ href, onOpen }: ReturnType<ReturnType<typeof useGoing>["link"]>) => ({ href, onClick: onOpen });
+
+const ROLES = Object.keys(MAY) as Role[];
+
+/** What a person may do. A choice alone changes nothing: one wrong key would be enough for that. */
+function Right({ name, role }: { name: string; role: Role }) {
+  const space = useSpace();
+  const { say, tell } = useTelling();
+  const [chosen, setChosen] = useState<Role>();
+  const [isSending, setSending] = useState(false);
+  const shown = chosen ?? role;
+  const own = useRef<HTMLSpanElement>(null);
+  /** Both buttons go away now, and the keyboard would go with them. */
+  const end = () => {
+    own.current?.querySelector("button")?.focus();
+    setChosen(undefined);
+  };
+  const change = async () => {
+    setSending(true);
+    try {
+      await space.act("/v1/members/role", { name, role: shown }, [MEMBERS]);
+      // All of the app was drawn for the old right.
+      if (name === space.me.name) return location.reload();
+      say({ says: `${nameOf(name)} now ${MAY[shown]}.` });
+    } catch (error) {
+      space.answers.again(MEMBERS);
+      tell(whyOf(error));
+    }
+    setSending(false);
+    end();
+  };
+  return (
+    <span ref={own} className="right">
+      <Menu
+        trigger={<Button kind="quiet" aria-label={`${nameOf(name)} ${MAY[shown]}. Choose what they may do`}>{MAY[shown]}</Button>}
+        groups={[{ items: ROLES.map((one) => ({ id: one, name: MAY[one], isChosen: one === shown })) }]}
+        onChoose={(id) => setChosen(id === role ? undefined : (id as Role))}
+      />
+      {chosen && (
+        <>
+          <Button kind="main" disabled={isSending} onClick={() => void change()}>
+            Change
+          </Button>
+          <Button kind="quiet" onClick={end}>
+            Leave it
+          </Button>
+        </>
+      )}
+    </span>
+  );
+}

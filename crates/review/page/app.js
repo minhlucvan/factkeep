@@ -119,7 +119,9 @@ function follow(event) {
   event.preventDefault();
   // The `href` of a link in a drawing is an object, so this reads what was written.
   // It can be older than the second space, and then it names none.
-  history.pushState(null, "", inside(event.currentTarget.getAttribute("href")));
+  const to = inside(event.currentTarget.getAttribute("href"));
+  if (host.isElsewhere?.(to)) return location.assign(to);
+  history.pushState(null, "", to);
   open(true);
 }
 

@@ -12,7 +12,15 @@ export type Told = {
   why?: unknown;
 };
 
-type Kept = { answer?: Answer<unknown>; isAsking: boolean; tries: number; why?: unknown };
+type Kept = {
+  answer?: Answer<unknown>;
+  isAsking: boolean;
+  tries: number;
+  why?: unknown;
+  /** How often it was asked `again`, and at which of these the answer was asked for. */
+  turn: number;
+  answerTurn: number;
+};
 
 /** The answers to questions such as a list, Today or a search. Those in sight stay up to date. */
 export class Answers {
@@ -58,6 +66,23 @@ export class Answers {
     }
   }
 
+  /** Who is in a space, what someone keeps at the side or a login are no commits. Whoever changes them says so here. */
+  again(question: string): void {
+    const kept = this.#kept.get(question);
+    if (!kept) return;
+    if (!this.#watchers.has(question)) return void this.#kept.delete(question);
+    kept.turn++;
+    this.#start(question);
+    this.#watchers.tell(question);
+  }
+
+  /** The server was put back to this commit. What was read before may never have been. */
+  afresh(at: Commit): void {
+    this.forget();
+    this.#least = at;
+    for (const question of this.#watchers.names()) this.#start(question);
+  }
+
   forget(): void {
     this.#age++;
     this.#least = 0;
@@ -65,24 +90,26 @@ export class Answers {
     for (const question of this.#watchers.names()) this.#watchers.tell(question);
   }
 
-  #isFresh({ answer }: Kept): boolean {
-    return !!answer && answer.at >= this.#least;
+  #isFresh({ answer, turn, answerTurn }: Kept): boolean {
+    return !!answer && answer.at >= this.#least && turn === answerTurn;
   }
 
   /** At most one is on its way for each question. */
   #start(question: string): void {
-    const kept = this.#kept.get(question) ?? { isAsking: false, tries: 0 };
+    const kept = this.#kept.get(question) ?? { isAsking: false, tries: 0, turn: 0, answerTurn: 0 };
     this.#kept.set(question, kept);
     if (kept.isAsking || this.#isFresh(kept)) return;
     kept.isAsking = true;
     const age = this.#age;
+    const { turn } = kept;
     const done = (take: () => void) => {
       kept.isAsking = false;
       take();
       const isFresh = this.#isFresh(kept);
       kept.tries = isFresh ? 0 : kept.tries + 1;
       this.#watchers.tell(question);
-      if (isFresh || !this.#watchers.has(question)) return;
+      if (isFresh || age !== this.#age || !this.#watchers.has(question)) return;
+      if (turn !== kept.turn) return this.#start(question);
       this.#later(waitAfter(kept.tries), () => {
         if (age === this.#age && this.#watchers.has(question)) this.#start(question);
       });
@@ -91,7 +118,9 @@ export class Answers {
       (answer) =>
         done(() => {
           delete kept.why;
-          if (!kept.answer || answer.at >= kept.answer.at) kept.answer = answer;
+          if (kept.answer && answer.at < kept.answer.at) return;
+          kept.answer = answer;
+          kept.answerTurn = turn;
         }),
       (why: unknown) => done(() => void (kept.why = why ?? "no answer")),
     );

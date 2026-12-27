@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import type { Changes, FieldRefused, FieldSet, Head, Me, Page } from "./shapes.ts";
+import type { Agents, AtWork, Beginning, Changes, Favourites, FieldRefused, FieldSet, Found, Head, Me, Members, Page, Places, RoleSet, SpaceMade, Spaces, StartText } from "./shapes.ts";
 
 // A Rust test reads the part between the two marks as JSON, and compares each with a real answer. TypeScript compares
 // them with the types. So neither can change alone. `fr\u006fm` is written so that `cargo xtask check` does not take it
@@ -51,8 +51,81 @@ const samples = /* samples */ {
     "key": "teas/zhu", "version": 2,
     "fields": { "kind": "black", "seen": ["ana", "ben"], "raw": { "as_is": "{a: 1}" }, "left": null }
   },
-  "refused": { "code": "both", "message": "someone else changed this value", "now": "black" }
-} /* end */ satisfies { changes: Changes; head: Head; me: Me; page: Page; field: FieldSet; refused: FieldRefused };
+  "refused": { "code": "both", "message": "someone else changed this value", "now": "black" },
+  "members": {
+    "members": [{ "name": "agents/writer", "role": "work", "stands": "team" }, { "name": "people/ana", "role": "manage" }]
+  },
+  "role": { "name": "people/ben", "role": "work" },
+  "agents": {
+    "agents": [
+      {
+        "agent": "agents/writer", "approved": 1, "heard_at": "2026-02-06T09:00:00Z", "job": "Writes short texts.",
+        "quiet": false, "seat": { "place": "writes", "tools": {}, "window": true }, "stands": "team"
+      }
+    ]
+  },
+  "at_work": {
+    "agents": [
+      {
+        "approved": 1, "by_hand": true, "key": "agents/writer", "owner": null, "recorded_at": "2026-02-06T09:00:00Z",
+        "standing": "approved", "taken_back": false, "title": "The writer", "version": 1,
+        "works": [
+          {
+            "agent": { "key": "agents/writer", "version": 1 }, "instance": "run-1", "task": "sys/tasks/sum",
+            "title": "Sum", "until": "2026-02-06T09:30:00Z"
+          }
+        ],
+        "works_total": 1
+      }
+    ],
+    "more": false
+  },
+  "beginning": { "is_new": false },
+  "start": { "agent": "agents/writer", "text": "Be the agent writer." },
+  "places": {
+    "places": [
+      { "below": 0, "key": "teas/zhu", "written": null, "page": {
+        "title": "Zhu", "opens": true, "icon": "leaf", "version": 1, "at": "2026-02-06T09:00:00Z",
+        "by": { "person": "people/ana", "session": "run-1" } } }
+    ],
+    "total": 1
+  },
+  "found": {
+    "found": [
+      { "key": "teas/zhu", "line": "A green tea.",
+        "title": "Zhu", "opens": true, "icon": "leaf", "version": 1, "at": "2026-02-06T09:00:00Z",
+        "by": { "person": "people/ana", "session": "run-1" } }
+    ],
+    "total": 1
+  },
+  "favourites": {
+    "favourites": [
+      { "key": "teas/zhu", "written": null, "page": {
+        "title": "Zhu", "opens": true, "icon": "leaf", "version": 1, "at": "2026-02-06T09:00:00Z",
+        "by": { "person": "people/ana", "session": "run-1" } } }
+    ]
+  },
+  "spaces": { "spaces": [{ "address": "acme", "name": "Acme", "role": "manage", "you": "people/ana" }] },
+  "made": { "address": "52963337affb55cd", "name": "Two", "secret": "fk_1", "you": "people/ana" }
+} /* end */ satisfies {
+  changes: Changes;
+  head: Head;
+  me: Me;
+  page: Page;
+  field: FieldSet;
+  refused: FieldRefused;
+  members: Members;
+  role: RoleSet;
+  agents: Agents;
+  at_work: AtWork;
+  beginning: Beginning;
+  start: StartText;
+  places: Places;
+  found: Found;
+  favourites: Favourites;
+  spaces: Spaces;
+  made: SpaceMade;
+};
 
 test("the samples are JSON, as the server would send them", () => {
   expect(JSON.parse(JSON.stringify(samples))).toEqual(samples);

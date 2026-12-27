@@ -1,0 +1,75 @@
+import type { Role } from "../client/shapes.ts";
+
+const AGENTS = "agents/";
+const PERSONS = "people/";
+
+/** What a role is called here. */
+export const MAY: Record<Role, string> = { read: "sees", work: "writes", approve: "says yes", manage: "looks after it" };
+
+const large = (words: string): string => words.slice(0, 1).toUpperCase() + words.slice(1);
+
+/** One part of a name for programs: `how-we-work` is "How we work", and a day such as `2026-02-06` stays one. */
+const part = (name: string): string => large(/--|-$/.test(name) ? name : name.replace(/(?<!\d)-|-(?!\d)/g, " "));
+
+export const isAgent = (name: string): boolean => name.startsWith(AGENTS);
+
+/** What people call someone. Names for programs have no capitals and no spaces, so two that differ never look the same. */
+export function nameOf(name: string): string {
+  if (isAgent(name)) return name.slice(AGENTS.length);
+  // We say "you" to the reader, so nobody else is called so.
+  if (!name.startsWith(PERSONS) || name === `${PERSONS}you`) return name;
+  return name.slice(PERSONS.length).split("/").map(part).join(" / ");
+}
+
+export const lastPart = (key: string): string => key.slice(key.lastIndexOf("/") + 1);
+export const parents = (key: string): string[] =>
+  key
+    .split("/")
+    .slice(0, -1)
+    .map((_, at, parts) => parts.slice(0, at + 1).join("/"));
+
+/** A place without a page: as its folder is called outside, or else in the words of its name. */
+export function placeName(key: string, written?: string | null): string {
+  if (!written) return part(lastPart(key));
+  const [first = ""] = written.split(/\s/);
+  return first === first.toLowerCase() ? large(written) : written;
+}
+
+/** What each of these is called. Where two would look the same, each says the end of its key too. */
+export function namesIn(all: readonly { key: string; page: { title: string } | null; written: string | null }[]): (key: string) => string {
+  const looks = (name: string) => name.normalize("NFKC").replace(/\s+/g, " ").trim().toLowerCase();
+  const names = new Map(all.map(({ key, page, written }) => [key, page?.title ?? placeName(key, written)]));
+  const seen = new Map<string, number>();
+  for (const name of names.values()) seen.set(looks(name), (seen.get(looks(name)) ?? 0) + 1);
+  return (key) => {
+    const name = names.get(key) ?? placeName(key);
+    return (seen.get(looks(name)) ?? 0) > 1 ? `${name} (${lastPart(key)})` : name;
+  };
+}
+
+export const many = (count: number, one: string, more = `${one}s`): string => `${count.toLocaleString("en-GB")} ${count === 1 ? one : more}`;
+
+export const sentence = (text: string): string => large(text) + (/[.!?]$/.test(text) ? "" : ".");
+export const whyOf = (error: unknown): string => sentence(error instanceof Error ? error.message : "this did not work");
+
+const [MINUTE, HOUR, DAY] = [60_000, 3_600_000, 86_400_000];
+const hours = new Intl.DateTimeFormat("en-GB", { timeStyle: "short" });
+const dayOfYear = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
+const dayOfAny = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
+const whole = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short" });
+
+export const wholeTime = (at: number): string => whole.format(at);
+
+/** When something was done, as people say it. */
+export function ago(at: number, now: number): string {
+  const passed = now - at;
+  // Two clocks never agree quite. What is further ahead is no past.
+  if (!(passed > -2 * MINUTE)) return wholeTime(at);
+  if (passed < MINUTE) return "just now";
+  if (passed < HOUR) return `${Math.floor(passed / MINUTE)} min ago`;
+  if (passed < DAY) return `${Math.floor(passed / HOUR)} h ago`;
+  const before = new Date(now);
+  before.setDate(before.getDate() - 1);
+  if (new Date(at).toDateString() === before.toDateString()) return `yesterday, ${hours.format(at)}`;
+  return (new Date(at).getFullYear() === new Date(now).getFullYear() ? dayOfYear : dayOfAny).format(at);
+}

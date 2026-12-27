@@ -1,0 +1,82 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+
+import { Button } from "../../design/button.tsx";
+import { useIsNarrow } from "../using.tsx";
+import { Finding, FinderContext } from "./finding.tsx";
+import { SideContext, SideList } from "./side.tsx";
+import "./frame.css";
+
+/** The list at the side, the box to look for something, and what a person has to know. The page itself brings its bar. */
+export function Frame({ news, onNews, at, children }: { news: string; onNews: (() => void) | undefined; at: string; children: ReactNode }) {
+  const isNarrow = useIsNarrow();
+  const [isHidden, setHidden] = useState(false);
+  const [isAbove, setAbove] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const side = useRef<HTMLDivElement>(null);
+  const isShown = isNarrow ? isAbove : !isHidden;
+  const turn = useCallback(() => (isNarrow ? setAbove : setHidden)((now) => !now), [isNarrow]);
+  const context = useMemo(() => ({ isShown, isAbove: isNarrow && isAbove, turn, button }), [isShown, isNarrow, isAbove, turn]);
+
+  // Whoever went somewhere wants to see it.
+  const [last, setLast] = useState(at);
+  if (last !== at) {
+    setLast(at);
+    setAbove(false);
+  }
+  useEffect(() => {
+    if (context.isAbove) side.current?.querySelector<HTMLElement>("button")?.focus();
+  }, [context.isAbove]);
+  const hide = () => {
+    turn();
+    // The page is no longer behind it only after React has drawn it.
+    setTimeout(() => button.current?.focus());
+  };
+
+  const [finding, setFinding] = useState({ isOpen: false, start: "", turn: 0 });
+  const find = useCallback((start = "") => setFinding(({ turn: before }) => ({ isOpen: true, start, turn: before + 1 })), []);
+  useEffect(() => {
+    // The keys that people know from other programs.
+    const listen = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== "k" || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return;
+      event.preventDefault();
+      find();
+    };
+    document.addEventListener("keydown", listen);
+    return () => document.removeEventListener("keydown", listen);
+  }, [find]);
+
+  return (
+    <SideContext value={context}>
+      <FinderContext value={find}>
+        <div className={isShown && !isNarrow ? "frame sided" : "frame"}>
+          {isShown && (
+            <div
+              ref={side}
+              className="side"
+              onKeyDown={(event) => {
+                if (event.key === "Escape" && context.isAbove) hide();
+              }}
+            >
+              {context.isAbove && <div className="beside" onClick={hide} />}
+              <SideList onHide={hide} onFind={() => find()} />
+            </div>
+          )}
+          <div id="news" role="status">
+            {news && (
+              <>
+                <p>{news}</p>
+                {onNews && (
+                  <Button kind="quiet" onClick={onNews}>
+                    Close
+                  </Button>
+                )}
+              </>
+            )}
+          </div>
+          {children}
+        </div>
+        <Finding key={finding.turn} start={finding.start} isOpen={finding.isOpen} onOpen={(isOpen) => setFinding((now) => ({ ...now, isOpen }))} />
+      </FinderContext>
+    </SideContext>
+  );
+}

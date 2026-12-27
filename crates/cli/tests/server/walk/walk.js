@@ -50,9 +50,14 @@ async function show(path, width = 1100) {
   frame.style.cssText = `width: ${width}px; height: 750px; border: 0`;
   frame.src = path;
   document.body.append(frame);
-  await new Promise((done) => frame.addEventListener("load", done, { once: true }));
-  [page, view] = [frame.contentDocument, frame.contentWindow];
-  view.addEventListener("message", () => { ran = true; });
+  await new Promise((done) => {
+    // Some links load the page anew, and then the walk goes on in that one.
+    frame.addEventListener("load", () => {
+      [page, view] = [frame.contentDocument, frame.contentWindow];
+      view.addEventListener("message", () => { ran = true; });
+      done();
+    });
+  });
 }
 
 async function load(path, width = 1100) {
@@ -60,8 +65,8 @@ async function load(path, width = 1100) {
   // Each word of the bar for news, also one that goes away at once.
   told = [];
   const hear = () => { if (news()) told.push(news()); };
-  new view.MutationObserver(hear).observe(one("#news"), { attributes: true, childList: true, subtree: true });
-  await until(`${path} opens`, () => one("#main") && !text().startsWith("Opening"));
+  new view.MutationObserver(hear).observe(await until("the bar for news", () => one("#news")), { attributes: true, childList: true, subtree: true });
+  await until(`${path} opens`, () => one("#main") && !text().startsWith("Opening") && !one(".opening"));
 }
 
 const one = (what) => page.querySelector(what);
@@ -98,14 +103,24 @@ const opens = (words) => {
 const covered = (within) => all(`${within} :is(h2, h3, h4)`).find((it) => it.textContent === "Your yes also covers")?.nextElementSibling;
 /** Whether something above the text asks for a yes, or says that one is missing. */
 const asksAbove = () => ["Go to the yes", "Say yes to it", "Read why"].some(named) || /waits for (your|the) yes|after your yes/.test(text("article"));
-const news = () => (one("#news").hidden ? "" : text("#news"));
+/** What the page says of its own accord: in the bar, or for a moment below. */
+const news = () => (one("#news").hidden ? "" : text("#news")) + text(".toast");
 const named = (words) => all("button, a, summary").find((it) => it.textContent.trim() === words || it.getAttribute("aria-label") === words);
 const click = async (words) => (await until(`a button “${words}”`, () => named(words))).click();
 const field = (name) => one(`[data-name="${name}"]`);
 /** The page of the space that is open, at the side. */
-const toSpace = async () => (await until("the space at the side", () => one("#side .moves > .row a"))).click();
-const lookedFor = async (words) => { await click("Find or ask"); type(await until("the box", () => field("find")), words); };
-const foundTitles = () => all(".found .title").map((it) => it.textContent);
+const toSpace = async () => {
+  (await until("the space at the side", () => all("#side h2").find((it) => it.textContent === "Spaces").nextElementSibling.querySelector("a"))).click();
+  // From some pages it is a page that loads anew, and until then the old one answers.
+  await until("the page of the space", () => one("#app") && page.location.pathname.endsWith("/pages") && one("#tree a"));
+};
+/** The box in which a person looks for a page, and what it stands in. */
+const finding = () => one("#find, [role=dialog]:has([type=search])");
+const findBox = () => finding()?.querySelector("input");
+const lookedFor = async (words) => { await click("Find or ask"); type(await until("the box", findBox), words); };
+const foundTitles = () => all('.found .title, [aria-label="What was found"] .about > a').map((it) => it.textContent);
+/** The button that shows what stands below a place at the side. */
+const turnOf = (name) => all("#side button[aria-expanded]").find((it) => [`Pages below ${name}`, `Pages in ${name}`].includes(it.getAttribute("aria-label")));
 /** What moves at the side: the pages, and in a low window all of it. */
 const mover = () => [one("#side .moves"), one("#side")].find((it) => view.getComputedStyle(it).overflowY === "auto");
 /** What a person calls `agents/writer` or `people/di`. Nobody looks at how it begins, or at its first letter. */
@@ -116,7 +131,9 @@ const count = (what) => Number(text(what).replace(",", ""));
 
 function type(box, words) {
   box.focus();
-  box.value = words;
+  // As the browser does it. A page may listen to what a script sets, and would take it for its own.
+  const kind = box.tagName === "TEXTAREA" ? view.HTMLTextAreaElement : view.HTMLInputElement;
+  Object.getOwnPropertyDescriptor(kind.prototype, "value").set.call(box, words);
   box.dispatchEvent(new view.Event("input", { bubbles: true }));
 }
 
@@ -1168,7 +1185,9 @@ const words = (it) => `${it.tagName.toLowerCase()} “${(it.getAttribute("aria-l
 function marked(it) {
   const style = view.getComputedStyle(it);
   const box = it.querySelector("rect");
-  return (style.outlineStyle !== "none" && parseFloat(style.outlineWidth) >= 2) || (box && parseFloat(view.getComputedStyle(box).strokeWidth) >= 3);
+  // A link that a whole line belongs to shows it around the line.
+  const line = view.getComputedStyle(it, "::after");
+  return (line.content !== "none" && line.outlineStyle !== "none" && parseFloat(line.outlineWidth) >= 2) || (style.outlineStyle !== "none" && parseFloat(style.outlineWidth) >= 2) || (box && parseFloat(view.getComputedStyle(box).strokeWidth) >= 3);
 }
 
 /** Goes through the whole page with Tab, and says what it could not reach or see. */
@@ -1319,12 +1338,16 @@ async function look(step) {
   gone.artifact._artifact.trashed = true;
   await push("people/di", [gone]);
   await suggest([{ path: "Notes", to: "notes", files: 2 }], [{ path: "Keys", why: "Keys" }], []);
+  const face = () => one("#main .face, #main .tile.large");
   const looks = () => {
     const title = one("#main h1");
     const { fontSize, fontWeight, letterSpacing, lineHeight, color } = view.getComputedStyle(title);
-    const holder = title.closest("article, .team, .home-page");
-    const { left, width } = holder.getBoundingClientRect();
-    return { title: [fontSize, fontWeight, letterSpacing, lineHeight, color].join(" "), text: view.getComputedStyle(holder).fontSize, left, width, top: Math.round((one("#main .face") ?? title).getBoundingClientRect().top), ground: view.getComputedStyle(page.body).backgroundColor };
+    const holder = title.closest("article, .team, .home-page, .page");
+    // Where the words begin, and how much room they have.
+    const { paddingLeft, paddingRight } = view.getComputedStyle(holder);
+    const left = holder.getBoundingClientRect().left + parseFloat(paddingLeft);
+    const width = holder.getBoundingClientRect().width - parseFloat(paddingLeft) - parseFloat(paddingRight);
+    return { title: [fontSize, fontWeight, letterSpacing, lineHeight, color].join(" "), text: view.getComputedStyle(holder).fontSize, left, width, top: Math.round((face() ?? title).getBoundingClientRect().top), ground: view.getComputedStyle(page.body).backgroundColor };
   };
   // What a person types into or presses has a border of its own, and so does a table.
   const isBox = (it) => {
@@ -1343,7 +1366,7 @@ async function look(step) {
     is("each page at the side has its sign", all("#tree .go").length > 0 && all("#tree .go").every((it) => it.querySelector(".glyph")));
     is("no picture that nobody chose", !one("#main svg:not(.icon)"));
     await load("/pages");
-    is("not on the page of the space either", text("h1") === "acme" && !one("#main svg:not(.icon)"));
+    is("not on the page of the space either", text("h1") === "acme" && !one("#main svg:not(.icon, .sign)"));
     await load("/pages/notes/cover");
     const [cover, face] = [one(".cover"), one(".face")].map((it) => it.getBoundingClientRect());
     is(`half over the edge: ${cover.bottom - face.top}`, Math.round(cover.height) === 178 && Math.round(cover.bottom - face.top) === 34 && Math.round(cover.right) === page.documentElement.clientWidth);
@@ -1372,7 +1395,7 @@ async function look(step) {
     const under = (words) => all("#side h2, #side .row").slice(0, all("#side h2, #side .row").indexOf(at(words))).filter((it) => it.tagName === "H2").at(-1).textContent;
     is("what is where", [["Notes", "Spaces"], ["Handbook", "Company"], ["People and agents", "Team"], ["Journal", "Team"]].every(([words, heading]) => at(words) && under(words) === heading));
     is("the handbook once", all("#side .row").filter((it) => it.textContent.trim() === "Handbook").length === 1);
-    const signs = ["Notes", "Handbook", "Agents", "People and agents", "Journal"].map((words) => at(words).querySelector(".glyph path").getAttribute("d"));
+    const signs = ["Notes", "Handbook", "Agents", "People and agents", "Journal"].map((words) => at(words).querySelector(".glyph path, .tile path").getAttribute("d"));
     is("five signs", new Set(signs).size === 5);
   });
   for (const width of [1100, 375]) await step(`every page has one look, ${width} pixels wide`, async () => {
@@ -1382,8 +1405,8 @@ async function look(step) {
       await load(path, width);
       const found = looks();
       // Whatever has a face begins with it, and all titles below one stand at the same height.
-      if (!one("#main .face .icon")) wrong.push(`${path} has no sign above its title`);
-      else found.below = Math.round(one("#main h1").getBoundingClientRect().top - one("#main .face").getBoundingClientRect().top);
+      if (!face()?.querySelector("svg")) wrong.push(`${path} has no sign above its title`);
+      else found.below = Math.round(one("#main h1").getBoundingClientRect().top - face().getBoundingClientRect().top);
       // On a phone what stands above a title can take two lines. With a cover the sign stands over its edge.
       if (width < 900 || one("#main .cover")) delete found.top;
       // Lists of many columns take more room. All of them take the same.
@@ -1499,12 +1522,11 @@ async function beginning(step) {
 
 async function pages(step) {
   const side = () => all("#side a").map((link) => link.textContent.trim());
-  const open = (name) => all("#side button[aria-expanded]").find((it) => it.getAttribute("aria-label") === name);
   const words = `---\nprice: 3.20\n---\n# Taste\n\nMild and **light**, see [the shop](https://example.com/tea) or [this](javascript:top.postMessage(1,"*")).\n\n- [x] tried\n- [ ] written\n\n| Tea | Price |\n| --- | ---: |\n| Sencha | 3 |\n\n<b onclick="x">bold</b> ${EVIL}\n\n<div>\nraw\n</div>\n`;
   await step("a space without a page says so, in the list and beside it", async () => {
     await load("/pages");
     await until("both", () => text("#side").includes("There are no pages yet.") && text().includes("There are no pages yet."));
-    is("nothing else to press", !one("#tree a") && all("#main a").every((it) => it.closest(".members, .steps-card")));
+    is("nothing else to press", all("#tree a").every((it) => it.pathname.endsWith("/pages")) && all("#main a").every((it) => it.closest('[aria-label="Who is here"], .members, .steps-card, .steps')));
   });
   await push("people/di", [document_("teas/green", null, words, "Green tea"), document_("teas/black/assam", null, "Strong", "Assam"), document_("teas", null, "All of them", "Our teas"), document_("garden", null, "Grass", "Garden")]);
 
@@ -1513,10 +1535,12 @@ async function pages(step) {
     await toSpace();
     await until("the list", () => side().includes("Our teas") && side().includes("Garden"));
     is("not what is below", !side().includes("Green tea"));
-    is("the old ones", ["Board", "Artifacts", "Agents", "Tips", "Plugins", "Activity"].every(named));
+    named("acme").click();
+    await until("the old ones", () => ["Board", "Artifacts", "Tips", "Plugins", "Activity"].every((name) => named(name)?.checkVisibility()));
+    await press("Escape");
   });
   await step("a place opens, and stays open on the next page", async () => {
-    open("Pages below Our teas").click();
+    turnOf("Our teas").click();
     await until("what is below", () => side().includes("Green tea") && side().includes("Black"));
     await click("Green tea");
     await until("the page", () => text("h1") === "Green tea");
@@ -1542,45 +1566,45 @@ async function pages(step) {
   await step("a place without a page of its own lists what is in it", async () => {
     all(".crumbs a").at(-1).click();
     await until("the place", () => text("h1") === "Black" && text(".collection").includes("Assam"));
-    is("open in the list too", open("Pages below Black").getAttribute("aria-expanded") === "true");
+    is("open in the list too", turnOf("Black").getAttribute("aria-expanded") === "true");
   });
   await step("words are found, and the address can be shared", async () => {
     await lookedFor("mild");
-    await until("found", () => foundTitles().join() === "Green tea" && text(".found").includes("Mild and"));
-    is("the keyboard stays", page.activeElement === field("find"));
+    await until("found", () => foundTitles().join() === "Green tea" && finding().textContent.includes("Mild and"));
+    is("the keyboard stays", page.activeElement === findBox());
     is("the page below stays", text("h1") === "Black");
     await click("Show this list as a page");
-    await until("the address", () => page.location.pathname + page.location.search === "/pages?find=mild" && foundTitles().join() === "Green tea" && !one("#find"));
+    await until("the address", () => page.location.pathname + page.location.search === "/pages?find=mild" && foundTitles().join() === "Green tea" && !finding());
     await lookedFor("nothing like this");
-    await until("says so", () => text("#find").includes("No page has these words"));
+    await until("says so", () => finding().textContent.includes("No page has these words"));
     await load("/pages?find=strong");
     await until("a shared one", () => foundTitles().join() === "Assam");
     await click("Look for something else");
-    is("its words go on", field("find").value === "strong");
+    await until("its words go on", () => findBox().value === "strong");
   });
   await step("the box for finding needs only the keyboard, and gives it back", async () => {
     await load("/pages/teas/green");
     named("Find or ask").focus();
     await press("Enter");
-    await until("the box", () => page.activeElement === field("find"));
-    type(field("find"), "a");
+    await until("the box", () => page.activeElement === findBox());
+    type(findBox(), "a");
     await until("several", () => foundTitles().length > 1);
     await press("ArrowDown");
     await press("ArrowDown");
-    is("the second one", page.activeElement === all("#find .found a")[1] && marked(page.activeElement));
+    is("the second one", page.activeElement === inOrder(".found a", finding())[1] && marked(page.activeElement));
     await press("Escape");
-    await until("it is closed", () => !one("#find"));
+    await until("it is closed", () => !finding());
     is("the keyboard is back", page.activeElement === named("Find or ask"));
     await press("Enter");
-    type(await until("the box", () => field("find")), "assam");
+    type(await until("the box", findBox), "assam");
     await until("the first one", () => foundTitles()[0] === "Assam");
     await press("Enter");
-    await until("its page", () => text("h1") === "Assam" && !one("#find"));
+    await until("its page", () => text("h1") === "Assam" && !finding());
   });
   await step("a question that was typed there goes under the open page", async () => {
     await lookedFor("Is it strong?");
     (await until("the way", () => named("Ask this under the open page"))).click();
-    await until("closed", () => !one("#find"));
+    await until("closed", () => !finding());
     is("in its box, and not sent", field("question").value === "Is it strong?" && page.activeElement === field("question"));
   });
   await step("a star keeps a page at the side", async () => {
@@ -1720,7 +1744,7 @@ async function pages(step) {
     await until("found", () => foundTitles().includes("Green tea"));
     await click("Show this list as a page");
     await until("as a page", () => page.location.pathname === `${space}/pages` && foundTitles().includes("Green tea"));
-    all(".found a")[0].click();
+    one('.found a, [aria-label="What was found"] a').click();
     await until("the page found", () => page.location.pathname === `${space}/pages/teas/green` && text("h1") === "Green tea");
     await push("people/cy", [document_("teas/green", 1, "Milder", "Green tea")]);
     await until("the offer", () => news().includes("newer version"));
@@ -1822,19 +1846,20 @@ async function links(step) {
 
 async function spaces(step) {
   const row = (name) => lines().find((it) => hasLabel(it, name.slice(name.indexOf("/") + 1)));
-  const choose = (name, role) => {
-    const box = row(name).querySelector("select");
-    box.value = role;
-    box.dispatchEvent(new view.Event("change", { bubbles: true }));
-    return pressIn(row(name), "Change");
+  const right = (name) => inOrder("button", row(name)).find((it) => it.getAttribute("aria-label")?.endsWith("Choose what they may do"));
+  /** Chooses, and gives the button that makes it so. */
+  const choose = async (name, words) => {
+    right(name).click();
+    await choice(words);
+    return until("the second button", () => pressIn(row(name), "Change"));
   };
-  const KEY = 'input[aria-label="Your key"]';
-  /** The name of the space above the list of pages opens what one can do with spaces. It stays open if it is. */
-  const openSpaces = (name) => {
-    const at = named(name);
-    if (at && !named("Add a space with a key")?.checkVisibility()) at.click();
-    return at;
+  const choice = async (words) => (await until(`the choice “${words}”`, () => all("[role=menuitem]").find((it) => it.textContent.startsWith(words)))).click();
+  /** The name of the space above the list of pages opens what one can do with spaces. */
+  const openSpaces = async (name) => {
+    (await until("the name", () => named(name))).click();
+    await until("the menu", () => one("[role=menu]"));
   };
+  const spaceIn = (name) => all("[role=menuitem]").find((it) => it.textContent.startsWith(name) && it.getAttribute("href")?.startsWith("/s/"));
   await push("agents/writer", [document_("only/here", null, "Words", "Only here")]);
 
   await step("people and agents stand in one list, in plain words", async () => {
@@ -1842,7 +1867,7 @@ async function spaces(step) {
     await click("People and agents");
     await until("the list", () => lines().length === 6);
     is("what they may do", text().includes("looks after it") && row("people/bo").textContent.includes("sees"));
-    is("an agent has no choice here", !row("agents/writer").querySelector("select"));
+    is("an agent has no choice here", !right("agents/writer"));
     is("yourself", row("people/ana").textContent.toLowerCase().includes("you"));
     await seat("agents/buyer", null, "# buyer\n\n## Role\n\nBuys *seeds* for all shops. It is careful.\n", 'place = "sees"\n');
     await until("the new one", () => row("agents/buyer"));
@@ -1854,27 +1879,29 @@ async function spaces(step) {
   await step("a person gets more rights, after a second press", async () => {
     is("nothing to change yet", !pressIn(row("people/bo"), "Change"));
     const stored = async () => (await as("people/cy", "/v1/members", {})).members.find((one) => one.name === "people/bo").role;
-    const button = choose("people/bo", "approve");
+    const button = await choose("people/bo", "says yes");
     await pause(300);
     is("a choice alone changes nothing", await stored() === "read");
     button.click();
-    await until("it is so", () => row("people/bo").querySelector("select").value === "approve" && news().includes("says yes"));
+    await until("it is so", () => right("people/bo").textContent === "says yes" && news().includes("says yes"));
     is("on the server", await stored() === "approve");
   });
   await step("the last one who looks after the space stays", async () => {
-    choose("people/ana", "work").click();
+    (await choose("people/ana", "writes")).click();
     await until("the reason, as the server says it", () => news().includes("obody else looks after this space"));
-    is("nothing changed", row("people/ana").querySelector("select").value === "manage");
+    await until("nothing changed", () => right("people/ana").textContent === "looks after it");
   });
   await step("another space is made, and its key is shown once", async () => {
     await load("/pages");
-    openSpaces("acme");
-    type(await until("the form", () => field("space name")), "The garden");
+    await openSpaces("acme");
+    await choice("New space");
+    type(await until("the form", () => one("[role=dialog] input")), "The garden");
     await click("Make the space");
-    const secret = (await until("the key", () => one(KEY))).value;
+    const key = () => one("[role=dialog] input[readonly]");
+    const secret = (await until("the key", key)).value;
     is("a key", secret.length > 30);
     await click("I have it");
-    await until("it is gone", () => !one(KEY));
+    await until("it is gone", () => !key());
     is("nowhere else", !page.documentElement.outerHTML.includes(secret) && !all("input").some((box) => box.value === secret));
   });
   await step("the page that is open goes on in its own space", async () => {
@@ -1883,16 +1910,15 @@ async function spaces(step) {
     is("a new tab of the browser opens this space too", all("#side a").every((it) => it.getAttribute("href").startsWith("/s/")));
     await toSpace();
     await until("its pages", () => text("#side").includes("Only"));
-    openSpaces("acme");
   });
   await step("each space has its own pages", async () => {
-    const link = await until("the garden", () => all("#side a").find((it) => it.textContent === "The garden"));
-    const there = link.getAttribute("href");
+    await openSpaces("acme");
+    const there = (await until("the garden", () => spaceIn("The garden"))).getAttribute("href");
     await load(there);
-    is("its name", openSpaces("The garden"));
+    await openSpaces("The garden");
     await until("only what a new space begins with", () => text("#side").includes("Handbook"));
     is("nothing of the other one", !text("body").includes("Only here"));
-    const back = await until("the way back", () => all("#side a").find((it) => it.textContent === "acme"));
+    const back = await until("the way back", () => spaceIn("acme"));
     is("it is another one", back.getAttribute("href") !== there);
     await load(back.getAttribute("href"));
     await until("the first one", () => text("#side").includes("Only"));
@@ -1905,11 +1931,11 @@ async function spaces(step) {
     await set({ who: "people/di" });
     await load("/people");
     await until("the list", () => lines().length === 7);
-    is("no choice", !one("#main select"));
+    is("no choice", !one("#main select") && !lines().some((it) => pressIn(it, "sees")));
     await load("/pages");
-    openSpaces("acme");
-    await until("the spaces", () => named("Add a space with a key") && all("#side a").some((it) => it.textContent === "acme"));
-    is("no form", !field("space name"));
+    await openSpaces("acme");
+    await until("the spaces", () => named("Add a space with a key") && spaceIn("acme"));
+    is("nothing to make one", !named("New space"));
   });
 }
 
@@ -2075,7 +2101,7 @@ async function many_pages(step) {
   const took_ = [];
   await load("/pages");
   await step("5,000 pages are there within a second", async () => {
-    await until("the list", () => all("#side a").length);
+    await until("the list", () => all("#side a").some((it) => it.textContent.trim() === "Teas"));
     all("#side a").find((it) => it.textContent.trim() === "Teas").click();
     await within("the first pages", () => titles().includes("Tea 0") && text(".collection").includes("5,000 pages"));
     is("not all at once", titles().length <= 100 && all("#side li").length < 300);
@@ -2911,8 +2937,8 @@ async function agent(step) {
   await step("before a yes, its page says that it cannot come in, and leads to the decision", async () => {
     await seat(name, null, `# Role\n\nBuys seeds. ${EVIL}\n`, 'place = "sees"\nwindow = true\n[tools]\nmail = "asks"\nshell = "no"\n');
     await load("/people");
-    is("it stands in the list", all(".people > li").find((row) => says(row.querySelector("a, bdi").textContent, name)).querySelector(".is").textContent === "Waits for a yes");
-    all(".people a").find((it) => says(it.textContent, name)).click();
+    is("it stands in the list", hasLabel(lines().find((row) => says(row.querySelector("a").textContent, name)), "Waits for a yes"));
+    all("#main li a").find((it) => says(it.textContent, name)).click();
     await until("its page", () => text("h1") === "The buyer" && text().includes("Nobody approved its handbook yet"));
     is("no start yet", !one('[aria-label="Start it"]') && !one('[aria-label="In the team or not"]'));
     is("words stay words", about("Its handbook").includes("Buys seeds") && about("Its handbook").includes("<img src=x") && !ran);
@@ -3117,17 +3143,19 @@ async function journey(step) {
   /** The steps on the page of the space: which are done, and the words of all. */
   const steps = async () => {
     await load(`${space}/pages`);
-    await until("the pages", () => one("#main nav, #main h1") && text("#top [aria-current]") === text("h1"));
+    await until("the pages", () => one('[aria-label="Who is here"]') && one('[aria-label="Pages"]'));
+    // When all of them are done the card is gone, and nothing says that it does not come.
+    await until("the steps", () => setUp().length, 1500).catch(() => null);
     return { done: setUp().map((it) => isDone(it)).map(Number).join(""), words: setUp().map((it) => it.textContent).join(" ") };
   };
-  const setUp = () => lines(region("Set up the space"));
-  const isDone = (it) => it.querySelector("h3").textContent.endsWith("(done)");
+  const setUp = () => lines(region("Set up Larkmoor Seeds"));
+  const isDone = (it) => it.querySelector("h3").textContent.endsWith(", done");
   /** The step that comes next is the only one that leads anywhere. */
   const nextLink = () => setUp().find((it) => !isDone(it))?.querySelector("a");
 
   /** White, with a line around it, and of all numbers only the one that comes next stands on blue. */
   const isDrawn = () => {
-    const card = region("Set up the space");
+    const card = region("Set up Larkmoor Seeds");
     const styled = (it) => view.getComputedStyle(it);
     const ground = styled(nextLink()).backgroundColor;
     const { backgroundColor, borderTopWidth, borderRadius } = styled(card);
@@ -3199,7 +3227,7 @@ async function journey(step) {
     is("only the agents wait now", (await today("Needs your yes")).length === 3);
     await load(`${space}/pages`);
     await lookedFor("a bit salty");
-    (await until("the page", () => all(".found a").find((it) => it.querySelector(".title").textContent === "Black Krim"))).click();
+    (await until("the page", () => inOrder("a", finding()).find((it) => it.textContent === "Black Krim"))).click();
     await until("its text", () => property("stock_g")?.textContent === "340");
     is(`what its program always writes is no news: ${text("#yes")}`, one("#yes") && !text().includes("From the folder"));
   });
@@ -3377,7 +3405,8 @@ async function calm(step) {
     await load("/");
     is("closed, with the place in the bar", !one(".space").open && text("#top [aria-current]") === "Board" && one('.space [aria-current="page"]').textContent === "Board");
     await load("/pages");
-    is("quiet elsewhere", !one(".space").open && text("#top [aria-current]") === "acme" && !one(".space ul [aria-current]"));
+    is("quiet elsewhere", !one("[role=menu]") && text("#top [aria-current]") === "acme");
+    await load("/journal");
     one(".space > summary").click();
     is("open", one(".space .menu").checkVisibility());
     one("h1").dispatchEvent(new view.PointerEvent("pointerdown", { bubbles: true }));

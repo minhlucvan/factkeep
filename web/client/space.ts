@@ -1,0 +1,131 @@
+import { Access, type State } from "./access.ts";
+import { Answers } from "./answers.ts";
+import { News, type Tab } from "./news.ts";
+import { plainly } from "./plain.ts";
+import type { Commit, Me } from "./shapes.ts";
+import { Watchers } from "./watchers.ts";
+import { Refusal, type Wire } from "./wire.ts";
+import { Words } from "./words.ts";
+
+/** All that this tab knows of one space, for one person. */
+export class Space {
+  readonly me: Me;
+  readonly answers: Answers;
+  readonly words = new Words();
+  readonly access: Access;
+  isAway = false;
+  #news: News | undefined;
+  #hasBegun = false;
+  #at: Commit;
+  readonly #wire: Wire;
+  readonly #tab: Tab;
+  readonly #watchers = new Watchers();
+  readonly #unwatch: () => void;
+
+  /** `at` is where the space stood before anything else was asked. Without it, each first answer would count as old. */
+  constructor(me: Me, at: Commit, wire: Wire, tab: Tab) {
+    this.me = me;
+    this.#at = at;
+    this.#wire = wire;
+    this.#tab = tab;
+    wire.stay(`/s/${me.workspace}`);
+    wire.heard(at);
+    this.answers = new Answers(async (question) => {
+      const { at: stood, value } = await this.#watched(wire.ask(question));
+      return { at: stood, value: plainly(value) };
+    });
+    const known = {
+      unsaved: () => (this.words.isEmpty ? 0 : 1),
+      forget: () => {
+        this.words.forget();
+        this.answers.forget();
+        wire.forget();
+      },
+    };
+    this.access = new Access(me.workspace, me.name, known, (state) => this.#turned(state), tab.channel);
+    this.#listen();
+    this.#unwatch = tab.watchSeen(() => {
+      this.#show();
+      void this.#lookForLogin();
+    });
+  }
+
+  /** Does something on the server, and asks again for what it touches. */
+  async act<Value>(path: string, body: unknown, touches: readonly string[]): Promise<Value> {
+    const said = await this.#watched(this.#wire.act<Value>(path, body));
+    for (const question of touches) this.answers.again(question);
+    return said;
+  }
+
+  /** Calls when the server is away or back, and when this person may no longer read, or may again. */
+  watch(tell: () => void): () => void {
+    return this.#watchers.add("", tell);
+  }
+
+  end(): void {
+    this.#news?.end();
+    this.#unwatch();
+  }
+
+  #listen(): void {
+    this.#news?.end();
+    this.#hasBegun = false;
+    const rules = {
+      changed: (_: unknown, upto: Commit) => {
+        this.#at = upto;
+        this.#wire.heard(upto);
+        this.#show();
+      },
+      afresh: (upto: Commit) => {
+        // The first word is no news, unless the server was put back meanwhile.
+        const isPutBack = this.#hasBegun || upto < this.#at;
+        this.#hasBegun = true;
+        this.#at = upto;
+        if (isPutBack) this.#wire.forget();
+        this.#wire.heard(upto);
+        if (isPutBack) this.answers.afresh(upto);
+        else this.answers.changed(upto);
+      },
+      away: (isAway: boolean) => {
+        this.isAway = isAway;
+        this.#watchers.tell("");
+      },
+      ended: (why: Refusal) => this.#ended(why),
+    };
+    this.#news = new News(this.me.workspace, this.#wire, rules, this.#tab);
+  }
+
+  /** A tab that nobody looks at asks for nothing. Many agents write all the time, and many tabs are open. */
+  #show(): void {
+    if (this.#tab.isSeen()) this.answers.changed(this.#at);
+  }
+
+  /** Any answer can say that the login ended, and not only the news. */
+  async #watched<Value>(answer: Promise<Value>): Promise<Value> {
+    try {
+      return await answer;
+    } catch (why) {
+      if (why instanceof Refusal) this.#ended(why);
+      throw why;
+    }
+  }
+
+  #ended(why: Refusal): void {
+    if (this.access.state.is !== "here") return;
+    if (why.code === "no_space") this.access.leave("no longer in");
+    else if (why.status === 401) this.access.loginEnded();
+  }
+
+  #turned(state: State): void {
+    if (state.is === "here") this.#listen();
+    else this.#news?.end();
+    this.#watchers.tell("");
+  }
+
+  /** Whoever signed in in another tab comes back to this one. */
+  async #lookForLogin(): Promise<void> {
+    if (this.access.state.is !== "covered" || !this.#tab.isSeen()) return;
+    const me = await this.#wire.me().catch(() => undefined);
+    if (me) this.access.isBack(me.name);
+  }
+}

@@ -1,19 +1,34 @@
 import { Dialog as Base } from "@base-ui/react/dialog";
-import type { ReactElement, ReactNode } from "react";
+import { useRef, type ReactElement, type ReactNode, type RefObject } from "react";
 
 import { SignButton } from "./button.tsx";
 
-/** Something that has to be answered before one goes on. Escape closes it, and `trigger` has the keyboard again. */
-export function Dialog({ trigger, name, says, children, isOpen, onOpen }: { trigger: ReactElement; name: string; says?: string; children: ReactNode; isOpen: boolean; onOpen: (isOpen: boolean) => void }) {
+type Own = {
+  /** The button that opens it. Without one, `back` has the keyboard afterwards. */
+  trigger?: ReactElement;
+  back?: RefObject<HTMLElement | null>;
+  name: string;
+  says?: string;
+  children: ReactNode;
+  isOpen: boolean;
+  onOpen: (isOpen: boolean) => void;
+  /** It shows something that nobody can see again. So it only closes with a button inside. */
+  isHeld?: boolean;
+};
+
+/** Something that has to be answered before one goes on. Escape closes it, and `trigger` has the keyboard again.
+ * What is to be written has it first. */
+export function Dialog({ trigger, back, name, says, children, isOpen, onOpen, isHeld = false }: Own) {
+  const popup = useRef<HTMLDivElement>(null);
   return (
-    <Base.Root open={isOpen} onOpenChange={onOpen}>
-      <Base.Trigger render={trigger} />
+    <Base.Root open={isOpen} onOpenChange={(next) => (next || !isHeld) && onOpen(next)}>
+      {trigger && <Base.Trigger render={trigger} />}
       <Base.Portal>
         <Base.Backdrop className="behind" />
-        <Base.Popup className="dialog">
+        <Base.Popup ref={popup} className="dialog" initialFocus={() => popup.current?.querySelector("input") ?? true} finalFocus={back}>
           <header>
             <Base.Title>{name}</Base.Title>
-            <Base.Close render={<SignButton sign="close" name="Close" />} />
+            {!isHeld && <Base.Close render={<SignButton sign="close" name="Close" />} />}
           </header>
           {says && <Base.Description className="soft">{says}</Base.Description>}
           {children}

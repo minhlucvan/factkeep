@@ -23,21 +23,23 @@ const PAGES = {
   pic: "M4 5h16v14H4zM4 16l5-5 4 4 3-2 4 4M15 9h.01",
   sheet: "M4 5h16v14H4zM4 10h16M10 5v14",
   list: "M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01",
-} as const;
-
-/** For what can be pressed, for the kinds of properties, and for the ways to draw a view. */
-const TOOLS = {
-  table: PAGES.sheet,
   board: "M4 5h4v14H4zM10 5h4v9h-4zM16 5h4v6h-4z",
   gallery: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
   calendar: "M4 6h16v14H4zM4 11h16M8 3v4M16 3v4",
   clock: "M12 21a9 9 0 100-18 9 9 0 000 18zM12 7v5l3 2",
   ask: "M5 5h14v11h-8l-4 4v-4H5zM10 9a2 2 0 113 1.5l-1 1M12 13.5h.01",
+  find: "M11 18a7 7 0 100-14 7 7 0 000 14zM16 16l4 4",
+  start: "M7 5l11 7l-11 7z",
+  work: "M4 8h16v11H4zM9 8V5h6v3M4 13h16",
+} as const;
+
+/** For what can be pressed, for the kinds of properties, and for the ways to draw a view. */
+const TOOLS = {
+  table: PAGES.sheet,
   tick: "M4 4h16v16H4zM8 12l3 3 5-6",
   check: "M5 12l5 5 9-10",
   open: "M9 6l6 6-6 6",
   plus: "M12 5v14M5 12h14",
-  find: "M11 18a7 7 0 100-14 7 7 0 000 14zM16 16l4 4",
   more: "M5 12h1M11.5 12h1M18 12h1",
   side: "M4 5h16v14H4zM9 5v14",
   trash: "M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13",

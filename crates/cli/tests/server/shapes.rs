@@ -7,6 +7,7 @@ use serde_json::{Map, Value, json};
 use crate::client::{Folder, Server};
 use crate::keys::origin;
 use crate::people::sign_in;
+use crate::team::keep;
 
 /// TypeScript checks these samples against its types, and we compare them with what the server says.
 const SAMPLES: &str = include_str!("../../../../web/client/shapes.test.ts");
@@ -58,13 +59,60 @@ fn answers(server: &Server, key: &str) -> Value {
     })
 }
 
+/// A space with someone who sees, an agent at work with a handbook, and a favourite.
+fn of_a_team() -> Value {
+    let folder = Folder::new();
+    let ana = folder.key("acme", "people/ana", "manage").1;
+    folder.key("acme", "people/ben", "read");
+    let writer = folder.key("acme", "agents/writer", "work").1;
+    let server = folder.serve();
+    let post = |path: &str, body: &Value| server.post(&ana, path, body).is(200).json();
+    let files = json!({
+        "AGENTS.md": keep(&server, &ana, "# Role\n\nWrites short texts.\n"),
+        "agent.toml": keep(&server, &ana, "place = \"writes\"\nwindow = true\n"),
+    });
+    let handbook = json!({"_artifact": {"title": "The writer", "body": {"folder": files}}});
+    let page = json!({"_artifact": {"title": "Zhu", "body": {"markdown": "---\nicon: leaf\n---\n\n# Zhu\n\nA green tea.\n"}}});
+    post(
+        "/v1/team/push",
+        &json!({"artifacts": [{"key": "agents/writer", "artifact": handbook}, {"key": "teas/zhu", "artifact": page}]}),
+    );
+    post("/v1/team/review", &json!({"key": "agents/writer", "saw": 1, "act": "approve"}));
+    let task = &post(
+        "/v1/team/assign",
+        &json!({"tasks": [{"name": "sum", "title": "Sum", "goal": "Sum up.", "for": "agents/writer"}]}),
+    )["tasks"][0];
+    server.post(&writer, "/v1/team/claim", &json!({"task": task})).is(200);
+    let cookie = sign_in(&server, &ana);
+    let headers =
+        [("Cookie", cookie.as_str()), origin(&server.address)[0], ("Content-Type", "application/json")];
+    let ask = |method: &str, path: &str, body: &str| {
+        server.ask(method, path, &headers, body.as_bytes()).is(200).json()
+    };
+    ask("POST", "/api/favourites/keep", r#"{"key": "teas/zhu", "keep": true}"#);
+    json!({
+        "members": ask("POST", "/v1/members", "{}"),
+        "agents": ask("POST", "/v1/team/agents", "{}"),
+        "at_work": ask("GET", "/api/agents", ""),
+        "beginning": ask("POST", "/v1/team/beginning", "{}"),
+        "start": ask("POST", "/v1/start", r#"{"agent": "agents/writer"}"#),
+        "places": ask("GET", "/api/pages?in=teas&after=", ""),
+        "found": ask("GET", "/api/pages/find?words=green", ""),
+        "favourites": ask("GET", "/api/favourites", ""),
+        "role": ask("POST", "/v1/members/role", r#"{"name": "people/ben", "role": "work"}"#),
+        "spaces": ask("GET", "/v1/spaces", ""),
+        "made": ask("POST", "/v1/spaces", r#"{"name": "Two"}"#),
+    })
+}
+
 /// If the server changes one of these, the browser has to change with it.
 #[test]
 fn the_shapes_that_the_browser_knows_are_those_of_real_answers() {
     let folder = Folder::new();
     let key = folder.key("acme", "people/ana", "approve").1;
     let server = folder.serve();
-    let (known, real) = (samples(), answers(&server, &key));
+    let (known, mut real) = (samples(), answers(&server, &key));
+    real.as_object_mut().unwrap().append(of_a_team().as_object_mut().unwrap());
     for (name, real) in real.as_object().unwrap() {
         let (known, now) = (shape(&known[name]), shape(real));
         assert_eq!(known, now, "`{name}` in web/client/shapes.test.ts. The server says {real:#}");

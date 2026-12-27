@@ -116,7 +116,7 @@ impl Browser {
     }
 
     /// Presses a key as a person does. A script in a page cannot: the browser ignores its Tab.
-    pub fn press(&mut self, key: &str) {
+    pub fn key(&mut self, key: &str) {
         let (key, held) = key.strip_prefix("Mod+").map_or((key, 0), |name| (name, MOD));
         let (name, back) = key.strip_prefix("Shift+").map_or((key, held), |name| (name, held | 8));
         // On a Mac the system turns these keys into orders, and a browser without a window hears none.
@@ -165,6 +165,45 @@ impl Browser {
         let said = self.call("Runtime.evaluate", &given);
         assert!(said["exceptionDetails"].is_null(), "{script}: {}", said["exceptionDetails"]);
         said["result"]["value"].clone()
+    }
+
+    pub fn press(&mut self, keys: &[&str]) {
+        for key in keys {
+            self.key(key);
+            // Nobody presses the next key before the page has drawn the last one.
+            self.run("new Promise((done) => requestAnimationFrame(() => setTimeout(done, 30)))");
+        }
+    }
+
+    pub fn write(&mut self, letters: &str) {
+        let letters: Vec<_> = letters.chars().map(String::from).collect();
+        self.press(&letters.iter().map(String::as_str).collect::<Vec<_>>());
+    }
+
+    /// The id of the element that has the keyboard.
+    pub fn at(&mut self) -> String {
+        self.run("document.activeElement.id || document.activeElement.className").as_str().unwrap().to_owned()
+    }
+
+    /// What a screen reader is told about each element that has a name or a state: role, name, states.
+    pub fn heard(&mut self) -> Vec<String> {
+        let tree = self.call("Accessibility.getFullAXTree", &json!({}));
+        let one = |node: &Value| {
+            let role = node["role"]["value"].as_str().unwrap_or_default();
+            if node["ignored"] == true || ["none", "generic", "StaticText", "InlineTextBox"].contains(&role) {
+                return None;
+            }
+            let states = node["properties"].as_array().into_iter().flatten().filter_map(|state| {
+                let known = ["expanded", "focused", "multiline", "selected", "hasPopup", "live", "level"];
+                let name = state["name"].as_str().filter(|name| known.contains(name))?;
+                Some(format!(" {name}={}", state["value"]["value"]))
+            });
+            let value = node["value"]["value"].as_str().map(|value| format!(" value={value:?}"));
+            let description = node["description"]["value"].as_str().map(|words| format!(" says={words:?}"));
+            let more: String = states.chain(value).chain(description).collect();
+            Some(format!("{role} {:?}{more}", node["name"]["value"].as_str().unwrap_or_default()))
+        };
+        tree["nodes"].as_array().unwrap().iter().filter_map(one).collect()
     }
 
     pub fn call(&mut self, method: &str, given: &Value) -> Value {

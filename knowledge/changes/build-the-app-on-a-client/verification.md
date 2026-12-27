@@ -1,6 +1,6 @@
 # Verification
 
-Tasks 0.1 to 0.4, 1.1 to 1.5 and 1.7. The sizes of 0.5. Nobody has listened with a screen reader.
+Tasks 0.1 to 0.4, 1.1 to 1.7, 2.1 and 2.2. The sizes of 0.5. Nobody has listened with a screen reader.
 
 ## Red
 
@@ -169,12 +169,52 @@ The server asks views in the first format today: one list of conditions and one 
 - `Me` has `protocol` now. The comparison with real answers would have noticed it.
 - **The shapes stay compared with real answers, and are not made from `docs/openapi.json`.** The browser uses six shapes, and that description has two of them (`Me` and `Refusal`). The addresses of pages, of a value and of the news of a team are not in it.
 
+## The frame, the page of a space, and People and agents (2.1 and 2.2)
+
+`/pages`, `/pages?find=…` and `/people` come from the new app now. The first load is 134,670 bytes packed, of 200,000.
+
+**Red, for the four parts that the design had and we did not:** 6 of 8 tests of the parts failed, each for its own reason. Then 8 passed. Five faults on purpose, all caught.
+
+**Red, for what the first real page showed.** The walk with keys was written before it passed, and found four faults of the app:
+
+- After "Change" the keyboard was lost, because its button had gone.
+- A dialog with a box to write into began on "Close".
+- On a phone the short name of a page was cut because of the long one before it.
+- Two links in a text were lower than 22 pixels.
+
+**Green:** `cargo test -p factkeep --test server walk::frame -- --ignored`: 11 passed, 0 failed, on a real server in a real Chrome, with keys. It holds:
+
+- name, role and state of each control on both pages, and what is said when a right changed, a page was found, the server is away or an act was refused,
+- the order of the keyboard, and where it is after a menu, a dialog, the search, the list at the side and another page,
+- a right that changes only after a second press, and a key that is shown until a person says that they have it,
+- the line where the side is cut, a low window, and the way at 375 pixels with a very long name,
+- the way back: the same page and the same height, also over a page of the old app,
+- eight pages open at once: a change is in all of them within 5 seconds,
+- each word has 4.5 to 1 or more, in light and dark, at 1130 and 375 pixels, also with letters twice as large.
+
+**The 30 older walks** pass too, against whichever app has the address: 30 passed, 0 failed. What they ask is the same, except where the approved design looks different: a right is chosen in a menu and not in a list of the browser, and a space is opened from the menu of its name. In those places they no longer pass on the old pages, so a page that is taken back needs the old lines of its walk too.
+
+**Faults on purpose:** 25, one at a time, and all were caught: 21 in the app and 4 in the serving. Four of them first did not build, and were put in again in another way.
+
+**The serving was written together with its test,** so there is no red run for it. The faults stand for one.
+
+**Beside the approved design:** pictures of both, wide, on a phone and in dark. app-design judges them, and then the owner. Known differences:
+
+- No "New page", "New", star, history, "···", filter or views on these pages, because nothing behind them works there yet.
+- A person has no line about their work: no such words exist in the program. Their right stands there instead.
+- The words in a label are dark and not grey, because the grey of the design has 3.6 to 4.4 to 1 on teal and on the dark yellow.
+- "Skills" is not at the side: it has no page of its own.
+
+**The text that a person pastes for an agent** is one short paragraph in normal letters, as in the design. The owner asked for it when they saw it beside the design. It keeps the two commands, because an agent cannot join without them. **Red:** `starting::no_agent_comes_in_before_a_yes` failed on the old list of steps. **Green:** 24 tests about starting and spaces, and the whole journey, where stand-ins do only what the text says. No real agent has read the new words yet.
+
+**Left out on purpose:** the waiting changes of `client` (`Records`, `Acts`) are not used yet, because no text can be changed on these pages. They come with 2.3. Which folders are open is lost between the two apps, as the design says.
+
 ## Not run
 
 - **All of it ran on one commit,** e362b32, after the merge of 8251294. `cargo xtask verify`: "verify passed", 2090 passed, 0 failed, 375 ignored, specs "36 passed, 0 failed". Then the walks: the 30 older ones and the 6 of the parts, 36 passed, 0 failed; the 10 of the trial, 10 passed, 0 failed. The tests that write pictures or wait for a person do nothing there unless they are asked to.
-- `client` has not met a real server in a browser yet. Its shapes were compared with real answers.
 - When the first load is over its budget, the gate names the files with their sizes, and not yet the packages that grew.
-- No browser has opened a built page yet. No address leads there before task 2.1.
+- That run was before 2.1 and 2.2. A full `cargo xtask verify` with them comes next.
+- Eight pages were eight frames of one window, over a line without TLS. Real tabs, and a line with TLS, were not tried.
 - In CI nothing has run. Its command to install was tried here: 61 packages of the spec tool, none of the app.
 - **Nobody has listened with a screen reader.** The tests read what Chrome would tell one, and not whether it makes sense. It is an open condition before the first release (task 3.5), for someone who knows a screen reader.
 - **Nobody has tried Safari.** The same condition. The trial ran only in Chrome on a Mac. Not Firefox, no phone, no real input method.

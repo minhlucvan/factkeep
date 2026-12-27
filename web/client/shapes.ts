@@ -38,7 +38,7 @@ export type Me = {
   workspace: string;
   title: string;
   name: string;
-  role: string;
+  role: Role;
   key: string;
   ends_at: string | null;
   parent: string | null;
@@ -78,6 +78,77 @@ export type Page = {
 
 /** `POST /api/page/field` */
 export type FieldSet = { key: string; version: number; fields: Record<string, Held> };
+
+/** What a person may do in a space. */
+export type Role = "read" | "work" | "approve" | "manage";
+
+/** How an agent stands in the team. On trial, a person reads so many of its results. */
+export type Stands = "team" | { trial: { results: number } } | "out";
+
+/** `POST /v1/members`. Only an agent stands somehow. */
+export type Members = { members: { name: string; role: Role; stands?: Stands }[] };
+
+/** `POST /v1/members/role` */
+export type RoleSet = { name: string; role: Role };
+
+/** `POST /v1/team/agents`: every agent with a handbook, also one that has no login yet. */
+export type Agents = {
+  agents: {
+    agent: string;
+    /** The version of its handbook that counts, and a newer one that waits for a person. */
+    approved?: number;
+    waits?: number;
+    seat: { place: "sees" | "writes"; window: boolean; tools: Record<string, string> };
+    /** The first sentence of its handbook. */
+    job?: string;
+    stands: Stands;
+    trial?: { results: number; good: number };
+    heard_at?: string;
+    quiet: boolean;
+  }[];
+};
+
+/** `GET /api/agents`, of which only what each works on is in use. */
+export type AtWork = {
+  agents: {
+    key: string;
+    works: { task: string; title: string; instance: string; until: string; agent: unknown }[];
+    works_total: number;
+    title?: unknown;
+    version?: unknown;
+    standing?: unknown;
+    approved?: unknown;
+    recorded_at?: unknown;
+    taken_back?: unknown;
+    owner: unknown;
+    by_hand: unknown;
+  }[];
+  more: boolean;
+};
+
+/** `POST /v1/team/beginning`: how far a new space is with a folder that a team brings in. */
+export type Beginning = { is_new: boolean; folders?: { key: string; approved: boolean; pages: number }[] };
+
+/** `POST /v1/start`: what a person pastes to start an agent. */
+export type StartText = { agent: string; text: string };
+
+/** What a list says of a page. Without `opens` it is no text, and the pages of today show it. */
+export type Listed = { title: string; opens: boolean; icon?: string; table?: boolean; version: number; by: Author; at: string; checked?: unknown };
+
+/** `GET /api/pages`: what stands directly in a place. A place without a page is a folder, and `written` is its name outside. */
+export type Places = { places: { key: string; page: Listed | null; below: number; written: string | null }[]; total: number };
+
+/** `GET /api/pages/find` */
+export type Found = { found: (Listed & { key: string; line: string | null })[]; total: number };
+
+/** `GET /api/favourites` */
+export type Favourites = { favourites: { key: string; page: Listed | null; written: string | null }[] };
+
+/** `GET /v1/spaces`: those that this browser is signed in to. */
+export type Spaces = { spaces: { address: string; name: string; you: string; role: Role }[] };
+
+/** `POST /v1/spaces`. Nobody can read the secret a second time. */
+export type SpaceMade = { address: string; name: string; you: string; secret: string };
 
 /** Any refusal. `code` never changes, and `message` says what to do. */
 export type Refused = { code: string; message: string };

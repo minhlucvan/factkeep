@@ -628,7 +628,7 @@ fn approve(server: &Server, person: &str, key: &str, version: u64) {
 }
 
 /// Stores a file and gives what a folder says about it.
-fn keep(server: &Server, key: &str, text: &str) -> Value {
+pub fn keep(server: &Server, key: &str, text: &str) -> Value {
     let sha = factkeep_team::files::Hash::of(text.as_bytes()).to_string();
     let sent = server.with(key, "PUT", &format!("/v1/files/{sha}"), text.as_bytes());
     assert!(matches!(sent.status, 200 | 201), "{sent:?}");

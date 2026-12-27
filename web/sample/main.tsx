@@ -73,10 +73,10 @@ function Sample() {
         </div>
       </Part>
       <Part id="people" picture="home">
-        <People label="Who is here">
-          <Person name="Ana" does="looks after" onOpen={() => setDid("Ana")} />
-          <Person name="Ben" does="says yes" onOpen={() => setDid("Ben")} />
-          <Person name="writer" does="writes" isAgent onOpen={() => setDid("writer")} />
+        <People label="Who is here" all={{ name: "Members", href: "#members", onOpen: go("Members") }}>
+          <Person name="Ana" does="looks after" href="#ana" onOpen={go("Ana")} />
+          <Person name="Ben" does="says yes" href="#ben" onOpen={go("Ben")} />
+          <Person name="writer" does="writes" isAgent href="#writer" onOpen={go("writer")} />
         </People>
       </Part>
       <Part id="yellow" picture="spring">

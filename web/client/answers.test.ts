@@ -117,3 +117,40 @@ test("a failure is said, keeps the last answer and is tried again", async () => 
   answers.changed(3);
   expect(answers.read("list").state).toBe("asking");
 });
+
+test("a question is asked again for what is no commit, also while it is on its way", async () => {
+  const { answers, line, server, settle } = stage();
+  answers.watch("who", () => {});
+  answers.watch("list", () => {});
+  line.shift()!.give({ at: 1, value: "one" });
+  await settle();
+  answers.again("who");
+  expect(answers.read("who")).toEqual({ state: "asking", answer: { at: 1, value: "one" } });
+  answers.again("who");
+  // The first of the two may be from before the second change.
+  line.splice(1, 1)[0]!.give({ at: 1, value: "two" });
+  await settle();
+  expect(answers.read("who").state).toBe("asking");
+  line.splice(1, 1)[0]!.give({ at: 1, value: "three" });
+  await settle();
+  expect(answers.read("who")).toEqual({ state: "fresh", answer: { at: 1, value: "three" } });
+  // The list was asked once, and nobody asked for a question that is not in sight.
+  answers.again("other");
+  expect(server.asked).toBe(4);
+});
+
+test("after the server was put back, all in sight is asked again and the past is gone", async () => {
+  const { answers, line, settle } = stage();
+  answers.watch("list", () => {});
+  line.shift()!.give({ at: 9, value: "from the future" });
+  await settle();
+  answers.changed(12);
+  answers.afresh(0);
+  expect(answers.read("list")).toEqual({ state: "asking" });
+  line.shift()!.give({ at: 12, value: "too late" });
+  await settle();
+  expect(answers.read("list")).toEqual({ state: "asking" });
+  line.shift()!.give({ at: 0, value: "now" });
+  await settle();
+  expect(answers.read("list")).toEqual({ state: "fresh", answer: { at: 0, value: "now" } });
+});

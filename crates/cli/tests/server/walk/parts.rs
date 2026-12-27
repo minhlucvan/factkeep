@@ -7,34 +7,35 @@
 
 use serde_json::{Value, json};
 
+use super::browser::Browser;
 use super::trial::Trial;
 
 /// What a person hears of how many there are. The library sets an unseen mark behind it, so that the same words are read
 /// again.
 const SAID: &str = "document.querySelector('.menu [role=status]').textContent.replace('\\u2060', '')";
-const READ: &str = include_str!("parts.js");
+pub(super) const READ: &str = include_str!("parts.js");
 
 /// The sample, as wide as this, in light or dark.
 fn sample(width: u32, scheme: &str) -> Trial {
     let mut page = Trial::built_as("sample", "sample");
-    sized(&mut page, width);
+    sized(&mut page, width, 900);
     let wanted = json!({"features": [{"name": "prefers-color-scheme", "value": scheme}]});
     page.browser.call("Emulation.setEmulatedMedia", &wanted);
     page
 }
 
-fn sized(page: &mut Trial, width: u32) {
-    let size = json!({"width": width, "height": 900, "deviceScaleFactor": 1, "mobile": false});
-    page.browser.call("Emulation.setDeviceMetricsOverride", &size);
+pub(super) fn sized(page: &mut Browser, width: u32, height: u32) {
+    let size = json!({"width": width, "height": height, "deviceScaleFactor": 1, "mobile": false});
+    page.call("Emulation.setDeviceMetricsOverride", &size);
 }
 
 #[track_caller]
-fn has(heard: &[String], wanted: &str) {
+pub(super) fn has(heard: &[String], wanted: &str) {
     assert!(heard.iter().any(|one| one.contains(wanted)), "{wanted} is not among {heard:#?}");
 }
 
 #[track_caller]
-fn can_be_read(page: &mut Trial, what: &str) {
+fn can_be_read(page: &mut Browser, what: &str) {
     let found = page.run(READ);
     assert_eq!(found["wrong"], json!([]), "{what}");
     assert!(found["read"].as_u64().unwrap() > 40, "{what}: only {} words were looked at", found["read"]);
@@ -54,8 +55,8 @@ fn each_part_has_its_name_and_its_state() {
         "button \"Pages in Shop\" expanded=true",
         "link \"Spring offer\"",
         "link \"Money , only for some people\"",
-        "group \"Who is here\"",
-        "button \"writer , agent, writes\"",
+        "list \"Who is here\"",
+        "link \"writer , agent, writes\"",
         "note \"\"",
         "region \"Products\"",
         "columnheader \"Price\"",
@@ -227,9 +228,10 @@ fn the_keyboard_goes_through_the_page_in_order() {
         "Spring offer",
         "Money",
         "A favourite with a name that is far too long",
-        "Analooks after",
-        "Bensays yes",
+        "Ana looks after",
+        "Ben says yes",
         "writer",
+        "Members",
         "Still right",
         "Products",
         "Milk",

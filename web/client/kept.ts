@@ -27,5 +27,10 @@ export function choose<Name extends Choice>(name: Name, value: Chosen<Name> | un
   quietly(() => (value === undefined ? localStorage.removeItem(under(name)) : localStorage.setItem(under(name), value)));
 }
 
+/** Whether someone wanted no more of the first steps of a space. `space` is what stands before its addresses. The pages of
+ * today keep it under the same name. */
+export const areStepsHidden = (space: string): boolean => quietly(() => localStorage.getItem(`steps hidden ${space}`) !== null) ?? false;
+export const hideSteps = (space: string): void => quietly(() => localStorage.setItem(`steps hidden ${space}`, "1"));
+
 /** What `factkeep review` gave this browser to sign in. The pages of today wrote it. */
 export const secret = (): string | undefined => quietly(() => localStorage.getItem("factkeep-secret")) ?? undefined;

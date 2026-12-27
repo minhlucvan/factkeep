@@ -54,11 +54,23 @@ pub struct Answer {
     media: &'static str,
     policy: &'static str,
     download: bool,
+    /// Its name says what is in it, so a browser never has to ask again.
+    kept: bool,
+    packed: bool,
 }
 
 impl Answer {
     pub(crate) fn new(media: &'static str, policy: &'static str, body: impl Into<Vec<u8>>) -> Self {
-        Self { status: 200, body: body.into(), location: None, media, policy, download: false }
+        Self {
+            status: 200,
+            body: body.into(),
+            location: None,
+            media,
+            policy,
+            download: false,
+            kept: false,
+            packed: false,
+        }
     }
 
     /// The page of an app. It must hold no text that anyone else wrote.
@@ -96,6 +108,16 @@ impl Answer {
         }
     }
 
+    /// A file whose name changes with its content.
+    pub(crate) fn kept(self) -> Self {
+        Self { kept: true, ..self }
+    }
+
+    /// The same, packed with gzip.
+    pub(crate) fn packed(self, bytes: impl Into<Vec<u8>>) -> Self {
+        Self { packed: true, body: bytes.into(), ..self }
+    }
+
     /// Data for the page.
     pub fn json(value: &Value) -> Self {
         Self::new(JSON, OWN, value.to_string())
@@ -108,11 +130,15 @@ impl Answer {
             ("Content-Security-Policy", self.policy),
             ("X-Content-Type-Options", "nosniff"),
             ("Referrer-Policy", "no-referrer"),
-            ("Cache-Control", "no-store"),
+            // The page and all data are never on the disk of a computer that others use too.
+            ("Cache-Control", if self.kept { "public, max-age=31536000, immutable" } else { "no-store" }),
             ("Cross-Origin-Opener-Policy", "same-origin"),
             ("Cross-Origin-Resource-Policy", "same-origin"),
             ("X-DNS-Prefetch-Control", "off"),
         ];
+        if self.packed {
+            headers.push(("Content-Encoding", "gzip"));
+        }
         if self.download {
             headers.push(("Content-Disposition", "attachment"));
         }

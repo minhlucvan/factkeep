@@ -9,6 +9,7 @@
 
 mod browser;
 mod door;
+mod frame;
 mod journey;
 mod parts;
 mod stand_in;

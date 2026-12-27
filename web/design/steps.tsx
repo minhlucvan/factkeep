@@ -5,7 +5,7 @@ import { Sign } from "./signs.tsx";
 export type Step = { id: string; name: string; state: "done" | "now" | "later"; says: ReactNode; children?: ReactNode };
 
 /** A card with steps, one after the other. One sees which are done and which is next, and a screen reader says it. */
-export function Steps({ name, all }: { name: string; all: readonly Step[] }) {
+export function Steps({ name, all, children }: { name: string; all: readonly Step[]; children?: ReactNode }) {
   const id = useId();
   return (
     <section className="steps" aria-labelledby={id}>
@@ -27,6 +27,7 @@ export function Steps({ name, all }: { name: string; all: readonly Step[] }) {
           </li>
         ))}
       </ol>
+      {children}
     </section>
   );
 }

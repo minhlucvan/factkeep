@@ -1,0 +1,682 @@
+//! The frame of the app, the page of a space, and the people and agents in it: with real keys, on a real server. What a
+//! program can hold about them is held here: name, role and state, what is said when something changes, the order of the
+//! keyboard, and where it is afterwards. Nobody has listened to it with a screen reader, and Safari was not tried.
+
+use std::sync::mpsc;
+use std::time::Instant;
+
+use serde_json::{Value, json};
+
+use super::browser::Browser;
+use super::door::Door;
+use super::parts::{READ, has, sized};
+use crate::client::WAIT;
+use crate::team::keep;
+
+/// The words of what has the keyboard.
+const HERE: &str = "document.activeElement.ariaLabel || document.activeElement.textContent.trim() || document.activeElement.placeholder || ''";
+/// It stands before everything else, so it hears of each broken rule of the page and of each error that nobody caught.
+const COUNT: &str = "window.broken = []; for (const [on, name] of [[document, 'securitypolicyviolation'], [window, 'error'], [window, 'unhandledrejection']]) \
+                     on.addEventListener(name, (event) => window.broken.push(`${name}: ${event.effectiveDirective ?? event.message ?? event.reason}`));";
+
+/// A browser on the pages of a space, and the server behind it.
+struct Tab {
+    browser: Browser,
+    door: Door,
+    /// Of the one who looks after the space.
+    key: String,
+}
+
+impl Tab {
+    fn new() -> Self {
+        let door = Door::open(mpsc::channel().0);
+        let key = door.key_of("people/ana").to_owned();
+        let mut browser = Browser::open("about:blank", true);
+        browser.call("Page.enable", &json!({}));
+        // As on a phone and on most computers: they take no room.
+        browser.call("Emulation.setScrollbarsHidden", &json!({"hidden": true}));
+        browser.call("Page.addScriptToEvaluateOnNewDocument", &json!({"source": COUNT}));
+        sized(&mut browser, 1130, 900);
+        Self { browser, door, key }
+    }
+
+    /// In a new space with this name, made by Ana.
+    fn in_a_new_space(name: &str) -> (Self, String) {
+        let mut tab = Self::new();
+        let made = tab.post("/v1/spaces", &json!({"name": name}));
+        made["secret"].as_str().unwrap().clone_into(&mut tab.key);
+        tab.door.sign_in_with(&tab.key);
+        let address = {
+            let server = tab.door.server();
+            let me = server.as_ref().unwrap().with(&tab.key, "GET", "/v1/me", b"").is(200).json();
+            me["workspace"].as_str().unwrap().to_owned()
+        };
+        (tab, address)
+    }
+
+    #[track_caller]
+    fn post(&self, path: &str, body: &Value) -> Value {
+        self.post_as(&self.key, path, body)
+    }
+
+    #[track_caller]
+    fn post_as(&self, key: &str, path: &str, body: &Value) -> Value {
+        let server = self.door.server();
+        let server = server.as_ref().unwrap();
+        server.post(key, path, body).is(200).json()
+    }
+
+    #[track_caller]
+    fn page(&self, key: &str, title: &str, icon: &str) {
+        let text = format!("---\nicon: {icon}\n---\n\n# {title}\n\nWords about {title}.\n");
+        let page =
+            json!({"key": key, "artifact": {"_artifact": {"title": title, "body": {"markdown": text}}}});
+        self.post("/v1/team/push", &json!({"artifacts": [page]}));
+    }
+
+    #[track_caller]
+    fn handbook(&self, agent: &str, job: &str, seat: &str, is_approved: bool) {
+        let files = {
+            let server = self.door.server();
+            let server = server.as_ref().unwrap();
+            let role = format!("# Role\n\n{job}\n");
+            json!({"AGENTS.md": keep(server, &self.key, &role), "agent.toml": keep(server, &self.key, seat)})
+        };
+        let page = json!({"key": agent, "artifact": {"_artifact": {"title": agent.trim_start_matches("agents/"), "body": {"folder": files}}}});
+        self.post("/v1/team/push", &json!({"artifacts": [page]}));
+        if is_approved {
+            self.post("/v1/team/review", &json!({"key": agent, "saw": 1, "act": "approve"}));
+        }
+    }
+
+    #[track_caller]
+    fn work(&self, agent: &str, key: &str, title: &str) {
+        let task = json!({"name": "work", "title": title, "goal": "Do it.", "for": agent});
+        let made = self.post("/v1/team/assign", &json!({"tasks": [task]}));
+        self.post_as(key, "/v1/team/claim", &json!({"task": made["tasks"][0]}));
+    }
+
+    #[track_caller]
+    fn go(&mut self, path: &str, wanted: &str) {
+        let address = format!("http://{}{path}", self.door.address);
+        self.browser.call("Page.navigate", &json!({"url": address}));
+        self.until(wanted);
+    }
+
+    /// Waits until this is true in the page.
+    #[track_caller]
+    fn until(&mut self, wanted: &str) {
+        let begun = Instant::now();
+        // While one page goes and the next one comes, neither can be asked.
+        let script = format!("Boolean((() => {{ try {{ return {wanted}; }} catch {{ return false; }} }})())");
+        while self.browser.run(&script) != true {
+            if begun.elapsed() > WAIT / 4 {
+                let words = self.browser.run("document.body.innerText");
+                panic!("this never came: {wanted}. The page says: {words}");
+            }
+            std::thread::sleep(std::time::Duration::from_millis(30));
+        }
+    }
+
+    fn run(&mut self, script: &str) -> Value {
+        self.browser.run(script)
+    }
+
+    fn here(&mut self) -> String {
+        self.run(HERE).as_str().unwrap().to_owned()
+    }
+
+    /// Goes on with Tab until this has the keyboard, and gives what came before.
+    #[track_caller]
+    fn tab_to(&mut self, wanted: &str) -> Vec<String> {
+        let mut before = Vec::new();
+        for _ in 0..60 {
+            self.browser.press(&["Tab"]);
+            let here = self.here();
+            if here == wanted {
+                return before;
+            }
+            before.push(here);
+        }
+        panic!("the keyboard never came to {wanted}, only to {before:#?}");
+    }
+
+    #[track_caller]
+    fn ends_clean(mut self) {
+        assert_eq!(self.run("window.broken"), json!([]));
+    }
+}
+
+/// A list row whose name begins so.
+fn line(name: &str) -> String {
+    format!("[...document.querySelectorAll('#main .line')].find((it) => it.innerText.startsWith('{name}'))")
+}
+
+const LISTED: &str = "document.querySelectorAll('#tree a').length > 1";
+
+/// Role, name and state of what stands on each page, as a screen reader is told.
+#[test]
+#[ignore = "it needs a browser"]
+fn the_frame_says_what_each_thing_is() {
+    let mut tab = Tab::new();
+    tab.page("teas/zhu", "Zhu", "leaf");
+    tab.page("shop", "Shop", "cup");
+    tab.handbook("agents/writer", "Writes short texts.", "place = \"writes\"\nwindow = true\n", true);
+    tab.go("/pages", &format!("{LISTED} && document.querySelector('.people')"));
+    let heard = tab.browser.heard();
+    for wanted in [
+        "navigation \"This space\"",
+        "button \"acme\" hasPopup=\"menu\" expanded=false",
+        "button \"Hide this list\"",
+        "button \"Find or ask\"",
+        "link \"Today\"",
+        "heading \"Spaces\" level=2",
+        "button \"Pages in Teas\" expanded=false",
+        "heading \"Team\" level=2",
+        "link \"People and agents\"",
+        "button \"Menu\" expanded=true",
+        "navigation \"Where you are\"",
+        "main \"\"",
+        "heading \"acme\" level=1",
+        "list \"Who is here\"",
+        "link \"Ana looks after\"",
+        "link \"writer , agent, writes\"",
+        "link \"Members\"",
+        "list \"Pages\"",
+        "status \"\" live=\"polite\"",
+    ] {
+        has(&heard, wanted);
+    }
+    let marks = "[...document.querySelectorAll('[aria-current=page]')].map((it) => it.textContent)";
+    assert_eq!(tab.run(marks), json!(["acme", "acme"]), "the row at the side, and the end of the way");
+    assert_eq!(tab.run("document.title"), "acme · Factkeep");
+    let signs = "[...document.querySelectorAll('svg, .tile, .mark')].every((one) => one.closest('[aria-hidden=true]'))";
+    assert_eq!(tab.run(signs), true);
+
+    tab.go("/people", "document.querySelectorAll('#main .line').length === 6");
+    let heard = tab.browser.heard();
+    for wanted in [
+        "list \"People and agents\"",
+        "link \"Bo\"",
+        "button \"Bo sees. Choose what they may do\" hasPopup=\"menu\" expanded=false",
+        "link \"writer\"",
+        "link \"make a key for them\"",
+    ] {
+        has(&heard, wanted);
+    }
+    assert_eq!(
+        tab.run(&format!("{}.innerText.split(/\\s*\\n\\s*/)", line("writer"))),
+        json!(["writer", "Agent", "Not started yet", "writes", "Writes short texts."])
+    );
+    let names =
+        "[...document.querySelectorAll('#main .line')].map((it) => it.querySelector('a').textContent)";
+    assert_eq!(tab.run(names), json!(["Ana", "Bo", "Cy", "Di", "checker", "writer"]));
+    tab.ends_clean();
+}
+
+/// The keyboard goes through the page in the order in which one sees it, and is back where it was after each thing that
+/// opened. On another page it begins at the top.
+#[test]
+#[ignore = "it needs a browser"]
+fn the_keyboard_never_gets_lost() {
+    let mut tab = Tab::new();
+    tab.page("teas/zhu", "Zhu", "leaf");
+    tab.go("/pages", &format!("{LISTED} && document.querySelector('.people')"));
+    let order = tab.tab_to("Ana looks after");
+    let wanted = [
+        "acme",
+        "Hide this list",
+        "Find or ask",
+        "Today",
+        "acme",
+        "Pages in Teas",
+        "Teas",
+        "People and agents",
+        "Journal",
+        "Trash",
+        "Menu",
+    ];
+    assert_eq!(order, wanted);
+
+    // The menu of the space: it opens, Escape closes it, and the last thing in it is to sign out.
+    tab.browser.press(&["Shift+Tab"; 11]);
+    assert_eq!(tab.here(), "acme");
+    tab.browser.press(&["Enter"]);
+    tab.until("document.querySelectorAll('[role=menuitem]').length > 10");
+    has(&tab.browser.heard(), "menuitem \"acme looks after it , chosen\"");
+    tab.browser.press(&["ArrowUp"]);
+    assert_eq!(tab.here(), "Sign out");
+    tab.browser.press(&["Escape"]);
+    assert_eq!(tab.here(), "acme");
+
+    // A branch opens with one key and the keyboard stays there.
+    tab.tab_to("Pages in Teas");
+    tab.browser.press(&["Enter"]);
+    tab.until("[...document.querySelectorAll('#tree a')].some((it) => it.textContent === 'Zhu')");
+    has(&tab.browser.heard(), "button \"Pages in Teas\" focused=true expanded=true");
+    tab.browser.press(&["Tab", "Tab"]);
+    assert_eq!(tab.here(), "Zhu");
+
+    // Hidden and shown again.
+    tab.browser.press(&["Shift+Tab"; 6]);
+    assert_eq!(tab.here(), "Hide this list");
+    tab.browser.press(&["Enter"]);
+    tab.until("document.activeElement.ariaLabel === 'Menu' && !document.getElementById('side')");
+    has(&tab.browser.heard(), "button \"Menu\" focused=true expanded=false");
+    tab.browser.press(&["Enter"]);
+    tab.until("document.getElementById('side')");
+
+    // Another page of this app comes without a load, and one hears where one is.
+    tab.run("window.isSame = true");
+    tab.run("document.querySelector('#side .foot a').focus()");
+    tab.browser.press(&["Enter"]);
+    tab.until("document.querySelectorAll('#main .line').length === 6");
+    assert_eq!(
+        tab.run("[window.isSame, location.pathname, document.title, document.activeElement.id, scrollY]"),
+        json!([true, "/people", "People and agents · Factkeep", "main", 0])
+    );
+    tab.run("history.back()");
+    tab.until("document.title === 'acme · Factkeep' && document.querySelector('.people')");
+    assert_eq!(tab.run("window.isSame"), true);
+    tab.ends_clean();
+}
+
+/// Scenario: web-build: From a new page to an old one and back
+/// Between two pages of this app the height comes back too.
+#[test]
+#[ignore = "it needs a browser"]
+fn the_way_back_leads_to_the_same_place() {
+    let (mut tab, address) = Tab::in_a_new_space("Corner shop");
+    for at in 10..60 {
+        tab.page(&format!("tea-{at}"), &format!("Tea {at}"), "leaf");
+    }
+    let space = format!("/s/{address}");
+    let there = "document.querySelectorAll('#main .lines .line').length > 50";
+    tab.go(&format!("{space}/pages"), there);
+    let press = |name: &str| {
+        format!(
+            "[...document.querySelectorAll('#side a')].find((it) => it.textContent.trim() === '{name}').click()"
+        )
+    };
+    tab.run("scrollTo(0, 900)");
+    tab.run(&press("People and agents"));
+    tab.until("document.title.startsWith('People and agents') && scrollY === 0");
+    tab.run("history.back()");
+    tab.until(&format!("{there} && scrollY === 900"));
+
+    tab.run(&press("Journal"));
+    tab.until("document.querySelector('h1')?.textContent === 'Journal' && !document.getElementById('app')");
+    assert_eq!(tab.run("location.pathname"), format!("{space}/journal"));
+    assert_eq!(tab.run("document.querySelector('#side').textContent.includes('Corner shop')"), true);
+    tab.run(&press("People and agents"));
+    tab.until("document.getElementById('app') && document.querySelector('#main .line')");
+    tab.run("history.back()");
+    tab.until("document.querySelector('h1')?.textContent === 'Journal'");
+    tab.run("history.go(-1)");
+    tab.until(&format!("{there} && location.pathname === '{space}/pages'"));
+    tab.ends_clean();
+}
+
+/// Words that were typed lead to pages, with keys alone.
+#[test]
+#[ignore = "it needs a browser"]
+fn a_page_is_found_from_anywhere() {
+    let mut tab = Tab::new();
+    for at in 0..12 {
+        tab.page(&format!("teas/tea-{at}"), &format!("Tea {at}"), "leaf");
+    }
+    tab.go("/people", "document.querySelectorAll('#main .line').length === 6");
+    tab.browser.press(&["Tab", "Tab", "Tab"]);
+    assert_eq!(tab.here(), "Find or ask");
+    tab.browser.press(&["Mod+k"]);
+    has(&tab.browser.heard(), "dialog \"Find a page, or ask\"");
+    has(&tab.browser.heard(), "searchbox \"Find a page, or ask\" focused=true");
+    tab.browser.write("tea");
+    tab.until("document.querySelector('.finder [role=status]').textContent === '12 pages'");
+    assert_eq!(tab.run("document.querySelectorAll('.finder .line').length"), 7);
+    has(&tab.browser.heard(), "status \"\" live=\"polite\"");
+    tab.browser.press(&["ArrowDown", "ArrowDown", "ArrowUp"]);
+    let first = tab.run("document.querySelector('.finder .line a').textContent");
+    assert_eq!(json!(tab.here()), first);
+    tab.browser.press(&["ArrowUp", "ArrowUp"]);
+    assert_eq!(tab.here(), "Show all 12", "from the box the way up leads to the end");
+    tab.browser.press(&["Escape"]);
+    assert_eq!(tab.here(), "Find or ask", "the keyboard is back");
+    tab.browser.press(&["Enter"]);
+    tab.browser.write("nothing-has-this");
+    tab.until(
+        "document.querySelector('.finder [role=status]').textContent.startsWith('No page has these words')",
+    );
+    tab.browser.press(&["Escape", "Enter"]);
+    tab.browser.write("tea");
+    tab.until("document.querySelector('.finder [role=status]').textContent === '12 pages'");
+    tab.browser.press(&["ArrowUp", "Enter"]);
+    tab.until("document.querySelectorAll('#main .line').length === 12");
+    assert_eq!(
+        tab.run("[location.search, !!document.querySelector('.finder'), document.activeElement.id]"),
+        json!(["?find=tea", false, "main"])
+    );
+    tab.ends_clean();
+}
+
+/// What a person may do changes after a second press, and it is said. If it did not work, the reason stays.
+#[test]
+#[ignore = "it needs a browser"]
+fn a_right_changes_only_after_a_second_press() {
+    let mut tab = Tab::new();
+    tab.go("/people", "document.querySelectorAll('#main .line').length === 6");
+    let role = |tab: &Tab, who: &str| {
+        let all = tab.post("/v1/members", &json!({}));
+        all["members"].as_array().unwrap().iter().find(|one| one["name"] == who).unwrap()["role"].clone()
+    };
+    tab.tab_to("Bo sees. Choose what they may do");
+    tab.browser.press(&["Enter"]);
+    has(&tab.browser.heard(), "menuitem \"sees , chosen\"");
+    tab.browser.press(&["ArrowDown", "ArrowDown", "Enter"]);
+    assert_eq!(tab.here(), "Bo says yes. Choose what they may do");
+    assert_eq!(role(&tab, "people/bo"), "read", "a choice alone changes nothing");
+    tab.browser.press(&["Tab", "Enter"]);
+    tab.until("document.querySelector('.toast').innerText.includes('Bo now says yes.')");
+    assert_eq!(role(&tab, "people/bo"), "approve");
+    tab.until(&format!("!{}.innerText.includes('Leave it')", line("Bo")));
+    assert_eq!(
+        tab.here(),
+        "Bo says yes. Choose what they may do",
+        "the keyboard is not lost with the button"
+    );
+
+    tab.run(&format!("{}.querySelector('.right button').focus()", line("Ana")));
+    tab.browser.press(&["Enter", "ArrowUp", "ArrowUp", "ArrowUp", "Enter", "Tab", "Enter"]);
+    tab.until("document.getElementById('news').innerText.includes('obody else looks after this space')");
+    has(&tab.browser.heard(), "status \"\" live=\"polite\"");
+    assert_eq!(role(&tab, "people/ana"), "manage");
+    tab.ends_clean();
+}
+
+/// What others do comes by itself. A server that is away is said, and so is that it is back. Whoever is signed out reads
+/// nothing of the space.
+#[test]
+#[ignore = "it needs a browser"]
+fn the_page_keeps_up_with_the_server() {
+    let mut tab = Tab::new();
+    tab.page("teas/zhu", "Zhu", "leaf");
+    tab.go("/pages", &format!("{LISTED} && document.querySelector('.people')"));
+    tab.page("coffee", "Coffee", "cup");
+    tab.until("[...document.querySelectorAll('#tree a')].some((it) => it.textContent === 'Coffee') && document.querySelector('#main .lines').innerText.includes('Coffee')");
+    tab.door.set(&json!({"away": true}));
+    tab.until("document.getElementById('news').innerText.includes('The server does not answer')");
+    assert_eq!(tab.run("document.querySelector('h1').textContent"), "acme", "what was read stays");
+    tab.door.set(&json!({"away": false}));
+    tab.until("document.getElementById('news').innerText === ''");
+
+    tab.door.sign_out();
+    tab.page("coffee/milk", "Milk", "cup");
+    tab.until("document.querySelector('h1').textContent === 'You are signed out'");
+    assert_eq!(tab.run("document.body.innerText.includes('Coffee')"), false);
+    has(&tab.browser.heard(), "link \"Sign in, in a new tab\"");
+    assert_eq!(tab.run("document.title"), "You are signed out · Factkeep");
+    let key = tab.key.clone();
+    tab.door.sign_in_with(&key);
+    tab.run("dispatchEvent(new Event('focus')); document.dispatchEvent(new Event('visibilitychange'))");
+    tab.until("document.querySelector('h1').textContent === 'acme' && document.querySelector('.people')");
+    tab.ends_clean();
+}
+
+/// A browser opens at most six lines to one server without TLS. One tab asks for the news, and tells the others.
+#[test]
+#[ignore = "it needs a browser"]
+fn eight_pages_are_open_at_once() {
+    let mut tab = Tab::new();
+    tab.page("teas/zhu", "Zhu", "leaf");
+    tab.go("/walk", "document.title === 'A walk'");
+    tab.run("for (let at = 0; at < 8; at++) document.body.append(Object.assign(document.createElement('iframe'), { src: '/pages' }))");
+    let all = |words: &str| {
+        format!(
+            "Array.from(frames, (it) => it).filter((it) => [...it.document.querySelectorAll('#main .line a')].some((one) => one.textContent === '{words}')).length === 8"
+        )
+    };
+    tab.until(&all("Teas"));
+    tab.page("coffee", "Coffee", "cup");
+    let begun = Instant::now();
+    tab.until(&all("Coffee"));
+    assert!(begun.elapsed().as_secs() < 5, "it took {:?}", begun.elapsed());
+    tab.run("frames[0].document.querySelector('.people .all').click()");
+    tab.until("frames[0].document.querySelectorAll('#main .line').length === 6");
+    tab.ends_clean();
+}
+
+/// The side never ends in half a row without a line, and what is for every day stays in sight.
+#[test]
+#[ignore = "it needs a browser"]
+fn the_side_shows_where_it_was_cut() {
+    let edges = "(({ borderTopColor, borderBottomColor }) => [borderTopColor, borderBottomColor].map((it) => !/, 0\\)|\\/ 0\\)|transparent/.test(it)))(getComputedStyle(document.querySelector('#side .moves')))";
+    let stays = "[...document.querySelectorAll('#side .foot a')].every((it) => it.getBoundingClientRect().bottom <= innerHeight)";
+    let mut tab = Tab::new();
+    tab.page("teas", "Teas", "leaf");
+    tab.go("/pages", LISTED);
+    assert_eq!(tab.run(edges), json!([false, false]), "all of it is in sight");
+    for at in 10..50 {
+        tab.page(&format!("tea-{at}"), &format!("Tea {at}"), "leaf");
+    }
+    tab.until("document.querySelectorAll('#tree a').length > 40");
+    tab.until(&format!("JSON.stringify({edges}) === '[false,true]'"));
+    assert_eq!(tab.run(stays), true);
+    tab.run("document.querySelector('#side .moves').scrollTop = 200");
+    tab.until(&format!("JSON.stringify({edges}) === '[true,true]'"));
+    tab.run("document.querySelector('#side .moves').scrollTop = 9999");
+    tab.until(&format!("JSON.stringify({edges}) === '[true,false]'"));
+    // In a low window all of it moves, or the pages would have no room.
+    sized(&mut tab.browser, 1130, 500);
+    tab.until(
+        "(({ scrollHeight, clientHeight }) => scrollHeight > clientHeight)(document.getElementById('side'))",
+    );
+    assert_eq!(tab.run("(({ scrollHeight, clientHeight }) => scrollHeight === clientHeight)(document.querySelector('#side .moves'))"), true);
+    tab.ends_clean();
+}
+
+/// On a phone the list lies above the page. Then nothing below it can be reached, and Escape or a press beside closes it.
+#[test]
+#[ignore = "it needs a browser"]
+fn a_phone_is_wide_enough() {
+    let long = "A corner shop with a name that is far too long for any phone";
+    let (mut tab, _) = Tab::in_a_new_space(long);
+    tab.page("teas/zhu", "Zhu", "leaf");
+    sized(&mut tab.browser, 375, 700);
+    tab.go("/pages?find=zhu", "document.querySelector('#main .line')");
+    // The part that does not fit ends in "…", and all of it is there for a screen reader. The page itself is whole.
+    let way = "[...document.querySelectorAll('.way :is(a, span)')].map((it) => [it.scrollWidth > it.clientWidth, getComputedStyle(it).textOverflow, it.getBoundingClientRect().right <= innerWidth])";
+    assert_eq!(tab.run(way), json!([[true, "ellipsis", true], [false, "ellipsis", true]]));
+    has(&tab.browser.heard(), &format!("link \"{long}\""));
+    assert_eq!(tab.run("!!document.getElementById('side')"), false);
+
+    for how in ["Escape", "beside"] {
+        tab.run("document.querySelector('#top button').focus()");
+        tab.browser.press(&["Enter"]);
+        tab.until("document.getElementById('side')?.contains(document.activeElement)");
+        let before = tab.tab_to(long);
+        assert!(!before.iter().any(|it| it == "Menu" || it == "Look for something else"), "{before:#?}");
+        assert_eq!(tab.run("[...document.querySelectorAll('#top, #main')].every((it) => it.inert)"), true);
+        if how == "Escape" {
+            tab.browser.press(&["Escape"]);
+        } else {
+            tab.run("document.querySelector('.beside').click()");
+        }
+        tab.until("document.activeElement.ariaLabel === 'Menu' && !document.getElementById('side')");
+    }
+    // Whoever goes somewhere from the list sees it at once.
+    tab.browser.press(&["Enter"]);
+    tab.run("[...document.querySelectorAll('#side a')].find((it) => it.textContent === 'People and agents').click()");
+    tab.until("document.querySelector('h1').textContent === 'People and agents' && !document.getElementById('side')");
+    assert_eq!(tab.run("document.activeElement.id"), "main");
+    tab.ends_clean();
+}
+
+/// Another space, and its key that nobody can see again.
+#[test]
+#[ignore = "it needs a browser"]
+fn a_key_is_shown_until_someone_has_it() {
+    let mut tab = Tab::new();
+    tab.go("/pages", "document.querySelector('.people')");
+    tab.run("document.querySelector('#side .space').focus()");
+    tab.browser.press(&["Enter"]);
+    tab.until(
+        "[...document.querySelectorAll('[role=menuitem]')].some((it) => it.textContent === 'New space')",
+    );
+    tab.browser.write("New s");
+    assert_eq!(tab.here(), "New space");
+    tab.browser.press(&["Enter"]);
+    tab.until("document.querySelector('[role=dialog]')");
+    has(&tab.browser.heard(), "textbox \"What is it called?\" focused=true");
+    tab.browser.write("The garden");
+    tab.browser.press(&["Enter"]);
+    tab.until("document.querySelector('[role=dialog] input[readonly]')");
+    let key = tab.run("document.querySelector('[role=dialog] input').value").as_str().unwrap().to_owned();
+    assert!(key.len() > 30);
+    tab.browser.press(&["Escape"]);
+    assert_eq!(
+        tab.run("!!document.querySelector('[role=dialog] input[readonly]')"),
+        true,
+        "one key must not lose it"
+    );
+    let inside = "!!document.activeElement.closest('[role=dialog]')";
+    for _ in 0..4 {
+        assert_eq!(tab.run(inside), true);
+        tab.browser.press(&["Tab"]);
+    }
+    tab.run("[...document.querySelectorAll('[role=dialog] button')].find((it) => it.textContent === 'I have it').click()");
+    tab.until("!document.querySelector('[role=dialog]')");
+    let everywhere = format!(
+        "document.documentElement.outerHTML.includes('{key}') || JSON.stringify({{ ...localStorage }}).includes('{key}')"
+    );
+    assert_eq!(tab.run(&everywhere), false);
+    assert_eq!(tab.here(), "acme", "the keyboard is where it began");
+    // With two spaces each address names its own.
+    assert_eq!(tab.run("[location.pathname, ...[...document.querySelectorAll('#side a')].map((it) => it.getAttribute('href'))].every((it) => it.startsWith('/s/acme/'))"), true);
+    tab.ends_clean();
+}
+
+#[test]
+#[ignore = "it needs a browser"]
+fn each_word_can_be_read() {
+    let (mut tab, _) = a_shop();
+    for (width, scheme) in [(1130, "light"), (1130, "dark"), (375, "light"), (375, "dark")] {
+        sized(&mut tab.browser, width, 900);
+        let wanted = json!({"features": [{"name": "prefers-color-scheme", "value": scheme}]});
+        tab.browser.call("Emulation.setEmulatedMedia", &wanted);
+        for (path, wanted) in [
+            ("/pages", "document.querySelector('.steps .paste')"),
+            ("/people", "document.querySelectorAll('#main .line').length > 5"),
+            ("/pages?find=shop", "document.querySelectorAll('#main .line').length > 2"),
+        ] {
+            tab.go(path, wanted);
+            for size in ["", "200%"] {
+                tab.run(&format!("document.documentElement.style.fontSize = '{size}'"));
+                let found = tab.run(READ);
+                assert_eq!(found["wrong"], json!([]), "{path} {width} {scheme} {size}");
+            }
+        }
+    }
+    tab.ends_clean();
+}
+
+/// A shop as the approved design shows it, as far as these pages know such things.
+fn a_shop() -> (Tab, String) {
+    let (tab, address) = Tab::in_a_new_space("Corner shop");
+    for (key, title, icon) in [
+        ("shop", "Shop", "cup"),
+        ("shop/spring", "Spring offer", "leaf"),
+        ("shop/decisions", "Decisions", "bulb"),
+        ("website", "Website", "sheet"),
+        ("website/releases", "Releases", "list"),
+        ("buying", "Buying", "cart"),
+        ("buying/products", "Products", "cart"),
+        ("buying/suppliers", "Suppliers", "truck"),
+        ("money", "Money", "sheet"),
+        ("handbook/opening", "Opening the shop", "key"),
+    ] {
+        tab.page(key, title, icon);
+    }
+    tab.door.folder().key(&address, "people/ben", "approve");
+    for (agent, job) in [
+        ("agents/writer", "Writes short texts for the window and the website."),
+        ("agents/stock-watcher", "Watches the stock and the price lists."),
+        ("agents/planner", "Leads work that follows a page of the handbook."),
+        ("agents/builder", "Builds the website and puts it live."),
+    ] {
+        tab.handbook(agent, job, "place = \"writes\"\nwindow = true\n", agent != "agents/builder");
+        if agent.len() > 14 {
+            continue;
+        }
+        let key = tab.door.folder().key(&address, agent, "work").1;
+        if agent == "agents/writer" {
+            tab.work(agent, &key, "Text for the spring offer");
+        }
+    }
+    (tab, address)
+}
+
+/// Pictures to lay beside the approved design. Nothing is judged here.
+#[test]
+#[ignore = "it writes pictures into the folder in FACTKEEP_PICTURES"]
+fn pictures_of_the_frame() {
+    let Ok(folder) = std::env::var("FACTKEEP_PICTURES") else { return };
+    let (mut tab, _) = a_shop();
+    let mut begun = Tab::in_a_new_space("Corner shop").0;
+    for (look, width, scheme) in [("wide", 1130, "light"), ("phone", 375, "light"), ("dark", 1130, "dark")] {
+        for tab in [&mut tab, &mut begun] {
+            sized(&mut tab.browser, width, 900);
+            let wanted = json!({"features": [{"name": "prefers-color-scheme", "value": scheme}]});
+            tab.browser.call("Emulation.setEmulatedMedia", &wanted);
+        }
+        shot(
+            &mut begun,
+            &folder,
+            "first-steps",
+            look,
+            "/pages",
+            "document.querySelector('.steps .paste')",
+            "0",
+        );
+        for (name, path, wanted, open) in [
+            ("space", "/pages", "document.querySelector('.people') && document.querySelector('.steps')", "0"),
+            ("people", "/people", "document.querySelectorAll('#main .line').length > 5", "0"),
+            (
+                "side",
+                "/people",
+                "document.querySelectorAll('#main .line').length > 5",
+                "document.querySelector('#side') || document.querySelector('#top button').click(); for (const it of document.querySelectorAll('#tree .turn[aria-expanded=false]')) it.click(); 0",
+            ),
+            (
+                "account",
+                "/pages",
+                "document.querySelector('.people')",
+                "document.querySelector('#side') || document.querySelector('#top button').click(); new Promise((done) => setTimeout(done, 100)).then(() => document.querySelector('#side .space').click())",
+            ),
+            (
+                "right",
+                "/people",
+                "document.querySelectorAll('#main .line').length > 5",
+                "document.querySelectorAll('#main .right button')[1].click()",
+            ),
+            ("found", "/pages?find=offer", "document.querySelector('#main .line')", "0"),
+        ] {
+            shot(&mut tab, &folder, name, look, path, wanted, open);
+        }
+        tab.go("/people", "document.querySelectorAll('#main .line').length > 5");
+        tab.browser.press(&["Mod+k"]);
+        tab.browser.write("shop");
+        tab.until("document.querySelector('.finder .line')");
+        shot(&mut tab, &folder, "find", look, "", "true", "0");
+        assert_eq!(tab.run("window.broken"), json!([]));
+    }
+}
+
+fn shot(tab: &mut Tab, folder: &str, name: &str, look: &str, path: &str, wanted: &str, open: &str) {
+    if !path.is_empty() {
+        tab.go(path, wanted);
+    }
+    tab.run(open);
+    tab.run("new Promise((done) => setTimeout(done, 400))");
+    let shot = tab.browser.call("Page.captureScreenshot", &json!({"format": "png"}));
+    std::fs::write(format!("{folder}/{name}-{look}.png.base64"), shot["data"].as_str().unwrap()).unwrap();
+}

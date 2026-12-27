@@ -1,0 +1,64 @@
+import { createContext, useContext, useEffect, useReducer, useSyncExternalStore, type MouseEvent } from "react";
+
+import type { Space } from "../client/space.ts";
+import type { Said } from "../design/toast.tsx";
+
+export type Place = {
+  /** What stands before each address, such as `/s/tea`, or nothing with one space. */
+  before: string;
+  /** Without what stands before it. */
+  path: string;
+  query: URLSearchParams;
+};
+
+export type Going = {
+  place: Place;
+  /** What a link to this address of the space needs. */
+  link: (to: string) => { href: string; onOpen: (event: MouseEvent) => void };
+  go: (to: string) => void;
+  /** From now on every address here names this space. */
+  settle: (space: string) => void;
+};
+
+export type Telling = {
+  /** What was just done. */
+  say: (said: Said) => void;
+  /** What did not work, or what a person has to know. It stays until they close it. */
+  tell: (words: string) => void;
+};
+
+export const SpaceContext = createContext<Space | null>(null);
+export const GoingContext = createContext<Going | null>(null);
+export const TellingContext = createContext<Telling | null>(null);
+
+function given<Value>(value: Value | null): Value {
+  if (value === null) throw new Error("this part stands outside of the app");
+  return value;
+}
+export const useSpace = (): Space => given(useContext(SpaceContext));
+export const useGoing = (): Going => given(useContext(GoingContext));
+export const useTelling = (): Telling => given(useContext(TellingContext));
+
+/** The answer to a question, kept up to date while it is in sight. The last one stays until a newer one is here. Without a
+ * question nothing is asked. */
+export function useAnswer<Value>(question: string | null): { value: Value | undefined; why: unknown } {
+  const { answers } = useSpace();
+  const [, tell] = useReducer((turn: number) => turn + 1, 0);
+  useEffect(() => (question === null ? undefined : answers.watch(question, tell)), [answers, question]);
+  const told = question === null ? undefined : answers.read(question);
+  // The server says what each question brings. A Rust test compares that with `client/shapes.ts`.
+  return { value: told?.answer?.value as Value | undefined, why: told?.why };
+}
+
+export function useMedia(rule: string): boolean {
+  return useSyncExternalStore(
+    (tell) => {
+      const list = matchMedia(rule);
+      list.addEventListener("change", tell);
+      return () => list.removeEventListener("change", tell);
+    },
+    () => matchMedia(rule).matches,
+  );
+}
+/** There is no room for a list at the side. The styles have the same number. */
+export const useIsNarrow = (): boolean => useMedia("(max-width: 800px)");

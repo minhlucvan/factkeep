@@ -1,0 +1,95 @@
+import { useState } from "react";
+
+import type { Places as Answer } from "../../client/shapes.ts";
+import { Deep, Row } from "../../design/row.tsx";
+import { lookOf } from "../looks.ts";
+import { placesIn } from "../questions.ts";
+import { useAnswer, useGoing } from "../using.tsx";
+import { namesIn } from "../words.ts";
+
+type Listed = Answer["places"][number];
+
+/** What is no text, such as a table or an image, has a page of its own. */
+export const addressOf = (key: string, page: { opens: boolean } | null): string => (page && !page.opens ? `/w/${key}` : `/pages/${key}`);
+
+/** The pages that hold for everybody stand apart from the others. */
+const COMPANY = "handbook";
+
+/** So many are shown of an open place at first, so that one does not push all others away, and so many more at a press. The
+ * first place is the list itself, and the server gives that many at once. */
+const [FIRST, FURTHER, PART] = [8, 40, 200];
+
+/** What stands in one place. `""` is the first of all. */
+export function Places({ place, depth }: { place: string; depth: number }) {
+  const [most, setMost] = useState(place ? FIRST : PART);
+  // After a press for more, the keyboard goes on with the first one that is new.
+  const [next, setNext] = useState(-1);
+  const more = (from: number) => {
+    setNext(from);
+    setMost(from + (place ? FURTHER : PART));
+  };
+  return (
+    <ul>
+      <Part place={place} after="" before={0} most={most} depth={depth} next={next} onMore={more} />
+    </ul>
+  );
+}
+
+type PartOwn = { place: string; after: string; before: number; most: number; depth: number; next: number; onMore: (from: number) => void };
+
+/** One answer of the server, and after it the next one, as long as more are wanted. */
+function Part({ place, after, before, most, depth, next, onMore }: PartOwn) {
+  const { value } = useAnswer<Answer>(placesIn(place, after));
+  if (!value) return null;
+  const { places, total } = value;
+  // A few more take less room than the words that say so.
+  const isAll = before + places.length >= total && places.length <= most - before + 2;
+  const shown = isAll ? places : places.slice(0, most - before);
+  const end = before + shown.length;
+  const nameOf = namesIn(places);
+  const last = places.at(-1);
+  return (
+    <>
+      {shown.map((one, at) => (place === "" && one.key === COMPANY ? null : <Item key={one.key} one={one} name={nameOf(one.key)} depth={depth} isNext={before + at === next} />))}
+      {end < total &&
+        (end < most && last ? (
+          <Part place={place} after={last.key} before={end} most={most} depth={depth} next={next} onMore={onMore} />
+        ) : (
+          <li>
+            <button type="button" className="to more" onClick={() => onMore(end)}>
+              <Deep depth={depth} />
+              {(total - end).toLocaleString("en-GB")} more
+            </button>
+          </li>
+        ))}
+      {place === "" && total === 0 && <li className="soft none">There are no pages yet.</li>}
+    </>
+  );
+}
+
+function Item({ one: { key, page, below }, name, depth, isNext = false }: { one: Listed; name: string; depth: number; isNext?: boolean }) {
+  const { link } = useGoing();
+  const [isShown, setShown] = useState(false);
+  return (
+    <li ref={isNext ? takeKeyboard : undefined}>
+      <Row look={lookOf(key, page)} name={name} depth={depth} inside={below > 0 ? { isShown, onTurn: () => setShown(!isShown) } : undefined} {...link(addressOf(key, page))} />
+      {isShown && below > 0 && <Places place={key} depth={depth + 1} />}
+    </li>
+  );
+}
+
+const takeKeyboard = (it: HTMLLIElement | null): void => it?.querySelector("a")?.focus({ preventScroll: false });
+
+export function Handbook() {
+  const { value } = useAnswer<Answer>(placesIn(""));
+  const one = value?.places.find(({ key }) => key === COMPANY);
+  if (!one || !value) return null;
+  return (
+    <>
+      <h2>Company</h2>
+      <ul>
+        <Item one={one} name={namesIn(value.places)(COMPANY)} depth={0} />
+      </ul>
+    </>
+  );
+}

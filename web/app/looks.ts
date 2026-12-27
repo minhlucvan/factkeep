@@ -1,0 +1,60 @@
+import { isPageSign, type PageSign } from "../design/signs.tsx";
+import { TONES, type Look, type Tone } from "../design/tile.tsx";
+
+/** One of so many, and always the same one for the same words. */
+function steady(words: string, many: number): number {
+  const letters = [...words.normalize("NFKC").trim().toLowerCase()];
+  const sum = letters.reduce((all, letter) => (all * 31 + (letter.codePointAt(0) ?? 0)) >>> 0, 7);
+  return ((sum ^ (sum >>> 7)) >>> 0) % many;
+}
+
+/** One sign that a font has, such as an emoji. Letters are words, and words are no sign. */
+const isOwnSign = (text: string): boolean =>
+  text.length <= 16 && [...new Intl.Segmenter().segment(text)].length === 1 && /[\p{Extended_Pictographic}\p{Regional_Indicator}\p{S}]/u.test(text);
+
+/** Pages were told to use these names before. */
+const BEFORE = new Map<string, PageSign>([
+  ["page", "doc"],
+  ["day", "sun"],
+  ["journal", "book"],
+  ["table", "sheet"],
+]);
+
+/** The places that the app itself knows. All others have the sign that someone chose, or that of a folder. */
+const KNOWN = new Map<string, Look>([
+  ["handbook", { sign: "book", tone: "blue" }],
+  ["agents", { sign: "agent", tone: "teal" }],
+  ["people", { sign: "people", tone: "blue" }],
+  ["skills", { sign: "star", tone: "green" }],
+  ["playbooks", { sign: "list", tone: "grey" }],
+  ["plugins", { sign: "box", tone: "orange" }],
+  ["tips", { sign: "bulb", tone: "yellow" }],
+]);
+
+/** What a page looks like: the sign that its field `icon` names, or else one for what it is. Its colour goes by what it is
+ * or by its name, so it never changes. A place without a page is a folder. */
+export function lookOf(key: string, page: { icon?: string; table?: boolean } | null): Look {
+  const kind = KNOWN.get(key) ?? kindOf(key, page);
+  const own = page?.icon;
+  if (own === undefined) return kind;
+  if (isOwnSign(own)) return { ...kind, own };
+  const sign = isPageSign(own) ? own : BEFORE.get(own);
+  return sign ? { ...kind, sign } : kind;
+}
+
+function kindOf(key: string, page: { table?: boolean } | null): Look {
+  if (key.startsWith("agents/")) return { sign: "agent", tone: "teal" };
+  if (key.startsWith("people/")) return { sign: "person", tone: "blue" };
+  return { sign: !page ? "folder" : page.table ? "sheet" : "doc", tone: TONES[steady(key, TONES.length)] as Tone };
+}
+
+/** The places that are no page. */
+export const LOOKS = {
+  space: { sign: "people", tone: "teal" },
+  today: { sign: "sun", tone: "yellow" },
+  people: { sign: "people", tone: "blue" },
+  person: { sign: "person", tone: "blue" },
+  agent: { sign: "agent", tone: "teal" },
+  journal: { sign: "pen", tone: "grey" },
+  found: { sign: "find", tone: "grey" },
+} as const satisfies Record<string, Look>;
