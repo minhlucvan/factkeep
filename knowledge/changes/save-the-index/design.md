@@ -54,7 +54,7 @@ A reader asks the store for its last commit, wakes the worker if the index is be
 
 **So every read sees what was saved before it, without asking for it.** That is so today, and programs count on it. The header `X-Factkeep-Min-Commit` from `describe-one-interface` therefore never makes an answer newer on one server. It is checked all the same: a commit that the store never had is refused at once as `unknown_commit`. **Rejected: answer from a slightly older index, unless the header is there.** An agent that saves and searches would miss its own page now and then. What would reverse it: readers wait more than 50 ms for the worker in half of the cases at 40 saves a second.
 
-A move comes in `changed` as the newest record with a new address and the same id. The line is found by id and never by the old address. **The record's own `commit` can be older than the move,** because a move adds no version. So the place in the log is always `upto` of the answer, never the commit of a record. `heard` is the commit of the record if that is new to the index, and else `upto` of the answer. It can be too late and never too early: a line of news may name a page once more, but misses none.
+A move comes in `changed` as the newest record with a new address and the same id. The line is found by id and never by the old address. **The record's own `commit` can be older than the move,** because a move adds no version. So the place in the log is always `upto` of the answer, never the commit of a record. `heard` is the later one of two: the commit of the record, and the commit of its last move, which stands in its addresses. If both are known to the index already, it is `upto` of the answer. The commit of the record alone would be wrong: a page that was saved and then moved would be told at the save, and whoever heard of that would miss the move. It can be too late and never too early: a line of news may name a page once more, but misses none.
 
 ## How it proves where it stands
 
@@ -138,8 +138,9 @@ Who changed what, for a list on the page, is the read `changes` of that plan. Th
 | `again` | `space`, `upto` | The mark does not fit this store: forget and read again |
 | `beat` | Nothing | Every 8 seconds. An event and not a comment, because a page cannot see comments |
 
-- **The mark** (`id:` of an event, sent back as `Last-Event-ID`) holds each space and its commit.
-- **Joining.** A line keeps one number for each space: up to where it told. When it can write and 100 ms have passed, it asks what is newer. So nothing waits in a queue, and a slow reader costs nothing. The last 1,000 changes of a space are in a ring that all lines read. Who is further behind asks `things` by `heard`.
+- **The mark** (`id:` of an event, sent back as `Last-Event-ID`) holds each space with its commit and the role, and a word for the run of the server. The number of a commit alone is not enough: a store that was put back can go on past it. So after each start of the server the answer is `again`. A browser loses nothing by that, because it must sign in again anyway. A program reads everything once more. The role is in it so that a change is told although the line was broken.
+- **A new cookie.** A browser that signs in to one more space gets a new cookie. Its open line ends without a word about access, and it comes back with the new cookie and its mark.
+- **Joining.** A line keeps one number for each space: up to where it told. When it can write and 100 ms have passed, it asks what is newer. So nothing waits in a queue, and a slow reader costs nothing. The last 1,000 changes of a space are in a ring that all lines read. Who is further behind asks the store with `changed`, which knows moves too. The news do not need `heard` in the index.
 - **A slow reader** is cut after 30 seconds by what we have today in `crates/server/src/line.rs`.
 - **Access.** Each line looks each second whether its key and its login are still good, one look for all lines of a key, and once more before each message. `keys.db` is also changed by the command line, so a bell inside the server is not enough.
 - **Places.** A line gives its place to work back as soon as it is open, like a request that waits today. At most 8 for each login.
@@ -149,6 +150,8 @@ Who changed what, for a list on the page, is the read `changes` of that plan. Th
 **Rejected: WebSocket.** We send in one direction only, and it needs a dependency. **Rejected: the content in the news.** Then the right to read would have to be checked for each line and page, and an old message could show what was taken away. **Rejected: a queue for each line.** What would reverse the 100 ms: people say that others' changes come late.
 
 After a restore the server was stopped, so every browser has to sign in again and holds nothing. `again` is for programs with a key.
+
+**Built before the saved index.** The news need one thing of it: whoever hears of a change finds it. Today every read takes in what was saved before it, so that holds already. The ring asks the store by itself. When the worker of 2.1 is there, the ring takes a change only after the worker did, and the rest stays.
 
 ## Cache on the server
 

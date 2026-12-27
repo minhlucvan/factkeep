@@ -43,7 +43,7 @@ A line whose reader takes nothing SHALL cost no more memory with each change and
 - **THEN** the other 50 are told as fast as before, and the memory of the server does not grow with the changes
 
 ### Requirement: Nothing is missed after a break
-Each message SHALL carry a mark, with which a line that broke goes on. What changed meanwhile MUST be told, joined into one message. If the store is older than the mark, or the mark is from another store, the line SHALL say that everything has to be read again.
+Each message SHALL carry a mark, with which a line that broke goes on. What changed meanwhile MUST be told, joined into one message. If the store is older than the mark, or the mark is from another store or from before the last start of the server, the line SHALL say that everything has to be read again.
 
 #### Scenario: The line breaks for a minute
 - **GIVEN** a line that broke after commit 812, and three changes since
@@ -83,6 +83,11 @@ When a key ends, a person signs out or is taken out of a space, the line SHALL s
 #### Scenario: The person signs out in another tab
 - **WHEN** a person signs out while a line is open
 - **THEN** the line ends within two seconds, also if their key is still good
+
+#### Scenario: A role changes
+- **GIVEN** a person with an open line
+- **WHEN** a manager gives them another role in this space
+- **THEN** the line names the space and the new role, and whoever comes back with a mark from before is told too
 
 #### Scenario: Someone without a login opens the line
 - **WHEN** a request without a good key or login asks for the line

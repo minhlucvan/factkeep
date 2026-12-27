@@ -20,6 +20,7 @@ use crate::join::Joins;
 use crate::keys::random;
 use crate::line::Line;
 use crate::load::Loads;
+use crate::news::line::Lines;
 use crate::page::Sessions;
 use crate::space::{Link, take_out};
 use crate::{Folder, Server, routes};
@@ -76,6 +77,8 @@ pub fn run(folder: Folder, options: Options) -> Result<(), Error> {
         folder,
         open: Mutex::default(),
         loads: Loads::default(),
+        lines: Lines::default(),
+        run: random()?[..12].to_owned(),
         sessions: Sessions::new(options.behind_tls_proxy, address.port()),
         joins: Joins::new(),
         link: link.unwrap_or_default(),

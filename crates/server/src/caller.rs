@@ -16,13 +16,11 @@ use pollster::block_on;
 use crate::Server;
 use crate::door::Guest;
 use crate::keys::KeyLine;
-use crate::load::{Place, Turn};
+use crate::load::{Place, Turn, role_of};
+use crate::page::Browser;
 use crate::refused::Refused;
 use crate::space::Named;
 use crate::workspace::{Guarded, Workspace};
-
-/// How long a waiting request believes that a key is still good.
-const FRESH: Duration = Duration::from_millis(900);
 
 /// How long a task that was offered to one program is not offered to another.
 const OFFERED: Duration = Duration::from_secs(20);
@@ -109,14 +107,10 @@ impl Caller {
         self.turn.load.download()
     }
 
-    /// Refuses if the key has ended. Many may wait with one key, so one look counts for all of them for a moment.
+    /// Refuses if the key has ended.
     pub(crate) async fn check_key(&self, server: &Arc<Server>) -> Result<(), Refused> {
-        let mut looked = self.turn.load.looked.lock().await;
-        if looked.is_none_or(|at| at.elapsed() >= FRESH) {
-            server.still_good(self.key.id.clone()).await?.ok_or_else(Refused::no_key)?;
-            *looked = Some(Instant::now());
-        }
-        Ok(())
+        let role = role_of(server, &self.turn.load, &self.key.id, None).await?;
+        role.map(|_| ()).ok_or_else(Refused::no_key)
     }
 }
 
@@ -161,6 +155,26 @@ pub(crate) async fn all(server: &Arc<Server>, request: &Parts) -> Result<Vec<Key
         lines.extend(server.still_good(id).await?);
     }
     if lines.is_empty() { Err(Refused::no_key()) } else { Ok(lines) }
+}
+
+/// The logins of someone who listens to all of their spaces, and their browser if it is one.
+pub(crate) async fn listening(
+    server: &Arc<Server>,
+    request: &Parts,
+) -> Result<(Vec<KeyLine>, Option<Browser>), Refused> {
+    // The browser first, so that whatever it signs in to meanwhile is noticed.
+    let browser = match request.headers.contains_key(AUTHORIZATION) {
+        true => None,
+        false => Some(server.sessions.browser(&request.headers).ok_or_else(Refused::no_key)?),
+    };
+    let lines = all(server, request).await?;
+    if browser.is_some() && !matches!(request.method, Method::GET | Method::HEAD) {
+        check_origin(&request.headers, server.secure)?;
+    }
+    if let Some(guest) = request.extensions.get::<Guest>() {
+        guest.is_known();
+    }
+    Ok((lines, browser))
 }
 
 /// The key in the header, or else the one of the cookie for the space that the request names.

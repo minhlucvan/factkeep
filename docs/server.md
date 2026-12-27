@@ -178,6 +178,7 @@ Another proxy works too, if it does this:
 - **It waits** at least 90 seconds for an answer, because a request can wait a minute for news.
 - **It takes large files**, up to the 100 MB that the server takes.
 - **It keeps the headers `Authorization` and `Cookie` out of its log**, because they hold keys. Caddy does this by itself.
+- **It passes on `/v1/news` as it comes**, and does not collect the answer first. Over this line the server says that something changed. It stays open and says something every 8 seconds. We ask nginx for this with a header. We have not tried nginx or Caddy with it. If a proxy holds the line back, a program can ask with `POST /v1/ask/news` instead.
 
 Give `--behind-tls-proxy` only if there is such a proxy. It tells the server that keys are safe on the way, and makes the cookie work only over TLS.
 

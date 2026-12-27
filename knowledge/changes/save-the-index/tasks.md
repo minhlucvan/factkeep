@@ -2,6 +2,8 @@
 
 The owner said go on 27 December 2026. Each task is one sitting, begins with failing tests, and puts the red run into `verification.md`. "Files" names all that a task writes, besides that file.
 
+**Order since 27 December:** 4 comes before 2, see the design. 2.1 then puts the ring behind the worker.
+
 **Waits:** 1 for 1.1, 2.1 and 3.2 of `keep-identity`. 2.1 never beside 4.1 or 6.1 of `describe-one-interface`, which also write `workspace.rs`. 2.3 for 3.2 and 3.3 of `describe-one-interface`, and never beside 7.2 of `keep-identity`, which changes the same files. 3.4 and part 4 for its 1.4 and 3.2. 3 and 4 for 2. Each session builds in its own worktree.
 
 ## 1. The file
@@ -11,7 +13,7 @@ The owner said go on 27 December 2026. Each task is one sitting, begins with fai
 
 ## 2. Following
 
-- [ ] 2.1 The worker: one transaction, whole or not, lines in memory, waiting, going on after a stop, and a move, whose record is older than the move. First a test for the page that is missing when it changes during the first look: it must fail on the code of today. Files: `crates/server/src/index/follow.rs`, `crates/server/src/index.rs`, `crates/server/src/workspace.rs`. Test: `cargo test -p factkeep-server index::follow`
+- [ ] 2.1 The worker: one transaction, whole or not, lines in memory, waiting, going on after a stop, and a move, whose record is older than the move. The ring of the news waits for the worker. `damage(folder)` runs after each start, and the log says when an index was thrown away. First a test for the page that is missing when it changes during the first look: it must fail on the code of today. Files: `crates/server/src/index/follow.rs`, `crates/server/src/index.rs`, `crates/server/src/workspace.rs`, `crates/server/src/news/ring.rs`. Test: `cargo test -p factkeep-server index::follow`
 - [ ] 2.2 The comparison with a fresh build, for lists and trash. Files: `crates/server/src/index/same.rs`. Test: `cargo test -p factkeep-server index::same`
 - [ ] 2.3 Lists, tables, trash and the leads of links read the index. `listing.rs` keeps only what an answer looks like. Files: `crates/server/src/listing.rs`, `crates/server/src/trash.rs`, `crates/server/src/collection.rs`, `crates/server/src/day.rs`, `crates/server/src/asking.rs`, `crates/server/src/editor.rs`, `crates/server/src/api/lists.rs`. Test: `cargo test -p factkeep --test server`, all tests that exist, unchanged
 - [ ] 2.4 Against a real server: killed while it builds and while it follows, a full disk, a backup without the index, pages that open meanwhile, dates that never meet the index, two spaces. Files: `crates/cli/tests/server/index.rs`, `crates/cli/tests/server/main.rs`. Test: `cargo test -p factkeep --test server index::`
@@ -25,9 +27,9 @@ The owner said go on 27 December 2026. Each task is one sitting, begins with fai
 
 ## 4. News
 
-- [ ] 4.1 The ring, joining and marks as a part without HTTP, with a clock of its own. The way back, `ask/news`, uses it. Files: `crates/server/src/news.rs`, `crates/server/src/news/ring.rs`, `crates/server/src/lib.rs`, `crates/server/src/index/follow.rs`, `crates/server/src/api/reads/news.rs`, `crates/server/src/api/table.rs`, `docs/openapi.json`. Test: `cargo test -p factkeep-server news::`, with random breaks, moves and changes between the two ways
-- [ ] 4.2 The open line: `hello`, `beat`, going on, at most 8, stopping, a slow reader. Files: `crates/server/src/news/line.rs`, `crates/server/src/api/table.rs`, `docs/openapi.json`, `crates/cli/tests/server/news.rs`, `crates/cli/tests/server/main.rs`. Test: `cargo test -p factkeep --test server news::`, with 100 lines of which 50 take nothing, and a proxy that holds everything back
-- [ ] 4.3 Access: a key that ends here and by the command line, signing out, a changed role, one of two spaces. Files: `crates/server/src/news/line.rs`, `crates/server/src/news/access.rs`, `crates/server/src/page.rs`, `crates/cli/tests/server/news.rs`. Test: the same
+- [x] 4.1 The ring, joining and marks as a part without HTTP, with a clock of its own. The way back, `ask/news`, uses it. Files: `crates/server/src/news.rs`, `crates/server/src/news/ring.rs`, `crates/server/src/lib.rs`, `crates/server/src/index/follow.rs`, `crates/server/src/api/reads/news.rs`, `crates/server/src/api/table.rs`, `docs/openapi.json`. Test: `cargo test -p factkeep-server news::`, with random breaks, moves and changes between the two ways
+- [x] 4.2 The open line: `hello`, `beat`, going on, at most 8, stopping, a slow reader. Files: `crates/server/src/news/line.rs`, `crates/server/src/api/table.rs`, `docs/openapi.json`, `crates/cli/tests/server/news.rs`, `crates/cli/tests/server/main.rs`. Test: `cargo test -p factkeep --test server news::`, with 100 lines of which 50 take nothing, and a proxy that holds everything back
+- [x] 4.3 Access: a key that ends here and by the command line, signing out, a changed role, one of two spaces. Files: `crates/server/src/news/line.rs`, `crates/server/src/news/access.rs`, `crates/server/src/page.rs`, `crates/cli/tests/server/news.rs`. Test: the same
 
 3.4, 4.1 and 4.2 all write `table.rs` and `docs/openapi.json`, and 3.1, 3.4 and 4.2 write `main.rs` of the tests. So these run one after the other, in this order: 3.1, 3.4, 4.1, 4.2. 3.2 and 3.3 can go beside 4.
 

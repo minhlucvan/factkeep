@@ -88,8 +88,36 @@ Thirteen breaks on purpose, each caught by a test: a link that is followed, a lo
 
 The held example now holds the tables too. The format stays 1, because no server has written an index yet.
 
+### News, from 4.1 to 4.3
+
+Red, before the two addresses were there:
+
+```text
+$ cargo test -p factkeep --test server news::
+{"code":"not_found","message":"there is no such route: see docs/server.md"}
+test result: FAILED. 0 passed; 12 failed
+```
+
+Green: 15 tests over real HTTP, and 6 of the ring. One of these takes 600 steps in a random order: saves, moves, and four who listen, by the ring or by the store. In the end each of them knows where every page stands.
+
+One fault was in the first version and came out by a test: a line did not notice that its browser had signed in to one more space.
+
+A second fault was in the first version, and also in the design. The test with the random order failed on one seed, during a break that had nothing to do with it. A page that was saved and moved between two looks was told at the commit of the save, so whoever had heard of that commit missed the move:
+
+```text
+a_page_that_is_saved_and_then_moved_is_told_after_the_move ... FAILED
+  left: ["teas/fig"]
+ right: ["trees/ash", "teas/fig"]
+```
+
+It has a test of its own now. The random order was then tried with 40 more seeds, and none failed. With the fault, 1 of 20 did, so the fixed test holds this and not the random one.
+
+19 breaks on purpose. 18 were caught at once: a move at its old commit, locks that are told, a change that comes twice, a ring that says it has all (twice), 101 pages, any run of the server, a changed role, an old look at the key, a look only when there is news, an old cookie, no joining, a place that is kept, nine lines, someone asleep who holds up the end, a queue, no beat, any page may ask. A mark with a commit that never was got through, and has a line in a test now.
+
 ## Not run
 
+- The news behind a real proxy, with 1,000 open lines, or in a browser. The speed with many lines is not measured (5.1)
+- A move over HTTP: moves are still refused from outside, so only the test of the ring has them
 - Nothing uses `words.rs`, `derive.rs` and `file.rs` so far, so no line in the log says that an index was thrown away. 2.1 does both. The search of the app is still the one of before
 - The full `cargo xtask verify` with 1.1 and 1.2. Only the tests and clippy of the server and `cargo xtask check` ran
 - The lines were not compared with those of `listing.rs` by a program. No task asks for it yet: it fits 2.1, while the old list still stands

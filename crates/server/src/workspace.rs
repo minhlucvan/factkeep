@@ -24,6 +24,7 @@ use crate::files::parts;
 use crate::folder::{FACTS, FILES, make_private};
 use crate::listing::Listing;
 use crate::load::Turns;
+use crate::news::ring::Feed;
 use crate::refused::Refused;
 use crate::trash::Trash;
 
@@ -45,6 +46,8 @@ pub(crate) struct Workspace {
     pub room: Arc<Room>,
     /// The last commit that the web app has heard of. It may be behind, and never ahead.
     pub seen: AtomicU64,
+    /// What changed, for all who listen.
+    pub(crate) feed: Feed,
     /// Bounds the threads that one team can hold.
     pub(crate) turns: Turns,
 }
@@ -97,6 +100,7 @@ impl Workspace {
             trash: Trash::default(),
             room,
             seen: AtomicU64::new(0),
+            feed: Feed::new(CommitId(last)),
             turns: Turns::default(),
         })
     }

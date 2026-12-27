@@ -24,6 +24,7 @@ use schemars::{JsonSchema, Schema, SchemaGenerator};
 
 use crate::api::actions::{self, Did, collections, work};
 use crate::api::lists::Part;
+use crate::api::reads::news::{self, NewsAsk, NewsTold};
 use crate::api::reads::{lists as read_lists, pages, people as read_people, work as read_work};
 use crate::api::{mark, openapi};
 use crate::app::{KeyList, MadeBy, MemberList, NamesAsk, NamesShown, StartAsk, StartText};
@@ -33,6 +34,7 @@ use crate::editor::Versions;
 use crate::favourites::Favourites;
 use crate::listing::{FindAsk, FoundPages, Places, PlacesAsk};
 use crate::login::Logins;
+use crate::news::line;
 use crate::refused::Refused;
 use crate::routes::{InboxAsk, PlaybookAsk, QueriedAsk, RunAsk, TaskAsk};
 use crate::start::Ways;
@@ -197,6 +199,31 @@ pub(crate) const ROUTES: &[Route] = &[
             "spaces",
             "Lists the spaces that this browser or key opens. It needs no space in front.",
             || get(space::list),
+        )
+    },
+    Route {
+        needs: Needs::AnyLogin,
+        gives: Holds::Other,
+        ..Route::new(
+            "GET",
+            "/v1/news",
+            "news",
+            "Tells as server-sent events what changes in all spaces of this login. The events are those of `ask_news`, \
+             and a mark in `Last-Event-ID` goes on from there.",
+            || get(line::open),
+        )
+    },
+    Route {
+        needs: Needs::AnyLogin,
+        takes: json::<NewsAsk>(),
+        gives: json::<NewsTold>(),
+        refuses: &[(403, "forbidden")],
+        ..Route::new(
+            "POST",
+            "/v1/ask/news",
+            "ask_news",
+            "Says what changed after a mark in all spaces of this login, and can wait for it.",
+            || post(news::news),
         )
     },
     Route {

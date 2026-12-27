@@ -6,11 +6,11 @@ use serde_json::{Value, json};
 
 use crate::client::{Counter, Folder, HELLO, Server, commit, said};
 
-fn task(name: &str) -> Value {
+pub fn task(name: &str) -> Value {
     json!({"name": name, "title": format!("Do {name}"), "goal": "Write it down"})
 }
 
-fn assign(server: &Server, key: &str, tasks: &[Value]) -> Vec<Value> {
+pub fn assign(server: &Server, key: &str, tasks: &[Value]) -> Vec<Value> {
     let made = server.post(key, "/v1/team/assign", &json!({"tasks": tasks})).is(200).json();
     made["tasks"].as_array().unwrap().clone()
 }
