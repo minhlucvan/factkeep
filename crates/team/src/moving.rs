@@ -43,8 +43,19 @@ impl<S: Store> Team<S> {
         let (along, pages): (Vec<_>, Vec<_>) = moving.iter().partition(|(from, _)| is_along(from));
         let went: BTreeMap<&Key, &Key> = pages.iter().map(|(from, write)| (*from, &write.key)).collect();
 
+        // A folder can have views and no page. Then nothing else moves with them.
+        let places: BTreeSet<Key> = along.iter().filter_map(|(from, _)| place_of_views(from)).collect();
+        let pages_there = self.newest(places).await?;
+        let mut moves = Moves::default();
         for (from, write) in along {
             let of = page_of(from);
+            if let (Some(place), Some(_)) = (place_of_views(from), place_of_views(&write.key))
+                && !pages_there.contains_key(&place)
+            {
+                moves.places.extend([(*from).clone(), write.key.clone()]);
+                moves.unmoved.push(Expected { key: place, version: None });
+                continue;
+            }
             let to = of.as_ref().and_then(|of| went.get(of)).and_then(|to| beside(from, to));
             if to.as_ref() != Some(&write.key) {
                 return Err(Error::Invalid(format!(
@@ -60,7 +71,6 @@ impl<S: Store> Team<S> {
         }
         self.may_move(who, &went).await?;
 
-        let mut moves = Moves::default();
         for (from, to) in &went {
             moves.places.extend([(*from).clone(), (*to).clone()]);
             let mut own = self.reviews(from).await?;

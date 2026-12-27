@@ -268,7 +268,7 @@ impl<S: Store> Team<S> {
         saw: Version,
     ) -> Result<Option<(Expected, String)>, Error> {
         let keys: Vec<Key> = self.reviews(of).await?.into_iter().collect();
-        let histories = self.store().history(&keys, At::Latest).await?;
+        let histories = self.history(&keys).await?;
         let theirs = |versions: &&Vec<Record>| {
             versions.first().is_some_and(|first| {
                 let said = Review::read(&first.fact).and_then(Result::ok);

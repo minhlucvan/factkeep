@@ -28,6 +28,7 @@ mod links;
 mod lists;
 mod logins;
 mod members;
+mod moved;
 mod names;
 mod news;
 mod page_actions;

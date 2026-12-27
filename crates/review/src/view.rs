@@ -6,8 +6,8 @@ use std::ops::Range;
 use std::time::{Duration, Instant};
 
 use factkeep_contract::{
-    Act, Artifact, Body, Cite, Collection, Evidence, Fact, Key, Place, Ran, Recipe, Record, Review, Script,
-    Status, Store, StoreError, Unreadable, Value, Version, is_views,
+    Act, Artifact, Body, Cite, Collection, Dependency, Evidence, Fact, Key, Place, Ran, Recipe, Record,
+    Review, Script, Status, Store, StoreError, Unreadable, Value, Version, is_views,
 };
 use factkeep_core::{
     Approval, Block, Grid, Mark, Reason, Shape, Sources, Spot, Standing, Style, about, approval, artifacts,
@@ -278,7 +278,11 @@ impl<S: Store> Desk<S> {
             .filter(earlier)
             .or_else(|| decided.iter().rev().map(|(version, ..)| *version).find(earlier))
             .or_else(|| reviewed.versions.iter().rev().map(|one| one.version).find(earlier));
-        let old = since.map(|since| at_version(&reviewed.versions, since)).transpose()?;
+        let old = match since.map(|since| at_version(&reviewed.versions, since)).transpose()? {
+            Some(old) => Some(self.named_as_in(old, record).await?),
+            None => None,
+        };
+        let old = old.as_ref();
         let comments = self.comments(key, &mut bad).await?;
         let made = match &record.made {
             Some(recipe) => Some(self.made(recipe).await?),
@@ -343,6 +347,38 @@ impl<S: Store> Desk<S> {
             );
         }
         Ok(view)
+    }
+
+    /// An older version with each source under the name that the newer one has for it, or else under that of now. A
+    /// source that only moved is no change, and another fact at its old address is one.
+    async fn named_as_in(&self, old: &Record, new: &Record) -> Result<Record, StoreError> {
+        let mut named = old.clone();
+        if old.fact.rests_on == new.fact.rests_on {
+            return Ok(named);
+        }
+        let links: Vec<_> = old.fact.rests_on.iter().chain(&new.fact.rests_on).cloned().collect();
+        // What cannot be read is told where the sources are.
+        let followed = self.follow(&links, false, &mut Bad::new()).await?;
+        let stands = |link: &Dependency| followed.of(link).last().map(|newest| newest.now().clone());
+        let newer: BTreeMap<_, _> =
+            new.fact.rests_on.iter().filter_map(|link| Some((stands(link)?, &link.key))).collect();
+        let mut names = BTreeMap::new();
+        for link in &mut named.fact.rests_on {
+            let Some(now) = stands(link) else { continue };
+            let name = newer.get(&now).map_or(now, |name| (*name).clone());
+            names.insert(std::mem::replace(&mut link.key, name.clone()), name);
+        }
+        if let Some(Ok(mut artifact)) = Artifact::read(&old.fact)
+            && artifact.cites.iter().any(|cite| names.get(&cite.key).is_some_and(|name| *name != cite.key))
+        {
+            for cite in &mut artifact.cites {
+                if let Some(name) = names.get(&cite.key) {
+                    cite.key = name.clone();
+                }
+            }
+            named.fact.value = artifact.to_value();
+        }
+        Ok(named)
     }
 
     /// Fills in what the artifact holds, what changed in it, and where its citations and comments are.

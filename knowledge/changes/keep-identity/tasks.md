@@ -57,8 +57,8 @@ The address of the move in `/v1`, its number and its tool for agents belong to `
 ## 9. Prove it
 
 - [ ] 9.1 Move every page of the example, then run all its tests and walks again. Attack: an agent takes a rule away, an address of another space, two movers, a page that takes the place of an approved one. The list of 4.3 is empty. `cargo xtask verify`
-- [ ] 9.2 Before and after with the benchmark of `measure-every-step`: open, list, search and save with no move, and with 1,000
-- [ ] 9.3 Words in the [Glossary](../../Glossary.md), and the state of the decision notes
+- [x] 9.2 Before and after with the benchmark of `measure-every-step`: open, list, search and save with no move, and with 1,000
+- [x] 9.3 Words in the [Glossary](../../Glossary.md), and the state of the decision notes
 
 ## What the owner decides
 

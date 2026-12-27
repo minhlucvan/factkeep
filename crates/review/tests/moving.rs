@@ -6,7 +6,7 @@ mod support;
 use std::sync::Arc;
 
 use factkeep_contract::{
-    At, Author, Body, CommitId, Committed, Dependency, Expected, Fact, Key, Page, Ran, Recipe, Record,
+    At, Author, Body, Cite, CommitId, Committed, Dependency, Expected, Fact, Key, Page, Ran, Recipe, Record,
     Review, Script, Store, StoreError, Unreadable, Version, Write,
 };
 use factkeep_review::{Asked, Files, Room};
@@ -417,4 +417,36 @@ fn a_page_says_so_if_what_it_used_moved_and_cannot_be_read() {
             assert_eq!(desk.see("notes/new")["unchecked"], false);
         }
     }
+}
+
+/// Scenario: review-app: A change that the text does not show
+///
+/// The newer version names its source where that stands now. A person would look for what changed there, and nothing did.
+#[test]
+fn a_source_that_moved_is_no_change_of_the_page() {
+    let desk = desk();
+    let cited = |search: &str, source: &str, version: u64| {
+        let cites = vec![Cite { at: cell("Search", "Spend"), key: key(source) }];
+        artifact("Spend in July", document(search, SENTENCE), cites, &[(source, version)])
+    };
+    go(&*desk.store, "spend/search", "costs/search");
+    put(&*desk.store, REPORT, cited("41,300", "costs/search", 1));
+    let seen = desk.see(REPORT);
+    assert_eq!((&seen["since"], &seen["also"]), (&json!(1), &json!([])));
+
+    // With a corrected source, that is all there is to say.
+    put(&*desk.store, "costs/search", number(41_400, "ads-july.csv"));
+    put(&*desk.store, REPORT, cited("41,400", "costs/search", 2));
+    let seen = desk.get(&format!("/api/artifact?key={REPORT}&since=1")).json();
+    let sources =
+        json!([{"name": "sources", "was": "costs/search version 1", "now": "costs/search version 2"}]);
+    assert_eq!(seen["also"], sources);
+
+    // Another fact at the address that was left is another source, though it has the same name.
+    put_anew(&*desk.store, "spend/search", number(7, "other.csv"));
+    let other = latest(&*desk.store, "spend/search").unwrap().version.0;
+    put(&*desk.store, REPORT, cited("7", "spend/search", other));
+    let seen = desk.get(&format!("/api/artifact?key={REPORT}&since=1")).json();
+    let names: Vec<_> = seen["also"].as_array().unwrap().iter().map(|one| one["name"].clone()).collect();
+    assert_eq!(names, ["sources", "cited places"], "{}", seen["also"]);
 }

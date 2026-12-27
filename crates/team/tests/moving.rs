@@ -18,6 +18,7 @@ use serde_json::json;
 over_both! {
     a_page_moves_with_all_that_belongs_to_it
     what_belongs_to_a_page_is_not_left_behind
+    a_folder_without_a_page_moves_with_its_views
     a_decision_does_not_move_alone
     an_agent_moves_only_its_own_proposals
     nobody_without_a_yes_takes_a_rule_away
@@ -30,6 +31,7 @@ over_both! {
     a_result_waits_for_its_yes_after_the_move
     a_no_after_the_move_opens_the_task
     a_moved_no_opens_nothing_again
+    an_open_comment_says_what_is_wrong_after_a_move
     a_new_page_gets_no_yes_of_the_old_one
     a_task_means_the_page_of_its_time
     a_write_to_an_old_address_names_the_new_one
@@ -179,12 +181,54 @@ fn what_belongs_to_a_page_is_not_left_behind<S: Store>(world: World<S>) {
             assert!(error.to_string().contains(from), "{from}: {error}");
         }
     }
+    // The views go only with their page.
+    let views = views_of(Some(&key("report")));
+    let to = views_of(Some(&key("other")));
+    let alone = Write::new(to.clone(), world.get(views.as_str()).unwrap().fact).moved_from(views.clone());
+    let seen = vec![Expected { key: views, version: Some(Version(1)) }, Expected { key: to, version: None }];
+    let error = block_on(world.team.write(&ana(), vec![alone], seen)).unwrap_err();
+    assert!(error.to_string().contains("belongs to a page"), "{error}");
     // Someone comments after the move was worked out.
     world.judge("report", 1, Act::Comment);
     assert!(block_on(world.team.write(&ana(), writes, expected)).is_err());
     assert_eq!(world.last().0, before.0 + 1);
     go(&world, "report", "other");
     assert_eq!((world.beside("other").len(), world.beside("report/below").len()), (3, 1));
+}
+
+/// A folder can have views and no page of its own. They belong to the place.
+fn a_folder_without_a_page_moves_with_its_views<S: Store>(world: World<S>) {
+    let me = agent("writer");
+    let views = |place: &str| views_of(Some(&key(place)));
+    write(&world, &me, "teas/green", "one");
+    write(&world, &me, views("teas").as_str(), "how");
+    let moves = |pairs: &[(&Key, &Key)]| {
+        let (mut writes, mut expected) = (Vec::new(), Vec::new());
+        for (from, to) in pairs {
+            let now = world.get(from.as_str()).unwrap();
+            expected.push(Expected { key: (*from).clone(), version: Some(now.version) });
+            expected.push(Expected { key: (*to).clone(), version: None });
+            writes.push(Write::new((*to).clone(), now.fact).moved_from((*from).clone()));
+        }
+        (writes, expected)
+    };
+    let before = world.last();
+    // Not into a page, and not to a place where the one who asks may not write.
+    let (writes, expected) = moves(&[(&views("teas"), &key("drinks/views"))]);
+    assert!(block_on(world.team.write(&me, writes, expected)).is_err());
+    world.assign(vec![NewTask { scope: Some(key("teas")), ..new("sort") }]);
+    let other = agent("other");
+    world.claim(&other).unwrap();
+    let (writes, expected) = moves(&[(&views("teas"), &views("drinks"))]);
+    let refused = block_on(world.team.write(&other, writes, expected));
+    assert!(matches!(refused, Err(Error::Facts(factkeep_app::Error::OutsideScope { .. }))), "{refused:?}");
+    assert!(world.last() > before);
+
+    let (writes, expected) =
+        moves(&[(&key("teas/green"), &key("drinks/green")), (&views("teas"), &views("drinks"))]);
+    block_on(world.team.write(&ana(), writes, expected)).unwrap();
+    assert_eq!(world.get(views("teas").as_str()).unwrap().key, views("drinks"));
+    knows_the_same(&world);
 }
 
 fn a_decision_does_not_move_alone<S: Store>(world: World<S>) {
@@ -693,6 +737,29 @@ fn a_yes_from_before_waits_again_among_the_rules<S: Store>(world: World<S>) {
     assert_eq!(waits(), [at("handbook/plan", 1)]);
     world.judge("handbook/plan", 1, Act::Approve);
     assert_eq!(waits(), []);
+    knows_the_same(&world);
+}
+
+/// Whoever said before what is wrong refuses without saying it again.
+fn an_open_comment_says_what_is_wrong_after_a_move<S: Store>(world: World<S>) {
+    write(&world, &agent("writer"), "plan", "one");
+    world.judge("plan", 1, Act::Comment);
+    go(&world, "plan", "old/plan");
+    // Another page stands there now, and someone says something about that one too.
+    let new = anew(&world, "plan", "two");
+    world.judge("plan", new.0, Act::Comment);
+    let no = Judge {
+        key: key("old/plan"),
+        saw: Version(1),
+        act: Act::Refuse,
+        text: String::new(),
+        at: None,
+        unmoved: Vec::new(),
+        place: None,
+        leave: false,
+    };
+    block_on(world.team.review(&ana(), &no)).unwrap();
+    assert!(world.get("sys/reviews/old/plan/decision").is_some());
     knows_the_same(&world);
 }
 

@@ -262,6 +262,24 @@ A fault that a new case found: a page that moves between the look and the write 
 a_page_that_goes_away_meanwhile_gets_no_second_one: Store(Moved { from: Key("wiki/notes/a"), to: Key("wiki/notes/old/a") })
 ```
 
+**Part 9.** The first measuring of 9.2 showed that a page that had moved opened faster than another one. It did, because its properties offered no choices any more. So each place that takes the key of a record was looked at again. On the code before:
+
+```text
+a_page_holds_on_to_a_source_that_moved       left: (["prices/milk"], false)   right: (["old/milk"], false)
+a_page_that_moved_is_at_home_where_it_stands left: ("shops/shop", [])         right: ("shops/shop", ["open"])
+an_open_comment_says_what_is_wrong_after_a_move::memory, ::sqlite             Err value: Busy
+```
+
+Then two spaces were compared: one where everything moved, and one with the same pages that never did. Every read of both ways to look must say the same. That found two more:
+
+```text
+a_folder_without_a_page_moves_with_its_views::memory, ::sqlite
+  Err(Invalid("`teas/collection.views` belongs to a page, so it moves only together with that, ..."))
+a_source_that_moved_is_no_change_of_the_page
+  left:  [{"name": "sources", "was": "spend/search version 1", "now": "costs/search version 1"}, {"name": "cited places", ...}]
+  right: []
+```
+
 ## Broken on purpose
 
 Each rule was broken by itself in a copy of the repository, and the tests were run. Each break was noticed.
@@ -399,6 +417,12 @@ Eight break nothing that a test of the team can see:
 
 Of the others, two showed code that did nothing, because another check covers it: parts never lie inside each other. It is gone, and the check that is left was broken and noticed. A page that still says its old path, a file with the right to run, and a page that moves at that moment got cases, and those breaks are noticed now. One more condition was double, because the store refuses the same, and is gone too.
 
+**Part 9.** 22 breaks, one at a time:
+
+- 9 in `holds.rs` and `editor.rs`: the newest version keeps the key where it was written, the page has the name that was asked, another page at the address is the source, and the link, the citation, the news, the value, what the page rests on and the old words keep the old address. All were noticed.
+- 13 in the team and the review app, by the comparison of two spaces and by the tests above. Two were missed at first, and have a test now: the views of a page leave alone, and a page comes to the place at the moment when its views leave (`a_page_that_comes_during_a_move_keeps_its_views`, which tries each moment).
+- One is missed for good, because it changes nothing: whether a source is gone can be asked at its old address too, because the store leads on.
+
 ## Green
 
 **1.1 and 1.2.** `cargo test -p factkeep-contract`: 54 passed, 0 failed.
@@ -482,6 +506,37 @@ With all of it, `cargo test --workspace --no-fail-fast`: 2398 passed, 1 failed, 
 - The check `page links` refused two lines of the list. They were right, and the rule stands in the core now, as `Newest` beside `Sources`. The five breaks of it were done again there, and all were noticed.
 - 8.2: a page that moves takes its file along, also with another name, into a folder that is new or whose name has capitals, twice between two rounds, with changes on both sides, and without the index. A round that is killed at any call, before or after it, ends the same. Nothing is written over, a move of many files asks first, and a move out of the part is refused by the command and by the team, for people too.
 
+**9.1.** There is no single example to move. So `a_space_whose_pages_all_moved_says_the_same` makes two spaces with the same pages, sources, decisions, comments, views, favourites, a page in the trash, a question with its answer, and tasks with a result. In one of them all of it is made at other addresses and then moved in one commit. About 100 reads of the app and of `/v1` must answer the same, right after the move, and again after 20 actions of people and agents. Left out are ids, times, names of runs, and the words of a text as they are stored. Two things differ by right: a move is news, so what changed comes in another order, and the scope of a task is a place, so it stays.
+
+It found faults that no test of one place had:
+
+- The app offered no choices for the properties of a page that moved.
+- "Still right" wrote the old address of a source beside its new version.
+- An open comment could not be judged if the old address of its page had been given away.
+- A place that has views and no page of its own could not move.
+- A newer version that names a source by its address of now looked as if its sources and citations had changed.
+
+The attacks: an agent takes a rule away, a page of another space, and a yes that changes on the way are in `a_move_goes_around_no_right`. New are six who move one page at once, of whom one wins and the others hear where it is, and a page that takes the place of an approved one: an existing page never comes there, a new one waits for its own yes, and a yes for the old version does not count for it.
+
+The list of 4.3 is empty. The check `page links` has one list left, of places that are right, each with its reason.
+
+**9.2, what moves cost.** `evals/speed/moved.py` on 27 December 2026, release, macOS on 10 cores (arm64). Other programs kept 5 to 9 of them busy, so only the comparison of both sides counts, not the times.
+
+- Two spaces with the same 5,000 pages at the same addresses. In one, 1,000 of them came there by a move. Open, table, search, save, a table after a save, and the start: no difference shown. **The first table after a start is slower with moves in all five pairs,** in the middle 445 against 333 ms. On a quieter computer, before the last mends, it was 235 against 208 ms. The memory went from 92 to 96 MB.
+- The program before identity (`5492385`) against `a29ceec`, without any move: `speed.py compare` says "no difference shown" for each number of `pages` and `history`. With 5,000 pages some middle values rose by less than it can see: a table from 2.2 to 3.5 ms, opening from 1.6 to 2.5 ms. Many other joined branches lie between the two.
+
+One folder that gets another name, there and back, six times:
+
+| Pages in it | Entries | Commits | The move | First list after it | The same list again |
+| --- | --- | --- | --- | --- | --- |
+| 10 | 10 | 1 | 5.8 ms | 2.3 ms | 0.8 ms |
+| 1,000 | 1,000 | 2 | 161 ms | 74 ms | 1.3 ms |
+| 10,000 | 10,000 | 20 | 1.7 s | 0.87 s | 4.8 ms |
+
+**A server takes 1,000 names in one commit, so it moves at most 500 pages at once.** A larger folder goes in parts, and others can see it half moved. The scenario "A place moves with all that is in it" holds in the stores, and not over a server.
+
+After part 9: `cargo test` for the crates core, review, team, server, app, sync, the command line and `xtask`: 2,054 passed, 0 failed, 428 ignored. Clippy passes for the whole workspace.
+
 ## Not run
 
 - `cargo xtask verify` as a whole and the walks were not run after 7.1.
@@ -492,3 +547,6 @@ With all of it, `cargo test --workspace --no-fail-fast`: 2398 passed, 1 failed, 
 - A page that moves and cannot be read at its new address keeps its old line until it can be read.
 - An answer names the commit of its claim. A fact that came at the same moment can be in that commit and not in the answer. The links of the answer name each version exactly.
 - 8.2: on a disk that cannot rename without writing over, the file gets a second name, and the first one goes to the trash here. No such disk was tried.
+- **Waits for the owner, and then replaced:** 8.1, a renamed file moves its page. `identity` says that an agent must not move a page that has a yes, and `folder-sync` says that a renamed file is the same page. Nothing of 8.1 is written. The change `keep-one-tree` answers it.
+- After the mends of part 9, the walks and `cargo xtask verify` as a whole were not run.
+- A folder with more than 500 pages does not move in one commit over a server. See 9.2.
