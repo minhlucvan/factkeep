@@ -250,7 +250,28 @@ The disk was nearly full, so this is put together from four runs on the same cod
 
 Five breaks: a cursor of an older order, the look as columns, an order over views that cannot be read, a colour that is data, and somebody who was faster. The colour that is data was not caught at first: the page in the test was refused for another reason. It has a case of its own now.
 
+### How a page is shown, and Today, 13.1 to 13.3 without the server
+
+```text
+$ cargo test -p factkeep-contract -p factkeep-app -p factkeep-team
+1027 passed, 0 failed, 363 ignored
+```
+
+19 breaks: 11 for the frame and the place of Today, 8 for the page behind it. One was not caught at first: a team refuses that place twice, so the line for a plain change of a fact had no test. It has one now. Each is caught.
+
+**No red run was kept for 13.1, 13.2 and the place of Today.** The breaks stand for it.
+
+For 13.3 there is one. It found a way in that was open: the sealed decisions of the app on a person's computer.
+
+```text
+$ cargo test -p factkeep-team --test todays
+thread 'nobody_else_writes_there_in_any_way::sqlite' panicked: people/ben: sealed
+test result: FAILED. 6 passed; 2 failed; 4 ignored
+```
+
 ## Not run
+
+- **All of 13.1 to 13.3 in the server and the command line:** the code and its tests are written and were never built. `docs/openapi.json` is not made anew yet. So the three tasks stay open
 
 - Ties to other pages in the server, the app, MCP and the command line (12.4). Rights, views of the past, the trash and what is approved are decided there, and handed to the pure part
 - **The walks in a browser with 12.1 and 12.2,** and the tests of `web/`, because this folder has no packages for them. The editor with 11.3. In the editor of today the mark of a box is a piece that cannot be typed into, until 12.3

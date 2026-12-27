@@ -17,7 +17,7 @@ use pollster::block_on;
 use serde_json::{Value, json};
 
 use crate::api::actions::{Did, It, act_as};
-use crate::api::reads::named::{there, to_change, to_write, told};
+use crate::api::reads::named::{named_or_today, there, there_or_today, to_change, told, unmoved};
 use crate::caller::Caller;
 use crate::collection::{SetField, put_field};
 use crate::editor::{self, Now, Saved, is_page};
@@ -46,8 +46,8 @@ pub(crate) async fn save(
 ) -> Answered<Did<SavedPage>> {
     act_as(&server, &caller, request, |caller, ask: SavePage| {
         let SavePage { id, key, saw, title, text, parts, edits } = ask;
-        let find = if saw.is_some() { to_change } else { to_write };
-        let key = find(caller, id.as_ref(), key.as_ref())?;
+        let find = if saw.is_some() { there_or_today } else { named_or_today };
+        let key = unmoved(find(caller, id.as_ref(), key.as_ref())?)?;
         let now_there = match (&text, &parts, edits) {
             (Some(text), None, None) => Now::Text(text),
             (None, Some(parts), None) => Now::Parts(parts),
@@ -220,7 +220,7 @@ pub(crate) async fn set(
 ) -> Answered<Did<PageAt>> {
     act_as(&server, &caller, request, |caller, ask: SetProperty| {
         let SetProperty { id, key, name, place, was, now } = ask;
-        let key = to_change(caller, id.as_ref(), key.as_ref())?;
+        let key = unmoved(there_or_today(caller, id.as_ref(), key.as_ref())?)?;
         let ask = SetField { key, name, place, was, now };
         let version = put_field(caller, &ask)?.version;
         Ok(told(caller, ask.key, version))
@@ -234,7 +234,7 @@ pub(crate) async fn look(
     request: Request,
 ) -> Answered<Did<PageAt>> {
     act_as(&server, &caller, request, |caller, SetLook { id, key, was, now }| {
-        let key = to_change(caller, id.as_ref(), key.as_ref())?;
+        let key = unmoved(there_or_today(caller, id.as_ref(), key.as_ref())?)?;
         let version = faces::put(caller, &key, &was, &now)?;
         Ok(told(caller, key, version))
     })

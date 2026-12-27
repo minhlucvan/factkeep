@@ -429,4 +429,5 @@ export type KeyLine = {
   computer: string | null;
 };
 export type Keys = { keys: (KeyLine & { kind: "hand" | "computer" | "agent" })[]; yours: string; complete: boolean; upto: Commit };
-export type MadeKey = { commit: Commit; key: KeyLine; secret: string };
+/** `earlier` says what to know before somebody gets it, if this name had a key before. */
+export type MadeKey = { commit: Commit; key: KeyLine; secret: string; earlier?: string };

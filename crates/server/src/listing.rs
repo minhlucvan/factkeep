@@ -10,7 +10,7 @@ use factkeep_contract::{
     Artifact, At, Author, Body, Color, Cover, Face, FactId, Folder, Key, Part as FolderPart, Record,
     Store as _, Timestamp, Version, is_views,
 };
-use factkeep_review::{Leads, Names, field, in_order, links, page_key};
+use factkeep_review::{Leads, Names, field, fields, in_order, links, page_key};
 use pollster::block_on;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -18,6 +18,8 @@ use serde_json::{Value, json};
 
 use crate::api::lists::{Part, Question, cut, few};
 use crate::caller::Caller;
+use crate::collection::newest;
+use crate::editor::page;
 use crate::faces::Collections;
 use crate::index::{Asked, Found, Index, Known, Line, Rank, line_with};
 use crate::kept;
@@ -82,6 +84,29 @@ pub(crate) struct AtHand {
 }
 
 impl AtHand {
+    /// The own Today of whoever asks. Without a `page`, nothing stands on it yet.
+    pub(crate) fn today(caller: &Caller, key: &Key) -> Result<Self, Refused> {
+        let Some(record) = newest(caller, key)? else {
+            return Ok(Self { key: key.clone(), page: None, written: None });
+        };
+        let (artifact, text) = page(&record)?;
+        let look = Collections::of(caller, key)?.apart(key, &fields(&text)).0;
+        let page = record.id.map(|id| PageLine {
+            id,
+            version: record.version,
+            by: record.by,
+            at: record.recorded_at,
+            title: artifact.title,
+            opens: true,
+            table: false,
+            icon: look.icon,
+            color: look.color,
+            cover: look.cover,
+            checked: None,
+        });
+        Ok(Self { key: key.clone(), page, written: None })
+    }
+
     /// By what a person keeps it: a page by what it is, and a folder by its address.
     pub(crate) fn name(&self) -> Key {
         kept::name(self.page.as_ref().map(|page| &page.id), &self.key)
