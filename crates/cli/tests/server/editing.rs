@@ -447,7 +447,7 @@ fn the_properties_of_a_page_are_a_list() {
     let ana = Person::new(&server, &key);
     let seen = ana.open("key=teas/krim").is(200).json();
     let list = json!([
-        {"name": "stock_g", "held": "340"}, {"name": "tags", "held": ["red", "early"]},
+        {"name": "stock_g", "held": "340"}, {"name": "tags", "held": ["red", "early"], "choice": true},
         {"name": "supplier", "held": "[[Stonecrop Nursery]]"}, {"name": "size", "held": {"as_is": "a: 1"}}
     ]);
     assert_eq!(seen["properties"], json!({"list": list, "beside": ["stock_g: 340 # counted"]}));
@@ -503,4 +503,24 @@ fn a_folder_is_called_as_the_person_wrote_it() {
     assert_eq!(written("how-we-work"), [json!("Old Rules")]);
     // The rule gave this place another name than the folder has, so nobody wrote it.
     assert_eq!(written("shop"), [of_nobody]);
+}
+
+/// Scenario: page-editing: A page has a face
+#[test]
+fn a_list_tells_what_a_page_looks_like() {
+    let folder = Folder::new();
+    let key = folder.key("acme", "people/ana", "work").1;
+    let server = folder.serve();
+    page(&server, &key, "teas/green", "Green", "---\nicon: \"🍵\"\n---\nx");
+    page(&server, &key, "teas/many", "Many", "---\nicon: [a, b]\n---\nx");
+    let table = json!({"title": "Prices", "body": {"table": {"columns": ["a"], "rows": [["1"]]}}});
+    let write = json!([{"key": "teas/prices", "saw": null, "artifact": {"_artifact": table}}]);
+    server.post(&key, "/v1/team/push", &json!({"artifacts": write})).is(200);
+    let places = Person::new(&server, &key).get("/api/pages?in=teas")["places"].clone();
+    let faces: Vec<_> =
+        places.as_array().unwrap().iter().map(|one| (&one["page"]["icon"], &one["page"]["table"])).collect();
+    assert_eq!(
+        faces,
+        [(&json!("🍵"), &Value::Null), (&Value::Null, &Value::Null), (&Value::Null, &json!(true))]
+    );
 }

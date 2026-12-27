@@ -340,3 +340,33 @@ fn a_column_without_a_value_says_so() {
         .collect();
     assert_eq!((seen["columns"].as_array().unwrap().len(), empty), (3, vec![&json!("tags"), &json!("more")]));
 }
+
+/// Scenario: page-editing: A value repeats across a folder
+#[test]
+fn a_page_knows_which_of_its_values_repeat_in_its_folder() {
+    let folder = Folder::new();
+    let key = folder.key("acme", "people/ana", "work").1;
+    let server = folder.serve();
+    let push = |name: &str, text: &str| {
+        server.post(&key, "/v1/team/push", &json!({"artifacts": [page(name, "Tea", text)]})).is(200);
+    };
+    for (at, status) in ["for sale", "for sale", "sold out", "sold out"].iter().enumerate() {
+        let text =
+            format!("---\nstatus: {status}\nnote: only number {at}\nleft: 3\ntags: [red, early]\n---\nx");
+        push(&format!("teas/t{at}"), &text);
+    }
+    let ana = Person::new(&server, &key);
+    let repeats =
+        |name: &str| {
+            let list =
+                ana.0.ask("GET", &format!("/api/page?key={name}"), &[("Cookie", &ana.1)], b"").is(200).json()
+                    ["properties"]["list"]
+                    .clone();
+            let names = list.as_array().unwrap().iter().filter(|one| one["choice"] == true);
+            names.map(|one| one["name"].as_str().unwrap().to_owned()).collect::<Vec<_>>()
+        };
+    assert_eq!(repeats("teas/t0"), ["status", "tags"], "a number and words of their own are no choice");
+    let kinds = json!({"views": [{"name": "All", "layout": "table"}], "kinds": {"status": "words"}});
+    ana.post("/api/collection/save", &json!({"in": "teas", "saw": null, "views": kinds})).is(200);
+    assert_eq!(repeats("teas/t0"), ["tags"], "a person said that it is no choice");
+}

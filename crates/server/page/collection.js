@@ -163,9 +163,9 @@ function drawPanel() {
   const { view, got, kinds } = look;
   const panel = part("panel");
   const pressed = panel.contains(document.activeElement) ? document.activeElement.dataset.name : null;
-  const names = Object.fromEntries(got.columns.map(({ name }) => [name, name]));
+  const names = Object.fromEntries(got.columns.map(({ name }) => [name, fieldNames().words(name)]));
   const isCalendar = view.layout === "calendar";
-  const days = Object.fromEntries(got.columns.filter(({ kind }) => kind === "date").map(({ name }) => [name, name]));
+  const days = Object.fromEntries(got.columns.filter(({ kind }) => kind === "date").map(({ name }) => [name, names[name]]));
   const name = h("input", { "data-name": "view name", maxlength: "100", autocomplete: "off", oninput: (event) => { view.name = event.currentTarget.value; drawTop(); } });
   name.value = view.name;
   view.only ??= [];
@@ -194,8 +194,8 @@ function drawPanel() {
         const others = (view.hide ?? []).filter((one) => one !== name);
         view.hide = event.currentTarget.checked || empty ? others : [...others, name];
         changedView();
-      } }), h("bdi", {}, name), empty && h("span", { class: "soft small" }, " empty")),
-      select(`kind ${name}`, KINDS, kind, (value) => { hold(kinds, name, value); }, `What ${plain(name)} holds`)))),
+      } }), h("bdi", { title: name }, names[name]), empty && h("span", { class: "soft small" }, " empty")),
+      select(`kind ${name}`, KINDS, kind, (value) => { hold(kinds, name, value); }, `What ${plain(names[name])} holds`)))),
     h("p", { class: "row save" },
       got.writes && button("Save for everybody", save, { class: "button main" }),
       button("Undo the changes", undo)),
@@ -282,7 +282,7 @@ function drawRows() {
   place.replaceChildren();
   add(place, got.view.layout === "calendar" ? calendar() : got.groups.map(group));
   const empty = got.view.layout === "table" && got.total ? emptyColumns().map(({ name }) => name) : [];
-  if (empty.length) place.append(h("p", { class: "soft small empty-columns" }, `${many(empty.length, "property is", "properties are")} empty on every page. `, button(`Show ${empty.map(plain).join(", ")}`, () => {
+  if (empty.length) place.append(h("p", { class: "soft small empty-columns" }, `${many(empty.length, "property is", "properties are")} empty on every page. `, button(`Show ${empty.map((name) => plain(fieldNames().words(name))).join(", ")}`, () => {
     for (const name of empty) look.asked.add(name);
     drawPanel();
     drawRows();
@@ -300,6 +300,9 @@ function drawRows() {
 /** People name the properties. Every object of a script already knows some names, such as `constructor`. */
 const held = (all, name) => Object.hasOwn(all, name) ? all[name] : null;
 const hold = (all, name, value) => Object.defineProperty(all, name, { value, enumerable: true, configurable: true, writable: true });
+const fieldNames = () => called.fields(look.got.columns.map(({ name }) => name));
+/** Whether a value of this column is a choice that several pages have. */
+const isChoice = (kind) => kind === "choice" || kind === "many";
 const columnOf = (name) => look.got.columns.find((one) => one.name === name);
 const shownColumns = () => look.got.columns.filter(({ name, empty }) => !look.got.view.hide?.includes(name) && (!empty || look.asked.has(name)));
 /** Columns that no page fills. They are there for whoever asks, and only for them. */
@@ -327,8 +330,8 @@ function group(one) {
   const isGrouped = got.groups.length > 1 || one.name !== null;
   if (!isGrouped) return h("div", {}, rows, more);
   if (!one.count && (one.name === null || layout !== "board") && layout !== "board") return null;
-  const title = one.name === null ? `No ${by}` : said(one.name, columnOf(by)?.kind);
-  const element = h("section", { class: "group" }, h("h3", {}, h("bdi", {}, title), " ", h("span", { class: "soft small" }, count(one.count))), rows, more);
+  const title = one.name === null ? `No ${fieldNames().within(by)}` : said(one.name, columnOf(by)?.kind);
+  const element = h("section", { class: "group" }, h("h3", {}, one.name !== null && isChoice(columnOf(by)?.kind) ? toned(title) : h("bdi", {}, title), " ", h("span", { class: "soft small" }, count(one.count))), rows, more);
   if (layout === "board" && canMove()) {
     element.addEventListener("dragover", (event) => { if (look.dragged) event.preventDefault(); });
     element.addEventListener("drop", (event) => {
@@ -357,7 +360,7 @@ function moveTo(row, from) {
   const { by } = got.view;
   // Two groups can have names that look alike, so a place in the list says which one it is.
   const element = h("select", { "data-name": "move", "aria-label": `Move ${plain(row.title)} to`, onchange: (event) => move(row.key, from, got.groups[event.currentTarget.value].name) },
-    got.groups.map(({ name }, at) => h("option", { value: at, selected: name === from }, name === null ? plain(`No ${by}`) : plain(said(name, columnOf(by)?.kind)))));
+    got.groups.map(({ name }, at) => h("option", { value: at, selected: name === from }, name === null ? plain(`No ${fieldNames().within(by)}`) : plain(said(name, columnOf(by)?.kind)))));
   return element;
 }
 
@@ -389,27 +392,34 @@ function title(row) {
 
 function card(row) {
   const { by } = look.got.view;
-  const values = shownColumns().filter(({ name }) => name !== by && said(held(row.fields, name), null)).map(({ name, kind }) => h("span", {}, h("span", { class: "soft" }, h("bdi", {}, name), " "), h("bdi", {}, said(held(row.fields, name), kind))));
+  const names = fieldNames();
+  const values = shownColumns().filter(({ name }) => name !== by && said(held(row.fields, name), null)).map(({ name, kind }) => h("span", {}, h("span", { class: "soft" }, h("bdi", { title: name }, names.words(name)), " "), drawn(held(row.fields, name), kind)));
   return h("li", { "data-key": row.key }, title(row), values.length > 0 && h("p", { class: "small values" }, values));
 }
 
 function table(rows) {
-  const columns = shownColumns();
+  const [columns, names] = [shownColumns(), fieldNames()];
   return spacePages.wide(h("table", {},
-    h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Page"), columns.map(({ name }) => h("th", { scope: "col" }, h("bdi", {}, name))))),
+    h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Page"), columns.map(({ name }) => h("th", { scope: "col" }, names.draw(name))))),
     h("tbody", {}, rows.map((row) => h("tr", { "data-key": row.key }, h("th", { scope: "row" }, title(row)),
       columns.map((column) => h("td", { class: { number: "to-right", date: "short" }[column.kind] ?? null }, valueIn(row, column))))))));
+}
+
+/** A value as it stands in a list. Of several choices each has its own color. */
+function drawn(value, kind) {
+  if (!isChoice(kind) || value === null || (typeof value === "object" && !Array.isArray(value))) return h("bdi", {}, said(value, kind));
+  return h("span", { class: "several" }, [value].flat().map((word) => h("span", {}, toned(word))));
 }
 
 function valueIn(row, column) {
   const value = held(row.fields, column.name);
   const words = said(value, column.kind);
   const isAsIs = value !== null && typeof value === "object" && !Array.isArray(value);
-  if (!look.got.writes || !row.opens || isAsIs) return h("span", { class: isAsIs ? "as-is" : null, title: isAsIs ? "Change this in the text of the page" : null }, h("bdi", {}, words));
-  const element = h("button", { type: "button", class: "held", "data-name": column.name, "aria-label": `${plain(column.name)}: ${plain(words) || "empty"}`, onclick: () => {
+  if (!look.got.writes || !row.opens || isAsIs) return h("span", { class: isAsIs ? "as-is" : null, title: isAsIs ? "Change this in the text of the page" : null }, drawn(value, column.kind));
+  const element = h("button", { type: "button", class: "held", "data-name": column.name, "aria-label": `${plain(fieldNames().words(column.name))}: ${plain(words) || "empty"}`, onclick: () => {
     if (column.kind === "check" && (value === null || value === "true" || value === "false")) put(row, column, value, value === "true" ? "false" : "true").catch(told);
     else edit(row, column, value, element);
-  } }, h("bdi", {}, words));
+  } }, drawn(value, column.kind));
   return element;
 }
 
@@ -424,7 +434,7 @@ async function put(row, column, was, now) {
 function edit(row, column, value, shown) {
   const several = Array.isArray(value) || column.kind === "many";
   const isDay = column.kind === "date" && (value === null || /^\d{4}-\d\d-\d\d$/.test(value));
-  const element = h(several ? "textarea" : "input", { "aria-label": `${plain(column.name)}${several ? ", one in each line" : ""}`, autocomplete: "off" });
+  const element = h(several ? "textarea" : "input", { "aria-label": `${plain(fieldNames().words(column.name))}${several ? ", one in each line" : ""}`, autocomplete: "off" });
   if (isDay) element.type = "date";
   if (column.kind === "number") element.inputMode = "decimal";
   element.value = several ? [value ?? []].flat().join("\n") : value ?? "";

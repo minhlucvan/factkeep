@@ -9,6 +9,8 @@ const AGENTS = "/agents/";
 const agentAddress = (name) => (/^agents\/[^/]+$/.test(name) ? `/${name}` : null);
 const RESULTS = 5;
 const MOST_RESULTS = 100;
+/** How much of a handbook stands on the page of its agent. */
+const MOST_SHORT = 400;
 
 // ---- One agent ----
 
@@ -41,13 +43,15 @@ function drawAgent(view) {
   const { name, line, about } = view;
   const title = about?.title || name;
   document.title = `${plain(title)} · Factkeep`;
-  $("main").replaceChildren(h("div", { class: "team one-agent" }, h("div", { class: "title-row" }, h("h1", {}, h("bdi", {}, title)),
+  // Who never started it has to do that first. Later a person comes to see what it is for and what it did.
+  const starting = startPart(view);
+  $("main").replaceChildren(h("div", { class: "team one-agent" }, face(signOf(name)), h("div", { class: "title-row" }, h("h1", {}, h("bdi", {}, title)),
       // One that only sees gets no tasks, and before a yes there is nobody to do one.
       decides && line.approved && line.stands !== "out" && line.seat.place === "writes" && link(`/new?${new URLSearchParams({ for: name })}`, "New task")),
-    h("p", { class: "about" }, key(name), standing(line), h("span", {}, line.heard_at ? ["last heard from ", when(line.heard_at)] : "never heard from yet")),
+    h("p", { class: "about" }, standing(line), h("span", {}, line.heard_at ? ["last heard from ", ago(line.heard_at)] : "never heard from yet"), called.exactly(name)),
     line.waits && h("p", { class: "alert" }, line.approved ? `Version ${line.waits} of its folder waits for a yes. Until then version ${line.approved} counts. ` : "Nobody approved its handbook yet, so it cannot come in. ",
       link(`/w/${name}`, decides ? "Read it and decide" : "Read it")),
-    trialPart(view), startPart(view), mayPart(line), workPart(view), didPart(view), bookPart(view), standPart(view)));
+    ...[trialPart(view), !line.heard_at && starting, bookPart(view), didPart(view), workPart(view), line.heard_at && starting, mayPart(line), standPart(view)].filter(Boolean)));
 }
 
 const part = (name, ...children) => h("section", { "aria-label": name }, h("h2", {}, name), children);
@@ -127,7 +131,11 @@ function bookPart({ name, line, version, book }) {
   const text = h("div", { class: "sheet" });
   if (book.problem) text.append(h("p", { class: "alert bad" }, sentence(book.problem)));
   else drawOpened(text, { key: name, version, path: "AGENTS.md", source: book.source, title: "AGENTS.md", since: null, blocks: [] }, book);
-  return part("Its handbook", h("p", { class: "soft small" }, line.approved ? `Version ${version}, which a person approved. ` : `Version ${version}, which nobody approved yet. `, link(`/w/${name}?v=${version}`, "All files of its folder")), text);
+  // The first words of a handbook say what the agent is for. A heading such as "Role" does not.
+  const first = book.blocks?.find(({ shape, text: words }) => ["paragraph", "item"].includes(shape) && words.trim());
+  const about = h("p", { class: "soft small" }, line.approved ? `Version ${version}, which a person approved. ` : `Version ${version}, which nobody approved yet. `, link(`/w/${name}?v=${version}`, "All files of its folder"));
+  if (!first) return part("Its handbook", about, text);
+  return part("Its handbook", h("p", { class: "short" }, h("bdi", {}, start(first.text.trim(), MOST_SHORT))), h("details", { class: "act" }, h("summary", {}, "Read all of it"), about, text));
 }
 
 // ---- What a person reads before a yes ----

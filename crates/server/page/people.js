@@ -123,7 +123,7 @@ function standing(line, works, hasAdmin) {
   if (line?.trial) return stage("ready", `On trial, ${line.trial.good} of ${line.trial.results} good`);
   if (line?.approved && !line.seat.window) return hasAdmin ? stage("done", "admin starts it when needed") : stage("blocked", "Waits for admin");
   if (!line?.heard_at) return stage("blocked", "Not started yet");
-  return line.quiet ? h("span", { class: "state quiet" }, "Away since ", when(line.heard_at)) : stage("done", "Here, nothing to do");
+  return line.quiet ? h("span", { class: "state quiet" }, "Away since ", ago(line.heard_at)) : stage("done", "Here, nothing to do");
 }
 
 function choice(name, role) {

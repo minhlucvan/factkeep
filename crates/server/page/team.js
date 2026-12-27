@@ -18,7 +18,7 @@ const stage = (name, words) => h("span", { class: `state ${LOOKS[name] ?? "quiet
 const taskAddress = (name) => `/t/${name.slice(TASKS.length)}`;
 const isTask = (name) => name.startsWith(TASKS);
 const link = (href, ...children) => h("a", { href, onclick: follow }, children);
-const taskLink = (name, title) => link(taskAddress(name), h("bdi", {}, title || name));
+const taskLink = (name, title) => link(taskAddress(name), withCode(title || name));
 const exact = ({ key: name, version }) => link(address(name, version), key(name), version ? ` version ${version}` : "");
 const post = (path, body, signal) => ask(path, body ?? {}, false, "", signal);
 const field = (name, control, hint) => h("label", { class: "field" }, h("span", {}, name), control, hint && h("span", { class: "soft small" }, hint));
@@ -37,7 +37,18 @@ const ICONS = {
   folder: "M3.5 18.5v-13h6l2 2.5h9v10.5z",
   trash: "M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13M10.5 11v5.5M13.5 11v5.5",
   agent: "M5 9h14v10H5zM12 9V5.5M9.5 13v1.5M14.5 13v1.5M2.5 13v3M21.5 13v3",
+  table: "M4 5h16v14H4zM4 10h16M4 14.5h16M10 10v9",
 };
+/** One sign that a font has, such as an emoji. Letters are words, and words are no sign. */
+const isSign = (text) => typeof text === "string" && text.length <= 16 && [...new Intl.Segmenter().segment(text)].length === 1 && /[\p{Extended_Pictographic}\p{Regional_Indicator}\p{S}]/u.test(text);
+/** What a page looks like: the sign that its field `icon` names, or else one for what it is. */
+function signOf(name, { icon: own, table } = {}) {
+  if (isSign(own)) return h("span", { class: "sign", "aria-hidden": "true" }, own);
+  return icon(Object.hasOwn(ICONS, own ?? "") ? own : table ? "table" : name.startsWith("agents/") ? "agent" : name.startsWith("people/") ? "people" : "page");
+}
+/** The sign above a title. The title says all, so no reader hears it. */
+const face = (sign) => h("div", { class: "face", "aria-hidden": "true" }, sign);
+
 const icon = (name) => svg("svg", { viewBox: "0 0 24 24", class: "icon", "aria-hidden": "true" }, svg("path", { d: ICONS[name] }));
 
 /** What people call someone or something that has a name for programs. Two names that differ never look the same: the
@@ -76,6 +87,25 @@ const called = (() => {
       const [first] = written.split(/\s/);
       return first === first.toLowerCase() ? large(written) : written;
     },
+    /** What the properties of one page or one table are called: `stock_g` is "Stock g". Where two would look the same,
+        both stay as they are written. `within` is for the middle of a sentence. */
+    fields(names) {
+      const spaced = (name) => name.replace(/(?<=[\p{L}\p{N}])[_-](?=[\p{L}\p{N}])/gu, (sign, at) => /\d/.test(name[at - 1]) && /\d/.test(name[at + 1]) ? sign : " ");
+      const isAlike = called.alike(names.map(spaced));
+      const within = (name) => isAlike(spaced(name)) ? name : spaced(name);
+      const words = (name) => isAlike(spaced(name)) || name !== name.toLowerCase() ? within(name) : large(spaced(name));
+      const draw = (name) => {
+        if (spaced(name) === name || isAlike(spaced(name))) return h("bdi", { title: name }, words(name));
+        const it = h("button", { type: "button", class: "who", title: name, onclick: () => it.replaceChildren(it.classList.toggle("exact") ? key(name) : h("bdi", {}, words(name))) }, h("bdi", {}, words(name)));
+        return it;
+      };
+      return { words, within, draw };
+    },
+    /** The name for programs, for whoever asks. */
+    exactly(name) {
+      const it = h("button", { type: "button", class: "plain soft small", onclick: () => it.replaceWith(key(name)) }, "Its name for programs");
+      return it;
+    },
     /** Which of these names look the same, so that each of them has to say more. */
     alike(names) {
       const looks = (name) => plain(name).normalize("NFKC").replace(/\s+/g, " ").trim().toLowerCase();
@@ -84,6 +114,45 @@ const called = (() => {
     },
   };
 })();
+
+/** A short word that many pages have, such as `for sale`, has a quiet color. The same word always has the same one, and
+    the word itself always stands there. */
+const TONES = 8;
+const MOST_TONED = 24;
+function toned(word) {
+  if ([...word].length > MOST_TONED || /^\s*$|\n|\[\[/.test(word)) return h("bdi", {}, word);
+  const sum = [...word.normalize("NFKC").trim().toLowerCase()].reduce((sum, letter) => (sum * 31 + letter.codePointAt(0)) >>> 0, 7);
+  return h("bdi", { class: `tone tone-${(sum ^ (sum >>> 7)) % TONES}` }, word);
+}
+
+/** What stands between two backticks is drawn as code. */
+const CODE = /(?<!`)`(?!`)([^`\n]+)`(?!`)/;
+const withCode = (text) => h("bdi", {}, text.split(CODE).map((part, at) => at % 2 ? h("code", {}, part) : part));
+/** The same where only text can stand, such as the name of the window. */
+const withoutTicks = (text) => text.split(CODE).join("");
+
+// ---- Times ----
+
+const [MINUTE, HOUR, DAY] = [60000, 3600000, 86400000];
+const hours = new Intl.DateTimeFormat("en-GB", { timeStyle: "short" });
+const dayOfYear = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
+const dayOfAny = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
+
+/** When something was done, as people say it. The whole time is there on hover and for a screen reader. A history and
+    an approval show the whole time, with `when`. */
+function ago(text) {
+  const whole = when(text);
+  const [at, now] = [Date.parse(text), Date.now()];
+  const passed = now - at;
+  // Two clocks never agree quite. What is further ahead is no past.
+  if (!(passed > -2 * MINUTE)) return whole;
+  const before = new Date(now);
+  before.setDate(before.getDate() - 1);
+  const words = passed < MINUTE ? "just now" : passed < HOUR ? `${Math.floor(passed / MINUTE)} min ago` : passed < DAY ? `${Math.floor(passed / HOUR)} h ago`
+    : new Date(at).toDateString() === before.toDateString() ? `yesterday, ${hours.format(at)}`
+    : (new Date(at).getFullYear() === new Date(now).getFullYear() ? dayOfYear : dayOfAny).format(at);
+  return h("time", { datetime: text, title: whole.textContent }, h("span", { "aria-hidden": "true" }, words), h("span", { class: "unseen" }, whole.textContent));
+}
 
 // ---- What this page does in its own way ----
 
@@ -320,9 +389,9 @@ function waitingPart(view) {
   const why = ({ state: { waiting } }) => waiting;
   const items = [
     ...tasks.map((line) => () => h("li", {}, h("a", { href: taskAddress(line.key), onclick: follow },
-      h("bdi", { class: "name" }, line.title), stage("waiting", "Needs an answer"),
+      h("span", { class: "name" }, withCode(line.title)), stage("waiting", "Needs an answer"),
       h("span", { class: "why" }, h("bdi", {}, start(why(line) ?? "", 400))),
-      h("span", { class: "about" }, forAndBy(line), when(line.changed_at))))),
+      h("span", { class: "about" }, forAndBy(line), ago(line.changed_at))))),
     ...doubted.map(({ because, ...result }) => () => h("li", {}, h("a", { href: address(result.key, result.version), onclick: follow },
       h("bdi", { class: "name" }, view.home.artifacts.find((artifact) => artifact.key === result.key)?.title || result.key), stage("waiting", "In doubt"),
       h("span", { class: "why" }, "It used a tip that a person refused: ", key(because.key), ` version ${because.version}`),
@@ -333,10 +402,10 @@ function waitingPart(view) {
       : facts.map((fact) => () => isTip(fact.value) ? h("li", {}, h("a", { href: amongTips(fact.key), onclick: follow },
         h("bdi", { class: "name" }, fact.key), stage("ready", "New"),
         h("span", { class: "why" }, "An agent wrote down what it learned."),
-        h("span", { class: "about" }, "A tip", when(fact.recorded_at)))) : h("li", {}, h("a", { href: address(fact.key), onclick: follow },
+        h("span", { class: "about" }, "A tip", ago(fact.recorded_at)))) : h("li", {}, h("a", { href: address(fact.key), onclick: follow },
         h("bdi", { class: "name" }, fact.key), stage("ready", "New"),
         h("span", { class: "why" }, h("bdi", {}, start(fact.value, 200))),
-        h("span", { class: "about" }, "A fact", when(fact.recorded_at)))))),
+        h("span", { class: "about" }, "A fact", ago(fact.recorded_at)))))),
   ];
   grow(rows, items, (make) => make(), 20);
   return h("section", { "aria-label": "Waits for a person" }, h("h2", {}, decides ? "Waits for you " : "Waits for a person ", h("span", { class: "soft" }, total)),
@@ -383,10 +452,10 @@ function tasksPart(view, query) {
 function taskRow(line) {
   const { claimed } = line.state;
   return h("li", {}, h("a", { href: taskAddress(line.key), onclick: follow },
-    h("bdi", { class: "name" }, line.title), stage(line.stage),
+    h("span", { class: "name" }, withCode(line.title)), stage(line.stage),
     h("span", { class: "about" }, forAndBy(line),
       claimed && h("span", {}, called.inLink(claimed.by), " works on it until ", when(claimed.until)),
-      line.blocked_by?.length > 0 && h("span", {}, `waits for ${many(line.blocked_by.length, "task")}`), when(line.changed_at))));
+      line.blocked_by?.length > 0 && h("span", {}, `waits for ${many(line.blocked_by.length, "task")}`), ago(line.changed_at))));
 }
 
 /** Asks for the next part when the reader comes near the end. The button is for whoever does not scroll. */
@@ -443,26 +512,34 @@ async function freshBoard() {
 
 // ---- A task ----
 
+/** What someone wants without its first line, if the title says exactly that already. */
+function withoutFirst(goal, title) {
+  const lines = goal.split("\n");
+  const first = lines.findIndex((line) => line.trim());
+  return first >= 0 && titleOf(lines[first]) === title ? lines.slice(first + 1).join("\n").trim() : goal;
+}
+
 function drawTask(view) {
   const { task, line, steps } = view.story;
   state.view = view;
-  header(task.title);
+  header(withoutTicks(task.title));
   const { claimed, waiting, dropped } = line.state;
   const row = (name, ...value) => h("div", {}, h("dt", {}, name), h("dd", {}, value));
   const inputs = task.inputs?.length > 0 && h("ul", { class: "plain-list" }, task.inputs.map((input) => h("li", {}, exact(input), input.newest && h("span", { class: "soft small" }, " (the newest at the claim)"), !input.version && h("span", { class: "soft small" }, " (the newest when it is claimed)"))));
   const outputs = task.outputs?.length > 0 && h("ul", { class: "plain-list" }, task.outputs.map((output) => h("li", {}, exact(output))));
   const part = (name, content) => content && h("section", { "aria-label": name }, h("h2", {}, name), content);
+  const goal = withoutFirst(task.goal, task.title);
   // The task keeps how each page stood at its last claim. How it stands today is on its own page.
   const pages = task.applies?.length > 0
     ? h("ul", { class: "plain-list" }, task.applies.map((page) => h("li", {}, exact(page), h("span", { class: "soft small" }, page.approved ? " (approved at the claim)" : " (not approved at the claim)"))))
     : h("p", { class: "soft" }, steps.some((step) => step.state.claimed) ? "No page said how work is done there." : "The claim fixes the pages that say how work is done there.");
   $("main").replaceChildren(h("div", { class: "team task" },
-    h("h1", {}, h("bdi", {}, task.title)),
-    h("p", { class: "about" }, stage(line.stage), key(line.key)),
+    h("h1", {}, withCode(task.title)),
+    h("p", { class: "about" }, stage(line.stage), called.exactly(line.key)),
     waiting && h("div", { class: "alert question" }, h("strong", {}, "It waits for a person: "), h("bdi", { class: "words" }, waiting)),
     dropped !== undefined && h("div", { class: "alert bad" }, h("strong", {}, "It was dropped: "), h("bdi", { class: "words" }, dropped)),
     decides && acts(line),
-    part("What to do", h("p", { class: "words goal" }, task.goal)),
+    goal && part("What to do", h("p", { class: "words goal" }, withCode(goal))),
     h("dl", { class: "facts-of" }, [
       row("For", task.for ? called.who(task.for) : "any agent"),
       task.scope && row("Scope", link(boardAddress("", "scope", task.scope), key(task.scope))),
@@ -473,7 +550,7 @@ function drawTask(view) {
       task.locks?.length > 0 && row("Locks", list(task.locks.map((name) => key(name)))),
       line.blocked_by?.length > 0 && row("Waits for", list(line.blocked_by.map((name) => taskLink(name, view.lines.find((one) => one.key === name)?.title)))),
     ].filter(Boolean)),
-    task.note && part("Last words", h("p", { class: "words" }, task.note)),
+    task.note && part("Last words", h("p", { class: "words" }, withCode(task.note))),
     task.scope && part("Pages that applied", pages), part("Works from", inputs), part("Gave", outputs),
     view.lines.length > 1 && part("Before and after", chainPicture(view)),
     part("What happened", h("ol", { class: "list steps" }, [...steps].reverse().map(stepRow)))));
@@ -1073,7 +1150,7 @@ function drawActivity(view) {
 function changeRow(one) {
   const who = h("strong", {}, called.who(nameOf(one.by), false));
   const words = one.words && h("p", { class: "words small soft" }, start(one.words, 300));
-  const about = (...what) => h("li", { "data-key": one.key }, h("p", { class: "top" }, h("span", {}, who, " ", what), when(one.at)), words);
+  const about = (...what) => h("li", { "data-key": one.key }, h("p", { class: "top" }, h("span", {}, who, " ", what), ago(one.at)), words);
   if (one.is === "task") {
     const did = { open: "opened", claimed: "claimed", waiting: "asks a person about", done: "finished", dropped: "dropped" }[one.state];
     return about(did, " ", taskLink(one.key, one.title));

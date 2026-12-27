@@ -131,6 +131,24 @@ pub(crate) fn look(caller: &Caller, look: &Look) -> Result<Value, Refused> {
     Ok(answer)
 }
 
+/// The fields of this page whose values are a choice in the place where it stands, such as `status`.
+pub(crate) fn repeated(caller: &Caller, page: &Key, own: &[Field]) -> Result<BTreeSet<String>, Refused> {
+    if own.is_empty() {
+        return Ok(BTreeSet::new());
+    }
+    let place = page.as_str().rsplit_once('/').map(|(place, _)| Key::parse(place)).transpose();
+    let place = place.map_err(|error| Refused::invalid(error.to_string()))?;
+    let (_, saved, _) = saved(caller, place.as_ref())?;
+    caller.workspace.listing.look(caller, |pages| {
+        let below = |key: &Key| place.as_ref().is_none_or(|place| key != place && key.is_within(place));
+        let all: Vec<(&Key, &Line)> = pages.iter().filter(|(key, _)| below(key)).collect();
+        let columns = columns(&all.iter().map(row).collect::<Vec<_>>(), &saved.kinds);
+        let choices =
+            columns.into_iter().filter(|one| matches!(one.kind, FieldKind::Choice | FieldKind::Many));
+        choices.map(|one| one.name).filter(|name| own.iter().any(|field| field.name == *name)).collect()
+    })
+}
+
 fn row<'a>((key, line): &(&'a Key, &'a Line)) -> PageRow<'a> {
     PageRow { key, title: &line.title, fields: &line.fields }
 }

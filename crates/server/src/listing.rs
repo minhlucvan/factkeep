@@ -11,7 +11,7 @@ use factkeep_contract::{
     Artifact, At, Body, CommitId, Dependency, Folder, Key, Part, Record, Review, Status, Store, Version,
     is_views,
 };
-use factkeep_review::{Field, Leads, Link, Names, field, fields, links, page_key};
+use factkeep_review::{Field, FieldValue, Leads, Link, Names, field, fields, links, page_key};
 use pollster::block_on;
 use serde_json::{Value, json};
 
@@ -127,18 +127,30 @@ impl Line {
         if !is_listed(&record.key) || matches!(record.fact.status, Status::Wrong | Status::Superseded) {
             return None;
         }
+        let mut is_table = false;
         let (title, text, file) = match Artifact::read(&record.fact)? {
             // It keeps its versions and its address, and stands in no list.
             Ok(Artifact { trashed: true, .. }) => return None,
             Ok(Artifact { title, body: Body::Markdown(text), from_file, .. }) => {
                 (title, Some(text), from_file)
             }
-            Ok(artifact) => (artifact.title, None, artifact.from_file),
+            Ok(artifact) => {
+                is_table = matches!(artifact.body, Body::Table(_));
+                (artifact.title, None, artifact.from_file)
+            }
             Err(_) => (record.key.to_string(), None, None),
         };
-        let shown = json!({"version": record.version, "by": record.by, "at": record.recorded_at});
         let words = [plain(&title), plain(text.as_deref().unwrap_or_default())];
         let fields = text.as_deref().map(fields).unwrap_or_default();
+        let mut shown = json!({"version": record.version, "by": record.by, "at": record.recorded_at});
+        if is_table {
+            shown["table"] = true.into();
+        }
+        // The app says which signs it knows. Here it is only a word that someone wrote.
+        if let Some(FieldValue::One(icon)) = fields.iter().find(|one| one.name == "icon").map(|one| &one.held)
+        {
+            shown["icon"] = icon.as_str().into();
+        }
         let rests_on = record.fact.rests_on.clone();
         let names = Names::new(&record.key, &title, file.as_ref());
         let path = file.map(|file| file.path);
@@ -266,6 +278,14 @@ pub(crate) fn leads(caller: &Caller, key: &Key, page: &Artifact, text: &str) -> 
             Some((written.clone(), told))
         });
         Value::Object(told.collect())
+    })
+}
+
+/// What people call each of these, if it is a page that this space lists.
+pub(crate) fn called(caller: &Caller, keys: &BTreeSet<Key>) -> Result<BTreeMap<Key, String>, Refused> {
+    caller.workspace.listing.look(caller, |pages| {
+        let titles = keys.iter().filter_map(|key| Some((key.clone(), pages.get(key)?.title.clone())));
+        titles.collect()
     })
 }
 

@@ -67,6 +67,7 @@ fn nobody_writes_the_journal() {
             &json!([{"key": "notes/plan", "version": 1}])
         )
     );
+    assert_eq!(one["called"], json!({"notes/plan": "Plan"}), "a person reads titles");
     for place in ["sys/journal", "sys/journal/1", "sys/seen/people/ana"] {
         server
             .post(&ana, "/v1/store/commit", &commit(place, &json!(1), "supported"))

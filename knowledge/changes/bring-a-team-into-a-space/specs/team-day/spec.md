@@ -82,3 +82,16 @@ The journal SHALL show what was done, learned and asked, with the name, the spac
 #### Scenario: Nobody did anything
 - **WHEN** an agent only looked for work
 - **THEN** the journal has no entry for it
+
+### Requirement: A task and an agent begin with what a person came for
+The page of a task SHALL say the first line of what someone wants once, and draw what stands between two backticks as code. The page of an agent SHALL begin with its handbook in short and what it did last. How to start it MUST come first only while it has never been started. Both SHALL show a name for programs only after a press.
+
+#### Scenario: A person opens a task
+- **GIVEN** a task whose title is the first line of its words, with the name of a file between two backticks
+- **WHEN** a person opens it
+- **THEN** that line stands there once, the name of the file is drawn as code without the backticks, and a press shows the name of the task for programs
+
+#### Scenario: A person opens the page of an agent
+- **GIVEN** an agent with an approved handbook that nobody has started
+- **WHEN** a person opens its page, and again after it has finished a task
+- **THEN** at first the page begins with how to start it, and later with the first words of its handbook and that task. A press shows the whole handbook

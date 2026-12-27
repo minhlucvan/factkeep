@@ -33,6 +33,9 @@ const words_ = (words) => h("bdi", { class: "thing" }, words);
 const whoDid = (name, isLink = true) => name === me.name ? h("strong", {}, "You") : h("strong", {}, isLink ? called.inLink(name) : called.who(name));
 const folderName = (name) => name.startsWith(FOLDERS) ? name.slice(FOLDERS.length) : name;
 
+/** What a page is called that a line is about. The server knows the titles of all that stands in a list. */
+const titleIn = (one, name) => one.called?.[name] ?? called.place(name);
+
 /** What a person calls this. `as` draws it, and `isNew` is for what stands there for the first time. */
 function nameOfThing(name, title, as, isNew = false) {
   if (agentPages.agentAddress(name)) return [isNew ? "a handbook for " : "the handbook of ", as(called.inLink(name))];
@@ -65,7 +68,7 @@ function brought(folder, { pages, changed, trashed }, asFolder = words_) {
 /** What waits for a yes, and why. */
 function wants(one) {
   const thing = { ...one, page: one };
-  if (one.kind === "result") return [whoDid(one.by), " finished ", words_(one.title)];
+  if (one.kind === "result") return [whoDid(one.by), " finished ", words_(withCode(one.title))];
   return [wrote(thing), one.kind === "page" && !one.trashed && ", which a person had approved"].flat();
 }
 
@@ -80,10 +83,10 @@ function drawToday(view) {
   const part = (name, total, items, none, more) => h("section", { "aria-label": name }, h("div", { class: "title-row" }, h("h2", {}, `${name} `, h("span", { class: "soft" }, total)), more),
     items.length ? h("ul", { class: "rows" }, items.map((item) => h("li", {}, item))) : h("p", { class: "soft" }, none),
     total > items.length && h("p", { class: "soft small" }, `${items.length} of ${total.toLocaleString("en-GB")} are shown.`));
-  const row = (href, sentence_, at, ...about) => h("a", { href, onclick: follow }, h("span", { class: "sentence" }, sentence_), when(at), about);
+  const row = (href, sentence_, at, ...about) => h("a", { href, onclick: follow }, h("span", { class: "sentence" }, sentence_), ago(at), about);
   // A page gets its yes where it is read. One that cannot be read there leads on to where it can.
   const yes = view.yes.map((one) => row(/^(sys|agents)\//.test(one.key) ? address(one.key) : spacePages.pageAddress(one.key), wants(one), one.at, one.place && h("span", { class: "about" }, h("span", {}, "It goes to ", key(one.place)))));
-  const questions = view.questions.map((line) => row(taskAddress(line.key), [line.for ? whoDid(line.for) : "An agent", " asks about ", words_(line.title)], line.changed_at,
+  const questions = view.questions.map((line) => row(taskAddress(line.key), [line.for ? whoDid(line.for) : "An agent", " asks about ", words_(withCode(line.title))], line.changed_at,
     line.state.waiting && h("span", { class: "why" }, h("bdi", {}, start(line.state.waiting, 400)))));
   const seenAll = view.news.length > 0 && button("I have seen these", async (event) => {
     if (await send(event, "/v1/team/seen", { upto: view.upto })) await open(false, () => $("main"));
@@ -97,7 +100,7 @@ function drawToday(view) {
 
 function newsRow(one, row) {
   if (one.kind === "folder") return row(address(one.folder), brought(one.folder, { pages: one.pages, changed: one.changed ?? 0, trashed: one.trashed ?? 0 }), one.at);
-  if (one.kind === "answer") return row(`${spacePages.pageAddress(one.page.key)}#${one.question}`, [whoDid(one.by), " answered your question under ", words_(called.place(one.page.key))], one.at);
+  if (one.kind === "answer") return row(`${spacePages.pageAddress(one.page.key)}#${one.question}`, [whoDid(one.by), " answered your question under ", words_(titleIn(one, one.page.key))], one.at);
   return row(spacePages.pageAddress(one.page.key), wrote(one), one.at);
 }
 
@@ -143,7 +146,14 @@ function drawJournal(view) {
 
 /** A page of the journal leads to the version that it was about. */
 const addressOfPage = ({ key: name, version }) => name.startsWith("sys/") ? address(name, version) : spacePages.pageAddress(name, version);
-const pageOf = (page) => link(addressOfPage(page), page.key.startsWith(DRAFTS) ? "a draft" : key(page.key));
+/** Pages by their titles. Where two would look the same, each says its name for programs too. */
+function pagesOf(one, pages) {
+  const titles = pages.map((page) => one.called?.[page.key]);
+  const isAlike = called.alike(titles.filter(Boolean));
+  // What is in no list, such as a page in the trash, has only its name.
+  return pages.map((page, at) => link(addressOfPage(page), ...(page.key.startsWith(DRAFTS) ? ["a draft"] : !titles[at] ? [key(page.key)]
+    : [h("bdi", { title: page.key }, titles[at]), isAlike(titles[at]) && h("span", { class: "machine" }, " ", page.key)])));
+}
 
 /** A folder brings its pages in parts. What follows on another by the same one and on the same day is one act for a
     person. A page that came in and then changed on that day came in. */
@@ -174,7 +184,7 @@ function sentenceOf(one, pages) {
   if (one.judged) return [who, one.judged === "approved" ? " approved " : " refused ", nameOfThing(first.key, one.title, as)];
   if (one.act === "learned") return [who, " learned something: ", as(one.title)];
   if (one.act === "not_sure") return [who, " is not sure about ", taskLink(one.task, one.title)];
-  if (one.under) return [who, " answered a question under ", link(spacePages.pageAddress(one.under), h("bdi", {}, called.place(one.under)))];
+  if (one.under) return [who, " answered a question under ", link(spacePages.pageAddress(one.under), h("bdi", {}, titleIn(one, one.under)))];
   if (one.task) return [who, " finished ", taskLink(one.task, one.title)];
   // How a collection is shown is no page, and the server says it in words.
   if (!first) return [who, " ", one.words];
@@ -186,10 +196,10 @@ function sentenceOf(one, pages) {
 function entryRow(one) {
   const pages = [...one.came.values()];
   const names = !one.folder && (pages.length > 1 || (one.task && !one.under && pages.length));
-  return h("li", {}, h("p", { class: "top" }, h("span", { class: "sentence" }, sentenceOf(one, pages)), when(one.at)),
+  return h("li", {}, h("p", { class: "top" }, h("span", { class: "sentence" }, sentenceOf(one, pages)), ago(one.at)),
     one.under && h("p", { class: "words small" }, h("bdi", {}, one.title)),
     one.words && (one.task || pages.length > 0) && h("p", { class: "words small" }, one.words),
-    names && h("p", { class: "small soft" }, list(pages.slice(0, 3).map(pageOf)), pages.length > 3 && ` and ${pages.length - 3} more`));
+    names && h("p", { class: "small soft" }, list(pagesOf(one, pages.slice(0, 3))), pages.length > 3 && ` and ${pages.length - 3} more`));
 }
 
 /** Reads as much again as the person had opened. */

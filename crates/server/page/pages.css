@@ -1,4 +1,18 @@
 /* The pages of a space: a list at the side, and a page to read. Colors come from the style of the review app. */
+/* None of them is red: a red word would look like a warning. */
+:root { --tone-0: #ecebe8; --tone-1: #e9e3f7; --tone-2: #f8e3d0; --tone-3: #f6eac2; --tone-4: #dcecd9; --tone-5: #d5ebe9; --tone-6: #dbe7f7; --tone-7: #f3e0ec; }
+@media (prefers-color-scheme: dark) {
+  :root { --tone-0: #35393d; --tone-1: #3a3352; --tone-2: #4b3422; --tone-3: #443b1c; --tone-4: #263f2c; --tone-5: #1f3f3e; --tone-6: #26394f; --tone-7: #462f40; }
+}
+.tone { padding: .06rem .42rem; border-radius: 4px; color: var(--ink); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.tone-0 { background: var(--tone-0); } .tone-1 { background: var(--tone-1); } .tone-2 { background: var(--tone-2); } .tone-3 { background: var(--tone-3); }
+.tone-4 { background: var(--tone-4); } .tone-5 { background: var(--tone-5); } .tone-6 { background: var(--tone-6); } .tone-7 { background: var(--tone-7); }
+/* The sign of a page. Whatever it is, it takes the same room, so that all titles below one stand at the same height. */
+.face { width: 44px; height: 44px; margin-bottom: .7rem; border-radius: 9px; display: grid; place-items: center; overflow: hidden; background: var(--act-soft); color: var(--act); }
+.face .icon { width: 25px; height: 25px; }
+.face .sign { font-size: 27px; line-height: 1; }
+.face + * { margin-top: 0 !important; }
+.place-row a .sign { display: inline-block; width: 17px; margin-inline-end: .4rem; text-align: center; overflow: hidden; vertical-align: bottom; }
 #all-pages { display: none; }
 html { scrollbar-gutter: stable; }
 body.sided { display: grid; grid-template-columns: 16rem minmax(0, 1fr); grid-template-rows: auto auto 1fr; min-height: 100dvh; background: var(--sheet); }
@@ -7,7 +21,7 @@ body.sided > #top { border-bottom: 0; }
 body.sided > #main { grid-column: 2; grid-row: 3; width: 100%; }
 body.sided > #main:not(:has(.artifact-page)) { padding: 1rem 1.5rem 6rem; max-width: none; margin: 0; }
 /* It stays while the page moves, and moves by itself. */
-#side { grid-column: 1; grid-row: 1 / -1; position: sticky; top: 0; align-self: start; height: 100dvh; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: .8rem .6rem 3rem; background: var(--paper); border-inline-end: 1px solid var(--line); font-size: 14px; min-width: 0; }
+#side { grid-column: 1; grid-row: 1 / -1; position: sticky; top: 0; align-self: start; height: 100dvh; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 0 .6rem 3rem; scroll-padding-top: 13rem; background: var(--paper); border-inline-end: 1px solid var(--line); font-size: 14px; min-width: 0; }
 #side input { width: 100%; padding: .4rem .6rem; border: 1px solid var(--line); border-radius: 6px; background: var(--sheet); margin-bottom: .7rem; }
 #side ul ul { padding-inline-start: .9rem; }
 .icon { flex: none; width: 1.1em; height: 1.1em; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
@@ -17,6 +31,10 @@ body.sided > #main:not(:has(.artifact-page)) { padding: 1rem 1.5rem 6rem; max-wi
 button.who { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: inherit; cursor: pointer; overflow-wrap: anywhere; border-radius: 3px; }
 button.who:hover { text-decoration: underline; text-decoration-color: var(--soft); text-underline-offset: 3px; }
 .places { display: grid; margin-bottom: .5rem; }
+/* What a person comes for each day stays while the pages move below it. A low window, or a list of spaces that is open,
+   leaves no room for that. */
+.stays { display: flow-root; padding-top: .8rem; background: var(--paper); }
+@media (min-width: 901px) and (min-height: 480px) { .stays:not(:has(> details[open])) { position: sticky; top: 0; z-index: 2; } }
 #side :is(.places a, .all-of-them) { display: flex; align-items: center; gap: .5rem; padding: .3rem .5rem; border-radius: 6px; color: inherit; text-decoration: none; }
 #side :is(.places a, .all-of-them):hover { background: var(--rise); }
 #side :is(.places a, .all-of-them)[aria-current] { font-weight: 650; }
@@ -87,8 +105,8 @@ button.turn[aria-expanded="true"]::before { rotate: 90deg; margin: 3px 0 0; }
 .props dl > div { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); gap: .8rem; padding: .22rem 0; }
 .props dt { color: var(--soft); }
 .props dd { margin: 0; min-width: 0; }
-.props .several { display: flex; flex-wrap: wrap; gap: .25rem .4rem; }
-.props .several > span { padding: 0 .5rem; border-radius: 4px; background: var(--rise); }
+.several { display: flex; flex-wrap: wrap; gap: .25rem .4rem; }
+.props .several > span:not(:has(.tone)) { padding: 0 .5rem; border-radius: 4px; background: var(--rise); }
 .props .written { display: block; white-space: pre-wrap; }
 .props .beside { margin-top: .4rem; }
 .page .props + * { margin-top: 1.4rem; }

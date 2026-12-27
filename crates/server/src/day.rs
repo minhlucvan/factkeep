@@ -3,6 +3,7 @@
 //! What someone has seen is kept beside the keys, for them alone. It is no fact, so no version and no backup of the facts
 //! tells about it.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use axum::extract::{Request, State};
@@ -10,13 +11,14 @@ use axum::routing::post;
 use axum::{Extension, Router};
 use factkeep_app::Error;
 use factkeep_contract::{CommitId, Key};
-use factkeep_team::shapes::{Beginning, Journal, JournalAsk, SeenAsk, SeenBy, Today};
+use factkeep_team::shapes::{Beginning, Journal, JournalAsk, News, SeenAsk, SeenBy, Today};
 use pollster::block_on;
 use rusqlite::params;
 use serde_json::{Value, json};
 
 use crate::caller::Caller;
 use crate::keys::{Keys, failed};
+use crate::listing::called;
 use crate::refused::Refused;
 use crate::routes::{Answered, Json, Nothing, is_here};
 use crate::{Server, body};
@@ -108,16 +110,40 @@ impl Keys {
     }
 }
 
+/// Puts what people call its pages beside each line. The ones that this space does not list have no title here.
+fn with_titles(
+    caller: &Caller,
+    mut answer: Value,
+    lines: &str,
+    about: &[BTreeSet<Key>],
+) -> Result<Value, Refused> {
+    let titles = called(caller, &about.iter().flatten().cloned().collect())?;
+    let lines = answer[lines].as_array_mut().into_iter().flatten();
+    for (line, about) in lines.zip(about) {
+        let own: BTreeMap<_, _> = about.iter().filter_map(|key| Some((key, titles.get(key)?))).collect();
+        if !own.is_empty() {
+            line["called"] = json!(own);
+        }
+    }
+    Ok(answer)
+}
+
 async fn today(
     State(server): State<Arc<Server>>,
     Extension(caller): Extension<Caller>,
     request: Request,
-) -> Answered<Today> {
+) -> Answered<Value> {
     let Nothing {} = body::json(request.into_body()).await?;
     let own = Arc::clone(&server);
     let work = move |caller: &Caller| {
         let seen = own.folder.keys().seen_by(&caller.key.workspace, &caller.key.name)?;
-        Ok(block_on(caller.workspace.team.today(&caller.who, &seen))?)
+        let today: Today = block_on(caller.workspace.team.today(&caller.who, &seen))?;
+        let about = today.news.iter().map(|one| match one {
+            News::Answer { page, .. } => BTreeSet::from([page.key.clone()]),
+            _ => BTreeSet::new(),
+        });
+        let about: Vec<BTreeSet<Key>> = about.collect();
+        with_titles(caller, json!(today), "news", &about)
     };
     Ok(Json(caller.run(&server, work).await?))
 }
@@ -146,9 +172,17 @@ async fn journal(
     State(server): State<Arc<Server>>,
     Extension(caller): Extension<Caller>,
     request: Request,
-) -> Answered<Journal> {
+) -> Answered<Value> {
     let ask: JournalAsk = body::json(request.into_body()).await?;
-    let work = move |caller: &Caller| Ok(block_on(caller.workspace.team.journal(&caller.who, &ask))?);
+    let work = move |caller: &Caller| {
+        let journal: Journal = block_on(caller.workspace.team.journal(&caller.who, &ask))?;
+        let about = journal.entries.iter().map(|one| {
+            let pages = one.pages.iter().map(|page| page.key.clone());
+            pages.chain(one.under.clone()).collect()
+        });
+        let about: Vec<BTreeSet<Key>> = about.collect();
+        with_titles(caller, json!(journal), "entries", &about)
+    };
     Ok(Json(caller.run(&server, work).await?))
 }
 

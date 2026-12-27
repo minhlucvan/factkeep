@@ -291,3 +291,16 @@ fn every_page_looks_the_same() {
 fn names_and_lists_are_for_people() {
     walk("calm");
 }
+
+/// Scenario: page-editing: A page has a face
+/// Scenario: page-editing: A value repeats across a folder
+/// Scenario: page-editing: A property has a name for programs
+/// Scenario: page-editing: A person reads when something was done
+/// Scenario: page-editing: Someone looks for a page far down at the side
+/// Scenario: team-day: A person opens a task
+/// Scenario: team-day: A person opens the page of an agent
+#[test]
+#[ignore = "it needs a browser"]
+fn what_a_person_looks_for_stands_first() {
+    walk("faces");
+}

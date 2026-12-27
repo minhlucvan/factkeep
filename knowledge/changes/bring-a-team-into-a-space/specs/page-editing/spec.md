@@ -62,6 +62,39 @@ The list at the side SHALL stay in sight while a page moves. An open folder SHAL
 - **WHEN** a person opens a page of it
 - **THEN** a few of its pages stand at the side, this page is one of them, and the next folder is still in sight. A press shows more
 
+#### Scenario: Someone looks for a page far down at the side
+- **GIVEN** a list at the side that is longer than the window
+- **WHEN** a person moves it to its end, with the pointer or with the keyboard
+- **THEN** Today, the journal and the people are still in sight, and none of them covers the page that has the keyboard
+
+### Requirement: A page has a face
+Each page SHALL have a sign above its title, and the same one at the side. It says what the page is, or it is the one that the field `icon` of the page names. Only signs that the app or a font has MUST be drawn, and nothing is loaded for one.
+
+#### Scenario: A page has a face
+- **GIVEN** a page, a folder, a table, an agent, and a page whose field `icon` is one emoji
+- **WHEN** a person opens them and looks at the side
+- **THEN** each has the sign of what it is, and the last one its emoji. A field `icon` that is no sign changes nothing
+
+### Requirement: Values and names of properties can be read quickly
+A short value that is a choice in its folder SHALL have a quiet color, the same one wherever the word stands. The word itself MUST always stand there, and be easy to read on its color in light and in dark. A property SHALL be called in words, and the name as it is written SHALL be one press away.
+
+#### Scenario: A value repeats across a folder
+- **GIVEN** a folder where several pages have the status `for sale` and others `sold out`
+- **WHEN** a person opens one of them, and then the folder
+- **THEN** `for sale` stands on the same color in both, `sold out` on another one, and a number on none
+
+#### Scenario: A property has a name for programs
+- **GIVEN** a page with the property `stock_g`, and one with both `stock_g` and `stock-g`
+- **WHEN** a person reads them
+- **THEN** the first says "Stock g", and a press on it shows `stock_g`. The second shows both names as they are written
+
+### Requirement: Times are told as people say them
+What someone did SHALL have a time that people say, and the whole one on hover and for a screen reader. A history and an approval SHALL show the whole time.
+
+#### Scenario: A person reads when something was done
+- **WHEN** a person reads in the journal what was done five minutes ago, two hours ago, the day before and nine days before
+- **THEN** it says "5 min ago", "2 h ago", "yesterday" with the hour, and the date. The history of a page shows the day, the year and the hour
+
 ### Requirement: Folders are collections
 Pages below one place SHALL be shown as a collection with their properties, as a table, a board, a gallery, a list or a calendar. A person SHALL be able to filter, sort, group and hide, and the view SHALL be there again for everybody.
 
