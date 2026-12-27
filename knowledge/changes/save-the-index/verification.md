@@ -294,6 +294,26 @@ The code was there since 2.1 and 2.3, so these tests passed at once and there is
 
 `cargo test -p factkeep-server`: 107 passed, 1 ignored. `cargo test -p factkeep --test server`: 478 passed, 73 ignored. `cargo test -p factkeep --test documents`: 15 passed.
 
+### Tools over MCP that read a whole space, from 2.6
+
+Red. Forty searches over HTTP hold the places and stand in the line, and three tools are called behind them:
+
+```text
+$ cargo test -p factkeep --test server a_tool_that_reads_a_whole_space
+searches answered before each: [("find", 0), ("check", 0), ("explain", 0)]
+test search::a_tool_that_reads_a_whole_space_stands_in_the_line_of_searches ... FAILED
+```
+
+Now 32 searches are answered before each of them. `get` and whatever a person asks do not wait.
+
+The second test, a hundred agents who find in one space and one in another, passed before the change too: each space had its own places already, and the test cannot see how busy the processor is. So it only guards the line. Its first bound was too loose for that. With the one it has now, it passed 6 of 6 times, and without the line it failed 6 of 6.
+
+These tools do not wait for the index, because they do not ask it yet. 5 breaks on purpose, and the tests catch all.
+
+`cargo test -p factkeep-server`: 115 passed, 1 ignored. `cargo test -p factkeep --test server`: 503 passed, 95 ignored. `cargo test -p factkeep --test documents`: 15 passed.
+
+This does not make `find` faster. How long a person waits now beside agents over MCP is not measured.
+
 ### Pages that move, joined with the index
 
 `c0cbeba` changed the lists of before, which 2.3 had replaced. Its six new tests of those lists ask the lines of the index now, in `index/lines/tests.rs`, and `moved.rs`, `after_a_move.rs` and `kept.rs` came over as they were. None is dropped.
