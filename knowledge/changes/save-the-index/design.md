@@ -31,15 +31,16 @@ The rule that filters, sorts and groups stays one pure function in `crates/core`
 
 | Table | Holds |
 | --- | --- |
-| `about` | One line: format, `upto`, whether it is whole, and the witness: address, version, commit, date and SHA-256 of one record |
-| `things` | The newest state of every fact: `id`, `page`, `key`, `version`, `commit`, and for pages the small line as JSON |
+| `about` | One line: format, `upto`, whether it is whole, and the witness: the address of one record, and a SHA-256 of all that the store says about it |
+| `things` | The newest state of every fact: `id`, `page`, `key`, `version`, `commit`, `heard` (the commit up to which the index had read when it learned of this state), and for pages the small line as JSON |
+| `addresses` | Earlier addresses: `key` and the last version there, to a thing. Not the key alone, because a new page may stand there now |
 | `rests` | From a thing to a source: `to`, or its address if there is none, the version that was seen, and `moved` |
 | `links` | From a page: how the link is written, and under which words it is looked for |
 | `words` | FTS5 with title, address and text, without a copy of the text |
 | `terms`, `inside` | Every word once, and an FTS5 table of their groups of three letters |
 | `unreadable` | Address and what is wrong |
 
-A property stays under the name that is written in the page. The older names of `describe-properties` are looked up while reading, so a renamed property changes nothing here.
+A property stays under the word that is written in the page, with its value as written, also if a page has two words for one property. Its id, its older words and its type stand in the file of the collection, and the rule in `core` puts them together while reading. So a renamed property or another type changes no line here except that of this file.
 
 ## How it follows
 
@@ -53,13 +54,13 @@ A reader asks the store for its last commit, wakes the worker if the index is be
 
 **So every read sees what was saved before it, without asking for it.** That is so today, and programs count on it. The header `X-Factkeep-Min-Commit` from `describe-one-interface` therefore never makes an answer newer on one server. It is checked all the same: a commit that the store never had is refused at once as `unknown_commit`. **Rejected: answer from a slightly older index, unless the header is there.** An agent that saves and searches would miss its own page now and then. What would reverse it: readers wait more than 50 ms for the worker in half of the cases at 40 saves a second.
 
-A move comes in `changed` as the newest record with a new address and the same id. The line is found by id, and the address changes.
+A move comes in `changed` as the newest record with a new address and the same id. The line is found by id and never by the old address. **The record's own `commit` can be older than the move,** because a move adds no version. So the place in the log is always `upto` of the answer, never the commit of a record. `heard` is the commit of the record if that is new to the index, and else `upto` of the answer. It can be too late and never too early: a line of news may name a page once more, but misses none.
 
 ## How it proves where it stands
 
-The store has no number of its own that says "I am this one", and we want no sixth call. So `about` keeps a witness: the newest record that the index took. At opening:
+The store has no number of its own that says "I am this one", and we want no sixth call. So `about` keeps a witness: the last record that the index took. At opening:
 
-1. `get_many` for the address of the witness, as of its commit. Version, commit, date, writer and content must have the same SHA-256.
+1. `get_many` for the address of the witness, as of `upto`. Id, version, commit, date, writer, content and earlier addresses must have the same SHA-256.
 2. `upto` must not be after the last commit.
 
 Else the index is removed and built anew. Two histories with the same record, in the same commit, in the same millisecond, pass this test although they differ earlier. That can only be made by hand. A backup leaves `index.db` out, so an ordinary restore never gets there.
@@ -107,7 +108,7 @@ What gets worse: signs no longer count, so "C++" looks for words that begin with
 ## Links and sources
 
 - **By name.** We store under which words a link is looked for, not where it leads. For "who links here" we take the links with one of the names of this page, and ask the rule that readers use (`Link::leads`) for each. So nothing must be repaired when a page comes, goes or gets another title. **Rejected: store where it leads.** One new title could change thousands of lines.
-- **By version.** `rests` leads to the id. Which page an address and a version mean is said by the rule in `keep-identity`, and never changes for a version that exists. If the source is missing, the address stays, and the line is looked at again when something appears there.
+- **By version.** `rests` leads to the id. Which page an address and a version mean is said by the one function that `keep-identity` puts into the contract. `addresses` only finds the candidates for it, and we compare no keys ourselves. The answer never changes for a version that exists. If the source is missing, the address stays, and the line is looked at again when something appears there.
 - **Stale.** `moved` is set when a source gets another version. The chain is followed by a question that goes up or down in `rests`, and stops at circles by itself. With 100,000 lines, everything stale took 9 ms, and one page less than 1 ms. Nothing is stored about chains, so nothing about them can be old. `crates/core/src/staleness.rs` stays the rule, and the test compares both.
 - What is not shown, such as a draft, is in `things` for the versions, and never leaves the module with its name.
 
@@ -138,7 +139,7 @@ Who changed what, for a list on the page, is the read `changes` of that plan. Th
 | `beat` | Nothing | Every 8 seconds. An event and not a comment, because a page cannot see comments |
 
 - **The mark** (`id:` of an event, sent back as `Last-Event-ID`) holds each space and its commit.
-- **Joining.** A line keeps one number for each space: up to where it told. When it can write and 100 ms have passed, it asks what is newer. So nothing waits in a queue, and a slow reader costs nothing. The last 1,000 changes of a space are in a ring that all lines read. Who is further behind asks `things` by commit.
+- **Joining.** A line keeps one number for each space: up to where it told. When it can write and 100 ms have passed, it asks what is newer. So nothing waits in a queue, and a slow reader costs nothing. The last 1,000 changes of a space are in a ring that all lines read. Who is further behind asks `things` by `heard`.
 - **A slow reader** is cut after 30 seconds by what we have today in `crates/server/src/line.rs`.
 - **Access.** Each line looks each second whether its key and its login are still good, one look for all lines of a key, and once more before each message. `keys.db` is also changed by the command line, so a bell inside the server is not enough.
 - **Places.** A line gives its place to work back as soon as it is open, like a request that waits today. At most 8 for each login.
@@ -162,9 +163,11 @@ The marks for reads belong to `describe-one-interface`. Its idea that the same c
 
 ## Order with the other plans
 
-- After 1 to 3 of `keep-identity` (`id` in `Record`, in the contract and the stores), and after 3.2 and 3.3 of `describe-one-interface`, which change `listing.rs` and `trash.rs` too.
+- After 1.1, 2.1 and 3.2 of `keep-identity` (`id` in `Record`: contract, shared suite, SQLite), and after 3.2 and 3.3 of `describe-one-interface`, which change `listing.rs` and `trash.rs` too.
 - 7.2 of `keep-identity` also changes `listing.rs` and `editor.rs`. Whoever comes second does the part about the list. If that is this plan, its test for a moved page moves here.
-- `describe-properties` changes `crates/core/src/collections.rs`. This plan never touches it.
+- `describe-one-interface` writes `workspace.rs` in its 4.1 and 6.1, and we in 2.1. The three run one after the other, in any order.
+- `describe-properties` changes `collections.rs` and `fields.rs` in `crates/core`. This plan never touches them. Its 5.1, the other side of a relation, waits for our part 2.
+- The tools `explain` and `check` over MCP go on reading the store. If they use the index later, they need no commit from the model, because every read sees what was saved before it.
 - The old app stays on its old addresses until it goes. They call the same functions.
 
 ## Open for the owner

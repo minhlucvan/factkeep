@@ -58,6 +58,11 @@ For a stale page or fact the answer SHALL give a shortest way to a source that m
 - **WHEN** a source moves without a new version
 - **THEN** nothing above it becomes stale
 
+#### Scenario: A new page stands at the old address
+- **GIVEN** a source that moved away, and a new page at its old address
+- **WHEN** the new page changes
+- **THEN** what rests on the moved source is not stale, and is not named at the new page
+
 #### Scenario: The rule and the index are compared
 - **GIVEN** random chains with changes, moves and missing sources
 - **WHEN** the index and the rule both say what is stale

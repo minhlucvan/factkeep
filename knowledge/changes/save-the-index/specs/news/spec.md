@@ -50,6 +50,11 @@ Each message SHALL carry a mark, with which a line that broke goes on. What chan
 - **WHEN** the browser comes back with its mark
 - **THEN** it hears of all three, and of nothing twice as if it were new
 
+#### Scenario: A page moves while the line is broken
+- **GIVEN** a page that was last written long before the line broke
+- **WHEN** it moves to another address, and the browser comes back
+- **THEN** it hears of this page, although the page has no new version
+
 #### Scenario: The server went back to a backup
 - **GIVEN** a program with a mark of commit 900
 - **WHEN** it comes back to a server whose store ends at 700

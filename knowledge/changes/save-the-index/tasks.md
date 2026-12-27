@@ -2,7 +2,7 @@
 
 The owner has not said go. Nothing starts before that. Each task is one sitting, begins with failing tests, and puts the red run into `verification.md`. "Files" names all that a task writes, besides that file.
 
-**Waits:** 1 for parts 1 to 3 of `keep-identity`. 2.3 for 3.2 and 3.3 of `describe-one-interface`, and never beside 7.2 of `keep-identity`, which changes the same files. 3.4 and part 4 for its 1.4 and 3.2. 3 and 4 for 2. Each session builds in its own worktree.
+**Waits:** 1 for 1.1, 2.1 and 3.2 of `keep-identity`. 2.1 never beside 4.1 or 6.1 of `describe-one-interface`, which also write `workspace.rs`. 2.3 for 3.2 and 3.3 of `describe-one-interface`, and never beside 7.2 of `keep-identity`, which changes the same files. 3.4 and part 4 for its 1.4 and 3.2. 3 and 4 for 2. Each session builds in its own worktree.
 
 ## 1. The file
 
@@ -11,7 +11,7 @@ The owner has not said go. Nothing starts before that. Each task is one sitting,
 
 ## 2. Following
 
-- [ ] 2.1 The worker: one transaction, whole or not, lines in memory, waiting, going on after a stop. First a test for the page that is missing when it changes during the first look: it must fail on the code of today. Files: `crates/server/src/index/follow.rs`, `crates/server/src/index.rs`, `crates/server/src/workspace.rs`. Test: `cargo test -p factkeep-server index::follow`
+- [ ] 2.1 The worker: one transaction, whole or not, lines in memory, waiting, going on after a stop, and a move, whose record is older than the move. First a test for the page that is missing when it changes during the first look: it must fail on the code of today. Files: `crates/server/src/index/follow.rs`, `crates/server/src/index.rs`, `crates/server/src/workspace.rs`. Test: `cargo test -p factkeep-server index::follow`
 - [ ] 2.2 The comparison with a fresh build, for lists and trash. Files: `crates/server/src/index/same.rs`. Test: `cargo test -p factkeep-server index::same`
 - [ ] 2.3 Lists, tables, trash and the leads of links read the index. `listing.rs` keeps only what an answer looks like. Files: `crates/server/src/listing.rs`, `crates/server/src/trash.rs`, `crates/server/src/collection.rs`, `crates/server/src/day.rs`, `crates/server/src/asking.rs`, `crates/server/src/editor.rs`, `crates/server/src/api/lists.rs`. Test: `cargo test -p factkeep --test server`, all tests that exist, unchanged
 - [ ] 2.4 Against a real server: killed while it builds and while it follows, a full disk, a backup without the index, pages that open meanwhile, dates that never meet the index, two spaces. Files: `crates/cli/tests/server/index.rs`, `crates/cli/tests/server/main.rs`. Test: `cargo test -p factkeep --test server index::`
@@ -25,7 +25,7 @@ The owner has not said go. Nothing starts before that. Each task is one sitting,
 
 ## 4. News
 
-- [ ] 4.1 The ring, joining and marks as a part without HTTP, with a clock of its own. The way back, `ask/news`, uses it. Files: `crates/server/src/news.rs`, `crates/server/src/news/ring.rs`, `crates/server/src/lib.rs`, `crates/server/src/index/follow.rs`, `crates/server/src/api/reads/news.rs`, `crates/server/src/api/table.rs`, `docs/openapi.json`. Test: `cargo test -p factkeep-server news::`, with random breaks and changes between the two ways
+- [ ] 4.1 The ring, joining and marks as a part without HTTP, with a clock of its own. The way back, `ask/news`, uses it. Files: `crates/server/src/news.rs`, `crates/server/src/news/ring.rs`, `crates/server/src/lib.rs`, `crates/server/src/index/follow.rs`, `crates/server/src/api/reads/news.rs`, `crates/server/src/api/table.rs`, `docs/openapi.json`. Test: `cargo test -p factkeep-server news::`, with random breaks, moves and changes between the two ways
 - [ ] 4.2 The open line: `hello`, `beat`, going on, at most 8, stopping, a slow reader. Files: `crates/server/src/news/line.rs`, `crates/server/src/api/table.rs`, `docs/openapi.json`, `crates/cli/tests/server/news.rs`, `crates/cli/tests/server/main.rs`. Test: `cargo test -p factkeep --test server news::`, with 100 lines of which 50 take nothing, and a proxy that holds everything back
 - [ ] 4.3 Access: a key that ends here and by the command line, signing out, a changed role, one of two spaces. Files: `crates/server/src/news/line.rs`, `crates/server/src/news/access.rs`, `crates/server/src/page.rs`, `crates/cli/tests/server/news.rs`. Test: the same
 
@@ -34,6 +34,6 @@ The owner has not said go. Nothing starts before that. Each task is one sitting,
 ## 5. The end
 
 - [ ] 5.1 Measure against the build before, with `evals/speed` of the checker: 1,000 to 100,000 pages, first building, first answer after a start, memory, table, search, save, 1,000 lines with 40 saves a second. The numbers go into `design.md`, also the bad ones. It fails if a table, a save or half of the news is slower than before. Files: `knowledge/changes/save-the-index/design.md`
-- [ ] 5.2 Breaks on purpose, each caught by a test: `upto` saved apart from the lines, no witness, `bm25` as the order, a yes read as "newest", a date that reaches the index, a draft in a count, a news message before the index, a line that never looks at the key. Files: none stay changed
+- [ ] 5.2 Breaks on purpose, each caught by a test: `upto` saved apart from the lines, no witness, the commit of a record taken as the place in the log, a line found by its old address, `bm25` as the order, a yes read as "newest", a date that reaches the index, a draft in a count, a news message before the index, a line that never looks at the key. Files: none stay changed
 - [ ] 5.3 Guides: `docs/server.md` says what `index.db` is, that it may be deleted, and what a proxy must let through. The word "index" in the glossary. Files: `docs/server.md`, `knowledge/Glossary.md`. Test: `cargo test -p factkeep --test documents`
 - [ ] 5.4 Everything. `cargo xtask verify`
