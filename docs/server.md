@@ -470,7 +470,7 @@ A page moves with `factkeep mv` on a project that uses this server. It keeps its
 
 - **The task goes on.** A task, a run, a question under the page and a tip all name the page where it stands now. Whoever took the task before the move can still push to the old key. If another page stands there by then, the push is refused and says so.
 - **A move needs the right at both keys.** While a task holds one of them, only that task moves the page. An agent with a scope moves nothing out of it or into it.
-- **Some moves need a person who may approve:** of a page that ever got a yes, and out of or into a place that agents work by, such as `handbook`. An agent hears which command a person should run.
+- **Some moves need a person who may approve:** of a page that ever got a yes, and out of or into a place that agents work by, such as `handbook` or `policies`. An agent hears which command a person should run.
 - **A yes goes along, but not into such a place.** There the page waits for a new one.
 - **A new page at the old key** begins with no yes and no comments, and needs a word for it: `factkeep add KEY --anew`, or `"anew": true` in the write.
 - A draft whose place was taken, by a page that has moved away since, waits until a person names a place.

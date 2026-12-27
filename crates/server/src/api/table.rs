@@ -40,6 +40,7 @@ use crate::favourites::Favourites;
 use crate::join::Typed;
 use crate::listing::{FindAsk, FoundPages, Places, PlacesAsk};
 use crate::login::{AgentAsk, ComputerAsk, EndLogin, EndedLogins, Logins, NewLogin};
+use crate::map::{Map, MapAsk};
 use crate::news::line;
 use crate::refused::Refused;
 use crate::routes::{InboxAsk, PlaybookAsk, QueriedAsk, RunAsk, TaskAsk};
@@ -494,6 +495,17 @@ pub(crate) const ROUTES: &[Route] = &[
             "find",
             "Finds the pages that have all these words, the best first.",
             || get(read_lists::find),
+        )
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<MapAsk>),
+        gives: json::<Map>(),
+        refuses: &[(404, "not_found"), (404, "unknown_name"), (503, "behind")],
+        ..Route::read(
+            "/v1/map",
+            "map",
+            "Says what is in a space or a place, how much of it is approved, and which rules hold there.",
+            || get(read_lists::map),
         )
     },
     Route {

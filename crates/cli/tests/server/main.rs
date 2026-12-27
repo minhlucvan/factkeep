@@ -30,6 +30,7 @@ mod left_over;
 mod links;
 mod lists;
 mod logins;
+mod map;
 mod members;
 mod moved;
 mod names;

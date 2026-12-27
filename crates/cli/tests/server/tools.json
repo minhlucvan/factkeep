@@ -5,6 +5,22 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
+      "description": "What is here, and which rules hold.",
+      "inputSchema": {
+        "properties": {
+          "in": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "map"
+    },
+    {
+      "annotations": {
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
       "description": "See tasks you can claim now.",
       "inputSchema": {
         "properties": {
@@ -22,7 +38,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Take a task. Gives your instructions, its goal and inputs with their texts, or null if none is ready.",
+      "description": "Take a task, or null if none is ready. Gives your instructions, its goal and the texts of its inputs.",
       "inputSchema": {
         "properties": {
           "minutes": {
@@ -73,7 +89,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Give back what you made for a task, all or nothing. `done` ends it, and `ready` counts those you can claim.",
+      "description": "Give back what you made, all or nothing. `done` ends the task, and `ready` counts those you can claim.",
       "inputSchema": {
         "properties": {
           "documents": {
@@ -156,7 +172,7 @@
             "type": "object"
           },
           "learned": {
-            "description": "Tips for next time: {\"key\": \"sales/tips/ask-first\", \"title\", \"when\", \"do\", \"why\", \"ends_if\"}, all in words, and `saw` to change one",
+            "description": "Tips for next time: {\"key\": \"sales/tips/ask-first\", \"title\", \"when\", \"do\", \"why\", \"ends_if\"}, in words. `saw` changes one",
             "items": {
               "type": "object"
             },
@@ -167,7 +183,7 @@
             "type": "string"
           },
           "stays": {
-            "description": "Keys it says to give that need no change, each with why",
+            "description": "Keys to give that need no change, each with why",
             "type": "object"
           },
           "used": {
@@ -202,18 +218,18 @@
             "items": {
               "properties": {
                 "after": {
-                  "description": "What must be done first, as `name` or key. It gets what they made",
+                  "description": "What comes first, as `name` or key. It gets what they made",
                   "items": {
                     "type": "string"
                   },
                   "type": "array"
                 },
                 "for": {
-                  "description": "Such as agents/checker, else anyone",
+                  "description": "agents/NAME, else anyone",
                   "type": "string"
                 },
                 "gives": {
-                  "description": "Results it cannot end without, each with its `form` in words",
+                  "description": "Results it must give, each with its `form` in words",
                   "items": {
                     "properties": {
                       "form": {
@@ -231,7 +247,7 @@
                   "type": "array"
                 },
                 "goal": {
-                  "description": "What to do and what done looks like, for one who knows nothing about it",
+                  "description": "What to do and what done looks like, for one who knows nothing",
                   "type": "string"
                 },
                 "inputs": {
@@ -290,7 +306,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "For a task you hold: `renew` for more time, `ask` a person what you cannot decide, `give_up` for another to try, or `reply` to a question about a page. The last three end your claim.",
+      "description": "For a task you hold: `renew` for more time, `ask` a person what you cannot decide, `give_up`, or `reply` to a question on a page. The last three end your claim.",
       "inputSchema": {
         "properties": {
           "do": {
@@ -334,7 +350,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Ask a tool, such as a script over data of your team. Without `tool` it lists them.",
+      "description": "Ask a tool, such as a script over team data. Without `tool` it lists them.",
       "inputSchema": {
         "properties": {
           "question": {

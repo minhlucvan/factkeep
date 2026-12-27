@@ -7102,6 +7102,87 @@
         ],
         "type": "object"
       },
+      "Map": {
+        "description": "What is in a space or in one place of it.",
+        "properties": {
+          "approved": {
+            "description": "How many of them have a version that a person approved.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "how_to_see_more": {
+            "description": "How to see what is left out, if something is.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "more_places": {
+            "description": "How many more places there are.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "more_rules": {
+            "description": "How many more rules hold here.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "newer_waits": {
+            "description": "How many of the approved ones have a newer version that nobody approved.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "pages": {
+            "description": "How many pages there are.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "places": {
+            "description": "What stands directly below, by name.",
+            "items": {
+              "$ref": "#/components/schemas/PlaceOnMap"
+            },
+            "type": "array"
+          },
+          "rules": {
+            "description": "The approved rules that hold here today. The nearest place comes first.",
+            "items": {
+              "$ref": "#/components/schemas/RuleOnMap"
+            },
+            "type": "array"
+          },
+          "stale": {
+            "description": "How many pages rest on something that has changed since.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "types": {
+            "description": "The words that pages have as their `type`, with how many have each, the most first.",
+            "items": {
+              "$ref": "#/components/schemas/TypeOnMap"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "pages",
+          "approved",
+          "newer_waits",
+          "stale",
+          "places",
+          "more_places",
+          "types",
+          "rules",
+          "more_rules"
+        ],
+        "type": "object"
+      },
       "MarkShown": {
         "anyOf": [
           {
@@ -8778,6 +8859,62 @@
         ],
         "type": "object"
       },
+      "PlaceOnMap": {
+        "description": "A place on the map.",
+        "properties": {
+          "about": {
+            "description": "The first sentence of its own page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "about_is_open": {
+            "description": "Whether nobody approved the words in `about`.",
+            "type": "boolean"
+          },
+          "approved": {
+            "description": "How many of them have a version that a person approved.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "key": {
+            "$ref": "#/components/schemas/Key"
+          },
+          "newer_waits": {
+            "description": "How many of the approved ones have a newer version that nobody approved.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "pages": {
+            "description": "How many pages there are.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "says_nothing": {
+            "description": "Whether nobody wrote what this place is for.",
+            "type": "boolean"
+          },
+          "stale": {
+            "description": "How many pages rest on something that has changed since.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "about",
+          "pages",
+          "approved",
+          "newer_waits",
+          "stale"
+        ],
+        "type": "object"
+      },
       "PlacesPart": {
         "description": "A list, or a part of one.",
         "properties": {
@@ -10276,6 +10413,57 @@
           "writes",
           "complete",
           "upto"
+        ],
+        "type": "object"
+      },
+      "RuleOnMap": {
+        "description": "A rule that holds.",
+        "properties": {
+          "about": {
+            "description": "Its first sentence. Read the whole of it before you go by it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "key": {
+            "$ref": "#/components/schemas/Key"
+          },
+          "newer_waits": {
+            "description": "Whether a newer version waits for a yes. Until then, this one holds.",
+            "type": "boolean"
+          },
+          "only_for": {
+            "description": "For whom it is, in its own words, if that is not everyone here.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "stale": {
+            "description": "Whether something that it rests on has changed.",
+            "type": "boolean"
+          },
+          "title": {
+            "type": "string"
+          },
+          "unclear": {
+            "description": "The property `from` or `until` that is no day, so that nobody can say whether the rule still holds.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The version that a person approved."
+          }
+        },
+        "required": [
+          "key",
+          "version",
+          "title",
+          "about"
         ],
         "type": "object"
       },
@@ -13776,6 +13964,24 @@
         },
         "required": [
           "saw"
+        ],
+        "type": "object"
+      },
+      "TypeOnMap": {
+        "description": "A type on the map.",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "pages": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "pages"
         ],
         "type": "object"
       },
@@ -23767,6 +23973,161 @@
           }
         },
         "summary": "Lists the computers and agents that logged in through you. Only the own key of a person sees them.",
+        "x-role": "read"
+      }
+    },
+    "/v1/map": {
+      "get": {
+        "operationId": "map",
+        "parameters": [
+          {
+            "description": "Only this place. Without it, the whole space.",
+            "in": "query",
+            "name": "in",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Key"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Map"
+                }
+              }
+            },
+            "description": "It is done.",
+            "headers": {
+              "ETag": {
+                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Nothing has changed since the answer with this mark.",
+            "headers": {
+              "ETag": {
+                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`.",
+            "x-codes": [
+              "forbidden"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`, `unknown_name`.",
+            "x-codes": [
+              "no_space",
+              "not_found",
+              "unknown_name"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `behind`, `busy`.",
+            "x-codes": [
+              "behind",
+              "busy"
+            ]
+          }
+        },
+        "summary": "Says what is in a space or a place, how much of it is approved, and which rules hold there.",
         "x-role": "read"
       }
     },

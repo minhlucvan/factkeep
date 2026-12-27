@@ -7,11 +7,14 @@ mod editing;
 mod face;
 mod fields;
 mod folder;
+mod found;
 mod gates;
 mod hints;
+mod holds;
 mod nearest;
 mod numbers;
 mod order;
+mod passages;
 mod past;
 mod plain;
 mod playbooks;
@@ -56,11 +59,14 @@ pub use folder::{
     joined_lines, looks_like_a_key, loose, moved_path, no_key_in_a_recipe, page_key, page_path, part_of,
     rule_that_counts, stands_with, step, takes_its_file_along, too_many, too_many_gone, twins,
 };
+pub use found::{Fitting as Candidate, Hit, Sorted, Trust, joined_by_place, sorted};
 pub use gates::{Unmet, description_for, rule_problem, rules_that_count, unmet};
 pub use hints::{Around, Hint, Hints, MOST_HINTS, Why, hint_of_word, hints};
+pub use holds::{Holds, first_sentence, holds_now, is_rule_for};
 pub use nearest::{near, nearest};
 pub use numbers::Judged;
 pub use order::{in_order, put_after};
+pub use passages::{Passage, passages};
 pub use past::{public_by, versions_public_by};
 pub use plain::{cell, markdown, plain, visible, visible_json};
 pub use playbooks::playbook_problem;
