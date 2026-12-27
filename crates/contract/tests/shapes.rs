@@ -27,7 +27,7 @@ fn fact() -> Value {
 fn record() -> Value {
     json!({
         "id": ID, "made": {"how": "formula", "words": "a / b"},
-        "addresses": [{"key": "june", "version": 1, "commit": 7, "moved_at": AT, "by": {"person": "ana"}}],
+        "addresses": [{"key": "june", "to": "july", "version": 1, "commit": 7, "moved_at": AT, "by": {"person": "ana"}}],
         "before": [{"key": "june", "version": 1, "id": ID}],
         "key": "prices/june", "version": 1, "commit": 7, "recorded_at": AT,
         "by": {"agent": "agents/writer", "model": "m", "session": "s", "person": "ana"}, "fact": fact(),

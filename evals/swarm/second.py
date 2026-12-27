@@ -155,8 +155,9 @@ class CommandLine(team.Server):
         for name, key in self.key_of.items():
             fact = self.boss.get(key).body
             task = fact["fact"]["value"]["_task"]
-            claimed = task["state"].get("claimed") if isinstance(task["state"], dict) else None
-            if name not in answered and task.get("tries", 0) >= 3 and claimed and claimed["until"][:19] < now:
+            state = task["state"] if isinstance(task["state"], dict) else {task["state"]: {}}
+            over = "claimed" in state and state["claimed"]["until"][:19] < now
+            if name not in answered and task.get("tries", 0) >= 3 and (over or "open" in state):  # a question that an agent asked is `waiting`, and stays without an answer
                 if self.boss.answer(key, fact["version"], "Go on.").ok:
                     told.append(name)
         return told

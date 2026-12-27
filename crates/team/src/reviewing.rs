@@ -7,7 +7,7 @@ use factkeep_contract::{
     Act, Artifact, At, Bundle, Dependency, Expected, Fact, Folder, Key, Kind, Page, Record, Review, State,
     Status, Store, Task, Tip, Version, Write, is_kept,
 };
-use factkeep_core::{Approval, Standing, approval, blocks, find, standing, verdicts};
+use factkeep_core::{Approval, Standing, approval, artifacts, blocks, find, standing, verdicts};
 
 use crate::asking::too_long;
 use crate::index::{by_a_person, is_below};
@@ -345,8 +345,7 @@ impl<S: Store> Team<S> {
 /// The newest version of an agent that a person approved and did not take back, given every version of it and of the
 /// decision about it, oldest first. A claim works with the same one.
 pub fn approved_version(versions: &[Record], decisions: &[Record]) -> Option<Version> {
-    let artifact = |record: &&Record| Artifact::read(&record.fact).is_some();
-    let versions: Vec<Record> = versions.iter().filter(artifact).cloned().collect();
+    let versions = artifacts(versions);
     match approval(&versions, decisions, by_a_person) {
         Approval::Version(version) => Some(version),
         Approval::Never | Approval::TakenBack => None,

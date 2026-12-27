@@ -6,7 +6,9 @@ use factkeep_contract::{
     Applied, Artifact, At, Claim, Dependency, Expected, Holder, Input, Key, Lock, Record, Review, State,
     Status, Store, StoreError, Task, Timestamp, Version, Write,
 };
-use factkeep_core::{Approval, LONGEST_CLAIM, Turn, applied, approval, holds, inputs, pages, turn};
+use factkeep_core::{
+    Approval, LONGEST_CLAIM, Turn, applied, approval, artifacts, holds, inputs, pages, turn,
+};
 
 use crate::asking::{LONGEST_TEXT, is_agent, too_long};
 use crate::index::{by_a_person, cannot_be_read, is_lately};
@@ -572,8 +574,7 @@ impl<S: Store> Team<S> {
             None => {
                 let histories = self.store().history(&[name.clone(), decision.clone()], At::Latest).await?;
                 let [versions, decisions] = histories.as_slice() else { return Ok(WorkingAs::default()) };
-                let artifact = |record: &&Record| Artifact::read(&record.fact).is_some();
-                let versions: Vec<Record> = versions.iter().filter(artifact).cloned().collect();
+                let versions = artifacts(versions);
                 let approval = approval(&versions, decisions, by_a_person);
                 self.index().learn(name.clone(), (newest, decided), approval);
                 approval

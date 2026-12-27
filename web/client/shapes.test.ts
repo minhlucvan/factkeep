@@ -87,7 +87,7 @@ const samples = /* samples */ {
   "places": {
     "places": [
       { "below": 0, "key": "teas/zhu", "written": null, "page": {
-        "id": "F1-2-NKTN", "title": "Zhu", "opens": true, "icon": "leaf", "version": 1, "at": "2026-02-06T09:00:00Z",
+        "id": "F1-2-V3H4", "title": "Zhu", "opens": true, "icon": "leaf", "version": 1, "at": "2026-02-06T09:00:00Z",
         "by": { "person": "people/ana", "session": "run-1" } } }
     ],
     "total": 1
@@ -95,7 +95,7 @@ const samples = /* samples */ {
   "found": {
     "found": [
       { "key": "teas/zhu", "line": "A green tea.",
-        "id": "F1-2-NKTN", "title": "Zhu", "opens": true, "icon": "leaf", "version": 1, "at": "2026-02-06T09:00:00Z",
+        "id": "F1-2-V3H4", "title": "Zhu", "opens": true, "icon": "leaf", "version": 1, "at": "2026-02-06T09:00:00Z",
         "by": { "person": "people/ana", "session": "run-1" } }
     ],
     "total": 1
@@ -103,7 +103,7 @@ const samples = /* samples */ {
   "favourites": {
     "favourites": [
       { "key": "teas/zhu", "written": null, "page": {
-        "id": "F1-2-NKTN", "title": "Zhu", "opens": true, "icon": "leaf", "version": 1, "at": "2026-02-06T09:00:00Z",
+        "id": "F1-2-V3H4", "title": "Zhu", "opens": true, "icon": "leaf", "version": 1, "at": "2026-02-06T09:00:00Z",
         "by": { "person": "people/ana", "session": "run-1" } } }
     ]
   },
