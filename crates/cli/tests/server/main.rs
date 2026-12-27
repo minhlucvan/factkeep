@@ -33,6 +33,7 @@ mod plugins;
 mod questions;
 mod running;
 mod scopes;
+mod shapes;
 mod small_edits;
 mod spaces;
 mod starting;

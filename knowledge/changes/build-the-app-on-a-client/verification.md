@@ -1,6 +1,6 @@
 # Verification
 
-Tasks 0.1 to 0.4, 1.1, 1.2, 1.4, and most of 1.3. The sizes of 0.5. Nobody has listened with a screen reader.
+Tasks 0.1 to 0.4, 1.1 to 1.4 and 1.7. The sizes of 0.5. Nobody has listened with a screen reader.
 
 ## Red
 
@@ -132,6 +132,17 @@ Tests  1 failed | 18 passed (19)
 ```
 
 Now `Tests  19 passed (19)`. Three of them try 10,000 orders of chance each: late and doubled answers, lost answers, other people who write.
+
+## The wire, the news and the access (1.3 and 1.7)
+
+`vitest run client`: 40 passed, 0 failed. `cargo test -p factkeep --test server shapes::`: 1 passed, 0 failed.
+
+- **Red:** a held-back line was noticed after 20 seconds, but the tab needed 20 more to come back, because a question without waiting had the same time. The test `a line that passes nothing on is noticed within 20 seconds` failed with "expected 'away' to be 'answers'".
+- **Red:** with empty samples, the comparison with real answers failed. It also showed that `by` is an object and not a word, as the first shapes said.
+- **24 faults on purpose**, one at a time. 23 were noticed at once. "Only the first 200 changes are read" was not, so that test now also runs with locks and lost words, and notices it.
+- One wrong kind in a sample is noticed twice: by the type check and by the Rust test.
+
+These tests use a server, tabs and a clock of the test. The channel between tabs is a real one only in the tests of the access. No browser has run this code yet: that comes with the first page (2.1), with eight real tabs, with and without TLS.
 
 ## Not run
 

@@ -93,6 +93,10 @@ words.at(id, "question")             // what someone typed and did not send
 - Without TLS there is no such lock. Then only the tab in sight has a line, and a tab that comes into sight asks for what it missed.
 - A shared worker is not possible: our header refuses the address of its script.
 - Until `save-the-index` has the line, `client` asks and waits as today. That is also the way back, so it stays tested.
+- The server may hold a question for 15 seconds, and an answer may be 5 seconds late. After that the tab says that the server does not answer, and tries again. So a line that is held back is noticed after 20 seconds.
+- Each tab knows by itself up to where it heard. If a word between two tabs is lost, or the tab that asks is stopped, the others ask for what they missed.
+- **Today's answers do not say at which commit they stand.** `wire` gives each the newest commit that was known before it was asked, so it stands there or later. After a save it asks where the space stands, which is one more question for each save until `describe-one-interface` brings the commit.
+- **Within one page, the number of the version decides what is newer,** and the commit only for a page that is gone.
 
 ### When access ends
 
