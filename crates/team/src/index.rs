@@ -115,6 +115,8 @@ struct Decision {
     about: Option<Version>,
     /// Whether that person approved it.
     approves: bool,
+    /// Who that was.
+    by: Option<String>,
 }
 
 /// The newest version of a fact or an artifact that a person has yet to accept.
@@ -396,7 +398,9 @@ impl Index {
         let about = Review::version_of(record, &of).filter(|_| counts);
         let said = Review::read(&record.fact).and_then(Result::ok);
         let approves = counts && said.is_some_and(|said| said.act == Act::Approve);
-        self.decided.insert(of, Decision { version: record.version, commit: record.commit, about, approves });
+        let by = record.by.person.clone();
+        let (version, commit) = (record.version, record.commit);
+        self.decided.insert(of, Decision { version, commit, about, approves, by });
     }
 
     fn take_fact(&mut self, record: Record) {

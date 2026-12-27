@@ -167,6 +167,9 @@ pub struct AgentLine {
     /// Its place, its tools and whether it needs a window, from the version that counts, or else from the one that
     /// waits.
     pub seat: Seat,
+    /// What it is there for: the first sentence of its handbook, from the same version.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub job: Option<String>,
     /// How it stands.
     pub stands: Stands,
     /// How its results did since the trial began.
@@ -233,6 +236,9 @@ pub struct NeedsYes {
     /// Where a yes puts it, if it is a draft and the person chooses no other place.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub place: Option<Key>,
+    /// The rule of the folder outside, if this version came from there. Then who wrote it only carried it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub folder: Option<Key>,
     /// Whether this version moved it to the trash.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub trashed: bool,
@@ -321,6 +327,27 @@ pub struct SeenAsk {
     pub page: Option<Key>,
 }
 
+/// How far a new space is. It is worked out from what is stored. What each agent needs stands in its own line.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Beginning {
+    /// Whether the space got its admin less than 14 days ago. Later nobody needs to be led, and the rest is empty.
+    pub is_new: bool,
+    /// The folders that someone suggested, by key.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub folders: Vec<FolderSoFar>,
+}
+
+/// A folder outside, on its way into a space.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FolderSoFar {
+    /// Its rule, such as `sys/folders/shop`.
+    pub key: Key,
+    /// Whether a person approved a version of the rule.
+    pub approved: bool,
+    /// How many of its pages are here, without those in the trash.
+    pub pages: usize,
+}
+
 /// Asks for a part of the journal.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -366,6 +393,9 @@ pub struct JournalEntry {
     /// The task, if it was work.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub task: Option<Key>,
+    /// The page that it is a question about, if the work was an answer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub under: Option<Key>,
     /// What a person said, if it is a decision.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub judged: Option<Judged>,

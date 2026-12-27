@@ -180,6 +180,7 @@ impl World<'_> {
                 if name.starts_with("agents/") { 400 } else { 200 },
             ),
             ("POST", "/v1/team/journal", json!({}), 200),
+            ("POST", "/v1/team/beginning", json!({}), 200),
             ("POST", "/v1/team/keep", json!({"question": task, "saw": 1, "page": 1, "text": "x"}), 400),
             (
                 "POST",

@@ -56,6 +56,7 @@ fn no_way_leads_to_another_workspace() {
         ("/v1/team/today", json!({})),
         ("/v1/team/seen", json!({"upto": 0})),
         ("/v1/team/journal", json!({})),
+        ("/v1/team/beginning", json!({})),
         ("/v1/team/member", json!({"agent": "agents/x", "stands": "team"})),
         ("/v1/team/tips", json!({})),
         ("/v1/team/task", json!({"task": task})),

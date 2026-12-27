@@ -306,7 +306,12 @@ fn a_refusal_does_not_say_whether_there_is_a_space() {
         ] {
             let ask =
                 |space: &str| server.ask(method, &format!("/s/{space}{path}"), &headers, whole.as_bytes());
-            let (there, nowhere) = (without(ask("beta")), without(ask("nope")));
+            // Both say the time. If a second ends between them, they are asked again, so that all else can be compared.
+            let both = || (ask("beta"), ask("nope"));
+            let is_one_second = |(one, other): &(Answer, Answer)| one.header("date") == other.header("date");
+            let (there, nowhere) =
+                std::iter::repeat_with(both).take(20).find(is_one_second).expect("two answers in one second");
+            let (there, nowhere) = (without(there), without(nowhere));
             assert_eq!(there, nowhere, "{method} {path}");
             assert!(!there.2.contains("acme"), "{}", there.2);
         }

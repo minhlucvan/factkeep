@@ -22,9 +22,12 @@ over_both! {
     a_result_that_was_sent_back_does_not_count
     one_that_is_out_does_nothing
     only_a_person_who_may_approve_decides
+    the_handbook_says_what_it_is_for
 }
 
 const PAGE: &str = "notes/weekly";
+/// A handbook as an agent writes one.
+const JOB: &str = "---\nname: reader\n---\n# reader\n\n## Role\n\n- Reads the *weekly* numbers, and\n  answers questions. It is careful.\n";
 
 /// The same world, where a file with a hash of `a` says that an agent only sees, `b` that it writes, and `c` nonsense.
 fn with_seats<S: Store>(world: World<S>) -> World<S> {
@@ -32,6 +35,8 @@ fn with_seats<S: Store>(world: World<S>) -> World<S> {
         let text = match &sha256[..1] {
             "a" => "place = \"sees\"\n",
             "b" => "place = \"writes\"\nwindow = false\n",
+            "d" => JOB,
+            "e" => "# reader\n\n## Role\n",
             _ => "place = \"everywhere\"\n",
         };
         Ok(text.as_bytes().to_vec())
@@ -47,6 +52,28 @@ fn folder(name: &str, saw: Option<u64>, seat: &str) -> Made {
     });
     let artifact = json!({"_artifact": {"title": name, "body": {"folder": files}}});
     Made { key: key(name), saw: saw.map(Version), artifact }
+}
+
+/// The same with other words in the handbook.
+fn hand_in_words<S: Store>(world: &World<S>, saw: Option<u64>, words: &str) {
+    let mut made = folder("agents/reader", saw, "a");
+    made.artifact["_artifact"]["body"]["folder"]["AGENTS.md"]["sha256"] = words.repeat(64).into();
+    world.push(&agent("admin"), &Push { artifacts: vec![made], ..nothing(None) }).unwrap();
+}
+
+/// Scenario: agent-onboarding: The list of people and agents
+fn the_handbook_says_what_it_is_for<S: Store>(world: World<S>) {
+    let world = with_seats(world);
+    let job = |world: &World<S>| line(world, "agents/reader").job;
+    let words = Some("Reads the weekly numbers, and answers questions.".to_owned());
+    hand_in_words(&world, None, "d");
+    assert_eq!(job(&world), words, "whoever has to decide wants to know it too");
+    world.judge("agents/reader", 1, Act::Approve);
+    // Nobody approved the next one, so the old words count.
+    hand_in_words(&world, Some(1), "e");
+    assert_eq!(job(&world), words);
+    world.judge("agents/reader", 2, Act::Approve);
+    assert_eq!(job(&world), None, "a title is no job");
 }
 
 /// Hands in the folder of an agent, as someone else.

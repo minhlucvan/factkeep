@@ -32,9 +32,30 @@ Today SHALL show what needs the yes of this person, what agents ask, and what ot
 - **WHEN** a person who only writes opens Today
 - **THEN** nothing stands under what needs a yes
 
+#### Scenario: A person decided on it themself
+- **WHEN** a person approved or refused exactly the version that is new
+- **THEN** it is no news to them, and still new for everyone else. The next version is news again
+
+#### Scenario: The folder carries a change
+- **GIVEN** an approved page that someone changed in the folder
+- **WHEN** a person looks at Today or at the journal
+- **THEN** both say that the change came from the folder, and do not say that the agent that keeps the folder wrote it
+
+#### Scenario: Someone reads a day
+- **WHEN** a person opens Today or the journal
+- **THEN** each line is a sentence of who did what, such as "admin wrote a handbook for reporter"
+
 #### Scenario: Two people
 - **WHEN** one person has seen a change
 - **THEN** it is still new for the other
+
+### Requirement: A new space leads to its first day
+For 14 days, the page of a new space SHALL show a person who may approve what comes next: start admin, choose what comes in, the pages come in, meet the agents, start them. What is done MUST be worked out from what is stored. It MUST NOT be shown once all is done, or in an older space.
+
+#### Scenario: A new space
+- **GIVEN** a space that a person just made
+- **WHEN** admin comes in, suggests a folder, a person approves it, and the pages arrive
+- **THEN** each step has its tick at that moment, and the next one says what to do and leads there
 
 ### Requirement: The journal shows who did what
 The journal SHALL show what was done, learned and asked, with the name, the space and the page of each. It MUST NOT be possible to write or change an entry.

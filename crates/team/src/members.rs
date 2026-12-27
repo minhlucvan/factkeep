@@ -19,6 +19,9 @@ use crate::team::{ROUNDS, Team};
 /// The most results that one trial can have.
 const MOST_RESULTS: u32 = 100;
 
+/// How many characters of its job a list shows.
+const LONGEST_JOB: usize = 160;
+
 /// What is known about the folder of an agent, for one version of it and of the decision about it.
 #[derive(Clone, Default)]
 pub(crate) struct Handbook {
@@ -31,6 +34,8 @@ pub(crate) struct Handbook {
     held: Option<Seat>,
     /// The same, or else what the one that waits says.
     shown: Seat,
+    /// What the handbook of the same version says that it is there for.
+    job: Option<String>,
 }
 
 impl<S: Store> Team<S> {
@@ -96,6 +101,7 @@ impl<S: Store> Team<S> {
             approved: book.approved,
             waits: book.waits,
             seat: book.shown,
+            job: book.job,
             stands,
             trial,
             heard_at: None,
@@ -176,7 +182,10 @@ impl<S: Store> Team<S> {
         // Nobody approved what waits, so a mistake in it stops nothing.
         let waiting = waits.and_then(|version| seat(version).ok().flatten());
         let shown = held.clone().or(waiting).unwrap_or_default();
-        let book = Handbook { approved, waits, held, shown };
+        let counts = approved.or_else(last).or(waits);
+        let counts = versions.iter().find(|record| Some(record.version) == counts);
+        let job = counts.and_then(|record| self.job(&record.fact.value));
+        let book = Handbook { approved, waits, held, shown, job };
         self.index().learn_handbook(name.clone(), seen, book.clone());
         Ok(book)
     }
@@ -192,12 +201,36 @@ impl<S: Store> Team<S> {
         factkeep_app::from_toml(&text).map_err(wrong)
     }
 
+    /// What the handbook of an agent says first. One that cannot be read says nothing, and stops nobody.
+    fn job(&self, value: &Value) -> Option<String> {
+        let file = folder_of(value)?.remove("AGENTS.md")?;
+        first_sentence(&String::from_utf8(self.small_file(&file.sha256).ok()?).ok()?)
+    }
+
     /// Refuses the folder of an agent whose place nobody can read.
     pub(crate) fn is_handbook(&self, key: &Key, value: &Value) -> Result<(), Error> {
         if !is_an_agent(key) {
             return Ok(());
         }
         self.seat(key, value).map(drop).map_err(Error::Invalid)
+    }
+}
+
+/// The first sentence of a text in Markdown that is no title, without its signs.
+fn first_sentence(text: &str) -> Option<String> {
+    let mut lines = text.lines().map(str::trim).peekable();
+    if lines.next_if_eq(&"---").is_some() {
+        lines.by_ref().find(|line| *line == "---");
+    }
+    let is_empty = |line: &&str| line.is_empty() || line.starts_with(['#', '<']);
+    let words = lines.skip_while(is_empty).take_while(|line| !is_empty(line));
+    let words = words.collect::<Vec<_>>().join(" ").replace(['*', '`'], "");
+    let words = words.trim_start_matches(['-', '>', ' ']);
+    let end = words.find(". ").map_or(words.len(), |end| end + 1);
+    let sentence = &words[..end];
+    match sentence.char_indices().nth(LONGEST_JOB) {
+        Some((end, _)) => Some(format!("{}…", sentence[..end].trim_end())),
+        None => Some(sentence.to_owned()).filter(|sentence| !sentence.is_empty()),
     }
 }
 
