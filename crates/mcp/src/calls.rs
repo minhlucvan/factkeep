@@ -1,6 +1,6 @@
 //! Does what a tool was called for. Everything here may block.
 
-use factkeep_app::{AnyStore, Change, Error, Facts, Place, Problem, Reason, Search, Seen, View};
+use factkeep_app::{AnyStore, Change, Error, Facts, Place, Problem, Reason, Search, Seen, View, nearest};
 use factkeep_contract::{Artifact, Author, Fact, Key, Kind, Review, Status, Store, StoreError, Version};
 use pollster::block_on;
 use rmcp::model::JsonObject;
@@ -113,7 +113,6 @@ pub(crate) struct Write {
 
 /// A change as an agent writes it: `key`, `saw`, and [`FIELDS`] beside them.
 #[derive(JsonSchema)]
-#[schemars(deny_unknown_fields)]
 #[expect(dead_code, reason = "`nested` reads it, and this describes it: a test compares them")]
 struct Flat {
     /// Lower case words joined by - and /, such as team/price
@@ -163,10 +162,8 @@ fn scope<'de, D: Deserializer<'de>>(input: D) -> Result<Option<Key>, D::Error> {
     Ok(Some(place.into_key()))
 }
 
-/// Reads the input of a tool. `null` counts as left out.
-fn input<T: DeserializeOwned>(mut given: JsonObject) -> Result<T, Error> {
-    given.retain(|_, value| !value.is_null());
-    serde_json::from_value(Value::Object(given)).map_err(|error| Error::Invalid(error.to_string()))
+fn input<T: DeserializeOwned>(given: JsonObject) -> Result<T, Error> {
+    crate::takes::given(given).map_err(Error::Invalid)
 }
 
 impl<S: Store> Calls<S> {
@@ -454,8 +451,10 @@ pub fn nested(given: Value, writes: Writes) -> Result<Value, Error> {
     let wrong = |problem: String| Error::Invalid(format!("`{name}`: {problem}"));
     let saw = set.remove("saw").unwrap_or(Value::Null);
     if let Some(unknown) = set.keys().find(|field| !FIELDS.iter().chain(&ALSO).any(|name| name == field)) {
+        let near = nearest(unknown, ["key", "saw"].into_iter().chain(FIELDS));
+        let near = near.map(|near| format!(": did you mean `{near}`?")).unwrap_or_default();
         return Err(wrong(format!(
-            "a change has no `{unknown}`. It has `key`, `saw` (the version you read) and `{}`",
+            "a change has no `{unknown}`{near}. It has `key`, `saw` (the version you read) and `{}`",
             FIELDS.join("`, `")
         )));
     }

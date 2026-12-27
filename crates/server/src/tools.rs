@@ -178,9 +178,8 @@ fn playbook_for(role: Role) -> JsonObject {
     input
 }
 
-fn input<T: DeserializeOwned>(mut given: JsonObject) -> Result<T, Refused> {
-    given.retain(|_, value| !value.is_null());
-    serde_json::from_value(Value::Object(given)).map_err(|error| Refused::invalid(error.to_string()))
+fn input<T: DeserializeOwned>(given: JsonObject) -> Result<T, Refused> {
+    factkeep_mcp::given(given).map_err(Refused::invalid)
 }
 
 // The words on the fields of these types are for agents, who read them in every session: see `takes.rs` of the crate for
@@ -270,7 +269,6 @@ struct FactInput {
 
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-#[schemars(!deny_unknown_fields)]
 struct Document {
     key: Key,
     /// The version you changed, if not new
@@ -293,7 +291,6 @@ struct AssignInput {
 
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-#[schemars(!deny_unknown_fields)]
 struct TaskInput {
     /// Such as check-may
     name: String,
@@ -317,11 +314,19 @@ struct TaskInput {
     needs_tip: Option<bool>,
     /// A person approves its results
     needs_yes: Option<bool>,
-    // There is no room for the words of these two: all tools together stay below 10,000 characters.
-    #[schemars(skip)]
+    /// Results it cannot end without, each with its `form` in words
+    #[schemars(with = "Option<Vec<WantedInput>>")]
     gives: Option<Vec<Wanted>>,
+    // Only a program that asks for the same task again and again needs it.
     #[schemars(skip)]
     reason: Option<String>,
+}
+
+#[derive(JsonSchema)]
+#[expect(dead_code, reason = "it is read as `Wanted`, whose words are for people")]
+struct WantedInput {
+    key: Key,
+    form: Option<String>,
 }
 
 #[derive(Deserialize, JsonSchema)]

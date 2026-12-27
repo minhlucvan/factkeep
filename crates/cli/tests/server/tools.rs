@@ -369,3 +369,84 @@ fn each_word_that_agents_read_is_meant() {
 fn write() {
     fs::write(stored_list(), format!("{:#}\n", listed())).unwrap();
 }
+
+/// The list does not say that other names are refused. So the refusal must, and it must help.
+#[test]
+fn a_name_that_no_tool_has_is_refused_with_the_nearest() {
+    let folder = Folder::new();
+    let agent = folder.key("acme", "agents/writer", "work").1;
+    let person = folder.key("acme", "people/ana", "approve").1;
+    let server = folder.serve();
+    let refused = |key: &str, tool: &str, given: &Value, wrong: &str, right: &str| {
+        let said = server.tool(key, tool, given).unwrap_err();
+        let said = said.get("error").unwrap_or(&said);
+        assert_eq!(said["code"], "invalid", "{tool}: {said}");
+        let said = said["message"].as_str().unwrap();
+        assert!(said.contains(&format!("`{wrong}`")), "{tool}: {said}");
+        assert!(said.contains(&format!("did you mean `{right}`")), "{tool}: {said}");
+    };
+    let slips = [
+        ("inbox", "wiat", "wait"),
+        ("claim", "minuets", "minutes"),
+        ("read", "verison", "version"),
+        ("push", "documnets", "documents"),
+        ("assign", "taks", "tasks"),
+        ("hold", "minuets", "minutes"),
+        ("query", "questoin", "question"),
+        ("playbook", "works_no", "works_on"),
+        ("find", "wrods", "words"),
+        ("get", "kyes", "keys"),
+        ("explain", "kye", "key"),
+        ("history", "befroe", "before"),
+        ("check", "scoep", "scope"),
+        ("write", "chagnes", "changes"),
+    ];
+    let mut all = names(&server, &agent);
+    all.sort();
+    let mut tried: Vec<_> = slips.iter().map(|(tool, ..)| (*tool).to_owned()).collect();
+    tried.sort();
+    assert_eq!(all, tried, "each tool is tried");
+    for (tool, wrong, right) in slips {
+        for key in [&agent, &person] {
+            refused(key, tool, &json!({wrong: 1}), wrong, right);
+        }
+    }
+
+    // Deep inside, where the list says nothing of it either.
+    let task = |more: Value| {
+        let mut task = json!({"name": "one", "title": "One", "goal": "Do it"});
+        task.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        json!({"tasks": [task]})
+    };
+    refused(&agent, "assign", &task(json!({"neds_yes": true})), "neds_yes", "needs_yes");
+    let gives = json!({"gives": [{"key": "sales/may", "from": "one number"}]});
+    refused(&agent, "assign", &task(gives), "from", "form");
+    let change = json!({"changes": [{"key": "a", "valeu": 1, "kind": "observed"}]});
+    refused(&agent, "write", &change, "valeu", "value");
+    // Nothing near is no guess.
+    let said = server.tool(&agent, "find", &json!({"colour": 1})).unwrap_err().to_string();
+    assert!(
+        said.contains("`colour`") && said.contains("`words`") && !said.contains("did you mean"),
+        "{said}"
+    );
+}
+
+#[test]
+fn an_agent_hears_that_a_task_can_name_its_results() {
+    let folder = Folder::new();
+    let agent = folder.key("acme", "agents/writer", "work").1;
+    let server = folder.serve();
+    let tools = server.rpc(&agent, "tools/list", &json!({})).json()["result"]["tools"].clone();
+    let assign = tools.as_array().unwrap().iter().find(|tool| tool["name"] == "assign").unwrap();
+    let gives = &assign["inputSchema"]["properties"]["tasks"]["items"]["properties"]["gives"];
+    assert_eq!(gives["type"], "array", "{assign}");
+    let named: Vec<_> = gives["items"]["properties"].as_object().unwrap().keys().collect();
+    assert_eq!(named, ["form", "key"]);
+    let task = json!({"name": "one", "title": "One", "goal": "Count",
+        "gives": [{"key": "sales/may", "form": "one number"}]});
+    server.tool(&agent, "assign", &json!({"tasks": [task]})).unwrap();
+    let held = server.tool(&agent, "claim", &json!({})).unwrap()["held"].clone();
+    let push = json!({"held": held, "note": "Counted", "done": true});
+    let said = server.tool(&agent, "push", &push).unwrap_err().to_string();
+    assert!(said.contains("sales/may"), "{said}");
+}

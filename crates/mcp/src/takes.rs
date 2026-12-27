@@ -3,10 +3,32 @@
 //! An agent reads this in every session, so whatever says nothing to it is left out. The comments on the fields of these
 //! types are therefore words for agents, and each one costs. A note for us is written with `//`.
 
+use factkeep_app::nearest;
 use rmcp::model::JsonObject;
 use schemars::generate::SchemaSettings;
 use schemars::{JsonSchema, Schema};
+use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
+
+/// Reads the input of a tool. `null` counts as left out. If a name is wrong, the refusal has the nearest right one,
+/// because the list of the tools does not say that others are refused.
+pub fn given<T: DeserializeOwned>(mut given: JsonObject) -> Result<T, String> {
+    given.retain(|_, value| !value.is_null());
+    serde_json::from_value(Value::Object(given)).map_err(|error| with_nearest(error.to_string()))
+}
+
+/// Adds the nearest right name to what serde says about one that it does not know.
+fn with_nearest(said: String) -> String {
+    let Some((wrong, known)) =
+        said.strip_prefix("unknown field `").and_then(|rest| rest.split_once("`, expected "))
+    else {
+        return said;
+    };
+    match nearest(wrong, known.split('`').skip(1).step_by(2)) {
+        Some(near) => format!("{said}: did you mean `{near}`?"),
+        None => said,
+    }
+}
 
 /// The input of a tool that is read as `T`.
 pub fn takes<T: JsonSchema>() -> JsonObject {
@@ -43,10 +65,6 @@ fn short(shape: &Value, known: &Value) -> Value {
                 let words = says.as_str().unwrap_or_default().replace('\n', " ");
                 said.insert(word.clone(), words.into());
             }
-            // For a map, whose names can be anything, it would say the opposite.
-            "additionalProperties" if *says == false && shape.contains_key("properties") => {
-                drop(said.insert(word.clone(), says.clone()))
-            }
             "items" => drop(said.insert(word.clone(), short(says, known))),
             "properties" => {
                 let fields = says.as_object().into_iter().flatten();
@@ -55,6 +73,7 @@ fn short(shape: &Value, known: &Value) -> Value {
                     fields.map(|(name, inner)| (name.clone(), short(inner, known))).collect(),
                 );
             }
+            // That other names are refused is not said here: [`given`] says it to whoever sends one.
             // One that can be left out, or a closed list of words.
             "anyOf" | "oneOf" => said.extend(one_of(says, known)),
             _ => {}
@@ -137,7 +156,6 @@ mod tests {
                 "said": {"type": "string"},
             },
             "required": ["key", "any", "said"],
-            "additionalProperties": false,
         });
         assert_eq!(input, expected, "{input:#}");
     }

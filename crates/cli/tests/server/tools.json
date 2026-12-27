@@ -7,7 +7,6 @@
       },
       "description": "See tasks you can claim now.",
       "inputSchema": {
-        "additionalProperties": false,
         "properties": {
           "wait": {
             "description": "Seconds, at most 50",
@@ -25,7 +24,6 @@
       },
       "description": "Take a task. Gives your instructions, its goal and inputs with their texts, or null if none is ready.",
       "inputSchema": {
-        "additionalProperties": false,
         "properties": {
           "minutes": {
             "description": "1 to 240, else 30",
@@ -47,7 +45,6 @@
       },
       "description": "Read a document whole, or a file in it.",
       "inputSchema": {
-        "additionalProperties": false,
         "properties": {
           "file": {
             "type": "string"
@@ -78,7 +75,6 @@
       },
       "description": "Give back what you made for a task, all or nothing. `done` ends it, and `ready` counts those you can claim.",
       "inputSchema": {
-        "additionalProperties": false,
         "properties": {
           "documents": {
             "items": {
@@ -197,7 +193,6 @@
       },
       "description": "Ask for tasks, for others or for later: all or none.",
       "inputSchema": {
-        "additionalProperties": false,
         "properties": {
           "held": {
             "description": "As in `push`",
@@ -216,6 +211,24 @@
                 "for": {
                   "description": "Such as agents/checker, else anyone",
                   "type": "string"
+                },
+                "gives": {
+                  "description": "Results it cannot end without, each with its `form` in words",
+                  "items": {
+                    "properties": {
+                      "form": {
+                        "type": "string"
+                      },
+                      "key": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "key"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
                 },
                 "goal": {
                   "description": "What to do and what done looks like, for one who knows nothing about it",
@@ -279,7 +292,6 @@
       },
       "description": "For a task you hold: `renew` for more time, `ask` a person what you cannot decide, `give_up` for another to try, or `reply` to a question about a page. The last three end your claim.",
       "inputSchema": {
-        "additionalProperties": false,
         "properties": {
           "do": {
             "enum": [
@@ -324,7 +336,6 @@
       },
       "description": "Ask a tool, such as a script over data of your team. Without `tool` it lists them.",
       "inputSchema": {
-        "additionalProperties": false,
         "properties": {
           "question": {
             "type": "string"
@@ -345,7 +356,6 @@
       },
       "description": "Approved ways to do work step by step, and their runs.",
       "inputSchema": {
-        "additionalProperties": false,
         "properties": {
           "do": {
             "enum": [
@@ -383,7 +393,6 @@
       },
       "description": "Search the facts. Start here. Gives key, version, status and value of each. Without words it lists them all.",
       "inputSchema": {
-        "additionalProperties": false,
         "properties": {
           "after": {
             "description": "The `next` it gave",
@@ -417,7 +426,6 @@
       },
       "description": "Read facts in full by key, several at once, with why any needs attention.",
       "inputSchema": {
-        "additionalProperties": false,
         "properties": {
           "from": {
             "description": "The `next_from` it gave",
@@ -444,7 +452,6 @@
       },
       "description": "Show where a fact comes from: every source below it with its evidence, the version it used and the one now, and what rests on it.",
       "inputSchema": {
-        "additionalProperties": false,
         "properties": {
           "key": {
             "type": "string"
@@ -464,7 +471,6 @@
       },
       "description": "Show the versions of a fact, newest first, each with what it changed.",
       "inputSchema": {
-        "additionalProperties": false,
         "properties": {
           "before": {
             "description": "The `next_before` it gave",
@@ -488,7 +494,6 @@
       },
       "description": "List the facts that need attention and why: stale because a source moved, due, disputed, or without support. Those under `proposed` wait for a person: leave them.",
       "inputSchema": {
-        "additionalProperties": false,
         "properties": {
           "after": {
             "description": "The `next` it gave",
@@ -511,11 +516,9 @@
       },
       "description": "Add or change facts, all or nothing. To change one, give the version you `saw` and only what changes. Then `check` what became stale, and repair that. For a task you hold, use `push`.",
       "inputSchema": {
-        "additionalProperties": false,
         "properties": {
           "changes": {
             "items": {
-              "additionalProperties": false,
               "properties": {
                 "due": {
                   "description": "When to look again",
@@ -624,7 +627,6 @@
     },
     "description": "Approved ways to do work step by step, and their runs.",
     "inputSchema": {
-      "additionalProperties": false,
       "properties": {
         "do": {
           "enum": [

@@ -115,7 +115,21 @@ thread 'tools::the_tools_are_short' panicked at crates/cli/tests/server/tools.rs
 test result: FAILED. 367 passed; 2 failed; 33 ignored; 0 measured; 0 filtered out
 ```
 
-Now the list is the same, byte for byte. The type of a task has two fields that the list does not name, `gives` and `reason`, because there are only 3 characters left.
+Then the list was the same, byte for byte.
+
+**2.1, afterwards: shorter lists, and `gives`.** `tools.json` changed on purpose: the lists no longer say `additionalProperties: false`, because the refusal says it better, and its room goes to `gives` in `assign`. The lead agreed on 27 December 2026. Before the change:
+
+```text
+thread 'tools::an_agent_hears_that_a_task_can_name_its_results' panicked at crates/cli/tests/server/tools.rs:441:5:
+  left: Null
+ right: "array"
+test tools::a_name_that_no_tool_has_is_refused_with_the_nearest ... FAILED
+inbox: {"code":"invalid","message":"unknown field `wiat`, expected `wait`"}
+```
+
+The second one stopped there because the test looked for the code in a wrong place, but the answer shows that the nearest name was missing.
+
+**1.4, afterwards: a reader sends a file.** `files::a_reader_hears_no_before_anything_is_read` passed at once, and nobody has seen it fail. In the same test, a key that may work gets 400 for the wrong address, and not 403.
 
 **6.1 and 6.2, places for people.** `cargo test -p factkeep --test server people_first::`, with the files of the server as they were before:
 
