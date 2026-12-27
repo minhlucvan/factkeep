@@ -98,7 +98,7 @@ impl Learned {
         let saw = saw.map_err(|error| format!("`saw` of `{key}` is no version: {error}"))?;
         let artifact = json!({"_tip": entry});
         let fact = Fact::new(artifact.clone(), Kind::Derived, Status::Proposed);
-        Write { key: key.clone(), fact }.check().map_err(|error| error.to_string())?;
+        Write::new(key.clone(), fact).check().map_err(|error| error.to_string())?;
         Ok(Self::Wrote(Made { key, saw, artifact }))
     }
 }

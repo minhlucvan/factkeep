@@ -204,7 +204,7 @@ impl<S: Store> World<S> {
 
     pub fn put_as(&self, by: factkeep_contract::Author, name: &str, fact: Fact) -> Version {
         let saw = self.get(name).map(|record| record.version);
-        let write = factkeep_contract::Write { key: key(name), fact };
+        let write = factkeep_contract::Write::new(key(name), fact);
         let expected = factkeep_contract::Expected { key: key(name), version: saw };
         block_on(self.store.commit(vec![write], vec![expected], by)).unwrap().versions[0]
     }

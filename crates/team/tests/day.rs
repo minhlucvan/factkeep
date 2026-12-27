@@ -143,8 +143,7 @@ fn round_by<S: Store>(
         };
         let page =
             Artifact { title: name.clone(), body, cites: Vec::new(), from_file: Some(file), trashed: false };
-        let write =
-            Write { key: key(&name), fact: Fact::new(page.to_value(), Kind::Extracted, Status::Proposed) };
+        let write = Write::new(key(&name), Fact::new(page.to_value(), Kind::Extracted, Status::Proposed));
         (Expected { key: write.key.clone(), version: saw }, write)
     };
     let (expected, writes) = pages.map(write).unzip();

@@ -49,6 +49,11 @@ pub struct Write {
 }
 
 impl Write {
+    /// One version to add. The way to make one, so that a new field changes no other place.
+    pub fn new(key: Key, fact: Fact) -> Self {
+        Self { key, fact }
+    }
+
     /// Refuses what no store may accept. Every store calls this for each write before it stores anything.
     pub fn check(&self) -> Result<(), StoreError> {
         let length = self.key.as_str().len();

@@ -252,7 +252,7 @@ mod tests {
         assert!(Folder::is_place(&at) && is_kept(&at));
         assert!(!belongs_to_tasks(&at), "an agent may suggest one");
         assert!(!Folder::is_place(&key("sys/folders/shop/more")) && !Folder::is_place(&key("notes/shop")));
-        let write = |key: &Key, value| Write { key: key.clone(), fact: fact(value) }.check();
+        let write = |key: &Key, value| Write::new(key.clone(), fact(value)).check();
         write(&at, rule(".", "notes").to_value()).unwrap();
         for (key, value) in [(&at, json!(1)), (&key("notes/shop"), rule(".", "notes").to_value())] {
             assert!(matches!(write(key, value), Err(StoreError::WrongFolder { .. })), "{key}");

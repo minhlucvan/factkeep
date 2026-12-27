@@ -104,7 +104,7 @@ fn what_is_no_answer_is_an_error() {
 #[test]
 fn a_write_without_an_answer_says_that_it_may_be_there() {
     let store = RemoteStore::new(client(&small(|_| (String::new(), Vec::new())), "secret"));
-    let write = Write { key: key("a"), fact: Fact::new(1, Kind::Observed, Status::Proposed) };
+    let write = Write::new(key("a"), Fact::new(1, Kind::Observed, Status::Proposed));
     let expected = vec![Expected { key: key("a"), version: None }];
     let error = block_on(store.commit(vec![write], expected, Author::default())).unwrap_err();
     assert!(error.to_string().contains("may have been written"), "{error}");
@@ -146,7 +146,7 @@ fn a_wrong_key_and_a_small_role_are_refused() {
     let me: Value = reader.get("/v1/me").unwrap();
     assert_eq!((&me["name"], &me["role"]), (&json!("people/ana"), &json!("read")));
     let store = RemoteStore::new(reader.clone());
-    let write = Write { key: key("a"), fact: Fact::new(1, Kind::Observed, Status::Proposed) };
+    let write = Write::new(key("a"), Fact::new(1, Kind::Observed, Status::Proposed));
     let expected = vec![Expected { key: key("a"), version: None }];
     let error = block_on(store.commit(vec![write], expected, Author::default())).unwrap_err();
     assert!(matches!(&error, StoreError::NotAllowed(_)), "{error:?}");
@@ -179,8 +179,7 @@ fn more_keys_than_one_question_may_have() {
     let store = RemoteStore::new(writer);
     let keys: Vec<_> = (0..1_500).map(|number| key(&format!("many/{number:04}"))).collect();
     for part in keys.chunks(500) {
-        let write =
-            |key: &Key| Write { key: key.clone(), fact: Fact::new(1, Kind::Observed, Status::Proposed) };
+        let write = |key: &Key| Write::new(key.clone(), Fact::new(1, Kind::Observed, Status::Proposed));
         let expected = part.iter().map(|key| Expected { key: key.clone(), version: None }).collect();
         block_on(store.commit(part.iter().map(write).collect(), expected, Author::default())).unwrap();
     }

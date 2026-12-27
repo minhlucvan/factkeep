@@ -286,7 +286,7 @@ fn the_artifact_moves_meanwhile() {
 fn a_lock_comes_while_someone_writes() {
     let price = || {
         let fact = Fact::new(1, Kind::Observed, Status::Proposed);
-        (vec![Write { key: key("book"), fact }], vec![Expected { key: key("book"), version: None }])
+        (vec![Write::new(key("book"), fact)], vec![Expected { key: key("book"), version: None }])
     };
     for plain in [true, false] {
         at_every_call(
@@ -424,7 +424,7 @@ impl Store for Busy {
         for key in notes {
             let fact = Fact::new(json!(1), Kind::Asserted, Status::Supported);
             let expected = vec![Expected { key: key.clone(), version: None }];
-            self.store.commit(vec![Write { key, fact }], expected, Author::default()).await.unwrap();
+            self.store.commit(vec![Write::new(key, fact)], expected, Author::default()).await.unwrap();
         }
         news
     }
@@ -443,7 +443,7 @@ fn others_never_stop_writing() {
 
 fn plain(name: &str) -> (Vec<Write>, Vec<Expected>) {
     let fact = Fact::new(1, Kind::Observed, Status::Proposed);
-    (vec![Write { key: key(name), fact }], vec![Expected { key: key(name), version: None }])
+    (vec![Write::new(key(name), fact)], vec![Expected { key: key(name), version: None }])
 }
 
 /// The claim that allows a write ends while the write is on its way: that of a task in the same scope, or of one

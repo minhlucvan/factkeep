@@ -110,7 +110,7 @@ pub async fn look<L: Store, E: Store>(ledger: &L, edge: &E, origin: &Origin) -> 
     }
     // A fact from before there was a rule. Stopping in the middle of a copy would be too late.
     for record in records() {
-        let write = Write { key: record.key.clone(), fact: record.fact.clone() };
+        let write = Write::new(record.key.clone(), record.fact.clone());
         if let Err(problem) = write.check() {
             return Err(Error::Edge(format!(
                 "`{}` was written before there was a rule against it, and no store takes it now, so nothing was \
@@ -145,8 +145,8 @@ pub async fn copy<E: Store>(
         let versions = records.iter().map(|record| record.version).chain([Version(made + 1)]);
         let versions: Vec<Version> = versions.collect();
         let mut writes: Vec<Write> =
-            records.into_iter().map(|Record { key, fact, .. }| Write { key, fact }).collect();
-        writes.push(Write { key: Edge::key(), fact: about(&progress) });
+            records.into_iter().map(|Record { key, fact, .. }| Write::new(key, fact)).collect();
+        writes.push(Write::new(Edge::key(), about(&progress)));
         let before = |(write, version): (&Write, &Version)| Expected {
             key: write.key.clone(),
             version: (version.0 > 1).then(|| Version(version.0 - 1)),

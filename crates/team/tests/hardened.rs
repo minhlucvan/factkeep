@@ -167,7 +167,7 @@ fn a_plain_write<S: Store>(world: World<S>) {
     let write = |who: &Who, name: &str, fact: Fact| {
         let saw = world.get(name).map(|record| record.version);
         let expected = vec![Expected { key: key(name), version: saw }];
-        block_on(world.team.write(who, vec![Write { key: key(name), fact }], expected))
+        block_on(world.team.write(who, vec![Write::new(key(name), fact)], expected))
     };
     let me = agent("writer");
     let before = world.last();
@@ -202,7 +202,7 @@ fn a_plain_write<S: Store>(world: World<S>) {
 
     let strict = Team::new(Arc::clone(&world.store), Arc::clone(&world.clock))
         .with_files(|_, _| Err("the file is missing".into()));
-    let artifact = Write { key: key("b"), fact: fact(made("b", None, "").artifact, Status::Proposed) };
+    let artifact = Write::new(key("b"), fact(made("b", None, "").artifact, Status::Proposed));
     let expected = vec![Expected { key: key("b"), version: None }];
     let refused = block_on(strict.write(&me, vec![artifact], expected));
     assert!(refused.unwrap_err().to_string().contains("the file is missing"));
@@ -517,7 +517,7 @@ fn without_the_team<S: Store>(world: World<S>) {
 
 /// Scenario: agent-tasks: Someone guesses the version of a lock
 fn a_guessed_lock<S: Store>(world: World<S>) {
-    let write = || vec![Write { key: key("free"), fact: fact(json!(1), Status::Proposed) }];
+    let write = || vec![Write::new(key("free"), fact(json!(1), Status::Proposed))];
     let expected = |lock: &str| {
         ["free", lock].map(|name| Expected { key: key(name), version: None }).into_iter().collect::<Vec<_>>()
     };

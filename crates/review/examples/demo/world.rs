@@ -31,7 +31,7 @@ pub fn put(store: &impl Store, name: &str, fact: Fact) -> Version {
     let version = seen[0].as_ref().map(|record| record.version);
     let expected = vec![Expected { key: key.clone(), version }];
     let done =
-        block_on(store.commit(vec![Write { key, fact }], expected, by())).unwrap_or_else(|e| panic!("{e}"));
+        block_on(store.commit(vec![Write::new(key, fact)], expected, by())).unwrap_or_else(|e| panic!("{e}"));
     done.versions[0]
 }
 

@@ -49,7 +49,7 @@ impl Holding {
     /// Writes that give the locks back, or hold them for longer.
     pub fn locks(&self, task: Option<&Key>, until: Timestamp) -> impl Iterator<Item = Write> {
         let lock = Lock { task: task.cloned(), until };
-        self.locks.iter().map(move |(key, _)| Write { key: key.clone(), fact: lock.fact() })
+        self.locks.iter().map(move |(key, _)| Write::new(key.clone(), lock.fact()))
     }
 }
 
@@ -270,12 +270,12 @@ impl<S: Store> Team<S> {
             until,
         });
         remember(&mut task, now);
-        let mut writes = vec![Write { key: key.clone(), fact: task.fact() }];
+        let mut writes = vec![Write::new(key.clone(), task.fact())];
         let mut expected = vec![Expected { key: key.clone(), version: Some(version) }];
         for lock in lock_keys {
             expected
                 .push(Expected { version: known.get(&lock).map(|record| record.version), key: lock.clone() });
-            writes.push(Write { key: lock, fact: Lock { task: Some(key.clone()), until }.fact() });
+            writes.push(Write::new(lock, Lock { task: Some(key.clone()), until }.fact()));
         }
         expected.extend(agent.expected.iter().cloned().chain(standing).chain(first.unmoved).chain(others));
         // The instructions of an agent may lie where a page does.
@@ -546,7 +546,7 @@ impl<S: Store> Team<S> {
         holding: &Holding,
         until: Option<Timestamp>,
     ) -> Result<Option<Version>, Error> {
-        let mut writes = vec![Write { key: holding.key.clone(), fact: holding.task.fact() }];
+        let mut writes = vec![Write::new(holding.key.clone(), holding.task.fact())];
         writes.extend(
             holding.locks(until.is_some().then_some(&holding.key), until.unwrap_or_else(|| self.now())),
         );

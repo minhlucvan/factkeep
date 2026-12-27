@@ -422,7 +422,7 @@ fn renew_page(
     let as_read = |one: &Dependency| Expected { key: one.key.clone(), version: Some(one.version) };
     let mut expected: Vec<Expected> = now.iter().map(as_read).collect();
     expected.push(Expected { key: newest.key.clone(), version: Some(newest.version) });
-    let write = Write { key: newest.key.clone(), fact };
+    let write = Write::new(newest.key.clone(), fact);
     match block_on(caller.store().commit(vec![write], expected, Author::default())) {
         Err(StoreError::Conflict { .. }) => Err(faster(&newest.key)),
         done => Ok(done?.versions[0]),

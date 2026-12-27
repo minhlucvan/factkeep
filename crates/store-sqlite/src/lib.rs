@@ -291,7 +291,7 @@ impl Store for SqliteStore {
         let next = last_id + 1;
         let mut versions = Vec::with_capacity(writes.len());
         let mut changed = false;
-        for Write { key, fact } in &writes {
+        for Write { key, fact, .. } in &writes {
             let latest = version_at(&transaction, key, i64::MAX)?;
             if let Some(record) = &latest
                 && record.fact == *fact
@@ -336,7 +336,7 @@ mod tests {
     fn write(value: i64) -> (Vec<Write>, Vec<Expected>) {
         let key = Key::parse("spend").unwrap();
         let fact = Fact::new(value, Kind::Observed, Status::Supported);
-        (vec![Write { key: key.clone(), fact }], vec![Expected { key, version: None }])
+        (vec![Write::new(key.clone(), fact)], vec![Expected { key, version: None }])
     }
 
     #[test]
