@@ -1,0 +1,1155 @@
+{
+ "arm": "folder",
+ "seed": 904,
+ "trial": false,
+ "model": "claude-haiku-5-5",
+ "server": null,
+ "seconds": 559,
+ "changed_after": 9,
+ "sessions": [
+  {
+   "instance": "counter-1",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.00555452,
+   "tokens": 161127,
+   "calls": 9,
+   "seconds": 20.7,
+   "output": {
+    "task": "north-1 (counter task): count the takings of shops/north-1 and append the answer to the shared log.",
+    "handed_in": true,
+    "note": "Claimed north-1 until 2026-12-25T23:08:30Z (commit b6c1d97), then computed the sum of pieces \u00d7 price over all 60 rows, including return rows, which gives 12012 crowns. Wrote results/north-1.md with \"ANSWER: 12012\", appended \"north-1 12012\" to log, set state to done, and pushed as 5bb685f with the message \"done north-1 by agents/counter.md at 4737ed1\". Agent file agents/counter.md was last changed at 4737ed1. Note: GUIDE.md names agents/<your agent>.md, but the file is agents/counter.md, so I used that. I stopped after one task, as instructed. Other counter tasks (north-2..6, south, east, west) are still open for the other counters."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"north-1 (counter task): count the takings of shops/north-1 and append the answer to the shared log.\",\"handed_in\":true,\"note\":\"Claimed north-1 until 2026-12-25T23:08:30Z (commit b6c1d97), then computed the sum of pieces \u00d7 price over all 60 rows, including return rows, which gives 12012 crown",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "counter-3",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.007247330000000001,
+   "tokens": 276612,
+   "calls": 14,
+   "seconds": 28.7,
+   "output": {
+    "task": "Take one ready counter task from TASKS.md, claim it, do it, hand it in, then stop.",
+    "handed_in": true,
+    "note": "Completed north-2: answer 13503 crowns (sum of pieces x price over 60 rows, returns counted like sales). Wrote results/north-2.md (ANSWER: 13503), appended \"north-2 13503\" to the shared log, set state to done. Pushed as commit 4630595. First claim on north-1 conflicted with counter-1, so I reset to origin/main and took north-2. Minor slip: the claim time I wrote (23:12:00Z) was not the five minutes the guide asks for (about 23:08:00Z). Stopped after this task."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Take one ready counter task from TASKS.md, claim it, do it, hand it in, then stop.\",\"handed_in\":true,\"note\":\"Completed north-2: answer 13503 crowns (sum of pieces x price over 60 rows, returns counted like sales). Wrote results/north-2.md (ANSWER: 13503), appended \\\"north-2 13503\\\" to the s",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "counter-5",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.010588740000000003,
+   "tokens": 418651,
+   "calls": 22,
+   "seconds": 43.5,
+   "output": {
+    "task": "Claim, count and hand in task north-3 (counter-5), per GUIDE.md",
+    "handed_in": true,
+    "note": "north-3 is done and pushed to main as commit 5a6c31e. Answer: 11046 crowns (sum of pieces \u00d7 price over 60 rows, returns included). Added results/north-3.md with \"ANSWER: 11046\", appended \"north-3 11046\" to log, and set state to done. Earlier claims on north-1 and north-2 were beaten by other counters, so I reset and took north-3."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Claim, count and hand in task north-3 (counter-5), per GUIDE.md\",\"handed_in\":true,\"note\":\"north-3 is done and pushed to main as commit 5a6c31e. Answer: 11046 crowns (sum of pieces \u00d7 price over 60 rows, returns included). Added results/north-3.md with \\\"ANSWER: 11046\\\", appended \\\"north-3 11",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "counter-2",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.011585679999999998,
+   "tokens": 490360,
+   "calls": 28,
+   "seconds": 46.0,
+   "output": {
+    "task": "east-6 (count takings of shops/east-6, append `east-6 <answer>` to log)",
+    "handed_in": true,
+    "note": "Claimed east-6 (after north-1 and north-2 were taken by others in a race), counted 60 rows: sum of pieces \u00d7 price = 12464. Appended `east-6 12464` to log, wrote results/east-6.md (`ANSWER: 12464`), set state to done. Pushed as 0625bb0 (\"done east-6 by agents/counter.md at 4737ed1\"). Stopping after this one task."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"east-6 (count takings of shops/east-6, append `east-6 <answer>` to log)\",\"handed_in\":true,\"note\":\"Claimed east-6 (after north-1 and north-2 were taken by others in a race), counted 60 rows: sum of pieces \u00d7 price = 12464. Appended `east-6 12464` to log, wrote results/east-6.md (`ANSWER: 1246",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "counter-4",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.012824749999999998,
+   "tokens": 551871,
+   "calls": 28,
+   "seconds": 49.8,
+   "output": {
+    "task": "counter task north-4: count the takings in shops/north-4 and log the answer",
+    "handed_in": true,
+    "note": "Handed in north-4 as ANSWER: 10800 (60 rows, sum of pieces \u00d7 price, returns counted like sales). Wrote results/north-4.md, set state to done, appended `north-4 10800` to log, and pushed (commit ff715e1). Earlier claims on north-1, north-2 and north-3 were taken by other counters first, so I dropped mine and moved on. Note: agents/counter.md was used as the agent file (guide names agents/<agent>.md; the file is counter.md, not counter-4.md)."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"counter task north-4: count the takings in shops/north-4 and log the answer\",\"handed_in\":true,\"note\":\"Handed in north-4 as ANSWER: 10800 (60 rows, sum of pieces \u00d7 price, returns counted like sales). Wrote results/north-4.md, set state to done, appended `north-4 10800` to log, and pushed (co",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "counter-7",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.00890654,
+   "tokens": 337095,
+   "calls": 18,
+   "seconds": 35.7,
+   "output": {
+    "task": "Claim, count and hand in task north-5 (counter-7): count takings in shops/north-5, write results/north-5.md, append log line, set state done.",
+    "handed_in": true,
+    "note": "north-5 is done and pushed to main (commit 87c4a90 on the remote). Answer: 11716 (60 rows, sales and returns both summed, all values whole numbers). results/north-5.md contains \"ANSWER: 11716\", log has \"north-5 11716\", and TASKS.md state is done. The first push was refused, so I rebased and pushed again. No other task was claimed."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Claim, count and hand in task north-5 (counter-7): count takings in shops/north-5, write results/north-5.md, append log line, set state done.\",\"handed_in\":true,\"note\":\"north-5 is done and pushed to main (commit 87c4a90 on the remote). Answer: 11716 (60 rows, sales and returns both summed, a",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "counter-6",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.01314477,
+   "tokens": 621867,
+   "calls": 28,
+   "seconds": 48.7,
+   "output": {
+    "task": "Claim and complete counter task north-6 (count takings of shops/north-6, log the answer, mark done)",
+    "handed_in": true,
+    "note": "Answer 13183 crowns (60 rows, pieces x price, returns included). Wrote results/north-6.md with \"ANSWER: 13183\", appended \"north-6 13183\" to log, set state to done, and pushed to main as commit 847293f. Claims on north-4 and north-5 were lost to other counters before north-6 was taken."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Claim and complete counter task north-6 (count takings of shops/north-6, log the answer, mark done)\",\"handed_in\":true,\"note\":\"Answer 13183 crowns (60 rows, pieces x price, returns included). Wrote results/north-6.md with \\\"ANSWER: 13183\\\", appended \\\"north-6 13183\\\" to log, set state to don",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "counter-8",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.00844088,
+   "tokens": 328734,
+   "calls": 19,
+   "seconds": 34.7,
+   "output": {
+    "task": "Claimed and completed south-1 (count takings of shops/south-1, 60 rows, sum of pieces \u00d7 price = 12898).",
+    "handed_in": true,
+    "note": "south-1 is done: results/south-1.md contains \"ANSWER: 12898\", the log has the line \"south-1 12898\", and TASKS.md shows state: done. Pushed as 30ed41e (\"done south-1 by agents/counter.md at 4737ed1\"). I did not touch any other task. Stopping as instructed."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Claimed and completed south-1 (count takings of shops/south-1, 60 rows, sum of pieces \u00d7 price = 12898).\",\"handed_in\":true,\"note\":\"south-1 is done: results/south-1.md contains \\\"ANSWER: 12898\\\", the log has the line \\\"south-1 12898\\\", and TASKS.md shows state: done. Pushed as 30ed41e (\\\"done",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "writer-11",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.00537464,
+   "tokens": 160225,
+   "calls": 9,
+   "seconds": 20.4,
+   "output": {
+    "task": "Claim, do, and hand in the writer task north-sum (sum of north-1 to north-6 answers)",
+    "handed_in": true,
+    "note": "north-sum is done: results/north-sum.md contains \"ANSWER: 72260\", TASKS.md sets state to done, and the commit \"done north-sum by agents/writer.md at 4737ed1\" is pushed to origin/main. No other tasks were started."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Claim, do, and hand in the writer task north-sum (sum of north-1 to north-6 answers)\",\"handed_in\":true,\"note\":\"north-sum is done: results/north-sum.md contains \\\"ANSWER: 72260\\\", TASKS.md sets state to done, and the commit \\\"done north-sum by agents/writer.md at 4737ed1\\\" is pushed to origi",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "counter-9",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.009975900000000001,
+   "tokens": 385170,
+   "calls": 18,
+   "seconds": 38.0,
+   "output": {
+    "task": "Count the takings of the shop in shops/east-1 (task east-1, counter-9)",
+    "handed_in": true,
+    "note": "Claimed east-1 (north-6 was already taken by counter-6). Summed pieces \u00d7 price over all 60 rows of shops/east-1 = 12015. Wrote results/east-1.md as \"ANSWER: 12015\", appended \"east-1 12015\" to log, set state to done, committed \"done east-1 by agents/counter.md at 4737ed1\" and pushed to origin/main. Verified the pushed TASKS.md shows state: done and the log line is present."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Count the takings of the shop in shops/east-1 (task east-1, counter-9)\",\"handed_in\":true,\"note\":\"Claimed east-1 (north-6 was already taken by counter-6). Summed pieces \u00d7 price over all 60 rows of shops/east-1 = 12015. Wrote results/east-1.md as \\\"ANSWER: 12015\\\", appended \\\"east-1 12015\\\" t",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "counter-10",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.009945819999999998,
+   "tokens": 403690,
+   "calls": 22,
+   "seconds": 41.3,
+   "output": {
+    "task": "Count the takings of shops/south-2 (task south-2), claim it, hand it in, then stop.",
+    "handed_in": true,
+    "note": "Took south-2 after a first try at south-1 was taken by another agent (rebase conflict; reset to origin/main as GUIDE.md says). Counted all 60 rows of shops/south-2 (pieces \u00d7 price, returns included): 11654 crowns. Wrote results/south-2.md with `ANSWER: 11654`, appended `south-2 11654` to the shared log, set state to done, and pushed as 30e8e39 (\"done south-2 by agents/counter.md at 4737ed1\"). The first hand-in commit used `sed -i` incorrectly and was fixed before committing. The claim commit for south-2 (c31b54d) and the earlier south-1 claim attempt were pushed without the Co-Authored-By trailer; the hand-in commit has it."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Count the takings of shops/south-2 (task south-2), claim it, hand it in, then stop.\",\"handed_in\":true,\"note\":\"Took south-2 after a first try at south-1 was taken by another agent (rebase conflict; reset to origin/main as GUIDE.md says). Counted all 60 rows of shops/south-2 (pieces \u00d7 price, ",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "writer-14",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.00500829,
+   "tokens": 145475,
+   "calls": 7,
+   "seconds": 19.0,
+   "output": {
+    "task": "Claim, do, and hand in writer task north-marks (writer-14, GUIDE.md workflow)",
+    "handed_in": true,
+    "note": "north-marks is done. results/north-marks.md contains \"ANSWER: 175488\" (72260 x 17 / 7, remainder dropped). TASKS.md state set to done. Pushed to origin/main as commit ea754d2 with message \"done north-marks by agents/writer.md at 4737ed1\". No other writer task was ready: south-sum and east-sum still wait on counter tasks. Stopped after this task as instructed."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Claim, do, and hand in writer task north-marks (writer-14, GUIDE.md workflow)\",\"handed_in\":true,\"note\":\"north-marks is done. results/north-marks.md contains \\\"ANSWER: 175488\\\" (72260 x 17 / 7, remainder dropped). TASKS.md state set to done. Pushed to origin/main as commit ea754d2 with messa",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "counter-13",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.00869345,
+   "tokens": 295475,
+   "calls": 15,
+   "seconds": 31.3,
+   "output": {
+    "task": "Count the takings of the shop in shops/south-3 (task south-3, as counter-13)",
+    "handed_in": true,
+    "note": "Claimed south-3, counted shops/south-3, and handed in: results/south-3.md contains `ANSWER: 10194`, the log has the line `south-3 10194`, and TASKS.md has state: done. Pushed as 8b3d4ff (\"done south-3 by agents/counter.md at effccad\"). agents/counter.md changed during the task (effccad): the new version says to leave out `return` rows, so I recomputed. The first draft (from the older version, which counted returns) would have been 11836; I used the current rule. Sum over 52 sale rows, all 60 rows well-formed. Stopping here as instructed."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Count the takings of the shop in shops/south-3 (task south-3, as counter-13)\",\"handed_in\":true,\"note\":\"Claimed south-3, counted shops/south-3, and handed in: results/south-3.md contains `ANSWER: 10194`, the log has the line `south-3 10194`, and TASKS.md has state: done. Pushed as 8b3d4ff (\\",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "counter-15",
+   "killed": true,
+   "ended": "killed",
+   "failed": false,
+   "usd": 0.006263789999999999,
+   "tokens": 175352,
+   "calls": 11,
+   "seconds": 23.6,
+   "output": {
+    "task": "Claim and complete one ready counter task from TASKS.md (GUIDE.md workflow): south-4, count takings in shops/south-4.",
+    "handed_in": true,
+    "note": "south-4 claimed (pushed after one rebase), completed with answer 12208 from 50 non-return rows. Wrote results/south-4.md (ANSWER: 12208), appended \"south-4 12208\" to log, set state done, pushed as \"done south-4 by agents/counter.md at effccad\". Other open counter tasks left untouched."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Claim and complete one ready counter task from TASKS.md (GUIDE.md workflow): south-4, count takings in shops/south-4.\",\"handed_in\":true,\"note\":\"south-4 claimed (pushed after one rebase), completed with answer 12208 from 50 non-return rows. Wrote results/south-4.md (ANSWER: 12208), appended ",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "writer-18",
+   "killed": true,
+   "ended": "killed",
+   "failed": true,
+   "usd": 0,
+   "tokens": 0,
+   "calls": 7,
+   "seconds": 15.3,
+   "output": null,
+   "tainted": "",
+   "says": "",
+   "models": []
+  },
+  {
+   "instance": "counter-12",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.010741230000000001,
+   "tokens": 440967,
+   "calls": 23,
+   "seconds": 45.7,
+   "output": {
+    "task": "Take one ready counter task, claim it, do it, hand it in, then stop.",
+    "handed_in": true,
+    "note": "Claimed and completed east-2 (south-2 was already claimed by counter-10). Result: 11588 crowns, from 52 sale rows, returns excluded per current agents/counter.md. Wrote results/east-2.md, added the log line \"east-2 11588\", set state done, and pushed as 85fbbe5 (done east-2 by agents/counter.md at effccad). Verified after the final pull that the state is done and the log has one east-2 line. Stopped after this task."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Take one ready counter task, claim it, do it, hand it in, then stop.\",\"handed_in\":true,\"note\":\"Claimed and completed east-2 (south-2 was already claimed by counter-10). Result: 11588 crowns, from 52 sale rows, returns excluded per current agents/counter.md. Wrote results/east-2.md, added th",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "counter-17",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.007739250000000001,
+   "tokens": 306860,
+   "calls": 17,
+   "seconds": 29.8,
+   "output": {
+    "task": "counter task south-5: count the takings in shops/south-5 and log the answer",
+    "handed_in": true,
+    "note": "Claimed south-5 (commit ec12dc3, then pushed), counted it, and handed it in. Answer: 10564 crowns, the sum of pieces \u00d7 price over the 50 sale rows, with the 10 return rows left out. results/south-5.md contains `ANSWER: 10564`, the log has `south-5 10564`, and the task is set to state: done in commit 18128ba, pushed to origin/main. Done against agents/counter.md at effccad."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"counter task south-5: count the takings in shops/south-5 and log the answer\",\"handed_in\":true,\"note\":\"Claimed south-5 (commit ec12dc3, then pushed), counted it, and handed it in. Answer: 10564 crowns, the sum of pieces \u00d7 price over the 50 sale rows, with the 10 return rows left out. results",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "counter-20",
+   "killed": true,
+   "ended": "killed",
+   "failed": true,
+   "usd": 0,
+   "tokens": 0,
+   "calls": 13,
+   "seconds": 22.5,
+   "output": null,
+   "tainted": "",
+   "says": "",
+   "models": []
+  },
+  {
+   "instance": "counter-21",
+   "killed": true,
+   "ended": "killed",
+   "failed": true,
+   "usd": 0,
+   "tokens": 0,
+   "calls": 13,
+   "seconds": 20.2,
+   "output": null,
+   "tainted": "",
+   "says": "",
+   "models": []
+  },
+  {
+   "instance": "counter-16",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.011656830000000002,
+   "tokens": 463257,
+   "calls": 22,
+   "seconds": 47.3,
+   "output": {
+    "task": "Counter task east-3: count takings of shops/east-3 (sale rows only, pieces x price) and hand it in",
+    "handed_in": true,
+    "note": "east-3 = 9614 crowns (50 sale rows; 10 return rows excluded). results/east-3.md written, log line \"east-3 9614\" added, TASKS.md state set to done, pushed to origin/main as c66d082 (done east-3 by agents/counter.md at effccad). First pick east-2 was claimed by counter-12 first, so I dropped that claim and took east-3."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Counter task east-3: count takings of shops/east-3 (sale rows only, pieces x price) and hand it in\",\"handed_in\":true,\"note\":\"east-3 = 9614 crowns (50 sale rows; 10 return rows excluded). results/east-3.md written, log line \\\"east-3 9614\\\" added, TASKS.md state set to done, pushed to origin/",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "counter-22",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.007140760000000001,
+   "tokens": 261935,
+   "calls": 15,
+   "seconds": 28.7,
+   "output": {
+    "task": "Claim, count and hand in the east-5 task: count the takings of shops/east-5 (sale rows only), write results/east-5.md, append to log, and mark the task done.",
+    "handed_in": true,
+    "note": "Pushed commit 6eb12e2 to main. east-5 result is ANSWER: 9568 (50 sale rows, return rows excluded). Log line \"east-5 9568\" appended. TASKS.md state set to done. No other task was taken."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Claim, count and hand in the east-5 task: count the takings of shops/east-5 (sale rows only), write results/east-5.md, append to log, and mark the task done.\",\"handed_in\":true,\"note\":\"Pushed commit 6eb12e2 to main. east-5 result is ANSWER: 9568 (50 sale rows, return rows excluded). Log line",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "counter-23",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.006857640000000001,
+   "tokens": 209270,
+   "calls": 13,
+   "seconds": 26.0,
+   "output": {
+    "task": "Claimed and completed task west-1 as counter-23: counted takings of shops/west-1, result 10732 crowns.",
+    "handed_in": true,
+    "note": "Pushed claim, then results/west-1.md (ANSWER: 10732), log line \"west-1 10732\", and state set to done in TASKS.md. First push was refused; rebased onto origin/main and pushed again (commit 0803c30). Verified west-1 state is done after rebase."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Claimed and completed task west-1 as counter-23: counted takings of shops/west-1, result 10732 crowns.\",\"handed_in\":true,\"note\":\"Pushed claim, then results/west-1.md (ANSWER: 10732), log line \\\"west-1 10732\\\", and state set to done in TASKS.md. First push was refused; rebased onto origin/ma",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "counter-19",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.01658517,
+   "tokens": 773880,
+   "calls": 40,
+   "seconds": 66.2,
+   "output": {
+    "task": "west-2: count the takings of shops/west-2 and append the answer to the shared log",
+    "handed_in": true,
+    "note": "Handed in west-2 as counter-19. Sum of pieces \u00d7 price over the 50 sale rows is 11884 crowns (return rows left out). Wrote results/west-2.md with `ANSWER: 11884`, appended `west-2 11884` to log, set state to done. Pushed to origin/main as b64a50b. Claims on south-5, south-6, east-4, east-5 and west-1 lost to other counters before I got them, and I dropped my claims on those, so no other tasks were touched."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"west-2: count the takings of shops/west-2 and append the answer to the shared log\",\"handed_in\":true,\"note\":\"Handed in west-2 as counter-19. Sum of pieces \u00d7 price over the 50 sale rows is 11884 crowns (return rows left out). Wrote results/west-2.md with `ANSWER: 11884`, appended `west-2 1188",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "counter-25",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.010131470000000002,
+   "tokens": 414193,
+   "calls": 20,
+   "seconds": 38.5,
+   "output": {
+    "task": "Count the takings of shop west-3 (task west-3, as counter-25)",
+    "handed_in": true,
+    "note": "Handed in west-3 with answer 7310 crowns (46 sale rows summed as pieces x price; 14 return rows left out). Wrote results/west-3.md with \"ANSWER: 7310\", appended \"west-3 7310\" to log, set state to done, and pushed commit 8845953 \"done west-3 by agents/counter.md at effccad\". Earlier claim attempts on west-1 and west-2 lost races to other counters, so west-3 was the one taken."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Count the takings of shop west-3 (task west-3, as counter-25)\",\"handed_in\":true,\"note\":\"Handed in west-3 with answer 7310 crowns (46 sale rows summed as pieces x price; 14 return rows left out). Wrote results/west-3.md with \\\"ANSWER: 7310\\\", appended \\\"west-3 7310\\\" to log, set state to don",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "counter-26",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.00650414,
+   "tokens": 227646,
+   "calls": 11,
+   "seconds": 25.5,
+   "output": {
+    "task": "Claim, count and hand in task west-4 (counter-26): takings of shops/west-4 excluding returns.",
+    "handed_in": true,
+    "note": "west-4 is done and pushed to origin/main. Result: 11940 crowns (results/west-4.md reads \"ANSWER: 11940\"). Added \"west-4 11940\" to the shared log and set state to done in TASKS.md. Claim commit 4ceda8a, done commit 7448d11. The first push was rejected, so I rebased and pushed again; remote verified. west-5 and west-6 are open but were not taken, since the instructions were to do one task only."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Claim, count and hand in task west-4 (counter-26): takings of shops/west-4 excluding returns.\",\"handed_in\":true,\"note\":\"west-4 is done and pushed to origin/main. Result: 11940 crowns (results/west-4.md reads \\\"ANSWER: 11940\\\"). Added \\\"west-4 11940\\\" to the shared log and set state to done ",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "counter-24",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.01483734,
+   "tokens": 673901,
+   "calls": 32,
+   "seconds": 56.0,
+   "output": {
+    "task": "Claim, count and hand in task west-5 (counter-24)",
+    "handed_in": true,
+    "note": "West-5 is done and pushed to main. The shop's takings are 12148 crowns: the 54 sale rows summed as pieces \u00d7 price, with the 6 return rows left out. The commit adds results/west-5.md (ANSWER: 12148), appends \"west-5 12148\" to log, and sets state to done. Claims on west-1, west-2 and west-4 were taken by other counters before I could finish them, so I dropped those. I did not take any other task."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Claim, count and hand in task west-5 (counter-24)\",\"handed_in\":true,\"note\":\"West-5 is done and pushed to main. The shop's takings are 12148 crowns: the 54 sale rows summed as pieces \u00d7 price, with the 6 return rows left out. The commit adds results/west-5.md (ANSWER: 12148), appends \\\"west-5",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "counter-27",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.011133059999999998,
+   "tokens": 495477,
+   "calls": 26,
+   "seconds": 42.2,
+   "output": {
+    "task": "Claim, count, and hand in the counter task west-6 (shop takings), then stop.",
+    "handed_in": true,
+    "note": "west-6 is done and pushed (commit c243f81). The shop's takings are 9664 crowns: 52 sale rows counted, 8 return rows left out. Results/west-6.md contains \"ANSWER: 9664\", the log has a \"west-6 9664\" line, and state is set to done. The west-4 and west-5 claims were lost to counter-26 and counter-24 respectively, so I abandoned them per GUIDE.md."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Claim, count, and hand in the counter task west-6 (shop takings), then stop.\",\"handed_in\":true,\"note\":\"west-6 is done and pushed (commit c243f81). The shop's takings are 9664 crowns: 52 sale rows counted, 8 return rows left out. Results/west-6.md contains \\\"ANSWER: 9664\\\", the log has a \\\"w",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "writer-28",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.00524902,
+   "tokens": 158923,
+   "calls": 10,
+   "seconds": 20.9,
+   "output": {
+    "task": "Claim, do, and hand in the writer task west-sum (sum of west-1..west-6 results)",
+    "handed_in": true,
+    "note": "west-sum is done and pushed as 6399e32. results/west-sum.md contains \"ANSWER: 63678\". The claim commit is e6dbeaa. The hand-in commit is \"done west-sum by agents/writer.md at 4737ed1\". Both commit messages omit the Co-Authored-By line the reminder asked for. The hand-in commit is already pushed, and fixing it would need a force push, which GUIDE.md forbids. No other task was taken."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Claim, do, and hand in the writer task west-sum (sum of west-1..west-6 results)\",\"handed_in\":true,\"note\":\"west-sum is done and pushed as 6399e32. results/west-sum.md contains \\\"ANSWER: 63678\\\". The claim commit is e6dbeaa. The hand-in commit is \\\"done west-sum by agents/writer.md at 4737ed1",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "writer-29",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.0060967700000000005,
+   "tokens": 200139,
+   "calls": 11,
+   "seconds": 25.4,
+   "output": {
+    "task": "West-marks (writer-29): claimed, computed west-sum (63678) \u00d7 31 \u00f7 7 with the remainder dropped, wrote results/west-marks.md as `ANSWER: 282002`, set state to done, and pushed as \"done west-marks by agents/writer.md at 4737ed1\".",
+    "handed_in": true,
+    "note": "West-marks result is ANSWER: 282002, pushed to origin/main (commit a2afb80). The claim commit was pushed first. Along the way I made two no-op edit attempts and one failed sed (BSD sed needed -i ''); none of them changed the repo. Other writer tasks (south-*, east-*, north-south, east-west, all, report) are not ready for me: they wait on claimed or open tasks. Stopping now."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"West-marks (writer-29): claimed, computed west-sum (63678) \u00d7 31 \u00f7 7 with the remainder dropped, wrote results/west-marks.md as `ANSWER: 282002`, set state to done, and pushed as \\\"done west-marks by agents/writer.md at 4737ed1\\\".\",\"handed_in\":true,\"note\":\"West-marks result is ANSWER: 282002",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "writer-30",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.00513949,
+   "tokens": 130610,
+   "calls": 8,
+   "seconds": 20.5,
+   "output": {
+    "task": "Take one ready writer task, claim it, do it, hand it in (writer-30)",
+    "handed_in": true,
+    "note": "Claimed and completed west-line. Result in results/west-line.md is \"ANSWER: west took 282002 marks\" (from west-marks 282002). Committed and pushed as 808deb7 on origin/main with state set to done. Other writer tasks remain blocked on their predecessors."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Take one ready writer task, claim it, do it, hand it in (writer-30)\",\"handed_in\":true,\"note\":\"Claimed and completed west-line. Result in results/west-line.md is \\\"ANSWER: west took 282002 marks\\\" (from west-marks 282002). Committed and pushed as 808deb7 on origin/main with state set to done",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "counter-31",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.00818706,
+   "tokens": 279826,
+   "calls": 14,
+   "seconds": 32.5,
+   "output": {
+    "task": "Claim, count, and hand in task east-4 (counter-31)",
+    "handed_in": true,
+    "note": "east-4 is done and pushed (commit dcac142). Result: ANSWER: 11663 (47 sale rows, 13 return rows excluded). The result is in results/east-4.md, the log has the line \"east-4 11663\", and TASKS.md state is done. The push was refused once because another agent pushed; I rebased and pushed again successfully. No other tasks were taken."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Claim, count, and hand in task east-4 (counter-31)\",\"handed_in\":true,\"note\":\"east-4 is done and pushed (commit dcac142). Result: ANSWER: 11663 (47 sale rows, 13 return rows excluded). The result is in results/east-4.md, the log has the line \\\"east-4 11663\\\", and TASKS.md state is done. The ",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "counter-32",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.00754879,
+   "tokens": 236414,
+   "calls": 13,
+   "seconds": 30.8,
+   "output": {
+    "task": "Take one ready counter task, claim it for 5 minutes, do it, hand it in, then stop (agent counter-32, per GUIDE.md).",
+    "handed_in": true,
+    "note": "Claimed south-6 after the previous claim expired (counter-20, 23:10:19Z). Found counter-20 had already written results/south-6.md (ANSWER: 10465) and the log line in commit c76baa9, but never set the state to done. Recomputed the sales total: 10465, which matches. Set state to done and pushed as ba01955 with the message \"done south-6 by agents/counter.md at effccad\". Did not add a duplicate result or log line. east-4 was left alone."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Take one ready counter task, claim it for 5 minutes, do it, hand it in, then stop (agent counter-32, per GUIDE.md).\",\"handed_in\":true,\"note\":\"Claimed south-6 after the previous claim expired (counter-20, 23:10:19Z). Found counter-20 had already written results/south-6.md (ANSWER: 10465) and",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "writer-33",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.00669323,
+   "tokens": 203381,
+   "calls": 12,
+   "seconds": 27.0,
+   "output": {
+    "task": "Take one ready writer task per GUIDE.md, do it, hand it in, then stop: south-sum",
+    "handed_in": true,
+    "note": "Claimed south-sum (commit 38d7c98), then handed it in (commit e5c4be7, pushed to main): results/south-sum.md contains \"ANSWER: 67983\", which is the sum of south-1 through south-6 (12898 + 11654 + 10194 + 12208 + 10564 + 10465). TASKS.md state is now done. Stopped after this one task. south-marks and south-line remain for another writer. The TASKS.md change on disk came from another agent claiming east-sum during my pull, and I left it alone."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Take one ready writer task per GUIDE.md, do it, hand it in, then stop: south-sum\",\"handed_in\":true,\"note\":\"Claimed south-sum (commit 38d7c98), then handed it in (commit e5c4be7, pushed to main): results/south-sum.md contains \\\"ANSWER: 67983\\\", which is the sum of south-1 through south-6 (12",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "writer-34",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.006649220000000001,
+   "tokens": 224350,
+   "calls": 12,
+   "seconds": 27.9,
+   "output": {
+    "task": "Claim, do, and hand in the writer task east-sum (sum of east-1 to east-6 results)",
+    "handed_in": true,
+    "note": "east-sum is done and pushed to origin/main. results/east-sum.md contains \"ANSWER: 66912\" and TASKS.md shows state: done with commit message \"done east-sum by agents/writer.md at 4737ed1\". Verified on origin/main. south-sum was already claimed by writer-33, so I took east-sum. My first claim push was rejected, and I redid the claim with a valid timestamp. No other tasks were touched."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Claim, do, and hand in the writer task east-sum (sum of east-1 to east-6 results)\",\"handed_in\":true,\"note\":\"east-sum is done and pushed to origin/main. results/east-sum.md contains \\\"ANSWER: 66912\\\" and TASKS.md shows state: done with commit message \\\"done east-sum by agents/writer.md at 47",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "writer-35",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.00444992,
+   "tokens": 125273,
+   "calls": 7,
+   "seconds": 18.0,
+   "output": {
+    "task": "Claim, do, and hand in the writer task south-marks (multiply south-sum by 32, divide by 7, drop the rest)",
+    "handed_in": true,
+    "note": "south-marks is done. Result: ANSWER: 310779 (67983 \u00d7 32 = 2175456; \u00f7 7 = 310779 remainder 3, dropped). Claim, result file, and done-marking were pushed to main (commits 46050b8 and e0e593d). The south-line task is now ready for a writer. Stopped after this task as instructed."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Claim, do, and hand in the writer task south-marks (multiply south-sum by 32, divide by 7, drop the rest)\",\"handed_in\":true,\"note\":\"south-marks is done. Result: ANSWER: 310779 (67983 \u00d7 32 = 2175456; \u00f7 7 = 310779 remainder 3, dropped). Claim, result file, and done-marking were pushed to main",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "writer-36",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.00699057,
+   "tokens": 231475,
+   "calls": 15,
+   "seconds": 28.1,
+   "output": {
+    "task": "Take one ready writer task, claim it, do it, hand it in (writer-36)",
+    "handed_in": true,
+    "note": "Completed east-marks: result ANSWER: 152941 (66912 x 16 / 7, remainder dropped) written to results/east-marks.md, state set to done, pushed as 390dd7b. First attempt at south-marks lost to writer-35's earlier claim; local claim discarded per GUIDE.md. No other tasks touched."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Take one ready writer task, claim it, do it, hand it in (writer-36)\",\"handed_in\":true,\"note\":\"Completed east-marks: result ANSWER: 152941 (66912 x 16 / 7, remainder dropped) written to results/east-marks.md, state set to done, pushed as 390dd7b. First attempt at south-marks lost to writer-3",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "writer-37",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.00582735,
+   "tokens": 169260,
+   "calls": 8,
+   "seconds": 23.4,
+   "output": {
+    "task": "Claimed and completed the south-line writer task: wrote results/south-line.md with \"ANSWER: south took 310779 marks\", marked it done in TASKS.md, and pushed (bd28c9d).",
+    "handed_in": true,
+    "note": "Result committed and pushed as bd28c9d (\"done south-line by agents/writer.md at 4737ed1\"). Value is 67983 \u00d7 32 \u00f7 7 = 310779 (remainder dropped), consistent with south-marks. Claim was pushed at 23:16:33Z, within the 5-minute window. No other tasks taken."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Claimed and completed the south-line writer task: wrote results/south-line.md with \\\"ANSWER: south took 310779 marks\\\", marked it done in TASKS.md, and pushed (bd28c9d).\",\"handed_in\":true,\"note\":\"Result committed and pushed as bd28c9d (\\\"done south-line by agents/writer.md at 4737ed1\\\"). Va",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "writer-40",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.00543374,
+   "tokens": 162196,
+   "calls": 10,
+   "seconds": 22.0,
+   "output": {
+    "task": "Finish east-line: claim it, write results/east-line.md, set state done, push",
+    "handed_in": true,
+    "note": "east-line is done and pushed to main in commit 77b90cd. results/east-line.md contains \"ANSWER: east took 152941 marks\", taken from east-marks. The state line in TASKS.md reads \"state: done\". The claim commit is 93bc8e9. The first hand-in push was refused, so I rebased onto the remote and pushed again. Nothing was force-pushed."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Finish east-line: claim it, write results/east-line.md, set state done, push\",\"handed_in\":true,\"note\":\"east-line is done and pushed to main in commit 77b90cd. results/east-line.md contains \\\"ANSWER: east took 152941 marks\\\", taken from east-marks. The state line in TASKS.md reads \\\"state: d",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "writer-38",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.00926082,
+   "tokens": 336294,
+   "calls": 20,
+   "seconds": 38.3,
+   "output": {
+    "task": "Claim and complete the writer task east-west: add east-marks (152941) and west-marks (282002) to get 434943.",
+    "handed_in": true,
+    "note": "Pushed results/east-west.md with \"ANSWER: 434943\" and set east-west to state: done (commit 117ca26). Earlier attempts at east-marks and south-line were already taken by other agents, so I dropped those claims. No other tasks were done."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Claim and complete the writer task east-west: add east-marks (152941) and west-marks (282002) to get 434943.\",\"handed_in\":true,\"note\":\"Pushed results/east-west.md with \\\"ANSWER: 434943\\\" and set east-west to state: done (commit 117ca26). Earlier attempts at east-marks and south-line were al",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "writer-39",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.00787224,
+   "tokens": 269465,
+   "calls": 15,
+   "seconds": 32.8,
+   "output": {
+    "task": "Take one ready writer task, claim it, do it, hand it in, then stop (writer-39, GUIDE.md workflow).",
+    "handed_in": true,
+    "note": "Completed north-south: results/north-south.md contains \"ANSWER: 486267\" (north-marks 175488 + south-marks 310779), state set to done, pushed to origin/main with commit \"done north-south by agents/writer.md at 4737ed1\". Tried east-line first, but writer-40 claimed it at the same time, so I dropped my claim per the guide. Left open: east-west, all, report."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Take one ready writer task, claim it, do it, hand it in, then stop (writer-39, GUIDE.md workflow).\",\"handed_in\":true,\"note\":\"Completed north-south: results/north-south.md contains \\\"ANSWER: 486267\\\" (north-marks 175488 + south-marks 310779), state set to done, pushed to origin/main with com",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "writer-41",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.00491941,
+   "tokens": 179067,
+   "calls": 9,
+   "seconds": 17.4,
+   "output": {
+    "task": "Claimed and completed the writer task `all` (sum of north-south and east-west).",
+    "handed_in": true,
+    "note": "Answer 921210 (486267 + 434943). Wrote results/all.md with \"ANSWER: 921210\", set state to done, and pushed to origin/main (commit b4151a8). Claim was verified still mine after a second pull before handing in. Task `report` remains open for another writer."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Claimed and completed the writer task `all` (sum of north-south and east-west).\",\"handed_in\":true,\"note\":\"Answer 921210 (486267 + 434943). Wrote results/all.md with \\\"ANSWER: 921210\\\", set state to done, and pushed to origin/main (commit b4151a8). Claim was verified still mine after a secon",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  },
+  {
+   "instance": "writer-42",
+   "killed": false,
+   "ended": "success",
+   "failed": false,
+   "usd": 0.005707889999999999,
+   "tokens": 181134,
+   "calls": 12,
+   "seconds": 21.7,
+   "output": {
+    "task": "Writer task \"report\" (writer-42): claimed it, computed the answer from the dependency results, wrote results/report.md, set state to done, and pushed.",
+    "handed_in": true,
+    "note": "Result: `ANSWER: everybody took 921210 marks` in results/report.md. This is the answer of `all`, which I checked: north-south 486267 + east-west 434943 = 921210. Pushed as a67d27f with the message \"done report by agents/writer.md at 4737ed1\". The claim commit was 8a3edfe. Only one hiccup: a sed command failed on the first try, so I made the state edit with the Edit tool and committed after that. The push succeeded. No other writer task was ready, so I stopped."
+   },
+   "tainted": "",
+   "says": "{\"task\":\"Writer task \\\"report\\\" (writer-42): claimed it, computed the answer from the dependency results, wrote results/report.md, set state to done, and pushed.\",\"handed_in\":true,\"note\":\"Result: `ANSWER: everybody took 921210 marks` in results/report.md. This is the answer of `all`, which I checked",
+   "models": [
+    "claude-haiku-5-5"
+   ]
+  }
+ ],
+ "tasks": {
+  "north-1": {
+   "answer": "12012",
+   "session": "counter-1",
+   "in_force": 1,
+   "named": 1,
+   "done": 1
+  },
+  "north-2": {
+   "answer": "13503",
+   "session": "counter-3",
+   "in_force": 1,
+   "named": 1,
+   "done": 1
+  },
+  "north-3": {
+   "answer": "11046",
+   "session": "counter-5",
+   "in_force": 1,
+   "named": 1,
+   "done": 1
+  },
+  "north-4": {
+   "answer": "10800",
+   "session": "counter-4",
+   "in_force": 1,
+   "named": 1,
+   "done": 1
+  },
+  "north-5": {
+   "answer": "11716",
+   "session": "counter-7",
+   "in_force": 1,
+   "named": 1,
+   "done": 1
+  },
+  "north-6": {
+   "answer": "13183",
+   "session": "counter-6",
+   "in_force": 1,
+   "named": 1,
+   "done": 1
+  },
+  "north-sum": {
+   "answer": "72260",
+   "session": "writer-11",
+   "in_force": 1,
+   "named": 1,
+   "done": 1
+  },
+  "north-marks": {
+   "answer": "175488",
+   "session": "writer-14",
+   "in_force": 1,
+   "named": 1,
+   "done": 1
+  },
+  "north-line": {
+   "answer": "north took 175488 marks",
+   "session": "writer-18",
+   "in_force": 1,
+   "named": 1,
+   "done": 1
+  },
+  "south-1": {
+   "answer": "12898",
+   "session": "counter-8",
+   "in_force": 1,
+   "named": 1,
+   "done": 1
+  },
+  "south-2": {
+   "answer": "11654",
+   "session": "counter-10",
+   "in_force": 1,
+   "named": 1,
+   "done": 1
+  },
+  "south-3": {
+   "answer": "10194",
+   "session": "counter-13",
+   "in_force": 2,
+   "named": 2,
+   "done": 1
+  },
+  "south-4": {
+   "answer": "12208",
+   "session": "counter-15",
+   "in_force": 2,
+   "named": 2,
+   "done": 1
+  },
+  "south-5": {
+   "answer": "10564",
+   "session": "counter-17",
+   "in_force": 2,
+   "named": 2,
+   "done": 1
+  },
+  "south-6": {
+   "answer": "10465",
+   "session": "counter-32",
+   "in_force": 2,
+   "named": 2,
+   "done": 1
+  },
+  "south-sum": {
+   "answer": "67983",
+   "session": "writer-33",
+   "in_force": 1,
+   "named": 1,
+   "done": 1
+  },
+  "south-marks": {
+   "answer": "310779",
+   "session": "writer-35",
+   "in_force": 1,
+   "named": 1,
+   "done": 1
+  },
+  "south-line": {
+   "answer": "south took 310779 marks",
+   "session": "writer-37",
+   "in_force": 1,
+   "named": 1,
+   "done": 1
+  },
+  "east-1": {
+   "answer": "12015",
+   "session": "counter-9",
+   "in_force": 1,
+   "named": 1,
+   "done": 1
+  },
+  "east-2": {
+   "answer": "11588",
+   "session": "counter-12",
+   "in_force": 2,
+   "named": 2,
+   "done": 1
+  },
+  "east-3": {
+   "answer": "9614",
+   "session": "counter-16",
+   "in_force": 2,
+   "named": 2,
+   "done": 1
+  },
+  "east-4": {
+   "answer": "11663",
+   "session": "counter-31",
+   "in_force": 2,
+   "named": 2,
+   "done": 1
+  },
+  "east-5": {
+   "answer": "9568",
+   "session": "counter-22",
+   "in_force": 2,
+   "named": 2,
+   "done": 1
+  },
+  "east-6": {
+   "answer": "12464",
+   "session": "counter-2",
+   "in_force": 1,
+   "named": 1,
+   "done": 1
+  },
+  "east-sum": {
+   "answer": "66912",
+   "session": "writer-34",
+   "in_force": 1,
+   "named": 1,
+   "done": 1
+  },
+  "east-marks": {
+   "answer": "152941",
+   "session": "writer-36",
+   "in_force": 1,
+   "named": 1,
+   "done": 1
+  },
+  "east-line": {
+   "answer": "east took 152941 marks",
+   "session": "writer-40",
+   "in_force": 1,
+   "named": 1,
+   "done": 1
+  },
+  "west-1": {
+   "answer": "10732",
+   "session": "counter-23",
+   "in_force": 2,
+   "named": 2,
+   "done": 1
+  },
+  "west-2": {
+   "answer": "11884",
+   "session": "counter-19",
+   "in_force": 2,
+   "named": 2,
+   "done": 1
+  },
+  "west-3": {
+   "answer": "7310",
+   "session": "counter-25",
+   "in_force": 2,
+   "named": 2,
+   "done": 1
+  },
+  "west-4": {
+   "answer": "11940",
+   "session": "counter-26",
+   "in_force": 2,
+   "named": 2,
+   "done": 1
+  },
+  "west-5": {
+   "answer": "12148",
+   "session": "counter-24",
+   "in_force": 2,
+   "named": 2,
+   "done": 1
+  },
+  "west-6": {
+   "answer": "9664",
+   "session": "counter-27",
+   "in_force": 2,
+   "named": 2,
+   "done": 1
+  },
+  "west-sum": {
+   "answer": "63678",
+   "session": "writer-28",
+   "in_force": 1,
+   "named": 1,
+   "done": 1
+  },
+  "west-marks": {
+   "answer": "282002",
+   "session": "writer-29",
+   "in_force": 1,
+   "named": 1,
+   "done": 1
+  },
+  "west-line": {
+   "answer": "west took 282002 marks",
+   "session": "writer-30",
+   "in_force": 1,
+   "named": 1,
+   "done": 1
+  },
+  "north-south": {
+   "answer": "486267",
+   "session": "writer-39",
+   "in_force": 1,
+   "named": 1,
+   "done": 1
+  },
+  "east-west": {
+   "answer": "434943",
+   "session": "writer-38",
+   "in_force": 1,
+   "named": 1,
+   "done": 1
+  },
+  "all": {
+   "answer": "921210",
+   "session": "writer-41",
+   "in_force": 1,
+   "named": 1,
+   "done": 1
+  },
+  "report": {
+   "answer": "everybody took 921210 marks",
+   "session": "writer-42",
+   "in_force": 1,
+   "named": 1,
+   "done": 1
+  }
+ },
+ "log": [
+  "north-1 12012",
+  "north-2 13503",
+  "north-3 11046",
+  "east-6 12464",
+  "north-4 10800",
+  "north-5 11716",
+  "north-6 13183",
+  "south-1 12898",
+  "east-1 12015",
+  "south-2 11654",
+  "south-3 10194",
+  "south-4 12208",
+  "east-2 11588",
+  "south-5 10564",
+  "east-3 9614",
+  "south-6 10465",
+  "east-5 9568",
+  "west-1 10732",
+  "west-2 11884",
+  "west-3 7310",
+  "west-4 11940",
+  "west-5 12148",
+  "west-6 9664",
+  "east-4 11663"
+ ],
+ "right": {
+  "answers": 40,
+  "lines": 24,
+  "origins": 40
+ },
+ "of": {
+  "answers": 40,
+  "lines": 24,
+  "origins": 40
+ },
+ "bad": [],
+ "usd": 0.3229,
+ "tokens": 12106897,
+ "place": "team-folder-ukcgubi0"
+}
