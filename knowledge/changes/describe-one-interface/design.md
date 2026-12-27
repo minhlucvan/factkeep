@@ -197,12 +197,13 @@ Today: 32 places to work in a space, 16 for one name, and 16 for one person with
 
 | | Today | Then |
 | --- | --- | --- |
-| In a space, for everybody | 32 | 24 |
+| In a space, for whoever comes | 32 | 16 |
 | In a space, only for people | 0 | 8 |
+| In a space, only for programs | 0 | 8 |
 | For one person with all their logins | 16 | 16 |
 | For the person alone, on top | 0 | 4 |
 
-Of the 24, people may take at most 16 and leave 8 to programs. Otherwise a few busy people could fill all 32, and the scenario "Many people are busy" would not hold.
+So people may take at most 24 of the 32, and so may programs. Without the 8 for programs, a few busy people could fill all places, and the scenario "Many people are busy" would not hold.
 
 A person takes one of their own places first, and else one that everybody may have. The same split is made for the requests inside, today 256 for a person: 16 on top. A person is whoever has their own key or a browser signed in with it. The login of a computer counts as a program, since we cannot tell who types there.
 
