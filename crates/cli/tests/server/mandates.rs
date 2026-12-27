@@ -151,7 +151,7 @@ fn an_agent_can_read_the_limits() {
     let answers = [
         ("get", agent.json(&["get", PLACE])),
         ("find", agent.json(&["find", "--scope", "sys/mandates"])),
-        ("list", shop.server.get(&shop.writer, "/v1/mandates").is(200).json()),
+        ("list", shop.server.with(&shop.writer, "GET", "/v1/mandates", b"").is(200).json()),
         ("store", shop.record(PLACE)),
         ("read", shop.server.tool(&shop.writer, "read", &json!({"key": PLACE})).unwrap()),
     ];
