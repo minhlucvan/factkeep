@@ -1,19 +1,20 @@
-/* Calm and dense: one accent for what can be pressed, one colour for each state, and nothing else. */
+/* Warm and calm: the colours of the design. Blue is for what can be pressed and matters, one colour is for each state, and
+   the rest is ink on white. */
 :root {
-  --paper: #f4f6f7; --sheet: #ffffff; --ink: #1a2027; --soft: #56616d; --line: #dce1e6; --rise: #eef1f4;
-  --act: #1d5cb8; --act-soft: #e5eefb; --on-act: #ffffff;
-  --good: #1b7345; --good-soft: #e0f3e8; --bad: #ad3027; --bad-soft: #fbe7e4;
-  --warn: #8a5300; --warn-soft: #fdf0d9; --note: #fff3c4;
-  --text: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --paper: #f8f7f5; --sheet: #ffffff; --ink: #23211e; --soft: #6f6b64; --line: #e8e6e2; --rise: #f0eeeb;
+  --act: #1f5fbf; --act-soft: #dce9fb; --on-act: #ffffff;
+  --good: #1b7345; --good-soft: #dcefdc; --bad: #ad3027; --bad-soft: #fbdfdb;
+  --warn: #8a5200; --warn-soft: #faefc3; --note: #fff3c4;
+  --text: Inter, -apple-system, "Segoe UI", sans-serif;
   --code: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --paper: #12161a; --sheet: #191e23; --ink: #e3e7eb; --soft: #9ba6b1; --line: #2c343b; --rise: #222930;
-    --act: #86b4f7; --act-soft: #1f304a; --on-act: #0e1a2b;
-    --good: #74cc9b; --good-soft: #17342a; --bad: #f1938a; --bad-soft: #41211f;
-    --warn: #e9b35c; --warn-soft: #3a2c13; --note: #4a3f14;
+    --paper: #202020; --sheet: #191919; --ink: #e8e6e2; --soft: #9d9991; --line: #33322f; --rise: #2a2927;
+    --act: #7fb0f5; --act-soft: #21375a; --on-act: #0f1f36;
+    --good: #74cc9b; --good-soft: #264232; --bad: #f1938a; --bad-soft: #55302b;
+    --warn: #f0b429; --warn-soft: #4a4020; --note: #4a3f14;
   }
 }
 * { box-sizing: border-box; }
@@ -150,7 +151,7 @@ del mark { background: var(--bad-soft); color: inherit; }
 
 .scroll { overflow-x: auto; }
 table { border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
-th, td { padding: .38rem .8rem; border-bottom: 1px solid var(--line); text-align: start; vertical-align: top; white-space: pre-wrap; max-width: 44ch; overflow-wrap: break-word; }
+th, td { padding: .38rem .8rem; border-bottom: 1px solid var(--line); text-align: start; vertical-align: top; white-space: pre-wrap; max-width: min(44ch, 75vw); overflow-wrap: break-word; }
 thead th { color: var(--soft); font-weight: 600; border-bottom-color: var(--soft); }
 th.number, td.number { text-align: end; }
 tbody > tr > :first-child { font-weight: 500; }

@@ -56,7 +56,7 @@ async fn computer(
         let keys = keys.folder.keys();
         let (line, secret) =
             keys.add_computer(&caller.key, computer.as_deref())?.ok_or_else(Refused::no_key)?;
-        Ok(json!({"key": keys.shown(&line)?, "secret": secret}))
+        Ok(json!({"key": keys.shown(line)?, "secret": secret}))
     };
     Ok(Json(caller.run(&server, make).await?))
 }
@@ -99,7 +99,7 @@ fn give(server: &Server, caller: &Caller, name: &Key) -> Result<Value, Refused> 
         && is_instructed_by_others(server, caller, name)?;
     match keys.add_agent(&caller.key, name, others)? {
         Naming::Given { line, secret, earlier } => {
-            let mut made = json!({"key": keys.shown(&line)?, "secret": secret});
+            let mut made = json!({"key": keys.shown(*line)?, "secret": secret});
             if !earlier.is_empty() {
                 made["earlier"] = still_working(&earlier);
             }

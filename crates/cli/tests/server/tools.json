@@ -1,0 +1,665 @@
+{
+  "agents": [
+    {
+      "annotations": {
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "See tasks you can claim now.",
+      "inputSchema": {
+        "properties": {
+          "wait": {
+            "description": "Seconds, at most 50",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "name": "inbox"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "description": "Take a task. Gives your instructions, its goal and inputs with their texts, or null if none is ready.",
+      "inputSchema": {
+        "properties": {
+          "minutes": {
+            "description": "1 to 240, else 30",
+            "type": "integer"
+          },
+          "task": {
+            "description": "Else the oldest one for you",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "claim"
+    },
+    {
+      "annotations": {
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "Read a document whole, or a file in it.",
+      "inputSchema": {
+        "properties": {
+          "file": {
+            "type": "string"
+          },
+          "from": {
+            "description": "The `next_from` it gave",
+            "type": "integer"
+          },
+          "key": {
+            "type": "string"
+          },
+          "version": {
+            "description": "Else the newest",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "type": "object"
+      },
+      "name": "read"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "description": "Give back what you made for a task, all or nothing. `done` ends it, and `ready` counts those you can claim.",
+      "inputSchema": {
+        "properties": {
+          "documents": {
+            "items": {
+              "properties": {
+                "html": {
+                  "type": "string"
+                },
+                "json": {},
+                "key": {
+                  "type": "string"
+                },
+                "markdown": {
+                  "description": "The whole text. Or `html` or `json`",
+                  "type": "string"
+                },
+                "saw": {
+                  "description": "The version you changed, if not new",
+                  "type": "integer"
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key",
+                "title"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "done": {
+            "type": "boolean"
+          },
+          "facts": {
+            "description": "What you found, such as {\"key\": \"sales/may\", \"value\": 443, \"text\": \"units sold\", \"kind\": \"derived\", \"rests_on\": [\"shops/may\"]}. Takes all that `write` takes. The next task gets them",
+            "items": {
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "kind": {
+                  "enum": [
+                    "observed",
+                    "extracted",
+                    "derived",
+                    "asserted"
+                  ]
+                },
+                "text": {
+                  "type": "string"
+                },
+                "value": {}
+              },
+              "required": [
+                "key"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "held": {
+            "description": "The `held` that `claim` or your last call gave",
+            "properties": {
+              "by": {
+                "type": "string"
+              },
+              "claim": {
+                "type": "integer"
+              },
+              "task": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "task",
+              "claim"
+            ],
+            "type": "object"
+          },
+          "learned": {
+            "description": "Tips for next time: {\"key\": \"sales/tips/ask-first\", \"title\", \"when\", \"do\", \"why\", \"ends_if\"}, all in words, and `saw` to change one",
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "note": {
+            "description": "What you did, and what is left",
+            "type": "string"
+          },
+          "stays": {
+            "description": "Keys it says to give that need no change, each with why",
+            "type": "object"
+          },
+          "used": {
+            "description": "Tips you used",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "held",
+          "note"
+        ],
+        "type": "object"
+      },
+      "name": "push"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "description": "Ask for tasks, for others or for later: all or none.",
+      "inputSchema": {
+        "properties": {
+          "held": {
+            "description": "As in `push`",
+            "type": "object"
+          },
+          "tasks": {
+            "items": {
+              "properties": {
+                "after": {
+                  "description": "What must be done first, as `name` or key. It gets what they made",
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "for": {
+                  "description": "Such as agents/checker, else anyone",
+                  "type": "string"
+                },
+                "gives": {
+                  "description": "Results it cannot end without, each with its `form` in words",
+                  "items": {
+                    "properties": {
+                      "form": {
+                        "type": "string"
+                      },
+                      "key": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "key"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "goal": {
+                  "description": "What to do and what done looks like, for one who knows nothing about it",
+                  "type": "string"
+                },
+                "inputs": {
+                  "description": "Keys to work from, or key@3 for version 3",
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "locks": {
+                  "description": "Keys no other task may change",
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "name": {
+                  "description": "Such as check-may",
+                  "type": "string"
+                },
+                "needs_tip": {
+                  "description": "It must use or write one",
+                  "type": "boolean"
+                },
+                "needs_yes": {
+                  "description": "A person approves its results",
+                  "type": "boolean"
+                },
+                "scope": {
+                  "description": "Where its results go, else that of `held`",
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "title",
+                "goal"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "tasks"
+        ],
+        "type": "object"
+      },
+      "name": "assign"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "description": "For a task you hold: `renew` for more time, `ask` a person what you cannot decide, `give_up` for another to try, or `reply` to a question about a page. The last three end your claim.",
+      "inputSchema": {
+        "properties": {
+          "do": {
+            "enum": [
+              "renew",
+              "ask",
+              "give_up",
+              "reply"
+            ]
+          },
+          "held": {
+            "description": "As in `push`",
+            "type": "object"
+          },
+          "minutes": {
+            "description": "For `renew`",
+            "type": "integer"
+          },
+          "rests_on": {
+            "description": "For `reply`: each page it rests on, as key@3",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "text": {
+            "description": "The question, what is done and left, or your answer",
+            "type": "string"
+          }
+        },
+        "required": [
+          "held",
+          "do"
+        ],
+        "type": "object"
+      },
+      "name": "hold"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "description": "Ask a tool, such as a script over data of your team. Without `tool` it lists them.",
+      "inputSchema": {
+        "properties": {
+          "question": {
+            "type": "string"
+          },
+          "tool": {
+            "description": "Its key, or the `task` of an earlier question",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "query"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "description": "Approved ways to do work step by step, and their runs.",
+      "inputSchema": {
+        "properties": {
+          "do": {
+            "enum": [
+              "list",
+              "show",
+              "start"
+            ]
+          },
+          "key": {
+            "description": "To `start` its name, to `show` a key or a run",
+            "type": "string"
+          },
+          "scope": {
+            "type": "string"
+          },
+          "why": {
+            "type": "string"
+          },
+          "works_on": {
+            "description": "A key for each kind it names",
+            "type": "object"
+          }
+        },
+        "required": [
+          "do"
+        ],
+        "type": "object"
+      },
+      "name": "playbook"
+    },
+    {
+      "annotations": {
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "Search the facts. Start here. Gives key, version, status and value of each. Without words it lists them all.",
+      "inputSchema": {
+        "properties": {
+          "after": {
+            "description": "The `next` it gave",
+            "type": "string"
+          },
+          "by": {
+            "description": "Only facts whose last writer gave a name with this in it: not proof",
+            "type": "string"
+          },
+          "limit": {
+            "description": "Else 20",
+            "type": "integer"
+          },
+          "scope": {
+            "description": "Only this and all below, such as team",
+            "type": "string"
+          },
+          "words": {
+            "description": "A fact must hold each, so give one or two. Case and accents do not matter",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "find"
+    },
+    {
+      "annotations": {
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "Read facts in full by key, several at once, with why any needs attention.",
+      "inputSchema": {
+        "properties": {
+          "from": {
+            "description": "The `next_from` it gave",
+            "type": "integer"
+          },
+          "keys": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "keys"
+        ],
+        "type": "object"
+      },
+      "name": "get"
+    },
+    {
+      "annotations": {
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "Show where a fact comes from: every source below it with its evidence, the version it used and the one now, and what rests on it.",
+      "inputSchema": {
+        "properties": {
+          "key": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "type": "object"
+      },
+      "name": "explain"
+    },
+    {
+      "annotations": {
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "Show the versions of a fact, newest first, each with what it changed.",
+      "inputSchema": {
+        "properties": {
+          "before": {
+            "description": "The `next_before` it gave",
+            "type": "integer"
+          },
+          "key": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "type": "object"
+      },
+      "name": "history"
+    },
+    {
+      "annotations": {
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "List the facts that need attention and why: stale because a source moved, due, disputed, or without support. Those under `proposed` wait for a person: leave them.",
+      "inputSchema": {
+        "properties": {
+          "after": {
+            "description": "The `next` it gave",
+            "type": "string"
+          },
+          "scope": {
+            "description": "Only this and all below, such as team",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "check"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false
+      },
+      "description": "Add or change facts, all or nothing. To change one, give the version you `saw` and only what changes. Then `check` what became stale, and repair that. For a task you hold, use `push`.",
+      "inputSchema": {
+        "properties": {
+          "changes": {
+            "items": {
+              "properties": {
+                "due": {
+                  "description": "When to look again",
+                  "type": "string"
+                },
+                "evidence": {
+                  "description": "Where it was read, with the exact words. Give it again with a new value",
+                  "items": {
+                    "properties": {
+                      "quote": {
+                        "type": "string"
+                      },
+                      "source": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "source"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "key": {
+                  "description": "Lower case words joined by - and /, such as team/price",
+                  "type": "string"
+                },
+                "kind": {
+                  "description": "observed: read from a live system. extracted: quoted from a document. derived: worked out from other facts. asserted: a person told you",
+                  "enum": [
+                    "observed",
+                    "extracted",
+                    "derived",
+                    "asserted"
+                  ]
+                },
+                "public_at": {
+                  "description": "When anyone could have known it, such as 2026-12-25, if the source says so: never guess",
+                  "type": "string"
+                },
+                "rests_on": {
+                  "description": "The keys it was worked out from, at their version now, or key@3. Give it again with a new value",
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "saw": {
+                  "description": "The version you read. A new fact has none, and needs `value` and `kind`",
+                  "type": "integer"
+                },
+                "status": {
+                  "description": "Your claim, not a person's approval. Leave it out, unless you were told to set it or the fact is wrong",
+                  "enum": [
+                    "proposed",
+                    "supported",
+                    "stale",
+                    "disputed",
+                    "superseded",
+                    "wrong"
+                  ]
+                },
+                "text": {
+                  "description": "What it is, such as the unit",
+                  "type": "string"
+                },
+                "valid": {
+                  "properties": {
+                    "from": {
+                      "type": "string"
+                    },
+                    "until": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                },
+                "value": {
+                  "description": "The value alone, as any JSON: 20, not \"20 EUR a month\""
+                }
+              },
+              "required": [
+                "key"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "dry_run": {
+            "description": "Write nothing",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "changes"
+        ],
+        "type": "object"
+      },
+      "name": "write"
+    }
+  ],
+  "playbook_for_people": {
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
+    "description": "Approved ways to do work step by step, and their runs.",
+    "inputSchema": {
+      "properties": {
+        "do": {
+          "enum": [
+            "list",
+            "show",
+            "start",
+            "skip",
+            "stop"
+          ]
+        },
+        "key": {
+          "description": "To `start` its name, to `show` a key or a run",
+          "type": "string"
+        },
+        "scope": {
+          "type": "string"
+        },
+        "step": {
+          "type": "string"
+        },
+        "why": {
+          "type": "string"
+        },
+        "works_on": {
+          "description": "A key for each kind it names",
+          "type": "object"
+        }
+      },
+      "required": [
+        "do"
+      ],
+      "type": "object"
+    },
+    "name": "playbook"
+  }
+}

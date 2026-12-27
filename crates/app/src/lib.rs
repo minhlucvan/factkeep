@@ -27,6 +27,7 @@ pub use author::author_from;
 pub use change::Prepared;
 pub use edge::{Ahead, Copied, Hand, Origin, copy, look};
 pub use error::{Error, Report};
+pub use factkeep_core::{nearest, plain};
 pub use factkeep_core::{visible, visible_json};
 pub use factkeep_store_vault::{NotPushed, Problem, Pushed, VaultStore};
 pub use locks::unlocked;
@@ -37,7 +38,6 @@ pub use shapes::{
     Reason, Search, Seen, Source, SourceSeen, View, Written, WrittenFact,
 };
 pub use surfaces::Surfaces;
-pub use words::plain;
 
 /// The facts of one store, seen through one view.
 ///

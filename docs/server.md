@@ -370,6 +370,7 @@ echo "Authorization: Bearer $FACTKEEP_KEY" | curl -H @- http://127.0.0.1:4600/v1
 | Route | What it does |
 | --- | --- |
 | `GET /healthz` | Says that the server runs. It needs no key |
+| `GET /v1/openapi.json` | The description of these addresses in OpenAPI 3.1, the same as [openapi.json](openapi.json). It needs no key. The older addresses below `/v1/team` and `/v1/login`, `/v1/members`, `/v1/start` and `POST /v1/spaces` are not in it: actions with new names replace them before the first release |
 | `POST /v1/join`, `/v1/join/wait` | A computer without a key asks for a code, and then whether a person let it in. They need no key |
 | `GET /v1/me` | Your workspace, what people call it (`title`), your name and role, and when your key ends |
 | `GET /v1/spaces` | The spaces that this browser or key opens, each with `address`, `name`, `role`, and in `you` your own name there |
@@ -509,6 +510,7 @@ What the server protects, and what it leaves to you, is in [Security](../SECURIT
 
 - **One computer.** The folder must be on a disk of the server, not on a network drive.
 - **Up to 4,096 clients at once,** if the system allows the server about 8,500 open files. It says at the start how many it can take.
+- **People do not wait for agents.** In each space 32 requests work at once. 8 of these places are only for people, 8 only for programs, and 16 for whoever comes. A person has 16 places with all agents and computers together, and 4 more alone. A person is whoever comes with their own key or a signed-in browser. A computer that logged in counts as a program.
 - **When all places are taken,** the server closes the client that has waited longest without a good key, so that a new one gets in.
 - **No limit for a workspace.** Each file has a limit, but many files can fill the disk. Watch it.
 - **No sign-in through another service.** Programs that need OAuth, such as a connector on claude.ai, cannot use it.

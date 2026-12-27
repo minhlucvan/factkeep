@@ -11,13 +11,14 @@ use axum::body::Body;
 use axum::extract::{Request, State};
 use axum::http::StatusCode;
 use factkeep_contract::{Author, Clock, Key, MAX_NAME, Timestamp};
-use serde::Deserialize;
+use schemars::JsonSchema;
 use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tokio::sync::Semaphore;
 
 use crate::caller::Caller;
-use crate::keys::{KeyLine, hash, random};
+use crate::keys::{KeyLine, Login, hash, random};
 use crate::refused::Refused;
 use crate::routes::Json;
 use crate::space::Named;
@@ -237,43 +238,74 @@ async fn little<T: DeserializeOwned>(server: &Server, sent: Body) -> Result<T, R
         .map_err(|error| Refused::invalid(format!("the request is not right: {error}")))
 }
 
-#[derive(Deserialize)]
+#[derive(JsonSchema, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct JoinAsk {
+pub(crate) struct JoinAsk {
     /// What the computer calls itself.
     #[serde(default)]
     computer: Option<String>,
 }
 
+/// How a computer waits for its login.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct Code {
+    /// To show, so that a person can type it.
+    code: String,
+    /// To wait with. Nobody else may see it.
+    secret: String,
+    /// After this, the code works no more.
+    ends_at: Timestamp,
+    /// Where the person types it.
+    page: &'static str,
+}
+
 /// Gives a computer without a key a code to show, and a secret to wait with.
-pub(crate) async fn ask(State(server): State<Arc<Server>>, request: Request) -> Result<Json<Value>, Refused> {
+pub(crate) async fn ask(State(server): State<Arc<Server>>, request: Request) -> Result<Json<Code>, Refused> {
     let space = request.extensions().get::<Named>().map(|named| named.0.clone());
     let JoinAsk { computer } = little(&server, request.into_body()).await?;
     let (code, secret, ends_at) = server.joins.start(space, one_line(computer)?, server.clock())?;
-    Ok(Json(json!({"code": code, "secret": secret, "ends_at": ends_at, "page": "/start"})))
+    Ok(Json(Code { code, secret, ends_at, page: "/start" }))
 }
 
-#[derive(Deserialize)]
+#[derive(JsonSchema, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct WaitAsk {
+pub(crate) struct WaitAsk {
+    /// The one that came with the code.
     secret: String,
+}
+
+/// What a person decided about a computer.
+#[derive(JsonSchema, Serialize)]
+#[serde(tag = "state", rename_all = "snake_case")]
+pub(crate) enum Decided {
+    /// Nobody did so far: ask again.
+    Waiting,
+    /// They said no.
+    Refused,
+    /// They let it in.
+    Allowed {
+        /// The login that was made.
+        key: Box<Login>,
+        /// What to send as the key. It is shown only here.
+        secret: String,
+    },
 }
 
 /// Says whether a person has decided. The login is made here, so that nobody has to keep it.
 pub(crate) async fn wait(
     State(server): State<Arc<Server>>,
     request: Request,
-) -> Result<Json<Value>, Refused> {
+) -> Result<Json<Decided>, Refused> {
     let WaitAsk { secret } = little(&server, request.into_body()).await?;
     let (person, computer) = match server.joins.hear(&secret, server.clock())? {
-        Heard::Wait => return Ok(Json(json!({"state": "waiting"}))),
-        Heard::Refused => return Ok(Json(json!({"state": "refused"}))),
+        Heard::Wait => return Ok(Json(Decided::Waiting)),
+        Heard::Refused => return Ok(Json(Decided::Refused)),
         Heard::Allowed(person, computer) => (person, computer),
     };
     let make = move |server: &Server| {
         let keys = server.folder.keys();
         let (line, secret) = keys.add_computer(&person, computer.as_deref())?.ok_or_else(gone)?;
-        Ok(json!({"state": "allowed", "key": keys.shown(&line)?, "secret": secret}))
+        Ok(Decided::Allowed { key: Box::new(keys.shown(line)?), secret })
     };
     Ok(Json(server.blocking(make).await?))
 }

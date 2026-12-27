@@ -17,6 +17,7 @@ mod member;
 pub mod moves;
 mod path;
 mod playbook;
+mod property;
 mod recipe;
 mod reserved;
 mod run;
@@ -36,7 +37,10 @@ pub use bundle::{
     AnswerFact, Bundle, Event, GivenAnswer, GivenFact, Mark, Marks, On, Question, Tool, ToolAnswer,
     ToolRequest, Trigger,
 };
-pub use collection::{FieldKind, Layout, Only, Sort, Test, View, Views, is_views, place_of_views, views_of};
+pub use collection::{
+    Ask, Collection, Condition, FieldKind, Layout, Only, Order, SavedView, Sort, Test, View, Views, is_views,
+    place_of_views, views_of,
+};
 pub use edge::Edge;
 pub use fact::{Dependency, Evidence, Fact, Kind, Period, Record, Status, Version};
 pub use folder::{Folder, FromFile, HeldBack, HeldFor, LeftOut, Part};
@@ -44,6 +48,7 @@ pub use key::{InvalidKey, Key};
 pub use member::{Leave, Member, Seat, Sees, Stands};
 pub use path::problem as path_problem;
 pub use playbook::{Playbook, PlaybookStep};
+pub use property::{Choice, Property};
 pub use recipe::{MAX_RECIPE, Ran, Recipe, Script};
 pub use reserved::{belongs_to_tasks, check_move, is_kept, mark};
 pub use run::{Run, Said, Stays, StepOf};

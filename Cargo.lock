@@ -373,6 +373,7 @@ version = "0.0.0"
 dependencies = [
  "clap",
  "factkeep-app",
+ "factkeep-conformance",
  "factkeep-contract",
  "factkeep-example",
  "factkeep-mcp",
@@ -455,6 +456,7 @@ dependencies = [
  "factkeep-contract",
  "pollster",
  "rmcp",
+ "schemars",
  "serde",
  "serde_json",
  "tokio",
@@ -498,6 +500,7 @@ dependencies = [
  "rmcp",
  "rusqlite",
  "rustix",
+ "schemars",
  "serde",
  "serde_json",
  "sha2",

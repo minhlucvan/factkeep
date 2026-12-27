@@ -6,6 +6,7 @@
 mod calls;
 mod server;
 mod shown;
+mod takes;
 mod tools;
 
 use factkeep_app::{Error, Facts, View};
@@ -14,6 +15,7 @@ use pollster::block_on;
 use rmcp::model::{JsonObject, Tool};
 
 pub use calls::{Writes, nested, only_a_person};
+pub use takes::{given, takes};
 pub use tools::instructions;
 
 /// Serves the facts over standard input and output until the client closes the connection.

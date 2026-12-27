@@ -24,6 +24,13 @@ The product will be called Knowstrata: [the decision](../knowledge/decisions/D-t
 
 The lead keeps a script for these four, beside the one for the name. On 26 December 2026 both ran on a copy of this repository: `cargo xtask verify` passed under the new name, and `cargo package --workspace` packed and built all crates on macOS. Nothing was sent to crates.io.
 
+### The app
+
+Two things nobody has tried so far. Both have to happen before the first release, and [limits](limits.md) say so until then:
+
+1. Someone who knows a screen reader goes through the app with it. [The steps](../knowledge/changes/build-the-app-on-a-client/listening.md) take about 20 minutes.
+2. The app is opened and used in Safari.
+
 ### GitHub
 
 1. Make the repository public. On the Free, Pro and Team plans, [required reviewers](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments) and [build attestations](https://github.com/actions/attest) need that.
@@ -39,6 +46,7 @@ Sign in and confirm your email address.
 
 1. On a branch, set the version in `Cargo.toml`: once under `workspace.package`, and once for each Factkeep crate that has one under `workspace.dependencies`. Run `cargo update --workspace`.
 2. In `CHANGELOG.md`, rename `Unreleased` to `## [0.1.0] - YYYY-MM-DD`. Complete every line marked for the lead. The release stops if one is left.
+   For the first release, and whenever `PROTOCOL` in `crates/contract/src/wire.rs` went up since the last one, copy `docs/openapi.json` to `docs/openapi-N.json` with that number. Nobody changes this copy afterwards. A test compares each later description with it, and fails if an old program would miss something.
 3. Run the gate and a practice publish. The second command uploads nothing.
 
    ```bash

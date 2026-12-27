@@ -33,4 +33,5 @@ tempfile.workspace = true
 rustix.workspace = true
 
 [dev-dependencies]
+factkeep-conformance.workspace = true
 factkeep-example.workspace = true

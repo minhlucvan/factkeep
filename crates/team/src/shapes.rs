@@ -44,8 +44,8 @@ pub enum Role {
 }
 
 impl Role {
-    /// The role as it stands in a sentence after "may".
-    pub(crate) fn may(self) -> &'static str {
+    /// The role as a word, which also fits into a sentence after "may".
+    pub fn word(self) -> &'static str {
         match self {
             Self::Read => "read",
             Self::Work => "work",

@@ -357,7 +357,7 @@ const DRAFTS = "sys/drafts/";
 function readAs(view) {
   if (/[?&](stored|since|side)=/.test(location.search) || view.version !== view.latest || view.unreadable || view.too_large || view.gone) return null;
   if (agentPages.agentAddress(view.key) && view.kind === "folder") return { title: view.title, draw: drawHandbook };
-  if (view.key.startsWith(FOLDERS) && view.kind === "fact") return { title: `The folder “${view.key.slice(FOLDERS.length)}”`, sign: icon("folder"), draw: drawRule };
+  if (view.key.startsWith(FOLDERS) && view.kind === "fact") return { title: `The folder “${view.key.slice(FOLDERS.length)}”`, look: PLACE_LOOKS.folder, draw: drawRule };
   if (view.key.startsWith(DRAFTS) && view.kind === "document") return { title: view.title, draw: drawDraft };
   return null;
 }
@@ -368,7 +368,7 @@ function drawAs(view) {
   if (!as) return false;
   header(plain(as.title));
   drawn = { blocks: new Map(), frame: null };
-  const text = h("article", { class: "page as-page", id: "text" }, face(as.sign ?? signOf(view.key)), h("h1", {}, h("bdi", {}, as.title)));
+  const text = h("article", { class: "page as-page", id: "text" }, face(as.look ?? lookOf(view.key)), h("h1", {}, h("bdi", {}, as.title)));
   const part = h("aside", { id: ID, class: "yes-part", "aria-label": "Your yes", tabindex: "-1" }, h("p", { class: "soft" }, "Opening…"));
   $("main").replaceChildren(text, part);
   now = { key: view.key, review: view, asked: view.standing === "waiting", means: "" };

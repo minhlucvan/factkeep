@@ -48,7 +48,12 @@ pub fn is_written_as_described<T: JsonSchema + Serialize>(known: &T) {
 ///
 /// It knows only the words that our own shapes use, and fails on any other one, so none is passed over in silence.
 pub fn misfit(schema: &Value, value: &Value) -> Option<String> {
-    Shape { root: schema }.misfit(schema, value, "").err()
+    misfit_in(schema, schema, value)
+}
+
+/// The same for a part of a larger description, `root`, in which it finds what `schema` points to.
+pub fn misfit_in(root: &Value, schema: &Value, value: &Value) -> Option<String> {
+    Shape { root }.misfit(schema, value, "").err()
 }
 
 /// Changes a good value in small ways, and lists each change about which the description and the reader disagree.

@@ -1,0 +1,231 @@
+use serde_json::{Value, json};
+
+use super::*;
+use crate::{Choice, Kind, Status};
+
+#[test]
+fn views_are_no_page() {
+    let key = |text: &str| Key::parse(text).unwrap();
+    assert_eq!(views_of(Some(&key("teas/black"))), key("teas/black/collection.views"));
+    assert_eq!(views_of(None), key("collection.views"));
+    for place in [None, Some(key("teas"))] {
+        let views = views_of(place.as_ref());
+        assert!(is_views(&views));
+        assert_eq!(place_of_views(&views), place);
+    }
+    for page in ["teas", "teas/collection.views/x", "teas/my-collection.views", "teas/collection"] {
+        assert!(!is_views(&key(page)), "{page}");
+    }
+}
+
+fn stored(data: Value) -> Fact {
+    let artifact = Artifact {
+        title: "The views of teas".into(),
+        body: Body::Json(data),
+        cites: Vec::new(),
+        from_file: None,
+        trashed: false,
+    };
+    Fact::new(artifact.to_value(), Kind::Asserted, Status::Proposed)
+}
+
+fn read(data: Value) -> Collection {
+    Collection::read(&stored(data)).unwrap().unwrap()
+}
+
+fn first_format() -> Value {
+    json!({
+        "kinds": {"left": "number"},
+        "views": [
+            {"name": "Low", "layout": "board", "by": "kind",
+             "only": [{"field": "left", "test": "under", "value": "100"}, {"field": "note", "test": "filled"}],
+             "sort": {"field": "left", "down": true}, "hide": ["note"]},
+            {"name": "All", "layout": "table", "only": [{"field": "kind", "test": "is", "value": "green"}],
+             "sort": {}},
+        ],
+    })
+}
+
+fn second_format() -> Value {
+    json!({
+        "format": 2,
+        "properties": [
+            {"id": "p-7k3m", "name": "Stock left", "field": "stock_g", "was": ["stock"], "type": "number"},
+            {"id": "p-1", "field": "status", "type": "status", "choices": [
+                {"id": "c-1", "word": "Open"}, {"id": "c-2", "word": "Finished", "was": ["Done"], "removed": true}]},
+            {"id": "p-2", "field": "grower", "type": "page", "other_side": "Varieties", "removed": true},
+        ],
+        "views": [{
+            "id": "v-1", "name": "For sale", "layout": "table", "by": "p-1",
+            "only": {"all": [
+                {"property": "p-1", "test": "is", "choice": "c-1"},
+                {"any": [{"property": "p-7k3m", "test": "under", "value": "100"},
+                         {"property": "p-7k3m", "test": "missing"}]},
+                {"not": {"property": "p-2", "test": "is", "value": "[[people/ana]]"}},
+            ]},
+            "sort": [{"property": "p-2", "down": false}, {"down": true}], "hide": ["p-2"], "order": ["p-7k3m"],
+        }],
+    })
+}
+
+#[test]
+fn the_second_format_comes_back_as_it_was_written() {
+    let read = read(second_format());
+    assert_eq!(json!(read), second_format());
+    assert_eq!(read.properties[0].called(), "Stock left");
+    assert_eq!(read.properties[1].called(), "status");
+    assert!(read.properties[0].has("stock") && read.properties[0].has("stock_g"));
+    assert!(!read.properties[0].has("Stock left"), "a name is no word in the pages");
+    assert_eq!(read.properties[1].choice("Done").unwrap().word, "Finished");
+    assert_eq!(read.properties[1].choice("done"), None);
+}
+
+/// Scenario: properties: An old collection is opened and changed
+#[test]
+fn an_earlier_program_refuses_the_second_format() {
+    assert_eq!(Views::read(&stored(second_format())), None);
+    assert!(Views::read(&stored(first_format())).is_some());
+    // The program of today does the same with one that comes after it.
+    for newer in [json!({"format": 3, "properties": [], "views": []}), json!({"format": 3, "new": 1})] {
+        let refused = Collection::read(&stored(newer)).unwrap().unwrap_err().to_string();
+        assert!(refused.contains("format 3") && refused.contains("update"), "{refused}");
+    }
+    for odd in [
+        json!({"format": 0, "views": []}),
+        json!({"format": "2", "views": []}),
+        json!([1]),
+        json!({"views": 1}),
+    ] {
+        assert!(Collection::read(&stored(odd.clone())).unwrap().is_err(), "{odd}");
+    }
+    assert!(Collection::read(&Fact::new(1, Kind::Asserted, Status::Proposed)).is_none());
+}
+
+#[test]
+fn the_first_format_names_fields_by_their_words() {
+    let read = read(first_format());
+    assert_eq!(read.format, 2);
+    assert_eq!(read.properties.len(), 1, "only the type that a person set needs an entry");
+    assert_eq!(
+        (read.properties[0].field.as_str(), read.properties[0].kind),
+        ("left", Some(FieldKind::Number))
+    );
+    let [low, all] = &read.views[..] else { panic!("two views") };
+    assert_eq!(low.by.as_deref(), Some("field:kind"));
+    assert_eq!(low.hide, ["field:note"]);
+    assert_eq!(low.sort, [Order { property: Some("field:left".into()), down: true }]);
+    assert_eq!(
+        json!(low.only),
+        json!({"all": [{"property": "field:left", "test": "under", "value": "100"},
+                       {"property": "field:note", "test": "filled"}]})
+    );
+    assert_eq!(json!(all.only), json!({"property": "field:kind", "test": "is", "value": "green"}));
+    assert_eq!(all.sort, [Order { property: None, down: false }]);
+    assert_eq!(Property::word_in("field:kind"), Some("kind"));
+    assert_eq!(Property::by_word("kind").id, "field:kind");
+}
+
+/// Scenario: properties: An old collection is opened and changed
+#[test]
+fn the_first_change_gives_every_word_an_id() {
+    let mut described = read(first_format());
+    let mut ids = 0;
+    let mut new_id = || {
+        ids += 1;
+        ids.to_string()
+    };
+    described.describe(&mut new_id);
+    let all = json!(described).to_string();
+    assert!(!all.contains("field:"), "{all}");
+    let fields: Vec<(&str, &str)> =
+        described.properties.iter().map(|one| (one.id.as_str(), one.field.as_str())).collect();
+    assert_eq!(
+        fields.iter().map(|one| one.1).collect::<Vec<_>>(),
+        ["left", "kind", "note"],
+        "each has one entry"
+    );
+    let id = |field: &str| fields.iter().find(|one| one.1 == field).unwrap().0.to_owned();
+    assert_eq!(described.views[0].by, Some(id("kind")));
+    assert_eq!(described.views[0].hide, [id("note")]);
+    assert_eq!(described.views[0].sort[0].property, Some(id("left")));
+    assert_eq!(json!(described.views[1].only)["property"], json!(id("kind")));
+    assert!(described.views.iter().all(|view| !view.id.is_empty()));
+    assert_eq!((described.problem(), described.clash()), (None, None));
+
+    let before = described.clone();
+    described.describe(|| panic!("nothing is new"));
+    assert_eq!(described, before);
+}
+
+#[test]
+fn a_word_that_is_described_gets_no_second_entry() {
+    let mut collection = read(second_format());
+    collection.views[0].by = Some("field:stock".into());
+    collection.views[0].hide = vec!["field:colour".into()];
+    collection.describe(|| "new".into());
+    assert_eq!(collection.views[0].by.as_deref(), Some("p-7k3m"), "an older word is that property");
+    assert_eq!(collection.views[0].hide, ["new"]);
+    assert_eq!(collection.properties.len(), 4);
+}
+
+/// Scenario: collection-views: A question without end
+#[test]
+fn a_view_has_a_limit() {
+    let one = || {
+        Condition::One(Ask { property: "p-1".into(), test: Test::Filled, value: String::new(), choice: None })
+    };
+    let view = |only: Condition| {
+        let mut collection = read(second_format());
+        collection.views[0].only = Some(only);
+        collection
+    };
+    let deep = |levels: usize| (0..levels).fold(one(), |inner, _| Condition::Any(vec![inner]));
+    let many = |many: usize| Condition::All((0..many).map(|_| one()).collect());
+    for good in [one(), many(50), deep(4), Condition::Not(Box::new(deep(3)))] {
+        assert_eq!(view(good).problem(), None);
+    }
+    for (bad, limit) in [
+        (many(51), "50"),
+        (Condition::All(vec![many(25), many(26)]), "50"),
+        (deep(5), "4"),
+        (Condition::Not(Box::new(deep(4))), "4"),
+    ] {
+        let collection = view(bad);
+        let problem = collection.problem().expect("it is too much");
+        assert!(problem.contains(limit) && problem.contains("For sale"), "{problem}");
+        assert!(Collection::read(&stored(json!(collection))).unwrap().is_err());
+    }
+    for empty in [Condition::All(Vec::new()), Condition::Not(Box::new(Condition::Any(Vec::new())))] {
+        assert!(view(empty).problem().is_some(), "a group without a condition says nothing");
+    }
+}
+
+#[test]
+fn nothing_is_there_twice() {
+    let good = read(second_format());
+    assert_eq!(good.clash(), None);
+    type Change = fn(&mut Collection);
+    let changes: [(&str, Change); 6] = [
+        ("p-1", |all| all.properties[0].id = "p-1".into()),
+        ("stock", |all| all.properties[1].field = "stock".into()),
+        ("status", |all| all.properties[0].was.push("status".into())),
+        ("c-1", |all| all.properties[1].choices[1].id = "c-1".into()),
+        ("Open", |all| {
+            let choice = &mut all.properties[1].choices[1];
+            *choice = Choice { was: vec!["Open".into()], removed: false, ..choice.clone() };
+        }),
+        ("v-1", |all| all.views.push(all.views[0].clone())),
+    ];
+    // What was removed gives its words free, and never its id.
+    let mut again = good.clone();
+    again.properties.push(Property { id: "p-9".into(), field: "grower".into(), ..Property::default() });
+    assert_eq!(again.clash(), None);
+    for (named, change) in changes {
+        let mut collection = good.clone();
+        change(&mut collection);
+        let clash = collection.clash().unwrap_or_else(|| panic!("{named} is there twice"));
+        assert!(clash.contains(&format!("`{named}`")), "{clash}");
+        // Someone may have written it by hand, so it is still read.
+        assert!(Collection::read(&stored(json!(collection))).unwrap().is_ok(), "{named}");
+    }
+}

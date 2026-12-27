@@ -17,7 +17,7 @@ Touches `crates/team/src/shapes.rs`, which `describe-one-interface` changes too.
 - [x] 2.1 `crates/team/src/shapes.rs`: what a task gives, with name and form. Failing tests for all eight scenarios, red run in `verification.md`: `cargo test -p factkeep-team`
 - [x] 2.2 `crates/team`: asking, `TASK.md`, and ending a task: `cargo test -p factkeep-team`
 - [x] 2.3 `crates/cli`, `crates/mcp`, `crates/server`: the field, the refusal and the corrected time on every way in: `cargo test -p factkeep`
-- [ ] 2.4 `docs/`, the skill for agents and the glossary. `cargo xtask verify`
+- [x] 2.4 `docs/`, the skill for agents and the glossary. `cargo xtask verify`
 
 ## 3. The harness for the third test (checker, only `evals/swarm`)
 

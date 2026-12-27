@@ -16,7 +16,7 @@ function drawTrash(view) {
     state_.most += PART_OF_TRASH;
     await open(false, () => $("main"));
   };
-  $("main").replaceChildren(h("div", { class: "team trash" }, h("h1", {}, "Trash"),
+  $("main").replaceChildren(h("div", { class: "team trash" }, face(PLACE_LOOKS.trash), h("h1", {}, "Trash"),
     h("p", { class: "soft" }, "These pages are in no other list. Nothing is ever deleted, and all their versions stay."),
     view.pages.length ? h("ul", { class: "rows" }, view.pages.map(trashRow)) : h("p", { class: "empty" }, "The trash is empty."),
     view.total > view.pages.length && h("p", { class: "row" }, h("span", { class: "soft small" }, `${view.pages.length} of ${view.total.toLocaleString("en-GB")} are shown.`), button("Show more", more))));

@@ -12,8 +12,8 @@ use factkeep_app::Error;
 use factkeep_contract::{Author, Clock, Key, Timestamp};
 use factkeep_team::shapes::Role;
 use rusqlite::{Connection, ErrorCode, OptionalExtension, Row, TransactionBehavior, params};
+use schemars::JsonSchema;
 use serde::Serialize;
-use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
 use crate::heard::Heard;
@@ -23,7 +23,7 @@ const PREFIX: &str = "fk_";
 /// Marks the file as ours: "Fkey" in ASCII.
 const APPLICATION: i64 = 0x466b_6579;
 /// What brings a file from one format to the next. A new file goes through all of them.
-const STEPS: [&str; 6] = [
+const STEPS: [&str; 7] = [
     "CREATE TABLE keys (
         id TEXT PRIMARY KEY, hash TEXT NOT NULL UNIQUE, workspace TEXT NOT NULL, name TEXT NOT NULL,
         role TEXT NOT NULL, made_at INTEGER NOT NULL, ends_at INTEGER, ended_at INTEGER
@@ -39,6 +39,10 @@ const STEPS: [&str; 6] = [
     ) STRICT, WITHOUT ROWID",
     "CREATE TABLE seen (
         workspace TEXT NOT NULL, name TEXT NOT NULL, page TEXT NOT NULL, upto INTEGER NOT NULL,
+        PRIMARY KEY (workspace, name, page)
+    ) STRICT, WITHOUT ROWID",
+    "CREATE TABLE favourites (
+        workspace TEXT NOT NULL, name TEXT NOT NULL, page TEXT NOT NULL, place INTEGER NOT NULL,
         PRIMARY KEY (workspace, name, page)
     ) STRICT, WITHOUT ROWID",
 ];
@@ -65,7 +69,7 @@ const MOST_SPACES: i64 = 100;
 pub(crate) const MOST_NAMES: i64 = 200;
 
 /// A key as it can be shown. It cannot be used to ask for anything.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize)]
 pub struct KeyLine {
     /// Names the key in commands and in `me`.
     pub id: String,
@@ -87,6 +91,15 @@ pub struct KeyLine {
     pub owner: Option<Key>,
     /// What the computer calls itself, if this is the login of one and it said so.
     pub computer: Option<String>,
+}
+
+/// A new login as whoever asked for it gets it.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct Login {
+    #[serde(flatten)]
+    line: KeyLine,
+    /// What people call its workspace.
+    title: String,
 }
 
 /// What came of asking for the name of an agent.
@@ -309,10 +322,8 @@ impl Keys {
     }
 
     /// A new login as whoever asked for it gets it, with what people call its workspace.
-    pub(crate) fn shown(&self, line: &KeyLine) -> Result<Value, Error> {
-        let mut shown = json!(line);
-        shown["title"] = self.title(&line.workspace)?.into();
-        Ok(shown)
+    pub(crate) fn shown(&self, line: KeyLine) -> Result<Login, Error> {
+        Ok(Login { title: self.title(&line.workspace)?, line })
     }
 
     /// Whether a person made this workspace in the browser. In such a one no agent gets a login before a yes.
@@ -632,6 +643,8 @@ pub(crate) fn failed(error: rusqlite::Error) -> Error {
 #[cfg(test)]
 mod tests {
     use std::sync::Arc;
+
+    use serde_json::{Value, json};
 
     use super::*;
 
