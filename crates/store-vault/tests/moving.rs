@@ -326,4 +326,8 @@ fn a_refused_move_leaves_everything_as_it_was() {
     repo.put("b.md", &PLAIN.replace('1', "9"));
     let refused = go(&store, &[("b", "c")]).unwrap_err();
     assert!(matches!(refused, StoreError::NotRecorded(_)), "{refused}");
+    // Also one in a field of their own, which makes no new version.
+    repo.put("b.md", &PLAIN.replace("value: 1", "value: 1\ntags: [mine]"));
+    let refused = go(&store, &[("b", "c")]).unwrap_err();
+    assert!(matches!(refused, StoreError::NotRecorded(_)), "{refused}");
 }
