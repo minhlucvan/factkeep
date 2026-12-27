@@ -207,6 +207,10 @@ a.nav {
   color: var(--soft);
   opacity: 1;
 }
+/* What only a screen reader says lies in it too, and would make the page as wide as the table. */
+.tw2 {
+  position: relative;
+}
 .grid2 th > span {
   display: flex;
   gap: 7px;

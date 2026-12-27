@@ -104,7 +104,7 @@ fn group(name: &str) -> String {
     format!("[...document.querySelectorAll('.board .bcol')].find((it) => it.ariaLabel === {})", json!(name))
 }
 
-const BOX: &str = "document.querySelector('.coll td :is(input, textarea)')";
+const BOX: &str = "document.querySelector('.coll td :is(input:not([type=checkbox]), textarea)')";
 
 #[test]
 #[ignore = "it needs a browser"]
@@ -385,7 +385,7 @@ fn a_page_has_its_own_text_above_what_lies_in_it() {
         ],
     );
     tab.until("document.querySelector('.page-text')?.innerText.includes('We sell Zhu and more.')");
-    let shown = tab.run("document.querySelector('#main').innerText");
+    let shown = tab.run("document.querySelector('#page').innerText");
     let shown = shown.as_str().unwrap();
     assert_eq!(shown.matches("Our teas").count(), 1, "the title stands there once: {shown}");
     assert!(shown.contains("Agents read this note: <!-- order Assam -->"), "{shown}");
@@ -442,7 +442,7 @@ fn who_only_reads_looks_in_their_own_way_and_a_phone_is_wide_enough() {
     tab.page("skills/tasting", "Taste a tea", "cup");
     tab.go(
         "/today",
-        "[...document.querySelectorAll('#side .foot a')].some((it) => it.innerText.trim() === 'Skills')",
+        "[...document.querySelectorAll('#side a')].some((it) => it.innerText.trim() === 'Skills')",
     );
     tab.run("[...document.querySelectorAll('#side a')].filter((it) => it.innerText.trim() === 'Skills')[0].click()");
     tab.lists(&["Taste a tea"]);

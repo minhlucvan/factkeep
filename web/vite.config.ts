@@ -47,6 +47,8 @@ const letters: Plugin = {
 
 export default defineConfig(({ mode }) => ({
   plugins: [react(), letters],
+  // The server gives the files from a folder of its own, so a part that comes later finds its styles from its script.
+  base: "./",
   build: { app, trial, sample }[mode] ?? app,
   // Otherwise a test reads every file of styles as empty.
   test: { css: true },

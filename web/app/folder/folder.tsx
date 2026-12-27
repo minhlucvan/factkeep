@@ -131,7 +131,7 @@ export function Below({ place, title, query }: { place: string; title: string; q
   // Nobody is taken back to a page that they left.
   useEffect(() => () => void (newest.current = { ...newest.current, here: undefined }), []);
   /** Changes what the folder is, for everybody. Gives the views after it, or nothing if it did not work. */
-  const change = async (what: unknown): Promise<readonly View[] | undefined> => {
+  const changeNow = async (what: unknown): Promise<readonly View[] | undefined> => {
     const { saw, views, touched } = newest.current;
     try {
       const done = await space.act<ChangedCollection<View>>("/v1/do/collection.change", { in: place, ...(saw !== undefined && { saw }), what }, touched);
@@ -144,9 +144,16 @@ export function Below({ place, title, query }: { place: string; title: string; q
       return undefined;
     }
   };
+  const sending = useRef<Promise<unknown>>(Promise.resolve());
+  /** One change after the other, so that two quick ones of the same person are not taken for the work of two. */
+  const inTurn = <Result,>(run: () => Promise<Result>): Promise<Result> => {
+    const done = sending.current.then(run);
+    sending.current = done;
+    return done;
+  };
+  const change = (what: unknown) => inTurn(() => changeNow(what));
   const [keeping, setKeeping] = useState<Wanted>();
   const wanted = useRef<Wanted>(undefined);
-  const sending = useRef<Promise<void>>(Promise.resolve());
   const want = (one: Wanted | undefined) => {
     wanted.current = one;
     setKeeping(one);
@@ -159,12 +166,14 @@ export function Below({ place, title, query }: { place: string; title: string; q
     const { views } = newest.current;
     const found = views.findIndex((one) => one.id === id);
     const which = found < 0 ? at : found;
-    const all = await change({ views: views.map((one, nth) => (nth === which ? { ...view, id: one.id, name: one.name } : one)) });
+    const all = await changeNow({ views: views.map((one, nth) => (nth === which ? { ...view, id: one.id, name: one.name } : one)) });
     const kept = (all ?? newest.current.views)[which];
     const next = wanted.current;
     if (next === mine) want(undefined);
     // Whoever looks at something else by now stays there.
-    if (kept && newest.current.here === id) go(addressOf(place, all ?? newest.current.views, kept, next !== mine && next?.id === id ? { ...next.view, id: kept.id, name: kept.name } : kept), "instead");
+    // The first view of a page gets its id only now, and this person may be at it under the new one already.
+    const now = newest.current.here;
+    if (kept && now !== undefined && (now === id || now === kept.id)) go(addressOf(place, all ?? newest.current.views, kept, next !== mine && next?.id === id ? { ...next.view, id: kept.id, name: kept.name } : kept), "instead");
   };
   const { value: linked } = useAnswer<Called>(calledOf(value ? linkedIn(value) : []));
   if (!base) return <Waiting why={start.why} />;
@@ -188,28 +197,29 @@ export function Below({ place, title, query }: { place: string; title: string; q
     if (!writes || (isChanged && !isKeeping)) return;
     const mine = { id: saved.id, at: views.indexOf(saved), view: next };
     want(mine);
-    sending.current = sending.current.then(() => keepView(mine));
+    void inTurn(() => keepView(mine));
   };
 
-  const keep = (all: readonly View[]) => change({ views: all });
+  /** Changes the views as they are when it is the turn of this change. */
+  const keep = (after: (now: readonly View[]) => readonly View[]) => inTurn(() => changeNow({ views: after(newest.current.views) }));
   const show = (all: readonly View[], one: View | undefined) => one && go(addressOf(place, all, one, one), "instead");
   const add = async (layout: Layout) => {
     // It begins as what the person sees now.
     const { by: _, ...rest } = view;
     const made = withLayout({ ...(layout === view.layout ? view : rest), id: "", name: freeName(LAYOUT[layout].name, views.map(({ name }) => name)) }, layout, columns);
-    const all = await keep([...views, made]);
+    const all = await keep((now) => [...now, made]);
     if (all) show(all, all.at(-1));
   };
-  const rename = async (name: string) => (await keep(views.map((one) => (one === saved ? { ...one, name } : one)))) !== undefined;
+  const rename = async (name: string) => (await keep((now) => now.map((one) => (one.id === saved.id ? { ...one, name } : one)))) !== undefined;
   const remove = async () => {
     const at = views.indexOf(saved);
-    const all = await keep(views.filter((one) => one !== saved));
+    const all = await keep((now) => now.filter((one) => one.id !== saved.id));
     if (!all) return;
     show(all, all[0]);
     say({ says: `“${saved.name}” is removed for everybody.`, undo: () => void bringBack(at) });
   };
   // It stands at its place again, whatever happened to the others meanwhile. The server gives it another id.
-  const bringBack = (at: number) => keep(newest.current.views.toSpliced(at, 0, { ...saved, id: "" }));
+  const bringBack = (at: number) => keep((now) => now.toSpliced(at, 0, { ...saved, id: "" }));
 
   const put = async (row: RowOf, column: Column, was: Held, next: Held) => {
     const mine: Change = { id: idOf(row), field: column.name, now: next, version: Infinity };

@@ -1,7 +1,7 @@
 import type { Stage, Task, TaskLine, TaskStep, TaskStory } from "../../client/shapes.ts";
 import type { Tone } from "../../design/tile.tsx";
 import { whoDid } from "../journal/index.tsx";
-import { many, nameOf, wayName, wholeTime } from "../words.ts";
+import { CODE, many, nameOf, plainTitle, wayName, wholeTime } from "../words.ts";
 
 const hours = new Intl.DateTimeFormat("en-GB", { timeStyle: "short" });
 /** On the same day the hour is enough. */
@@ -44,11 +44,8 @@ export const holderOf = ({ state }: Pick<TaskLine, "state">) => (typeof state ==
 export const askedIn = ({ state }: Pick<TaskLine, "state">): string | undefined => (typeof state === "object" && "waiting" in state ? state.waiting : undefined);
 export const droppedIn = ({ state }: Pick<TaskLine, "state">): string | undefined => (typeof state === "object" && "dropped" in state ? state.dropped : undefined);
 
-const CODE = /(?<!`)`(?!`)([^`\n]+)`(?!`)/;
 /** What stands between two backticks is code. */
 export const codeIn = (text: string): (string | { code: string })[] => text.split(CODE).map((part, at) => (at % 2 ? { code: part } : part)).filter((part) => part !== "");
-/** The same where only text can stand, such as the name of the window. */
-export const plainTitle = (title: string): string => title.split(CODE).join("");
 
 export type TaskRow = { id: string; name: string; label: Said; says: string[]; asks: string; at: string };
 

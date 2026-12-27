@@ -407,6 +407,23 @@ The sample of a task has no arrows: the check of imports reads the name `from` i
 
 **Faults on purpose:** 13. Six do not build, because the types or the unit tests stop them, and seven turn a walk red. Two were not noticed at first: "End it" worked while the page did not name yet what ends with it. The walk `logins` watches for that now.
 
+## The design counts, what changed (28 December)
+
+The commits from 82ecf36 on: the look of the design in all lists, views kept at once, "Undo", the page of an agent in the order of the design, and work in one line.
+
+**First run of the walks over them,** on 0ed3d04: 94 ran, 52 passed and 42 failed. 13 only needed the pages of samples built. Most of the others looked for what the design has changed. Four found faults in the app, and they are mended:
+
+- Two quick changes of a view got in each other's way, and the app said "Someone else changed the views". Each change of a person waits for the one before it now.
+- A table made the page wider than a phone, because words for a screen reader stood outside the part that moves.
+- The menu "Who does it?" offered "Whoever comes first" while the agents were not there yet.
+- A title with code in it showed its backticks in the journal and beside an agent.
+
+**What a walk judges in another way now:** the check for small targets measures the whole line where a link spreads over it, because all of it is pressed. The check for cut words leaves out the way in the bar and a closed line that a press opens. The design ends both in "…".
+
+**Gone from the app, as the design has it:** the page with fields for new tasks. Several tasks at once, a scope for a new task and "Needs your yes" can only be asked for by a program. Work that is given in the app always needs a yes.
+
+**After that,** all walks on the commit with this text: 95 passed, 0 failed.
+
 ## Not run
 
 - **All of it ran on one commit,** e362b32, after the merge of 8251294. `cargo xtask verify`: "verify passed", 2090 passed, 0 failed, 375 ignored, specs "36 passed, 0 failed". Then the walks: the 30 older ones and the 6 of the parts, 36 passed, 0 failed; the 10 of the trial, 10 passed, 0 failed. The tests that write pictures or wait for a person do nothing there unless they are asked to.

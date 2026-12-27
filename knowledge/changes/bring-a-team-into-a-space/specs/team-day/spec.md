@@ -36,7 +36,7 @@ Today SHALL show what needs the yes of this person, what agents ask, and what ot
 
 #### Scenario: A person has work to give
 - **WHEN** a person who may approve looks at the tasks, or opens "···" on the page of an agent that does tasks
-- **THEN** a new task is one press away, and from the page of an agent it is for that agent. Today has no button for it
+- **THEN** they give it there in one line, and from the page of an agent it is for that agent. Today has no button for it
 
 #### Scenario: Someone who cannot say yes
 - **WHEN** a person who only writes opens Today

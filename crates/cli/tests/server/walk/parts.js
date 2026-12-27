@@ -29,10 +29,13 @@
     if (contrast < 4.5) wrong.push(`"${node.data.trim().slice(0, 30)}" has ${contrast.toFixed(2)} to 1`);
   }
   // In the app only the page beside the list moves, and the window never does.
-  for (const wide of [document.documentElement, document.getElementById("scroll")].filter(Boolean)) if (wide.scrollWidth > wide.clientWidth) wrong.push(`the page is ${wide.scrollWidth} wide, of ${wide.clientWidth}`);
+  for (const wide of [document.documentElement, document.getElementById("scroll")].filter(Boolean)) if (wide.scrollWidth > wide.clientWidth) wrong.push(`the page is ${wide.scrollWidth} wide, of ${wide.clientWidth}: ${[...wide.querySelectorAll("*")].filter((it) => it.getBoundingClientRect().right > wide.clientWidth + 1).slice(0, 6).map((it) => `${it.tagName}.${it.className} to ${it.getBoundingClientRect().right.toFixed()}`).join(", ")}`);
   for (const element of document.querySelectorAll("a, button, input, [role=menuitem], [role=option]")) {
-    if (!inSight(element)) continue;
-    const { width, height } = element.getBoundingClientRect();
+    // A sign that nobody can come to is no target: what is around it is pressed.
+    if (!inSight(element) || element.matches('[tabindex="-1"][aria-hidden="true"]')) continue;
+    // A link can spread its ground over the whole line that it stands in, and then all of that line is pressed.
+    const spread = getComputedStyle(element, "::after");
+    const { width, height } = spread.content !== "none" && spread.position === "absolute" ? { width: parseFloat(spread.width), height: parseFloat(spread.height) } : element.getBoundingClientRect();
     if (Math.min(width, height) < 22) wrong.push(`"${element.textContent || element.ariaLabel}" is ${width.toFixed()} by ${height.toFixed()}`);
   }
   return { read, wrong };
