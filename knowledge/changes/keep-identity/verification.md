@@ -257,6 +257,8 @@ Two were not noticed at first. **An edit at the old place is taken along:** the 
 | The comment with the reason of a refusal is not found after a move | `the_reason_of_a_refusal_goes_along`, new |
 | A list of a place in the past leaves out what moved away | `a_view_of_the_past_is_as_it_was`, after a fact was added on which nothing rests. The first try of this break did not fit the code and broke nothing |
 
+**A note of someone's own below `sys`.** Two breaks of a move, both noticed by `a_vault_with_a_folder_sys_can_be_used`. A move that writes what rests on the fact, as before part 5, is refused because of the note. If nothing below `sys` is refused either, the note gets other bytes. Without the comparison of the bytes, the names of the files in Git show it too.
+
 **Moves in a copy, 7.4.** 16 breaks in `crates/app`, one at a time. 15 were noticed at once: a page that leaves keeps its new address or is still shown, moves without a new version left out, a stopped copy that brings a step twice, leaves the rest of a commit out or does not say what is left, a number that does not fit found too late, a page that left and that nobody looks for or that counts as missing, a new page at an old address without the word for it, no comparison with the ledger, old versions with their old date, reviews left behind, no count of those that left, and a page written twice. One was not:
 
 | Broken | Noticed by |
@@ -344,7 +346,7 @@ A copy refuses, before it writes anything, a page that was new at an address out
 - The place that a draft asked for can have been left by another page since. Then a person names a place, and nothing is replaced.
 - Six lines in `page links` compare addresses after both were led on. They have a list of their own, `OF_NOW`. The other list has no line of the team any more.
 
-With all of it, `cargo test --workspace --no-fail-fast`: 2398 passed, 1 failed, 423 ignored. The one is `a_vault_with_a_folder_sys_can_be_used`. Since part 5 a vault takes a move that the scenario "A vault already has a folder sys" says it refuses. The scenario waits for an answer. Clippy and `cargo xtask check` pass.
+With all of it, `cargo test --workspace --no-fail-fast`: 2398 passed, 1 failed, 423 ignored. The one was `a_vault_with_a_folder_sys_can_be_used`. Since part 5 a vault takes a move that the scenario "A vault already has a folder sys" said it refuses, because a move no longer writes the note above. The scenario now says that the note stays as it is, byte for byte, and the test passes. Clippy and `cargo xtask check` pass.
 
 ## Not run
 

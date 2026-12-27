@@ -33,7 +33,7 @@ This version knows `_artifact`, `_tip`, `_review`, `_task`, `_lock`, `_edge`, `_
 
 Reading always works. If your vault already has a folder `sys`, or a note with such a value, you see its facts like all others. But:
 
-- Factkeep cannot write a note in that folder, or a note `sys.md`. It also refuses to move a fact if such a note rests on its newest version, because the note would have to change too. To change that, rename it yourself and commit. The keys of the notes change with it.
+- Factkeep cannot write a note in that folder, or a note `sys.md`. To change that, rename it yourself and commit. The keys of the notes change with it. You can move a fact that such a note rests on: the note stays as it is, and its link still means that fact.
 - The review app takes everything below `sys/reviews/` for reviews and does not list it as facts.
 - Nothing stops you from writing such a name into a note by hand. Factkeep then shows it like any other data, but a later version may read a meaning in it.
 

@@ -283,6 +283,12 @@ fn one_past_view_at_most() {
 }
 
 /// Runs Git. A new vault gets a name of its own, because a build machine has none.
+fn said_by_git(folder: &Path, args: &[&str]) -> String {
+    let output = Command::new("git").args(args).current_dir(folder).output().unwrap();
+    assert!(output.status.success(), "{args:?}: {}", err(&output));
+    out(&output)
+}
+
 fn git(folder: &Path, args: &[&str]) {
     let run = |args: &[&str]| {
         assert!(Command::new("git").args(args).current_dir(folder).status().unwrap().success());
@@ -815,13 +821,23 @@ fn a_vault_with_a_folder_sys_can_be_used() {
     assert_eq!(json(here, &["get", "sys/notes/a"])["facts"][0]["fact"]["value"], 2);
     json(here, &["explain", "sys/notes/a"]);
     assert_eq!(code(&run(here, &["check"])), 0);
-    for extra in [&["--dry-run"][..], &[]] {
-        let output = run(here, &[&["mv", "spend", "costs"], extra].concat());
-        assert_eq!(code(&output), 2, "{}", out(&output));
-        assert!(err(&output).contains("`sys/notes/a`") && err(&output).contains("rename it"));
-    }
-    assert!(!here.join("notes/costs.md").exists());
-    json(here, &["set", "spend", "--saw", "1", "--value", "5"]);
+    let file = here.join("notes/sys/notes/a.md");
+    let head = || said_by_git(here, &["rev-parse", "HEAD"]);
+    let before = head();
+    json(here, &["mv", "spend", "costs", "--dry-run"]);
+    assert_eq!(head(), before);
+    json(here, &["mv", "spend", "costs"]);
+    assert_eq!(fs::read(&file).unwrap(), note.as_bytes());
+    // All that Git has since then: the note is in none of it, and nothing waits for a commit.
+    let touched = said_by_git(here, &["diff", "--name-only", "--no-renames", before.trim(), "HEAD"]);
+    assert!(touched.contains("notes/costs.md") && !touched.contains("sys"), "{touched}");
+    let commits =
+        said_by_git(here, &["log", "--format=", "--name-only", &format!("{}..HEAD", before.trim())]);
+    assert!(!commits.contains("sys/notes"), "{commits}");
+    assert_eq!(said_by_git(here, &["status", "--porcelain", "--", "notes"]), "");
+    assert_eq!(code(&run(here, &["check"])), 0, "a move makes nothing stale");
+    json(here, &["set", "costs", "--saw", "1", "--value", "5"]);
+    assert_eq!(fs::read(&file).unwrap(), note.as_bytes());
     let check: Value = serde_json::from_slice(&run(here, &["check", "--json"]).stdout).unwrap();
     assert_eq!(keys(&check["findings"]), ["sys/notes/a"]);
 }
