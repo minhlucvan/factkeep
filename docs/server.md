@@ -470,7 +470,7 @@ A page moves with `factkeep mv` on a project that uses this server. It keeps its
 
 - **The task goes on.** A task, a run, a question under the page and a tip all name the page where it stands now. Whoever took the task before the move can still push to the old key. If another page stands there by then, the push is refused and says so.
 - **A move needs the right at both keys.** While a task holds one of them, only that task moves the page. An agent with a scope moves nothing out of it or into it.
-- **Some moves need a person who may approve:** of a page that ever got a yes, and out of or into a place that agents work by, such as `handbook`. An agent hears which command a person should run.
+- **Some moves need a person who may approve:** of a page that ever got a yes, and out of or into a place that agents work by, such as `handbook` or `policies`. An agent hears which command a person should run.
 - **A yes goes along, but not into such a place.** There the page waits for a new one.
 - **A new page at the old key** begins with no yes and no comments, and needs a word for it: `factkeep add KEY --anew`, or `"anew": true` in the write.
 - A draft whose place was taken, by a page that has moved away since, waits until a person names a place.
@@ -527,7 +527,7 @@ What the server protects, and what it leaves to you, is in [Security](../SECURIT
 - **One computer.** The folder must be on a disk of the server, not on a network drive.
 - **Up to 4,096 clients at once,** if the system allows the server about 8,500 open files. It says at the start how many it can take.
 - **People do not wait for agents.** In each space 32 requests work at once. 8 of these places are only for people, 8 only for programs, and 16 for whoever comes. A person has 16 places with all agents and computers together, and 4 more alone. A person is whoever comes with their own key or a signed-in browser. A computer that logged in counts as a program.
-- **Searches of agents leave room on the processor.** In all spaces together, as many searches and tables of agents and computers work at once as the server has cores, less two, and at least one. The others wait for their turn, each space in a line of its own, so that a busy space does not hold up the others. A person's own searches do not wait for them.
+- **Searches of agents leave room on the processor.** In all spaces together, as many searches and tables of agents and computers work at once as the server has cores, less two, and at least one. The others wait for their turn, each space in a line of its own, so that a busy space does not hold up the others. The tools `find`, `check` and `explain` over MCP count as searches, because each reads the whole space. A person's own searches do not wait for them.
 - **When all places are taken,** the server closes the client that has waited longest without a good key, so that a new one gets in.
 - **No limit for a workspace.** Each file has a limit, but many files can fill the disk. Watch it.
 - **No sign-in through another service.** Programs that need OAuth, such as a connector on claude.ai, cannot use it.

@@ -16,13 +16,15 @@ type Own = {
 /** One of several things below each other, such as a person or a page that was found. All of it can be pressed. */
 export function Line({ look, name, href, onOpen, beside, says }: Own) {
   return (
-    <li className="line">
+    <li>
       <Tile look={look} />
-      <div>
-        <div className="about">
-          <a href={href} onClick={onOpen}>
-            {name}
-          </a>
+      <div className="t">
+        <div className="a">
+          <b>
+            <a href={href} onClick={onOpen}>
+              {name}
+            </a>
+          </b>
           {beside}
         </div>
         {says}
@@ -33,7 +35,7 @@ export function Line({ look, name, href, onOpen, beside, says }: Own) {
 
 export function Lines({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <ul className="lines" aria-label={label}>
+    <ul className="lst" aria-label={label}>
       {children}
     </ul>
   );

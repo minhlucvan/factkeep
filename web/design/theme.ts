@@ -14,7 +14,7 @@ const NAMES = ["bg", "side", "ink", "soft", "line", "hover", "act", "on", "sel"]
 type Name = (typeof NAMES)[number];
 export type Values = Record<Name, Pair>;
 
-/** The approved design. A test compares it with `base.css`. */
+/** The approved design. A test compares it with `app.css`. */
 export const OURS: Values = {
   bg: ["#ffffff", "#191919"],
   side: ["#f8f7f5", "#202020"],
@@ -116,7 +116,7 @@ export type Needs = { moreContrast: boolean };
 
 /** The look of the page. What a person needs comes first, then their own choice, then that of the team, then ours.
  *
- * Nothing means our own look, as it stands in `base.css`. */
+ * Nothing means our own look, as it stands in `app.css`. */
 export function look(needs: Needs, own: Theme | undefined, team: Theme | undefined): Values | undefined {
   const theme = own ?? team ?? (needs.moreContrast ? PLAIN : undefined);
   if (!theme) return undefined;

@@ -1,13 +1,13 @@
 use std::collections::BTreeSet;
 
 use factkeep_contract::{
-    Artifact, Dependency, Key, Record, Status, Store, StoreError, Unreadable, Version, is_kept, is_views,
+    Artifact, CommitId, Dependency, Fact, Key, Record, Status, Store, StoreError, Unreadable, Version,
+    is_kept, is_views,
 };
 use factkeep_core::Sources;
 
 use crate::load::Wanted;
-use crate::plain;
-use crate::words::holds_all;
+use crate::words::{Looked, is_about, searched, writers};
 use crate::{
     AnyStore, Check, Dependent, Error, Explanation, Facts, Finding, Found, Place, Problem, Read, Reason,
     Search, Seen, SourceSeen, View,
@@ -16,14 +16,13 @@ use crate::{
 /// How many facts folders may give at once. They come in full, and more would flood the reader.
 const MOST_IN_FOLDERS: usize = 50;
 
-/// Whether a fact belongs in an answer about a scope. A fact of ours can be loaded because another rests on it.
-fn is_about(scope: Option<&Key>, key: &Key) -> bool {
-    scope.map_or_else(|| !is_kept(key), |scope| key.is_within(scope))
+fn is_listed(seen: &Seen) -> bool {
+    is_shown(&seen.record.key, &seen.record.fact)
 }
 
 /// Whether a list shows it. What is in the trash, and how people look at a collection, is read only by who names it.
-fn is_listed(seen: &Seen) -> bool {
-    !is_views(&seen.record.key) && !Artifact::is_trashed(&seen.record.fact)
+pub fn is_shown(key: &Key, fact: &Fact) -> bool {
+    !is_views(key) && !Artifact::is_trashed(fact)
 }
 
 impl<S: Store> Facts<S> {
@@ -105,35 +104,32 @@ impl<S: Store> Facts<S> {
         if limit == 0 {
             return Err(Error::Invalid("a limit of 0 finds nothing: use 1 or more".into()));
         }
-        let words: Vec<String> = plain(&search.words).split_whitespace().map(str::to_owned).collect();
+        let looked = Looked::new(search);
         let loaded = self.load(Wanted::about(search.scope.as_ref()), false, 0).await?;
         let unreadable =
             if search.after.is_none() { loaded.unreadable(search.scope.as_ref()) } else { Vec::new() };
-        let by = search.by.as_deref().map(plain);
         let fits = |seen: &Seen| {
-            let Record { key, fact, .. } = &seen.record;
+            let Record { key, fact, by, .. } = &seen.record;
             let moved = || seen.reasons.iter().any(|reason| matches!(reason, Reason::Stale { .. }));
-            is_about(search.scope.as_ref(), key)
-                && is_listed(seen)
-                && search.after.as_ref().is_none_or(|after| key > after)
+            is_listed(seen)
                 && search.kind.is_none_or(|kind| kind == fact.kind)
                 && search
                     .status
                     .is_none_or(|status| status == fact.status || (status == Status::Stale && moved()))
-                && by.as_ref().is_none_or(|by| {
-                    seen.record
-                        .by
-                        .names()
-                        .iter()
-                        .any(|(_, name)| name.is_some_and(|name| plain(name).contains(by)))
-                })
-                && holds_all(key, fact, &words)
+                && looked.fits(key, &writers(by), || searched(fact))
         };
         let mut facts: Vec<Seen> = loaded.facts.into_values().filter(fits).collect();
         let total = facts.len();
         facts.truncate(limit);
         let next = facts.last().filter(|_| total > limit).map(|seen| seen.record.key.clone());
         Ok(Found { facts, total, next, unreadable })
+    }
+
+    /// The rows of a list for these keys, as of a commit, for whoever knows already which facts fit. Each says the same
+    /// as in [`Facts::find`]. One that was not there by then, or cannot be read, is left out.
+    pub async fn rows(&self, keys: &[Key], upto: CommitId) -> Result<Vec<Seen>, Error> {
+        let mut loaded = self.load(Wanted::Rows(keys, upto), false, 0).await?;
+        Ok(keys.iter().filter_map(|key| loaded.facts.remove(key)).collect())
     }
 
     /// Shows what a fact was built from and what is built on it.

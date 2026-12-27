@@ -27,6 +27,14 @@ impl Name {
         Self::ALL.into_iter().filter(move |name| *name != Self::Write || writes != Writes::Nothing)
     }
 
+    /// Whether its answer needs every fact, however little it shows.
+    pub fn reads_all(self) -> bool {
+        match self {
+            Self::Find | Self::Explain | Self::Check => true,
+            Self::Get | Self::History | Self::Write => false,
+        }
+    }
+
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Find => "find",

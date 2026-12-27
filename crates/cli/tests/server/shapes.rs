@@ -68,6 +68,8 @@ fn answers(server: &Server, key: &str) -> Value {
         "head": ask("GET", "/api/activity?since=9007199254740991", &Value::Null).is(200).json(),
         "me": ask("GET", "/v1/me", &Value::Null).is(200).json(),
         "page": ask("GET", "/api/page?key=teas/zhu", &Value::Null).is(200).json(),
+        // Before the page changes below.
+        "versions": ask("GET", "/v1/page/versions?key=teas/zhu", &Value::Null).is(200).json(),
         "field": set("green", "black").is(200).json(),
         "refused": set("green", "white").is(409).json(),
     })

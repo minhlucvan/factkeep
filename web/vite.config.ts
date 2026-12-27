@@ -1,6 +1,8 @@
 import react from "@vitejs/plugin-react";
-import type { BuildEnvironmentOptions } from "vite";
+import type { BuildEnvironmentOptions, Plugin } from "vite";
 import { defineConfig } from "vitest/config";
+
+import { inRem } from "./design/rem.ts";
 
 const shared: BuildEnvironmentOptions = { emptyOutDir: true, modulePreload: { polyfill: false }, target: "es2023" };
 
@@ -36,8 +38,17 @@ const sample: BuildEnvironmentOptions = {
   rollupOptions: { input: { sample: "sample/main.tsx" }, output: { entryFileNames: "[name].js", assetFileNames: "sample[extname]" } },
 };
 
+/** The style of the design stays as it is in its file. Only what a browser gets has the letters in rem. */
+const letters: Plugin = {
+  name: "letters-in-rem",
+  enforce: "pre",
+  transform: (code, id) => (id.endsWith("/design/app.css") ? { code: inRem(code), map: null } : undefined),
+};
+
 export default defineConfig(({ mode }) => ({
-  plugins: [react()],
+  plugins: [react(), letters],
+  // The server gives the files from a folder of its own, so a part that comes later finds its styles from its script.
+  base: "./",
   build: { app, trial, sample }[mode] ?? app,
   // Otherwise a test reads every file of styles as empty.
   test: { css: true },

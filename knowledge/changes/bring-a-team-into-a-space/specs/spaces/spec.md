@@ -33,6 +33,10 @@ A person or an agent SHALL reach only the spaces they have a login for, with the
 ### Requirement: The members are seen in one list
 The space SHALL list its people and agents together, with what each may do and when an agent was last heard from. It MUST always keep one person who looks after it.
 
+#### Scenario: What a person may do is changed
+- **WHEN** a person who looks after the space chooses what another person may do
+- **THEN** it counts at once, and the message about it has "Undo". If someone changed it meanwhile, nothing is undone, and the message says so. About oneself it asks once more, because whoever gave this right away cannot take it back
+
 #### Scenario: The last one leaves
 - **WHEN** the only person who looks after a space takes that right away from themselves
 - **THEN** it is refused, and the message says whom to name first

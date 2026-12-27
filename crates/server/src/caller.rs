@@ -83,6 +83,18 @@ impl Caller {
             return self.run(server, work).await;
         }
         listing::catch_up(self).await;
+        self.read_all(server, work).await
+    }
+
+    /// The same for what reads the facts themselves and needs no index.
+    pub(crate) async fn read_all<T: Send + 'static>(
+        &self,
+        server: &Arc<Server>,
+        work: impl FnOnce(&Self) -> Result<T, Refused> + Send + 'static,
+    ) -> Result<T, Refused> {
+        if self.turn.load.is_person() {
+            return self.run(server, work).await;
+        }
         let line = self.workspace.line.take().await;
         let work = move |caller: &Self| {
             let _line = line;

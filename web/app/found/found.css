@@ -1,4 +1,4 @@
 /* The words of the button begin where the text does. */
-.page > .again {
+#page > .again {
   margin: 0 -8px 8px;
 }

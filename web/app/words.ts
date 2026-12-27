@@ -71,6 +71,14 @@ export const dayWords = (day: string): string => dayAlone.format(new Date(day));
 
 export const wholeTime = (at: number): string => whole.format(at);
 
+/** The same, and after a day the number of days, as Today says it. */
+export function daysAgo(at: number, now: number): string {
+  const passed = Math.floor((now - at) / DAY);
+  if (!(passed >= 1)) return ago(at, now);
+  if (passed === 1) return "yesterday";
+  return passed < 60 ? `${passed} days ago` : `${Math.round(passed / 30)} months ago`;
+}
+
 /** When something was done, as people say it. */
 export function ago(at: number, now: number): string {
   const passed = now - at;
@@ -84,3 +92,8 @@ export function ago(at: number, now: number): string {
   if (new Date(at).toDateString() === before.toDateString()) return `yesterday, ${hours.format(at)}`;
   return (new Date(at).getFullYear() === new Date(now).getFullYear() ? dayOfYear : dayOfAny).format(at);
 }
+
+/** What stands between two backticks is code. */
+export const CODE = /(?<!`)`(?!`)([^`\n]+)`(?!`)/;
+/** A title where only text can stand, such as the name of the window or a sentence. */
+export const plainTitle = (title: string): string => title.split(CODE).join("");
