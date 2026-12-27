@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use factkeep_contract::{Act, Key, Kind, Record, Review, Status, Timestamp};
+use factkeep_contract::{Act, Key, Kind, Record, Review, Ruling, Status, Timestamp};
 
 use crate::artifact::{about, counts};
 use crate::sources::Sources;
@@ -65,7 +65,7 @@ pub fn review(latest: &[Record], now: Timestamp) -> Vec<Finding> {
         }
         reasons.extend(fact.due.filter(|due| *due <= now).map(Reason::Due));
         match fact.status {
-            Status::Proposed if !approved(record, &current) => reasons.push(Reason::Proposed),
+            Status::Proposed if !is_accepted(record, &current) => reasons.push(Reason::Proposed),
             Status::Disputed => reasons.push(Reason::Disputed),
             _ => {}
         }
@@ -79,16 +79,22 @@ pub fn review(latest: &[Record], now: Timestamp) -> Vec<Finding> {
         .collect()
 }
 
-/// Whether the latest decision about a record approves this version. It does not ask who wrote the decision: this
-/// only shortens a list of things to look at. An approval that a later decision about another version follows is not
-/// among the latest records, so whoever has the history must look there too, with [`crate::standing`].
-fn approved(record: &Record, current: &BTreeMap<&Key, &Record>) -> bool {
-    current.get(&Review::decision_key(&record.key)).is_some_and(|decision| {
-        let review = Review::read(&decision.fact).and_then(Result::ok);
-        review.is_some_and(|review| review.act == Act::Approve)
-            && about(decision, record) == Some(record.version)
-            && counts(record, decision.commit)
-    })
+/// Whether the latest decision about a record approves this version, or a mandate accepted it and the decision does not
+/// refuse it. It does not ask who wrote either: this only shortens a list of things to look at. An approval that a later
+/// decision about another version follows is not among the latest records, so whoever has the history must look there
+/// too, with [`crate::standing`].
+fn is_accepted(record: &Record, current: &BTreeMap<&Key, &Record>) -> bool {
+    let is_about = |one: &&&Record| about(one, record) == Some(record.version);
+    let decision = current.get(&Review::decision_key(&record.key)).filter(is_about);
+    let act = decision.and_then(|one| Some((Review::read(&one.fact)?.ok()?.act, one.commit)));
+    match act {
+        Some((Act::Approve, commit)) if counts(record, commit) => true,
+        Some((Act::Refuse, _)) => false,
+        _ => {
+            let ruling = current.get(&Ruling::key(&record.key)).filter(is_about);
+            ruling.and_then(|one| Ruling::read(&one.fact)).is_some_and(|ruling| ruling.accepted)
+        }
+    }
 }
 
 /// Nobody relies on a retired fact, so it needs no attention itself.
@@ -98,7 +104,7 @@ fn retired(status: Status) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use factkeep_contract::Evidence;
+    use factkeep_contract::{Dependency, Evidence, Version};
 
     use super::*;
     use crate::testing::{after, decision, key, moved, record, time};
@@ -173,6 +179,41 @@ mod tests {
             fact.fact.due = Some(time(due));
             assert_eq!(reasons(&[fact], "a"), expected);
         }
+    }
+
+    /// Scenario: review: A mandate accepted the version
+    #[test]
+    fn what_a_mandate_accepted_is_not_waiting() {
+        let link = |name: &str, version| Dependency { key: key(name), version: Version(version) };
+        let ruling = Ruling {
+            mandate: link("sys/mandates/tea", 1),
+            given_by: "people/ana".into(),
+            accepted: true,
+            stopped: None,
+            checks: Vec::new(),
+            sample: false,
+            again: None,
+        };
+        let about = |version| Record {
+            key: Ruling::key(&key("tea")),
+            fact: ruling.fact(link("tea", version)),
+            ..record("x", 1, &[])
+        };
+        let tea = |version| {
+            let mut tea = record("tea", version, &[]);
+            tea.fact.status = Status::Proposed;
+            tea
+        };
+        let waits = |latest: &[Record]| {
+            let found = review(latest, time(1));
+            found.iter().any(|one| one.key == key("tea") && one.reasons.contains(&Reason::Proposed))
+        };
+        assert!(!waits(&[tea(1), about(1)]));
+        assert!(waits(&[tea(2), about(1)]));
+        assert!(waits(&[tea(1), about(1), decision("tea", 1, Act::Refuse, 1)]), "a person said no");
+        let mut stopped = about(1);
+        stopped.fact = Ruling { accepted: false, ..ruling.clone() }.fact(link("tea", 1));
+        assert!(waits(&[tea(1), stopped]));
     }
 
     /// Scenario: review: A proposal was approved
