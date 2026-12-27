@@ -89,6 +89,7 @@ By the word of the lead, after 13 and before 14.
 - [ ] 15.2 `was` and `back` for what was seen. Failing test first: a page that was opened in between. Files: `crates/team/src/shapes/*.rs`, `crates/server/src/day.rs`, `docs/openapi.json`, `crates/cli/tests/server/day.rs`. `cargo test -p factkeep --test server day::`
 - [ ] 15.3 The three places, and the words of their columns. Failing test first: each thing that is no view, by each way to write, and all lists and news before and after. Files: `crates/contract/src/reserved.rs`, new `crates/contract/src/listed.rs`, `crates/server/src/{properties,collection}.rs`, `docs/openapi.json`, new `crates/cli/tests/server/kept_views.rs`. `cargo test -p factkeep --test server kept_views::`
 - [ ] 15.4 Who changed a value or a tick, when, and what it was: a plan first, with the cost for a table of 5,000 pages
+- [ ] 15.5 A new choice with its first page: `add` in `page.set`, one commit for the page and the views. Asked by the app, waits for the word of the lead. Failing test first: a value that was changed in between, and two people with the same word. Files: `crates/team/src/shapes/pages.rs`, `crates/server/src/{collection,properties}.rs`, `docs/openapi.json`, `crates/cli/tests/server/collections.rs`. `cargo test -p factkeep --test server collections::`
 
 ## 14. One form for everything in a text
 

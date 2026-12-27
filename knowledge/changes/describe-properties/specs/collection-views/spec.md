@@ -102,3 +102,14 @@ When a person marks news as seen, the answer SHALL hold what counted before, and
 - **WHEN** they mark everything as seen, open another page that changes after that, and press "Undo"
 - **THEN** the two that they had not seen are news again, the one from before is not, and neither is the page that they opened since
 
+### Requirement: A new choice comes with its first page
+A value and the new choice for it SHALL be written together or not at all. A word that is a choice already, or was one before, MUST NOT make a second one.
+
+#### Scenario: Make "Frozen"
+- **GIVEN** a column with the choices "Fresh" and "Dried"
+- **WHEN** a person gives a page the new choice "Frozen"
+- **THEN** the page has it and everybody is offered it, both in one write
+
+#### Scenario: One half fails
+- **WHEN** someone else changed the value of the page in between, or two people make the same choice at the same moment
+- **THEN** in the first case neither the choice nor the value is written, and in the second there is one choice and both pages have it
