@@ -142,6 +142,39 @@ fn no_key_moves_a_page() {
     let found = server.post(&person, "/v1/store/get", &json!({"keys": ["rules/house", "desk/house"]})).json();
     assert_eq!(found["records"][0]["key"], "rules/house", "{found}");
     assert_eq!(found["records"][1], Value::Null, "{found}");
+    // Nor does one bring a recipe, which could hold a login, or take an address that another page left.
+    let recipe = json!({"how": "query", "words": "password=invented", "ran": {"commit": 1}});
+    let more = [("from", json!("desk/own")), ("anew", json!(true)), ("made", recipe)];
+    server.write(&agent, "desk/own", &json!(1), "proposed").is(200);
+    for (field, value) in &more {
+        let mut to = commit("desk/new", &json!(1), "proposed");
+        to["writes"][0][field] = value.clone();
+        if *field == "from" {
+            to["expected"].as_array_mut().unwrap().push(json!({"key": "desk/own", "version": 1}));
+        }
+        for key in [&agent, &person] {
+            let answer = server.post(key, "/v1/store/commit", &to);
+            assert!((400..500).contains(&answer.status), "{field}: {}", answer.text());
+            assert!(
+                answer.text().contains("yet"),
+                "{field} was refused for another reason: {}",
+                answer.text()
+            );
+            // The tool has no such field, in the change or beside its value.
+            let mut flat = json!({"key": "desk/new", "value": 1, "kind": "observed"});
+            flat[field] = value.clone();
+            let mut deep = json!({"key": "desk/new", "value": 1, "kind": "observed", "set": {}});
+            deep["set"][field] = value.clone();
+            for change in [flat, deep] {
+                let refused = server.tool(key, "write", &json!({"changes": [change]})).unwrap_err();
+                assert!(!refused.to_string().contains("password"), "{field}: {refused}");
+            }
+        }
+        let keys = json!({"keys": ["desk/own", "desk/new"]});
+        let found = server.post(&person, "/v1/store/get", &keys).json();
+        assert_eq!(found["records"][0]["key"], "desk/own", "{field}: {found}");
+        assert_eq!(found["records"][1], Value::Null, "{field}: {found}");
+    }
 }
 
 /// Scenario: server: Someone writes under another name

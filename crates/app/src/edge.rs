@@ -350,6 +350,18 @@ async fn missing<L: Store>(
         if !bad.is_empty() {
             return Err(StoreError::Unreadable(bad).into());
         }
+        // A shortcut, not a precedent: `keep-identity` 7.4 takes a move along.
+        let touches =
+            |record: &&Record| record.addresses.iter().any(|left| inside(&left.key) || inside(&left.to));
+        if let Some(moved) = part.records.iter().find(touches)
+            && let Some(last) = moved.addresses.last()
+        {
+            return Err(Error::Edge(format!(
+                "`{}` was moved to `{}`, and a copy cannot take a move along yet, so nothing was copied. What was \
+                 copied before is still right as of its date: read the newest facts on the server",
+                last.key, last.to
+            )));
+        }
         keys.extend(part.records.into_iter().map(|record| record.key).filter(|key| inside(key)));
         upto = part.upto;
         if part.upto >= part.last {

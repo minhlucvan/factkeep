@@ -43,7 +43,7 @@ Reads and lists SHALL accept a date, and SHALL return what the store held after 
 - **THEN** `spend` is there under this key, `costs/spend` is not, and nothing in the answer tells of the move
 
 ### Requirement: Every version of a fact can be read
-A store SHALL return all versions of each key asked for, oldest first, in the order the keys were asked, each with the key it was written at. The newest record SHALL name the earlier keys, with the last version, the date and the writer of each move. It SHALL accept an earlier commit or date and leave out later versions and moves.
+A store SHALL return all versions of each key asked for, oldest first, in the order the keys were asked, each with the key it was written at. The newest record SHALL name the earlier keys, with the last version, the date and the writer of each move, and the key that it went to. It SHALL accept an earlier commit or date and leave out later versions and moves.
 
 #### Scenario: A fact has several versions
 - **GIVEN** `spend` with three versions and `pace` with one
@@ -59,6 +59,11 @@ A store SHALL return all versions of each key asked for, oldest first, in the or
 - **GIVEN** `spend` with two versions, moved to `costs/spend`, and then changed
 - **WHEN** someone asks for the history of either key
 - **THEN** they get three versions, two with the key `spend` and one with `costs/spend`, and who moved it when
+
+#### Scenario: A history ends with a move
+- **GIVEN** `spend` with two versions, moved to `costs/spend` and then to `archive/spend`, and not changed since
+- **WHEN** someone asks for its history
+- **THEN** both versions have the key `spend`, and the newest names both moves, each with the key that it went to
 
 ### Requirement: A store says what changed
 A store SHALL give the newest version of each fact that changed or moved after a commit, in the order of the commits, and the commit to ask from next. It SHALL say too which commit is its newest, so that a reading in parts ends while others go on writing. Nobody who asks again from there SHALL miss a change. A changed fact that cannot be read SHALL be named with the problem, and MUST NOT keep the others from being given.

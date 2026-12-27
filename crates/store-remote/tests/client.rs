@@ -328,6 +328,24 @@ fn a_new_field_in_a_stored_shape_disturbs_nobody() {
 /// What a server from before moves says, word for word.
 ///
 /// Scenario: one-interface: Something was only added
+/// A guess where the fact went could give a yes to another page.
+#[test]
+fn a_move_that_does_not_say_where_to_is_an_error() {
+    let answer = |to: Option<&str>| {
+        let mut left = json!({"key": "a", "version": 1, "commit": 2, "moved_at": "2026-12-27T09:00:00.000Z"});
+        left.as_object_mut().unwrap().extend(to.map(|to| ("to".to_owned(), json!(to))));
+        let record = json!({"key": "a", "version": 1, "commit": 1, "recorded_at": "2026-12-27T08:00:00.000Z",
+            "fact": {"value": 1, "kind": "asserted", "status": "proposed"}, "addresses": [left]});
+        let body = json!({"histories": [[record]]}).to_string().into_bytes();
+        let address = small(move |_| ("200 OK".into(), body.clone()));
+        let store = RemoteStore::new(client(&address, "secret"));
+        block_on(store.history(&[key("a")], At::Latest))
+    };
+    assert_eq!(answer(Some("b")).unwrap()[0][0].now(), &key("b"));
+    let error = answer(None).unwrap_err().to_string();
+    assert!(error.contains("missing field `to`") && error.contains("of this version"), "{error}");
+}
+
 #[test]
 fn an_older_server_refuses_a_move_and_says_why() {
     let address = small(|asked| {

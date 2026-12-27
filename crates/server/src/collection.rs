@@ -3,18 +3,28 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use axum::http::StatusCode;
-use factkeep_contract::{Artifact, At, Body, FieldKind, Key, Layout, Record, Version, View, Views, views_of};
+use factkeep_contract::{
+    At, Body, Choice, Collection, CommitId, Condition, FieldKind, Key, Layout, Property, Record, SavedView,
+    Unreadable, Version, View, Views,
+};
 use factkeep_review::{
-    Column, Field, FieldValue, Group, PageRow, arranged, columns, fields, repeats, with_field,
+    Field, FieldValue, Gone, Group, PageRow, Said, Seen, answered, fields, fits, repeats, said_of, seen,
+    with_field, without,
 };
 use factkeep_team::shapes::Role;
-use schemars::JsonSchema;
+use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
+use crate::api::lists::{Part, Question, few};
 use crate::caller::Caller;
+use crate::editor::Property as OnPage;
 use crate::editor::{TRIES, gone, is_page, page, stands, write};
-use crate::listing::Line;
+use crate::listing::{Line, PageLine, is_listed};
+use crate::properties::{
+    GoneShown, Kept, above, by_now, in_words, is_unfit, joined, kept, meant, names, others, row, store,
+    told_gone, with_kinds, with_words,
+};
 use crate::refused::Refused;
 use crate::routes::may_write;
 
@@ -22,10 +32,10 @@ use crate::routes::may_write;
 const MOST_ROWS: usize = 50;
 /// The same for a view without groups.
 const MOST_IN_ONE: usize = 100;
+/// How many pages of a group a program can ask for.
+const MOST_ASKED: usize = 200;
 /// How many groups an answer has.
 const MOST_GROUPS: usize = 100;
-const MOST_VIEWS: usize = 50;
-const MOST_NAME: usize = 100;
 
 /// What a person looks at.
 #[derive(Deserialize)]
@@ -33,8 +43,9 @@ const MOST_NAME: usize = 100;
 pub(crate) struct Look {
     #[serde(rename = "in")]
     place: Option<Key>,
-    /// The view, also one that is not saved. Without it, the first saved one.
-    view: Option<View>,
+    /// The view, also one that is not saved. Without it, the first saved one. One with an `id` names properties by
+    /// their ids, and one without by the words of the files.
+    view: Option<Value>,
     /// The name of a saved view.
     named: Option<String>,
     /// Kinds that are not saved yet.
@@ -46,6 +57,9 @@ pub(crate) struct Look {
     month: Option<String>,
     /// More of one group.
     more: Option<More>,
+    /// Leaves out what the view asks for and is gone. A person pressed for it.
+    #[serde(default)]
+    without: bool,
 }
 
 #[derive(Deserialize)]
@@ -55,122 +69,698 @@ struct More {
     from: usize,
 }
 
+/// The view that is looked at, and what the properties mean there.
+struct Viewed {
+    kept: Kept,
+    /// The same with the plain view, if none is saved, and with the kinds that were asked for.
+    now: Collection,
+    view: SavedView,
+    /// What the view asks for and nobody can answer.
+    gone: Vec<Gone>,
+}
+
+impl Viewed {
+    fn of(
+        caller: &Caller,
+        place: Option<&Key>,
+        (sent, named): (Option<&Value>, Option<&str>),
+        kinds: Option<&BTreeMap<String, FieldKind>>,
+        is_without: bool,
+    ) -> Result<Self, Refused> {
+        let kept = kept(caller, place)?;
+        let mut now = kept.now.clone();
+        if now.views.is_empty() {
+            let repeats = |pages: &BTreeMap<Key, Line>| {
+                let below = pages.iter().filter(|(key, _)| is_below(key, place));
+                repeats(&below.map(|(key, line)| row(key, line)).collect::<Vec<_>>())
+            };
+            let plain = plain(caller.workspace.listing.look(caller, repeats)?);
+            now.views = vec![joined(&plain, None, &now.properties)];
+        }
+        let mut view = match sent {
+            Some(sent) => asked(sent, &now)?,
+            None => now.views.iter().find(|view| Some(&*view.name) == named).unwrap_or(&now.views[0]).clone(),
+        };
+        if let Some(kinds) = kinds {
+            with_kinds(&mut now.properties, kinds);
+        }
+        let mut gone = factkeep_review::gone(&view, &now.properties);
+        if is_without {
+            view = without(&view, &gone);
+            gone.clear();
+        }
+        Ok(Self { kept, now, view, gone })
+    }
+
+    /// The ids of the properties that the order needs, and of all that decide something.
+    fn used(&self) -> (BTreeSet<&str>, BTreeSet<&str>) {
+        fn asks<'a>(condition: &'a Condition, all: &mut BTreeSet<&'a str>) {
+            match condition {
+                Condition::All(inner) | Condition::Any(inner) => inner.iter().for_each(|one| asks(one, all)),
+                Condition::Not(inner) => asks(inner, all),
+                Condition::One(ask) => {
+                    all.insert(&ask.property);
+                }
+            }
+        }
+        let sort = self.view.sort.iter().filter_map(|sort| sort.property.as_deref());
+        let order: BTreeSet<&str> = sort.chain(self.view.by.as_deref()).collect();
+        let mut all = order.clone();
+        self.view.only.iter().for_each(|only| asks(only, &mut all));
+        (order, all)
+    }
+}
+
+fn is_below(key: &Key, place: Option<&Key>) -> bool {
+    place.is_none_or(|place| key != place && key.is_within(place))
+}
+
+/// Which of the pages in the view are wanted.
+struct Wanted<'a> {
+    place: Option<&'a Key>,
+    words: &'a str,
+    month: Option<&'a str>,
+    from: From<'a>,
+    /// How many pages of each group. Without it, as many as the app shows.
+    most: Option<usize>,
+}
+
+/// Where the answer begins.
+enum From<'a> {
+    /// With the first page of each group.
+    Start,
+    /// After so many pages of one group.
+    Count(&'a More),
+    /// Where the part before ended.
+    Last(&'a GoOn),
+}
+
+/// Where a part of a collection ended.
+#[derive(Deserialize, Serialize)]
+pub(crate) struct GoOn {
+    /// The kinds of the properties that the view uses, by id. A new page must not change the order half way.
+    kinds: BTreeMap<String, FieldKind>,
+    month: Option<String>,
+    last: Last,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+enum Last {
+    /// This page in this group.
+    Page(Option<String>, LastRow),
+    /// The whole group of a page that has nothing but its value.
+    Group(LastRow),
+    /// This page among those of which nobody can say whether they belong here.
+    Unclear(Key),
+}
+
+/// A page as it was when it was read. It holds the place in the order, also if the page changes or goes.
+#[derive(Deserialize, Serialize)]
+struct LastRow {
+    key: Key,
+    title: String,
+    fields: Vec<(String, PropertyValue)>,
+}
+
+/// The pages of a collection in one view.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct Rows {
+    /// Empty if something is gone that the view asks for.
+    groups: Vec<RowGroup>,
+    /// How many groups there are.
+    many: usize,
+    /// The month of a calendar that is shown.
+    month: Option<String>,
+    /// How many pages the collection has.
+    all: usize,
+    /// How many of them have the words. The view can leave out some of these. Nothing if something is gone that the
+    /// view asks for.
+    total: Option<usize>,
+    /// The pages of which nobody can say whether they are in the view, because two of their fields are one property
+    /// and say different things.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    unclear: Option<Unclear>,
+    /// What the view asks for and is gone.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    gone: Vec<GoneShown>,
+    columns: Vec<ColumnShown>,
+    /// The version of the collection, if something is saved.
+    saw: Option<Version>,
+    /// The view that is shown.
+    view: SavedView,
+    /// What is saved: the properties, and the views in their order.
+    collection: Collection,
+    /// Whether whoever asks may change something here.
+    writes: bool,
+    /// Why the saved views are not shown.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    problem: Option<String>,
+}
+
+/// Pages that stand together. A view without groups is one group without a name.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct RowGroup {
+    /// The value that they share.
+    name: Option<String>,
+    /// How many there are.
+    count: usize,
+    rows: Vec<RowShown>,
+    /// Give this as `cursor` to get what comes after these pages in this group. Without it, these are the last.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    next: Option<String>,
+}
+
+/// Pages that may be in the view.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct Unclear {
+    /// How many there are.
+    count: usize,
+    rows: Vec<RowShown>,
+    /// Give this as `cursor` to get what comes after these. Without it, these are the last.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    next: Option<String>,
+}
+
+/// One page of a collection.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct RowShown {
+    key: Key,
+    #[serde(flatten)]
+    page: PageLine,
+    /// The values under the words of now. A property that the page does not name is not there, and one that is empty on
+    /// purpose is `null`.
+    fields: BTreeMap<String, PropertyValue>,
+    /// The properties for which the page has two words that say different things, with both.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    both: BTreeMap<String, Vec<FieldShown>>,
+    /// The properties whose value here is not of their kind.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    unfit: Vec<String>,
+}
+
+/// One field as the page has it.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct FieldShown {
+    name: String,
+    held: PropertyValue,
+}
+
+/// A property that pages of the collection have, or that somebody described.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct ColumnShown {
+    /// Its word in the pages.
+    name: String,
+    /// Its id. One that nobody described has its word there.
+    id: String,
+    /// What people call it.
+    called: String,
+    kind: FieldKind,
+    /// Whether no page has a value there.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    empty: bool,
+    /// The values to choose from, if they are few.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    values: Vec<String>,
+    /// The choices that somebody described.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    choices: Vec<Choice>,
+    /// How many pages have a value that is not of this kind.
+    #[serde(skip_serializing_if = "is_none_unfit")]
+    unfit: usize,
+}
+
+#[expect(clippy::trivially_copy_pass_by_ref, reason = "serde gives a reference")]
+fn is_none_unfit(unfit: &usize) -> bool {
+    *unfit == 0
+}
+
+/// The rows, and where each list in them goes on.
+struct Arranged {
+    rows: Rows,
+    ends: Vec<Option<GoOn>>,
+    unclear: Option<GoOn>,
+    next: Option<GoOn>,
+    upto: CommitId,
+    bad: Vec<Unreadable>,
+}
+
+/// The same for the page of today, which knows a view by the words of the files.
 pub(crate) fn look(caller: &Caller, look: &Look) -> Result<Value, Refused> {
-    let (saw, saved, problem) = saved(caller, look.place.as_ref())?;
-    let named = || saved.views.iter().find(|view| Some(&view.name) == look.named.as_ref());
-    let below = |key: &Key| look.place.as_ref().is_none_or(|place| key != place && key.is_within(place));
-    let views = if saved.views.is_empty() {
-        let repeats = |pages: &BTreeMap<Key, Line>| {
-            repeats(&pages.iter().filter(|(key, _)| below(key)).map(|one| row(&one)).collect::<Vec<_>>())
-        };
-        vec![plain(caller.workspace.listing.look(caller, repeats)?)]
-    } else {
-        saved.views.clone()
+    let place = look.place.as_ref();
+    let which = (look.view.as_ref(), look.named.as_deref());
+    let viewed = Viewed::of(caller, place, which, look.kinds.as_ref(), look.without)?;
+    let wanted = Wanted {
+        place,
+        words: &look.words,
+        month: look.month.as_deref(),
+        from: look.more.as_ref().map_or(From::Start, From::Count),
+        most: None,
     };
-    let view = look.view.as_ref().or_else(named).unwrap_or(&views[0]).clone();
-    let kinds = look.kinds.as_ref().unwrap_or(&saved.kinds);
-    let words = factkeep_app::plain(&look.words);
-    let words: BTreeSet<&str> = words.split_whitespace().collect();
-    let mut answer = caller.workspace.listing.look(caller, |pages| {
-        let all: Vec<(&Key, &Line)> = pages.iter().filter(|(key, _)| below(key)).collect();
-        let rows: Vec<PageRow<'_>> = all.iter().map(row).collect();
-        let columns = columns(&rows, kinds);
-        let has_value = |field: &&Field| match &field.held {
-            FieldValue::Nothing => false,
-            FieldValue::Many(words) => !words.is_empty(),
-            FieldValue::One(_) | FieldValue::AsIs(_) => true,
+    let rows = arrange(caller, &viewed, &wanted)?.rows;
+    let Viewed { kept, now, view, .. } = &viewed;
+    let worded = in_words(view, &now.properties);
+    let mut answer = json!(rows);
+    if !rows.gone.is_empty() {
+        let line = |gone: &GoneShown| {
+            let by = json!(gone.by);
+            let by = by["person"].as_str().or_else(|| by["agent"].as_str());
+            let by = by.map(|by| format!(" ({by} removed it)")).unwrap_or_default();
+            format!("{}{by}", gone.message)
         };
-        let filled: BTreeSet<&str> =
-            rows.iter().flat_map(|row| row.fields.iter().filter(has_value)).map(|field| &*field.name).collect();
+        answer["problem"] = rows.gone.iter().map(line).collect::<Vec<_>>().join(". ").into();
+    } else if worded.has_more && rows.problem.is_none() {
+        let more = "this view asks or sorts by more than this page can show. All of it counts, and stays when you save";
+        answer["problem"] = more.into();
+    }
+    answer["view"] = json!(worded.view);
+    answer["kinds"] = json!(kinds(&kept.now.properties));
+    answer["views"] = now.views.iter().map(|view| json!(in_words(view, &now.properties).view)).collect();
+    Ok(answer)
+}
+
+/// Which pages of a collection.
+#[derive(Default, Deserialize, JsonSchema, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub(crate) struct RowsAsk {
+    /// The pages below this place. Without it, all.
+    #[serde(rename = "in")]
+    place: Option<Key>,
+    /// The name of a saved view. Without it, the first one.
+    view: Option<String>,
+    /// Only pages that have all these words.
+    words: String,
+    /// The month of a calendar, such as `2026-02`. Without it, the newest one.
+    month: Option<String>,
+    /// The `next` of a group, of `unclear` or of the answer. The answer has only what comes after it.
+    cursor: Option<String>,
+    /// How many of each group, 1 to 200. Without it, 50, or 100 if there is one group.
+    limit: Option<usize>,
+}
+
+/// Which pages of a collection, in a view that need not be saved.
+#[derive(Default, Deserialize, JsonSchema, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub(crate) struct AskRows {
+    /// The pages below this place. Without it, all.
+    #[serde(rename = "in")]
+    place: Option<Key>,
+    /// The view. One with an `id`, which may be empty, names properties by their ids, and one without by the words of
+    /// the files. Without a view, the first saved one.
+    #[schemars(schema_with = "either_view")]
+    view: Option<Value>,
+    /// What the values of the properties are, by the words of the files, instead of what is saved.
+    kinds: Option<BTreeMap<String, FieldKind>>,
+    /// Leaves out what the view asks for and is gone. Without it, such a view shows no pages.
+    without: bool,
+    /// Only pages that have all these words.
+    words: String,
+    /// The month of a calendar, such as `2026-02`. Without it, the newest one.
+    month: Option<String>,
+    /// The `next` of a group, of `unclear` or of the answer. The answer has only what comes after it.
+    cursor: Option<String>,
+    /// How many of each group, 1 to 200. Without it, 50, or 100 if there is one group.
+    limit: Option<usize>,
+}
+
+fn either_view(made: &mut SchemaGenerator) -> Schema {
+    let (saved, words) = (made.subschema_for::<SavedView>(), made.subschema_for::<View>());
+    json_schema!({"anyOf": [saved, words, {"type": "null"}]})
+}
+
+pub(crate) fn named_part(caller: &Caller, ask: &RowsAsk) -> Result<Part<Rows>, Refused> {
+    let place = ask.place.as_ref();
+    let viewed = Viewed::of(caller, place, (None, ask.view.as_deref()), None, false)?;
+    if let Some(name) = &ask.view
+        && !viewed.kept.now.views.iter().any(|view| view.name == *name)
+    {
+        let help = format!(
+            "there is no saved view `{name}` here: `collection` in an answer without it names them, if there are some"
+        );
+        return Err(Refused::not_found(help));
+    }
+    let (words, month) = (&*ask.words, ask.month.as_deref());
+    let wanted = Wanted { place, words, month, from: From::Start, most: ask.limit };
+    in_parts(caller, &viewed, wanted, ask.cursor.as_deref())
+}
+
+pub(crate) fn part(caller: &Caller, ask: &AskRows) -> Result<Part<Rows>, Refused> {
+    let place = ask.place.as_ref();
+    let viewed = Viewed::of(caller, place, (ask.view.as_ref(), None), ask.kinds.as_ref(), ask.without)?;
+    let (words, month) = (&*ask.words, ask.month.as_deref());
+    let wanted = Wanted { place, words, month, from: From::Start, most: ask.limit };
+    in_parts(caller, &viewed, wanted, ask.cursor.as_deref())
+}
+
+fn in_parts(
+    caller: &Caller,
+    viewed: &Viewed,
+    wanted: Wanted<'_>,
+    cursor: Option<&str>,
+) -> Result<Part<Rows>, Refused> {
+    // If someone saves the view anew, or another order of the choices, the word fits no more. What is hidden moves no
+    // page.
+    let view = SavedView { hide: Vec::new(), order: Vec::new(), ..viewed.view.clone() };
+    let (_, used) = viewed.used();
+    let properties: Vec<&Property> =
+        viewed.now.properties.iter().filter(|one| used.iter().any(|id| names(id, one))).collect();
+    let question = Question::new(
+        "rows",
+        &json!({
+            "in": wanted.place, "view": view, "properties": properties, "words": wanted.words, "month": wanted.month,
+        }),
+    )?;
+    if let Some(limit) = wanted.most {
+        few(Some(limit), limit, MOST_ASKED)?;
+    }
+    let from: Option<GoOn> = question.after(cursor)?;
+    let wanted = Wanted { from: from.as_ref().map_or(From::Start, From::Last), ..wanted };
+    let Arranged { mut rows, ends, unclear, next, upto, bad } = arrange(caller, viewed, &wanted)?;
+    let word = |end: Option<GoOn>| end.map(|end| question.next(&end)).transpose();
+    for (group, end) in rows.groups.iter_mut().zip(ends) {
+        group.next = word(end)?;
+    }
+    if let Some(shown) = &mut rows.unclear {
+        shown.next = word(unclear)?;
+    }
+    let is_cut = rows.groups.iter().any(|group| group.next.is_some())
+        || rows.unclear.as_ref().is_some_and(|unclear| unclear.next.is_some())
+        // No page at all would look like an answer.
+        || !rows.gone.is_empty();
+    let part = Part::new(rows, word(next)?, upto, bad);
+    Ok(if is_cut { part.cut_inside() } else { part })
+}
+
+fn arrange(caller: &Caller, viewed: &Viewed, wanted: &Wanted<'_>) -> Result<Arranged, Refused> {
+    let Viewed { kept, now, view, gone } = viewed;
+    let last = if let From::Last(last) = wanted.from { Some(last) } else { None };
+    let words = factkeep_app::plain(wanted.words);
+    let words: BTreeSet<&str> = words.split_whitespace().collect();
+    let gone = if gone.is_empty() { Vec::new() } else { told_gone(caller, wanted.place, gone)? };
+    let (order, used) = viewed.used();
+    caller.workspace.listing.look_at(caller, |pages, moment| {
+        let all: Vec<(&Key, &Line)> = pages.iter().filter(|(key, _)| is_below(key, wanted.place)).collect();
+        let rows: Vec<PageRow<'_>> = all.iter().map(|(key, line)| row(key, line)).collect();
+        let mut seen = seen(&rows, &now.properties);
+        for one in &mut seen {
+            if let Some(kind) = last.and_then(|last| last.kinds.get(&one.property.id)) {
+                one.kind = *kind;
+            }
+        }
+        let shown = Shown::new(view, &seen, pages);
+        let columns = shown.columns(&rows);
         let found: Vec<PageRow<'_>> = if words.is_empty() {
             rows
         } else {
-            all.iter().filter(|(key, line)| line.has(key, &words)).map(row).collect()
+            all.iter().filter(|(key, line)| line.has(key, &words)).map(|(key, line)| row(key, line)).collect()
         };
-        let mut groups = arranged(&found, &view, &columns);
+        // An empty table would look like an answer, and so would a number.
+        let answer = answered(&found, view, &seen, &now.properties).ok();
+        let total = answer.as_ref().map(|_| found.len());
+        let answer = answer.unwrap_or_default();
+        let (mut groups, mut maybe) = (answer.groups, answer.unclear);
+        let count_unclear = maybe.len();
         let is_month = |group: &Group<'_>, month: &str| {
             group.name.as_ref().is_none_or(|day| day.get(..7) == Some(month))
         };
-        let month = (view.layout == Layout::Calendar).then(|| {
-            let newest = || groups.iter().rev().find_map(|group| group.name.as_ref()?.get(..7).map(str::to_owned));
-            look.month.clone().or_else(newest)
+        let month = (view.layout == Layout::Calendar && total.is_some()).then(|| {
+            let newest =
+                || groups.iter().rev().find_map(|group| group.name.as_ref()?.get(..7).map(str::to_owned));
+            let before = last.and_then(|last| last.month.clone());
+            before.or_else(|| wanted.month.map(str::to_owned)).or_else(newest)
         });
         let month = month.flatten();
         if let Some(month) = &month {
             groups.retain(|group| is_month(group, month));
         }
-        let from = look.more.as_ref().map_or(0, |more| more.from);
-        if let Some(more) = &look.more {
+        let mut from = 0;
+        if let From::Count(more) = wanted.from {
             groups.retain(|group| group.name == more.group);
+            from = more.from;
         }
         let many = groups.len();
-        let most = if many == 1 && groups[0].name.is_none() { MOST_IN_ONE } else { MOST_ROWS };
-        let hide = |field: &str| view.hide.iter().any(|hidden| hidden == field);
-        let told = |row: &PageRow<'_>| {
-            let mut told = json!(pages.get(row.key).map(Line::told));
-            told["key"] = json!(row.key);
-            told["fields"] = values(row.fields.iter().filter(|field| !hide(&field.name)));
-            told
+        let is_one = many == 1 && groups[0].name.is_none();
+        let most = wanted.most.unwrap_or(if is_one { MOST_IN_ONE } else { MOST_ROWS });
+        let counts: BTreeMap<Option<String>, usize> =
+            groups.iter().map(|group| (group.name.clone(), group.rows.len())).collect();
+        // With the last page put in as it was, it holds its place also if it changed. The condition stays away from
+        // it, so it needs only the values that the order needs.
+        let free = SavedView { only: None, ..view.clone() };
+        let with = |last: &LastRow, is_page: bool| {
+            let held = last.fields.iter().map(|(name, held)| Field { name: name.clone(), held: held.held() });
+            let fields: Vec<Field> = held.collect();
+            let mut rows: Vec<PageRow<'_>> =
+                found.iter().filter(|row| !is_page || *row.key != last.key).copied().collect();
+            let at = rows.partition_point(|row| *row.key < last.key);
+            rows.insert(at, PageRow { key: &last.key, title: &last.title, fields: &fields });
+            let groups = answered(&rows, &free, &seen, &now.properties).unwrap_or_default().groups;
+            let keys = |group: Group<'_>| {
+                let after = group.rows.iter().skip_while(|row| *row.key != last.key).skip(1);
+                (group.name, after.map(|row| row.key.clone()).collect::<BTreeSet<Key>>())
+            };
+            groups.into_iter().map(keys).collect::<Vec<_>>()
         };
-        let groups = groups.iter().take(MOST_GROUPS).map(|group| {
-            let rows: Vec<Value> = group.rows.iter().skip(from).take(most).map(told).collect();
-            json!({"name": group.name, "count": group.rows.len(), "rows": rows})
+        match last.map(|last| &last.last) {
+            None => {}
+            Some(Last::Page(name, page)) => {
+                let later = with(page, true).into_iter().find(|(one, _)| one == name);
+                let later = later.map(|(_, keys)| keys).unwrap_or_default();
+                groups.retain(|group| group.name == *name);
+                for group in &mut groups {
+                    group.rows.retain(|row| later.contains(row.key));
+                }
+                maybe.clear();
+            }
+            Some(Last::Group(page)) => {
+                // The groups have an order, so the last one is found among them also if it is gone.
+                let names: Vec<_> = with(page, false).into_iter().map(|(name, _)| name).collect();
+                let name = page.fields.iter().find_map(|(_, held)| match held {
+                    PropertyValue::One(name) => Some(name),
+                    _ => None,
+                });
+                let at = names.iter().position(|one| one.as_ref() == name).map_or(0, |at| at + 1);
+                let before: BTreeSet<_> = names.into_iter().take(at).collect();
+                groups.retain(|group| !before.contains(&group.name));
+                maybe.clear();
+            }
+            Some(Last::Unclear(key)) => {
+                groups.clear();
+                maybe.retain(|row| row.key > key);
+            }
+        }
+        let go_on = |last: Last| {
+            let kinds = seen.iter().filter(|one| used.iter().any(|id| names(id, &one.property)));
+            let kinds = kinds.map(|one| (one.property.id.clone(), one.kind)).collect();
+            GoOn { kinds, month: month.clone(), last }
+        };
+        let is_ordered = |field: &&Field| {
+            seen.iter()
+                .any(|one| one.property.has(&field.name) && order.iter().any(|id| names(id, &one.property)))
+        };
+        let as_it_was = |row: &PageRow<'_>| LastRow {
+            key: row.key.clone(),
+            title: row.title.to_owned(),
+            fields: row
+                .fields
+                .iter()
+                .filter(is_ordered)
+                .map(|one| (one.name.clone(), told(&one.held)))
+                .collect(),
+        };
+        let next = groups.get(MOST_GROUPS - 1).filter(|_| groups.len() > MOST_GROUPS).and_then(|group| {
+            let by = seen.iter().find(|one| view.by.as_ref().is_some_and(|by| names(by, &one.property)))?;
+            // Any key does: the group alone counts.
+            let key = found.first()?.key.clone();
+            let name = PropertyValue::One(group.name.clone()?);
+            let page = LastRow { key, title: String::new(), fields: vec![(by.property.field.clone(), name)] };
+            Some(go_on(Last::Group(page)))
         });
-        json!({
-            "groups": groups.collect::<Vec<_>>(), "many": many, "month": month, "all": all.len(), "total": found.len(),
-            "columns": columns.iter().map(|column| told_column(column, !filled.contains(column.name.as_str()))).collect::<Vec<_>>(),
-        })
-    })?;
-    answer["saw"] = json!(saw);
-    answer["view"] = json!(view);
-    answer["kinds"] = json!(saved.kinds);
-    answer["views"] = json!(views);
-    answer["writes"] = (caller.who.role >= Role::Work).into();
-    if let Some(problem) = problem {
-        answer["problem"] = problem.into();
-    }
-    Ok(answer)
-}
-
-/// The fields of this page whose values are a choice in the place where it stands, such as `status`.
-pub(crate) fn repeated(caller: &Caller, page: &Key, own: &[Field]) -> Result<BTreeSet<String>, Refused> {
-    if own.is_empty() {
-        return Ok(BTreeSet::new());
-    }
-    let place = page.as_str().rsplit_once('/').map(|(place, _)| Key::parse(place)).transpose();
-    let place = place.map_err(|error| Refused::invalid(error.to_string()))?;
-    let (_, saved, _) = saved(caller, place.as_ref())?;
-    caller.workspace.listing.look(caller, |pages| {
-        let below = |key: &Key| place.as_ref().is_none_or(|place| key != place && key.is_within(place));
-        let all: Vec<(&Key, &Line)> = pages.iter().filter(|(key, _)| below(key)).collect();
-        let columns = columns(&all.iter().map(row).collect::<Vec<_>>(), &saved.kinds);
-        let choices =
-            columns.into_iter().filter(|one| matches!(one.kind, FieldKind::Choice | FieldKind::Many));
-        choices.map(|one| one.name).filter(|name| own.iter().any(|field| field.name == *name)).collect()
+        let (groups, ends) = groups
+            .iter()
+            .take(MOST_GROUPS)
+            .map(|group| {
+                let rows: Vec<&PageRow<'_>> = group.rows.iter().skip(from).take(most).collect();
+                let more = group.rows.len() > from.saturating_add(rows.len());
+                let end = rows.last().filter(|_| more);
+                let end = end.map(|last| go_on(Last::Page(group.name.clone(), as_it_was(last))));
+                let rows = rows.into_iter().filter_map(|row| shown.row(row)).collect();
+                let count = counts.get(&group.name).copied().unwrap_or_default();
+                (RowGroup { name: group.name.clone(), count, rows, next: None }, end)
+            })
+            .unzip();
+        let few = wanted.most.unwrap_or(MOST_ROWS);
+        let end = maybe.get(few.saturating_sub(1)).filter(|_| maybe.len() > few);
+        let end = end.map(|row| go_on(Last::Unclear(row.key.clone())));
+        let unclear = (!maybe.is_empty()).then(|| Unclear {
+            count: count_unclear,
+            rows: maybe.iter().take(few).filter_map(|row| shown.row(row)).collect(),
+            next: None,
+        });
+        let rows = Rows {
+            groups,
+            many,
+            month: month.clone(),
+            all: all.len(),
+            total,
+            unclear,
+            gone,
+            columns,
+            saw: kept.saw,
+            view: view.clone(),
+            collection: kept.now.clone(),
+            writes: caller.who.role >= Role::Work,
+            problem: kept.problem.clone(),
+        };
+        let bad = moment.bad(|key| is_listed(key) && is_below(key, wanted.place));
+        Arranged { rows, ends, unclear: end, next, upto: moment.upto, bad }
     })
 }
 
-fn row<'a>((key, line): &(&'a Key, &'a Line)) -> PageRow<'a> {
-    PageRow { key, title: &line.title, fields: &line.fields }
+/// A view that a person has not saved.
+fn asked(sent: &Value, now: &Collection) -> Result<SavedView, Refused> {
+    let odd = |error: serde_json::Error| Refused::invalid(format!("this is no view: {error}"));
+    let view = if sent.get("id").is_some() {
+        SavedView::deserialize(sent).map_err(odd)?
+    } else {
+        let view = View::deserialize(sent).map_err(odd)?;
+        joined(&view, now.views.iter().find(|one| one.name == view.name), &now.properties)
+    };
+    let alone = Collection { views: vec![view.clone()], ..Collection::default() };
+    alone.problem().map_or(Ok(view), |problem| Err(Refused::invalid(problem)))
 }
 
-fn told_column(column: &Column, empty: bool) -> Value {
-    let mut told = json!({"name": column.name, "kind": column.kind});
-    if empty {
-        told["empty"] = true.into();
-    }
-    if !column.values.is_empty() {
-        told["values"] = json!(column.values);
-    }
-    told
+/// The types that a person set, by the words of the files.
+fn kinds(properties: &[Property]) -> BTreeMap<&str, FieldKind> {
+    let used = properties.iter().filter(|one| !one.removed);
+    used.filter_map(|one| Some((one.field.as_str(), one.kind?))).collect()
 }
 
-fn values<'a>(fields: impl Iterator<Item = &'a Field>) -> Value {
-    fields.map(|field| (field.name.clone(), json!(told(&field.held)))).collect::<Map<_, _>>().into()
+/// How the pages of a view are told.
+struct Shown<'a> {
+    view: &'a SavedView,
+    seen: &'a [Seen],
+    pages: &'a BTreeMap<Key, Line>,
+    /// Which property each word in the pages means.
+    places: BTreeMap<&'a str, usize>,
+}
+
+impl<'a> Shown<'a> {
+    fn new(view: &'a SavedView, seen: &'a [Seen], pages: &'a BTreeMap<Key, Line>) -> Self {
+        let mut places: BTreeMap<&str, usize> = BTreeMap::new();
+        for (at, one) in seen.iter().enumerate() {
+            places.insert(&one.property.field, at);
+        }
+        for (at, one) in seen.iter().enumerate() {
+            for word in &one.property.was {
+                places.entry(word).or_insert(at);
+            }
+        }
+        Self { view, seen, pages, places }
+    }
+
+    fn columns(&self, rows: &[PageRow<'_>]) -> Vec<ColumnShown> {
+        let mut filled = BTreeSet::new();
+        for field in rows.iter().flat_map(|row| row.fields) {
+            let Some(at) = self.places.get(field.name.as_str()) else { continue };
+            let said = said_of(&self.seen[*at].property, std::slice::from_ref(field));
+            if matches!(said, Said::Held(_)) {
+                filled.insert(*at);
+            }
+        }
+        let told = |(at, Seen { property, kind, values, unfit }): (usize, &Seen)| ColumnShown {
+            name: property.field.clone(),
+            id: property.id.clone(),
+            called: property.called().to_owned(),
+            kind: *kind,
+            empty: !filled.contains(&at),
+            values: values.clone(),
+            choices: property.choices.iter().filter(|one| !one.removed).cloned().collect(),
+            unfit: *unfit,
+        };
+        self.seen.iter().enumerate().map(told).collect()
+    }
+
+    /// A page with its values under the words of now.
+    fn row(&self, row: &PageRow<'_>) -> Option<RowShown> {
+        let (mut values, mut both, mut unfit) = (BTreeMap::new(), BTreeMap::new(), Vec::new());
+        for field in row.fields {
+            let Some(at) = self.places.get(field.name.as_str()) else { continue };
+            let Seen { property, kind, .. } = &self.seen[*at];
+            let word = &property.field;
+            if values.contains_key(word) || self.view.hide.iter().any(|id| names(id, property)) {
+                continue;
+            }
+            if let Said::Both(all) = said_of(property, row.fields) {
+                // The page of today can only show it as text that nobody changes there.
+                let text = |field: &&Field| format!("{}: {}", field.name, in_line(&field.held));
+                let as_is = all.iter().map(text).collect::<Vec<_>>().join(", ");
+                values.insert(word.clone(), PropertyValue::AsIs { as_is });
+                let all = all.iter().map(|one| FieldShown { name: one.name.clone(), held: told(&one.held) });
+                both.insert(word.clone(), all.collect());
+                continue;
+            }
+            if !fits(property, *kind, &field.held) {
+                unfit.push(word.clone());
+            }
+            values.insert(word.clone(), told(&by_now(property, &field.held)));
+        }
+        Some(RowShown {
+            key: row.key.clone(),
+            page: self.pages.get(row.key)?.told(),
+            fields: values,
+            both,
+            unfit,
+        })
+    }
+}
+
+fn in_line(held: &FieldValue) -> String {
+    match held {
+        FieldValue::Nothing => String::new(),
+        FieldValue::One(word) | FieldValue::AsIs(word) => word.clone(),
+        FieldValue::Many(words) => words.join(", "),
+    }
+}
+
+/// The properties of a page in the editor, by the words of the page, with what the place says of them.
+pub(crate) fn on_page(caller: &Caller, page: &Key, own: &[Field]) -> Result<Vec<OnPage>, Refused> {
+    if own.is_empty() {
+        return Ok(Vec::new());
+    }
+    let properties = above(caller, page)?;
+    let place = page.as_str().rsplit_once('/').map(|(place, _)| Key::parse(place)).transpose();
+    let place = place.map_err(|error| Refused::invalid(error.to_string()))?;
+    let seen = caller.workspace.listing.look(caller, |pages| {
+        let below = |key: &Key| place.as_ref().is_none_or(|place| key != place && key.is_within(place));
+        let rows = pages.iter().filter(|(key, _)| below(key)).map(|(key, line)| row(key, line));
+        seen(&rows.collect::<Vec<_>>(), &properties)
+    })?;
+    let told_field = |field: &Field| {
+        // The values of the pages beside it can suggest that it is one of a few.
+        let is_choice = |one: &Seen| {
+            one.property.has(&field.name)
+                && matches!(one.kind, FieldKind::Choice | FieldKind::Many | FieldKind::Status)
+        };
+        let mut told_field = OnPage {
+            name: field.name.clone(),
+            called: None,
+            held: told(&field.held),
+            choice: seen.iter().any(is_choice),
+            unfit: false,
+            both: Vec::new(),
+        };
+        let Some(property) = meant(&properties, &field.name) else { return told_field };
+        told_field.held = told(&by_now(property, &field.held));
+        told_field.called = Some(property.called().to_owned()).filter(|called| *called != field.name);
+        told_field.unfit = is_unfit(property, &field.held);
+        told_field.both = others(property, own, &field.name).into_iter().map(str::to_owned).collect();
+        told_field
+    };
+    Ok(own.iter().map(told_field).collect())
 }
 
 /// What a property holds.
-#[derive(JsonSchema, PartialEq, Serialize)]
+#[derive(Deserialize, JsonSchema, PartialEq, Serialize)]
 #[serde(untagged)]
 pub(crate) enum PropertyValue {
     Nothing(()),
@@ -181,6 +771,17 @@ pub(crate) enum PropertyValue {
         /// As it is written.
         as_is: String,
     },
+}
+
+impl PropertyValue {
+    fn held(&self) -> FieldValue {
+        match self {
+            Self::Nothing(()) => FieldValue::Nothing,
+            Self::One(word) => FieldValue::One(word.clone()),
+            Self::Many(words) => FieldValue::Many(words.clone()),
+            Self::AsIs { as_is } => FieldValue::AsIs(as_is.clone()),
+        }
+    }
 }
 
 pub(crate) fn told(held: &FieldValue) -> PropertyValue {
@@ -197,19 +798,6 @@ fn plain(hide: Vec<String>) -> View {
     View { name: "All".into(), layout: Layout::Table, by: None, only: Vec::new(), sort: None, hide }
 }
 
-/// The version of the views, the views, and why they cannot be read. Nobody is locked out by what stands there.
-fn saved(
-    caller: &Caller,
-    place: Option<&Key>,
-) -> Result<(Option<Version>, Views, Option<&'static str>), Refused> {
-    let Some(record) = newest(caller, &views_of(place))? else { return Ok((None, Views::default(), None)) };
-    let views = Views::read(&record.fact);
-    let problem = views.is_none().then_some(
-        "the saved views of this collection cannot be read, so here is the plain one: save a view to replace them",
-    );
-    Ok((Some(record.version), views.unwrap_or_default(), problem))
-}
-
 fn newest(caller: &Caller, key: &Key) -> Result<Option<Record>, Refused> {
     Ok(caller.store().read(std::slice::from_ref(key), At::Latest)?.pop().flatten())
 }
@@ -224,38 +812,19 @@ pub(crate) struct Save {
     views: Views,
 }
 
-/// Keeps the views of a collection, for everybody.
+/// Keeps the views of a collection, for everybody. They come in the words of the files, and what these cannot say stays.
 pub(crate) fn save(caller: &Caller, Save { place, saw, views }: &Save) -> Result<Value, Refused> {
     may_write(&caller.who)?;
-    if views.views.is_empty() || views.views.len() > MOST_VIEWS {
-        return Err(Refused::invalid(format!(
-            "a collection has at least one view, and at most {MOST_VIEWS}"
-        )));
+    if views.views.is_empty() {
+        return Err(Refused::invalid("a collection has at least one view"));
     }
-    if views.views.iter().any(|view| view.name.trim().is_empty() || view.name.chars().count() > MOST_NAME) {
-        return Err(Refused::invalid(format!("give each view a name of at most {MOST_NAME} letters")));
+    let kept = kept(caller, place.as_ref())?;
+    kept.may_change(*saw)?;
+    let after = with_words(&kept.now, views);
+    if kept.saw.is_some() && kept.problem.is_none() && after == kept.now {
+        return Ok(json!({"saw": kept.saw}));
     }
-    let names: BTreeSet<&str> = views.views.iter().map(|view| view.name.as_str()).collect();
-    if names.len() < views.views.len() {
-        return Err(Refused::invalid("two views have the same name: give one of them another"));
-    }
-    let key = views_of(place.as_ref());
-    let faster = || {
-        let help =
-            "someone else changed the views of this collection: look at them again, and then change them";
-        Refused::new(StatusCode::CONFLICT, "conflict", help)
-    };
-    let (now, before, problem) = saved(caller, place.as_ref())?;
-    if now != *saw {
-        return Err(faster());
-    }
-    if now.is_some() && problem.is_none() && before == *views {
-        return Ok(json!({"saw": now}));
-    }
-    let title = format!("The views of {}", place.as_ref().map_or("the space", Key::as_str));
-    let body = Body::Json(json!(views));
-    let artifact = Artifact { title, body, cites: Vec::new(), from_file: None, trashed: false };
-    let written = write(caller, &key, now, &artifact)?.ok_or_else(faster)?;
+    let (written, _) = store(caller, place.as_ref(), kept.saw, after)?;
     Ok(json!({"saw": written}))
 }
 
@@ -264,6 +833,9 @@ pub(crate) fn save(caller: &Caller, Save { place, saw, views }: &Save) -> Result
 pub(crate) struct SetField {
     key: Key,
     name: String,
+    /// The place whose collection the person looks at. Without it, the nearest one above the page counts.
+    #[serde(default, rename = "in")]
+    place: Option<Key>,
     /// What the person saw there: nothing, one value, or several.
     #[serde(default)]
     was: Value,
@@ -274,7 +846,7 @@ pub(crate) struct SetField {
 /// Puts another value in one property. Every other byte of the page stays.
 pub(crate) fn set_field(
     caller: &Caller,
-    SetField { key, name, was, now }: &SetField,
+    SetField { key, name, place, was, now }: &SetField,
 ) -> Result<Value, Refused> {
     may_write(&caller.who)?;
     is_page(key)?;
@@ -289,28 +861,58 @@ pub(crate) fn set_field(
         }
         _ => return Err(Refused::invalid("`now` is nothing, one text, or a list of texts")),
     };
+    let properties = match place {
+        Some(place) => kept(caller, Some(place))?.now.properties,
+        None => above(caller, key)?,
+    };
+    let undescribed = Property::by_word(name);
+    let property = meant(&properties, name).unwrap_or(&undescribed);
     for _ in 0..TRIES {
         let record = newest(caller, key)?.ok_or_else(|| gone(key))?;
         let (mut artifact, text) = page(&record)?;
         stands(key, &artifact)?;
-        let held = fields(&text).into_iter().find(|field| field.name == *name);
-        let held = held.map_or(FieldValue::Nothing, |field| field.held);
+        let own = fields(&text);
+        let used: Vec<&Field> = own.iter().filter(|field| property.has(&field.name)).collect();
+        // An older page keeps its word. If it has two, the one that was named counts, and `was` says if that was meant.
+        let field = used.iter().find(|field| field.name == *name).or_else(|| used.first());
+        let word = field.map_or(&property.field, |field| &field.name);
+        let held = field.map_or(FieldValue::Nothing, |field| field.held.clone());
         let new =
-            with_field(&text, name, &wanted).map_err(|problem| Refused::invalid(problem.to_string()))?;
+            with_field(&text, word, &wanted).map_err(|problem| Refused::invalid(problem.to_string()))?;
         let mut version = Some(record.version);
-        if held != wanted {
-            let stands = json!(told(&held));
-            if stands != *was {
+        let mut stored = &text;
+        if held != wanted && by_now(property, &held) != wanted {
+            let stands = json!(told(&by_now(property, &held)));
+            if stands != *was && json!(told(&held)) != *was {
                 let message =
                     "someone else changed this value while you did: look at theirs, and choose again";
                 return Err(Refused::with(StatusCode::CONFLICT, "both", message, json!({"now": stands})));
             }
             artifact.body = Body::Markdown(new.clone());
             version = write(caller, key, version, &artifact)?;
+            stored = &new;
         }
         if let Some(version) = version {
-            return Ok(json!({"key": key, "version": version, "fields": values(fields(&new).iter())}));
+            return Ok(
+                json!({"key": key, "version": version, "fields": by_words(&fields(stored), &properties)}),
+            );
         }
     }
     Err(Refused::busy("many people change this page at this moment: try it again"))
+}
+
+/// The values of a page under the words of now, and under its own.
+fn by_words(own: &[Field], properties: &[Property]) -> Value {
+    let mut all = Map::new();
+    for field in own {
+        let property = meant(properties, &field.name);
+        let held = json!(told(
+            &property.map_or_else(|| field.held.clone(), |property| by_now(property, &field.held))
+        ));
+        if let Some(property) = property.filter(|property| property.field != field.name) {
+            all.entry(property.field.clone()).or_insert_with(|| held.clone());
+        }
+        all.insert(field.name.clone(), held);
+    }
+    all.into()
 }

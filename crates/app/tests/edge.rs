@@ -230,6 +230,41 @@ fn seen(facts: Vec<Seen>) -> Vec<(Key, Version, Fact, Vec<factkeep_app::Reason>)
         .collect()
 }
 
+/// A copy under the key of before would show the page where nobody finds it on the server.
+#[test]
+fn a_page_that_moved_stops_the_copy() {
+    // Within the scope, out of it, and into it.
+    for (from, to) in
+        [("shop/spend", "shop/costs"), ("shop/spend", "power/spend"), ("power/price", "shop/price")]
+    {
+        let move_it = |ledger: &Ledger| {
+            let keys = [key(from), key(to)];
+            let now = block_on(ledger.store.get_many(&keys, At::Latest)).unwrap().remove(0).unwrap();
+            let seen = [Some(now.version), None];
+            let seen = keys.iter().zip(seen).map(|(key, version)| Expected { key: key.clone(), version });
+            let write = Write::new(key(to), now.fact).moved_from(key(from));
+            block_on(ledger.store.commit(vec![write], seen.collect(), Author::default())).unwrap();
+        };
+        let refused = |ledger: &Ledger, place: &Place| {
+            let error = place.copy(ledger).unwrap_err().to_string();
+            for part in [from, to, "moved", "nothing was copied"] {
+                assert!(error.contains(part), "{part}: {error}");
+            }
+        };
+        let (ledger, place) = (shop(), Place::new());
+        move_it(&ledger);
+        refused(&ledger, &place);
+        assert_eq!(place.commits(), 0, "{from} to {to}");
+        // The same for a copy that began before the move. It stays as it was.
+        let (ledger, place) = (shop(), Place::new());
+        place.copy(&ledger).unwrap();
+        let (commits, was) = (place.commits(), versions(&place.open().0));
+        move_it(&ledger);
+        refused(&ledger, &place);
+        assert_eq!((place.commits(), versions(&place.open().0)), (commits, was), "{from} to {to}");
+    }
+}
+
 /// Scenario: edge-stores: A scope is copied to Git
 #[test]
 fn a_scope_is_copied_with_its_history() {

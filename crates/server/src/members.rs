@@ -89,11 +89,23 @@ async fn under(
     Ok(Json(caller.run(&server, move |caller| questions(&own, caller, &ask)).await?))
 }
 
+/// The first questions under a page.
 pub(crate) fn questions(server: &Server, caller: &Caller, ask: &UnderAsk) -> Result<Under, Refused> {
-    let mut under = block_on(caller.workspace.team.under(&caller.who, ask))?;
+    Ok(questions_after(server, caller, &ask.page, None, 100)?.0)
+}
+
+/// The questions under a page after this one, and whether there are more.
+pub(crate) fn questions_after(
+    server: &Server,
+    caller: &Caller,
+    page: &Key,
+    after: Option<&Key>,
+    most: usize,
+) -> Result<(Under, bool), Refused> {
+    let (mut under, more) = block_on(caller.workspace.team.under_after(&caller.who, page, after, most))?;
     let heard = Heard::of(server, caller)?;
     for one in &mut under.questions {
         heard.say(&one.agent, &mut one.heard_at, &mut one.quiet);
     }
-    Ok(under)
+    Ok((under, more))
 }

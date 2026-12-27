@@ -12,16 +12,18 @@ All from outside, over HTTP, as a person or an agent meets it. One file, `routes
 | `crowd` | From a save until each watcher knows it, the save itself, 20 readers of a table, memory, processor time | 100 watchers, 5 saves a second | 10, 100 and 1,000 watchers, each with 5 and 40 saves |
 | `first` | The slow tables, see below | 5,000 pages | Also 20,000 |
 | `history` | Opening a page with many versions | 100 versions | Also 500 |
-| `app` | What a browser loads before the first screen: files, bytes, time | Yes | Also the first drawn screen, with the browser that our walks use |
+| `agents` | 64 requests of four agents are always under way, and one person opens and saves | Yes, with 5,000 pages | With 20,000 pages |
+| `app` | What a browser loads before the first screen: files, bytes, time | Yes | The same. **Not built: the first drawn screen.** It needs a browser that a program drives, and the walks of the app have one |
 
 - **How often:** 15 times for each number in the short run and 30 in the long one. We show the middle, the slowest hundredth where there are 100 values, and the slowest.
 - **A save counts from the moment it was due,** not from when it was sent. Otherwise a slow server slows the measuring too, and hides its own waits. Saves are spread over the second.
-- **The watchers run in up to four processes,** and each notes how late it is itself. In the first scripts one Python process played all 1,000. If our own lateness is more than a tenth of a number, the report says that the number is about us.
+- **The watchers run in up to four processes,** and each notes how late it is itself. In the first scripts one Python process played all 1,000. If our own lateness is more than a tenth of a number and more than 5 ms, the report says that the number is about us.
 
 ## A busy computer
 
-- Before and after each part a **ruler** runs: the same small work for the processor and for the disk. The report shows it beside the load.
-- If the ruler differs by more than 25% between the start and the end of a part, or from the other build, the part is marked `disturbed`. It is shown, never dropped, and `compare` says nothing about it.
+- **Other programs are counted,** for a moment just before each part and during it. The processor time of all programs together, less our own, gives the cores that others used. macOS and Linux keep that count, also for programs that have ended.
+- Before and after each part a **ruler** also runs: the same small work for the processor and for the disk. It is shown, and judges nothing.
+- **We print the counts and judge nothing with them.** Two rules for a mark `disturbed` were wrong. The first compared the ruler before and after: it marked our own watchers and missed builds. The second allowed others three quarters of a core, and marked our own load on a quiet computer. A third one, with the count at rest, is tried by `selftest.py`. It is used only after it held on a quiet computer.
 - We show the lowest and the highest run beside the middle one. No number stands alone.
 
 ## Comparing a step with the one before

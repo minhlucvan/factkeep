@@ -129,7 +129,7 @@ class Folder:
     def session(self, instance, agent):
         clone = self.place / "clones" / instance
         clone.parent.mkdir(exist_ok=True)
-        git(self.place, "clone", "-q", str(self.bare), str(clone))
+        git(self.place, "clone", "-q", "--no-local", str(self.bare), str(clone))  # a plain local clone copies files, and breaks if another session pushes meanwhile
         return clone, "Your team shares the Git repository that you are in. Read GUIDE.md first, it says how you work together.", {"extra_env": {k: v for k, v in git_env(instance).items() if k.startswith("GIT")}, "write": [self.bare]}
 
     def outcome(self):
@@ -269,7 +269,7 @@ class First:
         return {"changed_after": self.changed, "tasks": found, "log": log, **grade(self.tasks, self.shops, found, log)}
 
 
-def run(arm, seed, out, model, trial=False, kind="real", claude=("claude",), extra_env=None, budget=0.6, timeout=420, limit=5400, test=First):
+def run(arm, seed, out, model, trial=False, kind="real", claude=("claude",), extra_env=None, budget=0.6, timeout=420, limit=5400, test=First, purse=None):
     out = Path(out).resolve()
     out.mkdir(parents=True)
     place = Path(tempfile.mkdtemp(prefix=f"team-{arm}-")).resolve()
@@ -278,13 +278,15 @@ def run(arm, seed, out, model, trial=False, kind="real", claude=("claude",), ext
     rng, begun, lock, load = random.Random(f"kills {seed}"), time.monotonic(), threading.Lock(), os.getloadavg()
     # the sessions that are killed, by their number, and how long after their claim was seen from outside
     kills = {n: rng.uniform(1, 15) for n in rng.sample(range(1, 8 if trial else 25), 1 if trial else 4)}
-    sessions, running, claimed = [], {a: set() for a in AGENT}, set()
+    sessions, running, claimed, stopped = [], {a: set() for a in AGENT}, set(), []
 
     def work(number, agent):
         instance = f"{agent}-{number}"
         try:
             folder, words, more = team.session(instance, agent)
-            env = {**(more.pop("extra_env") or {}), **(extra_env or {})}
+            own = place / "tmp" / instance  # in the second test all sessions of all runs shared one, and met each other's files
+            own.mkdir(parents=True)
+            env = {"TMPDIR": str(own), "CLAUDE_CODE_TMPDIR": str(own), **(more.pop("extra_env") or {}), **(extra_env or {})}
             prompt = f"You are {instance}, one of {plan.people} instances of two agents, `counter` and `writer`. You are a `{agent}`. {words}\n\nTake one task that is ready for you and claim it for {HELD} minutes, do it, hand it in, then stop. If none is ready, stop."
 
             def after_claim(over):
@@ -298,6 +300,10 @@ def run(arm, seed, out, model, trial=False, kind="real", claude=("claude",), ext
             got = agents.start(list(claude), prompt, folder, place, SCHEMA, model, budget, timeout, out / f"{instance}.jsonl", extra_env=env, kill_when=after_claim if number in kills else None, **more)
         except Exception as error:  # a fault of the harness must be seen, and must not stop the others
             got = {"ended": f"the harness failed: {error}", "failed": True, "usd": 0, "tokens": 0, "calls": 0, "seconds": 0, "output": None, "tainted": ""}
+        if purse:
+            got["usd"] = purse.pay(f"{place.name} {instance}", got["usd"], out / f"{instance}.jsonl", got["ended"] == "killed")
+            if got["failed"] and re.search(r"limit|429|overloaded|credit", got.get("says", "")):
+                stopped.append(f"the account refused {instance}")
         with lock:
             sessions.append({"instance": instance, "killed": got["ended"] == "killed", **{k: got[k] for k in ("ended", "failed", "usd", "tokens", "calls", "seconds", "output", "tainted")}, "says": got.get("says", ""), "models": got.get("models")})
             running[agent].discard(instance)
@@ -306,7 +312,7 @@ def run(arm, seed, out, model, trial=False, kind="real", claude=("claude",), ext
     try:
         while time.monotonic() - begun < limit:
             done = team.done()
-            if len(done) == len(plan.tasks) or number >= most and not any(running.values()):
+            if len(done) == len(plan.tasks) or (number >= most or stopped) and not any(running.values()):
                 break
             plan.step(team, done)
             claimed |= team.holders()
@@ -315,6 +321,9 @@ def run(arm, seed, out, model, trial=False, kind="real", claude=("claude",), ext
                 with lock:  # those who have started and hold nothing yet will take some of them
                     free = min(plan.crowd[agent] - len(running[agent]), ready - len(running[agent] - claimed))
                 for _ in range(free if number < most else 0):
+                    if stopped or purse and not purse.take(f"{place.name} {agent}-{number + 1}"):
+                        stopped = stopped or ["one more session could pass the limit of the money"]
+                        break
                     number += 1
                     running[agent].add(f"{agent}-{number}")
                     threads.append(threading.Thread(target=work, args=(number, agent)))
@@ -326,7 +335,7 @@ def run(arm, seed, out, model, trial=False, kind="real", claude=("claude",), ext
         items = plan.result(team)
     finally:
         team.close()
-    result = {"arm": arm, "seed": seed, "trial": trial, "model": model, "server": kind if arm == "server" else None, "seconds": round(time.monotonic() - begun), "load": [round(x, 1) for x in (load[0], *os.getloadavg()[:2])], "sessions": sessions, **items, "usd": round(sum(s["usd"] for s in sessions), 4), "tokens": sum(s["tokens"] for s in sessions), "place": place.name}
+    result = {"arm": arm, "seed": seed, "trial": trial, "model": model, "server": kind if arm == "server" else None, "seconds": round(time.monotonic() - begun), "load": [round(x, 1) for x in (load[0], *os.getloadavg()[:2])], "sessions": sessions, **items, "usd": round(sum(s["usd"] for s in sessions), 4), "tokens": sum(s["tokens"] for s in sessions), "place": place.name, **({"stopped": stopped[0]} if stopped else {})}
     (out / "result.json").write_text(json.dumps(result, indent=1))
     return result
 

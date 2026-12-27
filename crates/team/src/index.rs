@@ -465,6 +465,15 @@ impl Index {
         self.unreadable.keys().cloned().collect()
     }
 
+    /// The same, with what is wrong.
+    pub fn damages(&self) -> Vec<Unreadable> {
+        let all = self.unreadable.iter();
+        let mut all: Vec<_> =
+            all.map(|(key, problem)| Unreadable { key: key.clone(), problem: problem.clone() }).collect();
+        all.sort_by(|one, two| one.key.cmp(&two.key));
+        all
+    }
+
     /// Remembers what a reading found out, until it can be read.
     pub fn damaged(&mut self, bad: &[Unreadable]) {
         self.unreadable.extend(bad.iter().map(|one| (one.key.clone(), one.problem.clone())));
@@ -952,6 +961,11 @@ impl Index {
     /// Where a task stands in [`Index::stages`]: a smaller place comes earlier.
     pub fn place(&self, key: &Key) -> Option<Newest> {
         self.tasks.get(key).map(|entry| (Reverse(entry.asked_at), entry.number, key.clone()))
+    }
+
+    /// Where a task stands among all, the oldest first.
+    pub fn age(&self, key: &Key) -> Option<Age> {
+        self.tasks.get(key).map(|entry| (entry.asked_at, entry.number, key.clone()))
     }
 
     /// Every task that led to this one, nearest first, and whether some were left out.

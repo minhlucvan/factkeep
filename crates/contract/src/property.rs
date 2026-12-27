@@ -8,6 +8,7 @@ use crate::FieldKind;
 /// What people call one field of many pages, and which words in the pages mean it.
 #[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[schemars(rename = "CollectionProperty")]
 pub struct Property {
     /// Never changes, and is never used again in this collection.
     pub id: String,

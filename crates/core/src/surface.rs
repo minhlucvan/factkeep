@@ -6,6 +6,7 @@ use std::fmt::Write;
 use factkeep_contract::{CommitId, Evidence, Key, Kind, Record, Status, Timestamp, Value};
 
 use crate::plain::{cell, markdown, obeyed, visible_json};
+use crate::sources::Sources;
 use crate::{Reason, review};
 
 /// How many names a line of Markdown lists. The other shapes hold them all.
@@ -136,11 +137,11 @@ pub fn render(
     for (key, problem) in unreadable {
         rows.insert(key, Row { key, held: Err(problem), reasons: Vec::new() });
     }
-    let current: BTreeMap<&Key, &Record> = latest.iter().map(|record| (&record.key, record)).collect();
+    let sources = Sources::new(latest.iter().collect());
     let make = |surface: &Surface| {
         let shown = rows.values().filter(|row| surface.shows(row.key));
         let shown: Vec<&Row<'_>> = shown.collect();
-        let newest = newest(&shown, &current);
+        let newest = newest(&shown, latest, &sources);
         let path = surface.path.clone();
         let files = match surface.shape {
             Shape::Pages => pages(&path, &shown, utc_offset),
@@ -153,14 +154,16 @@ pub fn render(
     surfaces.iter().map(make).collect()
 }
 
-/// The newest commit among the facts shown and everything they rest on.
-fn newest(shown: &[&Row<'_>], current: &BTreeMap<&Key, &Record>) -> Option<(CommitId, Timestamp)> {
+/// The newest commit that changed or moved one of the facts shown, or something they rest on.
+fn newest(shown: &[&Row<'_>], latest: &[Record], sources: &Sources<'_>) -> Option<(CommitId, Timestamp)> {
     let mut open: Vec<&Record> = shown.iter().filter_map(|row| row.held.ok()).collect();
     let mut seen: BTreeSet<&Key> = open.iter().map(|record| &record.key).collect();
     let mut newest = None;
     while let Some(record) = open.pop() {
-        newest = newest.max(Some((record.commit, record.recorded_at)));
-        let below = record.fact.rests_on.iter().filter_map(|source| current.get(&source.key));
+        let moved = record.addresses.last().map(|left| (left.commit, left.moved_at));
+        newest = newest.max(Some((record.commit, record.recorded_at))).max(moved);
+        let below =
+            record.fact.rests_on.iter().filter_map(|link| sources.nearest(link)).map(|place| &latest[place]);
         open.extend(below.filter(|below| seen.insert(&below.key)));
     }
     newest
@@ -572,6 +575,26 @@ mod tests {
         assert!(line(&one("a.json", "", &latest), "cost").contains(
             "\"attention\":[{\"reason\":\"stale\",\"sources\":[\"price\"]}],\"kind\":\"derived\",\"value\":1,"
         ));
+    }
+
+    /// Scenario: staleness: A source has another address
+    #[test]
+    fn a_moved_source_still_says_how_new_a_file_is() {
+        let at = |mut record: Record, commit: u64| {
+            (record.commit, record.recorded_at) = (CommitId(commit), time(commit as i64 * 10));
+            record
+        };
+        let latest = [
+            at(record("team/pace", 1, &[("spend", 2)]), 2),
+            crate::testing::moved(1, at(record("costs/spend", 2, &[]), 5), &[("spend", 2, 7)]),
+            at(crate::testing::after(record("spend", 3, &[]), 2, "spend", 2, 1), 9),
+        ];
+        let made = render(&[surface("a.md", "team")], &latest, &BTreeMap::new(), 0).remove(0);
+        assert_eq!(
+            made.newest,
+            Some((CommitId(7), time(7))),
+            "the move of its source, and not the other fact"
+        );
     }
 
     /// Scenario: file-surface: A change far below

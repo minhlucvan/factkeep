@@ -5,15 +5,17 @@ use std::sync::Arc;
 use axum::Extension;
 use axum::extract::{RawQuery, State};
 use factkeep_team::shapes::{
-    Beginning, Board, BoardAsk, Doubt, Inbox, Line, PlaybookLine, PlaybookList, PlaybooksAsk, PluginList,
-    Queried, RunList, RunStory, RunsAsk, Story, TipList, TipsAsk, ToolList,
+    Beginning, Doubt, Inbox, Line, PlaybookLine, PlaybookList, PlaybooksAsk, PluginList, Queried, RunList,
+    RunStory, RunsAsk, Story, TipList, TipsAsk, ToolList,
 };
 use pollster::block_on;
 use schemars::JsonSchema;
 use serde::Serialize;
 
 use crate::Server;
+use crate::api::lists::Part;
 use crate::api::reads::asked::asked;
+use crate::api::reads::lists::{Lost, whole};
 use crate::api::reads::look;
 use crate::app::{Arrow, beside};
 use crate::caller::Caller;
@@ -30,10 +32,6 @@ pub(crate) async fn inbox(
 ) -> Answered<Inbox> {
     let InboxAsk { wait } = asked(query.as_deref().unwrap_or_default())?;
     Ok(Json(inbox_of(&server, &caller, wait).await?))
-}
-
-pub(crate) async fn tasks(State(server): Here, Extension(caller): Asker, query: RawQuery) -> Answered<Board> {
-    look(&server, &caller, query, |space, who, ask: BoardAsk| block_on(space.team.board(who, &ask))).await
 }
 
 /// One task, how it came to be, what follows from it, and what its picture needs.
@@ -67,8 +65,11 @@ pub(crate) async fn runs(
     State(server): Here,
     Extension(caller): Asker,
     query: RawQuery,
-) -> Answered<RunList> {
-    look(&server, &caller, query, |space, who, ask: RunsAsk| block_on(space.team.runs(who, &ask))).await
+) -> Answered<Part<RunList>> {
+    whole(server, &caller, query, Lost::Tasks, |_, caller, ask: &RunsAsk| {
+        Ok(block_on(caller.workspace.team.runs(&caller.who, ask))?)
+    })
+    .await
 }
 
 pub(crate) async fn run(
@@ -83,11 +84,11 @@ pub(crate) async fn playbooks(
     State(server): Here,
     Extension(caller): Asker,
     query: RawQuery,
-) -> Answered<PlaybookList> {
-    let work = |space: &crate::workspace::Workspace, who: &_, ask: PlaybooksAsk| {
-        block_on(space.team.playbooks(who, &ask))
-    };
-    look(&server, &caller, query, work).await
+) -> Answered<Part<PlaybookList>> {
+    whole(server, &caller, query, Lost::Others, |_, caller, ask: &PlaybooksAsk| {
+        Ok(block_on(caller.workspace.team.playbooks(&caller.who, ask))?)
+    })
+    .await
 }
 
 pub(crate) async fn playbook(
@@ -103,8 +104,11 @@ pub(crate) async fn tools(
     State(server): Here,
     Extension(caller): Asker,
     query: RawQuery,
-) -> Answered<ToolList> {
-    look(&server, &caller, query, |space, who, Nothing {}| block_on(space.team.tools(who))).await
+) -> Answered<Part<ToolList>> {
+    whole(server, &caller, query, Lost::Others, |_, caller, Nothing {}| {
+        Ok(block_on(caller.workspace.team.tools(&caller.who))?)
+    })
+    .await
 }
 
 pub(crate) async fn tool_answer(
@@ -120,8 +124,11 @@ pub(crate) async fn plugins(
     State(server): Here,
     Extension(caller): Asker,
     query: RawQuery,
-) -> Answered<PluginList> {
-    look(&server, &caller, query, |space, who, Nothing {}| block_on(space.team.plugins(who))).await
+) -> Answered<Part<PluginList>> {
+    whole(server, &caller, query, Lost::Others, |_, caller, Nothing {}| {
+        Ok(block_on(caller.workspace.team.plugins(&caller.who))?)
+    })
+    .await
 }
 
 /// What agents learned, by key, and what rests on a tip that turned out to be wrong.
@@ -137,10 +144,11 @@ pub(crate) async fn tips(
     State(server): Here,
     Extension(caller): Asker,
     query: RawQuery,
-) -> Answered<TipsRead> {
-    look(&server, &caller, query, |space, who, ask: TipsAsk| {
-        let doubted = block_on(space.team.doubted(who))?;
-        Ok(TipsRead { list: block_on(space.team.tips(who, &ask))?, doubted })
+) -> Answered<Part<TipsRead>> {
+    whole(server, &caller, query, Lost::Others, |_, caller, ask: &TipsAsk| {
+        let (team, who) = (&caller.workspace.team, &caller.who);
+        let doubted = block_on(team.doubted(who))?;
+        Ok(TipsRead { list: block_on(team.tips(who, ask))?, doubted })
     })
     .await
 }

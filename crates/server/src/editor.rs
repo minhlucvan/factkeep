@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 
 use crate::Server;
 use crate::caller::Caller;
-use crate::collection::{PropertyValue, repeated, told as told_value};
+use crate::collection::{PropertyValue, on_page};
 use crate::holds::{self, Holds};
 use crate::listing::{LeadsTo, is_listed, leads};
 use crate::refused::Refused;
@@ -44,11 +44,13 @@ pub(crate) fn opened(
     let newest = history.iter().map(|record| record.version).max().ok_or_else(|| gone(key))?;
     let record = at(&history, version.unwrap_or(newest))?;
     let mut shown = shown(caller, record, newest)?;
+    // An older version says where it was written, and the page stands where it was found.
+    shown.key = key.clone();
     let brought = holds::folders(caller, &history)?;
     let is_only = shown.from_file.as_ref().is_some_and(|from| record.fact.text == from.words());
     let trashed = is_trashed(at(&history, newest)?);
     let holds = if shown.version == newest && !trashed {
-        holds::add(server, caller, &history, &brought, &mut shown.doc)?
+        holds::add(server, caller, &history, &brought, shown.doc.get_or_insert_default())?
     } else {
         None
     };
@@ -104,7 +106,8 @@ pub(crate) struct Shown {
     /// Whether whoever asks may change it.
     writes: bool,
     /// The text as the editor of the app holds it, a document of ProseMirror.
-    doc: Value,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) doc: Option<Value>,
     /// Where each link leads, by how it is written.
     links: BTreeMap<String, LeadsTo>,
     properties: Properties,
@@ -121,11 +124,21 @@ pub(crate) struct Properties {
 /// One property of a page.
 #[derive(JsonSchema, Serialize)]
 pub(crate) struct Property {
-    name: String,
-    held: PropertyValue,
+    /// The word that the page has for it.
+    pub(crate) name: String,
+    /// What people call it, if that is something else.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) called: Option<String>,
+    pub(crate) held: PropertyValue,
     /// Whether the pages of its folder choose from the same few values.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
-    choice: bool,
+    pub(crate) choice: bool,
+    /// Whether the value is something else than a person said that the values are.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) unfit: bool,
+    /// The other words here that mean the same property and say something else.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) both: Vec<String>,
 }
 
 fn is_trashed(record: &Record) -> bool {
@@ -405,12 +418,7 @@ fn shown(caller: &Caller, record: &Record, newest: Version) -> Result<Shown, Ref
             links.extend(leads(caller, &record.key, &artifact, word)?);
         }
     }
-    let repeated = repeated(caller, &record.key, &properties)?;
-    let list = properties.iter().map(|field| Property {
-        name: field.name.clone(),
-        held: told_value(&field.held),
-        choice: repeated.contains(&field.name),
-    });
+    let list = on_page(caller, &record.key, &properties)?;
     Ok(Shown {
         key: record.key.clone(),
         version: record.version,
@@ -418,9 +426,9 @@ fn shown(caller: &Caller, record: &Record, newest: Version) -> Result<Shown, Ref
         by: record.by.clone(),
         at: record.recorded_at,
         writes: caller.who.role >= Role::Work,
-        doc: to_editor(&text),
+        doc: Some(to_editor(&text)),
         links,
-        properties: Properties { list: list.collect(), beside: beside_fields(&text) },
+        properties: Properties { list, beside: beside_fields(&text) },
         title: artifact.title,
         from_file: artifact.from_file,
     })

@@ -3,6 +3,7 @@
 mod app;
 mod boundaries;
 mod checks;
+mod links;
 mod notes;
 mod routes;
 mod scenarios;
