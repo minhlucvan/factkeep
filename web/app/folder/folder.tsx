@@ -10,10 +10,10 @@ import { withChange } from "../../views/groups.ts";
 import type { Layout, View } from "../../views/view.ts";
 import { addressOf as addressAt, Page, Waiting } from "../frame/index.tsx";
 import { lookOf } from "../looks.ts";
-import { besidesOf, calledOf, folderAddress, pageOf, rowsOf } from "../questions.ts";
+import { belowOf, besidesOf, calledOf, folderAddress, pageOf, rowsOf } from "../questions.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { ago, many, nameOf, parents, placeName, whyOf } from "../words.ts";
-import { addressOf, calledIn, columnOf, columnsIn, countOf, freeName, hidden, isOf, isQuiet, KIND, LAYOUT, linkedIn, partOf, readView, sorted, viewsOf, withLayout, type Rows } from "./asked.ts";
+import { addressOf, calledIn, columnOf, columnsIn, countOf, freeName, isBare, hidden, isOf, isQuiet, KIND, LAYOUT, linkedIn, partOf, readView, sorted, viewsOf, withLayout, type Rows } from "./asked.ts";
 import { Asked, Bar, Naming } from "./bar.tsx";
 import { LinkedContext } from "./cell.tsx";
 import { Pages, Unclear } from "./pages.tsx";
@@ -34,7 +34,7 @@ export function Folder({ place, query }: { place: string; query: URLSearchParams
   const isText = own?.page?.opens ?? false;
   const { value: page, why: whyNot } = useAnswer<PageShown>(isText ? pageOf(place) : null);
   // Asked for now, so that it does not wait for the text.
-  useAnswer<Rows>(rowsOf({ in: place }));
+  useAnswer<Rows>(belowOf(place));
   const above = parents(place);
   const { value: called } = useAnswer<Called>(calledOf(above));
   const title = own?.page?.title ?? placeName(place, own?.written);
@@ -95,7 +95,7 @@ export function Below({ place, title, query }: { place: string; title: string; q
   /** What a change of this person made of the folder, until the answers have it. */
   const [ahead, setAhead] = useState<{ saw: number; views: readonly View[] }>();
 
-  const start = useAnswer<Rows>(rowsOf({ in: place }));
+  const start = useAnswer<Rows>(belowOf(place));
   const base = start.value;
   const isAhead = ahead !== undefined && ahead.saw > (base?.saw ?? 0);
   const views = isAhead ? ahead.views : base ? viewsOf(base) : [];
@@ -110,7 +110,7 @@ export function Below({ place, title, query }: { place: string; title: string; q
   const ask = now && ((cursor?: string) => rowsOf({ in: place, ...(!isPlain && { view: now.view, ...(looksFor && { words: looksFor }), ...(month && { month }), ...(isWithout && { without: true }), ...(limit && { limit }) }), ...(cursor && { cursor }) }));
   const { value, why, isAsking, more, questions } = useRows(ask ?? null);
 
-  const touched = [...new Set([rowsOf({ in: place }), ...questions])];
+  const touched = [...new Set([belowOf(place), ...questions])];
   // Undo is pressed later than it was made, so it takes the folder as it is then.
   const newest = useRef({ saw, views, touched });
   useEffect(() => {
@@ -131,6 +131,7 @@ export function Below({ place, title, query }: { place: string; title: string; q
   };
   const { value: linked } = useAnswer<Called>(calledOf(value ? linkedIn(value) : []));
   if (!base) return <Waiting why={start.why} />;
+  if (isBare(base) && !isAhead) return null;
   if (!now) {
     return (
       <Note action={<Button onClick={() => go(folderAddress(place), "instead")}>Show the first view</Button>}>

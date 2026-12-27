@@ -81,6 +81,10 @@ export const calledIn = ({ called, name }: Column): string => (called === name ?
  * itself stands before the name of the page. */
 export const isQuiet = ({ name, empty }: Column): boolean => !!empty || name === "icon";
 
+/** Whether nothing lies in this page and nobody said how to show it. Then there is nothing to draw below its text. */
+export const isBare = ({ all, collection: { views = [], properties = [] }, problem, unreadable = [] }: Rows): boolean =>
+  all === 0 && !views.length && !properties.length && !problem && !unreadable.length;
+
 /** Those that this view shows, in its order. */
 export function columnsIn(columns: readonly Column[], { hide = [], order = [] }: View, asked: ReadonlySet<string>): readonly Column[] {
   const shown = columns.filter((one) => !hide.some((id) => isOf(id, one)) && (!isQuiet(one) || asked.has(one.id)));

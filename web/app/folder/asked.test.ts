@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import type { Column } from "../../client/shapes.ts";
 import type { View } from "../../views/view.ts";
 import { placeIn } from "../questions.ts";
-import { addressOf, countOf, columnsIn, freeName, inWords, monthOf, pillsOf, readView, said, sorted, viewsOf, withLayout, withPills, type Rows } from "./asked.ts";
+import { addressOf, countOf, columnsIn, freeName, inWords, isBare, monthOf, pillsOf, readView, said, sorted, viewsOf, withLayout, withPills, type Rows } from "./asked.ts";
 
 const column = (name: string, kind: Column["kind"], own: Partial<Column> = {}): Column => ({ name, id: `p-${name}`, called: name, kind, ...own });
 const COLUMNS = [column("kind", "choice", { values: ["black", "green"], choices: [{ id: "c-1", word: "green" }] }), column("stock-left", "number"), column("tested", "date"), column("note", "words", { empty: true })];
@@ -125,4 +125,16 @@ test("a month begins with Monday, and has all its days", () => {
   expect(month.days).toHaveLength(28);
   expect(month.days[5]).toEqual({ day: "2026-02-06", number: 6, week: "Friday" });
   expect(monthOf("2026-12").next).toBe("2027-01");
+});
+
+test("a page with nothing below it shows no views, and an emptied one keeps those that somebody saved", () => {
+  const rows = (own: object) => ({ all: 0, collection: { format: 1 }, ...own }) as unknown as Rows;
+  expect(isBare(rows({}))).toBe(true);
+  expect(isBare(rows({ collection: { format: 1, views: [], properties: [] } }))).toBe(true);
+  expect(isBare(rows({ all: 1 }))).toBe(false);
+  expect(isBare(rows({ collection: { format: 1, views: [{ id: "a", name: "By price", layout: "table" }] } }))).toBe(false);
+  expect(isBare(rows({ collection: { format: 1, properties: [{ id: "a" }] } }))).toBe(false);
+  // What is wrong is never kept quiet.
+  expect(isBare(rows({ problem: "it cannot be read" }))).toBe(false);
+  expect(isBare(rows({ unreadable: [{ key: "a/b", problem: "x" }] }))).toBe(false);
 });

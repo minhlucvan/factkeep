@@ -32,13 +32,28 @@ export function Value({ value, kind, isPlain = false }: { value: Held | undefine
   );
 }
 
-type Own = { row: RowOf; column: Column; writes: boolean; onPut: Put; onEdit: (isOn: boolean) => void };
+type CellOwn = { row: RowOf; column: Column; writes: boolean; onPut: Put; onEdit: (isOn: boolean) => void };
 
-/** A value in a table. Whoever may write presses it and changes it where it stands. */
-export function Cell({ row, column, writes, onPut, onEdit }: Own) {
+/** A value in a table. */
+export function Cell({ row, column, writes, onPut, onEdit }: CellOwn) {
+  return <OneValue title={row.title} value={held(row.fields, column.name) ?? null} column={column} writes={writes && row.opens} onPut={(was, now) => onPut(row, column, was, now)} onEdit={onEdit} />;
+}
+
+type Own = {
+  /** What the page is called. */
+  title: string;
+  value: Held;
+  column: Column;
+  writes: boolean;
+  onPut: (was: Held, now: Held) => Promise<void>;
+  /** While someone writes, no news may take the box away. */
+  onEdit?: (isOn: boolean) => void;
+};
+
+/** The value of a property, in a table or above a text. Whoever may write presses it and changes it where it stands. */
+export function OneValue({ title, value, column, writes, onPut, onEdit }: Own) {
   const { tell } = useTelling();
   const called = useContext(LinkedContext);
-  const value = held(row.fields, column.name) ?? null;
   const [isWriting, setWriting] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const isBack = useRef(false);
@@ -47,21 +62,21 @@ export function Cell({ row, column, writes, onPut, onEdit }: Own) {
     isBack.current = false;
   }, [isWriting]);
   const drawn = <Value value={value} kind={column.kind} />;
-  if (!writes || !row.opens || isAsIs(value)) return isAsIs(value) ? <span title="Change this in the text of the page">{drawn}</span> : drawn;
+  if (!writes || isAsIs(value)) return isAsIs(value) ? <span title="Change this in the text of the page">{drawn}</span> : drawn;
 
   const write = (isOn: boolean) => {
     setWriting(isOn);
-    onEdit(isOn);
+    onEdit?.(isOn);
   };
   if (isWriting) {
     const end = (back: boolean) => {
       isBack.current = back;
       write(false);
     };
-    return <Writing column={column} value={value} onSave={(was, now) => onPut(row, column, was, now)} onEnd={end} />;
+    return <Writing column={column} value={value} onSave={onPut} onEnd={end} />;
   }
-  const set = (now: Held) => void onPut(row, column, value, now).catch((error: unknown) => tell(whyOf(error)));
-  const name = `${calledIn(column)} of ${row.title}: ${said(value, column.kind, called) || "empty"}`;
+  const set = (now: Held) => void onPut(value, now).catch((error: unknown) => tell(whyOf(error)));
+  const name = `${calledIn(column)} of ${title}: ${said(value, column.kind, called) || "empty"}`;
   const isTick = column.kind === "check" && (value === null || value === "true" || value === "false");
   const cell = (
     <button ref={button} type="button" className="held" aria-label={name} onClick={isTick ? () => set(value === "true" ? "false" : "true") : () => write(true)}>

@@ -191,25 +191,27 @@
   margin-top: 16px;
 }
 
-.folder .several {
+.several {
   display: inline-flex;
   flex-wrap: wrap;
   gap: 4px;
   max-width: 100%;
 }
-.folder .held {
+.held {
   display: block;
+  text-align: inherit;
+}
+.folder .held {
   width: calc(100% + 18px);
   min-height: 36px;
   margin: -6px -9px;
   padding: 6px 9px;
   border-radius: 0;
-  text-align: inherit;
 }
-.folder .held:hover {
+.held:hover {
   background: var(--hover);
 }
-.folder .writing {
+.writing {
   width: 100%;
   min-width: 120px;
   font-size: 1rem;

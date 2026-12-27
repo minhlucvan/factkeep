@@ -29,6 +29,8 @@ export const tipsOf = (scope: string): string => `/api/tips?${new URLSearchParam
 export const ACTIVITY = "/api/activity";
 export const LOGINS = "/v1/logins";
 export const KEYS = "/v1/keys";
+/** What lies in a page, in its first view. Whoever asks it together with the text shows both at once. */
+export const belowOf = (key: string): string => rowsOf({ in: key });
 /** What a person looks at first. */
 export const TODAY = "/v1/today";
 /** One part of the journal. `after` is where the part before it ends. */
