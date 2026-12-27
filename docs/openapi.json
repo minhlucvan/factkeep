@@ -1701,6 +1701,46 @@
           }
         ]
       },
+      "ChangeCollection": {
+        "additionalProperties": false,
+        "description": "Changes what the properties and views of a collection are, and no page. Needs `work`.",
+        "properties": {
+          "in": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Key"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The place whose pages it shows. Without it, the whole space."
+          },
+          "saw": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Version"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The version of the collection that was read. Without it, there was none yet."
+          },
+          "try": {
+            "description": "Writes nothing, and only says what would come of it.",
+            "type": "boolean"
+          },
+          "what": {
+            "$ref": "#/components/schemas/CollectionChange",
+            "description": "The change."
+          }
+        },
+        "required": [
+          "what"
+        ],
+        "type": "object"
+      },
       "Changed": {
         "description": "What changed after a commit.",
         "properties": {
@@ -1825,6 +1865,36 @@
           "at",
           "look",
           "no_yes"
+        ],
+        "type": "object"
+      },
+      "Choice": {
+        "additionalProperties": false,
+        "description": "One value to choose.",
+        "properties": {
+          "id": {
+            "description": "Never changes, and is never used again in this property.",
+            "type": "string"
+          },
+          "removed": {
+            "description": "Whether a person removed it.",
+            "type": "boolean"
+          },
+          "was": {
+            "description": "Older words. A page with one of them has this choice.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "word": {
+            "description": "The word that people read, and that new values have.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "word"
         ],
         "type": "object"
       },
@@ -1970,6 +2040,321 @@
           "secret",
           "ends_at",
           "page"
+        ],
+        "type": "object"
+      },
+      "Collection": {
+        "additionalProperties": false,
+        "description": "How the pages of one place are looked at, and what their properties mean. It is the data of an artifact, so it has\nversions like any page.",
+        "properties": {
+          "format": {
+            "description": "Always [`Collection::FORMAT`]. A program refuses one that it does not know.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "properties": {
+            "description": "What the fields of the pages mean. A field without an entry is shown as it is.",
+            "items": {
+              "$ref": "#/components/schemas/CollectionProperty"
+            },
+            "type": "array"
+          },
+          "views": {
+            "description": "The views, in their order.",
+            "items": {
+              "$ref": "#/components/schemas/SavedView"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "format"
+        ],
+        "type": "object"
+      },
+      "CollectionChange": {
+        "description": "One change. A property is named by its id, or by `field:` and its word as long as nobody described it.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "What people read.",
+            "properties": {
+              "rename": {
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "description": "Its new name. If it is empty, people read the word in the pages.",
+                    "type": "string"
+                  },
+                  "property": {
+                    "description": "The property.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "property",
+                  "name"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "rename"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "The word that new values are written under. The one of before still counts.",
+            "properties": {
+              "word": {
+                "additionalProperties": false,
+                "properties": {
+                  "field": {
+                    "description": "The new word.",
+                    "type": "string"
+                  },
+                  "property": {
+                    "description": "The property.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "property",
+                  "field"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "word"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "What the values are.",
+            "properties": {
+              "type": {
+                "additionalProperties": false,
+                "properties": {
+                  "property": {
+                    "description": "The property.",
+                    "type": "string"
+                  },
+                  "type": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/FieldKind"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Without it, the values suggest it."
+                  }
+                },
+                "required": [
+                  "property"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "The word of a choice. The one of before still counts.",
+            "properties": {
+              "choice": {
+                "additionalProperties": false,
+                "properties": {
+                  "choice": {
+                    "description": "The choice, by its id or by its word of now.",
+                    "type": "string"
+                  },
+                  "property": {
+                    "description": "The property.",
+                    "type": "string"
+                  },
+                  "word": {
+                    "description": "The new word.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "property",
+                  "choice",
+                  "word"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "choice"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "One more choice.",
+            "properties": {
+              "add_choice": {
+                "additionalProperties": false,
+                "properties": {
+                  "property": {
+                    "description": "The property.",
+                    "type": "string"
+                  },
+                  "word": {
+                    "description": "Its word.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "property",
+                  "word"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "add_choice"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Offers a choice no longer. The pages keep it.",
+            "properties": {
+              "remove_choice": {
+                "additionalProperties": false,
+                "properties": {
+                  "choice": {
+                    "description": "The choice, by its id or by its word of now.",
+                    "type": "string"
+                  },
+                  "property": {
+                    "description": "The property.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "property",
+                  "choice"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "remove_choice"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Takes a property out of the collection. The pages keep their values.",
+            "properties": {
+              "remove": {
+                "additionalProperties": false,
+                "properties": {
+                  "property": {
+                    "description": "The property.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "property"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "remove"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "All views in their order. A new one has an empty id.",
+            "properties": {
+              "views": {
+                "items": {
+                  "$ref": "#/components/schemas/SavedViewAsked"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "views"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "CollectionProperty": {
+        "additionalProperties": false,
+        "description": "What people call one field of many pages, and which words in the pages mean it.",
+        "properties": {
+          "choices": {
+            "description": "What there is to choose from, in the order that people see.",
+            "items": {
+              "$ref": "#/components/schemas/Choice"
+            },
+            "type": "array"
+          },
+          "field": {
+            "description": "The word in the front matter. New values are written under it.",
+            "type": "string"
+          },
+          "id": {
+            "description": "Never changes, and is never used again in this collection.",
+            "type": "string"
+          },
+          "name": {
+            "description": "What people read. Without it they read `field`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "other_side": {
+            "description": "What the pages at the other end call the pages that link to them, such as \"Varieties\".",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "removed": {
+            "description": "Whether a person removed it. It stays, so that its id is not used again and a view can say its name.",
+            "type": "boolean"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FieldKind"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What its values are, if a person said so. Else the values suggest it."
+          },
+          "was": {
+            "description": "Older words. A page that has one of them has the property.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "field"
         ],
         "type": "object"
       },
@@ -2194,6 +2579,90 @@
         ],
         "type": "object"
       },
+      "Condition": {
+        "anyOf": [
+          {
+            "additionalProperties": false,
+            "description": "Each of these holds.",
+            "properties": {
+              "all": {
+                "items": {
+                  "$ref": "#/components/schemas/Condition"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "all"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "At least one of these holds.",
+            "properties": {
+              "any": {
+                "items": {
+                  "$ref": "#/components/schemas/Condition"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "any"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "This does not hold.",
+            "properties": {
+              "not": {
+                "$ref": "#/components/schemas/Condition"
+              }
+            },
+            "required": [
+              "not"
+            ],
+            "type": "object"
+          },
+          {
+            "$ref": "#/components/schemas/ConditionAsk",
+            "description": "One property is as wanted."
+          }
+        ],
+        "description": "Which pages are in a view."
+      },
+      "ConditionAsk": {
+        "additionalProperties": false,
+        "description": "What one property shall be.",
+        "properties": {
+          "choice": {
+            "description": "The id of the choice that it is compared with, instead of a value.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "property": {
+            "description": "The id of the property.",
+            "type": "string"
+          },
+          "test": {
+            "$ref": "#/components/schemas/Test",
+            "description": "What must hold."
+          },
+          "value": {
+            "description": "What it is compared with, if the test needs something.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "property",
+          "test"
+        ],
+        "type": "object"
+      },
       "Decided": {
         "description": "What a person decided about a computer.",
         "oneOf": [
@@ -2352,6 +2821,68 @@
         "required": [
           "commit",
           "tasks"
+        ],
+        "type": "object"
+      },
+      "DidChangedCollection": {
+        "description": "What an action did.",
+        "properties": {
+          "after": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PropertyFit"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How they fit it now. Not for views, and not if it was removed."
+          },
+          "before": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PropertyFit"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How the pages fitted the property before. Not for views."
+          },
+          "collection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Collection"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The whole collection, if something was written."
+          },
+          "commit": {
+            "$ref": "#/components/schemas/CommitId",
+            "description": "The newest commit of the space. What this action wrote is in it or before it."
+          },
+          "saw": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Version"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The version of the collection now. Nothing if there is none yet."
+          },
+          "tried": {
+            "description": "Whether it was only tried.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "commit",
+          "tried"
         ],
         "type": "object"
       },
@@ -3200,6 +3731,66 @@
         ],
         "type": "object"
       },
+      "FieldKind": {
+        "description": "What the values of a field are.",
+        "oneOf": [
+          {
+            "const": "words",
+            "description": "Any words.",
+            "type": "string"
+          },
+          {
+            "const": "number",
+            "description": "Numbers.",
+            "type": "string"
+          },
+          {
+            "const": "date",
+            "description": "Days, such as `2026-02-06`.",
+            "type": "string"
+          },
+          {
+            "const": "check",
+            "description": "Yes or no.",
+            "type": "string"
+          },
+          {
+            "const": "choice",
+            "description": "One of a few.",
+            "type": "string"
+          },
+          {
+            "const": "many",
+            "description": "Several of a few.",
+            "type": "string"
+          },
+          {
+            "const": "page",
+            "description": "A link to a page, such as `[[suppliers/Saltwater]]`.",
+            "type": "string"
+          },
+          {
+            "const": "status",
+            "description": "One of a few that say how far something is.",
+            "type": "string"
+          },
+          {
+            "const": "date_time",
+            "description": "A day with a time, such as `2026-02-06 14:30`.",
+            "type": "string"
+          },
+          {
+            "const": "who",
+            "description": "A person or an agent, such as `people/ana`.",
+            "type": "string"
+          },
+          {
+            "const": "file",
+            "description": "The path of a file.",
+            "type": "string"
+          }
+        ]
+      },
       "FileChange": {
         "description": "How a file differs from that of the version before.",
         "oneOf": [
@@ -4033,6 +4624,36 @@
           }
         ]
       },
+      "Layout": {
+        "description": "How a view is drawn.",
+        "oneOf": [
+          {
+            "const": "table",
+            "description": "Rows and columns.",
+            "type": "string"
+          },
+          {
+            "const": "board",
+            "description": "One column for each group.",
+            "type": "string"
+          },
+          {
+            "const": "gallery",
+            "description": "Cards.",
+            "type": "string"
+          },
+          {
+            "const": "list",
+            "description": "One line for each page.",
+            "type": "string"
+          },
+          {
+            "const": "calendar",
+            "description": "The days of a month.",
+            "type": "string"
+          }
+        ]
+      },
       "LeadsTo": {
         "anyOf": [
           {
@@ -4824,6 +5445,47 @@
             "type": "string"
           }
         ]
+      },
+      "Order": {
+        "additionalProperties": false,
+        "description": "One part of the order of a view.",
+        "properties": {
+          "down": {
+            "default": false,
+            "description": "Whether the largest comes first.",
+            "type": "boolean"
+          },
+          "property": {
+            "description": "The id of the property, or nothing for the title.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "down"
+        ],
+        "type": "object"
+      },
+      "OrderAsked": {
+        "additionalProperties": false,
+        "description": "One part of the order of a view.",
+        "properties": {
+          "down": {
+            "default": false,
+            "description": "Whether the largest comes first.",
+            "type": "boolean"
+          },
+          "property": {
+            "description": "The id of the property, or nothing for the title.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
       },
       "Outbox": {
         "description": "What an agent asked for, and what of its work waits.",
@@ -5838,6 +6500,20 @@
       "Property": {
         "description": "One property of a page.",
         "properties": {
+          "both": {
+            "description": "The other words here that mean the same property and say something else.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "called": {
+            "description": "What people call it, if that is something else.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "choice": {
             "description": "Whether the pages of its folder choose from the same few values.",
             "type": "boolean"
@@ -5846,12 +6522,51 @@
             "$ref": "#/components/schemas/PropertyValue"
           },
           "name": {
+            "description": "The word that the page has for it.",
             "type": "string"
+          },
+          "unfit": {
+            "description": "Whether the value is something else than a person said that the values are.",
+            "type": "boolean"
           }
         },
         "required": [
           "name",
           "held"
+        ],
+        "type": "object"
+      },
+      "PropertyFit": {
+        "description": "How the pages of a place fit one property.",
+        "properties": {
+          "both": {
+            "description": "How many pages have two words for it that say different things.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "pages": {
+            "description": "How many pages have it.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": {
+            "$ref": "#/components/schemas/FieldKind",
+            "description": "What its values are."
+          },
+          "unfit": {
+            "description": "How many values do not fit.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "type",
+          "pages",
+          "unfit",
+          "both"
         ],
         "type": "object"
       },
@@ -6636,6 +7351,132 @@
           "by",
           "at",
           "why"
+        ],
+        "type": "object"
+      },
+      "SavedView": {
+        "additionalProperties": false,
+        "description": "One way to look at a collection. It names properties by their ids, so a new name changes nothing here.",
+        "properties": {
+          "by": {
+            "description": "The property that makes the groups, or the days of a calendar.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hide": {
+            "description": "The properties that are not shown.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "id": {
+            "description": "Never changes. It is empty in a view of the first format.",
+            "type": "string"
+          },
+          "layout": {
+            "$ref": "#/components/schemas/Layout",
+            "description": "How it is drawn."
+          },
+          "name": {
+            "description": "What a person calls it.",
+            "type": "string"
+          },
+          "only": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Condition"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Which pages are in it. Without it, all of them."
+          },
+          "order": {
+            "description": "The properties that come first, in this order.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "sort": {
+            "description": "The order. The second one counts where the first says that two pages are alike.",
+            "items": {
+              "$ref": "#/components/schemas/Order"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "layout"
+        ],
+        "type": "object"
+      },
+      "SavedViewAsked": {
+        "additionalProperties": false,
+        "description": "One way to look at a collection. It names properties by their ids, so a new name changes nothing here.",
+        "properties": {
+          "by": {
+            "description": "The property that makes the groups, or the days of a calendar.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hide": {
+            "description": "The properties that are not shown.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "id": {
+            "description": "Never changes. It is empty in a view of the first format.",
+            "type": "string"
+          },
+          "layout": {
+            "$ref": "#/components/schemas/Layout",
+            "description": "How it is drawn."
+          },
+          "name": {
+            "description": "What a person calls it.",
+            "type": "string"
+          },
+          "only": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Condition"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Which pages are in it. Without it, all of them."
+          },
+          "order": {
+            "description": "The properties that come first, in this order.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "sort": {
+            "description": "The order. The second one counts where the first says that two pages are alike.",
+            "items": {
+              "$ref": "#/components/schemas/OrderAsked"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "layout"
         ],
         "type": "object"
       },
@@ -8528,6 +9369,56 @@
         ],
         "type": "object"
       },
+      "Test": {
+        "description": "What a condition asks.",
+        "oneOf": [
+          {
+            "const": "is",
+            "description": "The same, or one of several.",
+            "type": "string"
+          },
+          {
+            "const": "is_not",
+            "description": "Anything else, also nothing.",
+            "type": "string"
+          },
+          {
+            "const": "has",
+            "description": "The words are somewhere in it.",
+            "type": "string"
+          },
+          {
+            "const": "filled",
+            "description": "Something stands there.",
+            "type": "string"
+          },
+          {
+            "const": "empty",
+            "description": "Nothing stands there, or the property is not there at all.",
+            "type": "string"
+          },
+          {
+            "const": "missing",
+            "description": "The property is not there at all, so nobody ever said.",
+            "type": "string"
+          },
+          {
+            "const": "unfit",
+            "description": "What stands there is no value of the type.",
+            "type": "string"
+          },
+          {
+            "const": "over",
+            "description": "More, or later.",
+            "type": "string"
+          },
+          {
+            "const": "under",
+            "description": "Less, or earlier.",
+            "type": "string"
+          }
+        ]
+      },
       "TextBefore": {
         "description": "A text as it was before.",
         "properties": {
@@ -10032,6 +10923,176 @@
         },
         "summary": "Says how far a new space is.",
         "x-role": "read"
+      }
+    },
+    "/v1/do/collection.change": {
+      "post": {
+        "operationId": "collection_change",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeCollection"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DidChangedCollection"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unreadable`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unreadable",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "x-codes": [
+              "forbidden",
+              "only_sees",
+              "out",
+              "outside_scope",
+              "withdrawn"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`.",
+            "x-codes": [
+              "no_space",
+              "not_found"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `conflict`, `moved`, `unreadable`.",
+            "x-codes": [
+              "conflict",
+              "moved",
+              "unreadable"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Changes what the properties and views of a collection are, and no page.",
+        "x-role": "work"
       }
     },
     "/v1/do/run.skip": {

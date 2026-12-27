@@ -12,10 +12,12 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use crate::caller::Caller;
+use crate::refused::Refused;
 use crate::routes::{Answered, Json};
 use crate::workspace::Workspace;
 use crate::{Server, body};
 
+pub(crate) mod collections;
 pub(crate) mod work;
 
 /// What an action did.
@@ -39,9 +41,23 @@ where
     A: DeserializeOwned + Send + 'static,
     T: Send + 'static,
 {
+    act_as(server, caller, request, |caller, ask| Ok(work(&caller.workspace, &caller.who, ask)?)).await
+}
+
+/// The same for work that is not of the team: it needs to know the whole caller, and says itself how it refuses.
+async fn act_as<A, T>(
+    server: &Arc<Server>,
+    caller: &Caller,
+    request: Request,
+    work: impl FnOnce(&Caller, A) -> Result<T, Refused> + Send + 'static,
+) -> Answered<Did<T>>
+where
+    A: DeserializeOwned + Send + 'static,
+    T: Send + 'static,
+{
     let ask = body::json(request.into_body()).await?;
     let work = move |caller: &Caller| {
-        let did = work(&caller.workspace, &caller.who, ask)?;
+        let did = work(caller, ask)?;
         Ok(Did { commit: caller.workspace.store.last(), did })
     };
     Ok(Json(caller.run(server, work).await?))

@@ -15,13 +15,14 @@ use factkeep_contract::wire::{Commit, Get, Histories, Keys, Records, Scan, Since
 use factkeep_contract::{Changed, Committed};
 use factkeep_review::FileShown;
 use factkeep_team::shapes::{
-    Answer, Ask, Assign, Assigned, Beginning, Board, BoardAsk, ClaimAsk, GiveUp, Inbox, Line, PlaybookLine,
-    PlaybookList, PlaybooksAsk, PluginList, Push, Pushed, Queried, Query, Role, RunLine, RunList, RunStory,
-    RunsAsk, Skip, Start, Started, Stop, TipsAsk, ToolList, TriggerAsk, Triggered, Under, UnderAsk,
+    Answer, Ask, Assign, Assigned, Beginning, Board, BoardAsk, ChangeCollection, ChangedCollection, ClaimAsk,
+    GiveUp, Inbox, Line, PlaybookLine, PlaybookList, PlaybooksAsk, PluginList, Push, Pushed, Queried, Query,
+    Role, RunLine, RunList, RunStory, RunsAsk, Skip, Start, Started, Stop, TipsAsk, ToolList, TriggerAsk,
+    Triggered, Under, UnderAsk,
 };
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 
-use crate::api::actions::{Did, work};
+use crate::api::actions::{Did, collections, work};
 use crate::api::reads::{pages, people as read_people, work as read_work};
 use crate::api::{mark, openapi};
 use crate::app::{KeyList, MadeBy, MemberList, NamesAsk, NamesShown, StartAsk, StartText};
@@ -534,6 +535,18 @@ pub(crate) const ROUTES: &[Route] = &[
     },
     Route {
         needs: Needs::Role(Role::Work),
+        takes: json::<ChangeCollection>(),
+        gives: json::<Did<ChangedCollection>>(),
+        refuses: COLLECTION,
+        ..Route::action(
+            "/v1/do/collection.change",
+            "collection_change",
+            "Changes what the properties and views of a collection are, and no page.",
+            || post(collections::change),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
         takes: json::<Assign>(),
         gives: json::<Did<Assigned>>(),
         ..Route::action("/v1/do/task.assign", "task_assign", "Asks for tasks, all or none.", || {
@@ -674,6 +687,18 @@ const ACTION: &[Refusal] = &[
     (409, "not_ready"),
     (409, "place_taken"),
     (409, "taken"),
+];
+/// A collection is written as a page is, and has no claim. A newer program may have written what stands there.
+const COLLECTION: &[Refusal] = &[
+    (400, "unreadable"),
+    (403, "only_sees"),
+    (403, "out"),
+    (403, "outside_scope"),
+    (403, "withdrawn"),
+    (404, "not_found"),
+    (409, "conflict"),
+    (409, "moved"),
+    (409, "unreadable"),
 ];
 const STORE: &[Refusal] = &[(400, "unreadable"), (404, "unknown_commit")];
 

@@ -1,0 +1,504 @@
+//! What the properties of a collection are: the words of today's page for them, and each change of one.
+//!
+//! No change here writes a page. A name, a word, a type and a choice stand in the collection alone.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use axum::http::StatusCode;
+use factkeep_contract::{
+    Artifact, At, Body, Choice, Collection, Condition, FieldKind, Key, Only, Property, SavedView, Sort,
+    Version, View, Views, views_of,
+};
+use factkeep_review::{Field, FieldValue, Gone, PageRow, Said, Seen, fits, said_of, seen, with_field};
+use factkeep_team::shapes::{ChangeCollection, ChangedCollection, CollectionChange, PropertyFit};
+use serde_json::{Value, json};
+
+use crate::caller::Caller;
+use crate::editor::{history, write};
+use crate::keys::random;
+use crate::listing::Line;
+use crate::refused::Refused;
+use crate::routes::may_write;
+
+const MOST_VIEWS: usize = 50;
+const MOST_NAME: usize = 100;
+
+/// What is kept for one place.
+#[derive(Default)]
+pub(crate) struct Kept {
+    /// Its version, if there is one.
+    pub(crate) saw: Option<Version>,
+    pub(crate) now: Collection,
+    /// Why it cannot be read. Then `now` is empty, and nobody is locked out by what stands there.
+    pub(crate) problem: Option<String>,
+    /// Whether a save would lose what stands there.
+    is_locked: bool,
+}
+
+pub(crate) fn kept(caller: &Caller, place: Option<&Key>) -> Result<Kept, Refused> {
+    let record = caller.store().read(&[views_of(place)], At::Latest)?.pop().flatten();
+    let Some(record) = record else { return Ok(Kept::default()) };
+    let saw = Some(record.version);
+    let problem = match Collection::read(&record.fact) {
+        Some(Ok(now)) => return Ok(Kept { saw, now, ..Kept::default() }),
+        Some(Err(problem)) => problem.to_string(),
+        None => "it holds something else".to_owned(),
+    };
+    // The first format has no such word, so whoever wrote it knew properties, and maybe more than we do.
+    let is_locked = matches!(Artifact::read(&record.fact), Some(Ok(Artifact { body: Body::Json(data), .. })) if data.get("format").is_some());
+    let help = if is_locked {
+        "here is the plain view, and nothing can be saved here until it can be read again"
+    } else {
+        "here is the plain view: save a view to replace them"
+    };
+    let problem = format!("the saved views of this collection cannot be read ({problem}), so {help}");
+    Ok(Kept { saw, now: Collection::default(), problem: Some(problem), is_locked })
+}
+
+impl Kept {
+    /// Refuses if someone else was faster, or if a save would lose something.
+    pub(crate) fn may_change(&self, saw: Option<Version>) -> Result<(), Refused> {
+        if self.saw != saw {
+            return Err(faster());
+        }
+        match &self.problem {
+            Some(problem) if self.is_locked => {
+                Err(Refused::new(StatusCode::CONFLICT, "unreadable", problem.clone()))
+            }
+            _ => Ok(()),
+        }
+    }
+}
+
+fn faster() -> Refused {
+    let help = "someone else changed the views of this collection: look at them again, and then change them";
+    Refused::new(StatusCode::CONFLICT, "conflict", help)
+}
+
+/// The properties that count for a page: those of the nearest place above it that describes some.
+pub(crate) fn above(caller: &Caller, page: &Key) -> Result<Vec<Property>, Refused> {
+    let mut places = Vec::new();
+    let mut rest = page.as_str();
+    while let Some((place, _)) = rest.rsplit_once('/') {
+        let place = Key::parse(place).map_err(|error| Refused::invalid(error.to_string()))?;
+        places.push(views_of(Some(&place)));
+        rest = &rest[..place.as_str().len()];
+    }
+    places.push(views_of(None));
+    let found = caller.store().read(&places, At::Latest)?;
+    let collections = found.into_iter().flatten().filter_map(|record| Collection::read(&record.fact)?.ok());
+    Ok(collections.map(|one| one.properties).find(|all| !all.is_empty()).unwrap_or_default())
+}
+
+/// The property that this word in a page means.
+pub(crate) fn meant<'a>(properties: &'a [Property], word: &str) -> Option<&'a Property> {
+    let used = || properties.iter().filter(|one| !one.removed);
+    used().find(|one| one.field == word).or_else(|| used().find(|one| one.has(word)))
+}
+
+/// A value by the words of now, where a choice has a new one.
+pub(crate) fn by_now(property: &Property, held: &FieldValue) -> FieldValue {
+    let word = |word: &String| property.choice(word).map_or(word, |choice| &choice.word).clone();
+    match held {
+        FieldValue::One(one) => FieldValue::One(word(one)),
+        FieldValue::Many(all) => FieldValue::Many(all.iter().map(word).collect()),
+        FieldValue::Nothing | FieldValue::AsIs(_) => held.clone(),
+    }
+}
+
+/// Whether a person said what the values are, and this one is something else.
+pub(crate) fn is_unfit(property: &Property, held: &FieldValue) -> bool {
+    let by_choices = || property.choices.iter().any(|one| !one.removed).then_some(FieldKind::Choice);
+    property.kind.or_else(by_choices).is_some_and(|kind| !fits(property, kind, held))
+}
+
+/// Whether a view means this property by this id, or by this word if nobody described it.
+pub(crate) fn names(id: &str, property: &Property) -> bool {
+    Property::word_in(id).map_or(property.id == id, |word| property.has(word))
+}
+
+/// A view in the words of the files, which is all that today's page can show and save.
+pub(crate) struct Worded {
+    pub(crate) view: View,
+    /// Whether the view asks or sorts by more than these words can say.
+    pub(crate) has_more: bool,
+}
+
+/// Not a precedent: it goes when the new client of the app reads views by their ids.
+pub(crate) fn in_words(view: &SavedView, properties: &[Property]) -> Worded {
+    let word = |id: &String| match Property::word_in(id) {
+        Some(word) => Some(word.to_owned()),
+        None => properties.iter().find(|one| one.id == *id && !one.removed).map(|one| one.field.clone()),
+    };
+    let one = |condition: &Condition| {
+        let Condition::One(ask) = condition else { return None };
+        let field = word(&ask.property)?;
+        let value = match &ask.choice {
+            None => ask.value.clone(),
+            Some(id) => {
+                let property = properties.iter().find(|one| one.id == ask.property)?;
+                property.choices.iter().find(|one| one.id == *id && !one.removed)?.word.clone()
+            }
+        };
+        Some(Only { field, test: ask.test, value })
+    };
+    let only = match &view.only {
+        None => Some(Vec::new()),
+        Some(Condition::All(all)) => all.iter().map(one).collect(),
+        Some(condition) => one(condition).map(|only| vec![only]),
+    };
+    let sort = view.sort.first().map(|first| match &first.property {
+        None => Some(Sort { field: None, down: first.down }),
+        Some(id) => word(id).map(|field| Sort { field: Some(field), down: first.down }),
+    });
+    let has_more = only.is_none() || view.sort.len() > 1 || sort.as_ref().is_some_and(Option::is_none);
+    let view = View {
+        name: view.name.clone(),
+        layout: view.layout,
+        by: view.by.as_ref().and_then(word),
+        only: only.unwrap_or_default(),
+        sort: sort.flatten(),
+        hide: view.hide.iter().filter_map(word).collect(),
+    };
+    Worded { view, has_more }
+}
+
+/// A view that came in the words of the files. What the person did not change there stays as it is stored, also what
+/// these words cannot say.
+pub(crate) fn joined(sent: &View, stored: Option<&SavedView>, properties: &[Property]) -> SavedView {
+    let from = Collection::from(Views { kinds: BTreeMap::new(), views: vec![sent.clone()] });
+    let [mut new]: [SavedView; 1] =
+        from.views.try_into().unwrap_or_else(|_| unreachable!("one view went in"));
+    let Some(stored) = stored else { return new };
+    let before = in_words(stored, properties).view;
+    new.id.clone_from(&stored.id);
+    new.order.clone_from(&stored.order);
+    if sent.by == before.by {
+        new.by.clone_from(&stored.by);
+    }
+    if sent.sort == before.sort {
+        new.sort.clone_from(&stored.sort);
+    }
+    if sent.hide == before.hide {
+        new.hide.clone_from(&stored.hide);
+    }
+    if sent.only == before.only {
+        new.only.clone_from(&stored.only);
+    } else if let (Some(asked), true) = (&stored.only, before.only.is_empty()) {
+        // The page showed none of what is asked, so the person can only have added something.
+        let added = new.only.take();
+        let mut all = match asked {
+            Condition::All(all) => all.clone(),
+            other => vec![other.clone()],
+        };
+        match added {
+            Some(Condition::All(added)) => all.extend(added),
+            added => all.extend(added),
+        }
+        new.only = Some(Condition::All(all));
+    }
+    new
+}
+
+/// The stored view that one from the page was before: the one with its name, or the one that stood in its place and
+/// whose name is gone.
+fn before<'a>(at: usize, sent: &[View], stored: &'a [SavedView]) -> Option<&'a SavedView> {
+    let is_kept = |one: &SavedView| sent.iter().any(|view| view.name == one.name);
+    let named = stored.iter().find(|one| one.name == sent[at].name);
+    named.or_else(|| stored.get(at).filter(|one| !is_kept(one)))
+}
+
+/// Everything from the page at once.
+pub(crate) fn with_words(now: &Collection, Views { kinds, views }: &Views) -> Collection {
+    let each = views.iter().enumerate();
+    let views = each.map(|(at, view)| joined(view, before(at, views, &now.views), &now.properties)).collect();
+    let mut after = Collection { views, ..now.clone() };
+    with_kinds(&mut after.properties, kinds);
+    after
+}
+
+/// Sets the types, by the words of the files. A property that is not named has none.
+pub(crate) fn with_kinds(properties: &mut Vec<Property>, kinds: &BTreeMap<String, FieldKind>) {
+    for property in properties.iter_mut().filter(|one| !one.removed) {
+        property.kind = kinds.get(&property.field).copied();
+    }
+    for (word, kind) in kinds {
+        if meant(properties, word).is_none() {
+            properties.push(Property { kind: Some(*kind), ..Property::by_word(word) });
+        }
+    }
+}
+
+/// Ids that were never used: a part by chance, and a number for each one after another.
+struct Ids(String, usize);
+
+impl Ids {
+    fn new() -> Result<Self, Refused> {
+        Ok(Self(random()?[..12].to_owned(), 0))
+    }
+
+    fn next(&mut self) -> String {
+        self.1 += 1;
+        format!("{}-{}", self.0, self.1)
+    }
+}
+
+/// Writes the collection in the format of now, with an id for each word that it names.
+pub(crate) fn store(
+    caller: &Caller,
+    place: Option<&Key>,
+    saw: Option<Version>,
+    mut now: Collection,
+) -> Result<(Version, Collection), Refused> {
+    let mut ids = Ids::new()?;
+    now.describe(|| ids.next());
+    let has_no_name = |view: &SavedView| view.name.trim().is_empty() || view.name.chars().count() > MOST_NAME;
+    if now.views.len() > MOST_VIEWS {
+        return Err(Refused::invalid(format!("a collection has at most {MOST_VIEWS} views")));
+    }
+    if now.views.iter().any(has_no_name) {
+        return Err(Refused::invalid(format!("give each view a name of at most {MOST_NAME} letters")));
+    }
+    let names: BTreeSet<&str> = now.views.iter().map(|view| view.name.as_str()).collect();
+    if names.len() < now.views.len() {
+        return Err(Refused::invalid("two views have the same name: give one of them another"));
+    }
+    if let Some(problem) = now.problem().or_else(|| now.clash()) {
+        return Err(Refused::invalid(problem));
+    }
+    let title = format!("The views of {}", place.map_or("the space", Key::as_str));
+    let body = Body::Json(json!(now));
+    let artifact = Artifact { title, body, cites: Vec::new(), from_file: None, trashed: false };
+    let written = write(caller, &views_of(place), saw, &artifact)?.ok_or_else(faster)?;
+    Ok((written, now))
+}
+
+/// Changes the collection, or tries it, and says how many values fit before and after.
+pub(crate) fn change(
+    caller: &Caller,
+    ChangeCollection { place, saw, is_try, what }: &ChangeCollection,
+) -> Result<ChangedCollection, Refused> {
+    may_write(&caller.who)?;
+    let kept = kept(caller, place.as_ref())?;
+    kept.may_change(*saw)?;
+    let mut ids = Ids::new()?;
+    let (after, before_fit, after_fit) = caller.workspace.listing.look(caller, |pages| {
+        let below = |key: &Key| place.as_ref().is_none_or(|place| key != place && key.is_within(place));
+        let rows: Vec<PageRow<'_>> =
+            pages.iter().filter(|(key, _)| below(key)).map(|(key, line)| row(key, line)).collect();
+        let seen_before = seen(&rows, &kept.now.properties);
+        let mut after = kept.now.clone();
+        let Some(at) = with(&mut after, what, &seen_before, &mut ids)? else {
+            return Ok::<_, Refused>((after, None, None));
+        };
+        let property = &after.properties[at];
+        let was = kept.now.properties.get(at).map_or_else(
+            || seen_before.iter().find(|one| property.has(&one.property.field)),
+            |property| seen_before.iter().find(|one| one.property == *property),
+        );
+        let seen_after = seen(&rows, &after.properties);
+        let is = seen_after.iter().find(|one| one.property == *property);
+        let [was, is] = [was, is].map(|one| one.map(|one| counted(&rows, one)));
+        Ok((after, was, is))
+    })??;
+    let mut answer = ChangedCollection {
+        saw: kept.saw,
+        tried: *is_try,
+        before: before_fit,
+        after: after_fit,
+        collection: None,
+    };
+    if !is_try && after != kept.now {
+        let (written, now) = store(caller, place.as_ref(), kept.saw, after)?;
+        answer.saw = Some(written);
+        answer.collection = Some(now);
+    }
+    Ok(answer)
+}
+
+pub(crate) fn row<'a>(key: &'a Key, line: &'a Line) -> PageRow<'a> {
+    PageRow { key, title: &line.title, fields: &line.fields }
+}
+
+/// How many pages have the property, a value that does not fit, and two words that say different things.
+fn counted(rows: &[PageRow<'_>], seen: &Seen) -> PropertyFit {
+    let (mut pages, mut both) = (0, 0);
+    for row in rows {
+        let said = said_of(&seen.property, row.fields);
+        pages += usize::from(said != Said::Missing);
+        both += usize::from(matches!(said, Said::Both(_)));
+    }
+    PropertyFit { kind: seen.kind, pages, unfit: seen.unfit, both }
+}
+
+/// Does one change, and says where the property stands that it was about.
+fn with(
+    all: &mut Collection,
+    what: &CollectionChange,
+    seen: &[Seen],
+    ids: &mut Ids,
+) -> Result<Option<usize>, Refused> {
+    let at = match what {
+        CollectionChange::Views(views) => {
+            with_views(all, views)?;
+            return Ok(None);
+        }
+        CollectionChange::Rename { property, .. }
+        | CollectionChange::Word { property, .. }
+        | CollectionChange::Type { property, .. }
+        | CollectionChange::Choice { property, .. }
+        | CollectionChange::AddChoice { property, .. }
+        | CollectionChange::RemoveChoice { property, .. }
+        | CollectionChange::Remove { property } => find(all, property, seen)?,
+    };
+    let property = &mut all.properties[at];
+    match what {
+        CollectionChange::Rename { name, .. } => {
+            let name = name.trim();
+            property.name = if name.is_empty() || name == property.field { None } else { Some(said(name)?) };
+        }
+        CollectionChange::Word { field, .. } => {
+            let field = said(field)?;
+            let try_it = with_field("", &field, &FieldValue::One("x".into()));
+            try_it.map_err(|problem| Refused::invalid(problem.to_string()))?;
+            renamed(&mut property.field, &mut property.was, field);
+        }
+        CollectionChange::Type { kind, .. } => property.kind = *kind,
+        CollectionChange::Choice { choice, word, .. } => {
+            describe_choices(property, seen, ids);
+            let choice = choice_of(property, choice)?;
+            renamed(&mut choice.word, &mut choice.was, said(word)?);
+        }
+        CollectionChange::AddChoice { word, .. } => {
+            describe_choices(property, seen, ids);
+            property.choices.push(Choice { id: ids.next(), word: said(word)?, ..Choice::default() });
+        }
+        CollectionChange::RemoveChoice { choice, .. } => {
+            describe_choices(property, seen, ids);
+            choice_of(property, choice)?.removed = true;
+        }
+        CollectionChange::Remove { .. } => property.removed = true,
+        CollectionChange::Views(_) => {}
+    }
+    // A try says it too, and not only the save.
+    all.clash().map_or(Ok(Some(at)), |clash| Err(Refused::invalid(clash)))
+}
+
+/// Puts another word in the place of one. The one of before still counts.
+fn renamed(now: &mut String, was: &mut Vec<String>, new: String) {
+    if *now == new {
+        return;
+    }
+    was.retain(|word| *word != new);
+    was.push(std::mem::replace(now, new));
+}
+
+fn find(all: &mut Collection, named: &str, seen: &[Seen]) -> Result<usize, Refused> {
+    let Some(word) = Property::word_in(named) else { return find_id(all, named) };
+    let known = meant(&all.properties, word).map(|found| found.id.clone());
+    if let Some(id) = known {
+        return find_id(all, &id);
+    }
+    // A slip must not make a property that no page has.
+    if !seen.iter().any(|one| one.property.field == word) {
+        return Err(Refused::not_found(format!(
+            "no page here has the field `{word}`: look for its name in a page"
+        )));
+    }
+    all.properties.push(Property::by_word(word));
+    Ok(all.properties.len() - 1)
+}
+
+fn find_id(all: &Collection, id: &str) -> Result<usize, Refused> {
+    let place = all.properties.iter().position(|one| one.id == id && !one.removed);
+    place.ok_or_else(|| {
+        Refused::not_found("this collection has no such property, or it was removed: look at it again")
+    })
+}
+
+/// Gives each value that there is to choose an entry, before the first of them is changed. Else the others would no
+/// longer be choices.
+fn describe_choices(property: &mut Property, seen: &[Seen], ids: &mut Ids) {
+    if !property.choices.is_empty() {
+        return;
+    }
+    let values = seen.iter().find(|one| one.property.field == property.field).map(|one| &one.values);
+    let choice = |word: &String| Choice { id: ids.next(), word: word.clone(), ..Choice::default() };
+    property.choices = values.into_iter().flatten().map(choice).collect();
+}
+
+fn choice_of<'a>(property: &'a mut Property, named: &str) -> Result<&'a mut Choice, Refused> {
+    let mut used = property.choices.iter_mut().filter(|one| !one.removed);
+    used.find(|one| one.id == named || one.word == named).ok_or_else(|| {
+        Refused::not_found("this property has no such choice, or it was removed: look at it again")
+    })
+}
+
+/// One line that a person can read.
+fn said(word: &str) -> Result<String, Refused> {
+    let word = word.trim();
+    if word.is_empty() || word.chars().count() > MOST_NAME || word.chars().any(char::is_control) {
+        return Err(Refused::invalid(format!("write one line with 1 to {MOST_NAME} letters")));
+    }
+    Ok(word.to_owned())
+}
+
+/// Takes these views. One that changed can only ask for what is there.
+fn with_views(all: &mut Collection, views: &[SavedView]) -> Result<(), Refused> {
+    if views.is_empty() {
+        return Err(Refused::invalid("a collection has at least one view"));
+    }
+    for view in views.iter().filter(|view| !all.views.contains(view)) {
+        if !view.id.is_empty() && !all.views.iter().any(|one| one.id == view.id) {
+            let help =
+                format!("there is no view with the id of `{}`: leave it empty for a new view", view.name);
+            return Err(Refused::invalid(help));
+        }
+        if let Some(gone) = factkeep_review::gone(view, &all.properties).first() {
+            return Err(Refused::invalid(gone.to_string()));
+        }
+    }
+    let after = Collection { views: views.to_vec(), ..all.clone() };
+    if let Some(problem) = after.problem() {
+        return Err(Refused::invalid(problem));
+    }
+    *all = after;
+    Ok(())
+}
+
+/// What is gone, in words, and who removed it.
+pub(crate) fn told_gone(caller: &Caller, place: Option<&Key>, gone: &[Gone]) -> Result<Vec<Value>, Refused> {
+    let history = history(caller, &views_of(place))?;
+    let told = gone.iter().map(|gone| {
+        let mut told = json!({"message": gone.to_string()});
+        // The first of the last versions without it is the one that took it away.
+        let without = history.iter().rev().take_while(|record| {
+            Collection::read(&record.fact).and_then(Result::ok).is_some_and(|then| is_removed(&then, gone))
+        });
+        if let Some(record) = without.last() {
+            told["by"] = json!(record.by);
+            told["at"] = json!(record.recorded_at);
+        }
+        told
+    });
+    Ok(told.collect())
+}
+
+fn is_removed(then: &Collection, gone: &Gone) -> bool {
+    let find = |id: &str| then.properties.iter().find(|one| one.id == id);
+    match gone {
+        Gone::Property { id, .. } => find(id).is_some_and(|one| one.removed),
+        Gone::Choice { id, property, .. } => {
+            find(property).is_some_and(|one| one.choices.iter().any(|one| one.id == *id && one.removed))
+        }
+        Gone::Double { .. } => false,
+    }
+}
+
+/// The other fields of a page that are the same property and say something else.
+pub(crate) fn others<'a>(property: &Property, own: &'a [Field], name: &str) -> Vec<&'a str> {
+    match said_of(property, own) {
+        Said::Both(all) => all.into_iter().map(|one| one.name.as_str()).filter(|one| *one != name).collect(),
+        Said::Missing | Said::Empty | Said::Held(_) => Vec::new(),
+    }
+}
