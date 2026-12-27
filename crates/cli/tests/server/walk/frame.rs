@@ -329,7 +329,7 @@ fn the_way_back_leads_to_the_same_place() {
         )
     };
     // What comes in above the list later would move the page, so that the same rows stay in sight.
-    tab.until("document.querySelector('#main .steps')");
+    tab.until("document.querySelector('#main .steps')?.textContent.includes('/llms.txt')");
     tab.run("document.querySelector('#scroll').scrollTop = 900");
     tab.run(&press("People and agents"));
     tab.until(
@@ -337,6 +337,22 @@ fn the_way_back_leads_to_the_same_place() {
     );
     tab.run("history.back()");
     tab.until(&format!("{there} && document.querySelector('#scroll').scrollTop === 900"));
+
+    // Something changed meanwhile, so all is asked again, and the card above the list comes after the list.
+    tab.run(&press("People and agents"));
+    tab.until("document.title.startsWith('People and agents')");
+    tab.run(
+        "{ const old = window.fetch; window.fetch = async (to, how) => { const isLate = String(to?.url ?? to).includes('/v1/team/agents'); const it = await old(to, how); if (isLate) await new Promise((done) => setTimeout(done, 700)); return it; }; } 0",
+    );
+    tab.page("tea-10/one", "One", "leaf");
+    tab.until("document.querySelector('#side [aria-label=\"Pages in Tea 10\"]')");
+    tab.run("history.back()");
+    tab.until(
+        "!document.querySelector('#main .steps') && document.querySelector('#scroll').scrollTop === 900",
+    );
+    tab.until("document.querySelector('#main .steps')");
+    std::thread::sleep(std::time::Duration::from_millis(200));
+    assert_eq!(tab.run("document.querySelector('#scroll').scrollTop"), 900, "what comes late moves nobody");
 
     tab.run(&press("Trash"));
     tab.until("document.querySelector('h1')?.textContent === 'Trash' && !document.getElementById('app')");
@@ -691,6 +707,66 @@ fn each_word_can_be_read() {
             }
         }
     }
+    tab.ends_clean();
+}
+
+/// The names of the pages in Buying, as they stand at the side.
+const BUYING: &str = "[...[...document.querySelectorAll('#side li')].find((it) => it.querySelector('.go > span[title]').title === 'Buying').querySelectorAll(':scope li .go > span[title]')].map((it) => it.title).join()";
+
+/// Scenario: web-pages: A page is put first with the keyboard
+/// Scenario: web-pages: A page is dragged
+#[test]
+#[ignore = "it needs a browser"]
+fn people_put_the_pages_at_the_side_in_order() {
+    let (mut tab, address) = Tab::in_a_new_space("Corner shop");
+    for name in ["Ash", "Elm", "Oak"] {
+        let page = json!({"title": name, "body": {"markdown": format!("# {name}\n\nWords of {name}.\n")}});
+        let key = format!("buying/{}", name.to_lowercase());
+        tab.post("/v1/team/push", &json!({"artifacts": [{"key": key, "artifact": {"_artifact": page}}]}));
+    }
+    tab.go("/pages?in=buying/oak", &format!("{BUYING} === 'Ash,Elm,Oak'"));
+    let oak = "[...document.querySelectorAll('#side .go')].find((it) => it.innerText === 'Oak')";
+    tab.run(&format!("{oak}.focus()"));
+    let up = "document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', altKey: true, bubbles: true, cancelable: true }))";
+    // The second press does not wait for the first.
+    tab.run(up);
+    tab.run(up);
+    tab.until(&format!("{BUYING} === 'Oak,Ash,Elm'"));
+    assert_eq!(tab.run("document.activeElement.innerText"), "Oak", "the keyboard went with it");
+    tab.until(
+        "document.querySelector('.toast')?.textContent.startsWith('Oak stands first now, for everybody.')",
+    );
+    // It is out of the order of the names now, and is still a page with a text.
+    tab.go("/pages?in=buying/oak", "document.querySelector('#page').innerText.includes('Words of Oak.')");
+    tab.until(&format!("{BUYING} === 'Oak,Ash,Elm'"));
+
+    tab.run(&format!("{oak}.focus()"));
+    tab.run(&up.replace("ArrowUp", "ArrowDown"));
+    tab.until(&format!("{BUYING} === 'Ash,Oak,Elm' && document.querySelector('.toast button')"));
+    tab.run("document.querySelector('.toast button').click()");
+    tab.until(&format!("{BUYING} === 'Oak,Ash,Elm'"));
+
+    // Elm goes over the upper half of Oak: first a line, and nothing has moved.
+    let drag = |kind: &str, name: &str| {
+        format!(
+            "(() => {{ const it = [...document.querySelectorAll('#side .go')].find((one) => one.innerText === '{name}'); const {{ top, left }} = it.getBoundingClientRect(); it.dispatchEvent(new DragEvent('{kind}', {{ bubbles: true, cancelable: true, clientX: left + 5, clientY: top + 3, dataTransfer: new DataTransfer() }})); }})()"
+        )
+    };
+    tab.run(&drag("dragstart", "Elm"));
+    tab.until("true");
+    tab.run(&drag("dragover", "Oak"));
+    tab.until("document.querySelectorAll('.drop-line').length === 1");
+    assert_eq!(tab.run(BUYING), "Oak,Ash,Elm");
+    tab.run(&drag("drop", "Oak"));
+    tab.until(&format!("{BUYING} === 'Elm,Oak,Ash' && !document.querySelector('.drop-line')"));
+
+    let guest = tab.door.folder().key(&address, "people/guest", "read").1;
+    tab.door.sign_in_with(&guest);
+    tab.go("/pages?in=buying/ash", &format!("{BUYING} === 'Elm,Oak,Ash'"));
+    assert_eq!(tab.run("document.querySelectorAll('#side [aria-keyshortcuts]').length"), 0);
+    tab.run(&drag("dragstart", "Ash"));
+    tab.run(&drag("dragover", "Elm"));
+    assert_eq!(tab.run("document.querySelectorAll('.drop-line').length"), 0);
     tab.ends_clean();
 }
 

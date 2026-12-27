@@ -46,10 +46,13 @@ export class Answers {
     return kept.why === undefined ? { state: "asking", ...answer } : { state: "failed", why: kept.why, ...answer };
   }
 
-  /** Keeps this answer up to date until the function that comes back is called. */
-  watch(question: string, tell: () => void): () => void {
+  /** Keeps this answer up to date until the function that comes back is called. `drawnWith` is the answer
+   * that whoever watches has seen. If another one came before they watched, it is told at once, because nobody would
+   * tell them again. */
+  watch(question: string, tell: () => void, drawnWith?: { answer: Answer<unknown> | undefined }): () => void {
     const end = this.#watchers.add(question, tell);
     this.#start(question);
+    if (drawnWith && this.#kept.get(question)?.answer !== drawnWith.answer) tell();
     return end;
   }
 

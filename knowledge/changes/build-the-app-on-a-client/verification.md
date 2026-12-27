@@ -426,7 +426,17 @@ The commits from 82ecf36 on: the look of the design in all lists, views kept at 
 
 **`cargo xtask verify`** on de7f077: "verify passed", 2679 passed, 0 failed, 466 ignored, specs "38 passed, 0 failed". Before it was green it found two things: the app did not know all that the server says about versions, and the check over the web files took a key called "from" for an import. On de7f077 only the 28 walks of the frame, the folders and the look ran again, 0 failed. It has a new line below the title, which names the file of a page.
 
-**With the second join,** on 4b33a34: `cargo xtask verify` "verify passed", 2747 passed, 0 failed, 466 ignored, specs "39 passed, 0 failed". Walks: 95 passed, 1 failed. The one was `the_way_back_leads_to_the_same_place`, and the fault was in the walk: it moved the page before the card of the first steps was there, which then came in above the list. The browser went from 900 to 1622, so that the same rows stayed in sight. It waits for the card now, and passed 8 times in a row.
+**With the second join,** on 4b33a34: `cargo xtask verify` "verify passed", 2747 passed, 0 failed, 466 ignored, specs "39 passed, 0 failed". Walks: 95 passed, 1 failed. The one was `the_way_back_leads_to_the_same_place`. It had two causes. The walk moved the page before the card of the first steps was there. And the app itself let go of the place too early on the way back: it went to 900, then the card came in above the list, and the browser went on to 1578, so that the same rows stayed in sight. The first mend was only for the walk, and it was red again later. Now the card comes late on purpose in the walk (red: "what comes late moves nobody", 1578 instead of 900), and the app holds the place until the person moves the page, for 5 seconds at most.
+
+**The order at the side, and three faults found on the way.** Each was red before its mend:
+
+- A page that people put first was taken for an empty folder, because it was looked for only by its name (`web/app/place.ts`).
+- An answer that came after a part was drawn and before it watched was told to nobody, so a list could stay empty. Web test "an answer that comes between drawing and watching is told": "expected +0 to be 1".
+- Two quick changes of the first view of a page: the bar said "Only you see this view" while it was kept for everybody, and a third change then would not have been kept. The walk makes the server slow now, and its red output was that sentence.
+
+Two walks looked at once for what comes with a second request. They wait for it now, and prove the same.
+
+All walks on this state: 97 passed, 0 failed. `cargo xtask verify`: "verify passed", 2747 passed, 0 failed, 467 ignored, specs "39 passed, 0 failed". The run of `verify` before it was red in one test, `news::sleepers_hold_up_neither_others_nor_the_end` ("failed to fill whole buffer"), and that test then passed 6 times alone. A likely cause, not proved: the server ends a line that takes nothing for 30 seconds, and the test can take longer than that on a busy computer. No line of the server changed here. Only this note was written after the runs. The side was not compared with the design pixel by pixel after its rows got `position: relative`.
 
 ## Not run
 

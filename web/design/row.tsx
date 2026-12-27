@@ -18,6 +18,8 @@ type Own = {
   inside?: { isShown: boolean; onTurn: () => void } | undefined;
   /** The row begins at the edge, because none beside it has pages inside. */
   isFlat?: boolean;
+  /** Alt and an arrow key put it in another place. */
+  isMovable?: boolean;
   /** The button for what one can do with it. */
   more?: ReactNode;
 };
@@ -25,8 +27,11 @@ type Own = {
 /** The room before a name that stands so far below the first ones. */
 export const Deep = ({ depth }: { depth: number }) => Array.from({ length: depth }, (_, at) => <span key={at} className="deep" />);
 
+/** Where a page would stand if it were let go now. The item around it holds it. */
+export const DropLine = ({ isAfter }: { isAfter: boolean }) => <span className={isAfter ? "drop-line after" : "drop-line"} aria-hidden="true" />;
+
 /** One page in the list at the side. */
-export function Row({ look, name, href, onOpen, isHere = false, isClosed = false, depth = 0, inside, isFlat = false, more }: Own) {
+export function Row({ look, name, href, onOpen, isHere = false, isClosed = false, depth = 0, inside, isFlat = false, isMovable = false, more }: Own) {
   return (
     <div className={isHere ? "row on" : "row"}>
       <Deep depth={depth} />
@@ -37,7 +42,7 @@ export function Row({ look, name, href, onOpen, isHere = false, isClosed = false
       ) : (
         !isFlat && <span className="tw none" />
       )}
-      <a className={isFlat ? "go flat" : "go"} href={href} aria-current={isHere ? "page" : undefined} onClick={onOpen}>
+      <a className={isFlat ? "go flat" : "go"} href={href} aria-current={isHere ? "page" : undefined} aria-keyshortcuts={isMovable ? "Alt+ArrowUp Alt+ArrowDown" : undefined} onClick={onOpen}>
         <Tile look={look} />
         <span title={name}>{name}</span>
         {isClosed && (

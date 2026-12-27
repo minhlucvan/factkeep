@@ -1,11 +1,12 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import type { Places as Answer, Page as PageShown, PageAt } from "../../client/shapes.ts";
-import { Deep, Row } from "../../design/row.tsx";
+import { Deep, DropLine, Row } from "../../design/row.tsx";
 import { lookOf } from "../looks.ts";
 import { belowOf, besidesOf, FAVOURITES, folderAddress, pageOf, placeIn, placesIn } from "../questions.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { namesIn, whyOf } from "../words.ts";
+import { useOrdering, type Moves, type Over } from "./ordering.ts";
 import { PageMenu } from "./tools.tsx";
 
 type Listed = Answer["places"][number];
@@ -48,17 +49,20 @@ type PartOwn = { place: string; after: string; before: number; most: number; dep
 /** One answer of the server, and after it the next one, as long as more are wanted. */
 function Part({ place, after, before, most, depth, next, onMore }: PartOwn) {
   const { value } = useAnswer<Answer>(placesIn(place, after));
+  // A few more take less room than the words that say so.
+  const isAll = value !== undefined && before + value.places.length >= value.total && value.places.length <= most - before + 2;
+  const nameOf = namesIn(value?.places ?? []);
+  const isHere = ({ key }: Listed, at: number) => (isAll || at < most - before) && !(place === "" && isApart(key));
+  const { shown, over, movesOf } = useOrdering({ place, after, all: value?.places, isHere, nameOf, isTop: before === 0 });
   if (!value) return null;
   const { places, total } = value;
-  // A few more take less room than the words that say so.
-  const isAll = before + places.length >= total && places.length <= most - before + 2;
-  const shown = isAll ? places : places.slice(0, most - before);
-  const end = before + shown.length;
-  const nameOf = namesIn(places);
+  const end = before + (isAll ? places.length : Math.min(places.length, most - before));
   const last = places.at(-1);
   return (
     <>
-      {shown.map((one, at) => (place === "" && isApart(one.key) ? null : <Item key={one.key} one={one} name={nameOf(one.key)} depth={depth} isNext={before + at === next} isOpen={place === "" && total <= FEW} />))}
+      {shown.map(([one, at]) => (
+        <Item key={one.key} one={one} name={nameOf(one.key)} depth={depth} isNext={before + at === next} isOpen={place === "" && total <= FEW} moves={movesOf(one.key)} over={over?.key === one.key ? over : undefined} />
+      ))}
       {end < total &&
         (end < most && last ? (
           <Part place={place} after={last.key} before={end} most={most} depth={depth} next={next} onMore={onMore} />
@@ -75,7 +79,7 @@ function Part({ place, after, before, most, depth, next, onMore }: PartOwn) {
   );
 }
 
-function Item({ one: { key, page, below }, name, depth, isNext = false, isOpen = false }: { one: Listed; name: string; depth: number; isNext?: boolean; isOpen?: boolean }) {
+function Item({ one: { key, page, below }, name, depth, isNext = false, isOpen = false, moves, over }: { one: Listed; name: string; depth: number; isNext?: boolean; isOpen?: boolean; moves?: Moves | undefined; over?: Over | undefined }) {
   const { place, link } = useGoing();
   const here = placeIn(place.path, place.query);
   const isAbove = here?.startsWith(`${key}/`) ?? false;
@@ -86,10 +90,16 @@ function Item({ one: { key, page, below }, name, depth, isNext = false, isOpen =
     setWasAbove(isAbove);
     if (isAbove) setShown(true);
   }
+  const own = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (isNext) own.current?.querySelector("a")?.focus({ preventScroll: false });
+  }, [isNext]);
   return (
-    <li ref={isNext ? takeKeyboard : undefined}>
-      <Row look={lookOf(key, page)} name={name} depth={depth} inside={below > 0 ? { isShown, onTurn: () => setShown(!isShown) } : undefined} {...link(addressOf(key, page))} isHere={here === key} more={<RowMenu at={key} name={name} opens={page?.opens ?? false} />} />
+    <li ref={own} {...moves}>
+      <Row look={lookOf(key, page)} name={name} depth={depth} inside={below > 0 ? { isShown, onTurn: () => setShown(!isShown) } : undefined} {...link(addressOf(key, page))} isHere={here === key} isMovable={moves !== undefined && page?.id !== undefined} more={<RowMenu at={key} name={name} opens={page?.opens ?? false} />} />
       {isShown && below > 0 && <Places place={key} depth={depth + 1} />}
+      {/* Last, because the row itself is measured as the first. */}
+      {over && <DropLine isAfter={over.isAfter} />}
     </li>
   );
 }
@@ -129,8 +139,6 @@ function RowMenu({ at, name, opens }: { at: string; name: string; opens: boolean
   const more = reason ? [] : [{ id: "trash", name: "Move to the trash", sign: "trash" as const, isOff: !page, ...(file && { says: `Its file ${file.path} goes to the trash of that computer too` }) }];
   return <PageMenu of={name} more={more} {...(reason && { says: reason })} onOpen={setOpen} onMore={() => page && void trash(page.newest)} />;
 }
-
-const takeKeyboard = (it: HTMLLIElement | null): void => it?.querySelector("a")?.focus({ preventScroll: false });
 
 /** A folder with a view, as soon as something stands in it. */
 export function Skills() {

@@ -74,6 +74,19 @@ A page that is a file of a folder outside SHALL name the folder and the path of 
 - **WHEN** a person opens each of them
 - **THEN** below the title of the first stands its file, such as "shop/buying/Tea.md". Below the title of the second stands no such line
 
+### Requirement: People put the pages at the side in order
+Whoever may write SHALL be able to put a page at the side before or after the others of its place, with the mouse and with Alt and an arrow key. The order SHALL hold for everybody. The sentence about it SHALL have "Undo", which MUST change nothing if someone changed that list meanwhile. A page MUST open with its text wherever it stands in the order.
+
+#### Scenario: A page is put first with the keyboard
+- **GIVEN** three pages in one place
+- **WHEN** a person goes to the last one at the side, presses Alt and the arrow up twice, and then "Undo"
+- **THEN** the page is first after the two presses and still has the keyboard, and it opens with its text. After "Undo" it is second
+
+#### Scenario: A page is dragged
+- **GIVEN** three pages in one place
+- **WHEN** a person drags the last one over the upper half of the first
+- **THEN** a line shows where it would go. After letting go it is the first one for everybody. Whoever may only read cannot do this
+
 ### Requirement: A page is kept by its id
 The app SHALL know a page by its id and version, and not by its address. An old address SHALL lead to the page where it is now.
 
