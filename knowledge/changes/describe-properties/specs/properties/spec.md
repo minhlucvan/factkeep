@@ -84,6 +84,7 @@ A change of a description that makes a value which is there say something else M
 #### Scenario: Rejected becomes accepted
 - **GIVEN** pages with the choice "rejected", some of them approved
 - **WHEN** an agent renames the choice, changes the unit, the kind, the name or the word of a property, takes a property out, gives one of its words to another, gives it one more word that pages have, or writes the whole file so, by the action and by the calls of a store
+- **AND** when it puts the file of the properties, or that of the rules, into the trash by itself or brings it back, in an ordinary place too
 - **THEN** each is refused with the number of pages and what to ask a person, and nothing is written
 
 #### Scenario: An agent describes what is there

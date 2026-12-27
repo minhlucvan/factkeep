@@ -118,7 +118,9 @@ A type is the page at `types/NAME`, at the top of the space and one step deep. T
 | `types/product/collection.views` | Its properties, and the views of all products | The newest version |
 | `types/product/collection.rules` | What a yes waits for | Only a version that a person approved |
 
-**What counts where** is agreed with `keep-one-tree` and stands in its design, section 8. `collection.views` counts in its newest version in every place, as in the handbook today. For a move and the trash it has the power of its place. `collection.rules` counts only with a yes, in every place, and that check is ours. Neither moves or goes to the trash by itself, only with its page.
+**What counts where** is agreed with `keep-one-tree` and stands in its design, section 8. `collection.views` counts in its newest version in every place, as in the handbook today. For a move and the trash it has the power of its place. `collection.rules` counts only with a yes, in every place, and that check is ours. Neither moves by itself, only with its page.
+
+**The trash is an entry and no write,** so our check looks at entries too. An agent neither puts one of the two files into the trash by itself nor brings it back, also not in an ordinary place such as `teas`: all descriptions would be gone, or old ones there again. A person may, and sees first how many pages it is about.
 
 The newest version of the first may count because of a rule below: an agent can add to it, and cannot change what a page already says. **It holds no words that agents work by.** If a property ever gets a description in words, that belongs on the page of the type.
 
