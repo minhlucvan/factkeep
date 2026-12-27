@@ -64,6 +64,9 @@ button.turn[aria-expanded="true"]::before { rotate: 90deg; margin: 3px 0 0; }
 .page span.as-is { font: .87em var(--code); color: var(--soft); }
 .page pre.as-is { color: var(--soft); }
 .page .front { color: var(--soft); font-size: 14px; }
+.page :is(h2, h3, h4, h5, h6) { scroll-margin-top: 5rem; }
+.page :is(.no-page, .unclear) small { color: var(--soft); font-size: .8em; }
+.no-page { text-decoration: underline dotted; text-underline-offset: 3px; }
 .elsewhere { text-decoration: underline dotted; text-underline-offset: 3px; }
 .below li, .found li { padding: .4rem 0; border-bottom: 1px solid var(--line); }
 .below li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; }

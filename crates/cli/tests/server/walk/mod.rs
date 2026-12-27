@@ -31,7 +31,8 @@ fn walk(name: &str) {
 
 fn go(name: &str, door: Door, hear: &mpsc::Receiver<Value>) {
     // Most people let pages move, so most walks do too. Only the one that looks after each key press cannot wait.
-    let browser = Browser::open(&format!("http://{}/walk?{name}", door.address), name == "narrow");
+    let browser =
+        Browser::open(&format!("http://{}/walk?{name}", door.address), ["narrow", "links"].contains(&name));
     door.give(browser);
     let mut last = "it began".to_owned();
     loop {
@@ -148,6 +149,14 @@ fn a_drawn_page_and_its_text_say_the_same() {
 #[ignore = "it needs a browser"]
 fn a_person_finds_and_reads_pages() {
     walk("pages");
+}
+
+/// Scenario: page-editing: An order in a comment
+/// Scenario: page-editing: A name leads to its page
+#[test]
+#[ignore = "it needs a browser"]
+fn a_link_leads_to_its_page() {
+    walk("links");
 }
 
 /// Scenario: team-day: Work is finished

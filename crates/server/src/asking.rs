@@ -14,6 +14,7 @@ use serde_json::{Value, json};
 use crate::Server;
 use crate::caller::Caller;
 use crate::editor::{at, gone, history, page, stands};
+use crate::listing::leads;
 use crate::members::questions;
 use crate::refused::Refused;
 
@@ -27,14 +28,20 @@ pub(crate) fn look(server: &Server, caller: &Caller, ask: &UnderAsk) -> Result<V
             history.iter().filter(|record| record.fact.evidence.iter().any(|from| names(&from.source)));
         first.map(|record| record.version).min()
     };
+    let (about, _) =
+        page(history.iter().max_by_key(|record| record.version).ok_or_else(|| gone(&ask.page))?)?;
     let told = |one: &factkeep_team::shapes::UnderPage| {
         let mut told = json!(one);
-        told["doc"] = one.answer.as_ref().map_or(Value::Null, |answer| to_editor(&answer.text));
+        if let Some(answer) = &one.answer {
+            told["doc"] = to_editor(&answer.text);
+            // It goes into this page, so its links are read from there.
+            told["links"] = leads(caller, &ask.page, &about, &answer.text)?;
+        }
         told["kept"] = json!(kept(&one.question));
-        told
+        Ok(told)
     };
     Ok(json!({
-        "questions": under.questions.iter().map(told).collect::<Vec<_>>(),
+        "questions": under.questions.iter().map(told).collect::<Result<Vec<_>, Refused>>()?,
         "total": under.total, "newest": under.newest,
     }))
 }

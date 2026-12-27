@@ -28,7 +28,8 @@ pub use artifact::{
 pub use bundles::{LONGEST_RUN, MOST_FOUND, answer_problem, bundle_problem};
 pub use collections::{Column, Group, PageRow, arranged, columns, repeats};
 pub use editing::{
-    Clash, Item, Kind, Left, Line, Look, Part, Row, Says, Side, Unsaved, Word, below, joined, parts, saved,
+    Clash, Item, Kind, Leads, Left, Line, Link, Look, Names, Part, Row, Says, Side, Unsaved, Word, below,
+    joined, links, parts, saved,
 };
 pub use fields::{Field, FieldValue, Unwritten, fields, with_field};
 pub use folder::{

@@ -259,6 +259,10 @@ This is where people give out work and decide. [A team of agents](agent-team.md)
 | **Plugins** | The [tools that the team added](../kits/shop-plugin/README.md). For each bundle: which version answers and which waits, with every file that differs, the last questions and how they ended, what each trigger did and why one stopped, and which runner was there last. Approve or refuse it there |
 | **Activity** | Who did what, the newest first |
 
+**Links between pages.** `[[Black tea]]`, `[[Black tea|words]]`, `[[Black tea#Brew]]` and a Markdown link such as `[x](../teas/black.md)` open that page of the same space. The name is that of the file or the page, else its title. Of several pages with one name, the nearest is meant. If two are equally near, the link says how many there are and opens a search. A name without a page says "no page yet".
+
+**Hidden notes.** An HTML comment is not among the words of a page, but agents read it. So the page says at its top how many it has, and shows them when you press.
+
 - **Give an agent the address of a page.** It reads the same as text, with [`factkeep get`](commands.md#a-link-from-the-browser) or with its key in the header `Authorization`. `/llms.txt` tells an agent that knows only the address of the server how to begin.
 - **Compare two versions** of an artifact or an agent: "Side by side" puts the old text on the left and the new one on the right.
 - **See where a result came from**: below its title an artifact names the task that made it, and leads there.

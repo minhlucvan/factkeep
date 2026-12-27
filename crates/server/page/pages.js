@@ -272,13 +272,39 @@ function drawPage(view) {
         open(false, () => $("main"));
       })),
     older && h("p", { class: "older" }, `This is version ${view.version}, an older version. `, h("a", { href: pageAddress(view.key), onclick: goTo }, "Show the newest")),
-    h("article", { class: "page" }, h("h1", {}, h("bdi", {}, view.title)), partsOf(view.doc)),
+    h("article", { class: "page", id: "text" }, h("h1", {}, h("bdi", {}, view.title)), shown(view.doc, view.links)),
     // A table needs more room than a text.
     view.below.all > 0 && h("div", { class: "page folder" }, h("h2", {}, "Pages below"), collection.box()),
     view.under && underPage.box(view)]);
-  // An address can name a question, as the ones of Today do.
-  const named = view.under && location.hash.length > 1 ? $(decodeURIComponent(location.hash.slice(1))) : null;
-  if (named) setTimeout(() => named.focus());
+  // An address can name a question, as the ones of Today do, or a heading. When the same page is only drawn anew, the
+  // reader stays where they are.
+  if (jumped === state.turn) return;
+  jumped = state.turn;
+  const hash = named(location.hash);
+  const question = hash && view.under && $(hash);
+  if (question) setTimeout(() => question.focus());
+  else if (hash) setTimeout(() => toHeading(hash));
+}
+
+let jumped = null;
+
+/** What stands behind the `#` of an address. Anyone can write one that is wrong. */
+function named(hash) {
+  try {
+    return decodeURIComponent(hash.slice(1));
+  } catch {
+    return "";
+  }
+}
+
+/** Goes to a heading of the page. It is found by its words, so no text of a page becomes an id. */
+function toHeading(words) {
+  const simple = (text) => text.normalize("NFC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "");
+  const found = [...$("text").querySelectorAll("h2, h3, h4, h5, h6")].find((it) => simple(it.textContent) === simple(words));
+  if (!found) return;
+  found.tabIndex = -1;
+  found.focus({ preventScroll: true });
+  found.scrollIntoView({ block: "start", behavior: "instant" });
 }
 
 /** The text never changes under the reader. The list may. */
@@ -303,6 +329,47 @@ async function freshPage(name, found) {
 
 // ---- The parts of a page ----
 
+/** Where the links of the text lead that is drawn now, as the server says, and its notes that a reader does not see. */
+let [leads, notes] = [{}, []];
+
+/** All parts of a text. An HTML comment is only counted, but never left out without a word: agents read it. */
+function shown(doc, links) {
+  [leads, notes] = [links ?? {}, []];
+  const parts = partsOf(doc);
+  const hidden = notes;
+  if (!hidden.length) return parts;
+  const turn = (event) => {
+    const show = hidden[0].hidden;
+    for (const note of hidden) note.hidden = !show;
+    event.currentTarget.setAttribute("aria-expanded", String(show));
+    event.currentTarget.textContent = show ? "Hide them" : "Show them";
+  };
+  return [h("p", { class: "hidden-notes soft small" }, `${many(hidden.length, "hidden note")} in this text, which agents read. `, h("button", { type: "button", class: "plain", "aria-expanded": "false", onclick: turn }, "Show them")), parts];
+}
+
+/** Whether a text is an HTML comment and nothing more. */
+function isNote(text) {
+  let rest = text.trim();
+  while (rest.startsWith("<!--")) {
+    const end = rest.indexOf("-->", 4);
+    if (end < 0) return false;
+    rest = rest.slice(end + 3).trimStart();
+    if (!rest) return true;
+  }
+  return false;
+}
+
+/** What the editor does not know, as it is written. */
+function asIs(tag, text) {
+  const it = h(tag, { class: "as-is" }, text);
+  if (isNote(text)) {
+    it.classList.add("note");
+    it.hidden = true;
+    notes.push(it);
+  }
+  return it;
+}
+
 const partsOf = (node) => (node.content ?? []).map(part);
 /** Only these lead anywhere. The browser asks no other address for anything until a person presses one. */
 const OUTSIDE = /^(https?:\/\/|mailto:)/i;
@@ -319,7 +386,7 @@ function part(node) {
     case "bulletList": return h("ul", {}, node.content.map(item));
     case "orderedList": return h("ol", { start: node.attrs.start }, node.content.map(item));
     case "table": return h("div", { class: "wide", tabindex: "0", role: "region", "aria-label": "Table" }, h("table", {}, node.content.map((row) => h("tr", {}, row.content.map(cell)))));
-    default: return h("pre", { class: "as-is" }, node.attrs?.text ?? "");
+    default: return asIs("pre", node.attrs?.text ?? "");
   }
 }
 
@@ -335,18 +402,43 @@ function line(node) {
   return (node.content ?? []).map((word) => {
     if (word.type === "wrap") return " ";
     if (word.type === "hardBreak") return h("br");
-    let shown = word.type === "asIsWords" ? h("span", { class: "as-is" }, word.attrs.text) : document.createTextNode(plain(word.text));
-    for (const { type, attrs } of word.marks ?? []) {
+    const marks = word.marks ?? [];
+    const isPlain = !marks.some(({ type }) => type === "code" || type === "link");
+    let shown = word.type === "asIsWords" ? asIs("span", word.attrs.text) : isPlain ? withLinks(word.text) : document.createTextNode(plain(word.text));
+    for (const { type, attrs } of marks) {
       if (type === "bold") shown = h("strong", {}, shown);
       else if (type === "italic") shown = h("em", {}, shown);
       else if (type === "strike") shown = h("s", {}, shown);
       else if (type === "code") shown = h("code", {}, shown);
       else if (type === "link" && OUTSIDE.test(attrs.href)) shown = h("a", { href: attrs.href, target: "_blank", rel: "noopener noreferrer", title: plain(attrs.href) }, shown);
+      else if (type === "link" && Object.hasOwn(leads, attrs.href)) shown = leading(leads[attrs.href], shown);
       else if (type === "link") shown = h("span", { class: "elsewhere", title: plain(attrs.href) }, shown);
     }
     return shown;
   });
 }
 
-return { freshList, inPages, pagesPlace, showSide, pageAddress, partsOf, PAGES };
+/** Words with the links that are written as `[[Name|words]]`. The server looks for the same, in `links.rs`. */
+function withLinks(text) {
+  const made = [];
+  let end = 0;
+  for (const { 0: whole, 1: picture, 2: inner, index } of text.matchAll(/(!?)\[\[([^[\]]+)\]\]/g)) {
+    const written = `[[${inner}]]`;
+    if (picture || !Object.hasOwn(leads, written)) continue;
+    const [name, ...words] = inner.split("|");
+    const called = words.join("|").trim() || name.trim().replace(/^#/, "").replaceAll("#", " › ");
+    made.push(text.slice(end, index), leading(leads[written], called));
+    end = index + whole.length;
+  }
+  return [...made, text.slice(end)];
+}
+
+/** A link to a page of this space, or the words with what is unclear about them. */
+function leading({ to, title, opens, heading, many: found, name }, words) {
+  if (to) return h("a", { href: placeAddress(to, { opens }) + (heading ? `#${encodeURIComponent(heading)}` : ""), title: plain(title), onclick: goTo }, words);
+  if (found) return h("a", { class: "unclear", href: `${pageAddress()}?${new URLSearchParams({ find: name })}`, title: "Several pages have this name. Choose one", onclick: goTo }, words, h("small", {}, ` (${many(found, "page")})`));
+  return h("span", { class: "no-page" }, words, h("small", {}, " no page yet"));
+}
+
+return { freshList, inPages, pagesPlace, showSide, pageAddress, partsOf: shown, PAGES };
 })();

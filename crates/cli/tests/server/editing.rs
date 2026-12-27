@@ -334,6 +334,87 @@ fn a_page_is_found_without_its_accents() {
     }
 }
 
+/// Scenario: page-editing: No page has the name
+#[test]
+fn a_link_says_where_it_leads_in_this_space_and_nothing_of_others() {
+    let folder = Folder::new();
+    let key = folder.key("acme", "people/ana", "work").1;
+    let stranger = folder.key("beta", "people/bo", "work").1;
+    let server = folder.serve();
+    let text = "See [[Black]], [[Black#Brew|this]], [x](black.md), [[Readme]], [[Lost]], [[Secret plan]], [[Draft]], \
+                [[sys/tasks/1]], [y](lost.md), [z](../run.py), ![[Black]] and [o](https://example.com).\n";
+    page(&server, &key, "teas/green", "Green", text);
+    page(&server, &key, "teas/black", "Black tea", "Strong");
+    page(&server, &key, "a/readme", "A", "A");
+    page(&server, &key, "b/readme", "B", "B");
+    page(&server, &stranger, "teas/secret-plan", "Secret plan", "Mine");
+    let ana = Person::new(&server, &key);
+    let opened = ana.open("key=teas/green").is(200).json();
+    let black =
+        |heading: Value| json!({"to": "teas/black", "title": "Black tea", "opens": true, "heading": heading});
+    let none = json!({"to": null, "many": 0});
+    let right = json!({
+        "[[Black]]": black(Value::Null), "[[Black#Brew|this]]": black("Brew".into()), "black.md": black(Value::Null),
+        "[[Readme]]": {"to": null, "many": 2, "name": "Readme"}, "[[Lost]]": none, "[[Secret plan]]": none, "[[Draft]]": none,
+        "[[sys/tasks/1]]": none, "lost.md": none,
+    });
+    assert_eq!(opened["links"], right);
+    // The table stands beside the page, so nothing of it can get into the text.
+    let same = ana.save(Some(1), &json!([{"same": 0}])).is(200).json();
+    assert_eq!((&same["written"], &same["links"]), (&json!(false), &right));
+    // What was there changes, and so does where the link leads.
+    page(&server, &key, "teas/lost", "Lost", "Found");
+    assert_eq!(ana.open("key=teas/green").json()["links"]["[[Lost]]"]["to"], "teas/lost");
+    let headers = [("Cookie", ana.1.as_str()), origin(&server.address)[0]];
+    let gone = json!({"key": "teas/lost", "saw": 1}).to_string();
+    server.ask("POST", "/api/page/trash", &headers, gone.as_bytes()).is(200);
+    assert_eq!(ana.open("key=teas/green").json()["links"], right);
+    // A page with another title gives its old name back.
+    page(&server, &key, "farms/one", "Lost", "x");
+    assert_eq!(ana.open("key=teas/green").json()["links"]["[[Lost]]"]["to"], "farms/one");
+    let title = json!({"key": "farms/one", "saw": 1, "title": "Hill", "left": [{"same": 0}]}).to_string();
+    let headers = [headers[0], headers[1], ("Content-Type", "application/json")];
+    server.ask("POST", "/api/page/save", &headers, title.as_bytes()).is(200);
+    assert_eq!(ana.open("key=teas/green").json()["links"], right);
+}
+
+/// All pages have one name, which is the worst that a space can have.
+#[test]
+#[ignore = "it only measures, and takes half a minute"]
+fn links_among_5000_pages() {
+    let folder = Folder::new();
+    let key = folder.key("acme", "people/ana", "work").1;
+    let server = folder.serve();
+    let push = |name: String, text: String| json!({"key": name, "artifact": {"_artifact": {"title": "Readme", "body": {"markdown": text}}}});
+    let all: Vec<Value> = (0..5_000).map(|at| push(format!("n{at}/readme"), "x".into())).collect();
+    for part in all.chunks(250) {
+        server.post(&key, "/v1/team/push", &json!({"artifacts": part})).is(200);
+    }
+    let near: String = (0..2_000).map(|at| format!("[[n{at}/readme]] ")).collect();
+    let same: String = (0..2_000).map(|at| format!("[[readme|{at}]] ")).collect();
+    let few: String = (0..100).map(|at| format!("[[n{at}/readme]] ")).collect();
+    let texts =
+        [("none", "x".repeat(20_000)), ("100 links", few), ("2,000 paths", near), ("2,000 unclear", same)];
+    for (at, (_, text)) in texts.iter().enumerate() {
+        server
+            .post(&key, "/v1/team/push", &json!({"artifacts": [push(format!("p{at}"), text.clone())]}))
+            .is(200);
+    }
+    let ana = Person::new(&server, &key);
+    ana.get("/api/pages");
+    for (at, (what, _)) in texts.iter().enumerate() {
+        let mut took: Vec<u128> = (0..5)
+            .map(|_| {
+                let start = std::time::Instant::now();
+                ana.open(&format!("key=p{at}")).is(200);
+                start.elapsed().as_millis()
+            })
+            .collect();
+        took.sort_unstable();
+        println!("{what}: {} ms", took[2]);
+    }
+}
+
 #[test]
 fn the_history_shows_what_one_person_did_at_once_as_one() {
     let folder = Folder::new();

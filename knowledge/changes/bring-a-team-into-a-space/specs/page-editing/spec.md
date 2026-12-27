@@ -60,6 +60,32 @@ A page SHALL mark a value that others changed, and say what it was, who changed 
 - **WHEN** a person who may say yes confirms that page
 - **THEN** exactly this version is approved, and the history shows both decisions
 
+### Requirement: A link between pages leads there
+A link that is written as `[[Name]]`, `[[Name|words]]` or `[[Name#Heading]]`, or as a Markdown link to a path beside the page, SHALL lead to that page of the same space. The name is that of the file, of the page or its title. Of several pages with the name the nearest one is meant. If that is not clear, or there is none, the page MUST say so. The stored text MUST stay as it is.
+
+#### Scenario: A name leads to its page
+- **GIVEN** pages of a folder that name each other, with capitals, accents, paths, other words and headings
+- **WHEN** a person opens one and presses a link
+- **THEN** the page with that name opens, at that heading, and saving the first page without a change writes nothing
+
+#### Scenario: Several pages have the name
+- **GIVEN** two pages with one name in different places
+- **WHEN** a page names it
+- **THEN** the link leads to the one that is nearer. If both are equally near, it says how many there are and leads to a search for them
+
+#### Scenario: No page has the name
+- **GIVEN** a name that no page of this space has, but one in the trash, a draft, or a page of another space
+- **WHEN** a person opens the page that names it
+- **THEN** the words stand there with "no page yet", and nothing tells of the others
+
+### Requirement: Nothing in a page is hidden in silence
+An HTML comment SHALL not stand among the words of a page. The page MUST say how many hidden notes it has, and show them in their place when a person asks, because agents read them.
+
+#### Scenario: An order in a comment
+- **GIVEN** a page with a comment that gives agents an order
+- **WHEN** a person reads the page
+- **THEN** one line says that it has a hidden note, and one press shows its words as text
+
 ### Requirement: What others wrote can do nothing
 Text, names and links from anyone SHALL be shown as text. The rules for scripts and styles of the server MUST stay as strict as they are, and no page SHALL load anything from another address.
 
