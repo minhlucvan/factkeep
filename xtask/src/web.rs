@@ -22,7 +22,7 @@ const MAY_USE: &[(&str, &[&str], &[&str])] = &[
     // Only builders see these two.
     ("sample", &["design"], &["react", "react-dom"]),
     ("trial", &[], &["react", "react-dom", "@base-ui/react", "@tiptap/core", "@tiptap/pm"]),
-    ("", &[], &["vite", "vitest", "@vitejs/plugin-react"]),
+    ("", &["design/rem"], &["vite", "vitest", "@vitejs/plugin-react"]),
 ];
 const EDITOR: &str = "app/page/editor/";
 const FOR_THE_EDITOR: &[&str] = &["@tiptap/core", "@tiptap/pm"];
@@ -234,7 +234,10 @@ fn wrong_file(source: &Source, ours: &[&str], used: &str) -> Option<(String, &'s
 fn imports(text: &str) -> Vec<(usize, Result<&str, &str>)> {
     let mut found = Vec::new();
     for at in places(text, "from") {
-        if let Some((name, _)) = quoted(after_gap(&text[at + 4..])) {
+        let rest = after_gap(&text[at + 4..]);
+        // After `from` the language allows no backtick. If a colon follows, this is the name of a field: `"from": 1`.
+        let is_name = |name: &&str| !rest.starts_with('`') && !name.trim_start().starts_with(':');
+        if let Some(name) = quoted(rest).map(|(name, _)| name).filter(is_name) {
             found.push((at, Ok(name)));
         }
     }
@@ -661,6 +664,16 @@ mod tests {
         assert!(found[0].contains(word), "{found:?}");
     }
 
+    #[test]
+    fn a_field_or_a_comment_with_the_word_from_is_no_import() {
+        passes(direction, "web/client/a.ts", "const a = { \"from\": 1, \"by\": \"ana\" };");
+        passes(direction, "web/client/a.ts", "const a = {\"from\":\"x\"};");
+        passes(direction, "web/client/a.ts", "/** One line, from `from` to `version`. */");
+        fails(direction, "web/client/a.ts", 1, "export * as \"x\"from\"react\";", "`react`");
+        fails(direction, "web/client/a.ts", 1, "export { a }from'react';", "`react`");
+        fails(direction, "web/client/a.ts", 1, "const a = import(`react`);", "`react`");
+    }
+
     /// Scenario: web-build: A wrong import
     #[test]
     fn each_folder_uses_only_what_it_may() {
@@ -799,6 +812,14 @@ mod tests {
         }
         passes(direction, "web/node_modules/react/index.js", "module.exports = {};");
         passes(direction, "web/vite.config.ts", "import react from \"@vitejs/plugin-react\";");
+        passes(direction, "web/vite.config.ts", "import { inRem } from \"./design/rem.ts\";");
+        fails(
+            direction,
+            "web/vite.config.ts",
+            1,
+            "import { Tile } from \"./design/tile.tsx\";",
+            "`design/tile.tsx`",
+        );
         assert_eq!(found(direction, &[("README.md", "")]), [""; 0], "no `web` folder yet");
     }
 

@@ -575,7 +575,7 @@ mod tests {
 
     #[test]
     fn a_ruling_stands_beside_the_decision() {
-        let link = |name: &str, version| Dependency { key: key(name), version: Version(version) };
+        let link = |name: &str, version| Dependency::new(key(name), Version(version));
         let checked = Checked {
             check: "agrees-with".into(),
             says: Says::Yes,

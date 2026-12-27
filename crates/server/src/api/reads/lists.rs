@@ -23,6 +23,7 @@ use crate::api::unknown;
 use crate::caller::Caller;
 use crate::collection::{self, AskRows, Rows, RowsAsk};
 use crate::listing::{self, FindAsk, FoundPages, PageLook, Places, PlacesAsk, called, looks};
+use crate::map::{self, Map, MapAsk};
 use crate::refused::Refused;
 use crate::routes::{Answered, Json, is_here};
 use crate::trash::{self, ThrownPages, TrashAsk};
@@ -104,6 +105,10 @@ pub(crate) async fn find(
     query: RawQuery,
 ) -> Answered<Part<FoundPages>> {
     search(server, &caller, query, |caller, ask: &FindAsk| listing::find_part(caller, ask)).await
+}
+
+pub(crate) async fn map(State(server): Here, Extension(caller): Asker, query: RawQuery) -> Answered<Map> {
+    on(server, &caller, query, |server, caller, ask: &MapAsk| map::map(caller, ask, (server.clock())())).await
 }
 
 pub(crate) async fn trash(
@@ -301,7 +306,7 @@ fn with_names<T>(
 ) -> Result<Vec<Named<T>>, Refused> {
     let each: Vec<About> = all.iter().map(about).collect();
     let titles = called(caller, &each.iter().flat_map(|one| one.called.iter().cloned()).collect());
-    let looks = looks(caller, &each.iter().flat_map(|one| one.looks.iter().cloned()).collect());
+    let looks = looks(caller, &each.iter().flat_map(|one| one.looks.iter().cloned()).collect())?;
     let changed = what_changed(caller, &each.iter().map(|one| one.wrote.as_ref()).collect::<Vec<_>>())?;
     let named = all.into_iter().zip(each).zip(changed).map(|((one, about), changed)| Named {
         one,

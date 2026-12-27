@@ -111,7 +111,7 @@ impl Index {
         let found = self.accepted_now().filter(|(.., ruled)| is_one(ruled));
         found
             .map(|(key, version, ruled)| AcceptedFact {
-                what: Dependency { key: key.clone(), version },
+                what: Dependency::new(key.clone(), version),
                 title: self.title(key),
                 at: ruled.at,
                 checks: ruled.ruling.checks.clone(),
@@ -162,7 +162,7 @@ impl Index {
             let draft = self.drafts.get(key)?;
             Some(NeedsYes {
                 kind: Wants::Stopped,
-                what: Dependency { key: key.clone(), version: draft.version },
+                what: Dependency::new(key.clone(), draft.version),
                 title: self.title(key),
                 by: draft.by.clone(),
                 at: draft.at,
@@ -202,7 +202,7 @@ impl Index {
             let about = ruled.about.filter(|_| ruled.ruling.sample && accepts_at(&ruled.ruling, key))?;
             let is_decided = self.decided.get(key).is_some_and(|decision| decision.about == Some(about));
             let sampled = Sampled {
-                what: Dependency { key: key.clone(), version: about },
+                what: Dependency::new(key.clone(), about),
                 title: self.title(key),
                 at: ruled.at,
                 mandate: ruled.ruling.mandate.key.clone(),

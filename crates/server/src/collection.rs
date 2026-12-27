@@ -8,8 +8,8 @@ use factkeep_contract::{
     Unreadable, Version, View, Views,
 };
 use factkeep_review::{
-    Field, FieldValue, Gone, Group, PageRow, Said, Seen, answered, fields, fits, repeats, said_of, seen,
-    with_field, without,
+    Field, FieldValue, Gone, Group, PageRow, Said, Seen, answered, face_columns, fields, fits, repeats,
+    said_of, seen, with_field, without,
 };
 use factkeep_team::shapes::Role;
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
@@ -21,11 +21,12 @@ use crate::api::unknown::{misread, unknown};
 use crate::caller::Caller;
 use crate::editor::Property as OnPage;
 use crate::editor::{TRIES, gone, is_page, page, stands, write};
+use crate::faces::Collections;
 use crate::index::Line;
 use crate::listing::{Having, PageLine, Searched, having, if_known, is_listed, look as look_at_pages};
 use crate::properties::{
-    GoneShown, Kept, above, by_now, in_words, is_unfit, joined, kept, meant, names, others, row, store,
-    told_gone, with_kinds, with_words,
+    GoneShown, Kept, above, by_now, faster, in_words, is_unfit, joined, kept, meant, names, others, row,
+    store, told_gone, with_kinds, with_words, without_order,
 };
 use crate::refused::Refused;
 use crate::routes::may_write;
@@ -503,7 +504,13 @@ fn arrange(caller: &Caller, viewed: &Viewed, wanted: &Wanted<'_>) -> Result<Arra
                 one.kind = *kind;
             }
         }
-        let shown = Shown::new(view, &seen, pages);
+        let above = Collections::above(caller, all.iter().copied())?;
+        // The view may ask for a word that nobody described, and then its column is there.
+        let asked = Collection { views: vec![view.clone()], ..now.clone() };
+        let is_taken = |word: &str| asked.takes(word) || above.takes(word);
+        let looks = face_columns(rows.iter().map(|row| row.fields), &is_taken);
+        seen.retain(|one| !looks.contains(&*one.property.field));
+        let shown = Shown::new(view, &seen, pages, &above);
         let columns = shown.columns(&rows);
         let found: Vec<PageRow<'_>> = match having {
             None => rows,
@@ -643,7 +650,7 @@ fn arrange(caller: &Caller, viewed: &Viewed, wanted: &Wanted<'_>) -> Result<Arra
             columns,
             saw: kept.saw,
             view: view.clone(),
-            collection: kept.now.clone(),
+            collection: without_order(&kept.now),
             writes: caller.who.role >= Role::Work,
             problem: kept.problem.clone(),
         };
@@ -676,12 +683,18 @@ struct Shown<'a> {
     view: &'a SavedView,
     seen: &'a [Seen],
     pages: &'a BTreeMap<Key, Line>,
+    above: &'a Collections,
     /// Which property each word in the pages means.
     places: BTreeMap<&'a str, usize>,
 }
 
 impl<'a> Shown<'a> {
-    fn new(view: &'a SavedView, seen: &'a [Seen], pages: &'a BTreeMap<Key, Line>) -> Self {
+    fn new(
+        view: &'a SavedView,
+        seen: &'a [Seen],
+        pages: &'a BTreeMap<Key, Line>,
+        above: &'a Collections,
+    ) -> Self {
         let mut places: BTreeMap<&str, usize> = BTreeMap::new();
         for (at, one) in seen.iter().enumerate() {
             places.insert(&one.property.field, at);
@@ -691,7 +704,7 @@ impl<'a> Shown<'a> {
                 places.entry(word).or_insert(at);
             }
         }
-        Self { view, seen, pages, places }
+        Self { view, seen, pages, above, places }
     }
 
     fn columns(&self, rows: &[PageRow<'_>]) -> Vec<ColumnShown> {
@@ -742,7 +755,7 @@ impl<'a> Shown<'a> {
         }
         Some(RowShown {
             key: row.key.clone(),
-            page: self.pages.get(row.key)?.told(),
+            page: self.above.line(row.key, self.pages.get(row.key)?),
             fields: values,
             both,
             unfit,
@@ -835,7 +848,7 @@ fn plain(hide: Vec<String>) -> View {
     View { name: "All".into(), layout: Layout::Table, by: None, only: Vec::new(), sort: None, hide }
 }
 
-fn newest(caller: &Caller, key: &Key) -> Result<Option<Record>, Refused> {
+pub(crate) fn newest(caller: &Caller, key: &Key) -> Result<Option<Record>, Refused> {
     Ok(caller.store().read(std::slice::from_ref(key), At::Latest)?.pop().flatten())
 }
 
@@ -861,7 +874,7 @@ pub(crate) fn save(caller: &Caller, Save { place, saw, views }: &Save) -> Result
     if kept.saw.is_some() && kept.problem.is_none() && after == kept.now {
         return Ok(json!({"saw": kept.saw}));
     }
-    let (written, _) = store(caller, place.as_ref(), kept.saw, after)?;
+    let (written, _) = store(caller, place.as_ref(), kept.saw, after)?.ok_or_else(faster)?;
     Ok(json!({"saw": written}))
 }
 

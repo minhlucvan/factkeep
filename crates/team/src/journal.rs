@@ -223,7 +223,7 @@ fn counts(key: &Key) -> bool {
 }
 
 fn at(record: &Record) -> Dependency {
-    Dependency { key: record.key.clone(), version: record.version }
+    Dependency::new(record.key.clone(), record.version)
 }
 
 fn folder_of(record: &Record) -> Option<Key> {

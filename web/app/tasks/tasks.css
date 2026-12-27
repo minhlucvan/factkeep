@@ -1,39 +1,4 @@
 /* Sizes and distances of the approved design. */
-.tasks-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
-  min-height: 37px;
-  margin-bottom: 8px;
-  padding-bottom: 4px;
-  border-bottom: 1px solid var(--line);
-  font-size: 0.90625rem;
-}
-.tasks-bar > p {
-  flex: 1;
-  min-width: max-content;
-  font-weight: 600;
-}
-.tasks-bar .button.line {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 30px;
-  padding: 2px 8px;
-}
-.tasks-bar .button.line .sign {
-  width: 13px;
-  height: 13px;
-}
-.tasks-bar .button.main {
-  min-height: 30px;
-  padding: 3px 12px;
-}
-.task-asks {
-  margin-top: 2px;
-}
-
 .task {
   font-size: 0.9375rem;
 }
@@ -85,7 +50,7 @@
 .boxes b {
   font-weight: 600;
 }
-.boxes .sign {
+.boxes .i {
   width: 14px;
   height: 14px;
   margin-inline-end: 4px;
@@ -215,8 +180,8 @@
 .task-name summary {
   cursor: pointer;
 }
-.page h1 code,
-.line code,
+#page h1 code,
+.lst code,
 .task code {
   padding: 1px 4px;
   border-radius: 4px;
@@ -274,38 +239,6 @@
   margin-top: 8px;
 }
 
-/* A page that someone writes: nothing around the words says where they go. */
-.asking .grows textarea:not([data-reached]):focus-visible {
-  outline: 0;
-}
-.asking-title {
-  margin-bottom: 12px;
-  font-size: 2.375rem;
-  font-weight: 700;
-  letter-spacing: -0.022em;
-  line-height: 1.14;
-}
-.asking-text {
-  margin-bottom: 18px;
-}
-.asking-text .grows::after,
-.asking-text .grows textarea {
-  min-height: 78px;
-}
-.asking .properties {
-  margin-bottom: 18px;
-}
-.asking .value {
-  min-width: 50%;
-  min-height: 24px;
-  border-radius: 4px;
-}
-.asking .value:hover {
-  background: var(--hover);
-}
-.asking dd .grows {
-  min-height: 24px;
-}
 .properties .tick {
   display: block;
   width: 24px;
@@ -335,29 +268,11 @@
   color: var(--on);
   content: "✓";
 }
-.another {
-  position: relative;
-  padding-top: 6px;
-}
-.another .asking-title {
-  padding-inline-end: 40px;
-  font-size: 1.375rem;
-}
-.another > .button {
-  position: absolute;
-  top: 4px;
-  inset-inline-end: 0;
-}
-.asking-acts {
-  display: flex;
-  gap: 8px;
-}
 @media (max-width: 800px) {
   .task {
     padding-top: 8px;
   }
-  .work ~ .properties dl > div,
-  .asking .properties dl > div {
+  .work ~ .properties dl > div {
     grid-template-columns: 146px minmax(0, 1fr);
   }
   .boxes {
@@ -370,10 +285,6 @@
   }
   .boxes b {
     flex: 1 1 60%;
-  }
-  .asking-title {
-    margin-bottom: 20px;
-    font-size: 1.9375rem;
   }
 }
 @media (forced-colors: active) {

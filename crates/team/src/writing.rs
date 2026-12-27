@@ -4,8 +4,8 @@ use std::collections::BTreeSet;
 
 use factkeep_app::Grip;
 use factkeep_contract::{
-    Act, Artifact, Author, Committed, Edge, Expected, Folder, Key, Lock, Mandate, Review, Status, Store,
-    StoreError, Tip, Write, belongs_to_tasks, mark,
+    Act, Artifact, Author, Committed, Edge, Expected, Folder, Frame, Key, Lock, Mandate, Review, Status,
+    Store, StoreError, Tip, Write, belongs_to_tasks, is_today, is_views, mark, views_of,
 };
 use factkeep_core::no_key_in_a_recipe;
 
@@ -14,7 +14,7 @@ use crate::asking::is_agent;
 use crate::claiming::Holding;
 use crate::index::is_below;
 use crate::mandates::{no_ruling, too_far};
-use crate::shapes::{Role, Who};
+use crate::shapes::{LockedPage, Role, Who};
 use crate::team::{ROUNDS, Team, author, role};
 
 impl<S: Store> Team<S> {
@@ -55,13 +55,18 @@ impl<S: Store> Team<S> {
             for write in &writes {
                 self.may_write(who, write, moves.same.contains(&write.key))?;
             }
+            let framed = self.only_people_frame(who, &writes).await?;
             // What goes along with a page is in no scope of its own, and its page is.
             let is_along = |write: &&Write| write.from.is_some() && !moves.places.contains(&write.key);
             let keys = writes.iter().filter(|write| !is_along(write)).map(|write| write.key.clone());
             let keys: BTreeSet<Key> = keys.chain(moves.places.iter().cloned()).collect();
             let keys: Vec<Key> = keys.into_iter().collect();
             all.extend(
-                moves.unmoved.into_iter().filter(|one| !expected.iter().any(|own| own.key == one.key)),
+                moves
+                    .unmoved
+                    .into_iter()
+                    .chain(framed)
+                    .filter(|one| !expected.iter().any(|own| own.key == one.key)),
             );
             let grips = self.in_scope(who, &keys, None).await?;
             // Whoever wrote this may expect another version of the task, and must hear if it moved.
@@ -162,11 +167,60 @@ impl<S: Store> Team<S> {
         Ok((opened, unmoved))
     }
 
+    /// How a page is shown is for people. An agent that writes the views of one leaves that as it was. Gives what the commit
+    /// must expect, so that nobody changes it in between.
+    pub(crate) async fn only_people_frame(
+        &self,
+        who: &Who,
+        writes: &[Write],
+    ) -> Result<Vec<Expected>, Error> {
+        // What moves says the same as before.
+        let is_views = |write: &&Write| write.from.is_none() && is_views(&write.key);
+        let views: Vec<&Write> = writes.iter().filter(is_views).filter(|_| is_agent(who)).collect();
+        if views.is_empty() {
+            return Ok(Vec::new());
+        }
+        let now = self.newest(views.iter().map(|write| write.key.clone()).collect()).await?;
+        let mut expected = Vec::new();
+        for write in views {
+            let stands = now.get(&write.key);
+            if Frame::of(&write.fact) != stands.map(|record| Frame::of(&record.fact)).unwrap_or_default() {
+                return Err(StoreError::NotAllowed(format!(
+                    "`{}` would change how the page is shown (`page`: font, width, small text, lock), and only a person \
+                     does that: leave `page` as it is, or ask a person",
+                    write.key
+                ))
+                .into());
+            }
+            expected.push(Expected { key: write.key.clone(), version: stands.map(|record| record.version) });
+        }
+        Ok(expected)
+    }
+
+    /// Which of these pages a person locked. An agent that writes one is told, and not refused.
+    pub(crate) async fn locked_pages(&self, pages: &[Key]) -> Result<Vec<LockedPage>, Error> {
+        let views: Vec<Key> = pages.iter().map(|page| views_of(Some(page))).collect();
+        let now = self.newest(views.iter().cloned().collect()).await?;
+        let is_locked = |views: &Key| now.get(views).is_some_and(|one| Frame::of(&one.fact).locked);
+        let (pages, views): (Vec<&Key>, Vec<Key>) =
+            pages.iter().zip(views).filter(|(_, views)| is_locked(views)).unzip();
+        if views.is_empty() {
+            return Ok(Vec::new());
+        }
+        let histories = self.history(&views).await?;
+        Ok(pages.iter().zip(&histories).filter_map(|(page, views)| LockedPage::read(page, views)).collect())
+    }
+
     /// `is_same` says that the write only moves this fact, so whoever makes it says nothing new.
     fn may_write(&self, who: &Who, write: &Write, is_same: bool) -> Result<(), Error> {
         let Write { key, fact, .. } = write;
         let invalid = |what: String| Err(Error::Invalid(what));
         no_ruling(write, is_same)?;
+        if is_today(key) {
+            return invalid(format!(
+                "`{key}` belongs to the Today of a person: only they change it, in the app"
+            ));
+        }
         if belongs_to_tasks(key) {
             return invalid(format!("`{key}` changes only when someone claims, pushes or answers"));
         }

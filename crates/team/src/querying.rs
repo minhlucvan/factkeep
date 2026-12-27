@@ -52,7 +52,7 @@ pub(crate) enum From<'a> {
 
 impl Approved {
     pub fn tool(&self, name: &str) -> Result<&Tool, Error> {
-        let Dependency { key, version } = &self.at;
+        let Dependency { key, version, .. } = &self.at;
         self.bundle.tools.get(name).ok_or_else(|| {
             let has: Vec<&str> = self.bundle.tools.keys().map(String::as_str).collect();
             Error::Invalid(format!(
@@ -188,7 +188,7 @@ impl<S: Store> Team<S> {
                 read.0
             ))
         })?;
-        let at = Dependency { key: key.clone(), version: record.version };
+        let at = Dependency::new(key.clone(), record.version);
         let (bundle, instructions) =
             read_bundle(key, &record.fact.value, |sha256| self.small_file(sha256))
                 .map_err(|problem| Error::Invalid(format!("`{key}` version {}: {problem}", at.version.0)))?;
@@ -349,7 +349,7 @@ impl<S: Store> Team<S> {
     /// What a runner takes with a question: the facts that it gives to the tool. The version must still be approved.
     pub(crate) async fn taking(&self, question: &Question) -> Result<Taking, Error> {
         self.refresh().await?;
-        let Dependency { key, version } = &self.index().names.link(&question.bundle);
+        let Dependency { key, version, .. } = &self.index().names.link(&question.bundle);
         let approved = self.approved(key, Some(*version)).await?;
         let given = self.read_by(key, approved.tool(&question.tool)?)?;
         let input = |key: Key| Input { key, version: None, newest: false };
@@ -362,7 +362,7 @@ impl<S: Store> Team<S> {
 
     /// What the agent of this question does, for one who holds it already.
     pub(crate) async fn instructions(&self, question: &Question) -> Result<Option<String>, Error> {
-        let Dependency { key, version } = &self.index().names.link(&question.bundle);
+        let Dependency { key, version, .. } = &self.index().names.link(&question.bundle);
         let mut approved = self.approved(key, Some(*version)).await?;
         Ok(approved.instructions.remove(&question.tool))
     }
@@ -409,7 +409,7 @@ impl<S: Store> Team<S> {
         };
         let Some(claimed) = history.iter().rev().take_while(is_this_claim).last() else { return Ok(None) };
         // Someone may have taken back the yes since. The answer can come all the same, and is made as it was.
-        let Dependency { key, version } = self.index().names.link(&question.bundle);
+        let Dependency { key, version, .. } = self.index().names.link(&question.bundle);
         let versions = self.history(std::slice::from_ref(&key)).await?.pop().unwrap_or_default();
         let record = versions.iter().find(|record| record.version == version);
         let bundle = record

@@ -252,7 +252,7 @@ impl<S: Store> Desk<S> {
     pub(crate) async fn keys(&self, scope: Option<&Key>) -> Result<Vec<Key>, StoreError> {
         let mut found: Vec<Key> = Vec::new();
         loop {
-            let page = Page { after: found.last().cloned(), limit: PAGE };
+            let page = Page::next(found.last().cloned(), PAGE);
             let keys = self.store.scan(scope, page, At::Latest).await?;
             let last = keys.len() < PAGE;
             found.extend(keys);
@@ -483,7 +483,7 @@ pub fn whole(bad: Bad) -> Result<(), StoreError> {
     if bad.is_empty() {
         return Ok(());
     }
-    Err(StoreError::Unreadable(bad.into_iter().map(|(key, problem)| Unreadable { key, problem }).collect()))
+    Err(StoreError::Unreadable(bad.into_iter().map(|(key, problem)| Unreadable::new(key, problem)).collect()))
 }
 
 /// The facts that rest on one that cannot be read, however deep. Nobody can say whether they hold. `unread` has the
@@ -553,5 +553,5 @@ impl Ground {
 pub fn unmoved(records: &[Record]) -> impl Iterator<Item = Dependency> {
     let versions: BTreeMap<_, _> =
         records.iter().map(|record| (record.key.clone(), record.version)).collect();
-    versions.into_iter().map(|(key, version)| Dependency { key, version })
+    versions.into_iter().map(|(key, version)| Dependency::new(key, version))
 }

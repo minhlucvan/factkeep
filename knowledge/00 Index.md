@@ -19,12 +19,12 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 
 - [[D-a-page-keeps-its-identity]]: The key is an address, and the id is the page (active)
 - [[D-a-runner-does-the-work]]: A runner starts the tools of a bundle, and the server never runs code (active)
-- [[D-a-space-is-a-workspace]]: A space in the app is a workspace on the server (active)
+- [[D-a-space-is-a-workspace]]: A space in the app is a workspace on the server (superseded)
+- [[D-a-wall-inside-a-workspace]]: A space is a page with members, and who is no member gets nothing of it (active)
 - [[D-accounts-stay-separate]]: Accounts stay separate (active)
 - [[D-agent-teams-on-one-server]]: Agent teams share one server, and an agent needs only a key (active)
 - [[D-agents-learn-in-two-minds]]: Each agent learns its craft in its own vault, and the shared mind holds what only a team can know (active)
 - [[D-agents-share-the-ledger]]: Agents work together through facts, not through a chat (active)
-- [[D-approve-ahead-of-time]]: A person may accept a kind of change ahead of time, and it is never called an approval (active)
 - [[D-beside-the-teams-tools]]: Knowstrata stands beside the tools of a team and replaces none (active)
 - [[D-commits-add-versions]]: A commit adds versions and never overwrites (active)
 - [[D-every-store-is-equal]]: Every store is equal (superseded)
@@ -42,17 +42,18 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[D-playbooks-are-processes]]: A playbook says how work is done, and the outcome belongs to the scope (active)
 - [[D-plugin-standard]]: One plugin standard, with four shapes of answer (active)
 - [[D-plugins-are-programs]]: Plugins are separate programs that advise, and never decide what is true (active)
+- [[D-policies-are-a-place-with-power]]: Approved pages below policies are rules, as those of the handbook are (active)
 - [[D-rust-core]]: The core is written in Rust (active)
 - [[D-schemas-are-json-schema]]: A schema is a fact that holds JSON Schema (active)
 - [[D-schemas-help-pages]]: A schema helps with pages and is a wall only for facts (proposed)
-- [[D-scripts-in-a-box]]: Small scripts run in a box that reaches nothing, and only after cheaper steps (proposed)
+- [[D-search-is-a-copy-of-the-ledger]]: Every way to find something is a copy of the ledger, and only the ledger says what can be trusted (proposed)
 - [[D-shapes-from-the-types]]: The Rust types describe themselves, with schemars (active)
 - [[D-small-core-many-outside]]: A small core, and most contributions outside it (active)
-- [[D-sources-come-in-rounds]]: Information from outside comes in rounds, and its raw content stays out of the store (proposed)
 - [[D-sources-in-surfaces-out]]: Any source comes in as tracked facts, and any surface is made from them (active)
 - [[D-speak-open-knowledge-format]]: Read and write the Open Knowledge Format (active)
 - [[D-the-app-stands-on-a-client]]: The app stands on a client, and is built with React (proposed)
 - [[D-the-core-is-a-ledger]]: The core is a ledger, and everything else is an adapter around it (active)
+- [[D-the-design-is-the-style]]: The style of the design is the style of the app (proposed)
 - [[D-the-index-is-only-a-copy]]: The index is a copy that can be lost at any time (proposed)
 - [[D-the-name-is-knowstrata]]: The name is Knowstrata (active)
 - [[D-wiki-command-line-first]]: The wiki command line comes first (active)
@@ -102,14 +103,13 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 
 ## Open changes
 
-- [[changes/accept-by-mandate/proposal|accept-by-mandate]]
 - [[changes/add-second-secret/proposal|add-second-secret]]
-- [[changes/add-sources/proposal|add-sources]]
 - [[changes/add-team-kits/proposal|add-team-kits]]
 - [[changes/bring-a-team-into-a-space/proposal|bring-a-team-into-a-space]]
 - [[changes/build-the-app-on-a-client/proposal|build-the-app-on-a-client]]
 - [[changes/describe-one-interface/proposal|describe-one-interface]]
 - [[changes/describe-properties/proposal|describe-properties]]
+- [[changes/find-and-explore/proposal|find-and-explore]]
 - [[changes/hand-in-documents-without-a-task/proposal|hand-in-documents-without-a-task]]
 - [[changes/keep-identity/proposal|keep-identity]]
 - [[changes/keep-one-tree/proposal|keep-one-tree]]
@@ -117,7 +117,6 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[changes/measure-every-step/proposal|measure-every-step]]
 - [[changes/run-playbooks/proposal|run-playbooks]]
 - [[changes/run-plugin-bundles/proposal|run-plugin-bundles]]
-- [[changes/run-scripts-in-a-box/proposal|run-scripts-in-a-box]]
 - [[changes/save-the-index/proposal|save-the-index]]
 - [[changes/start-with-one-line/proposal|start-with-one-line]]
 

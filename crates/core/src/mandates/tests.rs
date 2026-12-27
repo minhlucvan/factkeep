@@ -32,7 +32,7 @@ fn price(name: &str, version: u64, value: impl Into<Value>, by: Author) -> Recor
 const TEA: &str = "shop/market/tea";
 
 fn ruling(about: u64, accepted: bool, again: Option<u64>) -> Record {
-    let link = |name: &str, version| Dependency { key: key(name), version: Version(version) };
+    let link = |name: &str, version| Dependency::new(key(name), Version(version));
     let ruling = Ruling {
         mandate: link("sys/mandates/tea", 1),
         given_by: "people/ana".into(),
@@ -62,7 +62,7 @@ fn check_of(
     rule: &Value,
     past: Past<'_>,
     value: impl Into<Value>,
-    other: Option<&Other<'_>>,
+    other: Option<&Against<'_>>,
 ) -> (Says, String) {
     let mandate = mandate(&json!([rule]));
     let (at, fact, by) = (key(TEA), said(value), agent("agents/market"));
@@ -166,7 +166,7 @@ fn after_a_step(by: &str) -> Vec<Record> {
     let mut second = ruling(2, true, None);
     let mut said = Ruling::read(&second.fact).unwrap();
     said.checks = vec![Checked { check: by.into(), says: Says::Yes, why: "it fits".into(), with: None }];
-    second.fact = said.fact(Dependency { key: key(TEA), version: Version(2) });
+    second.fact = said.fact(Dependency::new(key(TEA), Version(2)));
     vec![ruling(1, true, None), second]
 }
 
@@ -243,7 +243,7 @@ fn against(
         &rule,
         Past::default(),
         own,
-        Some(&Other { record: other, sources: &[], doubt, is_from_a_person: true }),
+        Some(&Against { record: other, sources: &[], doubt, is_from_a_person: true }),
     )
 }
 

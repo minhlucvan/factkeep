@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
 
 use factkeep_app::{Facts, Fields, Finding, Moved, Reason, Search, Seen, View, Written};
 use factkeep_contract::{
-    At, Author, Clock, Committed, Expected, Fact, Key, Kind, Page, Record, Status, Store, StoreError,
+    At, Author, Clock, Commit, Committed, Expected, Fact, Key, Kind, Page, Record, Status, Store, StoreError,
     Timestamp, Version, Write,
 };
 use factkeep_store_memory::MemoryStore;
@@ -190,12 +190,7 @@ impl Store for Restless {
         answer
     }
 
-    async fn commit(
-        &self,
-        writes: Vec<Write>,
-        expected: Vec<Expected>,
-        by: Author,
-    ) -> Result<Committed, StoreError> {
-        self.store.commit(writes, expected, by).await
+    async fn apply(&self, commit: Commit) -> Result<Committed, StoreError> {
+        self.store.apply(commit).await
     }
 }

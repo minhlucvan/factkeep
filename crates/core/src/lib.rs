@@ -7,12 +7,15 @@ mod editing;
 mod face;
 mod fields;
 mod folder;
+mod found;
 mod gates;
 mod hints;
+mod holds;
 mod mandates;
 mod nearest;
 mod numbers;
 mod order;
+mod passages;
 mod past;
 mod plain;
 mod playbooks;
@@ -45,8 +48,8 @@ pub use collections::{
     Answer, Column, Gone, Group, PageRow, Seen, answered, arranged, columns, gone, repeats, seen, without,
 };
 pub use editing::{
-    Clash, Item, Kind, Leads, Left, Line, Link, Look, Names, Part, Row, Says, Side, Unsaved, Word, below,
-    joined, links, parts, saved,
+    Boxed, Clash, Fold, Item, Kind, Leads, Left, Line, Link, Look, Names, Part, Row, Says, Side, Unsaved,
+    Word, below, boxed, joined, links, parts, saved, tone,
 };
 pub use face::{face, face_columns, face_words, with_face};
 pub use fields::{
@@ -57,15 +60,18 @@ pub use folder::{
     joined_lines, looks_like_a_key, loose, moved_path, no_key_in_a_recipe, page_key, page_path, part_of,
     rule_that_counts, stands_with, step, takes_its_file_along, too_many, too_many_gone, twins,
 };
+pub use found::{Fitting as Candidate, Hit, Sorted, Trust, joined_by_place, sorted};
 pub use gates::{Unmet, description_for, rule_problem, rules_that_count, unmet};
-pub use hints::{Around, Hint, Hints, MOST_HINTS, Why, hint_of_word, hints};
+pub use hints::{Around, Hint, Hints, Led, MOST_HINTS, Why, hint_of_word, hints};
+pub use holds::{Holds, first_sentence, holds_now, is_rule_for};
 pub use mandates::{
-    Offered, Other, Past, accepted_by, accepts_at, checked, compares_with, covers, in_words, is_corrected,
+    Against, Offered, Past, accepted_by, accepts_at, checked, compares_with, covers, in_words, is_corrected,
     kept_by_a_person, mandate_that_counts, needs_a_person_always, ruling_on, stops, waits_for_a_yes,
 };
 pub use nearest::{near, nearest};
 pub use numbers::Judged;
 pub use order::{in_order, put_after};
+pub use passages::{Passage, passages};
 pub use past::{public_by, versions_public_by};
 pub use plain::{cell, markdown, plain, visible, visible_json};
 pub use playbooks::playbook_problem;
@@ -85,7 +91,10 @@ pub use surface::{Rendered, Surface, render};
 pub use tasks::{
     Brake, LONGEST_CLAIM, MOST_ASKED, MOST_DEPTH, MOST_TRIES, Turn, brake, circle, holds, inputs, turn,
 };
-pub use ties::{Disagreement, Followed, Tie, disagreements, ties, with_tied_field};
+pub use ties::{
+    Disagreement, Followed, Other, Shown, Tie, TieThere, Untaken, differing, disagreements, taken, ties,
+    ties_there, with_tied_field,
+};
 pub use tips::{
     FADES_AFTER, Fitting, MOST_TIPS, Outcome, Verdicts, fades, outcome, tip_places, version_for, words,
 };

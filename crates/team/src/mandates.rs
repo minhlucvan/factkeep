@@ -13,7 +13,7 @@ use factkeep_contract::{
     Status, Stopped, StoppedBy, Store, StoreError, Tally, Task, Timestamp, Version, Write,
 };
 use factkeep_core::{
-    Offered, Other, Past, by_a_person, checked, compares_with, covers, day_of, is_corrected,
+    Against, Offered, Past, by_a_person, checked, compares_with, covers, day_of, is_corrected,
     kept_by_a_person, mandate_that_counts, needs_a_person_always, stops, waits_for_a_yes,
 };
 
@@ -48,7 +48,7 @@ impl Given {
     }
 
     pub fn link(&self) -> Dependency {
-        Dependency { key: self.key.clone(), version: self.version }
+        Dependency::new(self.key.clone(), self.version)
     }
 }
 
@@ -83,7 +83,7 @@ pub(crate) struct Accepting {
     pub expected: Vec<Expected>,
 }
 
-/// A fact that a rule compares with, as [`Other`] shows it to the rule.
+/// A fact that a rule compares with, as [`Against`] shows it to the rule.
 pub(crate) struct Compared {
     record: Record,
     sources: Vec<Key>,
@@ -92,8 +92,8 @@ pub(crate) struct Compared {
 }
 
 impl Compared {
-    pub(crate) fn as_other(&self) -> Other<'_> {
-        Other {
+    pub(crate) fn as_other(&self) -> Against<'_> {
+        Against {
             record: &self.record,
             sources: &self.sources,
             doubt: self.doubt.as_deref(),
@@ -210,7 +210,7 @@ impl<S: Store> Team<S> {
                 said.push(self.answer_of(who, count, &offered, &candidates, now).await?);
             }
             let Some(ruling) = foremost(said) else { continue };
-            let about = Dependency { key: candidate.write.key.clone(), version: candidate.version };
+            let about = Dependency::new(candidate.write.key.clone(), candidate.version);
             if let Some(count) = counts.get_mut(&ruling.mandate.key) {
                 counted(count, &ruling, &about);
             }
@@ -311,6 +311,8 @@ impl<S: Store> Team<S> {
                 recorded_at: self.now(),
                 by: author(who),
                 made: None,
+                trashed: false,
+                since: Vec::new(),
                 addresses: Vec::new(),
                 before: Vec::new(),
                 fact: one.write.fact.clone(),

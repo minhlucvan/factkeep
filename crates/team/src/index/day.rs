@@ -62,7 +62,7 @@ impl Index {
         let name = || key.as_str().rsplit('/').next().unwrap_or_default().to_owned();
         Some(NeedsYes {
             kind,
-            what: Dependency { key: key.clone(), version: draft.version },
+            what: Dependency::new(key.clone(), draft.version),
             title: title.unwrap_or_else(name),
             by: draft.by.clone(),
             at: draft.at,
@@ -114,7 +114,7 @@ impl Index {
         let page = self.pages.get(&gave.key);
         Some(NeedsYes {
             kind: Wants::Result,
-            what: Dependency { key: gave.key.clone(), version: newest },
+            what: Dependency::new(gave.key.clone(), newest),
             title: page.map_or_else(|| entry.title.clone(), |page| page.title.clone()),
             by: match page {
                 Some(page) => page.by.clone(),
@@ -256,7 +256,7 @@ impl Index {
                     *trashed += usize::from(page.trashed);
                 }
                 None => news.push(News::Page {
-                    page: Dependency { key: key.clone(), version: page.version },
+                    page: Dependency::new(key.clone(), page.version),
                     title: page.title.clone(),
                     by: page.by.clone(),
                     at: page.at,

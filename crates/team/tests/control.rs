@@ -18,6 +18,7 @@ over_both! {
     a_source_was_wrong_for_a_day
     one_version_is_taken_back
     what_comes_back_counts_as_it_did
+    what_moved_comes_back_as_it_was
     what_moved_to_power_comes_back_without_a_ruling
     all_mandates_stop
     a_person_goes_on
@@ -189,6 +190,30 @@ fn what_comes_back_counts_as_it_did<S: Store>(world: World<S>) {
     assert_eq!((done.back[0].from.version, done.back[0].again), (Version(3), Some(Version(1))));
     let decision = world.get("sys/reviews/shop/market/tea/decision").unwrap();
     assert_eq!(decision.fact.rests_on, [at("shop/market/tea", 4)], "the person who does it says yes to it");
+    assert_eq!(block_on(world.team.waits_for_people()).unwrap().facts_total, 0);
+}
+
+/// Before this, an undo after any move took the older version for one that nobody had accepted, and wrote `wrong`.
+fn what_moved_comes_back_as_it_was<S: Store>(world: World<S>) {
+    give(&world, "tea", &json!({"over_people": true}));
+    for name in ["tea", "salt"] {
+        write(&world, &agent("writer"), &format!("shop/market/{name}"), 4);
+    }
+    world.judge("shop/market/salt", 1, Act::Approve);
+    world.later(DAY);
+    let since = (world.clock)();
+    for name in ["tea", "salt"] {
+        write(&world, &agent("writer"), &format!("shop/market/{name}"), 5);
+        world.move_page(&format!("shop/market/{name}"), &format!("shop/market/old/{name}"));
+        world.move_page(&format!("shop/market/old/{name}"), &format!("shop/market/older/{name}"));
+    }
+    let done = undo(&world, since, true);
+    assert!(done.back.iter().all(|one| one.again == Some(Version(1))), "{:?}", done.back);
+    for name in ["shop/market/older/tea", "shop/market/older/salt"] {
+        let newest = world.get(name).unwrap();
+        assert_eq!((newest.version, &newest.fact.value), (Version(3), &json!(4)), "{name}");
+    }
+    assert!(is_accepted(&world, "shop/market/older/tea"));
     assert_eq!(block_on(world.team.waits_for_people()).unwrap().facts_total, 0);
 }
 

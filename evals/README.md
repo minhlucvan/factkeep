@@ -20,6 +20,16 @@ Abuse a build, no model (about a minute). Do this first: it is free.
 python3 evals/abuse.py target/release/factkeep
 ```
 
+Check what a company expects, and whether a search brings up the right page, no model (seconds):
+
+```bash
+python3 evals/enterprise/bench.py target/release/factkeep
+```
+
+```bash
+python3 evals/find/find.py target/release/factkeep
+```
+
 Run the evaluation. This calls a model 270 times and takes about 40 minutes:
 
 ```bash

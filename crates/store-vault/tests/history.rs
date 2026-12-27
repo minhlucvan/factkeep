@@ -275,7 +275,7 @@ fn all_answers(store: &VaultStore) -> Vec<String> {
     let commits = (0..=changed.last.0).map(|commit| At::Commit(CommitId(commit)));
     let mut answers = vec![format!("{changed:?}")];
     for at in commits.chain([At::Latest]) {
-        let keys = block_on(store.scan(None, Page { after: None, limit: usize::MAX }, at));
+        let keys = block_on(store.scan(None, Page::first(usize::MAX), at));
         let history = block_on(store.history(keys.as_deref().unwrap_or_default(), at));
         answers.push(format!("{at:?} {keys:?} {history:?}"));
     }

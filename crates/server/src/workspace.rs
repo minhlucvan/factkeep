@@ -7,8 +7,8 @@ use std::sync::{Arc, PoisonError, RwLock, RwLockReadGuard};
 
 use factkeep_app::Error;
 use factkeep_contract::{
-    At, Author, Changed, Clock, CommitId, Committed, Expected, Folder, Key, Lock, Mandate, Page, Record,
-    Review, Store, StoreError, Write,
+    At, Changed, Clock, Commit, CommitId, Committed, Folder, Key, Lock, Mandate, Page, Record, Review, Store,
+    StoreError,
 };
 use factkeep_review::Room;
 use factkeep_store_sqlite::SqliteStore;
@@ -165,7 +165,7 @@ impl Store for ReadOnly {
         self.0.scan(scope, page, at).await
     }
 
-    async fn commit(&self, _: Vec<Write>, _: Vec<Expected>, _: Author) -> Result<Committed, StoreError> {
+    async fn apply(&self, _: Commit) -> Result<Committed, StoreError> {
         Err(StoreError::NotAllowed("nothing in the server writes past the team: use `Caller::store`".into()))
     }
 
@@ -187,16 +187,11 @@ impl Store for Told {
         self.store.scan(scope, page, at).await
     }
 
-    async fn commit(
-        &self,
-        writes: Vec<Write>,
-        expected: Vec<Expected>,
-        by: Author,
-    ) -> Result<Committed, StoreError> {
+    async fn apply(&self, commit: Commit) -> Result<Committed, StoreError> {
         // This store does its work at once and never waits, so the lock is not held over anything else.
         let done = {
             let _still = self.still.write().unwrap_or_else(PoisonError::into_inner);
-            block_on(self.store.commit(writes, expected, by))?
+            block_on(self.store.apply(commit))?
         };
         self.last.fetch_max(done.commit.0, Ordering::SeqCst);
         self.bell.ring();
@@ -325,12 +320,10 @@ impl Store for Guarded {
         self.space.store.scan(scope, page, at).await
     }
 
-    async fn commit(
-        &self,
-        writes: Vec<Write>,
-        mut expected: Vec<Expected>,
-        by: Author,
-    ) -> Result<Committed, StoreError> {
+    async fn apply(&self, commit: Commit) -> Result<Committed, StoreError> {
+        // The team decides about each change of a place, so none may go past it unseen.
+        commit.check_only_writes()?;
+        let Commit { writes, mut expected, by, .. } = commit;
         for write in &writes {
             // What people said about a page goes along with it. The team checks that it says the same, and that the page
             // goes too.
@@ -363,7 +356,7 @@ impl Store for Guarded {
 mod tests {
     #![allow(clippy::unwrap_used, reason = "a failure should stop the test")]
 
-    use factkeep_contract::{Fact, Kind, Status, Timestamp};
+    use factkeep_contract::{Author, Fact, Kind, Status, Timestamp, Write};
 
     use super::*;
 

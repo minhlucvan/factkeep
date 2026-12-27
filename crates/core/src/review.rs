@@ -187,7 +187,7 @@ mod tests {
     /// Scenario: review: A mandate accepted the version
     #[test]
     fn what_a_mandate_accepted_is_not_waiting() {
-        let link = |name: &str, version| Dependency { key: key(name), version: Version(version) };
+        let link = |name: &str, version| Dependency::new(key(name), Version(version));
         let ruling = Ruling {
             mandate: link("sys/mandates/tea", 1),
             given_by: "people/ana".into(),

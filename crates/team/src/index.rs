@@ -616,7 +616,7 @@ impl Index {
     pub fn damages(&self) -> Vec<Unreadable> {
         let all = self.unreadable.iter();
         let mut all: Vec<_> =
-            all.map(|(key, problem)| Unreadable { key: key.clone(), problem: problem.clone() }).collect();
+            all.map(|(key, problem)| Unreadable::new(key.clone(), problem.clone())).collect();
         all.sort_by(|one, two| one.key.cmp(&two.key));
         all
     }
@@ -903,7 +903,7 @@ impl Index {
         self.drafts_by_age.iter().filter_map(|(_, key)| {
             let draft = self.drafts.get(key)?;
             let decided = self.is_decided(key, draft).unwrap_or(false);
-            let at = Dependency { key: key.clone(), version: draft.version };
+            let at = Dependency::new(key.clone(), draft.version);
             (!decided).then_some((at, draft.by.as_deref(), draft.artifact))
         })
     }

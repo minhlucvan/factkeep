@@ -164,7 +164,7 @@ A page holds a word, and no id. What the word means is what `keep-one-tree` says
 
 In `collection.views` of a folder: `gives`, the type of the pages below, or `nothing`. In a property: `means`, `to`, `unit`, `min`, `max`, `only_one`. All of them may be missing, so a file of today is right as it is. The format stays 2, because no program that writes 2 was ever released.
 
-**A reference to a type** is its id and the address as it was written. The id counts. If this space does not know the id, because the page was copied from another one, the address counts.
+**A reference to a type** is its id and the address as it was written. The id counts. If this space does not know the id, because the page was copied from another one, the address counts. If it knows the id and that type is in the trash, no other type steps in. If neither leads to a type, a folder gives none, and a relation gives no hint. A page without a type gets no hint at the end of a relation either: nobody said what it is.
 
 ### Two descriptions of one word
 
@@ -308,7 +308,7 @@ The numbers in TYPES.md compare two ways in SQL. Neither was compared with the l
 Agreed with the session of `keep-one-tree`. The list has one home, section 9 of the design there. In short: the tree, the ids, power and links between facts are theirs. Properties, collections, rules, types, ties, numbers and links in words are ours. In `lib.rs` of both crates and in `shapes.rs` each adds its own lines.
 
 - They put `types/` among the places with power, in their 1.5. We need no change there.
-- A reference to a type is their pointer to an item without a version, from their 1.4. Until it is there, 7.1 waits with `to` and `gives`, and with nothing else.
+- A reference to a type is their pointer to an item without a version, from their 1.4.
 - `Tree` says what an address means, and who else stood there. We take that as an argument, so 7.2 waits for no store.
 - We write the call in the try of a move that says what happens to types and gates, after their 3.4.
 - There a folder is a page with others below it, maybe without words of its own. "Folder" here means the same: the nearest folder that gives a type is the nearest page above that does.
@@ -329,7 +329,7 @@ The names have one home, `crates/contract/src/face.rs`: the signs of the app, th
 
 **These words can be data,** and then hiding them would lose something: the colour of a tulip, the cover of a book. So a field is only for the look if all of this holds:
 
-- nobody described a property with this word, and no view asks for it
+- nobody described a property with this word, and no view asks for it. Who only hides its column does not ask for it, or the pages would lose their signs for that
 - its value is in the lists above. So nothing hides there, and a word with a slip is seen
 - it stands there once
 - for `color`: the page has a sign too. The app writes both if somebody picks a colour
@@ -351,6 +351,7 @@ In a table the column goes only if it is for the look on every page that has it.
 - **The change is "put this page after that one",** and not a whole list. So two people can move two pages at once.
 - **The rows of a view stay as they are,** also without a sort, because old views promise it. The order is for the side and for the list of what is below a page.
 - **An id is no secret,** but the app gets the order as the order of its answer, and not as ids of pages that this reader does not see.
+- **A list that comes in parts** says so if somebody put the pages in another order meanwhile, and wants to be read again from its start. Else a program that reads all of it could miss a page and never know.
 - **An agent may change it,** where it may write. It changes no meaning.
 
 ### Boxes
@@ -367,26 +368,140 @@ In a table the column goes only if it is for the look on every page that has it.
 
 `We buy it for [1.50](../products/milk#price).` The page keeps its words. It is a tie if the link leads to a page, its place is a word of a property there, and its words are a value of that property. Everything else is a link as today. No heading has to be looked up, because the words decide.
 
-**The address is the one of every Markdown link:** from the folder of the page. In `handbook/ordering` the address `products/milk` means `handbook/products/milk`, as today and in every other program. So it is `../products/milk#price` or `/products/milk#price`. The app writes it, and a person only picks the page and the property. The short form without the way up was in the decision of the lead. It would need a second rule for where a link leads, so I advise against it.
+**The address is the one of every Markdown link:** from the folder of the page. In `handbook/ordering` the address `products/milk` means `handbook/products/milk`, as today and in every other program. So it is `../products/milk#price` or `/products/milk#price`. The app writes it, and a person only picks the page and the property. The lead agreed to this on 2026-12-28, and took back a short form without the way up.
 
 **Links in words hold no id.** `keep-one-tree` leaves them as they are. The tree says what an address means, also after a move, and names both pages if two are meant. Then nothing is judged.
 
 | Question | Answer |
 | --- | --- |
 | When is it judged | When the page is read, by the description of the other page. Nothing is stored, so nothing can be old |
-| What is shown | In the app the value of now with a line below it, and "the text says 1.50". Where a person is asked for a yes, the words of the text come first, because the yes is for them. Over MCP and on the command line the text as it is, and one line for each value that differs |
+| Which value counts | The newest approved one. Else a person reads a proposed 1.70 in an approved page as approved. A newer one is only named: "1.70 is proposed". If no approved version has a value, the newest one counts and is marked: "nobody approved it" |
+| What is shown | In the app the value that counts. If the text says another one, both can be read without a press: "1.60 (the text says 1.50)". Where a person is asked for a yes, the words of the text come first, because the yes is for them. Over MCP and on the command line the text as it is, and one line for each value that differs, with what is proposed and what nobody approved |
 | What a yes covers | The words and the address, and not the value of the other page. It stays if that one changes. The page says it beside the word "approved", as in section 11, or an agent would trust an approved 1.50 |
 | Who is told | The answer to the save of Milk names the pages that say another value now, at most ten and the number of the rest. Today names an approved page whose value differs, once for each page |
 | Without a right to the other page | Nothing: not the value, not its name, and not that something differs. The answer is the same as for an address where nothing ever was. So the names in a save, the marks in lists and the numbers on Today are counted for each reader, and never stored for all |
 | A guess | A writer could save `[1.70](../pay/ana#salary)` again and again to learn the number. Hints go by the rights of the writer, so they learn nothing |
-| As of a day | The words, the address, the other page and its description, all as of that day. "Public by" takes the version of the other page that was public then, or says nothing if there was none. Rights are those of now |
+| As of a day | The words, the address, the other page and its description, all as of that day. So is what was approved: a yes of May does not count in April. "Public by" takes the version of the other page that was public then, or says nothing if there was none. Rights are those of now |
 | In the trash | "Milk is in the trash", and not judged. Only for who may see it there |
 | Another space | No tie. An address never leads out of the space |
-| Take it from Milk | One new version, with only this number changed, by the rules of section 10. An agent may propose it too. The page waits for a new yes |
+| Take it from Milk | It takes the value that the person saw, and sends along which version of Milk had it, and whether that was approved. If one of the three is not so any more, nothing is written and the new value is shown. A new proposal in Milk alone refuses nothing, because the value that counts is the same. A yes in Milk can refuse, because then another version counts. It makes one new version of the page, in which the places change that link there and say the same words. An agent may propose it too. The page waits for a new yes |
 | Two pages that name each other | No circle, because nothing is written by itself |
 | Many ties | At most 200 other pages for one page are looked at. Above that the page says how many were not. The values come from the lines in memory |
 
 **The pure part** gets the words of the link, the property and the value of the other page, and judges as section 10 does. Which page is meant, what the reader may see and which day it is, all comes in from outside. So the pure part cannot tell anything that it was not given.
+
+## 16. How a page is shown, and Today
+
+Added on 28 December 2026. The lead said go on the same day, with another place for Today than was decided before.
+
+### Font, width, small text and lock
+
+`collection.views` gets `page`: `{"font": "serif", "wide": true, "small": true, "locked": true}`. Each can be missing. `font` is `serif` or `mono`.
+
+- **One action sets one of them,** and needs no `saw`. So two people who change two of them at once both get what they want.
+- **Agents are refused where every write of the team passes,** and not only in the action: `page` before and after must be the same. So an agent may still save a view in the same file.
+- **Locked is no right.** The server refuses nothing for it. An agent that saves is told that the page is locked and by whom, because else it would undo a wish without knowing. Who it was comes from the versions of `collection.views`, and not from a field that somebody can write.
+- A view of the past uses the font of now. It is no fact.
+
+### The page behind Today
+
+**Decided was `people/NAME/today`. Recommended is `sys/today/people/NAME`.** I tried to break the first one, and this is what happens:
+
+| Attack | At `people/ana/today` | At `sys/today/people/ana` |
+| --- | --- | --- |
+| Somebody makes the page first | They have it. Ana gets no Today of her own, for ever, and an agent can do it to everybody | Every store refuses the place today. The new place gets one line in `belongs_to_tasks`, and then only the team writes there |
+| An old page with words | Ana has no Today, or we must tell her words from Today by a mark that others can write too | Nothing stands there in any space, because stores refuse such an address |
+| Not in lists, counts, search, news, journal, what waits, files, copies | One exception in each of these places. One that is forgotten shows it | None of them shows anything below `sys` today |
+| Ben moves a page there, or moves `people/ana` away | A rule for each kind of move | Nothing moves there or from there |
+| `people/ana` moves to `team/ana` | Today goes along or is lost | Nothing happens |
+| It is read as a page about Ana | It has an address that people would link to | It has none. The app has `/today` |
+
+**What it costs:** the other way round, five things must open for this one place: open, save, look, property and star. Each asks one function in `team`, `own_today(who, key)`. That is one list of places that may, and not a list of places that may not. A forgotten one refuses, and shows nothing.
+
+- **Who may:** the key is of a person, and no key below another one, as for favourites.
+- **Reading.** Whoever reads the space with the calls of the store can still read the words that somebody writes on their Today, until the wall for reading stands. So the app must not call it private before. For the wall this place says whom it is about: the name in it.
+- **A name that is given again:** whoever gets the name `people/ana` gets this Today, as they get the favourites, the tasks and the authorship today. The server knows only keys, so it cannot tell a new Ana from Ana with a new key. Whoever gives out a key for a name that had one before is told so. A real answer needs people as items of their own.
+- **No yes:** it is never proposed to anybody. The app does not say "not approved" there.
+
+### Views of the lists of people, tasks and the journal
+
+Added on 28 December 2026, by the lead. No page stands behind these three lists, so their views need a place.
+
+**The places are `sys/views/people`, `sys/views/tasks` and `sys/views/journal`,** and the views stand beside each as beside every folder, at `sys/views/people/collection.views`. The lead named the places. That the file is beside them, and not at them, is my change: then `views_of`, `is_views`, `kept`, the check of a cursor and the refusal of somebody who was faster work as they are.
+
+- **Only views.** Properties, an order, a type and a font are refused there.
+- **A column is named by its word, `field:asked_by`,** and never gets an id. A collection gives each word that a view names an entry of its own when it is saved. That must not happen here, or the list would have properties. The words of each list have one home in `contract`, and a guard compares them with the app.
+- **The app asks,** as it does today for these lists. The server only keeps the views. So a view cannot show more than the list has for its reader.
+- **For the wall for reading:** the three are about nothing, so everybody in the space reads them. A condition can name a page that a reader may not see. The answer then says "a page that you cannot see", and not its name.
+- **One way to write,** the action, as for Today. The calls of a store are refused.
+
+### A new property, no groups, and "Undo"
+
+- **A new property:** `collection.change` gets `add`, with a name and a kind. The word in the pages is made from the name, as a new page gets its address. A word that is there is refused, and not joined in silence.
+- **"No groups" needs nothing new:** a view without `by` has one group, over HTTP and in what is kept. It gets a test of its own.
+- **"Undo" for what was seen:** `page.seen` answers with `was`: the mark for everything and those of single pages that it took away. Sent back as `back`, they are put in again, only where nothing newer stands. It is about the marks of this person alone, so nobody can learn anything from it.
+
+## 17. One form for everything in a text
+
+Added on 28 December 2026. The lead said go on the same day. Boxes are built (11.3). This makes them the one form.
+
+| Written | Is | Only if |
+| --- | --- | --- |
+| `[!note]`, `[!note\|blue]`, with `-` or `+` | a box, or a part that opens | always. Without a known colour, the word gives it |
+| `[!line\|green]` | the parts in it, in this colour | nothing stands behind it on its line, and the colour is known |
+| `[!columns]`, in it only `[!column]` | columns | no title, nothing beside the columns, 2 to 4 of them, not in another part |
+| `[!question]`, `[!question\|17]` | a question, and which one it is | only words in it |
+| `[!live] journal` | what the app draws | the word is in the list, and nothing stands below it |
+| `<u>words</u>` | underlined | without attributes, both ends in one line of text |
+
+**The one rule:** *a form that would hide a word is no form.* Then it is an ordinary box, and all of its words are shown. **Whatever is there counts as a word,** also what looks empty: signs without a width, a comment, a link without words, signs that turn the direction. So nobody can hide an order for agents, or something from a person who is asked for a yes. It also leaves alone what other programs mean by the same words.
+
+**One reader, one writer:** `form(&Boxed) -> Form` in `core` tells which one it is, and asks nothing from outside. Writing is what boxes do already. Nothing new can stand in a page, so there is no second rule for bytes that nobody changed.
+
+### What a yes covers
+
+The text as it is written, for every form alike. The colour, the word and the number are in the text, so a change of them is a change of the page. What the app adds is not covered: answers, live parts, values and rows of other pages. **It is said in one sentence for all kinds, with their numbers:** "without 1 live part". It stands where a person is asked for the yes, in the title and the accessible text of the line "Approved by Ana", and always over MCP, HTTP and the command line. The line itself stays as the design draws it. The part itself has the small mark that all live parts have.
+
+**An agent gets only the text.** Over MCP, HTTP and the command line nothing live is put into it. One line behind the text names each live part and how to ask for the same: "`[!live] journal` is drawn in the app and is no part of this page: ask with `journal`". So an agent has nothing there to take for approved words.
+
+### Live parts
+
+The list: `pages`, `journal`, `desk`, `may`, `work`, `new`, `begin`, `join`. It has one home, in `contract`, and a guard compares it with what the app can draw.
+
+- Each is an answer that the server has already, asked with the rights of the reader. A live part gets no way in of its own, so the wall for reading holds there too.
+- In a view of the past it says only its name. The journal of now would show things before their date.
+- It is about the page in which it stands. It takes no address, so nobody can point one at another place.
+
+### Questions
+
+The text holds the words. The question, its answer, who closed it and work that comes of it stay in the one task that they are in today, `under` a page. So an answer changes no page, and there is one place to answer.
+
+- **What ties them together is the number in the mark.** Words alone do not do it: two questions can have the same, and a changed word would lose the answer in silence.
+- **The number is only a hint.** The answer is drawn if the task with this number is a question under this page. A number of another page, or a copy, shows nothing.
+- **If the words are not those that were asked,** the answer is not drawn below them. The box says "changed after it was answered", and the answer stands under the page with the words of then. Else a "Yes" would stand below another question.
+- **Asking:** the task first, then the number into the text. If the second fails, the question stands under the page, and nothing is lost. The number is a new version of the page. So asking in an approved page costs its yes, once, as each new word does. The answer costs nothing.
+- A question that an agent or a vault wrote has no number. It is a box with words until a person presses "Ask". So an agent cannot make other agents work by writing a page.
+
+- **Who may read a page and not write it** asks under the page only, because the number needs a write. The answer of the server says whether the text can take it, so the app does not try.
+
+### Two people at once
+
+`joined` goes one step further down: if both changed the same box, all three texts have the same first line, and it is `[!columns]`, a column or a part that opens, then its parts are joined as those of the page are. Else it stays one part. The same first line means: the word, the colour, the sign, the title, and what stands behind it (`next`), all as they are written.
+
+The server joins, and the editor joins by the same rule before it asks a person. Else it would call the box a conflict as soon as it hears of the other column, and "Keep mine" would take the other column out of the page. It still sends a touched box whole. A conflict shows the smallest part that both changed. **The rule has one list of cases,** `crates/core/tests/joining.json`: before, mine, theirs, and the result or the conflict. Tests in Rust and in TypeScript read it.
+
+### For the editor
+
+Asked by its session, and each fits:
+
+- A box is their `callout`. More attributes, given back as they came: `next`, the colour as it is written, and the word as it is written, also a foreign one.
+- `columns` and `column`, `line`, and `question` with its number, are nodes with content. An old editor that does not know one gets a `callout`.
+- A live part, a collection and a value of another page are one node each without content, with the written words in an attribute.
+- Underlined words are a mark `underline` without attributes.
+
+### Limits
+
+Twelve levels, as the reader has today. Columns only at the top of a page, at most four. At most 20 live parts are drawn in one page, because each costs a question to the server. What goes beyond is shown as it is written, and each byte stays.
 
 ## Risks / Trade-offs
 

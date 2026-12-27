@@ -27,19 +27,19 @@ export function New({ all, hasAdmin }: { all: readonly One[]; hasAdmin: boolean 
   if (!items.length) return null;
   const own = { back: button, onClose: () => setAsks(undefined) };
   return (
-    <div className="list-bar">
+    <>
       <Menu
         trigger={
-          <Button ref={button} kind="main">
+          <button ref={button} type="button" className="sp new">
             New
-          </Button>
+          </button>
         }
         groups={[{ items }]}
         onChoose={(id) => setAsks(id as Asked)}
       />
       <NewAgent {...own} isOpen={asks === "agent"} hasAdmin={hasAdmin} />
       <NewPerson {...own} isOpen={asks === "person"} all={all} />
-    </div>
+    </>
   );
 }
 

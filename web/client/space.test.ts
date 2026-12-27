@@ -207,3 +207,23 @@ test("whoever is taken out of the space sees nothing of it", async () => {
   expect(space.access.state).toMatchObject({ is: "left", why: "no longer in" });
   expect(list().answer).toBeUndefined();
 });
+
+test("whoever looks hears when all of their changes are on the server", async () => {
+  const { space, now } = tab();
+  const heard: string[] = [];
+  const end = space.watchSaved(() => heard.push(space.saved));
+  expect(space.saved).toBe("all");
+  const [one, two] = [space.act("/v1/x", {}, []), space.act("/v1/x", {}, [])];
+  expect(space.saved).toBe("on its way");
+  await Promise.all([one, two]);
+  expect([space.saved, ...heard]).toEqual(["all", "on its way", "all"]);
+  // Words that nobody sent are not saved, and only the first letter and the last one change that.
+  for (const words of ["Y", "Yes", ""]) space.words.type("tea", "answer", words);
+  expect(heard.slice(2)).toEqual(["not all", "all"]);
+  now.who = null;
+  await expect(space.act("/v1/x", {}, [])).rejects.toThrow();
+  expect(space.saved, "what the server refused is not on its way any more").toBe("all");
+  end();
+  space.words.type("tea", "answer", "More");
+  expect(heard).toHaveLength(6);
+});

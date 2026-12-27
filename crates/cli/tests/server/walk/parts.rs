@@ -76,7 +76,7 @@ fn each_part_has_its_name_and_its_state() {
     let marks = "[document.querySelectorAll('[aria-current=page]').length, document.querySelector('[aria-current=step] h3')?.textContent]";
     assert_eq!(page.run(marks), json!([1, "Choose what comes in"]));
     // No sign and no tile has words of its own.
-    let signs = "[...document.querySelectorAll('svg, .tile, .mark')].every((one) => one.closest('[aria-hidden=true]'))";
+    let signs = "[...document.querySelectorAll('svg, .glyph, .pic, .mark')].every((one) => one.closest('[aria-hidden=true]'))";
     assert_eq!(page.run(signs), true);
     page.ends_clean();
 }
@@ -157,7 +157,7 @@ fn one_of_two_hundred_names_is_found_with_keys() {
         let heard = page.heard();
         has(&heard, "combobox \"Who should know this\"");
         assert_eq!(page.run(SAID), format!("{found} people"));
-        let row = "(({ children: [sign, words] }) => [sign.matches('svg.sign'), words.firstChild.textContent, words.querySelector('small').textContent])(document.querySelector('[role=option]'))";
+        let row = "(({ children: [sign, words] }) => [sign.matches('svg.i'), words.firstChild.textContent, words.querySelector('small').textContent])(document.querySelector('[role=option]'))";
         assert_eq!(page.run(row), json!([true, "Chloé Abel", "Office"]));
         page.press(&["ArrowDown", "Enter"]);
         assert_eq!(
@@ -203,8 +203,8 @@ fn the_parts_have_the_sizes_of_the_design() {
         );
     }
     assert_eq!(did(&mut page), "milk");
-    let cell = page.run("(() => { const cell = document.querySelector('#table tbody th'); const probe = document.body.appendChild(document.createElement('i')); probe.style.setProperty('background-color', 'var(--hover)'); const wanted = getComputedStyle(probe).backgroundColor; probe.remove(); return [getComputedStyle(cell).backgroundColor === wanted, getComputedStyle(cell.querySelector('a')).textDecorationLine, Math.round(cell.getBoundingClientRect().height)]; })()");
-    assert_eq!(cell, json!([true, "none", 37]));
+    let cell = page.run("(() => { const cell = document.querySelector('#table tbody th'); const probe = document.body.appendChild(document.createElement('i')); probe.style.setProperty('background-color', 'var(--hover)'); const wanted = getComputedStyle(probe).backgroundColor; probe.remove(); const link = cell.querySelector('a'); return [getComputedStyle(link).backgroundColor === wanted, getComputedStyle(link).textDecorationLine, Math.round(cell.getBoundingClientRect().height)]; })()");
+    assert_eq!(cell, json!([true, "none", 38]));
 }
 
 /// The order of the keyboard is that of the page, and a list that closes is said.

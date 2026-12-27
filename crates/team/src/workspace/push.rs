@@ -87,7 +87,7 @@ impl Learned {
             }
             let used = used.as_str().unwrap_or_default();
             let both = used.rsplit_once('@').and_then(|(key, version)| {
-                Some(Dependency { key: Key::parse(key).ok()?, version: Version(version.parse().ok()?) })
+                Some(Dependency::new(Key::parse(key).ok()?, Version(version.parse().ok()?)))
             });
             let help = || format!("`{used}` needs its version, as `tips.md` shows it, such as `{used}@1`");
             return both.map(Self::Used).ok_or_else(help);

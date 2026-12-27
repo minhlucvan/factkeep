@@ -122,7 +122,7 @@ mod tests {
 
     fn run() -> Run {
         Run {
-            playbook: Dependency { key: key("sales/playbooks/win"), version: Version(1) },
+            playbook: Dependency::new(key("sales/playbooks/win"), Version(1)),
             scope: key("sales/blue-cafe"),
             works_on: BTreeMap::from([("offer".into(), key("sales/blue-cafe/offer"))]),
             started_by: "people/ana".into(),

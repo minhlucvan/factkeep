@@ -5,7 +5,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::author::MAX_NAME;
 use crate::reserved;
-use crate::{Author, Fact, Key, Recipe, Record, Timestamp, Version};
+use crate::tree::Refused;
+use crate::{Author, Change, Entry, Fact, FactId, Key, Recipe, Record, Still, Timestamp, Version};
 
 /// A point in one store's history. Later commits have larger numbers.
 #[derive(
@@ -134,6 +135,47 @@ pub struct Expected {
     pub version: Option<Version>,
 }
 
+/// Everything that one commit does. All of it counts, or nothing.
+#[derive(Clone, Debug, Default, PartialEq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Commit {
+    /// What to write.
+    pub writes: Vec<Write>,
+    /// What its author saw.
+    pub expected: Vec<Expected>,
+    /// Who writes. A server that knows who asks puts in the names it knows.
+    #[serde(default)]
+    pub by: Author,
+    /// What gets another place in the tree.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub changes: Vec<Change>,
+    /// What must stand where its author saw it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub still: Vec<Still>,
+    /// Entries of another store, with their ids. Only a store that is a copy of it takes them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub copied: Vec<Entry>,
+}
+
+impl Commit {
+    /// Only writes, as most commits are.
+    pub fn new(writes: Vec<Write>, expected: Vec<Expected>, by: Author) -> Self {
+        Self { writes, expected, by, ..Self::default() }
+    }
+
+    /// Refuses what a store without a tree would pass over in silence.
+    pub fn check_only_writes(&self) -> Result<(), StoreError> {
+        let has_id = |write: &Write| write.fact.rests_on.iter().any(|link| link.id.is_some());
+        let is_old = self.changes.is_empty() && self.still.is_empty() && self.copied.is_empty();
+        if is_old && !self.writes.iter().any(has_id) {
+            return Ok(());
+        }
+        Err(StoreError::NotAllowed(
+            "this store keeps no tree yet, so nothing of this commit was stored".into(),
+        ))
+    }
+}
+
 /// The result of a commit.
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct Committed {
@@ -148,6 +190,10 @@ pub struct Committed {
 /// What changed after a commit.
 #[derive(Clone, Debug, PartialEq, JsonSchema, Serialize, Deserialize)]
 pub struct Changed {
+    /// Every change of a place, the oldest first. Take these before the records, and show nothing before `upto` reaches
+    /// `last`: until then a new page can be there without its words.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub entries: Vec<Entry>,
     /// The newest version of each fact that changed, the oldest change first.
     pub records: Vec<Record>,
     /// The facts that changed and cannot be read. A store that cannot tell when they changed names them each time.
@@ -159,6 +205,25 @@ pub struct Changed {
     pub last: CommitId,
 }
 
+/// Which items a listing names.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Which {
+    /// Those with a version, as every fact has one.
+    #[default]
+    Words,
+    /// Also pages in which nobody has written yet, and shortcuts.
+    All,
+    /// What is in the trash. Two items there can have one address, so it gives where each is read by its id.
+    Trash,
+}
+
+impl Which {
+    fn is_words(&self) -> bool {
+        *self == Self::Words
+    }
+}
+
 /// Which part of a listing to return.
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -167,6 +232,29 @@ pub struct Page {
     pub after: Option<Key>,
     /// Return at most this many keys.
     pub limit: usize,
+    /// Which items count.
+    #[serde(default, skip_serializing_if = "Which::is_words")]
+    pub which: Which,
+}
+
+impl Page {
+    /// The first keys.
+    pub fn first(limit: usize) -> Self {
+        Self::next(None, limit)
+    }
+
+    /// The keys after this one, or the first ones.
+    pub fn next(after: Option<Key>, limit: usize) -> Self {
+        Self { after, limit, which: Which::Words }
+    }
+
+    /// Refuses what a store without a tree would answer as if it was asked for something else.
+    pub fn check_only_words(&self) -> Result<(), StoreError> {
+        if self.which.is_words() {
+            return Ok(());
+        }
+        Err(StoreError::NotAllowed("this store keeps no tree yet, so it can list only what has words".into()))
+    }
 }
 
 /// Why a store refused or failed.
@@ -285,6 +373,9 @@ pub enum StoreError {
         /// What is wrong, and what to do.
         problem: String,
     },
+    /// The tree does not allow it.
+    #[error(transparent)]
+    Tree(Refused),
     /// The recipe of a version is not whole, or too long.
     #[error("the recipe of `{key}` cannot be used: {problem}")]
     WrongRecipe {
@@ -323,6 +414,16 @@ pub struct Unreadable {
     pub key: Key,
     /// What is wrong with it and what to do.
     pub problem: String,
+    /// The item, if the store can tell. Another one can have the same key.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<FactId>,
+}
+
+impl Unreadable {
+    /// One that only its key names.
+    pub fn new(key: Key, problem: String) -> Self {
+        Self { key, problem, id: None }
+    }
 }
 
 fn unreadable(facts: &[Unreadable]) -> String {
@@ -372,19 +473,24 @@ pub trait Store: Send + Sync {
         at: At,
     ) -> impl Future<Output = Result<Vec<Key>, StoreError>> + Send;
 
-    /// Writes everything, or nothing if any expected version has moved.
+    /// Does everything of a commit, or nothing if any expected version has moved.
     /// It adds versions and never overwrites one.
     ///
     /// A write that repeats the latest version exactly adds none and returns that version. If nothing changes at
     /// all, the result names the last commit, or commit 0 with the present time if there is none yet.
     ///
     /// Each new version shows `by`. If it is empty, a store may name whom its storage knows.
+    fn apply(&self, commit: Commit) -> impl Future<Output = Result<Committed, StoreError>> + Send;
+
+    /// [`Store::apply`] for a commit that only writes. No store has its own.
     fn commit(
         &self,
         writes: Vec<Write>,
         expected: Vec<Expected>,
         by: Author,
-    ) -> impl Future<Output = Result<Committed, StoreError>> + Send;
+    ) -> impl Future<Output = Result<Committed, StoreError>> + Send {
+        self.apply(Commit::new(writes, expected, by))
+    }
 
     /// Reads the newest version of each fact that changed after a commit, in the order of the commits. Commit 0
     /// gives every fact.

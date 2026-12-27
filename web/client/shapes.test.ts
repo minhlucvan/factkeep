@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import type { Agents, Assigned, AtWork, Beginning, Called, ChangedCollection, Computer, Favourites, FieldRefused, FieldSet, Found, Head, Journal, Keys, Logins, MadeKey, Me, Members, NewsTold, Page, Places, RoleSet, Rows, SpaceMade, Spaces, StartText, TaskLine, TaskStory, Tasks, TextFile, Tips, Today } from "./shapes.ts";
+import type { Agents, Assigned, AtWork, Beginning, Called, ChangedCollection, Computer, Favourites, FieldRefused, FieldSet, Found, Head, Journal, Keys, Logins, MadeKey, Me, Members, NewsTold, Page, Places, RoleSet, Rows, SpaceMade, Spaces, StartText, TaskLine, TaskStory, Tasks, TextFile, Tips, Today, Versions } from "./shapes.ts";
 
 // A Rust test reads the part between the two marks as JSON, and compares each with a real answer. TypeScript compares
 // them with the types. So neither can change alone. `fr\u006fm` is written so that `cargo xtask check` does not take it
@@ -22,7 +22,8 @@ const samples = /* samples */ {
   "page": {
     "key": "teas/zhu", "version": 1, "newest": 1, "title": "Zhu", "at": "2026-02-06T09:00:00Z",
     "by": { "person": "people/ana", "session": "run-1" },
-    "trashed": false, "writes": true, "only_words_of_folder": false, "from_file": null, "links": {},
+    "trashed": false, "writes": true, "only_words_of_folder": false, "from_file": null, "links": {}, "look": {},
+    "frame": {},
     "properties": {
       "beside": [],
       "list": [
@@ -119,6 +120,10 @@ const samples = /* samples */ {
         "by": { "person": "people/ana", "session": "run-1" } }
     ],
     "total": 1
+  },
+  "versions": {
+    "id": "F1-1-V3H4", "key": "teas/zhu", "upto": 1, "complete": true,
+    "versions": [{ "version": 1, "from": 1, "by": { "person": "people/ana", "session": "run-1" }, "at": "2026-02-06T09:00:00Z" }]
   },
   "favourites": {
     "favourites": [
@@ -443,7 +448,6 @@ const samples = /* samples */ {
     "columns": [
       { "called": "kind", "id": "field:kind", "kind": "words", "name": "kind", "values": ["black", "green"] },
       { "called": "left", "id": "p-1", "kind": "number", "name": "left", "unfit": 1 },
-      { "called": "icon", "id": "field:icon", "kind": "words", "name": "icon", "values": ["leaf"] },
       { "called": "note", "empty": true, "id": "field:note", "kind": "words", "name": "note" }
     ],
     "complete": false,
@@ -457,7 +461,7 @@ const samples = /* samples */ {
             "at": "2026-02-06T09:00:00Z",
             "by": { "person": "people/ana", "session": "run-1" },
             "checked": { "at": "2026-02-06T09:00:00Z", "by": "people/ana", "look": false, "no_yes": false },
-            "fields": { "icon": "leaf", "kind": "green", "left": "90", "note": null },
+            "fields": { "kind": "green", "left": "90", "note": null },
             "icon": "leaf",
             "id": "F1-1-60GE",
             "key": "teas/assam",
@@ -501,7 +505,6 @@ const samples = /* samples */ {
     },
     "columns": [
       { "called": "kind", "id": "field:kind", "kind": "words", "name": "kind", "values": ["black", "green"] },
-      { "called": "icon", "id": "field:icon", "kind": "words", "name": "icon", "values": ["leaf"] },
       { "called": "note", "empty": true, "id": "field:note", "kind": "words", "name": "note" }
     ],
     "complete": false,
@@ -540,6 +543,7 @@ const samples = /* samples */ {
   nameless: Computer;
   places: Places;
   found: Found;
+  versions: Versions;
   favourites: Favourites;
   spaces: Spaces;
   made: SpaceMade;

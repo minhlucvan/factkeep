@@ -22,7 +22,7 @@ fn built_on(names: &[&str]) -> Value {
 fn review(act: Act, of: &str, version: u64) -> Fact {
     let value = Review { act, at: None, by: "people/ana".into(), seal: None }.to_value();
     let status = if act == Act::Approve { Status::Supported } else { Status::Proposed };
-    let rests_on = vec![Dependency { key: key(of), version: Version(version) }];
+    let rests_on = vec![Dependency::new(key(of), Version(version))];
     Fact { rests_on, ..Fact::new(value, Kind::Asserted, status) }
 }
 
@@ -53,7 +53,7 @@ fn soon() -> Timestamp {
 }
 
 fn below(world: &World, name: &str) -> Vec<String> {
-    let page = Page { after: None, limit: 1_000 };
+    let page = Page::first(1_000);
     let keys = block_on(world.store().scan(Some(&key(name)), page, At::Latest)).unwrap();
     keys.into_iter().map(String::from).collect()
 }

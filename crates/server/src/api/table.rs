@@ -19,9 +19,9 @@ use factkeep_team::shapes::{
     ChangeCollection, ChangedCollection, ClaimAsk, CloseQuestion, CommentPage, CommentedPage, ConfirmedPage,
     DecidePage, DecidedPage, Framed, GiveUp, Inbox, KeepAnswer, KeepAtHand, Line, MakeWork, MandateList,
     PageAt, PauseMandate, PlaybookLine, PlaybookList, PlaybooksAsk, PluginList, Push, Pushed, Queried, Query,
-    Reply, ResumeMandate, Role, RunLine, RunList, RunStory, RunsAsk, SavePage, SavedPage, SeenAsk, SetMember,
-    SetProperty, SettleComment, ShowPage, Skip, Start, Started, StillRight, Stop, TipsAsk, ToolList, Tried,
-    TriggerAsk, Triggered, TryMandate, TurnPage, Under, UndoMandate, Undone,
+    Reply, ResumeMandate, Role, RunLine, RunList, RunStory, RunsAsk, SavePage, SavedPage, SeenAsk, SetLook,
+    SetMember, SetProperty, SettleComment, ShowPage, Skip, Start, Started, StillRight, Stop, TipsAsk,
+    ToolList, Tried, TriggerAsk, Triggered, TryMandate, TurnPage, Under, UndoMandate, Undone,
 };
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 
@@ -41,6 +41,7 @@ use crate::favourites::Favourites;
 use crate::join::Typed;
 use crate::listing::{FindAsk, FoundPages, Places, PlacesAsk};
 use crate::login::{AgentAsk, ComputerAsk, EndLogin, EndedLogins, Logins, NewLogin};
+use crate::map::{Map, MapAsk};
 use crate::news::line;
 use crate::refused::Refused;
 use crate::routes::{InboxAsk, PlaybookAsk, QueriedAsk, RunAsk, TaskAsk};
@@ -528,6 +529,17 @@ pub(crate) const ROUTES: &[Route] = &[
         )
     },
     Route {
+        asks: Some(SchemaGenerator::subschema_for::<MapAsk>),
+        gives: json::<Map>(),
+        refuses: &[(404, "not_found"), (404, "unknown_name"), (503, "behind")],
+        ..Route::read(
+            "/v1/map",
+            "map",
+            "Says what is in a space or a place, how much of it is approved, and which rules hold there.",
+            || get(read_lists::map),
+        )
+    },
+    Route {
         asks: Some(SchemaGenerator::subschema_for::<TrashAsk>),
         gives: json::<Part<ThrownPages>>(),
         refuses: LISTED,
@@ -796,6 +808,18 @@ pub(crate) const ROUTES: &[Route] = &[
             "page_set",
             "Puts another value in one property of a page.",
             || post(actions::pages::set),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<SetLook>(),
+        gives: json::<Did<PageAt>>(),
+        refuses: PAGE,
+        ..Route::action(
+            "/v1/do/page.look",
+            "page_look",
+            "Gives a page another sign, colour and cover.",
+            || post(actions::pages::look),
         )
     },
     Route {

@@ -128,7 +128,7 @@ pub struct UnderMandate {
 
 impl From<Ruling> for UnderMandate {
     fn from(Ruling { mandate, given_by, stopped, checks, again, .. }: Ruling) -> Self {
-        let Dependency { key, version } = mandate;
+        let Dependency { key, version, .. } = mandate;
         Self { mandate: key, version, given_by, why: stopped.map(|stopped| stopped.why), checks, again }
     }
 }

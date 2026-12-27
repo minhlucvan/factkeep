@@ -81,7 +81,7 @@ pub(crate) async fn held_here<S: Store>(
     let place = Key::parse(Task::SCOPE).map_err(|error| Error::Invalid(error.to_string()))?;
     let (mut held, mut after) = (Vec::new(), None);
     loop {
-        let keys = store.scan(Some(&place), Page { after, limit: PART }, At::Latest).await?;
+        let keys = store.scan(Some(&place), Page::next(after, PART), At::Latest).await?;
         for record in readable(store, &keys).await? {
             let Some(task) = Task::read(&record.fact) else { continue };
             let State::Claimed(claim) = &task.state else { continue };

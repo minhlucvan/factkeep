@@ -48,9 +48,8 @@ pub fn run(command: MandateCommand, desktop: &Desktop) -> Result<Said, Problem> 
         }
         MandateCommand::Undo { name, since, only, why, yes } => {
             let since = since.map(|since| start(&since, desktop)).transpose()?;
-            let only = only.map(|one| {
-                one.version.map(|version| Dependency { key: one.key.clone(), version }).ok_or(one)
-            });
+            let only = only
+                .map(|one| one.version.map(|version| Dependency::new(one.key.clone(), version)).ok_or(one));
             let only = only.transpose().map_err(|one| {
                 Error::Invalid(format!("name the version too, such as `--only {}@2`", one.key))
             })?;
@@ -98,7 +97,7 @@ fn read(file: &Path) -> Result<(String, Mandate), Problem> {
     let fact = Fact::new(json!({"_mandate": all}), Kind::Asserted, Status::Proposed);
     match Mandate::read(&fact) {
         Some(Ok(mandate)) => Ok((name, mandate)),
-        Some(Err(problem)) => Err(wrong(problem.problem)),
+        Some(Err(problem)) => Err(wrong(problem.to_string())),
         None => Err(wrong("it holds no mandate".into())),
     }
 }
@@ -120,7 +119,7 @@ fn suggest(file: &Path, desktop: &Desktop) -> Result<Said, Problem> {
     Ok(Said::new(text, json!({"mandate": key, "version": version})))
 }
 
-fn at(Dependency { key, version }: &Dependency) -> String {
+fn at(Dependency { key, version, .. }: &Dependency) -> String {
     format!("{key}  version {}", version.0)
 }
 

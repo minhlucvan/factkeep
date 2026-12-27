@@ -45,31 +45,38 @@ test("a row has the sign of its page, and a draft that of the page that it chang
 
 test("a question stands there in the words of the agent", () => {
   const line = { key: "sys/tasks/a", version: 2, title: "North", asked_by: ME, for: "agents/writer", changed_at: at } as const;
-  expect(askRow({ ...line, state: { waiting: "Which money?" } }, ME)).toMatchObject({ name: "Which money?", says: ["About North"], by: "writer", at, to: "/t/a" });
+  expect(askRow({ ...line, state: { waiting: "Which money?" } }, ME)).toMatchObject({ name: "Which money?", says: [], about: "About North", by: "writer", at, to: "/t/a" });
   const long = askRow({ ...line, for: null, state: { waiting: "x".repeat(500) } } as AgentAsks, ME);
   expect([long.name.length, long.by]).toEqual([401, "An agent"]);
   expect(askRow({ ...line, state: "open" }, ME)).toMatchObject({ name: "North", says: [] });
 });
 
-test("what is new says what happened, who did it and when", () => {
+test("what is new says what is there now, and beside it who did it and when", () => {
   const says = (one: NewsLine) => {
     const row = newsRow(one, ME);
     return [row.name, ...row.says, row.by, row.to];
   };
   const page = (version: number, own = {}): NewsLine => ({ kind: "page", page: { key: "teas/zhu", version }, title: "Zhu", by: "people/ben", at, ...own });
-  expect(says(page(1))).toEqual(["Zhu", "Ben made the page", null, "/pages/teas/zhu"]);
-  expect(says(page(2))).toEqual(["Zhu", "Ben changed the page", null, "/pages/teas/zhu"]);
+  expect(says(page(1))).toEqual(["Zhu", "Made the page", "Ben", "/pages/teas/zhu"]);
+  expect(says(page(2))).toEqual(["Zhu", "Changed the page", "Ben", "/pages/teas/zhu"]);
+  expect(says(page(2, { by: ME }))[2]).toBe("You");
   const price = { name: "price", was: "1.20", now: "1.50" };
-  expect(says(page(2, { changed: { values: [price], more: 0, text: false } }))[1]).toBe("Ben changed Price to 1.50, it was 1.20");
-  expect(says(page(2, { changed: { values: [], more: 0, text: true } }))[1]).toBe("Ben changed the title or the text");
-  expect(says(page(2, { page: { key: "agents/buyer", version: 2 }, changed: { values: [price], more: 0, text: false } })).slice(1, 3)).toEqual(["Ben changed its handbook", "Changed Price to 1.50, it was 1.20"]);
-  expect(says(page(2, { trashed: true }))).toEqual(["Zhu", "Ben moved it to the trash", null, "/pages/teas/zhu"]);
-  expect(says(page(1, { page: { key: "agents/buyer", version: 1 } }))).toEqual(["buyer", "Ben wrote its handbook", null, "/w/agents/buyer"]);
-  expect(says(page(2, { page: { key: "sys/folders/shop", version: 2 } }))).toEqual(["The folder shop", "Ben changed what comes in", null, "/w/sys/folders/shop"]);
-  expect(says({ kind: "answer", page: { key: "teas/zhu", version: 3 }, question: "sys/tasks/q", by: "agents/writer", at, called: { "teas/zhu": "Zhu" } })).toEqual(["Zhu", "writer answered your question", null, "/pages/teas/zhu#sys/tasks/q"]);
+  const [left, note, gone] = [{ name: "left", was: "26", now: "20" }, { name: "note", was: null, now: "Fresh" }, { name: "old-name", was: "Zu", now: null }];
+  expect(says(page(2, { changed: { values: [left, price], more: 0, text: false } }))).toEqual(["Zhu", "Left 20, was 26", "Price 1.50, was 1.20", "Ben", "/pages/teas/zhu"]);
+  expect(newsRow(page(2, { changed: { values: [note, gone], more: 3, text: true } }), ME).says).toEqual(["Note Fresh", "Old name taken away, was Zu", "And 3 more", "Changed the title or the text"]);
+  expect(says(page(2, { page: { key: "agents/buyer", version: 2 }, changed: { values: [price], more: 0, text: false } })).slice(1, 3)).toEqual(["Changed its handbook", "Price 1.50, was 1.20"]);
+  expect(says(page(2, { trashed: true }))).toEqual(["Zhu", "Moved it to the trash", "Ben", "/pages/teas/zhu"]);
+  expect(says(page(1, { page: { key: "agents/buyer", version: 1 } }))).toEqual(["buyer", "Wrote its handbook", "Ben", "/w/agents/buyer"]);
+  expect(says(page(2, { page: { key: "sys/folders/shop", version: 2 } }))).toEqual(["The folder shop", "Changed what comes in", "Ben", "/w/sys/folders/shop"]);
+  expect(says({ kind: "answer", page: { key: "teas/zhu", version: 3 }, question: "sys/tasks/q", by: "agents/writer", at, called: { "teas/zhu": "Zhu" } })).toEqual(["Zhu", "Answered your question", "writer", "/pages/teas/zhu#sys/tasks/q"]);
   const folder = (pages: number, changed = 0, trashed = 0): NewsLine => ({ kind: "folder", folder: "sys/folders/shop", pages, at, changed, trashed });
   expect(says(folder(1_174))).toEqual(["The folder shop", "Brought in 1,174 pages", null, "/w/sys/folders/shop"]);
   expect(says(folder(6, 2, 1))[1]).toBe("Brought in 3 pages, and 2 pages changed, and 1 page went to the trash");
   expect(says(folder(2, 2))[1]).toBe("2 pages changed");
   expect(says(folder(1, 0, 1))[1]).toBe("1 page went to the trash");
+});
+
+test("only what waits for a yes hides its time", () => {
+  expect(yesRow({ kind: "page", key: "teas/zhu", version: 2, title: "Zhu", at }, ME).isTimeless).toBe(true);
+  expect(newsRow({ kind: "folder", folder: "sys/folders/shop", pages: 1, at }, ME).isTimeless).toBeUndefined();
 });

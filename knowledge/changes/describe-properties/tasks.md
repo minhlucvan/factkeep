@@ -43,10 +43,10 @@ The owner said go on 27 December 2026. Each task is one sitting: the failing tes
 
 ## 7. Types, the rules without storage
 
-- [ ] 7.1 (built, except `gives` and `to`, which wait for 1.4 of `keep-one-tree`) The shapes: `gives` in a collection, and `means`, `to`, `unit`, `min`, `max`, `only_one` in a property. A reference to a type. Two properties with one meaning, or a meaning that does not fit the kind, are a clash. Failing test first: a file of today reads as before, and each new word there and back. Files: `crates/contract/src/{property,collection}.rs`, `crates/contract/tests/shapes.rs`. `cargo test -p factkeep-contract`
+- [x] 7.1 The shapes: `gives` in a collection, and `means`, `to`, `unit`, `min`, `max`, `only_one` in a property. A reference to a type. Two properties with one meaning, or a meaning that does not fit the kind, are a clash. Failing test first: a file of today reads as before, and each new word there and back. Files: `crates/contract/src/{property,collection}.rs`, `crates/contract/tests/shapes.rs`. `cargo test -p factkeep-contract`
 - [x] 7.2 Which type a page has: the four lines of the design. What an address means comes in as an argument. Failing test first: each line, and that a type in the trash does not hand its pages to the folder. Files: new `crates/contract/src/types.rs`, new `crates/core/src/types.rs`. `cargo test -p factkeep-core types`
 - [x] 7.3 The properties of a page from its type and its folder, and the columns of a folder that gives a type. Failing test first: a view of the folder has the same rows before and after. Files: `crates/core/src/types.rs`, `crates/core/src/collections.rs`. `cargo test -p factkeep-core`
-- [ ] 7.4 (built, except a page of another type, which waits for `to`) Hints for units, limits, `1,50`, `1.500`, a page of another type, a word that a vault reads for itself, and the value that another page has. That page comes in as an argument. Failing test first: one for each hint, and a page without a type that gets none. Files: `crates/core/src/hints.rs`, new `crates/core/src/numbers.rs`. `cargo test -p factkeep-core hints`
+- [x] 7.4 Hints for units, limits, `1,50`, `1.500`, a page of another type, a word that a vault reads for itself, and the value that another page has. That page comes in as an argument. Failing test first: one for each hint, and a page without a type that gets none. Files: `crates/core/src/hints.rs`, new `crates/core/src/numbers.rs`. `cargo test -p factkeep-core hints`
 - [x] 7.5 What changes for types and gates if pages move or a type goes away: numbers, and no writing. It works from the folders alone and gives one answer for all pages without a word of their own. Who has a word of its own comes in as an argument, from the lines in memory, so a move of 10,000 pages reads none. Failing test first: a page with a word of its own is not counted. File: `crates/core/src/types.rs`. `cargo test -p factkeep-core types`
 - [x] 7.6 What a value says, by two descriptions: which values say something else. Both the refusal for agents and "approved as" use this one function. Failing test first: each part of what a value says is changed alone, and each thing that an agent may add changes none. A random description against a slow comparison of all values. File: new `crates/core/src/readings.rs`. `cargo test -p factkeep-core readings`
 - [x] 7.7 What of a description no person approved: from the approved version and the newest one. Failing test first: a choice and a meaning that came later. File: `crates/core/src/readings.rs`. `cargo test -p factkeep-core readings`
@@ -63,17 +63,42 @@ Added on 27 December. 11.1 comes first, because the app needs it for the side.
 
 - [x] 11.1 Sign, colour and cover: the lists, which fields are for the look, which columns go, and writing them. Failing test first: the tulips. Files: new `crates/contract/src/face.rs`, new `crates/core/src/face.rs`. `cargo test -p factkeep-contract -p factkeep-core`
 - [x] 11.2 The order of the pages below a page: `pages` in the collection, the order, and one move in it. Failing test first: a file with words that are no id. Files: `crates/contract/src/collection.rs`, new `crates/core/src/order.rs`. `cargo test -p factkeep-contract -p factkeep-core`
-- [ ] 11.3 Boxes: the mark is kept, and `boxed` there and back. Failing test first: a change in a box that needs the careful way of writing, and random pages with boxes. Files: `crates/core/src/editing/{read,write}.rs`, new `crates/core/src/editing/boxes.rs`. `cargo test -p factkeep-core editing`
-- [ ] 11.4 A tie to another page, judged from what is given. **Only after the lead read section 15.** Failing test first: each line of the table that is a pure rule. Files: `crates/core/src/{ties,editing/links}.rs`. `cargo test -p factkeep-core ties`
+- [x] 11.3 Boxes: the mark is kept, and `boxed` there and back. Failing test first: a change in a box that needs the careful way of writing, and random pages with boxes. Files: `crates/core/src/editing/{read,write}.rs`, new `crates/core/src/editing/boxes.rs`. `cargo test -p factkeep-core editing`
+- [x] 11.4 A tie to another page, judged from what is given. The lead approved section 15 on 2026-12-28, with three additions that are in it. Failing test first: each line of the table that is a pure rule. Files: `crates/core/src/{ties,ties/others,editing/links}.rs`. `cargo test -p factkeep-core ties`
 
 ## 12. How a page looks, in the server
 
 After the joined base, by the session named.
 
-- [ ] 12.1 The look in the lists and on the page, and no column and no property for it. By the session of the app. Files: `crates/server/src/{listing,editor,collection}.rs`, `docs/openapi.json`. A guard compares the signs of the app with those of the contract
-- [ ] 12.2 The order in the answer for the side, and the action that puts a page after another one. Files: `crates/team/src/shapes/collections.rs`, `crates/server/src/{listing,properties}.rs`, `docs/openapi.json`. `cargo test -p factkeep --test server`
+- [x] 12.1 The look in the lists and on the page, and no column and no property for it. By the session of the app. The one list for the side has the look of each page, so that the app asks for no page to draw it. Files: `crates/server/src/{listing,editor,collection}.rs`, `docs/openapi.json`. A guard compares the signs of the app with those of the contract
+- [x] 12.2 The order in the answer for the side, and the action that puts a page after another one. Files: `crates/team/src/shapes/collections.rs`, `crates/server/src/{listing,properties}.rs`, `docs/openapi.json`. `cargo test -p factkeep --test server`
 - [ ] 12.3 Boxes in the document of the editor, together with the editor that shows them, by the session of the editor. Files: `crates/review/src/editor.rs`, `crates/server/web`
-- [ ] 12.4 Ties to other pages in each way in, after 9.1, 9.4 and the rights of `keep-one-tree` (5.1). Failing test first: the reader without a right, byte for byte. Files: `crates/server/src/{listing,holds,editor}.rs`, `crates/mcp/src/shown.rs`, `crates/cli/src/show.rs`, `crates/cli/tests/server/ties.rs`
+- [ ] 12.4 Ties to other pages in each way in, after 9.1, 9.4 and the rights of `keep-one-tree` (5.1). Failing test first: the reader without a right, byte for byte, and a proposed value that is never shown as the approved one. Files: `crates/server/src/{listing,holds,editor}.rs`, `crates/mcp/src/shown.rs`, `crates/cli/src/show.rs`, `crates/cli/tests/server/ties.rs`
+
+## 13. How a page is shown, and Today
+
+- [ ] 13.1 `page` in a collection: font, width, small text, lock. Failing test first: a file of today reads as before. Files: `crates/contract/src/collection.rs`, `crates/contract/tests/shapes.rs`. `cargo test -p factkeep-contract`
+- [ ] 13.2 The action for one of them, and the rule for agents where every write passes. Failing test first: an agent with each way of writing, and two people at once. Files: `crates/team/src/{writing.rs,shapes/collections.rs}`, `crates/server/src/{properties,editor}.rs`, `docs/openapi.json`, `crates/cli/tests/server/looks.rs`. `cargo test -p factkeep --test server looks::`
+- [ ] 13.3 The page behind Today. Failing test first: each attack of the table, and all lists, numbers and news before and after byte for byte. Files: `crates/contract/src/reserved.rs` (with the session of `keep-one-tree`), new `crates/team/src/today.rs`, `crates/server/src/{editor,faces,favourites,listing}.rs`, `docs/openapi.json`, new `crates/cli/tests/server/todays.rs`. `cargo test -p factkeep --test server todays::`
+
+## 15. Views of the other lists, a new property, and "Undo"
+
+By the word of the lead, after 13 and before 14.
+
+- [ ] 15.1 `add` in a change of a collection. Failing test first: a word that is there, and one of before. A test for a view without groups. Files: `crates/team/src/shapes/collections.rs`, `crates/server/src/properties.rs`, `docs/openapi.json`, `crates/cli/tests/server/collections.rs`. `cargo test -p factkeep --test server collections::`
+- [ ] 15.2 `was` and `back` for what was seen. Failing test first: a page that was opened in between. Files: `crates/team/src/shapes/*.rs`, `crates/server/src/day.rs`, `docs/openapi.json`, `crates/cli/tests/server/day.rs`. `cargo test -p factkeep --test server day::`
+- [ ] 15.3 The three places, and the words of their columns. Failing test first: each thing that is no view, by each way to write, and all lists and news before and after. Files: `crates/contract/src/reserved.rs`, new `crates/contract/src/listed.rs`, `crates/server/src/{properties,collection}.rs`, `docs/openapi.json`, new `crates/cli/tests/server/kept_views.rs`. `cargo test -p factkeep --test server kept_views::`
+- [ ] 15.4 Who changed a value or a tick, when, and what it was: a plan first, with the cost for a table of 5,000 pages
+- [ ] 15.5 A new choice with its first page: `add` in `page.set`, one commit for the page and the views. Asked by the app, waits for the word of the lead. Failing test first: a value that was changed in between, and two people with the same word. Files: `crates/team/src/shapes/pages.rs`, `crates/server/src/{collection,properties}.rs`, `docs/openapi.json`, `crates/cli/tests/server/collections.rs`. `cargo test -p factkeep --test server collections::`
+
+## 14. One form for everything in a text
+
+- [ ] 14.1 `form`: which one a box is, and that none hides a word. The list of live parts. Failing test first: the four places where a word could hide, each also with what looks empty, and random boxes, in which each word of the text is in what is shown. Files: new `crates/contract/src/live.rs`, `crates/core/src/editing/boxes.rs`. `cargo test -p factkeep-core editing`
+- [ ] 14.2 Underlined words. Failing test first: only the bold word is different, over random paragraphs. Files: `crates/core/src/editing/{read,write}.rs`. `cargo test -p factkeep-core editing`
+- [ ] 14.3 Joining inside a box. Failing test first: left and right column. Then random pages and edits of two people: no word of either is lost. The cases that the editor reads too. Files: `crates/core/src/editing/join.rs`, new `crates/core/tests/{joining.rs,joining.json}`. `cargo test -p factkeep-core editing`
+- [ ] 14.4 The document of the editor, with 12.3, by its session. Files: `crates/review/src/editor.rs`, `web/`
+- [ ] 14.5 Questions: the number, and when an answer is drawn. Files: `crates/team/src/under.rs`, `crates/server/src/{asking,editor}.rs`, `docs/openapi.json`. `cargo test -p factkeep --test server`
+- [ ] 14.6 What a page says about its yes, and the line behind the text for agents. Failing test first: an order in the journal that no way in shows. Files: `crates/server/src/{holds,editor}.rs`, `crates/mcp/src/shown.rs`, `crates/cli/src/show.rs`. `cargo test -p factkeep --test server`
 
 ## 9. Types in a space
 
@@ -114,3 +139,10 @@ New with the types. The lead said yes to 5, 6 and 7 on 27 December:
 5. **A gate of a type is no wall against an agent,** because an agent can write another word into `type`. The person sees it beside the yes. The gate of a folder holds. Recommended.
 6. **A new unit or another word for a property costs no yes,** and the page says what was approved and what it reads now. An agent cannot make such a change. Recommended, because it follows from 2.
 7. **A page at `types/…` that is there today becomes a type.** Recommended. It changes nothing in other pages, unless they say its name in `type`.
+
+## 18. The words of all nine tools, as a whole
+
+By the word of the lead, after the join that brings `map`. The limit of 10,000 characters stays, and `the_tools_are_short` holds it.
+
+- [ ] 18.1 One table: how many characters each tool has now, how many it may have, and what is free. With room for a start from a page in `playbook` and for `send_back` in `hold`. What does not fit is told to the lead before anything is cut. File: `verification.md`
+- [ ] 18.2 The words after that table. Look again at what `map` shortened: `hold` no longer says that `give_up` lets another one try. A test names the tool that is over its share. Files: `crates/server/src/tools.rs`, `crates/cli/tests/server/tools.rs`. `cargo test -p factkeep --test server tools::`

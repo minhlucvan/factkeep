@@ -1,5 +1,6 @@
 use std::ops::Range;
 
+use super::boxes::{is_box, sign_of, unmarked};
 use super::read::tidy;
 use super::{Item, Kind, Left, Line, Look, Part, Row, Says, Side, Unsaved, Word, parts};
 
@@ -279,7 +280,8 @@ fn is_empty(kind: &Kind) -> bool {
 
 /// What it says, without where it stands and in one way only.
 fn bare(kind: &Kind) -> Kind {
-    let line = |line: &Line| Line { at: 0..0, words: tidy(line.words.clone()) };
+    // Only the first words of a quotation can be the mark of a box. Everywhere else the same signs are words.
+    let line = |line: &Line| Line { at: 0..0, words: tidy(unmarked(line.words.clone())) };
     let inside = |parts: &[Part]| {
         let parts = parts.iter().map(|part| bare(&part.kind)).filter(|kind| !is_empty(kind));
         parts.map(|kind| Part { at: 0..0, kind }).collect()
@@ -287,7 +289,15 @@ fn bare(kind: &Kind) -> Kind {
     match kind {
         Kind::Paragraph(words) => Kind::Paragraph(line(words)),
         Kind::Heading(level, words) => Kind::Heading(*level, line(words)),
-        Kind::Quote(parts) => Kind::Quote(inside(parts)),
+        Kind::Quote(parts) => {
+            let mut inner: Vec<Part> = inside(parts);
+            if let (true, Some(Kind::Paragraph(first)), Some(Part { kind: Kind::Paragraph(bare), .. })) =
+                (is_box(parts), parts.first().map(|part| &part.kind), inner.first_mut())
+            {
+                bare.words = tidy(first.words.clone());
+            }
+            Kind::Quote(inner)
+        }
         Kind::List(first, items) => {
             let item = |item: &Item| Item { at: 0..0, done: item.done, parts: inside(&item.parts) };
             Kind::List(*first, items.iter().map(item).collect())
@@ -385,6 +395,13 @@ impl Pen<'_> {
         }
         if old.words.is_empty() && !self.in_cell || words.is_empty() && !self.in_cell {
             return false;
+        }
+        // Another sign for a box, and nothing else.
+        if let (Some(was), Some(sign)) = (sign_of(&old.words), sign_of(&words))
+            && tidy(old.words.clone())[1..] == words[1..]
+        {
+            self.edits.push((old.at.start..old.at.start + was.len(), sign.to_owned()));
+            return true;
         }
         let margin = self.margin(old.at.start);
         let mut written = self.words(&words, &margin);

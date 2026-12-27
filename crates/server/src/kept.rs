@@ -73,7 +73,7 @@ pub(crate) fn follow_folders(keys: &Keys, caller: &Caller, went: &[(Key, Key)]) 
 fn is_left(caller: &Caller, folder: &Key) -> Result<bool, StoreError> {
     let mut after = None;
     loop {
-        let keys = block_on(caller.store().scan(Some(folder), Page { after, limit: PART }, At::Latest))?;
+        let keys = block_on(caller.store().scan(Some(folder), Page::next(after, PART), At::Latest))?;
         let Some(last) = keys.last() else { return Ok(true) };
         let pages = match block_on(caller.store().get_many(&keys, At::Latest)) {
             Err(StoreError::Unreadable(_)) => return Ok(false),

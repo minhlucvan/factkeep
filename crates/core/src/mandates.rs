@@ -44,7 +44,7 @@ pub struct Offered<'a> {
 
 /// The fact that a rule compares with.
 #[derive(Clone, Copy, Debug)]
-pub struct Other<'a> {
+pub struct Against<'a> {
     /// Its newest version.
     pub record: &'a Record,
     /// The sources that it comes from.
@@ -261,18 +261,17 @@ pub fn compares_with(mandate: &Mandate, check: &Check, key: &Key) -> Option<Key>
 ///
 /// A script or another agent is not asked here. Until something asks them, that is a doubt.
 #[must_use]
-pub fn checked(check: &Check, offered: &Offered<'_>, other: Option<&Other<'_>>) -> Checked {
+pub fn checked(check: &Check, offered: &Offered<'_>, other: Option<&Against<'_>>) -> Checked {
     let (says, why) = match check {
         Check::Rule(rule) => ruled(rule, offered, other),
         Check::Tool(_) => (Says::Unsure, "no script can be asked here yet".into()),
         Check::Judge(_) => (Says::Unsure, "no other agent can be asked here yet".into()),
     };
-    let with =
-        other.map(|Other { record, .. }| Dependency { key: record.key.clone(), version: record.version });
+    let with = other.map(|Against { record, .. }| Dependency::new(record.key.clone(), record.version));
     Checked { check: check.name(), says, why, with }
 }
 
-fn ruled(rule: &Rule, offered: &Offered<'_>, other: Option<&Other<'_>>) -> (Says, String) {
+fn ruled(rule: &Rule, offered: &Offered<'_>, other: Option<&Against<'_>>) -> (Says, String) {
     let Offered { key, fact, by, sources, past } = offered;
     match rule {
         Rule::MovesAtMost { percent } => match past.counts() {

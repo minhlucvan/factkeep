@@ -106,7 +106,8 @@ impl Face {
     pub const SIGNS: &[&str] = &[
         "doc", "sun", "pen", "agent", "book", "folder", "bulb", "star", "flag", "people", "person", "key",
         "box", "cart", "truck", "cup", "leaf", "drop", "loaf", "bean", "pic", "sheet", "list", "table",
-        "board", "gallery", "calendar", "clock", "ask", "start", "work", "page", "day", "journal",
+        "board", "gallery", "calendar", "clock", "ask", "start", "work", "page", "day", "journal", "tick",
+        "find",
     ];
     /// The most bytes of a sign that a font has. A family of four with their skins has 41.
     const LONGEST_SIGN: usize = 48;

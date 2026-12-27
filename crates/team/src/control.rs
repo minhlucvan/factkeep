@@ -48,6 +48,11 @@ struct Back {
 }
 
 impl Story {
+    /// Where it stands now.
+    fn key(&self) -> Option<&Key> {
+        self.versions.last().map(|newest| &newest.key)
+    }
+
     fn past(&self) -> Past<'_> {
         Past { versions: &self.versions, decisions: &self.decisions, rulings: &self.rulings }
     }
@@ -102,6 +107,21 @@ impl Story {
             Act::Refuse => Some("a person refused it since".into()),
             Act::Comment => None,
         }
+    }
+}
+
+/// Gives each older version the address and the moves that it had when the next one came. A history has them only on the
+/// newest version. Without them, a past that ends earlier would not know the links to a fact that moved.
+fn know_their_address(versions: &mut [Record]) {
+    let Some((newest, older)) = versions.split_last_mut() else { return };
+    let mut next = newest.commit;
+    for record in older.iter_mut().rev() {
+        let count = newest.addresses.iter().take_while(|left| left.commit < next).count();
+        record.addresses = newest.addresses[..count].to_vec();
+        record.before.clone_from(&newest.before);
+        let stood = record.addresses.last().map(|left| &left.to);
+        record.key = stood.or(newest.addresses.first().map(|left| &left.key)).unwrap_or(&newest.key).clone();
+        next = record.commit;
     }
 }
 
@@ -276,7 +296,7 @@ impl<S: Store> Team<S> {
                 back: back
                     .iter()
                     .map(|one| TakenBack {
-                        from: Dependency { key: one.from.key.clone(), version: one.from.version },
+                        from: Dependency::new(one.from.key.clone(), one.from.version),
                         again: one.again.as_ref().map(|again| again.version),
                         now: None,
                     })
@@ -326,8 +346,10 @@ impl<S: Store> Team<S> {
         for part in keys.chunks(PART) {
             let all = part.iter().flat_map(|key| [key.clone(), Review::decision_key(key), Ruling::key(key)]);
             let mut all = self.history(&all.collect::<Vec<_>>()).await?.into_iter();
-            while let (Some(versions), Some(decisions), Some(rulings)) = (all.next(), all.next(), all.next())
+            while let (Some(mut versions), Some(decisions), Some(rulings)) =
+                (all.next(), all.next(), all.next())
             {
+                know_their_address(&mut versions);
                 found.push(Story { versions, decisions, rulings });
             }
         }
@@ -349,14 +371,14 @@ impl<S: Store> Team<S> {
             let Some(accepted) = story.versions.iter().rfind(|one| is_taken(one.version)) else { continue };
             if let Some(why) = story.since(accepted.version) {
                 kept.push(KeptBack {
-                    now: Dependency { key: newest.key.clone(), version: newest.version },
+                    now: Dependency::new(newest.key.clone(), newest.version),
                     accepted: accepted.version,
                     why,
                 });
                 continue;
             }
             let again = story.before(accepted.version, is_taken);
-            let next = Dependency { key: newest.key.clone(), version: Version(newest.version.0 + 1) };
+            let next = Dependency::new(newest.key.clone(), Version(newest.version.0 + 1));
             back.push(Back {
                 from: newest.clone(),
                 beside: again.and_then(|again| story.beside(who, again, next)),
@@ -389,7 +411,7 @@ impl<S: Store> Team<S> {
             !taken.contains(&(&record.key, record.version))
                 && record.fact.rests_on.iter().any(|link| taken.contains(&(&link.key, link.version)))
         });
-        Ok(rests.map(|record| Dependency { key: record.key, version: record.version }).collect())
+        Ok(rests.map(|record| Dependency::new(record.key, record.version)).collect())
     }
 
     /// What a mandate would have done with the changes of the last days. It writes nothing. Needs `read`.
@@ -410,24 +432,23 @@ impl<S: Store> Team<S> {
         let stories = self.stories(&keys).await?;
         let mut changes = Vec::new();
         for story in &stories {
+            let Some(key) = story.key() else { continue };
             for record in story.versions.iter().filter(|record| record.recorded_at.as_millis() >= since) {
                 let sources = self.sources_of(&record.fact);
                 let past = story.past().before(record.version);
-                let offered =
-                    Offered { key: &record.key, fact: &record.fact, by: &record.by, sources: &sources, past };
+                let offered = Offered { key, fact: &record.fact, by: &record.by, sources: &sources, past };
                 if waits_for_a_yes(&record.fact) && covers(mandate, &offered) {
-                    changes.push((record, sources, story));
+                    changes.push((key, record, sources, story));
                 }
             }
         }
-        changes.sort_by_key(|(record, ..)| (record.commit, &record.key));
+        changes.sort_by_key(|(key, record, ..)| (record.commit, *key));
         let mut tried = Tried { in_words: in_words(&ask.says), changes: changes.len(), ..Tried::default() };
         let mut days: BTreeMap<String, u32> = BTreeMap::new();
-        for (record, sources, story) in changes {
+        for (key, record, sources, story) in changes {
             let past = story.past().before(record.version);
-            let offered =
-                Offered { key: &record.key, fact: &record.fact, by: &record.by, sources: &sources, past };
-            let what = Dependency { key: record.key.clone(), version: record.version };
+            let offered = Offered { key, fact: &record.fact, by: &record.by, sources: &sources, past };
+            let what = Dependency::new(key.clone(), record.version);
             let said = story.said(record.version);
             let is_corrected = is_corrected(record.version, &story.versions, &story.decisions);
             tried.decided += usize::from(is_corrected || said.is_some());

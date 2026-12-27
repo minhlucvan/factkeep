@@ -328,7 +328,7 @@ impl Plan {
             if planned.or(coming).is_none() && stored == Some(used) {
                 self.expect(key.clone(), stored);
             }
-            links.push(Dependency { key: key.clone(), version: used });
+            links.push(Dependency::new(key.clone(), used));
         }
         Ok(links)
     }
@@ -375,7 +375,7 @@ impl Names {
     /// Where the fact stands that had this version under this name.
     fn meant(&self, name: &Key, version: Version) -> Option<&Key> {
         let record = self.at(name)?;
-        match record.meant_by(&Dependency { key: name.clone(), version }) {
+        match record.meant_by(&Dependency::new(name.clone(), version)) {
             Meant::This => Some(&record.key),
             Meant::Other(id) => Some(&self.at(&id.address())?.key),
             Meant::Missing => None,
@@ -428,7 +428,7 @@ impl Names {
 
 /// The link that a source with a version is.
 fn link_of(source: &Source) -> Option<Dependency> {
-    Some(Dependency { key: source.key.clone(), version: source.version? })
+    Some(Dependency::new(source.key.clone(), source.version?))
 }
 
 fn no_version(key: &Key, version: Version, newest: Version) -> Error {

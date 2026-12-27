@@ -9,6 +9,7 @@ use crate::fields::{Field, FieldValue, fits, is_empty};
 use crate::nearest::nearest;
 use crate::numbers::{Digits, only_reading, read_as, without_unit};
 use crate::plain::{quoted, short};
+use crate::types::Type;
 
 /// The most hints in one answer.
 pub const MOST_HINTS: usize = 10;
@@ -54,6 +55,8 @@ pub enum Why {
     ReadAs(String, String),
     /// Another page has the value, and no two should.
     Taken(String, Key),
+    /// It leads to this page, which has the first type, and should lead to pages of the second.
+    OfOtherType(Key, String, String),
     /// No type has this name, and another one is near.
     NoType(String),
     /// A page has one type, and this is one of several.
@@ -88,6 +91,30 @@ pub struct Around<'a> {
     pub types: &'a [Key],
     /// The words of the fields whose value another page has too, and that page.
     pub taken: &'a [(String, Key)],
+    /// Where the links of the fields lead that have a [`Property::to`].
+    pub leads: &'a [Led],
+}
+
+/// Where a link in a field leads that should lead to pages of one type.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Led {
+    /// The word of the field.
+    pub field: String,
+    /// The page at the end.
+    pub page: Key,
+    /// The type that this page has, if it has one.
+    pub is: Option<Type>,
+    /// The type that the property means, if this space has it.
+    pub wanted: Option<Type>,
+}
+
+impl Led {
+    /// Whether the page at the end is of another type. Nobody said what a page without one is. Whoever shows the relation
+    /// at its other side leaves such a page out.
+    #[must_use]
+    pub fn is_apart(&self) -> bool {
+        self.is.as_ref().zip(self.wanted.as_ref()).is_some_and(|(is, wanted)| !is.is(wanted))
+    }
 }
 
 impl fmt::Display for Hint {
@@ -124,6 +151,13 @@ impl fmt::Display for Hint {
                     f,
                     "{field}: {} stands in {other} too, and no two pages should have the same",
                     quoted(value)
+                )?;
+            }
+            Why::OfOtherType(page, is, wanted) => {
+                let (page, is, wanted) = (quoted(page.as_str()), quoted(is), quoted(wanted));
+                write!(
+                    f,
+                    "{field}: {page} has the type {is}, and this property leads to pages of the type {wanted}"
                 )?;
             }
             Why::NoType(word) => write!(f, "no type here has the name {}", quoted(word))?,
@@ -174,6 +208,13 @@ pub fn hints(page: &[Field], around: &Around<'_>) -> Hints {
             let taken = around.taken.iter().find(|(word, _)| property.only_one && *word == field.name);
             let value = || short(&words(&field.held).join(", "));
             all.extend(taken.map(|(_, other)| hint(field, Why::Taken(value(), other.clone()), None)));
+            all.extend(
+                around
+                    .leads
+                    .iter()
+                    .filter(|led| led.field == field.name)
+                    .filter_map(|led| of_end(field, led)),
+            );
         }
     }
     let more = all.len().saturating_sub(MOST_HINTS);
@@ -211,6 +252,13 @@ fn of_type(field: &Field, types: &[Key]) -> Option<Hint> {
         }
         _ => None,
     }
+}
+
+/// What is unusual in the page that a link leads to.
+fn of_end(field: &Field, led: &Led) -> Option<Hint> {
+    let (is, wanted) = led.is.as_ref().zip(led.wanted.as_ref()).filter(|_| led.is_apart())?;
+    let name = |one: &Type| short(type_name(&one.at).unwrap_or(one.at.as_str()));
+    Some(hint(field, Why::OfOtherType(led.page.clone(), name(is), name(wanted)), None))
 }
 
 /// What is unusual in a number that is one, and why something else is none.
@@ -502,5 +550,43 @@ mod tests {
         let Why::NoChoice(written) = long.why else { panic!("it is no choice") };
         assert_eq!(written.chars().count(), 100);
         assert!(written.ends_with('…'));
+    }
+
+    /// Scenario: relations: A supplier that is a product
+    /// Scenario: relations: A type came from another space
+    #[test]
+    fn a_link_to_a_page_of_another_type() {
+        let key = |text: &str| Key::parse(text).unwrap();
+        let of = |name: &str, id: Option<&str>| {
+            Some(Type {
+                at: key(&format!("types/{name}")),
+                id: id.map(|id| serde_json::from_value(json!(id)).unwrap()),
+            })
+        };
+        let said = |is: Option<Type>, wanted: Option<Type>| {
+            let property: Property = serde_json::from_value(
+                json!({"id": "p-1", "field": "supplier", "type": "page", "to": {"key": "types/firm"}}),
+            )
+            .unwrap();
+            let beside = seen(&[], &[property]);
+            let leads = [Led { field: "supplier".into(), page: key("products/milk"), is, wanted }];
+            saved(
+                "supplier: \"[[products/milk]]\"",
+                Around { beside: &beside, leads: &leads, ..Around::default() },
+            )
+        };
+        assert_eq!(
+            said(of("product", None), of("firm", None)),
+            [
+                "`supplier`: `products/milk` has the type `product`, and this property leads to pages of the type `firm`"
+            ]
+        );
+        assert_eq!(said(of("firm", None), of("firm", None)), [""; 0]);
+        // It has another name now, and is the same.
+        let (one, other) = (Some("F1-2-V3H4"), Some("F2-2-V3H4"));
+        assert_eq!(said(of("company", one), of("firm", one)), [""; 0]);
+        assert_eq!(said(of("firm", one), of("firm", other)).len(), 1);
+        assert_eq!(said(None, of("firm", None)), [""; 0], "nobody said what the page is");
+        assert_eq!(said(of("product", None), None), [""; 0], "this space has no such type");
     }
 }

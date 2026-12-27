@@ -10,6 +10,7 @@ import { Page, Waiting } from "../frame/index.tsx";
 import { LOOKS } from "../looks.ts";
 import { pageOf } from "../people/index.tsx";
 import { AT_WORK, KEYS, LOGINS, MEMBERS } from "../questions.ts";
+import { toPage } from "../heights.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { ago, dayWords, isAgent, many, MAY, nameOf, whyOf, wholeTime } from "../words.ts";
 import { cameFrom, holdersOf, rolesFor, standsOf, type AgentAtWork, type Holder, type Key } from "./logins.ts";
@@ -158,7 +159,7 @@ function End({ ending: { id, is }, name, says, below, isReady, back, onClose }: 
     }
     onClose();
     // The row goes away, and the keyboard would go with it.
-    document.getElementById("main")?.focus({ preventScroll: true });
+    toPage();
   };
   return (
     <Dialog name={`End ${is === "key" ? "this key" : `the login of ${name}`}?`} says={says} isOpen onOpen={onClose} back={back}>

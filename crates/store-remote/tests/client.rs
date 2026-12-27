@@ -78,7 +78,7 @@ fn a_server_that_is_not_there() {
         format!("http://{}", listener.local_addr().unwrap())
     };
     let store = RemoteStore::new(client(&gone, "secret"));
-    let page = Page { after: None, limit: 10 };
+    let page = Page::first(10);
     let error = block_on(store.scan(None, page, At::Latest)).unwrap_err();
     assert!(matches!(error, StoreError::Backend(_)) && error.to_string().contains(&gone), "{error}");
 }
@@ -185,7 +185,7 @@ fn more_keys_than_one_question_may_have() {
         let expected = part.iter().map(|key| Expected { key: key.clone(), version: None }).collect();
         block_on(store.commit(part.iter().map(write).collect(), expected, Author::default())).unwrap();
     }
-    let page = Page { after: None, limit: 5_000 };
+    let page = Page::first(5_000);
     assert_eq!(block_on(store.scan(None, page, At::Latest)).unwrap(), keys);
     let records = block_on(store.get_many(&keys, At::Latest)).unwrap();
     assert!(records.iter().flatten().map(|record| &record.key).eq(&keys));

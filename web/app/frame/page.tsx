@@ -1,10 +1,10 @@
-import { useContext, useEffect, type ReactNode } from "react";
+import { Fragment, useContext, useEffect, type ReactNode } from "react";
 
 import { SignButton } from "../../design/button.tsx";
 import { Tile, type Look } from "../../design/tile.tsx";
 import { useGoing } from "../using.tsx";
-import { whyOf } from "../words.ts";
 import { SideContext } from "./side.tsx";
+import { Saved } from "./tools.tsx";
 
 /** One part of the way to a page. The last one is the page itself, and has no address. */
 export type Step = { name: string; to?: string };
@@ -16,13 +16,17 @@ type Own = {
   heading?: ReactNode;
   /** Where it stands, from the first place down. Without one it is only the title. */
   way?: readonly Step[];
+  /** Stands at the end of the bar: `Star`, `Versions` and `PageMenu`, in this order. */
+  tools?: ReactNode;
+  /** Stands above the title: `Adds`. */
+  adds?: ReactNode;
   /** A table or a list needs more room than a text. */
   isWide?: boolean;
   children: ReactNode;
 };
 
 /** The bar and one page below it. */
-export function Page({ look, title, heading, way = [], isWide = false, children }: Own) {
+export function Page({ look, title, heading, way = [], tools, adds, isWide = false, children }: Own) {
   useEffect(() => {
     document.title = `${title} · Factkeep`;
   }, [title]);
@@ -30,44 +34,39 @@ export function Page({ look, title, heading, way = [], isWide = false, children 
   const { link } = useGoing();
   return (
     <>
-      <header id="top" inert={isAbove}>
-        <SignButton ref={button} sign="side" name="Menu" aria-controls="side" aria-expanded={isShown} onClick={turn} />
-        <nav className="way" aria-label="Where you are">
-          <ol>
-            {way.map(({ name, to = "" }) => {
-              const { href, onOpen } = link(to);
-              return (
-                <li key={to}>
-                  <a href={href} title={name} onClick={onOpen}>
-                    {name}
-                  </a>
-                </li>
-              );
-            })}
-            <li>
-              <span aria-current="page" title={title}>
-                {title}
-              </span>
-            </li>
-          </ol>
+      <div id="bar" inert={isAbove}>
+        <SignButton ref={button} sign="side" name="Show or hide the list of pages" aria-controls="side" aria-expanded={isShown} onClick={turn} />
+        <nav className="crumbs" aria-label="Where you are">
+          {way.map(({ name, to = "" }) => {
+            const { href, onOpen } = link(to);
+            return (
+              <Fragment key={to}>
+                <a href={href} title={name} onClick={onOpen}>
+                  {name}
+                </a>
+                <span aria-hidden="true">/</span>
+              </Fragment>
+            );
+          })}
+          <span aria-current="page" title={title}>
+            {title}
+          </span>
         </nav>
-      </header>
-      <main id="main" tabIndex={-1} inert={isAbove}>
-        <div className={isWide ? "page wide" : "page"}>
+        <Saved />
+        {tools}
+      </div>
+      <div id="scroll" tabIndex={-1} inert={isAbove}>
+        <div id="page" className={isWide ? "wide" : undefined}>
           <Tile look={look} isLarge />
+          <div className="adds">{adds}</div>
           {heading ?? (
-            <h1>
+            <h1 id="title">
               <bdi>{title}</bdi>
             </h1>
           )}
           {children}
         </div>
-      </main>
+      </div>
     </>
   );
-}
-
-/** What stands there until the first answer is here. */
-export function Waiting({ why }: { why: unknown }) {
-  return why === undefined ? <p className="soft opening">Opening…</p> : <p role="alert">{whyOf(why)}</p>;
 }

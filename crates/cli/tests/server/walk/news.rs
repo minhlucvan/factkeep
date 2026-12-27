@@ -9,9 +9,7 @@ use super::frame::Tab;
 
 /// The page of the space has this place in its list.
 fn lists(title: &str) -> String {
-    format!(
-        "[...document.querySelectorAll('#main .lines .line a')].some((it) => it.textContent === '{title}')"
-    )
+    format!("[...document.querySelectorAll('#main .lst b > a')].some((it) => it.textContent === '{title}')")
 }
 
 /// Waits in one tab, however long this may take.

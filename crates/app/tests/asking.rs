@@ -367,7 +367,7 @@ fn every_answer_knows_an_approval_from_its_date_on() {
         Kind::Asserted,
         Status::Supported,
     );
-    approval.rests_on = vec![Dependency { key: key("team/may"), version: Version(1) }];
+    approval.rests_on = vec![Dependency::new(key("team/may"), Version(1))];
     let decision = Review::decision_key(&key("team/may"));
     world.on("05-01").put(decision.as_str(), approval);
 
@@ -394,7 +394,7 @@ fn every_answer_knows_an_approval_from_its_date_on() {
 
 /// What the mandate `tea` said about version 1 of `team/may`.
 fn ruling(accepted: bool) -> Fact {
-    let link = |name: &str| Dependency { key: key(name), version: Version(1) };
+    let link = |name: &str| Dependency::new(key(name), Version(1));
     let said = Checked {
         check: "moves-at-most".into(),
         says: if accepted { Says::Yes } else { Says::No },
@@ -490,7 +490,7 @@ fn a_decision_is_shown_with_its_version_from_its_date_on() {
             Kind::Asserted,
             status,
         );
-        fact.rests_on = vec![Dependency { key: key("team/may"), version: Version(version) }];
+        fact.rests_on = vec![Dependency::new(key("team/may"), Version(version))];
         fact.text = text.into();
         fact
     };
@@ -577,7 +577,7 @@ fn a_later_decision_about_an_older_version_hides_nothing() {
     let said = |act, version, text: &str, status| {
         let value = Review { act, at: None, by: "people/ana".into(), seal: None }.to_value();
         let mut fact = Fact::new(value, Kind::Asserted, status);
-        fact.rests_on = vec![Dependency { key: may.clone(), version: Version(version) }];
+        fact.rests_on = vec![Dependency::new(may.clone(), Version(version))];
         fact.text = text.into();
         fact
     };
