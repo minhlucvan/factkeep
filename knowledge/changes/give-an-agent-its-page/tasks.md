@@ -14,9 +14,11 @@ The order follows the numbers. 1.1 and 1.2 each stand alone and can land first.
 
 ## 3. The ways in
 
-- [ ] 3.1 The two actions, the reads, the header, and one answer to who looks after an agent. With it the new words for "Tools are not promised" in `bring-a-team-into-a-space`, and a word to team-kits, who changes the sentence on the page. Files: new `crates/server/src/api/actions/agents.rs`, lines in `api/table.rs`, `api/reads/people.rs`, `caller.rs`, `keys.rs`, `login.rs`, `members.rs`, `app.rs`, `docs/openapi.json`. `cargo test -p factkeep --test server outfit::`
+- [ ] 3.1 The two actions, the reads with `used_by` on a page, the header, and one answer to who looks after an agent. With it the new words for "Tools are not promised" in `bring-a-team-into-a-space`, and a word to team-kits, who changes the sentence on the page. Files: new `crates/server/src/api/actions/agents.rs`, lines in `api/table.rs`, `api/reads/people.rs`, `caller.rs`, `keys.rs`, `login.rs`, `members.rs`, `app.rs`, `docs/openapi.json`. `cargo test -p factkeep --test server outfit::`
 - [ ] 3.2 The start names skills and tools. Files: `crates/cli/src/start.rs`, `src/orders/{agent,once}.md`. The same command
 - [ ] 3.3 A new "no" reaches an open window. Files: `crates/cli/src/{start,settings}.rs`, `tests/server/hooks.rs`. `cargo test -p factkeep --test server hooks::`
+
+- [ ] 3.4 Skills, tools and giving the agent to someone, on its page. Files: new `web/app/agents/outfit.tsx`, lines in `web/app/agents/agent.tsx`. The tests of the app, and a walk
 
 ## 4. The end
 

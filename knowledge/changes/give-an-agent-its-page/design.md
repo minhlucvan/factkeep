@@ -49,6 +49,7 @@ On a store without a server there is no login, so there is nothing to refuse. Th
 - **The page offers** the approved pages below `skills`. That is only what it offers: the server also takes other approved pages, and a folder can name them.
 - **One that the agent may not see** comes with the wall for reading. It is not named to the agent, and the person who gives it is told.
 - **"Used by"** is worked out from the approved folders of all agents that are not out. It is stored nowhere. A skill that waits in a new version of a folder does not count.
+  - `GET /v1/page` gives it as `used_by`, the keys of these agents in order. It is left out if there are none, so the page of a skill then says that no agent uses it yet.
 
 **An older program and the new field.** A command line from before refuses the whole `agent.toml` because of `skills`, and `Office::seat` turns that into "no tools are set". So a "no" would be lost in silence. In this change a file that cannot be read stops the start with a sentence. For programs from before, the server must refuse to serve the old start, or the first release has the field from the beginning. 0.1 is the first release, so the second holds if this lands in 0.1.
 
@@ -143,7 +144,7 @@ A window that waits for work asks the server all the time, so there it takes sec
 | `server` | `src/api/actions/agents.rs` | `src/caller.rs`, `src/keys.rs`, `src/login.rs`, `src/members.rs`, `src/app.rs`, `src/news.rs`, `src/refused.rs`, `src/api/table.rs`, `src/api/reads/people.rs`, `docs/openapi.json` |
 | `cli` | `tests/server/outfit.rs`, `tests/server/out.rs` | `src/start.rs`, `src/hook.rs`, `src/settings.rs`, `src/team/office.rs`, `src/orders/agent.md`, `src/orders/once.md`, `tests/server/hooks.rs` |
 
-`querying.rs` and `members.rs` belong to nobody else that I know of. The app is not in here: it can be drawn against `docs/openapi.json` after 3.1.
+`querying.rs` and `members.rs` belong to nobody else that I know of. The app comes after 3.1, against `docs/openapi.json`. Agreed with works-app, whose page it is: the parts for skills and tools go into a new `web/app/agents/outfit.tsx`, and `agent.tsx` gets only the lines that place them, one entry in "···" to give the agent to someone, and `owner` from the line of the agent. An entry that the person has no right to does not show. The line "Used by" on the page of a skill is drawn by works-app.
 
 ## New words for the older requirement
 
