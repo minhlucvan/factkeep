@@ -688,6 +688,7 @@ fn a_new_box_is_written_as_others_write_it() {
         "> [!tip]- The alarm goes off\n> Close the door.\n"
     );
     assert_eq!(new(Fold::No, "note", "*now*").unwrap(), "> [!note] \\*now\\*\n> Close the door.\n");
+    assert_eq!(new(Fold::Open, "note", "").unwrap(), "> [!note]+\n> Close the door.\n");
     for wrong in ["", " ", "a]b", "a\nb", "[a"] {
         assert_eq!(new(Fold::No, wrong, "x"), None, "{wrong:?}");
     }

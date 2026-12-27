@@ -14,7 +14,7 @@ use std::ops::Range;
 
 pub use boxes::{Boxed, Fold, boxed, tone};
 pub use join::joined;
-pub(crate) use links::{Here, links_here};
+pub(crate) use links::{Here, links_here, links_to_places};
 pub use links::{Leads, Link, Names, links};
 pub(crate) use read::front;
 pub use read::parts;

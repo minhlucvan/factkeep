@@ -64,16 +64,16 @@ Added on 27 December. 11.1 comes first, because the app needs it for the side.
 - [x] 11.1 Sign, colour and cover: the lists, which fields are for the look, which columns go, and writing them. Failing test first: the tulips. Files: new `crates/contract/src/face.rs`, new `crates/core/src/face.rs`. `cargo test -p factkeep-contract -p factkeep-core`
 - [x] 11.2 The order of the pages below a page: `pages` in the collection, the order, and one move in it. Failing test first: a file with words that are no id. Files: `crates/contract/src/collection.rs`, new `crates/core/src/order.rs`. `cargo test -p factkeep-contract -p factkeep-core`
 - [x] 11.3 Boxes: the mark is kept, and `boxed` there and back. Failing test first: a change in a box that needs the careful way of writing, and random pages with boxes. Files: `crates/core/src/editing/{read,write}.rs`, new `crates/core/src/editing/boxes.rs`. `cargo test -p factkeep-core editing`
-- [ ] 11.4 A tie to another page, judged from what is given. **Only after the lead read section 15.** Failing test first: each line of the table that is a pure rule. Files: `crates/core/src/{ties,editing/links}.rs`. `cargo test -p factkeep-core ties`
+- [x] 11.4 A tie to another page, judged from what is given. The lead approved section 15 on 2026-12-28, with three additions that are in it. Failing test first: each line of the table that is a pure rule. Files: `crates/core/src/{ties,ties/others,editing/links}.rs`. `cargo test -p factkeep-core ties`
 
 ## 12. How a page looks, in the server
 
 After the joined base, by the session named.
 
-- [ ] 12.1 The look in the lists and on the page, and no column and no property for it. By the session of the app. Files: `crates/server/src/{listing,editor,collection}.rs`, `docs/openapi.json`. A guard compares the signs of the app with those of the contract
+- [ ] 12.1 The look in the lists and on the page, and no column and no property for it. By the session of the app. The one list for the side has the look of each page, so that the app asks for no page to draw it. Files: `crates/server/src/{listing,editor,collection}.rs`, `docs/openapi.json`. A guard compares the signs of the app with those of the contract
 - [ ] 12.2 The order in the answer for the side, and the action that puts a page after another one. Files: `crates/team/src/shapes/collections.rs`, `crates/server/src/{listing,properties}.rs`, `docs/openapi.json`. `cargo test -p factkeep --test server`
 - [ ] 12.3 Boxes in the document of the editor, together with the editor that shows them, by the session of the editor. Files: `crates/review/src/editor.rs`, `crates/server/web`
-- [ ] 12.4 Ties to other pages in each way in, after 9.1, 9.4 and the rights of `keep-one-tree` (5.1). Failing test first: the reader without a right, byte for byte. Files: `crates/server/src/{listing,holds,editor}.rs`, `crates/mcp/src/shown.rs`, `crates/cli/src/show.rs`, `crates/cli/tests/server/ties.rs`
+- [ ] 12.4 Ties to other pages in each way in, after 9.1, 9.4 and the rights of `keep-one-tree` (5.1). Failing test first: the reader without a right, byte for byte, and a proposed value that is never shown as the approved one. Files: `crates/server/src/{listing,holds,editor}.rs`, `crates/mcp/src/shown.rs`, `crates/cli/src/show.rs`, `crates/cli/tests/server/ties.rs`
 
 ## 9. Types in a space
 

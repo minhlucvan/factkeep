@@ -367,22 +367,23 @@ In a table the column goes only if it is for the look on every page that has it.
 
 `We buy it for [1.50](../products/milk#price).` The page keeps its words. It is a tie if the link leads to a page, its place is a word of a property there, and its words are a value of that property. Everything else is a link as today. No heading has to be looked up, because the words decide.
 
-**The address is the one of every Markdown link:** from the folder of the page. In `handbook/ordering` the address `products/milk` means `handbook/products/milk`, as today and in every other program. So it is `../products/milk#price` or `/products/milk#price`. The app writes it, and a person only picks the page and the property. The short form without the way up was in the decision of the lead. It would need a second rule for where a link leads, so I advise against it.
+**The address is the one of every Markdown link:** from the folder of the page. In `handbook/ordering` the address `products/milk` means `handbook/products/milk`, as today and in every other program. So it is `../products/milk#price` or `/products/milk#price`. The app writes it, and a person only picks the page and the property. The lead agreed to this on 2026-12-28, and took back a short form without the way up.
 
 **Links in words hold no id.** `keep-one-tree` leaves them as they are. The tree says what an address means, also after a move, and names both pages if two are meant. Then nothing is judged.
 
 | Question | Answer |
 | --- | --- |
 | When is it judged | When the page is read, by the description of the other page. Nothing is stored, so nothing can be old |
-| What is shown | In the app the value of now with a line below it, and "the text says 1.50". Where a person is asked for a yes, the words of the text come first, because the yes is for them. Over MCP and on the command line the text as it is, and one line for each value that differs |
+| Which value counts | The newest approved one. Else a person reads a proposed 1.70 in an approved page as approved. A newer one is only named: "1.70 is proposed". If no approved version has a value, the newest one counts and is marked: "nobody approved it" |
+| What is shown | In the app the value that counts. If the text says another one, both can be read without a press: "1.60 (the text says 1.50)". Where a person is asked for a yes, the words of the text come first, because the yes is for them. Over MCP and on the command line the text as it is, and one line for each value that differs, with what is proposed and what nobody approved |
 | What a yes covers | The words and the address, and not the value of the other page. It stays if that one changes. The page says it beside the word "approved", as in section 11, or an agent would trust an approved 1.50 |
 | Who is told | The answer to the save of Milk names the pages that say another value now, at most ten and the number of the rest. Today names an approved page whose value differs, once for each page |
 | Without a right to the other page | Nothing: not the value, not its name, and not that something differs. The answer is the same as for an address where nothing ever was. So the names in a save, the marks in lists and the numbers on Today are counted for each reader, and never stored for all |
 | A guess | A writer could save `[1.70](../pay/ana#salary)` again and again to learn the number. Hints go by the rights of the writer, so they learn nothing |
-| As of a day | The words, the address, the other page and its description, all as of that day. "Public by" takes the version of the other page that was public then, or says nothing if there was none. Rights are those of now |
+| As of a day | The words, the address, the other page and its description, all as of that day. So is what was approved: a yes of May does not count in April. "Public by" takes the version of the other page that was public then, or says nothing if there was none. Rights are those of now |
 | In the trash | "Milk is in the trash", and not judged. Only for who may see it there |
 | Another space | No tie. An address never leads out of the space |
-| Take it from Milk | One new version, with only this number changed, by the rules of section 10. An agent may propose it too. The page waits for a new yes |
+| Take it from Milk | It takes the value that the person saw, and sends along which version of Milk had it, and whether that was approved. If one of the three is not so any more, nothing is written and the new value is shown. A new proposal in Milk alone refuses nothing, because the value that counts is the same. A yes in Milk can refuse, because then another version counts. It makes one new version of the page, in which the places change that link there and say the same words. An agent may propose it too. The page waits for a new yes |
 | Two pages that name each other | No circle, because nothing is written by itself |
 | Many ties | At most 200 other pages for one page are looked at. Above that the page says how many were not. The values come from the lines in memory |
 

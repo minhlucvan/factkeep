@@ -98,6 +98,10 @@ So until now an edit with a sign such as `*` in a box took the box away in every
 
 The look and the order were written together with their tests. Their red run is the new tests against the plain answer: every field with these words is the look (2 of 4 failed), and all pages stand by their names (4 of 4 failed).
 
+### Ties to another page, 11.4
+
+Written together with the tests. The red run is the plain answer, in which the newest value counts whether approved or not: `a_proposed_value_is_never_the_one_that_is_shown` and `only_the_places_that_said_the_same_change` failed.
+
 ## Green
 
 ### The shapes, 1.1
@@ -196,9 +200,20 @@ test result: ok. 6 passed; 0 failed
 
 Broken on purpose: 7 breaks for the look, 6 for the order, 9 for the boxes. One of the order was not caught at first, a page that loses its place when it goes away. In the test it stood at the same place by its name. Now it does not, and the break is caught.
 
+### Ties to another page, 11.4
+
+```text
+$ cargo test -p factkeep-core
+test result: ok. 252 passed; 0 failed
+test result: ok. 18 passed; 0 failed
+test result: ok. 6 passed; 0 failed
+```
+
+12 breaks, among them the swap of approved and proposed. Two were not caught at first. One took away a check that another one does too, so it is gone. The other made links to other sites into ties, and has a test now.
+
 ## Not run
 
-- 11.4, ties to other pages. It waits for the answer to section 15
+- Ties to other pages in the server, the app, MCP and the command line (12.4). Rights, views of the past, the trash and what is approved are decided there, and handed to the pure part
 - The server and the editor with 11.1 to 11.3. In the editor of today the mark of a box is a piece that cannot be typed into, until 12.3
 
 - `to` and `gives`, and the hint for a page of another type. They wait for 1.4 of `keep-one-tree`

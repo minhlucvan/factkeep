@@ -80,7 +80,10 @@ pub use surface::{Rendered, Surface, render};
 pub use tasks::{
     Brake, LONGEST_CLAIM, MOST_ASKED, MOST_DEPTH, MOST_TRIES, Turn, brake, circle, holds, inputs, turn,
 };
-pub use ties::{Disagreement, Followed, Tie, disagreements, ties, with_tied_field};
+pub use ties::{
+    Disagreement, Followed, Other, Shown, Tie, TieThere, Untaken, differing, disagreements, taken, ties,
+    ties_there, with_tied_field,
+};
 pub use tips::{
     FADES_AFTER, Fitting, MOST_TIPS, Outcome, Verdicts, fades, outcome, tip_places, version_for, words,
 };
