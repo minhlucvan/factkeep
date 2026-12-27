@@ -133,7 +133,7 @@ type Place = { page: Id; version: number; part: number; words: string; before: s
 
 `{ "v": 1, "name": "Harbor", "accent": "oklch(0.55 0.12 230)", "neutral": "cool", "contrast": "normal" }`
 
-- `design/theme.ts` works out about 30 values for light and dark, and moves the lightness until the contrast is right. They are set one by one on the page, which our rules allow.
+- `design/theme.ts` works out 9 colours, each for light and for dark, and moves the lightness until the contrast is right. Without a theme nothing is worked out: the approved colours stand in `design/base.css`. They are set one by one on the page, which our rules allow.
 - Without a theme the values are those of `app.css` in the prototype.
 - **The team's theme** belongs to the space, and who manages the space sets it. An agent can propose one. **A person's own choice** stays in that browser in this version, so nothing new is stored on the server for it.
 - The colors of signs and choices are not part of a theme. No theme can use red for something that is no warning.

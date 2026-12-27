@@ -18,7 +18,7 @@
 - [x] 1.3 Records and answers: only forward, news, forgetting. Tested with answers in 10,000 orders of chance. Files: `web/client/{records,answers,wire,shapes}*`, `crates/cli/tests/server/shapes.rs`. `pnpm --dir web test client`
 - [x] 1.4 Acts, conflicts and typed words, with lost and doubled answers. Files: `web/client/{acts,words}*`. The same command. **After the types of 1.3, then beside it**
 - [x] 1.5 Views: conditions, order, groups, a missing property that is said, and the address. Files: `web/views/`, `crates/core/tests/views.rs`. `pnpm --dir web test views`
-- [ ] 1.6 Tokens, themes and parts beside their pictures of the prototype: tile, sign, label, person, row, table, properties, card with steps, yellow line, menu, search box, dialog, button, box. Files: `web/design/`, `web/sample/`. `pnpm --dir web test design`. **app-design judges, the owner decides on differences**
+- [x] 1.6 Tokens, themes and parts beside their pictures of the prototype: tile, sign, label, person, row, table, properties, card with steps, yellow line, menu, search box, dialog, button, box. Files: `web/design/`, `web/sample/`. `pnpm --dir web test design`. **app-design judges, the owner decides on differences**
 - [x] 1.7 News over one line with its lock, the way back, and forgetting in all tabs. Files: `web/client/{news,access}*`. It uses the line of `save-the-index`, and until then the way of today. `pnpm --dir web test client`. **After 1.4**
 
 ## 2. The pages. Group 1 first, then 2 and 3 beside each other, and 4

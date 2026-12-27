@@ -8,7 +8,8 @@
     "types": "tsc --noEmit",
     "test": "vitest run",
     "app": "vite build",
-    "trial": "tsc --noEmit && vite build --mode trial"
+    "trial": "tsc --noEmit && vite build --mode trial",
+    "sample": "tsc --noEmit && vite build --mode sample"
   },
   "dependencies": {
     "@base-ui/react": "1.10.0",

@@ -61,21 +61,24 @@ impl Rules {
     }
 }
 
-/// What was built for the trial, with a page that opens `name`.
-fn built(name: &str) -> Vec<(String, String)> {
-    let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/../../target/web-trial/");
+/// What `pnpm --dir web run <kind>` built, with a page that opens `name`.
+fn built(kind: &str, name: &str) -> Vec<(String, String)> {
+    let folder = format!("{}/../../target/web-{kind}/", env!("CARGO_MANIFEST_DIR"));
     let read = |file: &str| {
         fs::read_to_string(format!("{folder}{file}"))
-            .unwrap_or_else(|_| panic!("{file} is not built: run `pnpm --dir web run trial`"))
+            .unwrap_or_else(|_| panic!("{file} is not built: run `pnpm --dir web run {kind}`"))
     };
     let page = format!(
         "<!doctype html><html lang=\"en\"><head><title>Trial: {name}</title>\
-         <meta name=\"viewport\" content=\"width=device-width\"><link rel=\"stylesheet\" href=\"/trial.css\">\
+         <meta name=\"viewport\" content=\"width=device-width\"><link rel=\"stylesheet\" href=\"/{kind}.css\">\
          <script type=\"module\" src=\"/{name}.js\"></script></head><body><main id=\"main\"></main></body></html>"
     );
     let mut files = vec![(format!("/{name}.html"), page)];
-    for file in ["trial.css", &format!("{name}.js"), "shared-trial.js"] {
+    for file in [&format!("{kind}.css"), &format!("{name}.js")] {
         files.push((format!("/{file}"), read(file)));
+    }
+    if kind == "trial" {
+        files.push(("/shared-trial.js".into(), read("shared-trial.js")));
     }
     files
 }
@@ -96,8 +99,8 @@ fn give(files: Vec<(String, String)>) -> (String, Receiver<Value>) {
 }
 
 /// A page that is open in a browser, under our rules.
-struct Trial {
-    browser: Browser,
+pub(super) struct Trial {
+    pub(super) browser: Browser,
     hear: Receiver<Value>,
 }
 
@@ -117,7 +120,11 @@ impl Trial {
 
     /// Opens a page that `pnpm --dir web run trial` built, and waits for it.
     fn built(name: &str) -> Self {
-        let trial = Self::of(built(name));
+        Self::built_as("trial", name)
+    }
+
+    pub(super) fn built_as(kind: &str, name: &str) -> Self {
+        let trial = Self::of(built(kind, name));
         assert_eq!(trial.broken(), [Value::Null; 0], "{name} breaks a rule when it opens");
         trial
     }
@@ -137,11 +144,11 @@ impl Trial {
         }
     }
 
-    fn run(&mut self, script: &str) -> Value {
+    pub(super) fn run(&mut self, script: &str) -> Value {
         self.browser.run(script)
     }
 
-    fn press(&mut self, keys: &[&str]) {
+    pub(super) fn press(&mut self, keys: &[&str]) {
         for key in keys {
             self.browser.press(key);
             // Nobody presses the next key before the page has drawn the last one.
@@ -149,18 +156,18 @@ impl Trial {
         }
     }
 
-    fn write(&mut self, letters: &str) {
+    pub(super) fn write(&mut self, letters: &str) {
         let letters: Vec<_> = letters.chars().map(String::from).collect();
         self.press(&letters.iter().map(String::as_str).collect::<Vec<_>>());
     }
 
     /// The id of the element that has the keyboard.
-    fn at(&mut self) -> String {
+    pub(super) fn at(&mut self) -> String {
         self.run("document.activeElement.id || document.activeElement.className").as_str().unwrap().to_owned()
     }
 
     /// What a screen reader is told about each element that has a name or a state: role, name, states.
-    fn heard(&mut self) -> Vec<String> {
+    pub(super) fn heard(&mut self) -> Vec<String> {
         let tree = self.browser.call("Accessibility.getFullAXTree", &json!({}));
         let one = |node: &Value| {
             let role = node["role"]["value"].as_str().unwrap_or_default();
@@ -182,7 +189,7 @@ impl Trial {
 
     /// Ends the page. No rule may have been broken on the way.
     #[track_caller]
-    fn ends_clean(mut self) {
+    pub(super) fn ends_clean(mut self) {
         self.run("dispatchEvent(new Event('trial-ends'))");
         assert_eq!(self.broken(), [Value::Null; 0]);
     }
@@ -541,7 +548,7 @@ fn a_person_listens() {
     if std::env::var_os("FACTKEEP_LISTEN").is_none() {
         return println!("set FACTKEEP_LISTEN=1 to open the trial for a person");
     }
-    let (address, hear) = give([built("parts"), built("page")].concat());
+    let (address, hear) = give([built("trial", "parts"), built("trial", "page")].concat());
     println!("\nOpen {address}/parts.html and then {address}/page.html");
     while let Ok(said) = hear.recv_timeout(std::time::Duration::from_secs(3600)) {
         if said["quiet"] != true {
