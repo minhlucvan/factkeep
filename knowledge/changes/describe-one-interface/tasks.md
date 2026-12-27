@@ -2,6 +2,8 @@
 
 The owner has not read this plan yet. Nothing starts before that. Each task is one sitting, begins with its failing tests, and puts the red run into `verification.md`. "Files" names all that a task writes, besides that file.
 
+`save-the-index` adds its reads to the table after 1.4, and changes `listing.rs` and `trash.rs` after 3.3, so that two never write the same file. The old addresses are removed here, in 4.3 and 7.1.
+
 Waits: 1 for nothing. 3 for 1. 4.3, 5.2 and 5.3 for 3.1. The pages by `id` in 3.2 for the first part of `keep-identity`. 7 for the new app. 2 and 6 can go beside everything.
 
 ## 1. The description
@@ -48,7 +50,7 @@ Waits: 1 for nothing. 3 for 1. 4.3, 5.2 and 5.3 for 3.1. The pages by `id` in 3.
 
 ## 7. The end
 
-- [ ] 7.1 With the new app: the other old addresses go away, and the list is empty. Files: `crates/server/src/web.rs`, `crates/server/src/routes.rs`, `xtask/src/routes.rs`. Test: `cargo xtask check`
+- [ ] 7.1 With the new app: the other old addresses go away, also those of search, lists and trash, and the list is empty. Files: `crates/server/src/web.rs`, `crates/server/src/routes.rs`, `xtask/src/routes.rs`. Test: `cargo xtask check`
 - [ ] 7.2 Breaks on purpose, each caught by a test: a mark that forgets the yes, a number that is not bound to the name, a first answer without a check of the right, a joined task, a suggestion that changes the page, a nearest name from another space, an agent in the places of people. Files: none stay changed
 - [ ] 7.3 Guides: `docs/server.md` points to the description and copies none of it. `docs/for-agents.md` and `docs/agent-team.md` tell of joining and suggestions. Test: `cargo test -p factkeep --test documents`
 - [ ] 7.4 Everything. `cargo xtask verify`

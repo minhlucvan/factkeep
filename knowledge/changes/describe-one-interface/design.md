@@ -32,7 +32,9 @@ An action has an address of its own, and not one address for all with the action
 | `ask/names` | `/api/names` | `app.rs` |
 | `today`, `journal`, `beginning` | `/v1/team/today`, `/v1/team/journal`, `/v1/team/beginning` | `day.rs` |
 | `waiting` | `/api/home`, `/v1/team/outbox` | `view.rs`, `routes.rs` |
-| `news`: `since`, `limit`, `wait` | `/v1/team/changed`, `/api/activity`, `/api/pulse` | owned by `save-the-index` |
+| `news`, the open line, and `ask/news`: `from`, `wait`, the way back | `/api/pulse`, and the waiting in `/v1/team/changed` and `/api/activity` | `save-the-index` |
+| `changes`: `since`, `limit`: what changed, by whom | the lists in `/v1/team/changed` and `/api/activity` | `routes.rs`, `app.rs` |
+| `links`, `stale`: by `id` or `key` | nothing | `save-the-index` |
 | `tasks`, `task`, `inbox` | `/v1/team/board`, `/v1/team/task`, `/api/chain`, `/v1/team/inbox` | `routes.rs`, `app.rs` |
 | `agents`, `members` | `/v1/team/agents`, `/api/agents`, `/v1/members` | `members.rs`, `app.rs` |
 | `tips` | `/v1/team/tips`, `/api/tips`, `/api/doubts` | `app.rs` |
@@ -88,7 +90,8 @@ It is not worth moving the scripts of the old app, because `build-the-app-on-a-c
 - **How a version was made** is `made`, in the form of `keep-identity`: `page.save` and `task.hand_in` take it, and `page` gives it.
 - **A list** has `complete`, `next`, `upto`, and `unreadable` if there is something. `total` only where it is known without more work.
 - **`next`** holds the last entry and a hash of the question, so it fits no other question. It is given back as `cursor`. It has no time limit, and after a change the list goes on behind that entry.
-- **`after=812`** on a read waits at most 5 seconds until the index stands there, and then refuses as `busy`.
+- **`X-Factkeep-Min-Commit: 812`** on a read waits at most 2 seconds until the index stands there, and then refuses as `behind`, with 503. A commit that the store never had is `unknown_commit`. It is a header, so the address and its mark stay the same.
+- **News are hints:** a space, keys and a commit, and never a title, a text or a name of a person. What they do is in `save-the-index`. One line serves all spaces of a browser, so this address has no space in front.
 - **A cut text** has `cut` and `next_from`, as the tools say it today.
 - **An unknown name** gives `unknown_name` with `name`, `kind` and `nearest`. Near means: the same after folding capitals and accents, or at most two letters away and at most a third of the word. It is one pure function in `crates/core`, about 30 lines. An unknown field of a request goes the same way, with the fields that the type has.
 - A property that a page does not have is a hint, and no refusal: see `describe-properties`.
@@ -209,7 +212,7 @@ All 14 stay with their names and words. Each is a short form of one or more acti
 | `query` | `tools`, `tool.ask`, `tool-answer` |
 | `playbook` | `playbooks`, `playbook`, `run`, `run.start`, `run.skip`, `run.stop` |
 
-Their answers get better without a word more in the list: the nearest name, `complete`, and `suggested`.
+`links`, `stale` and the news get no tool of their own: `explain` and `check` answer the first two for an agent. Their answers get better without a word more in the list: the nearest name, `complete`, and `suggested`.
 
 ## Risks
 
