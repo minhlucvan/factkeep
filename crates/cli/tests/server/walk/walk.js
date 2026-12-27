@@ -1395,8 +1395,8 @@ async function look(step) {
     const under = (words) => all("#side h2, #side .row").slice(0, all("#side h2, #side .row").indexOf(at(words))).filter((it) => it.tagName === "H2").at(-1).textContent;
     is("what is where", [["Notes", "Spaces"], ["Handbook", "Company"], ["People and agents", "Team"], ["Journal", "Team"]].every(([words, heading]) => at(words) && under(words) === heading));
     is("the handbook once", all("#side .row").filter((it) => it.textContent.trim() === "Handbook").length === 1);
-    const signs = ["Notes", "Handbook", "Agents", "People and agents", "Journal"].map((words) => at(words).querySelector(".glyph path, .tile path").getAttribute("d"));
-    is("five signs", new Set(signs).size === 5);
+    const signs = ["Notes", "Handbook", "People and agents", "Journal"].map((words) => at(words).querySelector(".glyph path, .tile path").getAttribute("d"));
+    is("four signs", new Set(signs).size === 4);
   });
   for (const width of [1100, 375]) await step(`every page has one look, ${width} pixels wide`, async () => {
     const all_ = {};
@@ -3195,7 +3195,7 @@ async function journey(step) {
     await click("Let it in");
     await until("it is in", () => region("Let a computer in").textContent.includes("Your computer is in"));
     const { done, words } = await steps();
-    is(`the page of the space says what comes next: ${done} ${words}`, ["00000", "10000"].includes(done) && /Start admin/.test(words));
+    is(`the page of the space says what comes next: ${done} ${words}`, ["0000", "1000"].includes(done) && /Start admin/.test(words));
   });
   await step("admin suggests what comes in, and nothing has left the folder", async () => {
     pages = await go("admin-looks");
@@ -3206,7 +3206,7 @@ async function journey(step) {
     is(`four things wait for a yes: ${JSON.stringify(yes)}`, yes.length === 4 && has("admin wrote a handbook for") === 3 && has("admin suggested what comes in from the folder") === 1);
     await load(`${space}/start`);
     const next = await steps();
-    is(`the next step leads to the folder: ${next.done} ${next.words}`, next.done === "10000" && nextLink().getAttribute("href") === inside(pages.rule));
+    is(`the next step leads to the folder: ${next.done} ${next.words}`, next.done === "1000" && nextLink().getAttribute("href") === inside(pages.rule));
     is("one white card, with the next number on blue", isDrawn());
     await load(`${space}/start`);
     is("the folder stands where the space is set up", text('[aria-label="Folders"]').includes("Waits for a yes"));
@@ -3217,7 +3217,7 @@ async function journey(step) {
     await approve(pages.rule, ["how we work", "admin (agent)"], (await yesOf(pages.rule)));
     await go("folder-yes");
     const { done, words } = await steps();
-    is(`the pages are in, and the agents come next: ${done} ${words}`, done === "11100" && ["reporter", "penna", "stock"].every((name) => words.includes(name)) && /weekly report/.test(words));
+    is(`the pages are in, and the agents come next: ${done} ${words}`, done === "1110" && ["reporter", "penna", "stock"].every((name) => words.includes(name)) && /weekly report/.test(words));
     await load(`${space}/pages`, 375);
     await until("the steps", () => setUp().some((it) => it.textContent.includes("reporter")));
     is(`the steps are whole on a phone: ${cutOff().slice(0, 5).join("; ")}`, !cutOff().length);
@@ -3260,7 +3260,7 @@ async function journey(step) {
       const { order } = await go("paste", { window: name, text: words });
       is("its own order", order.includes(`# Order: be agents/${name}`) && order.includes("What I never do"));
       const { done } = await steps();
-      is(`the steps go away with the last start: ${done}`, done === (name === "penna" ? "" : "11110"));
+      is(`the steps go away with the last start: ${done}`, done === (name === "penna" ? "" : "1110"));
     }
   });
 

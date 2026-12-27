@@ -28,10 +28,10 @@ export function Account() {
   const { me } = space;
   const { link } = useGoing();
   const { tell } = useTelling();
-  const [isOpen, setOpen] = useState(false);
   const [asks, setAsks] = useState<"nothing" | "new space" | "sign out">("nothing");
   const button = useRef<HTMLButtonElement>(null);
-  const { value } = useAnswer<Spaces>(isOpen ? SPACES : null);
+  // Known before it opens: a row that comes in above the marked one leaves two of them marked.
+  const { value } = useAnswer<Spaces>(SPACES);
 
   const signOut = async () => {
     // Whatever the server says, this tab forgets.
@@ -65,7 +65,9 @@ export function Account() {
           </button>
         }
         groups={groups}
-        onOpen={setOpen}
+        onOpen={(isOpen) => {
+          if (!isOpen) space.answers.again(SPACES);
+        }}
         onChoose={(id, event) => {
           if (id === "new space") setAsks("new space");
           else if (id === "sign out") void askFirst().catch((error: unknown) => tell(whyOf(error)));

@@ -171,7 +171,7 @@ The server asks views in the first format today: one list of conditions and one 
 
 ## The frame, the page of a space, and People and agents (2.1 and 2.2)
 
-`/pages`, `/pages?find=…` and `/people` come from the new app now. The first load is 135,458 bytes packed, of 200,000.
+`/pages`, `/pages?find=…` and `/people` come from the new app now. The first load is 136,238 bytes packed, of 200,000.
 
 **Red, for the four parts that the design had and we did not:** 6 of 8 tests of the parts failed, each for its own reason. Then 8 passed. Five faults on purpose, all caught.
 
@@ -217,6 +217,14 @@ After the merge of `add-past-views` (87243a0), the first step takes the code its
 - **Green:** the same walk, with keys only: a wrong code, a no, a yes, and the tick when admin is heard. The program asked the real server as a computer does. All 51 walks passed together (trial left out), 76 tests of the browser part, clippy and `cargo xtask check`.
 - **Faults on purpose:** 7, and all were caught: typing alone lets it in, "No" lets it in, a wrong code is not said, a refusal is not said, the tick is not said, and the keyboard lost with a stage or with the tick.
 - **A fault of the walk, mended:** it measured the width while the list at the side was still folding away.
+
+### After the first judgement of app-design
+
+- **Red:** `an_agent_goes_on_in_its_own_row` found five steps where the design has four. `forty_agents_push_nothing_away` found 40 rows in the last step. `admin_starts_where_the_steps_are` found the text to paste again after the yes.
+- **Green:** the same three. Handbooks stand under "People and agents" and no longer among the pages, the space at the side can be closed, one row is marked in its menu, and one line is left when all steps are done. With 40 agents the page shows 8 names and 8 rows, and who waits for a person stands first.
+- **Seen in a picture and not by a walk:** links that look like buttons were underlined and too low. The walk now measures them.
+- **Faults on purpose:** 11, one at a time, and all were caught. All 53 walks passed together, without those of the trial.
+- **Changed in the walk of a whole day:** it expects four steps and not five, and four signs at the side and not five, because the owner did not want agents among the pages.
 
 ## Not run
 

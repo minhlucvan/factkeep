@@ -38,6 +38,19 @@
 - [ ] 2.9 What is left under `/w/…`, tips, plugins, activity, keys. Files: `web/app/{review,rest}/`. Walks `output`, `stored`, `warnings`, `tips`, `plugins`, `logins`, `facts`
 - [ ] 2.10 The theme of a space: the shape and who may set it, with the owner of `describe-one-interface`. Files: `crates/server/src/look.rs`, `web/app/look/`. `cargo test -p factkeep --test server look::`
 
+**What the design has on these pages and group 1 leaves out,** because nothing stands behind it yet. A task is done only when its controls are there.
+
+| Control | Where the design has it | Comes with |
+| --- | --- | --- |
+| "New page" | At the side, below the pages of a space, and in the box to find | 2.7 |
+| Star, history, "···" | In the bar of each page | 2.7 |
+| "Add a cover", "Add a property" | Above the title | 2.7 |
+| Asking from the box to find | "Find or ask" | 2.7 |
+| Tabs of views, "Filter", "Sort", "Group" and "Properties" | People and agents, and each folder | 2.8, with the parts for folders |
+| "New" on People and agents | Above the list | 2.5: a new agent, or a key for a person |
+| "Skills" | At the side | 2.8: it is a folder with a view |
+| The parts of a folder to choose, inside step 2 | The page of a new space | 2.7: the rule of the folder is a page with a yes, and step 2 leads there |
+
 ## 3. The end
 
 - [ ] 3.1 The local app of `factkeep review` gets the new page. Files: `crates/review/src/{api,server}.rs`. `cargo test -p factkeep-review`
