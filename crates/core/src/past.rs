@@ -297,7 +297,7 @@ mod tests {
     }
 
     fn by_script(name: &str, version: u64) -> Recipe {
-        Recipe::Script { script: Script::Fact(Dependency { key: key(name), version: Version(version) }) }
+        Recipe::Script { script: Script::Fact(Dependency::new(key(name), Version(version))) }
     }
 
     /// The recipe of `total` in a view.
@@ -322,7 +322,7 @@ mod tests {
         // A file, a run and a commit of ours have no public date, so they count from the day when this was written.
         let file = Recipe::Script { script: Script::File { path: "a.py".into(), sha256: "a".repeat(64) } };
         let step = |run: &str| {
-            let playbook = Dependency { key: key("book"), version: Version(1) };
+            let playbook = Dependency::new(key("book"), Version(1));
             Recipe::Step { playbook, step: "count".into(), run: key(run) }
         };
         let book = quoted("book", 1, 2, None);

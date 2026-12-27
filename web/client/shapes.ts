@@ -82,8 +82,8 @@ export type ApprovedPage = { version: number; by: string | null; at: string; wor
 export type Standing = "waiting" | "approved" | "refused";
 
 /** `GET /api/page`. What is `unknown` is not in use yet: the page that uses it says what it is. */
-/** How somebody chose that a page looks. For what is missing, the app has a rule. */
-export type Face = { icon?: string; color?: string; cover?: string };
+/** A locked page is no right: only the app keeps people from writing in it by accident. */
+export type Frame = { font?: "serif" | "mono"; wide?: true; small?: true; locked?: true };
 export type Page = {
   key: string;
   version: number;
@@ -94,9 +94,11 @@ export type Page = {
   trashed: boolean;
   /** Whether this person may change it. */
   writes: boolean;
+  /** What somebody chose for this page. None of it is a property. */
+  look: Face;
+  /** How it is shown to everybody. It is that of now, also for an old version. */
+  frame: Frame;
   properties: { list: { name: string; held: Held; choice?: true }[]; beside: string[] };
-  /** A server from before does not send it, and then it cannot be changed either. */
-  look?: Face;
   /** Left out if it cannot be read as one. */
   doc?: Doc;
   links: Record<string, LeadsTo>;
@@ -302,8 +304,15 @@ export type KeyMade = { secret: string };
 /** `POST /api/join`: the computer that shows a code and waits. The name is its own word for itself. */
 export type Computer = { computer: string | null; ends_at: string };
 
+/** The sign, the colour behind it and the cover of a page. What is missing goes by the rule of the app. */
+export type Face = {
+  icon?: string;
+  color?: "grey" | "red" | "orange" | "yellow" | "green" | "teal" | "blue" | "pink";
+  cover?: "shelf" | "field" | "stripes" | "sea" | "dots";
+};
+
 /** What a list says of a page. `id` stays when it moves. Without `opens` it is no text, and the pages of today show it. */
-export type Listed = { id?: string; title: string; opens: boolean; icon?: string; table?: boolean; version: number; by: Author; at: string; checked?: unknown };
+export type Listed = { id?: string; title: string; opens: boolean; table?: boolean; version: number; by: Author; at: string; checked?: unknown } & Face;
 
 /** `GET /api/pages`: what stands directly in a place. A place without a page is a folder, and `written` is its name outside. */
 export type Places = { places: { key: string; page: Listed | null; below: number; written: string | null }[]; total: number };
@@ -326,7 +335,7 @@ export type SpaceMade = { address: string; name: string; you: string; secret: st
 /** The exact version of a page or a fact. */
 export type PageAt = { key: string; version: number };
 /** What a page says of its own sign. Only a page that says something is named. */
-export type Look = { icon?: string; table?: boolean };
+export type Look = Pick<Face, "icon" | "color"> & { table?: boolean };
 /** What people call the pages that a line is about, and their signs, by key. */
 type Named = { called?: Record<string, string>; looks?: Record<string, Look> };
 

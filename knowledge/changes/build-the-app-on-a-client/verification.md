@@ -545,9 +545,27 @@ Built: the title, the properties with a value that changes where it stands, the 
 - **Changed in the walk `folder`:** it looks for "Skills" in the whole side, because the part `.foot` went away with 573e668, and for the box that a person writes in, and not for a box with a tick.
 - **Known:** a version that comes back, and a copy, are written anew from their parts. The words stay, and the blank lines between parts become the usual ones.
 - **"Add a property",** built after those runs: a kind, a name, and then the value. In a folder it is one write to the folder and none to a page. 5 tests, 9 of 9 faults found. Its way in the walk `writing` is written and **has not run**, and the app was not built with it.
-- **"Add a cover",** the five of the design, chosen from their pictures. It asks `page.look`, which comes with the join of `look-of-a-page`. On a server without it, the page offers nothing. 6 tests, one of them in `crates/contract`, which holds that server and app have the same five. 10 of 10 new faults found. The five drawings were compared with the prototype once, part by part: the same. Its way in the walk `writing` is written and **has not run**: the server of this branch cannot do it yet.
-- **"Change the icon":** a press on the large tile offers the 21 signs and 8 colours of the design, with the same call as a cover. A colour alone keeps the sign that is seen, because the server takes no colour without one. 5 tests, 12 of 12 faults found. Its way in the walk `writing` **has not run**, for the same reason.
+- **"Add a cover",** the five of the design, chosen from their pictures. It asks `page.look`, which came with the join of `look-of-a-page`. 6 tests, one of them in `crates/contract`, which holds that server and app have the same five. 10 of 10 new faults found. The five drawings were compared with the prototype once, part by part: the same. Its way in the walk `writing` is written and **has not run**.
+- **"Change the icon":** a press on the large tile offers the 21 signs and 8 colours of the design, with the same call as a cover. A colour alone keeps the sign that is seen, because the server takes no colour without one. 5 tests, 12 of 12 faults found. Its way in the walk `writing` **has not run**.
+- **How a page is shown (after the join e726e20):** font, full width, small text and the lock, in the menu with three dots. It is one write beside the page, so the page gets no version. The server refuses nothing for a lock and leaves it to the app: then title, text and properties can only be read, and an old version cannot be brought back. 2 tests, 7 of 7 faults found, two of them in the properties. Its way in the walk `writing` **has not run**, and the walks were not compiled after the join.
 - **Not built yet:** "Linked from", the rule of a folder, a handbook that waits, a draft, the page of the trash, asking from the box to find, hidden notes for agents beside the yes, and the address `/pages/…`. The walks `pages`, `yes`, `holds`, `links`, `questions` and `attacks` still go to the old pages.
+
+## The design counts, what changed (28 December)
+
+The commits from 82ecf36 on: the look of the design in all lists, views kept at once, "Undo", the page of an agent in the order of the design, and work in one line.
+
+**First run of the walks over them,** on 0ed3d04: 94 ran, 52 passed and 42 failed. 13 only needed the pages of samples built. Most of the others looked for what the design has changed. Four found faults in the app, and they are mended:
+
+- Two quick changes of a view got in each other's way, and the app said "Someone else changed the views". Each change of a person waits for the one before it now.
+- A table made the page wider than a phone, because words for a screen reader stood outside the part that moves.
+- The menu "Who does it?" offered "Whoever comes first" while the agents were not there yet.
+- A title with code in it showed its backticks in the journal and beside an agent.
+
+**What a walk judges in another way now:** the check for small targets measures the whole line where a link spreads over it, because all of it is pressed. The check for cut words leaves out the way in the bar and a closed line that a press opens. The design ends both in "…".
+
+**Gone from the app, as the design has it:** the page with fields for new tasks. Several tasks at once, a scope for a new task and "Needs your yes" can only be asked for by a program. Work that is given in the app always needs a yes.
+
+**After that,** all walks on the commit with this text: 95 passed, 0 failed.
 
 ## Not run
 

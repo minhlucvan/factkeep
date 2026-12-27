@@ -92,3 +92,8 @@ export function ago(at: number, now: number): string {
   if (new Date(at).toDateString() === before.toDateString()) return `yesterday, ${hours.format(at)}`;
   return (new Date(at).getFullYear() === new Date(now).getFullYear() ? dayOfYear : dayOfAny).format(at);
 }
+
+/** What stands between two backticks is code. */
+export const CODE = /(?<!`)`(?!`)([^`\n]+)`(?!`)/;
+/** A title where only text can stand, such as the name of the window or a sentence. */
+export const plainTitle = (title: string): string => title.split(CODE).join("");

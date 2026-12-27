@@ -10,8 +10,8 @@ use std::time::{Duration, Instant};
 use common::{World, after, agent, ana, at, block_on, done, key, made, new, nothing, who};
 use factkeep_app::{Facts, Fields};
 use factkeep_contract::{
-    Act, At, Author, Clock, Evidence, Expected, Fact, Input, Key, Kind, Lock, Review, Status, Store, Task,
-    Timestamp, Version, Write,
+    Act, At, Author, Clock, Commit, Evidence, Expected, Fact, Input, Key, Kind, Lock, Review, Status, Store,
+    Task, Timestamp, Version, Write,
 };
 use factkeep_store_memory::MemoryStore;
 use factkeep_team::shapes::{
@@ -187,6 +187,11 @@ fn a_plain_write<S: Store>(world: World<S>) {
     let reader = Who { role: Role::Read, ..me.clone() };
     assert!(matches!(write(&reader, "a", fact(json!(1), Status::Proposed)), Err(Error::Forbidden { .. })));
     assert!(write(&ana(), "sys/locks/a", lock).is_err());
+    let cover = json!({"_artifact": {"title": "Today", "body": {"markdown": "---\ncover: sea\n---\n"}}});
+    for name in ["sys/today/people/ana", "sys/today/people/bo", "sys/today/people/ana/collection.views"] {
+        let refused = write(&ana(), name, fact(cover.clone(), Status::Proposed)).unwrap_err().to_string();
+        assert!(refused.contains("Today"), "{refused}");
+    }
     let task = block_on(world.team.inbox(&me)).unwrap().ready[0].key.to_string();
     assert!(write(&ana(), &task, fact(json!(1), Status::Supported)).is_err(), "it would destroy a task");
     let boss = Who { role: Role::Manage, ..me.clone() };
@@ -1182,13 +1187,11 @@ impl Store for Few {
     ) -> Result<Vec<Key>, factkeep_contract::StoreError> {
         self.store.scan(scope, page, at).await
     }
-    async fn commit(
+    async fn apply(
         &self,
-        writes: Vec<Write>,
-        expected: Vec<Expected>,
-        by: Author,
+        commit: Commit,
     ) -> Result<factkeep_contract::Committed, factkeep_contract::StoreError> {
-        self.store.commit(writes, expected, by).await
+        self.store.apply(commit).await
     }
     async fn changed(
         &self,

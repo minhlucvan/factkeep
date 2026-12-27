@@ -9,7 +9,7 @@ use crate::{Turn, Verdicts, holds};
 /// What a step stands by: of each artifact that it promised, the version it gave or the one it left as it was.
 pub fn stands_by(step: &StepOf, outputs: &[Dependency]) -> Vec<Dependency> {
     let gave = outputs.iter().filter(|output| step.gives.contains(&output.key)).cloned();
-    let stays = step.stays.iter().map(|one| Dependency { key: one.key.clone(), version: one.version });
+    let stays = step.stays.iter().map(|one| Dependency::new(one.key.clone(), one.version));
     gave.chain(stays).collect()
 }
 

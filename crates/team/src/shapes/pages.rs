@@ -2,7 +2,7 @@
 //!
 //! A page is named by its `id` or by its `key`. If both come, they must mean the same page.
 
-use factkeep_contract::{Act, Dependency, FactId, Key, Place, Version};
+use factkeep_contract::{Act, Dependency, Face, FactId, Key, Place, Version};
 use schemars::JsonSchema;
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
@@ -236,6 +236,23 @@ pub struct TurnPage {
     pub key: Option<Key>,
     /// The version that was read.
     pub saw: Version,
+}
+
+/// Gives a page another sign, colour and cover. Every other byte of it stays.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SetLook {
+    /// What the page is.
+    #[serde(default)]
+    pub id: Option<FactId>,
+    /// Where it stands.
+    #[serde(default, deserialize_with = "address")]
+    pub key: Option<Key>,
+    /// How it looked when it was read. If it looks different now, it is refused as `both`.
+    #[serde(default)]
+    pub was: Face,
+    /// The whole look from now on. For what is missing, the rule of the app counts again.
+    pub now: Face,
 }
 
 /// Puts another value in one property of a page. Every other byte of it stays.

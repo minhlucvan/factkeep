@@ -13,6 +13,10 @@ use crate::numbers::{is_number, judged, rewritten, without_unit};
 use crate::plain::{quoted, short};
 use crate::{Item, Judged};
 
+mod others;
+
+pub use others::{Other, Shown, TieThere, Untaken, differing, taken, ties_there};
+
 /// A tie of a page.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Tie {
@@ -46,12 +50,16 @@ pub struct Disagreement {
 impl fmt::Display for Disagreement {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let (says, held, name) = (quoted(&self.says), quoted(&self.held), quoted(&self.name));
-        let times = match self.times {
-            1 => String::new(),
-            2 => " twice".into(),
-            times => format!(" {times} times"),
-        };
+        let times = times(self.times);
         write!(f, "the text says {says}{times}, and the property {name} says {held}: change one of them")
+    }
+}
+
+fn times(times: usize) -> String {
+    match times {
+        1 => String::new(),
+        2 => " twice".into(),
+        times => format!(" {times} times"),
     }
 }
 
@@ -273,7 +281,7 @@ pub fn with_tied_field(
             }
         }
     }
-    let mut made = tied(text, &own, &new);
+    let mut made = tied(text, own.iter().map(|tie| tie.at.as_ref()).zip(&new));
     // Whatever was overlooked above, no words are written that do not read as the value.
     let says = |all: Vec<crate::editing::Here>| -> Vec<(String, String)> {
         all.into_iter().map(|link| (link.place, link.words)).collect()
@@ -301,11 +309,14 @@ pub fn with_tied_field(
 }
 
 /// The text with these words in the ties that have new ones.
-fn tied(text: &str, ties: &[Tie], new: &[Option<String>]) -> String {
+fn tied<'a>(
+    text: &str,
+    places: impl Iterator<Item = (Option<&'a std::ops::Range<usize>>, &'a Option<String>)>,
+) -> String {
     let mut made = String::with_capacity(text.len());
     let mut from = 0;
-    for (tie, new) in ties.iter().zip(new) {
-        if let (Some(at), Some(new)) = (&tie.at, new) {
+    for (at, new) in places {
+        if let (Some(at), Some(new)) = (at, new) {
             made.push_str(&text[from..at.start]);
             made.push_str(new);
             from = at.end;

@@ -4,7 +4,7 @@ import type { ChangedField, Column, Held, Page } from "../../client/shapes.ts";
 import { freeName, guessed, olderIn, rowsIn, whyNoName } from "./properties.tsx";
 
 const column = (name: string, own: Partial<Column> = {}): Column => ({ name, id: `p-${name}`, called: name, kind: "words", ...own });
-const page = (values: Record<string, Held>, fields: ChangedField[] = []) => ({ properties: { list: Object.entries(values).map(([name, held]) => ({ name, held })), beside: [] }, fields }) as unknown as Page;
+const page = (values: Record<string, Held>, fields: ChangedField[] = []) => ({ properties: { list: Object.entries(values).map(([name, held]) => ({ name, held })), beside: [] }, look: {}, fields }) as unknown as Page;
 const changed = (name: string): ChangedField => ({ name, was: "1", now: "2", by: { person: "people/ben" }, at: "" }) as ChangedField;
 const seen = (...given: Parameters<typeof rowsIn>) => rowsIn(...given).rows.map(({ column, value }) => [column.name, value]);
 
@@ -17,7 +17,7 @@ test("what nobody described is told by its value", () => {
 test("a page shows its own properties, and then the empty ones of its folder", () => {
   const columns = [column("stock"), column("left"), column("price", { id: "field:price" }), column("icon")];
   // Another page has a price, and nobody said that this one should.
-  expect(seen(page({ icon: "cup", left: "20", color: "red" }), columns)).toEqual([["left", "20"], ["color", "red"], ["stock", null]]);
+  expect(seen({ ...page({ left: "20", color: "red" }), look: { icon: "cup" } }, columns)).toEqual([["left", "20"], ["color", "red"], ["stock", null]]);
   expect(seen(page({}), [])).toEqual([]);
 });
 
@@ -36,7 +36,7 @@ test("a page with the older word of a property has that property, and not an emp
 });
 
 test("a change stands beside its value, and one without a value stands apart", () => {
-  const { rows, apart } = rowsIn(page({ left: "2" }, [changed("left"), changed("gone"), changed("icon")]), []);
+  const { rows, apart } = rowsIn({ ...page({ left: "2" }, [changed("left"), changed("gone"), changed("icon")]), look: { icon: "cup" } }, []);
   expect(rows.map(({ changed }) => changed?.name)).toEqual(["left"]);
   expect(apart.map(({ name }) => name)).toEqual(["gone"]);
 });

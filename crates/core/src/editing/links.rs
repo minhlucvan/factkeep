@@ -79,9 +79,11 @@ pub fn links(text: &str) -> BTreeMap<String, Link> {
     found
 }
 
-/// A link to a place on the same page, such as `[1.50](#price)`.
+/// A link to a place, such as `[1.50](#price)`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Here {
+    /// The address of another page as it is written, with the place, as [`links`] has it. Empty for the page itself.
+    pub to: String,
     /// The place, without the sign before it.
     pub place: String,
     /// The words of the link.
@@ -90,9 +92,24 @@ pub(crate) struct Here {
     pub at: Option<Range<usize>>,
 }
 
-/// The links of a page to itself, in their order, from all that we understand: never from code, and not from what is only
-/// shown as it is written. A link whose words hold more than words, such as code or a picture, is left out.
+/// The links of a page to places on itself.
 pub(crate) fn links_here(text: &str) -> Vec<Here> {
+    let mut found = links_to_places(text);
+    found.retain(|link| link.to.is_empty());
+    found
+}
+
+/// The place that an address leads to, and the address if it is on another page.
+fn place_of(to: &str) -> Option<(String, String)> {
+    match to.strip_prefix('#') {
+        Some(place) => (!place.is_empty()).then(|| (String::new(), decoded(place))),
+        None => beside(to)?.heading.map(|place| (to.to_owned(), place)),
+    }
+}
+
+/// The links of a page to places on itself and on others, in their order, from all that we understand: never from code, and not from what is only
+/// shown as it is written. A link whose words hold more than words, such as code or a picture, is left out.
+pub(crate) fn links_to_places(text: &str) -> Vec<Here> {
     // Most pages have none, and need not be read a second time.
     if !text.contains("](") || !text.contains('#') {
         return Vec::new();
@@ -108,8 +125,8 @@ pub(crate) fn links_here(text: &str) -> Vec<Here> {
         }
     }
     let mut found = Vec::new();
-    // The place of the link that is open, its words so far, and where they stand.
-    let mut open: Option<(String, String, Option<Range<usize>>, bool)> = None;
+    // The link that is open so far, and whether it holds only words.
+    let mut open: Option<(Here, bool)> = None;
     for (event, at) in parser(&text[from..]).into_offset_iter() {
         let at = at.start + from..at.end + from;
         match event {
@@ -117,27 +134,27 @@ pub(crate) fn links_here(text: &str) -> Vec<Here> {
                 // The parts stand in their order.
                 let next = unknown.partition_point(|part| part.end <= at.start);
                 let is_known = unknown.get(next).is_none_or(|part| part.start >= at.end);
-                let place = dest_url.strip_prefix('#').filter(|place| !place.is_empty() && is_known);
-                open = place.map(|place| (decoded(place), String::new(), None, true));
+                let place = place_of(&dest_url).filter(|_| is_known);
+                open = place.map(|(to, place)| (Here { to, place, words: String::new(), at: None }, true));
             }
             Event::End(TagEnd::Link) => {
-                if let Some((place, words, at, true)) = open.take()
-                    && !words.is_empty()
+                if let Some((mut link, true)) = open.take()
+                    && !link.words.is_empty()
                 {
-                    let at = at.filter(|at| text[at.clone()] == words);
-                    found.push(Here { place, words, at });
+                    link.at = link.at.filter(|at| text[at.clone()] == link.words);
+                    found.push(link);
                 }
             }
             Event::Text(more) => {
-                if let Some((_, words, place, _)) = &mut open {
-                    words.push_str(&more);
-                    *place = Some(place.as_ref().map_or(at.start, |place| place.start)..at.end);
+                if let Some((link, _)) = &mut open {
+                    link.words.push_str(&more);
+                    link.at = Some(link.at.as_ref().map_or(at.start, |first| first.start)..at.end);
                 }
             }
             Event::Start(Tag::Strong | Tag::Emphasis | Tag::Strikethrough)
             | Event::End(TagEnd::Strong | TagEnd::Emphasis | TagEnd::Strikethrough) => {}
             _ => {
-                if let Some((.., is_plain)) = &mut open {
+                if let Some((_, is_plain)) = &mut open {
                     *is_plain = false;
                 }
             }

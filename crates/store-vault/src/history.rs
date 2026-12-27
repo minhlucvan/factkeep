@@ -418,7 +418,7 @@ impl Log for Then<'_> {
             Standing::Absent => Ok(false),
             Standing::Present(_) => Ok(true),
             Standing::Broken(problem) => {
-                let bad = Unreadable { key: key.clone(), problem: problem.clone() };
+                let bad = Unreadable::new(key.clone(), problem.clone());
                 Err(StoreError::Unreadable(vec![bad]))
             }
         }
@@ -531,6 +531,8 @@ impl State {
             let fact = self.resolve(&draft, is_named, &from, &numbers, self.before(&key));
             let id = step.is_recorded.then(|| FactId::of(commit, place + 1, step.recorded_at));
             let record = Arc::new(Record {
+                trashed: false,
+                since: Vec::new(),
                 id,
                 made: step.made.remove(&key),
                 addresses: Vec::new(),
@@ -662,7 +664,7 @@ impl State {
                         Standing::Absent | Standing::Broken(_) => None,
                     });
                     // Nothing ever has version 0, so a source that is not a fact counts as missing.
-                    Some(Dependency { key, version: current.unwrap_or(Version(0)) })
+                    Some(Dependency::new(key, current.unwrap_or(Version(0))))
                 }
             })
             .collect();

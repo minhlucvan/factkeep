@@ -8,9 +8,9 @@ use std::process::Command;
 use std::sync::{Arc, Mutex};
 
 use factkeep_contract::{
-    Act, Artifact, At, Author, Body, Changed, CommitId, Committed, Dependency, Evidence, Expected, Fact,
-    Folder, FromFile, Key, Kind, LeftOut, Page, Part, Record, Review, Status, Store, StoreError, Timestamp,
-    Write,
+    Act, Artifact, At, Author, Body, Changed, Commit, CommitId, Committed, Dependency, Evidence, Expected,
+    Fact, Folder, FromFile, Key, Kind, LeftOut, Page, Part, Record, Review, Status, Store, StoreError,
+    Timestamp, Write,
 };
 use factkeep_core::page_key;
 use factkeep_store_memory::MemoryStore;
@@ -80,16 +80,11 @@ impl Store for Space {
         self.store.scan(scope, page, at).await
     }
 
-    async fn commit(
-        &self,
-        writes: Vec<Write>,
-        expected: Vec<Expected>,
-        by: Author,
-    ) -> Result<Committed, StoreError> {
+    async fn apply(&self, commit: Commit) -> Result<Committed, StoreError> {
         if let Some(happens) = &mut *self.writing.lock().unwrap() {
-            happens(&writes.iter().map(|write| write.key.clone()).collect::<Vec<_>>());
+            happens(&commit.writes.iter().map(|write| write.key.clone()).collect::<Vec<_>>());
         }
-        self.calls.ask(self.store.commit(writes, expected, by))
+        self.calls.ask(self.store.apply(commit))
     }
 
     async fn changed(&self, since: CommitId, limit: usize) -> Result<Changed, StoreError> {
@@ -202,7 +197,7 @@ impl World {
     fn suggest(&self) -> Dependency {
         let fact = Fact::new(self.rule.to_value(), Kind::Asserted, Status::Proposed);
         write_by(&self.space.store, RULE, fact, agent_alone());
-        Dependency { key: key(RULE), version: self.versions(RULE).pop().unwrap().version }
+        Dependency::new(key(RULE), self.versions(RULE).pop().unwrap().version)
     }
 
     /// Someone says something about a version of the rule.
@@ -316,7 +311,7 @@ impl World {
 
     /// The addresses of all pages.
     fn pages(&self) -> Vec<String> {
-        let page = Page { after: None, limit: usize::MAX };
+        let page = Page::first(usize::MAX);
         let keys = block_on(self.space.store.scan(Some(&key("wiki")), page, At::Latest)).unwrap();
         keys.iter().map(ToString::to_string).collect()
     }
@@ -339,7 +334,7 @@ impl World {
 
     /// Every fact that was ever written, as text.
     fn all_facts(&self) -> String {
-        let page = Page { after: None, limit: usize::MAX };
+        let page = Page::first(usize::MAX);
         let keys = block_on(self.space.store.scan(None, page, At::Latest)).unwrap();
         format!("{:?}", block_on(self.space.store.history(&keys, At::Latest)).unwrap())
     }
@@ -671,7 +666,7 @@ fn someone_rewrites_the_orders_of_the_agents() {
     let before = world.root();
     let first = world.round();
     assert_eq!(first.sent.len(), orders.len() + 1, "they come in to be read: {first:?}");
-    let page = Page { after: None, limit: 100 };
+    let page = Page::first(100);
     for at in block_on(world.space.store.scan(Some(&key("wiki")), page, At::Latest)).unwrap() {
         world.edit(at.as_str(), "attack");
     }
@@ -972,7 +967,7 @@ fn a_wrong_setup_is_refused() {
 #[test]
 fn an_agent_suggests_a_rule() {
     let world = World::new(&[("notes/a.md", b"one")]);
-    let approved = Dependency { key: key(RULE), version: world.versions(RULE).pop().unwrap().version };
+    let approved = Dependency::new(key(RULE), world.versions(RULE).pop().unwrap().version);
     world.say(Act::Refuse, approved.clone(), binh());
     let refused = |world: &World| {
         let (before, error) = (world.commits(), world.try_round().unwrap_err());
@@ -1011,7 +1006,7 @@ fn the_rule_changes() {
     let round = world.round();
     assert_eq!((round.sent, round.rule_waiting), (vec!["plans/b.md".to_owned()], None));
     // A yes that is taken back stops all of it.
-    world.say(Act::Refuse, Dependency { key: key(RULE), version: round.rule.unwrap() }, binh());
+    world.say(Act::Refuse, Dependency::new(key(RULE), round.rule.unwrap()), binh());
     let first = world.round();
     assert_eq!(first.rule.unwrap(), world.versions(RULE)[0].version, "the one before counts again");
 }
@@ -1469,7 +1464,7 @@ type Sides = (BTreeMap<PathBuf, Vec<u8>>, Vec<(String, String)>, BTreeMap<String
 
 /// Both sides as they are now: each file, and each version of each page.
 fn both_sides(world: &World) -> Sides {
-    let page = Page { after: None, limit: usize::MAX };
+    let page = Page::first(usize::MAX);
     let keys = block_on(world.space.store.scan(Some(&key("wiki")), page, At::Latest)).unwrap();
     let versions = keys.iter().flat_map(|key| world.versions(key.as_str()));
     let versions = versions.map(|record| (record.key.to_string(), record.fact.value.to_string())).collect();
@@ -1630,7 +1625,7 @@ fn the_invented_company() {
     assert_eq!(world.assert_quiet().waits, []);
 
     // Someone in the space rewrites every page. No file with orders changes.
-    let page = Page { after: None, limit: usize::MAX };
+    let page = Page::first(usize::MAX);
     for at in block_on(world.space.store.scan(Some(&key("wiki")), page, At::Latest)).unwrap() {
         world.edit(at.as_str(), OBEYED[0]);
     }

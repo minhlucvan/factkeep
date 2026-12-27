@@ -262,7 +262,7 @@ impl<S: Store> Team<S> {
         for made in &push.artifacts {
             let change = change(who, made, holding.as_ref(), known.get(&made.key), own);
             match known.get(&made.key).filter(|record| repeats(&change, record)) {
-                Some(record) => same.push(Dependency { key: record.key.clone(), version: record.version }),
+                Some(record) => same.push(Dependency::new(record.key.clone(), record.version)),
                 None => changes.push(change),
             }
         }
@@ -282,11 +282,8 @@ impl<S: Store> Team<S> {
             writes = prepared.writes;
             expected = prepared.expected;
             expected.extend(self.origins(who, &writes, &expected).await?);
-            written = prepared
-                .facts
-                .into_iter()
-                .map(|fact| Dependency { key: fact.key, version: fact.version })
-                .collect();
+            written =
+                prepared.facts.into_iter().map(|fact| Dependency::new(fact.key, fact.version)).collect();
         }
         // A push that names its claim expects it below, so it is not named twice.
         expected.extend(in_scope.into_iter().filter(|_| holding.is_none()));
@@ -386,12 +383,23 @@ impl<S: Store> Team<S> {
         }
         // Whether it may write, and whether its new pages are drafts, depends on this.
         expected.extend(still);
+        let framed = self.only_people_frame(who, &writes).await?;
+        expected.extend(
+            framed
+                .into_iter()
+                .filter(|new| !expected.iter().any(|one| one.key == new.key))
+                .collect::<Vec<_>>(),
+        );
         let drafts = holding.iter().flat_map(|holding| &holding.task.drafts);
         let drafts: Vec<Drafted> =
             drafts.filter(|draft| written.iter().any(|one| one.key == draft.key)).cloned().collect();
+        let pages: Vec<Key> =
+            push.artifacts.iter().filter(|_| is_agent(who)).map(|made| made.key.clone()).collect();
+        let locked = self.locked_pages(&pages).await?;
         if push.dry_run {
             let (edited, tasks, existed) = (Vec::new(), Vec::new(), Vec::new());
-            return Ok(Some(Pushed { written, drafts, edited, tasks, existed, held: push.held.clone() }));
+            let held = push.held.clone();
+            return Ok(Some(Pushed { written, drafts, edited, tasks, existed, locked, held }));
         }
         let Some(done) = self.commit(who, writes, expected).await? else { return Ok(None) };
         let held = holding.filter(|_| !push.done).map(|holding| Held {
@@ -399,7 +407,7 @@ impl<S: Store> Team<S> {
             claim: done.versions.last().copied().unwrap_or(holding.version),
         });
         let existed = self.existing(&making.known).await?;
-        Ok(Some(Pushed { written, drafts, edited: Vec::new(), tasks: making.keys, existed, held }))
+        Ok(Some(Pushed { written, drafts, edited: Vec::new(), tasks: making.keys, existed, locked, held }))
     }
 }
 

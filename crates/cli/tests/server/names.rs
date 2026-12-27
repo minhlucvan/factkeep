@@ -168,6 +168,7 @@ fn a_page_with_an_address_that_cannot_be() {
         ("page.trash", json!({"saw": 1})),
         ("page.restore", json!({"saw": 1})),
         ("page.set", json!({"name": "a", "was": null, "now": null})),
+        ("page.look", json!({"now": {}})),
         ("page.show", json!({"version": 1})),
     ] {
         ask["key"] = json!("Reports/Café");

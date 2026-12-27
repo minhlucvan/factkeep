@@ -2,7 +2,7 @@ use std::fmt;
 use std::path::{Path, PathBuf};
 
 use factkeep_contract::{
-    At, Author, Changed, Clock, CommitId, Committed, Expected, Key, Page, Record, Store, StoreError, Write,
+    At, Changed, Clock, Commit, CommitId, Committed, Key, Page, Record, Store, StoreError,
 };
 use factkeep_store_memory::MemoryStore;
 use factkeep_store_remote::RemoteStore;
@@ -160,17 +160,12 @@ impl Store for AnyStore {
         }
     }
 
-    async fn commit(
-        &self,
-        writes: Vec<Write>,
-        expected: Vec<Expected>,
-        by: Author,
-    ) -> Result<Committed, StoreError> {
+    async fn apply(&self, commit: Commit) -> Result<Committed, StoreError> {
         match self {
-            Self::Memory(store) => store.commit(writes, expected, by).await,
-            Self::Sqlite(store) => store.commit(writes, expected, by).await,
-            Self::Vault(store) => store.commit(writes, expected, by).await,
-            Self::Remote(store) => store.commit(writes, expected, by).await,
+            Self::Memory(store) => store.apply(commit).await,
+            Self::Sqlite(store) => store.apply(commit).await,
+            Self::Vault(store) => store.apply(commit).await,
+            Self::Remote(store) => store.apply(commit).await,
         }
     }
 

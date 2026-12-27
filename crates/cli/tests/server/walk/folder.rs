@@ -389,7 +389,7 @@ fn a_page_has_its_own_text_above_what_lies_in_it() {
         ],
     );
     tab.until("document.querySelector('#doc')?.innerText.includes('We sell Zhu and more.')");
-    let shown = tab.run("document.querySelector('#main').innerText");
+    let shown = tab.run("document.querySelector('#page').innerText");
     let shown = shown.as_str().unwrap();
     assert_eq!(tab.run("document.querySelector('#title').value"), "Our teas");
     assert_eq!(

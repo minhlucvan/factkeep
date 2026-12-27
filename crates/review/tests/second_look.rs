@@ -11,8 +11,8 @@ use std::sync::{Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 use factkeep_contract::{
-    Act, At, Author, Body, Cite, Committed, Dependency, Expected, Fact, Key, Kind, Page, Period, Record,
-    Review, Status, Store, StoreError, Table, Version, Write,
+    Act, At, Body, Cite, Commit, Committed, Dependency, Fact, Key, Kind, Page, Period, Record, Review,
+    Status, Store, StoreError, Table, Version,
 };
 use factkeep_store_memory::MemoryStore;
 use serde_json::{Value, json};
@@ -80,13 +80,8 @@ impl Store for Amended {
         self.inner.scan(scope, page, at).await
     }
 
-    async fn commit(
-        &self,
-        writes: Vec<Write>,
-        expected: Vec<Expected>,
-        by: Author,
-    ) -> Result<Committed, StoreError> {
-        self.inner.commit(writes, expected, by).await
+    async fn apply(&self, commit: Commit) -> Result<Committed, StoreError> {
+        self.inner.apply(commit).await
     }
 }
 
@@ -353,7 +348,7 @@ fn an_unsealed_approval_takes_nothing_off_the_list() {
     let forged = || {
         let review = Review { act: Act::Approve, at: None, by: "Mai".into(), seal: None };
         let mut fact = Fact::new(review.to_value(), Kind::Asserted, Status::Supported);
-        fact.rests_on = vec![Dependency { key: key("limit"), version: Version(1) }];
+        fact.rests_on = vec![Dependency::new(key("limit"), Version(1))];
         put(&*desk.store, "sys/reviews/limit/decision", fact);
     };
     assert_eq!(listed(), 1);
@@ -373,7 +368,7 @@ fn every_comment_can_be_settled() {
     let review = Review { act: Act::Comment, at: None, by: "Mai".into(), seal: None };
     let mut fact = Fact::new(review.to_value(), Kind::Asserted, Status::Proposed);
     fact.text = "stuck".into();
-    fact.rests_on = vec![Dependency { key: key(REPORT), version: Version(99) }];
+    fact.rests_on = vec![Dependency::new(key(REPORT), Version(99))];
     put(&*desk.store, "sys/reviews/reports/july/c1", fact);
     assert_eq!(desk.see(REPORT)["comments"][0]["open"], true);
     let answer = desk.post("/api/settle", json!({"key": "sys/reviews/reports/july/c1"}));

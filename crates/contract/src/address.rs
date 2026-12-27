@@ -316,6 +316,8 @@ mod tests {
             recorded_at: time("2026-12-27T09:30:00Z"),
             by: Author::default(),
             made: None,
+            trashed: false,
+            since: Vec::new(),
             addresses: addresses
                 .iter()
                 .enumerate()
@@ -337,7 +339,7 @@ mod tests {
     }
 
     fn meant(record: &Record, at: &str, version: u64) -> Meant {
-        record.meant_by(&Dependency { key: key(at), version: Version(version) })
+        record.meant_by(&Dependency::new(key(at), Version(version)))
     }
 
     #[test]

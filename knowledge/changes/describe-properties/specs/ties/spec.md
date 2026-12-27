@@ -76,6 +76,26 @@ A link in the text to a property of another page, whose words are a value of it,
 - **WHEN** Milk moves, another page takes its address, it goes into the trash, or its price gets another word
 - **THEN** the tie leads where every link in words leads. It says which page is meant, or that the page is in the trash, and it is never judged by a page that nobody meant
 
+#### Scenario: The new value is only proposed
+- **GIVEN** Ordering is approved and says 1.50, the approved Milk says 1.50, and an agent proposes 1.70 there
+- **WHEN** someone reads Ordering in any way
+- **THEN** 1.50 is shown and agrees, and 1.70 is nowhere but in "1.70 is proposed"
+
+#### Scenario: Nobody approved the other page
+- **GIVEN** the approved Ordering says 1.50, and Milk says 1.70 and was never approved
+- **WHEN** someone reads Ordering in the app, over HTTP, over MCP or with the command line
+- **THEN** 1.70 is shown, and beside it that nobody approved it
+
+#### Scenario: The large value is not the one of the text
+- **GIVEN** the approved Ordering says 1.50, and the approved Milk says 1.60
+- **WHEN** a person opens Ordering and presses nothing
+- **THEN** both can be read, as "1.60 (the text says 1.50)"
+
 #### Scenario: A person takes the new value
 - **WHEN** a person presses "take it from Milk"
-- **THEN** Ordering gets one new version in which only this number differs, and waits for a new yes
+- **THEN** Ordering gets one new version with the value that they saw, in which only the places differ that link there and said the same words. It waits for a new yes
+
+#### Scenario: The other page changed before the press
+- **GIVEN** a person who sees 1.60 from the second version of Milk
+- **WHEN** a third version with 1.65 is approved, and then they press "take it from Milk"
+- **THEN** nothing is written, and they see that Milk says 1.65 now

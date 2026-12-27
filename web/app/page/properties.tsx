@@ -7,8 +7,8 @@ import { NewProperty, type KindOfProperty } from "../frame/index.tsx";
 import { nameOf, lastPart, nameInWords } from "../words.ts";
 import { When } from "./parts.tsx";
 
-/** The sign and the picture of the page, for a server that does not say which fields only tell how the page looks. */
-const DRAWN = ["icon", "cover"];
+/** A new property with such a name could count as the look of the page. */
+const OF_THE_LOOK = ["icon", "color", "cover"];
 
 /** What a property holds, if nobody described it. */
 export function guessed(name: string, held: Held, isChoice: boolean): Column {
@@ -39,7 +39,7 @@ export type Row = { column: Column; value: Held; changed?: ChangedField };
 /** The rows above the text, and what changed and has no row any more. */
 export function rowsIn({ properties: { list }, fields = [], look }: Page, columns: readonly Column[], older: Older = {}): { rows: Row[]; apart: ChangedField[] } {
   // They are drawn, and are no rows. All three can also be what the page is about, and only the server can tell.
-  const drawn = look ? Object.keys(look) : DRAWN;
+  const drawn = Object.keys(look);
   const seen = list.filter(({ name }) => !drawn.includes(name));
   // Two with one name are two rows, and nobody can say which of them changed.
   const hasRow = ({ name }: ChangedField) => seen.filter((one) => one.name === name).length === 1;
@@ -63,7 +63,7 @@ const NAMES: Record<KindOfProperty, string> = { text: "Text", number: "Number", 
 export function whyNoName(name: string, taken: readonly Column[]): string | undefined {
   if (!name) return "Give it a name first.";
   const word = name.toLowerCase();
-  if (DRAWN.includes(word) || taken.some((one) => [one.name, calledIn(one)].some((other) => other.toLowerCase() === word))) return "This name is taken. Choose another one.";
+  if (OF_THE_LOOK.includes(word) || taken.some((one) => [one.name, calledIn(one)].some((other) => other.toLowerCase() === word))) return "This name is taken. Choose another one.";
   return undefined;
 }
 /** The name of its kind, and with a number if that is taken. */

@@ -17,7 +17,7 @@ import { rowsOf, type JournalRow, type Words } from "./entries.ts";
 import { useParts } from "./parts.ts";
 import "./journal.css";
 
-const TONES = { Did: "grey", Learned: "green", "Not sure": "yellow" } as const satisfies Record<JournalRow["kind"], Look["tone"]>;
+export const TONES = { Did: "grey", Learned: "green", "Not sure": "yellow" } as const satisfies Record<JournalRow["kind"], Look["tone"]>;
 
 /** What everyone did, the newest first. Nobody writes here: it is worked out from what is stored. `by` is the only one whose
  * acts are shown. */

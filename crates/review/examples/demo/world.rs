@@ -50,7 +50,7 @@ pub fn artifact(title: &str, body: Body, cites: Vec<Cite>, rests_on: &[(&str, u6
 }
 
 fn under(rests_on: &[(&str, u64)]) -> Vec<Dependency> {
-    rests_on.iter().map(|&(name, version)| Dependency { key: key(name), version: Version(version) }).collect()
+    rests_on.iter().map(|&(name, version)| Dependency::new(key(name), Version(version))).collect()
 }
 
 pub fn cell(row: &str, column: &str, source: &str) -> Cite {

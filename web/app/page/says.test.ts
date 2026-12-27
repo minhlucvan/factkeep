@@ -5,7 +5,7 @@ import { isRead, mayApprove, passageOf, sinceYes, standsNow, wordsOf } from "./s
 
 const by = (person: string) => ({ person });
 const page = (more: Partial<Page> = {}): Page => ({
-  key: "teas/zhu", version: 3, newest: 3, title: "Zhu", by: by("people/ana"), at: "2026-12-01T10:00:00Z", trashed: false, writes: true,
+  key: "teas/zhu", version: 3, newest: 3, title: "Zhu", by: by("people/ana"), at: "2026-12-01T10:00:00Z", trashed: false, writes: true, look: {}, frame: {},
   properties: { list: [], beside: [] }, links: {}, from_file: null, history: [], only_words_of_folder: false,
   standing: "waiting", waits: true, may_approve: true, fields: [], values: [], moved: [], rests_on: [], upto: 9, ...more,
 });

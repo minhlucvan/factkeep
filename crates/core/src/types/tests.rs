@@ -277,3 +277,37 @@ fn for_a_page_the_type_wins() {
     assert_eq!(properties_of_page(&[], &of_folder()), of_folder());
     assert_eq!(properties_of_page(&of_type(), &[]), of_type());
 }
+
+/// Scenario: relations: A type came from another space
+#[test]
+fn a_reference_means_what_it_is_and_then_where_it_stood() {
+    let id = |text: &str| -> FactId { serde_json::from_value(serde_json::json!(text)).unwrap() };
+    let here = |name: &str, number: &str| Type { at: type_at(name).unwrap(), id: Some(id(number)) };
+    let (firm, trashed) = (here("company", "F1-2-V3H4"), here("event", "F2-2-V3H4"));
+    let by_id = |asked: &FactId| match asked {
+        one if Some(one) == firm.id.as_ref() => Means::Type(firm.clone()),
+        one if Some(one) == trashed.id.as_ref() => Means::Trashed(trashed.clone()),
+        _ => Means::Nobody,
+    };
+    let other = here("firm", "F3-2-V3H4");
+    let at = |key: &Key| if *key == other.at { Means::Type(other.clone()) } else { Means::Nobody };
+    let to = |number: Option<&str>, name: &str| Pointer { key: type_at(name).unwrap(), id: number.map(id) };
+    let means = |to: &Pointer| Means::of(to, &by_id, &at);
+    assert_eq!(means(&to(Some("F1-2-V3H4"), "firm")), Means::Type(firm.clone()), "it has another name now");
+    assert_eq!(
+        means(&to(Some("F2-2-V3H4"), "firm")),
+        Means::Trashed(trashed.clone()),
+        "no other one steps in"
+    );
+    assert_eq!(
+        means(&to(Some("F9-2-V3H4"), "firm")),
+        Means::Type(other.clone()),
+        "it came from another space"
+    );
+    assert_eq!(means(&to(None, "firm")), Means::Type(other.clone()));
+    let gives = |given: GivenType| Gives::read(&given, means);
+    assert_eq!(gives(GivenType::Type(to(None, "firm"))), Gives::Type(other.clone()));
+    assert_eq!(gives(GivenType::Type(to(Some("F2-2-V3H4"), "event"))), Gives::Trashed(trashed.clone()));
+    assert_eq!(gives(GivenType::Type(to(None, "nobody"))), Gives::Nothing);
+    assert_eq!(gives(GivenType::Nothing), Gives::Nothing);
+}

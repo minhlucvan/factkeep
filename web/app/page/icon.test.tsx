@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 
+import type { Face } from "../../client/shapes.ts";
 import { Tile, type Look } from "../../design/tile.tsx";
 import { chosenIn, colorId, iconId, withChoice } from "./icon.ts";
 
@@ -18,7 +19,7 @@ test("a colour comes with the sign that is seen", () => {
 });
 
 test("what changes nothing is not sent", () => {
-  const look = { icon: "cup", color: "red" };
+  const look: Face = { icon: "cup", color: "red" };
   expect([iconId("cup"), colorId("red"), iconId("constructor"), colorId("purple"), "cup"].map((id) => withChoice(look, RULE, id))).toEqual([undefined, undefined, undefined, undefined, undefined]);
 });
 

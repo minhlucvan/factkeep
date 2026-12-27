@@ -243,6 +243,39 @@ fn a_page_gets_another_sign_and_a_colour() {
     tab.ends_clean();
 }
 
+/// How it is shown is no part of the page, so it gets no version for it. Locked, it can only be read until it is unlocked.
+#[test]
+#[ignore = "it needs a browser"]
+fn a_page_is_shown_another_way_and_locked() {
+    let mut tab = a_tea();
+    tab.opens("teas/green");
+    let more = "document.querySelector('#main button[aria-label=\"More\"]').click()";
+    for (name, class) in [("Serif", "serif"), ("Full width", "wide"), ("Small text", "small")] {
+        tab.run(more);
+        tab.presses(name);
+        tab.until(&format!("document.querySelector('#page').matches('.{class}')"));
+    }
+    tab.run("(() => { const range = getSelection(); range.selectAllChildren(document.querySelector('#doc [contenteditable=true] p')); range.collapseToEnd() })()");
+    tab.browser.write(" Good.");
+    // The words that were not saved yet are not lost by the lock.
+    tab.run(more);
+    tab.presses("Lock the page");
+    tab.until(
+        "!document.querySelector('#doc [contenteditable=true]') && document.querySelector('#title').readOnly",
+    );
+    tab.until("document.querySelector('#doc').innerText.includes('Mild and light. Good.')");
+    assert_eq!(text_of(&tab, "teas/green"), PAGE.replace("light.", "light. Good."));
+    assert_eq!(version_of(&tab, "teas/green"), 2);
+    let gone = "[...document.querySelectorAll('#main button')].filter((it) => /cover|property|icon/i.test(it.innerText + it.ariaLabel)).length";
+    assert_eq!(tab.run(gone), 0);
+    tab.run(more);
+    tab.presses("Lock the page");
+    tab.until(
+        "document.querySelector('#doc [contenteditable=true]') && !document.querySelector('#title').readOnly",
+    );
+    tab.ends_clean();
+}
+
 /// The folder says that its pages have it, and no page changes until it gets a value.
 #[test]
 #[ignore = "it needs a browser"]

@@ -26,11 +26,14 @@ type Own = {
   adds?: ReactNode;
   /** A table or a list needs more room than a text. */
   isWide?: boolean;
+  /** The font of the page, if it is not that of the app. */
+  font?: "serif" | "mono" | undefined;
+  isSmall?: boolean | undefined;
   children: ReactNode;
 };
 
 /** The bar and one page below it. */
-export function Page({ look, title, heading, way = [], tools, tile, cover, adds, isWide = false, children }: Own) {
+export function Page({ look, title, heading, way = [], tools, tile, cover, adds, isWide = false, font, isSmall = false, children }: Own) {
   useEffect(() => {
     document.title = `${title} · Factkeep`;
   }, [title]);
@@ -61,7 +64,7 @@ export function Page({ look, title, heading, way = [], tools, tile, cover, adds,
       </div>
       <div id="scroll" tabIndex={-1} inert={isAbove}>
         {cover && <div className="cover">{cover}</div>}
-        <div id="page" className={isWide ? "wide" : undefined}>
+        <div id="page" className={[isWide && "wide", font, isSmall && "small"].filter(Boolean).join(" ") || undefined}>
           {tile ?? <Tile look={look} isLarge />}
           <div className="adds">{adds}</div>
           {heading ?? (

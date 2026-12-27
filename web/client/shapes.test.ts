@@ -22,7 +22,8 @@ const samples = /* samples */ {
   "page": {
     "key": "teas/zhu", "version": 1, "newest": 1, "title": "Zhu", "at": "2026-02-06T09:00:00Z",
     "by": { "person": "people/ana", "session": "run-1" },
-    "trashed": false, "writes": true, "only_words_of_folder": false, "from_file": null, "links": {},
+    "trashed": false, "writes": true, "only_words_of_folder": false, "from_file": null, "links": {}, "look": {},
+    "frame": {},
     "properties": {
       "beside": [],
       "list": [
@@ -506,7 +507,6 @@ const samples = /* samples */ {
     "columns": [
       { "called": "kind", "id": "field:kind", "kind": "words", "name": "kind", "values": ["black", "green"] },
       { "called": "left", "id": "p-1", "kind": "number", "name": "left", "unfit": 1 },
-      { "called": "icon", "id": "field:icon", "kind": "words", "name": "icon", "values": ["leaf"] },
       { "called": "note", "empty": true, "id": "field:note", "kind": "words", "name": "note" }
     ],
     "complete": false,
@@ -520,7 +520,7 @@ const samples = /* samples */ {
             "at": "2026-02-06T09:00:00Z",
             "by": { "person": "people/ana", "session": "run-1" },
             "checked": { "at": "2026-02-06T09:00:00Z", "by": "people/ana", "look": false, "no_yes": false },
-            "fields": { "icon": "leaf", "kind": "green", "left": "90", "note": null },
+            "fields": { "kind": "green", "left": "90", "note": null },
             "icon": "leaf",
             "id": "F1-1-60GE",
             "key": "teas/assam",
@@ -564,7 +564,6 @@ const samples = /* samples */ {
     },
     "columns": [
       { "called": "kind", "id": "field:kind", "kind": "words", "name": "kind", "values": ["black", "green"] },
-      { "called": "icon", "id": "field:icon", "kind": "words", "name": "icon", "values": ["leaf"] },
       { "called": "note", "empty": true, "id": "field:note", "kind": "words", "name": "note" }
     ],
     "complete": false,

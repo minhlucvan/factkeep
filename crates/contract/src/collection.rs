@@ -6,7 +6,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::{Artifact, Body, Fact, InvalidShape, Key, Means, Property};
+use crate::{Artifact, Body, Fact, InvalidShape, Key, Means, Pointer, Property, is_type};
 
 /// What a person set for one collection, in the first format. [`Collection`] reads it too, and is what gets written.
 #[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
@@ -182,11 +182,78 @@ pub struct Collection {
     /// id of a page here does nothing, so it never makes the views unreadable. The rows of a view do not follow it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub pages: Vec<String>,
+    /// The type that the pages below this place have, if they do not say one themselves. Without it, the next place above
+    /// that says something counts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gives: Option<GivenType>,
+    /// How the page at this place is shown.
+    #[serde(default, skip_serializing_if = "Frame::is_plain")]
+    pub page: Frame,
+}
+
+/// How a page is shown to everybody. It stands beside the page and not in it, so no yes is lost. Only a person changes it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Frame {
+    /// The font, if it is not the one of the app.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub font: Option<Font>,
+    /// Whether it takes the full width.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub wide: bool,
+    /// Whether its text is small.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub small: bool,
+    /// Whether the app keeps people from writing in it by accident. It is no right, and nothing is refused for it.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub locked: bool,
+}
+
+/// A font that a person can choose for a page.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Font {
+    /// With serifs.
+    Serif,
+    /// Each sign as wide as the others.
+    Mono,
+}
+
+impl Frame {
+    /// Whether nobody chose anything.
+    #[must_use]
+    pub fn is_plain(&self) -> bool {
+        *self == Self::default()
+    }
+
+    /// What the views in this fact say about their page. Views in the trash, and those that cannot be read, say nothing.
+    #[must_use]
+    pub fn of(fact: &Fact) -> Self {
+        let read = Collection::read(fact).filter(|_| !Artifact::is_trashed(fact));
+        read.and_then(Result::ok).map(|one| one.page).unwrap_or_default()
+    }
+}
+
+/// What a place gives the pages below it.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub enum GivenType {
+    /// This type.
+    Type(Pointer),
+    /// No type, whatever a place above it gives.
+    Nothing,
 }
 
 impl Default for Collection {
     fn default() -> Self {
-        Self { format: Self::FORMAT, properties: Vec::new(), views: Vec::new(), pages: Vec::new() }
+        Self {
+            format: Self::FORMAT,
+            properties: Vec::new(),
+            views: Vec::new(),
+            pages: Vec::new(),
+            gives: None,
+            page: Frame::default(),
+        }
     }
 }
 
@@ -347,6 +414,7 @@ impl Collection {
                 })
             })
             .or_else(|| self.unclear_meaning())
+            .or_else(|| self.unclear_type())
             .or_else(|| {
                 let many = self.pages.len();
                 (many > Self::MOST_PAGES).then(|| {
@@ -381,6 +449,25 @@ impl Collection {
         None
     }
 
+    fn unclear_type(&self) -> Option<String> {
+        let no_type = |to: &Pointer| {
+            let help = "a type stands at an address such as `types/product`";
+            (!is_type(&to.key)).then(|| format!("`{}` is no type: {help}", to.key))
+        };
+        let of_property = |property: &Property| {
+            let to = property.to.as_ref()?;
+            let is_link = property.kind == Some(FieldKind::Page);
+            let help =
+                || format!("the property `{}` cannot lead to pages: give it the type `page`", property.field);
+            no_type(to).or_else(|| (!is_link).then(help))
+        };
+        let given = match &self.gives {
+            Some(GivenType::Type(to)) => no_type(to),
+            Some(GivenType::Nothing) | None => None,
+        };
+        given.or_else(|| self.properties.iter().filter(|one| !one.removed).find_map(of_property))
+    }
+
     /// The property with this meaning. `None` also if two have it, or if its kind does not fit: then nobody can say what
     /// counts.
     #[must_use]
@@ -389,15 +476,22 @@ impl Collection {
         all.next().filter(|one| all.next().is_none() && one.does_mean(means))
     }
 
-    /// Whether a word in the pages is a property here: somebody described it, or a view asks for it by its word.
+    /// Whether a word in the pages is a property here: somebody described it, or a view asks for it. Whoever only hides
+    /// it does not ask for it, and an entry that a save made for that says nothing of it.
     #[must_use]
     pub fn takes(&self, word: &str) -> bool {
+        let is_bare = |one: &Property| {
+            *one == Property { id: one.id.clone(), field: one.field.clone(), ..Property::default() }
+        };
+        let own: Vec<&Property> =
+            self.properties.iter().filter(|one| !one.removed && one.has(word)).collect();
+        let is_it = |id: &str| Property::word_in(id) == Some(word) || own.iter().any(|one| one.id == id);
         let is_asked = |view: &SavedView| {
             let mut found = false;
-            view.clone().each_property(&mut |id| found |= Property::word_in(id) == Some(word));
+            SavedView { hide: Vec::new(), ..view.clone() }.each_property(&mut |id| found |= is_it(id));
             found
         };
-        self.properties.iter().any(|one| !one.removed && one.has(word)) || self.views.iter().any(is_asked)
+        own.iter().any(|one| !is_bare(one)) || self.views.iter().any(is_asked)
     }
 
     /// Gives an entry and an id to each field that a view names by its word, and an id to each view without one.

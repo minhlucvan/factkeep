@@ -4,7 +4,7 @@ import type { Called, ChangedCollection, Column, Face, Held, Kind, Page as PageS
 import type { Space } from "../../client/space.ts";
 import { Refusal } from "../../client/wire.ts";
 import { Below, hasWords, isBare, LinkedContext, linkedIn, partsOf, Text, type Rows } from "../folder/index.tsx";
-import { addressOf, Adds, Page, PageMenu, type KindOfProperty, Star, Versions, Waiting } from "../frame/index.tsx";
+import { addressOf, Adds, Page, PageMenu, type KindOfProperty, type PageLook, Star, Versions, Waiting } from "../frame/index.tsx";
 import { lookOf } from "../looks.ts";
 import { belowOf, besidesOf, calledOf, folderAddress, pageOf, placesIn, reviewOf, rowsOf, versionsOf } from "../questions.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
@@ -13,6 +13,7 @@ import { Above, Banner, Press } from "./above.tsx";
 import { CoverPicture } from "../../design/covers.tsx";
 import { coverOf } from "./cover.ts";
 import { useCover } from "./cover-menu.tsx";
+import { frameChange, lookIn } from "./frame.ts";
 import { IconMenu } from "./icon-menu.tsx";
 import { coversOf } from "./covers.ts";
 import { coming } from "./coming.ts";
@@ -50,7 +51,7 @@ export function OnePage({ place, query }: { place: string; query: URLSearchParam
   const { value: called } = useAnswer<Called>(calledOf(above));
   const title = page?.title ?? own?.page?.title ?? placeName(place, own?.written);
   // The page knows best how it looks, also one of before or in the trash.
-  const look = lookOf(place, page?.look ? { ...(own?.page?.table && { table: true }), ...page.look } : (own?.page ?? null));
+  const look = lookOf(place, page ? { ...(own?.page?.table && { table: true }), ...page.look } : (own?.page ?? null));
   const way = above.map((key) => ({ name: called?.names[key] ?? placeName(key), to: folderAddress(key) }));
   // What lies in it comes with the text above it, so that nothing jumps.
   const isThere = isAsked ? page !== undefined || why !== undefined : beside !== undefined || whyNoPlace !== undefined;
@@ -82,6 +83,8 @@ const noPage = (key: string, title: string): PageShown => ({
   at: "",
   trashed: false,
   writes: true,
+  look: {},
+  frame: {},
   properties: { list: [], beside: [] },
   doc: { type: "doc", content: [] },
   links: {},
@@ -111,8 +114,10 @@ function Written({ page, title, look, way, query, isNew = false }: Own) {
   const isOld = version !== newest;
   // A text is a column that is easy to read, and a table needs the room.
   const { value: below } = useAnswer<Rows>(belowOf(key));
-  const isWide = !trashed && !isOld && below !== undefined && !isBare(below);
-  const writes = page.writes && !isOld && !trashed && page.doc !== undefined;
+  const { frame } = page;
+  const isWide = frame.wide || (!trashed && !isOld && below !== undefined && !isBare(below));
+  const mayWrite = page.writes && !isOld && !trashed && page.doc !== undefined;
+  const writes = mayWrite && !frame.locked;
   const { part: editor, why: whyNoEditor } = useEditor(writes);
   const { writing, why: whyNoText } = useWriting(space, page, writes, editor);
   const touched = [pageOf(key), versionsOf(key), besidesOf(key), belowOf(key), placesIn(way.length ? (parents(key).at(-1) ?? "") : "")];
@@ -152,6 +157,7 @@ function Written({ page, title, look, way, query, isNew = false }: Own) {
   };
   /** The words of then stand there again, in a new version. */
   const bringBack = async () => {
+    if (frame.locked) return tell("This page is locked. Unlock it in the menu with three dots.");
     try {
       const { doc, title } = await space.asStored(key, version);
       if (doc && (await does("/api/page/save", { key, saw: newest, title, left: (doc.content ?? []).map((node) => ({ node })) }))) go(folderAddress(key));
@@ -160,22 +166,29 @@ function Written({ page, title, look, way, query, isNew = false }: Own) {
     }
   };
   const more = [
-    ...(writes && !isNew ? [{ id: "copy", name: "Duplicate", sign: "doc" as const }] : []),
+    ...(mayWrite && !isNew ? [{ id: "copy", name: "Duplicate", sign: "doc" as const }] : []),
     { id: "stored", name: "How it is stored", sign: "clock" as const },
-    ...(writes && !isNew ? [{ id: "trash", name: "Move to the trash", sign: "trash" as const }] : []),
+    ...(mayWrite && !isNew ? [{ id: "trash", name: "Move to the trash", sign: "trash" as const }] : []),
   ];
   const tools = isNew ? undefined : (
     <>
       <Star key={key} place={key} />
       <Versions key={`of ${key}`} place={key} addressOf={(one) => (one === newest ? folderAddress(key) : versionAddress(key, one))} now={version} />
-      <PageMenu more={more} onMore={(id) => (id === "trash" ? void trash() : id === "copy" ? void copy() : go(storedAddress(key, version)))} />
+      <PageMenu look={lookIn(frame)} {...(mayWrite && { onLook: (now: PageLook) => void setFrame(now) })} more={more} onMore={(id) => (id === "trash" ? void trash() : id === "copy" ? void copy() : go(storedAddress(key, version)))} />
     </>
   );
   const heading = writing ? <WrittenTitle writing={writing} /> : <Title title={title} writes={false} onTitle={() => undefined} onEnter={() => undefined} />;
   const [adding, setAdding] = useState<KindOfProperty>();
   const whyNot = whyNoEditor ?? whyNoText;
   const shown = coverOf(page.look);
-  const face = writes && !isNew && page.look ? { look: page.look, onLook: async (now: Face) => (await does<PageAt>("/v1/do/page.look", { key, was: page.look, now })) !== undefined } : undefined;
+  const setFrame = async (now: PageLook) => {
+    const change = frameChange(frame, now);
+    if (!change) return;
+    // What was typed goes out before the text closes.
+    if (change.locked) writing?.now();
+    await does<ChangedCollection>("/v1/do/collection.change", { in: key, what: { page: change } });
+  };
+  const face = writes && !isNew ? { look: page.look, onLook: async (now: Face) => (await does<PageAt>("/v1/do/page.look", { key, was: page.look, now })) !== undefined } : undefined;
   const { cover: change, add: addCover } = useCover(face);
   const cover = shown && (
     <>
@@ -192,7 +205,7 @@ function Written({ page, title, look, way, query, isNew = false }: Own) {
   );
   const parts = page.doc ? partsOf(page.doc, page.title) : [];
   return (
-    <Page look={look} title={title} way={way} tools={tools} heading={heading} tile={face && <IconMenu {...face} shown={look} />} cover={cover} adds={adds || undefined} isWide={isWide}>
+    <Page look={look} title={title} way={way} tools={tools} heading={heading} tile={face && <IconMenu {...face} shown={look} />} cover={cover} adds={adds || undefined} isWide={isWide} font={frame.font} isSmall={frame.small}>
       {trashed && (
         <Banner>
           <p>This page is in the trash. It is in no list, and its versions are all here.</p>
@@ -217,7 +230,7 @@ function Written({ page, title, look, way, query, isNew = false }: Own) {
         </Banner>
       )}
       <Judged page={page} writing={writing} isPlain={isOld || isNew} touched={touched} does={does}>
-        <WithProperties page={page} adding={adding} onAdding={setAdding} touched={touched} does={does} />
+        <WithProperties page={frame.locked ? { ...page, writes: false } : page} adding={adding} onAdding={setAdding} touched={touched} does={does} />
         {writing && editor ? (
           <editor.PageText writing={writing} writes say={(says) => say({ says })} onOpen={open} onMake={(title) => makePage(space, title, key)} />
         ) : (

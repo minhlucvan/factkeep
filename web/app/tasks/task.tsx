@@ -12,9 +12,10 @@ import { LOOKS, lookOf } from "../looks.ts";
 import { calledOf, taskOf } from "../questions.ts";
 import { toPage } from "../heights.ts";
 import { useAnswer, useGoing, useSpace, useTelling, useWords } from "../using.tsx";
-import { ago, many, nameOf, placeName, wayName, whyOf, wholeTime } from "../words.ts";
+import { ago, many, nameOf, placeName, plainTitle, wayName, whyOf, wholeTime } from "../words.ts";
 import { Chain } from "./chain-picture.tsx";
-import { askedIn, boxesOf, droppedIn, happened, holderOf, labelOf, plainTitle, textOf, until, type Happened } from "./says.ts";
+import { OnceMore } from "./giving.tsx";
+import { askedIn, boxesOf, droppedIn, happened, holderOf, labelOf, textOf, until, type Happened } from "./says.ts";
 import { Written } from "./words.tsx";
 import "./tasks.css";
 
@@ -234,7 +235,7 @@ function Later({ story }: { story: TaskStory }) {
   if (stage === "done" || stage === "dropped") {
     return (
       <p className="task-end">
-        <Way to={`/new?${new URLSearchParams({ like: key })}`}>Ask for it again</Way>
+        <OnceMore task={story.task} />
       </p>
     );
   }

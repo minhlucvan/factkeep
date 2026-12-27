@@ -1816,6 +1816,155 @@
           }
         ]
       },
+      "ChangeAsked": {
+        "description": "What an author asks to change in the tree. An address of something that exists is the one before the commit.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "An item goes to another address, with all below it.",
+            "properties": {
+              "move": {
+                "additionalProperties": false,
+                "properties": {
+                  "from": {
+                    "$ref": "#/components/schemas/Key",
+                    "description": "Where it stands."
+                  },
+                  "to": {
+                    "$ref": "#/components/schemas/Key",
+                    "description": "Where it goes."
+                  }
+                },
+                "required": [
+                  "from",
+                  "to"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "move"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "A page in which nobody has written yet.",
+            "properties": {
+              "make": {
+                "additionalProperties": false,
+                "properties": {
+                  "anew": {
+                    "description": "It is meant that another item stood there before. Without this word that is refused.",
+                    "type": "boolean"
+                  },
+                  "at": {
+                    "$ref": "#/components/schemas/Key",
+                    "description": "Its address."
+                  }
+                },
+                "required": [
+                  "at"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "make"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "A shortcut.",
+            "properties": {
+              "shortcut": {
+                "additionalProperties": false,
+                "properties": {
+                  "anew": {
+                    "description": "It is meant that another item stood there before.",
+                    "type": "boolean"
+                  },
+                  "at": {
+                    "$ref": "#/components/schemas/Key",
+                    "description": "Its own address."
+                  },
+                  "to": {
+                    "$ref": "#/components/schemas/Key",
+                    "description": "The item it points to."
+                  }
+                },
+                "required": [
+                  "at",
+                  "to"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "shortcut"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "An item goes into the trash, with all below it.",
+            "properties": {
+              "trash": {
+                "additionalProperties": false,
+                "properties": {
+                  "at": {
+                    "$ref": "#/components/schemas/Key",
+                    "description": "Where it stands."
+                  }
+                },
+                "required": [
+                  "at"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "trash"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "An item comes back out of the trash.",
+            "properties": {
+              "bring_back": {
+                "additionalProperties": false,
+                "properties": {
+                  "item": {
+                    "$ref": "#/components/schemas/FactId",
+                    "description": "The item, because two in the trash can have the same address."
+                  },
+                  "to": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/Key"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Another address, if it cannot go back to its own."
+                  }
+                },
+                "required": [
+                  "item"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "bring_back"
+            ],
+            "type": "object"
+          }
+        ]
+      },
       "ChangeCollection": {
         "additionalProperties": false,
         "description": "Changes what the properties and views of a collection are, and no page. Needs `work`.",
@@ -1859,6 +2008,13 @@
       "Changed": {
         "description": "What changed after a commit.",
         "properties": {
+          "entries": {
+            "description": "Every change of a place, the oldest first. Take these before the records, and show nothing before `upto` reaches\n`last`: until then a new page can be there without its words.",
+            "items": {
+              "$ref": "#/components/schemas/Entry"
+            },
+            "type": "array"
+          },
           "last": {
             "$ref": "#/components/schemas/CommitId",
             "description": "The newest commit that the store had when it answered. Who reads in parts can stop there, even if others go on\nwriting."
@@ -2303,6 +2459,21 @@
             "minimum": 0,
             "type": "integer"
           },
+          "gives": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GivenType"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The type that the pages below this place have, if they do not say one themselves. Without it, the next place above\nthat says something counts."
+          },
+          "page": {
+            "$ref": "#/components/schemas/Frame",
+            "description": "How the page at this place is shown."
+          },
           "pages": {
             "description": "The ids of pages below this place, in the order that people gave them. All others come after them by name. What is no\nid of a page here does nothing, so it never makes the views unreadable. The rows of a view do not follow it.",
             "items": {
@@ -2333,6 +2504,53 @@
       "CollectionChange": {
         "description": "One change. A property is named by its id, or by `field:` and its word as long as nobody described it.",
         "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "Puts one page right after another one in the lists, or first. Both stand directly below the place. The other pages\ncome in the order that people gave them, and then by name. It says which page it means, so it needs no `saw`.",
+            "properties": {
+              "put": {
+                "additionalProperties": false,
+                "properties": {
+                  "after": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/FactId"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The page before it. Without it, it comes first."
+                  },
+                  "page": {
+                    "$ref": "#/components/schemas/FactId",
+                    "description": "The page to put somewhere else."
+                  }
+                },
+                "required": [
+                  "page"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "put"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "How the page at this place is shown, one of its settings at a time. So it needs no `saw`. Only a person does this.",
+            "properties": {
+              "page": {
+                "$ref": "#/components/schemas/FrameChange"
+              }
+            },
+            "required": [
+              "page"
+            ],
+            "type": "object"
+          },
           {
             "additionalProperties": false,
             "description": "What people read.",
@@ -2619,6 +2837,17 @@
             "description": "Whether a person removed it. It stays, so that its id is not used again and a view can say its name.",
             "type": "boolean"
           },
+          "to": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Pointer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The type of the pages that it leads to. A page of another type at its end gets a hint."
+          },
           "type": {
             "anyOf": [
               {
@@ -2650,6 +2879,51 @@
           "field"
         ],
         "type": "object"
+      },
+      "Color": {
+        "description": "The colours of the app.",
+        "oneOf": [
+          {
+            "const": "grey",
+            "description": "Grey.",
+            "type": "string"
+          },
+          {
+            "const": "red",
+            "description": "Red.",
+            "type": "string"
+          },
+          {
+            "const": "orange",
+            "description": "Orange.",
+            "type": "string"
+          },
+          {
+            "const": "yellow",
+            "description": "Yellow.",
+            "type": "string"
+          },
+          {
+            "const": "green",
+            "description": "Green.",
+            "type": "string"
+          },
+          {
+            "const": "teal",
+            "description": "Teal.",
+            "type": "string"
+          },
+          {
+            "const": "blue",
+            "description": "Blue.",
+            "type": "string"
+          },
+          {
+            "const": "pink",
+            "description": "Pink.",
+            "type": "string"
+          }
+        ]
       },
       "ColumnShown": {
         "description": "A property that pages of the collection have, or that somebody described.",
@@ -2872,17 +3146,38 @@
       },
       "Commit": {
         "additionalProperties": false,
-        "description": "Asks for [`Store::commit`](crate::Store::commit).",
+        "description": "Everything that one commit does. All of it counts, or nothing.",
         "properties": {
           "by": {
             "$ref": "#/components/schemas/Author",
             "default": {},
             "description": "Who writes. A server that knows who asks puts in the names it knows."
           },
+          "changes": {
+            "description": "What gets another place in the tree.",
+            "items": {
+              "$ref": "#/components/schemas/ChangeAsked"
+            },
+            "type": "array"
+          },
+          "copied": {
+            "description": "Entries of another store, with their ids. Only a store that is a copy of it takes them.",
+            "items": {
+              "$ref": "#/components/schemas/Entry"
+            },
+            "type": "array"
+          },
           "expected": {
             "description": "What its author saw.",
             "items": {
               "$ref": "#/components/schemas/Expected"
+            },
+            "type": "array"
+          },
+          "still": {
+            "description": "What must stand where its author saw it.",
+            "items": {
+              "$ref": "#/components/schemas/Still"
             },
             "type": "array"
           },
@@ -3085,6 +3380,36 @@
         ],
         "type": "object"
       },
+      "Cover": {
+        "description": "The pictures that can stand above a page.",
+        "oneOf": [
+          {
+            "const": "shelf",
+            "description": "A shelf with bottles and jars.",
+            "type": "string"
+          },
+          {
+            "const": "field",
+            "description": "Green hills.",
+            "type": "string"
+          },
+          {
+            "const": "stripes",
+            "description": "Stripes.",
+            "type": "string"
+          },
+          {
+            "const": "sea",
+            "description": "The sea.",
+            "type": "string"
+          },
+          {
+            "const": "dots",
+            "description": "Dots.",
+            "type": "string"
+          }
+        ]
+      },
       "DecidePage": {
         "additionalProperties": false,
         "description": "Decides on one exact version of a page, or of a draft, which a yes puts in its place.",
@@ -3265,6 +3590,17 @@
       "Dependency": {
         "description": "The exact version of another fact that a fact was built on.",
         "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FactId"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The item that is meant. If it is there, it counts and not the address, which may have another page now."
+          },
           "key": {
             "$ref": "#/components/schemas/Key",
             "description": "The fact it rests on."
@@ -4095,6 +4431,13 @@
             ],
             "description": "The claim to name from now on, unless the task is finished."
           },
+          "locked": {
+            "description": "Those of the written pages that a person locked in the app. It is told to an agent and refuses nothing: say it to\nthe person, or take back what was not meant.",
+            "items": {
+              "$ref": "#/components/schemas/LockedPage"
+            },
+            "type": "array"
+          },
           "tasks": {
             "description": "The tasks that were made, in the order asked.",
             "items": {
@@ -4375,6 +4718,17 @@
             "$ref": "#/components/schemas/Dependency",
             "description": "The tip that its task used, at the version that a person refused."
           },
+          "id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FactId"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The item that is meant. If it is there, it counts and not the address, which may have another page now."
+          },
           "key": {
             "$ref": "#/components/schemas/Key",
             "description": "The fact it rests on."
@@ -4603,6 +4957,60 @@
           "entries",
           "complete",
           "upto"
+        ],
+        "type": "object"
+      },
+      "Entry": {
+        "description": "One change of the place of one item. A store only adds them. The newest one up to a commit says where the item stood\nthen.",
+        "properties": {
+          "by": {
+            "$ref": "#/components/schemas/Author",
+            "description": "Who did it, as far as they said."
+          },
+          "commit": {
+            "$ref": "#/components/schemas/CommitId",
+            "description": "The commit."
+          },
+          "item": {
+            "$ref": "#/components/schemas/FactId",
+            "description": "The item."
+          },
+          "now": {
+            "$ref": "#/components/schemas/Spot",
+            "description": "Where it stands from this commit on."
+          },
+          "recorded_at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "When the store recorded it."
+          },
+          "shortcut": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FactId"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The item that this one points to, if it is a shortcut. It is the same in each entry of an item."
+          },
+          "was": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Spot"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where it stood before. Without it the item is new."
+          }
+        },
+        "required": [
+          "item",
+          "now",
+          "commit",
+          "recorded_at"
         ],
         "type": "object"
       },
@@ -4888,6 +5296,42 @@
         "required": [
           "key"
         ],
+        "type": "object"
+      },
+      "Face": {
+        "additionalProperties": false,
+        "description": "The look that a person chose for a page. For what is missing, the app has a rule.",
+        "properties": {
+          "color": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Color"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The colour behind the sign."
+          },
+          "cover": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Cover"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The picture above the page."
+          },
+          "icon": {
+            "description": "One of [`Face::SIGNS`], or a sign that a font has, such as an emoji.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
         "type": "object"
       },
       "Fact": {
@@ -5286,6 +5730,21 @@
         ],
         "type": "object"
       },
+      "Font": {
+        "description": "A font that a person can choose for a page.",
+        "oneOf": [
+          {
+            "const": "serif",
+            "description": "With serifs.",
+            "type": "string"
+          },
+          {
+            "const": "mono",
+            "description": "Each sign as wide as the others.",
+            "type": "string"
+          }
+        ]
+      },
       "ForPerson": {
         "description": "What only a person can move on: the oldest of each kind, at most 20, and how many there are.",
         "properties": {
@@ -5418,8 +5877,30 @@
             ],
             "description": "The approval that counts, if there is one."
           },
+          "color": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Color"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The colour behind the sign."
+          },
+          "cover": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Cover"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The picture above the page."
+          },
           "icon": {
-            "description": "The sign that its property `icon` names.",
+            "description": "The sign that somebody chose for it: a name from the list of the app, or an emoji.",
             "type": [
               "string",
               "null"
@@ -5519,6 +6000,100 @@
           "upto"
         ],
         "type": "object"
+      },
+      "Frame": {
+        "additionalProperties": false,
+        "description": "How a page is shown to everybody. It stands beside the page and not in it, so no yes is lost. Only a person changes it.",
+        "properties": {
+          "font": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Font"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The font, if it is not the one of the app."
+          },
+          "locked": {
+            "description": "Whether the app keeps people from writing in it by accident. It is no right, and nothing is refused for it.",
+            "type": "boolean"
+          },
+          "small": {
+            "description": "Whether its text is small.",
+            "type": "boolean"
+          },
+          "wide": {
+            "description": "Whether it takes the full width.",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "FrameChange": {
+        "description": "One setting of how a page is shown.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "The font. Without one, it is the one of the app.",
+            "properties": {
+              "font": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/Font"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "font"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Whether it takes the full width.",
+            "properties": {
+              "wide": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "wide"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Whether its text is small.",
+            "properties": {
+              "small": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "small"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Whether the app keeps people from writing in it by accident.",
+            "properties": {
+              "locked": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "locked"
+            ],
+            "type": "object"
+          }
+        ]
       },
       "FromFile": {
         "additionalProperties": false,
@@ -5697,6 +6272,29 @@
           "tip"
         ],
         "type": "object"
+      },
+      "GivenType": {
+        "description": "What a place gives the pages below it.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "This type.",
+            "properties": {
+              "type": {
+                "$ref": "#/components/schemas/Pointer"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "const": "nothing",
+            "description": "No type, whatever a place above it gives.",
+            "type": "string"
+          }
+        ]
       },
       "GoneShown": {
         "description": "Something that a view asks for and is gone.",
@@ -6704,6 +7302,29 @@
         ],
         "type": "object"
       },
+      "LockedPage": {
+        "description": "Who locked a page, and when. It comes from the versions of its views, so nobody can write another name there.",
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "When."
+          },
+          "by": {
+            "$ref": "#/components/schemas/Author",
+            "description": "Who locked it."
+          },
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The page."
+          }
+        },
+        "required": [
+          "key",
+          "by",
+          "at"
+        ],
+        "type": "object"
+      },
       "Login": {
         "description": "A new login as whoever asked for it gets it.",
         "properties": {
@@ -7102,6 +7723,87 @@
         ],
         "type": "object"
       },
+      "Map": {
+        "description": "What is in a space or in one place of it.",
+        "properties": {
+          "approved": {
+            "description": "How many of them have a version that a person approved.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "how_to_see_more": {
+            "description": "How to see what is left out, if something is.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "more_places": {
+            "description": "How many more places there are.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "more_rules": {
+            "description": "How many more rules hold here.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "newer_waits": {
+            "description": "How many of the approved ones have a newer version that nobody approved.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "pages": {
+            "description": "How many pages there are.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "places": {
+            "description": "What stands directly below, by name.",
+            "items": {
+              "$ref": "#/components/schemas/PlaceOnMap"
+            },
+            "type": "array"
+          },
+          "rules": {
+            "description": "The approved rules that hold here today. The nearest place comes first.",
+            "items": {
+              "$ref": "#/components/schemas/RuleOnMap"
+            },
+            "type": "array"
+          },
+          "stale": {
+            "description": "How many pages rest on something that has changed since.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "types": {
+            "description": "The words that pages have as their `type`, with how many have each, the most first.",
+            "items": {
+              "$ref": "#/components/schemas/TypeOnMap"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "pages",
+          "approved",
+          "newer_waits",
+          "stale",
+          "places",
+          "more_places",
+          "types",
+          "rules",
+          "more_rules"
+        ],
+        "type": "object"
+      },
       "MarkShown": {
         "anyOf": [
           {
@@ -7461,6 +8163,17 @@
               }
             ],
             "description": "The rule of the folder outside, if this version came from there. Then who wrote it only carried it."
+          },
+          "id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FactId"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The item that is meant. If it is there, it counts and not the address, which may have another page now."
           },
           "key": {
             "$ref": "#/components/schemas/Key",
@@ -8214,6 +8927,10 @@
             "format": "uint",
             "minimum": 0,
             "type": "integer"
+          },
+          "which": {
+            "$ref": "#/components/schemas/Which",
+            "description": "Which items count."
           }
         },
         "required": [
@@ -8302,8 +9019,30 @@
             ],
             "description": "The approval that counts, if there is one."
           },
+          "color": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Color"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The colour behind the sign."
+          },
+          "cover": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Cover"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The picture above the page."
+          },
           "icon": {
-            "description": "The sign that its property `icon` names.",
+            "description": "The sign that somebody chose for it: a name from the list of the app, or an emoji.",
             "type": [
               "string",
               "null"
@@ -8341,8 +9080,19 @@
       "PageLook": {
         "description": "The sign that stands before the name of a page.",
         "properties": {
+          "color": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Color"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The colour behind the sign."
+          },
           "icon": {
-            "description": "The sign that its property `icon` names.",
+            "description": "The sign that somebody chose for it: a name from the list of the app, or an emoji.",
             "type": [
               "string",
               "null"
@@ -8483,6 +9233,10 @@
             },
             "type": "array"
           },
+          "frame": {
+            "$ref": "#/components/schemas/Frame",
+            "description": "The font, the width and the size of the text that a person chose. They are those of now, also for an old version."
+          },
           "from_file": {
             "anyOf": [
               {
@@ -8514,6 +9268,21 @@
           "links_unknown": {
             "description": "Whether nobody can say yet where the links lead, because the lists of the space are being prepared. Then `links`\nis empty.",
             "type": "boolean"
+          },
+          "locked": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LockedPage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who locked it, if it is. The app then keeps people from writing in it by accident, and the server refuses nothing."
+          },
+          "look": {
+            "$ref": "#/components/schemas/Face",
+            "description": "The sign, the colour and the cover that somebody chose. They are no properties."
           },
           "markdown": {
             "description": "The text as it is stored.",
@@ -8594,6 +9363,8 @@
           "from_file",
           "writes",
           "links",
+          "look",
+          "frame",
           "properties",
           "trashed",
           "history",
@@ -8775,6 +9546,62 @@
           "page",
           "below",
           "written"
+        ],
+        "type": "object"
+      },
+      "PlaceOnMap": {
+        "description": "A place on the map.",
+        "properties": {
+          "about": {
+            "description": "The first sentence of its own page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "about_is_open": {
+            "description": "Whether nobody approved the words in `about`.",
+            "type": "boolean"
+          },
+          "approved": {
+            "description": "How many of them have a version that a person approved.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "key": {
+            "$ref": "#/components/schemas/Key"
+          },
+          "newer_waits": {
+            "description": "How many of the approved ones have a newer version that nobody approved.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "pages": {
+            "description": "How many pages there are.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "says_nothing": {
+            "description": "Whether nobody wrote what this place is for.",
+            "type": "boolean"
+          },
+          "stale": {
+            "description": "How many pages rest on something that has changed since.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "about",
+          "pages",
+          "approved",
+          "newer_waits",
+          "stale"
         ],
         "type": "object"
       },
@@ -9310,6 +10137,31 @@
           "by",
           "at",
           "files"
+        ],
+        "type": "object"
+      },
+      "Pointer": {
+        "additionalProperties": false,
+        "description": "Names an item, and no version of it. A type and a relation use it.",
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FactId"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The item. If it is there, it counts and not the address. The program that saves the pointer fills it in, except in\na note of a vault, where only the address stands."
+          },
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The address as it was written. The item may have moved since."
+          }
+        },
+        "required": [
+          "key"
         ],
         "type": "object"
       },
@@ -9864,6 +10716,17 @@
             "$ref": "#/components/schemas/Timestamp",
             "description": "When the store recorded it. Only the store sets this."
           },
+          "since": {
+            "description": "For each part of its key, the commit in which what stands there last got another place. Empty if the store does not\nsay.",
+            "items": {
+              "$ref": "#/components/schemas/CommitId"
+            },
+            "type": "array"
+          },
+          "trashed": {
+            "description": "Whether it is in the trash, by itself or with a page above it.",
+            "type": "boolean"
+          },
           "version": {
             "$ref": "#/components/schemas/Version",
             "description": "Which version this is."
@@ -9940,6 +10803,160 @@
           "message"
         ],
         "type": "object"
+      },
+      "Refused": {
+        "description": "Why a commit cannot be done. Nothing of it is.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "Nothing stands at an address that something should stand at, and nothing ever did.",
+            "properties": {
+              "nobody": {
+                "$ref": "#/components/schemas/Key"
+              }
+            },
+            "required": [
+              "nobody"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "What stood there has another address now.",
+            "properties": {
+              "left": {
+                "properties": {
+                  "from": {
+                    "$ref": "#/components/schemas/Key",
+                    "description": "The address that was named."
+                  },
+                  "to": {
+                    "$ref": "#/components/schemas/Key",
+                    "description": "What it would be now."
+                  }
+                },
+                "required": [
+                  "from",
+                  "to"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "left"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "What stood there is in the trash, or the place where something should go is.",
+            "properties": {
+              "in_trash": {
+                "$ref": "#/components/schemas/Key"
+              }
+            },
+            "required": [
+              "in_trash"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Another item stands there.",
+            "properties": {
+              "taken": {
+                "$ref": "#/components/schemas/Key"
+              }
+            },
+            "required": [
+              "taken"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "An address would get too long. It can be one below the item that moves.",
+            "properties": {
+              "long": {
+                "properties": {
+                  "length": {
+                    "description": "How many characters it would have.",
+                    "format": "uint",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "start": {
+                    "description": "How it starts.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "start",
+                  "length"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "long"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Something moved after its author looked.",
+            "properties": {
+              "moved_since": {
+                "properties": {
+                  "key": {
+                    "$ref": "#/components/schemas/Key",
+                    "description": "The address."
+                  },
+                  "since": {
+                    "$ref": "#/components/schemas/CommitId",
+                    "description": "The commit that the author saw."
+                  }
+                },
+                "required": [
+                  "key",
+                  "since"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "moved_since"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Something else is wrong with it.",
+            "properties": {
+              "wrong": {
+                "properties": {
+                  "key": {
+                    "$ref": "#/components/schemas/Key",
+                    "description": "The address."
+                  },
+                  "problem": {
+                    "description": "What is wrong, and what to do.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "key",
+                  "problem"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "wrong"
+            ],
+            "type": "object"
+          }
+        ]
       },
       "RenewAsk": {
         "additionalProperties": false,
@@ -10085,6 +11102,28 @@
             ],
             "description": "The approval that counts, if there is one."
           },
+          "color": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Color"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The colour behind the sign."
+          },
+          "cover": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Cover"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The picture above the page."
+          },
           "fields": {
             "additionalProperties": {
               "$ref": "#/components/schemas/PropertyValue"
@@ -10093,7 +11132,7 @@
             "type": "object"
           },
           "icon": {
-            "description": "The sign that its property `icon` names.",
+            "description": "The sign that somebody chose for it: a name from the list of the app, or an emoji.",
             "type": [
               "string",
               "null"
@@ -10276,6 +11315,57 @@
           "writes",
           "complete",
           "upto"
+        ],
+        "type": "object"
+      },
+      "RuleOnMap": {
+        "description": "A rule that holds.",
+        "properties": {
+          "about": {
+            "description": "Its first sentence. Read the whole of it before you go by it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "key": {
+            "$ref": "#/components/schemas/Key"
+          },
+          "newer_waits": {
+            "description": "Whether a newer version waits for a yes. Until then, this one holds.",
+            "type": "boolean"
+          },
+          "only_for": {
+            "description": "For whom it is, in its own words, if that is not everyone here.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "stale": {
+            "description": "Whether something that it rests on has changed.",
+            "type": "boolean"
+          },
+          "title": {
+            "type": "string"
+          },
+          "unclear": {
+            "description": "The property `from` or `until` that is no day, so that nobody can say whether the rule still holds.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The version that a person approved."
+          }
+        },
+        "required": [
+          "key",
+          "version",
+          "title",
+          "about"
         ],
         "type": "object"
       },
@@ -10906,6 +11996,49 @@
           }
         ]
       },
+      "SetLook": {
+        "additionalProperties": false,
+        "description": "Gives a page another sign, colour and cover. Every other byte of it stays.",
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FactId"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "What the page is."
+          },
+          "key": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Key"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Where it stands."
+          },
+          "now": {
+            "$ref": "#/components/schemas/Face",
+            "description": "The whole look from now on. For what is missing, the rule of the app counts again."
+          },
+          "was": {
+            "$ref": "#/components/schemas/Face",
+            "default": {},
+            "description": "How it looked when it was read. If it looks different now, it is refused as `both`."
+          }
+        },
+        "required": [
+          "now"
+        ],
+        "type": "object"
+      },
       "SetMember": {
         "additionalProperties": false,
         "description": "Says how an agent stands in the team. Needs `approve`.",
@@ -11353,6 +12486,34 @@
         },
         "required": [
           "spaces"
+        ],
+        "type": "object"
+      },
+      "Spot": {
+        "description": "Where an item stands, as one entry says it.",
+        "properties": {
+          "name": {
+            "$ref": "#/components/schemas/Key",
+            "description": "Its own name, which is one part of an address."
+          },
+          "parent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FactId"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The item above it. Without one it stands at the top of the space."
+          },
+          "trashed": {
+            "description": "Whether it is in the trash by itself. All below it is there with it, and does not say so.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name"
         ],
         "type": "object"
       },
@@ -11979,6 +13140,25 @@
         ],
         "type": "object"
       },
+      "Still": {
+        "additionalProperties": false,
+        "description": "What stands at `key` has not moved since a commit, nor has anything above it. Else the whole commit is refused.\n\nIt is what [`Expected`](crate::Expected) is for a version. Who checked a right, or read a page before they said yes,\nnames the commit at which they did.",
+        "properties": {
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The address."
+          },
+          "since": {
+            "$ref": "#/components/schemas/CommitId",
+            "description": "The commit that its author saw."
+          }
+        },
+        "required": [
+          "key",
+          "since"
+        ],
+        "type": "object"
+      },
       "StillRight": {
         "additionalProperties": false,
         "description": "Says that an approved page is still right, though something under it moved.",
@@ -12420,6 +13600,19 @@
             },
             "required": [
               "wrong_move"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "The tree does not allow it.",
+            "properties": {
+              "tree": {
+                "$ref": "#/components/schemas/Refused"
+              }
+            },
+            "required": [
+              "tree"
             ],
             "type": "object"
           },
@@ -13779,6 +14972,24 @@
         ],
         "type": "object"
       },
+      "TypeOnMap": {
+        "description": "A type on the map.",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "pages": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "pages"
+        ],
+        "type": "object"
+      },
       "Typed": {
         "additionalProperties": false,
         "description": "The code that a person read on the other computer.",
@@ -13975,6 +15186,17 @@
       "Unreadable": {
         "description": "A fact that is in the store but cannot be read.",
         "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FactId"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The item, if the store can tell. Another one can have the same key."
+          },
           "key": {
             "$ref": "#/components/schemas/Key",
             "description": "The fact."
@@ -14466,6 +15688,26 @@
           "ways"
         ],
         "type": "object"
+      },
+      "Which": {
+        "description": "Which items a listing names.",
+        "oneOf": [
+          {
+            "const": "words",
+            "description": "Those with a version, as every fact has one.",
+            "type": "string"
+          },
+          {
+            "const": "all",
+            "description": "Also pages in which nobody has written yet, and shortcuts.",
+            "type": "string"
+          },
+          {
+            "const": "trash",
+            "description": "What is in the trash. Two items there can have one address, so it gives where each is read by its id.",
+            "type": "string"
+          }
+        ]
       },
       "Who": {
         "description": "Who is asking. On a server the name and the role come from the key, never from the request.",
@@ -17823,6 +19065,187 @@
         },
         "summary": "Says yes or no to one version of a page. A yes to a draft puts it in its place.",
         "x-role": "approve"
+      }
+    },
+    "/v1/do/page.look": {
+      "post": {
+        "operationId": "page_look",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetLook"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DidPageAt"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `no_room`, `no_text`, `not_approved`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "no_room",
+              "no_text",
+              "not_approved",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "unreadable",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "x-codes": [
+              "forbidden",
+              "only_sees",
+              "out",
+              "outside_scope",
+              "withdrawn"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`, `unknown_name`.",
+            "x-codes": [
+              "no_space",
+              "not_found",
+              "unknown_name"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `both`, `conflict`, `exists`, `locked`, `moved`, `not_right`, `place_taken`, `taken`, `trashed`.",
+            "x-codes": [
+              "both",
+              "conflict",
+              "exists",
+              "locked",
+              "moved",
+              "not_right",
+              "place_taken",
+              "taken",
+              "trashed"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Gives a page another sign, colour and cover.",
+        "x-role": "work"
       }
     },
     "/v1/do/page.restore": {
@@ -23767,6 +25190,161 @@
           }
         },
         "summary": "Lists the computers and agents that logged in through you. Only the own key of a person sees them.",
+        "x-role": "read"
+      }
+    },
+    "/v1/map": {
+      "get": {
+        "operationId": "map",
+        "parameters": [
+          {
+            "description": "Only this place. Without it, the whole space.",
+            "in": "query",
+            "name": "in",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Key"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Map"
+                }
+              }
+            },
+            "description": "It is done.",
+            "headers": {
+              "ETag": {
+                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Nothing has changed since the answer with this mark.",
+            "headers": {
+              "ETag": {
+                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`.",
+            "x-codes": [
+              "forbidden"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`, `unknown_name`.",
+            "x-codes": [
+              "no_space",
+              "not_found",
+              "unknown_name"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `behind`, `busy`.",
+            "x-codes": [
+              "behind",
+              "busy"
+            ]
+          }
+        },
+        "summary": "Says what is in a space or a place, how much of it is approved, and which rules hold there.",
         "x-role": "read"
       }
     },

@@ -203,8 +203,8 @@ fn the_parts_have_the_sizes_of_the_design() {
         );
     }
     assert_eq!(did(&mut page), "milk");
-    let cell = page.run("(() => { const cell = document.querySelector('#table tbody th'); const probe = document.body.appendChild(document.createElement('i')); probe.style.setProperty('background-color', 'var(--hover)'); const wanted = getComputedStyle(probe).backgroundColor; probe.remove(); return [getComputedStyle(cell).backgroundColor === wanted, getComputedStyle(cell.querySelector('a')).textDecorationLine, Math.round(cell.getBoundingClientRect().height)]; })()");
-    assert_eq!(cell, json!([true, "none", 37]));
+    let cell = page.run("(() => { const cell = document.querySelector('#table tbody th'); const probe = document.body.appendChild(document.createElement('i')); probe.style.setProperty('background-color', 'var(--hover)'); const wanted = getComputedStyle(probe).backgroundColor; probe.remove(); const link = cell.querySelector('a'); return [getComputedStyle(link).backgroundColor === wanted, getComputedStyle(link).textDecorationLine, Math.round(cell.getBoundingClientRect().height)]; })()");
+    assert_eq!(cell, json!([true, "none", 38]));
 }
 
 /// The order of the keyboard is that of the page, and a list that closes is said.
