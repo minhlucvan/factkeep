@@ -143,6 +143,8 @@ impl Browser {
             "Enter" => (13, "\r"),
             "Escape" => (27, ""),
             " " => (32, " "),
+            // By its letter it would be the key that deletes.
+            "." => (190, "."),
             other => {
                 (u32::from(other.to_ascii_uppercase().as_bytes()[0]), if held == 0 { other } else { "" })
             }
@@ -199,7 +201,8 @@ impl Browser {
                 return None;
             }
             let states = node["properties"].as_array().into_iter().flatten().filter_map(|state| {
-                let known = ["expanded", "focused", "multiline", "selected", "hasPopup", "live", "level"];
+                let known =
+                    ["checked", "expanded", "focused", "multiline", "selected", "hasPopup", "live", "level"];
                 let name = state["name"].as_str().filter(|name| known.contains(name))?;
                 Some(format!(" {name}={}", state["value"]["value"]))
             });

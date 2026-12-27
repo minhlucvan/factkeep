@@ -59,7 +59,7 @@ impl Journey {
         (journey, server)
     }
 
-    fn company(&self) -> PathBuf {
+    pub fn company(&self) -> PathBuf {
         self.temp.path().join("company")
     }
 
