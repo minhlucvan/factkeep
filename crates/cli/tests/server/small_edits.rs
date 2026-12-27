@@ -52,8 +52,8 @@ fn an_agent_changes_two_lines() {
         let refused = agent.refused_in(&agent.work, &[EDIT, &["2", "--old", "a", "--new", "b"]].concat());
         assert_eq!(refused["code"], "conflict");
         assert!(refused["message"].as_str().unwrap().contains("is at 3, not 2"), "{refused}");
-        let refused = agent.refused_in(&agent.work, &[EDIT, &["3", "--old", "sold", "--new", ""]].concat());
-        assert_eq!(refused["code"], "invalid", "it stands there once: {refused}");
+        let refused = agent.refused_in(&agent.work, &[EDIT, &["3", "--old", "pots", "--new", ""]].concat());
+        assert_eq!(refused["code"], "invalid", "it stands there twice: {refused}");
     }
 }
 
@@ -85,6 +85,24 @@ fn an_edit_in_a_task_names_its_claim() {
         let edit = ["3", "--old", "121", "--new", "122", "--claim", &format!("{task}@{claim}")];
         let refused = agent.refused_in(&agent.work.join("job"), &[EDIT, &edit].concat());
         assert!(refused["message"].as_str().unwrap().contains("factkeep push"), "{refused}");
+    }
+}
+
+/// Scenario: team-commands: An agent looks before it writes
+#[test]
+fn an_agent_looks_before_it_writes() {
+    for team in both() {
+        let agent = &team.works;
+        agent.write("may.md", PAGE);
+        agent.json(&["artifact", "put", "reports/may", "may.md"]);
+        let edit = [EDIT, &["1", "--old", "440", "--new", "443"]].concat();
+        let look = [&edit[..], &["--dry-run"]].concat();
+        let said = String::from_utf8(agent.run(&look).stdout).unwrap();
+        assert_eq!(said, "reports/may  version 2  would be written\nline 3: \"440\" would be \"443\"\n");
+        assert_eq!(agent.json(&look)["dry_run"], true);
+        assert_eq!(read(agent, "reports/may"), PAGE);
+        agent.json(&edit);
+        assert_eq!(agent.refused_in(&agent.work, &look)["code"], "conflict");
     }
 }
 

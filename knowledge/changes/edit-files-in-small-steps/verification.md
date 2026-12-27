@@ -19,18 +19,26 @@ test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 14 filtered out;
 
 One of the five, `one_line_of_a_large_page_costs_little`, failed only because its invented page was too small. The route needed no code of its own once `Push` had the field, so that test never saw the route fail. The tests in `between.rs` and inside `editing.rs` were written after the code; the breaks below show what they notice.
 
+Later the same day five points were added. The two that needed code failed first, a look that wrote and an accent that was not named:
+
+```text
+test result: FAILED. 32 passed; 4 failed; 18 ignored; 0 measured; 0 filtered out; finished in 0.96s
+```
+
+Edits that meet and a draft that was sent back passed at once, because the first part already did both. The break "each edit looks at the page as it was read" shows that the first of these tests can fail.
+
 ## Green
 
 ```text
 cargo test -p factkeep-team --lib --test editing --test between
 test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
 test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
-test result: ok. 28 passed; 0 failed; 14 ignored; 0 measured; 0 filtered out
+test result: ok. 36 passed; 0 failed; 18 ignored; 0 measured; 0 filtered out
 cargo test -p factkeep-team --test editing -- --ignored
-test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 28 filtered out
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 36 filtered out
 ```
 
-The 14 ignored ones are the same tests over a vault, and they ran too.
+The 18 ignored ones are the same tests over a vault, and they ran too.
 
 ## What one line costs
 
@@ -57,6 +65,9 @@ Each was made in the code, noticed or not, and taken back.
 | The place of a draft is not known | Yes |
 | A word that looks like a number becomes one | Yes |
 | The answer names the wrong page | Yes |
+| A look with `dry_run` writes, or loses the claim | Yes, both |
+| An accent that is written in another way is not named | Yes |
+| Each edit looks at the page as it was read, not at its turn | Yes |
 | A cell between two changed ones loses its type | Not at first. A test for it was added, and it is noticed now |
 | Someone who was taken out of the team is not stopped before the page is read | No, because `push` stops them earlier. This second check was taken out again |
 
@@ -64,15 +75,14 @@ Each was made in the code, noticed or not, and taken back.
 
 This is a decision of the owner, and nothing of it is done. 3 of 10,000 characters are free. The shortest honest way is a field in each document of `push`, which takes 137: "Instead of a text: [{old, new}]. Each old text is there exactly once".
 
-| What goes out | Characters | What is lost |
+| What goes out | Characters | Where it is said already |
 | --- | --- | --- |
-| `html` and `json` as fields of a document. The text beside them still names both | 35 | A client that checks each field sees no type for them |
-| "Seconds, at most 50" at `wait` | 36 | An agent learns the limit only from the answer |
-| "For `renew`" at `minutes` | 28 | Little: `claim` has the same field |
-| "The next task gets them" at `facts` | 24 | A reason to hand in facts |
-| "all in words" at `learned` | 14 | Little |
+| "What you did, and what is left" at `note` in `push` | 47 | `text` in `hold` says nearly the same, and the answer to `claim` asks for a note |
+| `html` and `json` as fields of a document | 35 | The text beside them names both. But a client that checks each field sees no type for them |
+| "For `renew`" at `minutes` in `hold` | 28 | `claim` has the same field |
+| "The next task gets them" at `facts` | 24 | `after` in `assign` says "It gets what they made" |
 
-Together with the 3 free ones that is 140, so it just fits, and the next wish finds nothing left. The examples of a key are not touched, because those come first if room is found.
+These are 134, and with the 3 free ones 137. So it fits exactly, and nothing is left for a dry run or for the examples of a key. The change itself would need a test with a real agent, because each of these words was put there for a reason.
 
 ## Not run
 

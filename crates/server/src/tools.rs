@@ -958,6 +958,7 @@ fn push(
         note,
         stays,
         next: Vec::new(),
+        dry_run: false,
     })
 }
 

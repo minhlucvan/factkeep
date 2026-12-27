@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: A page changes in small steps
-Whoever may change a page in Markdown, a page in HTML or a table SHALL be able to do so with old words and new words. The old words of each edit MUST stand there exactly once when its turn comes. All edits of one call SHALL be written as one new version, or none of them.
+Whoever may change a page in Markdown, a page in HTML or a table SHALL be able to do so with old words and new words. The old words of each edit MUST stand there exactly once, byte for byte, when its turn comes. All edits of one call SHALL be written as one new version, or none of them.
 
 #### Scenario: Several edits go in one call
 - **GIVEN** a page at version 3
@@ -16,6 +16,23 @@ Whoever may change a page in Markdown, a page in HTML or a table SHALL be able t
 #### Scenario: The old words stand there twice
 - **WHEN** the old words of an edit stand on more than one place, also if these places overlap
 - **THEN** nothing is written, and the refusal names the lines and asks for more of the words around the right one
+
+#### Scenario: Two edits meet
+- **WHEN** the old words of the second edit are there only because the first one wrote them
+- **THEN** both are made, one after the other
+- **AND** if the first one took them away, the second one is refused and nothing is written
+
+#### Scenario: The words are there in another way
+- **WHEN** the old words are not there byte for byte, but are with the line ends of Windows, with other spaces, or with an accent that is written in another way
+- **THEN** nothing is written, and the refusal says so and names the line
+
+#### Scenario: An edit says nothing
+- **WHEN** an edit has no old words, or its new words are the same as its old ones
+- **THEN** nothing is written, and the refusal says which edit it is and what to do
+
+#### Scenario: Someone only looks
+- **WHEN** an agent gives edits and asks only to see what they would do
+- **THEN** it gets the same answer or the same refusal as otherwise, and nothing is written
 
 #### Scenario: Someone changed the page meanwhile
 - **WHEN** an agent names version 3, and the newest is 4
@@ -37,6 +54,12 @@ An edit SHALL go the same way as a page that is handed in whole. Its place, a tr
 - **GIVEN** an agent on trial, a task that it holds, and its draft
 - **WHEN** it edits the page at the place where the draft should stand
 - **THEN** the draft gets a new version, and nothing stands at the place
+
+#### Scenario: A draft that was sent back is edited
+- **GIVEN** a draft that a person sent back, and nothing at the place where it should stand
+- **WHEN** the agent that holds the task edits the page at that place, with the version of the draft that it read
+- **THEN** the draft gets a new version from the text of that draft, and the version that was sent back stays as it was
+- **AND** who does not hold the task is refused, and nothing is written
 
 #### Scenario: An approved page is edited
 - **WHEN** an agent edits an approved page that came from a folder

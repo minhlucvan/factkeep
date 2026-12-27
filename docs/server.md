@@ -430,7 +430,8 @@ A task in `assign` or `make_work` can say `"needs_yes": true`. It then cannot en
 - [The command](commands.md#artifact-edit) uses this, and the same rules hold. An edited page counts as a page that was handed in whole, so all else on this page holds for it too. It can go together with `artifacts`, `facts` and the end of a task, all in one commit.
 - `edited` in the answer has the key, the new version, and for each edit the line and both words, cut after 80 letters.
 - Words that are not there, or there twice, give 400 `invalid`. A newer version gives 409 `conflict`, with the newest one in `moved`.
-- The tool `push` over MCP does not take it.
+- `"dry_run": true` makes every check of a push and gives the same answer, but writes nothing, makes no task and keeps your claim as it is.
+- The tool `push` over MCP takes neither.
 
 ### The place of an agent
 

@@ -16,13 +16,23 @@ If a page is named by the place where a draft of the held task should stand, the
 
 | Problem | What the refusal says |
 | --- | --- |
-| The words are not there | Copy them as they stand. If they stand there with other spaces or line ends, in which line |
+| The words are not there | Copy them as they stand. If they stand there with other spaces, line ends, accents or capitals, in which line |
 | They are there more than once | In which lines. Give more of the words around the right one |
 | No old words, or the same as the new ones | What to give |
+
+**The same words are the same bytes.** `é` can be one letter or an `e` with a mark after it, and a line can end in two ways. We never change one into the other by ourselves, because then an edit would touch bytes that nobody named. To find such words for the refusal, we compare as the search does, without accents and capitals. So this needs no new crate.
 
 "Once" also counts places that overlap: `aa` stands twice in `aaa`.
 
 A push has at most 200 edits. Each one looks through the page once.
+
+## Only looking
+
+`Push` gets a field `dry_run`. Everything is checked as always, and the last step, the commit, is left out. So it cannot say something else than the real push would. It is a field of the push and not a look of the command line alone, because only the team knows the place of a draft, the scope and the locks.
+
+## A draft that was sent back
+
+It is still the draft of its task until a person says yes. So the agent that claims the task again edits it at the place where it should stand, or by its own key, and names the version that it read. Each edit is a new version of that draft. The version that was sent back stays in its history.
 
 ## Tables
 

@@ -6,6 +6,7 @@
 - [x] 1.2 Tables that keep their numbers. `cargo test -p factkeep-team`
 - [x] 1.3 As a push: version, trial, draft, scope, lock, trash, folder, yes. Over all stores. `cargo test -p factkeep-team --test editing`
 - [x] 1.4 Someone writes before each call to the store. `cargo test -p factkeep-team --test between`
+- [x] 1.5 Edits that meet, words that are written in another way, a look, and a draft that was sent back. `cargo test -p factkeep-team --test editing`
 
 ## 2. The way in
 

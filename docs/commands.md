@@ -475,6 +475,8 @@ It prints the new version, and one line for each edit. It works for a page in Ma
 - **The old words must stand there exactly once.** If they are there twice, give more of the words around them.
 - **Several edits are one version, or nothing.** Give `--old` and `--new` once for each, and they are made one after the other. If one does not fit, nothing is written, and the message says which one, why, and what to do.
 - **`--saw` is the version that you read.** If there is a newer one, nothing is written, and the message names it.
+- **`--dry-run` shows** the version that would be written and what would change, and writes nothing.
+- **The same words are the same bytes.** If the words stand there with other spaces, line ends, accents or capitals, the message names the line.
 - **Many or long edits** go as JSON, from a file or with `--edits -` from standard input: `[{"old": "440 pots", "new": "443 pots"}]`. `"new": ""` takes the old words away.
 - **For a task that you hold,** name your claim with `--claim`. The answer has the claim to name from then on. In the folder of a task, change the file and run `factkeep push`.
 

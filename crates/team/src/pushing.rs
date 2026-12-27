@@ -294,10 +294,14 @@ impl<S: Store> Team<S> {
         }
         // Whether it may write, and whether its new pages are drafts, depends on this.
         expected.extend(still);
-        let Some(done) = self.commit(who, writes, expected).await? else { return Ok(None) };
         let drafts = holding.iter().flat_map(|holding| &holding.task.drafts);
         let drafts: Vec<Drafted> =
             drafts.filter(|draft| written.iter().any(|one| one.key == draft.key)).cloned().collect();
+        if push.dry_run {
+            let (edited, tasks, existed) = (Vec::new(), Vec::new(), Vec::new());
+            return Ok(Some(Pushed { written, drafts, edited, tasks, existed, held: push.held.clone() }));
+        }
+        let Some(done) = self.commit(who, writes, expected).await? else { return Ok(None) };
         let held = holding.filter(|_| !push.done).map(|holding| Held {
             task: holding.key,
             claim: done.versions.last().copied().unwrap_or(holding.version),

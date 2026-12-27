@@ -4,7 +4,7 @@ use clap::Subcommand;
 use factkeep_app::{Place, Source};
 use factkeep_contract::{Key, Version};
 
-use crate::args::version;
+use crate::args::{Dry, version};
 
 /// What an agent does with its tasks. `push`, `renew`, `ask` and `give-up` work in the folder that `pull` made, or in
 /// one below it.
@@ -394,5 +394,7 @@ pub enum ArtifactCommand {
         /// The task that you do this for, with the version of your claim
         #[arg(long, value_name = "TASK@VERSION")]
         claim: Option<Source>,
+        #[command(flatten)]
+        dry: Dry,
     },
 }

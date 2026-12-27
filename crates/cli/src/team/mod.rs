@@ -505,7 +505,9 @@ pub fn run(command: TeamCommand, desktop: &Desktop) -> Result<Said, Problem> {
             let made = workspace::made(&office, key, &path, title, before.as_ref())?;
             put(&office, made, approve)?
         }
-        TeamCommand::Artifact { command: ArtifactCommand::Edit { key, saw, old, new, edits, claim } } => {
+        TeamCommand::Artifact {
+            command: ArtifactCommand::Edit { key, saw, old, new, edits, claim, dry },
+        } => {
             let edits = pairs(&key, saw, old, new, edits.as_deref())?;
             let (office, held) = match claim {
                 Some(claim) => {
@@ -520,7 +522,7 @@ pub fn run(command: TeamCommand, desktop: &Desktop) -> Result<Said, Problem> {
                 }
                 None => (desktop.office_to_write()?, None),
             };
-            edited(&office, EditedPage { key, saw, edits }, held)?
+            edited(&office, EditedPage { key, saw, edits }, held, dry.run)?
         }
     })
 }
@@ -582,7 +584,7 @@ fn pairs(
     }
 }
 
-fn edited(office: &Office, page: EditedPage, held: Option<Held>) -> Result<Said, Problem> {
+fn edited(office: &Office, page: EditedPage, held: Option<Held>, dry_run: bool) -> Result<Said, Problem> {
     let Pushed { written, drafts, edited, held, .. } = office.push(&Push {
         held,
         used: vec![],
@@ -593,13 +595,19 @@ fn edited(office: &Office, page: EditedPage, held: Option<Held>) -> Result<Said,
         note: String::new(),
         stays: std::collections::BTreeMap::new(),
         next: vec![],
+        dry_run,
     })?;
-    let mut shown = show::written(&written) + &show::edited(&edited) + &show::drafts(&drafts);
+    let done = if dry_run { "would be written" } else { "written" };
+    let one = |new: &Dependency| format!("{}  version {}  {done}\n", new.key, new.version.0);
+    let mut shown: String = written.iter().map(one).collect();
+    shown += &(show::edited(&edited, dry_run) + &show::drafts(&drafts));
     let mut json = json!({"written": written, "edited": edited});
     if !drafts.is_empty() {
         json["drafts"] = json!(drafts);
     }
-    if let Some(held) = held {
+    if dry_run {
+        json["dry_run"] = true.into();
+    } else if let Some(held) = held {
         shown += &format!("Name the claim from now on as --claim {}@{}\n", held.task, held.claim.0);
         json["held"] = json!(held);
     } else if let Some(page) = written.first().and_then(|made| office.page(&made.key)) {
@@ -620,6 +628,7 @@ fn put(office: &Office, made: Made, approve: bool) -> Result<Said, Problem> {
         note: String::new(),
         stays: std::collections::BTreeMap::new(),
         next: vec![],
+        dry_run: false,
     };
     let written = office.push(&push)?.written;
     let mut shown = show::written(&written);

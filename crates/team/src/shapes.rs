@@ -582,6 +582,9 @@ pub struct Push {
     /// Tasks that follow from this one.
     #[serde(default)]
     pub next: Vec<NewTask>,
+    /// Make every check and say what would be written, but write nothing.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub dry_run: bool,
 }
 
 /// What a push wrote.

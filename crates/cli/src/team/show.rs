@@ -285,10 +285,11 @@ pub fn drafts(all: &[Drafted]) -> String {
 }
 
 /// One line for each edit. Line breaks in the words are shown as `\n`.
-pub fn edited(all: &[Edited]) -> String {
+pub fn edited(all: &[Edited], dry_run: bool) -> String {
+    let (gone, now) = if dry_run { ("would be gone", "would be") } else { ("is gone", "is now") };
     let one = |Changed { line, old, new }: &Changed| match new.as_str() {
-        "" => format!("line {line}: {} is gone\n", json!(old)),
-        new => format!("line {line}: {} is now {}\n", json!(old), json!(new)),
+        "" => format!("line {line}: {} {gone}\n", json!(old)),
+        new => format!("line {line}: {} {now} {}\n", json!(old), json!(new)),
     };
     all.iter().flat_map(|page| &page.changes).map(one).collect()
 }

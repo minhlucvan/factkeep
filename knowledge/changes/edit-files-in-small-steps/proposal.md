@@ -24,7 +24,7 @@ It works for pages in Markdown and HTML, and for tables in CSV.
 
 ## Impact
 
-`crates/team` owns the rule: an edit becomes a push, so all that holds for a push holds here. `crates/contract` gets the list of types. `crates/cli` gets one command. `POST /v1/team/push` gets one optional field, `edits`. No new crate, dependency or setting, and nothing stored changes its form.
+`crates/team` owns the rule: an edit becomes a push, so all that holds for a push holds here. `crates/contract` gets the list of types. `crates/cli` gets one command. `POST /v1/team/push` gets two optional fields, `edits` and `dry_run`. No new crate, dependency or setting, and nothing stored changes its form.
 
 ## Not in this change
 

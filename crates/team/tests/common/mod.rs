@@ -130,6 +130,7 @@ pub fn nothing(held: Option<&Held>) -> Push {
         note: String::new(),
         stays: std::collections::BTreeMap::new(),
         next: Vec::new(),
+        dry_run: false,
     }
 }
 

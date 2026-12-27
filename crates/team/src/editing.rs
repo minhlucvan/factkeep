@@ -5,6 +5,7 @@ use std::ops::Range;
 
 use base64::Engine as _;
 use base64::prelude::BASE64_STANDARD;
+use factkeep_app::plain;
 use factkeep_contract::{Artifact, Body, Bytes, Drafted, Key, Store, Table};
 use serde_json::{Number, Value};
 
@@ -294,11 +295,12 @@ fn once(text: &str, old: &str, new: &str) -> Result<usize, String> {
     }
     let Some(first) = text.find(old) else {
         let hint = nearly(text, old).map_or_else(
-            || "Read the page again. Copy the words as they stand there after the edits before this one".into(),
-            |line| {
-                format!(
-                    "They stand in line {line} with other spaces or line ends: copy them exactly as they are there"
-                )
+            || {
+                "Read the page again. Copy the words as they stand there after the edits before this one"
+                    .into()
+            },
+            |(line, how)| {
+                format!("They stand in line {line} with other {how}: copy them exactly as they are there")
             },
         );
         return Err(format!("the old words are not there, so nothing was written. {hint}"));
@@ -328,8 +330,15 @@ fn once(text: &str, old: &str, new: &str) -> Result<usize, String> {
     ))
 }
 
-/// The line of words that are there, but with other spaces or line ends.
-fn nearly(text: &str, old: &str) -> Option<usize> {
+/// The line of words that are there but not byte for byte, and how they differ.
+fn nearly(text: &str, old: &str) -> Option<(usize, &'static str)> {
+    let spaces = among(text, old).map(|line| (line, "spaces or line ends"));
+    // An accent can be a part of its letter or a mark after it, and both look the same.
+    spaces.or_else(|| among(&plain(text), &plain(old)).map(|line| (line, "accents or capitals")))
+}
+
+/// The line of these words, whatever spaces and line ends are between them.
+fn among(text: &str, old: &str) -> Option<usize> {
     let words: Vec<&str> = old.split_whitespace().collect();
     if words.is_empty() {
         return None;
@@ -480,8 +489,8 @@ mod tests {
 
     #[test]
     fn words_nearly_there_are_named_by_their_line() {
-        assert_eq!(nearly("a\r\nb  c\r\nd", "b c\nd"), Some(2));
-        assert_eq!(nearly("a\nbc d", "c d"), Some(2));
+        assert_eq!(nearly("a\r\nb  c\r\nd", "b c\nd"), Some((2, "spaces or line ends")));
+        assert_eq!(nearly("a\nbc d", "C d"), Some((2, "accents or capitals")));
         assert_eq!(nearly("a b", "b a"), None);
         assert_eq!(nearly("a b", " \n"), None);
         assert_eq!(once("éé", "é", "e").unwrap_err().matches("line 1").count(), 1);

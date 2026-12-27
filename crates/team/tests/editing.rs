@@ -27,6 +27,10 @@ over_both! {
     a_page_in_the_trash_is_refused
     edits_and_whole_pages_go_together
     a_call_that_makes_no_sense_is_refused
+    two_edits_can_meet
+    words_written_in_another_way_are_named
+    a_look_writes_nothing
+    a_draft_that_was_sent_back_is_edited
 }
 
 const PAGE: &str = "reports/may";
@@ -338,6 +342,7 @@ fn edits_and_whole_pages_go_together<S: Store>(world: World<S>) {
     assert_eq!(versions, [("notes/a", 2), (PAGE, 4)]);
 }
 
+/// Scenario: artifacts: An edit says nothing
 fn a_call_that_makes_no_sense_is_refused<S: Store>(world: World<S>) {
     third(&world);
     let many: Vec<(&str, &str)> = vec![("440", "443"); 201];
@@ -359,4 +364,91 @@ fn a_call_that_makes_no_sense_is_refused<S: Store>(world: World<S>) {
     }
     let said = refused(&world, edits("sys/tasks/a/b", 1, &[("a", "b")]));
     assert!(said.contains("below `sys/`"), "{said}");
+}
+
+/// Scenario: artifacts: Two edits meet
+fn two_edits_can_meet<S: Store>(world: World<S>) {
+    third(&world);
+    let one = [("440 pots", "443 jars"), ("443 jars", "443 tins")];
+    let pushed = edit(&world, &agent("writer"), None, edits(PAGE, 3, &one)).unwrap();
+    assert_eq!(body(&world, PAGE), Body::Markdown(WORDS.replace("440 pots", "443 tins")));
+    assert_eq!(pushed.edited[0].changes[1], changed(3, "443 jars", "443 tins"));
+    // The first one makes the words of the second come twice, or not at all.
+    let said = refused(&world, edits(PAGE, 4, &[("120", "443"), ("443", "444")]));
+    assert!(said.contains("edit 2 of 2") && said.contains("lines 3 and 4"), "{said}");
+    let said = refused(&world, edits(PAGE, 4, &[("Mint sold", "Mint gave"), ("sold 120", "sold 121")]));
+    assert!(said.contains("edit 2 of 2") && said.contains("not there"), "{said}");
+}
+
+/// Scenario: artifacts: The words are there in another way
+fn words_written_in_another_way_are_named<S: Store>(world: World<S>) {
+    // The accent of the first is one letter, and that of the second is a mark after it.
+    let text = "# Tea\r\n\r\nTr\u{e0} s\u{1eef}a: 40\r\nCafe\u{301}: 12\r\n";
+    put(&world, "notes/tea", None, json!({"markdown": text}));
+    for (old, part) in [
+        ("Tr\u{e0} s\u{1eef}a: 40\nCafe\u{301}: 12", "line 3 with other spaces or line ends"),
+        ("Tra\u{300} su\u{31b}\u{303}a", "line 3 with other accents or capitals"),
+        ("Caf\u{e9}", "line 4 with other accents or capitals"),
+        ("caf\u{e9}:  12", "line 4 with other accents or capitals"),
+    ] {
+        let said = refused(&world, edits("notes/tea", 1, &[(old, "x")]));
+        assert!(said.contains(part) && said.contains("nothing was written"), "{part}: {said}");
+    }
+    let said = refused(&world, edits("notes/tea", 1, &[("Coffee", "x")]));
+    assert!(!said.contains("line "), "{said}");
+    // The exact bytes fit, and no other byte is touched.
+    let pair = [("Cafe\u{301}: 12\r\n", "Cafe\u{301}: 13\r\n")];
+    edit(&world, &agent("writer"), None, edits("notes/tea", 1, &pair)).unwrap();
+    assert_eq!(body(&world, "notes/tea"), Body::Markdown(text.replace("12", "13")));
+}
+
+/// Scenario: artifacts: Someone only looks
+fn a_look_writes_nothing<S: Store>(world: World<S>) {
+    trial(&world);
+    third(&world);
+    let task = world.assign(vec![new("write")]).remove(0);
+    let held = world.claim_named(&agent("writer"), &task).unwrap().held;
+    let real = |saw, old| Push {
+        edits: vec![edits(PAGE, saw, &[(old, "443")])],
+        artifacts: vec![made("reports/june", None, "June")],
+        next: vec![new("after")],
+        ..done(&held)
+    };
+    let look = |saw, old| Push { dry_run: true, ..real(saw, old) };
+    let before = world.last();
+    let seen = world.push(&agent("writer"), &look(3, "440")).unwrap();
+    for (saw, old) in [(3, "none"), (2, "440")] {
+        let looked = world.push(&agent("writer"), &look(saw, old)).unwrap_err().report();
+        assert_eq!(looked, world.push(&agent("writer"), &real(saw, old)).unwrap_err().report());
+    }
+    assert_eq!((world.last(), world.get(PAGE).unwrap().version), (before, Version(3)));
+    let wrote = world.push(&agent("writer"), &real(3, "440")).unwrap();
+    assert_eq!((&seen.written, &seen.edited, &seen.drafts), (&wrote.written, &wrote.edited, &wrote.drafts));
+    assert_eq!((seen.held, seen.tasks.len()), (Some(held.clone()), 0), "the claim is still the same one");
+}
+
+/// Scenario: artifacts: A draft that was sent back is edited
+fn a_draft_that_was_sent_back_is_edited<S: Store>(world: World<S>) {
+    let task = world.assign(vec![NewTask { needs_yes: true, ..new("write") }]).remove(0);
+    let held = world.claim_named(&agent("writer"), &task).unwrap().held;
+    let push = Push { artifacts: vec![made(PAGE, None, WORDS)], ..done(&held) };
+    let draft = world.push(&agent("writer"), &push).unwrap().written.remove(0);
+    world.judge(draft.key.as_str(), 1, Act::Refuse);
+    // Nobody but who holds the task changes it.
+    for name in [PAGE, draft.key.as_str()] {
+        refused(&world, edits(name, 1, &[("440", "443")]));
+    }
+    let held = world.claim_named(&agent("writer"), &task).unwrap().held;
+    let push = Push { edits: vec![edits(PAGE, 1, &[("440", "443")])], ..done(&held) };
+    let pushed = world.push(&agent("writer"), &push).unwrap();
+    assert_eq!((&pushed.edited[0].key, pushed.edited[0].version), (&draft.key, Version(2)));
+    assert_eq!((world.state(&task), world.get(PAGE)), (State::Done, None));
+    let history =
+        block_on(world.store.history(std::slice::from_ref(&draft.key), factkeep_contract::At::Latest))
+            .unwrap();
+    let words: Vec<_> =
+        history[0].iter().map(|one| one.fact.value["_artifact"]["body"]["markdown"].clone()).collect();
+    assert_eq!(words, [json!(WORDS), json!(WORDS.replace("440", "443"))]);
+    world.judge(draft.key.as_str(), 2, Act::Approve);
+    assert_eq!(body(&world, PAGE), Body::Markdown(WORDS.replace("440", "443")));
 }

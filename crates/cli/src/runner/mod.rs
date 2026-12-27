@@ -501,5 +501,6 @@ fn handed_in(
         note: format!("Answered by {} version {}", question.bundle.key, question.bundle.version.0),
         stays: BTreeMap::new(),
         next: Vec::new(),
+        dry_run: false,
     })
 }
