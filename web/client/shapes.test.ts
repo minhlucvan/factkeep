@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import type { Agents, Assigned, AtWork, Beginning, Called, ChangedCollection, Computer, Favourites, FieldRefused, FieldSet, Found, Head, Journal, Keys, Logins, MadeKey, Me, Members, NewsTold, Page, PageSaved, Places, Reviewed, RoleSet, Rows, SpaceMade, Spaces, StartText, TaskLine, TaskStory, Tasks, TextFile, Tips, Today, Versions } from "./shapes.ts";
+import type { Agents, Assigned, AtWork, Beginning, Called, ChangedCollection, Computer, Favourites, FieldRefused, FieldSet, Found, Head, Journal, Keys, Logins, MadeKey, Me, Members, NewsTold, Page, PageSaved, Places, Reviewed, RoleSet, Rows, SpaceMade, Spaces, StartText, TaskLine, TaskStory, Tasks, TextFile, Tips, Today, Trash, Versions } from "./shapes.ts";
 
 // A Rust test reads the part between the two marks as JSON, and compares each with a real answer. TypeScript compares
 // them with the types. So neither can change alone. `fr\u006fm` is written so that `cargo xtask check` does not take it
@@ -190,6 +190,13 @@ const samples = /* samples */ {
         "id": "F1-2-V3H4", "title": "Zhu", "opens": true, "icon": "leaf", "version": 1, "at": "2026-02-06T09:00:00Z",
         "by": { "person": "people/ana", "session": "run-1" } } }
     ]
+  },
+  "trash": {
+    "pages": [
+      { "id": "F1-2-V3H4", "key": "teas/pu", "version": 2, "title": "Pu", "opens": true, "file": null, "at": "2026-02-06T09:00:00Z",
+        "by": { "person": "people/ana" } }
+    ],
+    "total": 1, "complete": true, "upto": 1
   },
   "spaces": { "spaces": [{ "address": "acme", "name": "Acme", "role": "manage", "you": "people/ana" }] },
   "made": { "address": "52963337affb55cd", "name": "Two", "secret": "fk_1", "you": "people/ana" },
@@ -606,6 +613,7 @@ const samples = /* samples */ {
   versions: Versions;
   reviewed: Reviewed;
   favourites: Favourites;
+  trash: Trash;
   spaces: Spaces;
   made: SpaceMade;
   journal: Journal;

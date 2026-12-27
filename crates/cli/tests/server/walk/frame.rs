@@ -336,7 +336,8 @@ fn the_way_back_leads_to_the_same_place() {
     tab.run("history.back()");
     tab.until(&format!("{there} && document.querySelector('#scroll').scrollTop === 900"));
 
-    tab.run(&press("Trash"));
+    // The older page of the trash is still at its address, though nothing at the side leads there.
+    tab.run(&format!("location.assign('{space}/trash')"));
     tab.until("document.querySelector('h1')?.textContent === 'Trash' && !document.getElementById('app')");
     assert_eq!(tab.run("location.pathname"), format!("{space}/trash"));
     assert_eq!(tab.run("document.querySelector('#side').textContent.includes('Corner shop')"), true);
@@ -1036,6 +1037,41 @@ fn a_page_goes_to_the_trash_from_the_side_and_comes_back() {
     tab.post("/v1/do/page.restore", &json!({"key": "tea", "saw": 4}));
     tab.run("document.querySelector('.toast button').click()");
     tab.until("document.getElementById('news').innerText.includes('changed since you looked at the trash')");
+    tab.ends_clean();
+}
+
+/// The trash at the side is a button with a menu, and what one presses there comes back and opens.
+#[test]
+#[ignore = "it needs a browser"]
+fn the_trash_says_how_much_is_in_it_and_gives_it_back() {
+    let mut tab = Tab::new();
+    let button = "document.querySelector('#side .last')";
+    tab.go("/today", &format!("{button}?.textContent === 'Trash'"));
+    let opens = |tab: &mut Tab, there: &str| {
+        tab.run(&format!("{button}.focus()"));
+        tab.browser.press(&["Enter"]);
+        tab.until(&format!("document.querySelector('[role=menu]')?.innerText.includes('{there}')"));
+    };
+    opens(&mut tab, "The trash is empty");
+    tab.browser.press(&["Escape"]);
+    tab.until(&format!("document.activeElement === {button} && !document.querySelector('[role=menu]')"));
+
+    for (key, title) in [("tea", "Tea"), ("cake", "Cake")] {
+        tab.page(key, title, "leaf");
+        tab.post("/v1/do/page.trash", &json!({"key": key, "saw": 1}));
+    }
+    tab.until(&format!("{button}.textContent === 'Trash (2)'"));
+    opens(&mut tab, "Click to bring back");
+    let heard = tab.browser.heard();
+    for one in ["menuitem \"Cake\"", "menuitem \"Tea\""] {
+        assert!(heard.iter().any(|line| line.contains(one)), "{one} in {heard:#?}");
+    }
+    // The newest is the first one.
+    tab.until("document.activeElement?.innerText === 'Cake'");
+    tab.browser.press(&["ArrowDown", "Enter"]);
+    tab.until("location.search === '?in=tea' && document.querySelector('h1')?.textContent === 'Tea'");
+    tab.until(&format!("{button}.textContent === 'Trash (1)'"));
+    tab.until("document.querySelector('#side [aria-label=\"More for Tea\"]')");
     tab.ends_clean();
 }
 

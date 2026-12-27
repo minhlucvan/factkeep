@@ -11,6 +11,9 @@ export const FAVOURITES = "/api/favourites";
  * question, so each part asks the same as the first. */
 export const tasksOf = (chosen: Readonly<Record<string, string>>, after?: string | null): string => `/v1/tasks?${new URLSearchParams({ limit: "50", names: "true", ...chosen, ...(after && { cursor: after }) })}`;
 export const taskOf = (key: string): string => `/v1/task?${new URLSearchParams({ task: key })}`;
+/** One part of the trash, the newest pages first. A cursor belongs to one question, so each part asks the same as the first. */
+export const trashAfter = (after?: string): string => `/v1/trash?${new URLSearchParams({ limit: "50", ...(after !== undefined && { cursor: after }) })}`;
+export const TRASH = trashAfter();
 /** What people call these pages, or `null` for none of them. */
 export const calledOf = (keys: readonly string[]): string | null => (keys.length ? `/v1/ask/names ${JSON.stringify({ keys })}` : null);
 export const placesIn = (place: string, after = ""): string => `/api/pages?${new URLSearchParams({ in: place, after })}`;
@@ -28,6 +31,11 @@ export const besidesOf = (key: string): string => {
 };
 /** The pages of a folder in a view. A cursor belongs to one question, so each part has all the same fields. */
 export const rowsOf = (asked: { in: string; view?: View; words?: string; month?: string; without?: boolean; limit?: number; cursor?: string }): string => `/v1/ask/rows ${JSON.stringify(asked)}`;
+/** What is old when this page went to the trash or came back. */
+export const touchedBy = (key: string): string[] => {
+  const above = key.split("/").slice(0, -1).join("/");
+  return [placesIn(above), besidesOf(key), pageOf(key), belowOf(above), belowOf(key), versionsOf(key), FAVOURITES, TRASH];
+};
 /** What agents learned, in one place or in all. */
 export const tipsOf = (scope: string): string => `/api/tips?${new URLSearchParams({ scope })}`;
 export const ACTIVITY = "/api/activity";

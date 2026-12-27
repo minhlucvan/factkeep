@@ -2,12 +2,12 @@ import { Menu as Base } from "@base-ui/react/menu";
 import { Fragment, useEffect, useRef, type MouseEvent, type ReactElement } from "react";
 
 import { Sign, type SignName } from "./signs.tsx";
-import type { Color } from "./tile.tsx";
+import { Tile, type Color, type Look } from "./tile.tsx";
 
 /** With `href` it is a link, which a person can open in another tab too. With `isStay` the menu stays open, and with
  * `isLeading` something else takes the keyboard when it closes. A `picture` stands in the place of the name, which is
- * still said, and a `swatch` before it is a colour. */
-export type MenuItem = { href?: string; id: string; name: string; font?: "serif" | "mono"; sign?: SignName; says?: string; picture?: ReactElement; swatch?: Color; isChosen?: boolean; isOff?: boolean; isStay?: boolean; isLeading?: boolean };
+ * still said, a `swatch` before it is a colour, and `look` is that of a page. */
+export type MenuItem = { href?: string; id: string; name: string; font?: "serif" | "mono"; sign?: SignName; says?: string; picture?: ReactElement; swatch?: Color; look?: Look; isChosen?: boolean; isOff?: boolean; isStay?: boolean; isLeading?: boolean };
 /** Things that belong together, with a name above them if they need one. In a grid only their signs are seen, and all names
  * are said. */
 export type MenuGroup = { name?: string; isGrid?: boolean; items: readonly MenuItem[] };
@@ -75,7 +75,7 @@ export function Menu({ trigger, groups, step = "", onChoose, onOpen }: { trigger
   );
 }
 
-function Inside({ item: { name, font, sign, says, picture, swatch, isChosen }, isInGrid = false }: { item: MenuItem; isInGrid?: boolean }) {
+function Inside({ item: { name, font, sign, says, picture, swatch, look, isChosen }, isInGrid = false }: { item: MenuItem; isInGrid?: boolean }) {
   if (picture || isInGrid)
     return (
       <>
@@ -86,6 +86,7 @@ function Inside({ item: { name, font, sign, says, picture, swatch, isChosen }, i
   return (
     <>
       {swatch && <span className={`sw tone-${swatch}`} />}
+      {look && <Tile look={look} />}
       {sign && <Sign name={sign} />}
       <span className={font && `font-${font}`}>
         {name}

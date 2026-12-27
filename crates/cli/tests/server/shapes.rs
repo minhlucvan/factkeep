@@ -226,11 +226,16 @@ fn of_the_rest() -> Value {
         server.post(&ana, "/v1/team/push", &json!({"artifacts": [one]})).is(200);
     }
     let compared = ask(&server, "/v1/page/file?key=agents/writer&version=2&since=1&path=AGENTS.md");
+    let pu = json!({"_artifact": {"title": "Pu", "body": {"markdown": "Dark."}}});
+    server.post(&ana, "/v1/team/push", &json!({"artifacts": [{"key": "teas/pu", "artifact": pu}]})).is(200);
+    server.post(&ana, "/v1/do/page.trash", &json!({"key": "teas/pu", "saw": 1})).is(200);
+    let trash = ask(&server, "/v1/trash?limit=50");
     json!({
         "keys": keys,
         "made_key": made_key,
         "activity": activity,
         "tips": ask(&server, "/api/tips?scope="),
+        "trash": trash,
         "compared": compared,
         "logins": logins,
     })

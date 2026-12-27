@@ -6,7 +6,8 @@ import { Refusal } from "../../client/wire.ts";
 import { Below, hasWords, isBare, LinkedContext, linkedIn, partsOf, Text, type Rows } from "../folder/index.tsx";
 import { addressOf, Adds, Page, PageMenu, type KindOfProperty, type PageLook, Star, Versions, Waiting } from "../frame/index.tsx";
 import { lookOf } from "../looks.ts";
-import { belowOf, besidesOf, calledOf, folderAddress, pageOf, placesIn, reviewOf, rowsOf, versionsOf } from "../questions.ts";
+import { belowOf, besidesOf, calledOf, folderAddress, pageOf, placesIn, reviewOf, rowsOf, touchedBy, versionsOf } from "../questions.ts";
+import { goesToo } from "../trash/index.tsx";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { nameOf, parents, placeName, whyOf } from "../words.ts";
 import { Above, Banner, Press } from "./above.tsx";
@@ -143,9 +144,9 @@ function Written({ page, title, look, way, query, isNew = false }: Own) {
     tell(to && to.many > 1 ? `${to.many} pages have this name. Nobody can say which one is meant.` : page.links_unknown || !to ? "Nobody can say yet where this leads. Try it again in a moment." : "There is no page with this name yet.");
   };
   const trash = async () => {
-    const done = await does<PageShown>("/api/page/trash", { key, saw: newest });
+    const done = await does<PageShown>("/api/page/trash", { key, saw: newest }, touchedBy(key));
     if (!done) return;
-    say({ says: "In the trash.", undo: () => void does("/api/page/back", { key, saw: done.newest }) });
+    say({ says: "In the trash.", undo: () => void does("/api/page/back", { key, saw: done.newest }, touchedBy(key)) });
   };
   const copy = async () => {
     try {
@@ -168,7 +169,7 @@ function Written({ page, title, look, way, query, isNew = false }: Own) {
   const more = [
     ...(mayWrite && !isNew ? [{ id: "copy", name: "Duplicate", sign: "doc" as const }] : []),
     { id: "stored", name: "How it is stored", sign: "clock" as const },
-    ...(mayWrite && !isNew ? [{ id: "trash", name: "Move to the trash", sign: "trash" as const }] : []),
+    ...(mayWrite && !isNew ? [{ id: "trash", name: "Move to the trash", sign: "trash" as const, ...goesToo(page) }] : []),
   ];
   const tools = isNew ? undefined : (
     <>
@@ -212,7 +213,7 @@ function Written({ page, title, look, way, query, isNew = false }: Own) {
         <Banner>
           <p>This page is in the trash. It is in no list, and its versions are all here.</p>
           {page.writes && (
-            <Press kind="solid" onClick={() => void does("/api/page/back", { key, saw: newest })}>
+            <Press kind="solid" onClick={() => void does("/api/page/back", { key, saw: newest }, touchedBy(key))}>
               Bring it back
             </Press>
           )}

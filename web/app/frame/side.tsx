@@ -5,6 +5,7 @@ import { Row } from "../../design/row.tsx";
 import { Sign } from "../../design/signs.tsx";
 import { LOOKS, lookOf } from "../looks.ts";
 import { FAVOURITES } from "../questions.ts";
+import { Trash } from "../trash/index.tsx";
 import { useAnswer, useGoing } from "../using.tsx";
 import { namesIn } from "../words.ts";
 import { Account } from "./account.tsx";
@@ -27,7 +28,6 @@ export function SideList({ onHide, onFind }: { onHide: () => void; onFind: () =>
     const { href, onOpen } = link(to);
     return { href, onOpen, isHere: place.path === to };
   };
-  const trash = link("/trash");
   return (
     <nav id="side" aria-label="This space">
       <div className="top">
@@ -52,10 +52,7 @@ export function SideList({ onHide, onFind }: { onHide: () => void; onFind: () =>
       <Skills />
       <Row look={LOOKS.tasks} name="Tasks" {...row("/tasks")} />
       <Row look={LOOKS.journal} name="Journal" {...row("/journal")} />
-      <a className="nav last" href={trash.href} onClick={trash.onOpen}>
-        <Sign name="trash" />
-        Trash
-      </a>
+      <Trash />
     </nav>
   );
 }
