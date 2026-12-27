@@ -8,8 +8,8 @@ No code before the lead has read this plan. Each task begins with its failing te
 
 ## 1. The contract
 
-- [ ] 1.1 The value `_steps` at `sys/steps/PAGE_ID`, and that only a team writes there. Files: new `crates/contract/src/steps.rs`, one line each in `lib.rs` and three in `reserved.rs`, `crates/contract/tests/shapes.rs`. `cargo test -p factkeep-contract`
-- [ ] 1.2 Optional fields: in `Run` its page, its list, its lead and what was sent back. In `StepOf` whether it is a yes, and the place. In `Drafted` whether it stays. Runs, tasks and drafts of before are read as they were. Files: `crates/contract/src/{run,task}.rs`, `crates/contract/tests/shapes.rs`. `cargo test -p factkeep-contract`
+- [x] 1.1 The value `_steps` at `sys/steps/PAGE_ID`, and that only a team writes there. Files: new `crates/contract/src/steps.rs`, one line each in `lib.rs` and three in `reserved.rs`, `crates/contract/tests/shapes.rs`. `cargo test -p factkeep-contract`
+- [x] 1.2 Optional fields: in `Run` its page, its list and what was sent back. Its lead stands in the steps that it names. In `StepOf` whether it is a yes, and the place. In `Drafted` whether it stays. Runs, tasks and drafts of before are read as they were. Files: `crates/contract/src/{run,task}.rs`, `crates/contract/tests/shapes.rs`, and the lines in `crates/team` that build these shapes. `cargo test -p factkeep-contract`
 
 ## 2. The rules without storage
 

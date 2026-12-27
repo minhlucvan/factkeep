@@ -257,6 +257,9 @@ impl<S: Store> Team<S> {
                 tasks: tasks.clone(),
                 skipped: BTreeMap::new(),
                 stopped: None,
+                page: None,
+                list: None,
+                sent_back: Vec::new(),
             };
             let mut writes = vec![Write::new(run_key.clone(), run.fact())];
             for (write, step) in making.writes.into_iter().zip(&playbook.steps) {
@@ -271,6 +274,8 @@ impl<S: Store> Team<S> {
                     not_by: step.not_by.clone(),
                     stays: Vec::new(),
                     earlier: Vec::new(),
+                    is_yes: false,
+                    to: None,
                 };
                 task.goal = goal(&at, &playbook, step, &ask.works_on);
                 if let Some(more) = details.get(&step.name) {

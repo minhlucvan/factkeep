@@ -24,6 +24,7 @@ mod reserved;
 mod rules;
 mod run;
 mod shared;
+mod steps;
 mod store;
 mod task;
 mod time;
@@ -57,9 +58,10 @@ pub use property::{Choice, Means, Property};
 pub use recipe::{How, MAX_RECIPE, Ran, Recipe, Script};
 pub use reserved::{belongs_to_tasks, check_move, is_kept, mark};
 pub use rules::{Needed, Rules, is_rules, place_of_rules, rules_of};
-pub use run::{Run, Said, Stays, StepOf};
+pub use run::{Run, Said, SentBack, Stays, StepOf};
 /// The type of [`Fact::value`], for crates that need no other part of `serde_json`.
 pub use serde_json::Value;
+pub use steps::{PageRead, PageStep, Steps};
 pub use store::{
     At, Changed, CommitId, Committed, Expected, MAX_KEY, MAX_NESTING, MAX_PART, Page, Store, StoreError,
     Unreadable, Write, all_or_unreadable,

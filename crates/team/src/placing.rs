@@ -95,7 +95,12 @@ impl<S: Store> Team<S> {
                     None if answer.as_ref() == Some(&made.key) => continue,
                     None => {
                         let key = Drafted::key(task, drafts.len() + 1);
-                        drafts.push(Drafted { key: key.clone(), place: made.key.clone(), stands: None });
+                        drafts.push(Drafted {
+                            key: key.clone(),
+                            place: made.key.clone(),
+                            stands: None,
+                            stays: false,
+                        });
                         key
                     }
                 };

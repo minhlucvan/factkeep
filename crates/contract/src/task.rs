@@ -169,6 +169,10 @@ pub struct Drafted {
     /// Where a yes put it, and as which version.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stands: Option<Dependency>,
+    /// Whether it stays with its task, because the approved words name no place for it and no person chose one. Then
+    /// `place` is only what its agent called it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub stays: bool,
 }
 
 impl Drafted {

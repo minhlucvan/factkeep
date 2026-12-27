@@ -4,7 +4,7 @@ use factkeep_conformance::shapes::{agrees, described};
 use factkeep_contract::wire::{Commit, Get, Histories, Keys, Records, Refusal, Scan, Since};
 use factkeep_contract::{
     AnswerFact, Artifact, Bundle, Change, Changed, Collection, Committed, Edge, Entry, Face, Folder, Lock,
-    Marks, Member, Playbook, Pointer, Question, Recipe, Review, Rules, Run, Seat, Still, Task, Tip,
+    Marks, Member, Playbook, Pointer, Question, Recipe, Review, Rules, Run, Seat, Steps, Still, Task, Tip,
     ToolAnswer, ToolRequest, Views, Write,
 };
 use serde_json::{Value, json};
@@ -180,6 +180,7 @@ fn work() {
     let step = json!({
         "run": "sys/runs/1", "name": "write", "part": true, "reads": ["a"], "gives": ["b"], "needs_yes": true,
         "not_by": ["ana"], "stays": [{"key": "a", "version": 1, "why": "same"}], "earlier": [dependency()],
+        "is_yes": true, "to": ID,
     });
     let states = [
         json!("open"),
@@ -197,7 +198,7 @@ fn work() {
             "question": {"bundle": dependency(), "tool": "sum", "event": {"on": "time", "trigger": "t", "day": "2026-12-25"}},
             "step": step, "under": {"page": dependency(), "answer": answer, "closed": {"by": "ana", "at": AT}},
             "needs_yes": true, "gives": [{"key": "a", "form": "one line"}], "given": ["a"], "earlier": [dependency()],
-            "drafts": [{"key": "sys/drafts/1/1", "place": "a", "stands": dependency()}], "reason": "r", "locks": ["a"],
+            "drafts": [{"key": "sys/drafts/1/1", "place": "a", "stands": dependency(), "stays": true}], "reason": "r", "locks": ["a"],
             "tries": 1, "held_by": [holder], "asked": 1, "state": state, "outputs": [dependency()], "note": "n",
         })
     }));
@@ -216,6 +217,14 @@ fn work() {
     agrees::<Run>(&[json!({
         "playbook": dependency(), "scope": "prices", "works_on": {"month": "prices/may"}, "started_by": "ana",
         "started_at": AT, "why": "w", "tasks": {"a": "sys/tasks/1"}, "skipped": {"b": said()}, "stopped": said(),
+        "page": ID, "list": ID, "sent_back": [{"from": "step-2", "to": "step-1", "said": said()}],
+    })]);
+    agrees::<Steps>(&[json!({
+        "read_from": [{"page": ID, "version": 2}], "lead": "agents/planner", "read_by": "ana", "read_at": AT,
+        "steps": [{
+            "says": "The tester tries it.", "title": "Tries it", "role": "Tester", "who": "agents/checker", "uses": ID,
+            "to": ID, "is_yes": true,
+        }],
     })]);
 }
 
