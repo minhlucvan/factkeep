@@ -170,4 +170,20 @@ impl LockedPage {
         let first = views.iter().rev().take_while(is_locked).last()?;
         Some(Self { key: key.clone(), by: first.by.clone(), at: first.recorded_at })
     }
+
+    /// What an agent is told that wrote these pages, or nothing. All programs say it with these words.
+    #[must_use]
+    pub fn told(all: &[Self]) -> Option<String> {
+        let one = |Self { key, by, .. }: &Self| {
+            format!("`{key}` was locked by {}", by.person.as_deref().unwrap_or("a person"))
+        };
+        let which: Vec<String> = all.iter().map(one).collect();
+        (!all.is_empty()).then(|| {
+            format!(
+                "{}, so that nobody changes it by accident. Your change is written all the same: tell a person about it, \
+                 or take it back if nobody asked for it",
+                which.join(", and ")
+            )
+        })
+    }
 }

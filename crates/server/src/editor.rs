@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use axum::http::StatusCode;
 use factkeep_contract::{
-    Artifact, At, Author, Body, Face, Frame, FromFile, Key, Record, Timestamp, Version, views_of,
+    Artifact, At, Author, Body, Face, Frame, FromFile, Key, Record, Timestamp, Version, is_today, views_of,
 };
 use factkeep_review::{Clash, FieldValue, beside_fields, field, fields, from_editor, joined, to_editor};
 use factkeep_team::Error;
@@ -22,6 +22,7 @@ use crate::holds::{self, Holds};
 use crate::listing::{LeadsTo, is_listed, leads};
 use crate::refused::Refused;
 use crate::routes::may_write;
+use crate::today::{begun, may_change, not_begun, own_today};
 
 /// How often to join anew if someone else saves in the same moment.
 pub(crate) const TRIES: usize = 20;
@@ -54,7 +55,8 @@ pub(crate) fn opened(
     let brought = holds::folders(caller, &history)?;
     let is_only = shown.from_file.as_ref().is_some_and(|from| record.fact.text == from.words());
     let trashed = is_trashed(at(&history, newest)?);
-    let holds = if shown.version == newest && !trashed {
+    // Nobody is asked for a yes to a Today.
+    let holds = if shown.version == newest && !trashed && !is_today(key) {
         holds::add(server, caller, &history, &brought, shown.doc.get_or_insert_default())?
     } else {
         None
@@ -324,7 +326,7 @@ pub(crate) fn saved(
     now_there: &Now<'_>,
 ) -> Result<Saved, Refused> {
     may_write(&caller.who)?;
-    is_page(key)?;
+    may_change(caller, key)?;
     for _ in 0..TRIES {
         let history = history(caller, key)?;
         let newest = history.iter().max_by_key(|record| record.version);
@@ -335,6 +337,7 @@ pub(crate) fn saved(
                 let help = format!("there is already a page `{key}`: open it, or choose another name");
                 return Err(Refused::new(StatusCode::CONFLICT, "exists", help));
             }
+            (None, None) if is_today(key) => (begun(), String::new()),
             (None, None) => {
                 let title = key.to_string();
                 let body = Body::Markdown(String::new());
@@ -355,6 +358,9 @@ pub(crate) fn saved(
         if let Some(newest) = newest.filter(|_| text == stored && title == artifact.title) {
             let (record, newest) = (newest.clone(), newest.version);
             return Ok(Saved { record, newest, written: false, joined: faster });
+        }
+        if newest.is_none() && is_today(key) && text.is_empty() && title == artifact.title {
+            return Err(not_begun());
         }
         (artifact.title, artifact.body) = (title, Body::Markdown(text));
         if let Some(written) = write(caller, key, now, &artifact)? {
@@ -385,6 +391,10 @@ pub(crate) fn write(
     saw: Option<Version>,
     artifact: &Artifact,
 ) -> Result<Option<Version>, Refused> {
+    if is_today(key) {
+        // The team takes the place from the name of whoever writes, so it is their own.
+        return Ok(block_on(caller.workspace.team.write_today(&caller.who, saw, artifact))?);
+    }
     let push = Push {
         held: None,
         used: Vec::new(),
@@ -426,7 +436,11 @@ pub(crate) fn gone(key: &Key) -> Refused {
     Refused::not_found(format!("there is no page `{key}`: look for its name in the list of pages"))
 }
 
+/// The versions of a page. The Today of somebody else has none, like a page that was never there.
 pub(crate) fn history(caller: &Caller, key: &Key) -> Result<Vec<Record>, Refused> {
+    if is_today(key) && !own_today(caller, key) {
+        return Ok(Vec::new());
+    }
     let mut history =
         caller.store().read_history(std::slice::from_ref(key), At::Latest)?.pop().unwrap_or_default();
     if let Some(newest) = history.last_mut() {

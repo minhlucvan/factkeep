@@ -4,6 +4,7 @@ use serde_json::{Value, json};
 
 use crate::actions::act;
 use crate::client::{Answer, Folder, Server};
+use crate::commands::{Someone, err};
 use crate::reads::look;
 
 struct Who<'a>(&'a Server, String);
@@ -333,8 +334,61 @@ fn a_lock_refuses_nothing_and_is_told() {
     assert_eq!(told["locked"][0]["key"], "teas/ash");
     assert_eq!(told["locked"][0]["by"]["person"], "people/ana");
     assert_eq!(save(&sorter, "elm", 1)["locked"], Value::Null);
+    let saved = |who: &Who<'_>, saw: u64, text: &str| {
+        let ask = json!({"key": "teas/ash", "saw": saw, "text": text});
+        who.act("page.save", &ask).is(200).json()
+    };
+    assert_eq!(saved(&sorter, 2, "By an agent.")["locked"]["by"]["person"], "people/ana");
+    assert_eq!(saved(&sorter, 3, "By an agent.")["locked"], Value::Null, "nothing was written");
+    assert_eq!(saved(&ben, 3, "Other words.")["locked"], Value::Null, "a person sees it in the app");
     ben.act("collection.change", &page(json!({"locked": false}))).is(200);
-    assert_eq!(save(&ben, "ash", 2)["locked"], Value::Null);
+    assert_eq!(save(&sorter, "ash", 4)["locked"], Value::Null);
     ben.act("collection.change", &page(json!({"locked": true}))).is(200);
     assert_eq!(ana.open("ash")["locked"]["by"]["person"], "people/ben");
+}
+
+/// Scenario: page-look: A page is locked
+#[test]
+fn an_agent_hears_of_a_lock_on_every_way() {
+    let folder = Folder::new();
+    let key = folder.key("acme", "people/ana", "work").1;
+    let agent = folder.key("acme", "agents/sorter", "work").1;
+    let server = folder.serve();
+    let ana = Who(&server, key);
+    ana.write(&[("ash", "One.\n"), ("elm", "One.\n")]);
+    let lock = json!({"in": "teas/ash", "what": {"page": {"locked": true}}});
+    ana.act("collection.change", &lock).is(200);
+    let words = "`teas/ash` was locked by people/ana";
+
+    let types = Someone::logged_in(&server, &agent);
+    let edit = |name: &str, saw: &str, old: &str, new: &str| {
+        let output = types.run(&["artifact", "edit", name, "--saw", saw, "--old", old, "--new", new]);
+        assert!(output.status.success(), "{}", err(&output));
+        String::from_utf8(output.stdout).unwrap()
+    };
+    let said = edit("teas/ash", "1", "One", "Two");
+    assert!(said.contains(words) && said.contains("version 2  written"), "{said}");
+    assert!(!edit("teas/elm", "1", "One", "Two").contains("locked"));
+    types.write("ash.md", "Three.\n");
+    let put = types.json(&["artifact", "put", "teas/ash", "ash.md", "--saw", "2"]);
+    assert_eq!(put["locked"][0]["by"]["person"], "people/ana", "{put}");
+
+    let task = json!({"name": "ash", "title": "Ash", "goal": "Write it."});
+    server.tool(&agent, "assign", &json!({"tasks": [task]})).unwrap();
+    let held = server.tool(&agent, "claim", &json!({})).unwrap()["held"].clone();
+    let documents = json!([{"key": "teas/ash", "saw": 3, "title": "Ash", "markdown": "Four."}]);
+    let push = json!({"held": held, "documents": documents, "note": "Written", "done": true});
+    let pushed = server.tool(&agent, "push", &push).unwrap();
+    assert!(pushed["locked"].as_str().unwrap().contains(words), "{pushed}");
+
+    // From a work folder.
+    let task = json!({"name": "again", "title": "Again", "goal": "Write it again.", "inputs": [{"key": "teas/ash"}]});
+    server.tool(&agent, "assign", &json!({"tasks": [task]})).unwrap();
+    types.json(&["pull", "--into", "again"]);
+    let folder = types.work.join("again");
+    std::fs::create_dir_all(folder.join("outputs/teas")).unwrap();
+    std::fs::write(folder.join("outputs/teas/ash.md"), "# Ash\n\nFive.\n").unwrap();
+    let output = types.run_in(&folder, &["push", "--done"]);
+    let said = String::from_utf8_lossy(&output.stdout).into_owned();
+    assert!(output.status.success() && said.contains(words), "{said}{}", err(&output));
 }

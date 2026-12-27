@@ -23,7 +23,8 @@ const samples = /* samples */ {
     "key": "teas/zhu", "version": 1, "newest": 1, "title": "Zhu", "at": "2026-02-06T09:00:00Z",
     "by": { "person": "people/ana", "session": "run-1" },
     "trashed": false, "writes": true, "only_words_of_folder": false, "from_file": null, "links": {}, "look": {},
-    "frame": {},
+    "frame": { "font": "serif", "locked": true },
+    "locked": { "key": "teas/zhu", "at": "2026-02-06T09:00:00Z", "by": { "person": "people/ana", "session": "run-1" } },
     "properties": {
       "beside": [],
       "list": [

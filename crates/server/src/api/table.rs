@@ -924,7 +924,7 @@ pub(crate) const ROUTES: &[Route] = &[
         ..Route::action(
             "/v1/do/member.place",
             "member_place",
-            "Says how an agent stands: in the team, on trial, or out.",
+            "Says how an agent stands: in the team, on trial, or out. Or takes the newest decision about that back.",
             || post(actions::people::place),
         )
     },

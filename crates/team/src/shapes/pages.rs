@@ -8,7 +8,7 @@ use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 
-use super::{Edit, StepAt};
+use super::{Edit, LockedPage, StepAt};
 
 /// The words of [`address`] before the address itself. Whoever reads them can look for the page that was meant.
 pub const NO_ADDRESS: &str = "no page can have the address `";
@@ -78,6 +78,10 @@ pub struct SavedPage {
     pub written: bool,
     /// Whether someone else had saved it meanwhile, so that the page holds both changes.
     pub joined: bool,
+    /// Who locked the page, if an agent wrote it all the same. Nothing is refused for it: tell a person about the change,
+    /// or take it back if nobody asked for it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub locked: Option<LockedPage>,
 }
 
 /// A yes or a no.

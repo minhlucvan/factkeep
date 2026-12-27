@@ -369,7 +369,12 @@ fn a_yes_carries_the_file_of_a_draft_over<S: Store>(world: World<S>) {
 }
 
 fn stands<S: Store>(world: &World<S>, stands: Stands) {
-    block_on(world.team.set_member(&ana(), &SetMember { agent: key("agents/writer"), stands })).unwrap();
+    block_on(
+        world
+            .team
+            .set_member(&ana(), &SetMember { agent: key("agents/writer"), stands: Some(stands), undo: None }),
+    )
+    .unwrap();
 }
 
 fn news<S: Store>(world: &World<S>) -> usize {
