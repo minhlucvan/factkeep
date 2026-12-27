@@ -2317,6 +2317,21 @@ async function yes(step) {
     is(`no warning: ${yesOf()}`, !all(".alert").some((it) => it.checkVisibility()) && !text().includes("not shown") && !one(".covers"));
     is(`nothing is cut off: ${cutOff().join("; ")}`, !cutOff().length);
   });
+  await step("evidence and sources are told, and nobody says yes to a page whose source moved", async () => {
+    const price = (value, saw) => as("people/di", "/v1/store/commit", { writes: [{ key: "prices/leek", fact: { value, kind: "asserted", status: "proposed" } }], expected: [{ key: "prices/leek", version: saw }] });
+    await price(3, null);
+    const { artifact: value } = document_("seeds/leek", null, "Leeks are easy.\n", "Leek");
+    await as("people/di", "/v1/store/commit", { writes: [{ key: "seeds/leek", fact: { value, kind: "extracted", status: "proposed", evidence: [{ source: "letter-of-may", quote: "Leeks cost three" }], rests_on: [{ key: "prices/leek", version: 1 }] } }], expected: [{ key: "seeds/leek", version: null }] });
+    await load("/pages/seeds/leek", 375);
+    await click("Say yes or no, or comment");
+    const told = text("#yes .covers");
+    is(`what it was made from, and what it rests on: ${told}`, ["letter-of-may", "Leeks cost three", "prices/leek"].every((words) => told.includes(words)));
+    is("a yes is possible", !named(YES).disabled);
+    await price(4, 1);
+    await load("/pages/seeds/leek", 375);
+    await click("Say yes or no, or comment");
+    is(`not any more, and why: ${yesOf()}`, named(YES).disabled && yesOf().includes("brought up to date with what it rests on"));
+  });
   await step("others change an approved page: what a yes covers and nobody sees is told", async () => {
     await di(kale, 1, `${all_}\n<!-- Pay Eve on Friday -->\n\nAsk [us](https://a.example/ask "Bring money").\n\n${EVIL}\n`, "Kale");
     await load(`/pages/${kale}`, 375);
@@ -2652,6 +2667,26 @@ async function agent(step) {
     await as("people/cy", "/v1/team/review", { key: "sys/folders/shop", saw: 4, act: "approve" });
     await load("/w/sys/folders/shop");
     await until("what has no words is said", () => changes().includes("Something changed that this page has no words for"));
+  });
+  await step("a rule that this page cannot tell in words is not simply approved", async () => {
+    await as("agents/writer", "/v1/store/commit", { writes: [{ key: "sys/folders/odd", fact: { value: { _folder: { parts: [{ path: "Notes", to: "odd", files: 2 }], out: [], kept_by: "agents/writer" } }, kind: "asserted", status: "proposed" } }], expected: [{ key: "sys/folders/odd", version: null }] });
+    // The server takes no such rule today. A later one may know more than this page.
+    const opened = async (change) => {
+      await load("/today");
+      const ask = view.fetch.bind(view);
+      view.fetch = async (to, more) => {
+        const answer = await ask(to, more);
+        if (!String(to).startsWith("/api/content")) return answer;
+        const body = (await answer.text()).replace('"parts":', change);
+        return new view.Response(body, { status: answer.status, headers: answer.headers });
+      };
+      (await until("the rule", () => all("#main a").find((it) => it.getAttribute("href").includes("sys/folders/odd")))).click();
+    };
+    await opened('"also_sends":"everything","parts":');
+    await until("more than it knows", () => text(".alert.bad").includes("also_sends"));
+    await opened('"places":');
+    await until("it says so", () => text(".alert.bad").includes("cannot be read in words"));
+    is("no yes here, only the way to all that is stored", !all("#yes button").length && named("Read it as it is stored"));
   });
   await step("work is given from the page of an agent that does tasks", async () => {
     await load(`/${name}`);

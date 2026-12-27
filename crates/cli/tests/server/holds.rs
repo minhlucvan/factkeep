@@ -27,9 +27,14 @@ impl<'a> Person<'a> {
 
     /// Says yes to exactly this version, as the page does.
     fn yes(&self, key: &str, version: u64) -> Answer {
-        let path = format!("/api/artifact?key={key}&version={version}");
-        let shown = self.0.ask("GET", &path, &[("Cookie", &self.1)], b"").is(200).json()["shown"].clone();
+        let shown = self.look(key, version);
         self.post("/api/decide", &json!({"act": "approve", "key": key, "version": version, "shown": shown}))
+    }
+
+    /// Looks at one version, and gives what proves it.
+    fn look(&self, key: &str, version: u64) -> Value {
+        let path = format!("/api/artifact?key={key}&version={version}");
+        self.0.ask("GET", &path, &[("Cookie", &self.1)], b"").is(200).json()["shown"].clone()
     }
 
     /// Says that a page is still right, just as this person has it open.
@@ -330,6 +335,19 @@ fn one_yes_takes_the_marks_away_too() {
     set("Sunday", "Tuesday");
     ana.yes(SHOP, 3);
     assert_eq!(ana.open(SHOP)["fields"][0]["now"], "Tuesday");
+    // Nobody can say yes to a version that is not the newest, and a no is no sign that the values are right.
+    set("Tuesday", "Thursday");
+    assert!(ana.yes(SHOP, 4).text().contains("version 5 arrived"));
+    assert_eq!(
+        ana.open(SHOP)["fields"][0]["now"],
+        "Thursday",
+        "the refused yes takes no mark away"
+    );
+    let shown = ana.look(SHOP, 5);
+    let no =
+        json!({"act": "refuse", "key": SHOP, "version": 5, "shown": shown, "words": "Closed on Thursday"});
+    ana.post("/api/decide", &no).is(200);
+    assert_eq!(ana.open(SHOP)["fields"][0]["now"], "Thursday", "a no leaves the mark");
 }
 
 /// Scenario: page-editing: A person changes what they approved
