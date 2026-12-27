@@ -6,7 +6,8 @@ use factkeep_contract::{
 use factkeep_core::public_by;
 
 use crate::load::{Wanted, flat};
-use crate::words::{holds_all, plain};
+use crate::plain;
+use crate::words::holds_all;
 use crate::{
     AnyStore, Check, Dependent, Error, Explanation, Facts, Finding, Found, Place, Problem, Read, Reason,
     Search, Seen, SourceSeen, View,

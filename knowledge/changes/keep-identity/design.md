@@ -31,7 +31,7 @@ A move is an entry in the ordered log of its own: a commit that says "the page a
 
 ## 2. The id
 
-`Record` gets `id`, given by the store. It is **worked out, not drawn**: the number of the first commit of the fact, its place among the new facts of that commit in key order, and four characters from the time of that commit, such as `F1042-3-K9F2`. The capital at the start makes sure that it is never a key. In Rust it is `FactId`, in every answer `id`.
+`Record` gets `id`, given by the store. It is **worked out, not drawn**: the number of the first commit of the fact, its place among the versions of that commit in key order, and four characters from the time of that commit, such as `F1042-3-K9F2`. The capital at the start makes sure that it is never a key. In Rust it is `FactId`, in every answer `id`.
 
 - **Facts that exist have one at once.** No migration, no new version, no write.
 - **All four stores give the same id for the same log,** so the shared suite can test it.
@@ -87,6 +87,12 @@ The app has a page open and wants its past. It takes the key from the history, s
 - Up to 5, `plan` means the page that moved. From 6 it means the new one, or nothing as long as there is none. So whoever writes a link writes the address of now, and the commands do that by themselves.
 - It is a pure rule over records, in one function of `crates/contract`. All code that compares links uses it.
 - So a page that exists cannot take such an address: its versions could be too low. In 0.1 this is refused, with the way out: move its text into a new page there. This is a decision for the owner.
+
+**The other page is named.** Whoever reads `plan` for the link `plan@3` gets the new page, and must be able to find the old one. So a record has `before`: for each address of the page, the pages that stood there earlier, each with its id and its last version there. The old page is read by its id, also after it moved again.
+
+- `before` ends at the moment that was asked for, like `addresses`. "Public by" leaves out a page that was not public by then.
+- An id in it gives no right. Reading that page passes the same check as any other.
+- A page that exists never takes such an address, so only the address where a page began can have a page before it.
 
 Rejected: never give an address away. People move `plan` to the archive **because** they want a new `plan`. Rejected: decide by the date of the link. A link that is written again without a change would then change its meaning in silence.
 
@@ -154,6 +160,19 @@ Facts that the old `move` made stay two facts. Nobody can tell for sure that the
 - A vault keeps it as a line `Factkeep-Made` in the commit.
 
 **Rejected:** a field of `Fact`, for the reason above. **What would reverse it:** people approve the recipe and not the result.
+
+## 12. One set of rules for three stores
+
+Who stands at an address, which versions belong to one page and what `before` names is worked out from the list of moves. Memory, SQLite and the vault need the same answer, so the rule is one function in `crates/contract/src/moves.rs`. A store only says which moves and versions it has. The remote store gets the answers over the wire.
+
+## 13. Decided for now
+
+The team decided these on 27 December 2026, as recommended below in the tasks. The owner has been told and may still change them. They are not answers of the owner.
+
+1. An agent moves no page that has a yes.
+2. A page that exists does not take an address that another page left, in 0.1.
+3. A rename by hand in a vault counts only from the date in the settings.
+4. An address that a page left can go to a new page, if its author says so.
 
 ## Risks / Trade-offs
 

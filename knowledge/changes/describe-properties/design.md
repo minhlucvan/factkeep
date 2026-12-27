@@ -49,7 +49,11 @@ The nearest place above a page that describes properties counts, and only that o
 | `stock_g: ""` | Empty words. It counts as empty, and stays as written | `empty` |
 | `stock_g: many` for a number | A value that does not fit | `unfit`, and never as 0 |
 
-The filters of today keep their answers: `empty` finds the first three, as now.
+`empty` finds the first three. **This is new for the third,** and for the word `null`: until now two quotation marks were a value, so `filled` found them, and they made a group without a name. It is the only difference between the first format and what it showed before. A set of random collections compares the two.
+
+If a page has two words for one property and they differ, nobody can say whether it belongs into a view that asks for this property. Such pages are told apart as unclear, and stand in no result. As a group, the page stands in both.
+
+A field that nobody described yet has its word instead of an id, as `field:stock`. So a view in an address can name it without a write. Saving the view gives it an entry and an id.
 
 ## 4. Hints, and never a refusal
 
@@ -61,7 +65,7 @@ A save answers with what it wrote and with `hints`: the property, what is unusua
 
 Facts that machines read may need a wall. So `collection.rules` can hold:
 
-- `facts`: a shape in JSON Schema, with the words that `D-schemas-are-json-schema` allows. It holds for values that are no page, at and below this place. All its rules for change stay: stored facts are never rewritten, `check` lists those that do not fit, a dry run says how many.
+- `facts`: a shape in JSON Schema, with the words that `D-schemas-are-json-schema` allows. The word `pattern` is refused by name for now: it needs regular expressions, no part of the program has them, and this plan brings in no new package. It holds for values that are no page, at and below this place. All its rules for change stay: stored facts are never rewritten, `check` lists those that do not fit, a dry run says how many.
 - `before_yes`: properties that must be filled before a person can approve a page here. The page says which are missing beside the yes. A save works all the same.
 
 If a place moves, its rule moves along and waits for a new yes, as each page that gives power does in `keep-identity`. Until then the last approved rule still holds there, because a wall must not fall by a move.
@@ -104,4 +108,5 @@ The shapes first, then the rules without storage, then reading, then writing. No
 
 ## Open Questions
 
-None that change the tasks.
+- **`pattern` in a shape:** refused for now. `D-schemas-help-pages` says why, and what would bring it back.
+- **A day in a filter:** if a person set the type date, a value such as "soon" still counts as later than every day, as it does today. For a number it counts as neither. It stays so, because old views promise the same rows.

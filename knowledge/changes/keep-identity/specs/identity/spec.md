@@ -83,6 +83,29 @@ A new fact at an address that another one left SHALL be refused, unless its auth
 - **WHEN** someone moves an existing page to `plan`
 - **THEN** it is refused, and the message says to write a new page there
 
+### Requirement: A page names the ones before it
+A record SHALL name each other fact that stood at one of its addresses, with its id and its last version there, so that an older link finds it. A view of the past MUST name only what was there by its date. Reading a fact by such an id MUST pass the same check as any other read.
+
+#### Scenario: An address was given away twice
+- **GIVEN** one page left `plan` at version 5, a second one at version 7, and a third stands there
+- **WHEN** someone reads `plan`
+- **THEN** the third names the first with 5 and the second with 7, and every store names the same for the same log
+
+#### Scenario: The old page moved again
+- **GIVEN** `report` rests on `plan` at version 3, that page moved twice, and `plan` has a new page
+- **WHEN** someone follows the link
+- **THEN** they get the page that moved, at its address of now
+
+#### Scenario: A view of before
+- **GIVEN** a page that left `plan` in July, where a new one stands since August
+- **WHEN** someone reads as of June or as of July, or asks what was public by then
+- **THEN** nothing names a page or a move that came later
+
+#### Scenario: Someone may not read the page before
+- **GIVEN** a page before this one, moved to a place that a member may not see
+- **WHEN** the member reads it by its id
+- **THEN** they get nothing, in the words for an id that does not exist
+
 ### Requirement: What belongs to a page goes with it
 A move by a command, the app or an agent SHALL move the comments and decisions of a page in the same commit. A page that a task holds MUST NOT move. What a task takes in, and the place of its result, SHALL lead on.
 
