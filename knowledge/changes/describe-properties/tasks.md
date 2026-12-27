@@ -139,3 +139,10 @@ New with the types. The lead said yes to 5, 6 and 7 on 27 December:
 5. **A gate of a type is no wall against an agent,** because an agent can write another word into `type`. The person sees it beside the yes. The gate of a folder holds. Recommended.
 6. **A new unit or another word for a property costs no yes,** and the page says what was approved and what it reads now. An agent cannot make such a change. Recommended, because it follows from 2.
 7. **A page at `types/…` that is there today becomes a type.** Recommended. It changes nothing in other pages, unless they say its name in `type`.
+
+## 18. The words of all nine tools, as a whole
+
+By the word of the lead, after the join that brings `map`. The limit of 10,000 characters stays, and `the_tools_are_short` holds it.
+
+- [ ] 18.1 One table: how many characters each tool has now, how many it may have, and what is free. With room for a start from a page in `playbook` and for `send_back` in `hold`. What does not fit is told to the lead before anything is cut. File: `verification.md`
+- [ ] 18.2 The words after that table. Look again at what `map` shortened: `hold` no longer says that `give_up` lets another one try. A test names the tool that is over its share. Files: `crates/server/src/tools.rs`, `crates/cli/tests/server/tools.rs`. `cargo test -p factkeep --test server tools::`
