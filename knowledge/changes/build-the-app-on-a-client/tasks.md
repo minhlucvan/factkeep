@@ -1,13 +1,13 @@
 # Tasks
 
-**The owner said go on 27 December 2026. The download is a question of its own and still waits for a yes.** What needs no package has begun. Each task: failing test first, the red run into `verification.md`, faults put in on purpose, then `cargo xtask verify`. "Beside" says what can run at the same time, because no file is shared.
+**The owner said go on 27 December 2026. They allowed the 72 packages of the trial on the same day.** Each task: failing test first, the red run into `verification.md`, faults put in on purpose, then `cargo xtask verify`. "Beside" says what can run at the same time, because no file is shared.
 
 ## 0. The trial. Everything else waits for it
 
-- [ ] 0.1 Look at each package again, install from a lock, and make a build that is the same twice. Files: `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `web/package.json`, `web/trial/`. `pnpm install --frozen-lockfile`
-- [ ] 0.2 Serve it with our own headers, and count every broken rule. The server and the count stand, tried with pages without packages. Files: `crates/cli/tests/server/walk/trial.{rs,js}`, one line in `mod.rs`. `cargo test -p factkeep --test server walk::trial -- --ignored`
-- [ ] 0.3 The menu and the search box with keys only, at 375 pixels, and what the browser would tell a screen reader. Files: `web/trial/parts*`. The same command
-- [ ] 0.4 The page: the set for bytes, one part changed, undo, an input method, pasting, leaving with keys. Files: `web/trial/page*`. The same command. **Beside 0.3**
+- [x] 0.1 Look at each package again, install from a lock, and make a build that is the same twice. Files: `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `web/package.json`, `web/trial/`. `pnpm install --frozen-lockfile`
+- [x] 0.2 Serve it with our own headers, and count every broken rule. Files: `crates/cli/tests/server/walk/trial.{rs,js}`, one line in `mod.rs`. `cargo test -p factkeep --test server walk::trial -- --ignored`
+- [x] 0.3 The menu and the search box with keys only, at 375 pixels, and what the browser would tell a screen reader. Files: `web/trial/parts*`. The same command
+- [x] 0.4 The page: the set for bytes, one part changed, undo, an input method, pasting, leaving with keys. Files: `web/trial/page*`. The same command. **Beside 0.3**
 - [ ] 0.5 A person listens with a screen reader. Sizes, and what failed, go into `verification.md`. The budget gets real numbers. **The owner reads it and says go or not**
 
 ## 1. The ground. 1.1 first, then the others beside each other
@@ -24,14 +24,14 @@
 
 For each: its walks first look for words on the old page, then the new page, then the line in `web.rs`, then pictures beside the prototype (1130 and 375 pixels, dark).
 
-- [ ] 2.1 The list of addresses in the server, the headers for kept and packed files, `type` in `walk.js`, and the frame with its side, bar and search. Files: `crates/server/src/web.rs`, `crates/review/src/api.rs`, `web/app/{main,routes}*`, `web/app/frame/`. Walks `calm`, `faces`, `narrow`, `away`, `restarted`
-- [ ] 2.2 The page of the space, then People and agents. Files: `web/app/{space,people}/`. Walk `spaces`. **Stop: app-design judges the pictures of the frame, the space and this list. Then the owner looks at them beside the design**
+- [ ] 2.1 The list of addresses in the server, the headers for kept and packed files, `type` in `walk.js`, and the frame with its side, bar and search. Files: `crates/server/src/web.rs`, `crates/review/src/api.rs`, `web/app/{main,routes}*`, `web/app/frame/`. Walks `calm`, `faces`, `narrow`, `away`, `restarted`. **Right when:** at 375 pixels each part of the path that does not fit ends in "…", and a screen reader still says all of it; star, history and "···" are whole. The list at the side never ends in half a row without a line above it
+- [ ] 2.2 The page of the space, then People and agents. Files: `web/app/{space,people}/`. Walk `spaces`. **Stop: app-design judges the pictures of the frame, the space and this list. Then the owner looks at them beside the design**. **Right when:** 23 pixels from the title of a step to its text, and a tick of 14 in its circle
 - [ ] 2.3 Today and the journal. Files: `web/app/{today,journal}/`. Walk `today`
 - [ ] 2.4 Tasks, a task, New task. Files: `web/app/tasks/`. Walks `together`, `scopes`, `many`. **Beside 2.3 and 2.5**
 - [ ] 2.5 An agent, and Start with the first steps. Files: `web/app/{agents,start}/`. Walks `agent`, `beginning`. **Beside 2.3 and 2.4**
 - [ ] 2.6 The editor: parts and their numbers, saving, pasting, marks, both texts in a conflict. Files: `web/app/page/editor/`. A new walk `writing`, and the scenarios of `page-editing`
-- [ ] 2.7 The page around it: properties, the yellow line, the yes, comments, questions, history, trash. Files: `web/app/page/` without `editor/`, `web/app/trash/`. Walks `pages`, `yes`, `holds`, `links`, `questions`, `attacks`. **Beside 2.6 after the shape of a part is fixed**
-- [ ] 2.8 Folders with five views. Files: `web/app/folder/`. Walks `collection`, `many_pages`. **Beside 2.6 and 2.7. The three take their addresses in one merge**
+- [ ] 2.7 The page around it: properties, the yellow line, the yes, comments, questions, history, trash. Files: `web/app/page/` without `editor/`, `web/app/trash/`. Walks `pages`, `yes`, `holds`, `links`, `questions`, `attacks`. **Beside 2.6 after the shape of a part is fixed**. **Right when:** `icon` and `cover` are drawn and are no rows among the properties, and both are still in the saved text
+- [ ] 2.8 Folders with five views. Files: `web/app/folder/`. Walks `collection`, `many_pages`. **Beside 2.6 and 2.7. The three take their addresses in one merge**. **Right when:** each row has the sign and color that its page has elsewhere, and each heading the sign of its kind; lines of 1 pixel between the columns, at the same place in heading and rows; one row with views, "Filter", "Sort" and "Properties" right above the table, and nothing that one can do today is missing. Where finding and the count go, app-design says first
 - [ ] 2.9 `/w/…`, tips, plugins, activity, keys. Files: `web/app/{review,rest}/`. Walks `output`, `stored`, `warnings`, `tips`, `plugins`, `logins`, `facts`
 - [ ] 2.10 The theme of a space: the shape and who may set it, with the owner of `describe-one-interface`. Files: `crates/server/src/look.rs`, `web/app/look/`. `cargo test -p factkeep --test server look::`
 

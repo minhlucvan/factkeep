@@ -1,6 +1,6 @@
 # Packages for the trial
 
-Read on 27 December 2026 on the registry's own pages, `https://registry.npmjs.org/<name>`. **Nothing was downloaded or installed.** The rule was: the newest version that is at least seven days old, so nothing from 20 December or later. Sizes are unpacked, as the registry says them. What a browser loads is much less, and only the trial can measure it.
+Read on 27 December 2026 on the registry's own pages, `https://registry.npmjs.org/<name>`. The owner allowed these 72 on the same day, and they were installed. What the check reads is `web/packages.json`. The rule was: the newest version that is at least seven days old, so nothing from 20 December or later. Sizes are unpacked, as the registry says them. What a browser loads is much less, and only the trial can measure it.
 
 "Signed" means that the registry has a proof of which source and which build made the package. The proof itself was not checked.
 

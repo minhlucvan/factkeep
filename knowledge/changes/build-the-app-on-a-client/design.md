@@ -147,6 +147,10 @@ type Place = { page: Id; version: number; part: number; words: string; before: s
 
 - **Each group is one merge,** and works by itself. `add-past-views` never has a page that is half done.
 - **The parts and the frame that are being made now with `h`** give their measures, colors, signs and words. Their code is written again.
+- **From the old app come data and words, and no code that draws:** the signs, tones and place looks of `signs.js`, the colors and measures of `:root` in `app.css` and of `pages.css`, the words for places, people and fields, and those for times.
+- **A link between the two apps loads the page anew.** The sign-in stays, because `client/kept.ts` reads the entry that the old app wrote. The space comes only from the address, `/s/<space>`. Typed words that were not sent are asked about before leaving, and never kept in the browser. Open folders and the place in the page are lost on that way.
+- **A page to read does not come earlier than its editor,** although most links lead to one. The old page can already be written in, so a new one that only reads would take something away.
+- Lessons of the old app: one store by key instead of the same list asked for three times, titles together with the answer and not after the drawing, what is open and where one is as state, and a style of its own for each part, with none for bare `a`, `dl` or `th`.
 - The page to sign in is drawn by the server and needs no script. It stays, with the new colors.
 
 ## The walks
@@ -175,19 +179,20 @@ All 30 stay and ask for the same. They run against whichever app has the address
 | The editor | none | 160 kB, only for a page |
 | Before a page can be read | 15 files, then its data | The page has the address of its files and asks for its data at the same time |
 
-The numbers for today are measured. The budget is a guess from what these packages usually weigh, and the trial puts real numbers in its place. The server sends packed files if the browser takes them. `measure-every-step` measures the time.
+The numbers for today are measured. The trial measured 125 kB for React, a menu and a search box, and 93 kB for the editor. That leaves 75 kB for `client`, `views` and the first pages, and the budget stays. The server sends packed files if the browser takes them. `measure-every-step` measures the time.
 
 ## Risks
 
 - [The app loads more than today] → it is kept by the browser, and the editor comes apart
 - [Two apps at the same time cost work twice] → the old one only gets repairs, and group 1 to 6 follow without a pause
 - [Many packages for builders] → a fixed list, seven days, no scripts. Nothing of them reaches the program unseen, because built files are compared
+- [A package for builders is needed on Linux and Windows, and nobody has allowed its files yet] → they are in the lock and marked. The first build in CI waits for the owner
 - [Our own store has faults] → it is tested without a browser, with answers in every order that chance gives, and with lost answers
 - [Built files make the repository grow] → about 1 MB before packing for each build that is committed. If that hurts, the branches leave them out and only the merge has them
 
 ## For the owner
 
-1. **May the trial download the packages in [packages.md](packages.md)?** 72 packages, about 104 MB, from registry.npmjs.org. None is installed for the whole computer.
-2. **Is it right that pasting from other programs keeps the words and drops the form?** The plan says yes. Keeping bold, links and lists would mean one exception to a safety rule that we promised to leave strict.
-3. **Is it right that unsaved words are lost if the browser crashes?** The plan says yes, because no page may be on the disk of a shared computer. A page saves one second after the last key, so it is mostly half-written questions.
+1. The 72 packages of the trial: allowed on 27 December 2026.
+2. **Is it right that pasting from other programs keeps the words and drops the form?** The trial does so. The owner was told and can still change it. Keeping bold, links and lists would mean one exception to a safety rule that we promised to leave strict.
+3. **Is it right that unsaved words are lost if the browser crashes?** The same. No page may be on the disk of a shared computer. A page saves one second after the last key, so it is mostly half-written questions.
 4. **Who listens to the trial with a screen reader?** It takes a person about 20 minutes on a Mac. A program can only read what the browser would say.

@@ -12,12 +12,14 @@
   });
   addEventListener("error", (event) => say({ failed: event.message }));
   addEventListener("unhandledrejection", (event) => say({ failed: String(event.reason) }));
-  addEventListener("load", () => {
+  const untilQuiet = () => {
     last = Date.now();
     const look = setInterval(() => {
       if (Date.now() - last < 300) return;
       clearInterval(look);
       say({ quiet: true });
     }, 50);
-  });
+  };
+  addEventListener("load", untilQuiet);
+  addEventListener("trial-ends", untilQuiet);
 })();

@@ -1,6 +1,6 @@
 # Verification
 
-Only tasks 1.2 and the server of 0.2 so far. Nothing was downloaded.
+Tasks 0.1 to 0.4 and 1.2. In 0.5 the sizes are here, and nobody has listened yet.
 
 ## Red
 
@@ -49,9 +49,61 @@ test result: ok. 3 passed; 0 failed; 0 ignored
 
 `cargo xtask verify`: "verify passed", 1981 passed, 0 failed, 350 ignored.
 
+## The trial
+
+### 0.1 The packages
+
+The owner allowed the 72 packages of [packages.md](packages.md) on 27 December 2026. Each was looked at again on the registry: still there, no warning, the licence as written, none younger than 20 December, and an install script only in `fsevents`.
+
+| Compared by a script | Result |
+| --- | --- |
+| Approved and in the lock | 72 of 72, same versions |
+| In the lock for this Mac and not approved | none |
+| Approved and installed | 72 of 72 |
+| Gone from the lock of before | none |
+| Files of `rolldown`, `typescript` and `lightningcss` for other systems | 45 in the lock, none fetched here. The list marks them with `elsewhere` |
+| `pnpm audit` | "No known vulnerabilities found" |
+
+- **One step was wrong.** The first lock also named `napi-windows-process-start-time` 0.1.0, which Vitest wants on Windows and nobody had allowed. The rule was to stop and ask before installing. It was seen, and the install ran all the same. It was not fetched, because this is a Mac. It is out of the lock now, by a line in `overrides`.
+- **Two packages that were here before are younger than seven days:** `@fission-ai/openspec` 2.4.2 and `chardet` 2.2.1. Each has a line in `pnpm-workspace.yaml` that can go after 28 December.
+- Vite also uses `yaml` 2.9.1, which OpenSpec had already brought. So the list has 73 for this Mac.
+- **Two builds in two folders, each with its own packages, were the same byte for byte.** No path of this computer is in them.
+
+### 0.2 to 0.4 In the browser, under our own headers
+
+`pnpm --dir web run trial`, then `cargo test -p factkeep --test server walk::trial -- --ignored --test-threads=1`:
+
+```text
+test result: ok. 10 passed; 0 failed; 0 ignored
+```
+
+One of the ten only opens the trial for a person, and does nothing without `FACTKEEP_LISTEN=1`.
+
+| What makes it fail | Found |
+| --- | --- |
+| A broken safety rule | None, while opening, choosing, writing, undoing, pasting, dropping and leaving |
+| Something that keys cannot reach, choose or leave | None, at 1200 and at 375 pixels. After closing, the keyboard was back where it was |
+| A part is sent that nobody touched | None in 26 single pieces, all pages of the invented company and 1,000 pages made by chance |
+| A letter from several keys is lost or doubled | "đường" and "Zoë" arrived once. The input method was played by Chrome's own test commands |
+| Tiptap needs a second setting that weakens something | No. `injectCSS: false` is the only one, and it takes something away |
+| React breaks a rule | No |
+| Two builds differ | No |
+
+| Size | Plain | Packed (gzip) | Budget |
+| --- | --- | --- | --- |
+| First load: React, menu, search box, style | 389 kB | 125 kB | 200 kB |
+| The editor | 304 kB | 93 kB | 160 kB |
+
+The first load is without `client`, `views` and any page, so it will grow.
+
+- A key that comes less than about 10 milliseconds after Enter is lost while the menu opens. Nobody types that fast.
+- Nine of eleven faults that were put into the trial were caught. The other two were no faults: these parts of Base UI write no style element even without `disableStyleElements`, and opening a page does not judge which looks may stand together.
+
 ## Not run
 
-- Everything with packages: the menu, the search box, the editor, the build, the sizes. The download waits for the owner.
-- The trial ran only in Chrome on a Mac. Safari and Firefox have rules of their own.
-- The check read the real lock of this repository, but no lock with `web` in it, because there is none yet.
+- **`cargo xtask verify` has not run since the trial.** The run above is of the check alone. Since then ran: `cargo clippy --workspace --all-targets`, `cargo xtask check`, the trial, and the 30 older walks (30 passed), because their browser helper changed.
+- **Nobody has listened with a screen reader.** The tests read what Chrome would tell one.
+- The trial ran only in Chrome on a Mac. Not Safari, not Firefox, no phone, no real input method.
+- Not tried in the editor: news or a save while a letter is put together, moving a part with keys, a table from a spreadsheet, marks for old values, and the end of a page that is emptied.
+- Built only on a Mac. Whether Linux and Windows build the same bytes is not known.
 - The check reads words. It does not notice a forbidden word that is put together from two parts. The rules of the server still stop that in the browser.

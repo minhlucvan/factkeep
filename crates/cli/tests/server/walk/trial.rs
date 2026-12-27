@@ -2,20 +2,26 @@
 //! break. The rules are asked from a running server, so they are written nowhere a second time.
 //!
 //! ```bash
+//! pnpm --dir web run trial
 //! cargo test -p factkeep --test server walk::trial -- --ignored
 //! ```
 
+use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread;
 
-use serde_json::Value;
+use factkeep_review::{from_editor, to_editor};
+use serde_json::{Value, json};
 
 use super::browser::Browser;
 use crate::client::{Folder, Server, WAIT};
 use crate::people::{get, sign_in};
+
+#[path = "../../../../core/src/editing/pages.rs"]
+mod pages;
 
 /// It stands before everything else in the page, so that it hears of each broken rule.
 const COUNT: &str = include_str!("trial.js");
@@ -55,13 +61,30 @@ impl Rules {
     }
 }
 
-/// Opens the first file as a page, with the others beside it, and gives the rules that were broken until it was quiet.
-fn broken(files: &[(&str, &str)]) -> Vec<Value> {
-    let files: Vec<_> = files.iter().map(|(path, text)| ((*path).to_owned(), (*text).to_owned())).collect();
+/// What was built for the trial, with a page that opens `name`.
+fn built(name: &str) -> Vec<(String, String)> {
+    let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/../../target/web-trial/");
+    let read = |file: &str| {
+        fs::read_to_string(format!("{folder}{file}"))
+            .unwrap_or_else(|_| panic!("{file} is not built: run `pnpm --dir web run trial`"))
+    };
+    let page = format!(
+        "<!doctype html><html lang=\"en\"><head><title>Trial: {name}</title>\
+         <meta name=\"viewport\" content=\"width=device-width\"><link rel=\"stylesheet\" href=\"/trial.css\">\
+         <script type=\"module\" src=\"/{name}.js\"></script></head><body><main id=\"main\"></main></body></html>"
+    );
+    let mut files = vec![(format!("/{name}.html"), page)];
+    for file in ["trial.css", &format!("{name}.js"), "shared-trial.js"] {
+        files.push((format!("/{file}"), read(file)));
+    }
+    files
+}
+
+/// Gives these files to whoever asks, under our rules. The address, and what the pages say.
+fn give(files: Vec<(String, String)>) -> (String, Receiver<Value>) {
     let (say, hear) = channel();
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let address = listener.local_addr().unwrap();
-    let first = files[0].0.clone();
     let shared = Arc::new((Rules::of_our_server(), files));
     thread::spawn(move || {
         for stream in listener.incoming().map_while(Result::ok) {
@@ -69,21 +92,99 @@ fn broken(files: &[(&str, &str)]) -> Vec<Value> {
             thread::spawn(move || serve(stream, &shared.0, &shared.1, &say));
         }
     });
-    let _browser = Browser::open(&format!("http://{address}{first}"), true);
-    until_quiet(&hear)
+    (format!("http://{address}"), hear)
 }
 
-fn until_quiet(hear: &Receiver<Value>) -> Vec<Value> {
-    let mut broken = Vec::new();
-    loop {
-        let said = hear.recv_timeout(WAIT).expect("the page never said that it was quiet");
-        if let Some(failed) = said["failed"].as_str() {
-            panic!("the page failed: {failed}");
+/// A page that is open in a browser, under our rules.
+struct Trial {
+    browser: Browser,
+    hear: Receiver<Value>,
+}
+
+impl Trial {
+    /// Opens the first file, with the others beside it.
+    fn open(files: &[(&str, &str)]) -> Self {
+        let files: Vec<_> =
+            files.iter().map(|(path, text)| ((*path).to_owned(), (*text).to_owned())).collect();
+        Self::of(files)
+    }
+
+    fn of(files: Vec<(String, String)>) -> Self {
+        let first = files[0].0.clone();
+        let (address, hear) = give(files);
+        Self { browser: Browser::open(&format!("{address}{first}"), true), hear }
+    }
+
+    /// Opens a page that `pnpm --dir web run trial` built, and waits for it.
+    fn built(name: &str) -> Self {
+        let trial = Self::of(built(name));
+        assert_eq!(trial.broken(), [Value::Null; 0], "{name} breaks a rule when it opens");
+        trial
+    }
+
+    /// The rules that were broken until the page had loaded and was quiet.
+    fn broken(&self) -> Vec<Value> {
+        let mut broken = Vec::new();
+        loop {
+            let said = self.hear.recv_timeout(WAIT).expect("the page never said that it was quiet");
+            if let Some(failed) = said["failed"].as_str() {
+                panic!("the page failed: {failed}");
+            }
+            if said["quiet"] == true {
+                return broken;
+            }
+            broken.push(said);
         }
-        if said["quiet"] == true {
-            return broken;
+    }
+
+    fn run(&mut self, script: &str) -> Value {
+        self.browser.run(script)
+    }
+
+    fn press(&mut self, keys: &[&str]) {
+        for key in keys {
+            self.browser.press(key);
+            // Nobody presses the next key before the page has drawn the last one.
+            self.run("new Promise((done) => requestAnimationFrame(() => setTimeout(done, 30)))");
         }
-        broken.push(said);
+    }
+
+    fn write(&mut self, letters: &str) {
+        let letters: Vec<_> = letters.chars().map(String::from).collect();
+        self.press(&letters.iter().map(String::as_str).collect::<Vec<_>>());
+    }
+
+    /// The id of the element that has the keyboard.
+    fn at(&mut self) -> String {
+        self.run("document.activeElement.id || document.activeElement.className").as_str().unwrap().to_owned()
+    }
+
+    /// What a screen reader is told about each element that has a name or a state: role, name, states.
+    fn heard(&mut self) -> Vec<String> {
+        let tree = self.browser.call("Accessibility.getFullAXTree", &json!({}));
+        let one = |node: &Value| {
+            let role = node["role"]["value"].as_str().unwrap_or_default();
+            if node["ignored"] == true || ["none", "generic", "StaticText", "InlineTextBox"].contains(&role) {
+                return None;
+            }
+            let states = node["properties"].as_array().into_iter().flatten().filter_map(|state| {
+                let known = ["expanded", "focused", "multiline", "selected", "hasPopup", "live", "level"];
+                let name = state["name"].as_str().filter(|name| known.contains(name))?;
+                Some(format!(" {name}={}", state["value"]["value"]))
+            });
+            let value = node["value"]["value"].as_str().map(|value| format!(" value={value:?}"));
+            let description = node["description"]["value"].as_str().map(|words| format!(" says={words:?}"));
+            let more: String = states.chain(value).chain(description).collect();
+            Some(format!("{role} {:?}{more}", node["name"]["value"].as_str().unwrap_or_default()))
+        };
+        tree["nodes"].as_array().unwrap().iter().filter_map(one).collect()
+    }
+
+    /// Ends the page. No rule may have been broken on the way.
+    #[track_caller]
+    fn ends_clean(mut self) {
+        self.run("dispatchEvent(new Event('trial-ends'))");
+        assert_eq!(self.broken(), [Value::Null; 0]);
     }
 }
 
@@ -129,7 +230,9 @@ const PAGE: &str = "<!doctype html><html lang=\"en\"><head><title>A trial</title
 
 /// The names of the rules that a script breaks.
 fn rules_broken_by(script: &str) -> Vec<String> {
-    let found = broken(&[("/trial.html", PAGE), ("/trial.css", "p { color: green }"), ("/trial.js", script)]);
+    let found =
+        Trial::open(&[("/trial.html", PAGE), ("/trial.css", "p { color: green }"), ("/trial.js", script)])
+            .broken();
     found.iter().map(|one| one["rule"].as_str().unwrap().to_owned()).collect()
 }
 
@@ -152,7 +255,7 @@ fn each_broken_rule_is_counted_once() {
     }
     // This one stands in the page itself, before any file of ours.
     let page = PAGE.replace("<body>", "<body><script>document.title = 'it ran'</script>");
-    let found = broken(&[("/trial.html", &page), ("/trial.css", ""), ("/trial.js", "")]);
+    let found = Trial::open(&[("/trial.html", &page), ("/trial.css", ""), ("/trial.js", "")]).broken();
     assert_eq!(found.len(), 1, "{found:?}");
     assert_eq!(found[0]["rule"], "script-src-elem");
 }
@@ -190,4 +293,259 @@ fn what_the_plan_avoids_is_refused() {
         try { new DOMParser().parseFromString('<p>a</p>', 'text/html') } catch { read = false }
         if (read) throw new Error('it was read');";
     assert_eq!(rules_broken_by(reader), ["require-trusted-types-for"]);
+}
+
+// ---- The menu and the search box ----
+
+#[test]
+#[ignore = "it needs a browser"]
+fn a_menu_and_a_search_box_with_keys_only() {
+    for width in [1200, 375] {
+        let mut page = Trial::built("parts");
+        page.browser.call(
+            "Emulation.setDeviceMetricsOverride",
+            &json!({"width": width, "height": 800, "deviceScaleFactor": 1, "mobile": false}),
+        );
+        page.press(&["Tab"]);
+        assert_eq!(page.at(), "more");
+        page.press(&["Enter"]);
+        let heard = page.heard();
+        assert!(heard.iter().any(|one| one.starts_with("menu \"More for this page\"")), "{heard:#?}");
+        assert!(heard.contains(&"menuitem \"Rename\" focused=true".into()), "{heard:#?}");
+        page.press(&["ArrowDown", "ArrowDown"]);
+        assert!(page.heard().contains(&"menuitem \"Copy the link\" focused=true".into()));
+        page.press(&["Escape"]);
+        assert_eq!((page.at(), page.run("did.textContent")), ("more".into(), json!("Nothing yet")));
+        page.press(&["Enter", "ArrowDown", "Enter"]);
+        assert_eq!(
+            (page.at(), page.run("did.textContent")),
+            ("more".into(), json!("Move to another folder"))
+        );
+
+        page.press(&["Tab"]);
+        assert_eq!(page.at(), "who");
+        page.write("ch");
+        let heard = page.heard();
+        let has = |heard: &[String], parts: &[&str]| {
+            assert!(
+                heard.iter().any(|one| parts.iter().all(|part| one.contains(part))),
+                "{parts:?} is missing in {heard:#?}"
+            );
+        };
+        has(&heard, &["combobox \"Who should know this\"", "expanded=true", "focused=true", "value=\"ch\""]);
+        has(&heard, &["status", "live=\"polite\""]);
+        assert_eq!(page.run("document.querySelector('.note').textContent"), "38 people");
+        page.press(&["ArrowDown"]);
+        let meant = "document.getElementById(who.getAttribute('aria-activedescendant'))";
+        let name = page.run(&format!("{meant}.textContent"));
+        assert_eq!(page.run(&format!("{meant}.getAttribute('role')")), "option");
+        let inside = page.run(
+            "(() => { const box = document.querySelector('.popup').getBoundingClientRect(); \
+             return box.left >= 0 && box.right <= innerWidth && document.documentElement.scrollWidth <= innerWidth })()",
+        );
+        assert_eq!(inside, true, "the list is wider than {width}");
+        page.press(&["Enter"]);
+        assert_eq!((page.at(), page.run("who.value")), ("who".into(), name.clone()));
+        page.press(&["ArrowDown"]);
+        has(&page.heard(), &["combobox", "expanded=true"]);
+        page.press(&["Escape"]);
+        has(&page.heard(), &["combobox", "expanded=false"]);
+        assert_eq!((page.at(), page.run("who.value")), ("who".into(), name));
+        page.press(&["Tab"]);
+        assert_eq!(page.at(), "after");
+        page.ends_clean();
+    }
+}
+
+// ---- The page ----
+
+fn odd_pages() -> Vec<String> {
+    let mut dice = pages::Dice(0x7e57_ab1e);
+    let company = factkeep_example::files().into_iter().filter(|file| file.path.ends_with(".md"));
+    let company = company.filter_map(|file| String::from_utf8(file.content).ok());
+    let single = pages::PIECES.iter().map(|piece| (*piece).to_owned());
+    single.chain(company).chain((0..1_000).map(|_| pages::page(&mut dice))).collect()
+}
+
+/// Each page is opened and sent back. Nothing was touched, so nothing is sent. The editor also lost nothing: if it
+/// sends every part as if it were new, the server writes the same as if no editor had been between.
+#[test]
+#[ignore = "it needs a browser"]
+fn a_page_that_nobody_touched_is_the_same_byte_for_byte() {
+    let mut page = Trial::built("page");
+    let all = odd_pages();
+    assert!(all.len() > 1_050, "the pages of the company are missing: {}", all.len());
+    for some in all.chunks(100) {
+        let docs: Vec<Value> = some.iter().map(|text| to_editor(text)).collect();
+        let found = page.run(&format!(
+            "{}.map((doc) => {{ trial.open(doc); return [trial.left(), trial.all()] }})",
+            json!(docs)
+        ));
+        for ((text, doc), found) in some.iter().zip(&docs).zip(found.as_array().unwrap()) {
+            let parts = doc["content"].as_array().unwrap().len();
+            let same: Vec<_> = (0..parts).map(|number| json!({"same": number})).collect();
+            assert_eq!(found[0], json!(same), "{text:?}");
+            let as_new = |nodes: &Value| {
+                let nodes = nodes.as_array().unwrap().iter().enumerate();
+                let nodes: Vec<_> = nodes.map(|(was, node)| json!({"was": was, "node": node})).collect();
+                from_editor(text, &json!(nodes)).unwrap()
+            };
+            assert_eq!(as_new(&found[1]), as_new(&doc["content"]), "{text:?}");
+        }
+    }
+    page.ends_clean();
+}
+
+#[test]
+#[ignore = "it needs a browser"]
+fn one_touched_part_is_sent_and_undoing_takes_it_back() {
+    let mut page = Trial::built("page");
+    let mut touched = 0;
+    for piece in pages::PIECES {
+        let text = format!("---\na:   1\n---\n\nBefore  it.\n\n{piece}\n\n\nBehind *it*.\n");
+        let doc = to_editor(&text);
+        page.run(&format!("trial.open({doc})"));
+        let parts = doc["content"].as_array().unwrap().len();
+        let untouched: Vec<_> = (0..parts).map(|number| json!({"same": number})).collect();
+        for number in 0..parts {
+            if page.run(&format!("trial.goTo({number})")) == false {
+                continue;
+            }
+            page.press(&["x"]);
+            let left = page.run("trial.left()");
+            let mut wanted = untouched.clone();
+            wanted[number] = left[number].clone();
+            assert_eq!(left, json!(wanted), "part {number} of {text:?}");
+            assert_eq!(left[number]["was"], number, "part {number} of {text:?}");
+            let saved =
+                from_editor(&text, &left).unwrap_or_else(|why| panic!("{why}: part {number} of {text:?}"));
+            assert!(saved.contains("a:   1") && saved != text, "{saved:?}");
+            page.press(&["Mod+z"]);
+            assert_eq!(page.run("trial.left()"), json!(untouched), "undone in part {number} of {text:?}");
+            touched += 1;
+        }
+    }
+    assert!(touched > 60, "only {touched} parts could be written in");
+    page.ends_clean();
+}
+
+#[test]
+#[ignore = "it needs a browser"]
+fn letters_from_several_keys_arrive_once() {
+    let mut page = Trial::built("page");
+    page.run(&format!("trial.open({})", to_editor("Tea *now*.\n\nNext.\n")));
+    page.run("trial.goTo(0)");
+    for (word, steps) in
+        [("đường", &["d", "đ", "đu", "đư", "đươ", "đườ", "đườn", "đường"][..]), ("Zoë", &["Z", "Zo", "Zo¨"])]
+    {
+        for step in steps {
+            let end = step.encode_utf16().count();
+            page.browser.call(
+                "Input.imeSetComposition",
+                &json!({"text": step, "selectionStart": end, "selectionEnd": end}),
+            );
+        }
+        page.browser.call("Input.insertText", &json!({"text": word}));
+        page.press(&[" "]);
+    }
+    assert_eq!(page.run("trial.words()"), "Tđường Zoë ea now.\nNext.");
+    let left = page.run("trial.left()");
+    assert_eq!(left[1], json!({"same": 1}));
+    let saved = from_editor("Tea *now*.\n\nNext.\n", &left).unwrap();
+    assert_eq!(saved, "Tđường Zoë ea *now*.\n\nNext.\n");
+    page.ends_clean();
+}
+
+const CLIPBOARD: &str = "(kind, given) => { const data = new DataTransfer();
+    for (const [type, text] of Object.entries(given)) data.setData(type, text);
+    document.querySelector('.text').dispatchEvent(kind === 'drop'
+        ? new DragEvent(kind, { dataTransfer: data, bubbles: true, cancelable: true })
+        : new ClipboardEvent(kind, { clipboardData: data, bubbles: true, cancelable: true }));
+    return Object.fromEntries([...data.types].map((type) => [type, data.getData(type)])) }";
+
+#[test]
+#[ignore = "it needs a browser"]
+fn pasting_brings_words_and_our_own_form() {
+    let mut page = Trial::built("page");
+    let foreign = json!({
+        "text/plain": "Pay now\r\n\r\nor later",
+        "text/html": "<b onclick=\"ran = 1\">Pay now</b><img src=\"http://127.0.0.1:9/x.png\" onerror=\"ran = 1\"><p>or later</p>",
+    });
+    for kind in ["paste", "drop"] {
+        page.run(&format!("trial.open({})", to_editor("Tea.\n\nNext.\n")));
+        page.run("trial.goTo(0)");
+        page.run(&format!("({CLIPBOARD})('{kind}', {foreign})"));
+        page.run("new Promise((done) => setTimeout(done, 50))");
+        assert_eq!(page.run("trial.words()"), "TPay now\nor laterea.\nNext.", "{kind}");
+        assert_eq!(page.run("note.textContent"), "The form was left out. The words are here.");
+        assert_eq!(page.run("typeof ran"), "undefined");
+    }
+    let table = "| a | b |\n| --- | --: |\n| *1* | 2 |\n";
+    page.run(&format!("trial.open({})", to_editor(table)));
+    page.run("trial.select(0, 0)");
+    page.press(&["Mod+a"]);
+    let copied = page.run(&format!("({CLIPBOARD})('copy', {{}})"));
+    assert!(
+        copied["application/x-factkeep-parts"].as_str().is_some_and(|text| text.contains("table")),
+        "{copied}"
+    );
+    page.run(&format!("trial.open({})", to_editor("Tea.\n")));
+    page.run("trial.goTo(0)");
+    page.run(&format!("({CLIPBOARD})('paste', {copied})"));
+    let left = page.run("trial.left()");
+    let saved = from_editor("Tea.\n", &left).unwrap();
+    assert!(saved.contains(table.trim_end()), "{saved}");
+    // Something that says it is ours and is not.
+    page.run(&format!("trial.open({})", to_editor("Tea.\n")));
+    page.run("trial.goTo(0)");
+    let false_one =
+        json!({"application/x-factkeep-parts": "{\"content\":[{\"type\":\"script\"}]}", "text/plain": "x"});
+    page.run(&format!("({CLIPBOARD})('paste', {false_one})"));
+    assert_eq!(page.run("trial.words()"), "Txea.");
+    page.ends_clean();
+}
+
+#[test]
+#[ignore = "it needs a browser"]
+fn the_text_can_be_entered_and_left() {
+    let mut page = Trial::built("page");
+    page.press(&["Tab"]);
+    assert_eq!(page.at(), "title");
+    page.press(&["Tab"]);
+    assert!(page.at().contains("text"), "{}", page.at());
+    let heard = page.heard();
+    let text = heard.iter().find(|one| one.starts_with("textbox \"Text of the page\"")).unwrap();
+    for part in ["focused=true", "multiline=true", "Escape and then Tab leaves the text."] {
+        assert!(text.contains(part), "{part} is missing in {text}");
+    }
+    assert!(heard.iter().any(|one| one.starts_with("heading \"Opening the shop\" level=2")), "{heard:#?}");
+    assert!(heard.iter().any(|one| one.starts_with("listitem")), "{heard:#?}");
+    // In a list, Tab moves the item in. Escape and then Tab leaves.
+    page.run("trial.select(trial.words().indexOf('Bread') + 11, trial.words().indexOf('Bread') + 11)");
+    page.press(&["Tab"]);
+    assert!(page.at().contains("text"));
+    assert_eq!(page.run("trial.left()")[2]["was"], 2);
+    page.press(&["Escape", "Tab"]);
+    assert_eq!(page.at(), "after");
+    page.press(&["Shift+Tab"]);
+    assert!(page.at().contains("text"));
+    page.press(&["Escape", "Shift+Tab"]);
+    assert_eq!(page.at(), "title");
+    page.ends_clean();
+}
+
+/// Stays open for an hour, so that a person can listen with a screen reader in any browser. It prints each broken rule.
+#[test]
+#[ignore = "it waits for a person"]
+fn a_person_listens() {
+    if std::env::var_os("FACTKEEP_LISTEN").is_none() {
+        return println!("set FACTKEEP_LISTEN=1 to open the trial for a person");
+    }
+    let (address, hear) = give([built("parts"), built("page")].concat());
+    println!("\nOpen {address}/parts.html and then {address}/page.html");
+    while let Ok(said) = hear.recv_timeout(std::time::Duration::from_secs(3600)) {
+        if said["quiet"] != true {
+            println!("{said}");
+        }
+    }
 }
