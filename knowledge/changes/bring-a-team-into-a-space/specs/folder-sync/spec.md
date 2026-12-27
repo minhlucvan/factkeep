@@ -117,3 +117,34 @@ A page from a folder SHALL say which file it is and whether both are in step. A 
 - **GIVEN** a folder that was not heard from for an hour
 - **WHEN** a person opens one of its pages
 - **THEN** the page says since when, and how to start it again
+
+#### Scenario: A page is in step
+- **GIVEN** a program that keeps a folder in step and finished a round a minute ago
+- **WHEN** a person opens a page of a file that is the same on both sides
+- **THEN** the page says that it is in step and when that was looked at, and the ledger has no new commit from the round
+
+#### Scenario: One file is not the same
+- **GIVEN** a finished round that left one file alone, because both sides changed, because it was held back, or because the page only suggests its text
+- **WHEN** a person opens this page and another one of the folder
+- **THEN** the first says that it is not in step, and the other one that it is
+
+#### Scenario: The page changed after the round
+- **WHEN** a person changes a page in the space, and opens it before the next round
+- **THEN** it does not say that it is in step, and says it again after that round
+
+#### Scenario: A round does not end
+- **WHEN** a round fails, is stopped in the middle, or only tries
+- **THEN** nothing is told, and the page still has the time of the last round that ended
+
+#### Scenario: Somebody else tells of a round
+- **WHEN** a person, another agent, the login that kept the folder before, or one of another space tells that a round ended, or one for a folder that does not exist
+- **THEN** all get the same refusal, which does not say whether there is such a folder, and no page changes what it says
+
+#### Scenario: A page of a closed place
+- **GIVEN** a folder whose pages stand in an open and in a closed place
+- **WHEN** someone who reads only the open one looks at a page there
+- **THEN** nothing says that there are other pages, how many, or whether one of them is not in step
+
+#### Scenario: An old program
+- **WHEN** a program that knows nothing of this keeps a folder in step, or a new program meets an old server
+- **THEN** both go on as before, and the page says only which file it is
