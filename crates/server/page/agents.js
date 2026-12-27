@@ -159,12 +159,35 @@ function ruleOf(view) {
   return holder;
 }
 
-const ruleWords = ({ parts, out = [], kept_by: keeper }) => [
+/** What the program itself holds back, for one and for more. The rule has only these reasons and their numbers. */
+const HELD = {
+  key: ["looks like a key or a login", "look like keys or logins"],
+  hidden: ["has a name that begins with a dot", "have names that begin with a dot"],
+  ignored: ["is ignored by Git", "are ignored by Git"],
+  link: ["is a link", "are links"],
+  too_large: ["is too large", "are too large"],
+  no_text: ["is neither text nor a picture", "are neither text nor pictures"],
+  bad_name: ["has a name that some computers do not allow", "have names that some computers do not allow"],
+  other: ["stays for another reason, such as a file that cannot be read", "stay for other reasons, such as files that cannot be read"],
+};
+
+function heldPart(held) {
+  const part_ = (...children) => h("section", { "aria-label": "What the program holds back" }, h("h2", {}, "What the program holds back"), children);
+  const command = h("code", {}, "factkeep folder look FOLDER");
+  if (!held) return part_(h("p", {}, "How many files it holds back is not known, because this rule does not say it. ", command, " lists them on the computer where the folder is."));
+  if (!held.length) return part_(h("p", {}, "The program on that computer found nothing to hold back in these parts."));
+  return part_(h("p", {}, "In these parts, as the program on that computer counted. A folder counts once, with all that is in it."),
+    h("ul", { class: "plain-list" }, held.map(({ why, count }) => h("li", {}, h("strong", {}, count.toLocaleString("en-GB")), " ", (HELD[why] ?? HELD.other)[count === 1 ? 0 : 1]))),
+    h("p", { class: "soft small" }, "Their names stay on that computer. ", command, " lists them there, with the path of the folder as FOLDER."));
+}
+
+const ruleWords = ({ parts, out = [], held, kept_by: keeper }) => [
   h("p", {}, "What is in these parts of the folder on the computer comes in and stays in step, in both directions. Everything else stays out."),
   h("div", { class: "wide" }, h("table", { "aria-label": "What comes in" }, h("thead", {}, h("tr", {}, ["In the folder", "Goes to", "Files"].map((name) => h("th", { scope: "col" }, name)))),
     h("tbody", {}, parts.map((one) => h("tr", {}, h("th", { scope: "row" }, h("bdi", {}, one.path === "." ? "the whole folder" : one.path)), h("td", {}, link(spacePages.pageAddress(one.to), key(one.to))), h("td", { class: "number" }, one.files.toLocaleString("en-GB"))))))),
   out.length > 0 && h("h2", {}, "What stays out"),
   out.length > 0 && h("ul", { class: "plain-list" }, out.map((one) => h("li", {}, h("strong", {}, h("bdi", {}, one.path)), ": ", h("bdi", {}, one.why)))),
+  heldPart(held),
   h("p", { class: "soft small" }, "Kept in step by ", key(keeper), "."),
 ].filter(Boolean);
 

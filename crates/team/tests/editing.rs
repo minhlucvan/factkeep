@@ -257,7 +257,7 @@ fn a_draft_is_edited_at_its_place<S: Store>(world: World<S>) {
 /// Scenario: artifacts: An approved page is edited
 fn an_approved_page_waits_again_and_keeps_its_file<S: Store>(world: World<S>) {
     let part = Part { path: "Notes".into(), to: key("reports"), files: 1 };
-    let rule = Folder { parts: vec![part], out: Vec::new(), kept_by: key("agents/keeper") };
+    let rule = Folder { parts: vec![part], out: Vec::new(), held: None, kept_by: key("agents/keeper") };
     world.put("sys/folders/shop", Fact::new(rule.to_value(), Kind::Derived, Status::Proposed));
     world.judge("sys/folders/shop", 1, Act::Approve);
     let mut page = made(PAGE, None, WORDS);

@@ -262,6 +262,11 @@ The new tests first ran against the old pages:
 
 The rule of the journal in `crates/team` was written together with its test. That the test can fail is shown under "Broken on purpose".
 
+### How much the program holds back, on the page of a rule
+
+- `a_rule_says_how_much_stays_and_never_its_name`: `left: Null`, `right: Array [Object {"count": Number(2), "why": String("key")}, …]`
+- The walk `agent`: `the rule of a folder can be read, and the space lists it — not: no numbers is not the same as nothing`
+
 ### The folder, 1.5
 
 Four attacks on a round, and all four worked:
@@ -621,6 +626,20 @@ Two were not noticed at first: a page that changed meanwhile, and words that nob
 
 Two were not noticed at first: one page of the folder that is enough, and the name of an agent that stays. Both tests now look at that case.
 
+### How much the program holds back, on the page of a rule
+
+| Broken | Noticed by |
+| --- | --- |
+| The rule gets no numbers | `a_rule_says_how_much_stays_and_never_its_name` |
+| A key inside a text counts as another reason | the same test |
+| A name that some computers do not allow counts as another reason | the same test |
+| Each reason counts once, however many there are | the same test |
+| A path can stand beside a number | `what_is_held_back_has_a_number_and_no_name` |
+| An empty list is stored as if nobody knew | the same test |
+| The page says "nothing" for a rule without numbers | the walk `agent` |
+| The page says "not known" for an empty list | the walk `agent` |
+| One and many have the same words | the walk `agent` |
+
 ### The folder, 1.5, and the trash
 
 | Broken | Noticed by |
@@ -965,6 +984,10 @@ Steps in the walks `beginning`, `today`, `agent`, `pages`, `narrow` and `journey
 - **A title** that the text repeats is left out where the page is drawn, and nowhere else. If the heading holds a link or a value from elsewhere, it stays.
 - **The journal** says "151 pages from a folder", as Today does. A folder brings its pages in parts of 50, so parts that follow on each other on one day are one line.
 
+### How much the program holds back, on the page of a rule
+
+The rule has a number for each of the eight reasons and none of the names. The walk reads the page at 375 pixels, with numbers, with an empty list and with none. In the walk of long words all eight reasons fit on a phone.
+
 ### The whole journey, 5.1
 
 The walk `the_whole_journey` in a real browser, 13 steps in about 28 seconds, with the invented company as the folder and a server that begins with `factkeep server new`. The person is the script in the browser. The agents are stand-ins without a model. A stand-in can run only a command that stands word for word in a text it was given, with its own words where the text names a place for them. So an order that is not enough stops the walk.
@@ -1003,8 +1026,12 @@ Breaks on purpose, each noticed by the walk: the step that keeps the folder in s
 ### What stopped a viewer: Start, Today, the trash, titles and the journal
 
 - **The page "Decide and comment" still shows a title twice.** There a person comments on each part of the stored text, also on its heading.
-- **The names of files that the program itself holds back.** The page of the rule shows what an agent left out. For the rest a new promise is needed, and it waits for a word.
 - **The journal and Today can give different numbers.** Today counts the pages that are new for this person, and the journal those of one day and one login.
+
+### How much the program holds back, on the page of a rule
+
+- **The numbers are the word of the program, not a proof.** Whoever has the key of the agent can write a rule without the program, and put other numbers in it. So the page says who counted.
+- **Two names that some computers take for one.** They count as another reason. The test for it runs in `crates/sync` and looks at the names, not at the number.
 
 ### Values that changed, and the new look at an approved page, 3.5
 

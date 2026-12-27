@@ -4,9 +4,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use factkeep_contract::{
-    At, Author, Expected, Fact, Folder, Key, Kind, LeftOut, Part, Status, Store, Version, Write,
+    At, Author, Expected, Fact, Folder, HeldBack, HeldFor, Key, Kind, LeftOut, Part, Status, Store, Version,
+    Write,
 };
-use factkeep_core::{folder_problem, page_key, part_of};
+use factkeep_core::{Held, folder_problem, held_name, page_key, part_of};
 
 use crate::disk::{Disk, hash};
 use crate::ignored::Ignored;
@@ -54,7 +55,7 @@ fn whole() -> Result<Part, Error> {
 /// Looks at a whole folder and changes nothing in it. `state` is a folder for ourselves outside of it.
 pub fn look(root: &Path, state: &Path) -> Result<Look, Error> {
     let nobody = Key::parse("agents/nobody").map_err(|error| Error::Wrong(error.to_string()))?;
-    let rule = Folder { parts: vec![whole()?], out: Vec::new(), kept_by: nobody };
+    let rule = Folder { parts: vec![whole()?], out: Vec::new(), held: None, kept_by: nobody };
     look_at(&Disk::open(root, state.join("trash"))?, state, &rule)
 }
 
@@ -68,6 +69,29 @@ fn look_at(disk: &Disk, state: &Path, rule: &Folder) -> Result<Look, Error> {
     let is_only_in = |path: &&String| !may_write(path, &orders);
     look.only_in = look.files.iter().filter(is_only_in).cloned().collect();
     Ok(look)
+}
+
+/// How much is held back for each reason. The names and the reasons in words stay on this computer, because both can
+/// say what is in a file.
+fn counted(held: &BTreeMap<String, String>) -> Vec<HeldBack> {
+    let known = [
+        (Held::KeyFile, HeldFor::Key),
+        (Held::KeyInside, HeldFor::Key),
+        (Held::Hidden, HeldFor::Hidden),
+        (Held::Ignored, HeldFor::Ignored),
+        (Held::Link, HeldFor::Link),
+        (Held::TooLarge, HeldFor::TooLarge),
+        (Held::NoText, HeldFor::NoText),
+    ]
+    .map(|(held, why)| (held.to_string(), why));
+    let mut count: BTreeMap<HeldFor, u32> = BTreeMap::new();
+    for (path, words) in held {
+        let why = known.iter().find(|(known, _)| known == words).map(|(_, why)| *why);
+        let is_bad = || matches!(held_name(path), Some(Held::BadName(_)));
+        let other = || if is_bad() { HeldFor::BadName } else { HeldFor::Other };
+        *count.entry(why.unwrap_or_else(other)).or_default() += 1;
+    }
+    count.into_iter().map(|(why, count)| HeldBack { why, count }).collect()
 }
 
 /// Hands in a rule. Whoever hands it in keeps the folder in step. Nothing comes in before a person approved the version that this gives.
@@ -87,7 +111,7 @@ pub async fn suggest<S: Store>(
                 .into(),
         )
     })?;
-    let mut rule = Folder { parts: parts.into_iter().map(part).collect(), out, kept_by };
+    let mut rule = Folder { parts: parts.into_iter().map(part).collect(), out, held: None, kept_by };
     if let Some(problem) = folder_problem(&rule) {
         return Err(Error::Wrong(problem));
     }
@@ -109,6 +133,7 @@ pub async fn suggest<S: Store>(
             )));
         }
     }
+    rule.held = Some(counted(&look.held));
     let before = store.get_many(std::slice::from_ref(&key), At::Latest).await?.pop().flatten();
     let fact = Fact::new(rule.to_value(), Kind::Asserted, Status::Proposed);
     let expected = Expected { key: key.clone(), version: before.map(|record| record.version) };

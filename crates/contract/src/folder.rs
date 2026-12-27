@@ -19,6 +19,10 @@ pub struct Folder {
     /// What stays out, and why, for the person who reads the rule. It holds inside a part too.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub out: Vec<LeftOut>,
+    /// How much in the parts the program itself held back when it suggested the rule. `None` means that nobody knows,
+    /// and an empty list that it was nothing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub held: Option<Vec<HeldBack>>,
     /// The login that keeps the folder in step, such as `agents/admin`. Nobody else can say which file a page is.
     pub kept_by: Key,
 }
@@ -43,6 +47,40 @@ pub struct LeftOut {
     pub path: String,
     /// Why.
     pub why: String,
+}
+
+/// How many files and folders stay on the computer for one reason. A folder counts once, with all that is in it.
+///
+/// This is all that leaves the computer about them. So the reason is one of a few and no text, or a name could be in it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HeldBack {
+    /// The reason.
+    pub why: HeldFor,
+    /// How many.
+    pub count: u32,
+}
+
+/// Why the program holds something back.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HeldFor {
+    /// The name or the text looks like one for keys or logins.
+    Key,
+    /// Its name begins with a dot.
+    Hidden,
+    /// Git ignores it.
+    Ignored,
+    /// It is a link.
+    Link,
+    /// It is larger than a page can be.
+    TooLarge,
+    /// It is neither text nor a picture.
+    NoText,
+    /// Not every computer can hold a file with this name.
+    BadName,
+    /// Something else, such as a file that cannot be read.
+    Other,
 }
 
 /// The file of a folder outside that a page is. It stays with the page in every version, also after a change here.
@@ -139,6 +177,7 @@ mod tests {
         Folder {
             parts: vec![Part { path: path.into(), to: key(to), files: 41 }],
             out: vec![out],
+            held: None,
             kept_by: key("agents/admin"),
         }
     }
@@ -158,7 +197,7 @@ mod tests {
 
     #[test]
     fn a_rule_that_leads_astray_is_refused() {
-        let none = Folder { parts: Vec::new(), out: Vec::new(), kept_by: key("agents/admin") };
+        let none = Folder { parts: Vec::new(), out: Vec::new(), held: None, kept_by: key("agents/admin") };
         for (wrong, says) in [
             (rule("../other", "notes"), "`..`"),
             (rule("/etc", "notes"), "empty name"),
@@ -168,6 +207,25 @@ mod tests {
         ] {
             let refused = Folder::read(&fact(wrong.to_value())).unwrap().unwrap_err().to_string();
             assert!(refused.contains(says), "{refused}");
+        }
+    }
+
+    /// Scenario: folder-sync: The program holds something back
+    #[test]
+    fn what_is_held_back_has_a_number_and_no_name() {
+        let two = HeldBack { why: HeldFor::Key, count: 2 };
+        for held in [None, Some(Vec::new()), Some(vec![two])] {
+            let rule = Folder { held, ..rule(".", "notes") };
+            assert_eq!(Folder::read(&fact(rule.to_value())), Some(Ok(rule)), "nothing and unknown differ");
+        }
+        for wrong in [
+            json!([{"why": "notes/bank.txt", "count": 1}]),
+            json!([{"why": "key", "count": 1, "path": "notes/bank.txt"}]),
+            json!([{"why": "key", "count": "bank.txt"}]),
+        ] {
+            let mut value = rule(".", "notes").to_value();
+            value["_folder"]["held"] = wrong;
+            assert!(Folder::read(&fact(value)).unwrap().is_err());
         }
     }
 

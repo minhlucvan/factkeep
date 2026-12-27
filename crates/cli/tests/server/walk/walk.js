@@ -1162,7 +1162,7 @@ async function narrow(step) {
   const draft = (await push("agents/writer", [document_(`reports/${long}`, null, long, long)], { held: await claim(drafting), done: true, note: long })).written[0].key;
 
   await seat("agents/buyer", null, `# Role\n\n${long}\n`, `[tools]\n${long} = "no"\n`);
-  await suggest([{ path: long, to: `notes/${long}`, files: 1 }], [{ path: long, why: long }]);
+  await suggest([{ path: long, to: `notes/${long}`, files: 1 }], [{ path: long, why: long }], ["key", "hidden", "ignored", "link", "too_large", "no_text", "bad_name", "other"].map((why, at) => ({ why, count: at + 1 })));
   // An approved page whose value moved, and whose property someone else changed.
   const shop = (open) => ({ _artifact: { title: long, body: { markdown: `---\n${long}: ${open}\n---\nMilk costs ${long} today.\n` }, cites: [{ at: { passage: { quote: long, before: "costs ", after: " today" } }, key: "prices/milk" }] } });
   await fact("people/di", "prices/milk", null, long);
@@ -2285,9 +2285,9 @@ async function attacks(step) {
 // ---- One agent ----
 
 const seat = async (name, saw, book, settings) => (await push("agents/writer", [{ key: name, saw, artifact: { _artifact: { title: "The buyer", body: { folder: { "AGENTS.md": await file(book), "agent.toml": await file(settings) } } } } }])).written[0];
-const suggest = (parts, out) => as("agents/writer", "/v1/store/commit", {
-  writes: [{ key: "sys/folders/shop", fact: { value: { _folder: { parts, out, kept_by: "agents/writer" } }, kind: "asserted", status: "proposed" } }],
-  expected: [{ key: "sys/folders/shop", version: null }],
+const suggest = (parts, out, held, saw = null) => as("agents/writer", "/v1/store/commit", {
+  writes: [{ key: "sys/folders/shop", fact: { value: { _folder: { parts, out, ...(held ? { held } : {}), kept_by: "agents/writer" } }, kind: "asserted", status: "proposed" } }],
+  expected: [{ key: "sys/folders/shop", version: saw }],
 });
 
 async function agent(step) {
@@ -2349,7 +2349,17 @@ async function agent(step) {
     await until("in words", () => one(".rule-of-folder table"));
     is("what comes in and what stays out", ["Notes/Weekly", "notes/weekly", "1,200", "What stays out", "Notes/Keys", "It holds keys", "<img src=x"].every((words) => text(".rule-of-folder").includes(words)) && !ran);
     is("not as it is stored", !text(".rule-of-folder").includes("{"));
-    await click("Approve version 1");
+    const back = () => about("What the program holds back");
+    is("no numbers is not the same as nothing", back().includes("not known") && !back().includes("nothing"));
+    const rule = [parts, [{ path: "Notes/Keys", why: `It holds keys ${EVIL}` }]];
+    await suggest(...rule, [{ why: "key", count: 2 }, { why: "ignored", count: 1200 }, { why: "too_large", count: 1 }], 1);
+    await load("/w/sys/folders/shop", 375);
+    await until("how many and why", () => ["as the program on that computer counted", "2 look like keys", "1,200 are ignored by Git", "1 is too large", "names stay on that computer", "factkeep folder look"].every((words) => back().includes(words)));
+    is("nothing is cut off", page.documentElement.scrollWidth <= 375);
+    await suggest(...rule, [], 2);
+    await load("/w/sys/folders/shop");
+    await until("it found nothing", () => back().includes("The program on that computer found nothing to hold back"));
+    await click("Approve version 3");
     await until("approved", () => text(".decide .state") === "Approved");
   });
   await step("work is given from the page of an agent that does tasks", async () => {

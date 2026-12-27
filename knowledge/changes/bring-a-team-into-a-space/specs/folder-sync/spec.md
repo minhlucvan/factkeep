@@ -26,6 +26,19 @@ The program SHALL hold back names that begin with a dot, what Git ignores, links
 - **WHEN** a file of an approved part is a link to a file outside the folder
 - **THEN** it is held back
 
+### Requirement: A person sees before the yes how much stays out
+The rule that the program suggests SHALL say how many files and folders in its parts the program holds back, by the kind of reason. It MUST NOT hold a name, a path or a text of them, also not in the reason. The program SHALL count them itself, whatever the one who suggests says.
+
+#### Scenario: The program holds something back
+- **GIVEN** a part with a file for keys and a folder that Git ignores
+- **WHEN** an agent suggests the rule, and a person opens it before the yes
+- **THEN** the page says how many are held back and why, as the program on that computer counted, that their names stay there, and which command lists them. No name of them is in the rule
+
+#### Scenario: A rule without numbers
+- **GIVEN** a rule that does not say how many are held back
+- **WHEN** a person opens it
+- **THEN** the page says that this is not known, and never that nothing stays out
+
 ### Requirement: Both sides stay in step
 A change on one side SHALL reach the other as a new version or a written file. A file that nobody changed MUST come back byte for byte. A round that stops at any moment MUST be finished by the next one without losing or doubling anything.
 
