@@ -34,7 +34,7 @@ impl Trial {
     /// Everything that stands somewhere now.
     fn all(&self) -> Vec<Record> {
         let store = self.world.store();
-        let keys = block_on(store.scan(None, Page { after: None, limit: 10_000 }, At::Latest)).unwrap();
+        let keys = block_on(store.scan(None, Page::first(10_000), At::Latest)).unwrap();
         block_on(store.get_many(&keys, At::Latest)).unwrap().into_iter().flatten().collect()
     }
 
@@ -107,7 +107,7 @@ impl Trial {
         let fact = |act, text: &str| {
             let value = Review { act, at: None, by: "people/ana".into(), seal: None }.to_value();
             let status = if act == Act::Approve { Status::Supported } else { Status::Proposed };
-            let rests_on = vec![Dependency { key: of.clone(), version }];
+            let rests_on = vec![Dependency::new(of.clone(), version)];
             Fact { rests_on, text: text.into(), ..Fact::new(value, Kind::Asserted, status) }
         };
         let decision = Review::decision_key(of);
