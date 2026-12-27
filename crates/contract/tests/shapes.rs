@@ -5,7 +5,7 @@ use factkeep_contract::wire::{Commit, Get, Histories, Keys, Records, Refusal, Sc
 use factkeep_contract::{
     Access, AnswerFact, Artifact, Bundle, Change, Changed, Collection, Committed, Dependency, Edge, Entry,
     Face, Folder, Lock, Marks, Member, Page, Playbook, Pointer, Question, Recipe, Record, Review, Rules, Run,
-    Seat, Still, Task, Tip, ToolAnswer, ToolRequest, Unreadable, Views, Write,
+    Seat, Still, Suggestion, Task, Tip, ToolAnswer, ToolRequest, Unreadable, Views, Write,
 };
 use serde_json::{Value, json};
 
@@ -306,6 +306,14 @@ fn tools_and_members() {
     agrees::<Access>(&[
         json!({"members": {"people/ana": "manage", "people/ben": "read", "agents/writer": "work"}}),
         json!({"shared": ["F7-K9F2A7QX3M"]}),
+    ]);
+    agrees::<Suggestion>(&[
+        json!({"edits": [{"old": "a", "new": "b"}], "why": "w", "wants": 3}),
+        json!({
+            "path": "AGENTS.md", "edits": [{"old": "a", "new": ""}], "why": "w", "wants": 6, "results": [dependency()],
+            "withdrawn": true, "said": {"act": "yes", "by": "people/ana", "at": AT, "text": "x",
+            "wrote": {"version": 5, "before": 4}},
+        }),
     ]);
     agrees::<Edge>(&[json!({"ledger": "l", "workspace": "w", "scope": "a", "commit": 3, "recorded_at": AT})]);
     agrees::<Folder>(&[json!({

@@ -4286,6 +4286,17 @@
             },
             "type": "array"
           },
+          "trying": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Trying"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The other words that this agent tries in its own work. No person approved them, and they allow nothing. Renewing\ndoes not give them again."
+          },
           "you": {
             "anyOf": [
               {
@@ -6626,6 +6637,17 @@
             },
             "type": "array"
           },
+          "suggestion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Key"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What an agent tries, if it is about that."
+          },
           "task": {
             "anyOf": [
               {
@@ -6644,6 +6666,17 @@
           "trashed": {
             "description": "Whether it moved all these pages to the trash.",
             "type": "boolean"
+          },
+          "tried": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TryDid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What someone did with it."
           },
           "under": {
             "anyOf": [
@@ -8904,6 +8937,69 @@
           "key",
           "version",
           "files"
+        ],
+        "type": "object"
+      },
+      "OwnTry": {
+        "description": "One idea of the agent that claims.",
+        "properties": {
+          "edits": {
+            "description": "The words of the page, and those to try.",
+            "items": {
+              "$ref": "#/components/schemas/Tried"
+            },
+            "type": "array"
+          },
+          "has": {
+            "description": "How many results it has.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "page": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The page."
+          },
+          "path": {
+            "description": "The file, if the page is a folder.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "said": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SaidOfTry"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What a person said last."
+          },
+          "state": {
+            "$ref": "#/components/schemas/TryState",
+            "description": "How it stands."
+          },
+          "suggestion": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The suggestion."
+          },
+          "wants": {
+            "description": "How many it needs before a person decides.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "suggestion",
+          "page",
+          "edits",
+          "state",
+          "has",
+          "wants"
         ],
         "type": "object"
       },
@@ -11612,6 +11708,45 @@
           "by",
           "at",
           "why"
+        ],
+        "type": "object"
+      },
+      "SaidOfTry": {
+        "additionalProperties": false,
+        "description": "What a person said about a suggestion.",
+        "properties": {
+          "act": {
+            "$ref": "#/components/schemas/TryAct",
+            "description": "What."
+          },
+          "at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "When."
+          },
+          "by": {
+            "description": "The person. On a server this comes from the key, never from the request.",
+            "type": "string"
+          },
+          "text": {
+            "description": "The words. A no has some.",
+            "type": "string"
+          },
+          "wrote": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Wrote"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "If it is a yes: what it did to the page."
+          }
+        },
+        "required": [
+          "act",
+          "by",
+          "at"
         ],
         "type": "object"
       },
@@ -14815,6 +14950,25 @@
         ],
         "type": "object"
       },
+      "Tried": {
+        "additionalProperties": false,
+        "description": "Old words, and the ones that an agent tries in their place.",
+        "properties": {
+          "new": {
+            "description": "The words to try. None takes the old ones away.",
+            "type": "string"
+          },
+          "old": {
+            "description": "The words as they stand on the page.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "old",
+          "new"
+        ],
+        "type": "object"
+      },
       "Trigger": {
         "additionalProperties": false,
         "description": "Asks a tool when something happens.",
@@ -14931,6 +15085,112 @@
           "most",
           "last",
           "stopped"
+        ],
+        "type": "object"
+      },
+      "TryAct": {
+        "description": "What a person can say about a suggestion.",
+        "oneOf": [
+          {
+            "const": "yes",
+            "description": "The new words count for everybody.",
+            "type": "string"
+          },
+          {
+            "const": "longer",
+            "description": "It goes on, with more results to read.",
+            "type": "string"
+          },
+          {
+            "const": "no",
+            "description": "The old words stay, and the same is not asked again.",
+            "type": "string"
+          },
+          {
+            "const": "take_back",
+            "description": "The yes does not count any more. The old words come back, and it goes on.",
+            "type": "string"
+          }
+        ]
+      },
+      "TryDid": {
+        "description": "What someone did with a suggestion, in the journal.",
+        "oneOf": [
+          {
+            "const": "began",
+            "description": "An agent began to try something.",
+            "type": "string"
+          },
+          {
+            "const": "withdrew",
+            "description": "The agent took its idea back.",
+            "type": "string"
+          },
+          {
+            "const": "yes",
+            "description": "A person said yes, and the page has the new words.",
+            "type": "string"
+          },
+          {
+            "const": "longer",
+            "description": "A person wants to read more results.",
+            "type": "string"
+          },
+          {
+            "const": "no",
+            "description": "A person said no.",
+            "type": "string"
+          },
+          {
+            "const": "took_back",
+            "description": "A person took a yes back, and the old words stand again.",
+            "type": "string"
+          }
+        ]
+      },
+      "TryState": {
+        "description": "How a suggestion stands.",
+        "oneOf": [
+          {
+            "const": "open",
+            "description": "The agent tries it.",
+            "type": "string"
+          },
+          {
+            "const": "yes",
+            "description": "A person said yes.",
+            "type": "string"
+          },
+          {
+            "const": "no",
+            "description": "A person said no.",
+            "type": "string"
+          },
+          {
+            "const": "withdrawn",
+            "description": "The agent took it back.",
+            "type": "string"
+          }
+        ]
+      },
+      "Trying": {
+        "description": "What an agent tries, as it comes with a task. No person approved any of these words.",
+        "properties": {
+          "note": {
+            "description": "What these words are, and what they never allow.",
+            "type": "string"
+          },
+          "suggestions": {
+            "description": "The open ones first, and then those that a person decided about lately.",
+            "items": {
+              "$ref": "#/components/schemas/OwnTry"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "note",
+          "suggestions"
         ],
         "type": "object"
       },
@@ -15643,6 +15903,11 @@
             "const": "page",
             "description": "An approved page that changed.",
             "type": "string"
+          },
+          {
+            "const": "suggestion",
+            "description": "Other words that an agent tried, with all results that a person wants to read.",
+            "type": "string"
           }
         ]
       },
@@ -15787,6 +16052,25 @@
         "required": [
           "key",
           "fact"
+        ],
+        "type": "object"
+      },
+      "Wrote": {
+        "additionalProperties": false,
+        "description": "What a yes did to the page.",
+        "properties": {
+          "before": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The version before it, which comes back if someone takes the yes back."
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The version with the new words."
+          }
+        },
+        "required": [
+          "version",
+          "before"
         ],
         "type": "object"
       }

@@ -14,6 +14,7 @@ use crate::asking::is_agent;
 use crate::claiming::Holding;
 use crate::index::is_below;
 use crate::shapes::{LockedPage, Role, Who};
+use crate::suggesting::only_through;
 use crate::team::{ROUNDS, Team, author, role};
 
 impl<S: Store> Team<S> {
@@ -212,7 +213,7 @@ impl<S: Store> Team<S> {
             ));
         }
         if belongs_to_tasks(key) {
-            return invalid(format!("`{key}` changes only when someone claims, pushes or answers"));
+            return invalid(only_through(key));
         }
         if *key == Edge::key() {
             return invalid(format!("`{key}` says what a copy holds, and a server holds the original"));

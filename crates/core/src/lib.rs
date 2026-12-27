@@ -35,6 +35,7 @@ mod testing;
 mod ties;
 mod tips;
 mod triggers;
+mod trying;
 mod types;
 mod walls;
 
@@ -95,6 +96,7 @@ pub use tips::{
     FADES_AFTER, Fitting, MOST_TIPS, Outcome, Verdicts, fades, outcome, tip_places, version_for, words,
 };
 pub use triggers::{MOST_FAILURES, MOST_PER_DAY, Stop, day_of, is_of_a_bundle, newest_day, stop};
+pub use trying::{NotNow, asks, asks_the_same, can, judged};
 pub use types::{
     Apart, Changes, Gives, Ground, Means, SaidBy, Type, TypeOf, apart, changes, gates_of, meant_then,
     properties_of_folder, properties_of_page, type_of,
