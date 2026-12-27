@@ -884,7 +884,15 @@ low window was added.
 
 ### The faults that the video showed
 
-All 29 walks and the 15 tests of `holds` pass. The full check stands in the report of this part.
+```text
+$ cargo xtask verify
+Totals: 31 passed, 0 failed (31 items)
+verify passed
+$ cargo test -p factkeep --test server -- --ignored walk:: --test-threads 3
+test result: ok. 29 passed; 0 failed
+```
+
+1,960 tests passed, 0 failed, 345 were ignored. Two runs before stopped: at a warning of the linter, and at `a_login_works_and_decides_nothing`, which asks for each new address what the login of a computer gets from it. `/api/names` is now in its list.
 
 ### The yes on the page, 3.9
 

@@ -284,7 +284,7 @@ pub(crate) struct NamesAsk {
 /// What people call each of these things of the workspace.
 pub(crate) fn names(caller: &Caller, ask: &NamesAsk) -> Result<Value, Refused> {
     if ask.keys.len() > MOST_NAMES {
-        return Err(Refused::invalid(&format!("ask for at most {MOST_NAMES} names at once")));
+        return Err(Refused::invalid(format!("ask for at most {MOST_NAMES} names at once")));
     }
     let keys: Vec<Key> = ask.keys.iter().filter_map(|key| Key::parse(key).ok()).collect();
     let records = block_on(caller.store().get_many(&keys, At::Latest))?;

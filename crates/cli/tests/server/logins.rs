@@ -214,6 +214,8 @@ impl World<'_> {
             ("GET", &page, Value::Null, 200),
             ("GET", "/api/pages", Value::Null, 200),
             ("GET", "/api/pages/find", Value::Null, 200),
+            // It can read the things themselves, so also what they are called.
+            ("POST", "/api/names", json!({"keys": ["teas/none"]}), 200),
             ("POST", "/api/collection", json!({"in": "teas"}), 200),
             (
                 "POST",
