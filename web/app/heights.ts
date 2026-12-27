@@ -49,16 +49,16 @@ export class Heights {
     const go = () => void (box.scrollTop = top);
     const sizes = new ResizeObserver(go);
     const timer = setTimeout(() => this.#stop(), LONGEST);
-    // Whoever moves the page themself has the last word.
-    const own = ["wheel", "pointerdown", "keydown", "touchmove"];
+    // Whoever moves the page themself has the last word. The cursor can come into the text without a key or a press.
+    const own = ["wheel", "touchmove", "keydown", "pointerdown", "focusin"];
     const stop = () => this.#stop();
     this.#stop = () => {
       this.#stop = () => undefined;
       sizes.disconnect();
       clearTimeout(timer);
-      for (const name of own) removeEventListener(name, stop);
+      for (const name of own) removeEventListener(name, stop, { capture: true });
     };
-    for (const name of own) addEventListener(name, stop, { passive: true });
+    for (const name of own) addEventListener(name, stop, { capture: true, passive: true });
     if (box.firstElementChild) sizes.observe(box.firstElementChild);
   }
 

@@ -354,6 +354,21 @@ fn the_way_back_leads_to_the_same_place() {
     std::thread::sleep(std::time::Duration::from_millis(200));
     assert_eq!(tab.run("document.querySelector('#scroll').scrollTop"), 900, "what comes late moves nobody");
 
+    // Whoever presses a key goes on alone, and is not taken back when the card comes.
+    tab.run(&press("People and agents"));
+    tab.until("document.title.startsWith('People and agents')");
+    tab.page("tea-11/one", "One", "leaf");
+    tab.until("document.querySelector('#side [aria-label=\"Pages in Tea 11\"]')");
+    tab.run("history.back()");
+    tab.until(
+        "!document.querySelector('#main .steps') && document.querySelector('#scroll').scrollTop === 900",
+    );
+    tab.browser.press(&["ArrowDown"]);
+    tab.run("document.querySelector('#scroll').scrollTop = 300");
+    tab.until("document.querySelector('#main .steps')");
+    std::thread::sleep(std::time::Duration::from_millis(200));
+    assert_ne!(tab.run("document.querySelector('#scroll').scrollTop"), 900, "nobody is taken back");
+
     tab.run(&press("Trash"));
     tab.until("document.querySelector('h1')?.textContent === 'Trash' && !document.getElementById('app')");
     assert_eq!(tab.run("location.pathname"), format!("{space}/trash"));
