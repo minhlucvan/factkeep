@@ -456,6 +456,7 @@ dependencies = [
  "factkeep-contract",
  "pollster",
  "rmcp",
+ "schemars",
  "serde",
  "serde_json",
  "tokio",

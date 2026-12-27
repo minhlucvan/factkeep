@@ -16,7 +16,7 @@ Waits: 1 for nothing. 3 for 1. 4.3, 5.2 and 5.3 for 3.1. The pages by `id` in 3.
 
 ## 2. The tools
 
-- [ ] 2.1 The 14 tools from their types. First a test that holds the list of today, then the change. Files: `crates/mcp/src/tools.rs`, `crates/server/src/tools.rs`, `crates/mcp/Cargo.toml`, `crates/server/Cargo.toml`. Test: `cargo test -p factkeep --test server tools::`, and `--test mcp`
+- [x] 2.1 The 14 tools from their types. First a test that holds the list of today, then the change. Files: `crates/mcp/src/tools.rs`, `crates/server/src/tools.rs`, `crates/mcp/Cargo.toml`, `crates/server/Cargo.toml`. Test: `cargo test -p factkeep --test server tools::`, and `--test mcp`
 
 ## 3. Reads and actions
 

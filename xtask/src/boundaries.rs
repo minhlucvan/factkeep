@@ -32,7 +32,16 @@ const MAY_USE: &[(&str, &[&str])] = &[
     ),
     (
         "factkeep-mcp",
-        &["factkeep-app", "factkeep-contract", "pollster", "rmcp", "serde", "serde_json", "tokio"],
+        &[
+            "factkeep-app",
+            "factkeep-contract",
+            "pollster",
+            "rmcp",
+            "schemars",
+            "serde",
+            "serde_json",
+            "tokio",
+        ],
     ),
     // `rustix` asks whether the window that a program waits for still runs.
     (

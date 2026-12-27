@@ -1,3 +1,6 @@
+use std::fs;
+use std::path::{Path, PathBuf};
+
 use serde_json::{Value, json};
 
 use crate::client::{Folder, Server, mcp_headers};
@@ -324,4 +327,45 @@ fn an_approval_stays_in_its_workspace() {
             assert_eq!(answer.to_string().contains("people/ana"), shown, "{answer}");
         }
     }
+}
+
+/// What an agent reads of the tools in every session, and `playbook` as a person has it.
+fn listed() -> Value {
+    let folder = Folder::new();
+    let agent = folder.key("acme", "agents/writer", "work").1;
+    let person = folder.key("acme", "people/ana", "approve").1;
+    let server = folder.serve();
+    let tools =
+        |key: &str| server.rpc(key, "tools/list", &json!({})).is(200).json()["result"]["tools"].take();
+    let (agents, people) = (tools(&agent), tools(&person));
+    let others = |tools: &Value| -> Vec<Value> {
+        tools.as_array().unwrap().iter().filter(|tool| tool["name"] != "playbook").cloned().collect()
+    };
+    assert_eq!(others(&agents), others(&people), "only `playbook` differs");
+    let playbook = people.as_array().unwrap().iter().find(|tool| tool["name"] == "playbook").unwrap();
+    json!({"agents": agents, "playbook_for_people": playbook})
+}
+
+fn stored_list() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/server/tools.json")
+}
+
+/// Scenario: mcp-over-http: Tools keep what agents know
+#[test]
+fn each_word_that_agents_read_is_meant() {
+    let known: Value = serde_json::from_slice(&fs::read(stored_list()).unwrap()).unwrap();
+    let now = listed();
+    let (known, now) = (format!("{known:#}"), format!("{now:#}"));
+    let differ: Vec<_> = known.lines().zip(now.lines()).filter(|(known, now)| known != now).take(3).collect();
+    assert!(
+        known == now,
+        "the tools are not what tests/server/tools.json says: {differ:#?}\nIf each word is meant, write it with \
+         `cargo test -p factkeep --test server tools::write -- --ignored`"
+    );
+}
+
+#[test]
+#[ignore = "it writes tests/server/tools.json"]
+fn write() {
+    fs::write(stored_list(), format!("{:#}\n", listed())).unwrap();
 }

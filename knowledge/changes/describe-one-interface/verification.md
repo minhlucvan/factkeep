@@ -98,6 +98,25 @@ thread 'api::breaks::a_break_is_named' panicked at crates/server/src/api/breaks.
 /paths/~1v1~1me: ""
 ```
 
+**2.1, the tools from their types.** The list as it was is in `crates/cli/tests/server/tools.json`. Before the change, `wait` of `inbox` was renamed in its type, and nothing showed it:
+
+```text
+test tools::each_word_that_agents_read_is_meant ... ok
+```
+
+After the change, on the way to the same words, the same test and the limit both failed:
+
+```text
+the tools are not what tests/server/tools.json says: [
+        "            \"description\": \"Keys it says to give that need no change, each with why\",",
+        "            \"additionalProperties\": false,",
+thread 'tools::the_tools_are_short' panicked at crates/cli/tests/server/tools.rs:99:9:
+10020 characters
+test result: FAILED. 367 passed; 2 failed; 33 ignored; 0 measured; 0 filtered out
+```
+
+Now the list is the same, byte for byte. The type of a task has two fields that the list does not name, `gives` and `reason`, because there are only 3 characters left.
+
 ## Green
 
 ## Not run
