@@ -122,6 +122,65 @@ a.nav {
   color: var(--act);
 }
 
+/* A menu. Something else finds its place, and a link looks like a button in it. */
+.above .menu {
+  position: static;
+  max-width: var(--available-width);
+  max-height: min(400px, var(--available-height));
+}
+.menu:focus-visible {
+  outline: 0;
+}
+.menu a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  padding: 6px 9px;
+  border-radius: 6px;
+  color: inherit;
+  text-decoration: none;
+}
+.menu [data-highlighted] {
+  background: var(--hover);
+  outline: 0;
+}
+.menu [data-disabled] {
+  opacity: 0.5;
+  cursor: default;
+}
+.menu :is(button, a) > span:not(.unseen, .glyph, .on) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.menu a small {
+  display: block;
+  color: var(--soft);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+.menu input::placeholder {
+  color: var(--soft);
+  opacity: 1;
+}
+.font-serif {
+  font-family: Georgia, serif;
+}
+.font-mono {
+  font-family: ui-monospace, monospace;
+}
+
+/* The versions of a page. */
+#hist a.v {
+  border-radius: 6px;
+  color: inherit;
+  text-decoration: none;
+}
+#hist > p {
+  padding: 10px;
+  font-size: 0.8125rem;
+}
+
 /* The side. Its name opens a menu, and only its pages move: Today and the team stay in sight. */
 body:not(:has(#side)) {
   grid-template-columns: minmax(0, 1fr);

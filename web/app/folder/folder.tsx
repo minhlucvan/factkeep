@@ -8,7 +8,7 @@ import { Menu, type MenuGroup } from "../../design/menu.tsx";
 import { Note } from "../../design/note.tsx";
 import { withChange } from "../../views/groups.ts";
 import type { Layout, View } from "../../views/view.ts";
-import { addressOf as addressAt, Page, Waiting } from "../frame/index.tsx";
+import { addressOf as addressAt, Page, Star, Versions, Waiting } from "../frame/index.tsx";
 import { lookOf } from "../looks.ts";
 import { belowOf, besidesOf, calledOf, folderAddress, pageOf, rowsOf } from "../questions.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
@@ -40,8 +40,16 @@ export function Folder({ place, query }: { place: string; query: URLSearchParams
   const title = own?.page?.title ?? placeName(place, own?.written);
   // What lies in it comes with the text above it, so that nothing jumps.
   const isThere = isText ? page !== undefined || whyNot !== undefined : beside !== undefined || why !== undefined;
+  const tools = (
+    <>
+      <Star key={place} place={place} />
+      {isText ? <Versions key={`of ${place}`} place={place} addressOf={(version) => `/pages/${place}?v=${version}`} now={page?.version} /> : <span className="ib" />}
+      {/* The room of "···", which comes with 2.7. */}
+      <span className="ib" />
+    </>
+  );
   return (
-    <Page look={lookOf(place, own?.page ?? null)} title={title} way={above.map((key) => ({ name: called?.names[key] ?? placeName(key), to: folderAddress(key) }))} keeps={place} isWide>
+    <Page look={lookOf(place, own?.page ?? null)} title={title} way={above.map((key) => ({ name: called?.names[key] ?? placeName(key), to: folderAddress(key) }))} tools={tools} isWide>
       {page ? <Own page={page} title={title} /> : whyNot !== undefined && <p role="alert">{whyOf(whyNot)}</p>}
       {own?.page && !isText && <ToPage address={addressAt(place, own.page)}>Open what stands here</ToPage>}
       {isThere && <Below place={place} title={title} query={query} />}

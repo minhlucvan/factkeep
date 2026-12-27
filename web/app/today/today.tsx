@@ -2,7 +2,8 @@ import { Fragment, useId, useState, type ReactNode } from "react";
 
 import type { Beginning as Space, Few, NeedsYes, Today as Answer } from "../../client/shapes.ts";
 import { Tile } from "../../design/tile.tsx";
-import { Page, Waiting } from "../frame/index.tsx";
+import { Adds, Page, PageMenu, Star, Versions, Waiting } from "../frame/index.tsx";
+import { pageAddress } from "../journal/index.tsx";
 import { LOOKS } from "../looks.ts";
 import { BEGINNING, TODAY } from "../questions.ts";
 import { toPage } from "../heights.ts";
@@ -23,8 +24,10 @@ export function Today() {
   const { value, why } = useAnswer<Answer>(TODAY);
   const decides = me.role === "approve" || me.role === "manage";
   const task = useGoing().link("/new");
+  const { tell } = useTelling();
+  const notYet = () => tell(NOT_YET);
   return (
-    <Page look={LOOKS.today} title="Today">
+    <Page look={LOOKS.today} title="Today" tools={<Tools place={`${me.name}/today`} />} adds={<Adds onCover={notYet} onProperty={notYet} />}>
       <div id="doc">
         <div className="tiptap">
           <div className="news">
@@ -41,6 +44,20 @@ export function Today() {
         </div>
       </div>
     </Page>
+  );
+}
+
+/** What a person chose for their Today stands in a page of theirs, which begins with the first change. The server cannot
+ * make that page yet, so these say so. */
+const NOT_YET = "The server cannot keep that for Today yet.";
+function Tools({ place }: { place: string }) {
+  const { tell } = useTelling();
+  return (
+    <>
+      <Star place={place} none={NOT_YET} />
+      <Versions place={place} addressOf={(version) => pageAddress(place, version)} none="Nobody has changed this page." />
+      <PageMenu look={{}} onLook={() => tell(NOT_YET)} />
+    </>
   );
 }
 

@@ -44,7 +44,7 @@
 | Control | Where the design has it | Comes with |
 | --- | --- | --- |
 | "New page" | At the side, below the pages of a space, and in the box to find | 2.7 |
-| History, "···" | In the bar of each page. The star is there | 2.7 |
+| "···" | In the bar of each page. The star, the versions and the menu are there as parts (`Star`, `Versions`, `PageMenu`, `Adds` in `web/app/frame/`), and Today uses all of them | 2.7 |
 | "Add a cover", "Add a property" | Above the title | 2.7 |
 | Asking from the box to find | "Find or ask" | 2.7 |
 | Tabs of views, "Filter", "Sort", "Group" and "Properties" | People and agents, and each folder | 2.8 for each folder. People and agents are no pages with properties, so the server has no views for them yet |
