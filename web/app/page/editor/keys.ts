@@ -1,0 +1,127 @@
+import { baseKeymap, chainCommands, exitCode, toggleMark } from "@tiptap/pm/commands";
+import { closeHistory, history, redo, undo } from "@tiptap/pm/history";
+import { keymap } from "@tiptap/pm/keymap";
+import { liftListItem, sinkListItem, splitListItem } from "@tiptap/pm/schema-list";
+import { Plugin, PluginKey, type Command } from "@tiptap/pm/state";
+
+import { around, cellBelow, cellBeside, emptyCells, evenRows, kindOf, lineBreak, move, turnInto, type Kind } from "./acts.ts";
+import { schema } from "./schema.ts";
+import { typed } from "./typed.ts";
+
+const ITEM = schema.nodes["listItem"]!;
+const look = (name: string): Command => toggleMark(schema.marks[name]!);
+
+/** The next item of a list, or the end of the list if this one is empty. A new to-do is not done. */
+const nextItem: Command = (state, dispatch) => {
+  const item = around(state.selection.$from, "listItem");
+  if (!item || state.selection.$from.parent.type.name !== "paragraph") return false;
+  if (!item.node.textContent && item.node.childCount === 1 && !item.node.firstChild?.childCount) return liftListItem(ITEM)(state, dispatch);
+  return splitListItem(ITEM, { done: item.node.attrs["done"] === null ? null : false })(state, dispatch);
+};
+
+/** At the beginning of a part, the key takes first away what the part is, and only then the part. */
+const plainer: Command = (state, dispatch) => {
+  const { $from, empty } = state.selection;
+  if (!empty || $from.parentOffset > 0) return false;
+  const kind = kindOf(state);
+  if (!kind || kind === "text") return false;
+  const box = around($from, "listItem", "blockquote");
+  // The second paragraph of an item joins the first one.
+  if (box && $from.index(box.depth) > 0) return false;
+  return turnInto(kind)(state, dispatch);
+};
+
+const turn = (kind: Kind): Command => (state, dispatch) => (kindOf(state) === kind ? true : turnInto(kind)(state, dispatch));
+
+/** The keys of a text. The menu for blocks takes its own before these. */
+export const KEYS: Record<string, Command> = {
+  ...baseKeymap,
+  Enter: chainCommands(cellBelow, nextItem, baseKeymap["Enter"]!),
+  "Shift-Enter": chainCommands(lineBreak, baseKeymap["Enter"]!),
+  "Mod-Enter": chainCommands(exitCode, cellBelow),
+  Backspace: chainCommands(emptyCells, plainer, baseKeymap["Backspace"]!),
+  Delete: chainCommands(emptyCells, baseKeymap["Delete"]!),
+  Tab: chainCommands(cellBeside(1), sinkListItem(ITEM)),
+  "Shift-Tab": chainCommands(cellBeside(-1), liftListItem(ITEM)),
+  "Alt-Shift-ArrowUp": move(-1),
+  "Alt-Shift-ArrowDown": move(1),
+  "Mod-b": look("bold"),
+  "Mod-i": look("italic"),
+  "Mod-e": look("code"),
+  "Mod-Shift-s": look("strike"),
+  "Mod-Alt-0": turn("text"),
+  "Mod-Alt-1": turn("h1"),
+  "Mod-Alt-2": turn("h2"),
+  "Mod-Alt-3": turn("h3"),
+  "Mod-z": undo,
+  "Mod-Shift-z": redo,
+  "Mod-y": redo,
+};
+
+/** Whether the next Tab leaves the text. Escape says so, and every other key takes it back. */
+const LEAVING = new PluginKey<boolean>("leaving");
+
+/** After Escape, Tab is the key of the browser again and goes on to what stands beside the text. */
+const leaving = new Plugin<boolean>({
+  key: LEAVING,
+  state: { init: () => false, apply: (tr, was) => (tr.getMeta(LEAVING) as boolean | undefined) ?? was },
+  props: {
+    handleKeyDown(view, event) {
+      const leaves = LEAVING.getState(view.state) === true;
+      if (event.key === "Escape") {
+        view.dispatch(view.state.tr.setMeta(LEAVING, true));
+        return true;
+      }
+      if (!leaves || event.key === "Shift") return false;
+      if (event.key === "Tab") {
+        // Nobody else may take this key, and the browser still gets it.
+        event.stopImmediatePropagation();
+        return false;
+      }
+      view.dispatch(view.state.tr.setMeta(LEAVING, false));
+      return false;
+    },
+    handleDOMEvents: {
+      blur(view) {
+        if (LEAVING.getState(view.state)) view.dispatch(view.state.tr.setMeta(LEAVING, false));
+        return false;
+      },
+    },
+  },
+});
+export const isLeaving = (state: Parameters<typeof kindOf>[0]): boolean => LEAVING.getState(state) === true;
+
+const unlessLeaving = (act: Command): Command => (state, dispatch, view) => !isLeaving(state) && act(state, dispatch, view);
+
+/** Signs become a part after the last one stands there. So one undo gives the signs back. */
+const signs = new Plugin({
+  props: {
+    handleTextInput(view, from, to, words) {
+      if (view.composing) return false;
+      if (emptyCells(view.state, view.dispatch)) {
+        view.dispatch(view.state.tr.insertText(words));
+        return true;
+      }
+      const now = view.state.apply(view.state.tr.insertText(words, from, to));
+      if (!typed(now)) return false;
+      view.dispatch(view.state.tr.insertText(words, from, to));
+      const made = typed(view.state);
+      if (made) view.dispatch(closeHistory(made).scrollIntoView());
+      return true;
+    },
+  },
+});
+
+/** The server writes every row of a table with as many cells. */
+export const even = new Plugin({
+  appendTransaction: (all, before, now) => (all.some(({ docChanged }) => docChanged) ? evenRows(before.doc, now) : null),
+});
+
+/** All that answers to keys, in the order in which it is asked. */
+export const plugins = (): Plugin[] => [
+  leaving,
+  signs,
+  even,
+  keymap({ ...KEYS, Tab: unlessLeaving(KEYS["Tab"]!), "Shift-Tab": unlessLeaving(KEYS["Shift-Tab"]!) }),
+  history(),
+];

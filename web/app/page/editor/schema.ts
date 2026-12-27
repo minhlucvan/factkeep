@@ -1,0 +1,90 @@
+import { getSchema, Mark, Node, type AnyExtension } from "@tiptap/core";
+import type { Node as Part, Schema } from "@tiptap/pm/model";
+
+/** What the server gives and takes. The names are those of `crates/review/src/editor.rs`. */
+const attrs = (named: Record<string, unknown>) => () =>
+  Object.fromEntries(Object.entries(named).map(([name, value]) => [name, { default: value, rendered: false }]));
+
+type Own = { node: Part };
+
+const block = (name: string, tag: string, content: string, more: object = {}) => Node.create({ name, group: "block", content, renderHTML: () => [tag, 0], ...more });
+const mark = (name: string, tag: string) => Mark.create({ name, renderHTML: () => [tag, 0] });
+
+/** A part that stands there as it is written. Nobody changes it here. */
+const asWritten = (name: string, tag: string, more: object = {}) =>
+  Node.create({
+    name,
+    atom: true,
+    addAttributes: attrs({ text: "" }),
+    renderText: ({ node }) => String(node.attrs["text"]),
+    renderHTML: ({ node }: Own) => [tag, { class: "as-is" }, String(node.attrs["text"])],
+    ...more,
+  });
+
+const SIDES = ["left", "center", "right"];
+const cell = (name: string, tag: string) =>
+  Node.create({
+    name,
+    content: "paragraph+",
+    isolating: true,
+    addAttributes: attrs({ side: null }),
+    renderHTML: ({ node }: Own) => [tag, SIDES.includes(node.attrs["side"]) ? { class: `to-${node.attrs["side"]}` } : {}, 0],
+  });
+
+export const PARTS: AnyExtension[] = [
+  Node.create({ name: "doc", topNode: true, content: "front? block*" }),
+  // The first one is what the editor makes when it needs an empty part.
+  block("paragraph", "p", "inline*", { priority: 1000 }),
+  Node.create({ name: "text", group: "inline" }),
+  // The properties stand above the text, so here they are only kept.
+  asWritten("front", "pre", { renderHTML: () => ["pre", { hidden: "" }] }),
+  asWritten("asIs", "pre", { group: "block" }),
+  asWritten("asIsWords", "span", { group: "inline", inline: true }),
+  block("heading", "h2", "inline*", {
+    defining: true,
+    addAttributes: attrs({ level: 2 }),
+    // The title of the page is above all of them.
+    renderHTML: ({ node }: Own) => [`h${Math.min(Number(node.attrs["level"]) + 1, 6)}`, { class: `size-${Math.min(Number(node.attrs["level"]), 3)}` }, 0],
+  }),
+  block("blockquote", "blockquote", "block*", { defining: true }),
+  block("horizontalRule", "hr", "", { renderHTML: () => ["hr"] }),
+  block("codeBlock", "pre", "text*", { marks: "", code: true, defining: true, addAttributes: attrs({ language: "" }), renderHTML: () => ["pre", ["code", 0]] }),
+  block("bulletList", "ul", "listItem+"),
+  block("orderedList", "ol", "listItem+", { addAttributes: attrs({ start: 1 }), renderHTML: ({ node }: Own) => ["ol", { start: node.attrs["start"] }, 0] }),
+  Node.create({ name: "listItem", content: "block+", defining: true, addAttributes: attrs({ done: null }), renderHTML: () => ["li", 0] }),
+  block("table", "table", "tableRow+", { isolating: true, renderHTML: () => ["table", ["tbody", 0]] }),
+  Node.create({ name: "tableRow", content: "(tableHeader | tableCell)*", renderHTML: () => ["tr", 0] }),
+  cell("tableHeader", "th"),
+  cell("tableCell", "td"),
+  Node.create({ name: "hardBreak", group: "inline", inline: true, selectable: false, renderHTML: () => ["br"], renderText: () => "\n" }),
+  // A line that somebody wrapped by hand. A person sees a space.
+  Node.create({ name: "wrap", group: "inline", inline: true, selectable: false, renderHTML: () => ["span", " "], renderText: () => " " }),
+  mark("bold", "strong"),
+  mark("italic", "em"),
+  mark("strike", "s"),
+  mark("code", "code"),
+  Mark.create({
+    name: "link",
+    inclusive: false,
+    addAttributes: attrs({ href: "", title: "" }),
+    renderHTML: ({ mark }) => ["a", { title: String(mark.attrs["href"]) }, 0],
+  }),
+  // A value of another page as it is now. If nobody writes in it, the page keeps the words that it has.
+  Mark.create({
+    name: "value",
+    inclusive: false,
+    addAttributes: attrs({ cite: null, shown: "", stored: "" }),
+    renderHTML: ({ mark }) => ["span", { class: "value", title: `The page says ${String(mark.attrs["stored"])}` }, 0],
+  }),
+];
+
+export const schema: Schema = getSchema(PARTS);
+
+/** What a person reads for something in a line that is no text. */
+export function leafWords(node: Part): string {
+  if (node.type.name === "hardBreak") return "\n";
+  if (node.type.name === "wrap") return " ";
+  return String(node.attrs["text"] ?? "");
+}
+/** All words of a part, with a new line between two parts. */
+export const wordsOf = (node: Part): string => (node.isLeaf ? leafWords(node) : node.textBetween(0, node.content.size, "\n", leafWords));

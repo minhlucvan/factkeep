@@ -402,6 +402,20 @@ The page keeps two states: what the screen and the server had in common, and wha
 
 **Limits:** Chrome's own commands played the input method. No real one, no phone and no Safari was tried. In a cell of a table, pasted cells become words. Cells without any word in the first column stay words with tabs, because lines of a program look the same.
 
+## The editor, what needs no browser (2.6, a part)
+
+`web/app/page/editor/`: the parts of a page, what a person can do to them, the keys, the signs that make a part, and what `/` finds. No page uses it yet, and there is no menu to see.
+
+**Red:** 400 rows of acts by chance found that deleting over several cells left a table with rows of unequal width: `expected 2 to be 1`. A fault on purpose found that signs such as `**tea**` did nothing in a heading.
+
+**Green:** `vitest run app/page`: 19 passed, 0 failed. All tests of the browser part: 150 passed, 0 failed. `cargo xtask check`: no problem. By chance also: whatever a person does in any order, the page has only what the server takes, and turning or moving loses no letter.
+
+**Faults on purpose:** 14, one at a time. At first one of 13 was missed, signs in code. It has a test now, and all 14 were caught.
+
+**Not in the text:** the design also has a toggle, a box that stands out, two columns and a color for a part. A stored page has no form for them, so the menu leaves them out.
+
+**Not tried:** the keys in a real browser, Escape and then Tab, writing over several cells, and the round trip through `from_editor`.
+
 ## Not run
 
 - **All of it ran on one commit,** e362b32, after the merge of 8251294. `cargo xtask verify`: "verify passed", 2090 passed, 0 failed, 375 ignored, specs "36 passed, 0 failed". Then the walks: the 30 older ones and the 6 of the parts, 36 passed, 0 failed; the 10 of the trial, 10 passed, 0 failed. The tests that write pictures or wait for a person do nothing there unless they are asked to.
