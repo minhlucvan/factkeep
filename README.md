@@ -15,17 +15,22 @@ You can also give your agents a shared folder of Markdown files. Factkeep adds r
 - **An agent proposes, a person approves.** On a server, an agent cannot approve its own work. You approve one exact version. If someone changes it, it waits for you again.
 - **Nothing is overwritten.** Each version stays, with who wrote it and what it rests on. If two agents change the same document, the second one is told and nothing is lost.
 
-**Use a plain folder** if one agent does small tasks and you read all it makes. In [our first test](evals/counted/2026-12-25/README.md), one agent with plain files and a short guide was already right almost everywhere. Factkeep did not help at that size, and the agent did not read less with it. That test had no team and no server.
+**Use a plain folder** if one agent does small tasks and you read all it makes. In [a test with one agent](evals/counted/2026-12-25/README.md), an agent with plain files and a short guide was already right almost everywhere. Factkeep did not help at that size, and the agent did not read less with it. That test had no team and no server.
 
-**For teams of agents we have not beaten a shared folder either.** In [our second test](evals/swarm/RESULTS.md), teams of agents had 40 tasks at once, ten times with a shared Git folder and ten times with a Factkeep server over MCP:
+**For teams of agents we measured twice, and lost to a shared folder twice.** Each time teams of agents did the same work ten times with a shared Git folder and ten times with a Factkeep server:
 
 | | Shared Git folder | Factkeep server |
 | --- | --- | --- |
-| Right answers, of 400 | 399 | 389 |
+| [First test](evals/swarm/RESULTS.md), over MCP: right answers, of 400 | 399 | 389 |
 | Cost of the models | 3.13 USD | 1.64 USD |
-| Minutes for a run, median | 9.2 | 6.8 |
+| [Second, harder test](evals/swarm/RESULTS-2.md), with the command line: points of 100 | 97.8 | 85.6 |
+| Wrong, lost or doubled answers | 10 | 1 |
+| Missing answers | 2 | 78 |
+| Cost of the models | 3.61 USD | 2.60 USD |
 
-The server was cheaper and faster, but its agents made more mistakes, mostly in counting long lists without a script. The server itself lost no work in 24,279 tasks while programs were killed on purpose, and 604 attacks on the rights of keys found no hole.
+**Why we lost:** in the first test the agents made mistakes when they counted long lists without a script. In the second they made fewer wrong answers, but many right ones did not count. The word that the task asked for was missing, or a result had another name than the task gave, and the server took it without a warning. Tasks of agents that had stopped also waited up to 30 minutes for the next one. The second test had two faults of its own, and the report names them. We do not know what one of them cost the server. Every kinder count that we tried still puts the folder ahead.
+
+The server itself lost no work in 24,279 tasks while programs were killed on purpose, and 604 attacks on the rights of keys found no hole.
 
 ## Get the program
 
