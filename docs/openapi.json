@@ -2459,6 +2459,17 @@
             "minimum": 0,
             "type": "integer"
           },
+          "gives": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GivenType"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The type that the pages below this place have, if they do not say one themselves. Without it, the next place above\nthat says something counts."
+          },
           "pages": {
             "description": "The ids of pages below this place, in the order that people gave them. All others come after them by name. What is no\nid of a page here does nothing, so it never makes the views unreadable. The rows of a view do not follow it.",
             "items": {
@@ -2489,6 +2500,40 @@
       "CollectionChange": {
         "description": "One change. A property is named by its id, or by `field:` and its word as long as nobody described it.",
         "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "Puts one page right after another one in the lists, or first. Both stand directly below the place. The other pages\ncome in the order that people gave them, and then by name. It says which page it means, so it needs no `saw`.",
+            "properties": {
+              "put": {
+                "additionalProperties": false,
+                "properties": {
+                  "after": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/FactId"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The page before it. Without it, it comes first."
+                  },
+                  "page": {
+                    "$ref": "#/components/schemas/FactId",
+                    "description": "The page to put somewhere else."
+                  }
+                },
+                "required": [
+                  "page"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "put"
+            ],
+            "type": "object"
+          },
           {
             "additionalProperties": false,
             "description": "What people read.",
@@ -2775,6 +2820,17 @@
             "description": "Whether a person removed it. It stays, so that its id is not used again and a view can say its name.",
             "type": "boolean"
           },
+          "to": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Pointer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The type of the pages that it leads to. A page of another type at its end gets a hint."
+          },
           "type": {
             "anyOf": [
               {
@@ -2806,6 +2862,51 @@
           "field"
         ],
         "type": "object"
+      },
+      "Color": {
+        "description": "The colours of the app.",
+        "oneOf": [
+          {
+            "const": "grey",
+            "description": "Grey.",
+            "type": "string"
+          },
+          {
+            "const": "red",
+            "description": "Red.",
+            "type": "string"
+          },
+          {
+            "const": "orange",
+            "description": "Orange.",
+            "type": "string"
+          },
+          {
+            "const": "yellow",
+            "description": "Yellow.",
+            "type": "string"
+          },
+          {
+            "const": "green",
+            "description": "Green.",
+            "type": "string"
+          },
+          {
+            "const": "teal",
+            "description": "Teal.",
+            "type": "string"
+          },
+          {
+            "const": "blue",
+            "description": "Blue.",
+            "type": "string"
+          },
+          {
+            "const": "pink",
+            "description": "Pink.",
+            "type": "string"
+          }
+        ]
       },
       "ColumnShown": {
         "description": "A property that pages of the collection have, or that somebody described.",
@@ -3261,6 +3362,36 @@
           "test"
         ],
         "type": "object"
+      },
+      "Cover": {
+        "description": "The pictures that can stand above a page.",
+        "oneOf": [
+          {
+            "const": "shelf",
+            "description": "A shelf with bottles and jars.",
+            "type": "string"
+          },
+          {
+            "const": "field",
+            "description": "Green hills.",
+            "type": "string"
+          },
+          {
+            "const": "stripes",
+            "description": "Stripes.",
+            "type": "string"
+          },
+          {
+            "const": "sea",
+            "description": "The sea.",
+            "type": "string"
+          },
+          {
+            "const": "dots",
+            "description": "Dots.",
+            "type": "string"
+          }
+        ]
       },
       "DecidePage": {
         "additionalProperties": false,
@@ -5143,6 +5274,42 @@
         ],
         "type": "object"
       },
+      "Face": {
+        "additionalProperties": false,
+        "description": "The look that a person chose for a page. For what is missing, the app has a rule.",
+        "properties": {
+          "color": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Color"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The colour behind the sign."
+          },
+          "cover": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Cover"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The picture above the page."
+          },
+          "icon": {
+            "description": "One of [`Face::SIGNS`], or a sign that a font has, such as an emoji.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "Fact": {
         "additionalProperties": false,
         "description": "What an author writes.",
@@ -5671,8 +5838,30 @@
             ],
             "description": "The approval that counts, if there is one."
           },
+          "color": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Color"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The colour behind the sign."
+          },
+          "cover": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Cover"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The picture above the page."
+          },
           "icon": {
-            "description": "The sign that its property `icon` names.",
+            "description": "The sign that somebody chose for it: a name from the list of the app, or an emoji.",
             "type": [
               "string",
               "null"
@@ -5950,6 +6139,29 @@
           "tip"
         ],
         "type": "object"
+      },
+      "GivenType": {
+        "description": "What a place gives the pages below it.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "This type.",
+            "properties": {
+              "type": {
+                "$ref": "#/components/schemas/Pointer"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "const": "nothing",
+            "description": "No type, whatever a place above it gives.",
+            "type": "string"
+          }
+        ]
       },
       "GoneShown": {
         "description": "Something that a view asks for and is gone.",
@@ -8570,8 +8782,30 @@
             ],
             "description": "The approval that counts, if there is one."
           },
+          "color": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Color"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The colour behind the sign."
+          },
+          "cover": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Cover"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The picture above the page."
+          },
           "icon": {
-            "description": "The sign that its property `icon` names.",
+            "description": "The sign that somebody chose for it: a name from the list of the app, or an emoji.",
             "type": [
               "string",
               "null"
@@ -8609,8 +8843,19 @@
       "PageLook": {
         "description": "The sign that stands before the name of a page.",
         "properties": {
+          "color": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Color"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The colour behind the sign."
+          },
           "icon": {
-            "description": "The sign that its property `icon` names.",
+            "description": "The sign that somebody chose for it: a name from the list of the app, or an emoji.",
             "type": [
               "string",
               "null"
@@ -8783,6 +9028,10 @@
             "description": "Whether nobody can say yet where the links lead, because the lists of the space are being prepared. Then `links`\nis empty.",
             "type": "boolean"
           },
+          "look": {
+            "$ref": "#/components/schemas/Face",
+            "description": "The sign, the colour and the cover that somebody chose. They are no properties."
+          },
           "markdown": {
             "description": "The text as it is stored.",
             "type": [
@@ -8862,6 +9111,7 @@
           "from_file",
           "writes",
           "links",
+          "look",
           "properties",
           "trashed",
           "history",
@@ -9578,6 +9828,31 @@
           "by",
           "at",
           "files"
+        ],
+        "type": "object"
+      },
+      "Pointer": {
+        "additionalProperties": false,
+        "description": "Names an item, and no version of it. A type and a relation use it.",
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FactId"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The item. If it is there, it counts and not the address. The program that saves the pointer fills it in, except in\na note of a vault, where only the address stands."
+          },
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The address as it was written. The item may have moved since."
+          }
+        },
+        "required": [
+          "key"
         ],
         "type": "object"
       },
@@ -10518,6 +10793,28 @@
             ],
             "description": "The approval that counts, if there is one."
           },
+          "color": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Color"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The colour behind the sign."
+          },
+          "cover": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Cover"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The picture above the page."
+          },
           "fields": {
             "additionalProperties": {
               "$ref": "#/components/schemas/PropertyValue"
@@ -10526,7 +10823,7 @@
             "type": "object"
           },
           "icon": {
-            "description": "The sign that its property `icon` names.",
+            "description": "The sign that somebody chose for it: a name from the list of the app, or an emoji.",
             "type": [
               "string",
               "null"
@@ -11338,6 +11635,49 @@
             "type": "string"
           }
         ]
+      },
+      "SetLook": {
+        "additionalProperties": false,
+        "description": "Gives a page another sign, colour and cover. Every other byte of it stays.",
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FactId"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "What the page is."
+          },
+          "key": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Key"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Where it stands."
+          },
+          "now": {
+            "$ref": "#/components/schemas/Face",
+            "description": "The whole look from now on. For what is missing, the rule of the app counts again."
+          },
+          "was": {
+            "$ref": "#/components/schemas/Face",
+            "default": {},
+            "description": "How it looked when it was read. If it looks different now, it is refused as `both`."
+          }
+        },
+        "required": [
+          "now"
+        ],
+        "type": "object"
       },
       "SetMember": {
         "additionalProperties": false,
@@ -18347,6 +18687,187 @@
         },
         "summary": "Says yes or no to one version of a page. A yes to a draft puts it in its place.",
         "x-role": "approve"
+      }
+    },
+    "/v1/do/page.look": {
+      "post": {
+        "operationId": "page_look",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetLook"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DidPageAt"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `no_room`, `no_text`, `not_approved`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "no_room",
+              "no_text",
+              "not_approved",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "unreadable",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "x-codes": [
+              "forbidden",
+              "only_sees",
+              "out",
+              "outside_scope",
+              "withdrawn"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`, `unknown_name`.",
+            "x-codes": [
+              "no_space",
+              "not_found",
+              "unknown_name"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `both`, `conflict`, `exists`, `locked`, `moved`, `not_right`, `place_taken`, `taken`, `trashed`.",
+            "x-codes": [
+              "both",
+              "conflict",
+              "exists",
+              "locked",
+              "moved",
+              "not_right",
+              "place_taken",
+              "taken",
+              "trashed"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Gives a page another sign, colour and cover.",
+        "x-role": "work"
       }
     },
     "/v1/do/page.restore": {

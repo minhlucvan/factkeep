@@ -300,7 +300,7 @@ fn with_names<T>(
 ) -> Result<Vec<Named<T>>, Refused> {
     let each: Vec<About> = all.iter().map(about).collect();
     let titles = called(caller, &each.iter().flat_map(|one| one.called.iter().cloned()).collect());
-    let looks = looks(caller, &each.iter().flat_map(|one| one.looks.iter().cloned()).collect());
+    let looks = looks(caller, &each.iter().flat_map(|one| one.looks.iter().cloned()).collect())?;
     let changed = what_changed(caller, &each.iter().map(|one| one.wrote.as_ref()).collect::<Vec<_>>())?;
     let named = all.into_iter().zip(each).zip(changed).map(|((one, about), changed)| Named {
         one,

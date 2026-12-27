@@ -4,7 +4,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Number;
 
-use crate::FieldKind;
+use crate::{FieldKind, Pointer};
 
 /// What people call one field of many pages, and which words in the pages mean it.
 #[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
@@ -33,6 +33,9 @@ pub struct Property {
     /// What it is for programs, whatever people call it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub means: Option<Means>,
+    /// The type of the pages that it leads to. A page of another type at its end gets a hint.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub to: Option<Pointer>,
     /// The unit of its numbers, such as `EUR`. The pages hold only the number.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unit: Option<String>,

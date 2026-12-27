@@ -19,8 +19,9 @@ use factkeep_team::shapes::{
     ChangedCollection, ClaimAsk, CloseQuestion, CommentPage, CommentedPage, ConfirmedPage, DecidePage,
     DecidedPage, Framed, GiveUp, Inbox, KeepAnswer, KeepAtHand, Line, MakeWork, PageAt, PlaybookLine,
     PlaybookList, PlaybooksAsk, PluginList, Push, Pushed, Queried, Query, Reply, Role, RunLine, RunList,
-    RunStory, RunsAsk, SavePage, SavedPage, SeenAsk, SetMember, SetProperty, SettleComment, ShowPage, Skip,
-    Start, Started, StillRight, Stop, TipsAsk, ToolList, TriggerAsk, Triggered, TurnPage, Under,
+    RunStory, RunsAsk, SavePage, SavedPage, SeenAsk, SetLook, SetMember, SetProperty, SettleComment,
+    ShowPage, Skip, Start, Started, StillRight, Stop, TipsAsk, ToolList, TriggerAsk, Triggered, TurnPage,
+    Under,
 };
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 
@@ -765,6 +766,18 @@ pub(crate) const ROUTES: &[Route] = &[
             "page_set",
             "Puts another value in one property of a page.",
             || post(actions::pages::set),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<SetLook>(),
+        gives: json::<Did<PageAt>>(),
+        refuses: PAGE,
+        ..Route::action(
+            "/v1/do/page.look",
+            "page_look",
+            "Gives a page another sign, colour and cover.",
+            || post(actions::pages::look),
         )
     },
     Route {
