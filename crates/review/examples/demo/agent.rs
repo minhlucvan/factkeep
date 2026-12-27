@@ -12,7 +12,7 @@ use factkeep_core::{Reason, blocks, find, review};
 use pollster::block_on;
 
 fn everything(store: &impl Store) -> BTreeMap<Key, Record> {
-    let page = Page { after: None, limit: usize::MAX };
+    let page = Page::first(usize::MAX);
     let keys = block_on(store.scan(None, page, At::Latest)).unwrap_or_default();
     let records = block_on(store.get_many(&keys, At::Latest)).unwrap_or_default();
     records.into_iter().flatten().map(|record| (record.key.clone(), record)).collect()
@@ -69,7 +69,7 @@ fn correct(store: &impl Store, all: &BTreeMap<Key, Record>, source: &Key) -> Vec
     fact.value = (spent - back).into();
     fact.text = "The invoice less the refund for invalid clicks.".into();
     fact.evidence.extend(refund.fact.evidence.clone());
-    fact.rests_on = vec![Dependency { key: refund.key.clone(), version: refund.version }];
+    fact.rests_on = vec![Dependency::new(refund.key.clone(), refund.version)];
     let mut done = vec![write(store, source, fact, old.version)];
 
     // Each round repairs the facts and artifacts whose sources are all current except those just fixed.

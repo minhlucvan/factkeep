@@ -328,7 +328,7 @@ impl<S: Store> Team<S> {
         for task in &mut new {
             for input in &mut task.inputs {
                 input.key = match input.version {
-                    Some(version) => index.names.link(&Dependency { key: input.key.clone(), version }).key,
+                    Some(version) => index.names.link(&Dependency::new(input.key.clone(), version)).key,
                     None => index.place_now(&input.key),
                 };
             }

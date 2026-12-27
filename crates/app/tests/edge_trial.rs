@@ -103,7 +103,7 @@ fn invented(dice: &mut Dice, turn: usize, versions: &[(Key, u64)]) -> Fact {
         if let Some((source, newest)) = versions.get(dice.roll(versions.len().max(1) as u64) as usize) {
             let version = Version(1 + dice.roll(*newest));
             if fact.rests_on.iter().all(|other| other.key != *source) {
-                fact.rests_on.push(Dependency { key: source.clone(), version });
+                fact.rests_on.push(Dependency::new(source.clone(), version));
             }
         }
     }
@@ -144,7 +144,7 @@ fn ledger(path: &Path, commits: usize) -> SqliteStore {
             let review = Review { act, at: None, by: format!("Person {}", turn % 7), seal: None };
             let mut fact = Fact::new(review.to_value(), Kind::Asserted, Status::Supported);
             fact.text = format!("Because of {turn}.");
-            fact.rests_on = vec![Dependency { key: about.clone(), version: Version(1 + dice.roll(newest)) }];
+            fact.rests_on = vec![Dependency::new(about.clone(), Version(1 + dice.roll(newest)))];
             let place = Review::decision_key(&about);
             let before = decided.get(&place).copied().unwrap_or_default();
             decided.insert(place.clone(), before + 1);
@@ -466,17 +466,14 @@ fn what_a_vault_does_with_unusual_facts() {
     let value = |value: Value| Fact { value, ..plain() };
     let agent = Author { agent: Some("agent".into()), ..Author::default() };
     let rests = |name: &str, version| Fact {
-        rests_on: vec![Dependency { key: key(name), version: Version(version) }],
+        rests_on: vec![Dependency::new(key(name), Version(version))],
         ..plain()
     };
     let named = |name: &str| Author { person: Some(name.into()), ..Author::default() };
     let long = "a".repeat(300);
     let review = Review { act: Act::Approve, at: None, by: "Mai".into(), seal: None };
-    let decision = Fact {
-        value: review.to_value(),
-        rests_on: vec![Dependency { key: key("a"), version: Version(2) }],
-        ..plain()
-    };
+    let decision =
+        Fact { value: review.to_value(), rests_on: vec![Dependency::new(key("a"), Version(2))], ..plain() };
     let cases: Vec<(&str, &str, Fact, Author, i64)> = vec![
         ("a plain fact", "a", plain(), agent.clone(), START),
         ("no writer named", "a", plain(), Author::default(), START),

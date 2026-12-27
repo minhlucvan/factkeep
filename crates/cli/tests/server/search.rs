@@ -331,6 +331,98 @@ fn fewer_searches_of_agents_work_at_once_than_there_are_cores() {
     assert_eq!(keys(&find(&server, &agents[0], "bark"), "found"), ["teas/elm"]);
 }
 
+/// The index is held, so searches over HTTP keep all places for a while. Only a tool that goes through the same line comes
+/// after some of them.
+/// Scenario: server: Many agents search over MCP
+#[test]
+fn a_tool_that_reads_a_whole_space_stands_in_the_line_of_searches() {
+    const MANY: usize = 40;
+    let folder = Folder::new();
+    let ana = folder.key("acme", "people/ana", "manage").1;
+    let agents = ["scout", "writer"].map(|name| folder.key("acme", &format!("agents/{name}"), "work").1);
+    let server = folder.serve();
+    let writer = behind(&folder, "acme", &server, &ana);
+    let ended = AtomicUsize::new(0);
+    // How many searches were answered while this tool was at work.
+    let meanwhile = |key: &str, tool: &str, given: &Value| {
+        let before = ended.load(Ordering::SeqCst);
+        server.tool(key, tool, given).unwrap();
+        ended.load(Ordering::SeqCst) - before
+    };
+    let whole =
+        [("find", json!({"words": "leaf"})), ("check", json!({})), ("explain", json!({"key": "teas/ash"}))];
+    thread::scope(|scope| {
+        for _ in 0..MANY {
+            scope.spawn(|| {
+                let answer = server.with(&agents[0], "GET", "/v1/find?words=bark", b"");
+                assert!([200, 503].contains(&answer.status), "{}", answer.text());
+                ended.fetch_add(1, Ordering::SeqCst);
+            });
+        }
+        // Once some have an answer, the others stand in the line.
+        while ended.load(Ordering::SeqCst) == 0 {
+            thread::sleep(Duration::from_millis(5));
+        }
+        let tools = whole.each_ref().map(|(tool, given)| {
+            let (meanwhile, agent) = (&meanwhile, &agents[1]);
+            (*tool, scope.spawn(move || meanwhile(agent, tool, given)))
+        });
+        // What reads single facts, and whatever a person asks, waits for none of them.
+        let begun = Instant::now();
+        meanwhile(&agents[1], "get", &json!({"keys": ["teas/ash"]}));
+        for (tool, given) in &whole {
+            meanwhile(&ana, tool, given);
+        }
+        assert!(begun.elapsed() < HELD, "it waited for the searches of agents: {:?}", begun.elapsed());
+        let first = tools.map(|(tool, one)| (tool, one.join().unwrap()));
+        writer.execute_batch("ROLLBACK").unwrap();
+        assert!(first.iter().all(|(_, before)| *before > 0), "searches answered before each: {first:?}");
+    });
+}
+
+/// Scenario: server: Many agents search over MCP
+#[test]
+fn many_agents_who_find_over_mcp_do_not_hold_up_another_space() {
+    const MANY: usize = 100;
+    let folder = Folder::new();
+    let ana = folder.key("acme", "people/ana", "manage").1;
+    let bob = folder.key("beta", "people/bob", "manage").1;
+    let scout = folder.key("beta", "agents/scout", "work").1;
+    let agents: Vec<String> =
+        (0..4).map(|at| folder.key("acme", &format!("agents/a{at}"), "work").1).collect();
+    let server = folder.serve();
+    save(&server, &bob, "teas/oak", &page("Oak", "leaf"));
+    // Enough that finding one takes much longer than asking.
+    let one = |at: usize| commit(&format!("teas/p{at:04}"), &page("Page", "bark"), "proposed");
+    let all: Vec<Value> = (0..1_000).map(one).collect();
+    for part in all.chunks(250) {
+        let every = |list: &str| part.iter().map(|one| one[list][0].clone()).collect::<Vec<_>>();
+        let batch = json!({"writes": every("writes"), "expected": every("expected")});
+        server.post(&ana, "/v1/store/commit", &batch).is(200);
+    }
+    let ended = AtomicUsize::new(0);
+    thread::scope(|scope| {
+        for at in 0..MANY {
+            let (agent, ended, server) = (&agents[at % agents.len()], &ended, &server);
+            scope.spawn(move || {
+                let found = server.tool(agent, "find", &json!({"words": "bark", "limit": 1})).unwrap();
+                assert_eq!(found["more"], 999, "{found}");
+                ended.fetch_add(1, Ordering::SeqCst);
+            });
+        }
+        while ended.load(Ordering::SeqCst) == 0 {
+            thread::sleep(Duration::from_millis(5));
+        }
+        let before = ended.load(Ordering::SeqCst);
+        let found = server.tool(&scout, "find", &json!({"words": "leaf"})).unwrap();
+        let meanwhile = ended.load(Ordering::SeqCst) - before;
+        assert_eq!(keys(&found, "facts"), ["teas/oak"]);
+        // Those that had a place when it came, and a few that came to their turn while it was at work.
+        let most = most_at_once() + most_at_once() / 3;
+        assert!(meanwhile <= most, "{meanwhile} of {MANY} of the other space came first, and not {most}");
+    });
+}
+
 /// Scenario: server: One space has many agents who search
 #[test]
 fn the_searches_of_one_space_do_not_hold_up_those_of_another() {

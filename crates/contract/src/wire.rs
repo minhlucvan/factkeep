@@ -6,7 +6,8 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::{At, Author, CommitId, Expected, Key, Page, Record, StoreError, Write};
+pub use crate::store::Commit;
+use crate::{At, CommitId, Key, Page, Record, StoreError};
 
 /// The number of the way in which programs and servers speak. It goes up when something goes away or means something else,
 /// when a request needs more, when a closed list of words gets a new one, and when something that a program gives back
@@ -54,19 +55,6 @@ pub struct Since {
     pub limit: usize,
 }
 
-/// Asks for [`Store::commit`](crate::Store::commit).
-#[derive(Clone, Debug, PartialEq, JsonSchema, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Commit {
-    /// What to write.
-    pub writes: Vec<Write>,
-    /// What its author saw.
-    pub expected: Vec<Expected>,
-    /// Who writes. A server that knows who asks puts in the names it knows.
-    #[serde(default)]
-    pub by: Author,
-}
-
 /// Answers a [`Get`] of the newest versions.
 #[derive(Clone, Debug, PartialEq, JsonSchema, Serialize, Deserialize)]
 pub struct Records {
@@ -110,6 +98,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::tree::Refused;
     use crate::{Unreadable, Version};
 
     /// Scenario: store: A refusal crosses the wire
@@ -129,7 +118,8 @@ mod tests {
             StoreError::Moved { from: key.clone(), to: key.clone() },
             StoreError::WrongMove { key: key.clone(), problem: "a page stands there".into() },
             StoreError::WrongRecipe { key: key.clone(), problem: "`words` is empty".into() },
-            StoreError::Unreadable(vec![Unreadable { key, problem: "line 3".into() }]),
+            StoreError::Tree(Refused::MovedSince { key: key.clone(), since: CommitId(3) }),
+            StoreError::Unreadable(vec![Unreadable::new(key, "line 3".into())]),
             StoreError::WrongName("agent".into()),
             StoreError::LongKey { start: "team/".into(), length: 501 },
             StoreError::LongPart { start: "team".into(), length: 241 },
@@ -153,6 +143,7 @@ mod tests {
                 | StoreError::Moved { .. }
                 | StoreError::WrongMove { .. }
                 | StoreError::WrongRecipe { .. }
+                | StoreError::Tree(_)
                 | StoreError::Unreadable(_)
                 | StoreError::WrongName(_)
                 | StoreError::LongKey { .. }

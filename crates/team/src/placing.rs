@@ -180,7 +180,7 @@ impl<S: Store> Team<S> {
         fact.evidence.extend(sources.map(|source| Evidence { source, quote: None }));
         fact.status = Status::Supported;
 
-        let stands = Dependency { key: place.clone(), version: factkeep_contract::Version(1) };
+        let stands = Dependency::new(place.clone(), factkeep_contract::Version(1));
         output.clone_from(&stands);
         known.stands = Some(stands.clone());
         let said = Review { act: Act::Approve, at: None, by: who.name.to_string(), seal: None };

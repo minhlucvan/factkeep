@@ -3,9 +3,9 @@
 use factkeep_conformance::shapes::{agrees, described};
 use factkeep_contract::wire::{Commit, Get, Histories, Keys, Records, Refusal, Scan, Since};
 use factkeep_contract::{
-    AnswerFact, Artifact, Bundle, Change, Changed, Collection, Committed, Edge, Entry, Face, Folder, Lock,
-    Marks, Member, Playbook, Pointer, Question, Recipe, Review, Rules, Run, Seat, Steps, Still, Task, Tip,
-    ToolAnswer, ToolRequest, Views, Write,
+    AnswerFact, Artifact, Bundle, Change, Changed, Collection, Committed, Dependency, Edge, Entry, Face,
+    Folder, Lock, Marks, Member, Page, Playbook, Pointer, Question, Recipe, Record, Review, Rules, Run, Seat,
+    Steps, Still, Task, Tip, ToolAnswer, ToolRequest, Unreadable, Views, Write,
 };
 use serde_json::{Value, json};
 
@@ -106,9 +106,54 @@ fn where_things_stand() {
     agrees::<Pointer>(&[json!({"key": "types/product"}), json!({"key": "types/product", "id": ITEM})]);
 }
 
+/// The shapes from before the tree say what they said, and can say one thing more each.
+#[test]
+fn the_tree_in_the_old_shapes() {
+    const ITEM: &str = "F1042-K9F2A7QX3M";
+    let entry = json!({"item": ITEM, "now": {"name": "teas"}, "commit": 7, "recorded_at": AT});
+    agrees::<Dependency>(&[dependency(), json!({"key": "teas", "version": 2, "id": ITEM})]);
+    let mut place = record();
+    (place["trashed"], place["since"]) = (json!(true), json!([3, 7]));
+    agrees::<Record>(&[record(), place]);
+    agrees::<Unreadable>(&[json!({"key": "a", "problem": "torn", "id": ITEM})]);
+    agrees::<Changed>(&[json!({"entries": [entry], "records": [], "unreadable": [], "upto": 7, "last": 9})]);
+    agrees::<Page>(&[
+        json!({"after": null, "limit": 3}),
+        json!({"after": "a", "limit": 3, "which": "words"}),
+        json!({"after": "a", "limit": 3, "which": "all"}),
+        json!({"after": "sys/ids/f1042-k9f2a7qx3m", "limit": 3, "which": "trash"}),
+    ]);
+    agrees::<Commit>(&[json!({
+        "writes": [], "expected": [], "changes": [{"trash": {"at": "teas"}}],
+        "still": [{"key": "teas", "since": 7}], "copied": [entry],
+    })]);
+}
+
+/// An older program refuses a name that it does not know, so what says nothing new is written as before.
+#[test]
+fn what_says_nothing_new_looks_as_before() {
+    fn same<T: serde::Serialize + serde::de::DeserializeOwned>(old: Value) {
+        let read: T = serde_json::from_value(old.clone()).unwrap();
+        assert_eq!(serde_json::to_value(read).unwrap(), old);
+    }
+    same::<Dependency>(dependency());
+    same::<Record>(record());
+    same::<Unreadable>(json!({"key": "a", "problem": "torn"}));
+    same::<Changed>(json!({"records": [], "unreadable": [], "upto": 7, "last": 9}));
+    same::<Page>(json!({"after": "a", "limit": 3}));
+    same::<Commit>(json!({"writes": [], "expected": [], "by": {"person": "ana"}}));
+}
+
 #[test]
 fn every_refusal_of_a_store() {
     let refusals = [
+        json!({"tree": {"nobody": "a"}}),
+        json!({"tree": {"left": {"from": "a", "to": "b"}}}),
+        json!({"tree": {"in_trash": "a"}}),
+        json!({"tree": {"taken": "a"}}),
+        json!({"tree": {"long": {"start": "a", "length": 501}}}),
+        json!({"tree": {"moved_since": {"key": "a", "since": 7}}}),
+        json!({"tree": {"wrong": {"key": "a", "problem": "it is a shortcut"}}}),
         json!({"conflict": {"key": "a", "expected": null, "actual": 3}}),
         json!({"missing_expectation": "a"}),
         json!({"long_key": {"start": "a", "length": 501}}),

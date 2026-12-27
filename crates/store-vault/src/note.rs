@@ -376,7 +376,7 @@ fn source(item: &Value) -> Option<Source> {
     }
     if let Some((key, version)) = text.rsplit_once('@') {
         let key = Key::parse(key).ok()?;
-        return Some(Source::Pinned(Dependency { key, version: Version(version.parse().ok()?) }));
+        return Some(Source::Pinned(Dependency::new(key, Version(version.parse().ok()?))));
     }
     Key::parse(text).ok().map(|key| Source::Link(key.into()))
 }

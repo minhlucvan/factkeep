@@ -31,6 +31,11 @@ pub fn serve(facts: &Facts, view: View, utc_offset: i32, author: Author, proved:
     server::run(calls::Calls::new(seen, view, Writes::All, utc_offset, author, proved, problems))
 }
 
+/// Whether a tool with this name reads every fact for its answer, so that a server can bound how many do so at once.
+pub fn reads_all(tool: &str) -> bool {
+    tools::Name::of(Writes::All).any(|name| name.as_str() == tool && name.reads_all())
+}
+
 /// The tools for the latest facts, for a server that carries the messages itself. It must prove who decides. Days are
 /// in UTC.
 pub struct Tools<S>(calls::Calls<S>);

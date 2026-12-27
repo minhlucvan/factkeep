@@ -266,7 +266,7 @@ impl<S: Store> Team<S> {
         for made in &push.artifacts {
             let change = change(who, made, holding.as_ref(), known.get(&made.key), own);
             match known.get(&made.key).filter(|record| repeats(&change, record)) {
-                Some(record) => same.push(Dependency { key: record.key.clone(), version: record.version }),
+                Some(record) => same.push(Dependency::new(record.key.clone(), record.version)),
                 None => changes.push(change),
             }
         }
@@ -286,11 +286,8 @@ impl<S: Store> Team<S> {
             writes = prepared.writes;
             expected = prepared.expected;
             expected.extend(self.origins(who, &writes, &expected).await?);
-            written = prepared
-                .facts
-                .into_iter()
-                .map(|fact| Dependency { key: fact.key, version: fact.version })
-                .collect();
+            written =
+                prepared.facts.into_iter().map(|fact| Dependency::new(fact.key, fact.version)).collect();
         }
         // A push that names its claim expects it below, so it is not named twice.
         expected.extend(in_scope.into_iter().filter(|_| holding.is_none()));

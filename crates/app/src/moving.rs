@@ -120,7 +120,7 @@ impl<S: Store> Facts<S> {
 fn pages<'a>(loaded: &'a Loaded, from: &Key, whole: bool) -> Result<Vec<&'a Seen>, Error> {
     let is_one = |key: &Key| key == from || (whole && key.is_within(from));
     if let Some((key, problem)) = loaded.unreadable.iter().find(|(key, _)| is_one(key)) {
-        let bad = Unreadable { key: key.clone(), problem: problem.clone() };
+        let bad = Unreadable::new(key.clone(), problem.clone());
         return Err(StoreError::Unreadable(vec![bad]).into());
     }
     let found: Vec<&Seen> = loaded.facts.values().filter(|seen| is_one(&seen.record.key)).collect();
@@ -147,7 +147,7 @@ fn moved(key: &Key, from: &Key, to: &Key) -> Result<Key, Error> {
 /// Says no before the store would, so that a dry run says it too.
 fn is_free(loaded: &Loaded, one: &Went) -> Result<(), Error> {
     if let Some(problem) = loaded.unreadable.get(&one.to) {
-        let bad = Unreadable { key: one.to.clone(), problem: problem.clone() };
+        let bad = Unreadable::new(one.to.clone(), problem.clone());
         return Err(StoreError::Unreadable(vec![bad]).into());
     }
     match loaded.find(&one.to) {
@@ -170,8 +170,7 @@ fn along(loaded: &Loaded, of: &BTreeMap<&Key, &Key>) -> Result<Vec<(Record, Key)
         Some((to, Key::parse(&format!("{}/{name}", Review::scope(to))).ok()?))
     };
     let bad = loaded.unreadable.iter().filter(|(key, _)| place(key).is_some());
-    let bad: Vec<_> =
-        bad.map(|(key, problem)| Unreadable { key: key.clone(), problem: problem.clone() }).collect();
+    let bad: Vec<_> = bad.map(|(key, problem)| Unreadable::new(key.clone(), problem.clone())).collect();
     if !bad.is_empty() {
         return Err(StoreError::Unreadable(bad).into());
     }

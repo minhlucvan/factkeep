@@ -551,7 +551,7 @@ impl Office {
         let mut found = Vec::new();
         let mut after = None;
         loop {
-            let page = Page { after, limit: MOST_PAGES };
+            let page = Page::next(after, MOST_PAGES);
             let keys = block_on(self.store.scan(Some(scope), page, At::Latest)).map_err(Error::from)?;
             let decided = keys.iter().map(Review::decision_key);
             let both: Vec<Key> = keys.iter().cloned().chain(decided).collect();

@@ -9,8 +9,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use factkeep_contract::{
-    Act, At, Author, Body, Bytes, Cite, Committed, Evidence, Expected, Fact, File, Key, Kind, Page, Place,
-    Record, Review, Status, Store, StoreError, Unreadable, Write,
+    Act, At, Author, Body, Bytes, Cite, Commit, Committed, Evidence, Fact, File, Key, Kind, Page, Place,
+    Record, Review, Status, Store, StoreError, Unreadable,
 };
 use factkeep_store_memory::MemoryStore;
 use serde_json::{Value, json};
@@ -440,16 +440,11 @@ impl Store for Moving {
         self.inner.scan(scope, page, at).await
     }
 
-    async fn commit(
-        &self,
-        writes: Vec<Write>,
-        expected: Vec<Expected>,
-        by: Author,
-    ) -> Result<Committed, StoreError> {
+    async fn apply(&self, commit: Commit) -> Result<Committed, StoreError> {
         if self.armed.swap(false, Ordering::SeqCst) {
             put(&self.inner, "spend/search", number(39_800, "ads-july.csv"));
         }
-        self.inner.commit(writes, expected, by).await
+        self.inner.apply(commit).await
     }
 }
 
@@ -496,7 +491,7 @@ const PROBLEM: &str = "`status` says `maybe` <script>: use one of the known word
 impl Broken {
     fn readable(&self, keys: &[Key]) -> Result<(), StoreError> {
         let bad = keys.iter().filter(|key| self.bad.contains(&key.as_str()));
-        let bad: Vec<_> = bad.map(|key| Unreadable { key: key.clone(), problem: PROBLEM.into() }).collect();
+        let bad: Vec<_> = bad.map(|key| Unreadable::new(key.clone(), PROBLEM.into())).collect();
         if bad.is_empty() { Ok(()) } else { Err(StoreError::Unreadable(bad)) }
     }
 }
@@ -522,13 +517,8 @@ impl Store for Broken {
         self.inner.scan(scope, page, at).await
     }
 
-    async fn commit(
-        &self,
-        writes: Vec<Write>,
-        expected: Vec<Expected>,
-        by: Author,
-    ) -> Result<Committed, StoreError> {
-        self.inner.commit(writes, expected, by).await
+    async fn apply(&self, commit: Commit) -> Result<Committed, StoreError> {
+        self.inner.apply(commit).await
     }
 }
 

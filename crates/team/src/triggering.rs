@@ -345,7 +345,7 @@ impl<S: Store> Team<S> {
         why: &str,
         plan: &mut Plan,
     ) -> Result<(), Error> {
-        let Dependency { key, version } = &approved.at;
+        let Dependency { key, version, .. } = &approved.at;
         let about = match event {
             Event::Changed { key, version, .. } | Event::Approved { key, version, .. } => {
                 format!("`{key}@{}`", version.0)

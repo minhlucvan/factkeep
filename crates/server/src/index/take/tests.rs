@@ -4,8 +4,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use factkeep_contract::{
-    Act, Artifact, At, Author, Body, Changed, Clock, Committed, Dependency, Expected, Fact, Key, Kind, Page,
-    Record, Review, Status, StoreError, Unreadable, Version, Write,
+    Act, Artifact, At, Author, Body, Changed, Clock, Commit, Committed, Dependency, Expected, Fact, Key,
+    Kind, Page, Record, Review, Status, StoreError, Unreadable, Version, Write,
 };
 use factkeep_store_sqlite::SqliteStore;
 use pollster::block_on;
@@ -60,7 +60,7 @@ pub(crate) fn page(title: &str, text: &str) -> Fact {
 }
 
 pub(crate) fn on(mut fact: Fact, sources: &[(&str, u64)]) -> Fact {
-    let source = |(name, version): &(&str, u64)| Dependency { key: key(name), version: Version(*version) };
+    let source = |(name, version): &(&str, u64)| Dependency::new(key(name), Version(*version));
     fact.rests_on = sources.iter().map(source).collect();
     fact
 }
@@ -132,7 +132,7 @@ impl Shelf {
         let now = self.now(name).unwrap();
         let review = Review { act, at: None, by: "people/ana".into(), seal: None };
         let mut fact = Fact::new(review.to_value(), Kind::Asserted, Status::Supported);
-        fact.rests_on = vec![Dependency { key: now.key.clone(), version: now.version }];
+        fact.rests_on = vec![Dependency::new(now.key.clone(), now.version)];
         self.save(Review::decision_key(&now.key).as_str(), fact);
     }
 
@@ -149,10 +149,7 @@ impl Shelf {
 impl Store for Shelf {
     async fn get_many(&self, keys: &[Key], at: At) -> Result<Vec<Option<Record>>, StoreError> {
         if let Some(torn) = self.torn.lock().unwrap().as_ref().filter(|torn| keys.contains(torn)) {
-            return Err(StoreError::Unreadable(vec![Unreadable {
-                key: torn.clone(),
-                problem: "torn".into(),
-            }]));
+            return Err(StoreError::Unreadable(vec![Unreadable::new(torn.clone(), "torn".into())]));
         }
         self.store.get_many(keys, at).await
     }
@@ -172,7 +169,7 @@ impl Store for Shelf {
         self.store.scan(scope, page, at).await
     }
 
-    async fn commit(&self, _: Vec<Write>, _: Vec<Expected>, _: Author) -> Result<Committed, StoreError> {
+    async fn apply(&self, _: Commit) -> Result<Committed, StoreError> {
         unreachable!("an index writes nothing into the store")
     }
 
@@ -184,7 +181,7 @@ impl Store for Shelf {
             let before = changed.records.len();
             changed.records.retain(|record| record.key != *torn);
             if changed.records.len() < before {
-                changed.unreadable.push(Unreadable { key: torn.clone(), problem: "torn".into() });
+                changed.unreadable.push(Unreadable::new(torn.clone(), "torn".into()));
             }
         }
         Ok(changed)

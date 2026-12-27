@@ -54,6 +54,16 @@ error[E0502]: cannot borrow `tree` as immutable because it is also borrowed as m
 error: could not compile `factkeep-core` (test "power") due to 2 previous errors
 ```
 
+**2.0, the new fields.** `cargo test -p factkeep-contract --test shapes`:
+
+```text
+test every_refusal_of_a_store ... FAILED
+test the_tree_in_the_old_shapes ... FAILED
+Refusal: unknown variant `tree`, expected one of `conflict`, `missing_expectation`, `duplicate_write`, `long_key`, [...]
+Page: unknown field `which`, expected `after` or `limit`: {"after":"a","limit":3,"which":"words"}
+test result: FAILED. 8 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.53s
+```
+
 ## Broken on purpose
 
 One mistake at a time in the code of step 1. Each was noticed:
@@ -85,6 +95,19 @@ One mistake at a time in the code of step 1. Each was noticed:
 
 In the first round, 3 and 13 did not end. Two test programs ran on without their parent, and one took 57 GB of memory, because the limit was on `cargo` only. Since then no way up in `Tree` goes further than 1,000 steps, and a damaged store gives an error (`a_way_up_that_does_not_end_is_refused`). The second round had a limit on time and memory for all that a break starts, and reached it nowhere.
 
+**2.0.** One break at a time in `store.rs` of the contract or in the remote store:
+
+| Break | Noticed by |
+| --- | --- |
+| A store passes a change of the tree over in silence | `refuses_what_needs_a_tree` |
+| A store drops the id of a link in silence | `refuses_what_needs_a_tree` |
+| A store lists words when it is asked for the trash | `refuses_what_needs_a_tree` |
+| The far store does not hear what is listed | `small_server::refuses_what_needs_a_tree` |
+| A page says what is listed when nobody asked | `what_says_nothing_new_looks_as_before` |
+| An answer without entries names them | `what_says_nothing_new_looks_as_before` |
+
+No test noticed the last two at first, so `what_says_nothing_new_looks_as_before` was written for them.
+
 ## Green
 
 **Step 1.** `cargo test -p factkeep-contract -p factkeep-core -- --nocapture`:
@@ -109,6 +132,10 @@ test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 
 `cargo clippy -p factkeep-core -p factkeep-contract --all-targets -- -D warnings` and `cargo xtask check` pass.
 
+**2.0.** `cargo test --workspace --no-fail-fast`: 2,682 passed and 2 failed. Both compare `docs/openapi.json` with what the server says, which now has the new fields. After `cargo xtask openapi`, which only added to the file, both pass, and so does the later `what_says_nothing_new_looks_as_before`. `cargo clippy --workspace --all-targets -- -D warnings` passes.
+
 ## Not run
 
 **Step 1.** Only `contract` and `core` were built. Not built with them: every other crate, all walks and `cargo xtask verify`. `has_power` now knows `types/` and `collection.rules`, and `docs/openapi.json` has the new form of an id by hand, so the tests of `team`, `app` and `cli` must run in step 2. No store uses the tree yet.
+
+**2.0.** No store does a change of the tree yet. Each says so and stores nothing. The walks and `cargo xtask verify` were not run.

@@ -10,6 +10,14 @@ Fewer searches and tables of agents and computers SHALL be worked on at once tha
 - **WHEN** a person searches, and an agent asks for something else
 - **THEN** both are worked on at once, and every search of the agents is answered in the end
 
+### Requirement: Agents over MCP leave the same room
+Whatever a tool over MCP reads of a whole space SHALL count as a search: finding, checking and explaining. Every rule for searches of agents MUST hold for it.
+
+#### Scenario: Many agents search over MCP
+- **GIVEN** a hundred agents who find, check and explain over MCP in one space
+- **WHEN** a person opens a page there, and an agent of another space finds something over MCP
+- **THEN** the page does not wait for them, and the other agent waits for a few of them, and not for all
+
 ### Requirement: The searches of one space do not hold up those of another
 The agents of one space MUST NOT hold up the searches of another for longer than some of their own take, however many of them wait and whatever else keeps their space busy.
 
