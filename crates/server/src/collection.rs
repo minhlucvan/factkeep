@@ -68,7 +68,7 @@ pub(crate) fn look(caller: &Caller, look: &Look) -> Result<Value, Refused> {
     };
     let view = look.view.as_ref().or_else(named).unwrap_or(&views[0]).clone();
     let kinds = look.kinds.as_ref().unwrap_or(&saved.kinds);
-    let words = look.words.to_lowercase();
+    let words = factkeep_app::plain(&look.words);
     let words: BTreeSet<&str> = words.split_whitespace().collect();
     let mut answer = caller.workspace.listing.look(caller, |pages| {
         let all: Vec<(&Key, &Line)> = pages.iter().filter(|(key, _)| below(key)).collect();

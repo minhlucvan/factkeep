@@ -310,6 +310,30 @@ fn a_page_is_found_by_its_title_its_name_and_its_words() {
     assert_eq!(names("+").0, Vec::<String>::new());
 }
 
+/// As the command `find` does: many people type without accents, and some programs send a letter and its accent apart.
+#[test]
+fn a_page_is_found_without_its_accents() {
+    let folder = Folder::new();
+    let key = folder.key("acme", "people/ana", "work").1;
+    let server = folder.serve();
+    page(&server, &key, "teas/one", "Trà xanh", "Vị rất ĐẬM\n\nPha với nước nóng");
+    page(&server, &key, "teas/two", "Coffee", "Strong");
+    let ana = Person::new(&server, &key);
+    let apart = "%C4%91a%CC%A3%CC%82m";
+    for words in ["%C4%91%E1%BA%ADm", "dam", "DAM", apart, "tra+dam"] {
+        let found = ana.get(&format!("/api/pages/find?words={words}"));
+        assert_eq!((&found["total"], &found["found"][0]["key"]), (&json!(1), &json!("teas/one")), "{words}");
+        assert_eq!(found["found"][0]["line"], "Vị rất ĐẬM", "{words}");
+        let words =
+            words.replace('+', " ").replace("%C4%91%E1%BA%ADm", "đậm").replace(apart, "đa\u{323}\u{302}m");
+        let origin = origin(&server.address);
+        let headers = [("Cookie", ana.1.as_str()), origin[0], ("Content-Type", "application/json")];
+        let body = json!({"in": "teas", "words": words}).to_string();
+        let shown = server.ask("POST", "/api/collection", &headers, body.as_bytes()).is(200).json();
+        assert_eq!(shown["total"], 1, "{words}: {shown}");
+    }
+}
+
 #[test]
 fn the_history_shows_what_one_person_did_at_once_as_one() {
     let folder = Folder::new();

@@ -282,6 +282,19 @@ test result: FAILED. 30 passed; 2 failed; 16 ignored
 
 The views stood in the news as pages. After the first change it still failed: the end of a task named them among its pages.
 
+### A copy of a real folder, 5.3
+
+```text
+$ cargo test -p factkeep --test server a_page_is_found
+test editing::a_page_is_found_without_its_accents ... FAILED
+assertion `left == right` failed: dam
+  left: (Number(0), Null)
+ right: (Number(1), String("teas/one"))
+$ cargo test -p factkeep-core --test folder
+test a_text_with_something_like_a_key_is_noticed ... FAILED
+password: correct-horse-battery
+```
+
 ## Broken on purpose
 
 ### A task that needs a yes, 2.2
@@ -585,6 +598,15 @@ Four breaks, all noticed: such a page stops the start, only the first 50 pages a
 
 All four were noticed by `how_a_collection_is_shown_is_no_page`: the views are news, the views are a page of the journal, a task lists the views as a page, and the place is not said.
 
+### A copy of a real folder, 5.3
+
+| Broken | Noticed by |
+| --- | --- |
+| The words in a collection keep their accents | `a_page_is_found_without_its_accents` |
+| The line that is shown is looked for with accents | the same |
+| A phrase counts after `token:` and not after `password:` | `a_text_with_something_like_a_key_is_noticed` |
+| Two words are a phrase | nothing at first, because the example was shorter than 12 letters. Now the same test, with a longer one |
+
 ## Green
 
 ### Shared shapes, 0.1
@@ -879,6 +901,46 @@ Breaks on purpose, each noticed by the walk: the step that keeps the folder in s
 | The store does not take back what a killed program left | Not tried | Fails at turn 0 |
 | The writer writes nothing | Not tried | Fails after 90 turns: "the writers made 0 commits, and more than 30 are needed" |
 
+### A copy of a real folder, 5.3
+
+A copy of a folder of the owner, outside this repository, with a server on the same Mac, no model and no agent. Only knowledge and documents were copied: 4,949 files with 36 MB, 3,763 of them Markdown. Left out before: 16,153 files of one data folder of 4.5 GB, 7,208 hidden files, 309 of data formats, 95 of build output and one `.env`. A listing of the folder with sizes and times was the same before and after. The copy was deleted.
+
+| Step | What happened |
+| --- | --- |
+| Look, and the rule | 4.7 s, 17 parts. `sync` before the yes is refused |
+| First filling | 17.6 s, 4,948 files. The folder was the same byte for byte |
+| Nothing changed | 3.4 to 4.0 s |
+| One file, one page, both apart in one note | each arrived once |
+| Both in the same place | a clash is named, neither side was touched |
+| A file gone, a page to the trash | the other side follows. Brought back, it has the same bytes |
+| The largest part gone, 3,294 files | nothing moved to the trash, and a person is asked |
+| 8 kills with 80 changes on both sides | each change is there once, nothing is left over |
+| A second, empty folder | 43.8 s, 3,871 files, all the same. 1,076 are only suggested, because they are orders, scripts, settings or data |
+| 3 kills during such a filling | the next round ends it, all 3,871 the same |
+
+**Held back:** one file that is too large. A search for keys, logins, addresses and phone numbers in the copy found none that should have stayed. Because the folder held no key, invented ones were put in: private keys, `id_rsa`, `.env`, a key of Amazon stayed. **`password: correct-horse-battery` went to the server,** because a password had to have a digit or a sign. Now three or more words with hyphens count too after the words for a password. That holds back nothing more in this folder. A single plain word is still not noticed, and [limits](../../../docs/limits.md) says so.
+
+**In the app:** 941 pages were asked for, each opened, in 6 ms in the middle. 63 were drawn in the browser, with 24 tables: no error, nothing wider than its place, no raw Markdown of a table or bold words. **Find did not find words without their accents, though the command does:** for 60 pages with three words each, 57 were found with accents and none without. Now 56 with and 56 without. The rest is below the 50 pages that one search shows.
+
+**Seen and not changed,** because it would be a new promise:
+
+- A link such as `[[Autumn King]]` is shown as words. The notes have 26,707 of them, and 25,582 lead to exactly one page
+- 50 notes that an order names in plain words or with `[[...]]`, not with `@`, can be written from their page. The limits say so already
+- An HTML comment in a note is shown as it is. There were 1,174 in 941 notes
+
+The full check on this branch, from `add-past-views` at `fc6b5d6`, 27 December 2026: 1,904 tests passed, 0 failed, 330 were ignored.
+
+```text
+$ cargo xtask verify
+== format
+== lint
+== checks
+== tests
+== specs
+Totals: 33 passed, 0 failed (33 items)
+verify passed
+```
+
 ## Not run
 
 ### Collections and the trash, 3.4
@@ -914,7 +976,6 @@ No list on a page says who checked it: that comes with 3.5.
 - **"Nobody runs the program any more"** in `folder-sync` has no test. The page can say it only with task 2.4 and the app
 - A real agent that does all of this by itself
 - Linux and Windows. Only macOS was tried
-- A real folder of a person. It was never read
 
 - **Tiptap, 3.1 and the rest of 3.2.** It is not on this computer yet. So nobody has shown that it takes the parts of a page and gives them back as they were.
 - **Changing a page in a browser,** and what happens there when someone was faster or the connection is lost. That waits for the editor.
