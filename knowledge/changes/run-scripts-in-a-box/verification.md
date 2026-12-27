@@ -56,25 +56,13 @@ Together 64 packages with 9.4 MB, and 23 MB for the target.
 
 What it could save us is work, not time: it has the same QuickJS inside. An unreleased commit is nothing to build on, and the question can be asked again at its next release.
 
-## Rules for JavaScript or Lua, from 1.3
+## JavaScript or Lua, from 1.3
 
-Written on 28 December 2026, before any run. **Nothing was run, and nothing runs before the owner says yes to the rules and to the limit.**
-
-- **The question:** do agents make clearly fewer mistakes in Lua than in JavaScript? If not, JavaScript stays.
-- **The jobs:** 3, 5, 7, 8 and 10 of the list above.
-- **The runs:** 8 for each job and language, so 80, in mixed order, at most 3 at a time.
-- **The agent:** `claude-sonnet-5-6`, with no tools, no network and an empty folder. It gets the job, the shape of the input and of the answer, and two examples. Only the name of the language and the frame of the function differ between the two texts.
-- **The tries:** at most 3. After a wrong one it gets the error, or the first example that failed, and nothing else.
-- **Right** means that ten hidden cases for each job give exactly the expected JSON. A program compares them. No model judges.
-- **The languages** run as QuickJS 0.15 and as Luau, both without files and network, with 1 second for each case. The hidden cases and one right answer in each language are written before the first run, and both answers must pass.
-- **What is counted:** right at the first try, right within three, tries, tokens and dollars. All runs are reported, also the bad ones. A run that breaks for a reason outside the agent is repeated once and named.
-- **The decision:** Lua is proposed only if at least 6 more of its 40 runs are right at the first try, and it is not behind in the runs that are right within three. Everything else means JavaScript. With 40 runs a smaller difference can be chance.
-- **The limit: 10 US dollars for everything,** and 0.25 for one run. At the limit it stops, and what is missing is named. We expect 2 to 6 dollars, from at most 3,000 written tokens for each try at 10 dollars for a million. That is a guess.
-- **More to download, only after a yes:** `mlua` 0.12.3, `mlua-sys` 0.14.0 and `luau0-src` 0.24.1, all MIT, from crates.io, 1.1 MB, and a few small packages that they ask for.
+**Dropped.** The owner chose JavaScript on 28 December 2026, without the paid comparison. Nothing was run or paid, and nothing for Lua was downloaded. So it was not measured whether agents make fewer mistakes in one of the two. The rules that were written for it are in the history of this file, at commit `440eb4f`.
 
 ## Not done
 
 - **1.2:** no box is built and nothing is measured. The programs of the trial are written and not compiled yet. They wait for a turn to build on this computer, which other work shares.
 - **Javy:** not compared, for the reason above.
-- **1.3:** no run. It waits for a yes to the rules and the limit.
+- **1.3:** dropped, see above.
 - **1.4:** no recommendation yet, because there are no numbers.
