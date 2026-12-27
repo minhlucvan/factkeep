@@ -149,6 +149,11 @@ A page that a person keeps at the side SHALL stay the same page after a move, an
 - **WHEN** the server starts with this program, and the page moves later
 - **THEN** the favourite shows the page at its address of now
 
+#### Scenario: The server stops while a folder moves
+- **GIVEN** a person who keeps a folder at the side
+- **WHEN** the server stops after the folder moved and before the list says so
+- **THEN** the folder is missing from the list until the person keeps it again, and every page and every other favourite is right
+
 #### Scenario: A page was looked at before it moved
 - **GIVEN** a person who has seen all of `plan`
 - **WHEN** it moves without a change, and a new page takes `plan`
