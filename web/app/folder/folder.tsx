@@ -17,6 +17,7 @@ import { addressOf, calledIn, columnOf, columnsIn, countOf, freeName, isBare, hi
 import { Asked, Bar, Naming } from "./bar.tsx";
 import { LinkedContext } from "./cell.tsx";
 import { Pages, Unclear } from "./pages.tsx";
+import { LivesIn } from "./lives.tsx";
 import { useRows } from "./rows.ts";
 import { hasWords, partsOf, Text } from "./text.tsx";
 import "./folder.css";
@@ -50,6 +51,7 @@ export function Folder({ place, query }: { place: string; query: URLSearchParams
   );
   return (
     <Page look={lookOf(place, own?.page ?? null)} title={title} way={above.map((key) => ({ name: called?.names[key] ?? placeName(key), to: folderAddress(key) }))} tools={tools} isWide>
+      {page && <LivesIn page={page} />}
       {page ? <Own page={page} title={title} /> : whyNot !== undefined && <p role="alert">{whyOf(whyNot)}</p>}
       {own?.page && !isText && <ToPage address={addressAt(place, own.page)}>Open what stands here</ToPage>}
       {isThere && <Below place={place} title={title} query={query} />}

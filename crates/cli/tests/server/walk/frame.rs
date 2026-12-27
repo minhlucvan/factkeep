@@ -692,6 +692,29 @@ fn each_word_can_be_read() {
     tab.ends_clean();
 }
 
+/// The page of a file says below its title which one, on a phone too. A page that was written here has no such line.
+#[test]
+#[ignore = "it needs a browser"]
+fn a_page_says_which_file_it_is() {
+    let (mut tab, address) = Tab::in_a_new_space("Corner shop");
+    tab.folder(&address, true);
+    let page = json!({"title": "Coffee", "body": {"markdown": "# Coffee\n\nBlack.\n"}});
+    tab.post(
+        "/v1/team/push",
+        &json!({"artifacts": [{"key": "buying/coffee", "artifact": {"_artifact": page}}]}),
+    );
+    tab.go("/pages?in=buying/tea", "document.querySelector('#strip')");
+    assert_eq!(tab.run("document.querySelector('#strip bdi').textContent"), "shop/buying/Tea.md");
+    assert_eq!(tab.run("document.querySelector('#title').nextElementSibling.id"), "strip");
+    let heard = tab.run("document.querySelector('#strip').textContent");
+    assert_eq!(heard, "Its file: shop/buying/Tea.md", "nobody knows whether it is in step");
+    sized(&mut tab.browser, 375, 900);
+    assert_eq!(tab.run("document.querySelector('#scroll').scrollWidth"), 375);
+    tab.go("/pages?in=buying/coffee", "document.querySelector('#page').innerText.includes('Black.')");
+    assert_eq!(tab.run("document.querySelector('#strip')"), Value::Null);
+    tab.ends_clean();
+}
+
 /// The rows of the agents in the steps: the name, and what stands at the end.
 const MATES: &str = "[...document.querySelectorAll('.steps .mates li')].map((it) => [it.querySelector('strong').innerText, it.lastElementChild.innerText])";
 const WINDOW: &str = "place = \"writes\"\nwindow = true\n";

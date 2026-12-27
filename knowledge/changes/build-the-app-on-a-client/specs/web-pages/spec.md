@@ -61,6 +61,14 @@ An approved page that others changed SHALL say in one line what changed, with "S
 - **WHEN** a person opens it
 - **THEN** the line says so in words, with "Look at 3 changes" in the place of the button. "Still right" comes only after they opened it
 
+### Requirement: A page from a folder says which file it is
+A page that is a file of a folder outside SHALL name the folder and the path of that file in one line below its title. The line MUST NOT say "in step" while the server does not know whether the program of the folder still runs.
+
+#### Scenario: A page came from a folder
+- **GIVEN** a page that a folder outside brought in, and another that a person wrote here
+- **WHEN** a person opens each of them
+- **THEN** below the title of the first stands its file, such as "shop/buying/Tea.md". Below the title of the second stands no such line
+
 ### Requirement: A page is kept by its id
 The app SHALL know a page by its id and version, and not by its address. An old address SHALL lead to the page where it is now.
 

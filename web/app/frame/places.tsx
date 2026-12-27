@@ -125,7 +125,7 @@ function RowMenu({ at, name, opens }: { at: string; name: string; opens: boolean
   };
   const { me } = space;
   const reason = me.role === "read" ? "You can read this page, but not change it." : !opens ? "There is no text here that could go to the trash." : why !== undefined ? whyOf(why) : page && !page.writes ? "You can read this page, but not change it." : undefined;
-  const file = page?.from_file as { path: string; folder: string } | null | undefined;
+  const file = page?.from_file;
   const more = reason ? [] : [{ id: "trash", name: "Move to the trash", sign: "trash" as const, isOff: !page, ...(file && { says: `Its file ${file.path} goes to the trash of that computer too` }) }];
   return <PageMenu of={name} more={more} {...(reason && { says: reason })} onOpen={setOpen} onMore={() => page && void trash(page.newest)} />;
 }

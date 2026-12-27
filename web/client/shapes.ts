@@ -87,7 +87,8 @@ export type Page = {
   /** Left out if it cannot be read as one. */
   doc?: Doc;
   links: Record<string, LeadsTo>;
-  from_file: unknown;
+  /** The file of a folder outside that it is. */
+  from_file: { folder: string; path: string } | null;
   history: unknown;
   only_words_of_folder: boolean;
   /** Only the newest version has these, and only if it is not in the trash. */
