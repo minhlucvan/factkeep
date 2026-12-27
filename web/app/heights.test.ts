@@ -60,6 +60,16 @@ test.each(["wheel", "touchmove", "keydown", "pointerdown", "focusin"])("it lets 
   expect(box.scrollTop).toBe(800);
 });
 
+test("it lets go when a part of the app moves the page", () => {
+  const { box, grows } = stage();
+  const heights = new Heights();
+  heights.back();
+  heights.letGo();
+  box.scrollTop = 100;
+  grows();
+  expect(box.scrollTop).toBe(800);
+});
+
 test("it lets go when someone opens another page", () => {
   const { box, grows } = stage();
   const heights = new Heights();

@@ -444,6 +444,8 @@ All walks on this state: 97 passed, 0 failed. `cargo xtask verify`: "verify pass
 
 **With the third join,** on 21507ce1: `cargo xtask verify` "verify passed", 2870 passed, 0 failed, 505 ignored, specs "42 passed, 0 failed". Walks in three groups: 28 passed and 1 failed, 29 passed, 40 passed. The one was `a_right_changes_only_after_a_second_press`, and the fault was in the walk: it read the button at once after the key, and the button says the old right until the server has the new one. With a server made slow on purpose the old line was red and the new one passed twice. It passed three more times without that. The walk of 5,000 pages passed.
 
+**The side shows where one is** (after 79ef70d2): types, 209 web tests and `openspec validate --strict` pass. The new walk `the_side_shows_where_one_is` was written and has not even been compiled, because there was no build slot. No other walk and no `verify` ran on this.
+
 ## Not run
 
 - **All of it ran on one commit,** e362b32, after the merge of 8251294. `cargo xtask verify`: "verify passed", 2090 passed, 0 failed, 375 ignored, specs "36 passed, 0 failed". Then the walks: the 30 older ones and the 6 of the parts, 36 passed, 0 failed; the 10 of the trial, 10 passed, 0 failed. The tests that write pictures or wait for a person do nothing there unless they are asked to.

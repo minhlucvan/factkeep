@@ -787,6 +787,64 @@ fn people_put_the_pages_at_the_side_in_order() {
     tab.ends_clean();
 }
 
+/// Scenario: web-pages: The page that is read stands far down
+#[test]
+#[ignore = "it needs a browser"]
+fn the_side_shows_where_one_is() {
+    let mut tab = Tab::new();
+    let all: Vec<_> = (10..89)
+        .map(|at| {
+            let words = json!({"markdown": format!("# Plant {at}\n\nWords about plant {at}.\n")});
+            json!({"key": format!("plants/p{at}"), "artifact": {"_artifact": {"title": format!("Plant {at}"), "body": words}}})
+        })
+        .collect();
+    for some in all.chunks(40) {
+        tab.post("/v1/team/push", &json!({"artifacts": some}));
+    }
+    tab.page("tools/spade", "Spade", "leaf");
+    tab.page("prices", "Price lists", "leaf");
+    tab.page("price-lists", "Price lists", "leaf");
+    let plants = "[...document.querySelectorAll('#side .go')].map((it) => it.textContent).filter((it) => it.startsWith('Plant '))";
+    let in_sight = "(() => { const [own, side] = [document.querySelector('#side [aria-current=\"page\"]'), document.querySelector('#side')].map((it) => it.getBoundingClientRect()); return own.top >= side.top && own.bottom <= side.bottom; })()";
+
+    sized(&mut tab.browser, 1130, 420);
+    tab.go("/pages?in=plants/p80", &format!("{plants}.length === 9"));
+    let first = "Plant 10,Plant 11,Plant 12,Plant 13,Plant 14,Plant 15,Plant 16,Plant 17,Plant 80";
+    assert_eq!(tab.run(&format!("{plants}.join()")), first);
+    assert_eq!(tab.run("document.querySelector('#side [aria-current=\"page\"]').textContent"), "Plant 80");
+    tab.until(in_sight);
+    assert!(tab.run("document.querySelector('#side').scrollTop").as_i64().unwrap() > 0, "the side moved");
+    assert_eq!(tab.run("scrollY"), 0, "and not the window");
+
+    let more = "[...document.querySelectorAll('#side button')].find((it) => it.textContent === '70 more')";
+    tab.run(&format!("{more}.focus()"));
+    tab.browser.press(&["Enter"]);
+    tab.until("document.activeElement.textContent === 'Plant 18'");
+    tab.until(&format!("{plants}.length === 49 && {plants}.at(-1) === 'Plant 80'"));
+    tab.run(
+        "[...document.querySelectorAll('#side button')].find((it) => it.textContent === '30 more').click()",
+    );
+    tab.until(&format!("{plants}.length === 79 && new Set({plants}).size === 79"));
+
+    // Two that look the same say more, and what a person opened stays open on the next page.
+    sized(&mut tab.browser, 1130, 900);
+    tab.go("/pages?in=plants/p10", &format!("{plants}.length === 8"));
+    let names = "[...document.querySelectorAll('#side .go')].map((it) => it.textContent).filter((it) => it.startsWith('Price')).sort().join()";
+    assert_eq!(tab.run(names), "Price lists (price-lists),Price lists (prices)");
+    let tools = "document.querySelector('#side [aria-label=\"Pages in Tools\"]')";
+    let is_open = format!(
+        "{tools}.ariaExpanded === 'true' && [...document.querySelectorAll('#side .go')].some((it) => it.textContent === 'Spade')"
+    );
+    tab.run(&format!("{tools}.ariaExpanded === 'true' || {tools}.click()"));
+    tab.until(&is_open);
+    tab.run("[...document.querySelectorAll('#side a')].find((it) => it.textContent.trim() === 'People and agents').click()");
+    tab.until("document.title.startsWith('People and agents')");
+    assert_eq!(tab.run(&is_open), true, "still open");
+    tab.run(&format!("{tools}.click()"));
+    tab.until(&format!("{tools}.ariaExpanded === 'false'"));
+    tab.ends_clean();
+}
+
 /// The page of a file says below its title which one, on a phone too. A page that was written here has no such line.
 #[test]
 #[ignore = "it needs a browser"]

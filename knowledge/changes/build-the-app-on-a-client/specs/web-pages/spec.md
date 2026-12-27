@@ -87,6 +87,14 @@ Whoever may write SHALL be able to put a page at the side before or after the ot
 - **WHEN** a person drags the last one over the upper half of the first
 - **THEN** a line shows where it would go. After letting go it is the first one for everybody. Whoever may only read cannot do this
 
+### Requirement: The side shows where one is
+The side SHALL show a few pages of an open place first and say how many more there are. The page that is read SHALL stand there too, wherever it is in its place, and SHALL be in sight in a low window. A place that a person opened SHALL stay open on the next page.
+
+#### Scenario: The page that is read stands far down
+- **GIVEN** a place with 79 pages, in a low window
+- **WHEN** a person opens the 71st
+- **THEN** the side shows the first eight, that page, and "70 more". The page is in sight. After a press on "70 more" the keyboard is on the ninth, and the page stands there once
+
 ### Requirement: A page is kept by its id
 The app SHALL know a page by its id and version, and not by its address. An old address SHALL lead to the page where it is now.
 

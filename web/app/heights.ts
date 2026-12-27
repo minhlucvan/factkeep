@@ -29,6 +29,11 @@ export class Heights {
     if (now && box) this.#tops.set(now.id, box.scrollTop);
   }
 
+  /** Something else says now where the page stands, such as an address with a heading in it. */
+  letGo(): void {
+    this.#stop();
+  }
+
   /** Goes to the top of a page that is new. */
   begin(): void {
     this.#stop();
@@ -84,6 +89,8 @@ export class Heights {
 }
 
 const heights = new Heights();
+/** Whoever moves the page to a place in it calls this first, or the way back would hold the old place. */
+export const letGo = (): void => heights.letGo();
 export function useHeights(): Heights {
   useEffect(() => {
     const end = heights.watch();

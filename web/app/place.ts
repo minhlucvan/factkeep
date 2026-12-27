@@ -7,11 +7,11 @@ type Listed = Places["places"][number];
 
 /** What the lists say of one place. The pages that people put in order come first, wherever their names would stand, so
  * the beginning of the list is asked first. Only a page that is further down is looked for by its name. */
-export function usePlace(key: string): { one: Listed | undefined; isKnown: boolean; why: unknown } {
+export function usePlace(key: string | null): { one: Listed | undefined; isKnown: boolean; why: unknown } {
   const isIt = (one: Listed) => one.key === key;
-  const first = useAnswer<Places>(placesIn(parents(key).at(-1) ?? ""));
+  const first = useAnswer<Places>(key === null ? null : placesIn(parents(key).at(-1) ?? ""));
   const early = first.value?.places.find(isIt);
   const isFurther = first.value !== undefined && !early && first.value.places.length < first.value.total;
-  const rest = useAnswer<Places>(isFurther ? besidesOf(key) : null);
+  const rest = useAnswer<Places>(isFurther && key !== null ? besidesOf(key) : null);
   return { one: early ?? rest.value?.places.find(isIt), isKnown: first.value !== undefined && (!isFurther || rest.value !== undefined), why: first.why ?? rest.why };
 }

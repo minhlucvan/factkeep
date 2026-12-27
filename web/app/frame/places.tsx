@@ -4,6 +4,7 @@ import type { Places as Answer, Page as PageShown, PageAt } from "../../client/s
 import { Deep, DropLine, Row } from "../../design/row.tsx";
 import { LOOKS, lookOf } from "../looks.ts";
 import { belowOf, besidesOf, FAVOURITES, folderAddress, pageOf, placeIn, placesIn } from "../questions.ts";
+import { usePlace } from "../place.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { namesIn, whyOf } from "../words.ts";
 import { useOrdering, type Moves, type Over } from "./ordering.ts";
@@ -48,16 +49,27 @@ export function Places({ place, depth }: { place: string; depth: number }) {
   );
 }
 
-type PartOwn = { place: string; after: string; before: number; most: number; depth: number; next: number; onMore: (from: number) => void };
+type PartOwn = { place: string; after: string; before: number; most: number; depth: number; next: number; onMore: (from: number) => void; wasShown?: boolean };
+
+/** Which of the pages in this place leads to the page that is read, or is it. */
+const towards = (place: string, here: string | null): string | null => {
+  const start = place && `${place}/`;
+  if (!here?.startsWith(start) || here === place) return null;
+  const key = start + here.slice(start.length).split("/")[0];
+  return key === start || (place === "" && isApart(key)) ? null : key;
+};
 
 /** One answer of the server, and after it the next one, as long as more are wanted. */
-function Part({ place, after, before, most, depth, next, onMore }: PartOwn) {
+function Part({ place, after, before, most, depth, next, onMore, wasShown = false }: PartOwn) {
   const { value } = useAnswer<Answer>(placesIn(place, after));
   // A few more take less room than the words that say so.
   const isAll = value !== undefined && before + value.places.length >= value.total && value.places.length <= most - before + 2;
   const nameOf = namesIn(value?.places ?? []);
   const isHere = ({ key }: Listed, at: number) => (isAll || at < most - before) && !(place === "" && isApart(key));
   const { shown, over, movesOf } = useOrdering({ place, after, all: value?.places, isHere, nameOf, isTop: before === 0 });
+  const { place: address } = useGoing();
+  const wanted = towards(place, placeIn(address.path, address.query));
+  const isWantedShown = wasShown || wanted === null || shown.some(([{ key }]) => key === wanted);
   if (!value) return null;
   const { places, total } = value;
   const end = before + (isAll ? places.length : Math.min(places.length, most - before));
@@ -69,16 +81,30 @@ function Part({ place, after, before, most, depth, next, onMore }: PartOwn) {
       ))}
       {end < total &&
         (end < most && last ? (
-          <Part place={place} after={last.key} before={end} most={most} depth={depth} next={next} onMore={onMore} />
+          <Part place={place} after={last.key} before={end} most={most} depth={depth} next={next} onMore={onMore} wasShown={isWantedShown} />
         ) : (
-          <li>
-            <button type="button" className="nav rest" onClick={() => onMore(end)}>
-              <Deep depth={depth} />
-              {(total - end).toLocaleString("en-GB")} more
-            </button>
-          </li>
+          <Rest at={isWantedShown ? null : wanted} beside={places} left={total - end} depth={depth} onMore={() => onMore(end)} />
         ))}
       {place === "" && total === 0 && <li className="soft empty">There are no pages yet.</li>}
+    </>
+  );
+}
+
+/** What is not shown of a place: how many, and still the one that leads to the page that is read. */
+function Rest({ at, beside, left, depth, onMore }: { at: string | null; beside: readonly Listed[]; left: number; depth: number; onMore: () => void }) {
+  const { one } = usePlace(at);
+  const more = left - (one ? 1 : 0);
+  return (
+    <>
+      {one && <Item one={one} name={namesIn([...beside.filter(({ key }) => key !== one.key), one])(one.key)} depth={depth} />}
+      {more > 0 && (
+        <li>
+          <button type="button" className="nav rest" onClick={onMore}>
+            <Deep depth={depth} />
+            {more.toLocaleString("en-GB")} more
+          </button>
+        </li>
+      )}
     </>
   );
 }
@@ -98,9 +124,14 @@ function Item({ one: { key, page, below }, name, depth, isNext = false, isOpen =
   useEffect(() => {
     if (isNext) own.current?.querySelector("a")?.focus({ preventScroll: false });
   }, [isNext]);
+  // In a low window it can stand further down. What is in sight already does not move.
+  const isRead = here === key;
+  useEffect(() => {
+    if (isRead) own.current?.querySelector("a")?.scrollIntoView({ block: "nearest" });
+  }, [isRead]);
   return (
     <li ref={own} {...moves}>
-      <Row look={lookOf(key, page)} name={name} depth={depth} inside={below > 0 ? { isShown, onTurn: () => setShown(!isShown) } : undefined} {...link(addressOf(key, page))} isHere={here === key} isMovable={moves !== undefined && page?.id !== undefined} more={<RowMenu at={key} name={name} opens={page?.opens ?? false} />} />
+      <Row look={lookOf(key, page)} name={name} depth={depth} inside={below > 0 ? { isShown, onTurn: () => setShown(!isShown) } : undefined} {...link(addressOf(key, page))} isHere={isRead} isMovable={moves !== undefined && page?.id !== undefined} more={<RowMenu at={key} name={name} opens={page?.opens ?? false} />} />
       {isShown && below > 0 && <Places place={key} depth={depth + 1} />}
       {/* Last, because the row itself is measured as the first. */}
       {over && <DropLine isAfter={over.isAfter} />}
