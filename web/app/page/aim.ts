@@ -63,7 +63,7 @@ const heading = (aim: string): HTMLElement | undefined => [...document.querySele
 function to(found: HTMLElement): void {
   for (let part = found.parentElement; part; part = part.parentElement) {
     if (part instanceof HTMLDetailsElement) part.open = true;
-    if (part.matches("[data-type=details]:not(.is-open)")) part.querySelector<HTMLElement>(":scope > button")?.click();
+    if (part.matches("[data-type=details]")) part.querySelector<HTMLElement>(":scope > [aria-expanded=false]")?.click();
   }
   const text = found.closest<HTMLElement>("[contenteditable=true]");
   if (text) {
