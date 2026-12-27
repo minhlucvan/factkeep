@@ -1,0 +1,173 @@
+# Design
+
+Read from the code of 1c6f9e1. Nothing here is built. The trials are small Python scripts over SQLite 3.53.1 with invented words, on a Mac that was busy with other work. Our own build has 3.55.0 with FTS5.
+
+## What is there today
+
+| In memory | Where | Read again after a start |
+| --- | --- | --- |
+| Pages with properties, yes, names and all words | `crates/server/src/listing.rs` | Everything |
+| The trash | `crates/server/src/trash.rs` | Everything |
+| Tasks, locks, runs, decisions, tips | `crates/team/src/index.rs` | Everything |
+
+All readers of a list share one lock, so the first list after a start keeps the others waiting. This may be the cause of the slow tables that `measure-every-step` looks for. It is a guess until part `first` has run there.
+
+**A fault that we found on the way.** `Listing::read` stops once it has read as far as the store reached when it began. If a page changes during that time, its older version is not told any more, and the newer one lies behind the stop. Then the page is missing from the list until the next look. It needs more than 500 changes at once, so mostly the first look. Rule 2 below ends this.
+
+## What goes into the file, and what stays in memory
+
+| | Where | Why |
+| --- | --- | --- |
+| Words of all pages | File | By far the largest part, and only search needs them |
+| Links and exact sources | File | New. Asked from the other end |
+| Small lines: title, properties, address, version, writer, yes, trash | **File and memory** | Lists and tables read them all. From the file they are there after a start without reading one page |
+| Tasks, locks, runs | Memory, as today | They depend on the time of day, such as when a claim ends. The command line uses the same code over any store |
+
+The rule that filters, sorts and groups stays one pure function in `crates/core`. **Rejected: filters in SQL.** It would be a second rule beside the first, and two rules come apart. What would reverse it: with 100,000 pages the small lines alone take more than 300 MB, or a table takes longer than today.
+
+## The tables
+
+`workspaces/SPACE/index.db`, for its owner only, with an `application_id` of its own. `id` is a small number inside the file, and `page` the id from `keep-identity`.
+
+| Table | Holds |
+| --- | --- |
+| `about` | One line: format, `upto`, whether it is whole, and the witness: address, version, commit, date and SHA-256 of one record |
+| `things` | The newest state of every fact: `id`, `page`, `key`, `version`, `commit`, and for pages the small line as JSON |
+| `rests` | From a thing to a source: `to`, or its address if there is none, the version that was seen, and `moved` |
+| `links` | From a page: how the link is written, and under which words it is looked for |
+| `words` | FTS5 with title, address and text, without a copy of the text |
+| `terms`, `inside` | Every word once, and an FTS5 table of their groups of three letters |
+| `unreadable` | Address and what is wrong |
+
+A property stays under the name that is written in the page. The older names of `describe-properties` are looked up while reading, so a renamed property changes nothing here.
+
+## How it follows
+
+One worker for each open space. It wakes with each commit, and every 15 seconds, because another program may have written.
+
+1. It asks `changed(upto, 500)` and derives everything for these records. What needs a history, such as the yes, it reads as of `last` of that answer, never as "newest".
+2. It saves lines and `upto` in **one transaction**. The index is whole only when `upto` and `last` of the same answer are equal. Only then may it answer.
+3. It changes the lines in memory, and then rings for the news. So whoever hears of a change finds it.
+
+A reader asks the store for its last commit, wakes the worker if the index is behind, and waits for at most 2 seconds. After that it is refused as `behind`. Each answer comes from one reading transaction and names its `upto`. There is one connection that writes, and four that read.
+
+**So every read sees what was saved before it, without asking for it.** That is so today, and programs count on it. The header `X-Factkeep-Min-Commit` from `describe-one-interface` therefore never makes an answer newer on one server. It is checked all the same: a commit that the store never had is refused at once as `unknown_commit`. **Rejected: answer from a slightly older index, unless the header is there.** An agent that saves and searches would miss its own page now and then. What would reverse it: readers wait more than 50 ms for the worker in half of the cases at 40 saves a second.
+
+A move comes in `changed` as the newest record with a new address and the same id. The line is found by id, and the address changes.
+
+## How it proves where it stands
+
+The store has no number of its own that says "I am this one", and we want no sixth call. So `about` keeps a witness: the newest record that the index took. At opening:
+
+1. `get_many` for the address of the witness, as of its commit. Version, commit, date, writer and content must have the same SHA-256.
+2. `upto` must not be after the last commit.
+
+Else the index is removed and built anew. Two histories with the same record, in the same commit, in the same millisecond, pass this test although they differ earlier. That can only be made by hand. A backup leaves `index.db` out, so an ordinary restore never gets there.
+
+## When something is wrong
+
+| What | What happens |
+| --- | --- |
+| Stopped or killed | The last transaction counts. The file may lag behind, never ahead: `synchronous = NORMAL` is enough, because the store has the truth |
+| File gone, other format, no index, wrong witness | Remove, build, one line in the log |
+| Damaged | The same. SQLite often does not notice by itself: with 4 KB of noise in 60 copies, 55 gave the usual answer to our two questions. `quick_check` found all 60. It takes about 7 ms for each MB, so it runs **beside the work after each start** |
+| The disk is full | Reads that need the index are refused, the rest works, and a new try comes every 15 seconds |
+| A link instead of a file | The link is removed and never followed |
+
+**The limit:** between the start and the end of `quick_check`, an answer can come from a damaged file. For 100 MB that is under a second. **Rejected: check first and answer later.** Every start would be slower for something rare. What would reverse it: we see damage in real use.
+
+**The format number** goes up whenever the derived content changes, also if only a rule in `core` does. A test holds the derived lines of a fixed example and fails with "raise the format" if they differ.
+
+## Same answers
+
+`crates/server/src/index/same.rs` is the test that everything hangs on. It has invented pages in 12 scripts, links, chains and refused pages. Random steps add, change, move, throw away, bring back, approve and refuse. After each round it builds a second index from nothing and compares every kind of answer: lists, tables, trash, search, links, sources, stale chains. The seed is printed when it fails. A second form kills a real server at random moments.
+
+This test already decided one thing. In the trial an index with 4,000 changes and a new one found **the same pages for all 294 questions, and SQLite's own ranking `bm25` put 146 of them in another order.** So the order is ours: where the words stand, whether the approval holds, title, address. That is today's order with the approval added. **Rejected: `bm25`.** What would reverse it: people don't find what they look for among many pages. Then we count words ourselves.
+
+## Words
+
+SQLite's own cutting is not enough: it misses `duong`, two signs of Japanese, and cuts Hindi words into pieces. So we prepare the text and SQLite only stores it:
+
+1. NFKC, then our function `plain`. It knows "đ" and is the one that `factkeep find` uses. NFKC is new, for wide and narrow letters and for Japanese accents that stand alone.
+2. A space around each Chinese or Japanese sign. A row of signs is then looked for as a phrase.
+3. FTS5 with `unicode61`, with accents left alone, and with marks as part of a word (`categories 'L* N* Co M*'`).
+
+| 20,000 pages, 43 MB of text | Groups of three letters | **Whole words** |
+| --- | --- | --- |
+| Size | 119 MB | 48 MB |
+| Two Chinese signs, or a word of two letters | Not possible | 0.1 to 0.4 ms |
+| A very common word | 30 ms | 2.6 ms |
+| A part inside a word | Yes | Not by itself |
+| One save | 0.6 ms | 0.5 ms |
+
+**Parts inside a word** must stay, since "kosten" finds "Reisekosten" today. So `inside` holds the groups of three letters of the **words**, not of the pages. The words that contain the part are looked up there and then searched for: 4.6 ms for a part that stood in 1,758 of 5,000 pages. At most 200 different words are taken, short ones first, and only words that a page has now. More than that makes the answer incomplete, and it says so.
+
+What gets worse: signs no longer count, so "C++" looks for words that begin with "c", and one or two letters inside a word are not found.
+
+## Links and sources
+
+- **By name.** We store under which words a link is looked for, not where it leads. For "who links here" we take the links with one of the names of this page, and ask the rule that readers use (`Link::leads`) for each. So nothing must be repaired when a page comes, goes or gets another title. **Rejected: store where it leads.** One new title could change thousands of lines.
+- **By version.** `rests` leads to the id. Which page an address and a version mean is said by the rule in `keep-identity`, and never changes for a version that exists. If the source is missing, the address stays, and the line is looked at again when something appears there.
+- **Stale.** `moved` is set when a source gets another version. The chain is followed by a question that goes up or down in `rests`, and stops at circles by itself. With 100,000 lines, everything stale took 9 ms, and one page less than 1 ms. Nothing is stored about chains, so nothing about them can be old. `crates/core/src/staleness.rs` stays the rule, and the test compares both.
+- What is not shown, such as a draft, is in `things` for the versions, and never leaves the module with its name.
+
+## Past views
+
+No function of the index takes a date. The reads with a date go to the store, as today. A test looks for rare words of a later version in every answer with a date. The numbers count too: "3 pages" as of June must be the number of June.
+
+## Rights
+
+The index can be reached only through a `Caller`, whose key was checked for this request, and each space has its own file. There are no rights for single pages today. If they come, this module is the one place to add them, because lists, search, links and counts all leave through it.
+
+## News
+
+Two addresses in the table of `describe-one-interface`:
+
+- **`GET /v1/news`**: the open line, server-sent events, for all spaces that the browser is signed in to. A program with a key gets its one space.
+- **`POST /v1/ask/news`** with `from` and `wait`: the way back. It gives the same events, with the same marks, in one answer.
+
+Who changed what, for a list on the page, is the read `changes` of that plan. The news only say that it is time to read.
+
+| Event | Holds | When |
+| --- | --- | --- |
+| `hello` | For each space where it stands | At once, so that the browser sees that the line works |
+| `changed` | `space`, `upto`, `pages` with `id` and `key`, or `more: true` | After the index has it |
+| `access` | `space`, `role` | The role changed |
+| `ended` | `space` | Access is over |
+| `again` | `space`, `upto` | The mark does not fit this store: forget and read again |
+| `beat` | Nothing | Every 8 seconds. An event and not a comment, because a page cannot see comments |
+
+- **The mark** (`id:` of an event, sent back as `Last-Event-ID`) holds each space and its commit.
+- **Joining.** A line keeps one number for each space: up to where it told. When it can write and 100 ms have passed, it asks what is newer. So nothing waits in a queue, and a slow reader costs nothing. The last 1,000 changes of a space are in a ring that all lines read. Who is further behind asks `things` by commit.
+- **A slow reader** is cut after 30 seconds by what we have today in `crates/server/src/line.rs`.
+- **Access.** Each line looks each second whether its key and its login are still good, one look for all lines of a key, and once more before each message. `keys.db` is also changed by the command line, so a bell inside the server is not enough.
+- **Places.** A line gives its place to work back as soon as it is open, like a request that waits today. At most 8 for each login.
+- **Stopping.** The line ends at once, with a random `retry` between 1 and 5 seconds.
+- **Held back by a network.** `X-Accel-Buffering: no` and no compression. If no `hello` came after 5 seconds, or nothing for 20, the client asks and waits instead, with the same marks.
+
+**Rejected: WebSocket.** We send in one direction only, and it needs a dependency. **Rejected: the content in the news.** Then the right to read would have to be checked for each line and page, and an old message could show what was taken away. **Rejected: a queue for each line.** What would reverse the 100 ms: people say that others' changes come late.
+
+After a restore the server was stopped, so every browser has to sign in again and holds nothing. `again` is for programs with a key.
+
+## Cache on the server
+
+The marks for reads belong to `describe-one-interface`. Its idea that the same commit means the same hash is **not** taken up here: an answer can also depend on the role and on the time, such as a day to look again. Keeping drawn pages by version, as in the proposal, waits until `measure-every-step` shows that drawing costs something.
+
+## Risks
+
+- [Index and rule differ] → the comparison with a fresh build and with `core`, in each run of the gate.
+- [The first building takes long] → 20,000 pages took 13 seconds in Python with one thread. The Rust number is not known. It happens after a change of the format too, so task 5.1 measures it, and more than 20 seconds for 100,000 pages goes back to the lead.
+- [A second file that can be full or broken] → it never stops a save, and removing it is always right.
+- [Two ways for news] → both read the same function with the same marks, and one test changes between them at random.
+
+## Order with the other plans
+
+- After 1 to 3 of `keep-identity` (`id` in `Record`, in the contract and the stores), and after 3.2 and 3.3 of `describe-one-interface`, which change `listing.rs` and `trash.rs` too.
+- 7.2 of `keep-identity` also changes `listing.rs` and `editor.rs`. Whoever comes second does the part about the list. If that is this plan, its test for a moved page moves here.
+- `describe-properties` changes `crates/core/src/collections.rs`. This plan never touches it.
+- The old app stays on its old addresses until it goes. They call the same functions.
+
+## Open for the owner
+
+1. **Search:** may signs stop counting, and may one or two letters be found only at the start of a word? The proposal is yes: the index is less than half as large, and Chinese words of two signs are found.
+2. **After an update, lists can be missing for a while** in a very large space, while pages can be opened and saved. The proposal is yes, with "is being prepared, 40%". The other way is that the server starts later.
