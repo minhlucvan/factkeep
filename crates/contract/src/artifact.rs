@@ -81,6 +81,18 @@ pub struct File {
     pub bytes: Bytes,
 }
 
+/// The type of a file that people open with a program of their own, by the ending of its name. `None` for all others.
+pub fn document_type(name: &str) -> Option<&'static str> {
+    let (_, ending) = name.rsplit_once('.')?;
+    match &*ending.to_ascii_lowercase() {
+        "xlsx" => Some("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
+        "docx" => Some("application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
+        "pptx" => Some("application/vnd.openxmlformats-officedocument.presentationml.presentation"),
+        "pdf" => Some("application/pdf"),
+        _ => None,
+    }
+}
+
 /// The bytes of a file.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]

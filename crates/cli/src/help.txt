@@ -52,7 +52,7 @@ For a team. Each --help has an example:
   plugin   test FOLDER: try tools
   agent    pull NAME
   hook     For a plugin
-  artifact get KEY, or put KEY PATH
+  artifact get KEY, edit KEY, put KEY PATH
 
 Fields for add and set. In a batch, write _ for -:
   --value, --kind  A new fact needs both. Kinds: observed, extracted, derived, asserted

@@ -11,8 +11,8 @@ use std::time::Duration;
 use factkeep_app::{Address, Error, Place, Source, visible};
 use factkeep_contract::{Act, Artifact, Author, Clock, Dependency, Key, Version};
 use factkeep_team::shapes::{
-    Answer, Ask, Assign, ClaimAsk, GiveUp, Held, Inbox, Judge, Made, NewTask, Push, Query, Reply, Stage,
-    TipsAsk,
+    Answer, Ask, Assign, ClaimAsk, Edit, EditedPage, GiveUp, Held, Inbox, Judge, Made, NewTask, Push, Pushed,
+    Query, Reply, Stage, TipsAsk,
 };
 use factkeep_team::workspace::{self, Desk, From, List, Workspace};
 use serde_json::{Value, json};
@@ -505,6 +505,25 @@ pub fn run(command: TeamCommand, desktop: &Desktop) -> Result<Said, Problem> {
             let made = workspace::made(&office, key, &path, title, before.as_ref())?;
             put(&office, made, approve)?
         }
+        TeamCommand::Artifact {
+            command: ArtifactCommand::Edit { key, saw, old, new, edits, claim, dry },
+        } => {
+            let edits = pairs(&key, saw, old, new, edits.as_deref())?;
+            let (office, held) = match claim {
+                Some(claim) => {
+                    if desktop.around()?.is_some_and(|(_, list)| list.held.task == claim.key) {
+                        return Err(Problem::new(
+                            "folder",
+                            "this folder holds that task: change the file in it, then run `factkeep push`",
+                        ));
+                    }
+                    let (office, grip) = desktop.grip(ClaimArg { claim: Some(claim) })?;
+                    (office, Some(grip.held()))
+                }
+                None => (desktop.office_to_write()?, None),
+            };
+            edited(&office, EditedPage { key, saw, edits }, held, dry.run)?
+        }
     })
 }
 
@@ -536,16 +555,80 @@ fn decided(
     Ok(Said::new(shown, json!({"key": key, "version": saw, "decision": decision})))
 }
 
-fn put(office: &Office, made: Made, approve: bool) -> Result<Said, Problem> {
-    let push = Push {
-        held: None,
+/// The edits that someone typed, or gave as JSON.
+fn pairs(
+    key: &Key,
+    saw: Version,
+    old: Vec<String>,
+    new: Vec<String>,
+    file: Option<&Path>,
+) -> Result<Vec<Edit>, Error> {
+    let wrong = |problem: &str| {
+        Error::Invalid(format!(
+            "{problem}. Nothing was sent. An example: factkeep artifact edit {key} --saw {} --old 'old words' --new \
+             'new words', or --edits - with [{{\"old\": \"…\", \"new\": \"…\"}}] on standard input",
+            saw.0
+        ))
+    };
+    match file {
+        Some(_) if !old.is_empty() || !new.is_empty() => {
+            Err(wrong("the edits come from --old and --new or from --edits, not from both"))
+        }
+        Some(file) => serde_json::from_str(&input(file)?)
+            .map_err(|error| wrong(&format!("the edits in {} cannot be read: {error}", file.display()))),
+        None if old.is_empty() && new.is_empty() => Err(wrong("there is no edit")),
+        None if old.len() != new.len() => {
+            Err(wrong(&format!("--old is there {} times and --new {} times", old.len(), new.len())))
+        }
+        None => Ok(old.into_iter().zip(new).map(|(old, new)| Edit { old, new }).collect()),
+    }
+}
+
+fn edited(office: &Office, page: EditedPage, held: Option<Held>, dry_run: bool) -> Result<Said, Problem> {
+    let Pushed { written, drafts, edited, held, .. } = office.push(&Push {
+        held,
         used: vec![],
-        artifacts: vec![made],
+        artifacts: vec![],
+        edits: vec![page],
         facts: vec![],
         done: false,
         note: String::new(),
         stays: std::collections::BTreeMap::new(),
         next: vec![],
+        dry_run,
+    })?;
+    let done = if dry_run { "would be written" } else { "written" };
+    let one = |new: &Dependency| format!("{}  version {}  {done}\n", new.key, new.version.0);
+    let mut shown: String = written.iter().map(one).collect();
+    shown += &(show::edited(&edited, dry_run) + &show::drafts(&drafts));
+    let mut json = json!({"written": written, "edited": edited});
+    if !drafts.is_empty() {
+        json["drafts"] = json!(drafts);
+    }
+    if dry_run {
+        json["dry_run"] = true.into();
+    } else if let Some(held) = held {
+        shown += &format!("Name the claim from now on as --claim {}@{}\n", held.task, held.claim.0);
+        json["held"] = json!(held);
+    } else if let Some(page) = written.first().and_then(|made| office.page(&made.key)) {
+        shown += &format!("A person reads it, and says yes or no, at {page}\n");
+        json["page"] = json!(page);
+    }
+    Ok(Said::new(shown, json))
+}
+
+fn put(office: &Office, made: Made, approve: bool) -> Result<Said, Problem> {
+    let push = Push {
+        held: None,
+        used: vec![],
+        artifacts: vec![made],
+        edits: vec![],
+        facts: vec![],
+        done: false,
+        note: String::new(),
+        stays: std::collections::BTreeMap::new(),
+        next: vec![],
+        dry_run: false,
     };
     let written = office.push(&push)?.written;
     let mut shown = show::written(&written);

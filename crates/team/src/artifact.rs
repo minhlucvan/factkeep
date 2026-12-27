@@ -2,11 +2,12 @@
 
 use std::collections::BTreeSet;
 use std::fmt;
+use std::ops::Range;
 use std::str::FromStr;
 
 use base64::Engine as _;
 use base64::prelude::BASE64_STANDARD;
-use factkeep_contract::{Body, Bytes, File, FileRef, MAX_NESTING, Table};
+use factkeep_contract::{Body, Bytes, File, FileRef, MAX_NESTING, Table, document_type};
 use serde::de::{MapAccess, SeqAccess, Visitor};
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
@@ -110,7 +111,6 @@ pub(crate) fn media(name: &str) -> &'static str {
         ".txt" => "text/plain",
         ".js" | ".mjs" => "text/javascript",
         ".json" => "application/json",
-        ".pdf" => "application/pdf",
         ".zip" => "application/zip",
         ".svg" => "image/svg+xml",
         ".png" => "image/png",
@@ -119,11 +119,11 @@ pub(crate) fn media(name: &str) -> &'static str {
         ".webp" => "image/webp",
         ".mp4" => "video/mp4",
         ".mp3" => "audio/mpeg",
-        _ => "application/octet-stream",
+        _ => document_type(name).unwrap_or("application/octet-stream"),
     }
 }
 
-fn to_csv(table: &Table) -> String {
+pub(crate) fn to_csv(table: &Table) -> String {
     let row = |cells: Vec<String>| {
         let quoted = |cell: &String| {
             let plain = !cell.contains([',', '"', '\n', '\r']) && cell.trim() == cell;
@@ -144,33 +144,46 @@ fn to_csv(table: &Table) -> String {
 
 /// Reads a table whose rows all have a cell for each column. Every cell stays text, so `007` is not 7.
 fn from_csv(text: &str) -> Option<Table> {
+    let mut rows = cells(text)?.into_iter().map(|row| row.into_iter().map(|(cell, _)| cell));
+    let columns: Vec<String> = rows.next()?.collect();
+    let rows: Vec<Vec<Value>> = rows.map(|row| row.map(Value::String).collect()).collect();
+    rows.iter().all(|row| row.len() == columns.len()).then_some(Table { columns, rows })
+}
+
+/// The words of a cell, and where it stands in the text with its quotes.
+pub(crate) type Cell = (String, Range<usize>);
+
+/// The cells of each row. Rows need not have the same length.
+pub(crate) fn cells(text: &str) -> Option<Vec<Vec<Cell>>> {
     let mut rows = Vec::new();
     let mut row = Vec::new();
-    let mut letters = text.strip_prefix('\u{feff}').unwrap_or(text).chars().peekable();
-    while letters.peek().is_some() {
+    let mut letters = text.char_indices().peekable();
+    letters.next_if(|(_, c)| *c == '\u{feff}');
+    while let Some(&(start, _)) = letters.peek() {
         let mut cell = String::new();
-        let quoted = letters.next_if_eq(&'"').is_some();
+        let quoted = letters.next_if(|(_, c)| *c == '"').is_some();
         if quoted {
             loop {
-                match letters.next()? {
-                    '"' if letters.next_if_eq(&'"').is_none() => break,
+                match letters.next()?.1 {
+                    '"' if letters.next_if(|(_, c)| *c == '"').is_none() => break,
                     letter => cell.push(letter),
                 }
             }
         }
-        while let Some(letter) = letters.next_if(|c| !",\r\n".contains(*c)) {
+        while let Some((_, letter)) = letters.next_if(|(_, c)| !",\r\n".contains(*c)) {
             if quoted || letter == '"' {
                 return None;
             }
             cell.push(letter);
         }
+        let end = letters.peek().map_or(text.len(), |(end, _)| *end);
         let empty_line = row.is_empty() && cell.is_empty() && !quoted;
-        row.push(cell);
-        match letters.next() {
+        row.push((cell, start..end));
+        match letters.next().map(|(_, c)| c) {
             // What follows the last comma is a cell, also at the end of the text.
-            Some(',') if letters.peek().is_none() => row.push(String::new()),
+            Some(',') if letters.peek().is_none() => row.push((String::new(), text.len()..text.len())),
             Some(',') => continue,
-            Some('\r') if letters.next_if_eq(&'\n').is_none() => return None,
+            Some('\r') if letters.next_if(|(_, c)| *c == '\n').is_none() => return None,
             _ => {}
         }
         let row = std::mem::take(&mut row);
@@ -178,10 +191,7 @@ fn from_csv(text: &str) -> Option<Table> {
             rows.push(row);
         }
     }
-    let mut rows = rows.into_iter();
-    let columns = rows.next()?;
-    let rows: Vec<Vec<Value>> = rows.map(|row| row.into_iter().map(Value::String).collect()).collect();
-    rows.iter().all(|row| row.len() == columns.len()).then_some(Table { columns, rows })
+    Some(rows)
 }
 
 /// Reads JSON, or gives `None` if a value would not be the same afterwards: a name that comes twice, a number with

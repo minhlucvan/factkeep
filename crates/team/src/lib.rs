@@ -7,6 +7,7 @@ mod artifact;
 mod asking;
 mod claiming;
 mod day;
+mod editing;
 mod error;
 pub mod files;
 mod folders;

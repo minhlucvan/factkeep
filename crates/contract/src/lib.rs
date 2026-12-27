@@ -24,7 +24,9 @@ mod time;
 mod tip;
 pub mod wire;
 
-pub use artifact::{Act, Artifact, Body, Bytes, Cite, File, FileRef, InvalidShape, Place, Review, Table};
+pub use artifact::{
+    Act, Artifact, Body, Bytes, Cite, File, FileRef, InvalidShape, Place, Review, Table, document_type,
+};
 pub use author::{Author, MAX_NAME};
 pub use bundle::{
     AnswerFact, Bundle, Event, GivenAnswer, GivenFact, Mark, Marks, On, Question, Tool, ToolAnswer,

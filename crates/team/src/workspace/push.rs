@@ -582,11 +582,13 @@ impl Workspace {
             held: Some(self.list.held.clone()),
             used,
             artifacts,
+            edits: Vec::new(),
             facts: look.facts.iter().map(|one| one.1.clone()).collect(),
             done,
             note: note.to_owned(),
             stays: if done { look.stays.clone() } else { BTreeMap::new() },
             next: look.next.iter().map(|one| one.1.clone()).collect(),
+            dry_run: false,
         };
         Ok((push, Sending { entries, told, done }))
     }

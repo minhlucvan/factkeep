@@ -179,11 +179,13 @@ pub(crate) fn write(
         held: None,
         used: Vec::new(),
         artifacts: vec![Made { key: key.clone(), saw, artifact: artifact.to_value() }],
+        edits: Vec::new(),
         facts: Vec::new(),
         done: false,
         note: String::new(),
         stays: BTreeMap::new(),
         next: Vec::new(),
+        dry_run: false,
     };
     match block_on(caller.workspace.team.push(&caller.who, &push)) {
         Err(Error::Conflict(_)) => Ok(None),

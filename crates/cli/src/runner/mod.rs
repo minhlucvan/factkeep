@@ -495,10 +495,12 @@ fn handed_in(
         held: Some(claimed.held.clone()),
         used: Vec::new(),
         artifacts: vec![Made { key: place, saw: None, artifact }],
+        edits: Vec::new(),
         facts,
         done: true,
         note: format!("Answered by {} version {}", question.bundle.key, question.bundle.version.0),
         stays: BTreeMap::new(),
         next: Vec::new(),
+        dry_run: false,
     })
 }
