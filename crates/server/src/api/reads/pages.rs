@@ -14,7 +14,9 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::Server;
+use crate::api::lists::Part;
 use crate::api::reads::asked::asked;
+use crate::api::reads::lists::{Lost, whole};
 use crate::api::reads::named::{Stands, named};
 use crate::api::reads::on;
 use crate::app::{self, MadeBy, NamesAsk, NamesShown, StartAsk, StartText};
@@ -54,8 +56,8 @@ pub(crate) async fn versions(
     State(server): Here,
     Extension(caller): Asker,
     query: RawQuery,
-) -> Answered<Of<Versions>> {
-    on(server, &caller, query, |_, caller, ask: &OfPage| {
+) -> Answered<Part<Of<Versions>>> {
+    whole(server, &caller, query, Lost::Nothing, |_, caller, ask: &OfPage| {
         let page = named(caller, ask.id.as_ref(), ask.key.as_ref())?;
         let more = editor::versions(caller, &page.key)?;
         Ok(Of { page, more })
@@ -67,8 +69,8 @@ pub(crate) async fn made(
     State(server): Here,
     Extension(caller): Asker,
     query: RawQuery,
-) -> Answered<Of<MadeBy>> {
-    on(server, &caller, query, |_, caller, ask: &OfPage| {
+) -> Answered<Part<Of<MadeBy>>> {
+    whole(server, &caller, query, Lost::Nothing, |_, caller, ask: &OfPage| {
         let page = named(caller, ask.id.as_ref(), ask.key.as_ref())?;
         let more = app::made(caller, &page.key)?;
         Ok(Of { page, more })
@@ -129,8 +131,11 @@ pub(crate) async fn favourites(
     State(server): Here,
     Extension(caller): Asker,
     query: RawQuery,
-) -> Answered<Favourites> {
-    on(server, &caller, query, |server, caller, Nothing {}| favourites::look(server, caller)).await
+) -> Answered<Part<Favourites>> {
+    whole(server, &caller, query, Lost::Nothing, |server, caller, Nothing {}| {
+        favourites::look(server, caller)
+    })
+    .await
 }
 
 /// How the text of a page in Markdown is given. All three at once are six times as long as the text.

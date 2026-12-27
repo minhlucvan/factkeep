@@ -10,7 +10,7 @@ use crate::client::{Answer, Folder, Server, commit, said};
 use crate::playbooks::{BOOK, SCOPE, Sales};
 
 /// Reads as a program that has a name.
-fn look(server: &Server, key: &str, what: &str) -> Answer {
+pub fn look(server: &Server, key: &str, what: &str) -> Answer {
     marked(server, key, what, None)
 }
 
@@ -196,11 +196,12 @@ fn the_people_and_their_keys_are_read() {
     let keys = look(&server, &person, "keys").is(200);
     assert_eq!(keys.json()["keys"].as_array().unwrap().len(), 2);
     assert!(!keys.text().contains("fk_") && !keys.text().contains("people/bo"), "{}", keys.text());
-    assert_eq!(look(&server, &person, "logins").is(200).json(), json!({"logins": [], "agents": []}));
+    let logins = look(&server, &person, "logins").is(200).json();
+    assert_eq!(logins, json!({"logins": [], "agents": [], "complete": true, "upto": 0}));
     assert!(look(&server, &person, "ways").is(200).json()["ways"][0]["text"].is_string());
 }
 
-fn page(title: &str, text: &str) -> Value {
+pub fn page(title: &str, text: &str) -> Value {
     json!({"_artifact": {"title": title, "body": {"markdown": text}}})
 }
 
@@ -265,7 +266,8 @@ fn names_and_favourites_are_read() {
     let many: Vec<String> = (0..101).map(|number| format!("a/{number}")).collect();
     server.post(&agent, "/v1/ask/names", &json!({"keys": many})).refused(400, "invalid");
 
-    assert_eq!(look(&server, &person, "favourites").is(200).json(), json!({"favourites": []}));
+    let favourites = look(&server, &person, "favourites").is(200).json();
+    assert_eq!(favourites, json!({"favourites": [], "complete": true, "upto": 1}));
     look(&server, &agent, "favourites").refused(403, "forbidden");
     let host = format!("http://{}", server.address);
     let session = server.ask("POST", "/sign-in", &[("Origin", &host)], format!("key={person}").as_bytes());

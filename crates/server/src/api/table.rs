@@ -15,23 +15,27 @@ use factkeep_contract::wire::{Commit, Get, Histories, Keys, Records, Scan, Since
 use factkeep_contract::{Changed, Committed};
 use factkeep_review::FileShown;
 use factkeep_team::shapes::{
-    Answer, Ask, Assign, Assigned, Beginning, Board, BoardAsk, ClaimAsk, GiveUp, Inbox, Line, PlaybookLine,
-    PlaybookList, PlaybooksAsk, PluginList, Push, Pushed, Queried, Query, Role, RunLine, RunList, RunStory,
-    RunsAsk, Skip, Start, Started, Stop, TipsAsk, ToolList, TriggerAsk, Triggered, Under, UnderAsk,
+    Answer, Ask, Assign, Assigned, Beginning, ClaimAsk, GiveUp, Inbox, Line, PlaybookLine, PlaybookList,
+    PlaybooksAsk, PluginList, Push, Pushed, Queried, Query, Role, RunLine, RunList, RunStory, RunsAsk, Skip,
+    Start, Started, Stop, TipsAsk, ToolList, TriggerAsk, Triggered, Under,
 };
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 
 use crate::api::actions::{Did, work};
-use crate::api::reads::{pages, people as read_people, work as read_work};
+use crate::api::lists::Part;
+use crate::api::reads::{lists as read_lists, pages, people as read_people, work as read_work};
 use crate::api::{mark, openapi};
 use crate::app::{KeyList, MadeBy, MemberList, NamesAsk, NamesShown, StartAsk, StartText};
 use crate::caller::Caller;
+use crate::collection::{AskRows, Rows, RowsAsk};
 use crate::editor::Versions;
 use crate::favourites::Favourites;
+use crate::listing::{FindAsk, FoundPages, Places, PlacesAsk};
 use crate::login::Logins;
 use crate::refused::Refused;
 use crate::routes::{InboxAsk, PlaybookAsk, QueriedAsk, RunAsk, TaskAsk};
 use crate::start::Ways;
+use crate::trash::{ThrownPages, TrashAsk};
 use crate::{Server, join, mcp, page, routes, space};
 
 /// The status for whoever has the answer already.
@@ -317,9 +321,10 @@ pub(crate) const ROUTES: &[Route] = &[
         )
     },
     Route {
-        asks: Some(SchemaGenerator::subschema_for::<BoardAsk>),
-        gives: json::<Board>(),
-        ..Route::read("/v1/tasks", "tasks", "Lists tasks, the newest first.", || get(read_work::tasks))
+        asks: Some(SchemaGenerator::subschema_for::<read_lists::TasksAsk>),
+        gives: json::<Part<read_lists::Tasks>>(),
+        refuses: CURSOR,
+        ..Route::read("/v1/tasks", "tasks", "Lists tasks, the newest first.", || get(read_lists::tasks))
     },
     Route {
         asks: Some(SchemaGenerator::subschema_for::<TaskAsk>),
@@ -334,7 +339,7 @@ pub(crate) const ROUTES: &[Route] = &[
     },
     Route {
         asks: Some(SchemaGenerator::subschema_for::<RunsAsk>),
-        gives: json::<RunList>(),
+        gives: json::<Part<RunList>>(),
         ..Route::read("/v1/runs", "runs", "Lists the runs of playbooks, the newest first.", || {
             get(read_work::runs)
         })
@@ -347,7 +352,7 @@ pub(crate) const ROUTES: &[Route] = &[
     },
     Route {
         asks: Some(SchemaGenerator::subschema_for::<PlaybooksAsk>),
-        gives: json::<PlaybookList>(),
+        gives: json::<Part<PlaybookList>>(),
         ..Route::read("/v1/playbooks", "playbooks", "Lists the playbooks.", || get(read_work::playbooks))
     },
     Route {
@@ -359,7 +364,7 @@ pub(crate) const ROUTES: &[Route] = &[
         })
     },
     Route {
-        gives: json::<ToolList>(),
+        gives: json::<Part<ToolList>>(),
         ..Route::read("/v1/tools", "tools", "Lists the tools of bundles that can be asked.", || {
             get(read_work::tools)
         })
@@ -376,14 +381,14 @@ pub(crate) const ROUTES: &[Route] = &[
         )
     },
     Route {
-        gives: json::<PluginList>(),
+        gives: json::<Part<PluginList>>(),
         ..Route::read("/v1/plugins", "plugins", "Lists the bundles of tools, with each version.", || {
             get(read_work::plugins)
         })
     },
     Route {
         asks: Some(SchemaGenerator::subschema_for::<TipsAsk>),
-        gives: json::<read_work::TipsRead>(),
+        gives: json::<Part<read_work::TipsRead>>(),
         ..Route::read("/v1/tips", "tips", "Lists what agents learned.", || get(read_work::tips))
     },
     Route {
@@ -393,14 +398,14 @@ pub(crate) const ROUTES: &[Route] = &[
         })
     },
     Route {
-        asks: Some(SchemaGenerator::subschema_for::<UnderAsk>),
-        gives: json::<Under>(),
-        refuses: &[(404, "not_found")],
+        asks: Some(SchemaGenerator::subschema_for::<read_lists::QuestionsAsk>),
+        gives: json::<Part<Under>>(),
+        refuses: &[(400, "wrong_cursor"), (404, "not_found")],
         ..Route::read(
             "/v1/page/questions",
             "page_questions",
             "Lists the questions under a page, the newest first.",
-            || get(read_people::questions),
+            || get(read_lists::questions),
         )
     },
     Route {
@@ -426,6 +431,83 @@ pub(crate) const ROUTES: &[Route] = &[
         )
     },
     Route {
+        asks: Some(SchemaGenerator::subschema_for::<PlacesAsk>),
+        gives: json::<Part<Places>>(),
+        refuses: CURSOR,
+        ..Route::read("/v1/pages", "pages", "Lists what stands directly below a place, by key.", || {
+            get(read_lists::pages)
+        })
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<FindAsk>),
+        gives: json::<Part<FoundPages>>(),
+        refuses: CURSOR,
+        ..Route::read(
+            "/v1/find",
+            "find",
+            "Finds the pages that have all these words, the best first.",
+            || get(read_lists::find),
+        )
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<TrashAsk>),
+        gives: json::<Part<ThrownPages>>(),
+        refuses: CURSOR,
+        ..Route::read("/v1/trash", "trash", "Lists the pages in the trash, the newest first.", || {
+            get(read_lists::trash)
+        })
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<RowsAsk>),
+        gives: json::<Part<Rows>>(),
+        refuses: &[(400, "wrong_cursor"), (404, "not_found")],
+        ..Route::read("/v1/rows", "rows", "Gives the pages of a collection in a saved view.", || {
+            get(read_lists::rows)
+        })
+    },
+    Route {
+        takes: json::<AskRows>(),
+        gives: json::<Part<Rows>>(),
+        refuses: CURSOR,
+        ..Route::new(
+            "POST",
+            "/v1/ask/rows",
+            "ask_rows",
+            "Gives the pages of a collection in a view that need not be saved.",
+            || post(read_lists::ask_rows),
+        )
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<read_lists::ChangesAsk>),
+        gives: json::<Part<read_lists::ChangedFacts>>(),
+        refuses: &[(400, "wrong_cursor"), (404, "unknown_commit")],
+        ..Route::read(
+            "/v1/changes",
+            "changes",
+            "Says what changed after a commit and by whom, the oldest change first.",
+            || get(read_lists::changes),
+        )
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<read_lists::JournalPart>),
+        gives: json::<Part<read_lists::Entries>>(),
+        refuses: CURSOR,
+        ..Route::read("/v1/journal", "journal", "Says who did what, the newest first.", || {
+            get(read_lists::journal)
+        })
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<read_lists::TodayAsk>),
+        gives: json::<Part<read_lists::TodayRead>>(),
+        refuses: CURSOR,
+        ..Route::read(
+            "/v1/today",
+            "today",
+            "Gives what a person has to look at. Only a person can ask.",
+            || get(read_lists::today),
+        )
+    },
+    Route {
         gives: json::<pages::Waits>(),
         ..Route::read(
             "/v1/waiting",
@@ -447,7 +529,7 @@ pub(crate) const ROUTES: &[Route] = &[
     },
     Route {
         asks: Some(SchemaGenerator::subschema_for::<pages::OfPage>),
-        gives: json::<pages::Of<Versions>>(),
+        gives: json::<Part<pages::Of<Versions>>>(),
         refuses: &[(404, "not_found")],
         ..Route::read(
             "/v1/page/versions",
@@ -458,7 +540,7 @@ pub(crate) const ROUTES: &[Route] = &[
     },
     Route {
         asks: Some(SchemaGenerator::subschema_for::<pages::OfPage>),
-        gives: json::<pages::Of<MadeBy>>(),
+        gives: json::<Part<pages::Of<MadeBy>>>(),
         ..Route::read(
             "/v1/page/made",
             "page_made",
@@ -486,7 +568,7 @@ pub(crate) const ROUTES: &[Route] = &[
         })
     },
     Route {
-        gives: json::<Favourites>(),
+        gives: json::<Part<Favourites>>(),
         ..Route::read(
             "/v1/favourites",
             "favourites",
@@ -495,7 +577,7 @@ pub(crate) const ROUTES: &[Route] = &[
         )
     },
     Route {
-        gives: json::<read_people::Agents>(),
+        gives: json::<Part<read_people::Agents>>(),
         ..Route::read(
             "/v1/agents",
             "agents",
@@ -504,7 +586,7 @@ pub(crate) const ROUTES: &[Route] = &[
         )
     },
     Route {
-        gives: json::<MemberList>(),
+        gives: json::<Part<MemberList>>(),
         ..Route::read(
             "/v1/members",
             "members",
@@ -514,11 +596,11 @@ pub(crate) const ROUTES: &[Route] = &[
     },
     Route {
         needs: Needs::Role(Role::Manage),
-        gives: json::<KeyList>(),
+        gives: json::<Part<KeyList>>(),
         ..Route::read("/v1/keys", "keys", "Lists the keys of the space.", || get(read_people::keys))
     },
     Route {
-        gives: json::<Logins>(),
+        gives: json::<Part<Logins>>(),
         ..Route::read(
             "/v1/logins",
             "logins",
@@ -677,6 +759,9 @@ const ACTION: &[Refusal] = &[
     (409, "taken"),
 ];
 const STORE: &[Refusal] = &[(400, "unreadable"), (404, "unknown_commit")];
+
+/// Any list that can be read part by part.
+const CURSOR: &[Refusal] = &[(400, "wrong_cursor")];
 
 /// A page for a browser that nobody needs to be logged in for.
 const fn page(

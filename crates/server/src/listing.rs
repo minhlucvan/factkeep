@@ -8,15 +8,16 @@ use std::sync::{Mutex, PoisonError};
 
 use factkeep_app::plain;
 use factkeep_contract::{
-    Artifact, At, Author, Body, CommitId, Dependency, FactId, Folder, Key, Part, Record, Review, Status,
-    Store, Timestamp, Version, is_views,
+    Artifact, At, Author, Body, CommitId, Dependency, FactId, Folder, Key, Part as FolderPart, Record,
+    Review, Status, Store, Timestamp, Unreadable, Version, is_views,
 };
 use factkeep_review::{Field, FieldValue, Leads, Link, Names, field, fields, links, page_key};
 use pollster::block_on;
 use schemars::JsonSchema;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+use crate::api::lists::{Moment, Part, Question, cut, few};
 use crate::caller::Caller;
 use crate::holds::{self, Yes};
 use crate::refused::Refused;
@@ -33,8 +34,9 @@ const MOST_LINE: usize = 200;
 #[derive(Default)]
 pub(crate) struct Listing(Mutex<Known>);
 
+#[derive(Default)]
 struct Known {
-    upto: CommitId,
+    at: Moment,
     pages: BTreeMap<Key, Line>,
     /// The newest version of everything, also of what is no page, to know what moved under one.
     versions: BTreeMap<Key, Version>,
@@ -44,19 +46,6 @@ struct Known {
     unread: BTreeSet<Key>,
     /// Which pages can be called so.
     called: BTreeMap<String, BTreeSet<Key>>,
-}
-
-impl Default for Known {
-    fn default() -> Self {
-        Self {
-            upto: CommitId(0),
-            pages: BTreeMap::new(),
-            versions: BTreeMap::new(),
-            decided: BTreeSet::new(),
-            unread: BTreeSet::new(),
-            called: BTreeMap::new(),
-        }
-    }
 }
 
 impl Known {
@@ -310,22 +299,35 @@ impl Listing {
         self.read(caller, |known| answer(&known.pages))
     }
 
+    /// The same, with the moment that the pages are of.
+    pub(crate) fn look_at<T>(
+        &self,
+        caller: &Caller,
+        answer: impl FnOnce(&BTreeMap<Key, Line>, &Moment) -> T,
+    ) -> Result<T, Refused> {
+        self.read(caller, |known| answer(&known.pages, &known.at))
+    }
+
     fn read<T>(&self, caller: &Caller, answer: impl FnOnce(&Known) -> T) -> Result<T, Refused> {
         let mut known = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         let store = &caller.workspace.store;
         let mut goal = None;
         let mut changed = false;
         loop {
-            let news = block_on(store.changed(known.upto, PART))?;
+            let news = block_on(store.changed(known.at.upto, PART))?;
             let is_new = !news.records.is_empty();
-            news.records.into_iter().for_each(|record| known.hear(record));
+            for bad in &news.unreadable {
+                known.pages.remove(&bad.key);
+            }
             // What others write meanwhile is for the next look, or this one may never end.
             let goal = *goal.get_or_insert(news.last);
-            let stands = news.upto == known.upto;
-            known.upto = news.upto;
+            let stands = news.upto == known.at.upto;
+            known.at.hear(&news);
+            let upto = news.upto;
+            news.records.into_iter().for_each(|record| known.hear(record));
             // A page changes only with a commit, so without one nothing is to do.
             changed |= is_new;
-            if stands || news.upto >= goal {
+            if stands || upto >= goal {
                 if changed || !known.unread.is_empty() {
                     known.check(caller)?;
                 }
@@ -393,7 +395,7 @@ pub(crate) fn called(caller: &Caller, keys: &BTreeSet<Key>) -> Result<BTreeMap<K
 fn written<'a>(place: &str, page: &Key, path: &'a str) -> Option<&'a str> {
     let below = page.as_str().strip_prefix(place)?.matches('/').count();
     let name = path.rsplit('/').nth(below)?;
-    let whole = Part { path: Folder::WHOLE.into(), to: Key::parse("x").ok()?, files: 0 };
+    let whole = FolderPart { path: Folder::WHOLE.into(), to: Key::parse("x").ok()?, files: 0 };
     let last = place.rsplit('/').next()?;
     (page_key(&whole, name, false).as_str() == format!("x/{last}")).then_some(name)
 }
@@ -421,54 +423,153 @@ pub(crate) fn lines(caller: &Caller, keys: &[Key]) -> Result<Vec<AtHand>, Refuse
     })
 }
 
-/// What stands directly below a place: pages, and places with pages in them.
+/// Which place to look into.
+#[derive(Deserialize, JsonSchema, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct PlacesAsk {
+    /// Only what stands directly below this place. Without it, what stands at the top.
+    #[serde(default, rename = "in")]
+    place: Option<Key>,
+    /// The `next` of the part before.
+    #[serde(default)]
+    cursor: Option<String>,
+    /// How many, 1 to 200. Without it, 200.
+    #[serde(default)]
+    limit: Option<usize>,
+}
+
+/// What stands directly below a place, by key: pages, and places with pages in them.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct Places {
+    places: Vec<PlaceLine>,
+    /// How many there are.
+    total: usize,
+}
+
+/// A page, a place with pages in it, or both.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct PlaceLine {
+    key: Key,
+    /// Nothing, if there are only pages below it.
+    page: Option<PageLine>,
+    /// How many pages are below it.
+    below: usize,
+    /// What a person called the folder that it came from.
+    written: Option<String>,
+}
+
+fn places_after(
+    pages: &BTreeMap<Key, Line>,
+    place: Option<&Key>,
+    after: Option<&Key>,
+    most: usize,
+) -> (Places, bool) {
+    let start = place.map_or(0, |place| place.as_str().len() + 1);
+    let mut found: BTreeMap<&str, (Option<&Line>, usize, Option<&str>)> = BTreeMap::new();
+    let from = place.map_or(Bound::Unbounded, Bound::Excluded);
+    // Names that only begin alike, such as `teas-old`, may stand between a place and what is below it.
+    let begins = |key: &Key| place.is_none_or(|place| key.as_str().starts_with(place.as_str()));
+    let all = pages.range::<Key, _>((from, Bound::Unbounded)).take_while(|(key, _)| begins(key));
+    for (key, line) in all {
+        let name = key.as_str();
+        if start > 0 && name.as_bytes()[start - 1] != b'/' {
+            continue;
+        }
+        let end = name[start..].find('/').map_or(name.len(), |end| start + end);
+        let entry = found.entry(&name[..end]).or_default();
+        if end == name.len() {
+            entry.0 = Some(line);
+        } else {
+            entry.1 += 1;
+            entry.2 = entry.2.or_else(|| written(&name[..end], key, line.path.as_deref()?));
+        }
+    }
+    let total = found.len();
+    let later = found.into_iter().filter(|(name, _)| after.is_none_or(|after| *name > after.as_str()));
+    let mut places: Vec<PlaceLine> = later
+        .take(most + 1)
+        .map(|(name, (line, below, written))| PlaceLine {
+            key: Key::parse(name).expect("the beginning of a key is a key"),
+            page: line.map(Line::told),
+            below,
+            written: written.map(str::to_owned),
+        })
+        .collect();
+    let more = cut(&mut places, most);
+    (Places { places, total }, more)
+}
+
 pub(crate) fn places(caller: &Caller, query: &str) -> Result<Value, Refused> {
     let key = |name: &str| {
         let given = field(query, name).filter(|given| !given.is_empty());
         given.map(|given| Key::parse(&given)).transpose().map_err(|error| Refused::invalid(error.to_string()))
     };
     let (place, after) = (key("in")?, key("after")?);
-    caller.workspace.listing.look(caller, |pages| {
-        let start = place.as_ref().map_or(0, |place| place.as_str().len() + 1);
-        let mut found: BTreeMap<&str, (Option<&Line>, usize, Option<&str>)> = BTreeMap::new();
-        let from = place.as_ref().map_or(Bound::Unbounded, Bound::Excluded);
-        // Names that only begin alike, such as `teas-old`, may stand between a place and what is below it.
-        let begins = |key: &Key| place.as_ref().is_none_or(|place| key.as_str().starts_with(place.as_str()));
-        let all = pages.range::<Key, _>((from, Bound::Unbounded)).take_while(|(key, _)| begins(key));
-        for (key, line) in all {
-            let name = key.as_str();
-            if start > 0 && name.as_bytes()[start - 1] != b'/' {
-                continue;
-            }
-            let end = name[start..].find('/').map_or(name.len(), |end| start + end);
-            let entry = found.entry(&name[..end]).or_default();
-            if end == name.len() {
-                entry.0 = Some(line);
-            } else {
-                entry.1 += 1;
-                entry.2 = entry.2.or_else(|| written(&name[..end], key, line.path.as_deref()?));
-            }
-        }
-        let total = found.len();
-        let later =
-            found.into_iter().filter(|(name, _)| after.as_ref().is_none_or(|after| *name > after.as_str()));
-        let places = later
-            .take(MOST)
-            .map(|(name, (line, below, written))| json!({"key": name, "page": line.map(Line::told), "below": below, "written": written}));
-        json!({"places": places.collect::<Vec<_>>(), "total": total})
-    })
+    let look = |pages: &_| places_after(pages, place.as_ref(), after.as_ref(), MOST).0;
+    Ok(json!(caller.workspace.listing.look(caller, look)?))
+}
+
+pub(crate) fn places_part(caller: &Caller, ask: &PlacesAsk) -> Result<Part<Places>, Refused> {
+    let question = Question::new("pages", ask)?;
+    let after: Option<Key> = question.after(ask.cursor.as_deref())?;
+    let most = few(ask.limit, MOST, MOST)?;
+    let place = ask.place.as_ref();
+    let is_here = |key: &Key| is_listed(key) && place.is_none_or(|place| key.is_within(place));
+    let (places, more, upto, bad) = caller.workspace.listing.look_at(caller, |pages, at| {
+        let (places, more) = places_after(pages, place, after.as_ref(), most);
+        (places, more, at.upto, at.bad(is_here))
+    })?;
+    let last = places.places.last().filter(|_| more);
+    let next = last.map(|last| question.next(&last.key)).transpose()?;
+    Ok(Part::new(places, next, upto, bad))
+}
+
+/// Which words to find.
+#[derive(Deserialize, JsonSchema, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct FindAsk {
+    /// A page has all of them, in its title, its name or its text.
+    words: String,
+    /// The `next` of the part before.
+    #[serde(default)]
+    cursor: Option<String>,
+    /// How many, 1 to 50. Without it, 50.
+    #[serde(default)]
+    limit: Option<usize>,
 }
 
 /// The pages that have all these words. First those with all of them in the title, then in the name, then anywhere.
-pub(crate) fn find(caller: &Caller, query: &str) -> Result<Value, Refused> {
-    let wanted = plain(&field(query, "words").unwrap_or_default());
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct FoundPages {
+    found: Vec<FoundPage>,
+    /// How many there are.
+    total: usize,
+}
+
+/// A page that has the words.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct FoundPage {
+    key: Key,
+    #[serde(flatten)]
+    page: PageLine,
+    /// The line of its text that has the most of the words, cut if it is long.
+    line: Option<String>,
+}
+
+/// How well a page fits, its title without capitals and accents, and its key: the order of what was found.
+type Rank = (u8, String, Key);
+
+fn find_after(
+    caller: &Caller,
+    words: &str,
+    after: Option<&Rank>,
+    most: usize,
+) -> Result<(FoundPages, Option<Rank>, CommitId, Vec<Unreadable>), Refused> {
+    let wanted = plain(words);
     let wanted: BTreeSet<&str> = wanted.split_whitespace().collect();
-    if wanted.is_empty() {
-        return Ok(json!({"found": [], "total": 0}));
-    }
-    let (total, best) = caller.workspace.listing.look(caller, |pages| {
+    let (total, mut best, upto, bad) = caller.workspace.listing.look_at(caller, |pages, at| {
         let mut found = Vec::new();
-        for (key, line) in pages {
+        for (key, line) in pages.iter().filter(|_| !wanted.is_empty()) {
             let name = plain(key.as_str());
             let [title, _] = &line.words;
             let all = |fits: &dyn Fn(&str) -> bool| wanted.iter().all(|word| fits(word));
@@ -484,18 +585,36 @@ pub(crate) fn find(caller: &Caller, query: &str) -> Result<Value, Refused> {
             found.push((rank, title, key, line));
         }
         found.sort_by_key(|(rank, title, key, _)| (*rank, *title, *key));
-        let best =
-            found.iter().take(MOST_FOUND).map(|(_, _, key, line)| ((*key).clone(), json!(line.told())));
-        (found.len(), best.collect::<Vec<_>>())
+        let after = after.map(|(rank, title, key)| (*rank, title, key));
+        let later = found.iter().filter(|(rank, title, key, _)| after < Some((*rank, title, key)));
+        let best = later
+            .take(most + 1)
+            .map(|(rank, title, key, line)| ((*rank, (*title).clone(), (*key).clone()), line.told()));
+        (found.len(), best.collect::<Vec<_>>(), at.upto, at.bad(is_listed))
     })?;
-    let keys: Vec<Key> = best.iter().map(|(key, _)| key.clone()).collect();
+    let more = cut(&mut best, most);
+    let next = best.last().filter(|_| more).map(|(rank, _)| rank.clone());
+    let keys: Vec<Key> = best.iter().map(|((.., key), _)| key.clone()).collect();
     let records = block_on(caller.workspace.store.get_many(&keys, At::Latest))?;
-    let found = best.into_iter().zip(records).map(|((key, mut told), record)| {
-        told["key"] = key.as_str().into();
-        told["line"] = record.and_then(|record| line_with(&record, &wanted)).into();
-        told
+    let found = best.into_iter().zip(records).map(|(((.., key), page), record)| {
+        let line = record.and_then(|record| line_with(&record, &wanted));
+        FoundPage { key, page, line }
     });
-    Ok(json!({"found": found.collect::<Vec<_>>(), "total": total}))
+    Ok((FoundPages { found: found.collect(), total }, next, upto, bad))
+}
+
+pub(crate) fn find(caller: &Caller, query: &str) -> Result<Value, Refused> {
+    let words = field(query, "words").unwrap_or_default();
+    Ok(json!(find_after(caller, &words, None, MOST_FOUND)?.0))
+}
+
+pub(crate) fn find_part(caller: &Caller, ask: &FindAsk) -> Result<Part<FoundPages>, Refused> {
+    let question = Question::new("find", ask)?;
+    let after = question.after(ask.cursor.as_deref())?;
+    let most = few(ask.limit, MOST_FOUND, MOST_FOUND)?;
+    let (found, last, upto, bad) = find_after(caller, &ask.words, after.as_ref(), most)?;
+    let next = last.map(|last| question.next(&last)).transpose()?;
+    Ok(Part::new(found, next, upto, bad))
 }
 
 /// The line of the text that has the most of the words.

@@ -14,6 +14,7 @@ use crate::routes::{Answered, Json};
 use crate::workspace::Workspace;
 
 pub(crate) mod asked;
+pub(crate) mod lists;
 pub(crate) mod named;
 pub(crate) mod pages;
 pub(crate) mod people;

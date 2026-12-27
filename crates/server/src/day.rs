@@ -38,7 +38,7 @@ pub(crate) fn router() -> Router<Arc<Server>> {
 }
 
 impl Keys {
-    fn seen_by(&self, workspace: &str, name: &Key) -> Result<SeenBy, Error> {
+    pub(crate) fn seen_by(&self, workspace: &str, name: &Key) -> Result<SeenBy, Error> {
         let connection = self.lock();
         let mut query = connection
             .prepare_cached("SELECT page, upto FROM seen WHERE workspace = ?1 AND name = ?2")

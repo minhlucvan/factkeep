@@ -202,6 +202,8 @@ test reads::a_text_comes_in_the_form_that_was_asked_for ... FAILED
  right: [true, false, false]
 ```
 
+**3.3, lists.** Before the code, each of the eight tests of `lists::` failed, most of them with `404 Not Found` or without `complete`. Each reads a list part by part and changes something before every further part: an entry before what was read, the very entry that `next` names, one behind it. The file of a space was damaged by one byte to see a list that names what nobody can read. Two tests came after the code: more than 100 groups, and the questions.
+
 ## Green
 
 Parts 1 and 2, and 6.1 and 6.2, on 27 December 2026, after `add-past-views` (c0e629b) was merged in. `cargo clippy --workspace --all-targets --locked -- -D warnings` said nothing, and all checks of `cargo xtask check` were ok. `cargo test --locked --no-fail-fast -p NAME`, one crate after the other:
@@ -228,10 +230,24 @@ factkeep 530 passed 0 failed
 xtask 34 passed 0 failed
 ```
 
+3.3, on 27 December 2026, with the same commands. In the first run three tests failed: two that compare a whole answer, which now says `complete` and `upto`, and the one that holds the shapes of the browser against real answers, since `changed` names the `id` of a page now. The type and the sample in `web/client` got it too.
+
+```text
+factkeep-team 716 passed 0 failed
+factkeep-conformance 3 passed 0 failed
+factkeep-review 98 passed 0 failed
+factkeep-server 34 passed 0 failed
+factkeep 544 passed 0 failed
+xtask 39 passed 0 failed
+```
+
 ## Not run
 
+- The TypeScript in `web`: its tools are not installed here. A Rust test read the changed sample, and nobody ran the type check.
+
 - A change by the `id` of a page, which the scenario "Someone uses the older address" also names: it comes with 3.5.
-- From 3.3 on in part 3, and parts 4, 5, 6.3 and 7: they are not built.
+- `inbox` and `waiting` say how many there are, and have no `complete`.
+- From 3.4 on in part 3, and parts 4, 5, 6.3 and 7: they are not built.
 - The walks in a real browser, which are among the ignored tests.
 - The comparison with a released description: there is no release yet, so `docs/openapi-1.json` does not exist. Only the rule that finds a break is tested.
 - A server that speaks two protocols: there is only one so far. The function that decides is tested with the numbers 2 and 3.

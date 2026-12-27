@@ -1,0 +1,468 @@
+//! The reads that give a list part by part.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
+
+use axum::Extension;
+use axum::extract::{RawQuery, Request, State};
+use factkeep_contract::{CommitId, Key, Lock, Marks, Run, Task, Timestamp, Unreadable};
+use factkeep_team::shapes::{
+    BoardAsk, BoardLine, ChangedFact, JournalAsk, JournalEntry, Line, NeedsYes, News, Stage, Under,
+};
+use pollster::block_on;
+use schemars::JsonSchema;
+use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
+
+use crate::api::lists::{Part, Question, cut, few};
+use crate::api::reads::on;
+use crate::caller::Caller;
+use crate::collection::{self, AskRows, Rows, RowsAsk};
+use crate::listing::{self, FindAsk, FoundPages, Places, PlacesAsk, called};
+use crate::refused::Refused;
+use crate::routes::{Answered, Json, is_here};
+use crate::trash::{self, ThrownPages, TrashAsk};
+use crate::{Server, body, members};
+
+type Asker = Extension<Caller>;
+type Here = State<Arc<Server>>;
+
+/// What nobody can read and may belong to a list. What it was, nobody can say.
+#[derive(Clone, Copy)]
+pub(crate) enum Lost {
+    /// The list comes from somewhere else, or whatever is wrong is refused.
+    Nothing,
+    /// Tasks and what belongs to them.
+    Tasks,
+    /// Everything but these.
+    Others,
+    /// Both.
+    All,
+}
+
+/// Locks and marks are for the server alone.
+fn is_kept(key: &Key) -> bool {
+    [Lock::SCOPE, Marks::SCOPE].iter().any(|scope| is_below(key, scope))
+}
+
+fn is_below(key: &Key, scope: &str) -> bool {
+    key.as_str().strip_prefix(scope).is_some_and(|rest| rest.starts_with('/'))
+}
+
+impl Lost {
+    /// Asks what the last look at the space found, so call it after the work.
+    fn of(self, caller: &Caller) -> Vec<Unreadable> {
+        let is_task = |key: &Key| [Task::SCOPE, Run::SCOPE].iter().any(|scope| is_below(key, scope));
+        let mut bad = match self {
+            Self::Nothing => return Vec::new(),
+            Self::Tasks | Self::Others | Self::All => caller.workspace.team.unreadable(),
+        };
+        bad.retain(|one| {
+            let is_wanted = match self {
+                Self::Tasks => is_task(&one.key),
+                Self::Others => !is_task(&one.key),
+                Self::Nothing | Self::All => true,
+            };
+            is_wanted && !is_kept(&one.key)
+        });
+        bad
+    }
+}
+
+/// A list that always comes whole.
+pub(crate) async fn whole<A: DeserializeOwned + Send + 'static, T: Send + 'static>(
+    server: Arc<Server>,
+    caller: &Caller,
+    query: RawQuery,
+    lost: Lost,
+    work: impl FnOnce(&Server, &Caller, &A) -> Result<T, Refused> + Send + 'static,
+) -> Answered<Part<T>> {
+    on(server, caller, query, move |server, caller, ask: &A| {
+        // What is written during the work may be in it, and all that was written before is.
+        let upto = caller.workspace.store.last();
+        let list = work(server, caller, ask)?;
+        Ok(Part::new(list, None, upto, lost.of(caller)))
+    })
+    .await
+}
+
+pub(crate) async fn pages(
+    State(server): Here,
+    Extension(caller): Asker,
+    query: RawQuery,
+) -> Answered<Part<Places>> {
+    on(server, &caller, query, |_, caller, ask: &PlacesAsk| listing::places_part(caller, ask)).await
+}
+
+pub(crate) async fn find(
+    State(server): Here,
+    Extension(caller): Asker,
+    query: RawQuery,
+) -> Answered<Part<FoundPages>> {
+    on(server, &caller, query, |_, caller, ask: &FindAsk| listing::find_part(caller, ask)).await
+}
+
+pub(crate) async fn trash(
+    State(server): Here,
+    Extension(caller): Asker,
+    query: RawQuery,
+) -> Answered<Part<ThrownPages>> {
+    on(server, &caller, query, |_, caller, ask: &TrashAsk| trash::part(caller, ask)).await
+}
+
+pub(crate) async fn rows(
+    State(server): Here,
+    Extension(caller): Asker,
+    query: RawQuery,
+) -> Answered<Part<Rows>> {
+    on(server, &caller, query, |_, caller, ask: &RowsAsk| collection::named_part(caller, ask)).await
+}
+
+pub(crate) async fn ask_rows(
+    State(server): Here,
+    Extension(caller): Asker,
+    request: Request,
+) -> Answered<Part<Rows>> {
+    let ask: AskRows = body::json(request.into_body()).await?;
+    Ok(Json(caller.run(&server, move |caller| collection::part(caller, &ask)).await?))
+}
+
+/// Which tasks to list.
+#[derive(Default, Deserialize, JsonSchema, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub(crate) struct TasksAsk {
+    /// Only tasks this far. Without it, all of them.
+    stage: Option<Stage>,
+    /// Only tasks for this agent.
+    #[serde(rename = "for")]
+    agent: Option<Key>,
+    /// Only tasks with this scope, or with one below it. It may end with `/`.
+    scope: Option<String>,
+    /// Only tasks that this name asked for.
+    asked_by: Option<String>,
+    /// Only questions to tools.
+    questions: bool,
+    /// Whether to give the names for these too.
+    names: bool,
+    /// The `next` of the part before.
+    cursor: Option<String>,
+    /// How many, 1 to 200. Without it, 50.
+    limit: Option<usize>,
+}
+
+/// Tasks, the newest first.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct Tasks {
+    /// How many tasks there are at each stage, whatever was asked for.
+    counts: BTreeMap<Stage, usize>,
+    lines: Vec<BoardLine>,
+    /// How many tasks fit the question.
+    total: usize,
+    /// Everyone that tasks are for, with how many of theirs are not over. Only if the names were asked for.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    agents: BTreeMap<String, usize>,
+    /// Everyone who asked for tasks, with how many of theirs are not over. Only if the names were asked for.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    askers: BTreeMap<String, usize>,
+    /// Every scope that a task names, with how many tasks in it or below it are not over. Only if the names were asked
+    /// for.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    scopes: BTreeMap<String, usize>,
+}
+
+pub(crate) async fn tasks(
+    State(server): Here,
+    Extension(caller): Asker,
+    query: RawQuery,
+) -> Answered<Part<Tasks>> {
+    on(server, &caller, query, |_, caller, ask: &TasksAsk| {
+        let question = Question::new("tasks", ask)?;
+        let scope = ask.scope.as_deref().map(|scope| Key::parse(scope.strip_suffix('/').unwrap_or(scope)));
+        let board = BoardAsk {
+            stage: ask.stage,
+            agent: ask.agent.clone(),
+            scope: scope.transpose().map_err(|error| Refused::invalid(error.to_string()))?,
+            asked_by: ask.asked_by.clone(),
+            questions: ask.questions,
+            names: ask.names,
+            after: question.after(ask.cursor.as_deref())?,
+            limit: ask.limit,
+        };
+        let board = block_on(caller.workspace.team.board(&caller.who, &board))?;
+        let next = board.next.map(|last| question.next(&last)).transpose()?;
+        let tasks = Tasks {
+            counts: board.counts,
+            lines: board.lines,
+            total: board.total,
+            agents: board.agents,
+            askers: board.askers,
+            scopes: board.scopes,
+        };
+        Ok(Part::new(tasks, next, board.upto, Lost::Tasks.of(caller)))
+    })
+    .await
+}
+
+/// From where to tell what changed.
+#[derive(Default, Deserialize, JsonSchema, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub(crate) struct ChangesAsk {
+    /// Only what changed after this commit, such as `upto` of an earlier answer. Without it, everything.
+    since: CommitId,
+    /// The `next` of the part before.
+    cursor: Option<String>,
+    /// About how many, 1 to 1000. Without it, 100. A commit is never cut, so there can be a few more, and what only
+    /// the server needs is left out, so there can be fewer.
+    limit: Option<usize>,
+}
+
+/// What changed, the oldest change first. Only the newest version of each thing is named.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct ChangedFacts {
+    changed: Vec<ChangedFact>,
+}
+
+pub(crate) async fn changes(
+    State(server): Here,
+    Extension(caller): Asker,
+    query: RawQuery,
+) -> Answered<Part<ChangedFacts>> {
+    on(server, &caller, query, |_, caller, ask: &ChangesAsk| {
+        let question = Question::new("changes", ask)?;
+        let since = question.after(ask.cursor.as_deref())?.unwrap_or(ask.since);
+        is_here(caller, since)?;
+        let news = block_on(caller.workspace.team.changed(&caller.who, since, few(ask.limit, 100, 1_000)?))?;
+        let next = news.more.then(|| question.next(&news.upto)).transpose()?;
+        // Whoever goes on gets no second look at these, so each part names its own.
+        Ok(Part::with_bad(ChangedFacts { changed: news.changed }, next, news.upto, news.unreadable))
+    })
+    .await
+}
+
+/// Which part of the journal.
+#[derive(Default, Deserialize, JsonSchema, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub(crate) struct JournalPart {
+    /// Only what this name did, such as `agents/writer`.
+    by: Option<String>,
+    /// The `next` of the part before.
+    cursor: Option<String>,
+    /// How many, 1 to 200. Without it, 50.
+    limit: Option<usize>,
+}
+
+/// Who did what, the newest first.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct Entries {
+    entries: Vec<Named<JournalEntry>>,
+}
+
+/// Something about pages, with what people call these.
+#[derive(JsonSchema, Serialize)]
+#[schemars(rename = "{T}Named")]
+pub(crate) struct Named<T> {
+    #[serde(flatten)]
+    one: T,
+    /// The titles of the pages that this space lists.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    called: BTreeMap<Key, String>,
+}
+
+fn with_names<T>(
+    caller: &Caller,
+    all: Vec<T>,
+    about: impl Fn(&T) -> BTreeSet<Key>,
+) -> Result<Vec<Named<T>>, Refused> {
+    let keys = all.iter().flat_map(&about).collect();
+    let titles = called(caller, &keys)?;
+    let named = all.into_iter().map(|one| {
+        let own =
+            about(&one).into_iter().filter_map(|key| titles.get(&key).cloned().map(|title| (key, title)));
+        Named { called: own.collect(), one }
+    });
+    Ok(named.collect())
+}
+
+pub(crate) async fn journal(
+    State(server): Here,
+    Extension(caller): Asker,
+    query: RawQuery,
+) -> Answered<Part<Entries>> {
+    on(server, &caller, query, |_, caller, ask: &JournalPart| {
+        let question = Question::new("journal", ask)?;
+        let before = question.after(ask.cursor.as_deref())?;
+        let upto = caller.workspace.store.last();
+        let ask = JournalAsk { by: ask.by.clone(), before, limit: ask.limit };
+        let journal = block_on(caller.workspace.team.journal(&caller.who, &ask))?;
+        let next = journal.next.map(|last| question.next(&last)).transpose()?;
+        let entries = with_names(caller, journal.entries, |one| {
+            one.pages.iter().map(|page| page.key.clone()).chain(one.under.clone()).collect()
+        })?;
+        // The journal reads the same store as the list of pages, and does not keep what it could not read.
+        let bad = caller.workspace.listing.look_at(caller, |_, at| at.bad(|key| !is_kept(key)))?;
+        Ok(Part::new(Entries { entries }, next, upto, bad))
+    })
+    .await
+}
+
+/// How much of each list, or how to go on with one of them.
+#[derive(Default, Deserialize, JsonSchema, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub(crate) struct TodayAsk {
+    /// The `next` of one of the lists. The answer has only that list then.
+    cursor: Option<String>,
+    /// How many of each, 1 to 200. Without it, 50.
+    limit: Option<usize>,
+}
+
+/// One of several lists in an answer.
+#[derive(JsonSchema, Serialize)]
+#[schemars(rename = "{T}Few")]
+pub(crate) struct Few<T> {
+    list: Vec<T>,
+    /// How many there are.
+    total: usize,
+    /// Whether these are all, up to the end.
+    complete: bool,
+    /// Give this as `cursor` to get what comes after these.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    next: Option<String>,
+}
+
+/// What a person has to look at. Nothing here is a message that is stored.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct TodayRead {
+    /// What needs the yes of this person, the oldest first. Empty for someone who may not say yes.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    yes: Option<Few<NeedsYes>>,
+    /// The approved pages that only this person changed since they approved them, the oldest first. They ask for
+    /// nothing, and are not among the others.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    own: Option<Few<NeedsYes>>,
+    /// What agents ask, the oldest first.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    questions: Option<Few<Line>>,
+    /// What others changed since this person last looked, the newest first.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    news: Option<Few<Named<News>>>,
+}
+
+/// The part of one of these lists that is wanted. `place` is what the word to go on names.
+fn first<T>(
+    question: &Question,
+    mut list: Vec<T>,
+    most: usize,
+    is_later: impl Fn(&T) -> bool,
+    place: impl Fn(&T) -> LastOfDay,
+) -> Result<Few<T>, Refused> {
+    let total = list.len();
+    list.retain(is_later);
+    let more = cut(&mut list, most);
+    let next = list.last().filter(|_| more).map(|last| question.next(&place(last))).transpose()?;
+    Ok(Few { complete: next.is_none(), next, list, total })
+}
+
+/// The last entry of one of these lists.
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+enum LastOfDay {
+    Yes(Timestamp, Key),
+    Own(Timestamp, Key),
+    Questions(Key),
+    News(Timestamp, Key),
+}
+
+pub(crate) async fn today(
+    State(server): Here,
+    Extension(caller): Asker,
+    query: RawQuery,
+) -> Answered<Part<TodayRead>> {
+    on(server, &caller, query, |server, caller, ask: &TodayAsk| {
+        let question = Question::new("today", ask)?;
+        let last: Option<LastOfDay> = question.after(ask.cursor.as_deref())?;
+        let most = few(ask.limit, 50, 200)?;
+        let team = &caller.workspace.team;
+        let seen = server.folder.keys().seen_by(&caller.key.workspace, &caller.key.name)?;
+        let day = block_on(team.whole_day(&caller.who, &seen))?;
+        let is_first = last.is_none();
+        let mut read = TodayRead { yes: None, own: None, questions: None, news: None };
+        if is_first || matches!(last, Some(LastOfDay::Yes(..))) {
+            let is_later = |one: &NeedsYes| match &last {
+                Some(LastOfDay::Yes(at, key)) => (one.at, &one.what.key) > (*at, key),
+                _ => true,
+            };
+            let place = |one: &NeedsYes| LastOfDay::Yes(one.at, one.what.key.clone());
+            read.yes = Some(first(&question, day.yes, most, is_later, place)?);
+        }
+        if is_first || matches!(last, Some(LastOfDay::Own(..))) {
+            let is_later = |one: &NeedsYes| match &last {
+                Some(LastOfDay::Own(at, key)) => (one.at, &one.what.key) > (*at, key),
+                _ => true,
+            };
+            let place = |one: &NeedsYes| LastOfDay::Own(one.at, one.what.key.clone());
+            read.own = Some(first(&question, day.own, most, is_later, place)?);
+        }
+        if is_first || matches!(last, Some(LastOfDay::Questions(..))) {
+            let is_later = |one: &Line| match &last {
+                Some(LastOfDay::Questions(key)) => team.is_younger(&one.key, key),
+                _ => true,
+            };
+            let place = |one: &Line| LastOfDay::Questions(one.key.clone());
+            read.questions = Some(first(&question, day.questions, most, is_later, place)?);
+        }
+        if is_first || matches!(last, Some(LastOfDay::News(..))) {
+            let is_later = |one: &News| match &last {
+                Some(LastOfDay::News(at, key)) => one.at() < *at || (one.at() == *at && one.about() > key),
+                _ => true,
+            };
+            let place = |one: &News| LastOfDay::News(one.at(), one.about().clone());
+            let news = first(&question, day.news, most, is_later, place)?;
+            let list = with_names(caller, news.list, |one| match one {
+                News::Answer { page, .. } => BTreeSet::from([page.key.clone()]),
+                News::Page { .. } | News::Folder { .. } => BTreeSet::new(),
+            })?;
+            read.news = Some(Few { list, total: news.total, complete: news.complete, next: news.next });
+        }
+        let is_whole = [
+            read.yes.as_ref().is_none_or(|one| one.complete),
+            read.own.as_ref().is_none_or(|one| one.complete),
+            read.questions.as_ref().is_none_or(|one| one.complete),
+            read.news.as_ref().is_none_or(|one| one.complete),
+        ];
+        let part = Part::new(read, None, day.upto, Lost::All.of(caller));
+        Ok(if is_whole.iter().all(|whole| *whole) { part } else { part.cut_inside() })
+    })
+    .await
+}
+
+/// Which page, and how many of the questions under it.
+#[derive(Deserialize, JsonSchema, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct QuestionsAsk {
+    /// The page.
+    page: Key,
+    /// The `next` of the part before.
+    #[serde(default)]
+    cursor: Option<String>,
+    /// How many, 1 to 100. Without it, 100.
+    #[serde(default)]
+    limit: Option<usize>,
+}
+
+pub(crate) async fn questions(
+    State(server): Here,
+    Extension(caller): Asker,
+    query: RawQuery,
+) -> Answered<Part<Under>> {
+    on(server, &caller, query, |server, caller, ask: &QuestionsAsk| {
+        let question = Question::new("page/questions", ask)?;
+        let after: Option<Key> = question.after(ask.cursor.as_deref())?;
+        let most = few(ask.limit, 100, 100)?;
+        let upto = caller.workspace.store.last();
+        let (under, more) = members::questions_after(server, caller, &ask.page, after.as_ref(), most)?;
+        let last = under.questions.last().filter(|_| more);
+        let next = last.map(|last| question.next(&last.question)).transpose()?;
+        Ok(Part::new(under, next, upto, Lost::Tasks.of(caller)))
+    })
+    .await
+}

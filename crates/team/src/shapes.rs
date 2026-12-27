@@ -5,8 +5,8 @@ use std::borrow::Cow;
 use std::collections::BTreeMap;
 
 use factkeep_contract::{
-    Act, Author, Bundle, CommitId, Dependency, Drafted, Event, Input, Key, Place, Question, State, Status,
-    Task, Timestamp, Tip, Unreadable, Version, Wanted,
+    Act, Author, Bundle, CommitId, Dependency, Drafted, Event, FactId, Input, Key, Place, Question, State,
+    Status, Task, Timestamp, Tip, Unreadable, Version, Wanted,
 };
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::de::Error as _;
@@ -818,6 +818,9 @@ pub struct Changes {
 /// One fact that changed.
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct ChangedFact {
+    /// What it is, wherever it stands.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<FactId>,
     /// Its key.
     pub key: Key,
     /// Its newest version.
