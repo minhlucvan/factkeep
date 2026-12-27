@@ -589,7 +589,7 @@ fn a_wrong_document_is_noticed() {
         assert!(!follow(&good.replace(right, wrong)).is_empty(), "nobody noticed {wrong:?}");
     }
     let server = "```sh\nfactkeep server init t\n```\n\n<!-- keeps running -->\n```sh\nfactkeep server run t\n```\n\n\
-                  ```sh\nexport A=1\ncurl http://127.0.0.1:4600/healthz\n```\n\n```json\n{\"ok\": true}\n```\n\n\
+                  ```sh\nexport A=1\ncurl http://127.0.0.1:4600/healthz\n```\n\n```json\n{\"ok\": true, \"protocol\": 1}\n```\n\n\
                   <!-- stops the server -->\n```sh\necho $A\n```\n\n```text\n1\n```\n";
     assert_eq!(follow(server), Vec::<String>::new());
     for (right, wrong) in [

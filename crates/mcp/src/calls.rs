@@ -1,9 +1,10 @@
 //! Does what a tool was called for. Everything here may block.
 
-use factkeep_app::{AnyStore, Change, Error, Facts, Place, Problem, Reason, Search, Seen, View};
+use factkeep_app::{AnyStore, Change, Error, Facts, Place, Problem, Reason, Search, Seen, View, nearest};
 use factkeep_contract::{Artifact, Author, Fact, Key, Kind, Review, Status, Store, StoreError, Version};
 use pollster::block_on;
 use rmcp::model::JsonObject;
+use schemars::JsonSchema;
 use serde::de::{DeserializeOwned, Error as _};
 use serde::{Deserialize, Deserializer};
 use serde_json::{Value, json};
@@ -11,7 +12,7 @@ use serde_json::{Value, json};
 use crate::shown::{
     Answer, Older, Refusal, Shown, Wrote, WroteFact, fit, json, link_name, names_of, short_problem, unsaid,
 };
-use crate::tools::{ALSO, FIELDS, Name, named};
+use crate::tools::{Name, named};
 
 /// How many rows a search shows unless asked otherwise.
 const ROWS: usize = 20;
@@ -45,53 +46,114 @@ pub(crate) struct Calls<S = AnyStore> {
     author: Author,
 }
 
-#[derive(Deserialize)]
+// The words on these fields are for agents: see `takes.rs`.
+
+#[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-struct Find {
+pub(crate) struct Find {
+    /// A fact must hold each, so give one or two. Case and accents do not matter
     #[serde(default)]
     words: String,
+    /// Only this and all below, such as team
     #[serde(default, deserialize_with = "scope")]
+    #[schemars(with = "Option<Key>")]
     scope: Option<Key>,
+    /// Only facts whose last writer gave a name with this in it: not proof
     by: Option<String>,
+    /// Else 20
     limit: Option<usize>,
+    /// The `next` it gave
     after: Option<Key>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-struct Get {
+pub(crate) struct Get {
     keys: Vec<Key>,
+    /// The `next_from` it gave
     #[serde(default)]
     from: usize,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-struct Explain {
+pub(crate) struct Explain {
     key: Key,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-struct History {
+pub(crate) struct History {
     key: Key,
+    /// The `next_before` it gave
     before: Option<Version>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-struct Check {
+pub(crate) struct Check {
+    /// Only this and all below, such as team
     #[serde(default, deserialize_with = "scope")]
+    #[schemars(with = "Option<Key>")]
     scope: Option<Key>,
+    /// The `next` it gave
     after: Option<Key>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-struct Write {
+pub(crate) struct Write {
+    // Read one by one in [`nested`], so that a refusal names the fact.
+    #[schemars(with = "Vec<Flat>")]
     changes: Vec<Value>,
+    /// Write nothing
     #[serde(default)]
     dry_run: bool,
+}
+
+/// A change as an agent writes it: `key`, `saw`, and [`FIELDS`] beside them.
+#[derive(JsonSchema)]
+#[expect(dead_code, reason = "`nested` reads it, and this describes it: a test compares them")]
+struct Flat {
+    /// Lower case words joined by - and /, such as team/price
+    key: Key,
+    /// The version you read. A new fact has none, and needs `value` and `kind`
+    saw: Option<Version>,
+    /// The value alone, as any JSON: 20, not "20 EUR a month"
+    #[schemars(default)]
+    value: Value,
+    /// What it is, such as the unit
+    text: Option<String>,
+    /// observed: read from a live system. extracted: quoted from a document. derived: worked out from other facts.
+    /// asserted: a person told you
+    kind: Option<Kind>,
+    /// Your claim, not a person's approval. Leave it out, unless you were told to set it or the fact is wrong
+    status: Option<Status>,
+    /// The keys it was worked out from, at their version now, or key@3. Give it again with a new value
+    rests_on: Option<Vec<String>>,
+    /// Where it was read, with the exact words. Give it again with a new value
+    evidence: Option<Vec<Read>>,
+    valid: Option<Valid>,
+    /// When anyone could have known it, such as 2026-12-25, if the source says so: never guess
+    public_at: Option<String>,
+    /// When to look again
+    due: Option<String>,
+}
+
+// Any other name in these two is refused, which is not worth saying in every session.
+
+#[derive(JsonSchema)]
+#[expect(dead_code, reason = "it only describes")]
+struct Read {
+    source: String,
+    quote: Option<String>,
+}
+
+#[derive(JsonSchema)]
+#[expect(dead_code, reason = "it only describes")]
+struct Valid {
+    from: Option<String>,
+    until: Option<String>,
 }
 
 /// Reads a scope, with or without a slash at the end.
@@ -100,10 +162,8 @@ fn scope<'de, D: Deserializer<'de>>(input: D) -> Result<Option<Key>, D::Error> {
     Ok(Some(place.into_key()))
 }
 
-/// Reads the input of a tool. `null` counts as left out.
-fn input<T: DeserializeOwned>(mut given: JsonObject) -> Result<T, Error> {
-    given.retain(|_, value| !value.is_null());
-    serde_json::from_value(Value::Object(given)).map_err(|error| Error::Invalid(error.to_string()))
+fn input<T: DeserializeOwned>(given: JsonObject) -> Result<T, Error> {
+    crate::takes::given(given).map_err(Error::Invalid)
 }
 
 impl<S: Store> Calls<S> {
@@ -371,6 +431,14 @@ pub fn only_a_person(about: &Key) -> String {
     )
 }
 
+/// The parts of a change besides `key` and `saw`, which [`factkeep_app::Fields`] reads.
+const FIELDS: [&str; 9] =
+    ["value", "text", "kind", "status", "rests_on", "evidence", "valid", "public_at", "due"];
+
+/// What the options of the command line call `evidence`, `public_at` and `valid`. They are taken, but a second name
+/// for a thing is not worth describing in every session.
+const ALSO: [&str; 5] = ["source", "quote", "public", "valid_from", "valid_until"];
+
 /// Turns the flat change an agent writes into the form of a batch, which [`Change::batch`] reads.
 pub fn nested(given: Value, writes: Writes) -> Result<Value, Error> {
     let Value::Object(mut set) = given else {
@@ -383,8 +451,10 @@ pub fn nested(given: Value, writes: Writes) -> Result<Value, Error> {
     let wrong = |problem: String| Error::Invalid(format!("`{name}`: {problem}"));
     let saw = set.remove("saw").unwrap_or(Value::Null);
     if let Some(unknown) = set.keys().find(|field| !FIELDS.iter().chain(&ALSO).any(|name| name == field)) {
+        let near = nearest(unknown, ["key", "saw"].into_iter().chain(FIELDS));
+        let near = near.map(|near| format!(": did you mean `{near}`?")).unwrap_or_default();
         return Err(wrong(format!(
-            "a change has no `{unknown}`. It has `key`, `saw` (the version you read) and `{}`",
+            "a change has no `{unknown}`{near}. It has `key`, `saw` (the version you read) and `{}`",
             FIELDS.join("`, `")
         )));
     }
@@ -397,4 +467,31 @@ pub fn nested(given: Value, writes: Writes) -> Result<Value, Error> {
         }
     }
     Ok(json!({"key": key, "saw": saw, "set": set}))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::takes::takes;
+
+    /// What an agent is told of a change, what is taken, and what the batch reads must be the same.
+    #[test]
+    fn a_change_is_described_as_it_is_read() {
+        let told = Value::from(takes::<Flat>());
+        let told: Vec<&String> = told["properties"].as_object().unwrap().keys().collect();
+        let mut taken = [&["key", "saw"], &FIELDS[..]].concat();
+        taken.sort_unstable();
+        assert_eq!(told, taken);
+        for name in taken {
+            // No field takes this, so the batch must complain about the value, or take it. It must know the name.
+            let mut change = json!({"key": "a", "saw": 1});
+            change[name] = json!([{"nothing": 1}]);
+            let flat = nested(change, Writes::All).unwrap();
+            let said = Change::batch(&json!([flat]).to_string(), 0).err().map(|error| error.to_string());
+            let unknown = format!("unknown field `{name}`");
+            assert!(!said.as_deref().unwrap_or_default().contains(&unknown), "{said:?}");
+        }
+        let error = nested(json!({"key": "a", "values": 1}), Writes::All).unwrap_err().to_string();
+        assert!(error.contains("a change has no `values`"), "{error}");
+    }
 }

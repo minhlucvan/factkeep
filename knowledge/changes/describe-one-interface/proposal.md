@@ -2,7 +2,7 @@
 
 ## Why
 
-The app talks to the server over 41 addresses below `/api` that nothing describes, and which can change any day. Programs use 52 others below `/v1`. The tools for agents have shapes that are written by hand a third time. So three descriptions of the same thing can come apart, and nobody outside can rely on any of them.
+The app talks to the server over 43 addresses below `/api` that nothing describes, and which can change any day. Programs use 52 others below `/v1`. The tools for agents have shapes that are written by hand a third time. So three descriptions of the same thing can come apart, and nobody outside can rely on any of them.
 
 Two more things are missing. An answer that got lost on the way leaves a program not knowing whether its change was made. And a person has to wait behind the agents: the agents of one person can take all the places that this person has.
 
@@ -10,7 +10,7 @@ The owner asked for this plan on 27 December 2026, as a part of the new architec
 
 ## What Changes
 
-- **One typed set of actions** for the app, the command line, the tools and other programs. The 41 addresses go away.
+- **One typed set of actions** for the app, the command line, the tools and other programs. The 43 addresses go away.
 - **Reads can be asked again cheaply:** "nothing has changed" instead of the whole answer.
 - **An action has a number.** Sent twice, it is done once.
 - **Two people who change different blocks of a page are both saved.** For the same block, the second one sees both.

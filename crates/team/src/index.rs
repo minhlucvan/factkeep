@@ -71,6 +71,9 @@ pub(crate) struct Entry {
     used: Vec<Dependency>,
     /// What it gave, if it used a tip, is a step of a run or needs a yes.
     outputs: Vec<Dependency>,
+    /// The results that it had to give, if it ended without them, and the words with which it did.
+    missing: Vec<Key>,
+    note: String,
     /// Whether a person must approve all that it gave. A step says so itself.
     needs_yes: bool,
     /// How often a person refused what it gave.
@@ -336,6 +339,10 @@ impl Index {
         }
         self.asked_by.entry(task.asked_by.clone()).or_default().insert(newest.clone());
         let (is_under, noes) = (task.under.is_some(), noes(&task));
+        let missing: Vec<Key> = match task.state {
+            State::Done => task.missing().cloned().collect(),
+            _ => Vec::new(),
+        };
         let under = task.under.filter(|under| under.closed.is_none());
         let answered = under.as_ref().and_then(|under| {
             let answer = under.answer.as_ref()?;
@@ -364,6 +371,8 @@ impl Index {
         }
         let is_asked_for = !task.tips.used.is_empty() || task.step.is_some() || task.needs_yes;
         let entry = Entry {
+            note: if missing.is_empty() { String::new() } else { task.note },
+            missing,
             noes,
             answered,
             drafts: task.drafts.into_iter().filter(|draft| draft.stands.is_none()).collect(),
@@ -506,6 +515,8 @@ impl Index {
             blocked_by,
             decide: self.to_decide(entry),
             not_for: self.barred(entry).into_keys().collect(),
+            missing: entry.missing.clone(),
+            note: entry.note.clone(),
             changed_at: entry.changed_at,
         };
         Some(BoardLine { stage, line })

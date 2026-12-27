@@ -67,7 +67,7 @@ impl Caller {
     ) -> Result<T, Refused> {
         self.check_key(server).await?;
         let own = self.turn.load.work().await;
-        let place = Arc::clone(&self.workspace.turns).acquire_owned().await;
+        let place = self.workspace.turns.take(&self.turn.load).await;
         let caller = self.clone();
         server
             .blocking(move |_| {

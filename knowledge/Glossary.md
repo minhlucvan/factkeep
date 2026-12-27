@@ -69,6 +69,7 @@ One word for each thing, in code, specs and talk.
 | Journal | Who did, learned or asked what. It is worked out, never written | log, activity |
 | Trash | Where a page is that no list and no search shows. Its versions stay, and it can come back | deleted, archive |
 | Claim | The right of one instance to work on a task until a time | lease |
+| Result with a name | What a task must give, at a key that whoever asked chose, with its form in words. In data the word is `gives` | deliverable, output file |
 | Lock | What a claimed task holds, so that no other task changes it | mutex |
 | Inbox | The tasks that an agent can claim now, and those it holds | queue |
 | Outbox | The tasks that an agent asked for, and what it made that waits for approval | sent |

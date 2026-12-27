@@ -3,6 +3,7 @@
 mod boundaries;
 mod checks;
 mod notes;
+mod routes;
 mod scenarios;
 
 use std::env;
@@ -30,8 +31,23 @@ fn main() -> ExitCode {
         "verify" => verify(&root),
         "check" => run_checks(&root),
         "index" => notes::write_index(&root).map_err(|error| error.to_string()),
+        "openapi" => step(
+            &root,
+            "openapi",
+            "cargo",
+            &[
+                "test",
+                "--quiet",
+                "--package",
+                "factkeep-server",
+                "--lib",
+                "--",
+                "--ignored",
+                "api::openapi::tests::write",
+            ],
+        ),
         "archive" => archive(&root, env::args().nth(2)),
-        _ => Err("usage: cargo xtask verify | check | index | archive <change>".into()),
+        _ => Err("usage: cargo xtask verify | check | index | openapi | archive <change>".into()),
     };
     match done {
         Ok(()) => ExitCode::SUCCESS,

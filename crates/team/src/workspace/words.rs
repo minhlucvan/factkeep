@@ -1,6 +1,6 @@
 //! What an agent reads in the folder of a task: the task itself, and the pages that apply to it.
 
-use factkeep_contract::{Applied, Event, PageQuestion, Record, Task};
+use factkeep_contract::{Applied, Event, PageQuestion, Record, Task, Wanted};
 use factkeep_core::visible;
 
 use super::Stopped;
@@ -65,6 +65,19 @@ pub(super) fn in_words(task: &Task, claimed: &Claimed, inputs: &[Entry], has_age
     }
     if has_agent {
         text += WHO;
+    }
+    if !task.gives.is_empty() {
+        text += "\n## What you must give\n\nThe task ends only when each of these is written, under exactly this name. Another \
+                 ending is fine if the form asks for one.\n\n";
+        for Wanted { key, form } in &task.gives {
+            let form = form.split_whitespace().collect::<Vec<_>>().join(" ");
+            let form = if form.is_empty() { form } else { format!(": {form}") };
+            text += &format!("- `outputs/{}.md`{form}\n", names::path_of(key));
+        }
+        text += &format!(
+            "\nIf one cannot be given, say why and name it: `factkeep push --done --note \"There is no {}, because ...\"`.\n",
+            task.gives[0].key
+        );
     }
     if let Some(scope) = scope {
         text += &format!(

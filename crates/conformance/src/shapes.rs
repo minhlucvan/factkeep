@@ -1,13 +1,59 @@
 //! Whether a described shape and the code that reads it say the same.
 
 use factkeep_contract::{Key, Timestamp};
+use schemars::JsonSchema;
+use schemars::generate::SchemaSettings;
+use serde::Serialize;
+use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
+
+/// The description of what is read as `T`, and of what is written.
+pub fn described<T: JsonSchema>() -> [Value; 2] {
+    let settings = SchemaSettings::draft2020_12();
+    [settings.clone().for_deserialize(), settings.for_serialize()]
+        .map(|settings| settings.into_generator().into_root_schema_for::<T>().to_value())
+}
+
+/// Each value is good. All small changes to it are read or refused as the description says, and what is written fits
+/// it.
+///
+/// # Panics
+///
+/// If the description and serde disagree. The message has each change about which they do.
+pub fn agrees<T: JsonSchema + Serialize + DeserializeOwned>(good: &[Value]) {
+    let name = T::schema_name();
+    let [read, _] = described::<T>();
+    for value in good {
+        let known: T =
+            serde_json::from_value(value.clone()).unwrap_or_else(|e| panic!("{name}: {e}: {value}"));
+        let reads = |changed: &Value| serde_json::from_value::<T>(changed.clone()).is_ok();
+        let wrong = disagreements(&read, value, reads);
+        assert!(wrong.is_empty(), "{name}:\n{}", wrong.join("\n"));
+        is_written_as_described(&known);
+    }
+}
+
+/// What is written fits its description.
+///
+/// # Panics
+///
+/// If it does not.
+pub fn is_written_as_described<T: JsonSchema + Serialize>(known: &T) {
+    let [_, written] = described::<T>();
+    let sent = json!(known);
+    assert_eq!(misfit(&written, &sent), None, "{} is written as {sent}", T::schema_name());
+}
 
 /// Why `value` is not what `schema` describes. `None` means that it fits.
 ///
 /// It knows only the words that our own shapes use, and fails on any other one, so none is passed over in silence.
 pub fn misfit(schema: &Value, value: &Value) -> Option<String> {
-    Shape { root: schema }.misfit(schema, value, "").err()
+    misfit_in(schema, schema, value)
+}
+
+/// The same for a part of a larger description, `root`, in which it finds what `schema` points to.
+pub fn misfit_in(root: &Value, schema: &Value, value: &Value) -> Option<String> {
+    Shape { root }.misfit(schema, value, "").err()
 }
 
 /// Changes a good value in small ways, and lists each change about which the description and the reader disagree.
@@ -26,7 +72,8 @@ pub fn disagreements(schema: &Value, good: &Value, reads: impl Fn(&Value) -> boo
             _ => None,
         }
     };
-    tried.iter().filter_map(differs).collect()
+    // If the good value itself is the trouble, all others would only say so again.
+    differs(&tried[0]).map_or_else(|| tried.iter().filter_map(differs).collect(), |wrong| vec![wrong])
 }
 
 /// Gives each value that differs from `good` in one place.
@@ -124,10 +171,24 @@ impl Shape<'_> {
                     }
                     true
                 }
+                "patternProperties" => {
+                    for (name, held) in value.as_object().into_iter().flatten() {
+                        for (pattern, inner) in says.as_object().into_iter().flatten() {
+                            if fits_pattern(&json!(pattern), &json!(name))? {
+                                self.misfit(inner, held, &format!("{at}/{name}"))?;
+                            }
+                        }
+                    }
+                    true
+                }
                 "additionalProperties" => {
                     let known = words.get("properties").and_then(Value::as_object);
+                    let patterns = words.get("patternProperties").and_then(Value::as_object);
                     for (name, held) in value.as_object().into_iter().flatten() {
-                        if !known.is_some_and(|known| known.contains_key(name)) {
+                        let fits = |pattern| fits_pattern(&json!(pattern), &json!(name)) == Ok(true);
+                        if !known.is_some_and(|known| known.contains_key(name))
+                            && !patterns.is_some_and(|patterns| patterns.keys().any(fits))
+                        {
                             self.misfit(says, held, &format!("{at}/{name}"))?;
                         }
                     }
@@ -180,12 +241,17 @@ fn fits_format(format: &Value, value: &Value) -> Result<bool, String> {
     }
 }
 
-/// The only pattern that we describe is that of a key. So it needs no library for patterns.
+/// We describe only three patterns: a key, a place and a SHA-256. So it needs no library for patterns.
 fn fits_pattern(pattern: &Value, value: &Value) -> Result<bool, String> {
-    if pattern != Key::PATTERN {
-        return Err(format!("the check does not know the pattern {pattern}: teach it in `shapes.rs`"));
+    let Some(text) = value.as_str() else { return Ok(true) };
+    match pattern.as_str() {
+        Some(Key::PATTERN) => Ok(Key::parse(text).is_ok()),
+        Some(Key::PLACE_PATTERN) => Ok(Key::parse(text.strip_suffix('/').unwrap_or(text)).is_ok()),
+        Some("^[0-9a-f]{64}$") => {
+            Ok(text.len() == 64 && text.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)))
+        }
+        _ => Err(format!("the check does not know the pattern {pattern}: teach it in `shapes.rs`")),
     }
-    Ok(value.as_str().is_none_or(|text| Key::parse(text).is_ok()))
 }
 
 #[cfg(test)]

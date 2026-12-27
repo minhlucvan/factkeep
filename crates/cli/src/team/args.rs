@@ -40,7 +40,7 @@ TASK.md in the folder says what to do. If no task is ready, no folder is made.")
         /// The folder to make. Without it, one with the name of the task
         #[arg(long, value_name = "FOLDER")]
         into: Option<PathBuf>,
-        /// For how long to claim it, 1 to 240. Without it, 30
+        /// For how long to claim it from now, 1 to 240. Without it, 30. In a folder that has the task, it corrects the time
         #[arg(long)]
         minutes: Option<u32>,
     },
@@ -139,7 +139,7 @@ Example of a file, where `sum` waits for both others, and `june` may write only 
   [{\"name\": \"may\", \"title\": \"Read May\", \"goal\": \"Write down the spend.\", \"for\": \"agents/reader\"},
    {\"name\": \"june\", \"title\": \"Read June\", \"goal\": \"Write down the spend.\", \"scope\": \"spend\"},
    {\"name\": \"sum\", \"title\": \"Compare\", \"goal\": \"Say what changed.\", \"after\": [\"may\", \"june\"],
-    \"inputs\": [{\"key\": \"team/plan\"}]}]
+    \"inputs\": [{\"key\": \"team/plan\"}], \"gives\": [{\"key\": \"team/sum\", \"form\": \"one table\"}]}]
 Example: factkeep assign tasks.json")]
     Assign {
         /// The file, or - for standard input

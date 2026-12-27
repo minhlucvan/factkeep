@@ -27,7 +27,7 @@ pub use author::author_from;
 pub use change::Prepared;
 pub use edge::{Ahead, Copied, Hand, Origin, copy, look};
 pub use error::{Error, Report};
-pub use factkeep_core::plain;
+pub use factkeep_core::{nearest, plain};
 pub use factkeep_core::{visible, visible_json};
 pub use factkeep_store_vault::{NotPushed, Problem, Pushed, VaultStore};
 pub use locks::unlocked;

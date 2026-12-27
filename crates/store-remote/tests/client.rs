@@ -295,3 +295,30 @@ fn an_answer_that_is_too_large_is_asked_for_in_parts() {
     let error = block_on(store.get_many(&keys, At::Latest)).unwrap_err().to_string();
     assert!(error.contains("fewer keys"), "{error}");
 }
+
+/// Scenario: one-interface: Something was only added
+#[test]
+fn a_new_field_in_a_stored_shape_disturbs_nobody() {
+    let fact = json!({"value": {"new": 1}, "kind": "observed", "status": "proposed", "new": 1,
+                      "evidence": [{"source": "a", "new": 1}]});
+    let record = json!({"key": "a", "version": 1, "commit": 1, "recorded_at": "2026-03-01T09:00:00Z",
+                        "by": {"agent": "b", "new": 1}, "fact": fact, "new": {}});
+    let address = small(move |asked| {
+        let answer = if asked.line.contains("/v1/store/get") {
+            ("200 OK", json!({"records": [record], "new": 1}))
+        } else {
+            let conflict = json!({"key": "a", "expected": 1, "actual": 2, "new": 1});
+            (
+                "409 Conflict",
+                json!({"code": "conflict", "message": "m", "store": {"conflict": conflict}, "new": 1}),
+            )
+        };
+        (answer.0.into(), answer.1.to_string().into_bytes())
+    });
+    let store = RemoteStore::new(client(&address, "secret"));
+    let read = block_on(store.get_many(&[key("a")], At::Latest)).unwrap().remove(0).unwrap();
+    assert_eq!(read.fact.value, json!({"new": 1}), "what someone wrote stays as it is");
+    let write = Write { key: key("a"), fact: Fact::new(json!(1), Kind::Observed, Status::Proposed) };
+    let refused = block_on(store.commit(vec![write], vec![], Author::default())).unwrap_err();
+    assert!(matches!(refused, StoreError::Conflict { .. }), "{refused:?}");
+}

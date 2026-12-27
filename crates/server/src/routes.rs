@@ -8,14 +8,15 @@ use std::time::Duration;
 use axum::Extension;
 use axum::Router;
 use axum::body::Body;
+use axum::extract::rejection::PathRejection;
 use axum::extract::{Path, RawQuery, Request, State};
 use axum::http::header::{CONTENT_DISPOSITION, CONTENT_LENGTH, CONTENT_TYPE};
 use axum::http::{HeaderValue, StatusCode};
-use axum::middleware::from_fn_with_state;
+use axum::middleware::{from_fn, from_fn_with_state};
 use axum::response::{IntoResponse, Response};
-use axum::routing::{any, get, post};
-use factkeep_contract::wire::{Commit, Get, Histories, Keys, MOST_KEYS, Records, Scan, Since};
-use factkeep_contract::{At, CommitId, Key, Page, Store, StoreError, document_type};
+use axum::routing::{any, post};
+use factkeep_contract::wire::{Commit, Get, Histories, Keys, MOST_KEYS, PROTOCOL, Records, Scan, Since};
+use factkeep_contract::{At, CommitId, Key, Page, Store, StoreError, Timestamp, document_type};
 use factkeep_team::files::Hash;
 use factkeep_team::shapes::{
     Answer, Ask, AskPage, Assign, BoardAsk, Changes, ClaimAsk, Claimed, CloseQuestion, ForPerson, GiveUp,
@@ -23,19 +24,21 @@ use factkeep_team::shapes::{
     Start, Stop, TipsAsk, TriggerAsk, Who,
 };
 use pollster::block_on;
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+use serde_json::Value;
 use tokio::io::{AsyncRead, ReadBuf};
 use tokio::sync::watch;
 use tokio::time::Instant;
 use tokio_util::io::ReaderStream;
 
+use crate::api::table;
 use crate::caller::{Caller, enter};
 use crate::load::Place;
 use crate::own::Own;
 use crate::refused::Refused;
 use crate::workspace::Workspace;
-use crate::{Server, app, body, day, join, log, login, mcp, members, page, space, web};
+use crate::{Server, app, body, day, log, login, members, protocol, space, web};
 
 /// The longest that a request may wait for news.
 const MOST_WAIT: u64 = 60;
@@ -62,15 +65,10 @@ impl<T: Serialize> IntoResponse for Json<T> {
 }
 
 pub(crate) fn router(server: &Arc<Server>) -> Router {
-    // Whatever is added here needs a key. Only what is added below the line does not.
-    let keyed = Router::new()
-        .route("/v1/me", get(me))
-        .route("/v1/store/get", post(store_get))
-        .route("/v1/store/history", post(store_history))
-        .route("/v1/store/scan", post(store_scan))
-        .route("/v1/store/changed", post(store_changed))
-        .route("/v1/store/commit", post(store_commit))
-        .route("/v1/files/{sha}", get(file_get).put(file_put))
+    let (keyed, open) = table::routers();
+    // These are older than the table. Each one goes when its line in the table is there, and none may be added:
+    // `cargo xtask check` has the list.
+    let keyed = keyed
         .route("/v1/team/inbox", post(inbox))
         .route("/v1/team/claim", post(claim))
         .route("/v1/team/renew", post(renew))
@@ -108,21 +106,12 @@ pub(crate) fn router(server: &Arc<Server>) -> Router {
         .route("/v1/members/role", post(set_role))
         .merge(login::router())
         .route("/v1/{*rest}", any(nothing))
-        .route("/mcp", any(mcp::handle))
         .layer(from_fn_with_state(Arc::clone(server), enter));
-    Router::new()
-        .merge(keyed)
-        // Everything below this line answers without a key, so it checks for itself.
-        .route("/healthz", get(|| async { Json(json!({"ok": true})) }))
-        .route("/v1/join", post(join::ask))
-        .route("/v1/join/wait", post(join::wait))
-        .route("/v1/spaces", get(space::list).post(space::add))
-        .route("/begin.js", get(space::script))
-        .route("/begun.js", get(space::copying))
-        .route("/begin", get(space::open).post(space::make))
-        .route("/sign-in", get(page::asked).post(page::sign_in))
-        .route("/sign-out", post(page::sign_out))
+    // Whatever is open answers without a key, so it checks for itself.
+    open.merge(keyed)
+        .route("/v1/spaces", post(space::add))
         .fallback(web::handle)
+        .layer(from_fn(protocol::each))
         .layer(from_fn_with_state(Arc::clone(server), log::each))
         .with_state(Arc::clone(server))
 }
@@ -131,15 +120,66 @@ async fn nothing() -> Refused {
     Refused::not_found("there is no such route: see docs/server.md")
 }
 
-async fn me(State(server): State<Arc<Server>>, Extension(caller): Extension<Caller>) -> Answered<Value> {
-    let key = &caller.key;
+/// That the server runs.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct Health {
+    /// It is always `true`.
+    ok: bool,
+    /// The number of the protocol that it speaks.
+    protocol: u32,
+}
+
+pub(crate) async fn health() -> Json<Health> {
+    Json(Health { ok: true, protocol: PROTOCOL })
+}
+
+/// Who asks, and with which key.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct Me {
+    /// The space.
+    workspace: String,
+    /// What people call the space.
+    title: String,
+    /// Such as `people/ana` or `agents/researcher`.
+    name: Key,
+    /// What this key allows.
+    role: Role,
+    /// Names the key. It is not the key itself.
+    key: String,
+    /// When the key ends by itself.
+    ends_at: Option<Timestamp>,
+    /// The key that it came from, if it was made by logging in.
+    parent: Option<String>,
+    /// The person who logged in. A key that was made by hand has none.
+    owner: Option<Key>,
+    /// The running copy that asks.
+    instance: String,
+    /// Of the program that is the server.
+    version: &'static str,
+    /// The number of the protocol that it speaks.
+    protocol: u32,
+}
+
+pub(crate) async fn me(
+    State(server): State<Arc<Server>>,
+    Extension(caller): Extension<Caller>,
+) -> Answered<Me> {
+    let (key, instance) = (caller.key, caller.who.instance);
     let space = key.workspace.clone();
     let title = server.blocking(move |server| Ok(server.folder.keys().title(&space)?)).await?;
-    Ok(Json(json!({
-        "workspace": key.workspace, "title": title, "name": key.name, "role": key.role, "key": key.id, "ends_at": key.ends_at,
-        "parent": key.parent, "owner": key.owner,
-        "instance": caller.who.instance, "version": env!("CARGO_PKG_VERSION"),
-    })))
+    Ok(Json(Me {
+        workspace: key.workspace,
+        title,
+        name: key.name,
+        role: key.role,
+        key: key.id,
+        ends_at: key.ends_at,
+        parent: key.parent,
+        owner: key.owner,
+        instance,
+        version: env!("CARGO_PKG_VERSION"),
+        protocol: PROTOCOL,
+    }))
 }
 
 async fn start_text(
@@ -177,7 +217,7 @@ pub(crate) fn few(keys: usize) -> Result<(), Refused> {
     )))
 }
 
-async fn store_get(
+pub(crate) async fn store_get(
     State(server): State<Arc<Server>>,
     Extension(caller): Extension<Caller>,
     request: Request,
@@ -188,7 +228,7 @@ async fn store_get(
     Ok(Json(Records { records }))
 }
 
-async fn store_history(
+pub(crate) async fn store_history(
     State(server): State<Arc<Server>>,
     Extension(caller): Extension<Caller>,
     request: Request,
@@ -199,7 +239,7 @@ async fn store_history(
     Ok(Json(Histories { histories }))
 }
 
-async fn store_scan(
+pub(crate) async fn store_scan(
     State(server): State<Arc<Server>>,
     Extension(caller): Extension<Caller>,
     request: Request,
@@ -220,7 +260,7 @@ pub(crate) fn is_here(caller: &Caller, commit: CommitId) -> Result<(), Refused> 
     Ok(())
 }
 
-async fn store_changed(
+pub(crate) async fn store_changed(
     State(server): State<Arc<Server>>,
     Extension(caller): Extension<Caller>,
     request: Request,
@@ -234,7 +274,7 @@ async fn store_changed(
     Ok(Json(caller.run(&server, look).await?))
 }
 
-async fn store_commit(
+pub(crate) async fn store_commit(
     State(server): State<Arc<Server>>,
     Extension(caller): Extension<Caller>,
     request: Request,
@@ -246,7 +286,11 @@ async fn store_commit(
     ))
 }
 
-fn address(sha: &str) -> Result<Hash, Refused> {
+/// What stands in the address of a file. If it is no text, axum would answer in words of its own.
+type Sha = Result<Path<String>, PathRejection>;
+
+fn address(sha: Sha) -> Result<Hash, Refused> {
+    let Path(sha) = sha.map_err(|_| Refused::invalid("the address of a file is its SHA-256 in hex"))?;
     sha.parse().map_err(|error: factkeep_team::files::InvalidHash| Refused::invalid(error.to_string()))
 }
 
@@ -266,14 +310,22 @@ impl AsyncRead for Download {
     }
 }
 
+/// What a file is to be sent as.
+#[derive(JsonSchema)]
+#[expect(dead_code, reason = "it only describes what stands behind `?`")]
+pub(crate) struct FileAsk {
+    /// The end of the name that the file has with you, such as `pdf`. The answer then has the type of such a file.
+    r#as: Option<String>,
+}
+
 /// Also answers `HEAD`, for which the body is left out.
-async fn file_get(
+pub(crate) async fn file_get(
     State(server): State<Arc<Server>>,
     Extension(caller): Extension<Caller>,
-    Path(sha): Path<String>,
+    sha: Sha,
     RawQuery(query): RawQuery,
 ) -> Result<Response, Refused> {
-    let sha = address(&sha)?;
+    let sha = address(sha)?;
     let place = caller.download()?;
     // Only a type from our own list, which no browser takes for a page.
     let kind = factkeep_review::field(query.as_deref().unwrap_or_default(), "as");
@@ -295,15 +347,21 @@ async fn file_get(
     Ok(response)
 }
 
-async fn file_put(
+/// Whether a file was kept.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct Kept {
+    /// `false` if it was here before.
+    new: bool,
+}
+
+pub(crate) async fn file_put(
     State(server): State<Arc<Server>>,
     Extension(caller): Extension<Caller>,
-    Path(sha): Path<String>,
+    sha: Sha,
     request: Request,
 ) -> Result<Response, Refused> {
-    may_write(&caller.who)?;
     caller.run(&server, |caller| Ok(block_on(caller.workspace.team.may_send(&caller.who))?)).await?;
-    let sha = address(&sha)?;
+    let sha = address(sha)?;
     let files = Arc::clone(&caller.workspace.files);
     let most = server.most_file;
     let mut pieces = body::Coming::new(request.into_body(), most)?;
@@ -321,7 +379,7 @@ async fn file_put(
     let keep = move |caller: &Caller| Ok(caller.workspace.files.finish(coming, Some(&sha))?);
     let new = caller.run(&server, keep).await?;
     let status = if new { StatusCode::CREATED } else { StatusCode::OK };
-    Ok((status, Json(json!({"new": new}))).into_response())
+    Ok((status, Json(Kept { new })).into_response())
 }
 
 /// The most tasks that one request may ask for.

@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use factkeep_app::{Address, Error, Place, Source, visible};
-use factkeep_contract::{Act, Artifact, Author, Clock, Dependency, Key, Version};
+use factkeep_contract::{Act, Artifact, Author, Clock, Dependency, Key, State, Version};
 use factkeep_team::shapes::{
     Answer, Ask, Assign, ClaimAsk, Edit, EditedPage, GiveUp, Held, Inbox, Judge, Made, NewTask, Push, Pushed,
     Query, Reply, Stage, TipsAsk,
@@ -357,8 +357,9 @@ impl Desktop {
             );
             problem
         })?;
+        let until = if let State::Claimed(claim) = &claimed.task.state { Some(claim.until) } else { None };
         let json = json!({
-            "folder": folder.root(), "held": folder.held(), "brought": pulled.brought, "left": pulled.left,
+            "until": until, "folder": folder.root(), "held": folder.held(), "brought": pulled.brought, "left": pulled.left,
         });
         Ok(Said::new(show::pulled(&folder.root(), &claimed, &pulled), json))
     }
