@@ -2317,7 +2317,7 @@ async function holds(step) {
     await push("people/cy", [document_(other, 1, "---\na: 10\nb: 20\n---\n\nWords.\n", "Fields")]);
     await load(`/pages/${other}`, 375);
     is(`two lines: ${text(".props")}`, property("a").textContent.includes("10, was 1, changed by Cy") && property("b").textContent.includes("20, was 2, changed by Cy"));
-    is("and one box, for the third", text(".changed-fields").includes("c") && all(".changed-fields li").length === 1);
+    is("and one box, for the third", one(".changed-fields [title='c']")?.textContent === "C" && all(".changed-fields li").length === 1);
     is("one press for all", all("button").filter((it) => it.textContent.startsWith("Seen")).length === 1 && named("Seen all 3"));
     is(`nothing is cut off: ${cutOff().join("; ")}`, !cutOff().length);
     await click("Seen all 3");
