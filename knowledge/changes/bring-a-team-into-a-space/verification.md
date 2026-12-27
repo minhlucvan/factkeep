@@ -308,6 +308,25 @@ test a_text_with_something_like_a_key_is_noticed ... FAILED
 password: correct-horse-battery
 ```
 
+### Links between pages, 3.8
+
+```text
+$ cargo test -p factkeep-core --test links
+test a_name_leads_to_its_page ... FAILED
+test only_what_must_be_a_page_is_missed ... FAILED
+test a_name_without_a_page_leads_nowhere ... FAILED
+test the_nearest_page_is_meant ... FAILED
+assertion `left == right` failed: [[Black tea]]
+  left: "no link"
+ right: "wiki/teas/black-tea"
+test result: FAILED. 2 passed; 4 failed
+$ cargo test -p factkeep --test server a_link_says_where
+test editing::a_link_says_where_it_leads_in_this_space_and_nothing_of_others ... FAILED
+  left: Null
+$ cargo test -p factkeep --test server -- --ignored a_link_leads_to_its_page
+the walk `links` failed after `it began`: names and paths between pages are links, and code and pictures are not
+```
+
 ## Broken on purpose
 
 ### A task that needs a yes, 2.2
@@ -662,6 +681,15 @@ All four were noticed by `how_a_collection_is_shown_is_no_page`: the views are n
 | A phrase counts after `token:` and not after `password:` | `a_text_with_something_like_a_key_is_noticed` |
 | Two words are a phrase | nothing at first, because the example was shorter than 12 letters. Now the same test, with a longer one |
 
+### Links between pages, 3.8
+
+| Broken | Noticed by |
+| --- | --- |
+| Brackets with a backslash are a link, a picture is one, the farthest page is meant, files of another folder count, a title counts as much as a name, an address such as `javascript:` is a path | the tests in `crates/core/tests/links.rs` |
+| A name without a page is not told | `a_link_says_where_it_leads_in_this_space_and_nothing_of_others` |
+| A hidden note is taken away, or is not counted. A heading is not found. The app links a picture | the walk `links` |
+| The old name of a page stays in the index | nothing, and it does no harm: each page found there is compared with its names of now |
+
 ## Green
 
 ### Shared shapes, 0.1
@@ -1015,7 +1043,45 @@ verify passed
 - **Every block of the guides is run by `cargo test -p factkeep --test documents`,** and what it prints is compared. The blocks that it cannot run stand in `NOT_RUN` with the reason.
 - **Not checked by a program:** the words between the blocks, and the names of buttons in the guides.
 
+### Links between pages, 3.8
+
+The text and the document of a page stay as they were. Where each link leads stands in a table beside them, so nothing of it can get into the text when a page is saved.
+
+The walk `links` has 6 steps, one of them at 375 pixels with keys only: the hidden notes, a link to a heading, and back.
+
+**The time with 5,000 pages** on this Mac, a build without optimisation, the middle of five. All 5,000 pages had the same name, which is the worst case:
+
+| Links in the page | Before | Now |
+| --- | --- | --- |
+| None | 2 ms | 2 ms |
+| 100 paths | 257 ms | 3 ms |
+| 2,000 paths | 5,982 ms | 49 ms |
+| 2,000 times a name that is not clear | 9,274 ms | 39 ms |
+
+"Before" is the first version of the same code. It looked at each of the 5,000 pages for each link.
+
+The full check on this branch, 27 December 2026: 1,911 tests passed, 0 failed, 332 were ignored. All 24 walks in a browser passed after it.
+
+```text
+$ cargo xtask verify
+== format
+== lint
+== checks
+== tests
+== specs
+Totals: 33 passed, 0 failed (33 items)
+verify passed
+$ cargo test -p factkeep --test server -- --ignored walk::
+test result: ok. 24 passed; 0 failed
+```
+
 ## Not run
+
+### Links between pages, 3.8
+
+- "Pages that link here". The place of a link depends on the page that has it, so it does not fall out of this index
+- The pictures of `![[...]]`. They stay as words
+- The real folder of 5.3 again. Its copy was deleted before this
 
 ### Values that changed, and the new look at an approved page, 3.5
 

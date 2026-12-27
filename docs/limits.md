@@ -87,7 +87,7 @@ What [`factkeep folder`](folder.md) cannot do, or was not tested for:
 - The count of the last day belongs to the record. On a new computer, or after the record is lost, it begins at zero.
 - The largest folder tried had 5,000 notes of about 2 KB. A computer that gets all of them for the first time needs between half a minute and two minutes, as fast as its disk is, and nothing is shown until then.
 - Tried with invented folders, and with a copy of one real folder of about 5,000 files.
-- **A link between notes is no link in the app yet.** `[[Autumn King]]` is shown as these words, and nothing opens when you press on it.
+- **A picture inside a note is not shown in the app.** `![[teapot.png]]` stays as these words, and so does another note that is put into a page this way. A link to a heading that is not there opens the page at its top.
 
 ## The review app
 

@@ -31,6 +31,7 @@ The owner approved the design and asked for it by the next release on 26 Decembe
 - [x] 3.5 Marks of values that changed, and the new look at an approved page. A walk
 - [x] 3.6 Questions, work, the page of an agent, setting up a space, Today and the journal, over the routes of 1, 2 and 4. A walk at 375 pixels and one with keys only
 - [x] 3.7 Attacks with stored text. The runs go into `verification.md`
+- [x] 3.8 Links between pages by name and by path, and hidden notes that are counted. A walk with keys only at 375 pixels, and the time with 5,000 pages
 
 ## 4. The beginning and the agents
 

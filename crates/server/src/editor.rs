@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 use crate::Server;
 use crate::caller::Caller;
 use crate::holds;
-use crate::listing::is_listed;
+use crate::listing::{is_listed, leads};
 use crate::refused::Refused;
 use crate::routes::may_write;
 
@@ -269,9 +269,10 @@ pub(crate) fn page(record: &Record) -> Result<(Artifact, String), Refused> {
 
 fn shown(caller: &Caller, record: &Record, newest: Version) -> Result<Value, Refused> {
     let (artifact, text) = page(record)?;
+    let links = leads(caller, &record.key, &artifact, &text)?;
     Ok(json!({
         "key": record.key, "version": record.version, "newest": newest, "title": artifact.title,
         "by": record.by, "at": record.recorded_at, "from_file": artifact.from_file,
-        "writes": caller.who.role >= Role::Work, "doc": to_editor(&text),
+        "writes": caller.who.role >= Role::Work, "doc": to_editor(&text), "links": links,
     }))
 }

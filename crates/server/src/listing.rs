@@ -10,7 +10,7 @@ use factkeep_app::plain;
 use factkeep_contract::{
     Artifact, At, Body, CommitId, Dependency, Key, Record, Review, Status, Store, Version, is_views,
 };
-use factkeep_review::{Field, field, fields};
+use factkeep_review::{Field, Leads, Link, Names, field, fields, links};
 use pollster::block_on;
 use serde_json::{Value, json};
 
@@ -39,6 +39,8 @@ struct Known {
     decided: BTreeSet<Key>,
     /// The ones of these that have to be read again.
     unread: BTreeSet<Key>,
+    /// Which pages can be called so.
+    called: BTreeMap<String, BTreeSet<Key>>,
 }
 
 impl Default for Known {
@@ -49,6 +51,7 @@ impl Default for Known {
             versions: BTreeMap::new(),
             decided: BTreeSet::new(),
             unread: BTreeSet::new(),
+            called: BTreeMap::new(),
         }
     }
 }
@@ -62,10 +65,7 @@ impl Known {
         } else if self.decided.contains(&record.key) {
             self.unread.insert(record.key.clone());
         }
-        match Line::new(&record) {
-            Some(line) => self.pages.insert(record.key, line),
-            None => self.pages.remove(&record.key),
-        };
+        self.take(record);
     }
 
     /// Finds who approved the pages that changed, and whether each approved page still is as they approved it.
@@ -108,6 +108,7 @@ pub(crate) struct Line {
     rests_on: Vec<Dependency>,
     /// Its title and its text as [`plain`] words.
     words: [String; 2],
+    names: Names,
 }
 
 /// What we keep for ourselves is no page, such as a draft that waits for a yes, or the views of a collection.
@@ -120,18 +121,31 @@ impl Line {
         if !is_listed(&record.key) || matches!(record.fact.status, Status::Wrong | Status::Superseded) {
             return None;
         }
-        let (title, text) = match Artifact::read(&record.fact)? {
+        let (title, text, file) = match Artifact::read(&record.fact)? {
             // It keeps its versions and its address, and stands in no list.
             Ok(Artifact { trashed: true, .. }) => return None,
-            Ok(Artifact { title, body: Body::Markdown(text), .. }) => (title, Some(text)),
-            Ok(artifact) => (artifact.title, None),
-            Err(_) => (record.key.to_string(), None),
+            Ok(Artifact { title, body: Body::Markdown(text), from_file, .. }) => {
+                (title, Some(text), from_file)
+            }
+            Ok(artifact) => (artifact.title, None, artifact.from_file),
+            Err(_) => (record.key.to_string(), None, None),
         };
         let shown = json!({"version": record.version, "by": record.by, "at": record.recorded_at});
         let words = [plain(&title), plain(text.as_deref().unwrap_or_default())];
         let fields = text.as_deref().map(fields).unwrap_or_default();
         let rests_on = record.fact.rests_on.clone();
-        Some(Self { title, fields, opens: text.is_some(), shown, yes: None, holds: false, rests_on, words })
+        let names = Names::new(&record.key, &title, file.as_ref());
+        Some(Self {
+            title,
+            fields,
+            opens: text.is_some(),
+            shown,
+            yes: None,
+            holds: false,
+            rests_on,
+            words,
+            names,
+        })
     }
 
     /// Whether each of these [`plain`] words is in its name, its title or its text.
@@ -151,6 +165,33 @@ impl Line {
     }
 }
 
+impl Known {
+    fn take(&mut self, record: Record) {
+        let line = Line::new(&record);
+        let before = match line {
+            Some(line) => {
+                for name in line.names.index() {
+                    self.called.entry(name).or_default().insert(record.key.clone());
+                }
+                self.pages.insert(record.key.clone(), line)
+            }
+            None => self.pages.remove(&record.key),
+        };
+        let mut gone = before.map(|line| line.names.index()).unwrap_or_default();
+        if let Some(line) = self.pages.get(&record.key) {
+            gone = &gone - &line.names.index();
+        }
+        for name in gone {
+            if let Some(keys) = self.called.get_mut(&name) {
+                keys.remove(&record.key);
+                if keys.is_empty() {
+                    self.called.remove(&name);
+                }
+            }
+        }
+    }
+}
+
 impl Listing {
     /// Reads what was written since the last look, and answers from it.
     pub(crate) fn look<T>(
@@ -158,6 +199,10 @@ impl Listing {
         caller: &Caller,
         answer: impl FnOnce(&BTreeMap<Key, Line>) -> T,
     ) -> Result<T, Refused> {
+        self.read(caller, |known| answer(&known.pages))
+    }
+
+    fn read<T>(&self, caller: &Caller, answer: impl FnOnce(&Known) -> T) -> Result<T, Refused> {
         let mut known = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         let store = &caller.workspace.store;
         let mut goal = None;
@@ -176,10 +221,43 @@ impl Listing {
                 if changed || !known.unread.is_empty() {
                     known.check(caller)?;
                 }
-                return Ok(answer(&known.pages));
+                return Ok(answer(&known));
             }
         }
     }
+}
+
+/// Where the links in a text lead that stands on this page, each by how it is written there. Only what this space lists
+/// is looked at, so a link to anything else is told like one to nothing.
+pub(crate) fn leads(caller: &Caller, key: &Key, page: &Artifact, text: &str) -> Result<Value, Refused> {
+    let links = links(text);
+    if links.is_empty() {
+        return Ok(json!({}));
+    }
+    let from = Names::new(key, &page.title, page.from_file.as_ref());
+    caller.workspace.listing.read(caller, |known| {
+        let find = |link: &Link| {
+            let wanted = link.wanted(&from);
+            let keys: BTreeSet<&Key> =
+                wanted.iter().filter_map(|name| known.called.get(name)).flatten().collect();
+            let found: Vec<(&Key, &Names)> =
+                keys.into_iter().filter_map(|key| Some((key, &known.pages.get(key)?.names))).collect();
+            link.leads(&from, &found)
+        };
+        let mut places = BTreeMap::new();
+        let told = links.iter().filter_map(|(written, link)| {
+            let to = |key: &Key, title: &str, opens: bool| json!({"to": key, "title": title, "opens": opens, "heading": link.heading});
+            let told = match places.entry(link.place()).or_insert_with(|| find(link)) {
+                Leads::Here => to(key, &page.title, true),
+                Leads::To(key) => known.pages.get(key).map(|line| to(key, &line.title, line.opens))?,
+                Leads::Unclear(many) => json!({"to": null, "many": many, "name": link.name()}),
+                Leads::Nowhere if link.is_page => json!({"to": null, "many": 0}),
+                Leads::Nowhere => return None,
+            };
+            Some((written.clone(), told))
+        });
+        Value::Object(told.collect())
+    })
 }
 
 /// What stands directly below a place: pages, and places with pages in them.

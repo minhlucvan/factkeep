@@ -74,6 +74,9 @@ button.turn[aria-expanded="true"]::before { rotate: 90deg; margin: 3px 0 0; }
 .look-again .row { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; margin-top: .6rem; }
 .checked { font-size: 13px; font-weight: 400; color: var(--soft); }
 .checked.moved { color: inherit; padding: 0 .35rem; border-radius: 4px; background: var(--warn-soft); }
+.page :is(h2, h3, h4, h5, h6) { scroll-margin-top: 5rem; }
+.page :is(.no-page, .unclear) small { color: var(--soft); font-size: .8em; }
+.no-page { text-decoration: underline dotted; text-underline-offset: 3px; }
 .elsewhere { text-decoration: underline dotted; text-underline-offset: 3px; }
 .below li, .found li { padding: .4rem 0; border-bottom: 1px solid var(--line); }
 .below li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; }

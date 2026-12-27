@@ -184,6 +184,15 @@ pub fn loose(path: &str) -> String {
     path.split('/').map(|name| plain(name).0).collect::<Vec<_>>().join("/")
 }
 
+/// As [`loose`], but a name in letters that a key cannot have keeps them. Else all such names would be one.
+pub(crate) fn fold(path: &str) -> String {
+    let fold = |name: &str| match plain(name) {
+        (short, false) if !short.is_empty() => short,
+        _ => name.to_lowercase(),
+    };
+    path.split('/').map(fold).collect::<Vec<_>>().join("/")
+}
+
 fn ending(name: &str) -> &str {
     name.rsplit_once('.').map_or("", |(_, ending)| ending)
 }

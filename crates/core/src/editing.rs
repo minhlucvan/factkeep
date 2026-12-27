@@ -4,6 +4,7 @@
 //! is read again: if it does not say what the person left in the editor, there is no text but a problem.
 
 mod join;
+mod links;
 mod read;
 mod write;
 
@@ -11,6 +12,7 @@ use std::fmt;
 use std::ops::Range;
 
 pub use join::joined;
+pub use links::{Leads, Link, Names, links};
 pub use read::parts;
 pub use write::{below, saved};
 
