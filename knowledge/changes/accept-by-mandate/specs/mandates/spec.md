@@ -163,7 +163,10 @@ A mandate SHALL cover, count and compare only behind the wall where its scope li
 #### Scenario: A wall changes later
 - **GIVEN** an approved mandate that accepted something
 - **WHEN** a place that it covers or compares with gets members
-- **THEN** the mandate stops until a person approves it again, who may read it sees why, and what it accepted stays accepted
+- **THEN** the mandate stops until a person approves it again, and what it accepted stays accepted
+- **AND** the stored answer to the next change names no other fact, neither in words nor in a link
+- **AND** who may read the mandate and all that it compares with gets one more line that says why, without a number or the name of a fact, worked out when they ask and never stored
+- **AND** the answer for everybody else is the same byte by byte, with and without the closed place
 
 ### Requirement: What a mandate did is as closed as its pages
 A mandate, its counts, a reason, a trial, a list and a stored ruling SHALL be told only to who may read all that they name, by the walls of now. Everybody else gets the answer for something that never was.
