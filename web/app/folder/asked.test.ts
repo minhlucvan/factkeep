@@ -152,8 +152,8 @@ test("a tick is said in words", () => {
   for (const value of ["false", null, undefined]) expect(tickWords(checked, value)).toBe("Not checked yet");
 });
 
-test("how a page looks is no property that someone looks for", () => {
-  const all = ["icon", "color", "cover", "price"].map((name) => ({ name, id: `field:${name}`, called: name, kind: "words" as const }));
-  expect(asksAbout(all).map(({ name }) => name)).toEqual(["price"]);
-  expect(all.map((one) => whyQuiet(one) === undefined)).toEqual([false, false, false, true]);
+test("the colour of a tulip is a property like any other", () => {
+  const all = ["icon", "color", "price"].map((name) => ({ name, id: `field:${name}`, called: name, kind: "words" as const }));
+  expect(asksAbout(all).map(({ name }) => name)).toEqual(["color", "price"]);
+  expect(all.map((one) => whyQuiet(one) === undefined)).toEqual([false, true, true]);
 });
