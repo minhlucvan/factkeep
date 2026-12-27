@@ -423,11 +423,29 @@ a.button.line {
 }
 .steps .button {
   margin-top: 8px;
+}
+/* Beside a text it is as large as that. */
+:is(.steps, .beside) .button {
   font-weight: 400;
 }
-.steps .button.main {
+:is(.steps, .beside) .button.main {
   padding: 5px 14px;
   border: 0;
+  font-size: 0.9375rem;
+}
+
+/* A text for another program. */
+.paste {
+  padding: 9px 12px;
+  border-radius: 7px;
+  background: var(--hover);
+  overflow-wrap: anywhere;
+}
+.acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
 }
 
 .yellow {
@@ -548,6 +566,10 @@ a.button.line {
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 8px;
+}
+/* A sentence above something to write or to copy. */
+.dialog > .soft:has(+ :is(.box, form)) {
+  margin-bottom: 14px;
 }
 .dialog h2 {
   font-size: 1.125rem;

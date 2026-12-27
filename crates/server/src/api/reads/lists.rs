@@ -15,6 +15,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
 use crate::api::lists::{Part, Question, cut, few};
+use crate::api::reads::changed::{Before, ChangedPage, Wrote, what_changed};
 use crate::api::reads::{on, search};
 use crate::api::unknown;
 use crate::caller::Caller;
@@ -258,7 +259,7 @@ pub(crate) struct Entries {
     entries: Vec<Named<JournalEntry>>,
 }
 
-/// Something about pages, with what people call these and how they look.
+/// Something about pages, with what people call these, how they look, and what changed.
 #[derive(JsonSchema, Serialize)]
 #[schemars(rename = "{T}Named")]
 pub(crate) struct Named<T> {
@@ -270,6 +271,11 @@ pub(crate) struct Named<T> {
     /// The signs of the pages, as `pages` gives them. A page that is not named here has the plain sign.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     looks: BTreeMap<Key, PageLook>,
+    /// What changed in the page, if this is about one that changed. Nothing stands here if there is no version to
+    /// compare with, if that one cannot be read, or if neither a property nor the title nor the text is another.
+    /// What waits for a yes never has it: `page` tells what changed since the last yes.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    changed: Option<ChangedPage>,
 }
 
 /// The pages that something is about.
@@ -278,6 +284,8 @@ struct About {
     /// Those whose title does not stand there.
     called: BTreeSet<Key>,
     looks: BTreeSet<Key>,
+    /// The version that it wrote of one page, and with which one to compare that.
+    wrote: Option<Wrote>,
 }
 
 fn with_names<T>(
@@ -288,10 +296,12 @@ fn with_names<T>(
     let each: Vec<About> = all.iter().map(about).collect();
     let titles = called(caller, &each.iter().flat_map(|one| one.called.iter().cloned()).collect());
     let looks = looks(caller, &each.iter().flat_map(|one| one.looks.iter().cloned()).collect());
-    let named = all.into_iter().zip(each).map(|(one, about)| Named {
+    let changed = what_changed(caller, &each.iter().map(|one| one.wrote.as_ref()).collect::<Vec<_>>())?;
+    let named = all.into_iter().zip(each).zip(changed).map(|((one, about), changed)| Named {
         one,
         called: only(&titles, about.called),
         looks: only(&looks, about.looks),
+        changed,
     });
     Ok(named.collect())
 }
@@ -323,7 +333,13 @@ pub(crate) async fn journal(
                 one.pages.iter().map(|page| page.key.clone()).chain(one.under.clone()).collect();
             // What a folder brought can be thousands of pages, and the line shows the sign of the folder.
             let looks = if one.folder.is_some() { BTreeSet::new() } else { called.clone() };
-            About { called, looks }
+            let wrote = match one.pages.as_slice() {
+                [page] if one.wrote => {
+                    Some(Wrote { page: page.clone(), before: Before::Act(one.task.clone()) })
+                }
+                _ => None,
+            };
+            About { called, looks, wrote }
         })?;
         // The journal reads the same store as the list of pages, and does not keep what it could not read.
         let bad = listing::known(caller)?.bad(|key| !is_kept(key));
@@ -451,13 +467,25 @@ pub(crate) async fn today(
             };
             let place = |one: &News| LastOfDay::News(one.at(), one.about().clone());
             let news = first(&question, day.news, most, is_later, place)?;
+            // After a backup the store can be behind what they saw, and then it does not count.
+            let seen_values =
+                server.folder.keys().all_values_seen(&caller.key.workspace, &caller.key.name)?;
+            let values = |page: &Key| {
+                seen_values.get(page).copied().filter(|upto| *upto <= day.upto).unwrap_or_default()
+            };
             read.news = Some(news.named(caller, |one| match one {
                 News::Answer { page, .. } => {
                     let page = BTreeSet::from([page.key.clone()]);
-                    About { called: page.clone(), looks: page }
+                    About { called: page.clone(), looks: page, wrote: None }
                 }
-                News::Page { page, .. } => {
-                    About { looks: BTreeSet::from([page.key.clone()]), ..About::default() }
+                News::Page { page, trashed, .. } => {
+                    let upto = seen.of(&page.key, day.upto).max(values(&page.key));
+                    let wrote = Wrote { page: page.clone(), before: Before::Seen(upto) };
+                    About {
+                        looks: BTreeSet::from([page.key.clone()]),
+                        wrote: (!trashed).then_some(wrote),
+                        ..About::default()
+                    }
                 }
                 News::Folder { .. } => About::default(),
             })?);

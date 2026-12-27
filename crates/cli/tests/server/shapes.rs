@@ -110,6 +110,7 @@ fn of_a_team() -> Value {
         "agents": ask("POST", "/v1/team/agents", "{}"),
         "at_work": ask("GET", "/api/agents", ""),
         "beginning": ask("POST", "/v1/team/beginning", "{}"),
+        "book": ask("GET", "/v1/page/file?key=agents/writer&version=1&path=AGENTS.md", ""),
         "start": ask("POST", "/v1/start", r#"{"agent": "agents/writer"}"#),
         "computer": waits(r#"{"computer": "laptop"}"#),
         "nameless": waits("{}"),
@@ -162,6 +163,45 @@ fn of_a_day() -> Value {
     json!({"day": get("/v1/today"), "journal": get("/v1/journal?limit=2")})
 }
 
+/// Tasks as people and agents leave them: one in a chain that was taken, asked, finished and waits for a yes.
+fn of_tasks() -> Value {
+    let folder = Folder::new();
+    let ana = folder.key("acme", "people/ana", "manage").1;
+    let writer = folder.key("acme", "agents/writer", "work").1;
+    let server = folder.serve();
+    let post = |key: &str, path: &str, body: &Value| server.post(key, path, body).is(200).json();
+    let page = |key: &str| json!({"key": key, "artifact": {"_artifact": {"title": "Zhu", "body": {"markdown": "Green."}}}});
+    post(&ana, "/v1/team/push", &json!({"artifacts": [page("teas/zhu"), page("teas/how-we-work")]}));
+    let north = json!({"name": "north", "title": "North", "goal": "Write it.", "for": "agents/writer", "scope": "teas", "reason": "Week 48", "needs_yes": true, "inputs": [{"key": "teas/zhu"}], "locks": ["teas/list"]});
+    let join = json!({"name": "join", "title": "Join", "goal": "Join them.", "after": ["north"]});
+    let made = post(&ana, "/v1/do/task.assign", &json!({"tasks": [north, join]}));
+    let task = &made["tasks"][0];
+    let held = post(&writer, "/v1/team/claim", &json!({"task": task}))["held"].clone();
+    post(&writer, "/v1/team/ask", &json!({"held": held, "question": "Which money?"}));
+    let asked = post(&ana, "/v1/team/task", &json!({"task": task}))["line"]["version"].clone();
+    let answer = json!({"task": task, "saw": asked, "text": "Euros.", "drop": false});
+    let answered = post(&ana, "/v1/do/task.answer", &answer);
+    let held = post(&writer, "/v1/team/claim", &json!({"task": task}))["held"].clone();
+    let done = json!({"held": held, "done": true, "note": "Done.", "artifacts": [page("teas/north")]});
+    post(&writer, "/v1/team/push", &done);
+    let get = |path: &str| {
+        let cookie = sign_in(&server, &ana);
+        server.ask("GET", path, &[("Cookie", cookie.as_str())], b"").is(200).json()
+    };
+    let mut story = get(&format!("/v1/task?task={}", task.as_str().unwrap()));
+    // The check of imports takes a name `from` in quotes for one, so the sample has none. The walks draw these arrows.
+    let arrow = &story["arrows"][0];
+    assert!(arrow["from"].is_string() && arrow["to"].is_string() && arrow["asked"].is_boolean(), "{story:#}");
+    story["arrows"] = json!([]);
+    json!({
+        "assigned": made,
+        "answered": answered,
+        "tasks": get("/v1/tasks?limit=1&names=true"),
+        "task": story,
+        "called": post(&ana, "/v1/ask/names", &json!({"keys": ["teas/zhu"]})),
+    })
+}
+
 /// If the server changes one of these, the browser has to change with it.
 #[test]
 fn the_shapes_that_the_browser_knows_are_those_of_real_answers() {
@@ -170,7 +210,9 @@ fn the_shapes_that_the_browser_knows_are_those_of_real_answers() {
     let server = folder.serve();
     let (known, mut real) = (samples(), answers(&server, &key));
     real.as_object_mut().unwrap().append(of_a_team().as_object_mut().unwrap());
-    real.as_object_mut().unwrap().append(of_a_day().as_object_mut().unwrap());
+    for more in [of_a_day(), of_tasks()] {
+        real.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+    }
     for (name, real) in real.as_object().unwrap() {
         let (known, now) = (shape(&known[name]), shape(real));
         assert_eq!(known, now, "`{name}` in web/client/shapes.test.ts. The server says {real:#}");

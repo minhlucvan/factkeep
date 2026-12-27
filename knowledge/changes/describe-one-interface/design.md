@@ -111,6 +111,14 @@ It is not worth moving the scripts of the old app, because `build-the-app-on-a-c
 - **`page` has two parts:** `review` for any fact, with all that a person needs to judge one version, and `text` for a page in Markdown, with its words as they are stored, the form for the editor and what of it still holds. Both are made for the same version. The older pages had an address for each.
 - **`waiting`** gives what waits for a person, and in `yours` what became of the work of whoever asks.
 
+### What changed in a page
+
+A line of `today` (in `news`) and of `journal` can have `changed`: `values`, a list of `name`, `was` and `now`, at most three, then `more` with how many others, and `text`, which says whether the title or the text changed. The app makes the words, such as "Price 1.50, was 1.20".
+
+- A line without `changed` has nothing to compare with, or nothing in it changed that this names. A folder that brought many pages, or a task that wrote several, has none: which page a value belongs to would not be clear.
+- All versions of the shown pages come in one call of `history`. The part is cut before, so nothing is read for the lines that nobody sees. No sixth call of the store is needed.
+- The version of the line is found by its number, never by "the newest one". So a change that comes during the read tells nothing about a later version.
+
 ## Marks for reads
 
 The `ETag` is a hash of the answer. The version of the page is not enough: a yes, a comment, a new title of a linked page and a moved source all change the answer and not the version.

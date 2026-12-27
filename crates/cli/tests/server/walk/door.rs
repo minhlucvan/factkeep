@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
@@ -88,6 +88,11 @@ impl Drop for Door {
         // A walk that failed may have held one of them.
         self.room.browser.lock().unwrap_or_else(PoisonError::into_inner).take();
         self.room.server.lock().unwrap_or_else(PoisonError::into_inner).take();
+        // Without both, each answer that is still on its way ends soon. The last one to let go of the room clears it.
+        let end = Instant::now() + Duration::from_secs(5);
+        while Arc::strong_count(&self.room) > 1 && Instant::now() < end {
+            thread::sleep(Duration::from_millis(10));
+        }
     }
 }
 
@@ -130,10 +135,11 @@ impl Door {
         });
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let address = listener.local_addr().unwrap().to_string();
-        let own = Arc::clone(&room);
+        // This thread never ends, so what it kept would never be dropped: neither a folder nor a program that waits.
+        let own = Arc::downgrade(&room);
         thread::spawn(move || {
             for stream in listener.incoming().map_while(Result::ok) {
-                let room = Arc::clone(&own);
+                let Some(room) = own.upgrade() else { break };
                 thread::spawn(move || room.serve(stream));
             }
         });
@@ -377,4 +383,22 @@ impl Room {
 fn page(kind: &str, text: &str) -> Answer {
     let head = format!("HTTP/1.1 200 OK\r\nContent-Type: {kind}\r\nCache-Control: no-store\r\n");
     Answer { status: 200, head, body: text.as_bytes().to_vec() }
+}
+
+/// A walk that is over, or that failed, leaves nothing on this computer. What waits for a window of a journey is ended
+/// together with its folder.
+#[test]
+fn a_door_that_is_closed_leaves_nothing() {
+    let (say, _hear) = std::sync::mpsc::channel();
+    let door = Door::open(say.clone());
+    let team = door.folder().path.clone();
+    assert!(team.exists());
+    drop(door);
+    assert!(!team.exists(), "the folder of the server is left");
+
+    let door = Door::journey(say);
+    let company = door.room.journey.as_ref().unwrap().lock().unwrap().company();
+    assert!(company.exists());
+    drop(door);
+    assert!(!company.exists(), "the folder of the company is left");
 }

@@ -7,6 +7,7 @@
 //!
 //! They use a browser that is on this computer, with an empty profile and without its window. Without one they fail.
 
+mod agents;
 mod browser;
 mod day;
 mod door;
@@ -16,6 +17,7 @@ mod news;
 mod parts;
 mod stand_in;
 mod trial;
+mod work;
 
 use std::sync::mpsc;
 use std::time::Duration;

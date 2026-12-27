@@ -99,7 +99,9 @@ fn signing_in_leads_to_the_page_that_was_opened() {
         assert_eq!(answer.header("location"), Some(there));
         assert!(!answer.head.contains(&key), "{}", answer.head);
         let cookie = answer.header("set-cookie").unwrap().split(';').next().unwrap().to_owned();
-        assert!(get(&server, &cookie, leads).is(200).text().contains("people/ana"), "{leads}");
+        // The pages before the new app name the person. That app asks who it is, and a stranger never gets it.
+        let page = get(&server, &cookie, leads).is(200).text();
+        assert!(page.contains("people/ana") || page.contains("/built/"), "{leads}");
     }
     let board = server.with(&agent, "GET", "/", b"").is(200).text();
     assert!(board.starts_with("# The board"), "a program gets what it got: {board}");

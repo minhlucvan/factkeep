@@ -52,6 +52,7 @@ export function SideList({ onHide, onFind }: { onHide: () => void; onFind: () =>
       <div className="foot">
         <h2>Team</h2>
         <Row look={LOOKS.people} name="People and agents" {...row("/people")} />
+        <Row look={LOOKS.tasks} name="Tasks" {...row("/tasks")} />
         <Row look={LOOKS.journal} name="Journal" {...row("/journal")} />
         <a className="to" href={trash.href} onClick={trash.onOpen}>
           <Sign name="trash" />

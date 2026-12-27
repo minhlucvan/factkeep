@@ -3,16 +3,16 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { areStepsHidden, hideSteps } from "../../client/kept.ts";
 import type { Agents, Beginning, StartText } from "../../client/shapes.ts";
 import { Button } from "../../design/button.tsx";
+import { Paste } from "../../design/paste.tsx";
 import { Sign } from "../../design/signs.tsx";
 import { Steps, type Step } from "../../design/steps.tsx";
 import { Standing, useEveryone, type One } from "../people/index.tsx";
-import { AGENTS, AT_WORK, BEGINNING } from "../questions.ts";
+import { AGENTS, AT_WORK, BEGINNING, startOf } from "../questions.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { lastPart, many, nameOf } from "../words.ts";
 import { LetIn, type Stage } from "./let-in.tsx";
 
 const ADMIN = "agents/admin";
-const START = `/v1/start ${JSON.stringify({ agent: ADMIN })}`;
 /** That an agent came in is no change of a page, so nobody tells it. As long as the steps are there, they are asked again. */
 const LOOK_AGAIN = 4_000;
 /** So many agents stand in the last step. All of them have a page of their own. */
@@ -48,7 +48,7 @@ function Asked({ isHidden, onHide }: { isHidden: boolean; onHide: () => void }) 
   const isKnown = isNew && known !== undefined;
   const isLeft = isKnown && !isHidden && !done.every(Boolean);
   const [stage, setStage] = useState<Stage>("typing");
-  const { value: start } = useAnswer<StartText>(isLeft && !done[0] ? START : null);
+  const { value: start } = useAnswer<StartText>(isLeft && !done[0] ? startOf(ADMIN) : null);
 
   useEffect(() => {
     if (!isLeft) return;
@@ -84,7 +84,7 @@ function Asked({ isHidden, onHide }: { isHidden: boolean; onHide: () => void }) 
       children: !done[0] && start && (
         <>
           {/* While a computer asks, and after a yes, there is nothing to paste. */}
-          {stage !== "asked" && stage !== "in" && <Paste text={start.text} />}
+          {stage !== "asked" && stage !== "in" && <Paste text={start.text} name="The text for admin" />}
           <LetIn onStage={setStage} />
         </>
       ),
@@ -210,33 +210,4 @@ function Next({ one, about, hasAdmin }: { one: Agent; about: One | undefined; ha
   if (need === 0) return <Way to={`/w/${one.agent}`} name="Read its handbook" of={nameOf(one.agent)} looks="main" />;
   if (need === 1) return <Way to={`/${one.agent}`} name="Start it" of={nameOf(one.agent)} looks="line" />;
   return about && <Standing one={about} hasAdmin={hasAdmin} />;
-}
-
-function Paste({ text }: { text: string }) {
-  const words = useRef<HTMLParagraphElement>(null);
-  const [said, setSaid] = useState("");
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setSaid("It is copied. Paste it into Claude Code.");
-    } catch {
-      if (words.current) getSelection()?.selectAllChildren(words.current);
-      setSaid("The browser did not allow it. The text is selected: copy it yourself.");
-    }
-  };
-  return (
-    <>
-      <p ref={words} className="paste" tabIndex={0} role="group" aria-label="The text for admin">
-        {text}
-      </p>
-      <div className="acts">
-        <Button kind="main" onClick={() => void copy()}>
-          Copy the text
-        </Button>
-      </div>
-      <p role="status" className="soft">
-        {said}
-      </p>
-    </>
-  );
 }

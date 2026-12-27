@@ -357,7 +357,7 @@
           "fields": {
             "description": "The properties that changed.",
             "items": {
-              "$ref": "#/components/schemas/SinceYes"
+              "$ref": "#/components/schemas/ValueChange"
             },
             "type": "array"
           },
@@ -1982,6 +1982,34 @@
           "now",
           "by",
           "at"
+        ],
+        "type": "object"
+      },
+      "ChangedPage": {
+        "description": "What changed in a page, as data. Whoever shows it finds the words.",
+        "properties": {
+          "more": {
+            "description": "How many more there are.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "text": {
+            "description": "Whether the title or the text changed. If no value did, only that did.",
+            "type": "boolean"
+          },
+          "values": {
+            "description": "The properties that hold something else, by name, at most three.",
+            "items": {
+              "$ref": "#/components/schemas/ValueChange"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "values",
+          "more",
+          "text"
         ],
         "type": "object"
       },
@@ -5826,7 +5854,7 @@
         "type": "object"
       },
       "JournalEntryNamed": {
-        "description": "Something about pages, with what people call these and how they look.",
+        "description": "Something about pages, with what people call these, how they look, and what changed.",
         "properties": {
           "act": {
             "$ref": "#/components/schemas/Did",
@@ -5849,6 +5877,17 @@
               }
             },
             "type": "object"
+          },
+          "changed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChangedPage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What changed in the page, if this is about one that changed. Nothing stands here if there is no version to\ncompare with, if that one cannot be read, or if neither a property nor the title nor the text is another.\nWhat waits for a yes never has it: `page` tells what changed since the last yes."
           },
           "folder": {
             "anyOf": [
@@ -7153,7 +7192,7 @@
         "type": "object"
       },
       "NeedsYesNamed": {
-        "description": "Something about pages, with what people call these and how they look.",
+        "description": "Something about pages, with what people call these, how they look, and what changed.",
         "properties": {
           "at": {
             "$ref": "#/components/schemas/Timestamp",
@@ -7175,6 +7214,17 @@
               }
             },
             "type": "object"
+          },
+          "changed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChangedPage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What changed in the page, if this is about one that changed. Nothing stands here if there is no version to\ncompare with, if that one cannot be read, or if neither a property nor the title nor the text is another.\nWhat waits for a yes never has it: `page` tells what changed since the last yes."
           },
           "folder": {
             "anyOf": [
@@ -7547,7 +7597,7 @@
         "type": "object"
       },
       "NewsNamed": {
-        "description": "Something about pages, with what people call these and how they look.",
+        "description": "Something about pages, with what people call these, how they look, and what changed.",
         "oneOf": [
           {
             "description": "A page that someone else made or changed.",
@@ -7675,6 +7725,17 @@
               }
             },
             "type": "object"
+          },
+          "changed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChangedPage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What changed in the page, if this is about one that changed. Nothing stands here if there is no version to\ncompare with, if that one cannot be read, or if neither a property nor the title nor the text is another.\nWhat waits for a yes never has it: `page` tells what changed since the last yes."
           },
           "looks": {
             "additionalProperties": false,
@@ -10784,26 +10845,6 @@
         ],
         "type": "object"
       },
-      "SinceYes": {
-        "description": "A property that is another since the approval.",
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "now": {
-            "$ref": "#/components/schemas/PropertyValue"
-          },
-          "was": {
-            "$ref": "#/components/schemas/PropertyValue"
-          }
-        },
-        "required": [
-          "name",
-          "was",
-          "now"
-        ],
-        "type": "object"
-      },
       "Skip": {
         "additionalProperties": false,
         "description": "Skips a step. Only a person who may approve can do it.",
@@ -13691,6 +13732,26 @@
         "required": [
           "key",
           "problem"
+        ],
+        "type": "object"
+      },
+      "ValueChange": {
+        "description": "A property, with what it held before and what it holds after.",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "now": {
+            "$ref": "#/components/schemas/PropertyValue"
+          },
+          "was": {
+            "$ref": "#/components/schemas/PropertyValue"
+          }
+        },
+        "required": [
+          "name",
+          "was",
+          "now"
         ],
         "type": "object"
       },

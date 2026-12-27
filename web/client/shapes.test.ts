@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import type { Agents, AtWork, Beginning, Computer, Favourites, FieldRefused, FieldSet, Found, Head, Journal, Me, Members, NewsTold, Page, Places, RoleSet, SpaceMade, Spaces, StartText, Today } from "./shapes.ts";
+import type { Agents, Assigned, AtWork, Beginning, Called, Computer, Favourites, FieldRefused, FieldSet, Found, Head, Journal, Me, Members, NewsTold, Page, Places, RoleSet, SpaceMade, Spaces, StartText, TaskLine, TaskStory, Tasks, TextFile, Today } from "./shapes.ts";
 
 // A Rust test reads the part between the two marks as JSON, and compares each with a real answer. TypeScript compares
 // them with the types. So neither can change alone. `fr\u006fm` is written so that `cargo xtask check` does not take it
@@ -79,6 +79,13 @@ const samples = /* samples */ {
     "more": false
   },
   "beginning": { "is_new": false },
+  "book": {
+    "path": "AGENTS.md", "size": 1, "change": null, "left_out": [], "show": "text", "not_compared": null,
+    "blocks": [
+      { "n": 0, "shape": "heading", "level": 1, "text": "Role", "marks": [] },
+      { "n": 1, "shape": "paragraph", "text": "Writes short texts.", "marks": [] }
+    ]
+  },
   "start": { "agent": "agents/writer", "text": "Be the agent writer." },
   "computer": { "computer": "laptop", "ends_at": "2026-02-06T09:10:00Z" },
   "nameless": { "computer": null, "ends_at": "2026-02-06T09:10:00Z" },
@@ -203,6 +210,140 @@ const samples = /* samples */ {
     ],
     "next": "cb92969c8829c1952231332d3022",
     "upto": 16
+  },
+  "tasks": {
+    "agents": { "agents/writer": 0 },
+    "askers": { "people/ana": 1 },
+    "complete": false,
+    "counts": { "blocked": 1, "claimed": 0, "done": 1, "dropped": 0, "ready": 0, "waiting": 0 },
+    "lines": [
+      {
+        "asked_by": "people/ana",
+        "changed_at": "2026-02-06T09:00:00Z",
+        "decide": [{ "key": "sys/drafts/week-48-1a2b3c4d5e6f/1", "version": 1 }],
+        "for": "agents/writer",
+        "key": "sys/tasks/week-48-1a2b3c4d5e6f",
+        "scope": "teas",
+        "stage": "done",
+        "state": "done",
+        "title": "North",
+        "version": 6
+      }
+    ],
+    "next": "4a8421b6",
+    "scopes": { "teas": 0 },
+    "total": 2,
+    "upto": 7
+  },
+  "task": {
+    "above": [],
+    "arrows": [],
+    "below": [
+      {
+        "asked_by": "people/ana",
+        "blocked_by": ["sys/tasks/week-48-1a2b3c4d5e6f"],
+        "changed_at": "2026-02-06T09:00:00Z",
+        "decide": [{ "key": "sys/drafts/week-48-1a2b3c4d5e6f/1", "version": 1 }],
+        "key": "sys/tasks/2026-02-06-1a2b3c/join",
+        "state": "open",
+        "title": "Join",
+        "version": 1
+      }
+    ],
+    "beside": [],
+    "beside_more": 0,
+    "cut": false,
+    "line": {
+      "asked_by": "people/ana",
+      "changed_at": "2026-02-06T09:00:00Z",
+      "decide": [{ "key": "sys/drafts/week-48-1a2b3c4d5e6f/1", "version": 1 }],
+      "for": "agents/writer",
+      "key": "sys/tasks/week-48-1a2b3c4d5e6f",
+      "scope": "teas",
+      "stage": "done",
+      "state": "done",
+      "title": "North",
+      "version": 6
+    },
+    "steps": [
+      {
+        "at": "2026-02-06T09:00:00Z",
+        "by": { "person": "people/ana", "session": "run-1" },
+        "state": "open",
+        "version": 1
+      },
+      {
+        "at": "2026-02-06T09:00:00Z",
+        "by": { "agent": "agents/writer", "session": "run-1" },
+        "state": { "claimed": { "by": "agents/writer", "instance": "run-1", "until": "2026-02-06T09:00:00Z" } },
+        "version": 2
+      },
+      {
+        "at": "2026-02-06T09:00:00Z",
+        "by": { "agent": "agents/writer", "session": "run-1" },
+        "state": { "waiting": "Which money?" },
+        "version": 3
+      },
+      {
+        "at": "2026-02-06T09:00:00Z",
+        "by": { "person": "people/ana", "session": "run-1" },
+        "note": "Which money?\n\npeople/ana answered: Euros.",
+        "state": "open",
+        "version": 4
+      },
+      {
+        "at": "2026-02-06T09:00:00Z",
+        "by": { "agent": "agents/writer", "session": "run-1" },
+        "state": { "claimed": { "by": "agents/writer", "instance": "run-1", "until": "2026-02-06T09:00:00Z" } },
+        "version": 5
+      },
+      {
+        "at": "2026-02-06T09:00:00Z",
+        "by": { "agent": "agents/writer", "session": "run-1" },
+        "note": "Done.",
+        "state": "done",
+        "version": 6
+      }
+    ],
+    "task": {
+      "applies": [{ "approved": false, "key": "teas/how-we-work", "version": 1 }],
+      "asked": 0,
+      "asked_at": "2026-02-06T09:00:00Z",
+      "asked_by": "people/ana",
+      "depth": 0,
+      "drafts": [{ "key": "sys/drafts/week-48-1a2b3c4d5e6f/1", "place": "teas/north" }],
+      "for": "agents/writer",
+      "goal": "Write it.",
+      "held_by": [{ "at": "2026-02-06T09:00:00Z", "by": "agents/writer", "instance": "run-1" }],
+      "inputs": [{ "key": "teas/zhu", "newest": true, "version": 1 }],
+      "locks": ["teas/list"],
+      "needs_yes": true,
+      "note": "Done.",
+      "outputs": [{ "key": "sys/drafts/week-48-1a2b3c4d5e6f/1", "version": 1 }],
+      "reason": "Week 48",
+      "scope": "teas",
+      "state": "done",
+      "title": "North",
+      "tries": 1
+    }
+  },
+  "assigned": {
+    "commit": 2,
+    "tasks": ["sys/tasks/week-48-1a2b3c4d5e6f", "sys/tasks/2026-02-06-1a2b3c/join"]
+  },
+  "answered": {
+    "asked_by": "people/ana",
+    "changed_at": "2026-02-06T09:00:00Z",
+    "commit": 5,
+    "for": "agents/writer",
+    "key": "sys/tasks/week-48-1a2b3c4d5e6f",
+    "scope": "teas",
+    "state": "open",
+    "title": "North",
+    "version": 4
+  },
+  "called": {
+    "names": { "teas/zhu": "Zhu" }
   }
 } /* end */ satisfies {
   news: NewsTold;
@@ -216,6 +357,7 @@ const samples = /* samples */ {
   agents: Agents;
   at_work: AtWork;
   beginning: Beginning;
+  book: TextFile;
   start: StartText;
   computer: Computer;
   nameless: Computer;
@@ -226,6 +368,11 @@ const samples = /* samples */ {
   made: SpaceMade;
   journal: Journal;
   day: Today;
+  tasks: Tasks;
+  task: TaskStory;
+  assigned: Assigned;
+  answered: TaskLine & { commit: number };
+  called: Called;
 };
 
 test("the samples are JSON, as the server would send them", () => {

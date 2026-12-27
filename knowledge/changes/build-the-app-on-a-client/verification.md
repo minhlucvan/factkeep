@@ -291,6 +291,90 @@ The walk `today` holds the rest, and that the keyboard goes on with the first ne
 - **Green:** all three. A handbook has the place "People and agents".
 - **Not mended, because the server does not give it:** what changed in a page ("Price 1.50, was 1.20"), and "Soon".
 
+## Tasks, a task, New task (2.4)
+
+`/tasks` is new, and `/new` and `/t/…` come from the new app now. The old board stays at `/` until 2.9, because other old pages lead to what waits there. The first load is 165,080 bytes packed, of 200,000.
+
+**Red:**
+
+- `asked.test.ts`, `chain.test.ts` and `says.test.ts` failed with "Cannot find module" before the words, the picture and the form were written.
+- The four walks in `walk/work.rs` failed on the old pages: "this never came: document.querySelector('#main summary')".
+- The shapes: `tasks`, `task`, `assigned`, `answered` and `called` failed until the browser knew them.
+- An answer stood in "What happened" together with the question and with "people/ana answered". The test of the words failed on that first.
+
+**Four faults of the new pages came out on the way,** three in the older walks and the last in a picture:
+
+- "Show more" brought nothing. The second part asked without the names, and a cursor belongs to one question. The walks `together` and `scopes` stopped at 50 of 64 tasks.
+- On a phone the keyboard went back to "Filter", and the bar covered it (`narrow`).
+- A text box had no mark when Tab reached it. It has one now, and none for whoever begins to write at once (`narrow`).
+- The hint of an empty title was cut at 375 pixels. A new walk failed on it before it was mended.
+
+**Green:** all walks together, trial included: 73 passed, 0 failed, and the two with 5,000 pages and 10,000 tasks: 2 passed, 0 failed. The four walks hold name, role and state on the three pages, the order of the keyboard and where it is afterwards, 4.5 to 1 for each word in light and dark, at 1130 and 375 pixels, also with letters twice as large.
+
+`cargo xtask verify`, with the built files of this branch: "verify passed", 2499 passed, 0 failed, 437 ignored, specs "37 passed, 0 failed".
+
+**What the older walks ask is the same,** with the new words and at `/tasks`. Four differences:
+
+- `look` allows a line around the work of a task and around each step in it. The approved design has them. For all other parts the rule stays.
+- `restarted` expects more: the new app hides the space when the login ends, and brings the page and the typed words back after signing in in another tab. The walk also sends them then.
+- `output` reads the exact version from the address and from the page that it opens. The link itself does not name it.
+- `many` measures `/tasks`. Nothing measures the old board with 10,000 tasks any more.
+
+The sample of a task has no arrows: the check of imports reads the name `from` in quotes as an import. The Rust test looks at the three parts of an arrow by itself.
+
+**Faults on purpose:** 26, one at a time, and all were caught in the end: names and roles that are missing, the keyboard lost after an answer, words lost when someone was faster or the server refused, a link to the newest version, a mark that is missing. One was not noticed at first, a second line that is hidden, and the walk looks at the hint now too. Another did nothing as it was written, and was put in again in another way.
+
+**Known differences from the approved design** stand beside the pictures. The largest: one list for the whole space and not one in each, no views and no "Put it somewhere" before 2.8 and 2.7, and a picture with arrows where tasks belong together.
+
+**After the first judgement of app-design:** the look is a yes, five points in the content were left. All are mended:
+
+- What needs a yes stands first too, beside what waits for a person. The list of tasks cannot ask for it, so the page takes the names of these tasks from Today. That gives the 50 oldest; what comes after them stands where its time puts it.
+- "Needs your yes" is a ticked box and not the word "Yes". Places have the words of the side, as in "Prices / Energy". Each box in the picture says who does the task. The window of an agent stands in the title.
+- "Blocked" is "Comes later" in the new app, as app-design proposed. The old board and the text for programs still say "Blocked".
+- Seen in the new pictures: a yes read "You finished it". It reads "You said yes" now.
+- **Red** on the app before it: "not: each says its scope" (`scopes`), "not: this task" (`together`), and three of the four walks in `walk/work.rs`. **Faults on purpose:** 6 more, all caught.
+
+**After its yes to c822717:** "writer (6)" in "Filter" led to 8 tasks, because the server counts there only what is not over. "Given to", "Asked by" and "May write in" have no number now. The walk failed on it first.
+
+**A door that forgot its rooms:** 29 programs `factkeep start next --wait` ran for hours after old walks. The walk held the folder and the server, so the programs waited for a server that they still found. The test forgot them, not the program: `a_door_that_is_closed_leaves_nothing` failed first, and holds it now.
+
+## The page of an agent, and "New" (2.5)
+
+**Red:** five of six new walks failed on 509c3a2, because the old page answered at `/agents/writer`: "this never came: … document.querySelector('#main .handbook')". The sixth only takes pictures. The walk for "New" was written later and came after the first lines of its code, so it has no red run of its own. The faults below show that it can fail.
+
+**Green:** 7 of 7 in `walk::agents`, with their pictures.
+
+| What a walk holds | Walk |
+| --- | --- |
+| What stands first on each day: waits for a yes, never started, at work | `the_page_of_an_agent_begins_with_what_comes_next` |
+| The whole handbook as text, and nothing in it runs or leads away unasked | `a_handbook_is_the_text_of_its_page` |
+| A trial, five more, into the team, letting go after one more question, taking back. The keyboard is never lost | `a_person_puts_an_agent_on_trial_and_lets_it_go` |
+| Whoever only reads changes nothing. A quiet agent says how to start it again | `who_only_reads_and_an_agent_that_is_quiet` |
+| A new agent is a task for admin. A new person gets a key, shown once, and only sees | `someone_new_comes_in` |
+| Contrast, size, and letters twice as large, light and dark, 1130 and 375 pixels | `each_word_about_an_agent_can_be_read` |
+
+**Found by the pictures and mended:** a quiet agent said "works now" beside "Start it again". The walk now asks for "Away since", and failed before the change.
+
+**Two texts said different things.** The scenario in `web-pages` promises the whole handbook, and the task said "the first words". The scenario counts, and the design picture shows the same. The scenario "A person opens the page of an agent" of `team-day`, in `bring-a-team-into-a-space`, still promises the short form with a press. One of the two has to change before both are archived. The step in the walk `beginning` now asks for the whole handbook.
+
+**What the older walks ask is the same otherwise.** They look for the new words. The journey lets a person decide after one of five results, because the page has no free number any more.
+
+**app-design says yes to 7f43091,** wide, on a phone and dark. Before that it named five points, then three, and all are mended: the distances, "works now" under the title, the sizes of the headings, "New" as large as in the design, and "Still holds" for an agent that was let go.
+
+**On the last state:** 66 walks without those of the trial, 465 tests of the server from outside and 99 from inside, 15 of the documents, 104 of the browser part, clippy, the repository checks, the description of the interface, and openspec. All passed. `cargo xtask verify` as a whole did not run on it.
+
+**Known differences from the approved design:**
+
+- "Let in by" stands in the place of "Looked after by": the program knows who logged the agent in, and not who looks after it.
+- The program does not know on which computer an agent works, so the page does not say it.
+- "Read five more" in the place of a free number of results.
+- "Take in an agent yourself", star, history, cover and "Add a property" come with 2.7, and the views of the list with 2.8.
+
+**Faults on purpose:** 17, one at a time. 15 were caught by a walk and one, an address that is no safe link, by a test of the reader.
+
+- One was not caught at first: a new key that stays in memory and stands there again when "Add a person" opens the next time. The walk now opens it twice, and catches it.
+- One is not caught and is no gap: a press that does not ask for the new state itself. The open line of the news brings it to the page anyway.
+
 ## Not run
 
 - **All of it ran on one commit,** e362b32, after the merge of 8251294. `cargo xtask verify`: "verify passed", 2090 passed, 0 failed, 375 ignored, specs "36 passed, 0 failed". Then the walks: the 30 older ones and the 6 of the parts, 36 passed, 0 failed; the 10 of the trial, 10 passed, 0 failed. The tests that write pictures or wait for a person do nothing there unless they are asked to.

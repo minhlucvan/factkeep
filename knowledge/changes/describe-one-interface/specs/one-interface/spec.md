@@ -107,6 +107,43 @@ Every list, and every text that can be cut, SHALL say whether all of it is there
 - **WHEN** someone gives `next` of one list with other filters, or a word that they made up
 - **THEN** it is refused, and the refusal says to begin again without it
 
+### Requirement: A line about a changed page says what changed
+A line of Today or of the journal about one page that changed SHALL say which properties changed, each with its name, what it held before and what it holds now. It names at most three, and says how many more there are. It SHALL say whether the title or the text changed too. It gives data and no sentence.
+
+#### Scenario: Many values changed, or only the text
+- **WHEN** five properties of one page change at once
+- **THEN** the line names three of them, and says that there are two more
+- **AND** if only the text changed, it names none and says that the text did
+
+#### Scenario: A line that is no change
+- **WHEN** someone makes a page, says yes to it, comments on it or moves it to the trash
+- **THEN** the line says nothing of changed values
+
+### Requirement: What changed is told against the right version
+Today MUST compare with the version that this person saw last, and the journal with the version before the act. A version that the person wrote, or whose values they have seen, counts as seen. If there is no such version, or it cannot be read, the line stays and says nothing of this. No line may tell something that is later than the version it is about.
+
+#### Scenario: A price changed twice since someone looked
+- **GIVEN** a page with a price of 1.20 that a person has seen
+- **WHEN** it becomes 1.30 and then 1.50, and they ask for Today
+- **THEN** the line says that the price is 1.50 and was 1.20
+- **AND** someone who saw it at 1.30 reads that it was 1.30
+
+#### Scenario: The journal tells of each act
+- **GIVEN** the same page
+- **WHEN** someone reads the journal
+- **THEN** one line says 1.50, was 1.30, and the older one says 1.30, was 1.20
+- **AND** the older one says nothing of 1.50
+
+#### Scenario: A task wrote a page several times
+- **GIVEN** a task that saved one page twice before it ended
+- **WHEN** someone reads the line of the task in the journal
+- **THEN** it compares with the version before the first of the two
+
+#### Scenario: An older version cannot be read
+- **GIVEN** a page with an older version that nobody can read
+- **WHEN** someone reads Today or the journal
+- **THEN** every other line is there with its values
+
 ### Requirement: An unknown name gets the nearest right one
 If a request names an action, a field, a page, a property, a view, a choice or a tool that is not there, the answer SHALL say which name it was, of what kind, and up to three that are nearest. It MUST take them only from what the asker may see. If nothing is near, it says so.
 

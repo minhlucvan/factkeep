@@ -3,7 +3,7 @@ import { AGENTS, AT_WORK, MEMBERS } from "../questions.ts";
 import { useAnswer } from "../using.tsx";
 import { isAgent, MAY } from "../words.ts";
 
-const ADMIN = "agents/admin";
+export const ADMIN = "agents/admin";
 
 export type One = {
   name: string;

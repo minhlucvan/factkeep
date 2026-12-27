@@ -90,7 +90,7 @@ function Acts({ by }: { by: string | null }) {
   );
 }
 
-function Act({ row }: { row: JournalRow }) {
+export function Act({ row }: { row: JournalRow }) {
   const { link } = useGoing();
   const at = Date.parse(row.at);
   const others = row.others.flatMap(({ key, name, to }, place) => {

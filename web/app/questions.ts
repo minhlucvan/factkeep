@@ -5,9 +5,19 @@ export const AT_WORK = "/api/agents";
 export const BEGINNING = "/v1/team/beginning {}";
 export const SPACES = "/v1/spaces";
 export const FAVOURITES = "/api/favourites";
+/** One part of the tasks. `chosen` narrows them by the names that the server has for it. A cursor belongs to one
+ * question, so each part asks the same as the first. */
+export const tasksOf = (chosen: Readonly<Record<string, string>>, after?: string | null): string => `/v1/tasks?${new URLSearchParams({ limit: "50", names: "true", ...chosen, ...(after && { cursor: after }) })}`;
+export const taskOf = (key: string): string => `/v1/task?${new URLSearchParams({ task: key })}`;
+/** What people call these pages, or `null` for none of them. */
+export const calledOf = (keys: readonly string[]): string | null => (keys.length ? `/v1/ask/names ${JSON.stringify({ keys })}` : null);
 export const placesIn = (place: string, after = ""): string => `/api/pages?${new URLSearchParams({ in: place, after })}`;
 export const foundBy = (words: string): string => `/api/pages/find?${new URLSearchParams({ words })}`;
 /** What a person looks at first. */
 export const TODAY = "/v1/today";
 /** One part of the journal. `after` is where the part before it ends. */
-export const journalOf = (by: string | null, after?: string | null): string => `/v1/journal?${new URLSearchParams({ limit: "50", ...(by && { by }), ...(after && { cursor: after }) })}`;
+export const journalOf = (by: string | null, after?: string | null, most = 50): string => `/v1/journal?${new URLSearchParams({ limit: String(most), ...(by && { by }), ...(after && { cursor: after }) })}`;
+/** What a person pastes to start this agent. */
+export const startOf = (agent: string): string => `/v1/start ${JSON.stringify({ agent })}`;
+/** One file of a page that is a folder. */
+export const fileOf = (key: string, version: number, path: string): string => `/v1/page/file?${new URLSearchParams({ key, version: String(version), path })}`;

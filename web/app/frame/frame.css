@@ -1,6 +1,8 @@
 /* The list at the side, the bar and the page. Sizes are those of the approved design. */
 html {
   scrollbar-gutter: stable;
+  /* Where the keyboard goes back to must not end up below the bar. */
+  scroll-padding-top: 54px;
 }
 .frame {
   display: grid;
@@ -30,6 +32,7 @@ html {
 }
 /* Each part of the way gets shorter by itself, so the first and the last stay in sight. */
 .way {
+  flex: 1;
   overflow: hidden;
 }
 .way ol {

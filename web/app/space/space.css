@@ -8,17 +8,7 @@
   padding: 8px;
 }
 .steps .paste {
-  margin: 8px 0 0;
-  padding: 9px 12px;
-  border-radius: 7px;
-  background: var(--hover);
-  overflow-wrap: anywhere;
-}
-.steps .acts {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 8px;
+  margin-top: 8px;
 }
 /* It has the keyboard only so that it is read. Nothing can be pressed there. */
 .steps .let-in p[tabindex] {

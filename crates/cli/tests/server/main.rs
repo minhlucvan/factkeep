@@ -7,6 +7,7 @@ mod agent_tools;
 mod app;
 mod attacks;
 mod bundles;
+mod changed;
 mod client;
 mod collections;
 mod commands;

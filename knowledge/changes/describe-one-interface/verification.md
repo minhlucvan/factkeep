@@ -365,6 +365,63 @@ xtask 42 passed 0 failed
 
 The one that failed expected `invalid` for a page at `/`. No page can have that address, so it is `unknown_name` now, by the new scenario. In the next run of the server's tests, only `page_actions::a_change_by_an_older_address_is_refused_and_by_the_id_it_is_done` failed. It started a second server before the first had ended, so the fault was in the test. Both tests that do this wait now, and they passed in 5 runs one after another. The sample of the shapes passes since a549ee3.
 
+### 3.6 What changed in a page
+
+First the tests, without the code:
+
+```text
+test changed::a_line_names_three_values_and_says_whether_the_text_changed ... FAILED
+test changed::a_page_that_moved_is_compared_with_itself ... FAILED
+test changed::a_damaged_version_takes_only_its_own_values_away ... FAILED
+test changed::a_task_is_compared_with_what_was_there_before_it ... FAILED
+test changed::the_journal_compares_with_the_version_before ... FAILED
+test changed::today_compares_with_what_this_person_saw ... FAILED
+test result: FAILED. 0 passed; 6 failed; 1 ignored; 0 measured; 538 filtered out; finished in 5.94s
+
+assertion `left == right` failed
+  left: Null
+ right: Object {"more": Number(0), "text": Bool(false), "values": Array [Object {"name": String("price"), "now": String("1.50"), "was": String("1.20")}]}
+```
+
+Two of them failed first for a fault of their own: the one with a task sent an old number of its claim, and the one with a page that moved wrote to the address that the page had left without `anew`. Later the one with a damaged version had damaged only a letter, so the version could still be read. It breaks the stored JSON now.
+
+After the code all six passed:
+
+```text
+test changed::a_page_that_moved_is_compared_with_itself ... ok
+test changed::a_damaged_version_takes_only_its_own_values_away ... ok
+test changed::a_line_names_three_values_and_says_whether_the_text_changed ... ok
+test changed::a_task_is_compared_with_what_was_there_before_it ... ok
+test changed::the_journal_compares_with_the_version_before ... ok
+test changed::today_compares_with_what_this_person_saw ... ok
+```
+
+What it costs, with `cargo test --release` and `what_changed_among_1000_pages`: 1,000 pages of about 2 KB, each with 10 versions and all changed since the person looked. It is the middle of 41 answers over HTTP, in ms. "Without" is the same code that reads no versions. A second run with it, while other builds ran, was up to 1.7 times as slow.
+
+| Answer | Without | With |
+| --- | --- | --- |
+| Today, 50 lines | 1.2 | 9.6 |
+| Today, 200 lines | 2.6 | 36.3 |
+| Journal, 50 lines | 4.2 | 10.3 |
+| Journal, 200 lines | 13.8 | 41.4 |
+| Today, 50 lines, one page has 1,000 versions | 1.1 | 12.1 |
+| Journal, 50 lines, all about that page | 6.2 | 13.5 |
+
+It grows with the lines that are shown, and not with the pages of the space. A page with very many versions costs more, because `history` gives all of them.
+
+The whole set on 509c3a2 with this change. Clippy found nothing, and `cargo xtask check` ended with 0:
+
+```text
+factkeep-contract 61 passed 0 failed
+factkeep-core 213 passed 0 failed
+factkeep-conformance 3 passed 0 failed
+factkeep-review 99 passed 0 failed
+factkeep-team 777 passed 0 failed
+factkeep-server 99 passed 0 failed
+xtask 42 passed 0 failed
+factkeep 610 passed 0 failed
+```
+
 ## Not run
 
 - The TypeScript in `web`: its tools are not installed here. A Rust test read the changed sample, and nobody ran the type check.

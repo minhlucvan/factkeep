@@ -5,11 +5,13 @@ import { thisTab } from "../client/news.ts";
 import { Space } from "../client/space.ts";
 import { Away, Refusal, Wire } from "../client/wire.ts";
 import { Toast, type Said } from "../design/toast.tsx";
+import { Agent } from "./agents/index.tsx";
 import { Found } from "./found/index.tsx";
 import { Frame } from "./frame/index.tsx";
 import { Journal } from "./journal/index.tsx";
 import { People } from "./people/index.tsx";
 import { SpacePage } from "./space/index.tsx";
+import { NewTask, OneTask, Tasks } from "./tasks/index.tsx";
 import { Today } from "./today/index.tsx";
 import { GoingContext, SpaceContext, TellingContext, type Going, type Place, type Telling } from "./using.tsx";
 import { nameOf, whyOf } from "./words.ts";
@@ -21,11 +23,16 @@ function drawn({ path, query }: Place): ReactNode {
   if (path === "/people") return <People />;
   if (path === "/today") return <Today />;
   if (path === "/journal") return <Journal by={query.get("by") || null} />;
+  if (path === "/tasks") return <Tasks query={query} />;
+  if (path === "/new") return <NewTask wanted={query.get("for")} like={query.get("like")} />;
+  if (path.startsWith("/t/")) return <OneTask key={path} name={`sys/tasks/${path.slice("/t/".length)}`} />;
+  if (path.startsWith("/agents/")) return <Agent name={path.slice(1)} />;
   return null;
 }
 
-/** The addresses that the server sends to this app. All others load anew. */
-const ANSWERS = new Set(document.querySelector<HTMLMetaElement>('meta[name="answers"]')?.content.split(" "));
+/** The addresses that the server sends to this app. All others load anew. One that ends with a slash is all below it. */
+const ANSWERS = document.querySelector<HTMLMetaElement>('meta[name="answers"]')?.content.split(" ") ?? [];
+const isOurs = (path: string): boolean => ANSWERS.some((one) => (one.endsWith("/") ? path.startsWith(one) : path === one));
 
 const PREFIX = /^\/s\/[^/]+/;
 function here(): Place {
@@ -135,20 +142,21 @@ function Alone({ title, children }: { title: string; children: ReactNode }) {
 function useWays(onGo: () => void): Going {
   const [place, setPlace] = useState(here);
   useEffect(() => {
-    const back = () => (ANSWERS.has(here().path) ? setPlace(here()) : location.reload());
+    const back = () => (isOurs(here().path) ? setPlace(here()) : location.reload());
     addEventListener("popstate", back);
     return () => removeEventListener("popstate", back);
   }, []);
   return useMemo(() => {
     const go = (to: string) => {
       const address = place.before + to;
-      if (!ANSWERS.has(new URL(to, location.origin).pathname)) return location.assign(address);
+      if (!isOurs(new URL(to, location.origin).pathname)) return location.assign(address);
       if (address !== location.pathname + location.search) history.pushState(null, "", address);
       onGo();
       // The page has to be there before the keyboard can go to it.
       flushSync(() => setPlace(here()));
       scrollTo(0, 0);
-      document.getElementById("main")?.focus({ preventScroll: true });
+      // A page to write in says where that begins.
+      (document.querySelector<HTMLElement>("#main [data-begins]") ?? document.getElementById("main"))?.focus({ preventScroll: true });
     };
     const link = (to: string) => ({
       href: place.before + to,

@@ -12,6 +12,8 @@ export type Step = { name: string; to?: string };
 type Own = {
   look: Look;
   title: string;
+  /** Stands in the place of the title, where someone still writes that. */
+  heading?: ReactNode;
   /** Where it stands, from the first place down. Without one it is only the title. */
   way?: readonly Step[];
   /** A table or a list needs more room than a text. */
@@ -20,7 +22,7 @@ type Own = {
 };
 
 /** The bar and one page below it. */
-export function Page({ look, title, way = [], isWide = false, children }: Own) {
+export function Page({ look, title, heading, way = [], isWide = false, children }: Own) {
   useEffect(() => {
     document.title = `${title} · Factkeep`;
   }, [title]);
@@ -53,9 +55,11 @@ export function Page({ look, title, way = [], isWide = false, children }: Own) {
       <main id="main" tabIndex={-1} inert={isAbove}>
         <div className={isWide ? "page wide" : "page"}>
           <Tile look={look} isLarge />
-          <h1>
-            <bdi>{title}</bdi>
-          </h1>
+          {heading ?? (
+            <h1>
+              <bdi>{title}</bdi>
+            </h1>
+          )}
           {children}
         </div>
       </main>
