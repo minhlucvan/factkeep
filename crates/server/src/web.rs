@@ -24,11 +24,13 @@ use crate::page::{Asking, ask_for_key};
 use crate::refused::Refused;
 use crate::space::{Named, place, split};
 use crate::{
-    Server, app, asking, body, collection, editor, holds, join, listing, login, start, texts, trash,
+    Server, app, asking, body, collection, editor, favourites, holds, join, listing, login, start, texts,
+    trash,
 };
 
 const PAGE: &str = include_str!("../page/index.html");
 const SCRIPT: &str = include_str!("../page/team.js");
+const SIGNS: &str = include_str!("../page/signs.js");
 const START: &str = include_str!("../page/start.js");
 const ASKING: &str = include_str!("../page/asking.js");
 const STEPS: &str = include_str!("../page/steps.js");
@@ -174,6 +176,7 @@ async fn answer(
 fn part(path: &str) -> Option<Answer> {
     match path {
         "/team.js" => Some(Answer::script(SCRIPT)),
+        "/signs.js" => Some(Answer::script(SIGNS)),
         "/start.js" => Some(Answer::script(START)),
         "/asking.js" => Some(Answer::script(ASKING)),
         "/steps.js" => Some(Answer::script(STEPS)),
@@ -257,6 +260,8 @@ fn data(
         }
         (false, "/api/pages") => listing::places(caller, query),
         (false, "/api/pages/find") => listing::find(caller, query),
+        (false, "/api/favourites") => favourites::look(server, caller),
+        (true, "/api/favourites/keep") => favourites::keep(server, caller, &read(sent)?),
         (false, "/api/trash") => trash::look(caller, query),
         (true, "/api/trash/back") => trash::back(caller, &read(sent)?),
         (false, "/api/page") => editor::open(server, caller, query),

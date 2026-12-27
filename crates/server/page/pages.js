@@ -48,17 +48,18 @@ async function placesIn(name, parts = Infinity) {
 async function loadTree() {
   const turn = ++tree.turn;
   const names = [...new Set([...tree.open, ...tree.way])];
+  // Without them the pages can still be read.
+  loadFavourites().catch(() => null);
   const found = await Promise.all(names.map((name) => placesIn(name, Math.ceil(mostOf(name) / PART_OF_LIST))));
   if (turn !== tree.turn) return;
   names.forEach((name, at) => tree.known.set(name, found[at]));
   drawSide();
 }
 
-/** What a person comes for each day, and what stands behind it. Each has its address, its name, and what else belongs to
-    it. */
-const PLACES = [["/today", "Today"], ["/journal", "Journal"], ["/people", "People", "/agents/"], ["/start", "Start"]];
-const DRAWN = { "/today": "day", "/journal": "journal", "/people": "people", "/start": "start" };
-const WORK = [["/", "Board", "/t/", "/new"], ["/artifacts", "Artifacts", "/w/"], ["/agents", "Agents"], ["/tips", "Tips"], ["/plugins", "Plugins"], ["/activity", "Activity"]];
+/** What stands quietly below the pages. Each has its address, its name, and what else belongs to it. */
+const QUIET = [["/journal", "Journal", "pen"], ["/people", "People", "people", "/agents/"], ["/trash", "Trash", "trash"]];
+/** What a person seldom goes to stands behind the name of the space. */
+const SELDOM = [["/start", "Start"], ["/", "Board", "/t/", "/new"], ["/artifacts", "Artifacts", "/w/"], ["/agents", "Agents"], ["/tips", "Tips"], ["/plugins", "Plugins"], ["/activity", "Activity"]];
 
 /** Marks the place that is open. The links stay the same ones, so the keyboard does too. With a second space each
     address begins to name its own, also here. */
@@ -73,47 +74,80 @@ function markPlace(path) {
     if (is) it.setAttribute("aria-current", "page");
     else it.removeAttribute("aria-current");
   }
-  // What stands behind the work stays closed. Its name says where the reader is.
-  const at = $("side").querySelector(".behind-it [aria-current]");
-  $("side").querySelector(".behind-it .at").textContent = at ? ` · ${at.textContent}` : "";
 }
 
-/** The side stands beside every page. Only a page of the space takes the whole width. */
+/** The side stands beside every page. It is made once, so whoever types or moves in it is not disturbed. */
 function showSide(here) {
   document.body.classList.toggle("paged", inPages(here));
   if (!inPages(here)) tree.way.clear();
   if (!$("side")) {
     document.body.classList.add("sided");
-    const names = (all) => h("ul", { class: "places" }, all.map(([href, name, ...more]) => h("li", {}, h("a", { href, onclick: goTo, "data-at": [href, ...more].join(" ") }, DRAWN[href] && icon(DRAWN[href]), name))));
-    const find = h("input", { type: "search", "data-name": "find", placeholder: "Find a page", "aria-label": "Find a page", oninput: soon });
-    const list = h("div", { id: "tree" });
-    const side = h("nav", { id: "side", "aria-label": "This space", onkeydown: (event) => { if (event.key === "Escape") toggleSide(false); } }, h("div", { class: "stays" }, people.chooser(), names(PLACES)),
-      h("details", { class: "behind-it" }, h("summary", {}, icon("work"), "Work", h("span", { class: "at" })), names(WORK)),
-      h("a", { href: pageAddress(), class: "all-of-them", onclick: goTo, "data-at": `${pageAddress()} ${PAGES}` }, icon("pages"), "Pages"), find, list,
-      h("a", { href: "/trash", class: "all-of-them", onclick: goTo, "data-at": "/trash" }, icon("trash"), "Trash"));
-    $("main").before(h("button", { type: "button", id: "all-pages", class: "plain", "aria-controls": "side", "aria-expanded": "false", onclick: () => toggleSide() }, "Menu"), side);
+    const to = ([href, name, sign, ...more]) => h("a", { class: "nav", href, onclick: goTo, "data-at": [href, ...more].join(" ") }, icon(sign), name);
+    const seldom = h("ul", {}, SELDOM.map(([href, name, ...more]) => h("li", {}, h("a", { href, onclick: goTo, "data-at": [href, ...more].join(" ") }, name))));
+    const row = (href, look, name) => h("div", { class: "row" }, h("a", { class: "go", href, onclick: goTo, "data-at": href }, glyph(look), h("bdi", { class: "name" }, name)));
+    const side = h("nav", { id: "side", "aria-label": "This space", onkeydown: (event) => { if (event.key === "Escape" && document.body.classList.contains("side-open")) toggleSide(); } },
+      h("div", { class: "top" }, people.chooser(seldom), h("button", { type: "button", class: "ib", "aria-label": "Hide this list", onclick: () => { toggleSide(); $("all-pages").focus(); } }, icon("side"))),
+      h("button", { type: "button", class: "nav", id: "find-row", onclick: () => lookFor() }, icon("find"), "Find or ask"),
+      row("/today", PLACE_LOOKS.today, "Today"),
+      h("div", { class: "moves" }, h("div", { id: "favourites" }), h("h2", {}, "Spaces"), row(pageAddress(), PLACE_LOOKS.space, me.workspace), h("div", { id: "tree" })),
+      h("div", { class: "quiet" }, QUIET.map(to)));
+    $("main").before(side);
     // A page of the space reads the list by itself.
     if (!inPages(here)) loadTree().catch((error) => error.status === 401 ? null : news(sentence(error.message)));
   }
   markPlace(here);
-  const box = field_("find");
-  // What a person types is never taken away under them.
-  if (document.activeElement !== box) box.value = new URLSearchParams(location.search).get("find") ?? "";
   drawSide();
 }
 
-const field_ = (name) => document.querySelector(`[data-name="${name}"]`);
+/** A narrow window has no room for it, so there it lies above the page, and only when someone wants it. */
+const isNarrow = () => matchMedia("(max-width: 800px)").matches;
+const isSideOpen = () => document.body.classList.contains(isNarrow() ? "side-open" : "sided") && (isNarrow() || !document.body.classList.contains("side-hidden"));
+function toggleSide() {
+  document.body.classList.toggle(isNarrow() ? "side-open" : "side-hidden");
+  $("all-pages").setAttribute("aria-expanded", String(isSideOpen()));
+  if (!isSideOpen()) $("all-pages").focus();
+}
 
-/** On a narrow screen the list stands above the page, and only when someone wants it. */
-function toggleSide(open = !document.body.classList.contains("side-open")) {
-  document.body.classList.toggle("side-open", open);
-  $("all-pages").setAttribute("aria-expanded", String(open));
-  if (!open) $("all-pages").focus();
+// ---- Favourites ----
+
+/** What this person keeps at the side. Nobody else can see it. */
+const kept = { all: null };
+
+async function loadFavourites() {
+  kept.all = (await api("favourites")).favourites;
+  drawFavourites();
+}
+
+function drawFavourites() {
+  if (!$("favourites") || !kept.all) return;
+  const pressed = $("favourites").contains(document.activeElement) ? document.activeElement.getAttribute("href") : null;
+  const nameOf_ = namesIn(kept.all);
+  $("favourites").replaceChildren();
+  add($("favourites"), !kept.all.length ? [] : [h("h2", {}, "Favourites"), h("ul", {}, kept.all.map((one) => h("li", {}, h("div", { class: "row" },
+    h("a", { class: "go", href: favouriteAddress(one), onclick: goTo, title: one.key }, glyph(lookOf(one.key, one.page ?? { folder: true })), h("span", { class: "name" }, nameOf_(one)))))))]);
+  if (pressed) [...$("favourites").querySelectorAll("a")].find((it) => it.getAttribute("href") === pressed)?.focus({ preventScroll: true });
+  for (const it of document.querySelectorAll("#top [data-keeps]")) markStar(it);
+}
+
+const favouriteAddress = ({ key: name, page }) => agentPages.agentAddress(name) ?? placeAddress(name, page);
+const markStar = (it) => it.setAttribute("aria-pressed", String(kept.all?.some((one) => one.key === it.dataset.keeps) ?? false));
+
+function star(name) {
+  const it = h("button", { type: "button", class: "ib star", "aria-label": "Favourite", title: "Keep it at the side, for you alone", "data-keeps": name, onclick: async (event) => {
+    const keep = it.getAttribute("aria-pressed") !== "true";
+    if (!await send(event, "/api/favourites/keep", { key: name, keep })) return;
+    await loadFavourites().catch((error) => news(sentence(error.message)));
+    say(keep ? "It is a favourite now." : "It is no favourite any more.");
+    it.focus();
+  } }, icon("star"));
+  markStar(it);
+  return it;
 }
 
 function drawSide() {
   const list = $("tree");
   if (!list || !tree.known.has("")) return;
+  drawFavourites();
   const pressed = list.contains(document.activeElement) ? document.activeElement.dataset.name : null;
   list.replaceChildren(drawPlaces(""));
   if (!tree.known.get("").places.length) list.replaceChildren(h("p", { class: "soft small" }, "There are no pages yet."));
@@ -125,10 +159,11 @@ function drawSide() {
 function keepInSight(row) {
   if (!row || tree.seen === row.dataset.name) return;
   tree.seen = row.dataset.name;
-  const [side, at] = [$("side").getBoundingClientRect(), row.getBoundingClientRect()];
-  // What stays at the top covers what is below it.
-  const top = Math.max(side.top, getComputedStyle($("side").querySelector(".stays")).position === "sticky" ? $("side").querySelector(".stays").getBoundingClientRect().bottom : side.top);
-  if (at.bottom > side.bottom || at.top < top) $("side").scrollTop += at.top - (top + side.bottom) / 2;
+  // In a low window the whole side moves, and else only the pages in it.
+  const moves = [$("side").querySelector(".moves"), $("side")].find((it) => getComputedStyle(it).overflowY === "auto");
+  if (!moves) return;
+  const [side, at] = [moves.getBoundingClientRect(), row.getBoundingClientRect()];
+  if (at.bottom > side.bottom || at.top < side.top) moves.scrollTop += at.top - (side.top + side.bottom) / 2;
 }
 
 /** The names of what stands in one place. Where two would look the same, each says its own for programs too. */
@@ -138,7 +173,9 @@ function namesIn(places) {
   return ({ key: name }) => [h("bdi", {}, names.get(name)), isAlike(names.get(name)) && h("span", { class: "soft small machine" }, " ", lastPart(name))];
 }
 
-function drawPlaces(place) {
+/** Each row takes the whole width, and only what is in it begins further in, down to here. */
+const DEEPEST = 8;
+function drawPlaces(place, deep = 1) {
   const here = inPages(pathHere()) ? pathHere().slice(PAGES.length) : null;
   const { places: all, total } = tree.known.get(place) ?? { places: [], total: 0 };
   const most = mostOf(place);
@@ -170,11 +207,11 @@ function drawPlaces(place) {
       if (!open) loadTree().catch((error) => news(sentence(error.message)));
     };
     return h("li", {},
-      h("div", { class: "place-row" },
-        below ? h("button", { type: "button", class: "turn", "data-name": `turn ${name}`, "aria-expanded": String(open), "aria-label": `Pages below ${plain(title)}`, onclick: turn }) : h("span", { class: "turn" }),
-        h("a", { href: placeAddress(name, page), "data-name": `go ${name}`, onclick: goTo, title: name, "aria-current": name === here ? "page" : null }, page ? signOf(name, page) : icon("folder"), nameOf_({ key: name }))),
-      open && below ? drawPlaces(name) : null);
-  }), places.length < total && h("li", {}, h("button", { type: "button", class: "plain small", "data-name": `more ${place}`, onclick: more }, `${(total - places.length).toLocaleString("en")} more`)));
+      h("div", { class: `row in-${Math.min(deep, DEEPEST)}` },
+        below ? h("button", { type: "button", class: "turn", "data-name": `turn ${name}`, "aria-expanded": String(open), "aria-label": `Pages below ${plain(title)}`, onclick: turn }, icon("chev")) : h("span", { class: "turn" }),
+        h("a", { class: "go", href: placeAddress(name, page), "data-name": `go ${name}`, onclick: goTo, title: name, "aria-current": name === here ? "page" : null }, glyph(lookOf(name, page ?? { folder: true })), h("span", { class: "name" }, nameOf_({ key: name })))),
+      open && below ? drawPlaces(name, deep + 1) : null);
+  }), places.length < total && h("li", {}, h("div", { class: `row in-${Math.min(deep, DEEPEST)}` }, h("span", { class: "turn" }), h("button", { type: "button", class: "nav", "data-name": `more ${place}`, onclick: more }, `${(total - places.length).toLocaleString("en")} more`))));
 }
 
 /** What the editor cannot open, such as a table or an image, is still shown by the page that knows it. */
@@ -182,7 +219,7 @@ const placeAddress = (name, page) => page && !page.opens ? address(name) : pageA
 
 function goTo(event) {
   document.body.classList.remove("side-open");
-  $("all-pages")?.setAttribute("aria-expanded", "false");
+  $("side").querySelector(".space").open = false;
   follow(event);
 }
 
@@ -195,31 +232,74 @@ async function freshList(found) {
 
 // ---- Search ----
 
-let typed = null;
-function soon(event) {
-  const words = event.currentTarget.value;
-  clearTimeout(typed);
-  typed = setTimeout(() => {
-    const to = words.trim() ? `${pageAddress()}?${new URLSearchParams({ find: words })}` : pageAddress();
-    // One search is one step back, however many letters it had.
-    const more = pathHere() === pageAddress() && new URLSearchParams(location.search).has("find");
-    history[more ? "replaceState" : "pushState"](null, "", inside(to));
-    open(false);
-  }, 150);
+/** So many are shown while someone types. All of them have a page of their own. */
+const MOST_IN_BOX = 7;
+
+/** Looks for pages from anywhere. The page below stays as it is. */
+function lookFor(words = "") {
+  if ($("find")) return;
+  const list = h("div", { class: "menu" });
+  let [typed, asked] = [null, 0];
+  const close = () => box.close();
+  const away = (event) => { close(); goTo(event); };
+  const all = (text) => `${pageAddress()}?${new URLSearchParams({ find: text })}`;
+  const draw = async () => {
+    const [text, turn] = [input.value.trim(), ++asked];
+    if (!text) return list.replaceChildren(h("p", { class: "soft small" }, "Type a word of the page that you look for."));
+    const { found, total } = await askFound(text);
+    if (turn !== asked) return;
+    const below = document.querySelector('.under textarea[data-name="question"]');
+    list.replaceChildren();
+    add(list, [
+      h("ul", { class: "found" }, found.slice(0, MOST_IN_BOX).map((one) => h("li", {}, foundLink(one, away)))),
+      h("p", { class: "soft small", role: "status" }, total ? many(total, "page") : "No page has these words. Try fewer, or another one."),
+      total > 0 && h("a", { href: all(text), onclick: away }, icon("find"), total > MOST_IN_BOX ? `Show all ${total.toLocaleString("en-GB")}` : "Show this list as a page"),
+      below ? h("button", { type: "button", onclick: () => {
+        close();
+        below.value = input.value;
+        below.dispatchEvent(new Event("input", { bubbles: true }));
+        below.focus();
+      } }, icon("ask"), h("span", {}, "Ask this under the open page"))
+        : h("p", { class: "soft small" }, "To ask something, open the page that it is about. The box for questions stands below its text."),
+    ]);
+  };
+  const input = h("input", { type: "search", "data-name": "find", autocomplete: "off", placeholder: "Find or ask", "aria-label": "Find a page, or ask", oninput: () => {
+    clearTimeout(typed);
+    typed = setTimeout(() => draw().catch((error) => error.status === 401 ? close() : list.replaceChildren(h("p", { class: "alert" }, sentence(error.message)))), 150);
+  } });
+  input.value = words;
+  const box = h("dialog", { id: "find", "aria-label": "Find or ask", onclose: () => { clearTimeout(typed); asked++; box.remove(); }, onclick: (event) => { if (event.target === box) close(); }, onkeydown: (event) => {
+    const rows = [input, ...list.querySelectorAll("a, button")];
+    const at = rows.indexOf(document.activeElement);
+    const to = { ArrowDown: at + 1, ArrowUp: at - 1 }[event.key];
+    if (to !== undefined && at >= 0) {
+      event.preventDefault();
+      rows[(to + rows.length) % rows.length].focus();
+    } else if (event.key === "Enter" && at === 0) list.querySelector("a")?.click();
+  } }, h("div", {}, input, list));
+  document.body.append(box);
+  box.showModal();
+  draw().catch(() => null);
 }
+// The keys that people know from other programs.
+document.addEventListener("keydown", (event) => {
+  if (event.key.toLowerCase() !== "k" || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey || !$("side")) return;
+  event.preventDefault();
+  lookFor();
+});
 
 const askFound = async (words) => ({ words, ...await api("pages/find", { words }) });
 
+const foundLink = ({ key: name, title, line, opens, ...page }, onclick) => h("a", { href: placeAddress(name, { opens }), title: name, onclick }, glyph(lookOf(name, page)),
+  h("span", {}, h("bdi", { class: "title" }, title), h("span", { class: "soft small lies" }, parents(name).map(calledAt).join(" / ")), line && h("span", { class: "line soft small" }, line)));
+
 function drawFound({ words, found, total }) {
-  header();
+  header("Found");
   document.title = `${plain(words)} · Factkeep`;
-  const rows = found.map(({ key: name, title, line, opens }) => h("li", {},
-    h("a", { href: placeAddress(name, { opens }), onclick: goTo }, h("bdi", {}, title)),
-    h("p", { class: "soft small" }, key(name)),
-    line && h("p", { class: "line" }, line)));
-  $("main").replaceChildren(h("article", { class: "page" }, h("h1", {}, "Found"),
-    h("p", { class: "soft", role: "status" }, total ? (total > found.length ? `The best ${found.length} of ${total} pages` : many(total, "page")) : words.trim() ? "No page has these words. Try fewer, or another one." : "Type a word."),
-    h("ul", { class: "found" }, rows)));
+  $("main").replaceChildren(h("article", { class: "page" }, face(PLACE_LOOKS.found), h("h1", {}, "Found"),
+    h("p", { class: "soft", role: "status" }, total ? (total > found.length ? `The best ${found.length} of ${total} pages` : many(total, "page")) : words.trim() ? "No page has these words. Try fewer, or another one." : "Type a word.", " for ", h("strong", {}, h("bdi", {}, words))),
+    h("p", {}, button("Look for something else", () => lookFor(words))),
+    h("ul", { class: "found" }, found.map((one) => h("li", {}, foundLink(one, goTo))))));
 }
 
 // ---- One place ----
@@ -229,30 +309,28 @@ const askBelow = async (name) => ({ key: name, places: (await placesIn(name)).pl
 function belowList(places) {
   const nameOf_ = namesIn(places);
   return h("ul", { class: "below" }, places.map(({ key: name, page, below }) => h("li", {},
-    h("a", { href: placeAddress(name, page), onclick: goTo, title: name }, nameOf_({ key: name })),
-    h("span", { class: "soft small" }, below ? many(below, "page") + " below" : ""))));
+    h("a", { href: placeAddress(name, page), onclick: goTo, title: name }, glyph(lookOf(name, page ?? { folder: true })), h("span", { class: "title" }, nameOf_({ key: name })), below > 0 && h("span", { class: "soft small" }, many(below, "page"))))));
 }
 
 async function askSpace() {
-  const [below, steps] = await Promise.all([askBelow(""), firstSteps.askSteps()]);
-  return { ...below, steps };
+  const [below, steps, { members }] = await Promise.all([askBelow(""), firstSteps.askSteps(), people.askPeople()]);
+  return { ...below, steps, members };
 }
 
 function drawPlace(view) {
-  const { places, steps } = view;
+  const { places, steps, members } = view;
   state.view = view;
-  header();
-  document.title = "Pages · Factkeep";
-  $("main").replaceChildren(h("article", { class: "page" }, h("h1", {}, "Pages"), firstSteps.card(steps),
-    places.length ? belowList(places) : h("p", { class: "soft" }, "There are no pages yet.")));
+  header(me.workspace);
+  $("main").replaceChildren();
+  add($("main"), [cover(me.workspace), h("article", { class: "page of-space" }, face(PLACE_LOOKS.space), h("h1", {}, h("bdi", {}, me.workspace)), people.labels(members), firstSteps.card(steps),
+    places.length ? belowList(places) : h("p", { class: "soft" }, "There are no pages yet."))]);
 }
 
 /** A place without a page of its own. */
 function drawFolder({ key: name, below }) {
-  header();
   const title = calledAt(name);
-  document.title = `${plain(title)} · Factkeep`;
-  $("main").replaceChildren(h("div", { class: "page-bar" }, crumbs(name), more(nameForPrograms(name))), h("article", { class: "page folder" }, face(icon("folder")), h("h1", {}, h("bdi", {}, title)),
+  header(title, { way: wayDown(name, title) });
+  $("main").replaceChildren(h("article", { class: "page folder" }, face(lookOf(name, { folder: true })), h("h1", {}, h("bdi", {}, title)),
     below.all ? collection.box() : h("p", { class: "soft" }, "There is no page here. Look for it in the list.")));
 }
 
@@ -263,9 +341,7 @@ function calledAt(place) {
 }
 
 /** The way down to a page. */
-function crumbs(name) {
-  return h("nav", { class: "crumbs", "aria-label": "Where this page lies" }, parents(name).map((place) => h("a", { href: pageAddress(place), title: place, onclick: goTo }, h("bdi", {}, calledAt(place)))));
-}
+const wayDown = (name, title) => [[pageAddress(), me.workspace], ...parents(name).map((place) => [pageAddress(place), calledAt(place)]), title];
 
 // ---- One page ----
 
@@ -292,14 +368,12 @@ function goElsewhere(name) {
   open(true);
 }
 
-const more = (...children) => h("details", { class: "more-of" }, h("summary", {}, "More"), h("div", { class: "card" }, children));
-const nameForPrograms = (name) => h("p", { class: "small" }, "Its name for programs is ", key(name), ".");
 
 /** What a person seldom does with a page. It says what a press does before the press. */
-function moreOf(view) {
+function seldomDone(view) {
   const { from_file: file } = view;
-  if (!view.writes || view.version !== view.newest || view.trashed) return more(nameForPrograms(view.key));
-  return more(nameForPrograms(view.key),
+  if (!view.writes || view.version !== view.newest || view.trashed) return moreOf(nameForPrograms(view.key));
+  return moreOf(nameForPrograms(view.key),
     h("p", { class: "small" }, "In the trash, the page is out of every list. All its versions stay, and its address brings it back."),
     file && h("p", { class: "small" }, "It is also a file: ", h("strong", {}, h("bdi", {}, file.path)), " in the folder ", key(file.folder), ". That file moves to the trash on that computer when the folder is next compared."),
     button("Move to the trash", async (event) => {
@@ -308,26 +382,27 @@ function moreOf(view) {
 }
 
 function drawPage(view) {
-  header();
-  document.title = `${plain(view.title)} · Factkeep`;
   const older = view.version !== view.newest;
-  const history = h("section", { class: "history", hidden: true, "aria-label": "History" }, h("h2", {}, "History"),
+  const history = h("section", { class: "history", hidden: true, "aria-label": "Versions", onkeydown: (event) => { if (event.key === "Escape") closeHistory(); } }, h("h2", {}, "History", h("button", { type: "button", class: "ib", "aria-label": "Close the history", onclick: () => closeHistory() }, icon("x"))),
     h("ol", {}, view.history.map(({ version, from, by, at, folder }) => h("li", {},
       h("a", { href: pageAddress(view.key, version === view.newest ? null : version), onclick: goTo, "aria-current": version === view.version ? "true" : null }, from === version ? `Version ${version}` : `Versions ${from} to ${version}`),
       h("span", { class: "soft small" }, folder ? broughtBy(by, folder) : byWhom(by), ", ", when(at))))));
-  const turn = (event) => {
+  const past = h("button", { type: "button", class: "ib", "aria-label": "History", title: "History", "aria-expanded": "false", onclick: () => {
     history.hidden = !history.hidden;
-    event.currentTarget.setAttribute("aria-expanded", String(!history.hidden));
+    past.setAttribute("aria-expanded", String(!history.hidden));
+  } }, icon("clock"));
+  const closeHistory = () => {
+    history.hidden = true;
+    past.setAttribute("aria-expanded", "false");
+    past.focus();
   };
+  header(view.title, { way: wayDown(view.key, view.title), past, more: seldomDone(view) });
   yesPart.set(view);
   const held = view.properties.list;
   newValues = new Map((view.values ?? []).map((one) => [one.cite, one]));
   // `add` leaves out what is not there, and `replaceChildren` would write “false”.
   $("main").replaceChildren();
   add($("main"), [
-    h("div", { class: "page-bar" }, crumbs(view.key),
-      h("button", { type: "button", class: "plain", "aria-expanded": "false", onclick: turn }, "History"),
-      moreOf(view)),
     history,
     view.trashed && h("div", { class: "older row" }, h("p", {}, "This page is in the trash. It is in no list, and its versions are all here."),
       view.writes && button("Bring it back", async (event) => {
@@ -337,7 +412,7 @@ function drawPage(view) {
         open(false, () => $("main"));
       })),
     older && h("p", { class: "older" }, `This is version ${view.version}, an older version. `, h("a", { href: pageAddress(view.key), onclick: goTo }, "Show the newest")),
-    h("article", { class: "page", id: "text" }, face(signOf(view.key, { icon: held.find(({ name }) => name === "icon")?.held })), h("h1", {}, h("bdi", {}, view.title)), yesPart.top(view), properties(view), changedFields(view), shown(withoutTitle(view), view.links, yesPart.isAsked(view))),
+    h("article", { class: "page", id: "text" }, face(lookOf(view.key, { icon: held.find(({ name }) => name === "icon")?.held })), h("h1", {}, h("bdi", {}, view.title)), yesPart.top(view), properties(view), changedFields(view), shown(withoutTitle(view), view.links, yesPart.isAsked(view))),
     yesPart.foot(view),
     // A table needs more room than a text.
     view.below.all > 0 && h("div", { class: "page folder" }, h("h2", {}, "Pages below"), collection.box()),
@@ -386,8 +461,20 @@ function properties(view) {
     return typeof held === "string" ? one(held, choice) : h("span", { class: "written" }, held.as_is);
   };
   return h("section", { class: "props", "aria-label": "Properties" },
-    list.length > 0 && h("dl", {}, list.map(({ name, held, choice }) => h("div", {}, h("dt", {}, names.draw(name)), h("dd", {}, value(held, choice), changedHere(view, name))))),
+    list.length > 0 && h("dl", {}, list.map(({ name, held, choice }) => h("div", {}, h("dt", {}, icon(kindOf(name, held, choice)), names.draw(name)), h("dd", {}, value(held, choice), changedHere(view, name))))),
     beside.length > 0 && h("div", { class: "soft small beside" }, "Also written there:", h("span", { class: "written" }, beside.join("\n"))));
+}
+
+/** The sign of a property says what kind of value it holds. */
+function kindOf(name, held, choice) {
+  const [first] = [held].flat();
+  if (choice) return "select";
+  if (typeof first !== "string") return "text";
+  if (first.startsWith("[[")) return "link";
+  if (OUTSIDE.test(first)) return "link";
+  if (first === "true" || first === "false") return "check";
+  if (/^\d{4}-\d{2}-\d{2}/.test(first)) return "date";
+  return /^-?[\d.,]+$/.test(first) ? "number" : "text";
 }
 
 let jumped = null;
@@ -630,5 +717,5 @@ function leading({ to, title, opens, heading, many: found, name }, words) {
   return h("span", { class: "no-page" }, words, h("small", {}, " no page yet"));
 }
 
-return { freshList, inPages, pagesPlace, showSide, pageAddress, partsOf: shown, properties, said, sourceOf, wide, PAGES };
+return { star, isSideOpen, toggleSide, freshList, inPages, pagesPlace, showSide, pageAddress, partsOf: shown, properties, said, sourceOf, wide, PAGES };
 })();

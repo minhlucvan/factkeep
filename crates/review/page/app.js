@@ -16,8 +16,8 @@ const host = {
   offset: () => state.view.utc_offset,
   /** Finds another page than an artifact and the list of all: how to ask for it, and how to draw it. */
   place: () => null,
-  /** What stands in the header after the way home. */
-  nav: () => [],
+  /** Everything that stands in the header, if it is not the way home with a name. */
+  bar: null,
   /** What else has to be known before an artifact is drawn. It ends up in `state.also`. */
   also: async () => null,
   /** More cards beside an artifact. */
@@ -33,6 +33,8 @@ const host = {
   page: () => false,
   /** What stands beside an artifact, or below it, in place of the usual cards. */
   side: () => null,
+  /** What stands above the title of the list of all artifacts. */
+  above: () => null,
   /** Whether this evidence of an artifact is shown in another place. */
   shows: () => false,
   signedOut: () => {},
@@ -228,10 +230,14 @@ async function openNow(fresh, focus = () => fresh ? $("main") : null) {
 
 const sentence = (text) => text.charAt(0).toUpperCase() + text.slice(1) + (/[.!?]$/.test(text) ? "" : ".");
 
-function header(name) {
+/** `parts` is for a host that has a bar of its own. */
+function header(name, parts) {
   document.title = name ? `${plain(name)} · Factkeep` : "Factkeep";
-  const home = h("a", { class: "home", href: "/", onclick: follow }, "Factkeep");
-  $("top").replaceChildren(home, ...host.nav(), name ? h("span", { class: "where" }, h("bdi", {}, name)) : "");
+  const pressed = $("top").contains(document.activeElement) ? document.activeElement.getAttribute("aria-label") : null;
+  $("top").replaceChildren();
+  add($("top"), host.bar ? host.bar(name, parts) : [h("a", { class: "home", href: "/", onclick: follow }, "Factkeep"), name && h("span", { class: "where" }, h("bdi", {}, name))]);
+  // The page is drawn again for each change, and the keyboard stays where it was.
+  if (pressed) [...$("top").querySelectorAll("[aria-label]")].find((it) => it.getAttribute("aria-label") === pressed)?.focus({ preventScroll: true });
 }
 
 /** Asks whether anything changed, and offers it. The text never changes under the reader. */
@@ -296,7 +302,7 @@ function drawHome(view) {
     view.facts_total > view.facts.length && h("p", { class: "soft small" }, `The first ${view.facts.length} are shown.`));
   const empty = !view.artifacts.length && h("p", { class: "empty" },
     "No artifacts yet. When an agent makes a document, a table or a page, it appears here for you to review.");
-  $("main").replaceChildren(h("div", { class: "home-page" }, h("h1", { class: "unseen" }, "Artifacts"), cannotRead(view, "An artifact that waits for you may be missing here.") || "", wanted && facts || "", find || "", empty || lists, !wanted && facts || ""));
+  $("main").replaceChildren(h("div", { class: "home-page" }, host.above() ?? "", h("h1", { class: "unseen" }, "Artifacts"), cannotRead(view, "An artifact that waits for you may be missing here.") || "", wanted && facts || "", find || "", empty || lists, !wanted && facts || ""));
 }
 
 /** Facts that the store holds and cannot read, each with the fix. The words come from files, so they are only text. */

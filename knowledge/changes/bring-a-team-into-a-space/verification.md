@@ -443,6 +443,26 @@ walk `agent`: not: it is no start any more, so no place at the side is marked
 
 The walk `look` failed first: "/w/agents/buyer has no sign above its title; /w/sys/folders/shop has no sign above its title".
 
+### The look of the design, and favourites
+
+The three tests of the favourites failed before there was an address for them:
+
+```text
+test day::favourites_belong_to_one_person_in_one_space ... FAILED
+test day::a_favourite_in_the_trash_is_not_shown ... FAILED
+test day::only_what_is_there_becomes_a_favourite ... FAILED
+HTTP/1.1 404 Not Found: "there is nothing at this address"
+```
+
+Later `a_login_works_and_decides_nothing` failed: "say here what the login of a computer gets from
+["/api/favourites", "/api/favourites/keep"]". It got them, and now it gets a 403.
+
+The look has no new promise. Ten walks failed on it at first. Most looked for the old structure. These were faults:
+
+- What stands at the side had its indent in a `style`, which no page may have (walk `attacks`)
+- The keyboard went on behind an open menu (walk `narrow`)
+- A cell of a table was wider than a phone (walk `narrow`)
+
 ## Broken on purpose
 
 ### The faults that the video showed
@@ -928,6 +948,26 @@ Each of these was put into the code alone, and the named test failed.
 
 Three of them were not noticed at first: a letter as a sign, a short time in a history, and the covered page. The walk
 looks for them now.
+
+### The look of the design, and favourites
+
+| Broken on purpose | What noticed it |
+| --- | --- |
+| Everybody in the space, or another space, sees the favourites of a person | `favourites_belong_to_one_person_in_one_space` |
+| An agent or the login of a computer gets the favourites of a person | `only_what_is_there_becomes_a_favourite`, `a_login_works_and_decides_nothing` |
+| A page that is not there is kept | `only_what_is_there_becomes_a_favourite` |
+| The star stays empty | walk `pages` |
+| In the box for finding the arrows do not move, a question is lost, or a list has no address | walk `pages` |
+| The side closes and the keyboard is lost, or it never opens on a phone | walk `pages` |
+| The tile, the width of a page or the bar has another size, or the tile lies below the cover | walk `look` |
+| The trash has no tile, or the side moves away with the page | walk `look` |
+| A press beside a menu, Escape, or the keyboard going on leaves it open | walk `calm` |
+| Journal moves away, or in a low window nothing moves | walk `faces` |
+| A color is hard to read in light or in dark, or all pages have one color | walk `faces` |
+| A `style` stands in a page | walk `attacks` |
+
+Two were not noticed at first: an agent with favourites, and a menu that stays open while the keyboard goes on. A test and
+the walk look for them now.
 
 ## Green
 
@@ -1432,7 +1472,26 @@ In the walk `look`, a page with a face is compared by the place where its face b
 pages have their title. All titles below a face must stand at the same height. In the walk `agent`, the rule of a folder
 marked "Start" before, and now it must mark nothing.
 
+### The look of the design, and favourites
+
+```text
+$ cargo xtask verify
+Totals: 31 passed, 0 failed (31 items)
+verify passed
+$ cargo test -p factkeep --test server walk:: -- --ignored --skip thousand
+test result: ok. 28 passed; 0 failed
+$ cargo test -p factkeep --test server thousand -- --ignored
+test result: ok. 2 passed; 0 failed
+```
+
 ## Not run
+
+### The look of the design, and favourites
+
+- **Whether it is the design.** Sizes and colors are measured. Whether a person has to look twice, only a person can say.
+- **Another browser than Chrome.** The letters are those of the computer: Inter is used only where it is installed.
+- **A star for Today, the Journal and a task.** They have none. They stand at the side already, or go away when they are done.
+- **The inside of tables, the lists of people and of the journal, and the card of a task** still look as before.
 
 ### One number for what a folder brought
 

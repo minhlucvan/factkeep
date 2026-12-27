@@ -59,6 +59,23 @@ Today SHALL show what needs the yes of this person, what agents ask, and what ot
 - **WHEN** one person has seen a change
 - **THEN** it is still new for the other
 
+### Requirement: Favourites belong to one person
+A person SHALL be able to keep pages and folders as favourites and find them at the side on every computer. Favourites SHALL be kept on the server for each person in each space, beside what they have seen. Nobody else MUST be able to read them, also not a program with the login of their computer, and they MUST NOT be a fact.
+
+#### Scenario: Two people keep favourites
+- **GIVEN** two people of one space, and one of them in a second space too
+- **WHEN** one keeps a page and a folder as favourites
+- **THEN** only this person sees them, only in this space, in the order in which they were kept, and no fact was written
+
+#### Scenario: A favourite goes to the trash
+- **GIVEN** a favourite that someone moved to the trash
+- **WHEN** the person looks at their favourites, and again after the page came back
+- **THEN** at first it is not among them, and later it is again
+
+#### Scenario: Someone keeps what is not there
+- **WHEN** a person wants to keep a page that this space does not have
+- **THEN** the server refuses it and keeps nothing
+
 ### Requirement: A new space leads to its first day
 For 14 days, the page of a new space SHALL show a person who may approve what comes next: start admin, choose what comes in, the pages come in, meet the agents, start them. What is done MUST be worked out from what is stored. It MUST NOT be shown once all is done, or in an older space.
 

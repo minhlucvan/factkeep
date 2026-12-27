@@ -91,7 +91,7 @@ function drawToday(view) {
   const seenAll = view.news.length > 0 && button("I have seen these", async (event) => {
     if (await send(event, "/v1/team/seen", { upto: view.upto })) await open(false, () => $("main"));
   });
-  $("main").replaceChildren(h("div", { class: "team today" }, h("div", { class: "title-row" }, h("h1", {}, "Today"), decides && link("/new", "New task")), h("p", { class: "soft" }, day.format(new Date())),
+  $("main").replaceChildren(h("div", { class: "team today" }, face(PLACE_LOOKS.today), h("div", { class: "title-row" }, h("h1", {}, "Today"), decides && link("/new", "New task")), h("p", { class: "soft" }, day.format(new Date())),
     firstSteps.reminder(view.steps),
     decides && part("Needs your yes", view.yes_total, yes, "Nothing waits for you."),
     ownChanges(view),
@@ -151,7 +151,7 @@ function drawJournal(view) {
     history.pushState(null, "", inside(`/journal${choice.value ? `?${new URLSearchParams({ by: choice.value })}` : ""}`));
     open(false, () => document.querySelector('[data-name="by"]'));
   } }, h("option", { value: "" }, "Everyone"), view.names.map((name) => h("option", { value: name, selected: name === view.who }, called.words(name))));
-  $("main").replaceChildren(h("div", { class: "team" }, h("h1", {}, "Journal"),
+  $("main").replaceChildren(h("div", { class: "team wide-page" }, face(PLACE_LOOKS.journal), h("h1", {}, "Journal"),
     h("p", { class: "soft" }, "What everyone did, the newest first. Nobody writes it: it is worked out from what is stored."),
     h("div", { class: "choices" }, field("Who", choice)),
     view.entries.length ? rows : h("p", { class: "empty" }, "Nobody did anything yet."), older));

@@ -1,22 +1,9 @@
-/* The pages for a team. Buttons and rows come from the style of the review app, and the colors are warmer and calmer. */
-:root {
-  --paper: #f8f7f5; --sheet: #ffffff; --ink: #23211e; --soft: #66625b; --line: #e8e6e2; --rise: #f0eeeb;
-  --act: #1f5fbf; --act-soft: #e4edfa;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --paper: #202020; --sheet: #191919; --ink: #e8e6e2; --soft: #a5a199; --line: #33322f; --rise: #2a2927;
-    --act: #7fb0f5; --act-soft: #21375a; --on-act: #0f1f36;
-  }
-}
-header { flex-wrap: wrap; gap: .3rem 1.1rem; }
-header .me { order: 3; margin-inline-start: auto; display: flex; align-items: baseline; gap: .8rem; color: var(--soft); font-size: 13px; }
-header .where { flex: 0 1 auto; max-width: 40ch; }
+/* The pages for a team. The colours come from the style of the review app, and the sizes from the design of the app. */
 
-/* One look for all. What is not a page of the space is drawn as one: white, with the same width, title and sizes, and
-   without a box around its parts. A part begins with its name and has room above it. */
-.team, .home-page { max-width: 46rem; margin: calc(1.6rem + 21px) auto 0; font-size: 16px; line-height: 1.6; }
-.team h1, .home-page h1 { font-size: 38px; font-weight: 700; line-height: 1.15; letter-spacing: -.022em; margin-bottom: .6rem; overflow-wrap: anywhere; }
+/* One look for all. Every page is white and has one width, one title and one size, and no box around its parts. */
+.team, .home-page { max-width: 700px; margin: 0 auto; font-size: 16px; line-height: 1.55; }
+.wide-page { max-width: 1204px; }
+.team h1, .home-page h1, .page h1 { font-size: 38px; font-weight: 700; line-height: 1.14; letter-spacing: -.022em; margin: 0 0 12px; overflow-wrap: anywhere; }
 .home-page > h1.unseen { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
 .team h2, .home-page h2 { margin: 2rem 0 .4rem; font-size: 17px; line-height: 1.35; font-weight: 650; }
 .team h2 .soft { font-weight: 400; }
@@ -108,7 +95,6 @@ header .where { flex: 0 1 auto; max-width: 40ch; }
 }
 
 @media (max-width: 900px) {
-  header .where { display: none; }
   html { scroll-padding-top: 5rem; }
   .chip { padding: .4rem .8rem; }
   .choices .field { flex: 1 1 100%; }

@@ -77,6 +77,12 @@ const news = () => (one("#news").hidden ? "" : text("#news"));
 const named = (words) => all("button, a, summary").find((it) => it.textContent.trim() === words || it.getAttribute("aria-label") === words);
 const click = async (words) => (await until(`a button “${words}”`, () => named(words))).click();
 const field = (name) => one(`[data-name="${name}"]`);
+/** The page of the space that is open, at the side. */
+const toSpace = async () => (await until("the space at the side", () => one("#side .moves > .row a"))).click();
+const lookedFor = async (words) => { await click("Find or ask"); type(await until("the box", () => field("find")), words); };
+const foundTitles = () => all(".found .title").map((it) => it.textContent);
+/** What moves at the side: the pages, and in a low window all of it. */
+const mover = () => [one("#side .moves"), one("#side")].find((it) => view.getComputedStyle(it).overflowY === "auto");
 /** What a person calls `agents/writer` or `people/di`. Nobody looks at how it begins, or at its first letter. */
 const says = (words, name) => words.toLowerCase().includes(name.slice(name.indexOf("/") + 1));
 /** The words of a line without what only a screen reader says about a name. */
@@ -117,8 +123,11 @@ async function together(step) {
 
   await step("the header says who and where", async () => {
     await load("/");
-    is("name", text("#top").includes("Ana in acme"));
-    is("pages", ["Board", "Artifacts", "Agents", "Tips", "Plugins", "Activity"].every(named));
+    is("where", text(".space > summary") === "acme" && text("#top .crumbs") === "Board");
+    one(".space > summary").click();
+    is("name", text(".space .me").includes("Ana in acme") && named("Sign out").checkVisibility());
+    is("pages", ["Start", "Board", "Artifacts", "Agents", "Tips", "Plugins", "Activity"].every((name) => named(name).checkVisibility()));
+    one(".space > summary").click();
     is("this page", named("Board").getAttribute("aria-current") === "page");
   });
 
@@ -1110,16 +1119,20 @@ async function tabThrough(path) {
   // Some pages begin in the middle, such as in the first field of a form. So go back until the keyboard leaves the page.
   frame.focus();
   for (let turn = 0; turn < 400 && document.activeElement === frame; turn++) await press("Shift+Tab");
+  // A menu is closed while the keyboard is elsewhere, and opens when it comes to it. What is in one has to be reached too.
+  for (const closed of all("details")) closed.open = true;
+  const wanted = all(PRESSED).filter((it) => !it.disabled && it.checkVisibility({ visibilityProperty: true }));
   for (let turn = 0; turn < 400; turn++) {
     await press("Tab");
     const it = page.activeElement;
     if (document.activeElement !== frame || !it || it === page.body || seen.has(it)) break;
     seen.add(it);
+    if (it.matches(".more-of > summary, .space > summary")) it.parentElement.open = true;
     const { left, right, top, bottom, width, height } = it.getBoundingClientRect();
     if (!marked(it)) wrong.push(`${words(it)} has no mark`);
     if (!width || !height) wrong.push(`${words(it)} has no size`);
     // What is wider than the page, such as a cell with a very long name, begins in sight.
-    if (left < -1 || (right > view.innerWidth + 1 && width < view.innerWidth) || bottom < 0 || top > view.innerHeight) wrong.push(`${words(it)} is out of sight`);
+    if (left < -1 || (right > view.innerWidth + 1 && width < view.innerWidth) || bottom < 0 || top > view.innerHeight) wrong.push(`${words(it)} is out of sight at ${[left, right, top, bottom].map(Math.round)}`);
     const [x, y] = [(left + right) / 2, (Math.max(top, 0) + Math.min(bottom, view.innerHeight)) / 2];
     const above = page.elementFromPoint(x, y);
     if (above && !it.contains(above) && !above.contains(it)) wrong.push(`${words(it)} is behind ${words(above)}`);
@@ -1129,7 +1142,10 @@ async function tabThrough(path) {
   for (const it of all(PRESSED)) {
     if (!it.disabled && it.checkVisibility({ visibilityProperty: true }) && !reached(it)) wrong.push(`${words(it)} is not reached`);
   }
-  is(`${seen.size} reached: ${wrong.slice(0, 8).join("; ")}`, seen.size > 3 && !wrong.length);
+  // Some buttons stand twice, and one goes away when the other comes into sight.
+  const twin = (it) => [...seen].some((other) => words(other) === words(it));
+  for (const it of wanted) if (it.isConnected && !it.checkVisibility({ visibilityProperty: true }) && !reached(it) && !twin(it)) wrong.push(`${words(it)} was there and is not reached`);
+  is(`${seen.size} reached: ${wrong.slice(0, 8).join("; ")}`, wanted.length && seen.size >= Math.min(4, wanted.length) && !wrong.length);
 }
 
 /** What stands wider than the page, or is cut without a way to see the rest. */
@@ -1255,18 +1271,33 @@ async function look(step) {
     const { borderTopWidth, borderLeftWidth, borderRightWidth, backgroundColor } = view.getComputedStyle(it);
     return [borderTopWidth, borderLeftWidth, borderRightWidth].every((wide) => parseFloat(wide) > 0) && backgroundColor !== "";
   };
+  // The sizes of the design, which the owner chose.
+  await step("the side, the bar, the signs and the letters have the sizes of the design", async () => {
+    await load("/pages/notes/north");
+    const size = (what) => { const { width, height } = one(what).getBoundingClientRect(); return `${Math.round(width)} by ${Math.round(height)}`; };
+    const { fontSize, fontWeight, lineHeight } = view.getComputedStyle(one("h1"));
+    const found = [Math.round(one("#side").getBoundingClientRect().width), Math.round(one("#top").getBoundingClientRect().height), size(".face"), size("#tree .glyph"), fontSize, fontWeight, parseFloat(lineHeight).toFixed(1), view.getComputedStyle(one(".page")).fontSize].join();
+    is(found, found === "248,46,68 by 68,22 by 22,38px,700,43.3,16px");
+    is("one bar and nothing below it", one("#top").nextElementSibling.id !== "bar" && all("#main nav").length === 0);
+    is("each page at the side has its sign", all("#tree .go").length > 0 && all("#tree .go").every((it) => it.querySelector(".glyph")));
+    await load("/pages");
+    const [cover, face] = [one(".cover"), one(".face")].map((it) => it.getBoundingClientRect());
+    is(`half over the edge: ${cover.bottom - face.top}`, Math.round(cover.height) === 178 && Math.round(cover.bottom - face.top) === 34 && Math.round(cover.right) === page.documentElement.clientWidth);
+  });
   for (const width of [1100, 375]) await step(`every page has one look, ${width} pixels wide`, async () => {
-    let wanted;
+    const all_ = {};
     const wrong = [];
     for (const path of ["/pages/notes/north", "/today", "/journal", "/people", "/agents/buyer", "/w/agents/buyer", "/w/sys/folders/shop", addressOf(task), "/start", "/", "/new", "/trash", "/artifacts", "/agents", "/tips", "/plugins", "/activity", "/pages", "/pages?find=words"]) {
       await load(path, width);
       const found = looks();
       // Whatever has a face begins with it, and all titles below one stand at the same height.
-      if (one("#main .face")) found.below = Math.round(one("#main h1").getBoundingClientRect().top - one("#main .face").getBoundingClientRect().top);
-      if (one("#main .as-page") && !one("#main .face .icon")) wrong.push(`${path} has no sign above its title`);
-      // On a phone what stands above a title can take two lines.
-      if (width < 900) delete found.top;
-      wanted ??= found;
+      if (!one("#main .face .icon")) wrong.push(`${path} has no sign above its title`);
+      else found.below = Math.round(one("#main h1").getBoundingClientRect().top - one("#main .face").getBoundingClientRect().top);
+      // On a phone what stands above a title can take two lines. With a cover the sign stands over its edge.
+      if (width < 900 || one("#main .cover")) delete found.top;
+      // Lists of many columns take more room. All of them take the same.
+      const wide = ["/journal", "/people"].includes(path);
+      const wanted = all_[wide] ??= { ...all_[!wide], left: undefined, width: undefined };
       for (const [name, value] of Object.entries(found)) if (value !== (wanted[name] ??= value)) wrong.push(`${path} has ${name} ${value} and not ${wanted[name]}`);
       wrong.push(...all("#main *").filter(isBox).map((it) => `${path} has a box: ${words(it)}`));
     }
@@ -1278,8 +1309,8 @@ async function look(step) {
     const { top, bottom } = one("#side").getBoundingClientRect();
     is(`it fills the height: ${top} to ${bottom}`, view.scrollY > 1000 && Math.round(top) === 0 && Math.round(bottom) === view.innerHeight);
     is("Today is in sight", named("Today").getBoundingClientRect().top >= 0);
-    const { overflowY, overscrollBehaviorY } = view.getComputedStyle(one("#side"));
-    is("it moves by itself", overflowY === "auto" && overscrollBehaviorY === "contain");
+    const { overflowY, overscrollBehaviorY } = view.getComputedStyle(mover());
+    is("its pages move by themselves", overflowY === "auto" && overscrollBehaviorY === "contain");
   });
 }
 
@@ -1381,13 +1412,13 @@ async function pages(step) {
   await step("a space without a page says so, in the list and beside it", async () => {
     await load("/pages");
     await until("both", () => text("#side").includes("There are no pages yet.") && text().includes("There are no pages yet."));
-    is("nothing else to press", !one("#tree a, #main a"));
+    is("nothing else to press", !one("#tree a") && all("#main a").every((it) => it.closest(".members, .steps-card")));
   });
   await push("people/di", [document_("teas/green", null, words, "Green tea"), document_("teas/black/assam", null, "Strong", "Assam"), document_("teas", null, "All of them", "Our teas"), document_("garden", null, "Grass", "Garden")]);
 
   await step("the list shows the first pages, and the old ones are one click away", async () => {
     await load("/");
-    await click("Pages");
+    await toSpace();
     await until("the list", () => side().includes("Our teas") && side().includes("Garden"));
     is("not what is below", !side().includes("Green tea"));
     is("the old ones", ["Board", "Artifacts", "Agents", "Tips", "Plugins", "Activity"].every(named));
@@ -1414,7 +1445,7 @@ async function pages(step) {
   await step("a link to a page below opens the list down to it", async () => {
     await load("/pages/teas/black/assam");
     await until("down to it", () => side().includes("Assam") && one('#tree [aria-current="page"]')?.textContent.trim() === "Assam");
-    is("where it lies", all(".crumbs a").map((link) => link.textContent).join() === "Our teas,Black");
+    is("where it lies", all(".crumbs a").map((link) => link.textContent).join() === "acme,Our teas,Black");
   });
   await step("a place without a page of its own lists what is in it", async () => {
     all(".crumbs a").at(-1).click();
@@ -1422,14 +1453,73 @@ async function pages(step) {
     is("open in the list too", open("Pages below Black").getAttribute("aria-expanded") === "true");
   });
   await step("words are found, and the address can be shared", async () => {
-    type(field("find"), "mild");
-    await until("found", () => all(".found a").map((link) => link.textContent).join() === "Green tea" && text(".found").includes("Mild and"));
+    await lookedFor("mild");
+    await until("found", () => foundTitles().join() === "Green tea" && text(".found").includes("Mild and"));
     is("the keyboard stays", page.activeElement === field("find"));
-    is("the address", page.location.pathname + page.location.search === "/pages?find=mild");
-    type(field("find"), "nothing like this");
-    await until("says so", () => text().includes("No page has these words"));
+    is("the page below stays", text("h1") === "Black");
+    await click("Show this list as a page");
+    await until("the address", () => page.location.pathname + page.location.search === "/pages?find=mild" && foundTitles().join() === "Green tea" && !one("#find"));
+    await lookedFor("nothing like this");
+    await until("says so", () => text("#find").includes("No page has these words"));
     await load("/pages?find=strong");
-    await until("a shared one", () => text(".found").includes("Assam") && field("find").value === "strong");
+    await until("a shared one", () => foundTitles().join() === "Assam");
+    await click("Look for something else");
+    is("its words go on", field("find").value === "strong");
+  });
+  await step("the box for finding needs only the keyboard, and gives it back", async () => {
+    await load("/pages/teas/green");
+    named("Find or ask").focus();
+    await press("Enter");
+    await until("the box", () => page.activeElement === field("find"));
+    type(field("find"), "a");
+    await until("several", () => foundTitles().length > 1);
+    await press("ArrowDown");
+    await press("ArrowDown");
+    is("the second one", page.activeElement === all("#find .found a")[1] && marked(page.activeElement));
+    await press("Escape");
+    await until("it is closed", () => !one("#find"));
+    is("the keyboard is back", page.activeElement === named("Find or ask"));
+    await press("Enter");
+    type(await until("the box", () => field("find")), "assam");
+    await until("the first one", () => foundTitles()[0] === "Assam");
+    await press("Enter");
+    await until("its page", () => text("h1") === "Assam" && !one("#find"));
+  });
+  await step("a question that was typed there goes under the open page", async () => {
+    await lookedFor("Is it strong?");
+    (await until("the way", () => named("Ask this under the open page"))).click();
+    await until("closed", () => !one("#find"));
+    is("in its box, and not sent", field("question").value === "Is it strong?" && page.activeElement === field("question"));
+  });
+  await step("a star keeps a page at the side", async () => {
+    const kept = () => all("#favourites a").map((it) => it.textContent);
+    await load("/pages/teas/green");
+    await until("its star", () => named("Favourite")?.getAttribute("aria-pressed") === "false");
+    is("nothing is kept yet", !text("#favourites"));
+    await click("Favourite");
+    await until("kept", () => kept().join() === "Green tea" && named("Favourite").getAttribute("aria-pressed") === "true");
+    is("the keyboard stays", page.activeElement === named("Favourite"));
+    await load("/journal");
+    await until("on another page too", () => kept().join() === "Green tea");
+    is("which has no star", !named("Favourite"));
+    await set({ who: "people/cy" });
+    await load("/pages/teas/green");
+    await until("the list", () => side().includes("Our teas"));
+    is("nobody else sees it", !text("#favourites") && named("Favourite").getAttribute("aria-pressed") === "false");
+    await set({ who: "people/ana" });
+    await load("/today");
+    await until("still there", () => kept().join() === "Green tea");
+    one("#favourites a").click();
+    await until("its page", () => text("h1") === "Green tea");
+    await click("Favourite");
+    await until("let go", () => !text("#favourites"));
+  });
+  await step("the side closes and comes back, and the keyboard is not lost", async () => {
+    await click("Hide this list");
+    is("closed", !one("#side").checkVisibility() && page.activeElement === named("Menu") && named("Menu").getAttribute("aria-expanded") === "false");
+    is("the page takes its room", one("#top").getBoundingClientRect().left === 0);
+    await click("Menu");
+    is("back", one("#side").checkVisibility() && named("Menu").getAttribute("aria-expanded") === "true");
   });
   await step("a change by someone else is offered, and never moves the text", async () => {
     await load("/pages/garden");
@@ -1460,7 +1550,7 @@ async function pages(step) {
     await click("Bring it back");
     await until("it is back", () => side().includes("Attic") && !text().includes("in the trash"));
     await click("More");
-    is("nothing is said about a file", text(".page-bar").includes("out of every list") && !text(".page-bar").includes("computer"));
+    is("nothing is said about a file", text(".more-of").includes("out of every list") && !text(".more-of").includes("computer"));
     await click("Move to the trash");
     await until("it is there", () => text().includes("This page is in the trash") && !side().includes("Attic"));
   });
@@ -1509,7 +1599,7 @@ async function pages(step) {
     await push("agents/writer", [file]);
     await load("/pages/seeds/kale");
     await click("More");
-    is("which file", ["Seeds/Kale.md", "sys/folders/shop", "trash on that computer"].every((words) => text(".page-bar").includes(words)));
+    is("which file", ["Seeds/Kale.md", "sys/folders/shop", "trash on that computer"].every((words) => text(".more-of").includes(words)));
     await click("Move to the trash");
     await until("it is there", () => text().includes("This page is in the trash"));
   });
@@ -1523,7 +1613,7 @@ async function pages(step) {
     one("#yes summary").click();
     await click("Versions, sources and how it is stored");
     await until("the old one", () => page.location.pathname === "/w/garden" && one(".decide"));
-    is("the same side", one("#side").offsetParent !== null && all('#side [aria-current="page"]').map((it) => it.textContent.trim()).join() === "Artifacts");
+    is("the same side", one("#side").checkVisibility() && all('#side [aria-current="page"]').map((it) => it.textContent.trim()).join() === "Artifacts");
   });
   await step("all of it stays inside the space that the address names", async () => {
     const { spaces } = await (await fetch("/v1/spaces")).json();
@@ -1534,8 +1624,10 @@ async function pages(step) {
     is(`every address: ${strays.join(" ")}`, !strays.length);
     await click("Our teas");
     await until("a place", () => page.location.pathname === `${space}/pages/teas`);
-    type(field("find"), "mild");
-    await until("found", () => page.location.pathname === `${space}/pages` && text(".found").includes("Green tea"));
+    await lookedFor("mild");
+    await until("found", () => foundTitles().includes("Green tea"));
+    await click("Show this list as a page");
+    await until("as a page", () => page.location.pathname === `${space}/pages` && foundTitles().includes("Green tea"));
     all(".found a")[0].click();
     await until("the page found", () => page.location.pathname === `${space}/pages/teas/green` && text("h1") === "Green tea");
     await push("people/cy", [document_("teas/green", 1, "Milder", "Green tea")]);
@@ -1546,10 +1638,13 @@ async function pages(step) {
   await step("a phone and the keyboard are enough", async () => {
     await load("/pages/teas/green", 375);
     is(`nothing is cut off: ${cutOff().slice(0, 5).join("; ")}`, !cutOff().length);
-    is("the list is closed", one("#side").offsetParent === null);
+    is("the list is closed", !one("#side").checkVisibility());
     await click("Menu");
-    await until("it opens", () => one("#side").offsetParent !== null);
+    await until("it opens", () => one("#side").checkVisibility());
     is(`nor with the list: ${cutOff().slice(0, 5).join("; ")}`, !cutOff().length);
+    one("#side .go").focus();
+    await press("Escape");
+    is("Escape closes it", !one("#side").checkVisibility() && page.activeElement === named("Menu"));
   });
 }
 
@@ -1573,7 +1668,7 @@ async function links(step) {
   await step("a name without a page says so, and so does one that many have", async () => {
     is("no page yet", all(".no-page")[0].textContent === "White tea no page yet" && !linked("White tea"));
     linked("Readme (2 pages)").click();
-    await until("both", () => all(".found a").map((it) => it.textContent).join().startsWith("First,Second") && page.location.search === "?find=Readme");
+    await until("both", () => foundTitles().join().startsWith("First,Second") && page.location.search === "?find=Readme");
   });
   await step("a hidden note is counted, and shown as words when a person asks", async () => {
     await load("/pages/teas/green");
@@ -1685,8 +1780,8 @@ async function spaces(step) {
   await step("the page that is open goes on in its own space", async () => {
     await click("People");
     await until("still the first space", () => all(".people > li").length === 7 && page.location.pathname.startsWith("/s/"));
-    is("a new tab of the browser opens this space too", all("#side .places a").every((it) => it.getAttribute("href").startsWith("/s/")));
-    await click("Pages");
+    is("a new tab of the browser opens this space too", all("#side a").every((it) => it.getAttribute("href").startsWith("/s/")));
+    await toSpace();
     await until("its pages", () => text("#side").includes("Only"));
     one(".space").open || one(".space > summary").click();
   });
@@ -1698,7 +1793,7 @@ async function spaces(step) {
     await until("only what a new space begins with", () => text("#side").includes("Handbook"));
     is("nothing of the other one", !text("body").includes("Only here"));
     one(".space > summary").click();
-    const back = await until("the way back", () => all(".space li a").find((it) => it.getAttribute("href") !== there));
+    const back = await until("the way back", () => all(".spaces li a").find((it) => it.getAttribute("href") !== there));
     await load(back.getAttribute("href"));
     await until("the first one", () => text("#side").includes("Only"));
   });
@@ -2913,7 +3008,7 @@ async function journey(step) {
   /** The steps on the page of the space: which are done, and the words of all. */
   const steps = async () => {
     await load(`${space}/pages`);
-    await until("the pages", () => text("h1") === "Pages");
+    await until("the pages", () => one(".page.of-space h1"));
     return { done: all(".steps-in > li").map((it) => it.classList.contains("ok")).map(Number).join(""), words: text(".steps-in") };
   };
 
@@ -2979,8 +3074,8 @@ async function journey(step) {
     await tabThrough(`${space}/pages`);
     is("only the agents wait now", (await today("Needs your yes")).length === 3);
     await load(`${space}/pages`);
-    type(await until("the search", () => field("find")), "a bit salty");
-    (await until("the page", () => all(".found a").find((it) => it.textContent === "Black Krim"))).click();
+    await lookedFor("a bit salty");
+    (await until("the page", () => all(".found a").find((it) => it.querySelector(".title").textContent === "Black Krim"))).click();
     await until("its text", () => property("stock_g")?.textContent === "340");
     is(`what its program always writes is no news: ${text("#yes")}`, one("#yes") && !text().includes("From the folder"));
   });
@@ -3070,7 +3165,8 @@ async function journey(step) {
     is("Today says so", told_);
     told_.press();
     await until("the newest number", () => page.location.pathname === `${space}/pages/${at}` && text(".question-row .answer").includes("310 grams"));
-    is("what it rests on", all(".question-row .answer a").some((it) => it.title === at && it.textContent !== at));
+    // The title is asked for after the page is drawn.
+    await until("what it rests on", () => all(".question-row .answer a").some((it) => it.title === at && it.textContent !== at));
   });
   await step("Today and the journal say what happened", async () => {
     is("nothing waits any more", await nothingWaits() && text().includes("No agent asks anything."));
@@ -3101,7 +3197,7 @@ async function calm(step) {
     document_("price-lists/spring", null, "x", "Spring"), document_("prices", null, "x", "Price lists"), document_("trials/2026-02/one", null, "x", "One")]);
   await push("agents/writer", [document_("notes/north", null, "x", "North")]);
   const tree = () => all("#tree a").map((it) => it.textContent.trim());
-  const isInSight = (it) => { const [own, side] = [it, one("#side")].map((one_) => one_.getBoundingClientRect()); return own.top >= side.top && own.bottom <= side.bottom; };
+  const isInSight = (it) => { const [own, side] = [it, mover()].map((one_) => one_.getBoundingClientRect()); return own.top >= side.top && own.bottom <= side.bottom; };
 
   await step("each property has its name and its value, always open, and a link leads to its page", async () => {
     await load("/pages/plants/p99/krim");
@@ -3137,7 +3233,7 @@ async function calm(step) {
     await until("the folder", () => titles().length > 50);
     all(".collection .go").find((it) => it.textContent.trim() === "Plant 8").click();
     await until("the page", () => text("h1") === "Plant 8" && one("#tree [aria-current]").textContent.trim() === "Plant 8");
-    is(`in sight: ${one("#side").scrollTop}`, isInSight(one("#tree [aria-current]")) && one("#side").scrollTop > 0 && view.scrollY === 0);
+    is(`in sight: ${one("#side").scrollTop}`, isInSight(one("#tree [aria-current]")) && mover().scrollTop > 0 && view.scrollY === 0);
   });
   await step("a folder that a person opened stays open, and one press closes it", async () => {
     const turn = () => all("#side button.turn").find((it) => it.getAttribute("aria-label") === "Pages below Suppliers");
@@ -3152,18 +3248,31 @@ async function calm(step) {
     turn().click();
     is("the way closes too", turn().getAttribute("aria-expanded") === "false");
   });
-  await step("what stands behind the work stays closed, and says where the reader is", async () => {
+  await step("what stands behind the space stays closed, and the bar says where the reader is", async () => {
     await load("/");
-    is("closed, with the place in its name", !one(".behind-it").open && text(".behind-it > summary") === "Work · Board");
+    is("closed, with the place in the bar", !one(".space").open && text("#top [aria-current]") === "Board" && one('.space [aria-current="page"]').textContent === "Board");
     await load("/pages");
-    is("quiet elsewhere", !one(".behind-it").open && text(".behind-it > summary") === "Work");
+    is("quiet elsewhere", !one(".space").open && text("#top [aria-current]") === "acme" && !one(".space ul [aria-current]"));
+    one(".space > summary").click();
+    is("open", one(".space .menu").checkVisibility());
+    one("h1").dispatchEvent(new view.PointerEvent("pointerdown", { bubbles: true }));
+    is("a press beside it closes it", !one(".space").open);
+    one(".space > summary").click();
+    one(".space").open = true;
+    all("#side .row a")[0].focus();
+    is("and the keyboard going on", !one(".space").open);
+    one(".space > summary").focus();
+    one(".space").open = true;
+    one(".space .menu a").focus();
+    await press("Escape");
+    is("Escape too, and the keyboard is back", !one(".space").open && page.activeElement === one(".space > summary"));
   });
   await step("places are called as people do, and two that look the same say more", async () => {
     await until("the list", () => tree().length > 4);
     const link = (at) => all("#tree a").find((it) => it.pathname === `/pages/${at}`);
     is(`both say it: ${tree()}`, link("price-lists").textContent === "Price lists price-lists" && link("prices").textContent === "Price lists prices" && link("suppliers").textContent === "Suppliers");
     await load("/pages/trials/2026-02");
-    is("a day stays a day", text("h1") === "2026-02" && all(".crumbs a").map((it) => it.textContent).join() === "Trials");
+    is("a day stays a day", text("h1") === "2026-02" && all(".crumbs a").map((it) => it.textContent).join() === "acme,Trials");
     await click("More");
     is("the name for programs", text(".more-of").includes("trials/2026-02"));
   });
@@ -3220,7 +3329,7 @@ async function calm(step) {
 
 async function faces(step) {
   const seed = (at, status, more = "") => document_(`plants/p${at}`, null, `---\nstatus: ${status}\nstock_g: ${at}\nstock kept: here\n${more}---\n\nx`, `Plant ${at}`);
-  await push("people/di", [seed(1, "for sale", "icon: \"🍅\"\n"), seed(2, "for sale", `icon: ${JSON.stringify(EVIL)}\n`), seed(3, "sold out", "icon: people\n"), seed(4, "sold out", "stock-g: 2\nicon: A\n"),
+  await push("people/di", [seed(1, "for sale", "icon: \"🍅\"\n"), seed(2, "for sale", `icon: ${JSON.stringify(EVIL)}\n`), seed(3, "sold out", "icon: person\n"), seed(4, "sold out", "stock-g: 2\nicon: A\n"),
     document_("shop", null, "---\nstatus: for sale\n---\nx", "Shop"), document_("notes/north", null, "Words. ".repeat(20), "North"), document_("people/cy", null, "x", "About Cy"),
     ...Array.from({ length: 30 }, (_, at) => document_(`long/n${at}`, null, "x", `Long ${at}`))]);
   await push("people/di", [{ key: "notes/prices", saw: null, artifact: { _artifact: { title: "Prices", body: { table: { columns: ["a"], rows: [["1"]] } } } } }]);
@@ -3268,8 +3377,10 @@ async function faces(step) {
       const styles = some.filter((rule) => rule.selectorText === ":root").map((rule) => rule.style);
       const value = (what) => styles.map((style) => style.getPropertyValue(what)).find(Boolean);
       const ink = light(hex(value("--ink")));
-      for (let at = 0; at < 8; at += 1) {
-        const ground = light(hex(value(`--tone-${at}`)));
+      const tones = rules.map((rule) => /^\.tone-([a-z]+)$/.exec(rule.selectorText ?? "")?.[1]).filter(Boolean);
+      is(`all of them: ${tones}`, tones.length === 7);
+      for (const at of tones) {
+        const ground = light(hex(value(`--${at}`)));
         const contrast = (Math.max(ink, ground) + 0.05) / (Math.min(ink, ground) + 0.05);
         is(`${name} ${at} has ${contrast}`, contrast >= 7);
       }
@@ -3303,8 +3414,8 @@ async function faces(step) {
     await load("/");
     is("not on the board either", [...all(".rows .name code")].some((it) => it.textContent === "week 48") && !text().includes("`"));
     await load(addressOf(task));
-    await click("Its name for programs");
-    is("after a press", text(".about").includes(task));
+    await click("More");
+    is("after a press", one(".more-of .menu").checkVisibility() && text(".more-of").includes(task));
     await load(addressOf(short));
     is("nothing is left to say", !one('[aria-label="What to do"]'));
   });
@@ -3354,22 +3465,22 @@ async function faces(step) {
     await load("/pages/long/n3");
     frame.style.height = "600px";
     all("#tree button").find((it) => it.textContent.endsWith(" more")).click();
-    const side = one("#side");
+    const side = mover();
     side.scrollTop = 99999;
     await pause(60);
     is("it moved", side.scrollTop > 100);
-    for (const name of ["Today", "Journal", "People"]) {
+    for (const name of ["Find or ask", "Today", "Journal", "People", "Trash"]) {
       const at = named(name).getBoundingClientRect();
-      is(`${name} is in sight at ${at.top}`, at.top >= 0 && page.elementFromPoint(at.left + 30, at.top + at.height / 2)?.closest("a") === named(name));
+      is(`${name} is in sight at ${at.top}`, at.top >= 0 && page.elementFromPoint(at.left + 30, at.top + at.height / 2)?.closest("a, button") === named(name));
     }
     // Whoever goes back with the keyboard must see where they are.
     const first = all("#tree a")[0];
     side.scrollTop += first.getBoundingClientRect().top - 60;
-    is("it is below what stays", first.getBoundingClientRect().top < one(".stays").getBoundingClientRect().bottom);
+    is("it is out of sight", first.getBoundingClientRect().top < side.getBoundingClientRect().top);
     first.focus();
     is("the keyboard is never below it", page.elementFromPoint(first.getBoundingClientRect().left + 30, first.getBoundingClientRect().top + 8)?.closest("a") === first);
     frame.style.height = "300px";
-    side.scrollTop = 99999;
+    mover().scrollTop = 99999;
     await pause(60);
     is("in a very low window all of it moves", named("Today").getBoundingClientRect().bottom < 0);
   });
