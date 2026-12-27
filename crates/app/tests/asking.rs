@@ -444,6 +444,31 @@ fn an_acceptance_is_seen_from_its_date_on() {
     assert_eq!(world.seen("team/may").accepted, None, "version 2 is another one");
 }
 
+/// Scenario: mandates: An accepted page moves to where agents work by it
+#[test]
+fn an_acceptance_ends_on_the_day_of_the_move() {
+    let world = World::new();
+    world.on("04-01").add("team/may", json!({"value": 1, "kind": "asserted", "status": "proposed"}));
+    let terms = json!({"_mandate": {"covers": {"from": ["agents"]}, "until": "2026-06-30"}});
+    world.add("sys/mandates/tea", json!({"value": terms, "kind": "asserted", "status": "proposed"}));
+    world.put(Ruling::key(&key("team/may")).as_str(), ruling(true));
+    let moved = world.on("05-01").go("team/may", "handbook/may");
+    assert_eq!(moved.needs_yes, [key("handbook/may")]);
+    for facts in [world.as_of("04-15"), world.public_by("04-15")] {
+        let one = get(&facts, "team/may").unwrap();
+        assert!(one.accepted.is_some() && one.reasons.is_empty(), "{:?}", one.reasons);
+        assert!(block_on(facts.review(None)).unwrap().iter().all(|found| found.key != key("team/may")));
+    }
+    for facts in [world.as_of("05-15"), world.public_by("05-15"), world.facts.at(View::Latest).unwrap()] {
+        let one = get(&facts, "handbook/may").unwrap();
+        assert_eq!((one.accepted, one.held, &*one.reasons), (None, None, &[Reason::Proposed][..]));
+    }
+    assert!(world.on("06-01").go("handbook/may", "team/may").needs_yes.is_empty());
+    assert!(world.seen("team/may").accepted.is_some(), "it came out again");
+    let then = get(&world.as_of("05-15"), "handbook/may").unwrap();
+    assert_eq!(then.accepted, None, "what came later does not change that day");
+}
+
 #[test]
 fn what_a_mandate_held_says_why() {
     let world = World::new();

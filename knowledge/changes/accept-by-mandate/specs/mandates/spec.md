@@ -130,7 +130,9 @@ A mandate MUST NOT cover what gives power: a mandate, a bundle, a source, the ru
 - **GIVEN** a page that a mandate accepted
 - **WHEN** a person moves it into the handbook, or to the tips, types or playbooks
 - **THEN** it is no longer shown as accepted there, and waits for a person
+- **AND** whoever moves it is told that it needs a yes there
 - **AND** if it moves back out, it counts as before
+- **AND** a view of a day before the move still shows it as accepted, and one of a day after it does not
 
 #### Scenario: Something is taken back that moved there
 - **GIVEN** two versions that a mandate accepted, and a move into the handbook since
