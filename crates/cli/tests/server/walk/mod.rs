@@ -257,3 +257,10 @@ fn the_board_stands_with_ten_thousand_tasks() {
 fn a_phone_and_a_keyboard_are_enough() {
     walk("narrow");
 }
+
+/// Each page of the app has the same look, so that nobody has to learn two.
+#[test]
+#[ignore = "it needs a browser"]
+fn every_page_looks_the_same() {
+    walk("look");
+}
