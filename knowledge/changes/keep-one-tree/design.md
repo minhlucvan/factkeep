@@ -108,9 +108,13 @@ struct Changed { entries: Vec<Entry>, records: Vec<Record>, unreadable, upto, la
 
 Reading part by part is wrong. If `teas` became `drinks` and someone starts a new `teas`, each old address below it would end below the new one. In the model that was one in five of all old addresses. The search goes down over all that ever stood in each part, and keeps only the times at which all parts fit. In the model it looked at 16 entries at most. It stops at 10,000 and says that the address is not clear.
 
+The tree says which of these it is: the item stands there now, it stood there and is at another address now, it is in the trash, or nobody ever stood there. It says too which **other** items stood there before, so that a word such as `type: product` or a link in a text does not change its meaning in silence.
+
 A write to an address that was left is refused with the new one, as now. To make something new there, its author says so. That holds for the page above, too: else a slow save would bring back one that was just renamed.
 
 **A link to a fact** holds the id, the version, and the address as it was written. The program that saves it fills in the id. If the writer gave none, and more than one item had this version at this address, the write is refused and both are named. So versions start at 1 everywhere, and an existing page may go to an address that another one left.
+
+**A pointer to an item** is the same without a version: the id, if it is known, and the address as it was written. The id counts first. Types and relations use it. In a note of a vault only the address stands, because an id must not.
 
 **A link in the words of a page** stays as it is, and names both if two are meant, as now.
 
@@ -169,7 +173,7 @@ A right is a fact at `sys/access/ID`: who, and `work`, `approve` or `manage`, th
 
 **Rejected:** a rule that denies. Then the order of rules counts, and a right cannot be read off one line.
 
-**A move and types.** What a page is comes from its own word, else from the nearest page above it whose table names a type. So a move can change it, and the dry run says how many pages get another type or lose theirs, and names the first of them. The rule itself is a pure function of the change that plans types. The move only asks it before and after.
+**A move and types.** What a page is comes from its own word, else from the nearest page above it whose table names a type. So a move can change it, and the dry run says how many pages get another type or lose theirs, and names the first of them. The rule itself is a pure function of the change that plans types. The move only asks it before and after. The author of the types writes that call, after 3.4.
 
 A move writes no type into a page. That would be a new version for each page below, and would end every yes in it. The offer to write it is a step of its own, which says this.
 
@@ -177,8 +181,8 @@ A move writes no type into a page. That would be a new version for each page bel
 
 | This change | The change for types | Both |
 | --- | --- | --- |
-| `contract`: `tree.rs`, `access.rs`, `address.rs`, `moves.rs`, `changed.rs`, `store.rs`, `fact.rs`, `wire.rs`, `reserved.rs`, `artifact.rs` | `contract`: `property.rs`, `rules.rs`, what is new for types and ties | `contract`: `lib.rs`, one line each. `collection.rs`: this change only gives a view the id of its item, in 3.2. All else there is for types |
-| `core`: `power.rs`, `scopes.rs`, `sources.rs`, `staleness.rs`, `past.rs`, `surface.rs`, `artifact/standing.rs` | `core`: `fields.rs`, `hints.rs`, `shape.rs`, `collections.rs`, `nearest.rs`, what is new for types and ties | `core`: `lib.rs`, one line each |
+| `contract`: `tree.rs`, `access.rs`, `address.rs`, `moves.rs`, `changed.rs`, `store.rs`, `fact.rs`, `wire.rs`, `reserved.rs`, `artifact.rs` | `contract`: `property.rs`, `rules.rs`, `collection.rs`, new `types.rs` | `contract`: `lib.rs`, one line each, and `tests/shapes.rs`, each its own shapes |
+| `core`: `power.rs`, `scopes.rs`, `sources.rs`, `staleness.rs`, `past.rs`, `surface.rs`, `artifact/standing.rs` | `core`: `fields.rs`, `hints.rs`, `shape.rs`, `collections.rs`, `nearest.rs`, `editing/links.rs`, new `types.rs`, `ties.rs` and `numbers.rs` | `core`: `lib.rs`, one line each |
 
 Whoever needs a change in a file of the other one asks for it.
 
