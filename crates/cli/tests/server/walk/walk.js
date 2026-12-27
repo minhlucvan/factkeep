@@ -3758,7 +3758,7 @@ async function faces(step) {
       });
       is("it moved, and Today with it", side.scrollTop > 100 && named("Today").getBoundingClientRect().bottom < 0);
       const last = named("Trash").getBoundingClientRect();
-      is(`the end is the trash, at ${last.bottom}`, last.bottom <= view.innerHeight && page.elementFromPoint(last.left + 30, last.top + last.height / 2)?.closest("a") === named("Trash"));
+      is(`the end is the trash, at ${last.bottom}`, last.bottom <= view.innerHeight && page.elementFromPoint(last.left + 30, last.top + last.height / 2)?.closest("a, button") === named("Trash"));
       // Whoever goes back with the keyboard must see where they are.
       const first = named("Today");
       page.activeElement.blur();
