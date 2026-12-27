@@ -77,3 +77,8 @@ test("two rows never have the same name for the page", () => {
   const twice = rowsOf([entry({ pages: [page("a/one")] }), entry({ pages: [page("a/one")] })], "people/ana", true).map(({ id }) => id);
   expect(new Set(twice).size).toBe(2);
 });
+
+test("each act says where it was, as the side calls it", () => {
+  const placeOf = (key: string) => rowsOf([entry({ pages: [page(key)] })], "people/ana", true)[0]?.place;
+  expect([placeOf("shop/spring"), placeOf("agents/buyer"), placeOf("home"), placeOf("sys/folders/shop")]).toEqual(["Shop", "People and agents", "", ""]);
+});

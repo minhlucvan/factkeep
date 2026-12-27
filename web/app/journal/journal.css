@@ -1,8 +1,11 @@
 .journal-bar {
   display: flex;
   justify-content: flex-end;
-  margin-bottom: 6px;
+  margin-bottom: 8px;
   border-bottom: 1px solid var(--line);
+}
+.journal-bar .button {
+  min-height: 36px;
 }
 .acts-done .line p {
   margin-top: 2px;

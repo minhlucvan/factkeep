@@ -1,5 +1,6 @@
 /* Sizes and distances of the approved design. */
 .day {
+  padding-top: 3px;
   margin-bottom: 18px;
   font-size: 0.9375rem;
 }

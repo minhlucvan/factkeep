@@ -266,8 +266,15 @@ The walk `today` holds the rest, and that the keyboard goes on with the first ne
 
 - In most lines the name begins the sentence and does not stand at the right, because `team-day` promises a sentence of who did what.
 - A line does not say which value changed in a page. The server would have to read two versions of each.
-- Today has "New task", as `team-day` promises, "Set up this space" in a new space, and "I have seen these".
+- Today has "New task", as `team-day` promises, and "Set up this space" in a new space.
+- **No part "Soon"**, with the pages that have a date in the next 7 days: the server gives no such list yet.
 - The journal has no "New", "By kind", "Sort", "Group" or "Properties": nobody writes there, and the server gives it by time only.
+
+**After the first judgement of app-design:** not a yes yet, five points.
+
+- **Red:** `both_pages_have_the_distances_of_the_design` found 12 pixels from the title to the date where the design has 15, and a bar of 33.5 with 6 below it where it has 37 and 8. "each act says where it was" failed on the place "Agents", which the side does not have.
+- **Green:** all three. A handbook has the place "People and agents".
+- **Not mended, because the server does not give it:** what changed in a page ("Price 1.50, was 1.20"), and "Soon".
 
 ## Not run
 

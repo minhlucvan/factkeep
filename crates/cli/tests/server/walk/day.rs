@@ -156,6 +156,26 @@ fn each_word_of_a_day_can_be_read() {
     tab.ends_clean();
 }
 
+/// The distances of the approved design that a person sees at once.
+#[test]
+#[ignore = "it needs a browser"]
+fn both_pages_have_the_distances_of_the_design() {
+    let (mut tab, address) = a_shop();
+    a_day(&tab, &address);
+    let at = "const at = (it) => document.querySelector(it).getBoundingClientRect();";
+    for (width, above) in [(1130, 15), (375, 23)] {
+        sized(&mut tab.browser, width, 900);
+        tab.go("/today", &format!("{ROWS} > 5"));
+        let date =
+            tab.run(&format!("(() => {{ {at} return at('.day-top').top - at('#main h1').bottom; }})()"));
+        assert_eq!(date.as_f64(), Some(f64::from(above)), "from the title to the date, at {width}");
+        tab.go("/journal", &format!("{ROWS} > 5"));
+        let bar = tab.run(&format!("(() => {{ {at} const bar = at('.journal-bar'); return [bar.height, at('#main .lines').top - bar.bottom]; }})()"));
+        assert_eq!(bar, json!([37, 8]), "the bar with its line, and what is below it, at {width}");
+    }
+    tab.ends_clean();
+}
+
 /// Pictures to lay beside the approved design. Nothing is judged here.
 #[test]
 #[ignore = "it writes pictures into the folder in FACTKEEP_PICTURES"]
@@ -170,5 +190,25 @@ fn pictures_of_a_day() {
         for name in ["today", "journal"] {
             shot(&mut tab, &folder, name, look, &format!("/{name}"), &format!("{ROWS} > 5"), "0");
         }
+    }
+    // More news than stand there at once, and something that an agent learned.
+    let writer = tab.door.folder().key(&address, "agents/writer", "work").1;
+    let tip = json!({"title": "Ana takes out exclamation marks, so I leave them out", "when": "A text for the shop", "do": "End each sentence with a full stop", "why": "She took them out twice", "not_when": "Someone is quoted", "ends_if": "She writes one herself"});
+    let news = [
+        json!({"key": "shop/tips/marks", "artifact": {"_tip": tip}}),
+        json!({"key": "buying/beans", "artifact": page("Beans", "bean", "Four bags.")}),
+        json!({"key": "buying/cups", "artifact": page("Cups", "cup", "Two hundred.")}),
+        json!({"key": "shop/hours", "artifact": page("Opening hours", "clock", "From nine.")}),
+    ];
+    tab.post_as(&writer, "/v1/team/push", &json!({"artifacts": news}));
+    for (look, width) in [("wide", 1130), ("phone", 375)] {
+        sized(&mut tab.browser, width, 1400);
+        let light = json!({"features": [{"name": "prefers-color-scheme", "value": "light"}]});
+        tab.browser.call("Emulation.setEmulatedMedia", &light);
+        let more =
+            "[...document.querySelectorAll('button')].some((it) => /^Show \\d+ more$/.test(it.textContent))";
+        shot(&mut tab, &folder, "today-more", look, "/today", more, "0");
+        let learned = "[...document.querySelectorAll('.label')].some((it) => it.textContent === 'Learned')";
+        shot(&mut tab, &folder, "journal-learned", look, "/journal", learned, "0");
     }
 }
