@@ -171,8 +171,8 @@ The server asks views in the first format today: one list of conditions and one 
 
 ## Not run
 
-- **`cargo xtask verify` ran in two parts** on 65d158e, after the merge of c0e629b. In a new folder all of Rust passed: 2021 passed, 0 failed, 357 ignored. The specs were left out there, because the spec tool was not installed. They ran right after it: "35 passed, 0 failed". The 30 older walks ran again after it, on 287d161: 30 passed, 0 failed.
-- `client` has not met a real server yet. `wire.ts` and the comparison of its shapes with real answers are missing.
+- **All of it ran on one commit,** e362b32, after the merge of 8251294. `cargo xtask verify`: "verify passed", 2090 passed, 0 failed, 375 ignored, specs "36 passed, 0 failed". Then the walks: the 30 older ones and the 6 of the parts, 36 passed, 0 failed; the 10 of the trial, 10 passed, 0 failed. The tests that write pictures or wait for a person do nothing there unless they are asked to.
+- `client` has not met a real server in a browser yet. Its shapes were compared with real answers.
 - When the first load is over its budget, the gate names the files with their sizes, and not yet the packages that grew.
 - No browser has opened a built page yet. No address leads there before task 2.1.
 - In CI nothing has run. Its command to install was tried here: 61 packages of the spec tool, none of the app.
