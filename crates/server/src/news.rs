@@ -11,9 +11,8 @@ use std::sync::Arc;
 use std::task::Poll;
 use std::time::Duration;
 
-use factkeep_contract::{CommitId, Key};
+use factkeep_contract::CommitId;
 use factkeep_team::shapes::Role;
-use pollster::block_on;
 use schemars::JsonSchema;
 use serde::Serialize;
 use tokio::sync::watch;
@@ -128,8 +127,6 @@ enum Seat {
 struct Space {
     name: String,
     key: String,
-    /// Whose login it is.
-    you: Key,
     load: Load,
     workspace: Arc<Workspace>,
     heard: watch::Receiver<CommitId>,
@@ -148,7 +145,6 @@ impl Space {
         Ok(Self {
             name: line.workspace.clone(),
             key: line.id.clone(),
-            you: line.name.clone(),
             load: server.loads.of(line),
             told: workspace.store.last(),
             workspace,
@@ -186,10 +182,7 @@ impl Space {
                 Held::Key(_) | Held::Anew => return Ok(Seat::Other),
             }
         }
-        let Some(role) = role_of(server, &self.load, &self.key, since).await? else { return Ok(Seat::Ended) };
-        let (workspace, you) = (Arc::clone(&self.workspace), self.you.clone());
-        let is_out = server.blocking(move |_| Ok(block_on(workspace.team.reads_nothing(&you))?)).await?;
-        Ok(if is_out { Seat::Ended } else { Seat::Here(role) })
+        Ok(role_of(server, &self.load, &self.key, since).await?.map_or(Seat::Ended, Seat::Here))
     }
 }
 

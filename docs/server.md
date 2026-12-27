@@ -497,7 +497,7 @@ The folder of an agent, such as `agents/reader`, can hold a file `agent.toml` be
 | `member` | `approve` | `agent`, and `stands`: `"team"`, `{"trial": {"results": 5}}` or `"out"` | The line of that agent |
 
 - **On trial,** each result waits for a yes, as [above](#a-result-that-needs-a-yes). `trial` counts the `good` ones and those that were `sent_back` since the person said so. A result is all that one task gave. When `decide` is true, a person chooses: into the team, as many again, or out. Until then the next results wait too. A new page in a task is a draft until the yes. Pages that it writes outside a task are proposals, and do not wait for a yes.
-- **Out** means that it gets no work and writes nothing. From its next question on, the server also tells it nothing: each is refused with `out`, and only `/v1/me` still answers. If it is taken in again, the same login works again.
+- **Out** means that it gets no work and writes nothing. Its login still reads. End the login to stop that.
 - **`heard_at`** comes from its requests, to the minute, and stands beside the keys. `quiet` means that this is more than 26 hours ago, or never. A question under a page says both of the agent that shall answer.
 
 ### Today and the journal

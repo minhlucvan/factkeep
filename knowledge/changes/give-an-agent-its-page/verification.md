@@ -22,9 +22,3 @@ Seen on 28 December 2026 with a finished debug program of another worktree, whos
 ```
 
 An empty answer lets the tool through. These five are the red run for 1.2.
-
-## 1.1: written, and not run yet
-
-The check and its tests in `crates/cli/tests/server/out.rs` are written and were never compiled, because no build was free. The runs, red and green, come with the slot. For the red one the check is taken out at each place alone: at the door, for the list of spaces and the news, in open requests, after the wait for a place, and on the open news line.
-
-`docs/openapi.json` must be made again, because two routes can answer `out` now.

@@ -36,7 +36,6 @@ mod members;
 mod moved;
 mod names;
 mod news;
-mod out;
 mod page_actions;
 mod pages;
 mod people;
