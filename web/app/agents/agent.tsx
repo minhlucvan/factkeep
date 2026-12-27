@@ -8,7 +8,7 @@ import { Lines } from "../../design/line.tsx";
 import { Note } from "../../design/note.tsx";
 import { Paste } from "../../design/paste.tsx";
 import { Properties, type Property } from "../../design/properties.tsx";
-import { Page, Waiting } from "../frame/index.tsx";
+import { Page, PageMenu, Star, Versions, Waiting } from "../frame/index.tsx";
 import { Act, rowsOf } from "../journal/index.tsx";
 import { LOOKS } from "../looks.ts";
 import { Standing, useEveryone, type One } from "../people/index.tsx";
@@ -32,7 +32,7 @@ export function Agent({ name }: { name: string }) {
   const one = all?.find((it) => it.name === name);
   const title = one?.works?.title || nameOf(name);
   return (
-    <Page look={LOOKS.agent} title={title} way={[{ name: "People and agents", to: "/people" }]}>
+    <Page look={LOOKS.agent} title={title} way={[{ name: "People and agents", to: "/people" }]} tools={one?.line && <Tools line={one.line} />}>
       {!all ? (
         <Waiting why={why} />
       ) : one?.line ? (
@@ -44,16 +44,30 @@ export function Agent({ name }: { name: string }) {
   );
 }
 
+const isInTeam = (line: Line): boolean => line.approved !== undefined && line.stands !== "out";
+
+function Tools({ line }: { line: Line }) {
+  const { me } = useSpace();
+  const { href, onOpen } = useGoing().link(`/new?${new URLSearchParams({ for: line.agent })}`);
+  // One that only sees gets no tasks, and before a yes there is nobody to do one.
+  const takesWork = (me.role === "approve" || me.role === "manage") && isInTeam(line) && line.seat.place === "writes";
+  return (
+    <>
+      <Star place={line.agent} />
+      <Versions place={line.agent} addressOf={(version) => `/w/${line.agent}?v=${version}`} />
+      {takesWork ? <PageMenu more={[{ id: "work", name: "Give work", says: `To ${nameOf(line.agent)}`, sign: "people", href }]} onMore={(_, event) => onOpen(event)} /> : <span className="ib" />}
+    </>
+  );
+}
+
 function About({ one, line, title, hasAdmin }: { one: One; line: Line; title: string; hasAdmin: boolean }) {
   const { me } = useSpace();
-  const { link } = useGoing();
   const decides = me.role === "approve" || me.role === "manage";
-  const isIn = line.approved !== undefined && line.stands !== "out";
+  const isIn = isInTeam(line);
   const wasHere = line.heard_at !== undefined;
   const { value: start, why } = useAnswer<StartText>(isIn && me.role !== "read" ? startOf(line.agent) : null);
   const starting = isIn && me.role !== "read" && <Starting line={line} text={start?.text} why={why} />;
   const isQuiet = isIn && wasHere && line.quiet && line.seat.window && me.role !== "read";
-  const task = link(`/new?${new URLSearchParams({ for: line.agent })}`);
   const owner = one.works?.owner;
   const { works, ...rest } = one;
   // Whoever holds a task and was not heard for long does not work now.
@@ -70,12 +84,6 @@ function About({ one, line, title, hasAdmin }: { one: One; line: Line; title: st
           {isBusy ? <span className="running soft">works now</span> : <Standing one={rest} hasAdmin={hasAdmin} />}
           {isQuiet && <span className="soft">Start it again. The text for it is below, and it goes on with the work that waits for it.</span>}
         </p>
-        {/* One that only sees gets no tasks, and before a yes there is nobody to do one. */}
-        {decides && isIn && line.seat.place === "writes" && (
-          <a className="soft" href={task.href} onClick={task.onOpen}>
-            New task
-          </a>
-        )}
       </div>
       {line.trial && line.stands !== "out" && <Trial name={line.agent} title={title} trial={line.trial} decides={decides} />}
       <Waits line={line} decides={decides} />

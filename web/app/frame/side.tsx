@@ -1,4 +1,4 @@
-import { createContext, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { createContext, type RefObject } from "react";
 
 import type { Favourites } from "../../client/shapes.ts";
 import { Row } from "../../design/row.tsx";
@@ -20,10 +20,9 @@ type Side = {
 };
 export const SideContext = createContext<Side>({ isShown: true, isAbove: false, turn: () => undefined, button: { current: null } });
 
-/** The list of everything, beside every page. What is for every day stays in sight, and only the pages move. */
+/** The list of everything, beside every page. All of it moves together, as in the design. */
 export function SideList({ onHide, onFind }: { onHide: () => void; onFind: () => void }) {
   const { place, link } = useGoing();
-  const [box, cut] = useCut();
   const row = (to: string) => {
     const { href, onOpen } = link(to);
     return { href, onOpen, isHere: place.path === to };
@@ -42,25 +41,21 @@ export function SideList({ onHide, onFind }: { onHide: () => void; onFind: () =>
         Find or ask
       </button>
       <Row look={LOOKS.today} name="Today" {...row("/today")} />
-      <div ref={box} className={`moves${cut.above ? " cut-above" : ""}${cut.below ? " cut-below" : ""}`}>
-        <div id="tree">
-          <Kept />
-          <h2>Spaces</h2>
-          <Places place="" depth={0} />
-          <Handbook />
-        </div>
+      <div id="tree">
+        <Kept />
+        <h2>Spaces</h2>
+        <Places place="" depth={0} />
+        <Handbook />
       </div>
-      <div className="foot">
-        <h2>Team</h2>
-        <Row look={LOOKS.people} name="People and agents" {...row("/people")} />
-        <Skills />
-        <Row look={LOOKS.tasks} name="Tasks" {...row("/tasks")} />
-        <Row look={LOOKS.journal} name="Journal" {...row("/journal")} />
-        <a className="nav" href={trash.href} onClick={trash.onOpen}>
-          <Sign name="trash" />
-          Trash
-        </a>
-      </div>
+      <h2>Team</h2>
+      <Row look={LOOKS.people} name="People and agents" {...row("/people")} />
+      <Skills />
+      <Row look={LOOKS.tasks} name="Tasks" {...row("/tasks")} />
+      <Row look={LOOKS.journal} name="Journal" {...row("/journal")} />
+      <a className="nav last" href={trash.href} onClick={trash.onOpen}>
+        <Sign name="trash" />
+        Trash
+      </a>
     </nav>
   );
 }
@@ -83,28 +78,4 @@ function Kept() {
       </ul>
     </>
   );
-}
-
-/** Whether something above or below is out of sight. A row that is half gone without a line looks like a fault. */
-function useCut(): [RefObject<HTMLDivElement | null>, { above: boolean; below: boolean }] {
-  const box = useRef<HTMLDivElement>(null);
-  const [cut, setCut] = useState({ above: false, below: false });
-  useLayoutEffect(() => {
-    const own = box.current;
-    const inside = own?.firstElementChild;
-    if (!own || !inside) return;
-    const look = () => {
-      const now = { above: own.scrollTop > 0, below: own.scrollTop + own.clientHeight < own.scrollHeight - 1 };
-      setCut((last) => (last.above === now.above && last.below === now.below ? last : now));
-    };
-    const sizes = new ResizeObserver(look);
-    sizes.observe(own);
-    sizes.observe(inside);
-    own.addEventListener("scroll", look, { passive: true });
-    return () => {
-      sizes.disconnect();
-      own.removeEventListener("scroll", look);
-    };
-  }, []);
-  return [box, cut];
 }

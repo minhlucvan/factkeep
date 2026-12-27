@@ -23,7 +23,6 @@ export function Today() {
   const { me } = useSpace();
   const { value, why } = useAnswer<Answer>(TODAY);
   const decides = me.role === "approve" || me.role === "manage";
-  const task = useGoing().link("/new");
   const { tell } = useTelling();
   const notYet = () => tell(NOT_YET);
   return (
@@ -31,12 +30,6 @@ export function Today() {
       <div id="doc">
         <div className="tiptap">
           <div className="news">
-            {/* The design has no place for this yet. */}
-            {decides && (
-              <a className="soft new-task" href={task.href} onClick={task.onOpen}>
-                New task
-              </a>
-            )}
             <p className="soft">{today()}</p>
             {decides && <Beginning />}
             {value ? <Parts day={value} decides={decides} /> : <Waiting why={why} />}
@@ -133,7 +126,7 @@ function Row({ row }: { row: DayRow }) {
     <li>
       <Tile look={row.look} />
       <b>
-        <a href={href} title={row.about} onClick={onOpen}>
+        <a href={href} title={row.isTimeless ? wholeTime(at) : row.about} onClick={onOpen}>
           <bdi>{row.name}</bdi>
         </a>
       </b>
@@ -146,9 +139,11 @@ function Row({ row }: { row: DayRow }) {
         ))}
       </span>
       {/* One piece of text. Two elements would set its letters a little apart. */}
-      <span className="soft r" title={wholeTime(at)}>
-        {`${row.by ? `${row.by}, ` : ""}${daysAgo(at, Date.now())}`}
-      </span>
+      {!row.isTimeless && (
+        <span className="soft r" title={wholeTime(at)}>
+          {`${row.by ? `${row.by}, ` : ""}${daysAgo(at, Date.now())}`}
+        </span>
+      )}
     </li>
   );
 }

@@ -171,7 +171,9 @@ impl Tab {
 
 /// A list row whose name begins so.
 pub(super) fn line(name: &str) -> String {
-    format!("[...document.querySelectorAll('#main :is(.line, .news li)')].find((it) => it.innerText.startsWith('{name}'))")
+    format!(
+        "[...document.querySelectorAll('#main :is(.line, .news li)')].find((it) => it.innerText.startsWith('{name}'))"
+    )
 }
 
 const LISTED: &str = "document.querySelectorAll('#tree a').length > 0";
@@ -294,7 +296,7 @@ fn the_keyboard_never_gets_lost() {
 
     // Another page of this app comes without a load, and one hears where one is.
     tab.run("window.isSame = true");
-    tab.run("document.querySelector('#side .foot a').focus()");
+    tab.run("[...document.querySelectorAll('#side a')].find((it) => it.textContent === 'People and agents').focus()");
     tab.browser.press(&["Enter"]);
     tab.until("document.querySelectorAll('#main .line').length === 6");
     assert_eq!(
@@ -326,7 +328,9 @@ fn the_way_back_leads_to_the_same_place() {
     };
     tab.run("document.querySelector('#scroll').scrollTop = 900");
     tab.run(&press("People and agents"));
-    tab.until("document.title.startsWith('People and agents') && document.querySelector('#scroll').scrollTop === 0");
+    tab.until(
+        "document.title.startsWith('People and agents') && document.querySelector('#scroll').scrollTop === 0",
+    );
     tab.run("history.back()");
     tab.until(&format!("{there} && document.querySelector('#scroll').scrollTop === 900"));
 
@@ -471,32 +475,30 @@ fn eight_pages_are_open_at_once() {
     tab.ends_clean();
 }
 
-/// The side never ends in half a row without a line, and what is for every day stays in sight.
+/// All of the side moves together, and what has the keyboard is always in sight and covered by nothing.
 #[test]
 #[ignore = "it needs a browser"]
-fn the_side_shows_where_it_was_cut() {
-    let edges = "(({ borderTopColor, borderBottomColor }) => [borderTopColor, borderBottomColor].map((it) => !/, 0\\)|\\/ 0\\)|transparent/.test(it)))(getComputedStyle(document.querySelector('#side .moves')))";
-    let stays = "[...document.querySelectorAll('#side .foot a')].every((it) => it.getBoundingClientRect().bottom <= innerHeight)";
+fn the_keyboard_is_never_out_of_sight_at_the_side() {
+    let seen = "(() => { const at = document.activeElement.getBoundingClientRect(); return at.top >= 0 && at.bottom <= innerHeight && document.activeElement.contains(document.elementFromPoint(at.left + 20, (at.top + at.bottom) / 2)); })()";
     let mut tab = Tab::new();
-    tab.page("teas", "Teas", "leaf");
-    tab.go("/pages", LISTED);
-    assert_eq!(tab.run(edges), json!([false, false]), "all of it is in sight");
     for at in 10..50 {
         tab.page(&format!("tea-{at}"), &format!("Tea {at}"), "leaf");
     }
-    tab.until("document.querySelectorAll('#tree a').length > 40");
-    tab.until(&format!("JSON.stringify({edges}) === '[false,true]'"));
-    assert_eq!(tab.run(stays), true);
-    tab.run("document.querySelector('#side .moves').scrollTop = 200");
-    tab.until(&format!("JSON.stringify({edges}) === '[true,true]'"));
-    tab.run("document.querySelector('#side .moves').scrollTop = 9999");
-    tab.until(&format!("JSON.stringify({edges}) === '[true,false]'"));
-    // In a low window all of it moves, or the pages would have no room.
-    sized(&mut tab.browser, 1130, 500);
-    tab.until(
-        "(({ scrollHeight, clientHeight }) => scrollHeight > clientHeight)(document.getElementById('side'))",
-    );
-    assert_eq!(tab.run("(({ scrollHeight, clientHeight }) => scrollHeight === clientHeight)(document.querySelector('#side .moves'))"), true);
+    tab.go("/pages", "document.querySelectorAll('#tree a').length > 40");
+    for (width, height) in [(1130, 900), (1130, 500)] {
+        sized(&mut tab.browser, width, height);
+        let inside = "[...document.querySelectorAll('#side *')].every((it) => it.closest('svg') || !/auto|scroll/.test(getComputedStyle(it).overflowY))";
+        assert_eq!(tab.run(inside), true, "nothing in the side moves on its own");
+        tab.run("document.querySelector('#side .space').focus()");
+        let rows = tab.run("document.querySelectorAll('#side :is(a, button)').length").as_i64().unwrap();
+        for _ in 1..rows {
+            tab.browser.press(&["Tab"]);
+            let here = tab.here();
+            assert_eq!(tab.run(seen), true, "{here} at {width} by {height}");
+        }
+        assert_eq!(tab.here(), "Trash", "the last of the list");
+        assert!(tab.run("document.querySelector('#side').scrollTop").as_i64().unwrap() > 0);
+    }
     tab.ends_clean();
 }
 
@@ -520,7 +522,12 @@ fn a_phone_is_wide_enough() {
         tab.browser.press(&["Enter"]);
         tab.until("document.getElementById('side')?.contains(document.activeElement)");
         let before = tab.tab_to(long);
-        assert!(!before.iter().any(|it| it == "Show or hide the list of pages" || it == "Look for something else"), "{before:#?}");
+        assert!(
+            !before
+                .iter()
+                .any(|it| it == "Show or hide the list of pages" || it == "Look for something else"),
+            "{before:#?}"
+        );
         assert_eq!(tab.run("[...document.querySelectorAll('#bar, #scroll')].every((it) => it.inert)"), true);
         if how == "Escape" {
             tab.browser.press(&["Escape"]);

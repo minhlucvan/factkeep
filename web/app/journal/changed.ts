@@ -20,6 +20,17 @@ function short(value: Held): string {
   return letters.length > LONGEST ? `${letters.slice(0, LONGEST).join("")}…` : letters.join("");
 }
 
+/** What changed in a page, each in a line of its own, as Today has it: "Price 1.50, was 1.20". */
+export function changedInLines({ values, more, text }: ChangedPage): string[] {
+  const lines = values.map((value) => {
+    const [name, was, now] = [nameInWords(value.name), short(value.was), short(value.now)];
+    return `${name} ${now || "taken away"}${was && `, was ${was}`}`;
+  });
+  if (more > 0) lines.push(`And ${more.toLocaleString("en-GB")} more`);
+  if (text) lines.push("Changed the title or the text");
+  return lines;
+}
+
 /** What changed in a page, after the name of who did it: "changed Price to 1.50, it was 1.20". */
 export function changedInWords({ values, more, text }: ChangedPage): string {
   const parts = values.map((value) => {

@@ -189,8 +189,7 @@ fn a_task_tells_its_story() {
     assert!(!says.contains("sys/") && !says.contains("agents/") && !says.contains('`'), "{says}");
     assert_eq!(tab.run("document.querySelector('#main code').textContent"), "count");
     // Where one is.
-    let way =
-        "[...document.querySelectorAll('nav[aria-label=\"Where you are\"] :is(a, [aria-current])')].map((it) => it.textContent)";
+    let way = "[...document.querySelectorAll('nav[aria-label=\"Where you are\"] :is(a, [aria-current])')].map((it) => it.textContent)";
     assert_eq!(tab.run(way), json!(["Tasks", "Answer a customer about opening hours"]));
 
     // It needs a yes, and until then it is not over.
@@ -254,7 +253,7 @@ fn a_new_task_is_an_empty_page() {
     let (mut tab, address) = a_shop();
     let _ = some_work(&tab, &address);
     tab.handbook("agents/reporter", "Writes the report of each week.", "", true);
-    tab.go("/today", "[...document.querySelectorAll('#main a')].some((it) => it.textContent === 'New task')");
+    tab.go("/tasks", "[...document.querySelectorAll('#main a')].some((it) => it.textContent === 'New task')");
     tab.run("[...document.querySelectorAll('#main a')].find((it) => it.textContent === 'New task').click()");
     tab.until(
         "location.pathname.endsWith('/new') && document.activeElement.ariaLabel === 'What should be done?'",

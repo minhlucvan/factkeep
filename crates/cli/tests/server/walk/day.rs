@@ -63,7 +63,6 @@ fn today_and_the_journal_say_what_each_thing_is() {
     for wanted in [
         "main \"\"",
         "heading \"Today\" level=1",
-        "link \"New task\"",
         "heading \"Needs your yes\" level=2",
         "region \"Needs your yes\"",
         "list \"Needs your yes\"",
@@ -104,7 +103,15 @@ fn today_and_the_journal_say_what_each_thing_is() {
     let at = |name: &str| {
         before.iter().position(|one| one == name).unwrap_or_else(|| panic!("{name} is not in {before:#?}"))
     };
-    assert!(at("New task") < at("Spring offer") && at("Spring offer") < at("Opening hours"), "{before:#?}");
+    assert!(at("Spring offer") < at("Opening hours"), "{before:#?}");
+    // The work to give stands with the tasks.
+    assert!(!before.iter().any(|one| one == "New task"), "{before:#?}");
+    // What waits for a yes says its time under the pointer alone, and what is new says who and when.
+    let row = |name: &str| {
+        tab.run(&format!("(() => {{ const row = [...document.querySelectorAll('#main .news li')].find((it) => it.querySelector('a').textContent === '{name}'); return [Boolean(row.querySelector('a').title), row.querySelector('.r')?.textContent.split(',')[0] ?? null]; }})()"))
+    };
+    assert_eq!(row("Spring offer"), json!([true, null]));
+    assert_eq!(row("Harbour Roast"), json!([false, "Ben"]));
     tab.browser.press(&["Enter"]);
     tab.until("!document.body.innerText.includes('New since you last looked')");
     assert_eq!(tab.run("document.activeElement.id"), "scroll");
@@ -156,7 +163,7 @@ fn a_line_says_what_changed_in_a_page() {
     );
     tab.until("!document.querySelector('#main .news .acts button')");
     write(&tab, json!(1), "price: 1.50\nleft: 4\nnote: <img src=x onerror=window.broken.push(1)>");
-    let says = "stock-watcher set Note to <img src=x onerror=window.broken.push(1)>; changed Price to 1.50, it was 1.20";
+    let says = "Note <img src=x onerror=window.broken.push(1)>\nPrice 1.50, was 1.20";
     tab.until(&format!("document.querySelector('#main').innerText.includes({})", json!(says)));
     tab.go("/journal", "document.querySelector('#main .line')");
     tab.until("document.querySelector('#main').innerText.includes('; changed Price to 1.50, it was 1.20')");
@@ -195,8 +202,9 @@ fn both_pages_have_the_distances_of_the_design() {
     for width in [1130, 375] {
         sized(&mut tab.browser, width, 900);
         tab.go("/today", &format!("{ROWS} > 5"));
-        let date =
-            tab.run(&format!("(() => {{ {at} return Math.round(at('.news > p').top) - Math.round(at('#title').bottom); }})()"));
+        let date = tab.run(&format!(
+            "(() => {{ {at} return Math.round(at('.news > p').top) - Math.round(at('#title').bottom); }})()"
+        ));
         assert_eq!(date.as_f64(), Some(15.0), "from the title to the date, at {width}");
         tab.go("/journal", &format!("{ROWS} > 5"));
         let bar = tab.run(&format!("(() => {{ {at} const bar = at('.journal-bar'); return [bar.height, at('#main .lines').top - bar.bottom]; }})()"));

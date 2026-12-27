@@ -181,7 +181,7 @@ a.nav {
   font-size: 0.8125rem;
 }
 
-/* The side. Its name opens a menu, and only its pages move: Today and the team stay in sight. */
+/* The side. Its name opens a menu. */
 body:not(:has(#side)) {
   grid-template-columns: minmax(0, 1fr);
 }
@@ -189,11 +189,7 @@ body:not(:has(#side)) {
   display: contents;
 }
 #side {
-  display: flex;
-  flex-direction: column;
-}
-#side > * {
-  flex: none;
+  overscroll-behavior: contain;
 }
 #side ul {
   margin: 0;
@@ -222,47 +218,16 @@ body:not(:has(#side)) {
 #side .empty {
   padding: 4px 22px;
 }
-#side .foot > .nav {
+#side .last {
   margin-top: 19px;
 }
 #side :focus-visible {
   outline-offset: -2px;
 }
-#side .moves {
-  flex: 0 1 auto;
-  min-height: 0;
-  margin: -1px -8px;
-  padding-inline: 8px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  border-block: 1px solid transparent;
-  scrollbar-color: transparent transparent;
-  scrollbar-width: thin;
-}
-#side .moves:is(:hover, :focus-within) {
-  scrollbar-color: var(--line) transparent;
-}
-/* A row that is half gone has a line at that edge. */
-#side .moves.cut-above {
-  border-top-color: var(--line);
-}
-#side .moves.cut-below {
-  border-bottom-color: var(--line);
-}
-/* In a low window all of it moves. */
-@media (max-height: 559px) {
-  #side {
-    overscroll-behavior: contain;
-  }
-  #side .moves {
-    flex: none;
-    overflow: visible;
-  }
-}
 @media (max-width: 800px) {
   /* There is no room beside the page, so it lies above it. It is only drawn when someone asked for it. */
   #side {
-    display: flex;
+    display: block;
     position: fixed;
     inset: 0 20% 0 0;
     z-index: 25;
@@ -308,17 +273,6 @@ main:has(> #news:not(:empty)) {
   margin-bottom: calc(12px + round(down, 1lh, 1px) - 1lh);
   overflow-wrap: anywhere;
 }
-/* As long as Today has no other place for it. */
-.news a.new-task {
-  position: absolute;
-  inset-inline-end: 0;
-  color: var(--soft);
-  text-decoration: none;
-}
-.news a.new-task:hover {
-  color: var(--ink);
-}
-
 /* A theme of colours that the system sets takes away grounds, so what they say needs a line. */
 @media (forced-colors: active) {
   :is(.glyph, .pic) {

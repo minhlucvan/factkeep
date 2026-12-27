@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
+import { useCallback, useRef, useState, useSyncExternalStore, type KeyboardEvent, type MouseEvent } from "react";
 
 import type { Favourites, Versions as History } from "../../client/shapes.ts";
 import { Refusal } from "../../client/wire.ts";
@@ -101,8 +101,16 @@ function Lines({ place, addressOf, now, none }: Past) {
 /** How a page looks for everybody. It is no part of its text. */
 export type PageLook = { font?: "serif" | "mono"; isWide?: boolean; isSmall?: boolean; isLocked?: boolean };
 
+type Dots = {
+  /** Nothing about the look stands there without these two. */
+  look?: PageLook;
+  onLook?: (look: PageLook) => void;
+  more?: MenuGroup["items"];
+  onMore?: (id: string, event: MouseEvent) => void;
+};
+
 /** "···": how the page looks, and below it `more` of what one can do with this page. */
-export function PageMenu({ look, onLook, more = [], onMore }: { look: PageLook; onLook: (look: PageLook) => void; more?: MenuGroup["items"]; onMore?: (id: string) => void }) {
+export function PageMenu({ look = {}, onLook, more = [], onMore }: Dots) {
   const changes: Record<string, PageLook> = {
     sans: { font: undefined },
     serif: { font: "serif" },
@@ -111,7 +119,7 @@ export function PageMenu({ look, onLook, more = [], onMore }: { look: PageLook; 
     small: { isSmall: !look.isSmall },
     lock: { isLocked: !look.isLocked },
   };
-  const groups: MenuGroup[] = [
+  const looks: MenuGroup[] = [
     {
       name: "Font",
       items: [
@@ -127,9 +135,9 @@ export function PageMenu({ look, onLook, more = [], onMore }: { look: PageLook; 
         { id: "lock", name: "Lock the page", says: "Nobody edits it by accident", isChosen: look.isLocked },
       ],
     },
-    { items: more },
   ];
-  const choose = (id: string) => (changes[id] ? onLook({ ...look, ...changes[id] }) : onMore?.(id));
+  const groups = onLook ? [...looks, { items: more }] : [{ items: more }];
+  const choose = (id: string, event: MouseEvent) => (changes[id] ? onLook?.({ ...look, ...changes[id] }) : onMore?.(id, event));
   return <Menu trigger={<SignButton sign="more" name="More" />} groups={groups} onChoose={choose} />;
 }
 

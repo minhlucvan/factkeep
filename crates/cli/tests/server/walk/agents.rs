@@ -115,11 +115,7 @@ fn the_page_of_an_agent_begins_with_what_comes_next() {
     has(&tab.browser.heard(), "button \"Copy the text\"");
     tab.run("document.querySelector('#scroll').focus()");
     let before = tab.tab_to("Copy the text");
-    assert_eq!(
-        before,
-        ["New task", "The text for planner"],
-        "what one can do stands in the order of the page"
-    );
+    assert_eq!(before, ["The text for planner"], "what one can do stands in the order of the page");
     tab.browser.press(&["Enter"]);
     tab.until("[...document.querySelectorAll('#main [role=status]')].some((it) => /copied|selected/.test(it.textContent))");
 
@@ -148,10 +144,16 @@ fn the_page_of_an_agent_begins_with_what_comes_next() {
             "[...document.querySelectorAll('#main a')].find((it) => it.textContent === '{name}').getAttribute('href')"
         )
     };
-    assert!(tab.run(&to("New task")).as_str().unwrap().ends_with("/new?for=agents%2Fwriter"));
     assert!(
         tab.run(&to("All of it in the journal")).as_str().unwrap().ends_with("/journal?by=agents%2Fwriter")
     );
+    // Work for it is in the menu of its page.
+    tab.run("document.querySelector('[aria-label=More]').focus()");
+    tab.browser.press(&["Enter"]);
+    tab.until("document.activeElement.matches('[role=menuitem]')");
+    has(&tab.browser.heard(), "menuitem \"Give work To writer\"");
+    tab.browser.press(&["Enter"]);
+    tab.until("location.search === '?for=agents%2Fwriter' && document.title.startsWith('New task')");
     tab.ends_clean();
 }
 
@@ -296,11 +298,9 @@ fn who_only_reads_and_an_agent_that_is_quiet() {
     let words = tab.run(WORDS).as_str().unwrap().to_owned();
     assert!(words.contains("Read it") && !words.contains("Read it and decide"), "{words}");
     tab.go("/agents/planner", &there("planner"));
-    assert_eq!(
-        tab.run("document.querySelectorAll('#page button.line, #page button.main').length"),
-        0
-    );
+    assert_eq!(tab.run("document.querySelectorAll('#page button.line, #page button.main').length"), 0);
     let words = tab.run(WORDS).as_str().unwrap().to_owned();
+    assert_eq!(tab.run("Boolean(document.querySelector('[aria-label=More]'))"), false);
     for hidden in ["New task", "Start it", "Let it go", "Put it on trial"] {
         assert!(!words.contains(hidden), "{hidden} is in {words}");
     }
