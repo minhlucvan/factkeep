@@ -137,8 +137,8 @@ A mandate MUST NOT cover what a task or a step of a run gives, as long as that t
 - **WHEN** an agent hands in what the first step gives
 - **THEN** no mandate accepts it, and what a step gives after that yes is accepted again
 
-### Requirement: A mandate tells nobody what they may not read
-A mandate SHALL compare only with facts that whoever approves it may read, and that everyone may read who may read what it covers. Else a writer could find a closed value by trying which changes are accepted. If that ends later, it MUST accept nothing more until a person approves it again. A reason, a check and a try MUST name a fact and its value only to who may read that fact. Everybody else learns only that the change waits for a person.
+### Requirement: A mandate compares only with what its readers can read
+A mandate SHALL compare only with facts that whoever approves it may read, and that everyone may read who may read or write what it covers. Else a writer could find a closed value by trying which changes are accepted. If that ends later, it MUST accept nothing more until a person approves it again.
 
 #### Scenario: Whoever gives it cannot read what it compares with
 - **GIVEN** a mandate that compares with facts in a closed space
@@ -155,10 +155,23 @@ A mandate SHALL compare only with facts that whoever approves it may read, and t
 - **WHEN** the place of these facts gets members, and some readers of what it covers are not among them
 - **THEN** the next change waits for a person, and who may read the facts sees why
 
+#### Scenario: A task lets an agent in
+- **GIVEN** an approved mandate, and an agent that may write what it covers only through its task
+- **WHEN** the agent cannot read what the mandate compares with, and hands in a change
+- **THEN** the change waits for a person, and the agent learns no more than that
+
+### Requirement: A reason is as closed as what it names
+A reason, a check and a try MUST name a fact, or a value of it, only to who may read that fact now. Everybody else learns only that the change waits for a person.
+
 #### Scenario: Someone reads why a change waits
 - **GIVEN** a change that waits because of a fact that its reader may no longer read
 - **WHEN** they ask why, in the app, with a command or with a tool
 - **THEN** each answer says only that it waits for a person, and names neither the fact nor its value
+
+#### Scenario: The fact itself was closed since
+- **GIVEN** a price that waits because it moved from 4 to 9, with both numbers in the reason
+- **WHEN** its place gets members, and somebody else asks for the price or for the reason
+- **THEN** each answer is the one for a page that never was, and holds neither number
 
 ### Requirement: Any accepted fact can be traced
 From an accepted version a person SHALL reach, in the app and with one command, the mandate and who gave it, each check with its answer, the writer, and the source with its quote.
