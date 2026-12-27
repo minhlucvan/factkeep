@@ -84,7 +84,7 @@ macro_rules! store_tests {
             tells_nothing_of_a_later_move
             returns_every_version_across_a_move
             says_that_a_fact_only_moved
-            moves_a_place_of_10000_facts
+            moves_a_place
             returns_every_recipe
             adds_no_version_for_another_recipe
             refuses_a_recipe_that_is_not_whole
@@ -118,7 +118,10 @@ mod tests {
             concat!(include_str!("behaviours.rs"), include_str!("moving.rs")).lines().filter_map(|line| {
                 line.strip_prefix("pub async fn ").and_then(|rest| rest.split_once('(')).map(|(name, _)| name)
             });
-        let missing: Vec<_> = behaviours.filter(|name| !listed.contains(name)).collect();
+        // These two are no behaviours. A store calls them from a test of its own.
+        let helpers = ["write_a_place", "moves_all_of_a_place"];
+        let missing: Vec<_> =
+            behaviours.filter(|name| !listed.contains(name) && !helpers.contains(name)).collect();
         assert!(missing.is_empty(), "add these to store_tests!: {missing:?}");
     }
 }

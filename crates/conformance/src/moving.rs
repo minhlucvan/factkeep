@@ -497,34 +497,47 @@ pub async fn says_that_a_fact_only_moved(store: impl Store, _: TestClock) {
     assert_eq!(store.changed(part.upto, 1).await.unwrap().records, news.records);
 }
 
+/// The same with 10,000 is a test of each store, because some need long to get so many facts in the first place.
 /// Scenario: identity: A place moves with all that is in it
-pub async fn moves_a_place_of_10000_facts(store: impl Store, _: TestClock) {
-    const MANY: usize = 10_000;
+pub async fn moves_a_place(store: impl Store, _: TestClock) {
+    write_a_place(&store, 300).await;
+    moves_all_of_a_place(&store, 300, Duration::from_secs(30)).await;
+}
+
+/// Writes so many facts below `old`, in one commit.
+pub async fn write_a_place(store: &impl Store, many: usize) {
     let old = |n: usize| key(&format!("old/{n:05}"));
-    let new = |n: usize| key(&format!("new/{n:05}"));
-    let writes = (0..MANY).map(|n| Write::new(old(n), fact(1))).collect();
-    let seen = (0..MANY).map(|n| Expected { key: old(n), version: None }).collect();
-    let first = store.commit(writes, seen, Author::default()).await.unwrap();
-    let writes = (0..MANY).map(|n| Write::new(new(n), fact(1)).moved_from(old(n))).collect();
-    let seen = (0..MANY)
-        .flat_map(|n| {
-            [Expected { key: old(n), version: Some(Version(1)) }, Expected { key: new(n), version: None }]
-        })
-        .collect();
+    let writes = (0..many).map(|n| Write::new(old(n), fact(1))).collect();
+    let seen = (0..many).map(|n| Expected { key: old(n), version: None }).collect();
+    store.commit(writes, seen, Author::default()).await.unwrap();
+}
+
+/// Moves what [`write_a_place`] wrote to `new`, in one commit and within this time, and looks at every fact of it.
+pub async fn moves_all_of_a_place(store: &impl Store, many: usize, limit: Duration) {
+    let place = |place: &str, n: usize| key(&format!("{place}/{n:05}"));
+    let first = store.changed(CommitId(0), 1).await.unwrap().last;
+    let now = store.get_many(&[place("old", 0)], At::Latest).await.unwrap().remove(0).unwrap();
+    let move_one = |n| Write::new(place("new", n), now.fact.clone()).moved_from(place("old", n));
+    let seen = |n| {
+        let old = Expected { key: place("old", n), version: Some(Version(1)) };
+        [old, Expected { key: place("new", n), version: None }]
+    };
+    let (writes, seen) = ((0..many).map(move_one).collect(), (0..many).flat_map(seen).collect());
     let start = Instant::now();
     let done = store.commit(writes, seen, ana()).await.unwrap();
-    let news = store.changed(first.commit, 2 * MANY).await.unwrap();
+    let news = store.changed(first, 2 * many).await.unwrap();
     let took = start.elapsed();
-    assert_eq!(done.commit, CommitId(first.commit.0 + 1));
-    assert_eq!(news.records.len(), MANY);
-    assert!(news.records.iter().all(|one| one.key.is_within(&key("new"))));
-    let page = Page { after: None, limit: 2 * MANY };
+    println!("{many} facts moved, and heard of, in {took:?}");
+    assert_eq!(done.commit, CommitId(first.0 + 1));
+    assert_eq!(news.records.len(), many);
+    assert!(news.records.iter().all(|one| one.key.is_within(&key("new")) && one.version == Version(1)));
+    let page = Page { after: None, limit: 2 * many };
     let left = store.scan(Some(&key("old")), page.clone(), At::Latest).await.unwrap();
     assert!(left.is_empty(), "{} are still at the old place", left.len());
-    assert_eq!(store.scan(None, page, At::Latest).await.unwrap().len(), MANY);
-    assert_eq!(read(&store, "old/00007").await.unwrap().key, new(7));
-    // Far above what it takes, also in a build for tests. A store that reads all moves for each page needs minutes.
-    assert!(took < Duration::from_secs(60), "{took:?}");
+    assert_eq!(store.scan(None, page, At::Latest).await.unwrap().len(), many);
+    assert_eq!(read(store, "old/00007").await.unwrap().key, place("new", 7));
+    // Far above what it takes, also in a build for tests. A store that reads all moves for each page needs longer.
+    assert!(took < limit, "{took:?}");
 }
 
 /// Scenario: recipes: Each kind comes back
