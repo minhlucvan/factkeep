@@ -3,8 +3,8 @@
 use factkeep_conformance::shapes::{disagreements, misfit};
 use factkeep_contract::wire::{Commit, Get, Histories, Keys, Records, Refusal, Scan, Since};
 use factkeep_contract::{
-    AnswerFact, Artifact, Bundle, Changed, Committed, Edge, Folder, Lock, Marks, Member, Playbook, Question,
-    Review, Run, Seat, Task, Tip, ToolAnswer, ToolRequest, Views,
+    AnswerFact, Artifact, Bundle, Changed, Collection, Committed, Edge, Folder, Lock, Marks, Member,
+    Playbook, Question, Review, Run, Seat, Task, Tip, ToolAnswer, ToolRequest, Views,
 };
 use schemars::JsonSchema;
 use schemars::generate::SchemaSettings;
@@ -125,6 +125,19 @@ fn pages_and_what_people_say_about_them() {
         "views": [{
             "name": "Open", "layout": "board", "by": "status", "hide": ["owner"],
             "only": [{"field": "status", "test": "is_not", "value": "done"}], "sort": {"field": "due", "down": true},
+        }],
+    })]);
+    let ask = json!({"property": "p-1", "test": "is", "value": "x", "choice": "c-1"});
+    agrees::<Collection>(&[json!({
+        "format": 2,
+        "properties": [{
+            "id": "p-1", "name": "Stock left", "field": "stock", "was": ["left"], "type": "date_time",
+            "choices": [{"id": "c-1", "word": "Done", "was": ["done"], "removed": true}], "other_side": "Teas",
+            "removed": true,
+        }],
+        "views": [{
+            "id": "v-1", "name": "Open", "layout": "table", "by": "p-1", "sort": [{"property": "p-1", "down": true}],
+            "only": {"all": [ask, {"any": [ask]}, {"not": ask}]}, "hide": ["p-1"], "order": ["p-1"],
         }],
     })]);
 }

@@ -1,23 +1,23 @@
 # Tasks
 
-Nothing starts before the owner says go. Each task is one sitting: the failing test first, breaks on purpose, then green. The runs go into `verification.md`. The files of a task are named, so that two tasks at the same time never write the same one.
+The owner said go on 27 December 2026. Each task is one sitting: the failing test first, breaks on purpose, then green. The runs go into `verification.md`. The files of a task are named, so that two tasks at the same time never write the same one.
 
 **Order:** 1 → 2 (its three parts at the same time) → 3 → 4 and 5 at the same time → 6. It can run beside `keep-identity`. The places where both write a file are named.
 
 ## 1. The shapes
 
-- [ ] 1.1 Properties, choices, types, and views with their tree of conditions as format 2. Format 1 is read. Files: `crates/contract/src/collection.rs`, new `crates/contract/src/property.rs`. `cargo test -p factkeep-contract`
+- [x] 1.1 Properties, choices, types, and views with their tree of conditions as format 2. Format 1 is read. Files: `crates/contract/src/collection.rs`, new `crates/contract/src/property.rs`. `cargo test -p factkeep-contract`
 - [ ] 1.2 The rule of a place, with the allowed words of JSON Schema. Files: new `crates/contract/src/rules.rs`, `crates/contract/src/lib.rs`. After 1.1 of `keep-identity`, which writes `lib.rs` too. `cargo test -p factkeep-contract`
 
 ## 2. The rules without storage
 
-- [ ] 2.1 A field of a page to its property: the word, older words, two words at once, missing, empty, unfit. Files: `crates/core/src/fields.rs`, `crates/core/src/fields/`. `cargo test -p factkeep-core`
-- [ ] 2.2 Conditions, several sorts, a property that is gone. Format 1 gives the same rows as today, over a large set. Files: `crates/core/src/{collections,plain}.rs`. `cargo test -p factkeep-core`
-- [ ] 2.3 Hints with the nearest word, and whether a value fits a shape. Files: new `crates/core/src/{hints,shape}.rs`. `cargo test -p factkeep-core`
+- [x] 2.1 A field of a page to its property: the word, older words, two words at once, missing, empty, unfit. Files: `crates/core/src/fields.rs`, `crates/core/src/fields/`. `cargo test -p factkeep-core`
+- [x] 2.2 Conditions, several sorts, a property that is gone. Format 1 gives the same rows as today, over a large set. Files: `crates/core/src/{collections,plain}.rs`. `cargo test -p factkeep-core`
+- [x] 2.3 Hints with the nearest word, and whether a value fits a shape. Files: new `crates/core/src/{hints,nearest,shape}.rs`. `nearest` is also what 3.4 of `describe-one-interface` needs. `cargo test -p factkeep-core`
 
 ## 3. Reading and writing a collection
 
-- [ ] 3.1 Read by property, rename, change of a type and of a choice with a try first, format 2 with the first change. Files: `crates/server/src/collection.rs`, new `crates/server/src/properties.rs`. `cargo test -p factkeep-server`
+- [ ] 3.1 Before anything writes format 2: a file that cannot be read must not be replaced by a save. Read by property, rename, change of a type and of a choice with a try first, format 2 with the first change. Files: `crates/server/src/collection.rs`, new `crates/server/src/properties.rs`. `cargo test -p factkeep-server`
 - [ ] 3.2 Hints with every save of a page. Files: `crates/server/src/editor.rs`, `crates/team/src/pushing.rs`. After 7.1 and 7.2 of `keep-identity`. `cargo test -p factkeep-server -p factkeep-team`
 - [ ] 3.3 A person's own views beside the logins. Files: `crates/server/src/keys.rs`, new `crates/server/src/views.rs`. `cargo test -p factkeep-server`
 

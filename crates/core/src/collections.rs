@@ -3,9 +3,12 @@
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
 
-use factkeep_contract::{FieldKind, Key, Layout, Only, Test, View};
+use factkeep_contract::{
+    Ask, Condition, FieldKind, Key, Layout, Only, Order, Property, SavedView, Test, View,
+};
 
-use crate::fields::{Field, FieldValue};
+use crate::fields::{Field, FieldValue, Said, fits, is_empty, said_of};
+use crate::plain::quoted;
 
 /// A page of a collection.
 #[derive(Clone, Copy, Debug)]
@@ -83,6 +86,410 @@ pub fn repeats(rows: &[PageRow<'_>]) -> Vec<String> {
         }
     }
     found.into_iter().filter(|(_, same)| *same).map(|(name, _)| name.to_owned()).collect()
+}
+
+/// A property as the pages of a collection use it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Seen {
+    /// The property. One that nobody described has its word where else the id is.
+    pub property: Property,
+    /// The kind that a person set, or that the values suggest.
+    pub kind: FieldKind,
+    /// The values to choose from, by the words of now, if there are some.
+    pub values: Vec<String>,
+    /// How many pages have a value that is not of this kind.
+    pub unfit: usize,
+}
+
+/// The properties of these pages, first those that most pages have. A described one is there without any page too.
+#[must_use]
+pub fn seen(rows: &[PageRow<'_>], properties: &[Property]) -> Vec<Seen> {
+    let used = || properties.iter().filter(|one| !one.removed);
+    // Each with what the pages say, and with how many pages say it.
+    let mut found: Vec<(Property, Vec<&FieldValue>, usize)> = Vec::new();
+    let mut places: BTreeMap<&str, Option<usize>> = BTreeMap::new();
+    for row in rows {
+        let mut here = BTreeSet::new();
+        for field in row.fields {
+            let place = *places.entry(&field.name).or_insert_with(|| {
+                let word = &field.name;
+                let known =
+                    used().find(|one| one.field == *word).or_else(|| used().find(|one| one.has(word)));
+                if known.is_none() && properties.iter().any(|one| one.has(word)) {
+                    return None;
+                }
+                let property = known.cloned().unwrap_or_else(|| Property::by_word(word));
+                let at = found.iter().position(|(one, ..)| *one == property);
+                Some(at.unwrap_or_else(|| {
+                    found.push((property, Vec::new(), 0));
+                    found.len() - 1
+                }))
+            });
+            // A field of a removed property stays in its page and is shown no more.
+            let Some(place) = place else { continue };
+            found[place].1.push(&field.held);
+            found[place].2 += usize::from(here.insert(place));
+        }
+    }
+    found.sort_by_key(|(_, _, pages)| std::cmp::Reverse(*pages));
+    for property in used().filter(|one| Property::word_in(&one.id).is_none()) {
+        if !found.iter().any(|(one, ..)| one == property) {
+            found.push((property.clone(), Vec::new(), 0));
+        }
+    }
+    let seen = |(property, held, _): (Property, Vec<&FieldValue>, usize)| {
+        let held: Vec<&FieldValue> = held.into_iter().filter(|held| !is_empty(held)).collect();
+        let written: BTreeSet<&str> = held.iter().flat_map(|held| words(held)).collect();
+        let kind = property.kind.unwrap_or_else(|| {
+            if property.choices.is_empty() { guessed(&held, &written) } else { FieldKind::Choice }
+        });
+        let choices = property.choices.iter().filter(|one| !one.removed).map(|one| one.word.as_str());
+        let mut values: Vec<&str> = choices.collect();
+        let others: BTreeSet<&str> = written.iter().map(|word| shown(&property, word)).collect();
+        values.extend(others.into_iter().filter(|word| property.choice(word).is_none_or(|one| one.removed)));
+        let offered = match kind {
+            FieldKind::Choice | FieldKind::Many | FieldKind::Status => true,
+            FieldKind::Words => values.len() <= MOST_CHOICES,
+            _ => false,
+        };
+        let values = values.into_iter().filter(|_| offered).map(str::to_owned).collect();
+        let unfit = held.iter().filter(|held| !fits(&property, kind, held)).count();
+        Seen { kind, values, unfit, property }
+    };
+    found.into_iter().map(seen).collect()
+}
+
+/// The word of now for a value of a page.
+fn shown<'a>(property: &'a Property, word: &'a str) -> &'a str {
+    property.choice(word).map_or(word, |choice| &choice.word)
+}
+
+/// Something that a view asks for and that nobody can answer.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Gone {
+    /// The property was removed.
+    Property {
+        /// Its id.
+        id: String,
+        /// What people called it, if it is still known.
+        name: Option<String>,
+    },
+    /// The choice was removed.
+    Choice {
+        /// Its id.
+        id: String,
+        /// The id of its property.
+        property: String,
+        /// Its word, if it is still known.
+        name: Option<String>,
+    },
+    /// Two properties have this id.
+    Double {
+        /// The id.
+        id: String,
+        /// What people call them.
+        names: Vec<String>,
+    },
+}
+
+/// What this view asks for and is gone.
+#[must_use]
+pub fn gone(view: &SavedView, properties: &[Property]) -> Vec<Gone> {
+    let mut found = Vec::new();
+    let mut add = |gone: Gone| {
+        if !found.contains(&gone) {
+            found.push(gone);
+        }
+    };
+    let property = |id: &str| {
+        let with_id: Vec<&Property> = properties.iter().filter(|one| one.id == id).collect();
+        match with_id[..] {
+            // A field that nobody described is at worst a field that no page has.
+            _ if Property::word_in(id).is_some() => None,
+            [] => Some(Gone::Property { id: id.into(), name: None }),
+            [one] => one.removed.then(|| Gone::Property { id: id.into(), name: Some(one.called().into()) }),
+            _ => {
+                let names = with_id.iter().map(|one| one.called().to_owned()).collect();
+                Some(Gone::Double { id: id.into(), names })
+            }
+        }
+    };
+    for ask in view.only.iter().flat_map(asks) {
+        if let Some(gone) = property(&ask.property) {
+            add(gone);
+        } else if let Some(id) = &ask.choice {
+            let of = properties.iter().find(|one| one.id == ask.property);
+            let choice = of.and_then(|of| of.choices.iter().find(|one| one.id == *id));
+            if choice.is_none_or(|choice| choice.removed) {
+                let name = choice.map(|choice| choice.word.clone());
+                add(Gone::Choice { id: id.clone(), property: ask.property.clone(), name });
+            }
+        }
+    }
+    view.by.iter().chain(view.sort.iter().filter_map(|one| one.property.as_ref())).for_each(|id| {
+        property(id).into_iter().for_each(&mut add);
+    });
+    found
+}
+
+fn asks(condition: &Condition) -> Vec<&Ask> {
+    match condition {
+        Condition::All(inner) | Condition::Any(inner) => inner.iter().flat_map(asks).collect(),
+        Condition::Not(inner) => asks(inner),
+        Condition::One(ask) => vec![ask],
+    }
+}
+
+/// The view without the questions that nobody can answer. Whoever shows it says so.
+#[must_use]
+pub fn without(view: &SavedView, gone: &[Gone]) -> SavedView {
+    let is_gone = |id: &str| {
+        gone.iter().any(|one| match one {
+            Gone::Property { id: gone, .. } | Gone::Double { id: gone, .. } => gone == id,
+            Gone::Choice { .. } => false,
+        })
+    };
+    let is_asked = |ask: &Ask| {
+        let choice = |one: &Gone| matches!(one, Gone::Choice { id, property, .. } if *property == ask.property && ask.choice.as_ref() == Some(id));
+        !is_gone(&ask.property) && !gone.iter().any(choice)
+    };
+    let mut view = view.clone();
+    view.only = view.only.and_then(|only| kept(only, &is_asked));
+    view.by = view.by.filter(|id| !is_gone(id));
+    view.sort.retain(|one| one.property.as_ref().is_none_or(|id| !is_gone(id)));
+    view
+}
+
+/// The condition with these questions alone, or nothing if none is left.
+fn kept(condition: Condition, is_asked: &impl Fn(&Ask) -> bool) -> Option<Condition> {
+    let all = |inner: Vec<Condition>| {
+        let inner: Vec<Condition> = inner.into_iter().filter_map(|one| kept(one, is_asked)).collect();
+        Some(inner).filter(|inner| !inner.is_empty())
+    };
+    match condition {
+        Condition::All(inner) => all(inner).map(Condition::All),
+        Condition::Any(inner) => all(inner).map(Condition::Any),
+        Condition::Not(inner) => kept(*inner, is_asked).map(|inner| Condition::Not(Box::new(inner))),
+        Condition::One(ask) => is_asked(&ask).then_some(Condition::One(ask)),
+    }
+}
+
+/// What a view shows.
+#[derive(Clone, Debug, Default)]
+pub struct Answer<'a> {
+    /// The pages, in their groups.
+    pub groups: Vec<Group<'a>>,
+    /// The pages of which nobody can say whether they belong here, because two of their fields are one property and
+    /// say different things.
+    pub unclear: Vec<PageRow<'a>>,
+}
+
+/// The pages of a view, in their groups. Pages without the property that makes the groups stand together at the end.
+/// `seen` comes from all pages of the collection, also if only some of them are asked.
+///
+/// # Errors
+///
+/// If something is gone that the view asks for. An empty table or a full one would both be a wrong answer.
+pub fn answered<'a>(
+    rows: &[PageRow<'a>],
+    view: &SavedView,
+    seen: &[Seen],
+    properties: &[Property],
+) -> Result<Answer<'a>, Vec<Gone>> {
+    let gone = gone(view, properties);
+    if !gone.is_empty() {
+        return Err(gone);
+    }
+    let find = |id: &str| match Property::word_in(id) {
+        Some(word) => seen.iter().find(|one| one.property.has(word)),
+        None => seen.iter().find(|one| one.property.id == id),
+    };
+    let (mut found, mut unclear) = (Vec::new(), Vec::new());
+    for row in rows {
+        match view.only.as_ref().map_or(Some(true), |only| is_in(row, only, &find)) {
+            Some(true) => found.push(*row),
+            Some(false) => {}
+            None => unclear.push(*row),
+        }
+    }
+    let rows = sorted(found, view, &find);
+
+    let is_calendar = view.layout == Layout::Calendar;
+    let is_day =
+        |by: &&str| find(by).is_some_and(|by| matches!(by.kind, FieldKind::Date | FieldKind::DateTime));
+    let Some(by) = view.by.as_deref().filter(|by| !is_calendar || is_day(by)) else {
+        return Ok(Answer { groups: vec![Group { name: None, rows }], unclear });
+    };
+    let by = find(by);
+    // A value that every page lost through a condition keeps its group, so that a page can be moved there.
+    let offered = by.filter(|_| !is_calendar).map(|by| by.values.as_slice()).unwrap_or_default();
+    let mut groups: BTreeMap<&str, Vec<PageRow<'a>>> =
+        offered.iter().map(|value| (value.as_str(), Vec::new())).collect();
+    let mut without = Vec::new();
+    for row in &rows {
+        let values: BTreeSet<&str> =
+            by.map(|by| all_values(row, by)).unwrap_or_default().into_iter().collect();
+        if values.is_empty() {
+            without.push(*row);
+        }
+        for value in values {
+            groups.entry(value).or_default().push(*row);
+        }
+    }
+    let mut groups: Vec<_> = groups.into_iter().collect();
+    if let Some(by) = by {
+        groups.sort_by(|(one, _), (two, _)| ordered(one, two, by));
+    }
+    let named = groups.into_iter().map(|(name, rows)| Group { name: Some(name.to_owned()), rows });
+    Ok(Answer { groups: named.chain([Group { name: None, rows: without }]).collect(), unclear })
+}
+
+/// The pages in the order of the view.
+fn sorted<'a, 's>(
+    rows: Vec<PageRow<'a>>,
+    view: &SavedView,
+    find: &impl Fn(&str) -> Option<&'s Seen>,
+) -> Vec<PageRow<'a>> {
+    // Each part is worked out once for a page, with the place of a choice before its word.
+    let keys = |row: &PageRow<'_>| {
+        let key = |part: &Order| match &part.property {
+            None => Some((0, row.title.to_lowercase())),
+            Some(id) => {
+                let seen = find(id)?;
+                let first = *values(row, seen)?.first()?;
+                Some((place(first, seen), first.to_owned()))
+            }
+        };
+        view.sort.iter().map(key).collect::<Vec<_>>()
+    };
+    let kinds: Vec<FieldKind> = view
+        .sort
+        .iter()
+        .map(|part| part.property.as_deref().and_then(find).map_or(FieldKind::Words, |seen| seen.kind))
+        .collect();
+    let mut rows: Vec<_> = rows.into_iter().map(|row| (keys(&row), row)).collect();
+    // Pages with one title stand the other way round too, as in the first format.
+    if view.sort.last().is_some_and(|last| last.property.is_none() && last.down) {
+        rows.reverse();
+    }
+    rows.sort_by(|(one, _), (two, _)| {
+        let parts = view.sort.iter().enumerate().map(|(at, part)| match (&one[at], &two[at]) {
+            (Some((place, one)), Some((other, two))) => {
+                let order = place.cmp(other).then_with(|| compared(one, two, kinds[at]));
+                if part.down { order.reverse() } else { order }
+            }
+            // Whatever the order is, nothing comes last.
+            (one, two) => two.is_some().cmp(&one.is_some()),
+        });
+        parts.fold(Ordering::Equal, Ordering::then)
+    });
+    rows.into_iter().map(|(_, row)| row).collect()
+}
+
+/// Whether the page is in the view. `None` means that it depends on two fields that say different things.
+fn is_in<'s>(row: &PageRow<'_>, only: &Condition, find: &impl Fn(&str) -> Option<&'s Seen>) -> Option<bool> {
+    // One that decides alone makes it clear, whatever the others are.
+    let decided = |inner: &[Condition], decides: bool| {
+        let all: Vec<Option<bool>> = inner.iter().map(|one| is_in(row, one, find)).collect();
+        if all.contains(&Some(decides)) {
+            Some(decides)
+        } else if all.contains(&None) {
+            None
+        } else {
+            Some(!decides)
+        }
+    };
+    match only {
+        Condition::All(inner) => decided(inner, false),
+        Condition::Any(inner) => decided(inner, true),
+        Condition::Not(inner) => is_in(row, inner, find).map(|is_in| !is_in),
+        Condition::One(ask) => {
+            let Some(seen) = find(&ask.property) else {
+                return Some(matches!(ask.test, Test::Missing | Test::Empty | Test::IsNot));
+            };
+            answers(row, ask, seen)
+        }
+    }
+}
+
+fn answers(row: &PageRow<'_>, ask: &Ask, seen: &Seen) -> Option<bool> {
+    let said = said_of(&seen.property, row.fields);
+    if ask.test == Test::Missing {
+        return Some(said == Said::Missing);
+    }
+    let values = values(row, seen)?;
+    let choice = ask.choice.as_ref().and_then(|id| seen.property.choices.iter().find(|one| one.id == *id));
+    let wanted = choice.map_or_else(|| shown(&seen.property, &ask.value), |choice| &choice.word);
+    let any = |fits: fn(Ordering) -> bool| {
+        values.iter().any(|value| comparable(value, wanted, seen.kind) && fits(ordered(value, wanted, seen)))
+    };
+    Some(match ask.test {
+        Test::Is => any(Ordering::is_eq),
+        Test::IsNot => !any(Ordering::is_eq),
+        Test::Has => {
+            let wanted = wanted.to_lowercase();
+            values.iter().any(|value| value.to_lowercase().contains(&wanted))
+        }
+        Test::Filled => !values.is_empty(),
+        Test::Empty | Test::Missing => values.is_empty(),
+        Test::Unfit => matches!(said, Said::Held(held) if !fits(&seen.property, seen.kind, held)),
+        Test::Over => any(Ordering::is_gt),
+        Test::Under => any(Ordering::is_lt),
+    })
+}
+
+/// What the page has there, by the words of now. `None` means that two fields say different things.
+fn values<'a>(row: &PageRow<'a>, seen: &'a Seen) -> Option<Vec<&'a str>> {
+    match said_of(&seen.property, row.fields) {
+        Said::Missing | Said::Empty => Some(Vec::new()),
+        Said::Held(held) => Some(words(held).into_iter().map(|word| shown(&seen.property, word)).collect()),
+        Said::Both(_) => None,
+    }
+}
+
+/// The same with the values of both fields, if there are two.
+fn all_values<'a>(row: &PageRow<'a>, seen: &'a Seen) -> Vec<&'a str> {
+    let Said::Both(fields) = said_of(&seen.property, row.fields) else {
+        return values(row, seen).unwrap_or_default();
+    };
+    let held = fields.into_iter().map(|field| &field.held).filter(|held| !is_empty(held));
+    held.flat_map(words).map(|word| shown(&seen.property, word)).collect()
+}
+
+/// Choices stand in the order that a person gave them. All else is compared by its kind.
+fn ordered(one: &str, two: &str, seen: &Seen) -> Ordering {
+    place(one, seen).cmp(&place(two, seen)).then_with(|| compared(one, two, seen.kind))
+}
+
+/// Where a value stands among the choices. What is none of them stands behind.
+fn place(word: &str, seen: &Seen) -> usize {
+    let choices = &seen.property.choices;
+    if choices.is_empty() {
+        return 0;
+    }
+    let word = word.to_lowercase();
+    choices.iter().position(|choice| choice.word.to_lowercase() == word).unwrap_or(choices.len())
+}
+
+impl std::fmt::Display for Gone {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let removed = |what: &str, id: &str, name: &Option<String>| {
+            let name = quoted(name.as_deref().unwrap_or(id));
+            format!("this view asks for the {what} {name}, which was removed: choose another one in the view")
+        };
+        match self {
+            Self::Property { id, name } => f.write_str(&removed("property", id, name)),
+            Self::Choice { id, name, .. } => f.write_str(&removed("choice", id, name)),
+            Self::Double { id, names } => {
+                let names: Vec<String> = names.iter().map(|name| quoted(name)).collect();
+                let (id, names) = (quoted(id), names.join(" and "));
+                write!(
+                    f,
+                    "this view asks for {id}, and that is the id of {names}: give one of them another id"
+                )
+            }
+        }
+    }
 }
 
 fn guessed(held: &[&FieldValue], values: &BTreeSet<&str>) -> FieldKind {
@@ -170,7 +577,7 @@ fn first<'a>(row: &PageRow<'a>, field: &str) -> Option<&'a str> {
 }
 
 /// The values in a field. What we cannot read is one value, as it stands.
-fn words(held: &FieldValue) -> Vec<&str> {
+pub(crate) fn words(held: &FieldValue) -> Vec<&str> {
     match held {
         FieldValue::Nothing => Vec::new(),
         FieldValue::One(word) | FieldValue::AsIs(word) => vec![word],
@@ -194,6 +601,9 @@ fn holds(row: &PageRow<'_>, only: &Only, kind: FieldKind) -> bool {
         }
         Test::Filled => !values.is_empty(),
         Test::Empty => values.is_empty(),
+        Test::Missing => held(row, &only.field).is_none(),
+        // The first format has no such question.
+        Test::Unfit => false,
         Test::Over => any(&Ordering::is_gt),
         Test::Under => any(&Ordering::is_lt),
     }
@@ -212,14 +622,14 @@ fn compared(one: &str, two: &str, kind: FieldKind) -> Ordering {
     }
 }
 
-fn number(value: &str) -> Option<f64> {
+pub(crate) fn number(value: &str) -> Option<f64> {
     let plain = value.bytes().all(|sign| sign.is_ascii_digit() || matches!(sign, b'.' | b'-' | b'+'));
     // `-0` and `0` are one number.
     value.parse::<f64>().ok().filter(|_| plain).map(|number| number + 0.0)
 }
 
 /// Whether this begins with a day, such as `2026-02-06` or `2026-02-06 14:30`.
-fn is_day(value: &str) -> bool {
+pub(crate) fn is_day(value: &str) -> bool {
     let bytes = value.as_bytes();
     let digits = |from: usize, to: usize| bytes[from..to].iter().all(u8::is_ascii_digit);
     let ends = bytes.len() == 10 || matches!(bytes.get(10), Some(b' ' | b'T'));
@@ -234,161 +644,4 @@ fn is_day(value: &str) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
-    use factkeep_contract::Sort;
-
-    use super::*;
-    use crate::fields::fields;
-
-    const PAGES: [(&str, &str, &str); 6] = [
-        (
-            "teas/a",
-            "Zhu",
-            "kind: green\nleft: 90\ntested: 2026-02-06\ntags: [mild, fresh]\nsold: true\nfrom: \"[[farms/One]]\"",
-        ),
-        (
-            "teas/b",
-            "assam",
-            "kind: black\nleft: 810\ntested: 2026-01-30\ntags: [mild]\nsold: false\nfrom: \"[[farms/Two]]\"",
-        ),
-        ("teas/c", "Keemun", "kind: black\nleft: 1200\ntested: 2025-12-01\nnote: long words here"),
-        ("teas/d", "Oolong", "kind: green\nleft: 9.5\nnote: other words"),
-        ("teas/e", "Bai", "kind:\nleft: -3\nnote: again others"),
-        ("teas/f", "No fields", ""),
-    ];
-
-    fn with<T>(look: impl FnOnce(&[PageRow<'_>]) -> T) -> T {
-        let pages: Vec<(Key, &str, Vec<Field>)> = PAGES
-            .iter()
-            .map(|(key, title, front)| {
-                (Key::parse(key).unwrap(), *title, fields(&format!("---\n{front}\n---\n")))
-            })
-            .collect();
-        let rows: Vec<PageRow<'_>> =
-            pages.iter().map(|(key, title, fields)| PageRow { key, title, fields }).collect();
-        look(&rows)
-    }
-
-    fn view(layout: Layout) -> View {
-        View { name: "All".into(), layout, by: None, only: Vec::new(), sort: None, hide: Vec::new() }
-    }
-
-    /// The last letters of the keys, with the groups.
-    fn seen(view: &View) -> String {
-        with(|rows| {
-            let groups = arranged(rows, view, &columns(rows, &BTreeMap::new()));
-            let told = groups.iter().map(|group| {
-                let rows: String = group.rows.iter().map(|row| &row.key.as_str()[5..]).collect();
-                group.name.as_ref().map_or(rows.clone(), |name| format!("{name}:{rows}"))
-            });
-            told.collect::<Vec<_>>().join(" ")
-        })
-    }
-
-    #[test]
-    fn the_kind_of_a_field_comes_from_its_values() {
-        let found = with(|rows| columns(rows, &BTreeMap::new()));
-        let kind = |name: &str| found.iter().find(|column| column.name == name).unwrap().kind;
-        assert_eq!(kind("kind"), FieldKind::Choice);
-        assert_eq!(kind("left"), FieldKind::Number);
-        assert_eq!(kind("tested"), FieldKind::Date);
-        assert_eq!(kind("tags"), FieldKind::Many);
-        assert_eq!(kind("sold"), FieldKind::Check);
-        assert_eq!(kind("from"), FieldKind::Page);
-        assert_eq!(kind("note"), FieldKind::Words);
-        assert_eq!(found[0].values, ["black", "green"]);
-        assert_eq!((found[0].name.as_str(), found[1].name.as_str()), ("kind", "left"));
-        let set =
-            BTreeMap::from([("left".to_owned(), FieldKind::Words), ("gone".to_owned(), FieldKind::Date)]);
-        let found = with(|rows| columns(rows, &set));
-        assert_eq!(found[1].kind, FieldKind::Words, "a person decides");
-        assert_eq!(found.len(), 7, "a kind makes no field");
-    }
-
-    #[test]
-    fn a_field_that_only_says_the_title_again_is_found() {
-        let keys = ["a", "b"].map(|name| Key::parse(name).unwrap());
-        let found = |one: &str, two: &str| {
-            let fields = [one, two].map(crate::fields);
-            let row = |at: usize, title| PageRow { key: &keys[at], title, fields: &fields[at] };
-            repeats(&[row(0, "Ash"), row(1, "Birch")])
-        };
-        assert_eq!(
-            found("---\nname: Ash\nkind: Ash\n---\n", "---\nname: Birch\nkind: tree\n---\n"),
-            ["name"]
-        );
-        assert_eq!(
-            found("---\nname: Ash\n---\n", "---\nname:\n---\n"),
-            ["name"],
-            "an empty one says nothing else"
-        );
-        assert!(found("---\nname: Ash\n---\n", "---\nname: [Birch]\n---\n").is_empty());
-        assert!(found("---\nname:\n---\n", "x").is_empty(), "nobody says anything");
-    }
-
-    #[test]
-    fn each_condition_holds() {
-        let cases = [
-            ("kind", Test::Is, "black", "bc"),
-            ("kind", Test::Is, "Black", "bc"),
-            ("tags", Test::Is, "mild", "ab"),
-            ("kind", Test::IsNot, "black", "adef"),
-            ("note", Test::Has, "WORDS", "cd"),
-            ("tags", Test::Has, "res", "a"),
-            ("kind", Test::Filled, "", "abcd"),
-            ("kind", Test::Empty, "", "ef"),
-            ("left", Test::Over, "90", "bc"),
-            ("left", Test::Under, "90", "de"),
-            ("left", Test::Is, "90.0", "a"),
-            ("tested", Test::Over, "2026-01-01", "ab"),
-            ("tested", Test::Under, "2026-01-30", "c"),
-            ("nowhere", Test::Is, "x", ""),
-            ("nowhere", Test::IsNot, "x", "abcdef"),
-        ];
-        for (field, test, value, wanted) in cases {
-            let mut view = view(Layout::Table);
-            view.only = vec![Only { field: field.into(), test, value: value.into() }];
-            assert_eq!(seen(&view), wanted, "{field} {test:?} {value}");
-        }
-        let mut both = view(Layout::Table);
-        both.only = vec![
-            Only { field: "kind".into(), test: Test::Is, value: "black".into() },
-            Only { field: "left".into(), test: Test::Over, value: "1000".into() },
-        ];
-        assert_eq!(seen(&both), "c");
-    }
-
-    #[test]
-    fn the_order_follows_the_kind_and_nothing_comes_last() {
-        for (field, down, wanted) in [
-            (Some("left"), false, "edabcf"),
-            (Some("left"), true, "cbadef"),
-            (Some("tested"), true, "abcdef"),
-            (Some("tested"), false, "cbadef"),
-            (None, false, "becfda"),
-            (Some("kind"), false, "bcadef"),
-        ] {
-            let mut view = view(Layout::List);
-            view.sort = Some(Sort { field: field.map(str::to_owned), down });
-            assert_eq!(seen(&view), wanted, "{field:?} {down}");
-        }
-        assert_eq!(seen(&view(Layout::Table)), "abcdef");
-    }
-
-    #[test]
-    fn groups_are_there_even_when_empty() {
-        let mut board = view(Layout::Board);
-        board.by = Some("kind".into());
-        assert_eq!(seen(&board), "black:bc green:ad ef");
-        board.only = vec![Only { field: "left".into(), test: Test::Over, value: "100".into() }];
-        assert_eq!(seen(&board), "black:bc green: ", "a page can be moved to an empty group");
-        let mut tags = view(Layout::Table);
-        tags.by = Some("tags".into());
-        assert_eq!(seen(&tags), "fresh:a mild:ab cdef", "it stands in each of its groups");
-        let mut days = view(Layout::Calendar);
-        days.by = Some("tested".into());
-        assert_eq!(seen(&days), "2025-12-01:c 2026-01-30:b 2026-02-06:a def");
-        days.by = Some("left".into());
-        assert_eq!(seen(&days), "abcdef", "a calendar needs days");
-    }
-}
+mod tests;
