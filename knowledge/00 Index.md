@@ -107,6 +107,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[changes/describe-properties/proposal|describe-properties]]
 - [[changes/hand-in-documents-without-a-task/proposal|hand-in-documents-without-a-task]]
 - [[changes/keep-identity/proposal|keep-identity]]
+- [[changes/keep-one-tree/proposal|keep-one-tree]]
 - [[changes/learn-tips/proposal|learn-tips]]
 - [[changes/measure-every-step/proposal|measure-every-step]]
 - [[changes/run-playbooks/proposal|run-playbooks]]

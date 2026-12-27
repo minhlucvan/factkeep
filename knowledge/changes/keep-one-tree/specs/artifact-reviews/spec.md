@@ -1,0 +1,39 @@
+# Spec Delta
+
+## MODIFIED Requirements
+
+### Requirement: Power needs a yes in its place
+A place gives power if agents work by what stands there: the handbook, a page that says how work is done, a playbook, a tip, a plugin and an agent. In such a place only a decision SHALL count that is younger than every entry from the page up to the folder that gives the power. Until then the page MUST have no more effect than one that nobody approved.
+
+#### Scenario: A folder becomes a place with power
+- **GIVEN** a folder `drafts` with approved pages
+- **WHEN** a person renames it to `playbooks`
+- **THEN** each of its pages waits for a new yes, and until then agents get what they get from a page that nobody approved
+
+#### Scenario: A folder with rules moves
+- **GIVEN** `sales/tips/round-down` with a yes
+- **WHEN** a person moves `sales` to `teams/sales`
+- **THEN** the tip keeps its yes, and holds in `teams/sales` as it did in `sales`
+
+#### Scenario: An approved page moves into the handbook
+- **GIVEN** an approved page outside the handbook
+- **WHEN** a person moves it to `handbook/prices`, and an agent starts before anybody said yes there
+- **THEN** the person was told before the move, the page waits, and the agent does not get it as a rule
+
+#### Scenario: A rule moves to a wider scope
+- **WHEN** the page that says how work is done in `sales` moves to the top of the space
+- **THEN** it waits for a new yes, and no agent works by it before
+
+#### Scenario: A page leaves such a place
+- **WHEN** a person moves an approved page out of the handbook
+- **THEN** it keeps its yes, and agents no longer start with it
+
+## ADDED Requirements
+
+### Requirement: What people said before stays with its page
+A comment or a decision that an earlier program stored under the address of its page SHALL belong to the item that this address meant at that commit. It MUST stay stored as it is.
+
+#### Scenario: A vault has comments of an earlier program
+- **GIVEN** a vault in Git with a yes and an open comment at `sys/reviews/plan/`
+- **WHEN** this program opens it, `plan` moves, and a new `plan` is made
+- **THEN** both belong to the page that moved, the new page has neither, and no file of theirs has changed
