@@ -71,8 +71,10 @@ export class Records<Value> {
   /** Whether it is really newer than what we knew. */
   #move(id: Id, next: Newest): boolean {
     const now = this.#newest.get(id);
-    if (now && now.at >= next.at) return false;
-    this.#newest.set(id, next);
+    // A page counts its own versions, and that is exact. The commit of an answer may be from before it.
+    const both = now?.version !== undefined && next.version !== undefined;
+    if (now && (both ? now.version! >= next.version! : now.at >= next.at)) return false;
+    this.#newest.set(id, now && now.at > next.at ? { ...next, at: now.at } : next);
     return now?.version !== next.version || !now;
   }
 

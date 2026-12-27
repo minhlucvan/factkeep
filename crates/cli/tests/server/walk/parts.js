@@ -1,0 +1,39 @@
+// What a person cannot read or reach on this page, for `parts.rs`.
+(() => {
+  const wrong = [];
+  const parts = (color) => {
+    const [r, g, b, a = 1] = color.match(/[\d.]+/g).map(Number);
+    return { rgb: [r, g, b], a };
+  };
+  const bright = ({ rgb }) => {
+    const [r, g, b] = rgb.map((part) => part / 255).map((part) => (part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const ground = (element) => {
+    for (let one = element; one; one = one.parentElement) {
+      const color = parts(getComputedStyle(one).backgroundColor);
+      if (color.a === 1) return color;
+      if (color.a > 0) wrong.push(`${one.className}: a ground that one can see through`);
+    }
+    return parts("rgb(255, 255, 255)");
+  };
+  const inSight = (element) => element.checkVisibility() && !element.closest(".unseen, :disabled, [data-disabled]");
+  let read = 0;
+  const words = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let node = words.nextNode(); node; node = words.nextNode()) {
+    const element = node.parentElement;
+    if (!node.data.trim() || !inSight(element)) continue;
+    read++;
+    const [one, two] = [bright(parts(getComputedStyle(element).color)), bright(ground(element))].sort((a, b) => a - b);
+    const contrast = (two + 0.05) / (one + 0.05);
+    if (contrast < 4.5) wrong.push(`"${node.data.trim().slice(0, 30)}" has ${contrast.toFixed(2)} to 1`);
+  }
+  const wide = document.documentElement;
+  if (wide.scrollWidth > wide.clientWidth) wrong.push(`the page is ${wide.scrollWidth} wide, of ${wide.clientWidth}`);
+  for (const element of document.querySelectorAll("a, button, input, [role=menuitem], [role=option]")) {
+    if (!inSight(element)) continue;
+    const { width, height } = element.getBoundingClientRect();
+    if (Math.min(width, height) < 22) wrong.push(`"${element.textContent || element.ariaLabel}" is ${width.toFixed()} by ${height.toFixed()}`);
+  }
+  return { read, wrong };
+})();
