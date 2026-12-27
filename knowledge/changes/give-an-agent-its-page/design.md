@@ -1,0 +1,127 @@
+# Design
+
+## What is there today
+
+I read this in the code at `3774503`. The last three lines I also saw happen.
+
+| | |
+| --- | --- |
+| Place | `place` in `agent.toml` is `sees` or `writes`, for the whole space. The server holds it on every way in |
+| Out | It gets no work and writes nothing. No read asks for it |
+| Tools | `tools` in `agent.toml`. The server never looks at it. In Claude Code our hook refuses "no" and asks for "asks" |
+| Skills | Nothing. `agent.toml` refuses a field that it does not know |
+| Settings with a mistake, or not readable | The hook lets a tool through that is set to "no", and says nothing |
+| Settings without the tools of this agent | The same |
+| Settings gone | The same. The window then looks like one that is no agent |
+
+I ran the hook of a finished program against invented settings in a folder of its own. With whole settings it refused `email` and asked for `Bash`, as promised.
+
+## 1. Whoever is out reads nothing
+
+**It is nearly one check.** Every request of a program goes through `caller::find`, which finds the login and opens the space. There the server asks the team whether this name is out. The team knows that from its index, so it costs no read when nothing was written.
+
+Two more places need it, or a request that is already open goes on:
+
+- `Caller::check_key`, which is asked before each piece of work and each second while a request waits.
+- `Space::seat` in `news.rs`, which tells whoever listens. An agent that is out hears that the space is over, like someone whose login ended.
+
+- **The answer is `out`,** with status 403 and the sentence that is there today. It names nothing of the space.
+- **Only `/v1/me` still answers,** so that a program can say who it is and why it stops.
+- **It holds for the name,** so for every login of that agent on every computer. A person is never out this way: their login ends.
+- **Back in the team,** it reads again with the same login. What it held goes on if the claim still lives.
+
+What it does not do: a file whose download has begun is sent to its end. What the agent read before stays on its computer. And whoever has the login of another agent on that computer can use that one. The guide says to end the computer's login if someone does not trust the computer.
+
+On a store without a server there is no login, so there is nothing to refuse. The rules of the team for work and writing stay as they are.
+
+## 2. Skills
+
+`agent.toml` gets `skills = ["skills/offer", "skills/compare"]`, at most 20.
+
+- **A skill is any page or folder that a person approved.** It cannot be below `agents/`, `handbook/` or `sys/`. So nobody has to put it at a certain place, and there is no new type.
+- **The yes to the folder covers which skills,** and not their words. Each skill has its own yes.
+- **At the start** the order names each skill with its title, its first sentence and the command that reads exactly the approved version. The words themselves are not in the order: a hook may say 9,000 characters, and 20 skills would push the handbook out. An agent reads a skill when it needs it.
+- **A newer version that waits** changes nothing: the last approved one is named, with a line that a newer one waits.
+- **One that nobody approved,** that lost its yes, is in the trash or gone, is not named as a skill. A line says which one and why.
+- **A skill that moved** is found at its new address, as links are today.
+- **"Used by"** is worked out from the approved folders of all agents that are not out. It is stored nowhere. A skill that waits in a new version of a folder does not count.
+
+**An older program and the new field.** A command line from before refuses the whole `agent.toml` because of `skills`, and `Office::seat` turns that into "no tools are set". So a "no" would be lost in silence. In this change a file that cannot be read stops the start with a sentence. For programs from before, the server must refuse to serve the old start, or the first release has the field from the beginning. 0.1 is the first release, so the second holds if this lands in 0.1.
+
+## 3. Changing it on the page
+
+One action, `agent.change`, for a person:
+
+| Field | |
+| --- | --- |
+| `agent`, `saw` | Which one, and the version that the person read |
+| `skills`, `tools`, `place`, `window` | What it should be from now on. What is left out stays |
+| `yes`, `shown` | Whether this is also the yes |
+
+- It writes a new version of the folder in which only `agent.toml` is different. The handbook and all other files stay byte for byte.
+- **The yes in one step** is allowed if the person may approve and the version that they read is the approved one. If something else waits in that folder, a yes here would also approve that. So the change is saved, and the page asks for the yes to all of it.
+- Without the yes the change waits, and the approved version goes on to count. This is so for a "no" too. The page says it in one line, because a person who presses "no" expects that it holds.
+- An agent cannot use this action. It hands in its folder as today, and that waits.
+- `agent.toml` is written anew from its fields, so a comment in it is gone in the new version. The old version keeps it. A library that keeps comments is not here, and I add none.
+
+## 4. Tools, and who stops them
+
+The page shows each tool with one of three sentences. The server works out which one, so the app and the command line say the same.
+
+| `held_by` | When | On the page |
+| --- | --- | --- |
+| `server` | It is a tool or a bundle here, and set to "no" | Factkeep stops this |
+| `window` | Any other tool that is set to "no" or "asks first" | Claude Code asks or refuses, if our plugin runs there |
+| `told` | A tool of our bundles that "asks first", and everything that is "alone" | The agent is told |
+
+The hook knows the names that Claude Code uses, such as `WebFetch`. "Website, live" matches none of them, and the server cannot know that. So beside `window` the page also says which name is looked for.
+
+**At `Team::query`** the server refuses with the new error `tool_no`, before any task is made:
+
+- The name in `agent.toml` can be the key of the tool, the key of its bundle, or only the last part, such as `lines`. Capitals do not count. If several match, the strictest one holds. So a "no" that the page shows is never carried out by us, however it was written.
+- A tool that must run first counts too. If the agent may not use that one, the whole question is refused and the message names it.
+- A bundle that moved is found by its old name.
+- The decision about the folder of the agent is expected in the same commit. So a "no" that a person approves in that moment is not passed by.
+- A person is not held to it, and neither is an event that starts a tool by itself.
+
+**A way around that stays:** the agent can ask another agent to use the tool. That one has its own list. The page of a bundle tool says "stops this agent".
+
+**The start order names the tools,** because today it prints only `AGENTS.md`. The words are ours, and the names come from the approved folder.
+
+## 5. The hook
+
+**If it cannot know, it asks.** The start writes a small mark for the window beside its other files, outside of `agents.json`. The hook then has four cases:
+
+| The mark | The settings | The hook |
+| --- | --- | --- |
+| There | Whole | As today |
+| There | Damaged, not readable, gone, or without this agent | It asks a person, and says to run `factkeep start agent NAME` again |
+| Not there | Whole | As today: silent if the window is no agent |
+| Not there | Damaged | Silent |
+
+The last line is on purpose. A window that is no agent must not notice the plugin, and a damaged file must not stop the person's own work. A window that set `FACTKEEP_AGENT` counts as marked. If someone deletes both the mark and the settings, nothing on that computer can tell any more.
+
+**A new "no" reaches an open window.** Every answer of the server to an agent has the version of its folder that counts, in one header. The command line kept the version together with the tools. If they differ, it reads the approved folder again and keeps the new list, and then the hook has it. The server knows the version from its memory, so this costs one line in each answer and one read after a change.
+
+A window that waits for work asks the server all the time, so there it takes seconds. An agent that works for an hour without asking gets it with its next `factkeep` command. One that uses only MCP has no command line that could write the list, so the page says "from its next start or its next `factkeep` command".
+
+## Files
+
+| Crate | New | A few lines in |
+| --- | --- | --- |
+| `contract` | | `src/member.rs` |
+| `team` | `src/outfit.rs` (skills, who uses them, who stops a tool, the change), `tests/outfit.rs` | `src/members.rs`, `src/querying.rs`, `src/error.rs`, `src/shapes/spaces.rs`, `src/lib.rs` |
+| `server` | `src/api/actions/agents.rs` | `src/caller.rs`, `src/news.rs`, `src/refused.rs`, `src/api/table.rs`, `src/api/reads/people.rs`, `docs/openapi.json` |
+| `cli` | `tests/server/outfit.rs`, `tests/server/out.rs` | `src/start.rs`, `src/hook.rs`, `src/settings.rs`, `src/team/office.rs`, `src/orders/agent.md`, `src/orders/once.md`, `tests/server/hooks.rs` |
+
+`querying.rs` and `members.rs` belong to nobody else that I know of. The app is not in here: it can be drawn against `docs/openapi.json` after 3.1.
+
+## New words for the older requirement
+
+For "Tools are not promised" in `bring-a-team-into-a-space`: "The page of an agent SHALL say of each tool who stops it: the server, a hook in its window, or nobody. It MUST NOT call a tool stopped that the server would carry out." This promises more than before, and takes nothing away.
+
+## To decide
+
+1. **Skills come as a list with a command, and not with all their words.** I suggest this because of the 9,000 characters of a hook. The other way is to put short skills into the order whole.
+2. **A "no" waits for a yes like every change.** The other way is that a person who may work, and not approve, can make a tool stricter at once. I would not do it: two rules for one list are hard to explain.
+3. **`agent.change` with the yes in one step,** if nothing else waits. I suggest it, because the same person would press twice otherwise.

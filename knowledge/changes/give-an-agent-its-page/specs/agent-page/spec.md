@@ -1,0 +1,129 @@
+# Spec Delta
+
+## ADDED Requirements
+
+### Requirement: An agent that is out reads nothing
+The server SHALL refuse every request of an agent that a person took out of the team, from its next question on, over every way in and with every login of that agent. Only the question who it is MUST still be answered. The refusal MUST tell nothing of the space.
+
+#### Scenario: It reads after it was taken out
+- **GIVEN** an agent with a login that a person took out of the team
+- **WHEN** it reads a page, a file, a history or the journal, searches, or lists what changed, over HTTP, MCP or the command line
+- **THEN** each is refused with the reason, and no answer has a word, a key or a number of the space
+
+#### Scenario: A request was open already
+- **GIVEN** an agent that waits for work, and one that listens to the news
+- **WHEN** a person takes it out
+- **THEN** both end within two seconds, and tell nothing of what is written afterwards
+
+#### Scenario: It has a second login
+- **GIVEN** an agent with logins on two computers
+- **WHEN** a person takes it out
+- **THEN** both are refused, and other agents on those computers work on
+
+#### Scenario: It comes back
+- **WHEN** a person takes it into the team again
+- **THEN** it reads and works with the same login
+
+### Requirement: An agent has skills
+The folder of an agent SHALL be able to name pages as its skills. At its start the agent SHALL get the approved version of each, and MUST NOT get one that no person approved.
+
+#### Scenario: An agent starts with its skills
+- **GIVEN** an approved agent with two skills that are approved
+- **WHEN** it starts
+- **THEN** its order names each skill with what it is for, and how to read exactly the approved version
+
+#### Scenario: A newer version of a skill waits
+- **WHEN** an agent starts while a newer version of its skill waits for a yes
+- **THEN** it gets the last approved one, and a line says that a newer one waits
+
+#### Scenario: Nobody approved the skill
+- **WHEN** a skill was never approved, lost its yes, or is in the trash
+- **THEN** it does not come, and a line says which one and why
+
+#### Scenario: The skill moved
+- **WHEN** a skill has another address since the yes to the agent
+- **THEN** the agent gets it from there
+
+#### Scenario: Something that cannot be a skill
+- **WHEN** a folder names the handbook of an agent, that of the space, a place of Factkeep, or more than 20 skills
+- **THEN** it is refused with the reason
+
+#### Scenario: Who uses a skill
+- **GIVEN** a skill in the approved folder of one agent, in a folder of a second one that waits, and in that of a third one that is out
+- **WHEN** a person opens the skill
+- **THEN** it says that the first one uses it, and names no other
+
+### Requirement: A person changes what an agent has
+A person SHALL be able to change the skills, the tools and the place of an agent on its page. The change MUST NOT count before a person who may approve said yes, and an agent MUST NOT be able to do it for itself.
+
+#### Scenario: A person gives a skill
+- **GIVEN** an approved agent, and a person who may approve and has its page open
+- **WHEN** they add a skill and say yes
+- **THEN** a new approved version has it, and every other file of the folder is the same
+
+#### Scenario: Someone who may not approve changes it
+- **WHEN** a person who may only write sets a tool to "no"
+- **THEN** the change waits, the approved version goes on to count, and the page says so
+
+#### Scenario: Something else waits in the folder
+- **GIVEN** a newer version of the handbook that waits
+- **WHEN** a person changes a tool and says yes in the same step
+- **THEN** nothing is approved, and they are asked to read all that waits first
+
+#### Scenario: Someone was faster
+- **WHEN** the folder changed since the person read it
+- **THEN** nothing is written, and they are told
+
+#### Scenario: An agent wants more
+- **WHEN** an agent uses this action, for itself or for another one
+- **THEN** it is refused, and nothing is stored
+
+### Requirement: Each tool says who stops it
+The page SHALL say for each tool whether the server stops it, a hook in the window does, or the agent is only told. The server MUST refuse a tool of a plugin bundle that the approved folder of the asking agent sets to "no".
+
+#### Scenario: A person reads the tools
+- **GIVEN** an agent with a bundle tool set to "no", its e-mail set to "asks first", and a website that it uses alone
+- **WHEN** a person opens its page
+- **THEN** the first says that Factkeep stops it, the second that Claude Code asks if the plugin runs there, and the third that the agent is told
+
+#### Scenario: A bundle tool is set to no
+- **WHEN** the agent asks that tool, over HTTP, MCP or the command line
+- **THEN** it is refused with the reason, and no task is made
+
+#### Scenario: The no is written in another way
+- **WHEN** the folder names the tool by its key, by its bundle, only by its last name, in other capitals, or by an address that it had before
+- **THEN** it is refused each time
+
+#### Scenario: A tool that runs first is set to no
+- **WHEN** the agent asks a tool that needs one that it may not use
+- **THEN** all of it is refused, and the message names the one that is set to "no"
+
+#### Scenario: The no comes at the same moment
+- **WHEN** a person approves the "no" while the agent asks the tool
+- **THEN** either the question came first, or it is refused
+
+#### Scenario: A bundle tool asks first
+- **WHEN** the agent asks a bundle tool that is set to "asks first"
+- **THEN** it runs, and the page says that the agent is only told to ask
+
+### Requirement: The hook asks if it cannot know
+In a window that became an agent, the hook SHALL ask a person before a tool is used if it cannot read what the agent may do. In a window that is no agent it MUST stay silent.
+
+#### Scenario: The settings are damaged
+- **GIVEN** a window that is an agent, and a tool that is set to "no"
+- **WHEN** the settings on that computer have a mistake, cannot be read, are gone, or miss this agent, and the tool is used
+- **THEN** the person is asked, and told how to start the agent again
+
+#### Scenario: The person works in another window
+- **GIVEN** the same damaged settings
+- **WHEN** the person uses a tool in a window that is no agent
+- **THEN** no hook says, asks or refuses anything
+
+#### Scenario: The folder of the agent cannot be read
+- **WHEN** an agent starts and what its folder says about tools cannot be read
+- **THEN** it does not start, and the reason is said
+
+#### Scenario: A new no reaches an open window
+- **GIVEN** a window that is an agent
+- **WHEN** a person approves a tool as "no", and the agent uses any `factkeep` command afterwards
+- **THEN** the hook refuses that tool from then on, without a new start
