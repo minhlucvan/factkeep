@@ -4,6 +4,7 @@
 //! [`mcp`] and [`web`] are the three ways in. A way in that is added there cannot forget these checks.
 
 mod app;
+mod asking;
 mod body;
 mod caller;
 mod collection;

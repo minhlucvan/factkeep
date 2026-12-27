@@ -143,10 +143,39 @@ fn a_drawn_page_and_its_text_say_the_same() {
 }
 
 /// The list of pages, search, reading and history. The editor comes later.
+/// Scenario: page-editing: A page is moved to the trash by hand
 #[test]
 #[ignore = "it needs a browser"]
 fn a_person_finds_and_reads_pages() {
     walk("pages");
+}
+
+/// Scenario: team-day: Work is finished
+/// Scenario: team-day: Someone who cannot say yes
+/// Scenario: page-questions: A person chooses another place
+/// Scenario: page-questions: Something stands there already
+#[test]
+#[ignore = "it needs a browser"]
+fn a_person_looks_at_their_day() {
+    walk("today");
+}
+
+/// Scenario: page-questions: A person asks
+/// Scenario: page-questions: Nobody is there
+/// Scenario: page-questions: The page moved on
+/// Scenario: page-questions: It goes into the page
+/// Scenario: page-questions: It becomes work
+#[test]
+#[ignore = "it needs a browser"]
+fn a_person_asks_under_a_page() {
+    walk("questions");
+}
+
+/// Scenario: agent-onboarding: A person reads the tools
+#[test]
+#[ignore = "it needs a browser"]
+fn a_person_looks_after_an_agent() {
+    walk("agent");
 }
 
 /// The choice of a space, one more space, and what each person may do.

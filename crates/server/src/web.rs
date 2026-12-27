@@ -23,11 +23,14 @@ use crate::caller::{Caller, find};
 use crate::page::{Asking, ask_for_key};
 use crate::refused::Refused;
 use crate::space::{Named, place, split};
-use crate::{Server, app, body, collection, editor, join, listing, login, start, texts};
+use crate::{Server, app, asking, body, collection, editor, join, listing, login, start, texts};
 
 const PAGE: &str = include_str!("../page/index.html");
 const SCRIPT: &str = include_str!("../page/team.js");
 const START: &str = include_str!("../page/start.js");
+const ASKING: &str = include_str!("../page/asking.js");
+const DAY: &str = include_str!("../page/day.js");
+const AGENTS: &str = include_str!("../page/agents.js");
 const STYLE: &str = include_str!("../page/team.css");
 const PEOPLE: &str = include_str!("../page/people.js");
 const COLLECTION: &str = include_str!("../page/collection.js");
@@ -167,6 +170,9 @@ fn part(path: &str) -> Option<Answer> {
     match path {
         "/team.js" => Some(Answer::script(SCRIPT)),
         "/start.js" => Some(Answer::script(START)),
+        "/asking.js" => Some(Answer::script(ASKING)),
+        "/day.js" => Some(Answer::script(DAY)),
+        "/agents.js" => Some(Answer::script(AGENTS)),
         "/team.css" => Some(Answer::style(STYLE)),
         "/people.js" => Some(Answer::script(PEOPLE)),
         "/collection.js" => Some(Answer::script(COLLECTION)),
@@ -183,6 +189,8 @@ fn is_page(path: &str) -> bool {
         path,
         "/" | "/pages"
             | "/people"
+            | "/today"
+            | "/journal"
             | "/artifacts"
             | "/agents"
             | "/tips"
@@ -193,6 +201,7 @@ fn is_page(path: &str) -> bool {
     ) || named("/t/")
         || named("/w/")
         || named("/pages/")
+        || path.strip_prefix("/agents/").is_some_and(|name| !name.contains('/') && named("/agents/"))
 }
 
 /// The page of the app that this address names, where signing in may lead. Anything else is none, so nobody can be sent
@@ -240,6 +249,9 @@ fn data(
         (true, "/api/collection") => collection::look(caller, &read(sent)?),
         (true, "/api/collection/save") => collection::save(caller, &read(sent)?),
         (true, "/api/page/field") => collection::set_field(caller, &read(sent)?),
+        (true, "/api/page/under") => asking::look(server, caller, &read(sent)?),
+        (true, "/api/page/keep") => asking::keep(server, caller, &read(sent)?),
+        (true, "/api/page/trash") => editor::trash(caller, &read(sent)?),
         (true, "/api/page/back") => editor::back(caller, &read(sent)?),
         (true, "/api/page/save") => editor::save(caller, &read(sent)?),
         (true, "/api/settle") => app::settle(caller, &read(sent)?),

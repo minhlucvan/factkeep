@@ -1151,7 +1151,19 @@ async function narrow(step) {
   await as("agents/writer", "/v1/team/query", { tool: `${sales}/lines`, question: long });
   await hand(1, `print('${long}!')`, asks);
 
-  const pages = ["/", "/new", addressOf(placed), addressOf(join), addressOf(question), "/artifacts", "/agents", "/tips", "/plugins", "/activity", `/w/${report}`, `/w/${report}?since=1&side=1`];
+  // A question with its answer, and one that waits, stand under a page. A draft waits for its place.
+  const read = { key: report, version: 2 };
+  const asks_ = (question, who) => as("people/cy", "/v1/team/ask_page", { page: read, for: who, question });
+  const { question: one_ } = await asks_(long, "agents/writer");
+  const answers = await as("agents/writer", "/v1/team/claim", { task: one_ });
+  await as("agents/writer", "/v1/team/reply", { held: answers.held, text: `${long}\n\n| ${long} | b |\n|---|---|\n| 1 | 2 |`, rests_on: [{ key: report, version: 1 }] });
+  await asks_("And now?", "agents/nobody");
+  const [drafting] = await assign([{ ...work("Draft"), needs_yes: true }]);
+  const draft = (await push("agents/writer", [document_(`reports/${long}`, null, long, long)], { held: await claim(drafting), done: true, note: long })).written[0].key;
+
+  await seat("agents/buyer", null, `# Role\n\n${long}\n`, `[tools]\n${long} = "no"\n`);
+  await suggest([{ path: long, to: `notes/${long}`, files: 1 }], [{ path: long, why: long }]);
+  const pages = ["/", "/new", addressOf(placed), addressOf(join), addressOf(question), "/artifacts", "/agents", "/tips", "/plugins", "/activity", "/today", "/journal", "/people", "/start", "/agents/buyer", "/w/agents/buyer", "/w/sys/folders/shop", `/pages/${report}`, `/w/${draft}`, `/w/${report}`, `/w/${report}?since=1&side=1`];
   for (const path of pages) {
     await step(`${path} is not cut off at 375 pixels`, async () => {
       await load(path, 375);
@@ -1301,7 +1313,7 @@ async function pages(step) {
     await until("the page", () => text("h1") === "Green tea");
     is("the address", page.location.pathname === "/pages/teas/green");
     is(`nothing stands beside the parts: ${text().slice(0, 60)}`, [...one("#main").childNodes].every((it) => it.nodeType === 1));
-    is("it is marked", one('#side [aria-current="page"]').textContent.trim() === "Green tea");
+    is("it is marked", one('#tree [aria-current="page"]').textContent.trim() === "Green tea");
   });
   await step("a page shows all its parts, and what others wrote is only text", async () => {
     is("looks", text(".page strong") === "light" && all(".page input[type=checkbox]").map((box) => box.checked).join() === "true,false");
@@ -1315,7 +1327,7 @@ async function pages(step) {
   });
   await step("a link to a page below opens the list down to it", async () => {
     await load("/pages/teas/black/assam");
-    await until("down to it", () => side().includes("Assam") && one('#side [aria-current="page"]')?.textContent.trim() === "Assam");
+    await until("down to it", () => side().includes("Assam") && one('#tree [aria-current="page"]')?.textContent.trim() === "Assam");
     is("where it lies", all(".crumbs a").map((link) => link.textContent).join() === "Our teas,black");
   });
   await step("a place without a page of its own lists what is in it", async () => {
@@ -1361,6 +1373,23 @@ async function pages(step) {
     await until("where it is", () => text().includes("This page is in the trash") && text(".page").includes("Dust"));
     await click("Bring it back");
     await until("it is back", () => side().includes("Attic") && !text().includes("in the trash"));
+    await click("More");
+    is("nothing is said about a file", text(".page-bar").includes("out of every list") && !text(".page-bar").includes("computer"));
+    await click("Move to the trash");
+    await until("it is there", () => text().includes("This page is in the trash") && !side().includes("Attic"));
+  });
+  await step("a page that is a file of a folder says before the press that the file moves too", async () => {
+    const rule = { _folder: { kept_by: "agents/writer", parts: [{ path: "Seeds", to: "seeds", files: 1 }] } };
+    await as("agents/writer", "/v1/store/commit", { writes: [{ key: "sys/folders/shop", fact: { value: rule, kind: "asserted", status: "proposed" } }], expected: [{ key: "sys/folders/shop", version: null }] });
+    await as("people/cy", "/v1/team/review", { key: "sys/folders/shop", saw: 1, act: "approve" });
+    const file = document_("seeds/kale", null, "Sow in May", "Kale");
+    file.artifact._artifact.from_file = { folder: "sys/folders/shop", path: "Seeds/Kale.md", sha256: "a".repeat(64) };
+    await push("agents/writer", [file]);
+    await load("/pages/seeds/kale");
+    await click("More");
+    is("which file", ["Seeds/Kale.md", "sys/folders/shop", "trash on that computer"].every((words) => text(".page-bar").includes(words)));
+    await click("Move to the trash");
+    await until("it is there", () => text().includes("This page is in the trash"));
   });
   await step("what is not here says so", async () => {
     await load("/pages/nothing/here");
@@ -1370,13 +1399,13 @@ async function pages(step) {
     await load("/pages/garden");
     await click("Decide and comment");
     await until("the old one", () => page.location.pathname === "/w/garden" && one(".decide"));
-    is("without the list", !one("#side") || one("#side").hidden);
+    is("the same side", one("#side").offsetParent !== null && all('#side [aria-current="page"]').map((it) => it.textContent.trim()).join() === "Artifacts");
   });
   await step("all of it stays inside the space that the address names", async () => {
     const { spaces } = await (await fetch("/v1/spaces")).json();
     const space = `/s/${spaces[0].address}`;
     await load(`${space}/pages/teas/green`);
-    await until("the page and the list", () => text("h1") === "Green tea" && one('#side [aria-current="page"]')?.textContent.trim() === "Green tea");
+    await until("the page and the list", () => text("h1") === "Green tea" && one('#tree [aria-current="page"]')?.textContent.trim() === "Green tea");
     const strays = all("a").map((link) => link.getAttribute("href")).filter((to) => !to.startsWith("http") && !to.startsWith(`${space}/`) && to !== space);
     is(`every address: ${strays.join(" ")}`, !strays.length);
     await click("Our teas");
@@ -1394,7 +1423,7 @@ async function pages(step) {
     await load("/pages/teas/green", 375);
     is(`nothing is cut off: ${cutOff().slice(0, 5).join("; ")}`, !cutOff().length);
     is("the list is closed", one("#side").offsetParent === null);
-    await click("All pages");
+    await click("Menu");
     await until("it opens", () => one("#side").offsetParent !== null);
     is(`nor with the list: ${cutOff().slice(0, 5).join("; ")}`, !cutOff().length);
   });
@@ -1449,6 +1478,7 @@ async function spaces(step) {
   await step("the page that is open goes on in its own space", async () => {
     await click("People");
     await until("still the first space", () => all(".people > li").length === 6 && page.location.pathname.startsWith("/s/"));
+    is("a new tab of the browser opens this space too", all("#side .places a").every((it) => it.getAttribute("href").startsWith("/s/")));
     await click("Pages");
     await until("its pages", () => text("#side").includes("only"));
     one(".space").open || one(".space > summary").click();
@@ -1664,10 +1694,330 @@ async function many_pages(step) {
   await step(`it took: ${took_.join(", ")}`, async () => {});
 }
 
+// ---- The day of a person ----
+
+async function today(step) {
+  const part = (name) => text(`[aria-label="${name}"]`);
+  const row = (name, words) => all(`[aria-label="${name}"] li`).find((it) => it.textContent.includes(words));
+  /** The writer hands a new page in for a task that needs a yes, and gives the key of the draft. */
+  const drafted = async (title, place) => {
+    const [task] = await assign([{ ...work(title), needs_yes: true }]);
+    const held = await claim(task);
+    const pushed = await push("agents/writer", [document_(place, null, `All about ${title}`, title)], { held, done: true, note: "x" });
+    return { task, key: pushed.written[0].key };
+  };
+  const about = (title) => until(title, () => text("h1") === title && one(".decide"));
+  const asked = async (who) => (await as(who, "/v1/team/today", {}));
+  const may = await drafted("May", "reports/may");
+  await push("people/di", [document_("teas/green", null, "Mild", "Green tea"), document_("teas/assam", null, "Strong", `Assam ${EVIL}`)]);
+  const [open] = await assign([work("North")]);
+  await as("agents/writer", "/v1/team/ask", { held: await claim(open), question: "Which money?" });
+
+  await step("what needs a yes, what agents ask and what is new stand apart", async () => {
+    await load("/");
+    await click("Today");
+    await until("the draft", () => row("Needs your yes", "May"));
+    is("who made it and where it goes", ["agents/writer", "reports/may"].every((words) => row("Needs your yes", "May").textContent.includes(words)));
+    is("the question", row("Agents ask", "North").textContent.includes("Which money?"));
+    is("the pages with who and when", ["Green tea", "Assam"].every((name) => row("New", name)?.textContent.includes("people/di") && row("New", name).querySelector("time")));
+    is("each in one part", !part("New").includes("May") && !part("Needs your yes").includes("Green"));
+    is("nothing ran", !ran);
+  });
+  await step("a page that was opened is not new any more, and only for who opened it", async () => {
+    const before = (await asked("people/cy")).news_total;
+    row("New", "Green tea").querySelector("a").click();
+    await until("the page", () => text("h1") === "Green tea");
+    await click("Today");
+    await until("only the other", () => row("New", "Assam") && !row("New", "Green tea"));
+    is("it is still new for another person", (await asked("people/cy")).news_total === before);
+  });
+  await step("what comes while someone looks appears by itself", async () => {
+    await push("people/di", [document_("teas/oolong", null, "Half", "Oolong")]);
+    await until("it", () => row("New", "Oolong"));
+  });
+  await step("a person says that they have seen all", async () => {
+    await click("I have seen these");
+    await until("none", () => part("New").includes("Nothing"));
+    is("what waits still waits", row("Needs your yes", "May") && row("Agents ask", "North"));
+    await push("people/di", [document_("teas/oolong", 1, "Half, and floral", "Oolong")]);
+    await until("a change is new again", () => row("New", "Oolong"));
+  });
+
+  await step("a yes to a draft says where it goes, and a taken place keeps the words", async () => {
+    await push("people/di", [document_("reports/taken", null, "Mine", "Taken")]);
+    row("Needs your yes", "May").querySelector("a").click();
+    await about("May");
+    is("the place of the agent", field("place").value === "reports/may");
+    type(field("place"), "reports/taken");
+    await click("Approve version 1");
+    await until("the reason", () => text(".decide").includes("Something stands at “reports/taken”"));
+    is("the words are kept, and the keyboard is there", field("place").value === "reports/taken" && page.activeElement === field("place"));
+    is("nothing was written", (await as("people/cy", "/v1/store/get", { keys: ["reports/taken"] })).records[0].version === 1);
+    type(field("place"), "reports/may-2");
+    await click("Approve version 1");
+    await until("the page at its place", () => page.location.pathname === "/pages/reports/may-2" && text("h1") === "May");
+    await load(`/w/${may.key}`);
+    await about("May");
+    is("the draft leads to it", named("reports/may-2").getAttribute("href") === "/pages/reports/may-2");
+    is("nothing to press twice", !named("Approve version 1") && !named("Refuse"));
+    await load("/today");
+    is("nothing waits", part("Needs your yes").includes("Nothing"));
+  });
+  await step("a draft can stay with its task", async () => {
+    const june = await drafted("June", "reports/june");
+    await load(`/w/${june.key}`);
+    await about("June");
+    field("leave").click();
+    is("then a place means nothing", field("place").disabled);
+    await click("Approve version 1");
+    await until("it is approved", () => text(".decide").includes("Approved"));
+    is("no page was made", (await as("people/cy", "/v1/store/get", { keys: ["reports/june"] })).records[0] === null);
+  });
+  await step("a no sends it back with the words", async () => {
+    const july = await drafted("July", "reports/july");
+    await load(`/w/${july.key}`);
+    await about("July");
+    await click("Refuse");
+    type(await until("the box", () => one(".decide textarea")), "June is missing");
+    await click("Refuse version 1");
+    await until("refused", () => text(".decide").includes("Refused"));
+    const { story } = await as("people/cy", "/v1/team/task", { task: july.task }).then((story) => ({ story }));
+    is("the task is open again", story.line.state === "open" && JSON.stringify(story.task).includes("June is missing"));
+  });
+
+  await step("the journal says who did what, and nobody can write there", async () => {
+    await load("/today");
+    await click("Journal");
+    await until("the acts", () => all(".journal > li").length > 4);
+    is("the newest first", text(".journal > li").includes("July"));
+    is("an agent that was not sure", all(".journal > li").some((it) => ["Not sure", "agents/writer", "Which money?"].every((words) => it.textContent.includes(words))));
+    is("a no with its words", all(".journal > li").some((it) => it.textContent.includes("refused") && it.textContent.includes("June is missing")));
+    is("nothing to type into", !one("#main textarea, #main input, #main [contenteditable]"));
+  });
+  await step("what went to the trash says so, in what is new, in what needs a yes and in the journal", async () => {
+    await push("people/di", [document_("old/list", null, "Old", "Old list"), document_("old/prices", null, "Old", "Old prices")]);
+    await as("people/cy", "/v1/team/review", { key: "old/prices", saw: 1, act: "approve" });
+    const away = (key, title) => { const page_ = document_(key, 1, "Old", title); page_.artifact._artifact.trashed = true; return page_; };
+    await push("people/di", [away("old/prices", "Old prices"), away("old/list", "Old list")]);
+    await load("/today");
+    await until("under new", () => row("New", "Old list")?.textContent.includes("In the trash"));
+    is("not as a change", !row("New", "Old list").textContent.includes("Changed"));
+    is("a yes for an approved one", row("Needs your yes", "Old prices").textContent.includes("to the trash"));
+    await load("/journal");
+    await until("the act", () => all(".journal > li").some((it) => it.textContent.includes("people/di") && ["moved to the trash", "old/list", "old/prices"].every((words) => it.textContent.includes(words))));
+    is("not what was written", !all(".journal > li").some((it) => it.textContent.includes("moved to the trash") && it.textContent.includes("reports/")));
+    await as("people/cy", "/v1/team/review", { key: "old/prices", saw: 2, act: "approve" });
+  });
+
+  await step("one agent alone, and the address says so", async () => {
+    put(field("by"), "agents/writer");
+    await until("only the writer", () => all(".journal > li").length && all(".journal > li").every((it) => it.textContent.includes("agents/writer")));
+    is("the address", page.location.search === "?by=agents%2Fwriter");
+    const link = all(".journal a").find((it) => it.textContent.includes("reports/may-2") || it.textContent.includes("May"));
+    is("a way to the page or the task", link);
+  });
+  await step("older acts come when they are wanted, none twice, and stay when something new happens", async () => {
+    for (let turn = 0; turn < 60; turn++) await push("agents/checker", [document_(`many/${turn}`, null, "x", `Many ${turn}`)]);
+    await load("/journal?by=agents/checker");
+    is("50 at first", all(".journal > li").length === 50);
+    await click("Show older");
+    await until("all of them", () => all(".journal > li").length === 60 && !named("Show older"));
+    is("none twice", new Set(all(".journal > li").map((it) => it.textContent)).size === 60);
+    await push("agents/checker", [document_("many/last", null, "x", "The last")]);
+    await until("the new one on top", () => text(".journal > li").includes("The last") && all(".journal > li").length === 61);
+  });
+  await step("someone who only reads has nothing to say yes to", async () => {
+    await drafted("August", "reports/august");
+    await set({ who: "people/bo" });
+    await load("/today");
+    is("no such part", !one('[aria-label="Needs your yes"]') && one('[aria-label="New"]'));
+  });
+}
+
+// ---- Questions under a page ----
+
+async function questions(step) {
+  const name = "notes/weekly";
+  const below = () => text('[aria-label="Questions"]');
+  const row = (words) => all(".question-row").find((it) => it.textContent.includes(words));
+  const press_ = (words, label) => [...row(words).querySelectorAll("button")].find((it) => it.textContent === label).click();
+  const at = () => text(".page");
+  const answer = async (question, words, rests_on = [], who = "agents/writer") => {
+    const { held, task: { goal } } = await as(who, "/v1/team/claim", {});
+    is(`${who} got “${goal}”`, goal === question);
+    await as(who, "/v1/team/reply", { held, text: words, rests_on });
+  };
+  await push("people/di", [document_(name, null, "Sales fell.", "The week"), document_("notes/shop", null, "Closed for a week.", "The shop")]);
+
+  await step("a person asks an agent under a page, and it is told whether that agent is there", async () => {
+    await load(`/pages/${name}`);
+    await until("the box", () => field("question"));
+    is("only agents can be asked", [...field("ask whom").options].map((it) => it.value).join() === "agents/checker,agents/writer");
+    put(field("ask whom"), "agents/checker");
+    type(field("question"), "Is it checked?");
+    await click("Ask");
+    await until("the question", () => row("Is it checked?"));
+    is("who asked whom", ["you", "agents/checker"].every((words) => row("Is it checked?").textContent.includes(words)));
+    is("nobody is there", row("Is it checked?").textContent.includes("never been heard from"));
+    is("the box is empty again", field("question").value === "");
+    press_("Is it checked?", "How to start it");
+    await until("what to paste", () => row("Is it checked?").textContent.includes("agents/checker") && row("Is it checked?").querySelector("pre"));
+  });
+  await step("the answer comes by itself, and typed words stay", async () => {
+    await as("agents/writer", "/v1/team/inbox", {});
+    put(field("ask whom"), "agents/writer");
+    type(field("question"), "Why did sales fall?");
+    await click("Ask");
+    await until("the question", () => row("Why did sales fall?"));
+    is("the writer is there", !row("Why did").textContent.includes("heard"));
+    type(field("question"), "half a thought");
+    await answer("Why did sales fall?", `The shop was **closed**. ${EVIL}`, [{ key: "notes/shop", version: 1 }]);
+    await until("the answer", () => row("Why did").textContent.includes("The shop was closed"));
+    is("bold is bold", [...row("Why did").querySelectorAll("strong")].some((it) => it.textContent === "closed"));
+    is("the page that it rests on", [...row("Why did").querySelectorAll("a")].some((it) => it.getAttribute("href") === "/pages/notes/shop?v=1"));
+    is("the words and the keyboard", field("question").value === "half a thought" && page.activeElement === field("question"));
+    is("nothing ran", !ran);
+    type(field("question"), "");
+  });
+  await step("someone was faster: the answer is not put into a page that nobody read", async () => {
+    await push("people/di", [document_(name, 1, "Sales fell by 4 %.", "The week")]);
+    await until("a newer version", () => news().includes("newer version"));
+    press_("Why did", "Put it into the page");
+    await until("the reason", () => news().includes("changed"));
+    is("nothing was written", (await textOf(name)) === "Sales fell by 4 %.");
+    await load(`/pages/${name}`);
+    await until("which version it is about", () => row("Why did")?.textContent.includes("about version 1"));
+  });
+  await step("a person puts the answer into the page, once", async () => {
+    press_("Why did", "Put it into the page");
+    await until("it stands there", () => at().includes("Sales fell by 4 %.") && one(".page").textContent.includes("The shop was closed"));
+    is("the page is kept and the answer comes after it", (await textOf(name)).startsWith("Sales fell by 4 %.\n\nThe shop was **closed**."));
+    await until("it says so", () => row("Why did").textContent.includes("In the page since version 3"));
+    is("not twice", ![...row("Why did").querySelectorAll("button")].some((it) => it.textContent === "Put it into the page"));
+  });
+  await step("a person makes work of it", async () => {
+    press_("Why did", "Make work of it");
+    is("a title is there already", field("work title").value.includes("Why did sales fall?"));
+    type(field("work title"), "Open earlier");
+    await click("Give this work");
+    await until("the reason", () => news().includes("what to do"));
+    type(field("work goal"), "Find out what it costs");
+    put(field("work for"), "agents/checker");
+    field("work needs yes").click();
+    await click("Give this work");
+    await until("the way to it", () => [...row("Why did").querySelectorAll("a")].some((it) => it.getAttribute("href").startsWith("/t/")));
+    const { lines } = await as("people/cy", "/v1/team/board", {});
+    const made = await as("people/cy", "/v1/team/task", { task: lines.find((line) => line.title === "Open earlier").key });
+    is("for whom, and with a yes", made.task.for === "agents/checker" && made.task.needs_yes === true && made.task.inputs.length === 2);
+  });
+  await step("Today leads to the answer", async () => {
+    await load("/today");
+    is("what was read is not new", !text('[aria-label="New"]').includes("An answer"));
+    const { lines } = await as("people/cy", "/v1/team/board", { for: "agents/checker" });
+    await as("people/cy", "/v1/team/answer", { task: lines.find((line) => line.title === "Open earlier").key, saw: 1, text: "Later", drop: true });
+    await answer("Is it checked?", "Yes, twice.", [], "agents/checker");
+    const line = await until("the answer", () => all('[aria-label="New"] li').find((it) => it.textContent.includes("An answer to your question")));
+    line.querySelector("a").click();
+    await until("the question has the keyboard", () => page.activeElement === row("Is it checked?"));
+  });
+  await step("a question that is done goes away", async () => {
+    press_("Is it checked?", "Take it away");
+    await until("one is left", () => all(".question-row").length === 1);
+    const under = await as("people/cy", "/v1/team/under", { page: name });
+    is("for all", under.total === 1);
+  });
+  await step("someone who only reads sees the answers, and nothing to press", async () => {
+    await set({ who: "people/bo" });
+    await load(`/pages/${name}`);
+    await until("the answer", () => below().includes("The shop was closed"));
+    is("no box", !field("question") && !one('[aria-label="Questions"] button'));
+  });
+}
+
+// ---- One agent ----
+
+const seat = async (name, saw, book, settings) => (await push("agents/writer", [{ key: name, saw, artifact: { _artifact: { title: "The buyer", body: { folder: { "AGENTS.md": await file(book), "agent.toml": await file(settings) } } } } }])).written[0];
+const suggest = (parts, out) => as("agents/writer", "/v1/store/commit", {
+  writes: [{ key: "sys/folders/shop", fact: { value: { _folder: { parts, out, kept_by: "agents/writer" } }, kind: "asserted", status: "proposed" } }],
+  expected: [{ key: "sys/folders/shop", version: null }],
+});
+
+async function agent(step) {
+  const name = "agents/buyer";
+  const about = (part_) => text(`[aria-label="${part_}"]`);
+  const waits = async (path) => (await as("people/cy", path, {})).agents.find((one) => one.agent === name);
+  await step("before a yes, its page says that it cannot come in, and leads to the decision", async () => {
+    await seat(name, null, `# Role\n\nBuys seeds. ${EVIL}\n`, 'place = "sees"\nwindow = true\n[tools]\nmail = "asks"\nshell = "no"\n');
+    await load("/people");
+    is("it stands in the list", all(".people li").find((row) => row.textContent.includes(name)).textContent.includes("waits for a yes"));
+    await click(name);
+    await until("its page", () => text("h1") === "The buyer" && text().includes("Nobody approved its handbook yet"));
+    is("no start yet", !one('[aria-label="Start it"]') && !one('[aria-label="In the team or not"]'));
+    is("words stay words", about("Its handbook").includes("Buys seeds") && about("Its handbook").includes("<img src=x") && !ran);
+    await click("Read it and decide");
+    await until("its words, not only its files", () => page.location.pathname === `/w/${name}` && text("#opened").includes("Buys seeds"));
+    is("nobody moved the page", view.scrollY === 0 && page.activeElement !== one("#opened"));
+    is("what it may do in words", ["answers questions. It writes nothing", "asks a person first", "no lock"].every((words) => about("What it may do").includes(words)));
+    await click("Approve version 1");
+    await until("approved", () => text(".decide .state") === "Approved");
+  });
+  await step("after the yes, its page has the text to paste, without a key", async () => {
+    await click("The page of this agent");
+    const words = await until("the text", () => text(".paste"));
+    is("for this agent", words.includes("factkeep start agent buyer") && !words.includes("fk_"));
+    is("nobody heard from it", text(".about").includes("never heard from yet") && text(".about .state") === "Quiet");
+    is("tools are no lock", ["mail", "asks a person first", "shell", "instruction and no lock", "nothing reminds it"].every((it) => about("What it may do").includes(it)));
+  });
+  await step("a person puts it on trial, lets it go, and takes it back", async () => {
+    field("results").value = 0;
+    await click("Put it on trial for");
+    await pause(300);
+    is("nothing was sent", !news() && !(await waits("/v1/team/agents")).trial);
+    field("results").value = 3;
+    await click("Put it on trial for");
+    await until("on trial", () => about("On trial").includes("0 of 3 are good"));
+    is("not to decide yet", !about("On trial").includes("enough to decide"));
+    await click("Let it go");
+    await until("gone", () => text(".about .state") === "Let go" && !one(".paste"));
+    is("on the server too", (await waits("/v1/team/agents")).stands === "out");
+    await click("Take it back into the team");
+    await until("back", () => about("In the team or not").includes("It is in the team"));
+  });
+  await step("a better handbook waits, and the approved one goes on to count", async () => {
+    await seat(name, 1, "# Role\n\nBuys everything.\n", 'place = "writes"\n');
+    await until("it waits", () => text().includes("Version 2 of its folder waits for a yes. Until then version 1 counts."));
+    is("the old words", about("Its handbook").includes("Buys seeds") && !about("Its handbook").includes("everything"));
+    is("the old place", about("What it may do").includes("It writes nothing"));
+    await click("Read it and decide");
+    await until("the new words", () => text("#opened").includes("Buys everything"));
+    is("whose rights those are, and where the new ones stand", ["Version 1, which counts now", "This version can change that", "agent.toml"].every((words) => about("What it may do").includes(words)));
+  });
+  await step("the rule of a folder can be read, and the space lists it", async () => {
+    const parts = [{ path: "Notes/Weekly", to: "notes/weekly", files: 1200 }];
+    await suggest(parts, [{ path: "Notes/Keys", why: `It holds keys ${EVIL}` }]);
+    await load("/start");
+    is("it waits", about("Folders").includes("shop") && about("Folders").includes("Waits for a yes"));
+    one('[aria-label="Folders"] a').click();
+    await until("in words", () => one(".rule-of-folder table"));
+    is("what comes in and what stays out", ["Notes/Weekly", "notes/weekly", "1,200", "What stays out", "Notes/Keys", "It holds keys", "<img src=x"].every((words) => text(".rule-of-folder").includes(words)) && !ran);
+    is("not as it is stored", !text(".rule-of-folder").includes("{"));
+    await click("Approve version 1");
+    await until("approved", () => text(".decide .state") === "Approved");
+  });
+  await step("someone who only reads sees all of it, and nothing to press", async () => {
+    await set({ who: "people/bo" });
+    await load(`/${name}`);
+    is("the words", about("Its handbook").includes("Buys seeds"));
+    is("no way to change it", !one('[aria-label="In the team or not"]') && !one('[aria-label="Start it"]') && !named("Read it and decide") && named("Read it"));
+    await load("/agents/nobody-here");
+    is("an unknown one says so", text().includes("There is no agent agents/nobody-here"));
+  });
+}
+
 // ---- The whole journey ----
 
 /** From the first link to the journal, on a server where nobody has a space yet. `journey.rs` plays the agents, and this
-    is the person. Where the app has no page yet, a step calls the route and says so with `noPage`. */
+    is the person. Everything the person does, they do in the app. */
 async function journey(step) {
   const go = async (part, given = {}) => {
     const answer = await fetch(`/walk/journey/${part}`, { method: "POST", body: JSON.stringify(given) });
@@ -1678,24 +2028,30 @@ async function journey(step) {
   // The agents print addresses of the server itself, and this browser goes through the door.
   const inside = (address) => address.replace(/^https?:\/\/[^/]+/, "");
   let space, pages, start;
-  /** What the app cannot do yet. Each such place is in the list of `verification.md`. */
-  const noPage = (path, body) => speak(space, "people/ana", path, body);
   const turned = () => { [page, view] = [frame.contentDocument, frame.contentWindow]; };
   const approve = async (address, words) => {
     await load(inside(address));
-    // A handbook is a folder, and shows its text only when its file is opened.
-    named("Open AGENTS.md")?.click();
     await until(`it shows ${words}`, () => words.every((one) => text().includes(one)));
     await click("Approve version 1");
     await until("approved", () => text(".decide .state") === "Approved");
   };
-  const today = () => noPage("/v1/team/today", {});
+  /** The rows of one part of Today. */
+  const today = async (part) => {
+    await load(`${space}/today`);
+    return all(`[aria-label="${part}"] li`).map((row) => ({ words: row.textContent, to: row.querySelector("a").getAttribute("href"), press: () => row.querySelector("a").click() }));
+  };
+  const nothingWaits = async () => !(await today("Needs your yes")).length && text().includes("Nothing waits for you.");
+  const startOf = async (name) => {
+    await load(`${space}/agents/${name}`);
+    return until("the text to paste", () => text(".paste"));
+  };
   const file = async (path) => (await go("file", { path })).text;
-  const give = async (title, goal, agent) => {
+  const give = async (title, goal, agent, needsYes = false) => {
     await load(`${space}/new`);
     type(field("title 0"), title);
     type(field("goal 0"), goal);
     type(field("agent 0"), agent);
+    if (needsYes) field("needs yes").click();
     await click("Ask for it");
     await until("the task", () => page.location.pathname.startsWith(`${space}/t/`));
     return page.location.pathname;
@@ -1730,14 +2086,18 @@ async function journey(step) {
   });
   await step("admin suggests what comes in, and nothing has left the folder", async () => {
     pages = await go("admin-looks");
-    const { yes } = await today();
-    is(`four things wait for a yes: ${JSON.stringify(yes)}`, yes.map((one) => one.kind).sort().join() === "agent,agent,agent,folder");
-    is("no page", (await noPage("/v1/store/get", { keys: ["readme"] })).records[0] === null);
+    const yes = await today("Needs your yes");
+    const has = (words) => yes.filter((one) => one.words.includes(words)).length;
+    is(`four things wait for a yes: ${JSON.stringify(yes)}`, yes.length === 4 && has("The handbook of an agent") === 3 && has("The rule of a folder") === 1);
+    await load(`${space}/start`);
+    is("the folder stands where the space is set up", text('[aria-label="Folders"]').includes("Waits for a yes"));
+    await load(`${space}/pages/readme`);
+    is("no page", text().includes("There is no page here"));
   });
   await step("a person says yes to the folder, and its pages are there", async () => {
     await approve(pages.rule, ["how we work", "agents/admin"]);
     await go("folder-yes");
-    is("only the agents wait now", (await today()).yes_total === 3);
+    is("only the agents wait now", (await today("Needs your yes")).length === 3);
     await load(`${space}/pages`);
     type(await until("the search", () => field("find")), "a bit salty");
     (await until("the page", () => all(".found a").find((it) => it.textContent === "Black Krim"))).click();
@@ -1754,13 +2114,19 @@ async function journey(step) {
     for (const [name, job] of [["reporter", "weekly report"], ["penna", "newsletter"], ["stock", "suppliers"]]) {
       await approve(pages.agents[name], ["What I ask first", job]);
     }
-    const set = await noPage("/v1/team/member", { agent: "agents/reporter", stands: { trial: { results: 1 } } });
-    is("it is on trial", set.trial.results === 1);
-    is("nothing waits", (await today()).yes_total === 0);
+    await load(`${space}/people`);
+    await click("agents/reporter");
+    await until("the page of the agent", () => page.location.pathname === `${space}/agents/reporter` && text('[aria-label="Its handbook"]').includes("What I ask first"));
+    field("results").value = 1;
+    await click("Put it on trial for");
+    await until("it is on trial", () => text('[aria-label="On trial"]').includes("0 of 1 are good"));
+    is("nothing waits", await nothingWaits());
+    await load(`${space}/`);
+    is("the board says the same", count('[aria-label="Waits for a person"] h2 .soft') === 0);
   });
   await step("the agents begin with one text", async () => {
     // One text is from the server, for any computer. The other is from admin, for this one.
-    const texts = [["reporter", (await noPage("/v1/start", { agent: "agents/reporter" })).text], ["penna", pages.text.replace("NAME", "penna")]];
+    const texts = [["reporter", await startOf("reporter")], ["penna", pages.text.replace("NAME", "penna")]];
     for (const [name, words] of texts) {
       const { order } = await go("paste", { window: name, text: words });
       is("its own order", order.includes(`# Order: be agents/${name}`) && order.includes("What I never do"));
@@ -1776,59 +2142,61 @@ async function journey(step) {
     await until("the board stays in its space", () => page.location.pathname.startsWith(space) && all(".tasks li").length === 1);
     const { task, said } = await go("wakes", { window: "reporter", as: "week-48", text: "# Week 48\n\nThe beds are empty.\n", note: "Nobody weighed the peas" });
     is("it knows of the trial", task.includes("You are on trial") && said.includes("is a draft"));
-    const [waiting] = (await today()).yes;
-    is("it says where it goes", waiting.kind === "result" && waiting.place === "trials/2026/week-48");
+    const [waiting] = await today("Needs your yes");
+    is("it says where it goes", waiting.words.includes("A result") && waiting.words.includes("goes to trials/2026/week-48"));
     is("not there yet", await file("trials/2026/week-48.md") === null);
   });
   await step("with the yes it finds its place, also in the folder", async () => {
     await openResult(report);
-    is("the draft", text().includes("The beds are empty"));
+    is("the draft, and where it goes", text().includes("The beds are empty") && field("place").value === "trials/2026/week-48");
     await click("Approve version 1");
-    await until("approved", () => text(".decide .state") === "Approved");
-    await load(`${space}/pages/trials/2026/week-48`);
-    await until("the page", () => text(".page").includes("The beds are empty"));
+    await until("the page", () => page.location.pathname === `${space}/pages/trials/2026/week-48` && text(".page").includes("The beds are empty"));
     await until("the file", async () => await file("trials/2026/week-48.md") === "# Week 48\n\nThe beds are empty.\n", 30000);
-    const members = await noPage("/v1/team/agents", {});
-    const { trial } = members.agents.find((one) => one.agent === "agents/reporter");
-    is(`the trial is over: ${JSON.stringify(trial)}`, trial.good === 1 && trial.decide);
-    await noPage("/v1/team/member", { agent: "agents/reporter", stands: "team" });
+    await load(`${space}/agents/reporter`);
+    is("the trial is over", ["1 of 1 are good", "enough to decide"].every((words) => text('[aria-label="On trial"]').includes(words)));
+    await click("Into the team");
+    await until("in the team", () => !one('[aria-label="On trial"]') && text().includes("It is in the team"));
   });
   await step("a no wakes the agent again with the words of the person", async () => {
     const goal = "Write a note about frost into `notes/frost.md`.";
-    const { tasks: [task] } = await noPage("/v1/team/assign", { tasks: [{ name: "frost", title: "Frost", goal, for: "agents/penna", needs_yes: true }] });
+    const task = await give("Frost", goal, "agents/penna", true);
     const words = { window: "penna", note: "Nothing is open" };
     await go("wakes", { ...words, as: "frost", text: "# Frost\n\nIt is cold.\n" });
-    await openResult(space + addressOf(task));
+    await openResult(task);
     await click("Refuse");
     type(one(".decide textarea"), "Say which beds");
     await click("Refuse version 1");
     await until("refused", () => text(".decide .state") === "Refused");
     const again = await go("wakes", { ...words, as: "frost-again", text: "# Frost\n\nCover beds 2 and 3.\n" });
     is("it reads why", again.task.includes("Say which beds"));
-    await openResult(space + addressOf(task));
+    await openResult(task);
     await click("Approve version 2");
-    await until("approved", () => text(".decide .state") === "Approved");
-    await load(`${space}/pages/notes/frost`);
-    await until("the second one", () => text(".page").includes("Cover beds 2 and 3"));
+    await until("the second one", () => page.location.pathname === `${space}/pages/notes/frost` && text(".page").includes("Cover beds 2 and 3"));
   });
   await step("a question under a page is answered beside admin", async () => {
-    const at = { key: "varieties/black-krim", version: 2 };
-    await noPage("/v1/team/ask_page", { page: at, for: "agents/stock", question: "How many grams do we have?" });
+    const at = "varieties/black-krim";
+    await load(`${space}/pages/${at}`);
+    type(await until("the box", () => field("question")), "How many grams do we have?");
+    field("ask whom").value = "agents/stock";
+    await click("Ask");
+    await until("it stands there", () => text(".question-row").includes("How many grams"));
     const { order } = await go("helps");
     is("admin does not see the question", !order.includes("grams"));
-    const [{ answer }] = (await noPage("/v1/team/under", { page: at.key })).questions;
-    is(`the newest number: ${JSON.stringify(answer)}`, answer.text.includes("310 grams") && answer.rests_on[0].key === at.key);
+    const told_ = (await today("New")).find((one) => one.words.includes("An answer to your question"));
+    is("Today says so", told_);
+    told_.press();
+    await until("the newest number", () => page.location.pathname === `${space}/pages/${at}` && text(".question-row .answer").includes("310 grams"));
+    is("what it rests on", text(".question-row .answer").includes(at));
   });
   await step("Today and the journal say what happened", async () => {
-    const day = await today();
-    is("nothing waits any more", day.yes_total === 0 && day.questions_total === 0);
-    const kinds = day.news.map((one) => one.kind);
-    is(`the folder is one line, and the answer is there: ${kinds}`, kinds.filter((kind) => kind === "folder").length === 1 && kinds.includes("answer"));
-    const strays = day.news.filter((one) => one.kind === "page" && one.by === "agents/admin" && !one.page.key.startsWith("agents/"));
+    is("nothing waits any more", await nothingWaits() && text().includes("No agent asks anything."));
+    const news_ = await today("New");
+    is(`the folder is one line: ${JSON.stringify(news_)}`, news_.filter((one) => one.words.includes("from a folder")).length === 1);
+    const strays = news_.filter((one) => one.words.includes("agents/admin") && one.to.includes("/pages/") && !one.to.includes("/pages/agents/"));
     is(`each page of the folder is in its line: ${JSON.stringify(strays)}`, !strays.length);
-    const { entries } = await noPage("/v1/team/journal", {});
-    const did = (by, words) => entries.some((one) => one.by === by && `${one.title} ${one.words}`.includes(words));
-    is(`who did what: ${JSON.stringify(entries).slice(0, 1500)}`, did("agents/reporter", "Nobody weighed the peas") && did("agents/penna", "Frost") && did("agents/stock", "310 grams"));
+    await load(`${space}/journal`);
+    const did = (by, words) => all(".journal li").some((row) => row.textContent.includes(by) && row.textContent.includes(words));
+    is(`who did what: ${text(".journal").slice(0, 1500)}`, did("agents/reporter", "Nobody weighed the peas") && did("agents/penna", "Frost") && did("agents/stock", "310 grams"));
   });
   await step("every agent still waits, and nothing left the folder that should not", () => go("end"));
 }
@@ -1836,7 +2204,7 @@ async function journey(step) {
 // ---- The start ----
 
 (async () => {
-  const walks = { together, output, stored, warnings, facts, texts, logins, beginning, scopes, tips, plugins, away, restarted, many, narrow, pages, spaces, collection, many_pages, journey };
+  const walks = { together, output, stored, warnings, facts, texts, logins, beginning, scopes, tips, plugins, away, restarted, many, narrow, pages, spaces, collection, many_pages, today, questions, agent, journey };
   let steps = 0;
   const step = async (name, run) => {
     try { await run(); } catch (error) { throw new Error(`${name} — ${error.message}`); }

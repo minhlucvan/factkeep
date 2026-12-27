@@ -732,3 +732,30 @@ fn a_name_that_no_store_takes_is_refused_at_the_start() {
         assert!(problem.is_some_and(|problem| problem.to_string().contains("one line")), "{by:?}");
     }
 }
+
+/// A folder can bring thousands of pages. They wait for no yes, until a person approved one and it changes.
+#[test]
+fn a_page_of_a_folder_waits_only_after_a_person_approved_it() {
+    let desk = desk();
+    let page = |text: &str| {
+        let body = json!({"markdown": text});
+        let file = json!({"folder": "sys/folders/shop", "path": "Notes/Peas.md", "sha256": "0".repeat(64)});
+        let mut fact = markdown("Peas", text);
+        fact.value = json!({"_artifact": {"title": "Peas", "body": body, "from_file": file}});
+        fact
+    };
+    let line = || {
+        let home = desk.get("/api/home").json();
+        let all = home["artifacts"].as_array().unwrap().clone();
+        all.into_iter().find(|one| one["key"] == "notes/peas").unwrap()
+    };
+    put(&*desk.store, "notes/peas", page("Sow in month 3."));
+    assert_eq!((&line()["standing"], &line()["needs_no_yes"]), (&json!("waiting"), &json!(true)));
+    let approve = json!({"key": "notes/peas", "version": 1, "act": "approve", "words": "", "sources": {}});
+    let said = desk.post("/api/decide", approve);
+    assert_eq!(said.status, 200, "{}", said.json());
+    put(&*desk.store, "notes/peas", page("Sow in month 4."));
+    assert_eq!((&line()["standing"], &line()["needs_no_yes"]), (&json!("waiting"), &json!(false)));
+    let report = desk.get("/api/home").json()["artifacts"].as_array().unwrap().clone();
+    assert!(report.iter().any(|one| one["key"] == REPORT && one["needs_no_yes"] == false));
+}

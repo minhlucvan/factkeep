@@ -93,6 +93,9 @@ pub(crate) fn text(server: &Server, caller: &Caller, path: &str, query: &str) ->
     if let Some(key) = path.strip_prefix("/w/").or(path.strip_prefix("/pages/")) {
         return page.artifact(key);
     }
+    if path.starts_with("/agents/") {
+        return page.artifact(&path[1..]);
+    }
     match path {
         "/" => page.board(),
         "/artifacts" | "/pages" => page.artifacts(),
@@ -104,6 +107,12 @@ pub(crate) fn text(server: &Server, caller: &Caller, path: &str, query: &str) ->
         "/people" => {
             Err(Refused::not_found("this page is for people: a program asks `POST /v1/members` who is here"))
         }
+        "/today" => Err(Refused::not_found(
+            "this page is for people: an agent asks for its work with `factkeep inbox`",
+        )),
+        "/journal" => Err(Refused::not_found(
+            "this page is for people: a program asks `POST /v1/team/journal` who did what",
+        )),
         _ => Err(Refused::not_found(
             "this page is a form for people and has no text: ask for tasks with `factkeep assign` or the tool `assign`",
         )),
@@ -205,7 +214,10 @@ impl Page<'_> {
         let mut waiting: Vec<&Value> = list(&home["artifacts"])
             .iter()
             .filter(|one| {
-                one["aside"].is_null() && one["standing"] == "waiting" && list(&one["moved"]).is_empty()
+                one["aside"].is_null()
+                    && one["standing"] == "waiting"
+                    && list(&one["moved"]).is_empty()
+                    && one["needs_no_yes"] != true
             })
             .filter(|one| !in_doubt(one))
             .collect();

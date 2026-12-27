@@ -24,7 +24,7 @@ function pagesPlace(path, query) {
   const withTree = async (asked) => (await Promise.all([asked, loadTree()]))[0];
   if (!name && query.has("find")) return { ask: () => withTree(askFound(query.get("find"))), draw: drawFound, fresh: freshList };
   if (!name) return { ask: () => withTree(askBelow("")), draw: drawPlace, fresh: async (found) => { if (arePages(found)) await again(); } };
-  return { ask: () => askPage(name, query), draw: (view) => view.doc ? drawPage(view) : drawFolder(view), fresh: (found) => freshPage(name, found) };
+  return { ask: () => askPage(name, query), draw: (view) => view.elsewhere ? goElsewhere(name) : view.doc ? drawPage(view) : drawFolder(view), fresh: (found) => freshPage(name, found) };
 }
 
 // ---- The list at the side ----
@@ -48,19 +48,40 @@ async function loadTree() {
   drawSide();
 }
 
-function showSide(is) {
-  document.body.classList.toggle("paged", is);
-  if (!is) {
-    if ($("side")) $("side").hidden = true;
-    return;
+/** What a person comes for each day, and what stands behind it. Each has its address, its name, and what else belongs to
+    it. */
+const PLACES = [["/today", "Today"], ["/journal", "Journal"], ["/people", "People", "/agents/"], ["/start", "Start"]];
+const WORK = [["/", "Board", "/t/", "/new"], ["/artifacts", "Artifacts", "/w/"], ["/agents", "Agents"], ["/tips", "Tips"], ["/plugins", "Plugins"], ["/activity", "Activity"]];
+
+/** Marks the place that is open. The links stay the same ones, so the keyboard does too. With a second space each
+    address begins to name its own, also here. */
+function markPlace(here) {
+  for (const it of $("side").querySelectorAll("[data-at]")) {
+    const [own, ...starts] = it.dataset.at.split(" ");
+    it.setAttribute("href", inside(own));
+    const is = here === own || starts.some((start) => here.startsWith(start));
+    if (is) it.setAttribute("aria-current", "page");
+    else it.removeAttribute("aria-current");
+    if (is && it.closest("details")) it.closest("details").open = true;
   }
+}
+
+/** The side stands beside every page. Only a page of the space takes the whole width. */
+function showSide(here) {
+  document.body.classList.toggle("paged", inPages(here));
   if (!$("side")) {
+    document.body.classList.add("sided");
+    const names = (all) => h("ul", { class: "places" }, all.map(([href, name, ...more]) => h("li", {}, h("a", { href, onclick: goTo, "data-at": [href, ...more].join(" ") }, name))));
     const find = h("input", { type: "search", "data-name": "find", placeholder: "Find a page", "aria-label": "Find a page", oninput: soon });
     const list = h("div", { id: "tree" });
-    const side = h("nav", { id: "side", "aria-label": "All pages", onkeydown: (event) => { if (event.key === "Escape") toggleSide(false); } }, people.chooser(), find, list);
-    $("main").before(h("button", { type: "button", id: "all-pages", class: "plain", "aria-controls": "side", "aria-expanded": "false", onclick: () => toggleSide() }, "All pages"), side);
+    const side = h("nav", { id: "side", "aria-label": "This space", onkeydown: (event) => { if (event.key === "Escape") toggleSide(false); } }, people.chooser(),
+      names(PLACES), h("details", { class: "behind-it" }, h("summary", {}, "Work"), names(WORK)),
+      h("a", { href: pageAddress(), class: "all-of-them", onclick: goTo, "data-at": `${pageAddress()} ${PAGES}` }, "Pages"), find, list);
+    $("main").before(h("button", { type: "button", id: "all-pages", class: "plain", "aria-controls": "side", "aria-expanded": "false", onclick: () => toggleSide() }, "Menu"), side);
+    // A page of the space reads the list by itself.
+    if (!inPages(here)) loadTree().catch((error) => error.status === 401 ? null : news(sentence(error.message)));
   }
-  $("side").hidden = false;
+  markPlace(here);
   const box = field_("find");
   // What a person types is never taken away under them.
   if (document.activeElement !== box) box.value = new URLSearchParams(location.search).get("find") ?? "";
@@ -86,7 +107,7 @@ function drawSide() {
 }
 
 function drawPlaces(place) {
-  const here = pathHere().slice(PAGES.length);
+  const here = inPages(pathHere()) ? pathHere().slice(PAGES.length) : null;
   const { places, total } = tree.known.get(place) ?? { places: [], total: 0 };
   const more = () => {
     tree.more.set(place, (tree.more.get(place) ?? 1) + 1);
@@ -194,11 +215,33 @@ async function askPage(name, query) {
   [...parents(name), name].forEach((place) => tree.open.add(place));
   const version = query.get("v");
   const [view, below] = await Promise.all([
-    api("page", { key: name, ...(version ? { version } : {}) }).catch((error) => { if (error.status !== 404) throw error; }),
+    api("page", { key: name, ...(version ? { version } : {}) }).catch((error) => {
+      if (error.more?.code === "no_text") return { elsewhere: true };
+      if (error.status !== 404) throw error;
+    }),
     collection.askBelow(name, query),
     loadTree(),
   ]);
-  return { key: name, ...view, below };
+  // What anyone asked stands under the newest version, and a page in the trash is not worked on.
+  const under = view?.doc && view.version === view.newest && !view.trashed ? await underPage.askFor(name) : null;
+  return { key: name, ...view, below, under };
+}
+
+/** A picture or a file has its own place, where it can be looked at. */
+function goElsewhere(name) {
+  window.history.replaceState(null, "", inside(address(name) + location.search));
+  open(true);
+}
+
+/** What a person seldom does with a page. It says what a press does before the press. */
+function moreOf(view) {
+  const { from_file: file } = view;
+  return h("details", { class: "more-of" }, h("summary", {}, "More"), h("div", { class: "card" },
+    h("p", { class: "small" }, "In the trash, the page is out of every list. All its versions stay, and its address brings it back."),
+    file && h("p", { class: "small" }, "It is also a file: ", h("strong", {}, h("bdi", {}, file.path)), " in the folder ", key(file.folder), ". That file moves to the trash on that computer when the folder is next compared."),
+    button("Move to the trash", async (event) => {
+      if (await send(event, "/api/page/trash", { key: view.key, saw: view.version })) await open(false, () => $("main"));
+    })));
 }
 
 function drawPage(view) {
@@ -218,7 +261,8 @@ function drawPage(view) {
   add($("main"), [
     h("div", { class: "page-bar" }, crumbs(view.key),
       h("button", { type: "button", class: "plain", "aria-expanded": "false", onclick: turn }, "History"),
-      h("a", { href: address(view.key, older ? view.version : null), onclick: follow }, "Decide and comment")),
+      h("a", { href: address(view.key, older ? view.version : null), onclick: follow }, "Decide and comment"),
+      view.writes && !older && !view.trashed && moreOf(view)),
     history,
     view.trashed && h("div", { class: "older row" }, h("p", {}, "This page is in the trash. It is in no list, and its versions are all here."),
       view.writes && button("Bring it back", async (event) => {
@@ -230,7 +274,11 @@ function drawPage(view) {
     older && h("p", { class: "older" }, `This is version ${view.version}, an older version. `, h("a", { href: pageAddress(view.key), onclick: goTo }, "Show the newest")),
     h("article", { class: "page" }, h("h1", {}, h("bdi", {}, view.title)), partsOf(view.doc)),
     // A table needs more room than a text.
-    view.below.all > 0 && h("div", { class: "page folder" }, h("h2", {}, "Pages below"), collection.box())]);
+    view.below.all > 0 && h("div", { class: "page folder" }, h("h2", {}, "Pages below"), collection.box()),
+    view.under && underPage.box(view)]);
+  // An address can name a question, as the ones of Today do.
+  const named = view.under && location.hash.length > 1 ? $(decodeURIComponent(location.hash.slice(1))) : null;
+  if (named) setTimeout(() => named.focus());
 }
 
 /** The text never changes under the reader. The list may. */
@@ -241,6 +289,7 @@ async function freshPage(name, found) {
     if (!view.below.all) return again();
     await collection.refresh();
   }
+  if (view.under && (!found.length || found.some((one) => isTask(one.key)))) await underPage.refresh();
   if (!view.doc) return found.some((one) => one.key === name) ? again() : undefined;
   if (found.length && !found.some((one) => one.key === name)) return;
   const { newest } = await api("page", { key: name });
@@ -299,5 +348,5 @@ function line(node) {
   });
 }
 
-return { inPages, pagesPlace, showSide, pageAddress, PAGES };
+return { freshList, inPages, pagesPlace, showSide, pageAddress, partsOf, PAGES };
 })();

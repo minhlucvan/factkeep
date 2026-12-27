@@ -43,6 +43,11 @@ A page in the trash SHALL be in no list and in no search. Its address SHALL say 
 - **WHEN** a person lists, searches, and then opens its address
 - **THEN** only the address shows it, with all its versions. It cannot be changed there before it is brought back, and then its text is the same byte for byte
 
+#### Scenario: A page is moved to the trash by hand
+- **GIVEN** a page that is also a file of a folder
+- **WHEN** a person who may write opens the menu of the page
+- **THEN** it says before the press that this file moves to the trash of that computer too, and names it. After the press the page has one more version with the same text
+
 ### Requirement: A page says what still holds
 A page SHALL mark a value that others changed, and say what it was, who changed it and when. An approved page that changed SHALL ask for a new look.
 

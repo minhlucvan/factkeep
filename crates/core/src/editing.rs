@@ -12,7 +12,7 @@ use std::ops::Range;
 
 pub use join::joined;
 pub use read::parts;
-pub use write::saved;
+pub use write::{below, saved};
 
 /// One part of a page: a paragraph, a list, a table. Between parts there are only empty lines.
 #[derive(Clone, Debug, PartialEq, Eq)]

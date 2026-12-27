@@ -50,11 +50,9 @@ Object.assign(host, {
 });
 
 function nav() {
-  const here = pathHere();
-  spacePages.showSide(spacePages.inPages(here));
-  const to = (href, name, more) => h("a", { href, onclick: follow, "aria-current": href === here || more?.some((start) => here.startsWith(start)) ? "page" : null }, name);
+  // The names of all places stand at the side, with the pages.
+  spacePages.showSide(pathHere());
   return [
-    h("nav", { "aria-label": "Pages" }, to(spacePages.pageAddress(), "Pages", [spacePages.PAGES]), to("/people", "People"), to("/", "Board", ["/t/", "/new"]), to("/artifacts", "Artifacts", ["/w/"]), to("/agents", "Agents"), to("/tips", "Tips"), to("/plugins", "Plugins"), to("/activity", "Activity")),
     h("span", { class: "me" }, h("bdi", {}, `${me.name} in ${me.workspace}`), h("button", { type: "button", class: "plain", onclick: signOut }, "Sign out")),
   ];
 }
@@ -182,6 +180,8 @@ async function watch() {
 }
 
 async function changed(found) {
+  // A page of the space reads the list at the side by itself.
+  if (!spacePages.inPages(pathHere())) spacePages.freshList(found).catch((error) => error.status || error.away ? null : console.error(error));
   const place = host.place(pathHere(), new URLSearchParams(location.search));
   if (!place) {
     // An artifact, or their list. The text never changes under the reader, so this only offers the new one.
@@ -234,7 +234,7 @@ async function askBoard(query) {
 }
 
 /** What is in doubt stands in rows of its own, and once is enough. */
-const waits = ({ home, doubted }) => home.artifacts.filter((artifact) => !artifact.aside && artifact.standing === "waiting" && !artifact.moved.length)
+const waits = ({ home, doubted }) => home.artifacts.filter((artifact) => !artifact.aside && artifact.standing === "waiting" && !artifact.moved.length && !artifact.needs_no_yes)
   .filter((artifact) => !doubted.some((one) => one.key === artifact.key && one.version === artifact.version))
   .sort((one, two) => two.recorded_at.localeCompare(one.recorded_at));
 
@@ -529,7 +529,7 @@ async function askNew(query) {
   const [agents, { scopes = {} }, chain] = await Promise.all([ask("/api/agents"), post("/v1/team/board", { names: true, limit: 1 }), like ? post("/api/chain", { task: like }) : null]);
   if (chain && form.like !== like) {
     const { title, goal, for: agent, scope = "", inputs = [] } = chain.story.task;
-    Object.assign(form, { like, scope, shape: "one", tasks: [{ title, goal, agent: agent ?? "" }], inputs: inputs.map((input) => input.key).join("\n") });
+    Object.assign(form, { like, scope, needs_yes: chain.story.task.needs_yes === true, shape: "one", tasks: [{ title, goal, agent: agent ?? "" }], inputs: inputs.map((input) => input.key).join("\n") });
   }
   return { agents: agents.agents.map((agent) => agent.key).filter((name) => name.startsWith("agents/")), scopes: Object.keys(scopes) };
 }
@@ -563,6 +563,7 @@ function drawNew(view) {
   };
   const inputs = h("textarea", { "data-name": "inputs", placeholder: "reports/weekly", oninput: () => { form.inputs = inputs.value; } });
   inputs.value = form.inputs ?? "";
+  const yes = h("input", { type: "checkbox", "data-name": "needs yes", checked: form.needs_yes ? true : null, onchange: () => { form.needs_yes = yes.checked; } });
   const scope = h("input", { "data-name": "scope", list: "scopes", placeholder: "anywhere", oninput: () => { form.scope = scope.value; } });
   scope.value = form.scope ?? "";
   $("main").replaceChildren(h("form", { class: "team new", onsubmit: (event) => { event.preventDefault(); make(event, shown); } },
@@ -571,6 +572,7 @@ function drawNew(view) {
     shown.map(block),
     shape !== "one" && h("p", {}, button("Add a task", add_, { "data-name": "add" })),
     h("fieldset", { class: "card" }, h("legend", {}, shape === "one" ? "To work from" : "To work from, for the first ones"), field("Facts and artifacts, one key in each line", inputs, "Each claim takes the newest version and says which one it was. What a task gives goes to the ones after it.")),
+    h("fieldset", { class: "card" }, h("legend", {}, "When it is done"), h("label", { class: "check" }, yes, " A person must approve the result")),
     h("fieldset", { class: "card" }, h("legend", {}, "Where it belongs"), field("Scope", scope, "Such as prices. The agent then writes only there and below it, and gets the pages that say how work is done there.")),
     h("datalist", { id: "agents" }, view.agents.map((name) => h("option", { value: name }))),
     h("datalist", { id: "scopes" }, view.scopes.map((name) => h("option", { value: name }))),
@@ -585,11 +587,11 @@ async function make(event, items) {
   const after = (index) => form.shape === "sequence" && index ? [called(index - 1)] : form.shape === "together" && index === last ? items.slice(0, -1).map((_, other) => called(other)) : [];
   const tasks = items.map(({ title, goal, agent }, index) => ({
     name: called(index), title: title.trim(), goal, after: after(index),
-    ...(agent.trim() ? { for: agent.trim() } : {}), ...(scope ? { scope } : {}), ...(after(index).length ? {} : { inputs }),
+    ...(agent.trim() ? { for: agent.trim() } : {}), ...(scope ? { scope } : {}), ...(after(index).length ? {} : { inputs }), ...(form.needs_yes ? { needs_yes: true } : {}),
   }));
   const made = await send({ currentTarget: event.target.querySelector("[type=submit]") }, "/v1/team/assign", { tasks });
   if (!made) return;
-  Object.assign(form, { shape: "one", tasks: [], inputs: "", scope: "", like: null });
+  Object.assign(form, { shape: "one", tasks: [], inputs: "", scope: "", needs_yes: false, like: null });
   say("The tasks are made.");
   history.pushState(null, "", inside(taskAddress(made.tasks[0])));
   open(true);
@@ -636,7 +638,7 @@ function agentCard(agent, keys, view) {
   const old = keys.length - good.length;
   // Who takes a name does not end the keys that others have for it.
   const before = agent.owner ? good.filter((line) => line.owner !== agent.owner).length : 0;
-  return h("article", { class: "card agent", "aria-label": agent.key }, h("h3", {}, h("bdi", {}, agent.title || agent.key)), agent.title && h("p", { class: "soft small" }, key(agent.key)),
+  return h("article", { class: "card agent", "aria-label": agent.key }, h("h3", {}, agentPages.agentAddress(agent.key) ? link(agentPages.agentAddress(agent.key), h("bdi", {}, agent.title || agent.key)) : h("bdi", {}, agent.title || agent.key)), agent.title && h("p", { class: "soft small" }, key(agent.key)),
     !agent.key.startsWith("people/") && h("p", {}, what),
     !agent.key.startsWith("people/") && (agent.owner || agent.by_hand) && h("p", { class: "small" }, agent.owner ? ["Its owner is ", h("bdi", {}, agent.owner), agent.owner === me.name && " (you)", "."] : "Its key was made by hand."),
     (agent.works_total > 0 || !agent.key.startsWith("people/")) && h("p", { class: "small" }, agent.works_total ? h("span", { class: "state working" }, `Works on ${many(agent.works_total, "task")}`) : h("span", { class: "soft" }, "Works on nothing now.")),

@@ -12,6 +12,7 @@ use factkeep_team::shapes::{AgentLine, AgentList, SetMember, Under, UnderAsk};
 use pollster::block_on;
 
 use crate::caller::Caller;
+use crate::refused::Refused;
 use crate::routes::{Answered, Json, Nothing};
 use crate::{Server, body};
 
@@ -84,13 +85,14 @@ async fn under(
 ) -> Answered<Under> {
     let ask: UnderAsk = body::json(request.into_body()).await?;
     let own = Arc::clone(&server);
-    let work = move |caller: &Caller| {
-        let mut under = block_on(caller.workspace.team.under(&caller.who, &ask))?;
-        let heard = Heard::of(&own, caller)?;
-        for one in &mut under.questions {
-            heard.say(&one.agent, &mut one.heard_at, &mut one.quiet);
-        }
-        Ok(under)
-    };
-    Ok(Json(caller.run(&server, work).await?))
+    Ok(Json(caller.run(&server, move |caller| questions(&own, caller, &ask)).await?))
+}
+
+pub(crate) fn questions(server: &Server, caller: &Caller, ask: &UnderAsk) -> Result<Under, Refused> {
+    let mut under = block_on(caller.workspace.team.under(&caller.who, ask))?;
+    let heard = Heard::of(server, caller)?;
+    for one in &mut under.questions {
+        heard.say(&one.agent, &mut one.heard_at, &mut one.quiet);
+    }
+    Ok(under)
 }

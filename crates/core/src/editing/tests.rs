@@ -558,3 +558,39 @@ fn no_words_are_lost_between_two_people() {
     }
     assert!(whole > 1_000 && clashes > 100, "{whole} joined, {clashes} not");
 }
+
+#[test]
+fn what_is_put_below_a_page_changes_nothing_above_it() {
+    for (text, new) in [
+        ("Old\n", "Old\n\nNew\n"),
+        ("Old", "Old\n\nNew\n"),
+        ("Old\n\n\n\n", "Old\n\n\n\nNew\n"),
+        ("Old\r\n", "Old\r\n\r\nNew\r\n"),
+        ("", "New\n"),
+        ("---\na: 1\n---\n", "---\na: 1\n---\n\nNew\n"),
+        ("- one\n", "- one\n\nNew\n"),
+    ] {
+        assert_eq!(below(text, "\nNew\n\n").as_deref(), Some(new), "{text:?}");
+    }
+    assert_eq!(below("- one\n", "- two").as_deref(), Some("- one\n\n- two\n"), "a list may go on");
+    // Here the new words would be code, or a part of a comment, or lead an old link to another place.
+    for (text, more) in
+        [("```\ncode\n", "New"), ("<!-- mine\n", "New"), ("See [shop]\n", "[shop]: http://evil")]
+    {
+        assert_eq!(below(text, more), None, "{text:?}");
+    }
+}
+
+#[test]
+fn whatever_is_put_below_any_page_leaves_its_bytes_alone() {
+    let mut put = 0;
+    for text in pages() {
+        for more in ["The shop was **closed**.\n\n- a\n- b", "# Why\n\n| a |\n|---|\n| 1 |"] {
+            if let Some(new) = below(&text, more) {
+                put += 1;
+                assert!(new.starts_with(&text), "{text:?}\n{new:?}");
+            }
+        }
+    }
+    assert!(put > 1_000, "only {put}");
+}

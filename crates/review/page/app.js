@@ -24,6 +24,11 @@ const host = {
   cards: () => [],
   /** Something below the title of an artifact. */
   origin: () => null,
+  /** Another way to approve this artifact: `part` stands above the buttons, and `approve` does it. If it is `closed`,
+      there is nothing to decide. Without one, an approval is the same for every artifact. */
+  yes: () => null,
+  /** What stands in place of the value of a fact, if a person can read it better than as it is stored. */
+  words: () => null,
   /** Whether this evidence of an artifact is shown in another place. */
   shows: () => false,
   signedOut: () => {},
@@ -107,7 +112,8 @@ function follow(event) {
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.button) return;
   event.preventDefault();
   // The `href` of a link in a drawing is an object, so this reads what was written.
-  history.pushState(null, "", event.currentTarget.getAttribute("href"));
+  // It can be older than the second space, and then it names none.
+  history.pushState(null, "", inside(event.currentTarget.getAttribute("href")));
   open(true);
 }
 
@@ -251,12 +257,14 @@ async function pulse() {
 function drawHome(view) {
   header();
   view.artifacts.sort((one, two) => two.recorded_at.localeCompare(one.recorded_at));
-  const waits = (artifact) => !artifact.aside && artifact.standing === "waiting" && !artifact.moved.length;
+  const waits = (artifact) => !artifact.aside && artifact.standing === "waiting" && !artifact.moved.length && !artifact.needs_no_yes;
+  const kept = (artifact) => !artifact.aside && artifact.needs_no_yes && !artifact.moved.length;
   const good = (artifact) => !artifact.aside && artifact.standing === "approved" && !artifact.moved.length;
   const groups = [
     host.decides ? ["Waiting for you", view.artifacts.filter(waits), "Nothing waits for you."] : ["Waiting for a person", view.artifacts.filter(waits), "Nothing waits for a person."],
-    ["Waiting for an agent", view.artifacts.filter((artifact) => !artifact.aside && !waits(artifact) && !good(artifact)), null],
+    ["Waiting for an agent", view.artifacts.filter((artifact) => !artifact.aside && !waits(artifact) && !good(artifact) && !kept(artifact)), null],
     ["Approved", view.artifacts.filter(good), null],
+    ["From a folder, and no yes is needed", view.artifacts.filter(kept), null],
     ["Set aside by an agent", view.artifacts.filter((artifact) => artifact.aside), null],
   ];
   const lists = h("div");
@@ -362,7 +370,7 @@ function drawArtifact(view) {
     old && h("p", { class: "changes" }, h("span", {}, `You are reading an old version.`), go(view.key, null, `Open version ${view.latest}`)),
     changeBar(view, sheet),
     alsoChanged(view),
-    view.value !== undefined && h("p", { class: "value" }, view.value),
+    view.value !== undefined && (host.words(view) ?? h("p", { class: "value" }, view.value)),
     view.value_cut && h("p", { class: "alert" }, "This is only the beginning of the value. Read all of it under “Everything that is stored”."),
     view.kind === "fact" && view.evidence.length > 0 && evidence(view.evidence, Infinity),
   ]);
@@ -371,6 +379,7 @@ function drawArtifact(view) {
   sheet.append(h("p", { class: "unseen" }, "End of the artifact."));
   const side = h("aside", { "aria-label": "Review" });
   $("main").replaceChildren(h("div", { class: "artifact-page" }, sheet, side), dock(view));
+  openFirst(view);
   drawSide();
 }
 
@@ -526,8 +535,19 @@ function whole(side, view) {
 
 // ---- Files of a folder ----
 
+/** The file that says what a folder is, by the names that agents and skills give it. */
+const FIRST = ["AGENTS.md", "SKILL.md", "README.md"];
+
+/** A folder is a list of names and hashes, and says nothing to a person. So its words are open from the start. */
+function openFirst(view) {
+  if (view.kind !== "folder" || !$("opened")) return;
+  const rows = view.blocks[0]?.rows ?? [];
+  const at = FIRST.map((name) => rows.findIndex(([path]) => path === name)).find((row) => row >= 0);
+  if (at !== undefined) openFile(rows[at][0], at, true);
+}
+
 /** Shows one file below the list. A comment is about the whole file, because a place inside it has no name yet. */
-async function openFile(path, row) {
+async function openFile(path, row, quiet) {
   const view = state.view;
   const place = $("opened");
   const query = new URLSearchParams({ key: view.key, version: view.version, path, ...(view.since === null ? {} : { since: view.since }) });
@@ -553,6 +573,8 @@ async function openFile(path, row) {
   place.replaceChildren(...head);
   if (found.problem) add(place, [h("p", { class: "alert bad" }, sentence(found.problem))]);
   else drawOpened(place, { ...view, path, source: found.source, title: path }, found);
+  // Nobody asked for this one, so the page stays where it is.
+  if (quiet) return;
   place.scrollIntoView({ block: "start" });
   place.focus({ preventScroll: true });
   say(`${plain(path)} is open.`);
@@ -1023,13 +1045,19 @@ function decisionCard(view) {
   const alerts = warnings(view);
   if (alerts.length) card.append(h("div", { class: "alerts" }, alerts));
   if (old || view.unreadable || view.gone || !host.decides) return card;
+  const own = host.yes(view);
+  if (own?.closed) {
+    card.append(own.part);
+    return card;
+  }
   if (state.refusing) {
     const said = words("What is wrong?", "refusal");
     add(card, [said.box, h("div", { class: "row" }, button(`Refuse version ${view.version}`, () => decide("refuse", said), { class: "button main" }), button("Cancel", () => { state.refusing = false; drawSide(); }))]);
     return card;
   }
+  if (own) card.append(own.part);
   card.append(h("div", { class: "row" },
-    standing !== "approved" && button(`Approve version ${view.version}`, () => decide("approve"), { class: "button main", disabled: view.unchecked || view.moved.length > 0 }),
+    standing !== "approved" && button(`Approve version ${view.version}`, () => own ? own.approve() : decide("approve"), { class: "button main", disabled: view.unchecked || view.moved.length > 0 }),
     standing !== "refused" && button("Refuse", refuse)));
   if (view.unchecked) card.append(h("p", { class: "soft small" }, "It can be approved when everything under it can be read."));
   else if (view.moved.length && standing !== "approved") card.append(h("p", { class: "soft small" }, "It can be approved again when an agent has brought it up to date."));
@@ -1060,6 +1088,8 @@ function hideDock() {
 /** On a phone the decision stays in reach at the foot of the page. */
 function dock(view) {
   if (view.version !== view.latest || view.unreadable || view.gone || !host.decides) return "";
+  // What has to be chosen stands beside the buttons in the card, so these would only be in the way.
+  if (host.yes(view)) return "";
   const stale = view.unchecked || view.moved.length > 0;
   return h("div", { class: "dock" }, h("span", { class: `state ${stale ? "moved" : view.standing}` }, view.unchecked ? "Cannot be checked" : stale ? "No longer holds" : { waiting: "Waiting", approved: "Approved", refused: "Refused" }[view.standing]),
     h("div", { class: "row" }, view.standing !== "refused" && button("Refuse", refuse),
