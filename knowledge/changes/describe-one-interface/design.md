@@ -56,7 +56,7 @@ An action has an address of its own, and not one address for all with the action
 | `page.still_right`, `page.seen` | `/api/page/still`, `/api/page/seen`, `/v1/team/seen` |
 | `page.show`: a ticket for a closed frame | `/api/frame` |
 | `suggestion.decide` | nothing |
-| `views.save` | `/api/collection/save` |
+| `collection.change`: what the properties are, and the views | `/api/collection/save` |
 | `question.ask`, `reply`, `keep`, `make_work`, `close` | `/v1/team/ask_page`, `/v1/team/reply`, `/v1/team/keep`, `/api/page/keep`, `/v1/team/make_work`, `/v1/team/close` |
 | `task.assign`, `claim`, `renew`, `hand_in`, `ask`, `answer`, `give_up` | `/v1/team/assign`, `/v1/team/claim`, `/v1/team/renew`, `/v1/team/push`, `/v1/team/ask`, `/v1/team/answer`, `/v1/team/give_up` |
 | `run.start`, `run.skip`, `run.stop` | `/v1/team/start`, `/v1/team/skip`, `/v1/team/stop` |
@@ -98,7 +98,7 @@ It is not worth moving the scripts of the old app, because `build-the-app-on-a-c
 - **A list** has `complete`, `next`, `upto`, and `unreadable` if there is something. `total` only where it is known without more work.
 - **`next`** holds the last entry and a hash of the question, so it fits no other question. It is given back as `cursor`. It has no time limit, and after a change the list goes on behind that entry. A word that does not fit is `wrong_cursor`. The hash is no secret: whoever makes such a word up reads nothing that they could not read anyway.
 - **Several lists in one answer,** in `today` and in the groups of `rows`, have a `next` each. The answer is complete if all of them are.
-- **`rows`** keeps in `next` the last page as it was, and the kinds of the properties that the view uses. So a page that changes or goes, or a word among numbers, does not move the order half way. If someone saves the view anew, the word fits no more.
+- **`rows`** keeps in `next` the last page as it was, and the kinds of the properties that the view uses. So a page that changes or goes, or a word among numbers, does not move the order half way. If someone saves the view anew, or changes a property that it uses, the word fits no more. `unclear`, the pages of which nobody can say whether they are in the view, has a `next` of its own. If the view asks for something that is gone, there are no rows, `gone` says what, and the answer is not complete.
 - **`unreadable`** also names what only may belong to the list, because nobody can say what it was. It stands in the last part. In `changes` each part names its own.
 - **`inbox` and `waiting`** are no lists but a glance at several. They keep their totals, and the rest of the inbox is in `tasks`.
 - **`X-Factkeep-Min-Commit: 812`** on a read waits at most 2 seconds until the index stands there, and then refuses as `behind`, with 503. A commit that the store never had is `unknown_commit`. It is a header, so the address and its mark stay the same.

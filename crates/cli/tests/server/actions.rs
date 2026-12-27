@@ -167,6 +167,50 @@ fn a_tool_is_asked() {
     assert_eq!(triggered["asked"], json!([]));
 }
 
+/// Scenario: properties: Words become numbers
+///
+/// A program changes a collection as a person does. What comes of it is tried first.
+#[test]
+fn a_collection_is_changed() {
+    let folder = Folder::new();
+    let agent = folder.key("acme", "agents/writer", "work").1;
+    let reader = folder.key("acme", "people/guest", "read").1;
+    let server = folder.serve();
+    let page = json!({"_artifact": {"title": "Ash", "body": {"markdown": "---\nstock: about 5\n---\n"}}});
+    server
+        .post(&agent, "/v1/team/push", &json!({"artifacts": [{"key": "teas/ash", "artifact": page}]}))
+        .is(200);
+    let what = json!({"type": {"property": "field:stock", "type": "number"}});
+    // The table refuses a reader, and not only the write at the end.
+    let refused =
+        act(&server, &reader, "collection.change", &json!({"in": "teas", "try": true, "what": what}));
+    refused.refused(403, "forbidden");
+    assert!(refused.text().contains("this needs work"), "{}", refused.text());
+    let before = newest(&server, &agent);
+    let tried = done(&server, &agent, "collection.change", &json!({"in": "teas", "try": true, "what": what}));
+    let fit = json!({"type": "number", "pages": 1, "unfit": 1, "both": 0});
+    assert_eq!(
+        (&tried["tried"], &tried["after"], &tried["commit"]),
+        (&json!(true), &fit, &before),
+        "{tried}"
+    );
+    assert!(tried.get("saw").is_none() && tried.get("collection").is_none(), "{tried}");
+    let set = done(&server, &agent, "collection.change", &json!({"in": "teas", "what": what}));
+    assert_eq!((&set["saw"], &set["after"], set["commit"] == before), (&json!(1), &fit, false), "{set}");
+    assert_eq!(set["collection"]["properties"][0]["type"], "number");
+    act(&server, &agent, "collection.change", &json!({"in": "teas", "what": what})).refused(409, "conflict");
+    // Exactly one change at a time, and nothing that nobody knows.
+    for odd in [
+        json!({"in": "teas", "saw": 1}),
+        json!({"in": "teas", "saw": 1, "what": {}}),
+        json!({"in": "teas", "saw": 1, "what": {"remove": {"property": "stock"}, "type": {"property": "stock"}}}),
+        json!({"in": "teas", "saw": 1, "what": {"eat": {"property": "stock"}}}),
+        json!({"in": "teas", "saw": 1, "colour": 1, "what": what}),
+    ] {
+        act(&server, &agent, "collection.change", &odd).refused(400, "invalid");
+    }
+}
+
 #[test]
 fn an_action_that_does_not_exist() {
     let folder = Folder::new();

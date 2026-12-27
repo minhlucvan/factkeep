@@ -15,9 +15,11 @@ use serde_json::Value;
 
 use crate::files::Hash;
 
+mod collections;
 mod playbooks;
 mod spaces;
 
+pub use collections::{ChangeCollection, ChangedCollection, CollectionChange, PropertyFit};
 pub use playbooks::{
     Decided, PlaybookLine, PlaybookList, PlaybooksAsk, RunCount, RunIs, RunLine, RunList, RunStory, RunsAsk,
     Skip, Start, Started, StepAt, StepCount, StepIs, StepLine, Stop,

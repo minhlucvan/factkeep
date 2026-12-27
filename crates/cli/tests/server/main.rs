@@ -34,6 +34,7 @@ mod place;
 mod placing;
 mod playbooks;
 mod plugins;
+mod properties;
 mod protocol;
 mod questions;
 mod reads;

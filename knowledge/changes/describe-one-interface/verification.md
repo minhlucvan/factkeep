@@ -241,6 +241,21 @@ factkeep 544 passed 0 failed
 xtask 39 passed 0 failed
 ```
 
+The join of 3.3 with `collection.change` (d0174c8), on 27 December 2026. Every test of both sides is kept as it was, and two are new: a described collection part by part, and a view that asks for something that is gone. The same commands:
+
+```text
+factkeep-contract 61 passed 0 failed
+factkeep-core 195 passed 0 failed
+factkeep-team 716 passed 0 failed
+factkeep-conformance 3 passed 0 failed
+factkeep-review 98 passed 0 failed
+factkeep-server 34 passed 0 failed
+factkeep 557 passed 0 failed
+xtask 39 passed 0 failed
+```
+
+The walks in a real browser, with the released build: `a_collection_of_five_thousand_pages_is_quick` and `a_person_works_in_a_collection` passed, and so did all other walks through the app of today. 11 tests of the new parts and of the trial of an editor failed at once with "is not built", because the tools of `web` are not installed here.
+
 ## Not run
 
 - The TypeScript in `web`: its tools are not installed here. A Rust test read the changed sample, and nobody ran the type check.
@@ -248,6 +263,6 @@ xtask 39 passed 0 failed
 - A change by the `id` of a page, which the scenario "Someone uses the older address" also names: it comes with 3.5.
 - `inbox` and `waiting` say how many there are, and have no `complete`.
 - From 3.4 on in part 3, and parts 4, 5, 6.3 and 7: they are not built.
-- The walks in a real browser, which are among the ignored tests.
+- The 11 browser tests in `walk::parts` and `walk::trial` that need the built parts of `web`.
 - The comparison with a released description: there is no release yet, so `docs/openapi-1.json` does not exist. Only the rule that finds a break is tested.
 - A server that speaks two protocols: there is only one so far. The function that decides is tested with the numbers 2 and 3.

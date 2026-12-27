@@ -26,6 +26,36 @@ test result: FAILED. 147 passed; 22 failed
 
 The 22 are all new tests, and the 147 are all older ones.
 
+### A collection by its properties, 3.1
+
+The new tests ran against the server of `c0e629b`. All ten failed:
+
+```text
+$ cargo test -p factkeep --test server properties::
+test result: FAILED. 0 passed; 10 failed
+```
+
+The first one shows the loss. The page sent back the views that it had got, without any change, and the server replaced the file:
+
+```text
+a_save_on_the_second_format_loses_nothing: assertion `left == right` failed
+  left: ((2, {"views": [{"layout": "table", "name": "All"}]}), 2)
+ right: ((1, {"format": 2, "properties": [{"field": "stock_g", "id": "p-stock", ...
+```
+
+### The change as an action, 3.1
+
+The change had an address of the old kind, and moved to `POST /v1/do/collection.change` on top of `e689346`. The tests asked there before it stood:
+
+```text
+$ cargo test -p factkeep --test server -- properties:: actions:: logins::
+a_collection_is_changed ... FAILED: HTTP/1.1 404 Not Found
+a_rename_changes_the_collection_and_no_page ... FAILED: left: (404, "not_found"), right: (403, "forbidden")
+test result: FAILED. 26 passed; 9 failed
+```
+
+All nine wanted the missing address. The line for the login of a computer passed, because it expected a 404. It now tries a real change.
+
 ## Green
 
 ### The shapes, 1.1
@@ -49,10 +79,47 @@ test result: ok. 169 passed; 0 failed
 
 Broken on purpose, each caught by a test: titles that stand alike, a page with two words, a property that is gone, nothing that comes first, an empty text, two values that differ, swapped letters, short words, a quote that ends too early, more than ten hints, large whole numbers. A break that made "about 5" more than 9 was not caught at first. The test got one more line, and catches it. No test notices if a long list is read to its end after ten misfits: that costs only time.
 
+### A collection by its properties, 3.1
+
+```text
+$ cargo test -p factkeep --test server
+test result: FAILED. 371 passed; 1 failed; 32 ignored
+```
+
+The one that failed asks for a line on what the login of a computer gets from the new call. With this line:
+
+```text
+$ cargo test -p factkeep --test server -- properties:: collections:: logins::
+test result: ok. 37 passed; 0 failed
+$ cargo test -p factkeep --test server
+test result: ok. 372 passed; 0 failed; 32 ignored
+$ cargo test -p factkeep --test server walk::a_person_works_in_a_collection -- --ignored
+test result: ok. 1 passed; 0 failed
+```
+
+Older tests found two mistakes on the way: rows had lost their key, and the page of what waits for a yes listed each file of format 2.
+
+Twelve breaks on purpose. Eleven were caught at once: a file of a newer program that is replaced, a hidden filter that is dropped, a part that nobody changed and is taken from the page, choices that are forgotten, the wrong person named, a slip that makes a property, a try that writes, the farthest place instead of the nearest, a new word in an old page, a number where a property is gone, an older choice that is shown. The twelfth took away the check that a reader may not change anything. The write refuses a reader too, so only a try went through. Now a test asks for that.
+
+### The change as an action, 3.1
+
+```text
+$ cargo test -p factkeep --test server
+test result: ok. 404 passed; 0 failed; 43 ignored
+$ cargo test -p factkeep --test server walk::a_person_works_in_a_collection -- --ignored
+test result: ok. 1 passed; 0 failed
+```
+
+Then it came onto `5ed93cd`, where stores give ids and know moves: 406 passed, 0 failed, 49 ignored, and the walk passed again. The refusal `moved` is described since then. No test asks for it here, because the server has no way to move a page yet.
+
+`cargo xtask openapi` added one address and 16 shapes. One older shape, `Property`, got three fields that can be missing. Nothing went away.
+
+Ten breaks on purpose. Seven were caught at once: a try that writes, a try that is not told, a version that nobody looks at, the written collection left out, and three marks that the page of the editor lost. A refusal that the table does not name is caught by the stored description, and by an answer if someone writes that anew. A table that lets a reader in was only caught by the stored description, because the function refuses a reader too. Now a test asks who refused.
+
 ## Not run
 
-- Nothing writes format 2 yet: that is 3.1. Until then the server shows the plain view for such a file, and saving there would replace it. So 3.1 must come before any program writes format 2
-- The scenarios speak of a save by a person, by an agent over MCP and by the command line. Here only the rules are tested. The ways in come with 3.1, 3.2 and 4.1
+- An agent cannot ask for the rows of a view yet, so its refusal has no test. Hints with a save come with 3.2, walls with 4.1
+- The page of today shows the word of the files and not the new name. The answer has it as `called`, for the new client
 - How long a view of 20,000 pages takes by the new rules: 6.2 measures it
 - The random collections hold no `""` and no `null`, because there the answer is new on purpose. A test of its own shows the new answer
-- `cargo xtask verify` as a whole: it waits for its turn on this Mac. Its format, lint and checks passed, and the tests of `contract`, `core` and `app`
+- `cargo xtask verify` with 3.1, and the other walks in a browser. The lead ran it for 1.1 and 2.1 to 2.3, after joining them with other work

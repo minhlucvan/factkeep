@@ -6,8 +6,8 @@ use std::ops::Range;
 use std::time::{Duration, Instant};
 
 use factkeep_contract::{
-    Act, Artifact, Body, Cite, Evidence, Fact, Key, Place, Record, Review, Status, Store, StoreError,
-    Unreadable, Value, Version, Views, is_views,
+    Act, Artifact, Body, Cite, Collection, Evidence, Fact, Key, Place, Record, Review, Status, Store,
+    StoreError, Unreadable, Value, Version, is_views,
 };
 use factkeep_core::{
     Approval, Block, Grid, Mark, Reason, Shape, Spot, Standing, Style, approval, blocks, find, left_out,
@@ -47,7 +47,7 @@ impl<S: Store> Desk<S> {
         let mut all = self.latest(&self.keys(None).await?, &mut bad).await?;
         let mark = mark(&all, &bad);
         // How a collection is shown waits for no decision. Anything else with such a name still does.
-        all.retain(|record| !is_views(&record.key) || Views::read(&record.fact).is_none());
+        all.retain(|record| !is_views(&record.key) || !matches!(Collection::read(&record.fact), Some(Ok(_))));
         let present: BTreeSet<Key> = all.iter().map(|record| record.key.clone()).collect();
         let decided = |record: &&Record| {
             !Review::is_review_key(&record.key)

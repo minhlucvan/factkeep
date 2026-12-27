@@ -438,3 +438,94 @@ fn nothing_is_lost_from_the_questions() {
     }
     assert_eq!(found, waiting);
 }
+
+/// A collection whose properties somebody described: the word `stock` became `stock_g`, and `Later` stands before `Open`.
+fn described(server: &Server, key: &str) {
+    let front = |front: &str| page("Tea", &format!("---\n{front}\n---\n\nx\n"));
+    for count in 1..=4 {
+        server.write(key, &format!("teas/o{count}"), &front("stock: 5\nstatus: Open"), "proposed").is(200);
+        server.write(key, &format!("teas/l{count}"), &front("stock_g: 5\nstatus: Later"), "proposed").is(200);
+        let both = front(&format!("stock: 1\nstock_g: {}\nstatus: Open", count + 1));
+        server.write(key, &format!("teas/u{count}"), &both, "proposed").is(200);
+    }
+    let data = json!({
+        "format": 2,
+        "properties": [
+            {"id": "p-stock", "name": "Stock left", "field": "stock_g", "was": ["stock"], "type": "number"},
+            {"id": "p-status", "field": "status", "type": "status", "choices": [
+                {"id": "c-later", "word": "Later"}, {"id": "c-open", "word": "Open"}]},
+        ],
+        "views": [{"id": "v-low", "name": "Low", "layout": "table",
+            "sort": [{"property": "p-status"}, {"property": "p-stock", "down": true}],
+            "only": {"property": "p-stock", "test": "over", "value": "3"}}],
+    });
+    let views = json!({"_artifact": {"title": "Views", "body": {"json": data}}});
+    server.write(key, "teas/collection.views", &views, "proposed").is(200);
+}
+
+/// Scenario: one-interface: Something changes between two parts
+#[test]
+fn nothing_is_lost_from_a_described_collection() {
+    let folder = Folder::new();
+    let agent = folder.key("acme", "agents/writer", "work").1;
+    let server = folder.serve();
+    described(&server, &agent);
+    let rows = |more: &str| look(&server, &agent, &format!("rows?in=teas&view=Low&limit=3{more}"));
+    let keys = |part: &Value| each("rows", "key")(part);
+    let first = rows("").is(200).json();
+    assert_eq!((&first["complete"], &first["view"]["id"]), (&json!(false), &json!("v-low")));
+    assert_eq!(first["collection"]["properties"][0]["name"], "Stock left");
+
+    // The order of the choices counts. The last page changes, so it would stand behind all others now.
+    let mut found = keys(&first["groups"][0]);
+    assert_eq!(found, ["teas/l1", "teas/l2", "teas/l3"]);
+    let mut change = commit("teas/l3", &page("Tea", "---\nstock: 4\nstatus: Open\n---\n\nx\n"), "proposed");
+    change["expected"][0]["version"] = json!(1);
+    server.post(&agent, "/v1/store/commit", &change).is(200);
+    let mut next = first["groups"][0]["next"].clone();
+    while let Some(cursor) = next.as_str() {
+        let part = rows(&format!("&cursor={cursor}")).is(200).json();
+        assert!(part.get("unclear").is_none(), "{part}");
+        found.extend(keys(&part["groups"][0]));
+        next = part["groups"][0]["next"].clone();
+    }
+    found.retain(|key| key != "teas/l3");
+    assert_eq!(found, ["teas/l1", "teas/l2", "teas/l4", "teas/o1", "teas/o2", "teas/o3", "teas/o4"]);
+
+    // Those of which nobody can say it go on by themselves, also if the last one goes.
+    let unclear = &first["unclear"];
+    assert_eq!((&unclear["count"], keys(unclear).len()), (&json!(4), 3));
+    trash(&server, &agent, "teas/u3", 1);
+    let cursor = unclear["next"].as_str().unwrap();
+    let part = rows(&format!("&cursor={cursor}")).is(200).json();
+    assert_eq!(keys(&part["unclear"]), ["teas/u4"]);
+    assert_eq!((&part["groups"], &part["complete"]), (&json!([]), &json!(true)));
+
+    // With another order of the choices the word fits no more.
+    let act_on = |saw: u64, what: Value| {
+        act(&server, &agent, "collection.change", &json!({"in": "teas", "saw": saw, "what": what})).is(200);
+    };
+    act_on(1, json!({"add_choice": {"property": "p-status", "word": "Never"}}));
+    rows(&format!("&cursor={cursor}")).refused(400, "wrong_cursor");
+}
+
+/// Scenario: collection-views: A property was removed
+#[test]
+fn rows_of_a_view_that_nobody_can_answer_are_not_complete() {
+    let folder = Folder::new();
+    let agent = folder.key("acme", "agents/writer", "work").1;
+    let server = folder.serve();
+    described(&server, &agent);
+    let remove = json!({"in": "teas", "saw": 1, "what": {"remove": {"property": "p-stock"}}});
+    act(&server, &agent, "collection.change", &remove).is(200);
+    let rows = look(&server, &agent, "rows?in=teas&view=Low").is(200).json();
+    assert_eq!(
+        (&rows["groups"], &rows["total"], &rows["complete"]),
+        (&json!([]), &Value::Null, &json!(false))
+    );
+    assert_eq!(rows["gone"][0]["by"]["agent"], "agents/writer");
+    assert!(rows["gone"][0]["message"].as_str().unwrap().contains("Stock left"), "{rows}");
+    let ask = json!({"in": "teas", "view": rows["view"], "without": true});
+    let rows = server.post(&agent, "/v1/ask/rows", &ask).is(200).json();
+    assert_eq!((&rows["groups"][0]["count"], &rows["complete"]), (&json!(12), &json!(true)));
+}
