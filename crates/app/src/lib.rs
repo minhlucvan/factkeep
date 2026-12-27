@@ -25,6 +25,7 @@ use std::sync::Arc;
 use factkeep_contract::{Author, Clock, Store, Timestamp};
 
 pub use any_store::{Address, AnyStore};
+pub use ask::is_shown;
 pub use author::author_from;
 pub use change::Prepared;
 pub use edge::{Ahead, Copied, Hand, Origin, copy, look};
@@ -40,6 +41,7 @@ pub use shapes::{
     Reason, Search, Seen, Source, SourceSeen, View, Went, Written, WrittenFact,
 };
 pub use surfaces::Surfaces;
+pub use words::{Looked, searched, writers};
 
 /// The facts of one store, seen through one view.
 ///

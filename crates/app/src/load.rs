@@ -20,6 +20,8 @@ pub(crate) enum Wanted<'a> {
     Scope(Option<&'a Key>),
     /// Every fact but those that Factkeep keeps for itself.
     Theirs,
+    /// These facts as a list shows them, as of a commit. Nobody asked for one by its key.
+    Rows(&'a [Key], CommitId),
 }
 
 impl<'a> Wanted<'a> {
@@ -109,6 +111,10 @@ impl<S: Store> Facts<S> {
         within_days: u32,
     ) -> Result<Loaded, Error> {
         let mut before = self.read(wanted, history).await?;
+        if let Wanted::Rows(..) = wanted {
+            // What was there by a commit never changes, so it is of one moment.
+            return self.judge(before, within_days);
+        }
         for _ in 1..READINGS {
             let now = self.read(wanted, history).await?;
             if now == before {
@@ -126,8 +132,9 @@ impl<S: Store> Facts<S> {
             // The rule must see every version, whenever it was recorded.
             View::PublicBy(_) => (At::Latest, true),
         };
+        let at = if let Wanted::Rows(_, upto) = wanted { At::Commit(upto) } else { at };
         let next: BTreeSet<Key> = match wanted {
-            Wanted::Keys(keys) => keys.iter().cloned().collect(),
+            Wanted::Keys(keys) | Wanted::Rows(keys, _) => keys.iter().cloned().collect(),
             Wanted::Scope(Some(scope)) if matches!(self.view, View::PublicBy(_)) => {
                 self.were_in(scope, at).await?
             }
@@ -289,7 +296,11 @@ impl<S: Store> Facts<S> {
         };
         let with_words: Vec<&Key> = about.keys().filter(|key| !is_kept(key)).filter(has_words).collect();
         for key in with_words {
-            keys.extend(self.scan(Some(&Review::scope(key)), at).await?);
+            let scope = Review::scope(key);
+            // Those of the facts below this one lie there too, and nobody asked for their words.
+            let is_own =
+                |key: &Key| key.as_str().rsplit_once('/').is_some_and(|(of, _)| of == scope.as_str());
+            keys.extend(self.scan(Some(&scope), at).await?.into_iter().filter(is_own));
         }
         keys.retain(|key| !decisions.contains_key(key));
         decisions.extend(self.readable(keys, at, history).await?);

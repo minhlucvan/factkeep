@@ -314,6 +314,26 @@ These tools do not wait for the index, because they do not ask it yet. 5 breaks 
 
 This does not make `find` faster. How long a person waits now beside agents over MCP is not measured.
 
+### The rows for some addresses, from 2.7
+
+The comparison found a difference by itself, in seed 7 of its random stores. The lead chose which side is right: the new one. Red, with two facts:
+
+```text
+$ cargo test -p factkeep-app --test rows
+test a_list_leaves_out_the_words_of_an_approval_whatever_was_said_about_a_neighbour ... FAILED
+  left: [(Refuse, Some("Too old")), (Approve, Some("I counted it"))]
+ right: [(Refuse, Some("Too old")), (Approve, None)]
+test rows_say_the_same_as_a_look_at_everything ... FAILED
+```
+
+No other reader mixes the words of two facts. `crates/team` looks at what a comment rests on, and `crates/review` and a move look at the page in its address. A refusal always had its own words, because they are matched by address and version.
+
+600 random stores are equal now, with nothing left out of the comparison. The test runs 60 of them each time.
+
+7 breaks on purpose. At first 3 were not caught: the writer, `after` and the trash. The test asked the same rule on both sides, so both were wrong together. It has a second rule in plain words now, and catches all 7.
+
+`cargo test -p factkeep-app`: all passed, 4 ignored that only measure.
+
 ### Pages that move, joined with the index
 
 `c0cbeba` changed the lists of before, which 2.3 had replaced. Its six new tests of those lists ask the lines of the index now, in `index/lines/tests.rs`, and `moved.rs`, `after_a_move.rs` and `kept.rs` came over as they were. None is dropped.

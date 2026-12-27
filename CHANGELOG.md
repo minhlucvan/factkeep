@@ -38,6 +38,10 @@ The first release, 0.1.0.
 - Scopes for tasks: a task can name the part of the workspace it belongs to. Its agent writes only there, and gets the rules that apply there with the task.
 - A web app on the server: a board of tasks, their chains, artifacts with two versions side by side, agents with their keys, and what happens now.
 
+### Fixed
+
+- `factkeep find` showed the words of an approval if the fact above it had been refused. Now a list never shows them. `factkeep get` does, as before.
+
 ### Known limits
 
 - Without a server, a store has no accounts: whoever can read it can read every fact, and names are only what the writer says. Use one store, or one workspace on a server, for each customer.

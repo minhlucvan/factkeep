@@ -164,7 +164,7 @@ The file gets larger by about the text of the space. That is the price, and 5.1 
 
 **Also not known:** what a person waits while an index is built and 64 agents find over MCP. Each of them reads the whole space then, though never more at once than there are places. 2.8 measures it beside the whole index.
 
-**Not known yet:** whether a row can look different if fewer facts were read beside it. A link to an address where several facts stood is the case to fear. The comparison in 2.7 decides it, and if it finds one, the rows are wrong and not the comparison.
+**Can a row look different if fewer facts were read beside it?** The comparison in 2.7 found one case in 28,047 rows of 600 random stores, and there the old way was wrong. If `notes` was refused, `find` also read what was said about `notes/e`, and showed the words of its approval, which a list leaves out. It takes only the words of the fact itself now. Links to an address where several facts stood made no difference.
 
 ## Links and sources
 
