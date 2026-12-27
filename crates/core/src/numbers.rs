@@ -168,11 +168,8 @@ pub(crate) fn read_as(value: &str) -> Option<String> {
 /// and the words do not tell whether that is a point or a comma.
 pub(crate) fn rewritten(words: &str, old: &str, new: &str) -> Option<String> {
     let (was, number) = (Digits::held(old)?, Digits::held(new)?);
-    let mut fits = readings(words).into_iter().filter(|(_, found)| *found == was);
-    let (Writing { point, group }, _) = fits.next()?;
-    if fits.next().is_some() {
-        return None;
-    }
+    // Two ways to read the same words never give one number.
+    let (Writing { point, group }, _) = readings(words).into_iter().find(|(_, found)| *found == was)?;
     let places = point.map_or(0, |point| words.rsplit(point).next().unwrap_or_default().len());
     let (whole, part) = signed(new).1.split_once('.').unwrap_or((signed(new).1, ""));
     // `1.5` said 1.50, so it says 1.8 when that becomes 1.80.

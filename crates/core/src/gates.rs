@@ -164,7 +164,7 @@ mod tests {
         assert_eq!(counts(&[yes.clone(), said(Act::Approve, 3, 6), said(Act::Refuse, 3, 7)]), Some(1));
         assert_eq!(counts(&[yes.clone(), said(Act::Refuse, 1, 7)]), None);
         assert_eq!(
-            rule_that_counts(&versions, &[yes.clone()], by_a_person),
+            rule_that_counts(&versions, std::slice::from_ref(&yes), by_a_person),
             None,
             "nobody proved who that was"
         );
@@ -179,7 +179,7 @@ mod tests {
         }
         .to_value();
         assert_eq!(
-            rule_that_counts(&trashed, &[yes.clone()], ALL),
+            rule_that_counts(&trashed, std::slice::from_ref(&yes), ALL),
             Some((Version(1), CommitId(2))),
             "only an agent threw it away"
         );

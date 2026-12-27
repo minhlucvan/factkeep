@@ -223,14 +223,12 @@ fn of_number(field: &Field, property: &Property, before: &[Field]) -> Option<Hin
         return Some(hint(field, Why::WithUnit(short(value), short(unit)), near.as_deref()));
     };
     // A limit that is no plain number, such as 1e300, stops nobody.
-    let limit = |limit: &Option<serde_json::Number>| {
-        let words = limit.as_ref()?.to_string();
-        Digits::held(&words).map(|limit| (limit, words))
-    };
-    if let Some((_, least)) = limit(&property.min).filter(|(least, _)| number < *least) {
+    let limit = |words: Option<String>| words.and_then(|words| Some((Digits::held(&words)?, words)));
+    let (least, most) = (property.min.as_ref(), property.max.as_ref());
+    if let Some((_, least)) = limit(least.map(ToString::to_string)).filter(|(least, _)| number < *least) {
         return Some(hint(field, Why::Below(short(value), least), None));
     }
-    if let Some((_, most)) = limit(&property.max).filter(|(most, _)| number > *most) {
+    if let Some((_, most)) = limit(most.map(ToString::to_string)).filter(|(most, _)| number > *most) {
         return Some(hint(field, Why::Above(short(value), most), None));
     }
     // Only whoever writes it is asked, and not everyone who changes something else later.
