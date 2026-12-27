@@ -77,9 +77,9 @@ After the joined base, by the session named.
 
 ## 13. How a page is shown, and Today
 
-- [ ] 13.1 `page` in a collection: font, width, small text, lock. Failing test first: a file of today reads as before. Files: `crates/contract/src/collection.rs`, `crates/contract/tests/shapes.rs`. `cargo test -p factkeep-contract`
-- [ ] 13.2 The action for one of them, and the rule for agents where every write passes. Failing test first: an agent with each way of writing, and two people at once. Files: `crates/team/src/{writing.rs,shapes/collections.rs}`, `crates/server/src/{properties,editor}.rs`, `docs/openapi.json`, `crates/cli/tests/server/looks.rs`. `cargo test -p factkeep --test server looks::`
-- [ ] 13.3 The page behind Today. Failing test first: each attack of the table, and all lists, numbers and news before and after byte for byte. Files: `crates/contract/src/reserved.rs` (with the session of `keep-one-tree`), new `crates/team/src/today.rs`, `crates/server/src/{editor,faces,favourites,listing}.rs`, `docs/openapi.json`, new `crates/cli/tests/server/todays.rs`. `cargo test -p factkeep --test server todays::`
+- [x] 13.1 `page` in a collection: font, width, small text, lock. Failing test first: a file of today reads as before. Files: `crates/contract/src/collection.rs`, `crates/contract/tests/shapes.rs`. `cargo test -p factkeep-contract`
+- [x] 13.2 The action for one of them, and the rule for agents where every write passes. Failing test first: an agent with each way of writing, and two people at once. Files: `crates/team/src/{writing.rs,shapes/collections.rs}`, `crates/server/src/{properties,editor}.rs`, `docs/openapi.json`, `crates/cli/tests/server/looks.rs`. `cargo test -p factkeep --test server looks::`
+- [x] 13.3 The page behind Today. Failing test first: each attack of the table, and all lists, numbers and news before and after byte for byte. Files: `crates/contract/src/reserved.rs` (with the session of `keep-one-tree`), new `crates/team/src/today.rs`, `crates/server/src/{editor,faces,favourites,listing}.rs`, `docs/openapi.json`, new `crates/cli/tests/server/todays.rs`. `cargo test -p factkeep --test server todays::`
 
 ## 15. Views of the other lists, a new property, and "Undo"
 
