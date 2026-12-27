@@ -63,10 +63,6 @@ A folder in step still holds Office files and PDFs back, because the check for k
 
 ## MCP, not built
 
-The words of our tools take 9,997 of 10,000 characters, and the limit stays. An honest description of `edits` needs about 230:
-
-```text
-edits: to change a page without sending all of it: [{key, saw, edits: [{old, new}]}]. Each old text must stand there exactly once. Several are all written or none
-```
+The words of our tools take 9,997 of 10,000 characters, and the limit stays. A field `edits` in each document of `push` needs 137 more.
 
 What could go out for it is a decision of the owner. The proposal is in `verification.md`, with numbers.
