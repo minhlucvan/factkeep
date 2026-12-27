@@ -60,6 +60,7 @@ pub use runs::{
 };
 pub use scopes::{HOW_WE_WORK, applied, outside, pages};
 pub use shape::{Misfit, misfits, shape_problem};
+pub use sources::Sources;
 pub use staleness::stale;
 pub use surface::{Rendered, Surface, render};
 pub use tasks::{

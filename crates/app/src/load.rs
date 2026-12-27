@@ -3,10 +3,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::{
-    Act, At, Dependency, Edge, Fact, Key, Kind, Page, Record, Review, Status, Store, StoreError, Unreadable,
-    Value, Version, is_kept,
+    Act, At, CommitId, Dependency, Edge, Fact, FactId, Key, Kind, Meant, Page, Record, Review, Status, Store,
+    StoreError, Unreadable, Value, Version, is_kept,
 };
-use factkeep_core::{Standing, review, standing, versions_public_by};
+use factkeep_core::{Sources, Standing, review, standing, versions_public_by};
 
 use crate::{Decision, Error, Facts, Finding, Reason, Seen, View};
 
@@ -29,7 +29,7 @@ impl<'a> Wanted<'a> {
     }
 }
 
-/// The versions that were read of each fact, oldest first.
+/// The versions that were read of each fact, oldest first, by the address where it stands.
 type Versions = BTreeMap<Key, Vec<Record>>;
 
 /// One reading of the store.
@@ -43,13 +43,24 @@ struct Read {
     copied: Option<Key>,
 }
 
+/// What was read, and what each name led to: the address of now, or `None` if nothing is there.
+#[derive(Default)]
+struct Found {
+    versions: Versions,
+    unreadable: BTreeMap<Key, String>,
+    names: BTreeMap<Key, Option<Key>>,
+}
+
 pub(crate) struct Loaded {
     /// Every fact the view shows, among those asked for, those below them, and the decisions about them.
     pub facts: BTreeMap<Key, Seen>,
-    /// Every version that was read. Without `history`, a view that needs no older ones reads only the newest.
+    /// Every version that was read and that the view shows. Without `history`, a view that needs no older ones reads only
+    /// the newest.
     pub versions: Versions,
     /// The facts that cannot be read, and why. None of them was asked for by its key.
     pub unreadable: BTreeMap<Key, String>,
+    /// The addresses that these facts left, and where each of them leads.
+    left: BTreeMap<Key, Key>,
     copied: Option<Key>,
 }
 
@@ -59,6 +70,14 @@ fn outside(copied: Option<&Key>, key: &Key) -> bool {
 }
 
 impl Loaded {
+    /// The fact that a name leads to: its address, one that it left, or its id.
+    pub fn find(&self, name: &Key) -> Option<&Seen> {
+        if let Some(id) = FactId::at(name) {
+            return self.facts.values().find(|seen| seen.record.id.as_ref() == Some(&id));
+        }
+        self.facts.get(name).or_else(|| self.facts.get(self.left.get(name)?))
+    }
+
     /// Whether this store is a copy of one scope, and the key lies outside it.
     pub fn is_outside(&self, key: &Key) -> bool {
         outside(self.copied.as_ref(), key)
@@ -72,15 +91,6 @@ impl Loaded {
             reasons: vec![Reason::Unreadable { problem: problem.clone() }],
         };
         inside.map(finding).collect()
-    }
-
-    /// Refuses if anything cannot be read.
-    pub fn whole(self) -> Result<Self, StoreError> {
-        if self.unreadable.is_empty() {
-            return Ok(self);
-        }
-        let unreadable = self.unreadable.into_iter().map(|(key, problem)| Unreadable { key, problem });
-        Err(StoreError::Unreadable(unreadable.collect()))
     }
 }
 
@@ -113,40 +123,115 @@ impl<S: Store> Facts<S> {
             // The rule must see every version, whenever it was recorded.
             View::PublicBy(_) => (At::Latest, true),
         };
-        let mut next: BTreeSet<Key> = match wanted {
+        let next: BTreeSet<Key> = match wanted {
             Wanted::Keys(keys) => keys.iter().cloned().collect(),
+            Wanted::Scope(Some(scope)) if matches!(self.view, View::PublicBy(_)) => {
+                self.were_in(scope, at).await?
+            }
             Wanted::Scope(scope) => self.scan(scope, at).await?.into_iter().collect(),
             Wanted::Theirs => self.scan(None, at).await?.into_iter().filter(|key| !is_kept(key)).collect(),
         };
-        let mut versions = Versions::new();
-        let mut unreadable = BTreeMap::new();
-        let asked = |bad: &Unreadable| matches!(wanted, Wanted::Keys(keys) if keys.contains(&bad.key));
+        let asked = if let Wanted::Keys(keys) = wanted { keys } else { &[] };
+        let Found { versions, unreadable, names } = self.with_sources(next, asked, at, history).await?;
+        let named: BTreeSet<&Key> = asked.iter().filter_map(|key| names.get(key)?.as_ref()).collect();
+        let decisions = self.decisions(&versions, &named, at, history).await?;
+        let is_missing = names.values().any(Option::is_none);
+        let copied = if is_missing { self.edge().await?.map(|edge| edge.scope) } else { None };
+        Ok(Read { versions, unreadable, decisions, copied })
+    }
+
+    /// Reads these facts and all below them. A link can name an address that its fact left, and another fact can stand there
+    /// now, so each link is followed to the fact that it means.
+    async fn with_sources(
+        &self,
+        mut next: BTreeSet<Key>,
+        asked: &[Key],
+        at: At,
+        history: bool,
+    ) -> Result<Found, Error> {
+        let is_public = matches!(self.view, View::PublicBy(_));
+        let mut found = Found::default();
         while !next.is_empty() {
             let keys: Vec<Key> = std::mem::take(&mut next).into_iter().collect();
             match self.versions(&keys, at, history).await {
-                Ok(found) => versions.extend(keys.into_iter().zip(found)),
+                Ok(all) => {
+                    for (name, versions) in keys.into_iter().zip(all) {
+                        let now = versions.last().map(|newest| newest.now().clone());
+                        found.names.insert(name, now.clone());
+                        if let Some(now) = now {
+                            found.versions.insert(now, versions);
+                        }
+                    }
+                }
                 // The date of a bad fact is unknown, so naming it could show it too early.
-                Err(StoreError::Unreadable(_)) if matches!(self.view, View::PublicBy(_)) => {
+                Err(StoreError::Unreadable(_)) if is_public => {
                     let problem = "a fact cannot be read, so nobody can tell what was public: \
                                    run `factkeep check` without a past date to see which";
                     return Err(Error::Invalid(problem.into()));
                 }
-                Err(StoreError::Unreadable(bad)) if !bad.is_empty() && !bad.iter().any(asked) => {
-                    unreadable.extend(bad.into_iter().map(|bad| (bad.key, bad.problem)));
-                    next = keys.into_iter().filter(|key| !unreadable.contains_key(key)).collect();
+                Err(StoreError::Unreadable(bad)) if !bad.is_empty() => {
+                    let names = self.leading_to(&bad, &keys, at).await?;
+                    if names.iter().any(|name| asked.contains(name)) {
+                        return Err(StoreError::Unreadable(bad).into());
+                    }
+                    found.unreadable.extend(bad.into_iter().map(|bad| (bad.key, bad.problem)));
+                    next = keys.into_iter().filter(|key| !names.contains(key)).collect();
                     continue;
                 }
                 Err(error) => return Err(error.into()),
             }
-            let sources = versions.values().flatten().flat_map(|record| &record.fact.rests_on);
-            let unseen = |key: &&Key| !versions.contains_key(*key) && !unreadable.contains_key(*key);
-            next = sources.map(|source| &source.key).filter(unseen).cloned().collect();
+            let unseen = |name: &Key| !found.names.contains_key(name) && !found.unreadable.contains_key(name);
+            for link in found.versions.values().flatten().flat_map(|record| &record.fact.rests_on) {
+                let there = found.names.get(&link.key).and_then(Option::as_ref);
+                let newest = there.and_then(|now| found.versions.get(now)?.last());
+                let name = match newest.map(|newest| newest.meant_by(link)) {
+                    Some(Meant::Other(id)) => id.address(),
+                    _ => link.key.clone(),
+                };
+                if unseen(&name) {
+                    next.insert(name);
+                }
+            }
+            if is_public {
+                // By that date, another fact may have stood where one of these stands now.
+                let newest = found.versions.values().filter_map(|all| all.last());
+                let before = newest.flat_map(|newest| &newest.before).map(|before| before.id.address());
+                next.extend(before.filter(unseen));
+            }
         }
-        let named = if let Wanted::Keys(keys) = wanted { keys } else { &[] };
-        let decisions = self.decisions(&versions, named, at, history).await?;
-        let is_missing = versions.values().any(Vec::is_empty);
-        let copied = if is_missing { self.edge().await?.map(|edge| edge.scope) } else { None };
-        Ok(Read { versions, unreadable, decisions, copied })
+        Ok(found)
+    }
+
+    /// Those of these names that lead to a fact that cannot be read. A store names it by its address of now.
+    async fn leading_to(&self, bad: &[Unreadable], names: &[Key], at: At) -> Result<Vec<Key>, StoreError> {
+        let is_bad = |name: &&Key| bad.iter().any(|one| one.key == **name);
+        let found: Vec<Key> = names.iter().filter(is_bad).cloned().collect();
+        if !found.is_empty() {
+            return Ok(found);
+        }
+        let mut found = Vec::new();
+        for name in names {
+            match self.store.get_many(std::slice::from_ref(name), at).await {
+                Err(StoreError::Unreadable(_)) => found.push(name.clone()),
+                read => drop(read?),
+            }
+        }
+        if found.is_empty() { Err(StoreError::Unreadable(bad.to_vec())) } else { Ok(found) }
+    }
+
+    /// Everything that stands in this scope or left it. A list has only the addresses of now, and by an earlier date a fact
+    /// may have stood here that is elsewhere today.
+    ///
+    /// One elsewhere that cannot be read is passed over, because nobody can tell where it stood.
+    async fn were_in(&self, scope: &Key, at: At) -> Result<BTreeSet<Key>, Error> {
+        let inside: BTreeSet<Key> = self.scan(Some(scope), at).await?.into_iter().collect();
+        let elsewhere = self.scan(None, at).await?.into_iter().filter(|key| !inside.contains(key)).collect();
+        let elsewhere = self.readable(elsewhere, at, false).await?.into_iter();
+        let was_here = |all: &Vec<Record>| {
+            all.iter().flat_map(|one| &one.addresses).any(|left| left.key.is_within(scope))
+        };
+        let left = elsewhere.filter(|(_, all)| was_here(all)).map(|(key, _)| key);
+        Ok(left.chain(inside.iter().cloned()).collect())
     }
 
     /// What this store is a copy of, as far as the view shows it. `None` for a store that is no copy.
@@ -166,7 +251,7 @@ impl<S: Store> Facts<S> {
     async fn decisions(
         &self,
         about: &Versions,
-        named: &[Key],
+        named: &BTreeSet<&Key>,
         at: At,
         history: bool,
     ) -> Result<Versions, Error> {
@@ -183,27 +268,31 @@ impl<S: Store> Facts<S> {
             let hidden = hidden_decisions(about, &decisions);
             decisions.extend(self.readable(hidden, at, true).await?);
         }
-        let has_words = |record: &&Record| match act(record) {
-            Some(Act::Refuse) => true,
-            Some(Act::Approve) => record.fact.rests_on.iter().any(|about| named.contains(&about.key)),
-            _ => false,
+        let has_words = |page: &&Key| {
+            let said = decisions.get(&Review::decision_key(page)).into_iter().flatten();
+            said.filter_map(act).any(|act| match act {
+                Act::Refuse => true,
+                Act::Approve => named.contains(*page),
+                Act::Comment => false,
+            })
         };
-        let with_words = decisions.values().flatten().filter(has_words);
-        let with_words: BTreeSet<Key> =
-            with_words.flat_map(|record| &record.fact.rests_on).map(|about| about.key.clone()).collect();
+        let with_words: Vec<&Key> = about.keys().filter(|key| !is_kept(key)).filter(has_words).collect();
         for key in with_words {
-            keys.extend(self.scan(Some(&Review::scope(&key)), at).await?);
+            keys.extend(self.scan(Some(&Review::scope(key)), at).await?);
         }
         keys.retain(|key| !decisions.contains_key(key));
         decisions.extend(self.readable(keys, at, history).await?);
         Ok(decisions)
     }
 
-    /// Those of these facts that can be read.
+    /// Those of these facts that can be read, each by its address of now.
     async fn readable(&self, mut keys: Vec<Key>, at: At, history: bool) -> Result<Versions, Error> {
         while !keys.is_empty() {
             match self.versions(&keys, at, history).await {
-                Ok(found) => return Ok(keys.into_iter().zip(found).collect()),
+                Ok(found) => {
+                    let now = |all: Vec<Record>| Some((all.last()?.now().clone(), all));
+                    return Ok(found.into_iter().filter_map(now).collect());
+                }
                 Err(StoreError::Unreadable(bad)) if bad.iter().any(|bad| keys.contains(&bad.key)) => {
                     keys.retain(|key| !bad.iter().any(|bad| bad.key == *key));
                 }
@@ -248,7 +337,9 @@ impl<S: Store> Facts<S> {
         } else {
             None
         };
-        let newest = |all: &Vec<Record>| all.last().cloned();
+        // In a history, each version has the key where it was written.
+        let newest =
+            |all: &Vec<Record>| all.last().map(|last| Record { key: last.now().clone(), ..last.clone() });
         let shown: Vec<Record> = match &public {
             Some(public) => public.values().filter_map(newest).collect(),
             None => all().filter_map(newest).collect(),
@@ -257,7 +348,8 @@ impl<S: Store> Facts<S> {
             Some(public) => public.get(key),
             None => decisions.get(key).or_else(|| versions.get(key)),
         });
-        let known = [&shown[..], &sources_outside(&shown, copied.as_ref())].concat();
+        let outside = sources_outside(&shown, copied.as_ref());
+        let known = [&shown[..], &outside].concat();
         let mut reasons: BTreeMap<Key, Vec<Reason>> = review(&known, self.horizon(within_days)?)
             .into_iter()
             .map(|finding| (finding.key, finding.reasons.into_iter().map(Reason::from).collect()))
@@ -273,11 +365,13 @@ impl<S: Store> Facts<S> {
                 reasons.push(Reason::Refused { by: by.clone(), why: why.clone() });
             }
             let sources = record.fact.rests_on.iter();
-            let not_here = sources.filter(|source| outside(copied.as_ref(), &source.key)).cloned().collect();
+            let not_here =
+                sources.filter(|link| outside.iter().any(|one| one.key == link.key)).cloned().collect();
             (record.key.clone(), Seen { record, reasons, not_here, decision })
         };
+        let left = left(&shown);
         let facts = shown.into_iter().map(seen).collect();
-        Ok(Loaded { facts, versions, unreadable, copied })
+        Ok(Loaded { facts, versions: public.unwrap_or(versions), unreadable, left, copied })
     }
 
     fn horizon(&self, days: u32) -> Result<factkeep_contract::Timestamp, Error> {
@@ -287,28 +381,47 @@ impl<S: Store> Facts<S> {
     }
 }
 
+/// The addresses that these facts left, and where each leads: to the one that left it last.
+fn left(shown: &[Record]) -> BTreeMap<Key, Key> {
+    let mut last: BTreeMap<&Key, (CommitId, &Key)> = BTreeMap::new();
+    for record in shown {
+        for address in &record.addresses {
+            let one = (address.commit, &record.key);
+            last.entry(&address.key).and_modify(|known| *known = one.max(*known)).or_insert(one);
+        }
+    }
+    last.into_iter().map(|(left, (_, now))| (left.clone(), now.clone())).collect()
+}
+
 /// The sources that a copy cannot have, at the newest version that a fact here rests on. That one was there, so only
 /// who rests on an older one is known to be behind.
 fn sources_outside(shown: &[Record], copied: Option<&Key>) -> Vec<Record> {
-    let mut newest: BTreeMap<&Key, Record> = BTreeMap::new();
+    if copied.is_none() {
+        return Vec::new();
+    }
+    let here = Sources::new(shown.iter().collect());
+    let mut newest: BTreeMap<&Key, (Version, &Record)> = BTreeMap::new();
     for record in shown {
-        for source in record.fact.rests_on.iter().filter(|source| outside(copied, &source.key)) {
-            if newest.get(&source.key).is_none_or(|known| known.version < source.version) {
-                let fact = Fact::new(Value::Null, Kind::Asserted, Status::Supported);
-                let stand_in = Record {
-                    id: None,
-                    key: source.key.clone(),
-                    version: source.version,
-                    addresses: Vec::new(),
-                    before: Vec::new(),
-                    fact,
-                    ..record.clone()
-                };
-                newest.insert(&source.key, stand_in);
+        for link in &record.fact.rests_on {
+            if outside(copied, &link.key) && here.nearest(link).is_none() {
+                let one = (link.version, record);
+                let known = newest.entry(&link.key).or_insert(one);
+                if known.0 < link.version {
+                    *known = one;
+                }
             }
         }
     }
-    newest.into_values().collect()
+    let stand_in = |(key, (version, record)): (&Key, (Version, &Record))| Record {
+        id: None,
+        key: key.clone(),
+        version,
+        addresses: Vec::new(),
+        before: Vec::new(),
+        fact: Fact::new(Value::Null, Kind::Asserted, Status::Supported),
+        ..record.clone()
+    };
+    newest.into_iter().map(stand_in).collect()
 }
 
 fn act(record: &Record) -> Option<Act> {
@@ -323,10 +436,15 @@ fn hidden_decisions(about: &Versions, decisions: &Versions) -> Vec<Key> {
         let record = versions.last()?;
         let newest = decisions.get(&decision_key).or_else(|| about.get(&decision_key))?.last()?;
         let decides = matches!(act(newest), Some(Act::Approve | Act::Refuse))
-            && Review::version_of(newest, key) == Some(record.version);
+            && newest.fact.rests_on.iter().any(|link| is_this(record, link));
         (!decides && newest.version > Version(1) && newest.commit >= record.commit).then_some(decision_key)
     };
     about.iter().filter(|(key, _)| !is_kept(key)).filter_map(hidden).collect()
+}
+
+/// Whether a link means this version of this fact.
+fn is_this(record: &Record, link: &Dependency) -> bool {
+    link.version == record.version && record.meant_by(link) == Meant::This
 }
 
 /// What was decided about the shown version of each fact, by its key, given the versions of a decision that the view
@@ -349,10 +467,7 @@ fn decided<'a>(
             Standing::Refused => Act::Refuse,
             Standing::Waiting(_) => return None,
         };
-        let about = Dependency { key: record.key.clone(), version: record.version };
-        Some((act, stand.decision?, about))
-    };
-    let decision = |(act, review, about): (Act, &Record, Dependency)| {
+        let review = stand.decision?;
         // The words of an approval are written together with it. A refusal rests on every open comment of that person:
         // who refuses again adds only words, because the decision stays the same.
         let with = |comment: &&&Record| match act {
@@ -362,14 +477,16 @@ fn decided<'a>(
             }
             _ => comment.commit == review.commit,
         };
-        let words = said.get(&about).into_iter().flatten().filter(with).max_by_key(|comment| comment.commit);
+        // What was said before a move names the address of that day.
+        let names = record.addresses.iter().map(|left| &left.key).chain([&record.key]);
+        let names: BTreeSet<&Key> = names.collect();
+        let links = names.into_iter().map(|key| Dependency { key: key.clone(), version: record.version });
+        let links: Vec<Dependency> = links.filter(|link| is_this(record, link)).collect();
+        let words = links.iter().filter_map(|link| said.get(link)).flatten().filter(with);
+        let words = words.max_by_key(|comment| comment.commit);
         let why = words.map(|comment| comment.fact.text.clone());
         let by = review.by.agent.clone().or_else(|| review.by.person.clone());
-        (about.key, Decision { act, by, why })
+        Some((record.key.clone(), Decision { act, by, why }))
     };
-    shown.iter().filter_map(decided).map(decision).collect()
-}
-
-pub(crate) fn flat(versions: &Versions) -> Vec<Record> {
-    versions.values().flatten().cloned().collect()
+    shown.iter().filter_map(decided).collect()
 }

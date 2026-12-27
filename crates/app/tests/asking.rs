@@ -309,7 +309,7 @@ fn questions_and_changes_can_move_between_threads() {
     movable(world.facts.find(&search, 1));
     movable(world.facts.explain(&name));
     movable(world.facts.apply(&[], false));
-    movable(world.facts.rename(&name, &name, false));
+    movable(world.facts.rename(&name, &name, false, false));
 }
 
 /// Scenario: asking: The store also holds tasks

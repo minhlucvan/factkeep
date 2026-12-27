@@ -23,13 +23,14 @@ factkeep init --store vault://./knowledge
 
 ```text
 made .../shop/knowledge
+made .../shop/knowledge/factkeep.toml
 made .../shop/.factkeep.toml
 ```
 
-The file `.factkeep.toml` names the store, so you do not have to. Factkeep finds it from this folder and from every folder inside it. Factkeep does not commit this file. Do it yourself:
+The file `.factkeep.toml` names the store, so you do not have to. Factkeep finds it from this folder and from every folder inside it. The file `factkeep.toml` holds [the settings of the vault](existing-notes.md#teach-it-your-words). Factkeep does not commit these files. Do it yourself:
 
 ```sh
-git add .factkeep.toml
+git add .factkeep.toml knowledge/factkeep.toml
 git commit --quiet -m "Start Factkeep"
 ```
 

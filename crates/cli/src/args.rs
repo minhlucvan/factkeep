@@ -255,6 +255,9 @@ A change names its author from FACTKEEP_AGENT, FACTKEEP_MODEL, FACTKEEP_SESSION 
         /// The name of the fact, such as team/spend
         #[arg(value_parser = Key::parse)]
         key: Key,
+        /// Take a key that another fact left. Links to that one stay with it
+        #[arg(long)]
+        anew: bool,
         #[command(flatten)]
         fields: FieldArgs,
         #[command(flatten)]
@@ -288,13 +291,18 @@ A change names its author from FACTKEEP_AGENT, FACTKEEP_MODEL, FACTKEEP_SESSION 
         #[command(flatten)]
         dry: Dry,
     },
-    /// Move a fact to a new key, with every link to it
-    #[command(after_help = "Example: factkeep mv spend team/spend")]
+    /// Move a fact to a new key, with its comments and decisions. Links to it stay right
+    #[command(after_help = "\
+Example: factkeep mv spend team/spend
+Agents work by what stands in the handbook and a few other places. A fact that comes there needs a new yes.")]
     Mv {
         #[arg(value_parser = Key::parse)]
         from: Key,
         #[arg(value_parser = Key::parse)]
         to: Key,
+        /// Move all that is below the key too, in the same commit
+        #[arg(long)]
+        all: bool,
         #[command(flatten)]
         dry: Dry,
     },

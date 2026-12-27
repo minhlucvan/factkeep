@@ -106,6 +106,29 @@ The thirteenth, about a decision that an agent copied, passes with both, and so 
 
 **4.3, the check.** With an empty list it named 48 lines in 22 files.
 
+**5.1, moving by command.** The new tests against the old `rename`, which wrote a second fact, `cargo test -p factkeep-app --test moving`:
+
+```text
+test a_version_that_nobody_wrote_there_is_refused ... FAILED
+test a_taken_address_is_refused_before_and_after ... FAILED
+test an_address_is_given_away_only_by_word ... FAILED
+test a_write_to_an_old_address_names_the_new_one ... FAILED
+test a_yes_does_not_come_along_into_a_place_with_power ... FAILED
+test a_locked_page_stays ... FAILED
+test a_move_writes_no_other_fact ... FAILED
+test a_whole_place_moves_in_one_commit ... FAILED
+test an_agent_moves_nothing_that_a_person_approved ... FAILED
+test a_view_of_the_past_is_as_it_was ... FAILED
+test an_id_reads_the_page ... FAILED
+test every_question_leads_on ... FAILED
+test one_source_under_two_names_is_one_source ... FAILED
+test what_an_earlier_program_moved_stays_two_facts ... ok
+test what_belongs_to_a_page_goes_with_it ... FAILED
+test result: FAILED. 1 passed; 14 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+```
+
+The one that passes says that facts of an earlier program stay as they are. The random test, and the one about the reason of a refusal, were written after the code. The tests of `init` were too, and were broken on purpose.
+
 ## Broken on purpose
 
 Each rule was broken by itself in a copy of the repository, and the tests were run. Each break was noticed.
@@ -181,6 +204,15 @@ Two were not noticed at first. **An edit at the old place is taken along:** the 
 | A step back along the moves goes past the view | the same: a view of before named an address that came later |
 | A move, a left address or a recipe comes in from outside | `no_key_moves_a_page`, for each of the three |
 | A copy to an edge looks only at the key of now, or only at those of before | `a_page_that_moved_stops_the_copy` |
+
+**Moving by command.** 23 breaks in `crates/app`, one at a time. 19 were noticed at once: comments that stay behind or go along from the page below, an agent that moves into or out of a place with power or a page with a yes, a move that does not say what needs a new yes or is still stale, a place that moves into itself, a lock that nobody looks at, a write that leads on, an address taken without the word, a source kept under an old name, a needless version for a new spelling, an old name that finds nothing, a public view that forgets who stood there or shows later versions, `explain` by the key, and `init` that switches renames on always or never. The others now have a test:
+
+| Broken | Noticed by |
+| --- | --- |
+| Only the last decision stops an agent, not an earlier yes that still counts | `an_agent_moves_nothing_that_a_person_approved`, after a page with a yes and a later refusal was added |
+| Who reads one fact follows its link to the page that stands there now | `an_address_is_given_away_only_by_word`, after it reads that one fact alone |
+| The comment with the reason of a refusal is not found after a move | `the_reason_of_a_refusal_goes_along`, new |
+| A list of a place in the past leaves out what moved away | `a_view_of_the_past_is_as_it_was`, after a fact was added on which nothing rests. The first try of this break did not fit the code and broke nothing |
 
 ## Green
 

@@ -7,8 +7,8 @@ use std::fmt::Write;
 use std::path::PathBuf;
 
 use factkeep_app::{
-    Built, Check, Decision, Explanation, Finding, Found, Moved, Problem, Read, Reason, Seen, Written,
-    visible, visible_json,
+    Built, Check, Decision, Explanation, Finding, Found, Moved, Problem, Read, Reason, Seen, Went, Written,
+    WrittenFact, visible, visible_json,
 };
 use factkeep_contract::{Act, Edge, Fact, Key, Record};
 use serde_json::{Value, json};
@@ -271,9 +271,27 @@ pub fn written(written: &Written) -> String {
 }
 
 pub fn moved(moved: &Moved) -> String {
-    let mut text = written(&moved.written);
-    if !moved.still_stale.is_empty() {
-        let _ = writeln!(text, "still stale, built on an older version: {}", names(&moved.still_stale));
+    let Moved { written, went, along, needs_yes, still_stale } = moved;
+    let row = |(went, now): (&Went, &WrittenFact)| {
+        let done = if written.commit.is_some() { "moved" } else { "would move" };
+        vec![went.from.to_string(), went.to.to_string(), format!("version {}", now.version.0), done.into()]
+    };
+    let mut text = table(&went.iter().zip(&written.facts).map(row).collect::<Vec<_>>());
+    if *along > 0 {
+        let _ = writeln!(text, "with what belongs to it: {along} comments, decisions and views");
+    }
+    if !needs_yes.is_empty() {
+        let _ = writeln!(
+            text,
+            "needs a new yes there, because the one from before does not count: {}",
+            names(needs_yes)
+        );
+    }
+    if !still_stale.is_empty() {
+        let _ = writeln!(text, "still stale, built on an older version: {}", names(still_stale));
+    }
+    for warning in &written.warnings {
+        let _ = writeln!(text, "warning: {}", visible(warning));
     }
     text
 }

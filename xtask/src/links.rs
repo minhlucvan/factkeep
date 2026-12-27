@@ -28,9 +28,8 @@ const OLD_WAY: &str = "Review::version_of(";
 /// How many such lines each file still has. A number only gets smaller, and a file goes when it has none. The change
 /// `keep-identity` ends with an empty list.
 const LEFT: &[(&str, usize)] = &[
-    ("crates/app/src/ask.rs", 3),
-    ("crates/app/src/change.rs", 8),
-    ("crates/app/src/load.rs", 3),
+    ("crates/app/src/change.rs", 4),
+    ("crates/app/src/load.rs", 2),
     ("crates/review/src/act.rs", 2),
     ("crates/review/src/desk.rs", 3),
     ("crates/review/src/view.rs", 6),

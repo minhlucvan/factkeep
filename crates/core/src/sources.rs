@@ -6,13 +6,14 @@ use factkeep_contract::{Dependency, FactId, Key, Meant, Record};
 ///
 /// It takes the newest version of each fact, and answers with the place in that list. The rule itself is
 /// [`Record::meant_by`]. This only finds the records to ask.
-pub(crate) struct Sources<'a> {
+pub struct Sources<'a> {
     newest: Vec<&'a Record>,
     by_key: BTreeMap<&'a Key, Vec<usize>>,
     by_id: BTreeMap<&'a FactId, usize>,
 }
 
 impl<'a> Sources<'a> {
+    /// Takes the newest version of each fact.
     pub fn new(newest: Vec<&'a Record>) -> Self {
         let mut by_key: BTreeMap<&Key, Vec<usize>> = BTreeMap::new();
         for (place, record) in newest.iter().enumerate() {

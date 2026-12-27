@@ -351,11 +351,18 @@ pub fn may_go(log: &impl Log, from: &Key, to: &Key) -> Result<(Key, Version), St
     if target.key() == to && present(log, &target)?.is_some() {
         return Err(refused(to, "another page stands there: move that one first, or choose another address"));
     }
-    Err(refused(
-        to,
-        "another page stood there, and old links still name it: write a new page there with `anew`, and put the \
-         words of this one into it",
-    ))
+    Err(StoreError::given_away(to))
+}
+
+impl StoreError {
+    /// Says that a page which exists cannot go to an address that another one left.
+    pub fn given_away(to: &Key) -> Self {
+        refused(
+            to,
+            "another page stood there, and old links still name it: write a new page there with `anew`, and put the \
+             words of this one into it",
+        )
+    }
 }
 
 fn refused(key: &Key, problem: &str) -> StoreError {

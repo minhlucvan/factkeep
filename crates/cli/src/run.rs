@@ -207,8 +207,9 @@ pub fn execute(facts: &Facts, command: Command, utc_offset: i32, app: Option<&st
             let versions = block_on(facts.history(&key))?;
             Said::new(show::history(&versions), json!({"versions": versions}))
         }
-        Command::Add { key, fields, dry } => {
-            let written = block_on(facts.add(key, fields.fields(&[], utc_offset)?, dry.run))?;
+        Command::Add { key, anew, fields, dry } => {
+            let change = Change { key, saw: None, anew, set: fields.fields(&[], utc_offset)? };
+            let written = block_on(facts.apply(&[change], dry.run))?;
             Said::new(show::written(&written), json!(written))
         }
         Command::Set { key, saw, fields, clear, dry } => {
@@ -225,8 +226,8 @@ pub fn execute(facts: &Facts, command: Command, utc_offset: i32, app: Option<&st
             let written = block_on(facts.link(&key, source, dry.run))?;
             Said::new(show::written(&written), json!(written))
         }
-        Command::Mv { from, to, dry } => {
-            let moved = block_on(facts.rename(&from, &to, dry.run))?;
+        Command::Mv { from, to, all, dry } => {
+            let moved = block_on(facts.rename(&from, &to, all, dry.run))?;
             Said::new(show::moved(&moved), json!(moved))
         }
         Command::Apply { file, dry } => {

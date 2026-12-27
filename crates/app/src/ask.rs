@@ -1,11 +1,11 @@
 use std::collections::BTreeSet;
 
 use factkeep_contract::{
-    Artifact, Key, Record, Status, Store, StoreError, Unreadable, Version, is_kept, is_views,
+    Artifact, Dependency, Key, Record, Status, Store, StoreError, Unreadable, Version, is_kept, is_views,
 };
-use factkeep_core::versions_public_by;
+use factkeep_core::Sources;
 
-use crate::load::{Wanted, flat};
+use crate::load::Wanted;
 use crate::plain;
 use crate::words::holds_all;
 use crate::{
@@ -30,7 +30,7 @@ impl<S: Store> Facts<S> {
     /// Reads facts in the order asked, with `None` for each that the view does not hold.
     pub async fn get(&self, keys: &[Key]) -> Result<Vec<Option<Seen>>, Error> {
         let loaded = self.load(Wanted::Keys(keys), false, 0).await?;
-        Ok(keys.iter().map(|key| loaded.facts.get(key).cloned()).collect())
+        Ok(keys.iter().map(|key| loaded.find(key).cloned()).collect())
     }
 
     /// Reads the facts in some places, all from one moment. Without a place, it reads every fact.
@@ -67,12 +67,17 @@ impl<S: Store> Facts<S> {
             )));
         }
 
+        let at = |place: &Place| match place {
+            Place::One(name) => loaded.find(name).map(|seen| seen.record.key.clone()),
+            Place::Folder(_) => None,
+        };
+        let stands: Vec<Option<Key>> = places.iter().map(at).collect();
         let mut left = loaded.facts;
         let mut facts = Vec::new();
         let mut missing = Vec::new();
-        for place in places {
+        for (place, now) in places.iter().zip(&stands) {
             let fits = |key: &Key| match place {
-                Place::One(one) => key == one,
+                Place::One(one) => key == now.as_ref().unwrap_or(one),
                 Place::Folder(folder) => key.is_within(folder),
             };
             let is_shown = |seen: &Seen| matches!(place, Place::One(_)) || is_listed(seen);
@@ -138,30 +143,34 @@ impl<S: Store> Facts<S> {
             let bad = Unreadable { key: key.clone(), problem: problem.clone() };
             return Err(StoreError::Unreadable(vec![bad]).into());
         }
-        let fact = loaded.facts.get(key).cloned().ok_or_else(|| Error::NotFound(key.clone()))?;
+        let fact = loaded.find(key).cloned().ok_or_else(|| Error::NotFound(key.clone()))?;
+        // Only the newest version says where a fact stood, so it answers for the older ones.
+        let all: Vec<&Seen> = loaded.facts.values().collect();
+        let sources = Sources::new(all.iter().map(|seen| &seen.record).collect());
         let version = |key: &Key, version: Version| {
             loaded.versions.get(key)?.iter().find(|record| record.version == version)
         };
 
         let mut rests_on = Vec::new();
-        let mut listed = BTreeSet::from([(key.clone(), fact.record.version)]);
-        let mut open: Vec<_> = fact.record.fact.rests_on.iter().rev().map(|source| (1, source)).collect();
-        while let Some((depth, source)) = open.pop() {
-            let used = version(&source.key, source.version).map(|record| &record.fact);
+        let mut listed = BTreeSet::from([(fact.record.key.clone(), fact.record.version)]);
+        let mut open: Vec<_> = fact.record.fact.rests_on.iter().rev().map(|link| (1, link)).collect();
+        while let Some((depth, link)) = open.pop() {
+            let now = sources.nearest(link).map(|place| all[place]);
+            let key = now.map_or(&link.key, |now| &now.record.key);
+            let used = version(key, link.version).map(|record| &record.fact);
             let below = used.map(|fact| fact.rests_on.as_slice()).unwrap_or_default();
-            let first = listed.insert((source.key.clone(), source.version));
+            let first = listed.insert((key.clone(), link.version));
             if first {
-                open.extend(below.iter().rev().map(|source| (depth + 1, source)));
+                open.extend(below.iter().rev().map(|link| (depth + 1, link)));
             }
-            let now = loaded.facts.get(&source.key);
-            let unreadable = loaded.unreadable.get(&source.key);
+            let unreadable = loaded.unreadable.get(key);
             let unreadable = unreadable.map(|problem| Reason::Unreadable { problem: problem.clone() });
             rests_on.push(SourceSeen {
                 depth,
-                key: source.key.clone(),
-                used: source.version,
+                key: key.clone(),
+                used: link.version,
                 current: now.map(|now| now.record.version),
-                not_here: loaded.is_outside(&source.key),
+                not_here: now.is_none() && loaded.is_outside(key),
                 fact: used.cloned().map(|mut fact| {
                     fact.text.clear();
                     fact
@@ -171,10 +180,13 @@ impl<S: Store> Facts<S> {
             });
         }
 
-        let used_by = loaded.facts.values().filter_map(|seen| {
-            let source = seen.record.fact.rests_on.iter().find(|source| source.key == *key)?;
+        let used_by = all.iter().filter_map(|seen| {
+            let is_this = |link: &&Dependency| {
+                sources.nearest(link).is_some_and(|place| all[place].record.key == fact.record.key)
+            };
+            let link = seen.record.fact.rests_on.iter().find(is_this)?;
             let reasons = seen.reasons.clone();
-            Some(Dependent { key: seen.record.key.clone(), used: source.version, reasons })
+            Some(Dependent { key: seen.record.key.clone(), used: link.version, reasons })
         });
         let used_by = used_by.collect();
         Ok(Explanation { fact, rests_on, used_by, unreadable: loaded.unreadable(None) })
@@ -183,15 +195,9 @@ impl<S: Store> Facts<S> {
     /// Lists the versions of a fact that the view may show, oldest first.
     pub async fn history(&self, key: &Key) -> Result<Vec<Record>, Error> {
         let mut loaded = self.load(Wanted::Keys(std::slice::from_ref(key)), true, 0).await?;
-        let shown = match self.view {
-            View::PublicBy(date) => {
-                let mut shown = versions_public_by(&flat(&loaded.versions), date);
-                shown.retain(|record| record.key == *key);
-                shown
-            }
-            _ => loaded.versions.remove(key).unwrap_or_default(),
-        };
-        if shown.is_empty() { Err(Error::NotFound(key.clone())) } else { Ok(shown) }
+        let now = loaded.find(key).map(|seen| seen.record.key.clone());
+        let shown = now.and_then(|now| loaded.versions.remove(&now));
+        shown.ok_or_else(|| Error::NotFound(key.clone()))
     }
 
     /// Lists the facts in a scope that need attention.
