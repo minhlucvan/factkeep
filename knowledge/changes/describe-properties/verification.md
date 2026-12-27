@@ -110,6 +110,20 @@ a_folder_gives_a_type_and_a_property_leads_to_one ... FAILED
 unknown field `gives`, expected one of `format`, `properties`, `views`, `pages`
 ```
 
+### The look and the order in the server, 12.1 and 12.2
+
+```text
+$ cargo test -p factkeep-server
+api::openapi::tests::it_is_the_stored_one ... FAILED
+index::same::the_lines_in_memory_are_those_of_the_store ... FAILED
+$ cargo test -p factkeep --test server
+looks::an_agent_and_a_person_order_at_once ... FAILED: HTTP/1.1 409 Conflict
+$ cargo test -p factkeep-contract --test face
+add ["find"] from `const PAGES = {` to `Face::SIGNS`
+```
+
+The race found a fault: whoever moved a page second was refused, although a move names no version. The other tests of `looks` were written after the code, so breaks on purpose show that they can fail.
+
 ## Green
 
 ### The shapes, 1.1
@@ -223,13 +237,24 @@ test result: ok. 6 passed; 0 failed
 
 Six breaks, all caught: any page at the end is right, the address before the id, an unknown id means nothing, a type in the trash is given, a property of numbers leads to pages, any page is a type.
 
+### The look and the order in the server, 12.1 and 12.2
+
+```text
+$ cargo test -p factkeep-server --lib
+test result: ok. 115 passed; 0 failed; 1 ignored
+$ cargo test -p factkeep --test server
+500 passed, 0 failed, 95 ignored, 7 without a result
+```
+
+The disk was nearly full, so the run was stopped twice and put together from three parts on the same code. These seven did not run after the fixes: `left_over::what_waits_ends_with_its_folder`, `lists::nothing_is_lost_from_the_rows_of_a_collection`, `index::without_room_for_the_index_the_rest_goes_on`, `left_over::what_waits_for_a_window_ends_with_it`, `left_over::a_folder_is_watched_for_as_long_as_its_window`, `left_over::what_waits_goes_on_as_long_as_it_can_be_heard`, `edges::a_killed_copy_goes_on`. All seven passed before the fixes.
+
+Five breaks: a cursor of an older order, the look as columns, an order over views that cannot be read, a colour that is data, and somebody who was faster. The colour that is data was not caught at first: the page in the test was refused for another reason. It has a case of its own now.
+
 ## Not run
 
 - Ties to other pages in the server, the app, MCP and the command line (12.4). Rights, views of the past, the trash and what is approved are decided there, and handed to the pure part
-- The server and the editor with 11.1 to 11.3. In the editor of today the mark of a box is a piece that cannot be typed into, until 12.3
+- **The walks in a browser with 12.1 and 12.2,** and the tests of `web/`, because this folder has no packages for them. The editor with 11.3. In the editor of today the mark of a box is a piece that cannot be typed into, until 12.3
 
-- `to` and `gives`, and the hint for a page of another type. They wait for 1.4 of `keep-one-tree`
-- `docs/openapi.json` does not have the new fields of `Property` yet, so the test that compares it will fail until `cargo xtask openapi` ran. That is a large build
 - No way in uses these rules yet, so no person and no agent sees them: 3.2, 4 and 9
 
 - An agent cannot ask for the rows of a view yet, so its refusal has no test. Hints with a save come with 3.2, walls with 4.1

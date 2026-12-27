@@ -127,6 +127,9 @@ fn what_is_data_stays_in_the_table() {
     ana.act("collection.change", &json!({"in": "teas", "what": name})).is(200);
     assert_eq!(line(&ana.list(""), "elm")["color"], Value::Null);
     assert_eq!(ana.open("elm")["look"], json!({"icon": "leaf"}));
+    let blue = json!({"key": "teas/elm", "was": {"icon": "leaf"}, "now": {"icon": "leaf", "color": "blue"}});
+    ana.act("page.look", &blue).refused(400, "invalid");
+    assert_eq!(ana.open("elm")["properties"]["list"][0]["held"], "red");
 }
 
 /// Scenario: page-look: A page is dragged to another place

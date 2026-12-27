@@ -70,8 +70,8 @@ Added on 27 December. 11.1 comes first, because the app needs it for the side.
 
 After the joined base, by the session named.
 
-- [ ] 12.1 The look in the lists and on the page, and no column and no property for it. By the session of the app. The one list for the side has the look of each page, so that the app asks for no page to draw it. Files: `crates/server/src/{listing,editor,collection}.rs`, `docs/openapi.json`. A guard compares the signs of the app with those of the contract
-- [ ] 12.2 The order in the answer for the side, and the action that puts a page after another one. Files: `crates/team/src/shapes/collections.rs`, `crates/server/src/{listing,properties}.rs`, `docs/openapi.json`. `cargo test -p factkeep --test server`
+- [x] 12.1 The look in the lists and on the page, and no column and no property for it. By the session of the app. The one list for the side has the look of each page, so that the app asks for no page to draw it. Files: `crates/server/src/{listing,editor,collection}.rs`, `docs/openapi.json`. A guard compares the signs of the app with those of the contract
+- [x] 12.2 The order in the answer for the side, and the action that puts a page after another one. Files: `crates/team/src/shapes/collections.rs`, `crates/server/src/{listing,properties}.rs`, `docs/openapi.json`. `cargo test -p factkeep --test server`
 - [ ] 12.3 Boxes in the document of the editor, together with the editor that shows them, by the session of the editor. Files: `crates/review/src/editor.rs`, `crates/server/web`
 - [ ] 12.4 Ties to other pages in each way in, after 9.1, 9.4 and the rights of `keep-one-tree` (5.1). Failing test first: the reader without a right, byte for byte, and a proposed value that is never shown as the approved one. Files: `crates/server/src/{listing,holds,editor}.rs`, `crates/mcp/src/shown.rs`, `crates/cli/src/show.rs`, `crates/cli/tests/server/ties.rs`
 
