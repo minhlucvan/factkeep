@@ -15,8 +15,8 @@ use factkeep_contract::{
 use factkeep_team::Error;
 use factkeep_team::files::Hash;
 use factkeep_team::shapes::{
-    Answer, Ask, AskPage, Did, GiveUp, Journal, JournalAsk, Judged, Made, NewTask, News, PlaybooksAsk, Push,
-    Reply, Role, SeenBy, Today, Wants, Who,
+    Answer, Ask, AskPage, Beginning, Did, FolderSoFar, GiveUp, Journal, JournalAsk, Judged, Made, NewTask,
+    News, PlaybooksAsk, Push, Reply, Role, SeenBy, Today, Wants, Who,
 };
 use serde_json::json;
 
@@ -33,6 +33,9 @@ over_both! {
     what_one_has_seen_is_new_for_the_other
     an_answer_is_news_for_whoever_asked
     what_is_refused_waits_no_more
+    what_a_person_decided_is_no_news_to_them
+    what_the_folder_carried_says_so
+    a_new_space_says_how_far_it_is
     each_act_is_there_once
     one_commit_of_many_pages_is_one_entry
     whoever_did_nothing_is_not_there
@@ -55,6 +58,10 @@ fn today<S: Store>(world: &World<S>, who: &Who, seen: &SeenBy) -> Today {
 fn journal<S: Store>(world: &World<S>, by: Option<&str>) -> Journal {
     let ask = JournalAsk { by: by.map(str::to_owned), ..JournalAsk::default() };
     block_on(world.team.journal(&ana(), &ask)).unwrap()
+}
+
+fn beginning<S: Store>(world: &World<S>) -> Beginning {
+    block_on(world.team.beginning(&ana())).unwrap()
 }
 
 fn page<S: Store>(world: &World<S>, who: &Who, name: &str, saw: Option<u64>, text: &str) {
@@ -154,6 +161,11 @@ fn a_folder_is_one_line<S: Store>(world: World<S>) {
     assert_eq!((shown.yes_total, shown.news_total), (0, 1));
     let [News::Folder { folder, pages, .. }] = shown.news.as_slice() else { panic!("{:?}", shown.news) };
     assert_eq!((folder, *pages), (&key("sys/folders/shop"), 3_000));
+    // A page that was here before is told apart from one that is new.
+    round(&world, [("notes/0-0".into(), "Other words".into(), Some(Version(1)))].into_iter());
+    let shown = today(&world, &who("people/bo", Role::Approve, "page"), &SeenBy::default());
+    let [News::Folder { pages, changed, .. }] = shown.news.as_slice() else { panic!("{:?}", shown.news) };
+    assert_eq!((*pages, *changed), (3_000, 1));
 }
 
 /// Scenario: team-day: An approved page changed
@@ -350,6 +362,54 @@ fn what_an_earlier_keeper_brought_still_came_from_the_folder<S: Store>(world: Wo
     assert!(!came(&world), "a person took it back");
 }
 
+/// Scenario: team-day: A person decided on it themself
+fn what_a_person_decided_is_no_news_to_them<S: Store>(world: World<S>) {
+    let news = |who: &Who| today(&world, who, &SeenBy::default()).news_total;
+    page(&world, &agent("writer"), "notes/tea", None, "Green");
+    page(&world, &agent("writer"), "notes/milk", None, "Sour");
+    assert_eq!((news(&ana()), news(&bo())), (2, 2));
+    world.judge("notes/tea", 1, Act::Approve);
+    world.judge("notes/milk", 1, Act::Refuse);
+    assert_eq!((news(&ana()), news(&bo())), (0, 2), "it is still new for the other one");
+    // A yes to an older version says nothing about the next one.
+    page(&world, &agent("writer"), "notes/milk", Some(1), "Fresh");
+    assert_eq!((news(&ana()), news(&bo())), (1, 2));
+}
+
+/// Scenario: team-day: The folder carries a change
+fn what_the_folder_carried_says_so<S: Store>(world: World<S>) {
+    let shop = Some(key("sys/folders/shop"));
+    rule(&world, "agents/admin");
+    world.judge("sys/folders/shop", 1, Act::Approve);
+    round(&world, [("notes/tea".to_owned(), "Green".to_owned(), None)].into_iter());
+    world.judge("notes/tea", 1, Act::Approve);
+    round(&world, [("notes/tea".to_owned(), "Black".to_owned(), Some(Version(1)))].into_iter());
+    let waits = |world: &World<S>| today(world, &ana(), &SeenBy::default()).yes.remove(0);
+    assert_eq!((waits(&world).what, waits(&world).folder), (at("notes/tea", 2), shop));
+    // What an agent writes itself did not come from there.
+    page(&world, &agent("admin"), "notes/tea", Some(2), "White");
+    assert_eq!((waits(&world).what, waits(&world).folder), (at("notes/tea", 3), None));
+}
+
+/// Scenario: team-day: A new space
+fn a_new_space_says_how_far_it_is<S: Store>(world: World<S>) {
+    let shop = |approved, pages| FolderSoFar { key: key("sys/folders/shop"), approved, pages };
+    assert_eq!(beginning(&world), Beginning::default(), "a space without admin was made in another way");
+    page(&world, &ana(), "agents/admin", None, "I help");
+    assert_eq!(beginning(&world), Beginning { is_new: true, folders: Vec::new() });
+    rule(&world, "agents/admin");
+    assert_eq!(beginning(&world).folders, [shop(false, 0)]);
+    world.judge("sys/folders/shop", 1, Act::Approve);
+    assert_eq!(beginning(&world).folders, [shop(true, 0)]);
+    round(&world, (0..3).map(|n| (format!("notes/{n}"), format!("Page {n}"), None)));
+    trash(&world, &agent("admin"), "notes/2");
+    assert_eq!(beginning(&world).folders, [shop(true, 2)]);
+    // A new version of the handbook of admin does not make the space new again.
+    page(&world, &ana(), "agents/admin", Some(1), "I help more");
+    world.later(14 * 24 * 60);
+    assert_eq!(beginning(&world), Beginning::default());
+}
+
 /// Scenario: team-day: Someone who cannot say yes
 fn someone_who_only_writes_has_nothing_to_approve<S: Store>(world: World<S>) {
     a_morning(&world);
@@ -392,6 +452,8 @@ fn an_answer_is_news_for_whoever_asked<S: Store>(world: World<S>) {
     assert_eq!(today(&world, &ana(), &seen(shown.upto)).news_total, 0);
     let theirs = today(&world, &bo(), &SeenBy::default());
     assert!(matches!(theirs.news.as_slice(), [News::Page { .. }]), "{theirs:?}");
+    let told = journal(&world, Some("agents/writer")).entries;
+    assert_eq!(told[0].under, Some(key("notes/plan")), "it answered, and finished no other work: {told:?}");
 }
 
 fn what_is_refused_waits_no_more<S: Store>(world: World<S>) {

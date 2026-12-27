@@ -10,7 +10,7 @@ use axum::routing::post;
 use axum::{Extension, Router};
 use factkeep_app::Error;
 use factkeep_contract::{CommitId, Key};
-use factkeep_team::shapes::{Journal, JournalAsk, SeenAsk, SeenBy, Today};
+use factkeep_team::shapes::{Beginning, Journal, JournalAsk, SeenAsk, SeenBy, Today};
 use pollster::block_on;
 use rusqlite::params;
 use serde_json::{Value, json};
@@ -32,6 +32,7 @@ pub(crate) fn router() -> Router<Arc<Server>> {
         .route("/v1/team/today", post(today))
         .route("/v1/team/seen", post(seen))
         .route("/v1/team/journal", post(journal))
+        .route("/v1/team/beginning", post(beginning))
 }
 
 impl Keys {
@@ -148,6 +149,16 @@ async fn journal(
 ) -> Answered<Journal> {
     let ask: JournalAsk = body::json(request.into_body()).await?;
     let work = move |caller: &Caller| Ok(block_on(caller.workspace.team.journal(&caller.who, &ask))?);
+    Ok(Json(caller.run(&server, work).await?))
+}
+
+async fn beginning(
+    State(server): State<Arc<Server>>,
+    Extension(caller): Extension<Caller>,
+    request: Request,
+) -> Answered<Beginning> {
+    let Nothing {} = body::json(request.into_body()).await?;
+    let work = |caller: &Caller| Ok(block_on(caller.workspace.team.beginning(&caller.who))?);
     Ok(Json(caller.run(&server, work).await?))
 }
 

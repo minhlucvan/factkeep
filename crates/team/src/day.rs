@@ -6,18 +6,25 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use base64::Engine as _;
 use base64::prelude::BASE64_STANDARD;
-use factkeep_contract::{Artifact, Body, Bytes, CommitId, Key, Store, Timestamp};
+use factkeep_contract::{Artifact, At, Body, Bytes, CommitId, Key, Store, Timestamp};
 
 use crate::Error;
 use crate::asking::is_agent;
 use crate::files::Hash;
-use crate::shapes::{News, Role, SeenBy, Today, Who};
+use crate::shapes::{Beginning, FolderSoFar, News, Role, SeenBy, Today, Who};
 use crate::team::{Team, role};
 
 /// How many things that need a yes, and how many questions, one answer shows.
 const SHOWN: usize = 50;
 /// How much news one answer shows.
 const NEWS: usize = 100;
+/// How long a person is led through the beginning of a space: 14 days. Whoever wants no folder is not reminded for ever.
+const LED: i64 = 14 * 24 * 3_600_000;
+
+/// The first agent of each space. A space without it was made in another way, and nobody is led there.
+fn admin() -> Key {
+    Key::parse("agents/admin").expect("this name is a key")
+}
 
 impl<S: Store> Team<S> {
     /// What this person has to look at, after what they have seen. Needs `read`, and a person.
@@ -50,6 +57,30 @@ impl<S: Store> Team<S> {
         yes.truncate(SHOWN);
         news.truncate(NEWS);
         Ok(Today { yes, yes_total, questions, questions_total, news, news_total, upto: index.upto })
+    }
+}
+
+impl<S: Store> Team<S> {
+    /// How far a new space is. Needs `read`.
+    pub async fn beginning(&self, who: &Who) -> Result<Beginning, Error> {
+        self.may(who, Role::Read, "looking at how a space begins")?;
+        let versions = self.store().history(&[admin()], At::Latest).await?.pop().unwrap_or_default();
+        let is_new = versions.first().is_some_and(|first| {
+            self.now().as_millis() - first.recorded_at.as_millis() < LED
+                && Artifact::read(&first.fact).is_some()
+        });
+        if !is_new {
+            return Ok(Beginning::default());
+        }
+        self.refresh().await?;
+        self.look_up_folders().await?;
+        let mut folders = Vec::new();
+        let all = self.index().folders();
+        for (key, pages) in all {
+            let approved = !self.ever_kept(&key).await?.is_empty();
+            folders.push(FolderSoFar { key, approved, pages });
+        }
+        Ok(Beginning { is_new, folders })
     }
 }
 

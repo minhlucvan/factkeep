@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use factkeep_contract::{Dependency, Folder, Key, State};
+use factkeep_contract::{Dependency, Folder, Key, State, Version};
 use factkeep_core::is_stuck;
 
 use super::{Draft, Entry, Index};
@@ -45,6 +45,7 @@ impl Index {
                 at: draft.at,
                 task: self.maker(key, draft.version).cloned(),
                 place: None,
+                folder: self.pages.get(key).and_then(|page| self.came_from(page)).cloned(),
                 trashed: self.is_trashed(key),
             };
             all.insert(key.clone(), one);
@@ -72,6 +73,7 @@ impl Index {
             at: page.map_or(entry.changed_at, |page| page.at),
             task: Some(task.clone()),
             place: entry.drafts.iter().find(|draft| draft.key == gave.key).map(|draft| draft.place.clone()),
+            folder: None,
             trashed: page.is_some_and(|page| page.trashed),
         })
     }
@@ -100,8 +102,26 @@ impl Index {
         }
     }
 
+    /// Whether this person said yes or no to exactly this version. They read it then.
+    fn has_decided(&self, name: &str, key: &Key, version: Version) -> bool {
+        let decision = self.decided.get(key).filter(|decision| decision.about == Some(version));
+        decision.is_some_and(|decision| decision.by.as_deref() == Some(name))
+    }
+
+    /// The folders outside that someone suggested a rule for, and how many of the pages of each are here.
+    pub fn folders(&self) -> BTreeMap<Key, usize> {
+        let rules = self.versions.keys().filter(|key| Folder::is_place(key));
+        let mut all: BTreeMap<Key, usize> = rules.map(|key| (key.clone(), 0)).collect();
+        for page in self.pages.values().filter(|page| !page.trashed) {
+            if let Some(count) = self.came_from(page).and_then(|folder| all.get_mut(folder)) {
+                *count += 1;
+            }
+        }
+        all
+    }
+
     /// What others changed after what this person has seen, without what stands `apart`. All pages that came from one
-    /// folder are one line.
+    /// folder are one line. What this person did or decided themself is no news.
     pub fn news(&self, name: &str, seen: &SeenBy, apart: &BTreeSet<Key>) -> Vec<News> {
         let (mut news, mut folders) = (Vec::new(), BTreeMap::new());
         for (commit, key) in self.pages_by_age.iter().rev() {
@@ -110,13 +130,16 @@ impl Index {
                 break;
             }
             let Some(page) = self.pages.get(key) else { continue };
-            if *commit <= seen.of(key, self.upto) || page.by.as_deref() == Some(name) || apart.contains(key) {
+            let is_own = page.by.as_deref() == Some(name) || self.has_decided(name, key, page.version);
+            if *commit <= seen.of(key, self.upto) || is_own || apart.contains(key) {
                 continue;
             }
             match self.came_from(page) {
                 Some(folder) => {
-                    let (pages, trashed, _) = folders.entry(folder.clone()).or_insert((0, 0, page.at));
+                    let (pages, changed, trashed, _) =
+                        folders.entry(folder.clone()).or_insert((0, 0, 0, page.at));
                     *pages += 1;
+                    *changed += usize::from(page.version.0 > 1 && !page.trashed);
                     *trashed += usize::from(page.trashed);
                 }
                 None => news.push(News::Page {
@@ -129,10 +152,11 @@ impl Index {
             }
         }
         let folders = folders.into_iter();
-        news.extend(folders.map(|(folder, (pages, trashed, at))| News::Folder {
+        news.extend(folders.map(|(folder, (pages, changed, trashed, at))| News::Folder {
             folder,
             pages,
             at,
+            changed,
             trashed,
         }));
         let asked = self.asked_by.get(name).into_iter().flatten().map(|(.., key)| key);

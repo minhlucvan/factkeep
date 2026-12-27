@@ -318,3 +318,25 @@ fn a_property_that_repeats_the_title_is_hidden_at_first() {
     let seen = ana.look(&json!({"in": "trees"}));
     assert_eq!(seen["groups"][0]["rows"][0]["fields"]["name"], "Ash", "{seen}");
 }
+
+/// Scenario: page-editing: A table is wider than the window
+#[test]
+fn a_column_without_a_value_says_so() {
+    let folder = Folder::new();
+    let key = folder.key("acme", "people/ana", "work").1;
+    let server = folder.serve();
+    let pages = [
+        page("teas/green", "Green", "---\ntaste: mild\ntags:\nmore: []\n---\n"),
+        page("teas/black", "Black", "---\ntags:\n---\n"),
+    ];
+    server.post(&key, "/v1/team/push", &json!({"artifacts": pages})).is(200);
+    let seen = Person::new(&server, &key).look(&json!({"in": "teas"}));
+    let empty: Vec<&Value> = seen["columns"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|one| one["empty"] == true)
+        .map(|one| &one["name"])
+        .collect();
+    assert_eq!((seen["columns"].as_array().unwrap().len(), empty), (3, vec![&json!("tags"), &json!("more")]));
+}

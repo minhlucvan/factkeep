@@ -316,6 +316,7 @@ impl Log {
             pages: Vec::new(),
             folder: None,
             task: None,
+            under: None,
             judged: None,
             trashed: false,
         };
@@ -323,6 +324,7 @@ impl Log {
             What::Ended(at) => {
                 let record = read(at)?;
                 let task = Task::read(&record.fact)?;
+                let under = task.under.as_ref().map(|under| under.page.key.clone());
                 let answered = task.under.and_then(|under| Some((under.page, under.answer?)));
                 let (words, pages) = match answered {
                     Some((page, answer)) => {
@@ -336,7 +338,7 @@ impl Log {
                     }
                 };
                 let task_key = Some(at.key.clone());
-                JournalEntry { words: cut(words), pages, task: task_key, ..new(Did::Did, task.title) }
+                JournalEntry { words: cut(words), pages, task: task_key, under, ..new(Did::Did, task.title) }
             }
             What::Asked(at) => {
                 let record = read(at)?;

@@ -47,6 +47,14 @@ The page of an approved agent SHALL show one text to paste, without a key. An ag
 - **WHEN** a person asks that agent
 - **THEN** the answer comes under its name, and follows its handbook
 
+### Requirement: The list says who is who
+The list of people and agents SHALL show what each agent is there for, in the first sentence of the handbook that counts, and MUST keep what it may do apart from how it stands now.
+
+#### Scenario: The list of people and agents
+- **GIVEN** an approved agent with a newer handbook that nobody approved
+- **WHEN** a person opens the list
+- **THEN** its job comes from the approved one, and its right and its state stand in places of their own
+
 ### Requirement: The command line is enough
 An agent SHALL be able to do all its work with the command line alone, in any program that can run commands. The plugin MUST NOT be needed for a right or a result, and its hooks SHALL only call the command line.
 

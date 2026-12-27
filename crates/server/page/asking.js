@@ -11,7 +11,11 @@ async function askFor(name) {
   const [under, all] = await Promise.all([post("/api/page/under", { page: name }), post("/v1/team/agents")]);
   // Whoever is there comes first, because a person mostly takes the first.
   const [there, away] = [false, true].map((quiet) => all.agents.filter((one) => one.stands !== "out" && one.quiet === quiet));
-  return { ...under, agents: [...there, ...away].map((one) => one.agent) };
+  const admin = there.find((one) => one.agent === ADMIN);
+  // Whoever has no window of its own is as near as admin, which starts it.
+  const helpers = new Set(all.agents.filter((one) => one.approved && !one.seat.window).map((one) => one.agent));
+  const [near, far] = [away.filter((one) => admin && helpers.has(one.agent)), away.filter((one) => !admin || !helpers.has(one.agent))];
+  return { ...under, helpers: [...helpers], admin: Boolean(admin), agents: [...there, ...near, ...far].map((one) => one.agent) };
 }
 
 function box(view) {
@@ -38,13 +42,13 @@ function askForm(view) {
     if (!asked) return;
     drafts.delete(slot);
     question.value = "";
-    say(`Your question waits for ${agent.value}.`);
+    say(`Your question waits for ${called.words(agent.value)}.`);
     await refresh();
     question.focus();
   }, { class: "button main" })));
 }
 
-const choices = (names, chosen) => names.map((name) => h("option", { value: name, selected: name === chosen }, name));
+const choices = (names, chosen) => names.map((name) => h("option", { value: name, selected: name === chosen }, called.words(name)));
 
 function drawList() {
   const { questions, total } = now.view.under;
@@ -58,7 +62,7 @@ function row(one) {
   const about = one.about !== view.under.newest && h("span", {}, "about ", link(spacePages.pageAddress(view.key, one.about), `version ${one.about}`));
   const item = h("li", { class: "question-row", id: one.question, tabindex: "-1" },
     h("p", { class: "words asked" }, one.text),
-    h("p", { class: "about soft small" }, h("bdi", {}, host.who(one.asked_by)), " asked ", h("bdi", {}, one.for), when(one.asked_at), about),
+    h("p", { class: "about soft small" }, called.who(one.asked_by), " asked ", called.who(one.for), when(one.asked_at), about),
     one.answer ? answer(one) : waiting(one),
     view.writes && acts(one));
   return item;
@@ -66,7 +70,7 @@ function row(one) {
 
 function answer(one) {
   const { by, at, rests_on: pages = [] } = one.answer;
-  return h("div", { class: "answer" }, h("p", { class: "about small" }, h("strong", {}, h("bdi", {}, by)), " answered", when(at)),
+  return h("div", { class: "answer" }, h("p", { class: "about small" }, h("strong", {}, called.who(by)), " answered", when(at)),
     spacePages.partsOf(one.doc, one.links),
     pages.length > 0 && h("p", { class: "soft small" }, "It rests on ", list(pages.map(({ key: name, version }) => link(spacePages.pageAddress(name, version), key(name), ` version ${version}`)))),
     one.kept && h("p", { class: "small" }, `In the page since version ${one.kept}.`),
@@ -76,14 +80,18 @@ function answer(one) {
 function waiting(one) {
   if (one.stage === "claimed") return h("p", { class: "small" }, stage("claimed", "Reads it now"));
   if (one.stage === "dropped") return h("p", { class: "small" }, stage("dropped", "Nobody answers it any more"));
+  const { helpers, admin } = now.view.under;
+  const isHelper = helpers.includes(one.for);
+  const who = called.who(one.for);
+  if (isHelper && admin) return h("p", { class: "small" }, stage("ready", "Waits for its answer"), " ", called.who(ADMIN), " will start ", who, ".");
   if (!one.quiet) return h("p", { class: "small" }, stage("ready", "Waits for its answer"));
   const text = h("div", {});
-  return h("div", { class: "alert" }, h("p", {}, h("bdi", {}, one.for), one.heard_at ? [" was last heard from ", when(one.heard_at), ". "] : " has never been heard from. ", "The question waits until it is there."),
-    now.view.writes && button("How to start it", async (event) => {
-      const start_ = await send(event, "/v1/start", { agent: one.for });
+  return h("div", { class: "alert" }, h("p", {}, isHelper ? [called.who(ADMIN), " starts ", who, ", and admin is not here now. "] : [who, one.heard_at ? [" was last heard from ", when(one.heard_at), ". "] : " has never been heard from. "], "The question waits until then."),
+    now.view.writes && button(isHelper ? "How to start admin" : "How to start it", async (event) => {
+      const start_ = await send(event, "/v1/start", { agent: isHelper ? ADMIN : one.for });
       if (!start_) return;
       const words = h("pre", { class: "paste", tabindex: "0" }, start_.text);
-      text.replaceChildren(h("p", {}, "Paste this into a new window of your program for agents:"), words, h("p", { class: "row" }, button("Copy", () => copy(start_.text, words))));
+      text.replaceChildren(h("p", {}, "Paste this into a new window of your program for agents:"), words, h("p", { class: "row" }, button("Copy the text", () => copy(start_.text, words))));
     }), text);
 }
 
@@ -108,7 +116,7 @@ function acts(one) {
       say("The answer stands at the end of the page.");
       await open(false, () => $(one.question));
     }),
-    one.answer && button("Make work of it", () => { open_(); part.querySelector("input").focus(); }),
+    one.answer && button("Make work of it", () => { open_(); part.querySelector("textarea").focus(); }),
     button("Take it away", async (event) => {
       if (await send(event, "/v1/team/close", is)) await done("The question no longer stands here. It stays in the history.");
     })), part);
@@ -116,23 +124,20 @@ function acts(one) {
 
 function workForm(one, is, done, close) {
   const slot = (name) => `${name} ${one.question}`;
-  const title = draft(slot("title"), { "data-name": "work title", maxlength: 200, value: start(one.text.replace(/\s+/g, " ").trim(), 120) }, "input");
-  const goal = draft(slot("goal"), { "data-name": "work goal", maxlength: 10000, placeholder: "What to do, and what done looks like" });
-  const agent = h("select", { "data-name": "work for" }, h("option", { value: "" }, "Any agent"), choices(now.view.under.agents, drafts.get(slot("for"))));
+  const goal = draft(slot("goal"), { "data-name": "work goal", "aria-label": "What to do", rows: 3, maxlength: 10000, placeholder: "What should be done with this answer? The first line is the name of the work." });
+  const agent = whoDoes(now.view.under.agents, drafts.get(slot("for")), { "data-name": "work for" });
   agent.addEventListener("change", () => drafts.set(slot("for"), agent.value));
   const yes = h("input", { type: "checkbox", "data-name": "work needs yes", onchange: () => drafts.set(slot("yes"), yes.checked) });
   yes.checked = drafts.get(slot("yes")) === true;
-  return h("div", { class: "card work-form" }, field("Title", title), field("What to do", goal), field("Who does it", agent),
-    h("label", { class: "check" }, yes, " A person must approve the result"),
+  return h("div", { class: "work-form" }, goal, h("p", { class: "row" }, h("label", { class: "who-does" }, h("span", {}, "Who does it "), agent)), seeFirst(yes),
     h("div", { class: "row" }, button("Give this work", async (event) => {
-      const missing = [[title, "Give it a title."], [goal, "Say what to do, so that an agent knows when it is done."]].find(([it]) => !it.value.trim());
-      if (missing) {
-        news(missing[1]);
-        return missing[0].focus();
+      if (!titleOf(goal.value)) {
+        news("Say what to do, so that an agent knows when it is done.");
+        return goal.focus();
       }
-      const made = await send(event, "/v1/team/make_work", { ...is, ...(agent.value ? { for: agent.value } : {}), title: title.value.trim(), goal: goal.value, needs_yes: yes.checked });
+      const made = await send(event, "/v1/team/make_work", { ...is, ...(agent.value ? { for: agent.value } : {}), title: titleOf(goal.value), goal: goal.value, needs_yes: yes.checked });
       if (!made) return;
-      ["title", "goal", "for", "yes"].forEach((name) => drafts.delete(slot(name)));
+      ["goal", "for", "yes"].forEach((name) => drafts.delete(slot(name)));
       await done("The work is given.");
     }, { class: "button main" }), button("Cancel", close)));
 }

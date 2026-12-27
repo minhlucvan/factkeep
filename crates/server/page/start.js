@@ -120,7 +120,7 @@ function joinPart() {
   const head = h("h2", {}, "Type the code that your agent shows");
   if (begin.done) {
     return [head, h("div", { role: "status", tabindex: "-1", class: "joined" }, begin.done === "allowed"
-      ? [h("p", {}, h("strong", {}, "Your computer is in."), " Your agent goes on by itself."),
+      ? [h("p", {}, h("strong", {}, "Your computer is in."), " Your agent goes on by itself. ", decides && link(spacePages.pageAddress(), "See what comes next")),
         h("p", { class: "small" }, "What it makes appears under ", link("/today", "Today"), ". There you approve or refuse it. You can end this login at any time under ", link("/agents", "Agents"), ".")]
       : h("p", {}, h("strong", {}, "It was refused."), " That computer got nothing, and its code works no more.")),
     h("p", { class: "row" }, button("Type another code", () => { begin.done = null; redrawJoin("input"); }))];

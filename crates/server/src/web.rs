@@ -31,6 +31,7 @@ const PAGE: &str = include_str!("../page/index.html");
 const SCRIPT: &str = include_str!("../page/team.js");
 const START: &str = include_str!("../page/start.js");
 const ASKING: &str = include_str!("../page/asking.js");
+const STEPS: &str = include_str!("../page/steps.js");
 const DAY: &str = include_str!("../page/day.js");
 const AGENTS: &str = include_str!("../page/agents.js");
 const TRASH: &str = include_str!("../page/trash.js");
@@ -174,6 +175,7 @@ fn part(path: &str) -> Option<Answer> {
         "/team.js" => Some(Answer::script(SCRIPT)),
         "/start.js" => Some(Answer::script(START)),
         "/asking.js" => Some(Answer::script(ASKING)),
+        "/steps.js" => Some(Answer::script(STEPS)),
         "/day.js" => Some(Answer::script(DAY)),
         "/agents.js" => Some(Answer::script(AGENTS)),
         "/trash.js" => Some(Answer::script(TRASH)),

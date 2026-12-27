@@ -88,32 +88,42 @@ function newKey(draw) {
 
 /** An agent with a handbook belongs here before it has a login: someone must read it, and then start it. */
 async function askPeople() {
-  const [{ members }, { agents }] = await Promise.all([post("/v1/members"), post("/v1/team/agents")]);
+  const [{ members }, { agents }, { agents: at_work }] = await Promise.all([post("/v1/members"), post("/v1/team/agents"), ask("/api/agents")]);
   const known = new Set(members.map((one) => one.name));
-  const coming = agents.filter(({ agent, approved, waits }) => !known.has(agent) && (approved || waits))
-    .map(({ agent, approved, stands }) => ({ name: agent, stands, may: approved ? "approved, and not started yet" : "waits for a yes" }));
-  return { members: [...members, ...coming].sort((one, two) => (one.name < two.name ? -1 : 1)) };
+  const lines = new Map(agents.map((line) => [line.agent, line]));
+  const works = new Map(at_work.map((one) => [one.key, one]));
+  const coming = agents.filter(({ agent, approved, waits }) => !known.has(agent) && (approved || waits)).map(({ agent }) => ({ name: agent }));
+  const all = [...members, ...coming].map((one) => ({ ...one, line: lines.get(one.name), works: works.get(one.name) }));
+  return { members: all.sort((one, two) => (one.name < two.name ? -1 : 1)), hasAdmin: lines.get(ADMIN)?.quiet === false };
 }
 
-function drawPeople({ members }) {
+function drawPeople({ members, hasAdmin }) {
   header();
   document.title = "People · Factkeep";
+  const part = (name, items) => items.length > 0 && h("section", { "aria-label": name }, h("h2", {}, name), h("ul", { class: "rows people" }, items.map((one) => row(one, hasAdmin))));
   $("main").replaceChildren(h("div", { class: "team" }, h("h1", {}, "People and agents"),
-    h("p", { class: "soft" }, "Everyone in ", h("bdi", {}, me.workspace), " and what they may do here."),
-    h("ul", { class: "rows people" }, members.map(row)),
-    manages && h("p", {}, "To let someone in, ", link("/agents", "make a key for them"), ".")));
+    h("p", { class: "soft" }, "Everyone in ", h("bdi", {}, me.workspace), ", what they may do here, and what they do now."),
+    part("People", members.filter((one) => !isAgent(one.name))), part("Agents", members.filter((one) => isAgent(one.name))),
+    manages && h("p", { class: "small" }, "To let someone in, ", link("/agents", "make a key for them"), ".")));
 }
 
-function row({ name, role, stands, may }) {
-  const words = isAgent(name) ? ["agent", standing(stands)] : [name === me.name && "you"];
-  return h("li", {}, h("span", { class: "who-is" }, isAgent(name) ? link(agentPages.agentAddress(name) ?? address(name), h("bdi", {}, name)) : h("bdi", {}, name), h("span", { class: "soft small" }, words.filter(Boolean).join(", "))),
-    // What an agent may do stands in its handbook, and a person approves that.
-    manages && !isAgent(name) ? choice(name, role) : h("span", {}, may ?? MAY[role] ?? role));
+function row({ name, role, line, works }, hasAdmin) {
+  if (!isAgent(name)) return h("li", {}, h("span", { class: "who-is" }, h("strong", {}, called.who(name, false)), name === me.name && h("span", { class: "soft" }, ", you")), h("span", { class: "may" }, manages ? choice(name, role) : MAY[role] ?? role), h("span", { class: "is" }));
+  return h("li", {}, h("span", { class: "who-is" }, h("strong", {}, link(agentPages.agentAddress(name) ?? address(name), called.inLink(name))), line?.job && h("bdi", { class: "job soft small" }, line.job)),
+    // What an agent may do stands in its handbook, and a person approves that. A key can only take from it.
+    h("span", { class: "may" }, role === "read" || line?.seat.place === "sees" ? MAY.read : MAY.work), h("span", { class: "is" }, standing(line, works, hasAdmin)));
 }
 
-function standing(stands) {
-  if (stands?.trial) return `on trial for ${many(stands.trial.results, "result")}`;
-  return stands === "out" ? "let go" : null;
+/** How an agent stands now, and what it works on. */
+function standing(line, works, hasAdmin) {
+  if (line?.stands === "out") return stage("dropped", "Let go");
+  const [work] = works?.works ?? [];
+  if (work) return h("span", { class: "state working" }, "Works on ", taskLink(work.task, work.title), works.works_total > 1 && ` and ${works.works_total - 1} more`);
+  if (line?.waits && !line.approved) return stage("waiting", "Waits for a yes");
+  if (line?.trial) return stage("ready", `On trial, ${line.trial.good} of ${line.trial.results} good`);
+  if (line?.approved && !line.seat.window) return hasAdmin ? stage("done", "admin starts it when needed") : stage("blocked", "Waits for admin");
+  if (!line?.heard_at) return stage("blocked", "Not started yet");
+  return line.quiet ? h("span", { class: "state quiet" }, "Away since ", when(line.heard_at)) : stage("done", "Here, nothing to do");
 }
 
 function choice(name, role) {
@@ -138,8 +148,11 @@ async function change(event, name, box, before) {
   // The whole page was drawn for the old right.
   if (name === me.name) return location.reload();
   await again();
-  news(`${name} now ${MAY[role]}.`);
+  news(`${called.words(name)} now ${MAY[role]}.`);
 }
 
-return { chooser, askPeople, drawPeople };
+/** Who works and on what changes all the time. A choice that someone has yet to confirm stays as it is. */
+const fresh = async () => { if (!document.querySelector(".people .choice button")) await again(); };
+
+return { chooser, askPeople, drawPeople, fresh };
 })();

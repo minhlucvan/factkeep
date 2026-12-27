@@ -23,6 +23,68 @@ const exact = ({ key: name, version }) => link(address(name, version), key(name)
 const post = (path, body, signal) => ask(path, body ?? {}, false, "", signal);
 const field = (name, control, hint) => h("label", { class: "field" }, h("span", {}, name), control, hint && h("span", { class: "soft small" }, hint));
 
+// ---- Names for people ----
+
+/** Drawings of 24 by 24, each one line. */
+const ICONS = {
+  day: "M12 4v1.5M12 18.5V20M4 12h1.5M18.5 12H20M6.3 6.3l1.1 1.1M16.6 16.6l1.1 1.1M17.7 6.3l-1.1 1.1M7.4 16.6l-1.1 1.1M15.5 12a3.5 3.5 0 1 1-7 0a3.5 3.5 0 0 1 7 0",
+  journal: "M6 4h11a1 1 0 0 1 1 1v15H7a2 2 0 0 1-2-2V5a1 1 0 0 1 1-1M5 18a2 2 0 0 1 2-2h11M9 8h5",
+  people: "M12 8.5a3 3 0 1 1-6 0a3 3 0 0 1 6 0M3.5 19c0-3 2.4-5 5.5-5s5.5 2 5.5 5M15.5 5.8a3 3 0 0 1 0 5.4M17 14.4c2.1.6 3.5 2.3 3.5 4.6",
+  start: "M7 5l11 7l-11 7z",
+  work: "M4 8h16v11H4zM9 8V5h6v3M4 13h16",
+  pages: "M8 4h11v13H8zM8 7H5v13h11v-3",
+  page: "M6 3.5h8l4 4v13H6zM14 3.5v4h4M9 12h6M9 16h4",
+  folder: "M3.5 18.5v-13h6l2 2.5h9v10.5z",
+  trash: "M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13M10.5 11v5.5M13.5 11v5.5",
+  agent: "M5 9h14v10H5zM12 9V5.5M9.5 13v1.5M14.5 13v1.5M2.5 13v3M21.5 13v3",
+};
+const icon = (name) => svg("svg", { viewBox: "0 0 24 24", class: "icon", "aria-hidden": "true" }, svg("path", { d: ICONS[name] }));
+
+/** What people call someone or something that has a name for programs. Two names that differ never look the same: the
+    names have no capitals and no spaces, so both can be put in, and whatever would become unclear stays as it is. */
+const called = (() => {
+  const AGENTS = "agents/", PERSONS = "people/";
+  const large = (words) => words.slice(0, 1).toUpperCase() + words.slice(1);
+  /** One part of a name: `how-we-work` is "How we work", and a day such as `2026-02-06` stays one. */
+  const part = (name) => large(/--|-$/.test(name) ? name : name.replace(/(?<!\d)-|-(?!\d)/g, " "));
+  const isAgent = (name) => String(name).startsWith(AGENTS);
+  const short = (name) => {
+    if (isAgent(name)) return name.slice(AGENTS.length);
+    // We say "you" to the reader, so nobody else is called so.
+    if (!name.startsWith(PERSONS) || name === `${PERSONS}you`) return name;
+    return name.slice(PERSONS.length).split("/").map(part).join(" / ");
+  };
+  const word = (name, you) => !name ? "someone" : you && name === me.name ? "you" : short(name);
+  const inside_ = (name, you) => [h("bdi", {}, word(name, you)), isAgent(name) && [icon("agent"), h("span", { class: "unseen" }, " (agent)")]];
+  return {
+    /** Someone where only text can stand, such as a choice or a sentence for a screen reader. */
+    words: (name, you = true) => word(name, you) + (isAgent(name) ? " (agent)" : ""),
+    /** Someone inside of a link. The page behind the link tells the name for programs. */
+    inLink: (name, you = true) => h("span", { class: "who", title: name }, inside_(name, you)),
+    /** Someone anywhere else. A press shows the name for programs, and another one hides it. */
+    who(name, you = true) {
+      if (!name) return h("span", {}, "someone");
+      const it = h("button", { type: "button", class: "who", title: name, onclick: () => {
+        const shows = it.classList.toggle("exact");
+        it.replaceChildren(...[shows ? key(name) : inside_(name, you)].flat(2).filter(Boolean));
+      } }, inside_(name, you));
+      return it;
+    },
+    /** A place without a page: as its folder is called outside, or else in the words of its name. */
+    place(name, written) {
+      if (!written) return part(name.slice(name.lastIndexOf("/") + 1));
+      const [first] = written.split(/\s/);
+      return first === first.toLowerCase() ? large(written) : written;
+    },
+    /** Which of these names look the same, so that each of them has to say more. */
+    alike(names) {
+      const looks = (name) => plain(name).normalize("NFKC").replace(/\s+/g, " ").trim().toLowerCase();
+      const groups = Map.groupBy(names, looks);
+      return (name) => groups.get(looks(name))?.length > 1;
+    },
+  };
+})();
+
 // ---- What this page does in its own way ----
 
 Object.assign(host, {
@@ -32,7 +94,7 @@ Object.assign(host, {
   proved: true,
   // People of one team sit in many places, so each reads the clock of their own computer.
   offset: (date) => -date.getTimezoneOffset(),
-  who: (by) => (by === me.name ? "you" : by ?? "someone"),
+  who: called.words,
   nav,
   // Without it the artifact can still be read, so a failure here is no failure of the page.
   also: (name) => ask(`/api/made?${new URLSearchParams({ key: name })}`).catch(() => null),
@@ -53,7 +115,7 @@ function nav() {
   // The names of all places stand at the side, with the pages.
   spacePages.showSide(pathHere());
   return [
-    h("span", { class: "me" }, h("bdi", {}, `${me.name} in ${me.workspace}`), h("button", { type: "button", class: "plain", onclick: signOut }, "Sign out")),
+    h("span", { class: "me" }, h("span", {}, called.who(me.name, false), " in ", h("bdi", {}, me.workspace)), h("button", { type: "button", class: "plain", onclick: signOut }, "Sign out")),
   ];
 }
 
@@ -79,7 +141,7 @@ function place(path, query) {
   if (path === "/tips") return { ask: () => ask(`/api/tips?${new URLSearchParams({ scope: query.get("scope") ?? "" })}`), draw: drawTips, fresh: () => again() };
   if (path === "/plugins") return { ask: () => ask("/api/plugins"), draw: drawPlugins, fresh: () => again() };
   if (spacePages.inPages(path)) return spacePages.pagesPlace(path, query);
-  if (path === "/people") return { ask: people.askPeople, draw: people.drawPeople };
+  if (path === "/people") return { ask: people.askPeople, draw: people.drawPeople, fresh: people.fresh };
   if (path === "/activity") return { ask: () => ask("/api/activity"), draw: drawActivity, fresh: freshActivity };
   return null;
 }
@@ -260,7 +322,7 @@ function waitingPart(view) {
     ...tasks.map((line) => () => h("li", {}, h("a", { href: taskAddress(line.key), onclick: follow },
       h("bdi", { class: "name" }, line.title), stage("waiting", "Needs an answer"),
       h("span", { class: "why" }, h("bdi", {}, start(why(line) ?? "", 400))),
-      h("span", { class: "about" }, line.for && h("bdi", {}, `for ${line.for}`), h("bdi", {}, `asked by ${line.asked_by}`), when(line.changed_at))))),
+      h("span", { class: "about" }, forAndBy(line), when(line.changed_at))))),
     ...doubted.map(({ because, ...result }) => () => h("li", {}, h("a", { href: address(result.key, result.version), onclick: follow },
       h("bdi", { class: "name" }, view.home.artifacts.find((artifact) => artifact.key === result.key)?.title || result.key), stage("waiting", "In doubt"),
       h("span", { class: "why" }, "It used a tip that a person refused: ", key(because.key), ` version ${because.version}`),
@@ -282,6 +344,8 @@ function waitingPart(view) {
     view.waiting.total > tasks.length && h("p", { class: "soft small" }, link("/?state=waiting", `All ${view.waiting.total} tasks that wait`)));
 }
 
+const forAndBy = (line) => [line.for && h("span", {}, "for ", called.inLink(line.for)), line.scope && h("bdi", {}, `in ${line.scope}`), h("span", {}, "asked by ", called.inLink(line.asked_by))];
+
 const boardAddress = (query, name, value) => {
   const next = new URLSearchParams(query);
   if (value) next.set(name, value);
@@ -294,7 +358,7 @@ function tasksPart(view, query) {
   const wanted = query.get("state") ?? "";
   const all = Object.values(counts).reduce((sum, count) => sum + count, 0);
   const chip = (name, words, count) => h("a", { class: "chip", href: boardAddress(query, "state", name), onclick: follow, "aria-current": wanted === name ? "true" : null }, words, " ", h("span", { class: "soft" }, count.toLocaleString("en-GB")));
-  const choose = (name, words, names, any = "Anyone") => {
+  const choose = (name, words, names, any = "Anyone", say = (one) => called.words(one, false)) => {
     const chosen = query.get(name) ?? "";
     // A name from the address may have no open task any more, and must still be shown as chosen.
     const known = Object.entries(names);
@@ -302,7 +366,7 @@ function tasksPart(view, query) {
     return field(words, h("select", { "data-name": name, onchange: (event) => {
       history.pushState(null, "", inside(boardAddress(query, name, event.target.value)));
       open(false, () => document.querySelector(`select[data-name="${name}"]`));
-    } }, h("option", { value: "" }, any), known.map(([one, count]) => h("option", { value: one, selected: one === chosen }, `${one} (${count})`))));
+    } }, h("option", { value: "" }, any), known.map(([one, count]) => h("option", { value: one, selected: one === chosen }, `${say(one)} (${count})`))));
   };
   const rows = h("ul", { class: "rows tasks" });
   const narrowed = wanted || query.get("for") || query.get("by") || query.get("scope");
@@ -310,7 +374,7 @@ function tasksPart(view, query) {
   rows.append(...board.lines.map(taskRow));
   const part = h("section", { "aria-label": "Tasks" }, h("h2", {}, "Tasks ", h("span", { class: "soft", id: "total" }, view.tasks.total.toLocaleString("en-GB"))),
     h("nav", { class: "chips", "aria-label": "How far they are" }, chip("", "All", all), Object.entries(STAGES).map(([name, words]) => chip(name, words, counts[name] ?? 0))),
-    h("div", { class: "choices" }, choose("for", "For the agent", agents), choose("by", "Asked by", askers), choose("scope", "In the scope", scopes, "Anywhere")),
+    h("div", { class: "choices" }, choose("for", "For the agent", agents), choose("by", "Asked by", askers), choose("scope", "In the scope", scopes, "Anywhere", String)),
     board.lines.length ? rows : h("p", { class: "empty" }, narrowed ? "No task fits this choice." : decides ? "No tasks yet. Make one, and an agent with a key can claim it." : "No tasks yet."));
   moreRows(part);
   return part;
@@ -320,8 +384,8 @@ function taskRow(line) {
   const { claimed } = line.state;
   return h("li", {}, h("a", { href: taskAddress(line.key), onclick: follow },
     h("bdi", { class: "name" }, line.title), stage(line.stage),
-    h("span", { class: "about" }, line.for && h("bdi", {}, `for ${line.for}`), line.scope && h("bdi", {}, `in ${line.scope}`), h("bdi", {}, `asked by ${line.asked_by}`),
-      claimed && h("span", {}, h("bdi", {}, `${claimed.by} works on it until `), when(claimed.until)),
+    h("span", { class: "about" }, forAndBy(line),
+      claimed && h("span", {}, called.inLink(claimed.by), " works on it until ", when(claimed.until)),
       line.blocked_by?.length > 0 && h("span", {}, `waits for ${many(line.blocked_by.length, "task")}`), when(line.changed_at))));
 }
 
@@ -400,10 +464,10 @@ function drawTask(view) {
     decides && acts(line),
     part("What to do", h("p", { class: "words goal" }, task.goal)),
     h("dl", { class: "facts-of" }, [
-      row("For", task.for ? h("bdi", {}, task.for) : "any agent"),
+      row("For", task.for ? called.who(task.for) : "any agent"),
       task.scope && row("Scope", link(boardAddress("", "scope", task.scope), key(task.scope))),
-      row("Asked by", h("bdi", {}, task.asked_by), ", ", when(task.asked_at)),
-      claimed && row("In work", h("bdi", {}, `${claimed.by} (${claimed.instance})`), claimed.agent && [", ", exact(claimed.agent)], ", until ", when(claimed.until)),
+      row("Asked by", called.who(task.asked_by), ", ", when(task.asked_at)),
+      claimed && row("In work", called.who(claimed.by), h("bdi", {}, ` (${claimed.instance})`), claimed.agent && [", ", exact(claimed.agent)], ", until ", when(claimed.until)),
       task.reason && row("Reason", h("bdi", {}, task.reason)),
       task.tries > 0 && row("Claimed", many(task.tries, "time"), " since a person last looked"),
       task.locks?.length > 0 && row("Locks", list(task.locks.map((name) => key(name)))),
@@ -416,9 +480,9 @@ function drawTask(view) {
 }
 
 const STEP = (state_) => typeof state_ === "string" ? { open: "Open", done: "Done" }[state_] ?? state_ : { claimed: "Claimed", waiting: "Asked a person", dropped: "Dropped" }[Object.keys(state_)[0]];
-const nameOf = (by) => by.person ?? by.agent ?? "someone";
+const nameOf = (by) => by.person ?? by.agent;
 
-const stepRow = (step) => h("li", {}, h("p", { class: "top" }, h("span", {}, h("strong", {}, STEP(step.state)), " by ", h("bdi", {}, nameOf(step.by)), step.by.session && step.by.agent && h("bdi", {}, ` (${step.by.session})`)), when(step.at)),
+const stepRow = (step) => h("li", {}, h("p", { class: "top" }, h("span", {}, h("strong", {}, STEP(step.state)), " by ", called.who(nameOf(step.by)), step.by.session && step.by.agent && h("bdi", {}, ` (${step.by.session})`)), when(step.at)),
   step.state.waiting && h("p", { class: "words" }, step.state.waiting), step.note && h("p", { class: "words small" }, step.note));
 
 function acts(line) {
@@ -522,7 +586,7 @@ function stageOf(line) {
 
 // ---- New tasks ----
 
-const form = { shape: "one", tasks: [], wanted: null };
+const form = { shape: "one", tasks: [], wanted: null, more: false };
 const SHAPES = { one: "One task", sequence: "One after another", together: "At the same time, then one that joins them" };
 
 async function askNew(query) {
@@ -530,14 +594,29 @@ async function askNew(query) {
   const like = query.get("like");
   const [agents, { scopes = {} }, chain] = await Promise.all([ask("/api/agents"), post("/v1/team/board", { names: true, limit: 1 }), like ? post("/api/chain", { task: like }) : null]);
   if (chain && form.like !== like) {
-    const { title, goal, for: agent, scope = "", inputs = [] } = chain.story.task;
-    Object.assign(form, { like, scope, needs_yes: chain.story.task.needs_yes === true, shape: "one", tasks: [{ title, goal, agent: agent ?? "" }], inputs: inputs.map((input) => input.key).join("\n") });
+    const { title, goal: words, for: agent, scope = "", inputs = [] } = chain.story.task;
+    const goal = titleOf(words) === title ? words : `${title}\n\n${words}`;
+    Object.assign(form, { like, scope, needs_yes: chain.story.task.needs_yes === true, shape: "one", tasks: [{ goal, agent: agent ?? "" }], inputs: inputs.map((input) => input.key).join("\n") });
   }
   chooseAgent(query.get("for"));
   return { agents: agents.agents.map((agent) => agent.key).filter((name) => name.startsWith("agents/")), scopes: Object.keys(scopes) };
 }
 
-const empty = () => ({ title: "", goal: "", agent: "" });
+const empty = () => ({ goal: "", agent: "" });
+
+/** The first line of what someone wants is what the task is called. */
+function titleOf(text) {
+  const line = text.split("\n").map((one) => one.replace(/^[\s#>*-]+/, "").replace(/\s+/g, " ").trim()).find(Boolean) ?? "";
+  if ([...line].length <= 100) return line;
+  const short = [...line].slice(0, 99).join("");
+  return `${short.slice(0, short.lastIndexOf(" ") > 40 ? short.lastIndexOf(" ") : undefined)}…`;
+}
+
+/** Who can do it. A name that is chosen already stays, whether the list knows it or not. */
+const whoDoes = (names, chosen, props) => h("select", { "aria-label": "Who does it", ...props }, h("option", { value: "" }, "Anyone"),
+  [...new Set([...names, ...(chosen ? [chosen] : [])])].map((name) => h("option", { value: name, selected: name === chosen }, called.words(name))));
+
+const seeFirst = (box) => h("label", { class: "check" }, box, h("span", {}, "I want to see it first"));
 
 /** The page of an agent leads here with its name. What a person typed stays, and an empty task does not keep a name from
     before. */
@@ -546,7 +625,7 @@ function chooseAgent(wanted) {
   if (!form.tasks.length) form.tasks.push(empty());
   const [first] = form.tasks;
   if (wanted) first.agent = wanted;
-  else if (first.agent === form.wanted && !first.title && !first.goal) first.agent = "";
+  else if (first.agent === form.wanted && !first.goal) first.agent = "";
   form.wanted = wanted;
 }
 
@@ -558,54 +637,57 @@ function drawNew(view) {
   while (tasks.length < least) tasks.push(empty());
   const shown = shape === "one" ? tasks.slice(0, 1) : tasks;
   const redraw = (focus) => { drawNew(view); (typeof focus === "function" ? focus() : document.querySelector(focus))?.focus(); };
-  const input = (item, name, tag, props) => {
-    const box = h(tag, { ...props, required: true, oninput: () => { item[name] = box.value; } });
-    box.value = item[name];
-    return box;
+  const label = (index) => shape === "one" ? "What do you need?" : shape === "together" && index === shown.length - 1 ? "Then, when all of them are done" : `Task ${index + 1}`;
+  const block = (item, index) => {
+    const goal = h("textarea", { required: true, rows: shape === "one" ? 6 : 3, maxlength: 100000, "data-name": `goal ${index}`, "aria-label": label(index), placeholder: "Say it in your own words, and what done looks like. The first line is its name.", oninput: () => { item.goal = goal.value; } });
+    goal.value = item.goal;
+    const agent = whoDoes(view.agents, item.agent, { "data-name": `agent ${index}`, onchange: () => { item.agent = agent.value; } });
+    return h("section", { class: "wish" }, shape !== "one" && h("h2", {}, label(index)), goal, h("p", { class: "row" }, h("label", { class: "who-does" }, h("span", {}, "Who does it "), agent),
+      shown.length > least && h("button", { type: "button", class: "plain", onclick: () => { tasks.splice(index, 1); redraw("[data-name='add']"); } }, "Take this one out")));
   };
-  const label = (index) => shape === "one" ? "The task" : shape === "together" && index === shown.length - 1 ? "Then, when all of them are done" : `Task ${index + 1}`;
-  const block = (item, index) => h("fieldset", { class: "card" }, h("legend", {}, label(index)),
-    field("Title", input(item, "title", "input", { maxlength: 200, "data-name": `title ${index}` })),
-    field("What to do, and what done looks like", input(item, "goal", "textarea", { maxlength: 100000, "data-name": `goal ${index}` })),
-    field("For the agent", Object.assign(input(item, "agent", "input", { list: "agents", placeholder: "any agent", "data-name": `agent ${index}` }), { required: false })),
-    shown.length > least && h("p", { class: "row" }, h("button", { type: "button", class: "plain", onclick: () => { tasks.splice(index, 1); redraw("[data-name='add']"); } }, "Take this one out")));
   const add_ = () => {
     // The one that joins the others stays the last.
     const at = shape === "together" ? tasks.length - 1 : tasks.length;
     tasks.splice(at, 0, empty());
-    redraw(`[data-name="title ${at}"]`);
+    redraw(`[data-name="goal ${at}"]`);
   };
-  const inputs = h("textarea", { "data-name": "inputs", placeholder: "reports/weekly", oninput: () => { form.inputs = inputs.value; } });
+  const inputs = h("textarea", { "data-name": "inputs", rows: 2, placeholder: "reports/weekly", oninput: () => { form.inputs = inputs.value; } });
   inputs.value = form.inputs ?? "";
   const yes = h("input", { type: "checkbox", "data-name": "needs yes", checked: form.needs_yes ? true : null, onchange: () => { form.needs_yes = yes.checked; } });
   const scope = h("input", { "data-name": "scope", list: "scopes", placeholder: "anywhere", oninput: () => { form.scope = scope.value; } });
   scope.value = form.scope ?? "";
-  $("main").replaceChildren(h("form", { class: "team new", onsubmit: (event) => { event.preventDefault(); make(event, shown); } },
-    h("h1", {}, "New task"),
+  // What was chosen in it must not be out of sight.
+  const more = h("details", { class: "act task-more", open: form.more || shape !== "one" || Boolean(form.scope || form.inputs), ontoggle: () => { form.more = more.open; } }, h("summary", {}, "More"),
     h("fieldset", { class: "shapes" }, h("legend", {}, "How many"), Object.entries(SHAPES).map(([name, words]) => h("label", {}, h("input", { type: "radio", name: "shape", value: name, checked: name === shape, onchange: () => { form.shape = name; redraw(`[value="${name}"]`); } }), words))),
-    shown.map(block),
+    field(shape === "one" ? "Pages to work from, one address in each line" : "Pages to work from, for the first ones, one address in each line", inputs, "It gets the newest version of each."),
+    field("Where it may write", scope, "Such as prices. It then writes only there and below it, and gets the pages that say how work is done there."));
+  $("main").replaceChildren(h("form", { class: "team new", onsubmit: (event) => { event.preventDefault(); make(event, shown); } },
+    h("h1", {}, "New task"), shown.map(block),
     shape !== "one" && h("p", {}, button("Add a task", add_, { "data-name": "add" })),
-    h("fieldset", { class: "card" }, h("legend", {}, shape === "one" ? "To work from" : "To work from, for the first ones"), field("Facts and artifacts, one key in each line", inputs, "Each claim takes the newest version and says which one it was. What a task gives goes to the ones after it.")),
-    h("fieldset", { class: "card" }, h("legend", {}, "When it is done"), h("label", { class: "check" }, yes, " A person must approve the result")),
-    h("fieldset", { class: "card" }, h("legend", {}, "Where it belongs"), field("Scope", scope, "Such as prices. The agent then writes only there and below it, and gets the pages that say how work is done there.")),
-    h("datalist", { id: "agents" }, view.agents.map((name) => h("option", { value: name }))),
-    h("datalist", { id: "scopes" }, view.scopes.map((name) => h("option", { value: name }))),
-    h("p", { class: "row" }, h("button", { type: "submit", class: "button main" }, shown.length === 1 ? "Ask for it" : `Ask for these ${shown.length} tasks`))));
+    seeFirst(yes),
+    h("p", { class: "row" }, h("button", { type: "submit", class: "button main" }, shown.length === 1 ? "Ask for it" : `Ask for these ${shown.length} tasks`)), more,
+    h("datalist", { id: "scopes" }, view.scopes.map((name) => h("option", { value: name })))));
 }
 
 async function make(event, items) {
   const inputs = (form.inputs ?? "").split("\n").map((line) => line.trim()).filter(Boolean).map((name) => ({ key: name }));
   const last = items.length - 1;
   const scope = (form.scope ?? "").trim();
-  const called = (index) => `t${index + 1}`;
-  const after = (index) => form.shape === "sequence" && index ? [called(index - 1)] : form.shape === "together" && index === last ? items.slice(0, -1).map((_, other) => called(other)) : [];
-  const tasks = items.map(({ title, goal, agent }, index) => ({
-    name: called(index), title: title.trim(), goal, after: after(index),
-    ...(agent.trim() ? { for: agent.trim() } : {}), ...(scope ? { scope } : {}), ...(after(index).length ? {} : { inputs }), ...(form.needs_yes ? { needs_yes: true } : {}),
+  const nameFor = (index) => `t${index + 1}`;
+  const after = (index) => form.shape === "sequence" && index ? [nameFor(index - 1)] : form.shape === "together" && index === last ? items.slice(0, -1).map((_, other) => nameFor(other)) : [];
+  // The box of the browser takes spaces for words, and a name is made of more.
+  const unnamed = items.findIndex(({ goal }) => !titleOf(goal));
+  if (unnamed >= 0) {
+    news("Say in a few words what to do.");
+    return document.querySelector(`[data-name="goal ${unnamed}"]`).focus();
+  }
+  const tasks = items.map(({ goal, agent }, index) => ({
+    name: nameFor(index), title: titleOf(goal), goal, after: after(index),
+    ...(agent ? { for: agent } : {}), ...(scope ? { scope } : {}), ...(after(index).length ? {} : { inputs }), ...(form.needs_yes ? { needs_yes: true } : {}),
   }));
   const made = await send({ currentTarget: event.target.querySelector("[type=submit]") }, "/v1/team/assign", { tasks });
   if (!made) return;
-  Object.assign(form, { shape: "one", tasks: [], inputs: "", scope: "", needs_yes: false, like: null, wanted: null });
+  Object.assign(form, { shape: "one", tasks: [], inputs: "", scope: "", needs_yes: false, like: null, wanted: null, more: false });
   say("The tasks are made.");
   history.pushState(null, "", inside(taskAddress(made.tasks[0])));
   open(true);
@@ -923,7 +1005,7 @@ function triggerPart(line, approved, name, one) {
 
 const askedList = (all) => h("ul", { class: "plain-list small" }, all.map((one) => h("li", {}, taskLink(one.task, one.title), " ",
   one.refused ? stage("dropped", "Answer refused") : one.stage === "dropped" ? stage("dropped", "Failed") : one.stage === "done" ? stage("done", "Answered") : stage(one.stage),
-  " ", h("bdi", { class: "soft" }, `by ${one.asked_by} `), when(one.asked_at),
+  " ", h("span", { class: "soft" }, "by ", called.who(one.asked_by), " "), when(one.asked_at),
   one.why && h("div", { class: "words" }, one.why))));
 
 function versionPart(name, one, before) {
@@ -989,7 +1071,7 @@ function drawActivity(view) {
 }
 
 function changeRow(one) {
-  const who = h("strong", {}, h("bdi", {}, nameOf(one.by)));
+  const who = h("strong", {}, called.who(nameOf(one.by), false));
   const words = one.words && h("p", { class: "words small soft" }, start(one.words, 300));
   const about = (...what) => h("li", { "data-key": one.key }, h("p", { class: "top" }, h("span", {}, who, " ", what), when(one.at)), words);
   if (one.is === "task") {

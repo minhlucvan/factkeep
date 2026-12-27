@@ -31,6 +31,8 @@ const MOST_FOR_A_KEY: usize = 20;
 const MOST_SPACES: usize = 50;
 
 const SIGN_IN: &str = include_str!("sign-in.html");
+/// The look of the pages before the app. It stands in each of them, so nothing else has to be asked for.
+const LOOK: &str = include_str!("door.css");
 const WRONG: &str =
     "<p role=\"alert\">This key is not good. Look for a missing letter, or ask for a new key.</p>";
 
@@ -237,7 +239,7 @@ pub(crate) async fn asked() -> Response {
 
 /// A page without scripts, for someone who may not be signed in.
 pub(crate) fn bare(status: StatusCode, page: String) -> Response {
-    let mut response = (status, page).into_response();
+    let mut response = (status, page.replacen("/*look*/", LOOK, 1)).into_response();
     let headers = response.headers_mut();
     headers.insert(CONTENT_TYPE, HeaderValue::from_static("text/html; charset=utf-8"));
     // Whatever someone sent stands on it as text, so its own style may stand in it. No script runs.
