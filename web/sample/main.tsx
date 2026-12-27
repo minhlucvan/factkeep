@@ -16,6 +16,7 @@ import { Steps } from "../design/steps.tsx";
 import { Table } from "../design/table.tsx";
 import { colors, read, wear } from "../design/theme.ts";
 import { Tile, TONES, type Look } from "../design/tile.tsx";
+import { Toast, type Said } from "../design/toast.tsx";
 import "./sample.css";
 
 const LOOKS = {
@@ -32,7 +33,7 @@ const FIRST = ["Ana", "Bao", "Chloé", "Đức", "Emre", "Freya", "Goran", "Hana
 const LAST = ["Abel", "Brandt", "Castro", "Dorn", "Evans", "Fuchs", "Grau", "Holm", "Ivers", "Jensen"];
 const TEAMS = ["Office", "Workshop"];
 /** 200 invented names. */
-const NAMES = TEAMS.flatMap((team) => FIRST.flatMap((first) => LAST.map((last) => `${first} ${last}, ${team}`))).map((name) => ({ id: name, name }));
+const NAMES = TEAMS.flatMap((team) => FIRST.flatMap((first) => LAST.map((last) => ({ id: `${first} ${last}, ${team}`, name: `${first} ${last}`, sign: "person" as const, says: team }))));
 
 /** One part, with the picture of the approved design that it belongs to. */
 function Part({ id, picture, children }: { id: string; picture: string; children: ReactNode }) {
@@ -49,6 +50,7 @@ function Sample() {
   const [isOpen, setOpen] = useState(false);
   const [who, setWho] = useState<string>();
   const [title, setTitle] = useState("");
+  const [said, setSaid] = useState<Said>();
   const go = (name: string) => (event: { preventDefault: () => void }) => {
     event.preventDefault();
     setDid(name);
@@ -148,15 +150,30 @@ function Sample() {
           ]}
           onChoose={setDid}
         />
-        <Dialog trigger={<Button id="trash">Put into the trash</Button>} name="Put Milk into the trash?" says="Three pages link to it. It can come back for 30 days." isOpen={isOpen} onOpen={setOpen}>
+        <Button
+          id="trash"
+          onClick={() => {
+            setDid("In the trash");
+            setSaid({
+              says: "In the trash.",
+              undo: () => {
+                setDid("Back again");
+                document.getElementById("trash")?.focus();
+              },
+            });
+          }}
+        >
+          Put into the trash
+        </Button>
+        <Dialog trigger={<Button id="end">End the key</Button>} name="End the key of writer?" says="Its computer is out at once. This cannot be undone." isOpen={isOpen} onOpen={setOpen}>
           <Button
             kind="main"
             onClick={() => {
-              setDid("In the trash");
+              setDid("It has ended");
               setOpen(false);
             }}
           >
-            Put it into the trash
+            End it
           </Button>
         </Dialog>
         <SignButton sign="star" name="Add to favourites" onClick={() => setDid("Add to favourites")} />
@@ -165,12 +182,19 @@ function Sample() {
         </Button>
       </Part>
       <Part id="boxes" picture="long-table">
-        <Search name="Who should know this" hint="Search for a person" all={NAMES} chosen={who} onChoose={setWho} counted={(many) => (many === 1 ? "1 person" : `${many} people`)} />
+        <Search
+          trigger={<Button id="who">{NAMES.find(({ id }) => id === who)?.name ?? "Choose a person"}</Button>}
+          name="Who should know this"
+          hint="Search for a person"
+          all={NAMES}
+          chosen={who}
+          onChoose={setWho}
+          counted={(many) => (many === 1 ? "1 person" : `${many} people`)}
+        />
         <Box name="Name of the page" placeholder="Untitled" value={title} onChange={(event) => setTitle(event.target.value)} isWrong={title.length > 9} says={title.length > 9 ? "At most nine letters." : "People read it in the list."} />
       </Part>
-      <p id="did" role="status">
-        {did}
-      </p>
+      <p id="did">{did}</p>
+      <Toast said={said} onEnd={() => setSaid(undefined)} />
     </Setting>
   );
 }

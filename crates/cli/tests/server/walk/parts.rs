@@ -63,7 +63,8 @@ fn each_part_has_its_name_and_its_state() {
         "heading \"Set up Corner shop\" level=2",
         "heading \"Start admin , done\" level=3",
         "button \"New page\" hasPopup=\"menu\" expanded=false",
-        "button \"Put into the trash\" hasPopup=\"dialog\" expanded=false",
+        "button \"Put into the trash\"",
+        "button \"End the key\" hasPopup=\"dialog\" expanded=false",
         "button \"Add to favourites\"",
         "textbox \"Name of the page\"",
         "says=\"People read it in the list.\"",
@@ -97,19 +98,46 @@ fn a_menu_and_a_dialog_give_the_keyboard_back() {
         page.press(&["Escape"]);
         assert_eq!(page.at(), "new", "{width}");
 
-        page.press(&["Tab"]);
-        assert_eq!(page.at(), "trash");
+        page.run("document.getElementById('end').focus()");
         page.press(&["Enter"]);
         let heard = page.heard();
-        has(&heard, "dialog \"Put Milk into the trash?\"");
-        has(&heard, "says=\"Three pages link to it. It can come back for 30 days.\"");
+        has(&heard, "dialog \"End the key of writer?\"");
+        has(&heard, "says=\"Its computer is out at once. This cannot be undone.\"");
         let inside = "!!document.activeElement.closest('[role=dialog]')";
         for _ in 0..4 {
             assert_eq!(page.run(inside), true, "the keyboard left an open dialog");
             page.press(&["Tab"]);
         }
         page.press(&["Escape"]);
-        assert_eq!((page.at(), did(&mut page)), ("trash".into(), json!("work")), "{width}");
+        assert_eq!((page.at(), did(&mut page)), ("end".into(), json!("work")), "{width}");
+        page.ends_clean();
+    }
+}
+
+/// What can be undone asks nothing. It is done, and below stands the way back.
+#[test]
+#[ignore = "it needs a browser"]
+fn what_can_be_undone_asks_nothing() {
+    for width in [1130, 375] {
+        let mut page = sample(width, "light");
+        has(&page.heard(), "status \"\" live=\"polite\"");
+        page.run("document.getElementById('trash').focus()");
+        page.press(&["Enter"]);
+        assert_eq!(did(&mut page), "In the trash", "it is done at once");
+        let toast = "document.querySelector('.toast')";
+        assert_eq!(page.run(&format!("{toast}.innerText.replace(/\\s+/g, ' ')")), "In the trash. Undo");
+        let place = page.run(&format!("(({{ left, right, bottom }}) => [Math.round(innerHeight - bottom), Math.abs(left - (document.documentElement.clientWidth - right)) < 2])({toast}.querySelector('p').getBoundingClientRect())"));
+        assert_eq!(place, json!([22, true]), "{width}");
+        // Whoever is about to press it still finds it there, however long that takes.
+        page.run(&format!("{toast}.querySelector('button').focus()"));
+        page.run("new Promise((done) => setTimeout(done, 7000))");
+        has(&page.heard(), "button \"Undo\" focused=true");
+        page.press(&["Enter"]);
+        assert_eq!((did(&mut page), page.at()), (json!("Back again"), "trash".into()), "{width}");
+        assert_eq!(page.run(&format!("{toast}.textContent")), "");
+        page.press(&["Enter"]);
+        page.run("new Promise((done) => setTimeout(done, 7000))");
+        assert_eq!(page.run(&format!("{toast}.textContent")), "", "it goes away by itself");
         page.ends_clean();
     }
 }
@@ -117,26 +145,65 @@ fn a_menu_and_a_dialog_give_the_keyboard_back() {
 #[test]
 #[ignore = "it needs a browser"]
 fn one_of_two_hundred_names_is_found_with_keys() {
+    let shown = "document.querySelectorAll('[role=option]').length";
     for width in [1130, 375] {
         let mut page = sample(width, "light");
-        page.run("document.querySelector('#boxes input').focus()");
+        page.run("document.getElementById('who').focus()");
+        page.press(&["Enter"]);
+        assert_eq!(page.run("!!document.activeElement.closest('.menu')"), true, "the box is in the menu");
         page.write("chl");
-        let found = page.run("document.querySelectorAll('[role=option]').length");
+        let found = page.run(shown);
         let heard = page.heard();
         has(&heard, "combobox \"Who should know this\"");
-        has(&heard, "expanded=true");
         assert_eq!(page.run(SAID), format!("{found} people"));
+        let row = "(({ children: [sign, words] }) => [sign.matches('svg.sign'), words.firstChild.textContent, words.querySelector('small').textContent])(document.querySelector('[role=option]'))";
+        assert_eq!(page.run(row), json!([true, "Chloé Abel", "Office"]));
         page.press(&["ArrowDown", "Enter"]);
-        let name = page.run("document.activeElement.value");
-        assert_eq!(name, "Chloé Brandt, Office", "{width}");
-        page.press(&["ArrowDown"]);
-        assert_eq!(page.run("document.querySelectorAll('[role=option]').length"), 200);
+        assert_eq!(
+            (page.at(), page.run("who.textContent")),
+            ("who".into(), json!("Chloé Brandt")),
+            "{width}"
+        );
+        page.press(&["Enter"]);
+        assert_eq!(page.run(shown), 200, "all of them are offered again");
         assert_eq!(page.run(SAID), "200 people");
+        // The second word finds someone too.
+        page.write("workshop");
+        assert_eq!(page.run(shown), 100);
         page.press(&["Escape"]);
-        assert_eq!(page.run("document.querySelectorAll('[role=option]').length"), 0);
-        assert_eq!(page.run("document.activeElement.value"), name, "{width}");
+        assert_eq!(page.run(shown), 0);
+        assert_eq!(
+            (page.at(), page.run("who.textContent")),
+            ("who".into(), json!("Chloé Brandt")),
+            "{width}"
+        );
         page.ends_clean();
     }
+}
+
+#[test]
+#[ignore = "it needs a browser"]
+fn the_parts_have_the_sizes_of_the_design() {
+    let mut page = sample(1130, "light");
+    let quiet = page.run("(({ fontSize, padding, height }) => [fontSize, padding, parseFloat(height) < 34])(getComputedStyle(document.querySelector('.button.quiet')))");
+    assert_eq!(quiet, json!(["14.5px", "5px 8px", true]));
+    page.run("document.getElementById('who').click()");
+    let count = page.run("document.querySelector('.menu [role=status]').getBoundingClientRect().width");
+    assert_eq!(count, 1);
+    page.press(&["Escape"]);
+    // The whole cell with the name can be pressed, and says so with its ground alone.
+    page.run("document.getElementById('table').scrollIntoView()");
+    let at = page.run("(({ right, bottom }) => ({ x: right - 4, y: bottom - 4 }))(document.querySelector('#table tbody th').getBoundingClientRect())");
+    for kind in ["mouseMoved", "mousePressed", "mouseReleased"] {
+        let count = u8::from(kind != "mouseMoved");
+        page.browser.call(
+            "Input.dispatchMouseEvent",
+            &json!({"type": kind, "x": at["x"], "y": at["y"], "button": "left", "clickCount": count}),
+        );
+    }
+    assert_eq!(did(&mut page), "milk");
+    let cell = page.run("(() => { const cell = document.querySelector('#table tbody th'); const probe = document.body.appendChild(document.createElement('i')); probe.style.setProperty('background-color', 'var(--hover)'); const wanted = getComputedStyle(probe).backgroundColor; probe.remove(); return [getComputedStyle(cell).backgroundColor === wanted, getComputedStyle(cell.querySelector('a')).textDecorationLine, Math.round(cell.getBoundingClientRect().height)]; })()");
+    assert_eq!(cell, json!([true, "none", 37]));
 }
 
 /// The order of the keyboard is that of the page, and a list that closes is said.
@@ -172,8 +239,9 @@ fn the_keyboard_goes_through_the_page_in_order() {
         "Yes",
         "New page",
         "Put into the trash",
+        "End the key",
         "Add to favourites",
-        "Search for a person",
+        "Who should know this",
         "Untitled",
     ];
     assert_eq!(order[..wanted.len()], wanted);
@@ -224,11 +292,13 @@ fn pictures_of_each_part() {
             "menu",
             "search",
             "dialog",
+            "toast",
         ] {
             let open = match id {
                 "menu" => "document.getElementById('new').click()",
-                "search" => "document.querySelector('#boxes input').focus()",
-                "dialog" => "document.getElementById('trash').click()",
+                "search" => "document.getElementById('who').click()",
+                "dialog" => "document.getElementById('end').click()",
+                "toast" => "document.getElementById('trash').click()",
                 _ => "0",
             };
             page.run(open);
@@ -240,6 +310,7 @@ fn pictures_of_each_part() {
                 "" => "body".into(),
                 "menu" | "search" => ".menu".into(),
                 "dialog" => ".dialog".into(),
+                "toast" => ".toast p".into(),
                 _ => format!("#{id}"),
             };
             let at = page.run(&format!("(({{ x, y, width, height }}) => ({{ x: x + scrollX, y: y + scrollY, width, height, scale: 1.5 }}))(document.querySelector('{of}').getBoundingClientRect())"));
