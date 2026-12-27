@@ -101,9 +101,11 @@ impl Tab {
         if is_approved {
             let yes = json!({"key": "sys/folders/shop", "saw": 1, "act": "approve"});
             server.post(&self.key, "/v1/team/review", &yes).is(200);
-            let from =
-                json!({"folder": "sys/folders/shop", "path": "buying/Tea.md", "sha256": "a".repeat(64)});
-            let page = json!({"title": "Tea", "body": {"markdown": "# Tea\n\nGreen.\n"}, "from_file": from});
+            let text = "# Tea\n\nGreen.\n";
+            // Only the very bytes of the file count as brought by the folder.
+            let sha = crate::running::sha256(text.as_bytes());
+            let from = json!({"folder": "sys/folders/shop", "path": "buying/Tea.md", "sha256": sha});
+            let page = json!({"title": "Tea", "body": {"markdown": text}, "from_file": from});
             let push = json!({"artifacts": [{"key": "buying/tea", "artifact": {"_artifact": page}}]});
             server.post(&admin, "/v1/team/push", &push).is(200);
         }
@@ -802,6 +804,10 @@ fn the_side_shows_where_one_is() {
         tab.post("/v1/team/push", &json!({"artifacts": some}));
     }
     tab.page("tools/spade", "Spade", "leaf");
+    for at in 1..8 {
+        tab.page(&format!("beds/b{at}"), &format!("Bed {at}"), "leaf");
+        tab.page(&format!("cups/c{at}"), &format!("Cup {at}"), "leaf");
+    }
     tab.page("prices", "Price lists", "leaf");
     tab.page("price-lists", "Price lists", "leaf");
     let plants = "[...document.querySelectorAll('#side .go')].map((it) => it.textContent).filter((it) => it.startsWith('Plant '))";
@@ -825,6 +831,21 @@ fn the_side_shows_where_one_is() {
         "[...document.querySelectorAll('#side button')].find((it) => it.textContent === '30 more').click()",
     );
     tab.until(&format!("{plants}.length === 79 && new Set({plants}).size === 79"));
+
+    // The lists above it come late. It stays in sight, and whoever moves the side themself is not taken back.
+    let late = "{ const old = window.fetch; window.fetch = async (to, how) => { const it = await old(to, how); const asked = String(to?.url ?? to); await new Promise((done) => setTimeout(done, asked.includes('in=beds') ? 600 : asked.includes('in=cups') ? 2000 : 0)); return it; }; }";
+    tab.browser.call("Page.addScriptToEvaluateOnNewDocument", &json!({"source": late}));
+    let has = |name: &str| {
+        format!("[...document.querySelectorAll('#side .go')].some((it) => it.textContent === '{name}')")
+    };
+    tab.go("/pages?in=plants/p80", &format!("{plants}.length === 9 && !{}", has("Bed 1")));
+    tab.until(&has("Bed 1"));
+    tab.until(in_sight);
+    assert_eq!(tab.run(&has("Cup 1")), false, "one list is still on its way");
+    tab.run("{ const side = document.querySelector('#side'); side.dispatchEvent(new WheelEvent('wheel', { bubbles: true })); side.scrollTop = 0; } 0");
+    tab.until(&has("Cup 1"));
+    std::thread::sleep(std::time::Duration::from_millis(200));
+    assert_eq!(tab.run("document.querySelector('#side').scrollTop"), 0, "nobody is taken back");
 
     // Two that look the same say more, and what a person opened stays open on the next page.
     sized(&mut tab.browser, 1130, 900);

@@ -124,14 +124,9 @@ function Item({ one: { key, page, below }, name, depth, isNext = false, isOpen =
   useEffect(() => {
     if (isNext) own.current?.querySelector("a")?.focus({ preventScroll: false });
   }, [isNext]);
-  // In a low window it can stand further down. What is in sight already does not move.
-  const isRead = here === key;
-  useEffect(() => {
-    if (isRead) own.current?.querySelector("a")?.scrollIntoView({ block: "nearest" });
-  }, [isRead]);
   return (
     <li ref={own} {...moves}>
-      <Row look={lookOf(key, page)} name={name} depth={depth} inside={below > 0 ? { isShown, onTurn: () => setShown(!isShown) } : undefined} {...link(addressOf(key, page))} isHere={isRead} isMovable={moves !== undefined && page?.id !== undefined} more={<RowMenu at={key} name={name} opens={page?.opens ?? false} />} />
+      <Row look={lookOf(key, page)} name={name} depth={depth} inside={below > 0 ? { isShown, onTurn: () => setShown(!isShown) } : undefined} {...link(addressOf(key, page))} isHere={here === key} isMovable={moves !== undefined && page?.id !== undefined} more={<RowMenu at={key} name={name} opens={page?.opens ?? false} />} />
       {isShown && below > 0 && <Places place={key} depth={depth + 1} />}
       {/* Last, because the row itself is measured as the first. */}
       {over && <DropLine isAfter={over.isAfter} />}

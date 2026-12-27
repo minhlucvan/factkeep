@@ -1,7 +1,7 @@
 import type { Versions } from "../../client/shapes.ts";
 import { lastPart, nameOf } from "../words.ts";
 
-type Version = Pick<Versions["versions"][number], "from" | "by" | "folder">;
+type Version = Omit<Versions["versions"][number], "version" | "at">;
 
 /** How the list of versions tells one of them. Nobody knows who changed a file on a computer. So a version from a folder
  * says whose program brought it, and names nobody as its writer. */
