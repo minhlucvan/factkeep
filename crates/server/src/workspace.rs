@@ -23,7 +23,7 @@ use tokio::sync::watch;
 use crate::files::parts;
 use crate::folder::{FACTS, FILES, make_private};
 use crate::index::{Bell, Follower};
-use crate::load::Turns;
+use crate::load::{Line, Turns};
 use crate::news::ring::Feed;
 use crate::refused::Refused;
 
@@ -47,6 +47,8 @@ pub(crate) struct Workspace {
     pub(crate) feed: Feed,
     /// Bounds the threads that one team can hold.
     pub(crate) turns: Turns,
+    /// Where the searches of its agents wait.
+    pub(crate) line: Line,
 }
 
 impl Workspace {
@@ -104,6 +106,7 @@ impl Workspace {
             seen: AtomicU64::new(0),
             feed: Feed::new(CommitId(last)),
             turns: Turns::default(),
+            line: Line::default(),
         })
     }
 }

@@ -237,6 +237,46 @@ Now it is 8 on 10 cores. This says how many work at once, and **not** that savin
 
 While a space builds its first index, every search in it would hold such a place for two seconds, also for other spaces. So after the first one waited in vain, the next ones are refused as `behind` at once, and each of them wakes the worker.
 
+### A line for each space, from 2.5
+
+The first order of these places was wrong, and it was committed as `e80fc0a`. A search took the shared place first and then waited for the others. So one space with many agents, or one full of slow requests, held up the searches of all others.
+
+Red, on the code of `e80fc0a` joined with `6c79191`:
+
+```text
+$ cargo test -p factkeep --test server
+58 slow requests of the other space came first
+test search::a_search_that_waits_in_its_space_holds_up_no_other_space ... FAILED
+90 of 100 of the other space came first
+test search::the_searches_of_one_space_do_not_hold_up_those_of_another ... FAILED
+```
+
+Now each space has a line, and the shared place is taken last. A program waits for the index before it takes any place.
+
+The breaks found two weak places of my own:
+
+- The test for the number at once asked in one space only. There the line alone keeps the number, so it passed without the shared places. It asks in two spaces now
+- The half second with a place held only for the search itself. The first look of a table still waited two seconds. It holds now for everything that a search does
+
+10 breaks on purpose, and the tests catch 9. Not caught: the place in the line is free again when the work begins, and not when it ends. Then a space has up to twice as many before those of another one, which still is a few and not all.
+
+All tests of the server, on this code:
+
+```text
+$ cargo test -p factkeep-server
+test result: ok. 107 passed; 0 failed; 1 ignored
+$ cargo test -p factkeep --test documents
+test result: ok. 15 passed; 0 failed; 0 ignored
+$ cargo test -p factkeep --test server
+test result: FAILED. 486 passed; 1 failed; 86 ignored
+test result: FAILED. 483 passed; 4 failed; 86 ignored
+test result: ok. 487 passed; 0 failed; 86 ignored
+test result: ok. 487 passed; 0 failed; 86 ignored
+test result: FAILED. 486 passed; 1 failed; 86 ignored
+```
+
+The first two ran while another program held 57 GB of memory and the computer swapped. `a_person_does_not_stand_in_the_line_of_agents` failed in both, with 24 requests of agents before the person where fewer are allowed. Without that program it passed three times in the whole suite and three times alone, and the limit is as it was. So it can still fail on a computer that swaps.
+
 ### A real server that is killed, has no room, or finds the index of another space, from 2.4
 
 The code was there since 2.1 and 2.3, so these tests passed at once and there is no red run. That they notice something is shown by the breaks:

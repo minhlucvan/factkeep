@@ -13,10 +13,10 @@ use crate::people::sign_in;
 /// How many requests each agent sends at once. As many of each may work.
 const EACH: usize = 16;
 /// The most that agents may have at work in a space.
-const PROGRAMS: usize = 24;
+pub const PROGRAMS: usize = 24;
 
 /// Two versions with nothing in common. The server compares them for a whole second, however fast it is, and then stops.
-fn slow_page(server: &Server, key: &str) -> &'static str {
+pub fn slow_page(server: &Server, key: &str) -> &'static str {
     for (saw, word) in [(None, "old"), (Some(1), "new")] {
         let text: String = (0..6_000).map(|number| format!("{word}{number}\n\n")).collect();
         let page = json!({"_artifact": {"title": "Steps", "body": {"markdown": text}}});

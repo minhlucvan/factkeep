@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 
 use crate::client::{Folder, Server, commit};
+use crate::people_first::{PROGRAMS, slow_page};
 
 fn page(title: &str, text: &str) -> Value {
     json!({"_artifact": {"title": title, "body": {"markdown": text}}})
@@ -231,26 +232,40 @@ fn pages_open_and_are_saved_without_an_index() {
     assert!(opened["text"].get("links_unknown").is_none(), "{opened}");
 }
 
-/// Each search is held for two seconds here, because the index cannot take in what was saved. So whoever is answered in
-/// the first moment was worked on at the same time.
+/// Holds the index of a space where it is, and saves a page that it cannot take in. Until this is dropped, each search
+/// there is held for a while in the middle of its work.
+fn behind(folder: &Folder, space: &str, server: &Server, key: &str) -> rusqlite::Connection {
+    save(server, key, "teas/ash", &page("Ash", "leaf"));
+    find(server, key, "leaf");
+    let writer =
+        rusqlite::Connection::open(folder.path.join(format!("workspaces/{space}/index.db"))).unwrap();
+    writer.execute_batch("BEGIN IMMEDIATE").unwrap();
+    save(server, key, "teas/elm", &page("Elm", "bark"));
+    writer
+}
+
+/// How many searches of agents may work at once at the most.
+fn most_at_once() -> usize {
+    thread::available_parallelism().unwrap().get().saturating_sub(1).max(1)
+}
+
+/// A search is held for at least this long while the index is behind. Whoever is answered so soon after the first one was
+/// worked on at the same time.
+const HELD: Duration = Duration::from_millis(400);
+
+/// Two spaces ask, because each has a line of its own, and what works at once is counted for all of them together.
 /// Scenario: server: Many agents search at once
 #[test]
 fn fewer_searches_of_agents_work_at_once_than_there_are_cores() {
+    /// More than one agent may have at work, and more than the server works on at once.
+    const EACH: usize = 40;
     let folder = Folder::new();
     let ana = folder.key("acme", "people/ana", "manage").1;
-    let agents: Vec<String> =
-        (0..4).map(|at| folder.key("acme", &format!("agents/a{at}"), "work").1).collect();
+    let bob = folder.key("beta", "people/bob", "manage").1;
+    let agents = ["acme", "beta"].map(|space| folder.key(space, "agents/scout", "work").1);
     let server = folder.serve();
-    save(&server, &ana, "teas/ash", &page("Ash", "leaf"));
-    find(&server, &ana, "leaf");
-    let writer = rusqlite::Connection::open(folder.path.join("workspaces/acme/index.db")).unwrap();
-    writer.execute_batch("BEGIN IMMEDIATE").unwrap();
-    save(&server, &ana, "teas/elm", &page("Elm", "bark"));
+    let writers = [behind(&folder, "acme", &server, &ana), behind(&folder, "beta", &server, &bob)];
 
-    let cores = thread::available_parallelism().unwrap().get();
-    // More than the server works on at once, on any computer on which this can be seen.
-    let many = (2 * cores).min(24);
-    let ended = AtomicUsize::new(0);
     let search = |key: &str, at: usize| match at % 5 {
         0 => server.with(key, "GET", "/v1/find?words=bark", b""),
         1 => server.post(key, "/v1/ask/rows", &json!({"words": "bark"})),
@@ -258,35 +273,136 @@ fn fewer_searches_of_agents_work_at_once_than_there_are_cores() {
         3 => server.post(key, "/api/collection", &json!({"words": "bark"})),
         _ => server.with(key, "GET", "/v1/rows", b""),
     };
+    // Those who wait take no place from what the same agent asks for besides.
+    let open = |when: &str| {
+        let begun = Instant::now();
+        server.with(&agents[0], "GET", "/v1/page?key=teas/ash", b"").is(200);
+        assert!(begun.elapsed() < HELD, "{when}, the page waited for the searches: {:?}", begun.elapsed());
+    };
+    let ended = AtomicUsize::new(0);
     thread::scope(|scope| {
         let begun = Instant::now();
-        let all: Vec<_> = (0..many)
+        let all: Vec<_> = (0..2 * EACH)
             .map(|at| {
-                let (agent, ended, search) = (&agents[at % agents.len()], &ended, &search);
+                let (agent, ended, search) = (&agents[at % 2], &ended, &search);
                 scope.spawn(move || {
                     let answer = search(agent, at);
+                    let at = Instant::now();
                     ended.fetch_add(1, Ordering::SeqCst);
-                    answer.status
+                    (answer.status, at)
                 })
             })
             .collect();
         thread::sleep(Duration::from_millis(500));
-        // The others still get their turn, and so does a person who searches.
-        server.with(&agents[0], "GET", "/v1/page?key=teas/ash", b"").is(200);
-        assert_eq!(ended.load(Ordering::SeqCst), 0, "the page came after a search");
-        let person = Instant::now();
-        search(&ana, 0).refused(503, "behind");
-        assert!(person.elapsed() < Duration::from_millis(3_000), "a person stood in the line of the agents");
-        while begun.elapsed() < Duration::from_millis(3_000) {
-            thread::sleep(Duration::from_millis(10));
+        open("before any search has a place");
+        let person = scope.spawn(|| {
+            let begun = Instant::now();
+            (search(&ana, 0).status, begun.elapsed())
+        });
+        while ended.load(Ordering::SeqCst) == 0 {
+            thread::sleep(Duration::from_millis(5));
         }
-        let first = ended.load(Ordering::SeqCst);
-        assert!(first > 0 && first <= cores.saturating_sub(1).max(1), "{first} of {many} on {cores} cores");
-        writer.execute_batch("ROLLBACK").unwrap();
-        for one in all {
-            let status = one.join().unwrap();
-            assert!([200, 503].contains(&status), "{status}");
+        open("while some search and others wait");
+        // Long enough for the next ones to have had their turn.
+        thread::sleep(3 * HELD);
+        let stopped = Instant::now();
+        for writer in writers {
+            writer.execute_batch("ROLLBACK").unwrap();
         }
+        // Told that the index is behind, and so before it went on.
+        let (status, took) = person.join().unwrap();
+        let in_time = status == 503 && took < Duration::from_secs(3);
+        assert!(in_time, "a person stood in the line of the agents: {status} after {took:?}");
+        let ends: Vec<(u16, Instant)> = all.into_iter().map(|one| one.join().unwrap()).collect();
+        assert!(ends.iter().all(|(status, _)| [200, 503].contains(status)), "{ends:?}");
+        let first = ends.iter().map(|(_, at)| *at).min().unwrap();
+        // The index gets as long as for a person, and after that a search is held for a moment only.
+        let took = first - begun;
+        assert!((2_000..3_500).contains(&took.as_millis()), "the first one was answered after {took:?}");
+        let together = ends.iter().filter(|(_, at)| *at < first + HELD).count();
+        assert!(together <= most_at_once(), "{together} of {} at once", 2 * EACH);
+        // Each place is free again by then, whatever it was taken for.
+        let later = ends.iter().filter(|(_, at)| (first + HELD..stopped).contains(at)).count();
+        assert!(
+            later >= together,
+            "only {later} after the first {together}, so some keep their place for long"
+        );
     });
     assert_eq!(keys(&find(&server, &agents[0], "bark"), "found"), ["teas/elm"]);
+}
+
+/// Scenario: server: One space has many agents who search
+#[test]
+fn the_searches_of_one_space_do_not_hold_up_those_of_another() {
+    const MANY: usize = 100;
+    let folder = Folder::new();
+    let ana = folder.key("acme", "people/ana", "manage").1;
+    let bob = folder.key("beta", "people/bob", "manage").1;
+    let scout = folder.key("beta", "agents/scout", "work").1;
+    let agents: Vec<String> =
+        (0..4).map(|at| folder.key("acme", &format!("agents/a{at}"), "work").1).collect();
+    let server = folder.serve();
+    save(&server, &bob, "teas/oak", &page("Oak", "leaf"));
+    assert_eq!(find(&server, &scout, "leaf")["total"], 1);
+    let writer = behind(&folder, "acme", &server, &ana);
+    let ended = AtomicUsize::new(0);
+    thread::scope(|scope| {
+        for at in 0..MANY {
+            let (agent, ended, server) = (&agents[at % agents.len()], &ended, &server);
+            scope.spawn(move || {
+                let answer = server.with(agent, "GET", "/v1/find?words=bark", b"");
+                assert!([200, 503].contains(&answer.status), "{}", answer.text());
+                ended.fetch_add(1, Ordering::SeqCst);
+            });
+        }
+        // Once some have an answer, the others stand in the line.
+        while ended.load(Ordering::SeqCst) == 0 {
+            thread::sleep(Duration::from_millis(5));
+        }
+        let before = ended.load(Ordering::SeqCst);
+        assert_eq!(find(&server, &scout, "leaf")["total"], 1);
+        let meanwhile = ended.load(Ordering::SeqCst) - before;
+        writer.execute_batch("ROLLBACK").unwrap();
+        // Those that worked when it came, and those that came to their turn beside it.
+        assert!(meanwhile <= 2 * most_at_once(), "{meanwhile} of {MANY} of the other space came first");
+    });
+}
+
+/// Scenario: server: Another space is full of slow requests
+#[test]
+fn a_search_that_waits_in_its_space_holds_up_no_other_space() {
+    let folder = Folder::new();
+    let ana = folder.key("acme", "people/ana", "manage").1;
+    let bob = folder.key("beta", "people/bob", "manage").1;
+    let scout = folder.key("beta", "agents/scout", "work").1;
+    let slow: Vec<String> = (0..6).map(|at| folder.key("acme", &format!("agents/s{at}"), "work").1).collect();
+    let agents: Vec<String> =
+        (0..4).map(|at| folder.key("acme", &format!("agents/a{at}"), "work").1).collect();
+    let server = folder.serve();
+    save(&server, &bob, "teas/oak", &page("Oak", "leaf"));
+    assert_eq!(find(&server, &scout, "leaf")["total"], 1);
+    let page = slow_page(&server, &ana);
+    let ended = AtomicUsize::new(0);
+    thread::scope(|scope| {
+        // Four times as many as agents may have at work in one space. Each takes a second.
+        for at in 0..4 * PROGRAMS {
+            let (agent, ended, server) = (&slow[at % slow.len()], &ended, &server);
+            scope.spawn(move || {
+                server.with(agent, "GET", page, b"").is(200);
+                ended.fetch_add(1, Ordering::SeqCst);
+            });
+        }
+        while ended.load(Ordering::SeqCst) == 0 {
+            thread::sleep(Duration::from_millis(5));
+        }
+        for at in 0..most_at_once() + 4 {
+            let (agent, server) = (&agents[at % agents.len()], &server);
+            scope.spawn(move || server.with(agent, "GET", "/v1/find?words=steps", b"").is(200));
+        }
+        thread::sleep(Duration::from_millis(300));
+        let before = ended.load(Ordering::SeqCst);
+        assert_eq!(find(&server, &scout, "leaf")["total"], 1);
+        let meanwhile = ended.load(Ordering::SeqCst) - before;
+        assert!(meanwhile < PROGRAMS, "{meanwhile} slow requests of the other space came first");
+    });
 }
