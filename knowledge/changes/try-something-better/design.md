@@ -1,0 +1,116 @@
+# Design
+
+## Context
+
+The design of the app shows this in `tries()` and `tryDo()`. The older decision D-agents-learn-in-two-minds allows no store of lessons that wait, so an idea stands beside the page that it would change. `learn-tips` works its record out from decisions, and this does the same.
+
+## The shape
+
+One value, `_suggestion`, at `sys/suggestions/PAGE_ID/AGENT/NUMBER`, such as `sys/suggestions/f1042-k9f2a7qx3m/agents/writer/2`. The place holds the id of the page and no address, so a move of the page changes nothing here, before and after `keep-one-tree`.
+
+| Field | What it says |
+| --- | --- |
+| `path` | The file, if the page is a folder, such as `AGENTS.md` |
+| `edits` | Old words and new words, 1 to 10 |
+| `why` | The reason of the agent |
+| `wants` | How many results. 3 at first, and 3 more each time a person says to try longer, at most 30 |
+| `results` | Pages with the version that was named |
+| `state` | `open`, `yes`, `no` or `withdrawn`, with who, when and the words. A yes names the version that it wrote |
+
+The fact rests on the version of the page that the agent read. Each act adds a version, so the history of a suggestion is its own log.
+
+**Words, and not a whole page.** A whole page would have to be joined whenever anything else on it changes. Old and new words are what a person reads, they fit every newer version in which the old words stand once, and they fail in a way that one sentence explains. They are also what `edits` of a push are today.
+
+**What is not stored:** good and sent back. A result is judged with `page.decide`, like every page. So an agent has nothing to write, the rule about what was on the screen holds already, and a draft that is good goes to its place with the same yes. "Good" and "Send back" in the app are `page.decide`.
+
+## What was looked at instead
+
+| Choice | Why not |
+| --- | --- |
+| The judgement inside the suggestion | A second kind of yes, with rules of its own, and a person reads each draft twice |
+| A newer version of the page that waits | It is the newest version, so searches and readers see it. That is not "beside" |
+| A tip with a trial | A tip belongs to no words on a page, and a yes to it changes no page |
+| A task for each try | The tries happen in real work, which has its own tasks |
+
+## Who does what
+
+| Act | Who | Refused if |
+| --- | --- | --- |
+| Begin | An agent that writes | It has one open there, or ten in all. The words do not stand there once. A person said no to them. The page is in the trash or below `sys/` |
+| Name a result | The same agent | It is not its own, not new, there already, or one too many |
+| Withdraw | The same agent | It is closed |
+| Yes | A person who decides | See below |
+| Longer | A person who decides | A result is not judged, or 30 would be passed |
+| No | A person who decides | There is no sentence |
+| Take back | A person who decides | The page is no longer at the version that the yes wrote |
+
+- **Who decides** is the person who looks after the agent, as the design says "Ana decides about this". The server knows that from the logins. One who may manage the space can decide too, or a suggestion would be stuck when that person is gone. Nobody looks after an agent whose key was made by hand, so there anyone who may approve decides.
+- **The scope of a task does not stop a suggestion.** A skill lies outside of the scope of nearly every task, and nothing on the page changes. A result is held to the scope, because it is a page.
+- **Only files with words** can be tried: a page in Markdown, HTML or a table, and `.md` files in a folder. So nobody widens the place of an agent in `agent.toml`, or a script, this way.
+
+## The yes
+
+One commit with the page, its approval if it had one, and the suggestion. It expects the version of the suggestion, of the page and of the decision about it, and the decision about each result. So nothing can move between what was read and what is written.
+
+1. The page is at the version that the person names, else `conflict`.
+2. The newest version is the approved one, or the page was never approved. Else a yes would approve a change that nobody was asked about.
+3. Each `old` stands there once, else `words_gone`.
+4. The new content passes the checks that a push has, for handbooks, playbooks and bundles.
+
+For a file in a folder the server keeps the new file before the commit, as an upload does. A refusal leaves at most a file that nobody names.
+
+`shown` covers the suggestion, the page and the decisions about the results. It must come from a browser, as with `page.decide`. The marks of new values are taken away as after every yes.
+
+**Taking back** writes the content of the version before the yes. It does not turn the words around, because deleted words have no place to come back to. If the page has moved on, a person sees what else would be lost only on the page itself.
+
+## The same words again
+
+Words are the same if old and new are, after spaces are folded and capitals are made small. This is asked of all closed suggestions for this page. An idea in other words gets through, and then a person says no once more. A person can always write the words into the page.
+
+## What the agent hears
+
+`claim` gets `trying`: its open suggestions, and those that a person decided about since it last held a task, at most five, with the words and the reason. The last claim is known from the tasks, so nothing new is stored. A no also comes with each refusal of the same words. Whoever builds "What people corrected" reads `suggestions` with `by`.
+
+## Reads and actions
+
+| | |
+| --- | --- |
+| `GET /v1/suggestions` | With `page`, `by` or `state`. A list like the others, with `complete` and `next` |
+| `GET /v1/suggestion` | One, with all that a person needs: `edits` and whether each old one stands there now, `results` with title, `good` or `back` and the sentence, `wants`, `decides`, `can`, `why_not`, `shown` |
+| `suggestion.begin`, `suggestion.tried`, `suggestion.withdraw` | For the agent |
+| `suggestion.decide` | `act` is `yes`, `longer`, `no` or `take_back`, with `saw`, `page_saw`, `text` and `shown` |
+
+`NeedsYes` gets the kind `suggestion`. The app shows a button only if `can` names it, so the rules stay on the server. When rights for each page come, a result that a person may not read has no key and no title, as "Result 1" in the design.
+
+**Over MCP** the list of tools has almost no room: `run-plugin-bundles` measured 9,997 of 10,000 characters. So `push` gets two short fields, `suggest` and `tried`, and other descriptions are shortened first. The test of the limit stays. The push is one commit and the suggestion the next one, so the good work is never lost for a wrong word.
+
+On the command line: `factkeep suggestion begin`, `tried`, `withdraw`, `list`, `show`, `yes`, `longer`, `no` and `take-back`.
+
+## Files, so that two never write in one
+
+| Crate | New | A few lines in |
+| --- | --- | --- |
+| `contract` | `src/suggestion.rs` | `src/reserved.rs`, `src/lib.rs` |
+| `core` | `src/trying.rs`: the state from results and decisions, what can be done, the same words | `src/lib.rs` |
+| `team` | `src/suggesting.rs`, `src/shapes/suggestions.rs`, `src/index/suggestions.rs`, `tests/suggesting.rs` | `src/lib.rs`, `src/shapes.rs`, `src/index.rs`, `src/index/day.rs`, `src/shapes/spaces.rs`, `src/journal.rs`, `src/claiming.rs`, `src/editing.rs` |
+| `server` | `src/api/actions/suggestions.rs`, `src/api/reads/suggestions.rs` | `src/api/actions.rs`, `src/api/reads.rs`, `src/api/table.rs`, `src/tools.rs`, `docs/openapi.json` |
+| `cli` | `src/team/suggestions.rs`, `tests/server/suggestions.rs` | `src/team/args.rs`, `src/team/mod.rs`, `tests/server/main.rs` |
+
+Not touched: `pushing.rs`, `reviewing.rs`, `writing.rs`, `placing.rs`, every store and `web`. `reserved.rs`, `index.rs` and `claiming.rs` are also in the plan of `keep-one-tree`, and `journal.rs` in the work on written lines. Mine are lines that are added, so whoever comes second joins them.
+
+## What stays in `describe-one-interface`
+
+5.3 and 5.4 there plan `sys/suggestions` with a whole page in it. After this change they need no shape, no action and no yes of their own. What stays is one question: an ordinary save of an approved page by an agent becomes a suggestion with `wants` 0, which asks at once. That changes `pushing.rs` and `writing.rs` and how every agent works today, so it is better a step of its own. Its spec and tasks belong to another session. I did not change them.
+
+## Risks
+
+- **Work with an effect outside of the desk,** such as an e-mail, is no trial. Nothing here can stop that. The handbook says what an agent asks first.
+- **A person clicks "Good" three times to get to the yes.** The server knows that they decided, and not that they read.
+- **The page of a try can be long gone.** A result in the trash still has its versions, and its judgement stays.
+- **Three is a guess** of the design.
+
+## Open points for the lead
+
+1. **Who decides.** The person who looks after the agent, and one who may manage. The alternative is anyone who may approve, as with every other yes.
+2. **The ordinary save** stays in `describe-one-interface`. If it must be in 0.1 too, I can build it after this.
+3. **A good draft goes to its place** with that same yes, since it is the same decision. If "Good" must only count for the try, the app sends `leave`, and the draft stays with its task.

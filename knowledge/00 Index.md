@@ -114,5 +114,6 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[changes/run-plugin-bundles/proposal|run-plugin-bundles]]
 - [[changes/save-the-index/proposal|save-the-index]]
 - [[changes/start-with-one-line/proposal|start-with-one-line]]
+- [[changes/try-something-better/proposal|try-something-better]]
 
 <!-- auto:end -->
