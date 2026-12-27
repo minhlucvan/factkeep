@@ -1,0 +1,108 @@
+[
+  {
+    "what": "the left and the right column",
+    "before": "Top.\n\n> [!columns]\n> > [!column]\n> > Left\n>\n> > [!column]\n> > Right\n\nEnd.\n",
+    "mine": "Top.\n\n> [!columns]\n> > [!column]\n> > Mine\n>\n> > [!column]\n> > Right\n\nEnd.\n",
+    "theirs": "Top.\n\n> [!columns]\n> > [!column]\n> > Left\n>\n> > [!column]\n> > Theirs\n\nEnd.\n",
+    "joined": "Top.\n\n> [!columns]\n> > [!column]\n> > Mine\n>\n> > [!column]\n> > Theirs\n\nEnd.\n"
+  },
+  {
+    "what": "the same column",
+    "before": "Top.\n\n> [!columns]\n> > [!column]\n> > Left\n>\n> > [!column]\n> > Right\n\nEnd.\n",
+    "mine": "Top.\n\n> [!columns]\n> > [!column]\n> > Mine\n>\n> > [!column]\n> > Right\n\nEnd.\n",
+    "theirs": "Top.\n\n> [!columns]\n> > [!column]\n> > Theirs\n>\n> > [!column]\n> > Right\n\nEnd.\n",
+    "clashes": [
+      {
+        "before": "Left",
+        "mine": "Mine",
+        "theirs": "Theirs"
+      }
+    ]
+  },
+  {
+    "what": "both wrote the same",
+    "before": "Top.\n\n> [!columns]\n> > [!column]\n> > Left\n>\n> > [!column]\n> > Right\n\nEnd.\n",
+    "mine": "Top.\n\n> [!columns]\n> > [!column]\n> > Same\n>\n> > [!column]\n> > Right\n\nEnd.\n",
+    "theirs": "Top.\n\n> [!columns]\n> > [!column]\n> > Same\n>\n> > [!column]\n> > Right\n\nEnd.\n",
+    "joined": "Top.\n\n> [!columns]\n> > [!column]\n> > Same\n>\n> > [!column]\n> > Right\n\nEnd.\n"
+  },
+  {
+    "what": "two paragraphs of a part that opens",
+    "before": "> [!note]- Hours\n>\n> One\n>\n> Two\n",
+    "mine": "> [!note]- Hours\n>\n> Mine\n>\n> Two\n",
+    "theirs": "> [!note]- Hours\n>\n> One\n>\n> Theirs\n",
+    "joined": "> [!note]- Hours\n>\n> Mine\n>\n> Theirs\n"
+  },
+  {
+    "what": "only the paragraph that both changed is asked about",
+    "before": "> [!note]- Hours\n>\n> One\n>\n> Two\n",
+    "mine": "> [!note]- Hours\n>\n> Mine\n>\n> Two\n",
+    "theirs": "> [!note]- Hours\n>\n> Theirs\n>\n> Two\n",
+    "clashes": [
+      {
+        "before": "One",
+        "mine": "Mine",
+        "theirs": "Theirs"
+      }
+    ]
+  },
+  {
+    "what": "a box that cannot be closed stays one part",
+    "before": "> [!note] Hours\n>\n> One\n>\n> Two\n",
+    "mine": "> [!note] Hours\n>\n> Mine\n>\n> Two\n",
+    "theirs": "> [!note] Hours\n>\n> One\n>\n> Theirs\n",
+    "clashes": [
+      {
+        "before": "> [!note] Hours\n>\n> One\n>\n> Two",
+        "mine": "> [!note] Hours\n>\n> Mine\n>\n> Two",
+        "theirs": "> [!note] Hours\n>\n> One\n>\n> Theirs"
+      }
+    ]
+  },
+  {
+    "what": "another title is another first line",
+    "before": "> [!note]- Hours\n>\n> One\n>\n> Two\n",
+    "mine": "> [!note]- Times\n>\n> One\n>\n> Two\n",
+    "theirs": "> [!note]- Hours\n>\n> One\n>\n> Theirs\n",
+    "clashes": [
+      {
+        "before": "> [!note]- Hours\n>\n> One\n>\n> Two",
+        "mine": "> [!note]- Times\n>\n> One\n>\n> Two",
+        "theirs": "> [!note]- Hours\n>\n> One\n>\n> Theirs"
+      }
+    ]
+  },
+  {
+    "what": "another colour is another first line",
+    "before": "> [!note]- Hours\n>\n> One\n>\n> Two\n",
+    "mine": "> [!note|red]- Hours\n>\n> One\n>\n> Two\n",
+    "theirs": "> [!note]- Hours\n>\n> One\n>\n> Theirs\n",
+    "clashes": [
+      {
+        "before": "> [!note]- Hours\n>\n> One\n>\n> Two",
+        "mine": "> [!note|red]- Hours\n>\n> One\n>\n> Two",
+        "theirs": "> [!note]- Hours\n>\n> One\n>\n> Theirs"
+      }
+    ]
+  },
+  {
+    "what": "a paragraph is added below and another one is changed",
+    "before": "> [!note]- Hours\n>\n> One\n>\n> Two\n",
+    "mine": "> [!note]- Hours\n>\n> One\n>\n> Two\n>\n> Added\n",
+    "theirs": "> [!note]- Hours\n>\n> Theirs\n>\n> Two\n",
+    "joined": "> [!note]- Hours\n>\n> Theirs\n>\n> Two\n>\n> Added\n"
+  },
+  {
+    "what": "somebody took the columns away",
+    "before": "Top.\n\n> [!columns]\n> > [!column]\n> > Left\n>\n> > [!column]\n> > Right\n\nEnd.\n",
+    "mine": "Top.\n\n> [!columns]\n> > [!column]\n> > Mine\n>\n> > [!column]\n> > Right\n\nEnd.\n",
+    "theirs": "Top.\n\nEnd.\n",
+    "clashes": [
+      {
+        "before": "> [!columns]\n> > [!column]\n> > Left\n>\n> > [!column]\n> > Right",
+        "mine": "> [!columns]\n> > [!column]\n> > Mine\n>\n> > [!column]\n> > Right",
+        "theirs": ""
+      }
+    ]
+  }
+]
