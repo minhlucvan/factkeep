@@ -6,8 +6,9 @@
 use std::collections::BTreeMap;
 
 use axum::http::StatusCode;
-use factkeep_contract::{Changed, CommitId, Key, Unreadable};
+use factkeep_contract::{Changed, CommitId, Key, Store, StoreError, Unreadable};
 use factkeep_team::files::Hash;
+use pollster::block_on;
 use schemars::JsonSchema;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -81,6 +82,31 @@ impl Moment {
     pub(crate) fn bad(&self, is_here: impl Fn(&Key) -> bool) -> Vec<Unreadable> {
         let here = self.unreadable.iter().filter(|(key, _)| is_here(key));
         here.map(|(key, problem)| Unreadable { key: key.clone(), problem: problem.clone() }).collect()
+    }
+}
+
+/// How many facts are read at once.
+pub(crate) const PART: usize = 500;
+
+/// Reads what was written after this commit, part by part, up to a moment of which nothing is missing.
+///
+/// It is only whole when an answer reaches its own end. A page that changes meanwhile is told once, at its new place. So
+/// whoever stops at the commit that was the last one before may have heard neither of the old state nor of the new one.
+/// It ends all the same while others write, unless they change [`PART`] pages during each question.
+pub(crate) fn read_news(
+    store: &impl Store,
+    after: CommitId,
+    mut hear: impl FnMut(Changed),
+) -> Result<(), StoreError> {
+    let mut from = after;
+    loop {
+        let news = block_on(store.changed(from, PART))?;
+        let is_whole = news.upto >= news.last || news.upto == from;
+        from = news.upto;
+        hear(news);
+        if is_whole {
+            return Ok(());
+        }
     }
 }
 

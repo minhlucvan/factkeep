@@ -12,7 +12,7 @@ Read from the code of 1c6f9e1. Nothing here is built. The trials are small Pytho
 
 All readers of a list share one lock, so the first list after a start keeps the others waiting. This may be the cause of the slow tables that `measure-every-step` looks for. It is a guess until part `first` has run there.
 
-**A fault that we found on the way.** `Listing::read` stops once it has read as far as the store reached when it began. If a page changes during that time, its older version is not told any more, and the newer one lies behind the stop. Then the page is missing from the list until the next look. It needs more than 500 changes at once, so mostly the first look. Rule 2 below ends this.
+**A fault that we found on the way.** `Listing::read` stops once it has read as far as the store reached when it began. If a page changes during that time, its older version is not told any more, and the newer one lies behind the stop. Then the page is missing from the list until the next look. It needs more than 500 changes at once, so mostly the first look. Rule 2 below ends this. **Mended on 27 December,** before the index: `read_news` follows that rule for the lists of today.
 
 ## What goes into the file, and what stays in memory
 
@@ -46,7 +46,7 @@ A property stays under the word that is written in the page, with its value as w
 
 One worker for each open space. It wakes with each commit, and every 15 seconds, because another program may have written.
 
-1. It asks `changed(upto, 500)` and derives everything for these records. What needs a history, such as the yes, it reads as of `last` of that answer, never as "newest".
+1. It asks `changed(upto, 500)` and derives everything for these records. A fact that cannot be read loses its lines, and what rests on it needs a look. It stops nothing else. What needs a history, such as the yes, it reads as of `last` of that answer, never as "newest".
 2. It saves lines and `upto` in **one transaction**. The index is whole only when `upto` and `last` of the same answer are equal. Only then may it answer.
 3. It changes the lines in memory, and then rings for the news. So whoever hears of a change finds it.
 
@@ -74,6 +74,7 @@ Else the index is removed and built anew. Two histories with the same record, in
 | Damaged | The same. SQLite often does not notice by itself: with 4 KB of noise in 60 copies, 55 gave the usual answer to our two questions. `quick_check` found all 60. It takes about 7 ms for each MB, so it runs **beside the work after each start** |
 | The disk is full | Reads that need the index are refused, the rest works, and a new try comes every 15 seconds |
 | A link instead of a file | The link is removed and never followed |
+| A mistake of ours in one page | The log says it, reads that need the index are refused, and a new try comes every 15 seconds or when someone asks |
 
 **The limit:** between the start and the end of `quick_check`, an answer can come from a damaged file. For 100 MB that is under a second. **Rejected: check first and answer later.** Every start would be slower for something rare. What would reverse it: we see damage in real use.
 
@@ -139,6 +140,7 @@ Who changed what, for a list on the page, is the read `changes` of that plan. Th
 | `beat` | Nothing | Every 8 seconds. An event and not a comment, because a page cannot see comments |
 
 - **The mark** (`id:` of an event, sent back as `Last-Event-ID`) holds each space with its commit and the role, and a word for the run of the server. The number of a commit alone is not enough: a store that was put back can go on past it. So after each start of the server the answer is `again`. A browser loses nothing by that, because it must sign in again anyway. A program reads everything once more. The role is in it so that a change is told although the line was broken.
+- **Only the last event of a message has the mark.** With the mark on each event, a line that broke after the first one went on behind the others, and they were never told. An event without `id` leaves a browser the mark of before, so it hears the whole message again. `hello` therefore has no mark if something follows it at once.
 - **A new cookie.** A browser that signs in to one more space gets a new cookie. Its open line ends without a word about access, and it comes back with the new cookie and its mark.
 - **Joining.** A line keeps one number for each space: up to where it told. When it can write and 100 ms have passed, it asks what is newer. So nothing waits in a queue, and a slow reader costs nothing. The last 1,000 changes of a space are in a ring that all lines read. Who is further behind asks the store with `changed`, which knows moves too. The news do not need `heard` in the index.
 - **A slow reader** is cut after 30 seconds by what we have today in `crates/server/src/line.rs`.

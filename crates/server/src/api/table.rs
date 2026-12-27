@@ -209,7 +209,8 @@ pub(crate) const ROUTES: &[Route] = &[
             "/v1/news",
             "news",
             "Tells as server-sent events what changes in all spaces of this login. The events are those of `ask_news`, \
-             and a mark in `Last-Event-ID` goes on from there.",
+             and a mark in `Last-Event-ID` goes on from there. The last event of a message has the mark as its `id`: \
+             whoever has it heard all before it.",
             || get(line::open),
         )
     },

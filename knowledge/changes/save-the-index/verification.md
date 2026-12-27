@@ -59,6 +59,22 @@ test result: FAILED. 18 passed; 11 failed
 
 `an_index_that_is_behind_still_fits` passed, because an opening that looks at nothing takes everything.
 
+### The page that is missing, from 2.1
+
+There are 1,001 pages. One of them changes after the first 500 were read. The list and the trash of before stopped at the commit that was the last one when they began. The new state of the page stood behind it, and the old one was told no more.
+
+```text
+$ cargo test -p factkeep-server --lib listing::
+a_page_that_changes_during_the_first_look_is_listed ... FAILED
+  left: (1000, "Tea")
+ right: (1001, "Coffee")
+a_page_that_changes_during_the_first_look_is_in_the_trash ... FAILED
+  left: []
+ right: ["Coffee"]
+```
+
+This is mended without the saved index, in `read_news` of `crates/server/src/api/lists.rs`: a look ends where an answer reaches its own end.
+
 ## Green
 
 ### Words, from 1.2
@@ -114,11 +130,39 @@ It has a test of its own now. The random order was then tried with 40 more seeds
 
 19 breaks on purpose. 18 were caught at once: a move at its old commit, locks that are told, a change that comes twice, a ring that says it has all (twice), 101 pages, any run of the server, a changed role, an old look at the key, a look only when there is news, an old cookie, no joining, a place that is kept, nine lines, someone asleep who holds up the end, a queue, no beat, any page may ask. A mark with a commit that never was got through, and has a line in a test now.
 
+### A break inside a message, from 4.2
+
+Found by the session that builds the browser part. Every event of a message had the mark of its end, so a line that broke in between lost the rest. The test cuts a message with `hello` and two changes after each of its events:
+
+```text
+$ cargo test -p factkeep --test server news::a_break
+a_break_between_two_events_loses_none ... FAILED
+after 1: only ["ash", "end"]
+```
+
+Now only the last event has the mark.
+
+### The worker, from 2.1
+
+Red, against a worker that does nothing:
+
+```text
+$ cargo test -p factkeep-server --lib -- index::take index::follow
+test result: FAILED. 0 passed; 17 failed
+```
+
+The main test makes 500 random steps: pages in several scripts, sources, moves, a new page at an old address, approvals, refusals, the trash and locks. One index follows in parts of 1 to 7. Three others are built anew, in parts of 1, 7 and 500. Everything they say must be the same: lines, addresses, sources, links and words. 25 other orders passed too.
+
+24 breaks on purpose. 21 were caught at once, one of them because the tests never ended. For three the tests were sharpened, and catch them now: no wake after a save, the same trouble in the log again and again, and an old trouble that still refuses. The others are, among them: whole too early, no witness, lines and their place saved apart, the commit of a record as its place, words or links of before that stay, a yes read as "newest", a refusal that does not count, one torn source that stops all, damage that nobody looks for, and a panic that ends the worker.
+
 ## Not run
 
+- What 4.2 asks for beyond 4 lines that sleep: 100 lines of which 50 take nothing, and a proxy that holds everything back. So 4.2 stays open
 - The news behind a real proxy, with 1,000 open lines, or in a browser. The speed with many lines is not measured (5.1)
 - A move over HTTP: moves are still refused from outside, so only the test of the ring has them
-- Nothing uses `words.rs`, `derive.rs` and `file.rs` so far, so no line in the log says that an index was thrown away. 2.1 does both. The search of the app is still the one of before
+- No server starts the worker yet, and no list or search reads the index. 2.3 does both, after 3.1. So nothing is faster yet
+- Speed of the first building, and what one save costs (5.1)
+- An index that does not fit although it was just built. It is not built again at once, but no test makes such a case
 - The full `cargo xtask verify` with 1.1 and 1.2. Only the tests and clippy of the server and `cargo xtask check` ran
 - The lines were not compared with those of `listing.rs` by a program. No task asks for it yet: it fits 2.1, while the old list still stands
 - The rights of the file and links were looked at on macOS only

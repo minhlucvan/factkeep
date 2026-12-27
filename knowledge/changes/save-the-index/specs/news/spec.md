@@ -43,12 +43,17 @@ A line whose reader takes nothing SHALL cost no more memory with each change and
 - **THEN** the other 50 are told as fast as before, and the memory of the server does not grow with the changes
 
 ### Requirement: Nothing is missed after a break
-Each message SHALL carry a mark, with which a line that broke goes on. What changed meanwhile MUST be told, joined into one message. If the store is older than the mark, or the mark is from another store or from before the last start of the server, the line SHALL say that everything has to be read again.
+Each message SHALL carry a mark, with which a line that broke goes on. If a message has several events, only the last one MUST carry it, so that nobody has the mark who has not heard all of them. What changed meanwhile MUST be told, joined into one message. If the store is older than the mark, or the mark is from another store or from before the last start of the server, the line SHALL say that everything has to be read again.
 
 #### Scenario: The line breaks for a minute
 - **GIVEN** a line that broke after commit 812, and three changes since
 - **WHEN** the browser comes back with its mark
 - **THEN** it hears of all three, and of nothing twice as if it were new
+
+#### Scenario: The line breaks inside a message
+- **GIVEN** a browser with two spaces, and a message that tells of a change in each
+- **WHEN** the line breaks after the first of the two, and the browser comes back
+- **THEN** it hears of the second one
 
 #### Scenario: A page moves while the line is broken
 - **GIVEN** a page that was last written long before the line broke

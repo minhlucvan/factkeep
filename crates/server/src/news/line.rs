@@ -171,12 +171,15 @@ fn later() -> u64 {
     1_000 + chance.unwrap_or_default() % 4_001
 }
 
+/// One message. The mark says that all of it was heard, so only the last event has it: a browser keeps the mark of before
+/// until then, and a line that breaks in between loses nothing.
 fn written(events: &[Event], mark: &str) -> String {
     let mut text = String::new();
-    for event in events {
+    for (at, event) in events.iter().enumerate() {
+        let id = if at + 1 == events.len() { format!("id: {mark}\n") } else { String::new() };
         // JSON has no line break, so nothing in it can begin another field.
         let data = serde_json::to_string(event).unwrap_or_default();
-        text += &format!("event: {}\nid: {mark}\ndata: {data}\n\n", event.name());
+        text += &format!("event: {}\n{id}data: {data}\n\n", event.name());
     }
     text
 }

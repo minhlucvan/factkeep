@@ -73,8 +73,7 @@ impl Joined {
 fn placed(news: &Changed, after: CommitId) -> impl Iterator<Item = (CommitId, Named)> {
     let read = news.records.iter().map(move |record| {
         // A move gives no new version, so the commit of the record can be older than what happened last.
-        let moved = record.addresses.last().map_or(CommitId(0), |left| left.commit);
-        let place = record.commit.max(moved);
+        let place = record.touched();
         // The store told of it, so something happened after that commit. If nothing says when, then at the end: that may
         // tell of it twice, and never too seldom.
         let place = if place > after { place } else { news.upto };
