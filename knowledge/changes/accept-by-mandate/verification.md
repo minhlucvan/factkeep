@@ -46,7 +46,7 @@ On 28 December the disk of the shared computer was nearly full, and builds were 
 - **`crates/cli/tests/server/mandates.rs`:** the answers for agents, the attacks of 1.6, `explain`, the command, and the undo while the server is killed. The server was type-checked, but these tests never ran.
 - **The scenarios "A step asks for a yes" and "The yes comes later in the work":** `what_a_task_asks_a_person_waits`, `what_comes_before_a_yes_waits` and `no_mandate_says_yes_for_a_person`. The commits 62f26dc and 81f5a32 hold them without the code, so the red runs can still be made there.
 - **The scenario "What a yes would mean":** `one_sentence_says_what_counts_without_a_look`, also without code in 81f5a32.
-- **The page of a decision:** it had no words for "accepted", and its list would have stopped with an error at the first page that a mandate accepted. That was found by reading and is mended. No test opened it in a browser yet.
+- **The page of a decision:** it had no words for "accepted", and its list would have stopped with an error at the first page that a mandate accepted. That was found by reading, and the words are there now. No browser has opened it yet.
 - **Every test of `control`** since Today was taken out and put back, and everything after a new base.
 - **`cargo xtask verify`.** `docs/openapi.json` is not made anew yet, and neither is the index of the notes.
 
@@ -56,7 +56,7 @@ On 28 December the disk of the shared computer was nearly full, and builds were 
 
 The scenario "A step asks for a yes" came from the session that leads the release, and was not in the plan that the owner accepted. The requirement now also names the skills, tools and places of an agent, the rules of a collection, and suggested words. All of these follow from "what gives power needs a person". The first four are closed by rules that were there before. **Suggested words have no type in this base:** a test for them waits for the new base. Nothing below `sys/` is ever covered, and the rest is asked of `has_power` alone, so a mandate has no list of its own.
 
-The same session asked for three more, also not in the accepted plan: "The yes comes later in the work", "What a yes would mean", and the requirements "A mandate compares only with what its readers can read" and "A reason is as closed as what it names" with their six scenarios.
+The same session asked for more, also not in the accepted plan: "The yes comes later in the work", "What a yes would mean", and the requirements "A mandate compares only with what its readers can read" and "A reason is as closed as what it names" with their six scenarios.
 
 ## Open
 
