@@ -140,6 +140,14 @@ What an agent finds over MCP SHALL be the same with the index and without it: th
 - **WHEN** an agent finds a fact over MCP
 - **THEN** it gets the same answer as always, only later
 
+### Requirement: A no to a change takes no earlier yes away
+If a person refuses the newest version of a page, the index SHALL still know that an earlier version was approved, by whom and when, and beside it that the newest one was refused. The map SHALL count the page as approved. Neither the map nor a list MUST show the newest version as approved, or say that it waits for a yes.
+
+#### Scenario: A person refuses a change to an approved page
+- **GIVEN** a page that a person approved, with a newer version by an agent
+- **WHEN** a person refuses the newer version
+- **THEN** the map counts the page as approved and as not waiting, and a rule on it still holds with its approved words
+
 ### Requirement: The right to read is checked at each read
 A read from the index SHALL be let in by the same check as a read from the store, each time. The index of a space MUST NOT hold anything of another space. What Factkeep keeps for itself, such as a draft that waits for a yes, MUST NOT be in a list, a search, a link or a count.
 

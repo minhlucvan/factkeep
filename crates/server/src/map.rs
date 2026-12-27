@@ -7,7 +7,7 @@
 use std::cmp::Reverse;
 use std::collections::BTreeMap;
 
-use factkeep_contract::{Artifact, At, Body, CommitId, Key, Record, Review, Store, Timestamp, Version};
+use factkeep_contract::{Artifact, At, Body, Key, Record, Store, Timestamp, Version};
 use factkeep_review::{
     Field, FieldValue, HOW_WE_WORK, Holds, fields, first_sentence, holds_now, is_rule_for,
 };
@@ -16,7 +16,6 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::caller::Caller;
-use crate::holds::yes;
 use crate::index::{Known, Line};
 use crate::listing::known;
 use crate::refused::Refused;
@@ -127,8 +126,14 @@ impl Counts {
     }
 }
 
+/// Whether a person approved the newest version.
+fn is_approved(line: &Line) -> bool {
+    line.yes.as_ref().is_some_and(|yes| yes.version == line.version)
+}
+
+/// Whether someone still has to say something about the newest version, after a yes to an earlier one.
 fn newer_waits(line: &Line) -> bool {
-    line.yes.as_ref().is_some_and(|yes| yes.version != line.version)
+    line.yes.is_some() && !is_approved(line) && !line.is_refused
 }
 
 /// Draws the map as of now.
@@ -187,7 +192,7 @@ fn places<'a>(
         // Only what a list shows says something here, and nothing that is in the trash.
         let line = known.pages.get(&key);
         let about = line.and(record).and_then(|record| first_sentence(&text_of(&record)));
-        let is_approved = line.is_some_and(|line| line.yes.is_some() && !newer_waits(line));
+        let is_approved = line.is_some_and(is_approved);
         PlaceOnMap {
             says_nothing: about.is_none(),
             about_is_open: about.is_some() && !is_approved,
@@ -222,16 +227,9 @@ fn rules(
     let store = &caller.workspace.store;
     // Whoever puts a rule into the trash only suggests that. It holds until a person says yes to it.
     let all = known.pages.iter().chain(&known.trash);
-    let mut approved = Vec::new();
-    for (key, line) in all.filter(|(key, _)| is_rule_for(key, place) && is_wanted(key)) {
-        let version = match &line.yes {
-            Some(yes) => Some(yes.version),
-            // The list forgets the yes to an earlier version when a person refuses the newest. The rule still holds.
-            None if line.version > Version(1) => yes_before(caller, key, known.upto)?,
-            None => None,
-        };
-        approved.extend(version.map(|version| (key, line, version)));
-    }
+    let rules = all.filter(|(key, _)| is_rule_for(key, place) && is_wanted(key));
+    let mut approved: Vec<_> =
+        rules.filter_map(|(key, line)| Some((key, line, line.yes.as_ref()?.version))).collect();
     // The nearest page about how work is done, up to that of the space, and then the handbook.
     let depth = |key: &Key| key.as_str().matches('/').count();
     let is_near = |key: &Key| key.as_str().rsplit('/').next() == Some(HOW_WE_WORK);
@@ -296,15 +294,6 @@ fn rules(
         rule.about = texts.get(&rule.key).and_then(|text| first_sentence(text));
     }
     Ok((holding, more))
-}
-
-/// The version that a person approved, though the newest one was refused.
-fn yes_before(caller: &Caller, key: &Key, upto: CommitId) -> Result<Option<Version>, Refused> {
-    let both = [key.clone(), Review::decision_key(key)];
-    let mut histories = block_on(caller.workspace.store.history(&both, At::Commit(upto)))?;
-    let decisions = histories.pop().unwrap_or_default();
-    let versions = histories.pop().unwrap_or_default();
-    Ok(yes(&versions, &decisions).0.map(|yes| yes.version))
 }
 
 /// The word that a page has as its type.
