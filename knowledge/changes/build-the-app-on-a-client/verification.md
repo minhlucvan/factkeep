@@ -533,6 +533,19 @@ An `@` offers pages, and "New page …" below the page that is written. The chos
 
 **Not run:** a new page on the real server, and `cargo xtask verify`.
 
+## The page around the editor (2.7, a part)
+
+Built: the title, the properties with a value that changes where it stands, the line above the text that says whether one can trust it, the yes and the no, comments, questions with their answers, older versions, the trash, a copy, and a place where the first words make the page. It stands at `/pages?in=`.
+
+- **Server tests:** `cargo test -p factkeep --test server`: 502 passed, 0 failed, 112 ignored. It ran after the merge of 0ed3d04. After it only styles, the width of the page and the walks changed.
+- **The walk `writing`,** nine ways with real keys in Chrome, on a real server: all passed. They hold the names and roles, one save for title and text, the cursor and "undo" while someone else writes, a value with every other letter unchanged, the first words, yes and no and comment, questions, versions and trash, a person who only reads, and a server that does not give the file of the editor. Two of them hold contrast and size in both themes, on a wide window and on a phone.
+- **First red, and then mended:** the app looked for the styles of a later part at a wrong address, so that no page opened at all. Quiet words on yellow had 3.62 to 1 in the dark theme. A copy kept the old title in its text. Lists had lost their signs. The large table waited for the code of the page (1184 ms, then 824 and 669 ms, and once 3106 ms while other builds ran).
+- **Faults on purpose:** 20 of 20 found by the tests of `says`, `asked` and `making`, after one more case for a comment on words that stand there three times.
+- **The walk `folder`:** all but one way passed. `who_only_reads_looks_in_their_own_way_and_a_phone_is_wide_enough` is **red**: the boxes with a tick in a table are 17 by 17, and the check wants 22. Nobody can press them, because the cell around them is the button. The check was left as it is.
+- **Changed in the walk `folder`:** it looks for "Skills" in the whole side, because the part `.foot` went away with 573e668, and for the box that a person writes in, and not for a box with a tick.
+- **Known:** a version that comes back, and a copy, are written anew from their parts. The words stay, and the blank lines between parts become the usual ones.
+- **Not built yet:** "Add a property", "Add a cover", "Linked from", the rule of a folder, a handbook that waits, a draft, the page of the trash, asking from the box to find, hidden notes for agents beside the yes, and the address `/pages/…`. The walks `pages`, `yes`, `holds`, `links`, `questions` and `attacks` still go to the old pages.
+
 ## Not run
 
 - **All of it ran on one commit,** e362b32, after the merge of 8251294. `cargo xtask verify`: "verify passed", 2090 passed, 0 failed, 375 ignored, specs "36 passed, 0 failed". Then the walks: the 30 older ones and the 6 of the parts, 36 passed, 0 failed; the 10 of the trial, 10 passed, 0 failed. The tests that write pictures or wait for a person do nothing there unless they are asked to.

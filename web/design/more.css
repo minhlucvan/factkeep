@@ -513,3 +513,17 @@ main:has(> #news:not(:empty)) {
   color: var(--ink);
   font-size: 13px;
 }
+/* In the dark theme the quiet letters are too faint on the yellow ground: 3.6 to 1, and 4.5 is the least. */
+:is(.banner, #news) :is(.soft, .more, .quiet, .compared-says, dt) {
+  color: light-dark(var(--soft), var(--ink));
+}
+/* The rest of the app has lists without signs. In a text they have those that a browser gives them. */
+.tiptap ul:not([data-type="taskList"]),
+.tiptap ol {
+  list-style: revert;
+}
+/* A list can have a box to tick between other lines. */
+.tiptap ul:not([data-type="taskList"]) > li[data-checked] {
+  display: flex;
+  gap: 9px;
+}

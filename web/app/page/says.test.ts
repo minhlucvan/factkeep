@@ -69,6 +69,8 @@ test("a comment names its words with a little around them, and never half a sign
   const blocks = [{ text: "Tea is mild." }, { text: "Tea is strong, and tea is cheap." }, { text: "gone", change: "gone" }];
   expect(passageOf(blocks, "Tea is", "")).toBeUndefined();
   expect(passageOf(blocks, "strong", "Tea is ")).toEqual({ passage: { quote: "strong", before: "Tea is ", after: ", and tea is cheap." } });
+  // The same words stand three times, and what stands before them says which are meant.
+  expect(passageOf(blocks, "is", "and tea ")).toEqual({ passage: { quote: "is", before: "Tea is strong, and tea ", after: " cheap." } });
   expect(passageOf(blocks, "gone", "")).toBeUndefined();
   expect(passageOf(blocks, "", "")).toBeUndefined();
   const long = `${"a".repeat(8)}\u{1F375}${"b".repeat(31)}x${"c".repeat(31)}\u{1F375}`;

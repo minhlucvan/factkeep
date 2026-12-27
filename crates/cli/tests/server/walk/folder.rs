@@ -104,7 +104,8 @@ fn group(name: &str) -> String {
     format!("[...document.querySelectorAll('.board .bcol')].find((it) => it.ariaLabel === {})", json!(name))
 }
 
-const BOX: &str = "document.querySelector('.coll td :is(input, textarea)')";
+/// What a person writes in, and not the box with a tick that only shows a value.
+const BOX: &str = "document.querySelector('.coll td :is(input:not([type=checkbox]), textarea)')";
 
 #[test]
 #[ignore = "it needs a browser"]
@@ -456,7 +457,7 @@ fn who_only_reads_looks_in_their_own_way_and_a_phone_is_wide_enough() {
     tab.page("skills/tasting", "Taste a tea", "cup");
     tab.go(
         "/today",
-        "[...document.querySelectorAll('#side .foot a')].some((it) => it.innerText.trim() === 'Skills')",
+        "[...document.querySelectorAll('#side a')].some((it) => it.innerText.trim() === 'Skills')",
     );
     tab.run("[...document.querySelectorAll('#side a')].filter((it) => it.innerText.trim() === 'Skills')[0].click()");
     tab.lists(&["Taste a tea"]);

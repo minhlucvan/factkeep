@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import type { Called, Column, Held, Page as PageShown, PageAt, PlaceIn, Places, Reviewed } from "../../client/shapes.ts";
 import type { Space } from "../../client/space.ts";
 import { Refusal } from "../../client/wire.ts";
-import { Below, hasWords, LinkedContext, linkedIn, partsOf, Text, type Rows } from "../folder/index.tsx";
+import { Below, hasWords, isBare, LinkedContext, linkedIn, partsOf, Text, type Rows } from "../folder/index.tsx";
 import { addressOf, Page, PageMenu, Star, Versions, Waiting } from "../frame/index.tsx";
 import { lookOf } from "../looks.ts";
 import { belowOf, besidesOf, calledOf, folderAddress, pageOf, placesIn, reviewOf, rowsOf, versionsOf } from "../questions.ts";
@@ -42,8 +42,6 @@ export function OnePage({ place, query }: { place: string; query: URLSearchParam
   // A page in the trash is in no list, but its address still leads to it.
   const isAsked = beside !== undefined && (own ? own.page?.opens === true : true);
   const { value: page, why } = useAnswer<PageShown>(isAsked ? pageOf(place, version) : null);
-  // Asked for now, so that it does not wait for the text.
-  useAnswer<Rows>(belowOf(place));
   const above = parents(place);
   const { value: called } = useAnswer<Called>(calledOf(above));
   const title = page?.title ?? own?.page?.title ?? placeName(place, own?.written);
@@ -106,6 +104,9 @@ function Written({ page, title, look, way, query, isNew = false }: Own) {
   const { say, tell } = useTelling();
   const { key, version, newest, trashed } = page;
   const isOld = version !== newest;
+  // A text is a column that is easy to read, and a table needs the room.
+  const { value: below } = useAnswer<Rows>(belowOf(key));
+  const isWide = !trashed && !isOld && below !== undefined && !isBare(below);
   const writes = page.writes && !isOld && !trashed && page.doc !== undefined;
   const { part: editor, why: whyNoEditor } = useEditor(writes);
   const { writing, why: whyNoText } = useWriting(space, page, writes, editor);
@@ -169,7 +170,7 @@ function Written({ page, title, look, way, query, isNew = false }: Own) {
   const whyNot = whyNoEditor ?? whyNoText;
   const parts = page.doc ? partsOf(page.doc, page.title) : [];
   return (
-    <Page look={look} title={title} way={way} tools={tools} heading={heading} isWide>
+    <Page look={look} title={title} way={way} tools={tools} heading={heading} isWide={isWide}>
       {trashed && (
         <Banner>
           <p>This page is in the trash. It is in no list, and its versions are all here.</p>

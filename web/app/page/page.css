@@ -18,6 +18,10 @@
   display: inline-block;
   min-width: 60px;
 }
+.prop > .value > .held:has(+ .soft) {
+  min-width: 0;
+  padding-inline-end: 0;
+}
 .props .beside bdi {
   white-space: pre-wrap;
 }
@@ -69,4 +73,9 @@
   outline: 0;
   resize: vertical;
   background: none;
+}
+/* A finger needs more than the letters of a link. */
+:is(#yes, #under, .banner, .approved) a {
+  color: inherit;
+  padding-block: 4px;
 }

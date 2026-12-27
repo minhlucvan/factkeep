@@ -4,7 +4,7 @@
 use serde_json::{Value, json};
 
 use super::frame::Tab;
-use super::parts::has;
+use super::parts::{READ, has, sized};
 use crate::client::Server;
 
 const TEXT: &str = "document.querySelector('#doc [contenteditable=true]')";
@@ -26,6 +26,19 @@ fn others_write(tab: &Tab, key: &str, text: &str) {
     let other = tab.door.folder().key(&tab.space(), "people/ben", "work").1;
     let page = json!({"key": key, "saw": version_of(tab, key), "artifact": {"_artifact": {"title": "Green tea", "body": {"markdown": text}}}});
     tab.post_as(&other, "/v1/team/push", &json!({"artifacts": [page]}));
+}
+
+/// Letters stand out from their ground, and what one presses is large enough, on a wide window and on a phone.
+#[track_caller]
+fn can_be_read(tab: &mut Tab) {
+    for scheme in ["light", "dark"] {
+        let wanted = json!({"features": [{"name": "prefers-color-scheme", "value": scheme}]});
+        tab.browser.call("Emulation.setEmulatedMedia", &wanted);
+        for width in [375, 1130] {
+            sized(&mut tab.browser, width, 900);
+            assert_eq!(tab.run(READ)["wrong"], json!([]), "{scheme}, {width}");
+        }
+    }
 }
 
 fn a_tea() -> Tab {
@@ -68,8 +81,9 @@ impl Tab {
 
     #[track_caller]
     fn presses(&mut self, name: &str) {
+        // The side has buttons of the same kind for each page.
         let find = format!(
-            "[...document.querySelectorAll('button, [role=menuitem]')].find((it) => (it.ariaLabel ?? it.innerText).trim().startsWith({}))",
+            "[...document.querySelectorAll('#main button, [role=menuitem]')].find((it) => (it.ariaLabel ?? it.innerText).trim().startsWith({}))",
             json!(name)
         );
         self.until(&format!("{find} && !{find}.disabled"));
@@ -199,6 +213,7 @@ fn a_person_says_yes_or_no_to_what_they_read() {
     tab.presses("See the text");
     tab.until("document.querySelector('.banner .diff').innerText.includes('Strong')");
     tab.sees("was 3.20, changed");
+    can_be_read(&mut tab);
     tab.presses("No, something is wrong");
     tab.until("document.activeElement.ariaLabel === 'What is wrong?'");
     // Without a reason nobody can mend it.
@@ -304,6 +319,7 @@ fn a_person_asks_under_a_page_and_uses_the_answer() {
         &json!({"held": held, "text": "Yes, it is **mild**.", "rests_on": source}),
     );
     tab.sees("Yes, it is mild.");
+    can_be_read(&mut tab);
     assert_eq!(tab.run("document.querySelector('#under .an strong').textContent"), "mild");
 
     tab.presses("Put it in the page");
@@ -342,4 +358,54 @@ fn without_the_editor_the_page_is_read_and_gets_its_yes() {
     tab.presses("Still right");
     tab.sees("Approved by");
     tab.ends_clean();
+}
+
+/// Writes pictures to lay beside the design. It judges nothing.
+#[test]
+#[ignore = "it writes pictures for a person"]
+fn pictures_of_a_page() {
+    let Ok(folder) = std::env::var("FACTKEEP_PICTURES") else { return };
+    let (mut tab, address) = Tab::in_a_new_space("Tea shop");
+    let writer = tab.door.folder().key(&address, "agents/buyer", "work").1;
+    tab.handbook("agents/buyer", "Buys what runs out.", "place = \"writes\"\nwindow = true\n", true);
+    tab.post_as(&writer, "/v1/team/inbox", &json!({}));
+    let text = |price: &str, words: &str| {
+        format!(
+            "---\nicon: cup\nstock: Low\nprice: {price}\nleft: 20\nshelf:\n---\n\n# Milk\n\n{words}\n\n## Where it stands\n\n- The cold shelf\n- [ ] Turn the labels to the front\n\n> Ask before you order more than 40.\n"
+        )
+    };
+    let milk = |saw: Option<u64>, text: &str| json!({"artifacts": [{"key": "products/milk", "saw": saw, "artifact": {"_artifact": {"title": "Milk", "body": {"markdown": text}}}}]});
+    tab.post("/v1/team/push", &milk(None, &text("1.40", "Whole milk in bottles of one litre.")));
+    let looks = [("wide", 1130, "light"), ("phone", 375, "light"), ("dark", 1130, "dark")];
+    let ready = format!("{TEXT} && document.querySelector('#under form')");
+    let all = |tab: &mut Tab, name: &str, open: &str| {
+        for (look, width, scheme) in looks {
+            sized(&mut tab.browser, width, 1200);
+            let wanted = json!({"features": [{"name": "prefers-color-scheme", "value": scheme}]});
+            tab.browser.call("Emulation.setEmulatedMedia", &wanted);
+            super::frame::shot(tab, &folder, name, look, "/pages?in=products%2Fmilk", &ready, open);
+        }
+    };
+    all(&mut tab, "page-new", "0");
+    tab.post("/v1/team/review", &json!({"key": "products/milk", "saw": 1, "act": "approve"}));
+    all(&mut tab, "page-approved", "0");
+    tab.post_as(
+        &writer,
+        "/v1/team/push",
+        &milk(Some(1), &text("1.50", "Whole milk in bottles of half a litre.")),
+    );
+    let asks = json!({"page": {"key": "products/milk", "version": 2}, "for": "agents/buyer", "question": "Does it run out?"});
+    tab.post("/v1/team/ask_page", &asks);
+    let held = tab.post_as(&writer, "/v1/team/claim", &json!({}))["held"].clone();
+    let source = json!([{"key": "products/milk", "version": 2}]);
+    tab.post_as(
+        &writer,
+        "/v1/team/reply",
+        &json!({"held": held, "text": "Yes, on Friday.", "rests_on": source}),
+    );
+    all(
+        &mut tab,
+        "page-look-again",
+        "[...document.querySelectorAll('.banner button')].find((it) => it.innerText === 'See the text')?.click()",
+    );
 }
