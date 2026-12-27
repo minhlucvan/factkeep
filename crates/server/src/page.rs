@@ -268,10 +268,12 @@ pub(crate) async fn sign_in(
     }
     let (cookie, many) = server.sessions.sign_in(&headers, &line, server.clock())?;
     let (asked, rest) = to.map_or((None, "/"), split);
+    // Whoever asked for no page in particular begins with their day. The board stays where it is.
+    let rest = if rest == "/" { "/today" } else { rest };
     let place = place(&line.workspace);
     // The key may open another space than the link that was followed. Then its own space is the only good answer.
     let to = match asked {
-        Some(asked) if asked != line.workspace => format!("{place}/"),
+        Some(asked) if asked != line.workspace => format!("{place}/today"),
         None if many == 1 => rest.to_owned(),
         _ => format!("{place}{rest}"),
     };

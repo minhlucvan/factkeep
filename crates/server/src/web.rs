@@ -23,7 +23,9 @@ use crate::caller::{Caller, find};
 use crate::page::{Asking, ask_for_key};
 use crate::refused::Refused;
 use crate::space::{Named, place, split};
-use crate::{Server, app, asking, body, collection, editor, holds, join, listing, login, start, texts};
+use crate::{
+    Server, app, asking, body, collection, editor, holds, join, listing, login, start, texts, trash,
+};
 
 const PAGE: &str = include_str!("../page/index.html");
 const SCRIPT: &str = include_str!("../page/team.js");
@@ -31,6 +33,7 @@ const START: &str = include_str!("../page/start.js");
 const ASKING: &str = include_str!("../page/asking.js");
 const DAY: &str = include_str!("../page/day.js");
 const AGENTS: &str = include_str!("../page/agents.js");
+const TRASH: &str = include_str!("../page/trash.js");
 const STYLE: &str = include_str!("../page/team.css");
 const PEOPLE: &str = include_str!("../page/people.js");
 const COLLECTION: &str = include_str!("../page/collection.js");
@@ -173,6 +176,7 @@ fn part(path: &str) -> Option<Answer> {
         "/asking.js" => Some(Answer::script(ASKING)),
         "/day.js" => Some(Answer::script(DAY)),
         "/agents.js" => Some(Answer::script(AGENTS)),
+        "/trash.js" => Some(Answer::script(TRASH)),
         "/team.css" => Some(Answer::style(STYLE)),
         "/people.js" => Some(Answer::script(PEOPLE)),
         "/collection.js" => Some(Answer::script(COLLECTION)),
@@ -191,6 +195,7 @@ fn is_page(path: &str) -> bool {
             | "/people"
             | "/today"
             | "/journal"
+            | "/trash"
             | "/artifacts"
             | "/agents"
             | "/tips"
@@ -245,6 +250,8 @@ fn data(
         }
         (false, "/api/pages") => listing::places(caller, query),
         (false, "/api/pages/find") => listing::find(caller, query),
+        (false, "/api/trash") => trash::look(caller, query),
+        (true, "/api/trash/back") => trash::back(caller, &read(sent)?),
         (false, "/api/page") => editor::open(server, caller, query),
         (true, "/api/collection") => collection::look(caller, &read(sent)?),
         (true, "/api/collection/save") => collection::save(caller, &read(sent)?),

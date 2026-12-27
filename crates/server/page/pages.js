@@ -76,7 +76,8 @@ function showSide(here) {
     const list = h("div", { id: "tree" });
     const side = h("nav", { id: "side", "aria-label": "This space", onkeydown: (event) => { if (event.key === "Escape") toggleSide(false); } }, people.chooser(),
       names(PLACES), h("details", { class: "behind-it" }, h("summary", {}, "Work"), names(WORK)),
-      h("a", { href: pageAddress(), class: "all-of-them", onclick: goTo, "data-at": `${pageAddress()} ${PAGES}` }, "Pages"), find, list);
+      h("a", { href: pageAddress(), class: "all-of-them", onclick: goTo, "data-at": `${pageAddress()} ${PAGES}` }, "Pages"), find, list,
+      h("a", { href: "/trash", class: "all-of-them", onclick: goTo, "data-at": "/trash" }, "Trash"));
     $("main").before(h("button", { type: "button", id: "all-pages", class: "plain", "aria-controls": "side", "aria-expanded": "false", onclick: () => toggleSide() }, "Menu"), side);
     // A page of the space reads the list by itself.
     if (!inPages(here)) loadTree().catch((error) => error.status === 401 ? null : news(sentence(error.message)));
@@ -273,13 +274,24 @@ function drawPage(view) {
         open(false, () => $("main"));
       })),
     older && h("p", { class: "older" }, `This is version ${view.version}, an older version. `, h("a", { href: pageAddress(view.key), onclick: goTo }, "Show the newest")),
-    h("article", { class: "page" }, h("h1", {}, h("bdi", {}, view.title)), holdsBox(view), changedFields(view), partsOf(view.doc)),
+    h("article", { class: "page" }, h("h1", {}, h("bdi", {}, view.title)), holdsBox(view), changedFields(view), partsOf(withoutTitle(view))),
     // A table needs more room than a text.
     view.below.all > 0 && h("div", { class: "page folder" }, h("h2", {}, "Pages below"), collection.box()),
     view.under && underPage.box(view)]);
   // An address can name a question, as the ones of Today do.
   const named = view.under && partNamed();
   if (named) setTimeout(() => named.focus());
+}
+
+/** Many pages begin with their own title. It stands above the page already, so here it is left out, and only here. */
+function withoutTitle({ doc, title }) {
+  const parts = doc.content ?? [];
+  const at = parts.findIndex(({ type }) => type !== "front");
+  const words = parts[at]?.type === "heading" ? parts[at].content ?? [] : [];
+  // What is more than words, such as a link or a value, is said nowhere else.
+  const only = words.length > 0 && words.every(({ type, marks = [] }) => type === "text" && !marks.some((mark) => ["link", "value"].includes(mark.type)));
+  const same = (text) => text.replace(/\s+/g, " ").trim();
+  return only && same(words.map(({ text }) => text).join("")) === same(title) ? { ...doc, content: parts.toSpliced(at, 1) } : doc;
 }
 
 /** The part of the page that its address names. Anyone can write an address, also one that nobody can read. */

@@ -41,7 +41,9 @@ function drawAgent(view) {
   const { name, line, about } = view;
   const title = about?.title || name;
   document.title = `${plain(title)} · Factkeep`;
-  $("main").replaceChildren(h("div", { class: "team one-agent" }, h("h1", {}, h("bdi", {}, title)),
+  $("main").replaceChildren(h("div", { class: "team one-agent" }, h("div", { class: "title-row" }, h("h1", {}, h("bdi", {}, title)),
+      // One that only sees gets no tasks, and before a yes there is nobody to do one.
+      decides && line.approved && line.stands !== "out" && line.seat.place === "writes" && link(`/new?${new URLSearchParams({ for: name })}`, "New task")),
     h("p", { class: "about" }, key(name), standing(line), h("span", {}, line.heard_at ? ["last heard from ", when(line.heard_at)] : "never heard from yet")),
     line.waits && h("p", { class: "alert" }, line.approved ? `Version ${line.waits} of its folder waits for a yes. Until then version ${line.approved} counts. ` : "Nobody approved its handbook yet, so it cannot come in. ",
       link(`/w/${name}${line.approved ? `?since=${line.approved}` : ""}`, decides ? "Read it and decide" : "Read it")),
@@ -116,7 +118,7 @@ function workPart({ about }) {
     about?.works_total > works.length && h("p", { class: "soft small" }, `${works.length} of ${about.works_total} are shown.`));
 }
 
-const didPart = ({ name, entries }) => part("What it did last", entries.length ? h("ol", { class: "rows journal" }, entries.map(dayPages.entryRow)) : h("p", { class: "soft" }, "Nothing yet."),
+const didPart = ({ name, entries }) => part("What it did last", entries.length ? h("ol", { class: "rows journal" }, dayPages.entryRows(entries)) : h("p", { class: "soft" }, "Nothing yet."),
   entries.length > 0 && h("p", { class: "small" }, link(`/journal?${new URLSearchParams({ by: name })}`, "All of it in the journal")));
 
 function bookPart({ name, line, version, book }) {

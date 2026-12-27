@@ -110,6 +110,9 @@ pub(crate) fn text(server: &Server, caller: &Caller, path: &str, query: &str) ->
         "/today" => Err(Refused::not_found(
             "this page is for people: an agent asks for its work with `factkeep inbox`",
         )),
+        "/trash" => Err(Refused::not_found(
+            "this page is for people: a program that knows the key of a page in the trash still reads it",
+        )),
         "/journal" => Err(Refused::not_found(
             "this page is for people: a program asks `POST /v1/team/journal` who did what",
         )),

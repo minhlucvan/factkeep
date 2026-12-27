@@ -383,7 +383,7 @@ function drawArtifact(view) {
   drawSide();
 }
 
-const KNOWN = { observed: "reading a live system", extracted: "quoting a document", derived: "working it out from other facts", asserted: "someone's word" };
+const KNOWN = { observed: "read from a live system", extracted: "copied from a document", derived: "worked out from other facts", asserted: "someone said so" };
 const during = ({ from, until }) => [from && ["from ", dated(from)], from && until && " ", until && ["until ", dated(until)]];
 
 /** What a fact says about itself besides its value. An approval covers all of it.
@@ -391,7 +391,7 @@ const during = ({ from, until }) => [from && ["from ", dated(from)], from && unt
     An artifact stays `proposed` after a person approved it, so beside the decision that word would only confuse. It
     stands under “Everything that is stored”. A word that warns is always here. */
 const termsOf = ({ kind: is, terms: { status, kind, valid, public_at, due } }) => h("dl", { class: "terms", "aria-label": "What it says about itself" }, [
-  (is === "fact" || !["proposed", "supported"].includes(status)) && ["Status", status], ["Known by", KNOWN[kind] ?? kind], valid && ["True", during(valid)],
+  (is === "fact" || !["proposed", "supported"].includes(status)) && ["Status", status], ["Where it comes from", KNOWN[kind] ?? kind], valid && ["True", during(valid)],
   public_at && ["Public since", dated(public_at)], due && ["Look again by", dated(due)],
 ].filter(Boolean).map(([name, value]) => h("div", {}, h("dt", {}, name), h("dd", {}, value))));
 
@@ -1131,7 +1131,7 @@ function sourceDetails(source) {
     ["wrong", "superseded", "disputed"].includes(source.status) && h("p", { class: "alert bad" }, `The source is marked ${source.status}.`),
     h("dl", {}, row("Source", go(source.key, newer ? source.version : null)), row("Value", h("bdi", {}, start(source.value, 400))),
       row("Version", `${source.version}${source.moved ? "" : ", which still holds"}`), row("Recorded", when(source.recorded_at)), source.wrote.length > 0 && row(host.proved ? "By" : "Says it is by", claims(source.wrote)),
-      row("Status", source.terms.status), row("Known by", KNOWN[source.terms.kind] ?? source.terms.kind), source.terms.valid && row("True", during(source.terms.valid)),
+      row("Status", source.terms.status), row("Where it comes from", KNOWN[source.terms.kind] ?? source.terms.kind), source.terms.valid && row("True", during(source.terms.valid)),
       source.terms.public_at && row("Public", dated(source.terms.public_at)), source.terms.due && row("Look again", "by ", dated(source.terms.due)),
       source.rests_on?.length > 0 && row("Rests on", list(source.rests_on.slice(0, 8).map((under) => go(under.key, under.version))), source.rests_on.length > 8 && ` and ${source.rests_on.length - 8} more`)),
     source.evidence?.length > 0 && evidence(source.evidence),

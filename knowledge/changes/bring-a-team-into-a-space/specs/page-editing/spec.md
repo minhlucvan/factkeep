@@ -5,6 +5,11 @@
 ### Requirement: A page is its own editor
 A person who may write SHALL change a page where they read it. Only the parts that they changed MUST differ in the stored text. A part that the editor does not know SHALL be shown and stay as it is.
 
+#### Scenario: A page begins with its own title
+- **GIVEN** a page whose text begins with a heading of the same words as its title
+- **WHEN** a person reads it
+- **THEN** the title stands there once, and the stored text is as it was
+
 #### Scenario: A page is opened and saved
 - **GIVEN** pages with front matter, tables, code, comments, links and HTML that people wrote by hand
 - **WHEN** each is opened and nothing is changed
@@ -42,6 +47,11 @@ A page in the trash SHALL be in no list and in no search. Its address SHALL say 
 - **GIVEN** a page that was moved to the trash
 - **WHEN** a person lists, searches, and then opens its address
 - **THEN** only the address shows it, with all its versions. It cannot be changed there before it is brought back, and then its text is the same byte for byte
+
+#### Scenario: Someone looks for what is in the trash
+- **GIVEN** pages and files that were moved to the trash
+- **WHEN** a person opens the trash
+- **THEN** each stands there with who moved it and when, the newest first. A person who may write brings it back from there, and it leaves the list
 
 #### Scenario: A page is moved to the trash by hand
 - **GIVEN** a page that is also a file of a folder

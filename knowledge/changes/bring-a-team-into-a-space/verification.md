@@ -249,6 +249,19 @@ The two rules without a server were written together with their tests. That thes
 
 - `what others wrote stays words in /pages/notes — not: no code of the app shows in /pages/notes`. A page with a property named `constructor` made every other row of its folder show `function Object() { [native code] }`. Nothing ran.
 
+### What stopped a viewer: Start, Today, the trash, titles and the journal
+
+The new tests first ran against the old pages:
+
+- `the walk beginning — not: the box`. The box for the code stood below a text that was not the one for admin.
+- `people.rs: left Some("/"), right Some("/today")`. Signing in led to the board.
+- `the walk today — never: a button “New task”`, and the same in the walk `agent`.
+- `the walk pages — never: a button “Trash”`, and `trash.rs` got 404.
+- `the walk journey — not: the same words as Today, 151 pages from a folder`.
+- `the walk pages — never: the keyboard goes on with the next one`. This was an older fault of every page that draws itself again: it remembered where the keyboard was before it asked the server, and not when it drew. Whoever went on meanwhile was sent back to the beginning.
+
+The rule of the journal in `crates/team` was written together with its test. That the test can fail is shown under "Broken on purpose".
+
 ### The folder, 1.5
 
 Four attacks on a round, and all four worked:
@@ -580,6 +593,33 @@ Two were not noticed at first: a page that changed meanwhile, and words that nob
 | A picture from a text is drawn | the walk `attacks` |
 | The rules of the server allow pictures from elsewhere | the walk `attacks` |
 | Names that a script knows show its code | the walk `attacks` |
+
+### What stopped a viewer: Start, Today, the trash, titles and the journal
+
+| Broken | Noticed by |
+| --- | --- |
+| Anyone's copy of a file counts as the folder's | `the_journal_calls_the_pages_of_a_folder_as_today_does` |
+| One page of the folder is enough to name it | the same |
+| The oldest stands first in the trash | `the_trash_lists_what_is_in_it` |
+| What came back stays in the list | the same |
+| A newer version is written over | the same |
+| Who only reads brings a page back | the same |
+| A person lands on the board | `signing_in_leads_to_no_foreign_place` |
+| A chosen part of the board is lost | `signing_in_leads_to_the_page_that_was_opened` |
+| The first space opens without the box for the code | `the_first_space_is_made_in_the_browser` |
+| Start has no text for admin | the walk `beginning` |
+| Today has no new task | the walk `today` |
+| Who only reads sees a new task | the walk `today` |
+| Each part of a folder is a line of its own | the walk `today` |
+| An agent that only sees gets work | the walk `agent` |
+| The name of an agent stays for the next task | the walk `agent` |
+| The agent is not chosen | the walk `agent` |
+| The keyboard begins anew after each press | the walk `pages` |
+| A reader sees the button | the walk `pages` |
+| The title stands twice | the walk `pages` |
+| Any first heading is left out | the walk `pages` |
+
+Two were not noticed at first: one page of the folder that is enough, and the name of an agent that stays. Both tests now look at that case.
 
 ### The folder, 1.5, and the trash
 
@@ -914,6 +954,17 @@ The walk `attacks` with 53 steps. It stores hostile text wherever words are take
 - **No page held anything that could act:** no event attribute, no picture, frame, script or style that is not of the app, and no link that leads anywhere but to `http`, `https` and `mailto`.
 - Keys, and so the names of agents and the places of drafts, can hold only small letters, digits and `._-`. Paths of a folder cannot hold `<`, `>` or `"`. So there the walk uses `constructor`, a name that every script knows, and signs that only look like the others.
 
+### What stopped a viewer: Start, Today, the trash, titles and the journal
+
+Steps in the walks `beginning`, `today`, `agent`, `pages`, `narrow` and `journey`, and tests in `trash.rs`, `people.rs`, `spaces.rs` and `crates/team/tests/day.rs`.
+
+- **Start** has the box for the code first. Below it stands the text for admin, which is the same text as on the page that made the space, and then the one for any project. Each says what it is for. The page that makes a space now opens Start.
+- **Signing in** leads to Today, if no other page was asked for. `/` is still the board, and a program that reads `/` gets the same text as before.
+- **A new task** is one press away on Today, and on the page of an agent, where it is for that agent. An agent that only sees has no such link, because it gets no tasks.
+- **The trash** has a list, also of files that the editor cannot open. It is worked out from the store.
+- **A title** that the text repeats is left out where the page is drawn, and nowhere else. If the heading holds a link or a value from elsewhere, it stays.
+- **The journal** says "151 pages from a folder", as Today does. A folder brings its pages in parts of 50, so parts that follow on each other on one day are one line.
+
 ### The whole journey, 5.1
 
 The walk `the_whole_journey` in a real browser, 13 steps in about 28 seconds, with the invented company as the folder and a server that begins with `factkeep server new`. The person is the script in the browser. The agents are stand-ins without a model. A stand-in can run only a command that stands word for word in a text it was given, with its own words where the text names a place for them. So an order that is not enough stops the walk.
@@ -948,6 +999,12 @@ Breaks on purpose, each noticed by the walk: the step that keeps the folder in s
 | The writer writes nothing | Not tried | Fails after 90 turns: "the writers made 0 commits, and more than 30 are needed" |
 
 ## Not run
+
+### What stopped a viewer: Start, Today, the trash, titles and the journal
+
+- **The page "Decide and comment" still shows a title twice.** There a person comments on each part of the stored text, also on its heading.
+- **The names of files that the program itself holds back.** The page of the rule shows what an agent left out. For the rest a new promise is needed, and it waits for a word.
+- **The journal and Today can give different numbers.** Today counts the pages that are new for this person, and the journal those of one day and one login.
 
 ### Values that changed, and the new look at an approved page, 3.5
 

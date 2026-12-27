@@ -24,6 +24,7 @@ use crate::files::parts;
 use crate::folder::{FACTS, FILES, make_private};
 use crate::listing::Listing;
 use crate::refused::Refused;
+use crate::trash::Trash;
 
 /// How much work of one workspace runs at once.
 const IN_A_WORKSPACE: usize = 32;
@@ -39,6 +40,8 @@ pub(crate) struct Workspace {
     pub team: Team<Told>,
     /// What the app lists and finds.
     pub listing: Listing,
+    /// What the app shows of the trash.
+    pub trash: Trash,
     /// What everyone who looks at its artifacts in a browser shares.
     pub room: Arc<Room>,
     /// The last commit that the web app has heard of. It may be behind, and never ahead.
@@ -88,6 +91,7 @@ impl Workspace {
             files,
             team,
             listing: Listing::default(),
+            trash: Trash::default(),
             room,
             seen: AtomicU64::new(0),
             turns: Arc::new(Semaphore::new(IN_A_WORKSPACE)),

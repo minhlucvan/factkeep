@@ -37,4 +37,5 @@ mod starting;
 mod team;
 mod tips;
 mod tools;
+mod trash;
 mod walk;

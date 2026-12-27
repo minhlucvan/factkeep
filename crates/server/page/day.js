@@ -42,14 +42,16 @@ function drawToday(view) {
   const seenAll = view.news.length > 0 && button("I have seen these", async (event) => {
     if (await send(event, "/v1/team/seen", { upto: view.upto })) await open(false, () => $("main"));
   });
-  $("main").replaceChildren(h("div", { class: "team today" }, h("h1", {}, "Today"), h("p", { class: "soft" }, day.format(new Date())),
+  $("main").replaceChildren(h("div", { class: "team today" }, h("div", { class: "title-row" }, h("h1", {}, "Today"), decides && link("/new", "New task")), h("p", { class: "soft" }, day.format(new Date())),
     decides && part("Needs your yes", view.yes_total, yes, "Nothing waits for you."),
     part("Agents ask", view.questions_total, questions, "No agent asks anything."),
     part("New", view.news_total, view.news.map((one) => newsRow(one, row)), "Nothing is new since you last looked.", seenAll)));
 }
 
+const fromFolder = (count) => `${many(count, "page")} from a folder`;
+
 function newsRow(one, row) {
-  if (one.kind === "folder") return row(address(one.folder), `${many(one.pages, "page")} from a folder`, h("span", { class: "about" }, key(one.folder), when(one.at), one.trashed > 0 && h("span", {}, `${one.trashed.toLocaleString("en-GB")} went to the trash`)));
+  if (one.kind === "folder") return row(address(one.folder), fromFolder(one.pages), h("span", { class: "about" }, key(one.folder), when(one.at), one.trashed > 0 && h("span", {}, `${one.trashed.toLocaleString("en-GB")} went to the trash`)));
   if (one.kind === "answer") return row(`${spacePages.pageAddress(one.page.key)}#${one.question}`, "An answer to your question", stage("approved", "Answer"), h("span", { class: "about" }, by(one.by), when(one.at), h("span", {}, "under ", key(one.page.key))));
   return row(spacePages.pageAddress(one.page.key), one.title, one.trashed ? stage("done", "In the trash") : one.page.version === 1 ? stage("ready", "New") : stage("done", "Changed"), h("span", { class: "about" }, by(one.by), when(one.at)));
 }
@@ -73,7 +75,7 @@ function drawJournal(view) {
   const older = h("p", { class: "row" });
   const rows = h("ol", { class: "rows journal" });
   const drawRows = () => {
-    rows.replaceChildren(...view.entries.map(entryRow));
+    rows.replaceChildren(...entryRows(view.entries));
     older.replaceChildren(...(view.next ? [button("Show older", async (event) => {
       const more = await send(event, "/v1/team/journal", { limit: PART_OF_JOURNAL, before: view.next, ...(view.who ? { by: view.who } : {}) });
       if (!more || state.view !== view) return;
@@ -100,8 +102,21 @@ const JUDGED_AS = { approved: "approved ", refused: "refused " };
 /** A page of the journal leads to the version that it was about. */
 const pageOf = ({ key: name, version }) => name.startsWith(DRAFTS) ? link(address(name, version), "a draft") : name.startsWith("sys/") ? exact({ key: name, version }) : link(spacePages.pageAddress(name, version), key(name));
 
+/** A folder brings its pages in parts. What follows on another by the same one and on the same day is one act for a person. */
+function entryRows(entries) {
+  const joined = [];
+  for (const one of entries) {
+    const last = joined.at(-1);
+    const goesOn = one.folder && last?.folder === one.folder && last.by === one.by && Boolean(last.trashed) === Boolean(one.trashed)
+      && new Date(last.at).toDateString() === new Date(one.at).toDateString();
+    if (goesOn) joined[joined.length - 1] = { ...last, pages: [...last.pages, ...one.pages.filter(({ key: name }) => !last.pages.some((page) => page.key === name))] };
+    else joined.push(one);
+  }
+  return joined.map(entryRow);
+}
+
 const entryRow = (one) => h("li", {}, h("p", { class: "top" }, h("span", {}, stage(...DID[one.act] ?? ["", one.act]), " ", h("strong", {}, by(one.by)), " ", JUDGED_AS[one.judged],
-  one.trashed && "moved to the trash ", one.task ? taskLink(one.task, one.title) : h("bdi", {}, one.title)), when(one.at)),
+  one.trashed && "moved to the trash: ", one.folder ? link(address(one.folder), fromFolder(one.pages.length)) : one.task ? taskLink(one.task, one.title) : h("bdi", {}, one.title)), when(one.at)),
 one.words && h("p", { class: "words small" }, one.words),
 one.pages?.length > 0 && h("p", { class: "small soft" }, list(one.pages.slice(0, 3).map(pageOf)), one.pages.length > 3 && ` and ${one.pages.length - 3} more`));
 
@@ -182,5 +197,5 @@ host.place = (path, query) => {
   return andLooked(place(path, query), path, query);
 };
 
-return { entryRow };
+return { entryRows };
 })();

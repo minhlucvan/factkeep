@@ -96,15 +96,20 @@ impl<S: Store> Team<S> {
         Ok(keepers.into_values().map(|keepers| keepers.unmoved).collect())
     }
 
+    /// Who kept this folder in step by a rule that a person approved.
+    pub(crate) async fn ever_kept(&self, folder: &Key) -> Result<BTreeSet<String>, Error> {
+        match self.keepers(folder).await {
+            // Its pages count as those of anyone then, and everyone else is not held up.
+            Err(Error::Store(StoreError::Unreadable(_))) => Ok(BTreeSet::new()),
+            keepers => Ok(keepers?.ever),
+        }
+    }
+
     /// Finds out who brought the pages of each folder, as far as that changed.
     pub(crate) async fn look_up_folders(&self) -> Result<(), Error> {
         let unsure = self.index().folders_to_read();
         for (folder, seen) in unsure {
-            let ever = match self.keepers(&folder).await {
-                // Its pages count as those of anyone then, and everyone else is not held up.
-                Err(Error::Store(StoreError::Unreadable(_))) => BTreeSet::new(),
-                keepers => keepers?.ever,
-            };
+            let ever = self.ever_kept(&folder).await?;
             self.index().learn_folder(folder, seen, ever);
         }
         Ok(())

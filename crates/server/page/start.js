@@ -11,8 +11,21 @@ const begin = { way: "begin", more: false, task: "", agent: "agents/helper", fol
 }
 
 async function askStart() {
-  const [found, folders] = await Promise.all([ask("/api/start"), agentPages.askFolders().catch(() => [])]);
-  return { ...found, folders };
+  const [found, folders, admin] = await Promise.all([ask("/api/start"), agentPages.askFolders().catch(() => []), askAdmin()]);
+  return { ...found, folders, admin };
+}
+
+const ADMIN = "agents/admin";
+/** The text that the page after making a space shows. Without an admin that a person approved, there is none. */
+async function askAdmin() {
+  if (me.role === "read") return null;
+  try {
+    const { agents } = await post("/v1/team/agents");
+    const line = agents.find((one) => one.agent === ADMIN);
+    return line?.approved && line.stands !== "out" ? { quiet: line.quiet, text: (await post("/v1/start", { agent: ADMIN })).text } : null;
+  } catch {
+    return null;
+  }
 }
 
 /** One word for a shell, whatever is in it. */
@@ -44,11 +57,22 @@ function drawStart(view) {
   const text = h("pre", { class: "paste", tabindex: "0", "aria-label": "The text to paste", "data-name": "paste" });
   const more = morePart(view, way, text);
   $("main").replaceChildren(h("div", { class: "team start" }, h("h1", {}, "Start"),
-    h("p", {}, "Paste this into your AI agent, such as Claude Code or Codex, in the folder of your project. The agent does the rest."),
-    me.role === "read" && h("p", { class: "alert" }, "Your key may only read. So an agent that works for you here can read, and cannot write anything."),
-    h("section", { class: "card", "aria-label": "Paste this into your agent" }, text,
-      h("p", { class: "row" }, button("Copy", () => copy(text.textContent, text), { class: "button main" }))),
-    h("section", { id: "join", class: "card", "aria-label": "Let a computer in" }, joinPart()), agentPages.foldersPart(view.folders), more, helpPart()));
+    h("section", { id: "join", class: "card", "aria-label": "Let a computer in" }, joinPart()),
+    adminPart(view.admin),
+    h("section", { class: "card", "aria-label": "Let an agent work in a project" }, h("h2", {}, "Let an agent work in a project"),
+      h("p", {}, "This text is for any project. Paste it into your AI agent, such as Claude Code or Codex, in the folder of that project. The agent does the rest."),
+      me.role === "read" && h("p", { class: "alert" }, "Your key may only read. So an agent that works for you here can read, and cannot write anything."), text,
+      h("p", { class: "row" }, button("Copy", () => copy(text.textContent, text), { class: view.admin?.quiet ? "button" : "button main", "aria-label": "Copy the text for a project" }))),
+    agentPages.foldersPart(view.folders), more, helpPart()));
+}
+
+function adminPart(admin) {
+  if (!admin) return null;
+  const text = h("pre", { class: "paste", tabindex: "0", "aria-label": "The text for admin", "data-name": "paste admin" }, admin.text);
+  const paste = [text, h("p", { class: "row" }, button("Copy", () => copy(admin.text, text), { class: admin.quiet ? "button main" : "button", "aria-label": "Copy the text for admin" }))];
+  return h("section", { class: "card", "aria-label": "Start admin" }, h("h2", {}, "Start admin"),
+    h("p", {}, "This text is only for admin, the agent that looks after this space. It brings your folder in and prepares the other agents. Paste it into your AI agent in the folder of your team, in one window."),
+    admin.quiet ? paste : [h("p", {}, stage("claimed", "At work"), " It was heard from a short while ago, so you need no second window."), h("details", { class: "act" }, h("summary", {}, "Show the text all the same"), paste)]);
 }
 
 /** What most people never need: another way to begin, a link instead of the text, and a timer. */
@@ -93,18 +117,18 @@ function redrawJoin(focus) {
 }
 
 function joinPart() {
-  const head = h("h2", {}, "The first time, type the code");
+  const head = h("h2", {}, "Type the code that your agent shows");
   if (begin.done) {
     return [head, h("div", { role: "status", tabindex: "-1", class: "joined" }, begin.done === "allowed"
       ? [h("p", {}, h("strong", {}, "Your computer is in."), " Your agent goes on by itself."),
-        h("p", { class: "small" }, "What it makes appears on the ", link("/", "Board"), ". There you approve or refuse it. You can end this login at any time under ", link("/agents", "Agents"), ".")]
+        h("p", { class: "small" }, "What it makes appears under ", link("/today", "Today"), ". There you approve or refuse it. You can end this login at any time under ", link("/agents", "Agents"), ".")]
       : h("p", {}, h("strong", {}, "It was refused."), " That computer got nothing, and its code works no more.")),
     h("p", { class: "row" }, button("Type another code", () => { begin.done = null; redrawJoin("input"); }))];
   }
   if (begin.asked) return [head, ...decidePart()];
   const box = h("input", { class: "code", "data-name": "code", "aria-label": "The code", placeholder: "BCDF-GHJK", required: true, maxlength: 20, autocomplete: "off", autocapitalize: "characters", spellcheck: "false", oninput: () => { begin.typed = box.value; } });
   box.value = begin.typed;
-  return [head, h("p", {}, "Your agent shows a code of eight letters. Type it here, once for each computer."),
+  return [head, h("p", {}, "After you pasted one of the texts below, your agent shows a code of eight letters. Type it here, once for each computer."),
     h("form", { class: "row", onsubmit: async (event) => {
       event.preventDefault();
       const asked = await send({ currentTarget: event.submitter }, "/api/join", { code: begin.typed });
