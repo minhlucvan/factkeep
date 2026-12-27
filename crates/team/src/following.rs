@@ -1,7 +1,9 @@
 //! Work that follows a page: people write how it is done, the steps are read from their words, and a person says yes to
 //! exactly these steps.
 
+mod doing;
 mod reading;
+mod starting;
 
 use factkeep_contract::{Key, Steps};
 

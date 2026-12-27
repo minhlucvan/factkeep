@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use factkeep_contract::{Dependency, Key, Run, State, Timestamp};
+use factkeep_contract::{Dependency, FactId, Key, Run, Stands, State, StepOf, Timestamp};
 use factkeep_core::{
     StepRecord, StepStage, Turn, barred, counts_as, is_stuck, passed_on, run_stage, stands_by, step_stage,
 };
@@ -160,6 +160,33 @@ impl Index {
     pub fn all_playbooks(&self, scope: Option<&Key>) -> Vec<Key> {
         let is_in = |key: &&Key| scope.is_none_or(|scope| key.is_within(scope));
         self.playbooks.iter().filter(is_in).cloned().collect()
+    }
+
+    /// Why no agent gets this step of work that follows a page: its words name nobody, or somebody who has left since.
+    pub fn for_nobody(&self, step: &StepOf, agent: Option<&Key>) -> Option<String> {
+        if step.part || self.runs.get(&step.run)?.page.is_none() {
+            return None;
+        }
+        let Some(agent) = agent else {
+            return Some("this step names nobody, so a person must say who does it".into());
+        };
+        let is_out = self.member(agent).is_some_and(|(_, member)| member.stands == Stands::Out);
+        is_out.then(|| format!("`{agent}` has left the team, so a person must say who does this step"))
+    }
+
+    /// The page below which the last work with these steps stands, if it is still there.
+    pub fn last_list(&self, steps: &Key) -> Option<Key> {
+        // The key of a run has only the day, and two can start at the same moment. The id of a page has its commit.
+        let began = |run: &&Run| Some(self.pages.get(&run.page.as_ref()?.key)?.id.as_ref()?.commit());
+        let last = self.runs.values().filter(|run| run.playbook.key == *steps).max_by_key(began)?;
+        let list = self.names.link(last.list.as_ref()?).key;
+        self.pages.get(&list).is_some_and(|page| !page.trashed).then_some(list)
+    }
+
+    /// Where the page with this id stands now, if it is not in the trash.
+    pub fn page_with(&self, id: &FactId) -> Option<Key> {
+        let mut pages = self.pages.iter().filter(|(_, page)| page.id.as_ref() == Some(id) && !page.trashed);
+        pages.next().map(|(key, _)| key.clone())
     }
 
     /// Every run, the newest first.

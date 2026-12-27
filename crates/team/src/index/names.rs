@@ -114,6 +114,7 @@ impl Names {
     /// The same for a run.
     pub fn run(&self, mut run: Run, commit: CommitId) -> Run {
         run.playbook = self.link(&run.playbook);
+        run.page.iter_mut().chain(&mut run.list).for_each(|page| *page = self.link(page));
         run.works_on.values_mut().for_each(|key| self.lead_on(key, commit));
         run
     }

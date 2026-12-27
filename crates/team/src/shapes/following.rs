@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use factkeep_contract::{Key, Steps, Version};
+use factkeep_contract::{Dependency, Key, Steps, Version};
 use factkeep_core::Someone;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -100,4 +100,57 @@ pub struct StepsAt {
     /// What to say if nobody signs.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub nobody_signs: Option<String>,
+}
+
+/// Starts work that follows the approved steps of a page. Needs `work`.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Follow {
+    /// The page that says how it is done.
+    pub key: Key,
+    /// What this work is about, in one line, such as `Release 14`. Its page gets this title.
+    pub line: String,
+    /// The page below which its own page goes. Without one, that of the last work of this kind.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub list: Option<Key>,
+}
+
+/// Work that was started.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct Followed {
+    /// The run. Name it to see how far it is.
+    pub run: Key,
+    /// The page of this work.
+    pub page: PageAt,
+    /// The page that lists all work of this kind.
+    pub list: PageAt,
+    /// The steps, at the version that this work keeps.
+    pub steps: Dependency,
+    /// The task of each step.
+    pub tasks: BTreeMap<String, Key>,
+}
+
+/// Says who does a step. Needs `work`, and a person.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GiveStep {
+    /// The run.
+    pub run: Key,
+    /// The name of the step.
+    pub step: String,
+    /// The agent or the person who does it.
+    pub to: Key,
+}
+
+/// Says that a person did a step. Needs `work`, and a person.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StepDone {
+    /// The run.
+    pub run: Key,
+    /// The name of the step.
+    pub step: String,
+    /// What came of it, if there is something to say.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub note: String,
 }

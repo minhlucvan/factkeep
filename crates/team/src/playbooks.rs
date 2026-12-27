@@ -379,7 +379,7 @@ impl<S: Store> Team<S> {
         Ok(true)
     }
 
-    async fn read_run(&self, key: &Key) -> Result<(Version, Run), Error> {
+    pub(crate) async fn read_run(&self, key: &Key) -> Result<(Version, Run), Error> {
         let found = self.newest([key.clone()].into()).await?.remove(key);
         let run = found.and_then(|record| Some((record.commit, record.version, Run::read(&record.fact)?)));
         let run = run.map(|(commit, version, run)| (version, self.index().names.run(run, commit)));
@@ -392,7 +392,7 @@ impl<S: Store> Team<S> {
         self.story(key).await
     }
 
-    async fn story(&self, key: &Key) -> Result<RunStory, Error> {
+    pub(crate) async fn story(&self, key: &Key) -> Result<RunStory, Error> {
         self.refresh().await?;
         let artifacts = self.index().artifacts_of(std::slice::from_ref(key));
         self.read_all(artifacts).await?;
@@ -480,7 +480,7 @@ impl<S: Store> Team<S> {
 }
 
 /// The run of a task that was just planned: both have the day and the request in their keys.
-fn run_of(task: &Key) -> Option<Key> {
+pub(crate) fn run_of(task: &Key) -> Option<Key> {
     let request = task.as_str().strip_prefix(Task::SCOPE)?.strip_prefix('/')?.split('/').next()?;
     Key::parse(&format!("{}/{request}", Run::SCOPE)).ok()
 }

@@ -121,6 +121,14 @@ impl<S: Store> Team<S> {
         if let Some(other) = task.agent.as_ref().filter(|agent| **agent != who.name) {
             return Err(not_ready(format!("it is for `{other}`: claim another one")));
         }
+        if let Some(step) = task.step.as_ref().filter(|_| self.is_free(&task)) {
+            if step.is_yes {
+                return Err(not_ready("it is the yes of a person, who signs it: claim another one".into()));
+            }
+            if let Some(why) = self.index().for_nobody(step, task.agent.as_ref()) {
+                return Err(not_ready(format!("{why}. Claim another one")));
+            }
+        }
         let (mut standing, mut instructions) = (None, None);
         match &task.question {
             Some(question) if !runner && task.agent.is_none() => {
@@ -294,6 +302,10 @@ impl<S: Store> Team<S> {
         }))
     }
 
+    fn for_nobody(&self, task: &Task) -> Option<String> {
+        self.index().for_nobody(task.step.as_ref()?, task.agent.as_ref())
+    }
+
     fn is_free(&self, task: &Task) -> bool {
         match &task.state {
             State::Open => true,
@@ -453,6 +465,9 @@ impl<S: Store> Team<S> {
                     let why = way_out(&first.stuck, task.outputs.is_empty()).unwrap_or_default();
                     return Err(Error::Invalid(format!("an answer does not help here: {why}")));
                 }
+                _ if let Some(why) = self.for_nobody(&task) => {
+                    return Err(Error::Invalid(format!("an answer does not help here: {why}")));
+                }
                 _ => {
                     return Err(Error::Invalid(format!(
                         "`{}` does not wait for a person: you can only drop it",
@@ -606,7 +621,7 @@ fn remember(task: &mut Task, now: Timestamp) {
     task.held_by.push(Holder { by: by.clone(), instance: instance.clone(), at: now });
 }
 
-fn holder(claim: &Claim) -> String {
+pub(crate) fn holder(claim: &Claim) -> String {
     format!("{} ({})", claim.by, claim.instance)
 }
 

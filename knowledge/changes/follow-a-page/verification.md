@@ -38,6 +38,12 @@ test result: FAILED. 0 passed; 4 failed
 test result: FAILED. 0 passed; 36 failed; 18 ignored
 ```
 
+**3.2,** the same command, with starting, giving and done as functions that only say "busy". The 36 are those of 3.1:
+
+```text
+test result: FAILED. 36 passed; 28 failed; 32 ignored
+```
+
 ## Green
 
 **1.1 and 1.2,** the same command: lib 71, `earlier` 4, `shapes` 9 and `tree` 14 passed, none failed. `cargo check -p factkeep-team --tests` finishes, so the shapes fit the code that builds them. The shapes test leaves out each optional field in turn, so runs, tasks and drafts of before are read as they were.
@@ -47,6 +53,8 @@ test result: FAILED. 0 passed; 36 failed; 18 ignored
 **3.7,** `cargo test -p factkeep-team --test playbooks`: 108 passed, none failed. Over a vault, the two tests about stopping passed too.
 
 **3.1,** `cargo test -p factkeep-team`: 829 passed, none failed, in memory and in SQLite. The 18 tests of `following` passed over a vault too. Clippy finds nothing.
+
+**3.2,** `cargo test -p factkeep-team --test following`: 66 passed, and the same 33 tests over a vault passed. Clippy finds nothing.
 
 ## Breaks on purpose
 
@@ -60,12 +68,14 @@ Each of 26 changes to `crates/core/src/steps*` was made alone in a copy, and at 
 
 **3.1:** 12 of 13 changes to reading and deciding failed a test: one that is out does a step, a try writes, each reading is a version, a changed line that is no step is forgotten, the words compared with the wrong version, each new version makes older, nothing makes older, linked pages forgotten, a page that moved on is read, an agent decides, steps by hand, Today silent. The 13th, a lower role in `decide_steps`, changes nothing, because `review` asks for the role again.
 
+**3.2:** 20 of 23 changes to starting, giving and done failed a test. One did not build. Without the refusal for a run that was stopped, the tests passed, because its tasks are over too: a test now looks at the reason. Offering a yes to whoever claims changes nothing, because the claim is refused.
+
 Three were not caught at first: code left out in silence, a name in the words of a link, and a number before a line. Each has a test now.
 
 ## Not run
 
 - The role that `/v1/do/run.stop` asks for is still `approve`, so the app refuses a person who may only write until part 4
-- Work does not start from steps yet: that half of "The text changes" and of "Steps wait for a yes" comes with 3.2
+- The whole of `cargo test -p factkeep-team` after 3.2: it waits for its turn on this computer
 - `cargo xtask verify`, the server and the command line: they need a slot for a large build
 
 - `docs/openapi.json` is not written anew. The new fields of a run, a step and a draft change it, and that needs a build of the server. Until then the test of the description fails

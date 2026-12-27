@@ -18,14 +18,16 @@ use crate::team::{ROUNDS, Team};
 use crate::{Error, Moved};
 
 /// The steps of a page with all that was decided about them.
-struct Known {
-    page: Record,
-    id: FactId,
+pub(super) struct Known {
+    pub page: Record,
+    pub id: FactId,
     /// Every version that was read, the oldest first.
-    versions: Vec<(Version, Steps)>,
-    approved: Option<Version>,
+    pub versions: Vec<(Version, Steps)>,
+    pub approved: Option<Version>,
     /// The newest one that a person said yes or no to.
-    decided: Option<Version>,
+    pub decided: Option<Version>,
+    /// The newest version of the decision itself.
+    decision: Option<Version>,
 }
 
 impl Known {
@@ -33,6 +35,17 @@ impl Known {
         let (version, steps) = self.versions.iter().find(|(at, _)| Some(*at) == version)?;
         let nobody_signs = nobody_signs(&steps.steps).map(str::to_owned);
         Some(StepsAt { version: *version, steps: steps.clone(), nobody_signs })
+    }
+
+    /// What must stay as it is, so that the same steps count.
+    pub fn unmoved(&self) -> Expected {
+        Expected { key: Review::decision_key(&Steps::key(&self.id)), version: self.decision }
+    }
+
+    /// What people call the page.
+    pub fn title(&self) -> String {
+        let page = Artifact::read(&self.page.fact).and_then(Result::ok);
+        page.map_or_else(|| self.page.key.to_string(), |page| page.title)
     }
 
     fn page_at(&self) -> PageAt {
@@ -145,7 +158,7 @@ impl<S: Store> Team<S> {
         })
     }
 
-    async fn known_steps(&self, key: &Key) -> Result<Known, Error> {
+    pub(super) async fn known_steps(&self, key: &Key) -> Result<Known, Error> {
         let page = self.newest([key.clone()].into()).await?.remove(key);
         let page = page.ok_or_else(|| Error::NotFound(key.clone()))?;
         let id = page.id.clone().ok_or_else(|| {
@@ -160,7 +173,14 @@ impl<S: Store> Team<S> {
             Approval::Never | Approval::TakenBack => None,
         };
         let versions = records.iter().filter_map(|record| Some((record.version, Steps::read(&record.fact)?)));
-        Ok(Known { page, id, versions: versions.collect(), approved, decided: said.keys().last().copied() })
+        Ok(Known {
+            page,
+            id,
+            versions: versions.collect(),
+            approved,
+            decided: said.keys().last().copied(),
+            decision: decisions.last().map(|record| record.version),
+        })
     }
 
     /// Whoever can do a step now. One that a person took out of the team is not among them.
