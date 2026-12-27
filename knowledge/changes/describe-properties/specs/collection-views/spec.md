@@ -64,3 +64,41 @@ A page MAY show a view inside its text. A yes SHALL cover the words of the page 
 #### Scenario: A person says yes to such a page
 - **WHEN** it asks for a yes
 - **THEN** the question stands beside the yes in words, with the line that its rows can change
+
+### Requirement: The lists of people, tasks and the journal keep views
+The space SHALL keep views for the lists of its people, its tasks and its journal, with the same questions and limits as the views of a folder. Whoever may write in the space MAY change them. Nothing but views SHALL be kept there. They MUST NOT be a page, stand in a list or the news, or change what somebody may see in these lists.
+
+#### Scenario: A view of the tasks
+- **GIVEN** the list of tasks
+- **WHEN** a person keeps a view "Mine" that asks for their own, sorted by the day and without the column of the number
+- **THEN** another person finds the view, no list, search or count has one page more, and the view asks by the same words after a new start
+
+#### Scenario: Something else is written there
+- **WHEN** someone writes a property, an order of pages, a font or a column that this list does not have, by an action, by a push and by the calls of the store
+- **THEN** each is refused with the columns that there are, and the views stay
+
+#### Scenario: Two people change the views
+- **WHEN** an agent and a person keep a view at the same moment, both from the version that they read
+- **THEN** one is written, the other one is told that somebody was faster, and no view is lost
+
+### Requirement: A person adds a property to a collection
+A collection SHALL be able to get a property that no page has yet, with its name and its kind. This MUST NOT change a page. A word that a page of this collection has already, or that another property has or had, MUST be refused with its name.
+
+#### Scenario: A new column
+- **GIVEN** a folder of products without the word `shelf`
+- **WHEN** a person adds the property "Shelf" for choices
+- **THEN** the empty column is there for everybody, no page has a new version, and the first value is written as `shelf`
+
+#### Scenario: The word is there
+- **GIVEN** pages with the word `stock`, which nobody described, and a property that was called `left` before
+- **WHEN** someone adds a property "Stock" or "Left"
+- **THEN** both are refused, and the answer names what is there and how to describe it
+
+### Requirement: What was seen can be taken back
+When a person marks news as seen, the answer SHALL hold what counted before, and giving it back SHALL restore exactly that. It MUST NOT take away what the person has seen since.
+
+#### Scenario: Undo
+- **GIVEN** a person who has seen one of three changed pages
+- **WHEN** they mark everything as seen, open another page that changes after that, and press "Undo"
+- **THEN** the two that they had not seen are news again, the one from before is not, and neither is the page that they opened since
+

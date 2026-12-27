@@ -423,6 +423,24 @@ Added on 28 December 2026. The lead said go on the same day, with another place 
 - **A name that is given again:** whoever gets the name `people/ana` gets this Today, as they get the favourites, the tasks and the authorship today. The server knows only keys, so it cannot tell a new Ana from Ana with a new key. Whoever gives out a key for a name that had one before is told so. A real answer needs people as items of their own.
 - **No yes:** it is never proposed to anybody. The app does not say "not approved" there.
 
+### Views of the lists of people, tasks and the journal
+
+Added on 28 December 2026, by the lead. No page stands behind these three lists, so their views need a place.
+
+**The places are `sys/views/people`, `sys/views/tasks` and `sys/views/journal`,** and the views stand beside each as beside every folder, at `sys/views/people/collection.views`. The lead named the places. That the file is beside them, and not at them, is my change: then `views_of`, `is_views`, `kept`, the check of a cursor and the refusal of somebody who was faster work as they are.
+
+- **Only views.** Properties, an order, a type and a font are refused there.
+- **A column is named by its word, `field:asked_by`,** and never gets an id. A collection gives each word that a view names an entry of its own when it is saved. That must not happen here, or the list would have properties. The words of each list have one home in `contract`, and a guard compares them with the app.
+- **The app asks,** as it does today for these lists. The server only keeps the views. So a view cannot show more than the list has for its reader.
+- **For the wall for reading:** the three are about nothing, so everybody in the space reads them. A condition can name a page that a reader may not see. The answer then says "a page that you cannot see", and not its name.
+- **One way to write,** the action, as for Today. The calls of a store are refused.
+
+### A new property, no groups, and "Undo"
+
+- **A new property:** `collection.change` gets `add`, with a name and a kind. The word in the pages is made from the name, as a new page gets its address. A word that is there is refused, and not joined in silence.
+- **"No groups" needs nothing new:** a view without `by` has one group, over HTTP and in what is kept. It gets a test of its own.
+- **"Undo" for what was seen:** `page.seen` answers with `was`: the mark for everything and those of single pages that it took away. Sent back as `back`, they are put in again, only where nothing newer stands. It is about the marks of this person alone, so nobody can learn anything from it.
+
 ## 17. One form for everything in a text
 
 Added on 28 December 2026. The lead said go on the same day. Boxes are built (11.3). This makes them the one form.
