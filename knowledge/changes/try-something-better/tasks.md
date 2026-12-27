@@ -4,8 +4,8 @@ The lead read this plan and said go on 28 December 2026. Each task begins with i
 
 ## 1. The shape and the rule
 
-- [ ] 1.1 The value `_suggestion`, its place, its limits, and that only the team writes it. Files: new `crates/contract/src/suggestion.rs`, `crates/contract/src/{reserved,lib}.rs`. `cargo test -p factkeep-contract`
-- [ ] 1.2 The pure rule: good and sent back from decisions, when it asks, what can be done and why not, and the same words. Files: new `crates/core/src/trying.rs`, `crates/core/src/lib.rs`. `cargo test -p factkeep-core trying`
+- [x] 1.1 The value `_suggestion`, its place, its limits, and that only the team writes it. Files: new `crates/contract/src/suggestion.rs`, `crates/contract/src/{reserved,lib}.rs`. `cargo test -p factkeep-contract`
+- [x] 1.2 The pure rule: good and sent back from decisions, when it asks, what can be done and why not, and the same words. Files: new `crates/core/src/trying.rs`, `crates/core/src/lib.rs`. `cargo test -p factkeep-core trying`
 
 ## 2. The team
 

@@ -15,9 +15,10 @@ One value, `_suggestion`, at `sys/suggestions/PAGE_ID/AGENT/NUMBER`, such as `sy
 | `why` | The reason of the agent. With all words of `edits` at most 2,000 characters |
 | `wants` | How many results. 3 at first, and 3 more each time a person says to try longer, at most 30 |
 | `results` | Pages with the version that was named |
-| `state` | `open`, `yes`, `no` or `withdrawn`, with who, when and the words. A yes names the version that it wrote |
+| `withdrawn` | Whether the agent took it back |
+| `said` | What a person said last: `yes`, `longer`, `no` or `take_back`, with who, when and the words. A yes names the version that it wrote and the one before |
 
-The fact rests on the version of the page that the agent read. Each act adds a version, so the history of a suggestion is its own log.
+How it stands follows from the last two: open, yes, no or withdrawn. The fact rests on the version of the page that the agent read. Each act adds a version, so the history of a suggestion is its own log.
 
 **Words, and not a whole page.** A whole page would have to be joined whenever anything else on it changes. Old and new words are what a person reads, they fit every newer version in which the old words stand once, and they fail in a way that one sentence explains. They are also what `edits` of a push are today.
 
@@ -39,7 +40,7 @@ The fact rests on the version of the page that the agent read. Each act adds a v
 | Begin | An agent that writes | It has one open there, or ten in all. The words do not stand there once. A person said no to them. The page is in the trash or below `sys/` |
 | Name a result | The same agent | It is not its own, not new, there already, or one too many |
 | Withdraw | The same agent | It is closed |
-| Yes | A person who decides | See below |
+| Yes | A person who decides | It has too few results, or see below |
 | Longer | A person who decides | A result is not judged, or 30 would be passed |
 | No | A person who decides | There is no sentence |
 | Take back | A person who decides | The page is no longer at the version that the yes wrote |
@@ -65,7 +66,7 @@ For a file in a folder the server keeps the new file before the commit, as an up
 
 ## The same words again
 
-Words are the same if old and new are, after spaces are folded and capitals are made small. This is asked of all closed suggestions for this page. An idea in other words gets through, and then a person says no once more. A person can always write the words into the page.
+Words are the same if old and new are, after spaces are folded and capitals are made small. A suggestion asks the same again if it has all edits of the refused one, so another edit beside them hides nothing. This is asked of all closed suggestions for this page. An idea in other words gets through, and then a person says no once more. A person can always write the words into the page.
 
 ## What the agent hears
 

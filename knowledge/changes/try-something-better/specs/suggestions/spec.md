@@ -135,6 +135,11 @@ A suggestion SHALL be among what waits for a person only when it has all results
 ### Requirement: Nobody says yes to what they did not see
 A yes SHALL name the version of the suggestion and of the page that were read. It MUST be refused while a result has no judgement, if anything that was shown has changed, or if the page has a newer version that nobody approved. Only a person decides: the one who looks after the agent, if they may approve on that page. If they may not, or nobody looks after the agent, it is anyone who may approve there. One who may manage the space can always decide.
 
+#### Scenario: A person says yes too early
+- **GIVEN** a suggestion with two of three results, both judged
+- **WHEN** a person says yes
+- **THEN** nothing is written, and the refusal says how many results it waits for
+
 #### Scenario: A result was not read
 - **GIVEN** a suggestion with three results, two of them judged
 - **WHEN** a person says yes, or says to try longer

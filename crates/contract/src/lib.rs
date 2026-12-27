@@ -25,6 +25,7 @@ mod rules;
 mod run;
 mod shared;
 mod store;
+mod suggestion;
 mod task;
 mod time;
 mod tip;
@@ -64,6 +65,7 @@ pub use store::{
     At, Changed, CommitId, Committed, Expected, MAX_KEY, MAX_NESTING, MAX_PART, Page, Store, StoreError,
     Unreadable, Write, all_or_unreadable,
 };
+pub use suggestion::{SaidOfTry, Suggestion, Tried, TryAct, TryState, Wrote};
 pub use task::{
     Applied, Claim, Closed, Drafted, Holder, Input, Lock, PageAnswer, PageQuestion, State, Task, Tips, Wanted,
 };

@@ -4,8 +4,8 @@ use factkeep_conformance::shapes::{agrees, described};
 use factkeep_contract::wire::{Commit, Get, Histories, Keys, Records, Refusal, Scan, Since};
 use factkeep_contract::{
     AnswerFact, Artifact, Bundle, Change, Changed, Collection, Committed, Edge, Entry, Face, Folder, Lock,
-    Marks, Member, Playbook, Pointer, Question, Recipe, Review, Rules, Run, Seat, Still, Task, Tip,
-    ToolAnswer, ToolRequest, Views, Write,
+    Marks, Member, Playbook, Pointer, Question, Recipe, Review, Rules, Run, Seat, Still, Suggestion, Task,
+    Tip, ToolAnswer, ToolRequest, Views, Write,
 };
 use serde_json::{Value, json};
 
@@ -255,6 +255,14 @@ fn tools_and_members() {
     agrees::<Seat>(&[json!({"place": "sees", "window": false, "tools": {"sum": "asks"}})]);
     let stands = [json!("team"), json!({"trial": {"results": 3}}), json!("out")];
     agrees::<Member>(&stands.map(|stands| json!({"stands": stands, "by": "ana", "at": AT})));
+    agrees::<Suggestion>(&[
+        json!({"edits": [{"old": "a", "new": "b"}], "why": "w", "wants": 3}),
+        json!({
+            "path": "AGENTS.md", "edits": [{"old": "a", "new": ""}], "why": "w", "wants": 6, "results": [dependency()],
+            "withdrawn": true, "said": {"act": "yes", "by": "people/ana", "at": AT, "text": "x",
+            "wrote": {"version": 5, "before": 4}},
+        }),
+    ]);
     agrees::<Edge>(&[json!({"ledger": "l", "workspace": "w", "scope": "a", "commit": 3, "recorded_at": AT})]);
     agrees::<Folder>(&[json!({
         "parts": [{"path": "p", "to": "a", "files": 3}], "out": [{"path": "o", "why": "w"}],
