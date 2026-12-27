@@ -27,6 +27,7 @@ mod listing;
 mod load;
 mod log;
 mod login;
+mod map;
 mod mcp;
 mod members;
 mod news;
