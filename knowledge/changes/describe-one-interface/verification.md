@@ -201,9 +201,19 @@ xtask exit 0 17 passed 0 failed 0 ignored
 factkeep exit 0 511 passed 0 failed 33 ignored
 ```
 
+3.1, and 3.2 without `id`, on 27 December 2026, after `add-past-views` (8251294) was merged in. `cargo clippy --offline --workspace --all-targets -- -D warnings` said nothing, and `cargo xtask check` had no failure. `cargo test --offline --no-fail-fast -p NAME` for each crate that changed:
+
+```text
+factkeep-conformance 3 passed 0 failed
+factkeep-review 94 passed 0 failed
+factkeep-server 32 passed 0 failed
+factkeep 530 passed 0 failed
+xtask 34 passed 0 failed
+```
+
 ## Not run
 
-- Parts 3, 4, 5 and 7, and 6.3: they are not built.
+- The pages by `id` in 3.2, from 3.3 on in part 3, and parts 4, 5, 6.3 and 7: they are not built.
 - The walks in a real browser, which are among the ignored tests.
 - The comparison with a released description: there is no release yet, so `docs/openapi-1.json` does not exist. Only the rule that finds a break is tested.
 - A server that speaks two protocols: there is only one so far. The function that decides is tested with the numbers 2 and 3.
