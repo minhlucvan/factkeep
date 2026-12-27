@@ -1,7 +1,7 @@
 use std::io;
 use std::path::Path;
 
-use crate::{Finding, boundaries, notes, routes, scenarios, web};
+use crate::{Finding, boundaries, links, notes, routes, scenarios, web};
 
 /// A rule the repository enforces on itself.
 pub struct Check {
@@ -31,6 +31,12 @@ pub const ALL: &[Check] = &[
         why: "an address that nobody described gets rules of its own, and other programs cannot find it",
         blind_spot: "that a route answers what its description says: the tests of the server compare that",
         run: routes::described,
+    },
+    Check {
+        name: "page links",
+        why: "a page moves and another takes its key, so a yes or a warning found by the key goes to the wrong page",
+        blind_spot: "that no link is compared under another name than `link`, `source` or `about`",
+        run: links::by_the_page,
     },
     Check {
         name: "web",

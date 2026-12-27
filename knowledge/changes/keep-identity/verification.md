@@ -65,6 +65,36 @@ test a_plain_move::sqlite ... FAILED
 test keys::no_key_moves_a_page ... FAILED
 ```
 
+**A history that ends with a move.** The newest version in a history has the key where it was written, so nothing named the key of now. `cargo test -p factkeep-store-memory a_fact_went`:
+
+```text
+assertion `left == right` failed: archive/spend
+  left: Missing
+ right: This
+test says_in_a_history_where_a_fact_went ... FAILED
+```
+
+**4.1 and 4.2, the rules by page.** The new tests with the rules of before: 172 passed, 12 failed.
+
+```text
+test artifact::standing::tests::a_yes_never_goes_to_the_page_that_came_after ... FAILED
+test artifact::standing::tests::a_yes_goes_with_its_page ... FAILED
+test artifact::standing::tests::a_yes_from_before_does_not_count_in_a_place_with_power ... FAILED
+test past::tests::a_conclusion_keeps_the_source_that_it_used ... FAILED
+test past::tests::a_fact_recorded_later_has_its_first_key ... FAILED
+test past::tests::a_view_says_nothing_of_a_later_move ... FAILED
+test past::tests::the_fact_that_was_there_first_keeps_its_key ... FAILED
+test review::tests::a_moved_source_is_named_where_it_stands ... FAILED
+test review::tests::an_approved_proposal_that_moved_is_not_waiting ... FAILED
+test scopes::tests::a_rule_that_moved_waits_for_a_yes_in_its_new_place ... FAILED
+test staleness::tests::a_new_fact_at_the_address_changes_nothing ... FAILED
+test staleness::tests::another_address_makes_nothing_stale ... FAILED
+```
+
+The thirteenth, about a decision that an agent copied, passes with both, and so was broken on purpose. `surface::tests::a_moved_source_still_says_how_new_a_file_is` was red before its fix too. The random test for moves was written after the rules.
+
+**4.3, the check.** With an empty list it named 48 lines in 22 files.
+
 ## Broken on purpose
 
 Each rule was broken by itself in a copy of the repository, and the tests were run. Each break was noticed.
@@ -116,6 +146,22 @@ Each rule was broken by itself in a copy of the repository, and the tests were r
 
 Two were not noticed at first. **An edit at the old place is taken along:** the test had only an edit that makes a version, which another rule refuses. It now has one in a field of its own too, and fails. **A move goes over a file that is there:** there are two guards, and the second one, that a file only gets a second name where none is, held alone. With both gone `a_move_never_writes_over_a_file` fails.
 
+**The rules of part 4,** each in a copy of the core. All are noticed:
+
+| Broken | Noticed by |
+| --- | --- |
+| A yes from before the move counts in a place with power | `a_yes_from_before_does_not_count_in_a_place_with_power` and two more |
+| A yes in the commit of the move counts | the same |
+| The list of artifacts forgets the moves | the same, and `a_rule_that_moved_waits_for_a_yes_in_its_new_place` |
+| Any link in a decision is taken for this page | `a_copied_decision_is_about_the_other_page` |
+| The first fact that had the key is taken | `a_new_fact_at_the_address_changes_nothing` |
+| A wrong new fact stands in for one that left | At first by nothing. Now by `a_wrong_new_fact_is_not_the_source` |
+| A view shows two facts with one key | `the_fact_that_was_there_first_keeps_its_key` |
+| A view leaves later keys in links, gives the key of now, or lists later moves | `a_view_says_nothing_of_a_later_move` |
+| A view names a page that was not public | `the_fact_that_was_there_first_keeps_its_key` |
+| Tips have no power | `the_places_that_agents_work_by` |
+| Staleness goes by the key | both tests of staleness |
+
 ## Green
 
 **1.1 and 1.2.** `cargo test -p factkeep-contract`: 54 passed, 0 failed.
@@ -153,6 +199,14 @@ verify passed
 **Moves and the team.** Until part 7, a team and a server refuse every write that moves a fact, takes an address that was left, or brings a recipe. `stays` in `crates/team/src/writing.rs` names each field of a write, so a new field does not compile before someone has decided about it. The same holds in `crates/app/src/change.rs`.
 
 **Files of the program before.** A program built from `c0e629b` wrote a SQLite file and a vault: 10 commits, 150 facts in one of them, a renamed fact, a page, public dates, and in the vault a note by hand that nobody committed. That program and this one then answered the same 136 questions about each, also as of a date and public by a date. Nothing differed but the id. The vault has the same commits after it. The program before refuses the new SQLite file and says to update.
+
+**Part 4.** Facts that moved at random dates, with links by the names of any day, show the same versions in 30,000 past views as facts that never moved. Three rules came with it:
+
+- Five places shortened the versions of a page to its artifacts before they asked for the yes. That lost the moves, so an old yes could have counted in the handbook. `artifacts` in the core keeps them.
+- `artifacts`, `standing` and the others say where a page stands from its newest version. So nobody may leave that one out by hand.
+- Two facts can have one key at a date that is public by. The one that was there first is shown.
+
+The check `page links` has 42 lines left in 19 files. They are in the app, the review app, the team and the server, which are parts 5 to 7.
 
 ## Not run
 
