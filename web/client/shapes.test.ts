@@ -122,6 +122,7 @@ const samples = /* samples */ {
     "total": 1
   },
   "versions": {
+    "id": "F1-1-V3H4", "key": "teas/zhu", "upto": 1, "complete": true,
     "versions": [{ "version": 1, "from": 1, "by": { "person": "people/ana", "session": "run-1" }, "at": "2026-02-06T09:00:00Z" }]
   },
   "favourites": {
