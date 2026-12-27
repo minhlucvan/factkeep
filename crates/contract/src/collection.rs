@@ -178,11 +178,15 @@ pub struct Collection {
     /// The views, in their order.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub views: Vec<SavedView>,
+    /// The ids of pages below this place, in the order that people gave them. All others come after them by name. What is no
+    /// id of a page here does nothing, so it never makes the views unreadable. The rows of a view do not follow it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pages: Vec<String>,
 }
 
 impl Default for Collection {
     fn default() -> Self {
-        Self { format: Self::FORMAT, properties: Vec::new(), views: Vec::new() }
+        Self { format: Self::FORMAT, properties: Vec::new(), views: Vec::new(), pages: Vec::new() }
     }
 }
 
@@ -264,6 +268,8 @@ impl Collection {
     pub const MOST_ASKED: usize = 50;
     /// How deep "and", "or" and "not" may stand in each other.
     pub const MOST_LEVELS: usize = 4;
+    /// The most pages that an order names.
+    pub const MOST_PAGES: usize = 1_000;
 
     /// Reads the views in a fact, also those of the first format. `None` means that the fact holds no data of this kind.
     /// Two properties with one id are read, because a person may have written them. See [`Self::clash`].
@@ -341,6 +347,15 @@ impl Collection {
                 })
             })
             .or_else(|| self.unclear_meaning())
+            .or_else(|| {
+                let many = self.pages.len();
+                (many > Self::MOST_PAGES).then(|| {
+                    format!(
+                        "the order names {many} pages, and at most {} can have a place of their own: put pages nearer to the top",
+                        Self::MOST_PAGES
+                    )
+                })
+            })
     }
 
     fn unclear_meaning(&self) -> Option<String> {

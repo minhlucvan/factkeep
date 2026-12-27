@@ -313,3 +313,15 @@ fn the_words_of_kinds_and_meanings_are_those_of_the_file() {
         assert_eq!(serde_json::to_value(means).unwrap(), means.word());
     }
 }
+
+/// Scenario: page-look: The list is wrong
+#[test]
+fn an_order_never_makes_the_views_unreadable() {
+    let data = json!({"format": 2, "pages": ["F1-X", "no id at all", "", "F1-X"], "views": [{"id": "v", "name": "All", "layout": "table"}]});
+    let read: Collection = Collection::from_data(data.clone()).unwrap();
+    assert_eq!((read.views.len(), read.pages.len()), (1, 4));
+    assert_eq!((serde_json::to_value(&read).unwrap(), read.clash()), (data, None));
+    let long = Collection { pages: vec!["F1-X".into(); 1_001], ..Collection::default() };
+    assert!(long.clash().unwrap().contains("at most 1000"));
+    assert_eq!(long.problem(), None, "it is read all the same");
+}
