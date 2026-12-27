@@ -9,7 +9,9 @@ use std::sync::{Arc, Mutex};
 
 use common::{client, real, small};
 use factkeep_conformance::{TestClock, block_on};
-use factkeep_contract::{At, Author, Expected, Fact, Key, Kind, Page, Status, Store, StoreError, Write};
+use factkeep_contract::{
+    At, Author, CommitId, Expected, Fact, Key, Kind, Page, Status, Store, StoreError, Write,
+};
 use factkeep_server::Role;
 use factkeep_store_remote::{Client, RemoteStore};
 use serde_json::{Value, json};
@@ -321,4 +323,58 @@ fn a_new_field_in_a_stored_shape_disturbs_nobody() {
     let write = Write::new(key("a"), Fact::new(json!(1), Kind::Observed, Status::Proposed));
     let refused = block_on(store.commit(vec![write], vec![], Author::default())).unwrap_err();
     assert!(matches!(refused, StoreError::Conflict { .. }), "{refused:?}");
+}
+
+/// What a server from before moves says, word for word.
+///
+/// Scenario: one-interface: Something was only added
+#[test]
+fn an_older_server_refuses_a_move_and_says_why() {
+    let address = small(|asked| {
+        let ask: Value = serde_json::from_slice(&asked.body).unwrap();
+        let write = ask["writes"][0].as_object().unwrap();
+        let known = write.keys().all(|name| name == "key" || name == "fact");
+        let (status, answer) = if known {
+            ("200 OK", json!({"commit": 1, "recorded_at": "2026-12-26T00:00:00.000Z", "versions": [1]}))
+        } else {
+            let message = "the request is not right: unknown field `from`, expected `key` or `fact` at line 1 column 148";
+            ("400 Bad Request", json!({"code": "invalid", "message": message}))
+        };
+        (status.into(), serde_json::to_vec(&answer).unwrap())
+    });
+    let store = RemoteStore::new(client(&address, "secret"));
+    let fact = || Fact::new(json!(1), Kind::Asserted, Status::Proposed);
+    let commit = |write: Write| {
+        let seen = [Some(key("a")), Some(key("b"))].into_iter().flatten();
+        let seen = seen.map(|key| Expected { key, version: None }).collect();
+        block_on(store.commit(vec![write], seen, Author::default()))
+    };
+    // A write that uses nothing new looks as it always did, so both still work together.
+    commit(Write::new(key("a"), fact())).unwrap();
+    for write in [Write::new(key("b"), fact()).moved_from(key("a")), Write::new(key("b"), fact()).anew()] {
+        let error = commit(write).unwrap_err().to_string();
+        assert!(error.contains("update it first") && error.contains("wrote nothing"), "{error}");
+    }
+}
+
+/// The news come in parts, and between two of them a fact moves.
+#[test]
+fn a_fact_that_moves_between_two_parts_is_told_once() {
+    let address = small(|asked| {
+        let ask: Value = serde_json::from_slice(&asked.body).unwrap();
+        let record = |key: &str, commit: u64| {
+            json!({"id": "F1-1-K9F2", "key": key, "version": 1, "commit": commit, "by": {},
+                "recorded_at": "2026-12-26T00:00:00.000Z", "fact": Fact::new(json!(1), Kind::Asserted, Status::Proposed)})
+        };
+        let answer = match ask["after"].as_u64().unwrap() {
+            0 => json!({"records": [record("old", 1)], "unreadable": [], "upto": 1, "last": 2}),
+            1 => json!({"records": [record("new", 1)], "unreadable": [], "upto": 2, "last": 2}),
+            _ => json!({"records": [], "unreadable": [], "upto": 2, "last": 2}),
+        };
+        ("200 OK".into(), serde_json::to_vec(&answer).unwrap())
+    });
+    let store = RemoteStore::new(client(&address, "secret"));
+    let found = block_on(store.changed(CommitId(0), 10)).unwrap();
+    let found: Vec<Key> = found.records.into_iter().map(|record| record.key).collect();
+    assert_eq!(found, [key("new")]);
 }
