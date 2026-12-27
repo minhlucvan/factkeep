@@ -72,7 +72,7 @@ function answer(one) {
   const { by, at, rests_on: pages = [] } = one.answer;
   return h("div", { class: "answer" }, h("p", { class: "about small" }, h("strong", {}, called.who(by)), " answered", when(at)),
     spacePages.partsOf(one.doc, one.links),
-    pages.length > 0 && h("p", { class: "soft small" }, "It rests on ", list(pages.map(({ key: name, version }) => link(spacePages.pageAddress(name, version), key(name), ` version ${version}`)))),
+    pages.length > 0 && h("p", { class: "soft small" }, "It rests on ", list(pages.map(({ key: name, version }) => [called.thing(name, spacePages.pageAddress(name, version)), `, version ${version}`]))),
     one.kept && h("p", { class: "small" }, `In the page since version ${one.kept}.`),
     one.work?.length > 0 && h("p", { class: "small" }, "Work that came of it: ", list(one.work.map((task) => taskLink(task, "look at it")))));
 }

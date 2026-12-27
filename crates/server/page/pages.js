@@ -364,7 +364,8 @@ function withoutTitle({ doc, title }) {
 
 /** What is known about the page, below its title. The server reads it, as it does for a table of pages. What it cannot
     read as a name and a value stands there as it is written. */
-function properties({ properties: { list, beside }, links }) {
+function properties(view) {
+  const { properties: { list, beside }, links } = view;
   if (!list.length && !beside.length) return null;
   leads = links ?? {};
   const one = (text) => {
@@ -380,7 +381,7 @@ function properties({ properties: { list, beside }, links }) {
     return typeof held === "string" ? one(held) : h("span", { class: "written" }, held.as_is);
   };
   return h("section", { class: "props", "aria-label": "Properties" },
-    list.length > 0 && h("dl", {}, list.map(({ name, held }) => h("div", {}, h("dt", {}, h("bdi", {}, name)), h("dd", {}, value(held))))),
+    list.length > 0 && h("dl", {}, list.map(({ name, held }) => h("div", {}, h("dt", {}, h("bdi", {}, name)), h("dd", {}, value(held), changedHere(view, name))))),
     beside.length > 0 && h("div", { class: "soft small beside" }, "Also written there:", h("span", { class: "written" }, beside.join("\n"))));
 }
 
@@ -430,15 +431,40 @@ const sourceOf = (one) => h("a", { href: address(one.key), onclick: follow }, h(
 const toldValue = (one) => [one.now === null ? "Nobody can tell what these words say now. " : ["It was ", h("strong", {}, h("bdi", {}, one.was)), ". "],
   "It comes from ", sourceOf(one), one.name && [", ", h("bdi", {}, one.name)], ". ", wasBy(one)];
 
-/** Properties that someone else changed. The marks stay until this person says that they saw them. */
+/** The marks of properties that someone else changed: those with a line of their own, and the others. They stay until
+    this person says that they saw them. */
+function marksOf({ fields, properties: { list } }) {
+  const hasLine = ({ name, now: is }) => is !== null && list.filter((one) => one.name === name).length === 1;
+  return { here: (fields ?? []).filter(hasLine), apart: (fields ?? []).filter((one) => !hasLine(one)) };
+}
+
+/** One press is for all marks of the page, so it stands there once and says how many. */
+const seenButton = (view) => button(view.fields.length === 1 ? "Seen" : `Seen all ${view.fields.length}`, async (event) => {
+  if (await send(event, "/api/page/seen", { key: view.key, upto: view.upto })) await open(false, () => $("main"));
+});
+
+/** What a property was, on its own line. A press says who and when. */
+function changedHere(view, name) {
+  const { here, apart } = marksOf(view);
+  const one = here.find((mark) => mark.name === name);
+  if (!one) return null;
+  const more = h("span", { class: "was", hidden: true }, wasBy(one));
+  const who = one.folder ? ["the folder ", h("bdi", {}, lastPart(one.folder))] : called.words(one.by?.person ?? one.by?.agent);
+  const press = h("button", { type: "button", class: "changed-by", "aria-expanded": "false", onclick: () => {
+    more.hidden = !more.hidden;
+    press.setAttribute("aria-expanded", String(!more.hidden));
+  } }, "changed by ", who);
+  return h("span", { class: "changed-here" }, ", was ", h("bdi", {}, said(one.was)), ", ", press, more, !apart.length && one === here.at(-1) && seenButton(view));
+}
+
+/** Properties that changed and have no line of their own, such as one that is gone. */
 function changedFields(view) {
-  if (!view.fields?.length) return null;
+  const { apart } = marksOf(view);
+  if (!apart.length) return null;
   return h("section", { class: "changed-fields", "aria-label": "Changed properties" },
-    h("ul", {}, view.fields.map((one) => h("li", {}, h("span", { class: "soft" }, h("bdi", {}, one.name), " "),
+    h("ul", {}, apart.map((one) => h("li", {}, h("span", { class: "soft" }, h("bdi", {}, one.name), " "),
       changed(null, h("bdi", {}, said(one.now)), () => ["It was ", h("strong", {}, h("bdi", {}, said(one.was))), ". ", wasBy(one)])))),
-    button("Seen", async (event) => {
-      if (await send(event, "/api/page/seen", { key: view.key, upto: view.upto })) await open(false, () => $("main"));
-    }));
+    seenButton(view));
 }
 
 /** The text never changes under the reader. The list may. */

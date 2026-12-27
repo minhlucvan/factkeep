@@ -129,8 +129,14 @@ function unseenIn(doc) {
 const KNOWN_STATUS = ["proposed", "supported"];
 const several = (names) => list([...names].map((name) => h("bdi", {}, name)));
 
+/** Its evidence. A source can be a thing of this space, such as a question and the agent that answered it. */
+const madeFrom = (given) => {
+  const [quoted, bare] = [true, false].map((is) => given.filter((item) => Boolean(item.quote) === is));
+  return [bare.length > 0 && list(bare.map((item) => called.thing(item.source))), quoted.length > 0 && evidence(quoted, Infinity)];
+};
+
 /** One line for each thing that a yes covers and that nobody sees in the text. An ordinary page has none. */
-function covers({ review, doc, links = {} }) {
+function covers({ review, doc, links = {}, onlyFolder = false }) {
   const { terms } = review;
   const { links: led, titles, code } = doc ? unseenIn(doc) : { links: new Map(), titles: [], code: [] };
   // Where a link to a page of this space leads, one press shows. Where another one leads, only its address says.
@@ -142,11 +148,11 @@ function covers({ review, doc, links = {} }) {
     [...code].filter((name) => !/^[a-z]{1,12}$/.test(name)).length > 0 && ["Words beside its code: ", several(code)],
     !doc && review.left_out?.length > 0 && ["Words in its source that are not shown: ", h("bdi", {}, review.left_out.join(" ")), review.left_out.length >= 50 && " and maybe more"],
     review.title_cut && "The title is longer than it is shown",
-    review.kind !== "fact" && review.text && ["What its writer says about it: ", h("span", { class: "words" }, h("bdi", {}, review.text))],
+    review.kind !== "fact" && review.text && !onlyFolder && ["What its writer says about it: ", h("span", { class: "words" }, h("bdi", {}, review.text))],
     review.kind === "fact" && review.text && ["The words with it: ", h("span", { class: "words" }, h("bdi", {}, review.text))],
-    given.length > 0 && ["What it was made from: ", evidence(given, Infinity)],
+    given.length > 0 && ["What it was made from: ", madeFrom(given)],
     review.sources_total > 0 && [review.sources_total === 1 ? "What it rests on: " : `The ${review.sources_total} things that it rests on: `,
-      list(Object.values(review.sources).slice(0, 10).map(({ key: name, version, value }) => [go(name, version), value !== undefined && [", ", h("bdi", {}, start(String(value), 60))]])), review.sources_total > 10 && " and more"],
+      list(Object.values(review.sources).slice(0, 10).map(({ key: name, version, value }) => [called.thing(name, address(name, version)), `, version ${version}`, value !== undefined && [", ", h("bdi", {}, start(String(value), 60))]])), review.sources_total > 10 && " and more"],
     !KNOWN_STATUS.includes(terms.status) && `Its writer marked it as ${terms.status}`,
     terms.valid && ["It holds ", during(terms.valid)],
     terms.public_at && ["It is public since ", dated(terms.public_at)],
@@ -170,7 +176,7 @@ function foot(view) {
 
 /** Remembers what the page is about, before its parts are drawn. */
 function set(view, more = {}) {
-  now = view.review ? { key: view.key, review: view.review, doc: view.doc, links: view.links, asked: isAsked(view), look: view.approved?.look, means: forPage(view), ...more } : null;
+  now = view.review ? { key: view.key, review: view.review, doc: view.doc, links: view.links, onlyFolder: view.only_words_of_folder === true, asked: isAsked(view), look: view.approved?.look, means: forPage(view), ...more } : null;
 }
 
 function inFoot() {
@@ -389,12 +395,17 @@ const RIGHTS = "agent.toml";
 
 const fileOf = (view, path) => ask(`/api/file?${new URLSearchParams({ key: view.key, version: view.version, path, ...(view.since === null ? {} : { since: view.since }) })}`);
 
+/** Whether this is a heading that says only the title, which stands above it already. Only the drawing leaves it out. */
+const saysTitle = (block, { title, cites = [], comments = [] }) => {
+  const same = (text) => (text ?? "").replace(/\s+/g, " ").trim();
+  return block?.shape === "heading" && !block.change && !block.marks.length && same(block.text) === same(title) && ![...cites, ...comments].some((one) => one.spot?.block === block.n);
+};
+
 function drawFileOf(view, path, file) {
   const holder = h("div", { class: "file" });
   if (file.show !== "text") return h("p", { class: "alert bad" }, `${path} cannot be shown as text. Read it as it is stored before you decide.`);
-  // Many handbooks begin with their own title. It stands above them already.
-  const [first] = file.blocks;
-  const twice = path === BOOK && first?.shape === "heading" && !first.change && !first.marks.length && first.text.trim() === view.title?.trim();
+  // Many handbooks begin with their own title.
+  const twice = path === BOOK && saysTitle(file.blocks[0], view);
   add(holder, [file.not_compared && h("p", { class: "alert bad" }, `${sentence(file.not_compared)} Read all of it before you decide.`), file.blocks.slice(twice ? 1 : 0).map((block) => drawBlock(block, [], [], file.blocks)), leftOut(file)]);
   return holder;
 }
@@ -451,9 +462,9 @@ function ruleChanges(was, is) {
   const [parts, before] = [by(is.parts), by(was.parts)];
   for (const [path, one] of parts) {
     const old = before.get(path);
-    if (!old) found.push([nameOf(path), ` comes in too, to `, key(one.to), `: ${many(one.files, "file")}`]);
+    if (!old) found.push([nameOf(path), ` comes in too, to `, called.path(one.to), `: ${many(one.files, "file")}`]);
     else {
-      if (old.to !== one.to) found.push([nameOf(path), " goes to ", key(one.to), ", and not to ", key(old.to), " any more"]);
+      if (old.to !== one.to) found.push([nameOf(path), " goes to ", called.path(one.to), ", and not to ", called.path(old.to), " any more"]);
       if (old.files !== one.files) found.push([nameOf(path), ` has ${number(one.files)} files, and had ${number(old.files)}`]);
     }
   }
@@ -465,7 +476,7 @@ function ruleChanges(was, is) {
     else if (old.why !== one.why) found.push([nameOf(path), " still stays out, for another reason: ", h("bdi", {}, one.why)]);
   }
   for (const path of outBefore.keys()) if (!out.has(path)) found.push([nameOf(path), " was named to stay out, and is not any more"]);
-  if (was.kept_by !== is.kept_by) found.push([key(is.kept_by), " keeps it in step, and not ", key(was.kept_by), " any more"]);
+  if (was.kept_by !== is.kept_by) found.push([called.who(is.kept_by), " keeps it in step, and not ", called.who(was.kept_by), " any more"]);
   if (!same(was.held, is.held)) found.push("The program counted again what it holds back. The numbers stand below");
   const rest = (rule) => Object.fromEntries(Object.entries(rule).filter(([name]) => !PARTS.has(name)).sort());
   const order = (all) => (all ?? []).map(({ path }) => path);
@@ -503,7 +514,10 @@ async function drawDraft(view, text) {
   const holder = h("div", { class: "file" });
   add(text, [fields, holder, besides(view)]);
   if (view.cites?.some((cite) => cite.spot && !cite.spot.element)) holder.append(h("p", { class: "soft small" }, h("span", { class: "sample" }, "Underlined"), " places have a source. Press one to see it."));
-  body(holder, fields ? { ...view, blocks: rest } : view);
+  const shown_ = fields ? rest : view.blocks ?? [];
+  const at = fields ? 0 : shown_.findIndex(({ shape }) => shape !== "code");
+  const isTwice = shown_.length > 1 && at >= 0 && at < 2 && saysTitle(shown_[at], view);
+  body(holder, view.blocks ? { ...view, blocks: isTwice ? shown_.filter((_, place) => place !== at) : shown_ } : view);
   return { means: "Yes means that this text is right as it stands here." };
 }
 

@@ -141,8 +141,7 @@ pub(crate) fn from_file(
         // A quote proves the text it was written with.
         fact.evidence.retain(|evidence| evidence.quote.is_none());
     }
-    let folder = from.folder.as_str().rsplit('/').next().unwrap_or_default();
-    fact.text = format!("From the folder {folder}.\n");
+    fact.text = from.words();
     artifact.from_file = Some(from);
     fact.value = artifact.to_value();
     Ok(fact)

@@ -90,7 +90,7 @@ details.facts summary { cursor: pointer; font-weight: 650; margin-bottom: .5rem;
   border-radius: 6px; background: var(--rise); font-size: 14px;
 }
 .changes > :first-child { flex: 1 1 auto; }
-aside { position: sticky; top: 4.2rem; display: grid; gap: 1rem; max-height: calc(100vh - 5rem); overflow-y: auto; padding-bottom: 1rem; scrollbar-width: thin; }
+.artifact-page > aside { position: sticky; top: 4.2rem; display: grid; gap: 1rem; max-height: calc(100vh - 5rem); overflow-y: auto; padding-bottom: 1rem; scrollbar-width: thin; }
 .card { background: var(--sheet); border: 1px solid var(--line); border-radius: 8px; padding: .9rem 1rem; }
 .card h2 { font-size: 14px; font-weight: 650; margin-bottom: .4rem; }
 .card.place { border-color: var(--act); }
@@ -228,7 +228,7 @@ main:has(.beside) { max-width: 1680px; }
   .artifact-page { grid-template-columns: minmax(0, 1fr); gap: .75rem; }
   .sheet { padding: 1.1rem 1.1rem 1.5rem; }
   .block:focus::before, .is-changed:not(:focus)::before, .is-new:not(:focus)::before { inset-inline-start: -.6rem; }
-  aside { position: static; max-height: none; overflow: visible; }
+  .artifact-page > aside { position: static; max-height: none; overflow: visible; }
   .card.place { position: fixed; z-index: 4; inset: auto 0 0; max-height: 70vh; overflow-y: auto; border-width: 1px 0 0; border-radius: 12px 12px 0 0; box-shadow: 0 -4px 20px rgb(0 0 0 / .18); }
   .dock { position: fixed; z-index: 3; inset: auto 0 0; display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .6rem 1rem; background: var(--sheet); border-top: 1px solid var(--line); }
   .dock .row { display: flex; gap: .5rem; }

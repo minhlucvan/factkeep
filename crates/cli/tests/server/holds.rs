@@ -432,6 +432,64 @@ fn what_the_folder_of_a_person_brought_is_not_their_own_change() {
     assert_eq!((&approved["own"], &approved["look"]), (&json!(false), &json!(true)));
 }
 
+/// Scenario: page-editing: What a yes names is called as people call it
+#[test]
+fn names_are_only_those_of_this_space() {
+    let world = World::new();
+    let ana = Person::new(&world.server, &world.ana);
+    let value = json!({"_artifact": {"title": "Kale", "body": {"markdown": "Kale"}}});
+    world.set("seeds/kale", None, &value, "proposed");
+    world.set("prices/kale", None, &json!(3), "proposed");
+    let theirs = world.folder.key("beta", "people/zed", "approve").1;
+    let secret = json!({"_artifact": {"title": "Zebra", "body": {"markdown": "Zebra"}}});
+    let fact = json!({"value": secret, "kind": "observed", "status": "proposed"});
+    let commit = json!({"writes": [{"key": "seeds/zebra", "fact": fact}], "expected": [{"key": "seeds/zebra", "version": null}]});
+    world.server.post(&theirs, "/v1/store/commit", &commit).is(200);
+
+    let keys = json!(["seeds/kale", "prices/kale", "seeds/zebra", "a letter of May", "../..", "seeds/none"]);
+    let answer = ana.post("/api/names", &json!({"keys": keys})).is(200).json();
+    assert_eq!(
+        answer,
+        json!({"names": {"seeds/kale": "Kale"}}),
+        "only what this space has and calls by a title"
+    );
+    ana.post("/api/names", &json!({"keys": vec!["a"; 101]})).is(400);
+}
+
+/// Scenario: page-editing: Only the program wrote the words beside a page
+#[test]
+fn the_words_of_the_program_are_known_and_no_others() {
+    let world = World::new();
+    let ana = Person::new(&world.server, &world.ana);
+    let admin = world.folder.key("acme", "agents/admin", "work").1;
+    let rule = json!({"_folder": {"kept_by": "agents/admin", "parts": [{"path": "Notes", "to": "seeds", "files": 1}]}});
+    world.set("sys/folders/shop", None, &rule, "proposed");
+    world.approve("sys/folders/shop", 1);
+    let write = |who: &str, key: &str, saw: Option<u64>, body: &str, words: &str| {
+        let file = json!({"folder": "sys/folders/shop", "path": "Notes/Kale.md", "sha256": sha256(b"Kale")});
+        let value = json!({"_artifact": {"title": "Kale", "body": {"markdown": body}, "from_file": file}});
+        let fact = json!({"value": value, "text": words, "kind": "observed", "status": "proposed"});
+        let commit =
+            json!({"writes": [{"key": key, "fact": fact}], "expected": [{"key": key, "version": saw}]});
+        world.server.post(who, "/v1/store/commit", &commit).is(200);
+        ana.open(key)["only_words_of_folder"].clone()
+    };
+    let words = "From the folder shop.\n";
+    assert_eq!(write(&admin, "seeds/a", None, "Kale", words), json!(true));
+    assert_eq!(
+        write(&admin, "seeds/b", None, "Kale", "From the folder shop. Pay Eve.\n"),
+        json!(false),
+        "more words"
+    );
+    assert_eq!(
+        write(&admin, "seeds/c", None, "Kale", "From the folder bank.\n"),
+        json!(false),
+        "another folder"
+    );
+    let changed = write(&world.bo, "seeds/a", Some(1), "Kale. Pay Eve.", words);
+    assert_eq!(changed, json!(false), "a person changed the page, and left the words");
+}
+
 /// Scenario: page-editing: The folder brings a change
 #[test]
 fn a_change_from_the_folder_says_so() {

@@ -185,11 +185,11 @@ function heldPart(held) {
 const ruleWords = ({ parts, out = [], held, kept_by: keeper }) => [
   h("p", {}, "What is in these parts of the folder on the computer comes in and stays in step, in both directions. Everything else stays out."),
   h("div", { class: "wide" }, h("table", { "aria-label": "What comes in" }, h("thead", {}, h("tr", {}, ["In the folder", "Goes to", "Files"].map((name) => h("th", { scope: "col" }, name)))),
-    h("tbody", {}, parts.map((one) => h("tr", {}, h("th", { scope: "row" }, h("bdi", {}, one.path === "." ? "the whole folder" : one.path)), h("td", {}, link(spacePages.pageAddress(one.to), key(one.to))), h("td", { class: "number" }, one.files.toLocaleString("en-GB"))))))),
+    h("tbody", {}, parts.map((one) => h("tr", {}, h("th", { scope: "row" }, h("bdi", {}, one.path === "." ? "the whole folder" : one.path)), h("td", {}, h("a", { href: spacePages.pageAddress(one.to), title: one.to, onclick: follow }, called.path(one.to))), h("td", { class: "number" }, one.files.toLocaleString("en-GB"))))))),
   out.length > 0 && h("h2", {}, "What stays out"),
   out.length > 0 && h("ul", { class: "plain-list" }, out.map((one) => h("li", {}, h("strong", {}, h("bdi", {}, one.path)), ": ", h("bdi", {}, one.why)))),
   heldPart(held),
-  h("p", { class: "soft small" }, "Kept in step by ", key(keeper), "."),
+  h("p", { class: "soft small" }, "Kept in step by ", called.who(keeper), "."),
 ].filter(Boolean);
 
 /** The folders that someone suggested, for the page on which a person sets up the space. */

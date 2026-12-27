@@ -97,6 +97,14 @@ pub struct FromFile {
 }
 
 impl FromFile {
+    /// The words that the program of the folder puts beside a page that it brings. They say nothing that the page does
+    /// not know by itself.
+    #[must_use]
+    pub fn words(&self) -> String {
+        let folder = self.folder.as_str().rsplit('/').next().unwrap_or_default();
+        format!("From the folder {folder}.\n")
+    }
+
     pub(crate) fn problem(&self) -> Option<String> {
         if !Folder::is_place(&self.folder) {
             return Some(format!(

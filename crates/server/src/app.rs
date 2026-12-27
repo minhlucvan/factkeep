@@ -274,6 +274,30 @@ pub(crate) fn activity(caller: &Caller, since: Option<CommitId>) -> Result<Value
     Ok(json!({"changed": changed, "upto": upto, "since": start, "total": total}))
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct NamesAsk {
+    /// Words that can be keys. Whatever is none, or names nothing here, is left out of the answer.
+    keys: Vec<String>,
+}
+
+/// What people call each of these things of the workspace.
+pub(crate) fn names(caller: &Caller, ask: &NamesAsk) -> Result<Value, Refused> {
+    if ask.keys.len() > MOST_NAMES {
+        return Err(Refused::invalid(format!("ask for at most {MOST_NAMES} names at once")));
+    }
+    let keys: Vec<Key> = ask.keys.iter().filter_map(|key| Key::parse(key).ok()).collect();
+    let records = block_on(caller.store().get_many(&keys, At::Latest))?;
+    let named = records.into_iter().flatten().filter_map(|record| {
+        let title = about(&record)["title"].as_str()?.trim().to_owned();
+        (!title.is_empty()).then(|| (record.key.to_string(), title.into()))
+    });
+    Ok(json!({"names": named.collect::<serde_json::Map<_, _>>()}))
+}
+
+/// How many names one page can ask for at once.
+const MOST_NAMES: usize = 100;
+
 /// What a person calls a thing that changed, and how it stands.
 fn about(record: &Record) -> Value {
     if let Some(task) = Task::read(&record.fact) {
