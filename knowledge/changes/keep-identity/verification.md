@@ -111,7 +111,7 @@ Two were not noticed at first. **An edit at the old place is taken along:** the 
 
 **1.1 and 1.2.** `cargo test -p factkeep-contract`: 54 passed, 0 failed.
 
-**2.1.** The 10,000 pages are now a test of each store that keeps facts itself, and all stores share one with 300. Writing 10,000 notes into a vault takes about a minute before the first one moves.
+**2.1.** The 10,000 pages are now a test of each store that keeps facts itself, and all stores share one with 300. For the vault they are written by hand first, because the store makes sure of each new file on the disk, and that alone took a minute.
 
 **3.1, memory.** All tests of the store pass. 10,000 facts moved, and heard of, in 0.2 seconds.
 
@@ -121,11 +121,20 @@ Two were not noticed at first. **An edit at the old place is taken along:** the 
 - 24 programs were killed while they brought a file with 40,000 facts to format 3. Each file had format 2 or 3 afterwards, some of them each, and every row was as before.
 - The build of `add-past-views` was given a file of format 3. It said "the file has format 3, from a newer Factkeep, and this one knows 2: update Factkeep", and the file was the same byte for byte.
 
-**3.3 and 3.4, vault.** All 64 shared tests, 10 for moves, 2 for the old vault and the 71 from before pass. 10,000 notes moved in 21 seconds, in a build for tests on a busy computer.
+**3.3 and 3.4, vault.** All 64 shared tests, 10 for moves, 2 for the old vault and the 71 from before pass. 10,000 notes moved in 16 seconds on a quiet computer and in 76 beside other builds, in a build for tests. Most of it is Git and the file system, and nothing grows faster than the number of notes. The limit of this test is 240 seconds, and 60 for the other stores.
 
 - `tests/before/vault.export` is a vault that the build of `add-past-views` wrote, with old renames, a deleted note, one that came back, one that could not be read and links. Every answer is the one of that build, apart from the id, without the setting and with a date after the history. With an earlier date the answers differ, so the comparison notices.
 - A program that moves a note to and fro was killed 30 times. The note was whole at one of its two places each time, with its id, and nothing was left beside it.
 
 **3.5, remote.** `cargo test -p factkeep-store-remote`: 106 passed, 0 failed, once the test for the news had an id of the right form. A server of the build of `add-past-views` was asked to move a page. It answered 400, "unknown field `from`", and wrote nothing. The new client turns that into "update it first". A write that uses nothing new still works with that server.
 
+**The whole workspace.** The first `cargo xtask verify` failed. It found what the tests of the stores could not:
+
+- `docs/commands.md` and `docs/for-agents.md` showed facts without an id, and the new code `moved` was not in the list of errors. Both are there now. The four signs of an id that come from its date are not compared, like the date.
+- Eight tests compare a scope with its copy in another store. They left out the commit, because a copy has its own. An id is made from that commit, so they leave it out too.
+
 ## Not run
+
+- No app and no command moves a fact yet. That is part 4.
+- Nothing here ran on Linux or Windows.
+- **The copy of a scope to an edge knows no move.** `crates/app/src/edge.rs` writes each version at the key that it was written at. No task of this plan names it.
