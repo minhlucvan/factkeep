@@ -424,6 +424,8 @@ The commits from 82ecf36 on: the look of the design in all lists, views kept at 
 
 **After that,** all walks on the commit with this text: 95 passed, 0 failed.
 
+**`cargo xtask verify`** on de7f077: "verify passed", 2679 passed, 0 failed, 466 ignored, specs "38 passed, 0 failed". Before it was green it found two things: the app did not know all that the server says about versions, and the check over the web files took a key called "from" for an import. On de7f077 only the 28 walks of the frame, the folders and the look ran again, 0 failed. It has a new line below the title, which names the file of a page.
+
 ## Not run
 
 - **All of it ran on one commit,** e362b32, after the merge of 8251294. `cargo xtask verify`: "verify passed", 2090 passed, 0 failed, 375 ignored, specs "36 passed, 0 failed". Then the walks: the 30 older ones and the 6 of the parts, 36 passed, 0 failed; the 10 of the trial, 10 passed, 0 failed. The tests that write pictures or wait for a person do nothing there unless they are asked to.
