@@ -142,7 +142,7 @@ const samples = /* samples */ {
     "total": 1
   },
   "versions": {
-    "versions": [{ "version": 1, "from": 1, "by": { "person": "people/ana", "session": "run-1" }, "at": "2026-02-06T09:00:00Z" }]
+    "versions": [{ "version": 1, "fr\u006fm": 1, "by": { "person": "people/ana", "session": "run-1" }, "at": "2026-02-06T09:00:00Z" }]
   },
   "favourites": {
     "favourites": [

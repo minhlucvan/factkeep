@@ -4,6 +4,7 @@ import { EditorState, type Transaction } from "@tiptap/pm/state";
 
 import { later as soon, waitAfter, type Later } from "../../../client/later.ts";
 import { Refusal } from "../../../client/wire.ts";
+import { MOMENT, tellCame } from "./came.ts";
 import { Follow, type Change, type Clash, type Left } from "./follow.ts";
 import { LAID } from "./keys.ts";
 import { asLinks, asWords, type Links } from "./links.ts";
@@ -58,6 +59,8 @@ export class Writing {
   /** Only the last one who waits goes on. */
   #turn = 0;
   #isOver = false;
+  /** So often something of someone else came in. */
+  #came = 0;
   #told: Told = { is: "saved" };
 
   constructor(page: Stored, server: Server, later: Later = soon) {
@@ -236,12 +239,24 @@ export class Writing {
   #lay(changes: readonly Change[]): void {
     if (!changes.length) return;
     const { tr, doc } = this.#state;
+    const came: { from: number; to: number; after: number }[] = [];
     const starts = [0];
     doc.forEach((part, at) => starts.push(at + part.nodeSize));
-    for (const { from, to, parts } of changes.toReversed()) tr.replaceWith(starts[from]!, starts[to]!, [...parts]);
+    for (const { from, to, parts } of changes.toReversed()) {
+      tr.replaceWith(starts[from]!, starts[to]!, [...parts]);
+      let at = starts[from]!;
+      for (const part of parts) came.push({ from: at, to: (at += part.nodeSize), after: tr.steps.length });
+    }
     const last = tr.doc.lastChild;
     if (!last || last.type.name === "front") tr.insert(tr.doc.content.size, schema.nodes["paragraph"]!.create());
     tr.setMeta("addToHistory", false).setMeta(LAID, true);
+    const turn = ++this.#came;
+    tellCame(tr, { turn, came: came.map(({ from, to, after }) => ({ from: tr.mapping.slice(after).map(from), to: tr.mapping.slice(after).map(to, -1) })) });
+    const goes = () => {
+      if (this.#screen?.composing) return this.#later(MOMENT, goes);
+      this.#screen?.dispatch(tellCame(this.#screen.state.tr, { goes: turn }));
+    };
+    this.#later(MOMENT, goes);
     if (this.#screen) this.#screen.dispatch(tr);
     else this.#rest = this.#rest.apply(tr);
     this.#follow.shown(changes);

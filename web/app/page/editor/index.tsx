@@ -7,6 +7,7 @@ import { Both } from "./both.tsx";
 import { Bubble } from "./bubble.tsx";
 import { Grip } from "./grip.tsx";
 import { LAID, plugins, type First } from "./keys.ts";
+import { came } from "./came.ts";
 import { drawn, itemView } from "./looks.ts";
 import { useTold } from "./open.ts";
 import { pasting } from "./pasting.ts";
@@ -66,6 +67,7 @@ export function PageText({ writing, writes, say, onMake, onOpen, onAsk }: { writ
       },
     });
     made.registerPlugin(drawn(() => made.isEditable));
+    made.registerPlugin(came);
     for (const plugin of plugins(first)) made.registerPlugin(plugin);
     made.registerPlugin(pasting((words) => speak.current(words)));
     const hide = writing.show({

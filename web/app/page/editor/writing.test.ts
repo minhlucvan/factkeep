@@ -1,9 +1,12 @@
 import type { JSONContent } from "@tiptap/core";
-import { EditorState, type Transaction } from "@tiptap/pm/state";
+import { redo, undo } from "@tiptap/pm/history";
+import { EditorState, TextSelection, type Transaction } from "@tiptap/pm/state";
 import { expect, test } from "vitest";
 
 import { Refusal } from "../../../client/wire.ts";
+import { came, cameIn } from "./came.ts";
 import type { Left } from "./follow.ts";
+import { plugins } from "./keys.ts";
 import { schema, wordsOf } from "./schema.ts";
 import { Writing, type Stored } from "./writing.ts";
 
@@ -247,4 +250,73 @@ test("after it is forgotten, no word is left and nothing is sent", async () => {
   hide();
   await wait(60_000);
   expect([server.sent.length, writing.doc.textContent, writing.isSaved]).toEqual([0, "", true]);
+});
+
+/** A screen with all that answers to keys, and so with an undo of its own. */
+function withKeys(words: string) {
+  const all = open(words);
+  all.screen.state = EditorState.create({ schema, doc: all.screen.state.doc, plugins: [...plugins({ current: undefined }), came] });
+  return all;
+}
+const caret = (screen: { state: EditorState }) => {
+  const { $from } = screen.state.selection;
+  return `${$from.parent.textBetween(0, $from.parentOffset)}^${$from.parent.textBetween($from.parentOffset, $from.parent.content.size)}`;
+};
+
+test("while others change parts above and below, the cursor stays in its word, and the word on the screen", async () => {
+  const { writing, screen, wait, write, other, now, shown } = withKeys("a|bread|c");
+  write(1, "fresh bread");
+  screen.dispatch(screen.state.tr.setSelection(TextSelection.create(screen.state.doc, 3 + 1 + "fresh br".length)));
+  expect(caret(screen)).toBe("fresh br^ead");
+  other("new|a longer one|bread|");
+  writing.heard(now());
+  await wait(1_000);
+  await wait(1_000);
+  expect(shown()).toBe("new|a longer one|fresh bread");
+  expect(caret(screen)).toBe("fresh br^ead");
+});
+
+test("undo takes back only what this person did, also below what others wrote after it", async () => {
+  const { writing, screen, wait, write, other, now, shown, stored } = withKeys("a|b|c");
+  write(1, "mine");
+  await wait(1_000);
+  other("theirs|mine|c|more");
+  writing.heard(now());
+  await wait(1_000);
+  expect(shown()).toBe("theirs|mine|c|more");
+  expect(undo(screen.state, (tr) => screen.dispatch(tr))).toBe(true);
+  expect(shown()).toBe("theirs|b|c|more");
+  expect(undo(screen.state, (tr) => screen.dispatch(tr)), "nothing of the others is left to take back").toBe(false);
+  writing.changed();
+  await wait(1_000);
+  expect(stored()).toBe("theirs|b|c|more");
+  redo(screen.state, (tr) => screen.dispatch(tr));
+  expect(shown()).toBe("theirs|mine|c|more");
+});
+
+test("what came in is marked for a moment, and what this person wrote is not", async () => {
+  const { writing, screen, wait, write, other, now } = withKeys("a|b|c|d");
+  const marked = () => cameIn(screen.state).map(({ from, to }) => screen.state.doc.textBetween(from, to));
+  write(1, "mine");
+  await wait(1_000);
+  expect(marked(), "the server gave it back, and that is no news").toEqual([]);
+  other("first|a|mine|C|d");
+  writing.heard(now());
+  await wait(1_000);
+  expect(marked()).toEqual(["first", "C"]);
+  // Writing before them moves them, and does not take the mark away.
+  write(1, "aa");
+  expect(marked()).toEqual(["first", "C"]);
+  await wait(1_500);
+  other("first|aa|mine|C|D");
+  writing.heard(now());
+  expect(marked()).toEqual(["first", "C", "D"]);
+  await wait(1_000);
+  expect(marked(), "each has its own moment").toEqual(["D"]);
+  screen.composing = true;
+  await wait(2_000);
+  expect(marked(), "nothing is drawn while a letter is put together").toEqual(["D"]);
+  screen.composing = false;
+  await wait(3_000);
+  expect(marked()).toEqual([]);
 });
