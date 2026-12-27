@@ -220,6 +220,14 @@ impl World<'_> {
                 json!({"in": own, "views": {"views": [{"name": "All", "layout": "list"}]}}),
                 200,
             ),
+            ("POST", "/api/page/under", json!({"page": "teas/none"}), 404),
+            (
+                "POST",
+                "/api/page/keep",
+                json!({"key": "teas/none", "page": 1, "question": "sys/tasks/none", "saw": 1}),
+                404,
+            ),
+            ("POST", "/api/page/trash", json!({"key": "teas/none", "saw": 1}), 404),
             ("POST", "/api/page/back", json!({"key": "teas/none", "saw": 1}), 404),
             ("POST", "/api/page/field", json!({"key": "teas/none", "name": "a", "now": "b"}), 404),
             (

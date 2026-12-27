@@ -60,7 +60,16 @@ pub(crate) struct Back {
 }
 
 /// Takes a page out of the trash, as a new version.
-pub(crate) fn back(caller: &Caller, Back { key, saw }: &Back) -> Result<Value, Refused> {
+pub(crate) fn back(caller: &Caller, ask: &Back) -> Result<Value, Refused> {
+    turn(caller, ask, false)
+}
+
+/// Moves a page to the trash, as a new version. If it is a file of a folder, the program there moves that file too.
+pub(crate) fn trash(caller: &Caller, ask: &Back) -> Result<Value, Refused> {
+    turn(caller, ask, true)
+}
+
+fn turn(caller: &Caller, Back { key, saw }: &Back, trashed: bool) -> Result<Value, Refused> {
     may_write(&caller.who)?;
     is_page(key)?;
     let history = history(caller, key)?;
@@ -73,10 +82,11 @@ pub(crate) fn back(caller: &Caller, Back { key, saw }: &Back) -> Result<Value, R
         return Err(faster());
     }
     let (artifact, _) = page(newest)?;
-    if !artifact.trashed {
-        return Err(Refused::invalid(format!("`{key}` is not in the trash")));
+    if artifact.trashed == trashed {
+        let is = if trashed { "in the trash already" } else { "not in the trash" };
+        return Err(Refused::invalid(format!("`{key}` is {is}")));
     }
-    let artifact = Artifact { trashed: false, ..artifact };
+    let artifact = Artifact { trashed, ..artifact };
     let version = write(caller, key, Some(*saw), &artifact)?.ok_or_else(faster)?;
     opened(caller, key, Some(version))
 }
@@ -213,11 +223,11 @@ pub(crate) fn gone(key: &Key) -> Refused {
     Refused::not_found(format!("there is no page `{key}`: look for its name in the list of pages"))
 }
 
-fn history(caller: &Caller, key: &Key) -> Result<Vec<Record>, Refused> {
+pub(crate) fn history(caller: &Caller, key: &Key) -> Result<Vec<Record>, Refused> {
     Ok(caller.store().read_history(std::slice::from_ref(key), At::Latest)?.pop().unwrap_or_default())
 }
 
-fn at(history: &[Record], version: Version) -> Result<&Record, Refused> {
+pub(crate) fn at(history: &[Record], version: Version) -> Result<&Record, Refused> {
     history
         .iter()
         .find(|record| record.version == version)
@@ -232,10 +242,13 @@ pub(crate) fn page(record: &Record) -> Result<(Artifact, String), Refused> {
                 let text = text.clone();
                 Ok((artifact, text))
             }
-            _ => Err(Refused::invalid(format!(
-                "`{}` is no page of text, so the editor cannot open it: look at it below “Artifacts”",
-                record.key
-            ))),
+            _ => {
+                let help = format!(
+                    "`{}` is no page of text, so the editor cannot open it: look at it below “Artifacts”",
+                    record.key
+                );
+                Err(Refused::invalid_as("no_text", &help))
+            }
         },
         Some(Err(problem)) => Err(Refused::invalid(format!("`{}` cannot be read: {problem}", record.key))),
         None => Err(gone(&record.key)),

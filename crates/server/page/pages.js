@@ -24,7 +24,7 @@ function pagesPlace(path, query) {
   const withTree = async (asked) => (await Promise.all([asked, loadTree()]))[0];
   if (!name && query.has("find")) return { ask: () => withTree(askFound(query.get("find"))), draw: drawFound, fresh: freshList };
   if (!name) return { ask: () => withTree(askBelow("")), draw: drawPlace, fresh: async (found) => { if (arePages(found)) await again(); } };
-  return { ask: () => askPage(name, query), draw: (view) => view.doc ? drawPage(view) : drawFolder(view), fresh: (found) => freshPage(name, found) };
+  return { ask: () => askPage(name, query), draw: (view) => view.elsewhere ? goElsewhere(name) : view.doc ? drawPage(view) : drawFolder(view), fresh: (found) => freshPage(name, found) };
 }
 
 // ---- The list at the side ----
@@ -194,11 +194,33 @@ async function askPage(name, query) {
   [...parents(name), name].forEach((place) => tree.open.add(place));
   const version = query.get("v");
   const [view, below] = await Promise.all([
-    api("page", { key: name, ...(version ? { version } : {}) }).catch((error) => { if (error.status !== 404) throw error; }),
+    api("page", { key: name, ...(version ? { version } : {}) }).catch((error) => {
+      if (error.more?.code === "no_text") return { elsewhere: true };
+      if (error.status !== 404) throw error;
+    }),
     collection.askBelow(name, query),
     loadTree(),
   ]);
-  return { key: name, ...view, below };
+  // What anyone asked stands under the newest version, and a page in the trash is not worked on.
+  const under = view?.doc && view.version === view.newest && !view.trashed ? await underPage.askFor(name) : null;
+  return { key: name, ...view, below, under };
+}
+
+/** A picture or a file has its own place, where it can be looked at. */
+function goElsewhere(name) {
+  window.history.replaceState(null, "", inside(address(name) + location.search));
+  open(true);
+}
+
+/** What a person seldom does with a page. It says what a press does before the press. */
+function moreOf(view) {
+  const { from_file: file } = view;
+  return h("details", { class: "more-of" }, h("summary", {}, "More"), h("div", { class: "card" },
+    h("p", { class: "small" }, "In the trash, the page is out of every list. All its versions stay, and its address brings it back."),
+    file && h("p", { class: "small" }, "It is also a file: ", h("strong", {}, h("bdi", {}, file.path)), " in the folder ", key(file.folder), ". That file moves to the trash on that computer when the folder is next compared."),
+    button("Move to the trash", async (event) => {
+      if (await send(event, "/api/page/trash", { key: view.key, saw: view.version })) await open(false, () => $("main"));
+    })));
 }
 
 function drawPage(view) {
@@ -218,7 +240,8 @@ function drawPage(view) {
   add($("main"), [
     h("div", { class: "page-bar" }, crumbs(view.key),
       h("button", { type: "button", class: "plain", "aria-expanded": "false", onclick: turn }, "History"),
-      h("a", { href: address(view.key, older ? view.version : null), onclick: follow }, "Decide and comment")),
+      h("a", { href: address(view.key, older ? view.version : null), onclick: follow }, "Decide and comment"),
+      view.writes && !older && !view.trashed && moreOf(view)),
     history,
     view.trashed && h("div", { class: "older row" }, h("p", {}, "This page is in the trash. It is in no list, and its versions are all here."),
       view.writes && button("Bring it back", async (event) => {
@@ -230,7 +253,11 @@ function drawPage(view) {
     older && h("p", { class: "older" }, `This is version ${view.version}, an older version. `, h("a", { href: pageAddress(view.key), onclick: goTo }, "Show the newest")),
     h("article", { class: "page" }, h("h1", {}, h("bdi", {}, view.title)), partsOf(view.doc)),
     // A table needs more room than a text.
-    view.below.all > 0 && h("div", { class: "page folder" }, h("h2", {}, "Pages below"), collection.box())]);
+    view.below.all > 0 && h("div", { class: "page folder" }, h("h2", {}, "Pages below"), collection.box()),
+    view.under && underPage.box(view)]);
+  // An address can name a question, as the ones of Today do.
+  const named = view.under && location.hash.length > 1 ? $(decodeURIComponent(location.hash.slice(1))) : null;
+  if (named) setTimeout(() => named.focus());
 }
 
 /** The text never changes under the reader. The list may. */
@@ -241,6 +268,7 @@ async function freshPage(name, found) {
     if (!view.below.all) return again();
     await collection.refresh();
   }
+  if (view.under && (!found.length || found.some((one) => isTask(one.key)))) await underPage.refresh();
   if (!view.doc) return found.some((one) => one.key === name) ? again() : undefined;
   if (found.length && !found.some((one) => one.key === name)) return;
   const { newest } = await api("page", { key: name });
@@ -299,5 +327,5 @@ function line(node) {
   });
 }
 
-return { inPages, pagesPlace, showSide, pageAddress, PAGES };
+return { inPages, pagesPlace, showSide, pageAddress, partsOf, PAGES };
 })();

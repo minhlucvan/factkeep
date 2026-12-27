@@ -104,6 +104,12 @@ pub(crate) fn text(server: &Server, caller: &Caller, path: &str, query: &str) ->
         "/people" => {
             Err(Refused::not_found("this page is for people: a program asks `POST /v1/members` who is here"))
         }
+        "/today" => Err(Refused::not_found(
+            "this page is for people: an agent asks for its work with `factkeep inbox`",
+        )),
+        "/journal" => Err(Refused::not_found(
+            "this page is for people: a program asks `POST /v1/team/journal` who did what",
+        )),
         _ => Err(Refused::not_found(
             "this page is a form for people and has no text: ask for tasks with `factkeep assign` or the tool `assign`",
         )),

@@ -4,6 +4,8 @@ use serde_json::{Value, json};
 
 use crate::client::{Folder, Server};
 use crate::commands::{Someone, text};
+use crate::keys::origin;
+use crate::people::sign_in;
 
 const PAGE: &str = "notes/weekly";
 
@@ -151,4 +153,63 @@ fn a_result_waits_for_a_yes_over_every_way_in() {
     for part in ["Too short", "A person must approve", "inputs/notes/plan.md"] {
         assert!(task.contains(part), "{part} is not in {task}");
     }
+}
+
+/// Scenario: page-questions: It goes into the page
+#[test]
+fn an_answer_goes_below_every_byte_of_its_page() {
+    let folder = Folder::new();
+    let reader = folder.key("acme", "agents/reader", "work").1;
+    let ana = folder.key("acme", "people/ana", "approve").1;
+    let server = folder.serve();
+    // Longer than the words of a task may be.
+    let old = format!("\n---\nweek:  7 # so\n---\n* one\n\n\n{}\n\n+ two  \n", "Many words. ".repeat(20_000));
+    page(&server, &ana, PAGE, &old);
+    page(&server, &ana, "notes/shop", "Closed for a week.");
+    let cookie = sign_in(&server, &ana);
+    let ask = |path: &str, body: Value| {
+        let from = origin(&server.address);
+        let headers = [("Cookie", cookie.as_str()), from[0], ("Content-Type", "application/json")];
+        server.ask("POST", path, &headers, body.to_string().as_bytes())
+    };
+    let question = |version: u64| {
+        let ask =
+            json!({"page": {"key": PAGE, "version": version}, "for": "agents/reader", "question": "Why?"});
+        let question = server.post(&ana, "/v1/team/ask_page", &ask).is(200).json()["question"].clone();
+        let held = server.tool(&reader, "claim", &json!({})).unwrap()["held"].clone();
+        let reply =
+            json!({"held": held, "do": "reply", "text": "It was **shut**.\n", "rests_on": ["notes/shop@1"]});
+        server.tool(&reader, "hold", &reply).unwrap();
+        question
+    };
+    let under = || ask("/api/page/under", json!({"page": PAGE})).is(200).json()["questions"][0].clone();
+    let keep = |question: &Value, version: u64, page: u64| {
+        let what = json!({"key": PAGE, "page": page, "question": question, "saw": version});
+        ask("/api/page/keep", what)
+    };
+    let first = question(1);
+    let shown = under();
+    assert_eq!((&shown["question"], &shown["kept"]), (&first, &Value::Null), "{shown}");
+    assert_eq!(shown["doc"]["content"][0]["type"], "paragraph", "{shown}");
+    let version = shown["version"].as_u64().unwrap();
+    assert_eq!(keep(&first, version, 1).is(200).json(), json!({"key": PAGE, "version": 2}));
+    let read = || {
+        let got = server.post(&ana, "/v1/store/get", &json!({"keys": [PAGE]})).is(200).json();
+        got["records"][0]["fact"].clone()
+    };
+    let fact = read();
+    assert_eq!(fact["value"]["_artifact"]["body"]["markdown"], format!("{old}\nIt was **shut**.\n"));
+    assert_eq!(fact["rests_on"], json!([{"key": "notes/shop", "version": 1}]));
+    assert_eq!(under()["kept"], 2, "so that nobody puts it there twice");
+    // Someone who read an older version hears of the newer one.
+    assert_eq!(keep(&first, version, 1).status, 409);
+    assert_eq!(keep(&json!("sys/tasks/none"), 1, 2).status, 400);
+
+    let open = json!({"_artifact": {"title": "x", "body": {"markdown": "```\ncode"}}});
+    let push = json!({"artifacts": [{"key": PAGE, "saw": 2, "artifact": open}]});
+    server.post(&ana, "/v1/team/push", &push).is(200);
+    let second = question(3);
+    let version = under()["version"].as_u64().unwrap();
+    keep(&second, version, 3).refused(400, "no_room");
+    assert_eq!(read()["value"]["_artifact"]["body"]["markdown"], "```\ncode");
 }

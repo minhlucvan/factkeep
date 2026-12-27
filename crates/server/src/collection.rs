@@ -4,7 +4,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use axum::http::StatusCode;
 use factkeep_contract::{Artifact, At, Body, FieldKind, Key, Layout, Record, Version, View, Views, views_of};
-use factkeep_review::{Column, Field, FieldValue, Group, PageRow, arranged, columns, fields, with_field};
+use factkeep_review::{
+    Column, Field, FieldValue, Group, PageRow, arranged, columns, fields, repeats, with_field,
+};
 use factkeep_team::shapes::Role;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
@@ -55,12 +57,20 @@ struct More {
 pub(crate) fn look(caller: &Caller, look: &Look) -> Result<Value, Refused> {
     let (saw, saved, problem) = saved(caller, look.place.as_ref())?;
     let named = || saved.views.iter().find(|view| Some(&view.name) == look.named.as_ref());
-    let view = look.view.as_ref().or_else(named).or(saved.views.first()).cloned().unwrap_or_else(plain);
+    let below = |key: &Key| look.place.as_ref().is_none_or(|place| key != place && key.is_within(place));
+    let views = if saved.views.is_empty() {
+        let repeats = |pages: &BTreeMap<Key, Line>| {
+            repeats(&pages.iter().filter(|(key, _)| below(key)).map(|one| row(&one)).collect::<Vec<_>>())
+        };
+        vec![plain(caller.workspace.listing.look(caller, repeats)?)]
+    } else {
+        saved.views.clone()
+    };
+    let view = look.view.as_ref().or_else(named).unwrap_or(&views[0]).clone();
     let kinds = look.kinds.as_ref().unwrap_or(&saved.kinds);
     let words = look.words.to_lowercase();
     let words: BTreeSet<&str> = words.split_whitespace().collect();
     let mut answer = caller.workspace.listing.look(caller, |pages| {
-        let below = |key: &Key| look.place.as_ref().is_none_or(|place| key != place && key.is_within(place));
         let all: Vec<(&Key, &Line)> = pages.iter().filter(|(key, _)| below(key)).collect();
         let rows: Vec<PageRow<'_>> = all.iter().map(row).collect();
         let columns = columns(&rows, kinds);
@@ -106,7 +116,7 @@ pub(crate) fn look(caller: &Caller, look: &Look) -> Result<Value, Refused> {
     answer["saw"] = json!(saw);
     answer["view"] = json!(view);
     answer["kinds"] = json!(saved.kinds);
-    answer["views"] = json!(if saved.views.is_empty() { vec![plain()] } else { saved.views });
+    answer["views"] = json!(views);
     answer["writes"] = (caller.who.role >= Role::Work).into();
     if let Some(problem) = problem {
         answer["problem"] = problem.into();
@@ -140,15 +150,8 @@ fn told(held: &FieldValue) -> Value {
 }
 
 /// What everybody sees before anyone made a view.
-fn plain() -> View {
-    View {
-        name: "All".into(),
-        layout: Layout::Table,
-        by: None,
-        only: Vec::new(),
-        sort: None,
-        hide: Vec::new(),
-    }
+fn plain(hide: Vec<String>) -> View {
+    View { name: "All".into(), layout: Layout::Table, by: None, only: Vec::new(), sort: None, hide }
 }
 
 /// The version of the views, the views, and why they cannot be read. Nobody is locked out by what stands there.

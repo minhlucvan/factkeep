@@ -212,6 +212,14 @@ Each test failed before its part was there: the rule for fields, the rule for vi
 - After each refresh the buttons of the view changed an old copy of it.
 - Seen only in a picture: the values of a table had the letters of large numbers, because both had the class `value`.
 
+### Today, the journal, questions under a page and the trash by hand, 3.6
+
+Each walk and test failed before its part was there: `never: a button “Today”`, `never: the box`, 404 for the new routes. What they found later:
+
+- `keep` in the team cut the empty lines and spaces at both ends of a page, and refused a page with more than 20,000 characters. It took the whole page for a note. `an_answer_goes_below_every_byte_of_its_page` was red with the shortened text.
+- When someone was faster, the person read words that are meant for a program ("push again").
+- At 375 pixels, a long place for a draft could not be read in a field of one line.
+
 ## Broken on purpose
 
 ### A task that needs a yes, 2.2
@@ -410,6 +418,30 @@ The first, second and seventh survived at first. Their tests were written becaus
 | A page in the trash stands in the list | `a_page_in_the_trash_is_in_no_list_and_comes_back` |
 
 Two breaks were not noticed. Without its check of the role, the route for saving views still refuses, because the team checks it too. The last look before a property is written is a net: no input that we know needs it.
+
+### Today, the journal, questions under a page and the trash by hand, 3.6
+
+| Broken | Noticed by |
+| --- | --- |
+| Opening a page does not count as seeing it | the walk `today` |
+| The words for a taken place go | the walk `today` |
+| A yes always goes to the place of the agent | the walk `today` |
+| A draft at its place can be approved again | the walk `today` |
+| Who only reads sees what needs a yes | the walk `today` |
+| Older acts go when something new happens | the walk `today` |
+| Typed words go when the answer comes | the walk `questions` |
+| An answer can go into the page twice | the walk `questions` |
+| Nobody says that the page moved on | the walk `questions` |
+| Nobody says that the agent is away | the walk `questions` |
+| Nothing is said about the file | the walk `pages` |
+| Nobody learns that the answer is there already | `an_answer_goes_below_every_byte_of_its_page` |
+| An answer goes into a version that nobody read | `an_answer_goes_below_every_byte_of_its_page` |
+| The page loses its first and last bytes | `an_answer_goes_below_every_byte_of_its_page` |
+| Words may go into open code | `what_is_put_below_a_page_changes_nothing_above_it` |
+| An answer may change a link above it | `what_is_put_below_a_page_changes_nothing_above_it` |
+| Any field may count as the title | `a_field_that_only_says_the_title_again_is_found` |
+
+One break was not noticed: without its check of the role, the route for the trash still refuses, because the team checks it too.
 
 ### admin and agents by the command line, 4.2 and 4.3
 
@@ -657,11 +689,20 @@ The walk `spaces` in a real browser with 8 steps, also at 375 pixels, and `a_dra
 
 The walk `collection` with 11 steps, the walk `many_pages` with 5,000 pages, and one more step in the walk `pages`. In the walk with 5,000 pages the first pages, a search and a board must each come within one second, and they do in a debug build too. `any_words_can_stand_in_any_field` writes 1,056 values in eight fields and reads each back.
 
+### Today, the journal, questions under a page and the trash by hand, 3.6
+
+The walks `today` with 11 steps and `questions` with 8, and two more steps in the walk `pages`. The walk `narrow` now also goes through Today, the journal, the people, a page with questions and a draft, at 375 pixels and with Tab. On the server: `an_answer_goes_below_every_byte_of_its_page`, `a_page_in_the_trash_is_in_no_list_and_comes_back`, `a_property_that_repeats_the_title_is_hidden_at_first`. Two rules without a server: what is put below 2,000 made-up pages leaves each byte above it alone, and which property only repeats the title.
+
 ## Not run
 
 ### Collections and the trash, 3.4
 
-No list on a page says who checked it: that comes with 3.5. A page is moved to the trash by the folder sync, and not yet in the app.
+No list on a page says who checked it: that comes with 3.5.
+
+### Today, the journal, questions under a page and the trash by hand, 3.6
+
+- **That the file moves too** when its page goes to the trash in the app. The test of the folder sync shows it for a page that a program put there.
+- **The rest of 3.6:** the page of an agent, its start, setting up a space, and the names at the side.
 
 - **A plugin on Windows, and a hook that waits longer than 25 minutes.** The limit in its settings is seven days.
 - **A refusal in the mode `bypassPermissions`.**

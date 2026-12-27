@@ -41,6 +41,36 @@ pub fn saved(text: &str, left: &[Left]) -> Result<String, Unsaved> {
     }
 }
 
+/// The page with something more at its end, and every byte before it as it was. `None` means that the new words would
+/// not stand by themselves there, or would change what the page says above them.
+#[must_use]
+pub fn below(text: &str, more: &str) -> Option<String> {
+    let eol = line_end(text);
+    let put = |more: &str| {
+        let lines: Vec<&str> = more.trim_matches(['\r', '\n']).lines().collect();
+        let ends = text.ends_with('\n') || text.is_empty();
+        let is_apart = text.is_empty() || text.ends_with("\n\n") || text.ends_with("\n\r\n");
+        let gap = [if ends { "" } else { eol }, if is_apart { "" } else { eol }].concat();
+        [text, &gap, &lines.join(eol), eol].concat()
+    };
+    let old = parts(text);
+    let same = |(old, new): (&Part, &Part)| bare(&old.kind) == bare(&new.kind);
+    // A plain word shows whether the last part is over, or would take in whatever comes.
+    let probe = parts(&put("x"));
+    let is_over = probe.len() == old.len() + 1 && old.iter().zip(&probe).all(same);
+    let new = put(more);
+    let read = parts(&new);
+    // A list may go on with the items of another one.
+    let grows = |(old, new): (&Part, &Part)| {
+        matches!((&old.kind, &new.kind), (Kind::List(..), Kind::List(..))) || same((old, new))
+    };
+    let above = old.len().saturating_sub(1);
+    let holds = read.len() >= old.len()
+        && old.iter().zip(&read).take(above).all(same)
+        && old.last().is_none_or(|last| grows((last, &read[above])));
+    (is_over && holds).then_some(new)
+}
+
 fn line_end(text: &str) -> &'static str {
     if text.split_inclusive('\n').next().is_some_and(|line| line.ends_with("\r\n")) { "\r\n" } else { "\n" }
 }

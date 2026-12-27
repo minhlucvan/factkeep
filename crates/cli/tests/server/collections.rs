@@ -285,4 +285,36 @@ fn a_page_in_the_trash_is_in_no_list_and_comes_back() {
     assert_eq!(ana.look(&json!({"in": "teas"}))["total"], 4);
     ana.post("/api/page/back", &json!({"key": "teas/zhu", "saw": 3})).refused(400, "invalid");
     ana.post("/api/page/back", &json!({"key": "teas/none", "saw": 1})).refused(404, "not_found");
+    // And there by hand.
+    let again = json!({"key": "teas/zhu", "saw": 3});
+    bo.post("/api/page/trash", &again).refused(403, "forbidden");
+    ana.post("/api/page/trash", &back).refused(409, "conflict");
+    ana.post("/api/page/trash", &json!({"key": "sys/tasks/none", "saw": 1})).refused(400, "invalid");
+    let page = ana.post("/api/page/trash", &again).is(200).json();
+    assert_eq!((&page["trashed"], &page["version"]), (&json!(true), &json!(4)));
+    assert_eq!(text(&server, &key, "teas/zhu"), (GREEN.to_owned(), 4), "not one byte differs");
+    ana.post("/api/page/trash", &json!({"key": "teas/zhu", "saw": 4})).refused(400, "invalid");
+}
+
+/// The title stands in each row already. Once anyone saved a view, it is theirs.
+#[test]
+fn a_property_that_repeats_the_title_is_hidden_at_first() {
+    let folder = Folder::new();
+    let key = folder.key("acme", "people/ana", "work").1;
+    let server = folder.serve();
+    for name in ["Ash", "Birch"] {
+        let words = format!("---\nname: {name}\nheight: 7\n---\n");
+        let page = json!({"_artifact": {"title": name, "body": {"markdown": words}}});
+        let place = format!("trees/{}", name.to_lowercase());
+        server.write(&key, &place, &page, "proposed").is(200);
+    }
+    let ana = Person::new(&server, &key);
+    let seen = ana.look(&json!({"in": "trees"}));
+    assert_eq!((&seen["view"]["hide"], &seen["views"][0]["hide"]), (&json!(["name"]), &json!(["name"])));
+    assert_eq!(seen["groups"][0]["rows"][0]["fields"], json!({"height": "7"}), "{seen}");
+    assert_eq!(seen["columns"].as_array().unwrap().len(), 2, "it can be shown again: {seen}");
+    let views = json!({"views": [{"name": "All", "layout": "table"}]});
+    ana.post("/api/collection/save", &json!({"in": "trees", "views": views})).is(200);
+    let seen = ana.look(&json!({"in": "trees"}));
+    assert_eq!(seen["groups"][0]["rows"][0]["fields"]["name"], "Ash", "{seen}");
 }

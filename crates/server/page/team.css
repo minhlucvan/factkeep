@@ -135,3 +135,19 @@ header .where { flex: 0 1 auto; max-width: 40ch; }
 .start .joined:focus, .start .who:focus { outline: none; }
 .start .act > * + * { margin-top: .7rem; }
 .start .act li + li { margin-top: .4rem; }
+
+/* Today and the journal */
+.today section { margin-top: 1.6rem; }
+.today .title-row { align-items: center; min-height: 2.4rem; margin-bottom: .5rem; }
+.today h2 { margin: 0; }
+.journal { margin-top: .8rem; }
+.journal > li { padding: .6rem .9rem; }
+.rows.journal a { display: inline; padding: 0; color: var(--act); }
+.rows.journal a:hover { background: none; text-decoration: underline; }
+.journal .top { display: flex; justify-content: space-between; gap: 1rem; }
+.journal .top > span { min-width: 0; overflow-wrap: anywhere; }
+.journal time { flex: none; color: var(--soft); font-size: 13px; }
+.journal .words { margin-top: .25rem; max-width: 78ch; }
+.to-place { display: grid; gap: .5rem; margin-top: .7rem; }
+.to-place textarea { width: 100%; min-height: 0; field-sizing: content; overflow-wrap: anywhere; font: inherit; color: inherit; padding: .4rem .5rem; border: 1px solid var(--line); border-radius: 6px; background: var(--sheet); }
+@media (max-width: 900px) { .journal .top { flex-direction: column; gap: 0; } .to-place textarea { font-size: 16px; } }

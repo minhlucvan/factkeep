@@ -34,7 +34,7 @@ button.turn[aria-expanded="true"]::before { rotate: 90deg; margin: 3px 0 0; }
 .page h2 { font-size: 26px; line-height: 1.25; margin-top: 1.9rem; }
 .page h3 { font-size: 21px; line-height: 1.3; margin-top: 1.5rem; }
 .page :is(h4, h5, h6) { font-size: 17px; margin: 1.2rem 0 0; }
-.page ul:not(.below, .found) { list-style: disc; padding-inline-start: 1.6rem; }
+.page ul:not(.below, .found, .questions) { list-style: disc; padding-inline-start: 1.6rem; }
 .page ol { list-style: decimal; padding-inline-start: 1.6rem; }
 .page li > * + * { margin-top: .3rem; }
 .page li.to-do { list-style: none; display: flex; gap: .6rem; margin-inline-start: -1.6rem; }
@@ -147,3 +147,25 @@ button.turn[aria-expanded="true"]::before { rotate: 90deg; margin: 3px 0 0; }
 }
 .collection .short { white-space: nowrap; }
 .collection :is(th, td) bdi { overflow-wrap: inherit; }
+
+/* The questions under a page. */
+.under { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.under h2 { font-size: 18px; margin: 0 0 .7rem; }
+.under .ask { display: grid; gap: .5rem; }
+.under textarea, .under select, .under input:not([type="checkbox"]) { font: inherit; font-size: 15px; color: inherit; max-width: 100%; padding: .45rem .55rem; border: 1px solid var(--line); border-radius: 6px; background: var(--sheet); }
+.under textarea { width: 100%; }
+.under .row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.page .questions { list-style: none; padding: 0; margin: 1.2rem 0 0; display: grid; gap: 1rem; }
+.question-row { padding: .8rem .9rem; border: 1px solid var(--line); border-radius: 8px; background: var(--sheet); display: grid; gap: .5rem; grid-template-columns: minmax(0, 1fr); }
+.page .question-row > *, .page .question-row .about { margin: 0; }
+.question-row .asked { font-weight: 600; }
+.question-row .about { display: flex; flex-wrap: wrap; gap: 0 .5rem; }
+.answer { padding-left: .8rem; border-left: 3px solid var(--line); }
+.answer > * { margin: .35rem 0; }
+.work-form { margin-top: .7rem; display: grid; gap: .7rem; }
+.work-form input:not([type="checkbox"]) { width: 100%; }
+.question-row .paste { padding: .6rem .8rem; border-radius: 6px; background: var(--rise); font: 13px/1.5 var(--code); white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 800px) { .under textarea, .under select, .under input:not([type="checkbox"]) { font-size: 16px; } }
+.more-of { position: relative; }
+.more-of > summary { cursor: pointer; color: var(--act); }
+.more-of > .card { position: absolute; right: 0; z-index: 3; width: min(22rem, calc(100vw - 2rem)); display: grid; gap: .6rem; justify-items: start; box-shadow: 0 6px 24px rgb(0 0 0 / .14); }

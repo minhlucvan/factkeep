@@ -68,6 +68,23 @@ pub fn columns(rows: &[PageRow<'_>], set: &BTreeMap<String, FieldKind>) -> Vec<C
     found.into_iter().map(column).collect()
 }
 
+/// The fields that only say the title of their page again. In a table they would take the best place for nothing.
+#[must_use]
+pub fn repeats(rows: &[PageRow<'_>]) -> Vec<String> {
+    let mut found: BTreeMap<&str, bool> = BTreeMap::new();
+    for row in rows {
+        for field in row.fields {
+            let same = match &field.held {
+                FieldValue::Nothing => continue,
+                FieldValue::One(value) => value.trim() == row.title.trim(),
+                FieldValue::Many(_) | FieldValue::AsIs(_) => false,
+            };
+            *found.entry(&field.name).or_insert(true) &= same;
+        }
+    }
+    found.into_iter().filter(|(_, same)| *same).map(|(name, _)| name.to_owned()).collect()
+}
+
 fn guessed(held: &[&FieldValue], values: &BTreeSet<&str>) -> FieldKind {
     if held.iter().any(|held| matches!(held, FieldValue::Many(_))) {
         return FieldKind::Many;
@@ -286,6 +303,27 @@ mod tests {
         let found = with(|rows| columns(rows, &set));
         assert_eq!(found[1].kind, FieldKind::Words, "a person decides");
         assert_eq!(found.len(), 7, "a kind makes no field");
+    }
+
+    #[test]
+    fn a_field_that_only_says_the_title_again_is_found() {
+        let keys = ["a", "b"].map(|name| Key::parse(name).unwrap());
+        let found = |one: &str, two: &str| {
+            let fields = [one, two].map(crate::fields);
+            let row = |at: usize, title| PageRow { key: &keys[at], title, fields: &fields[at] };
+            repeats(&[row(0, "Ash"), row(1, "Birch")])
+        };
+        assert_eq!(
+            found("---\nname: Ash\nkind: Ash\n---\n", "---\nname: Birch\nkind: tree\n---\n"),
+            ["name"]
+        );
+        assert_eq!(
+            found("---\nname: Ash\n---\n", "---\nname:\n---\n"),
+            ["name"],
+            "an empty one says nothing else"
+        );
+        assert!(found("---\nname: Ash\n---\n", "---\nname: [Birch]\n---\n").is_empty());
+        assert!(found("---\nname:\n---\n", "x").is_empty(), "nobody says anything");
     }
 
     #[test]

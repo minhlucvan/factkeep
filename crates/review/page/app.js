@@ -24,6 +24,9 @@ const host = {
   cards: () => [],
   /** Something below the title of an artifact. */
   origin: () => null,
+  /** Another way to approve this artifact: `part` stands above the buttons, and `approve` does it. If it is `closed`,
+      there is nothing to decide. Without one, an approval is the same for every artifact. */
+  yes: () => null,
   /** Whether this evidence of an artifact is shown in another place. */
   shows: () => false,
   signedOut: () => {},
@@ -1023,13 +1026,19 @@ function decisionCard(view) {
   const alerts = warnings(view);
   if (alerts.length) card.append(h("div", { class: "alerts" }, alerts));
   if (old || view.unreadable || view.gone || !host.decides) return card;
+  const own = host.yes(view);
+  if (own?.closed) {
+    card.append(own.part);
+    return card;
+  }
   if (state.refusing) {
     const said = words("What is wrong?", "refusal");
     add(card, [said.box, h("div", { class: "row" }, button(`Refuse version ${view.version}`, () => decide("refuse", said), { class: "button main" }), button("Cancel", () => { state.refusing = false; drawSide(); }))]);
     return card;
   }
+  if (own) card.append(own.part);
   card.append(h("div", { class: "row" },
-    standing !== "approved" && button(`Approve version ${view.version}`, () => decide("approve"), { class: "button main", disabled: view.unchecked || view.moved.length > 0 }),
+    standing !== "approved" && button(`Approve version ${view.version}`, () => own ? own.approve() : decide("approve"), { class: "button main", disabled: view.unchecked || view.moved.length > 0 }),
     standing !== "refused" && button("Refuse", refuse)));
   if (view.unchecked) card.append(h("p", { class: "soft small" }, "It can be approved when everything under it can be read."));
   else if (view.moved.length && standing !== "approved") card.append(h("p", { class: "soft small" }, "It can be approved again when an agent has brought it up to date."));
@@ -1060,6 +1069,8 @@ function hideDock() {
 /** On a phone the decision stays in reach at the foot of the page. */
 function dock(view) {
   if (view.version !== view.latest || view.unreadable || view.gone || !host.decides) return "";
+  // What has to be chosen stands beside the buttons in the card, so these would only be in the way.
+  if (host.yes(view)) return "";
   const stale = view.unchecked || view.moved.length > 0;
   return h("div", { class: "dock" }, h("span", { class: `state ${stale ? "moved" : view.standing}` }, view.unchecked ? "Cannot be checked" : stale ? "No longer holds" : { waiting: "Waiting", approved: "Approved", refused: "Refused" }[view.standing]),
     h("div", { class: "row" }, view.standing !== "refused" && button("Refuse", refuse),

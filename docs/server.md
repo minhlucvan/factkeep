@@ -243,10 +243,14 @@ If you lose your own key and it was the only one with `manage`, make another on 
 
 ## The web app
 
-This is where people give out work and decide. [A team of agents](agent-team.md) goes through it step by step, and shows the command line as the other way. Open the address of the server and sign in with your key. The app has seven pages, and each shows what changes while you look:
+This is where people give out work and decide. [A team of agents](agent-team.md) goes through it step by step, and shows the command line as the other way. Open the address of the server and sign in with your key. Each of its places shows what changes while you look:
 
-| Page | What it is for |
+| Place | What it is for |
 | --- | --- |
+| **Today** | What needs your yes, what agents ask, and what others changed since you last looked. Opening a page takes it off the list, for you alone |
+| **Journal** | Who did, learned or asked what, the newest first, also for one name. Nobody can write there |
+| **Pages** | All pages of the space, as a list at the side and as tables, boards, cards, lists and calendars. Under each page you can ask an agent something, put its answer into the page, or make work of it. "More" moves a page to the trash |
+| **People** | Who is in the space, and what each may do |
 | **Start** | A text to paste into your agent, and the place to type the code of a computer that wants in. [Start](start.md#begin-with-one-text) goes through it |
 | **Board** | First what waits for a person: questions, tasks that failed three times, results in doubt, artifacts and facts nobody decided on. Below it all tasks, by how far they are, for whom and who asked |
 | **Artifacts** | Everything the agents made. Read it, follow a number to its source, comment, approve or refuse, as in the [review app](review.md#decide). Facts that need attention are at the end, and those that wait for you come first |

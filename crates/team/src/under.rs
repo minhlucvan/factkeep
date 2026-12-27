@@ -122,7 +122,11 @@ impl<S: Store> Team<S> {
     pub async fn keep(&self, who: &Who, keep: &Keep) -> Result<Dependency, Error> {
         a_person(who, "puts an answer into a page")?;
         self.may_work(who, "putting an answer into a page").await?;
-        let text = needed(&keep.text, "the new text of the page")?;
+        // It is a whole page and no note: every byte of it stays, and it may be long.
+        let text = &keep.text;
+        if text.trim().is_empty() {
+            return Err(Error::Invalid("the new text of the page is empty: give all of it".into()));
+        }
         for _ in 0..ROUNDS {
             let (question, under) = self.standing_question(&keep.question, keep.saw).await?;
             let (key, answer) = (under.page.key.clone(), answered(&keep.question, &under)?);
