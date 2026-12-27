@@ -23,6 +23,7 @@ over_both! {
     a_silent_or_stale_source
     what_gives_power_waits
     what_a_task_asks_a_person_waits
+    what_comes_before_a_yes_waits
     what_a_person_approved_waits
     a_full_day
     nobody_writes_an_acceptance
@@ -298,6 +299,28 @@ fn what_a_task_asks_a_person_waits<S: Store>(world: World<S>) {
     let push = Push { artifacts: vec![made("shop/list", None, "First")], ..done(&claimed.held) };
     world.push(&writer, &push).unwrap();
     assert!(is_accepted(&world, "shop/list"));
+}
+
+/// Scenario: mandates: The yes comes later in the work
+fn what_comes_before_a_yes_waits<S: Store>(world: World<S>) {
+    give(&world, "all", &json!({"covers": {"from": ["agents"]}}));
+    let asks = NewTask { needs_yes: true, ..after("write", &["look"]) };
+    let tasks = world.assign(vec![new("look"), asks, new("other")]);
+    let writer = agent("writer");
+    let looks = world.claim_named(&writer, &tasks[0]).unwrap();
+    // Not under the claim either, else a writer could hand it in past the task.
+    write(&world, &writer, "shop/aside", 4);
+    assert_eq!(ruling(&world, "shop/aside"), None);
+    let push = Push { artifacts: vec![made("shop/notes", None, "First")], ..done(&looks.held) };
+    world.push(&writer, &push).unwrap();
+    assert_eq!(ruling(&world, "shop/notes"), None);
+    // Work that leads to no yes, and another agent, are as before.
+    write(&world, &agent("reader"), "shop/reader", 4);
+    assert!(is_accepted(&world, "shop/reader"));
+    let other = world.claim_named(&agent("reader"), &tasks[2]).unwrap();
+    let push = Push { artifacts: vec![made("shop/other", None, "First")], ..done(&other.held) };
+    world.push(&agent("reader"), &push).unwrap();
+    assert!(is_accepted(&world, "shop/other"));
 }
 
 fn what_a_person_approved_waits<S: Store>(world: World<S>) {

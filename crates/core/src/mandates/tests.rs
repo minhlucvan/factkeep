@@ -340,3 +340,33 @@ fn the_approved_version_counts() {
     assert_eq!((record.version, counts.per_day), (Version(1), 10));
     assert_eq!(by.by.person.as_deref(), Some("people/ana"));
 }
+
+/// Scenario: mandates: What a yes would mean
+#[test]
+fn one_sentence_says_what_counts_without_a_look() {
+    let mut wide = mandate(&json!([]));
+    assert_eq!(
+        in_words(&wide),
+        "Up to 100 changes a day from all agents below shop/market count at once, and nobody looks at them before."
+    );
+    wide.covers = Covers { scope: None, from: vec![key("agents/reader"), key("sys/sources/tea-news")] };
+    (wide.per_day, wide.over_people) = (1, true);
+    assert_eq!(
+        in_words(&wide),
+        "Up to 1 change a day from agents/reader and sys/sources/tea-news in the whole space counts at once, and \
+         nobody looks at it before. That includes new versions of what people wrote or approved."
+    );
+    let checked = mandate(&json!([{"rule": "one-of", "values": [4]}]));
+    assert_eq!(
+        in_words(&checked),
+        "Up to 100 changes a day from all agents below shop/market count at once if they pass 1 check, and nobody \
+         looks at them before."
+    );
+}
+
+#[test]
+fn nothing_of_our_own_is_ever_covered() {
+    for name in ["sys/suggestions/a", "sys/steps/a", "sys/access/a", "sys/views/a", "sys/anything-new/a", "sys"] {
+        assert!(needs_a_person_always(&key(name)), "{name}");
+    }
+}

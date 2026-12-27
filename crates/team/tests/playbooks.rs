@@ -744,6 +744,7 @@ fn nobody_goes_on_without_a_yes<S: Store>(world: World<S>) {
 }
 
 /// Scenario: mandates: A step asks for a yes
+/// Scenario: mandates: The yes comes later in the work
 fn no_mandate_says_yes_for_a_person<S: Store>(world: World<S>) {
     let mandate = json!({"_mandate": {"covers": {"from": ["agents"]}, "until": "2026-06-30"}});
     let fact = Fact::new(mandate, Kind::Asserted, Status::Proposed);
@@ -754,12 +755,16 @@ fn no_mandate_says_yes_for_a_person<S: Store>(world: World<S>) {
     let office = selling(world);
     let run = office.offered();
     let ruling = |name: &str| office.world.get(Ruling::key(&key(name)).as_str());
-    let notes = Ruling::read(&ruling(NOTES).unwrap().fact).unwrap();
-    assert!(notes.accepted, "the step before asks nobody: {notes:?}");
+    assert_eq!(ruling(NOTES), None, "the yes for the offer comes later");
     assert_eq!(ruling(OFFER), None);
     is_not_ready(office.claim(&helper(), &run, "send"), "person");
     office.judge(OFFER, 1, Act::Approve, "");
     assert_eq!(office.step(&run, "send").stage, StepIs::Ready);
+    // After the yes nobody is asked any more in this run.
+    let sent = office.give(&helper(), &run, "send", NOTES, "They have it");
+    let ruled = ruling(NOTES).unwrap();
+    assert!(Ruling::read(&ruled.fact).unwrap().accepted);
+    assert_eq!(ruled.fact.rests_on[0].version, Version(sent));
 }
 
 /// Scenario: runs: A person says yes
