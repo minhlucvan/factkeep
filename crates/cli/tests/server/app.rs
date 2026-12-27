@@ -571,8 +571,15 @@ fn the_new_app_has_its_addresses_and_its_files_are_kept() {
     let get = |path: &str, more: &[(&str, &str)]| {
         server.ask("GET", path, &[&[("Cookie", &*cookie), HTML], more].concat(), b"").is(200)
     };
-    let list = "<meta name=\"answers\" content=\"/pages /people\">";
-    for (path, is_new) in [("/pages", true), ("/people", true), ("/today", false), ("/pages/teas", false)] {
+    let list = "<meta name=\"answers\" content=\"/journal /pages /people /today\">";
+    for (path, is_new) in [
+        ("/journal", true),
+        ("/pages", true),
+        ("/people", true),
+        ("/today", true),
+        ("/trash", false),
+        ("/pages/teas", false),
+    ] {
         let page = get(path, &[]);
         let text = page.text();
         assert_eq!((text.contains("/built/"), text.contains("/team.js")), (is_new, !is_new), "{path}");

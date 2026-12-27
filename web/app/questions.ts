@@ -7,3 +7,7 @@ export const SPACES = "/v1/spaces";
 export const FAVOURITES = "/api/favourites";
 export const placesIn = (place: string, after = ""): string => `/api/pages?${new URLSearchParams({ in: place, after })}`;
 export const foundBy = (words: string): string => `/api/pages/find?${new URLSearchParams({ words })}`;
+/** What a person looks at first. */
+export const TODAY = "/v1/today";
+/** One part of the journal. `after` is where the part before it ends. */
+export const journalOf = (by: string | null, after?: string | null): string => `/v1/journal?${new URLSearchParams({ limit: "50", ...(by && { by }), ...(after && { cursor: after }) })}`;

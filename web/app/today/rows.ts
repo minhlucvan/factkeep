@@ -1,0 +1,95 @@
+import type { AgentAsks, Look as Known, NeedsYes, NewsLine } from "../../client/shapes.ts";
+import type { Look } from "../../design/tile.tsx";
+import { broughtBy, folderName, isFolder, pageAddress, taskAddress, whoDid } from "../journal/index.tsx";
+import { lookOf } from "../looks.ts";
+import { nameOf, parents, placeName } from "../words.ts";
+
+/** One line of Today: what it is about, what happened, and who did it when. */
+export type DayRow = {
+  id: string;
+  look: Look;
+  name: string;
+  to: string;
+  says: string[];
+  /** Only if the words are their own, and so do not say who. */
+  by: string | null;
+  at: string;
+};
+
+const FOLDER: Look = { sign: "folder", tone: "grey" };
+const QUESTION: Look = { sign: "pen", tone: "yellow" };
+/** How much of a question stands there. All of it stands with its task. */
+const LONGEST = 400;
+
+const large = (words: string) => words.slice(0, 1).toUpperCase() + words.slice(1);
+const isHandbook = (key: string) => /^agents\/[^/]+$/.test(key);
+const looks = (key: string, known?: Record<string, Known>): Look => (isFolder(key) ? FOLDER : lookOf(key, known?.[key] ?? {}));
+const called = (key: string, title: string) => (isHandbook(key) ? nameOf(key) : isFolder(key) ? large(folderName(key)) : title);
+/** A handbook gets its yes where its tools and its rights stand too. */
+const addressOf = (key: string) => (key.startsWith("agents/") ? `/w/${key}` : pageAddress(key));
+
+/** What waits for the yes of this person, and why. */
+export function yesRow(one: NeedsYes, me: string): DayRow {
+  return {
+    id: one.key,
+    look: looks(one.place ?? one.key, one.looks),
+    name: called(one.key, one.title),
+    to: addressOf(one.key),
+    says: [why(one, whoDid(one.by, me)), one.place ? `It goes to ${[...parents(one.place), one.place].map((key) => placeName(key)).join(" / ")}` : ""].filter(Boolean),
+    by: null,
+    at: one.at,
+  };
+}
+
+function why({ kind, version, folder, trashed }: NeedsYes, who: string): string {
+  if (trashed) return folder ? `It went to the trash, as in ${folderName(folder)}` : `${who} moved it to the trash`;
+  const isNew = version === 1;
+  switch (kind) {
+    case "result":
+      return `${who} finished it`;
+    case "agent":
+      return isNew ? `${who} prepared this agent. Is its handbook right?` : `${who} changed its handbook. Is it still right?`;
+    case "folder":
+      return isNew ? `${who} suggested what comes in` : `${who} changed what comes in`;
+    case "playbook":
+      return isNew ? `${who} wrote this playbook` : `${who} changed this playbook`;
+    case "page":
+      return folder ? `It changed in ${folderName(folder)}, after a yes` : `${who} changed it after a yes`;
+  }
+}
+
+/** What an agent asks, in its own words. */
+export function askRow({ key, title, state, changed_at, for: agent }: AgentAsks, me: string): DayRow {
+  const asks = typeof state === "object" && "waiting" in state ? state.waiting : "";
+  const letters = [...asks];
+  return {
+    id: key,
+    look: QUESTION,
+    name: letters.length > LONGEST ? `${letters.slice(0, LONGEST).join("")}…` : asks || title,
+    to: taskAddress(key),
+    says: asks ? [`About ${title}`] : [],
+    by: agent ? whoDid(agent, me) : "An agent",
+    at: changed_at,
+  };
+}
+
+/** What others did since this person looked. */
+export function newsRow(one: NewsLine, me: string): DayRow {
+  if (one.kind === "folder") {
+    return { id: one.folder, look: FOLDER, name: large(folderName(one.folder)), to: pageAddress(one.folder), says: [broughtBy(one)], by: null, at: one.at };
+  }
+  const { key, version } = one.page;
+  const who = whoDid(one.by, me);
+  const own = { look: looks(key, one.looks), by: null, at: one.at };
+  if (one.kind === "answer") {
+    return { ...own, id: one.question, name: called(key, one.called?.[key] ?? placeName(key)), to: `${addressOf(key)}#${one.question}`, says: [`${who} answered your question`] };
+  }
+  return { ...own, id: key, name: called(key, one.title), to: addressOf(key), says: [`${who} ${change(key, version === 1, one.trashed === true)}`] };
+}
+
+function change(key: string, isNew: boolean, isTrashed: boolean): string {
+  if (isTrashed) return "moved it to the trash";
+  if (isHandbook(key)) return isNew ? "wrote its handbook" : "changed its handbook";
+  if (isFolder(key)) return isNew ? "suggested what comes in" : "changed what comes in";
+  return isNew ? "made the page" : "changed the page";
+}
