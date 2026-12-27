@@ -87,7 +87,7 @@ const assign = async (tasks) => (await as("people/cy", "/v1/team/assign", { task
 const claim = async (task) => (await as("agents/writer", "/v1/team/claim", { task })).held;
 const store = (key, fact) => as("people/cy", "/v1/store/commit", { writes: [{ key, fact }], expected: [{ key, version: null }] });
 /** What the part of the yes says about a decision on this version. */
-const verdict = () => text("#yes .state:not(.waiting)");
+const verdict = () => text("#yes .state");
 const YES = "Yes, this is right";
 const work = (title, after = []) => ({ name: title.toLowerCase(), title, goal: "Write it down", for: "agents/writer", after });
 

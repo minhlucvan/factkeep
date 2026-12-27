@@ -212,7 +212,7 @@ function verdict({ decision, standing, moved, version }) {
   const said_ = decision.act === "approve" ? " said yes" : " said no";
   const isHere = decision.version === version;
   return h("div", { class: `state-of ${isHere ? standing : "before"}` },
-    h("p", { class: `state ${isHere ? (standing === "approved" && moved.length ? "moved" : standing) : "waiting"}` }, byWhom(decision.by), said_, isHere ? null : ` to version ${decision.version}`, ", ", when(decision.recorded_at)),
+    h("p", { class: isHere ? `state ${standing === "approved" && moved.length ? "moved" : standing}` : "soft small" }, byWhom(decision.by), said_, isHere ? null : ` to version ${decision.version}`, ", ", when(decision.recorded_at)),
     decision.words && h("p", { class: "words" }, h("bdi", {}, decision.words)));
 }
 
@@ -389,7 +389,10 @@ const fileOf = (view, path) => ask(`/api/file?${new URLSearchParams({ key: view.
 function drawFileOf(view, path, file) {
   const holder = h("div", { class: "file" });
   if (file.show !== "text") return h("p", { class: "alert bad" }, `${path} cannot be shown as text. Read it as it is stored before you decide.`);
-  add(holder, [file.not_compared && h("p", { class: "alert bad" }, `${sentence(file.not_compared)} Read all of it before you decide.`), file.blocks.map((block) => drawBlock(block, [], [], file.blocks)), leftOut(file)]);
+  // Many handbooks begin with their own title. It stands above them already.
+  const [first] = file.blocks;
+  const twice = path === BOOK && first?.shape === "heading" && !first.change && !first.marks.length && first.text.trim() === view.title?.trim();
+  add(holder, [file.not_compared && h("p", { class: "alert bad" }, `${sentence(file.not_compared)} Read all of it before you decide.`), file.blocks.slice(twice ? 1 : 0).map((block) => drawBlock(block, [], [], file.blocks)), leftOut(file)]);
   return holder;
 }
 
