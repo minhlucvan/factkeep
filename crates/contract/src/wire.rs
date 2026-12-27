@@ -124,6 +124,7 @@ mod tests {
             StoreError::ReservedValue { key: key.clone(), name: "_new".into() },
             StoreError::WrongTip { key: key.clone(), problem: "`why` is empty".into() },
             StoreError::WrongFolder { key: key.clone(), problem: "it names no part".into() },
+            StoreError::WrongMandate { key: key.clone(), problem: "it has no last day".into() },
             StoreError::ReservedKey(key.clone()),
             StoreError::ReservedMove { from: key.clone(), to: key.clone() },
             StoreError::Moved { from: key.clone(), to: key.clone() },
@@ -148,6 +149,7 @@ mod tests {
                 | StoreError::ReservedValue { .. }
                 | StoreError::WrongTip { .. }
                 | StoreError::WrongFolder { .. }
+                | StoreError::WrongMandate { .. }
                 | StoreError::ReservedKey(_)
                 | StoreError::ReservedMove { .. }
                 | StoreError::Moved { .. }
