@@ -63,8 +63,10 @@ impl<S: Store> Facts<S> {
         let still_stale = still_stale(&loaded, &pages);
         let written = self.finish(plan, dry_run).await?;
         let needs_yes = pages.iter().zip(&written.facts);
-        let needs_yes =
-            needs_yes.filter(|(page, now)| approved(page) && (now.changed || has_power(&now.key)));
+        let needs_yes = needs_yes.filter(|(page, now)| {
+            let has_power = has_power(&now.key);
+            approved(page) && (now.changed || has_power) || page.accepted.is_some() && has_power
+        });
         let needs_yes = needs_yes.map(|(_, now)| now.key.clone()).collect();
         Ok(Moved { along: along.len(), needs_yes, still_stale, files, written, went })
     }
