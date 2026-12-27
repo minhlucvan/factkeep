@@ -89,6 +89,21 @@ An agent that no person has let in MUST see nothing. On trial it MUST NOT write 
 - **WHEN** a new agent asks for pages, tasks and people
 - **THEN** it hears that it waits for a person, and nothing else
 
+### Requirement: Taking someone out counts at once
+Whoever is taken out of a space MUST get nothing of it from their next question on, whatever is still open from before.
+
+#### Scenario: Someone is taken out in the middle of work
+- **GIVEN** Ben in `buyers`, with an open line of news, a task there that they have claimed, and a page that they read a moment ago
+- **WHEN** Ben is taken out, and then a page there changes, and Ben reads the page again and sends the result
+- **THEN** the line says nothing of the change, the page is not there, and the result is refused and stored nowhere
+
+### Requirement: Whoever makes a space learns nothing
+A person who may write SHALL be able to make a space. Without the right to approve in the workspace, its address MUST always get an ending that nobody chose.
+
+#### Scenario: A name is taken by a closed space
+- **WHEN** a person who may not approve makes a space with the name of a closed one, and one with a name that is free
+- **THEN** both are made, both addresses have such an ending, and nothing tells the two cases apart
+
 ### Requirement: Work shows no more than its readers may see
 While an agent works on a task or a question, the server MUST give it only what every reader of the place where the result will stand can read. This MUST only ever take away.
 
@@ -96,6 +111,11 @@ While an agent works on a task or a question, the server MUST give it only what 
 - **GIVEN** an agent that is a member of `buyers`, and a question of Ben under an open page
 - **WHEN** the agent claims it and searches for what Ben asked
 - **THEN** it finds nothing of `buyers`, also with a second program that has the same key, until the claim ends
+
+#### Scenario: A result goes to another space
+- **GIVEN** steps that a person approved, whose result goes from `buyers` to `teas`
+- **WHEN** the person chooses this, and then an agent works on it
+- **THEN** the person is told before who can read the result in `teas`, and the agent gets only what the readers of both can read
 
 #### Scenario: An agent writes elsewhere
 - **WHEN** the agent writes to another space while it works for that page

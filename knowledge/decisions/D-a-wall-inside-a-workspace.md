@@ -2,7 +2,7 @@
 id: D-a-wall-inside-a-workspace
 type: decision
 date: 2026-12-28
-status: proposed
+status: active
 title: A space is a page with members, and who is no member gets nothing of it
 ---
 
@@ -14,7 +14,7 @@ A workspace stays the wall between companies. Inside it, a page at the top can h
 
 One function says what a reader sees. Everything that the server answers comes from a view that is bound to that answer. A route has no other way to the facts, the tasks, the search, the files and the news.
 
-Once accepted, this takes the place of [[D-a-space-is-a-workspace]]. A workspace in which no page has members stays as it is: all of its people read all of it.
+This takes the place of [[D-a-space-is-a-workspace]]. A workspace in which no page has members stays as it is: all of its people read all of it.
 
 ## Why
 

@@ -265,7 +265,7 @@ A tip lies in its scope as a page does. The journal is made from what the reader
 - **The same words for closed and for never there.** The view leaves out first, and the answer is made after that, by the code that answers for an address where nothing ever stood. So code, text and work are the same. The text of the page is never read. The test counts the calls to the store instead of a time, because a time in a test proves nothing.
 - **Refusals** can name an address: `Left`, `InTrash`, `Taken`, a lock, a conflict. One function gives the names in an error. If the reader does not see one, the refusal becomes the one for nobody.
 - **What finds a double** would tell too: a file that is already here, one reason that makes one task, a number added to a name. Each looks only at what the asker sees. Naming a file needs that one sees it or brought it. Else its hash alone would open it.
-- **A name at the top.** Who may write anywhere at the top could try names, and a taken one would tell. So once a workspace has a wall, only a person with `approve` or more in the workspace makes something new at the top. Everybody else gets the same refusal for every name. Those persons can learn that a name is in use, and nothing else. This is the one gap that stays, besides the number of a commit.
+- **A name at the top.** Who may write anywhere at the top could try names, and a taken one would tell. So once a workspace has a wall, only a person with `approve` or more in the workspace chooses an address there. Everybody else gets the same refusal for every name. A new space is the exception, because every person who may write can make one: for them the server puts a short random ending behind the address, also if the name is free. People see the title anyway. Those persons can learn that a name is in use, and nothing else. This is the one gap that stays, besides the number of a commit.
 - **The people at the top of the server.** Who gives out keys can make one in the name of a member. It is in the journal, and the owner of the name is told.
 
 ### An agent that sees more than the one who asks
@@ -274,8 +274,13 @@ A `Sight` can be made narrower and never wider. For work, the *home* is where it
 
 - It holds from the claim to the end of the claim, for the running program that claimed. A program with the same key that has claimed nothing sees what all open claims of that key allow. So asking under another name does not help.
 - Results go to the home only. The agent cannot write elsewhere while it works.
-- Its own desk is closed then, unless it works for its desk. What it wrote there can come from any space.
+- Its own desk is closed then, unless it works for its desk. What it wrote there can come from any space. Its page with the handbook, and what people corrected there, lies outside of the desk and stays open. Each line there follows the rule for what it names. The lead decided this on 28 December 2026.
+- **A result can go to another space,** if a person chose that. Then this place belongs to the home from the start, as the approved steps name it. One function says for such a choice who can read the result there and who cannot. The dry run of a move uses the same one.
 - What it read before, or has in its memory, nobody can hold back. The docs say that.
+
+### Someone is taken out
+
+It counts from the next question. A kept `Sight` has the number of the last change of a wall, and each question compares it. An open line of news compares it before each piece, and ends if its reader sees less. A claim that runs is worth nothing for a page that its holder no longer sees: the push is refused in the words for nobody, and the task is free again after its time.
 
 ### Links from an open page to a closed one
 
@@ -422,5 +427,3 @@ Three promises of `bring-a-team-into-a-space` change with the trash. A page gets
 ## Open Questions
 
 1. **For the owner:** may an agent move a page that has a yes, in an ordinary place? The lead takes "compare and do what best" as a yes to it. That answer was to a wider question, and this loosens a MUST NOT, for which AGENTS.md wants the word of the owner. So it is a task of its own (5.11), the last of its step, and begins after a yes to this question in words. Until then the words about it in `specs/identity` are a proposal. Without a yes they get the promise of today back, and nothing else changes. Recommended: yes, with two guards. A new page at such an address says that an approved one stood there and where it is. And an agent makes no move that changes who may write.
-2. **For the lead:** while an agent works for others, its own desk is closed to it (9b). That is the strict reading of the rule. The price: notes from earlier work do not help it then, only its handbook and the tips of a scope do. Recommended: strict for 0.1. It is easy to open later, and hard to close.
-3. **For the lead:** a person with `approve` in the workspace makes a new space. In the prototype every person does. Recommended as planned, because it closes the guessing of names.
