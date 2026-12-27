@@ -17,11 +17,12 @@ use factkeep_review::FileShown;
 use factkeep_team::shapes::{
     Answer, Ask, Assign, Assigned, Beginning, ChangeCollection, ChangedCollection, ClaimAsk, GiveUp, Inbox,
     Line, PlaybookLine, PlaybookList, PlaybooksAsk, PluginList, Push, Pushed, Queried, Query, Role, RunLine,
-    RunList, RunStory, RunsAsk, Skip, Start, Started, Stop, TipsAsk, ToolList, TriggerAsk, Triggered, Under,
+    RunList, RunStory, RunsAsk, SeenAsk, Skip, Start, Started, Stop, TipsAsk, ToolList, TriggerAsk,
+    Triggered, Under,
 };
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 
-use crate::api::actions::{Did, collections, work};
+use crate::api::actions::{self, Did, collections, work};
 use crate::api::lists::Part;
 use crate::api::reads::{lists as read_lists, pages, people as read_people, work as read_work};
 use crate::api::{mark, openapi};
@@ -613,6 +614,17 @@ pub(crate) const ROUTES: &[Route] = &[
         ..Route::read("/v1/ways", "ways", "Gives the ways in which an agent can begin.", || {
             get(read_people::ways)
         })
+    },
+    Route {
+        takes: json::<SeenAsk>(),
+        gives: json::<Did<actions::pages::Seen>>(),
+        refuses: &[(404, "unknown_commit")],
+        ..Route::action(
+            "/v1/do/page.seen",
+            "page_seen",
+            "Remembers that a person has seen a page, or everything. Only for a person is this kept, and nobody else sees it.",
+            || post(actions::pages::seen),
+        )
     },
     Route {
         needs: Needs::Role(Role::Work),

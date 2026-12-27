@@ -204,6 +204,8 @@ test reads::a_text_comes_in_the_form_that_was_asked_for ... FAILED
 
 **3.3, lists.** Before the code, each of the eight tests of `lists::` failed, most of them with `404 Not Found` or without `complete`. Each reads a list part by part and changes something before every further part: an entry before what was read, the very entry that `next` names, one behind it. The file of a space was damaged by one byte to see a list that names what nobody can read. Two tests came after the code: more than 100 groups, and the questions.
 
+**`page.seen` and `looks`.** Before the code, `page.seen` answered 404, "there is no such route". The test of the signs first failed only for its own setup, since it looked for a yes where none was needed. So the signs were taken out of the finished code for a moment, and it failed for them: "Leaf in news", nothing instead of the sign.
+
 ## Green
 
 Parts 1 and 2, and 6.1 and 6.2, on 27 December 2026, after `add-past-views` (c0e629b) was merged in. `cargo clippy --workspace --all-targets --locked -- -D warnings` said nothing, and all checks of `cargo xtask check` were ok. `cargo test --locked --no-fail-fast -p NAME`, one crate after the other:
@@ -253,6 +255,8 @@ factkeep-server 34 passed 0 failed
 factkeep 557 passed 0 failed
 xtask 39 passed 0 failed
 ```
+
+With `page.seen` and `looks` after that: the same numbers, but factkeep 559 passed 0 failed. The walks were not run again.
 
 The walks in a real browser, with the released build: `a_collection_of_five_thousand_pages_is_quick` and `a_person_works_in_a_collection` passed, and so did all other walks through the app of today. 11 tests of the new parts and of the trial of an editor failed at once with "is not built", because the tools of `web` are not installed here.
 

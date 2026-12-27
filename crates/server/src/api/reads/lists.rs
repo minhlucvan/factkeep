@@ -18,7 +18,7 @@ use crate::api::lists::{Part, Question, cut, few};
 use crate::api::reads::on;
 use crate::caller::Caller;
 use crate::collection::{self, AskRows, Rows, RowsAsk};
-use crate::listing::{self, FindAsk, FoundPages, Places, PlacesAsk, called};
+use crate::listing::{self, FindAsk, FoundPages, PageLook, Places, PlacesAsk, called, looks};
 use crate::refused::Refused;
 use crate::routes::{Answered, Json, is_here};
 use crate::trash::{self, ThrownPages, TrashAsk};
@@ -257,30 +257,52 @@ pub(crate) struct Entries {
     entries: Vec<Named<JournalEntry>>,
 }
 
-/// Something about pages, with what people call these.
+/// Something about pages, with what people call these and how they look.
 #[derive(JsonSchema, Serialize)]
 #[schemars(rename = "{T}Named")]
 pub(crate) struct Named<T> {
     #[serde(flatten)]
     one: T,
-    /// The titles of the pages that this space lists.
+    /// The titles of the pages that this space lists, if they do not stand here already.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     called: BTreeMap<Key, String>,
+    /// The signs of the pages, as `pages` gives them. A page that is not named here has the plain sign.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    looks: BTreeMap<Key, PageLook>,
+}
+
+/// The pages that something is about.
+#[derive(Default)]
+struct About {
+    /// Those whose title does not stand there.
+    called: BTreeSet<Key>,
+    looks: BTreeSet<Key>,
 }
 
 fn with_names<T>(
     caller: &Caller,
     all: Vec<T>,
-    about: impl Fn(&T) -> BTreeSet<Key>,
+    about: impl Fn(&T) -> About,
 ) -> Result<Vec<Named<T>>, Refused> {
-    let keys = all.iter().flat_map(&about).collect();
-    let titles = called(caller, &keys)?;
-    let named = all.into_iter().map(|one| {
-        let own =
-            about(&one).into_iter().filter_map(|key| titles.get(&key).cloned().map(|title| (key, title)));
-        Named { called: own.collect(), one }
+    let each: Vec<About> = all.iter().map(about).collect();
+    let titles = called(caller, &each.iter().flat_map(|one| one.called.iter().cloned()).collect())?;
+    let looks = looks(caller, &each.iter().flat_map(|one| one.looks.iter().cloned()).collect())?;
+    let named = all.into_iter().zip(each).map(|(one, about)| Named {
+        one,
+        called: only(&titles, about.called),
+        looks: only(&looks, about.looks),
     });
     Ok(named.collect())
+}
+
+fn only<T: Clone>(all: &BTreeMap<Key, T>, keys: BTreeSet<Key>) -> BTreeMap<Key, T> {
+    keys.into_iter().filter_map(|key| all.get(&key).cloned().map(|one| (key, one))).collect()
+}
+
+/// Something that stands in a list with its title. A draft stands in no list, but the page that it changes does.
+fn needs_yes(one: &NeedsYes) -> About {
+    let looks = [Some(&one.what.key), one.place.as_ref()].into_iter().flatten().cloned().collect();
+    About { looks, ..About::default() }
 }
 
 pub(crate) async fn journal(
@@ -296,7 +318,11 @@ pub(crate) async fn journal(
         let journal = block_on(caller.workspace.team.journal(&caller.who, &ask))?;
         let next = journal.next.map(|last| question.next(&last)).transpose()?;
         let entries = with_names(caller, journal.entries, |one| {
-            one.pages.iter().map(|page| page.key.clone()).chain(one.under.clone()).collect()
+            let called: BTreeSet<Key> =
+                one.pages.iter().map(|page| page.key.clone()).chain(one.under.clone()).collect();
+            // What a folder brought can be thousands of pages, and the line shows the sign of the folder.
+            let looks = if one.folder.is_some() { BTreeSet::new() } else { called.clone() };
+            About { called, looks }
         })?;
         // The journal reads the same store as the list of pages, and does not keep what it could not read.
         let bad = caller.workspace.listing.look_at(caller, |_, at| at.bad(|key| !is_kept(key)))?;
@@ -329,16 +355,23 @@ pub(crate) struct Few<T> {
     next: Option<String>,
 }
 
+impl<T> Few<T> {
+    fn named(self, caller: &Caller, about: impl Fn(&T) -> About) -> Result<Few<Named<T>>, Refused> {
+        let Self { list, total, complete, next } = self;
+        Ok(Few { list: with_names(caller, list, about)?, total, complete, next })
+    }
+}
+
 /// What a person has to look at. Nothing here is a message that is stored.
 #[derive(JsonSchema, Serialize)]
 pub(crate) struct TodayRead {
     /// What needs the yes of this person, the oldest first. Empty for someone who may not say yes.
     #[serde(skip_serializing_if = "Option::is_none")]
-    yes: Option<Few<NeedsYes>>,
+    yes: Option<Few<Named<NeedsYes>>>,
     /// The approved pages that only this person changed since they approved them, the oldest first. They ask for
     /// nothing, and are not among the others.
     #[serde(skip_serializing_if = "Option::is_none")]
-    own: Option<Few<NeedsYes>>,
+    own: Option<Few<Named<NeedsYes>>>,
     /// What agents ask, the oldest first.
     #[serde(skip_serializing_if = "Option::is_none")]
     questions: Option<Few<Line>>,
@@ -392,7 +425,7 @@ pub(crate) async fn today(
                 _ => true,
             };
             let place = |one: &NeedsYes| LastOfDay::Yes(one.at, one.what.key.clone());
-            read.yes = Some(first(&question, day.yes, most, is_later, place)?);
+            read.yes = Some(first(&question, day.yes, most, is_later, place)?.named(caller, needs_yes)?);
         }
         if is_first || matches!(last, Some(LastOfDay::Own(..))) {
             let is_later = |one: &NeedsYes| match &last {
@@ -400,7 +433,7 @@ pub(crate) async fn today(
                 _ => true,
             };
             let place = |one: &NeedsYes| LastOfDay::Own(one.at, one.what.key.clone());
-            read.own = Some(first(&question, day.own, most, is_later, place)?);
+            read.own = Some(first(&question, day.own, most, is_later, place)?.named(caller, needs_yes)?);
         }
         if is_first || matches!(last, Some(LastOfDay::Questions(..))) {
             let is_later = |one: &Line| match &last {
@@ -417,11 +450,16 @@ pub(crate) async fn today(
             };
             let place = |one: &News| LastOfDay::News(one.at(), one.about().clone());
             let news = first(&question, day.news, most, is_later, place)?;
-            let list = with_names(caller, news.list, |one| match one {
-                News::Answer { page, .. } => BTreeSet::from([page.key.clone()]),
-                News::Page { .. } | News::Folder { .. } => BTreeSet::new(),
-            })?;
-            read.news = Some(Few { list, total: news.total, complete: news.complete, next: news.next });
+            read.news = Some(news.named(caller, |one| match one {
+                News::Answer { page, .. } => {
+                    let page = BTreeSet::from([page.key.clone()]);
+                    About { called: page.clone(), looks: page }
+                }
+                News::Page { page, .. } => {
+                    About { looks: BTreeSet::from([page.key.clone()]), ..About::default() }
+                }
+                News::Folder { .. } => About::default(),
+            })?);
         }
         let is_whole = [
             read.yes.as_ref().is_none_or(|one| one.complete),

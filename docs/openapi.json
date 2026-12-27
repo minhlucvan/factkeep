@@ -3434,6 +3434,19 @@
         ],
         "type": "object"
       },
+      "DidSeen": {
+        "description": "What an action did.",
+        "properties": {
+          "commit": {
+            "$ref": "#/components/schemas/CommitId",
+            "description": "The newest commit of the space. What this action wrote is in it or before it."
+          }
+        },
+        "required": [
+          "commit"
+        ],
+        "type": "object"
+      },
       "DidStarted": {
         "description": "What an action did.",
         "properties": {
@@ -4881,7 +4894,7 @@
         "type": "object"
       },
       "JournalEntryNamed": {
-        "description": "Something about pages, with what people call these.",
+        "description": "Something about pages, with what people call these and how they look.",
         "properties": {
           "act": {
             "$ref": "#/components/schemas/Did",
@@ -4897,7 +4910,7 @@
           },
           "called": {
             "additionalProperties": false,
-            "description": "The titles of the pages that this space lists.",
+            "description": "The titles of the pages that this space lists, if they do not stand here already.",
             "patternProperties": {
               "^[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*$": {
                 "type": "string"
@@ -4926,6 +4939,16 @@
               }
             ],
             "description": "What a person said, if it is a decision."
+          },
+          "looks": {
+            "additionalProperties": false,
+            "description": "The signs of the pages, as `pages` gives them. A page that is not named here has the plain sign.",
+            "patternProperties": {
+              "^[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*$": {
+                "$ref": "#/components/schemas/PageLook"
+              }
+            },
+            "type": "object"
           },
           "pages": {
             "description": "The pages that it is about.",
@@ -5945,8 +5968,8 @@
         ],
         "type": "object"
       },
-      "NeedsYes": {
-        "description": "Something that needs a yes.",
+      "NeedsYesNamed": {
+        "description": "Something about pages, with what people call these and how they look.",
         "properties": {
           "at": {
             "$ref": "#/components/schemas/Timestamp",
@@ -5958,6 +5981,16 @@
               "string",
               "null"
             ]
+          },
+          "called": {
+            "additionalProperties": false,
+            "description": "The titles of the pages that this space lists, if they do not stand here already.",
+            "patternProperties": {
+              "^[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*$": {
+                "type": "string"
+              }
+            },
+            "type": "object"
           },
           "folder": {
             "anyOf": [
@@ -5977,6 +6010,16 @@
           "kind": {
             "$ref": "#/components/schemas/Wants",
             "description": "What it is."
+          },
+          "looks": {
+            "additionalProperties": false,
+            "description": "The signs of the pages, as `pages` gives them. A page that is not named here has the plain sign.",
+            "patternProperties": {
+              "^[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*$": {
+                "$ref": "#/components/schemas/PageLook"
+              }
+            },
+            "type": "object"
           },
           "place": {
             "anyOf": [
@@ -6022,7 +6065,7 @@
         ],
         "type": "object"
       },
-      "NeedsYesFew": {
+      "NeedsYesNamedFew": {
         "description": "One of several lists in an answer.",
         "properties": {
           "complete": {
@@ -6031,7 +6074,7 @@
           },
           "list": {
             "items": {
-              "$ref": "#/components/schemas/NeedsYes"
+              "$ref": "#/components/schemas/NeedsYesNamed"
             },
             "type": "array"
           },
@@ -6237,7 +6280,7 @@
         "type": "object"
       },
       "NewsNamed": {
-        "description": "Something about pages, with what people call these.",
+        "description": "Something about pages, with what people call these and how they look.",
         "oneOf": [
           {
             "description": "A page that someone else made or changed.",
@@ -6358,10 +6401,20 @@
         "properties": {
           "called": {
             "additionalProperties": false,
-            "description": "The titles of the pages that this space lists.",
+            "description": "The titles of the pages that this space lists, if they do not stand here already.",
             "patternProperties": {
               "^[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*$": {
                 "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "looks": {
+            "additionalProperties": false,
+            "description": "The signs of the pages, as `pages` gives them. A page that is not named here has the plain sign.",
+            "patternProperties": {
+              "^[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*$": {
+                "$ref": "#/components/schemas/PageLook"
               }
             },
             "type": "object"
@@ -6686,6 +6739,23 @@
           "title",
           "opens"
         ],
+        "type": "object"
+      },
+      "PageLook": {
+        "description": "The sign that stands before the name of a page.",
+        "properties": {
+          "icon": {
+            "description": "The sign that its property `icon` names.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "table": {
+            "description": "Whether it is a table.",
+            "type": "boolean"
+          }
+        },
         "type": "object"
       },
       "PageQuestion": {
@@ -9061,6 +9131,32 @@
         ],
         "type": "object"
       },
+      "SeenAsk": {
+        "additionalProperties": false,
+        "description": "Says that a person has looked. It is kept for this person alone, and is no fact.",
+        "properties": {
+          "page": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Key"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Only this page. Without it, all."
+          },
+          "upto": {
+            "$ref": "#/components/schemas/CommitId",
+            "description": "Everything up to here, as [`Today::upto`] says."
+          }
+        },
+        "required": [
+          "upto"
+        ],
+        "type": "object"
+      },
       "Sees": {
         "description": "What an agent may do in its workspace.",
         "oneOf": [
@@ -11375,7 +11471,7 @@
           "own": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/NeedsYesFew"
+                "$ref": "#/components/schemas/NeedsYesNamedFew"
               },
               {
                 "type": "null"
@@ -11408,7 +11504,7 @@
           "yes": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/NeedsYesFew"
+                "$ref": "#/components/schemas/NeedsYesNamedFew"
               },
               {
                 "type": "null"
@@ -13421,6 +13517,156 @@
         },
         "summary": "Changes what the properties and views of a collection are, and no page.",
         "x-role": "work"
+      }
+    },
+    "/v1/do/page.seen": {
+      "post": {
+        "operationId": "page_seen",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SeenAsk"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DidSeen"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`.",
+            "x-codes": [
+              "forbidden"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `unknown_commit`.",
+            "x-codes": [
+              "no_space",
+              "unknown_commit"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Remembers that a person has seen a page, or everything. Only for a person is this kept, and nobody else sees it.",
+        "x-role": "read"
       }
     },
     "/v1/do/run.skip": {

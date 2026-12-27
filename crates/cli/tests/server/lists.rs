@@ -529,3 +529,72 @@ fn rows_of_a_view_that_nobody_can_answer_are_not_complete() {
     let rows = server.post(&agent, "/v1/ask/rows", &ask).is(200).json();
     assert_eq!((&rows["groups"][0]["count"], &rows["complete"]), (&json!(12), &json!(true)));
 }
+
+/// The design has the sign of a page before each line, and it is the same one as at the side.
+#[test]
+fn today_and_the_journal_show_the_sign_of_a_page() {
+    let folder = Folder::new();
+    let agent = folder.key("acme", "agents/writer", "work").1;
+    let person = folder.key("acme", "people/ana", "approve").1;
+    let server = folder.serve();
+    let leaf = page("Leaf", "---\nicon: 🍃\n---\n\nx\n");
+    server.write(&agent, "teas/leaf", &leaf, "proposed").is(200);
+    server.write(&agent, "teas/plain", &page("Plain", "x"), "proposed").is(200);
+    let prices =
+        json!({"_artifact": {"title": "Prices", "body": {"table": {"columns": ["a"], "rows": [["1"]]}}}});
+    server.write(&agent, "teas/prices", &prices, "proposed").is(200);
+
+    let at_the_side = look(&server, &person, "pages?in=teas").is(200).json();
+    let side = |title: &str| {
+        let line = at_the_side["places"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|one| one["page"]["title"] == title)
+            .unwrap();
+        let line = &line["page"];
+        let mut look = json!({});
+        for name in ["icon", "table"] {
+            if !line[name].is_null() {
+                look[name] = line[name].clone();
+            }
+        }
+        look
+    };
+    assert_eq!((side("Leaf"), side("Prices")), (json!({"icon": "🍃"}), json!({"table": true})));
+    let wanted = |title: &str| match title {
+        "Leaf" => json!({"teas/leaf": side("Leaf")}),
+        "Prices" => json!({"teas/prices": side("Prices")}),
+        _ => Value::Null,
+    };
+    let check = |lines: &Value, what: &str| {
+        let lines = lines.as_array().unwrap();
+        for title in ["Leaf", "Plain", "Prices"] {
+            let line = lines.iter().find(|one| one["title"] == title);
+            let line = line.unwrap_or_else(|| panic!("{what} has no {title}: {lines:?}"));
+            assert_eq!(line["looks"], wanted(title), "{title} in {what}");
+        }
+    };
+    let day = look(&server, &person, "today").is(200).json();
+    check(&day["news"]["list"], "news");
+    check(&look(&server, &person, "journal").is(200).json()["entries"], "journal");
+
+    // What was approved and changed needs a yes again.
+    for (name, artifact) in [("leaf", &leaf), ("plain", &page("Plain", "x")), ("prices", &prices)] {
+        let key = format!("teas/{name}");
+        let yes = json!({"key": key, "saw": 1, "act": "approve", "text": "yes"});
+        server.post(&person, "/v1/team/review", &yes).is(200);
+        let mut changed = artifact.clone();
+        if name == "prices" {
+            changed["_artifact"]["body"]["table"]["rows"] = json!([["2"]]);
+        } else {
+            let text = artifact["_artifact"]["body"]["markdown"].as_str().unwrap();
+            changed["_artifact"]["body"]["markdown"] = json!(format!("{text}More\n"));
+        }
+        let mut change = commit(&key, &changed, "proposed");
+        change["expected"][0]["version"] = json!(1);
+        server.post(&agent, "/v1/store/commit", &change).is(200);
+    }
+    let day = look(&server, &person, "today").is(200).json();
+    check(&day["yes"]["list"], "yes");
+}

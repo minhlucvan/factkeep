@@ -220,3 +220,30 @@ fn an_action_that_does_not_exist() {
     server.with(&agent, "GET", "/v1/do/task.assign", b"").is(405);
     server.post(&agent, "/v1/do/task.assign", &json!({"tasks": [], "colour": 1})).refused(400, "invalid");
 }
+
+/// Scenario: team-day: Two people
+#[test]
+fn a_person_says_what_they_have_seen() {
+    let folder = Folder::new();
+    let ana = folder.key("acme", "people/ana", "approve").1;
+    // Whoever only reads has a day too.
+    let bo = folder.key("acme", "people/bo", "read").1;
+    let writer = folder.key("acme", "agents/writer", "work").1;
+    let server = folder.serve();
+    for name in ["one", "two", "three"] {
+        let page = json!({"_artifact": {"title": name, "body": {"markdown": "Words"}}});
+        server.write(&writer, &format!("notes/{name}"), &page, "proposed").is(200);
+    }
+    let day = |key: &str| crate::reads::look(&server, key, "today").is(200).json();
+    let left = || (day(&bo)["news"]["total"].clone(), day(&ana)["news"]["total"].clone());
+    let upto = day(&bo)["upto"].clone();
+    let before = newest(&server, &writer);
+    done(&server, &bo, "page.seen", &json!({"upto": upto, "page": "notes/one"}));
+    assert_eq!(left(), (json!(2), json!(3)));
+    done(&server, &bo, "page.seen", &json!({"upto": upto}));
+    assert_eq!(left(), (json!(0), json!(3)));
+    assert_eq!(newest(&server, &writer), before, "what someone has seen is no fact");
+
+    act(&server, &bo, "page.seen", &json!({"upto": 9_999})).refused(404, "unknown_commit");
+    act(&server, &writer, "page.seen", &json!({"upto": upto})).refused(400, "invalid");
+}

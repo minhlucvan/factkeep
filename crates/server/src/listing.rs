@@ -390,6 +390,28 @@ pub(crate) fn called(caller: &Caller, keys: &BTreeSet<Key>) -> Result<BTreeMap<K
     })
 }
 
+/// The sign that stands before the name of a page.
+#[derive(Clone, JsonSchema, Serialize)]
+pub(crate) struct PageLook {
+    /// The sign that its property `icon` names.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    icon: Option<String>,
+    /// Whether it is a table.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    table: bool,
+}
+
+/// How each of these looks, if this space lists it and it does not look like any other page.
+pub(crate) fn looks(caller: &Caller, keys: &BTreeSet<Key>) -> Result<BTreeMap<Key, PageLook>, Refused> {
+    caller.workspace.listing.look(caller, |pages| {
+        let look = |key: &Key| {
+            let line = pages.get(key).filter(|line| line.is_table || line.icon.is_some())?;
+            Some((key.clone(), PageLook { icon: line.icon.clone(), table: line.is_table }))
+        };
+        keys.iter().filter_map(look).collect()
+    })
+}
+
 /// What a person called this place, if it is a folder outside and this is a page in it. A rule can give a place another
 /// name than its folder has, and then nobody wrote it.
 fn written<'a>(place: &str, page: &Key, path: &'a str) -> Option<&'a str> {

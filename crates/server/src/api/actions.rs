@@ -18,6 +18,7 @@ use crate::workspace::Workspace;
 use crate::{Server, body};
 
 pub(crate) mod collections;
+pub(crate) mod pages;
 pub(crate) mod work;
 
 /// What an action did.
