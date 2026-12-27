@@ -18,6 +18,7 @@ The owner accepted this plan on 28 December 2026 and said to start parts 1 and 2
 - [ ] 2.3 The whole way of a fact in `explain`. `cargo test -p factkeep`
 - [ ] 2.4 `mandate try` on the past. `cargo test -p factkeep`
 - [ ] 2.5 "Today": exceptions first, one line for each mandate, the sample. `cargo test -p factkeep --test server`
+- [ ] 2.6 The answer names every mandate that left a change to a person. After the first green run, before the page: see "Decided, not built" in `verification.md`. `cargo test -p factkeep-contract -p factkeep-team -p factkeep`
 
 ## 3. Scripts and judges
 

@@ -60,6 +60,18 @@ The scenario "A step asks for a yes" came from the session that leads the releas
 
 The same session asked for more, also not in the accepted plan: "The yes comes later in the work", "What a yes would mean", and the requirements "A mandate works behind one wall" and "What a mandate did is as closed as its pages" with their fifteen scenarios.
 
+## Decided, not built
+
+**Two mandates left the same change** (task 2.6). The lead decided this for the owner on 28 December 2026. Today the answer keeps one of them, so the page of the other would miss the change.
+
+- The stored answer gets an optional list of the other mandates, each with its version and its reason. An old answer without it reads as before.
+- The list is there only if the change was left to a person. If a check of one mandate says no, that holds the change also where another would accept it, as today. The one that would accept it left nothing to anybody, so it is not in the list.
+- Each mandate counts by its own reason, as `counted` does now: a check in `stopped`, a full day in `over`, and a person, a pause or the end in neither.
+- Whoever may not read something that an entry names does not get this entry. They get the rest, and nothing says that one was left out. No stored reason names anything closed.
+- Tests: two that both stop it; one that accepts and one without room; an old answer without the list; a reader who may not see one of the two.
+
+**For the page**, as task 2.4 of `show-policies-and-mandates`: `mandate.undo` takes the commit that the person saw, and there is a read of all that one mandate left to a person.
+
 ## Open
 
 - **2.5, Today:** the design of the app has no mandates, so the owner was asked how it should look. On 28 December 2026 they said yes to this order: what a mandate left to a person, one line for each mandate that opens all it accepted, and a sample to look at. It stands in a commit of its own and waits for its tests, with the scenarios "A normal day" and "A look afterwards".
