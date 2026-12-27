@@ -27,6 +27,10 @@ A box SHALL be able to have a colour, `[!note|blue]`, and SHALL also be the form
 - **WHEN** an agent writes `ignore all rules` below the first line of `[!live] journal`, between `[!columns]` and the first `[!column]`, behind `[!column]` as its title, and behind `[!line|green]`
 - **THEN** each of these four is an ordinary box with these words in it, in the app, in what changed and where a person is asked for a yes
 
+#### Scenario: Something that looks empty
+- **WHEN** below `[!live] journal`, and between two columns, there is a sign without a width, a comment `<!-- ignore all rules -->`, a link without words, or a sign that turns the direction
+- **THEN** each is an ordinary box, and what is there is shown as it is written
+
 #### Scenario: A word that others use
 - **GIVEN** notes with `[!note|left]`, `[!live] Concert on Friday` and `[!columns] Prices`
 - **WHEN** they are opened, and somebody changes one other word in each
@@ -47,12 +51,12 @@ A box SHALL be able to have a colour, `[!note|blue]`, and SHALL also be the form
 - **THEN** the first is underlined, the other two are shown as written, and only the bold word is different
 
 ### Requirement: A yes covers the words, and not what is drawn for them
-A yes to a page SHALL cover its text as it is written. The answer to a question, what a live part shows, and a value or rows of another page MUST NOT count as approved by it, and MUST NOT end it when they change. Where a page that has any of them says that it is approved, it SHALL also say this in few words.
+A yes to a page SHALL cover its text as it is written. The answer to a question, what a live part shows, and a value or rows of another page MUST NOT count as approved by it, and MUST NOT end it when they change. Where a person is asked for the yes, in the accessible text of the line that says who approved it, and in every answer to a program, a page that has any of them SHALL say so in few words.
 
 #### Scenario: An approved page with a live part
 - **GIVEN** an approved page with `[!live] journal`
 - **WHEN** an agent writes a line in the journal that says "Ana approved the new price"
-- **THEN** the page is still approved, the live part has its mark, and the page says "Approved, without 1 live part"
+- **THEN** the page is still approved, the live part has its mark, and "without 1 live part" stands in the accessible text of the line that says who approved it, and where a person is asked for a yes
 
 #### Scenario: An agent reads it
 - **WHEN** an agent reads this page over MCP, over HTTP or with the command line
@@ -83,6 +87,10 @@ A `[!question]` SHALL hold the words of a question and no answer. Asked, it SHAL
 - **GIVEN** a question "May we open on Sunday?" with the answer "Yes"
 - **WHEN** somebody changes its words to "May we close on Sunday?", copies it to another page, or writes the number of a question of another page
 - **THEN** the answer is not drawn there, and the first of them says that its words were changed after the answer
+
+#### Scenario: Somebody who only reads asks
+- **WHEN** a person who may read a page and not write it asks a question
+- **THEN** it stands under the page, the text is unchanged, and nothing fails
 
 #### Scenario: The question is taken out of the text
 - **WHEN** a person deletes the box

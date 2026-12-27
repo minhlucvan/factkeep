@@ -61,4 +61,4 @@ A page SHALL be able to have a font, full width, small text and a lock, which al
 #### Scenario: A page is locked
 - **GIVEN** a page that a person locked
 - **WHEN** an agent saves it, and another person unlocks and saves it
-- **THEN** both saves are written, and the answer to the agent says that the page was locked and by whom
+- **THEN** both saves are written, and the answer to the agent says that the page is locked and by whom, taken from the versions of the file, also if the file names somebody else

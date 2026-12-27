@@ -392,7 +392,7 @@ In a table the column goes only if it is for the look on every page that has it.
 
 ## 16. How a page is shown, and Today
 
-Added on 28 December 2026. **Waits for the word of the lead,** because it takes another place for Today than was decided.
+Added on 28 December 2026. The lead said go on the same day, with another place for Today than was decided before.
 
 ### Font, width, small text and lock
 
@@ -400,7 +400,7 @@ Added on 28 December 2026. **Waits for the word of the lead,** because it takes 
 
 - **One action sets one of them,** and needs no `saw`. So two people who change two of them at once both get what they want.
 - **Agents are refused where every write of the team passes,** and not only in the action: `page` before and after must be the same. So an agent may still save a view in the same file.
-- **Locked is no right.** The server refuses nothing for it. An agent that saves is told that the page was locked, because else it would undo a wish without knowing.
+- **Locked is no right.** The server refuses nothing for it. An agent that saves is told that the page is locked and by whom, because else it would undo a wish without knowing. Who it was comes from the versions of `collection.views`, and not from a field that somebody can write.
 - A view of the past uses the font of now. It is no fact.
 
 ### The page behind Today
@@ -420,12 +420,12 @@ Added on 28 December 2026. **Waits for the word of the lead,** because it takes 
 
 - **Who may:** the key is of a person, and no key below another one, as for favourites.
 - **Reading.** Whoever reads the space with the calls of the store can still read the words that somebody writes on their Today, until the wall for reading stands. So the app must not call it private before. For the wall this place says whom it is about: the name in it.
-- **A name that is given again:** whoever gets the name `people/ana` gets this Today, as they get the favourites, the tasks and the authorship today. The server knows only keys, so it cannot tell a new Ana from Ana with a new key. Recommended for 0.1: whoever gives out a key for a name that had one before is told so. A real answer needs people as items of their own.
+- **A name that is given again:** whoever gets the name `people/ana` gets this Today, as they get the favourites, the tasks and the authorship today. The server knows only keys, so it cannot tell a new Ana from Ana with a new key. Whoever gives out a key for a name that had one before is told so. A real answer needs people as items of their own.
 - **No yes:** it is never proposed to anybody. The app does not say "not approved" there.
 
 ## 17. One form for everything in a text
 
-Added on 28 December 2026. **Waits for the word of the lead.** Boxes are built (11.3). This makes them the one form.
+Added on 28 December 2026. The lead said go on the same day. Boxes are built (11.3). This makes them the one form.
 
 | Written | Is | Only if |
 | --- | --- | --- |
@@ -436,13 +436,13 @@ Added on 28 December 2026. **Waits for the word of the lead.** Boxes are built (
 | `[!live] journal` | what the app draws | the word is in the list, and nothing stands below it |
 | `<u>words</u>` | underlined | without attributes, both ends in one line of text |
 
-**The one rule:** *a form that would hide a word is no form.* Then it is an ordinary box, and all of its words are shown. So nobody can hide an order for agents, or something from a person who is asked for a yes. It also leaves alone what other programs mean by the same words.
+**The one rule:** *a form that would hide a word is no form.* Then it is an ordinary box, and all of its words are shown. **Whatever is there counts as a word,** also what looks empty: signs without a width, a comment, a link without words, signs that turn the direction. So nobody can hide an order for agents, or something from a person who is asked for a yes. It also leaves alone what other programs mean by the same words.
 
 **One reader, one writer:** `form(&Boxed) -> Form` in `core` tells which one it is, and asks nothing from outside. Writing is what boxes do already. Nothing new can stand in a page, so there is no second rule for bytes that nobody changed.
 
 ### What a yes covers
 
-The text as it is written, for every form alike. The colour, the word and the number are in the text, so a change of them is a change of the page. What the app adds is not covered: answers, live parts, values and rows of other pages. **The page says it in the line that says "Approved":** "Approved, without 1 live part". One sentence for all kinds, with their numbers. The part itself has the small mark that all live parts have.
+The text as it is written, for every form alike. The colour, the word and the number are in the text, so a change of them is a change of the page. What the app adds is not covered: answers, live parts, values and rows of other pages. **It is said in one sentence for all kinds, with their numbers:** "without 1 live part". It stands where a person is asked for the yes, in the title and the accessible text of the line "Approved by Ana", and always over MCP, HTTP and the command line. The line itself stays as the design draws it. The part itself has the small mark that all live parts have.
 
 **An agent gets only the text.** Over MCP, HTTP and the command line nothing live is put into it. One line behind the text names each live part and how to ask for the same: "`[!live] journal` is drawn in the app and is no part of this page: ask with `journal`". So an agent has nothing there to take for approved words.
 
@@ -464,7 +464,7 @@ The text holds the words. The question, its answer, who closed it and work that 
 - **Asking:** the task first, then the number into the text. If the second fails, the question stands under the page, and nothing is lost. The number is a new version of the page. So asking in an approved page costs its yes, once, as each new word does. The answer costs nothing.
 - A question that an agent or a vault wrote has no number. It is a box with words until a person presses "Ask". So an agent cannot make other agents work by writing a page.
 
-**This corrects the table in `release/ALL-GAPS.md`,** which has the answer in the text.
+- **Who may read a page and not write it** asks under the page only, because the number needs a write. The answer of the server says whether the text can take it, so the app does not try.
 
 ### Two people at once
 

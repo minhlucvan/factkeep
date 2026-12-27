@@ -77,17 +77,13 @@ After the joined base, by the session named.
 
 ## 13. How a page is shown, and Today
 
-After the word of the lead to section 16 of the design.
-
 - [ ] 13.1 `page` in a collection: font, width, small text, lock. Failing test first: a file of today reads as before. Files: `crates/contract/src/collection.rs`, `crates/contract/tests/shapes.rs`. `cargo test -p factkeep-contract`
 - [ ] 13.2 The action for one of them, and the rule for agents where every write passes. Failing test first: an agent with each way of writing, and two people at once. Files: `crates/team/src/{writing.rs,shapes/collections.rs}`, `crates/server/src/{properties,editor}.rs`, `docs/openapi.json`, `crates/cli/tests/server/looks.rs`. `cargo test -p factkeep --test server looks::`
 - [ ] 13.3 The page behind Today. Failing test first: each attack of the table, and all lists, numbers and news before and after byte for byte. Files: `crates/contract/src/reserved.rs` (with the session of `keep-one-tree`), new `crates/team/src/today.rs`, `crates/server/src/{editor,faces,favourites,listing}.rs`, `docs/openapi.json`, new `crates/cli/tests/server/todays.rs`. `cargo test -p factkeep --test server todays::`
 
 ## 14. One form for everything in a text
 
-After the word of the lead to section 17 of the design.
-
-- [ ] 14.1 `form`: which one a box is, and that none hides a word. The list of live parts. Failing test first: the four places where a word could hide, and random boxes, in which each word of the text is in what is shown. Files: new `crates/contract/src/live.rs`, `crates/core/src/editing/boxes.rs`. `cargo test -p factkeep-core editing`
+- [ ] 14.1 `form`: which one a box is, and that none hides a word. The list of live parts. Failing test first: the four places where a word could hide, each also with what looks empty, and random boxes, in which each word of the text is in what is shown. Files: new `crates/contract/src/live.rs`, `crates/core/src/editing/boxes.rs`. `cargo test -p factkeep-core editing`
 - [ ] 14.2 Underlined words. Failing test first: only the bold word is different, over random paragraphs. Files: `crates/core/src/editing/{read,write}.rs`. `cargo test -p factkeep-core editing`
 - [ ] 14.3 Joining inside a box. Failing test first: left and right column. Then random pages and edits of two people: no word of either is lost. File: `crates/core/src/editing/join.rs`. `cargo test -p factkeep-core editing`
 - [ ] 14.4 The document of the editor, with 12.3, by its session. Files: `crates/review/src/editor.rs`, `web/`
