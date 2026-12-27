@@ -135,8 +135,8 @@ A person SHALL choose whether an agent is in the team at once or after five resu
 - **THEN** the agent gets that sentence with its next claim, and it does not count as one of the good ones
 
 ### Requirement: Tools are not promised
-The page of an agent SHALL say of each tool who stops it: the server, a hook in its window, or nobody. It MUST NOT call a tool stopped that the server would carry out.
+The page of an agent SHALL say of its tools that they are an instruction and no lock, and whether a hook in its window reminds the agent of them.
 
 #### Scenario: A person reads the tools
-- **WHEN** a person opens the page of an agent with a tool set to no that is not one of our plugin bundles
-- **THEN** the page says that this is an instruction and no lock, and what a hook in its window does
+- **WHEN** a person opens the page of an agent with a tool set to no
+- **THEN** the page says that this is an instruction and no lock

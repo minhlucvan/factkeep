@@ -147,7 +147,9 @@ A window that waits for work asks the server all the time, so there it takes sec
 
 ## New words for the older requirement
 
-For "Tools are not promised" in `bring-a-team-into-a-space`: "The page of an agent SHALL say of each tool who stops it: the server, a hook in its window, or nobody. It MUST NOT call a tool stopped that the server would carry out." This promises more than before, and takes nothing away. They stand in that change now.
+For "Tools are not promised" in `bring-a-team-into-a-space`: "The page of an agent SHALL say of each tool who stops it: the server, a hook in its window, or nobody. It MUST NOT call a tool stopped that the server would carry out." This promises more than before, and takes nothing away. They go into that change together with 3.1, when the server sends `held_by`, and not before: until then the page cannot keep them. The scenario there then speaks of a tool that is not one of our bundles.
+
+The sentence below the tools in `web/app/agents/agent.tsx` calls every tool an instruction and no lock. That is true until the server refuses one. team-kits draws the new one, so 2.4 and 3.1 reach the app together with it.
 
 ## Decided
 
