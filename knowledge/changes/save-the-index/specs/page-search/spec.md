@@ -7,7 +7,7 @@ Which pages a person or an agent finds with some words, in any language and howe
 ## ADDED Requirements
 
 ### Requirement: Words are found however they are typed
-Search SHALL find a page that has every given word in its title, its address or its text. Capitals, accents, the stroke of "đ" and the width of letters MUST NOT matter, nor whether an accent is stored as a sign of its own. Signs that are no letters or digits separate words.
+Search SHALL find a page that has every given word in its title, its address or its text. Capitals, accents, the stroke of "đ" and the width of letters MUST NOT matter, nor whether an accent is stored as a sign of its own. Signs that are no letters or digits separate words, and the answer MUST name those that it left out.
 
 #### Scenario: Someone types without accents
 - **GIVEN** pages with "đường", "Đà Nẵng" and "Ångström"
@@ -21,6 +21,11 @@ Search SHALL find a page that has every given word in its title, its address or 
 #### Scenario: There is only a sign
 - **WHEN** someone searches for `+` or for spaces
 - **THEN** the answer is empty and no error, and it does not list every page
+
+#### Scenario: A name has signs in it
+- **GIVEN** pages about C, C++ and C#
+- **WHEN** someone searches for `C++`
+- **THEN** pages with a word that begins with "c" are found, and the answer says that `+` was left out
 
 ### Requirement: Languages without spaces are searched too
 Chinese and Japanese signs SHALL be found in the order in which they were typed, also a single one, and also inside a longer row. Words of scripts whose letters carry signs, such as Thai and Hindi, MUST stay whole.

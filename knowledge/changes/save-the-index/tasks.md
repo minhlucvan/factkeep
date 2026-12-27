@@ -1,6 +1,6 @@
 # Tasks
 
-The owner has not said go. Nothing starts before that. Each task is one sitting, begins with failing tests, and puts the red run into `verification.md`. "Files" names all that a task writes, besides that file.
+The owner said go on 27 December 2026. Each task is one sitting, begins with failing tests, and puts the red run into `verification.md`. "Files" names all that a task writes, besides that file.
 
 **Waits:** 1 for 1.1, 2.1 and 3.2 of `keep-identity`. 2.1 never beside 4.1 or 6.1 of `describe-one-interface`, which also write `workspace.rs`. 2.3 for 3.2 and 3.3 of `describe-one-interface`, and never beside 7.2 of `keep-identity`, which changes the same files. 3.4 and part 4 for its 1.4 and 3.2. 3 and 4 for 2. Each session builds in its own worktree.
 

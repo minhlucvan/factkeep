@@ -17,6 +17,7 @@ mod files;
 mod folder;
 mod heard;
 mod holds;
+mod index;
 mod join;
 mod keys;
 mod line;

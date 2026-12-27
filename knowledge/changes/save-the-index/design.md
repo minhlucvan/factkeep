@@ -89,9 +89,9 @@ This test already decided one thing. In the trial an index with 4,000 changes an
 
 SQLite's own cutting is not enough: it misses `duong`, two signs of Japanese, and cuts Hindi words into pieces. So we prepare the text and SQLite only stores it:
 
-1. NFKC, then our function `plain`. It knows "đ" and is the one that `factkeep find` uses. NFKC is new, for wide and narrow letters and for Japanese accents that stand alone.
+1. Accents of every script are taken off, and wide and narrow letters become one. Then comes our function `plain`, which knows "đ" and is the one that `factkeep find` uses. Signs that belong to a letter, as in Hindi and Thai, stay. So do the two small strokes of Japanese, which make another letter.
 2. A space around each Chinese or Japanese sign. A row of signs is then looked for as a phrase.
-3. FTS5 with `unicode61`, with accents left alone, and with marks as part of a word (`categories 'L* N* Co M*'`).
+3. Whatever is no letter, digit or mark becomes a space. So FTS5 needs only its simplest cutting, `ascii`, which takes everything beyond ASCII as part of a word. Then our function alone says what a word is, and the tables of SQLite, which are from an older Unicode, have no say.
 
 | 20,000 pages, 43 MB of text | Groups of three letters | **Whole words** |
 | --- | --- | --- |
@@ -170,7 +170,9 @@ The marks for reads belong to `describe-one-interface`. Its idea that the same c
 - The tools `explain` and `check` over MCP go on reading the store. If they use the index later, they need no commit from the model, because every read sees what was saved before it.
 - The old app stays on its old addresses until it goes. They call the same functions.
 
-## Open for the owner
+## Decided for now
 
-1. **Search:** may signs stop counting, and may one or two letters be found only at the start of a word? The proposal is yes: the index is less than half as large, and Chinese words of two signs are found.
-2. **After an update, lists can be missing for a while** in a very large space, while pages can be opened and saved. The proposal is yes, with "is being prepared, 40%". The other way is that the server starts later.
+The owner said go on 27 December 2026. Both points stand as proposed, and they may still change them.
+
+1. **Search:** signs do not count, and one or two letters are found only at the start of a word. The answer names the signs that it left out, so that "C++" does not look like a complete answer.
+2. **After an update,** lists in a very large space say "is being prepared, 40%", while pages open and can be saved.
