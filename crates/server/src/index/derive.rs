@@ -7,7 +7,6 @@ use factkeep_contract::{
 };
 use factkeep_review::{Field, FieldValue, Names, fields, links};
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 
 use super::words::cut;
 use crate::listing::is_listed;
@@ -109,11 +108,11 @@ impl Small {
 mod as_written {
     use serde::{Deserializer, Serializer};
 
-    use super::{Deserialize as _, Field, FieldValue, Serialize as _, Value};
+    use super::{Deserialize as _, Field, FieldValue, Serialize as _};
     use crate::collection::told;
 
     pub(super) fn serialize<S: Serializer>(fields: &[Field], to: S) -> Result<S::Ok, S::Error> {
-        let all: Vec<(&str, Value)> = fields.iter().map(|one| (one.name.as_str(), told(&one.held))).collect();
+        let all: Vec<_> = fields.iter().map(|one| (one.name.as_str(), told(&one.held))).collect();
         all.serialize(to)
     }
 

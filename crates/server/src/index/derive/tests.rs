@@ -1,5 +1,5 @@
 use factkeep_contract::{Address, CommitId, Fact, Kind, Table};
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::super::words::Asked;
 use super::*;
@@ -152,6 +152,7 @@ fn a_page_that_moved_says_where_it_was() {
     let left = |name: &str, last| Address {
         key: key(name),
         version: Version(last),
+        to: key("old/zhu"),
         commit: CommitId(8),
         moved_at: at(),
         by: Author::default(),
@@ -211,6 +212,7 @@ fn example() -> Vec<Record> {
     moved.addresses = vec![Address {
         key: key("plan"),
         version: Version(2),
+        to: key("old/plan"),
         commit: CommitId(8),
         moved_at: at(),
         by: Author::default(),
