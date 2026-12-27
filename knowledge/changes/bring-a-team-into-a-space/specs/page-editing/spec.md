@@ -141,6 +141,16 @@ A person SHALL read a page, say yes or no to it and comment on it in one place, 
 - **WHEN** it asks for a yes
 - **THEN** the note is open, and the others are named beside the yes
 
+#### Scenario: A person scrolls past the yes
+- **GIVEN** a long page with a yes and questions below it
+- **WHEN** a person scrolls through it, in a wide window or on a phone
+- **THEN** the yes moves with the text, and never lies on what stands below it
+
+#### Scenario: Only the program wrote the words beside a page
+- **GIVEN** a version that a folder brought, with the words that its program always writes
+- **WHEN** a person reads what their yes covers
+- **THEN** these words are not named. Any other words are, and so are the same words on a version that no folder brought
+
 #### Scenario: A person says no to a page
 - **WHEN** a person says no without a reason, and then with one
 - **THEN** the first writes nothing and asks what is wrong. The second refuses this version, and the page shows the reason

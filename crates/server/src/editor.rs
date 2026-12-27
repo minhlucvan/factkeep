@@ -45,6 +45,10 @@ pub(crate) fn opened(
     page["trashed"] = is_trashed(at(&history, newest)?).into();
     let brought = holds::folders(caller, &history)?;
     page["history"] = told(&history, &brought);
+    let record = at(&history, version.unwrap_or(newest))?;
+    let from = Artifact::read(&record.fact).and_then(Result::ok).and_then(|artifact| artifact.from_file);
+    let is_only = from.is_some_and(|from| record.fact.text == from.words());
+    page["only_words_of_folder"] = (is_only && brought.contains_key(&record.version)).into();
     if page["version"] == page["newest"] && page["trashed"] == false {
         holds::add(server, caller, &history, &brought, &mut page)?;
     }

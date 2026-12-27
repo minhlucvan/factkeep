@@ -130,7 +130,7 @@ const KNOWN_STATUS = ["proposed", "supported"];
 const several = (names) => list([...names].map((name) => h("bdi", {}, name)));
 
 /** One line for each thing that a yes covers and that nobody sees in the text. An ordinary page has none. */
-function covers({ review, doc, links = {} }) {
+function covers({ review, doc, links = {}, onlyFolder = false }) {
   const { terms } = review;
   const { links: led, titles, code } = doc ? unseenIn(doc) : { links: new Map(), titles: [], code: [] };
   // Where a link to a page of this space leads, one press shows. Where another one leads, only its address says.
@@ -142,7 +142,7 @@ function covers({ review, doc, links = {} }) {
     [...code].filter((name) => !/^[a-z]{1,12}$/.test(name)).length > 0 && ["Words beside its code: ", several(code)],
     !doc && review.left_out?.length > 0 && ["Words in its source that are not shown: ", h("bdi", {}, review.left_out.join(" ")), review.left_out.length >= 50 && " and maybe more"],
     review.title_cut && "The title is longer than it is shown",
-    review.kind !== "fact" && review.text && ["What its writer says about it: ", h("span", { class: "words" }, h("bdi", {}, review.text))],
+    review.kind !== "fact" && review.text && !onlyFolder && ["What its writer says about it: ", h("span", { class: "words" }, h("bdi", {}, review.text))],
     review.kind === "fact" && review.text && ["The words with it: ", h("span", { class: "words" }, h("bdi", {}, review.text))],
     given.length > 0 && ["What it was made from: ", evidence(given, Infinity)],
     review.sources_total > 0 && [review.sources_total === 1 ? "What it rests on: " : `The ${review.sources_total} things that it rests on: `,
@@ -170,7 +170,7 @@ function foot(view) {
 
 /** Remembers what the page is about, before its parts are drawn. */
 function set(view, more = {}) {
-  now = view.review ? { key: view.key, review: view.review, doc: view.doc, links: view.links, asked: isAsked(view), look: view.approved?.look, means: forPage(view), ...more } : null;
+  now = view.review ? { key: view.key, review: view.review, doc: view.doc, links: view.links, onlyFolder: view.only_words_of_folder === true, asked: isAsked(view), look: view.approved?.look, means: forPage(view), ...more } : null;
 }
 
 function inFoot() {

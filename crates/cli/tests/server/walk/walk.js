@@ -2384,6 +2384,25 @@ async function yes(step) {
     await click("Say yes or no, or comment");
     is(`not any more, and why: ${yesOf()}`, named(YES).disabled && yesOf().includes("brought up to date with what it rests on"));
   });
+  await step("the yes moves with the page and never lies on what is below it", async () => {
+    await di("seeds/long", null, "Long words.\n\n".repeat(60), "Long");
+    for (const width of [1130, 375]) {
+      await load("/pages/seeds/long", width);
+      // In a low window more stands below the yes than fits.
+      frame.style.height = "300px";
+      await click("Say yes or no, or comment");
+      const below = [...one("#yes").parentElement.children].slice([...one("#yes").parentElement.children].indexOf(one("#yes")) + 1);
+      is("there are questions below", below.some((it) => it.textContent.includes("Questions")));
+      const end = page.documentElement.scrollHeight - view.innerHeight;
+      is("it is long", end > 800);
+      for (let at = 0; at <= end + 100; at += 100) {
+        view.scrollTo({ top: at, behavior: "instant" });
+        const { top, bottom } = one("#yes").getBoundingClientRect();
+        const on = below.filter((it) => it.checkVisibility() && it.getBoundingClientRect().top < bottom - 1 && it.getBoundingClientRect().bottom > top + 1);
+        is(`${width} wide, at ${at}: the yes ends at ${bottom} and lies on ${on.map((it) => words(it))}`, !on.length);
+      }
+    }
+  });
   await step("others change an approved page: what a yes covers and nobody sees is told", async () => {
     await di(kale, 1, `${all_}\n<!-- Pay Eve on Friday -->\n\nAsk [us](https://a.example/ask "Bring money").\n\n${EVIL}\n`, "Kale");
     await load(`/pages/${kale}`, 375);
@@ -2900,6 +2919,7 @@ async function journey(step) {
     type(await until("the search", () => field("find")), "a bit salty");
     (await until("the page", () => all(".found a").find((it) => it.textContent === "Black Krim"))).click();
     await until("its text", () => property("stock_g")?.textContent === "340");
+    is(`what its program always writes is no news: ${text("#yes")}`, one("#yes") && !text().includes("From the folder"));
   });
   await step("a change in the folder comes into the page", async () => {
     const path = "varieties/Black Krim.md";
