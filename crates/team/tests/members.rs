@@ -21,6 +21,7 @@ over_both! {
     a_person_reads_five_results
     a_result_that_was_sent_back_does_not_count
     one_that_is_out_does_nothing
+    a_server_can_ask_who_reads_nothing
     only_a_person_who_may_approve_decides
     the_handbook_says_what_it_is_for
 }
@@ -286,6 +287,24 @@ fn one_that_is_out_does_nothing<S: Store>(world: World<S>) {
     assert_eq!(world.last(), before);
     set(&world, "agents/writer", Stands::Team);
     world.push(&agent("writer"), &done(&claimed.held)).unwrap();
+}
+
+/// Scenario: agent-page: It reads after it was taken out
+fn a_server_can_ask_who_reads_nothing<S: Store>(world: World<S>) {
+    let names = ["agents/writer", "agents/reader", "people/ana", "agents"];
+    let ask = |team: &Team<S>| names.map(|name| block_on(team.reads_nothing(&key(name))).unwrap());
+    assert_eq!(ask(&world.team), [false; 4]);
+    // The decision comes from another program, and the next question knows it already.
+    let other = Team::new(world.store.clone(), world.clock.clone());
+    let place = |stands| {
+        block_on(other.set_member(&ana(), &SetMember { agent: key("agents/writer"), stands })).unwrap();
+    };
+    place(Stands::Out);
+    assert_eq!(ask(&world.team), [true, false, false, false]);
+    for stands in [Stands::Trial { results: 1 }, Stands::Team] {
+        place(stands);
+        assert_eq!(ask(&world.team), [false; 4], "{stands:?}");
+    }
 }
 
 fn only_a_person_who_may_approve_decides<S: Store>(world: World<S>) {

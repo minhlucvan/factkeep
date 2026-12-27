@@ -5,7 +5,7 @@ import { Sign, type SignName } from "./signs.tsx";
 
 /** With `href` it is a link, which a person can open in another tab too. With `isStay` the menu stays open, and with
  * `isLeading` something else takes the keyboard when it closes. */
-export type MenuItem = { href?: string; id: string; name: string; sign?: SignName; says?: string; isChosen?: boolean; isOff?: boolean; isStay?: boolean; isLeading?: boolean };
+export type MenuItem = { href?: string; id: string; name: string; font?: "serif" | "mono"; sign?: SignName; says?: string; isChosen?: boolean; isOff?: boolean; isStay?: boolean; isLeading?: boolean };
 /** Things that belong together, with a name above them if they need one. */
 export type MenuGroup = { name?: string; items: readonly MenuItem[] };
 
@@ -28,6 +28,11 @@ export function Menu({ trigger, groups, step = "", onChoose, onOpen }: { trigger
     isLed.current = item.isLeading ?? false;
     onChoose(item.id, event);
   };
+  /** The first thing is marked at once, also for the mouse, so that the arrows go on from there. */
+  const begin = (isOpen: boolean) => {
+    const it = popup.current;
+    if (isOpen && it && document.activeElement === it) it.querySelector<HTMLElement>("[role=menuitem]")?.focus({ preventScroll: true });
+  };
   useEffect(() => {
     if (before.current !== step) popup.current?.querySelector<HTMLElement>("[role=menuitem]")?.focus();
     before.current = step;
@@ -36,23 +41,23 @@ export function Menu({ trigger, groups, step = "", onChoose, onOpen }: { trigger
     <Base.Root onOpenChange={(isOpen) => {
         if (isOpen) isLed.current = false;
         onOpen?.(isOpen);
-      }}>
+      }} onOpenChangeComplete={begin}>
       <Base.Trigger render={trigger} />
       <Base.Portal>
-        <Base.Positioner sideOffset={4} align="start" collisionPadding={8} className="above">
+        <Base.Positioner sideOffset={4} align="start" collisionPadding={8} collisionAvoidance={{ side: "flip", align: "shift" }} className="above">
           <Base.Popup ref={keep} className="menu" finalFocus={goesBack}>
             {groups.map((group, at) => (
               <Fragment key={group.name ?? at}>
-                {at > 0 && !group.name && <Base.Separator className="between" />}
+                {at > 0 && !group.name && <Base.Separator render={<hr />} />}
                 <Base.Group>
-                  {group.name && <Base.GroupLabel className="group">{group.name}</Base.GroupLabel>}
+                  {group.name && <Base.GroupLabel render={<h3 />}>{group.name}</Base.GroupLabel>}
                   {group.items.map((item) =>
                     item.href === undefined ? (
-                      <Base.Item key={item.id} className="item" disabled={item.isOff} closeOnClick={!item.isStay} label={item.name} onClick={(event) => choose(item, event)}>
+                      <Base.Item key={item.id} nativeButton render={<button type="button" />} disabled={item.isOff} closeOnClick={!item.isStay} label={item.name} onClick={(event) => choose(item, event)}>
                         <Inside item={item} />
                       </Base.Item>
                     ) : (
-                      <Base.LinkItem key={item.id} className="item" href={item.href} label={item.name} closeOnClick onClick={(event) => choose(item, event)}>
+                      <Base.LinkItem key={item.id} href={item.href} label={item.name} closeOnClick onClick={(event) => choose(item, event)}>
                         <Inside item={item} />
                       </Base.LinkItem>
                     ),
@@ -67,18 +72,20 @@ export function Menu({ trigger, groups, step = "", onChoose, onOpen }: { trigger
   );
 }
 
-function Inside({ item: { name, sign, says, isChosen } }: { item: MenuItem }) {
+function Inside({ item: { name, font, sign, says, isChosen } }: { item: MenuItem }) {
   return (
     <>
       {sign && <Sign name={sign} />}
-      <span>
+      <span className={font && `font-${font}`}>
         {name}
         {says && <small>{says}</small>}
       </span>
       {isChosen && (
         <>
           <span className="unseen">, chosen</span>
-          <Sign name="check" />
+          <span className="on">
+            <Sign name="check" />
+          </span>
         </>
       )}
     </>

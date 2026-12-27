@@ -417,8 +417,8 @@ function drawPage(view) {
         open(false, () => $("main"));
       })),
     older && h("p", { class: "older" }, `This is version ${view.version}, an older version. `, h("a", { href: pageAddress(view.key), onclick: goTo }, "Show the newest")),
-    cover(held.find(({ name }) => name === "cover")?.held),
-    h("article", { class: "page", id: "text" }, face(lookOf(view.key, { icon: held.find(({ name }) => name === "icon")?.held })), h("h1", {}, h("bdi", {}, view.title)), yesPart.top(view), properties(view), changedFields(view), shown(withoutTitle(view), view.links, yesPart.isAsked(view))),
+    cover(view.look.cover),
+    h("article", { class: "page", id: "text" }, face(lookOf(view.key, view.look)), h("h1", {}, h("bdi", {}, view.title)), yesPart.top(view), properties(view), changedFields(view), shown(withoutTitle(view), view.links, yesPart.isAsked(view))),
     yesPart.foot(view),
     // A table needs more room than a text.
     view.below.all > 0 && h("div", { class: "page folder" }, h("h2", {}, "Pages below"), collection.box()),

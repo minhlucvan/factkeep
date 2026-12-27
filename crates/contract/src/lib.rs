@@ -43,8 +43,8 @@ pub use bundle::{
     ToolRequest, Trigger,
 };
 pub use collection::{
-    Ask, Collection, Condition, FieldKind, Layout, Only, Order, SavedView, Sort, Test, View, Views,
-    is_beside, is_views, place_of_views, views_of,
+    Ask, Collection, Condition, FieldKind, Font, Frame, GivenType, Layout, Only, Order, SavedView, Sort,
+    Test, View, Views, is_beside, is_views, place_of_views, views_of,
 };
 pub use edge::Edge;
 pub use face::{Color, Cover, Face};
@@ -56,7 +56,7 @@ pub use path::problem as path_problem;
 pub use playbook::{Playbook, PlaybookStep};
 pub use property::{Choice, Means, Property};
 pub use recipe::{How, MAX_RECIPE, Ran, Recipe, Script};
-pub use reserved::{belongs_to_tasks, check_move, is_kept, mark};
+pub use reserved::{belongs_to_tasks, check_move, is_kept, is_today, mark};
 pub use rules::{Needed, Rules, is_rules, place_of_rules, rules_of};
 pub use run::{Run, Said, Stays, StepOf};
 /// The type of [`Fact::value`], for crates that need no other part of `serde_json`.

@@ -1,37 +1,44 @@
-import { useId, useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 
-import type { Agents, AtWork, Journal, Stands, StartText, TextFile } from "../../client/shapes.ts";
+import type { Agents, AtWork, Journal, Stands, StartText, TextFile, Tips } from "../../client/shapes.ts";
 import { Button } from "../../design/button.tsx";
-import { Dialog } from "../../design/dialog.tsx";
 import { Label } from "../../design/label.tsx";
-import { Lines } from "../../design/line.tsx";
+import type { MenuItem } from "../../design/menu.tsx";
 import { Note } from "../../design/note.tsx";
 import { Paste } from "../../design/paste.tsx";
 import { Properties, type Property } from "../../design/properties.tsx";
-import { Page, Waiting } from "../frame/index.tsx";
-import { Act, rowsOf } from "../journal/index.tsx";
-import { LOOKS } from "../looks.ts";
+import { Sign, type SignName } from "../../design/signs.tsx";
+import { Tile, type Look } from "../../design/tile.tsx";
+import { inOneLine } from "../apart.tsx";
+import { Page, PageMenu, Star, Versions, Waiting } from "../frame/index.tsx";
+import { rowsOf, taskAddress, TONES } from "../journal/index.tsx";
+import { LOOKS, lookOf } from "../looks.ts";
 import { Standing, useEveryone, type One } from "../people/index.tsx";
-import { AGENTS, AT_WORK, fileOf, journalOf, startOf, TODAY } from "../questions.ts";
+import { AGENTS, AT_WORK, fileOf, journalOf, startOf, tipsOf, TODAY } from "../questions.ts";
 import { Reading } from "../reading/index.tsx";
+import { toPage } from "../heights.ts";
+import { GiveWork } from "../tasks/index.tsx";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
-import { nameOf, whyOf } from "../words.ts";
+import { ago, nameOf, plainTitle, whyOf } from "../words.ts";
+import { madeIn, withoutWho } from "./made.ts";
 import "./agents.css";
 
 type Line = Agents["agents"][number];
 
 /** So many results a person reads before they decide. */
 const RESULTS = 5;
-/** So many of its last acts stand here. All of them are in the journal. */
-const ACTS = 5;
+/** So many of its last acts and of the pages that it made stand here. All of them are in the journal. */
+const SHOWN = 5;
+/** So many of its acts are asked for, to find these pages. */
+const ACTS = 50;
 
-/** One agent. What stands first is what a person has to do with it next. */
+/** One agent, in the order of the approved design: how it stands, its handbook, and below that how it works here. */
 export function Agent({ name }: { name: string }) {
   const { all, hasAdmin, why } = useEveryone();
   const one = all?.find((it) => it.name === name);
   const title = one?.works?.title || nameOf(name);
   return (
-    <Page look={LOOKS.agent} title={title} way={[{ name: "People and agents", to: "/people" }]}>
+    <Page look={LOOKS.agent} title={title} way={[{ name: "People and agents", to: "/people" }]} tools={one?.line && <Tools line={one.line} title={title} />}>
       {!all ? (
         <Waiting why={why} />
       ) : one?.line ? (
@@ -43,58 +50,157 @@ export function Agent({ name }: { name: string }) {
   );
 }
 
+const isInTeam = (line: Line): boolean => line.approved !== undefined && line.stands !== "out";
+/** One that only sees gets no tasks, and before a yes there is nobody to do one. */
+const takesWork = (line: Line): boolean => isInTeam(line) && line.seat.place === "writes";
+
+const ON_TRIAL: Stands = { trial: { results: RESULTS } };
+
+/** What one seldom does with an agent is in "···", as in the design. */
+function Tools({ line, title }: { line: Line; title: string }) {
+  const { me } = useSpace();
+  const { place } = usePlacing(line, title);
+  const button = useRef<HTMLButtonElement>(null);
+  const [isGiving, setGiving] = useState(false);
+  const decides = me.role === "approve" || me.role === "manage";
+  const can: Record<string, MenuItem & { does?: () => void }> = {
+    work: { id: "work", name: "Give work", says: `To ${nameOf(line.agent)}`, sign: "people", isLeading: true, does: () => setGiving(true) },
+    trial: { id: "trial", name: "Put it on trial", says: "Its next five results wait for a yes", sign: "clock", does: () => place(ON_TRIAL) },
+    out: { id: "out", name: "Let it go", says: "It gets no work. All that it wrote stays", sign: "close", does: () => place("out") },
+    back: { id: "back", name: "Take it back into the team", sign: "tick", does: () => place("team") },
+  };
+  const isOut = line.stands === "out";
+  const which = !decides || line.approved === undefined ? [] : isOut ? ["back"] : [...(takesWork(line) ? ["work"] : []), ...(line.trial ? [] : ["trial"]), "out"];
+  const more = which.flatMap((id) => can[id] ?? []);
+  return (
+    <>
+      <Star place={line.agent} />
+      <Versions place={line.agent} addressOf={(version) => `/w/${line.agent}?v=${version}`} />
+      {more.length ? <PageMenu button={button} more={more.map(({ does: _, ...item }) => item)} onMore={(id) => can[id]?.does?.()} /> : <span className="ib" />}
+      <GiveWork agent={line.agent} at={() => button.current} isOpen={isGiving} onClose={() => setGiving(false)} />
+    </>
+  );
+}
+
 function About({ one, line, title, hasAdmin }: { one: One; line: Line; title: string; hasAdmin: boolean }) {
   const { me } = useSpace();
-  const { link } = useGoing();
   const decides = me.role === "approve" || me.role === "manage";
-  const isIn = line.approved !== undefined && line.stands !== "out";
+  const isIn = isInTeam(line);
   const wasHere = line.heard_at !== undefined;
-  const { value: start, why } = useAnswer<StartText>(isIn && me.role !== "read" ? startOf(line.agent) : null);
-  const starting = isIn && me.role !== "read" && <Starting line={line} text={start?.text} why={why} />;
-  const isQuiet = isIn && wasHere && line.quiet && line.seat.window && me.role !== "read";
-  const task = link(`/new?${new URLSearchParams({ for: line.agent })}`);
+  const mayStart = isIn && me.role !== "read";
+  const { value: start, why } = useAnswer<StartText>(mayStart ? startOf(line.agent) : null);
+  const journal = useAnswer<Journal>(journalOf(line.agent, null, ACTS));
+  const isQuiet = mayStart && wasHere && line.quiet && line.seat.window;
   const owner = one.works?.owner;
   const { works, ...rest } = one;
   // Whoever holds a task and was not heard for long does not work now.
-  const isBusy = works !== undefined && works.works.length > 0 && !line.quiet && line.stands !== "out";
+  const isBusy = works !== undefined && works.works.length > 0 && !line.quiet && isIn;
   const properties: Property[] = [
     { id: "kind", name: "Kind", sign: "choice", value: <Label tone="teal">Agent</Label> },
-    ...(owner ? [{ id: "owner", name: "Let in by", sign: "person" as const, value: <bdi>{nameOf(owner)}</bdi> }] : []),
+    ...(owner ? [{ id: "owner", name: "Looked after by", sign: "person" as const, value: <bdi>{nameOf(owner)}</bdi> }] : []),
   ];
   return (
-    <div className="one-agent beside">
-      <div className="stands">
-        <p>
+    <div className="one-agent">
+      <div id="strip">
+        <p className="soft">
           {/* What it works on has a part of its own below. */}
-          {isBusy ? <span className="running soft">works now</span> : <Standing one={rest} hasAdmin={hasAdmin} />}
-          {isQuiet && <span className="soft">Start it again. The text for it is below, and it goes on with the work that waits for it.</span>}
+          {isBusy ? (
+            <span className="run">
+              <i />
+              works now
+            </span>
+          ) : (
+            <Standing one={rest} hasAdmin={hasAdmin} />
+          )}
+          {isQuiet && " Start it again on its computer. The text for it is below, and it goes on with the work that waits for it."}
         </p>
-        {/* One that only sees gets no tasks, and before a yes there is nobody to do one. */}
-        {decides && isIn && line.seat.place === "writes" && (
-          <a className="soft" href={task.href} onClick={task.onOpen}>
-            New task
-          </a>
-        )}
       </div>
-      {line.trial && line.stands !== "out" && <Trial name={line.agent} title={title} trial={line.trial} decides={decides} />}
+      {line.trial && line.stands !== "out" && <Trial line={line} title={title} trial={line.trial} decides={decides} />}
       <Waits line={line} decides={decides} />
       <Properties all={properties} />
-      {!wasHere && starting}
-      <Handbook line={line} title={title} />
-      <WorksOn works={one.works} isOut={line.stands === "out"} />
-      <Did name={line.agent} />
-      <May seat={line.seat} />
-      {wasHere && starting}
-      {decides && line.approved !== undefined && !line.trial && <Place name={line.agent} title={title} isOut={line.stands === "out"} />}
+      {!wasHere && mayStart && (
+        <Part name="Start it">
+          {!line.seat.window && <p className="soft">It needs no window of its own. Another agent at work, such as admin, lets it answer beside itself.</p>}
+          {start ? (
+            <>
+              <p className="soft">Paste this into a new window of your program for agents, on any computer. There is no key in it.</p>
+              <Paste text={start.text} name={`The text for ${nameOf(line.agent)}`} />
+            </>
+          ) : (
+            <Waiting why={why} />
+          )}
+        </Part>
+      )}
+      <div className="tiptap">
+        <Handbook line={line} title={title} />
+        <div className="panel">
+          <WorksOn works={works} isOut={line.stands === "out"} />
+          <Part name={`Where ${title} works`}>
+            <Row look={LOOKS.space} name={me.title} to="/pages" says={line.seat.place} />
+          </Part>
+          <Wrote journal={journal.value} />
+          <ItsFolder line={line} title={title} />
+          {wasHere && mayStart && (
+            <Part name={decides && takesWork(line) ? "Give it work, or start it" : "Start it"}>
+              {decides && takesWork(line) && <Give agent={line.agent} />}
+              <details>
+                <summary>Start it on a computer</summary>
+                {start ? (
+                  <p className="code" tabIndex={0} role="group" aria-label={`The text for ${nameOf(line.agent)}`}>
+                    {start.text}
+                  </p>
+                ) : (
+                  <Waiting why={why} />
+                )}
+                <p className="soft">Paste it into Claude Code, or another agent program. The whole folder comes along. It can run on more than one computer, and all of them share the folder.</p>
+              </details>
+            </Part>
+          )}
+        </div>
+        <Did name={line.agent} journal={journal.value} why={journal.why} />
+      </div>
+    </div>
+  );
+}
+
+/** One of several things in a part. All of it can be pressed. */
+function Row({ look, name, to, says, at }: { look: Look; name: string; to: string; says?: string; at?: string }) {
+  const { href, onOpen } = useGoing().link(to);
+  return (
+    <a className="ln" href={href} onClick={onOpen}>
+      <Tile look={look} />
+      <b>
+        <bdi>{name}</bdi>
+      </b>
+      <span className="x">{says}</span>
+      {at && <When at={at} />}
+    </a>
+  );
+}
+
+const When = ({ at, place }: { at: string; place?: string }) => (
+  <span className="soft r">
+    <time dateTime={at}>{`${place ? `${place}, ` : ""}${ago(Date.parse(at), Date.now())}`}</time>
+  </span>
+);
+
+function Give({ agent }: { agent: string }) {
+  const button = useRef<HTMLButtonElement>(null);
+  const [isOpen, setOpen] = useState(false);
+  return (
+    <div className="acts">
+      <button ref={button} type="button" className="line" aria-haspopup="dialog" aria-expanded={isOpen} onClick={() => setOpen(true)}>
+        Give it work
+      </button>
+      <GiveWork agent={agent} at={() => button.current} isOpen={isOpen} onClose={() => setOpen(false)} />
     </div>
   );
 }
 
 function Part({ name, children }: { name: string; children: ReactNode }) {
-  const id = useId();
   return (
-    <section aria-labelledby={id}>
-      <h2 id={id}>{name}</h2>
+    <section aria-label={name}>
+      <h2>{name}</h2>
       {children}
     </section>
   );
@@ -117,141 +223,78 @@ function Waits({ line: { agent, approved, waits, stands }, decides }: { line: Li
   );
 }
 
-/** Says how an agent stands from now on. What was pressed is gone afterwards, so the keyboard goes to the page. */
-function usePlacing(name: string): { isSending: boolean; place: (stands: Stands, words: string) => Promise<void> } {
+/** Says how an agent stands from now on. That happens at once, and the sentence about it has the way back. */
+function usePlacing({ agent, stands: before }: Line, title: string): { isSending: boolean; place: (stands: Stands) => void } {
   const space = useSpace();
   const { say, tell } = useTelling();
+  const { go } = useGoing();
   const [isSending, setSending] = useState(false);
-  const place = async (stands: Stands, words: string) => {
+  const old = [AGENTS, AT_WORK, TODAY];
+  const words = (stands: Stands): string => (stands === "out" ? `${title} is not in the team, and gets no work.` : stands === "team" ? `${title} is in the team. Its results need no yes of their own.` : `${title} is on trial. Its next ${stands.trial.results} results wait for a yes.`);
+  /** Someone may have decided otherwise before the way back is pressed, and then nothing is undone. */
+  const back = async (from: Stands) => {
+    try {
+      const { agents } = await space.act<Agents>("/v1/team/agents", {}, []);
+      const now = agents.find((one) => one.agent === agent)?.stands;
+      if (JSON.stringify(now) !== JSON.stringify(from)) {
+        for (const question of old) space.answers.again(question);
+        return tell(`Someone decided about ${title} meanwhile. Nothing was undone.`);
+      }
+      await space.act("/v1/do/member.place", { agent, stands: before }, old);
+      say({ says: words(before) });
+      if (from === "out") go(`/${agent}`);
+    } catch (error) {
+      tell(whyOf(error));
+    }
+  };
+  const place = async (stands: Stands) => {
+    if (isSending) return;
     setSending(true);
     try {
-      await space.act("/v1/do/member.place", { agent: name, stands }, [AGENTS, AT_WORK, TODAY]);
-      say({ says: words });
-      document.getElementById("main")?.focus({ preventScroll: true });
+      await space.act("/v1/do/member.place", { agent, stands }, old);
+      say({ says: words(stands), undo: () => void back(stands) });
+      // What was pressed is gone now, and the keyboard would go with it.
+      if (stands === "out") go("/people");
+      else toPage();
     } catch (error) {
       tell(whyOf(error));
     }
     setSending(false);
   };
-  return { isSending, place };
+  return { isSending, place: (stands) => void place(stands) };
 }
 
-const IN_THE_TEAM = "It is in the team. Its results need no yes of their own.";
-
-function Trial({ name, title, trial: { good, results, sent_back: back = 0, decide = false }, decides }: { name: string; title: string; trial: NonNullable<Line["trial"]>; decides: boolean }) {
-  const { isSending, place } = usePlacing(name);
+function Trial({ line, title, trial: { good, results, sent_back: back = 0, decide = false }, decides }: { line: Line; title: string; trial: NonNullable<Line["trial"]>; decides: boolean }) {
+  const { isSending, place } = usePlacing(line, title);
   const isAsked = decide && decides;
   return (
     // It opens by itself when a person has to decide. Before that, a press opens it.
-    <details key={String(isAsked)} className="trial" open={isAsked}>
-      <summary>
-        <bdi>{title}</bdi> is on trial <span className="soft">{`${good} of ${results} good`}</span>
-      </summary>
-      <p className="soft">
-        {isAsked ? "You have read enough to decide." : "Each of its results waits for a yes."}
-        {back > 0 && ` ${back} went back to it.`}
-      </p>
-      {decides && (
-        <div className="acts">
-          <Button kind={decide ? "main" : "line"} disabled={isSending} onClick={() => void place("team", IN_THE_TEAM)}>
-            Take it into the team
-          </Button>
-          {decide && (
-            <Button disabled={isSending} onClick={() => void place({ trial: { results: RESULTS } }, "Its next five results wait for a yes.")}>
-              Read five more
+    <div id="try">
+      <details key={String(isAsked)} className="join" open={isAsked}>
+        <summary>
+          <bdi>{title}</bdi> is on trial <span className="soft">{`${good} of ${results} good`}</span>
+        </summary>
+        <p className="soft">
+          {isAsked ? "You have read enough to decide." : "Each of its results waits for a yes."}
+          {back > 0 && ` ${back} went back to it.`}
+        </p>
+        {decides && (
+          <div className="acts">
+            <Button kind={decide ? "main" : "line"} disabled={isSending} onClick={() => place("team")}>
+              Take it into the team
             </Button>
-          )}
-          <LetGo name="Do not take it in" title={title} isSending={isSending} onYes={() => void place("out", "It gets no work any more.")} />
-        </div>
-      )}
-    </details>
-  );
-}
-
-/** What a person can change besides a trial. It stands last, because nobody needs it each day. */
-function Place({ name, title, isOut }: { name: string; title: string; isOut: boolean }) {
-  const { isSending, place } = usePlacing(name);
-  return (
-    <div className="acts last">
-      {isOut ? (
-        <Button kind="quiet" disabled={isSending} onClick={() => void place("team", IN_THE_TEAM)}>
-          Take it back into the team
-        </Button>
-      ) : (
-        <>
-          <Button kind="quiet" disabled={isSending} onClick={() => void place({ trial: { results: RESULTS } }, "Its next five results wait for a yes.")}>
-            Put it on trial
-          </Button>
-          <LetGo name="Let it go" title={title} isSending={isSending} onYes={() => void place("out", "It gets no work any more.")} />
-        </>
-      )}
+            {decide && (
+              <Button disabled={isSending} onClick={() => place(ON_TRIAL)}>
+                Read five more
+              </Button>
+            )}
+            <Button kind="quiet" disabled={isSending} onClick={() => place("out")}>
+              Do not take it in
+            </Button>
+          </div>
+        )}
+      </details>
     </div>
-  );
-}
-
-function LetGo({ name, title, isSending, onYes }: { name: string; title: string; isSending: boolean; onYes: () => void }) {
-  const [isOpen, setOpen] = useState(false);
-  const isDone = useRef(false);
-  const main = useRef(document.getElementById("main"));
-  const trigger = (
-    <Button kind="quiet" disabled={isSending}>
-      {name}
-    </Button>
-  );
-  const close = (isYes: boolean) => {
-    isDone.current = isYes;
-    setOpen(false);
-    if (isYes) onYes();
-  };
-  return (
-    <Dialog
-      trigger={trigger}
-      {...(isDone.current && { back: main })}
-      name={`Let ${title} go?`}
-      says="It gets no work any more and writes nothing. All that it wrote stays, and you can take it back here."
-      isOpen={isOpen}
-      onOpen={setOpen}
-    >
-      <div className="acts">
-        <Button kind="main" onClick={() => close(true)}>
-          Let it go
-        </Button>
-        <Button kind="quiet" onClick={() => close(false)}>
-          Keep it
-        </Button>
-      </div>
-    </Dialog>
-  );
-}
-
-/** The text that starts it. It stands open as long as a person has to do that, and closed while the agent is at work. */
-function Starting({ line, text, why }: { line: Line; text: string | undefined; why: unknown }) {
-  const wasHere = line.heard_at !== undefined;
-  const inside = text ? (
-    <>
-      <p>Paste this into a new window of your program for agents, on any computer. There is no key in it.</p>
-      <Paste text={text} name={`The text for ${nameOf(line.agent)}`} />
-    </>
-  ) : (
-    <Waiting why={why} />
-  );
-  if (!line.seat.window) {
-    return (
-      <Part name="Start it">
-        <p>It needs no window of its own. Another agent at work, such as admin, lets it answer beside itself.</p>
-        <details className="again">
-          <summary>Give it a window all the same</summary>
-          {inside}
-        </details>
-      </Part>
-    );
-  }
-  if (!wasHere) return <Part name="Start it">{inside}</Part>;
-  return (
-    <details key={String(line.quiet)} className="again" open={line.quiet}>
-      <summary>{line.quiet ? "Start it again" : "Start it in another window"}</summary>
-      {inside}
-    </details>
   );
 }
 
@@ -259,7 +302,6 @@ function Starting({ line, text, why }: { line: Line; text: string | undefined; w
 function Handbook({ line, title }: { line: Line; title: string }) {
   const version = line.approved ?? line.waits;
   const { value, why } = useAnswer<TextFile>(version === undefined ? null : fileOf(line.agent, version, "AGENTS.md"));
-  const files = useGoing().link(`/w/${line.agent}?v=${version}`);
   return (
     <section aria-label="Handbook">
       {version === undefined ? (
@@ -269,11 +311,6 @@ function Handbook({ line, title }: { line: Line; title: string }) {
       ) : (
         <div className="handbook">
           <Reading file={value} without={title} />
-          <p className="soft small">
-            <a href={files.href} onClick={files.onOpen}>
-              All files of its folder
-            </a>
-          </p>
         </div>
       )}
     </section>
@@ -282,80 +319,132 @@ function Handbook({ line, title }: { line: Line; title: string }) {
 
 /** One that was let go can still hold a task, and then nobody else does it. */
 function WorksOn({ works, isOut }: { works: AtWork["agents"][number] | undefined; isOut: boolean }) {
-  const { link } = useGoing();
   if (!works?.works.length) return null;
   return (
     <Part name={isOut ? "Still holds" : "Works on now"}>
-      <ul className="works">
-        {works.works.map(({ task, title }) => {
-          const { href, onOpen } = link(`/t/${task.replace(/^sys\/tasks\//, "")}`);
+      {works.works.map(({ task, title }) => (
+        <Row key={task} look={LOOKS.tasks} name={plainTitle(title)} to={taskAddress(task)} />
+      ))}
+      {works.works_total > works.works.length && <p className="soft">{`And ${works.works_total - works.works.length} more.`}</p>}
+    </Part>
+  );
+}
+
+function Wrote({ journal }: { journal: Journal | undefined }) {
+  const made = madeIn(journal?.entries ?? []);
+  if (!made.length) return null;
+  return (
+    <Part name="What it made">
+      {made.slice(0, SHOWN).map(({ key, name, to, where, at }) => (
+        <Row key={key} look={lookOf(key, {})} name={name} to={to} says={where} at={at} />
+      ))}
+      {/* Of a journal that goes on nobody knows here how many more there are. */}
+      {made.length > SHOWN && <p className="soft">{journal?.next ? "There are more in the journal." : `And ${made.length - SHOWN} more.`}</p>}
+    </Part>
+  );
+}
+
+const LEAVE: Record<string, string> = { no: "no", asks: "asks first", alone: "alone" };
+
+/** What it brings to work. The server does not say yet which skills lie in it, so all of its files are one press away. */
+function ItsFolder({ line: { agent, approved, waits, seat }, title }: { line: Line; title: string }) {
+  const { link } = useGoing();
+  const { value } = useAnswer<Tips>(tipsOf(""));
+  const knows = value?.tips.filter(({ by, reach }) => by === agent && reach !== "retired");
+  const tools = Object.entries(seat.tools);
+  const version = approved ?? waits;
+  const files = version === undefined ? undefined : link(`/w/${agent}?v=${version}`);
+  return (
+    <Part name="Its folder">
+      <p className="soft">Goes with it to every computer where it works, and grows with the work.</p>
+      <Fold sign="book" name="Handbook" sum="this page" beside={version === undefined ? "none" : `version ${version}`}>
+        <p className="soft">
+          Its role, how it works, and what it may decide. It stands on this page. Only a person changes what counts.{" "}
+          {files && (
+            <a href={files.href} onClick={files.onOpen}>
+              All files of its folder
+            </a>
+          )}
+        </p>
+      </Fold>
+      <Fold sign="bulb" name="Knowledge" sum={knows?.map(({ tip }) => tip.title).join(", ") ?? ""} beside={knows ? String(knows.length || "none yet") : ""}>
+        {knows?.map(({ key, version, tip }) => (
+          <Row key={key} look={LOOKS.tips} name={tip.title} to={`/w/${key}?v=${version}`} says={tip.do} />
+        ))}
+        <p className="soft">
+          <bdi>{title}</bdi> writes this itself while it works. It never counts more than a handbook.
+        </p>
+      </Fold>
+      <Fold sign="key" name="Tools" sum={tools.map(([tool, leave]) => `${tool}: ${LEAVE[leave] ?? leave}`).join(", ")} beside={String(tools.length || "none")}>
+        {tools.length > 0 && (
+          <ul className="tools" aria-label="Tools">
+            {tools.map(([tool, leave]) => (
+              <li key={tool}>
+                <bdi>{tool}</bdi>: <bdi>{LEAVE[leave] ?? leave}</bdi>
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="soft">
+          {tools.length
+            ? "Only a person gives or takes away a tool. For the agent this is an instruction and no lock. With our plugin, Claude Code also refuses what is set to no. Without the plugin, nothing reminds it."
+            : "Its handbook says nothing about tools on its computer."}
+        </p>
+      </Fold>
+    </Part>
+  );
+}
+
+/** One thing in the folder, which opens on a press. */
+function Fold({ sign, name, sum, beside, children }: { sign: SignName; name: string; sum: string; beside: string; children: ReactNode }) {
+  const [isOpen, setOpen] = useState(false);
+  return (
+    <div className="fo">
+      <button type="button" className="ln" aria-expanded={isOpen} onClick={() => setOpen(!isOpen)}>
+        <Sign name={sign} />
+        <b>{name}</b>
+        <span className="x soft">{!isOpen && sum}</span>
+        <span className="soft r">{beside}</span>
+      </button>
+      {isOpen && <div className="fi">{children}</div>}
+    </div>
+  );
+}
+
+function Did({ name, journal, why }: { name: string; journal: Journal | undefined; why: unknown }) {
+  const { me } = useSpace();
+  const { link } = useGoing();
+  const rows = rowsOf(journal?.entries ?? [], me.name, !journal?.next);
+  const all = link(`/journal?${new URLSearchParams({ by: name })}`);
+  return (
+    <section aria-label="Working journal">
+      <h2 className="size-3">Working journal</h2>
+      <div className="panel">
+        {!journal && <Waiting why={why} />}
+        {journal && rows.length === 0 && <p className="soft">Nothing written yet.</p>}
+        {rows.slice(0, SHOWN).map(({ id, kind, sentence, place, at, to, says }) => {
+          const { href, onOpen } = link(to);
           return (
-            <li key={task}>
-              <a href={href} onClick={onOpen}>
-                <bdi>{title}</bdi>
-              </a>
-            </li>
+            <a key={id} className="ln" href={href} onClick={onOpen}>
+              <Label tone={TONES[kind]}>{kind}</Label>
+              <span className="x">
+                {inOneLine(withoutWho(sentence, name))}
+                {says.map((words, turn) => (
+                  <span key={turn} className="w soft">
+                    <bdi>{words}</bdi>
+                  </span>
+                ))}
+              </span>
+              <When at={at} place={place} />
+            </a>
           );
         })}
-      </ul>
-      {works.works_total > works.works.length && <p className="soft small">{`${works.works.length} of ${works.works_total} are shown.`}</p>}
-    </Part>
-  );
-}
-
-function Did({ name }: { name: string }) {
-  const { me } = useSpace();
-  const { value } = useAnswer<Journal>(journalOf(name, null, ACTS));
-  const { href, onOpen } = useGoing().link(`/journal?${new URLSearchParams({ by: name })}`);
-  const rows = rowsOf(value?.entries ?? [], me.name, !value?.next);
-  if (!rows.length) return null;
-  return (
-    <Part name="What it did last">
-      <Lines label="What it did last">
-        {rows.map((row) => (
-          <Act key={row.id} row={row} />
-        ))}
-      </Lines>
-      <p className="soft small">
-        <a href={href} onClick={onOpen}>
-          All of it in the journal
-        </a>
-      </p>
-    </Part>
-  );
-}
-
-const PLACE = {
-  sees: "Reads, and answers questions. It writes nothing. The server holds it to this.",
-  writes: "Reads, does tasks and writes pages. It can never approve anything. The server holds it to this.",
-};
-const LEAVE: Record<string, string> = { no: "no", asks: "asks a person first", alone: "by itself" };
-
-function May({ seat: { place, tools } }: { seat: Line["seat"] }) {
-  const all = Object.entries(tools);
-  return (
-    <Part name="What it may do">
-      <dl className="may">
-        <div>
-          <dt>Here</dt>
-          <dd>{PLACE[place]}</dd>
-        </div>
-        {all.map(([tool, leave]) => (
-          <div key={tool}>
-            <dt>
-              <bdi>{tool}</bdi>
-            </dt>
-            <dd>
-              <bdi>{LEAVE[leave] ?? leave}</bdi>
-            </dd>
-          </div>
-        ))}
-      </dl>
-      <p className="soft small">
-        {all.length
-          ? "For its tools this is an instruction and no lock. With our plugin, Claude Code also refuses what is set to no. Without the plugin, nothing reminds it."
-          : "Its handbook says nothing about tools on its computer."}
-      </p>
-    </Part>
+        {(rows.length > SHOWN || journal?.next) && (
+          <a className="more" href={all.href} onClick={all.onOpen}>
+            Show all in the journal
+          </a>
+        )}
+      </div>
+    </section>
   );
 }

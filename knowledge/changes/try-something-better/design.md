@@ -91,7 +91,7 @@ A suggestion holds words of a page. `foundation` plans spaces and desks that onl
 
 Who decides must be able to read each result. If one person decides alone, `may_name` refuses a result that they may not read. If anyone who may approve decides, the team does not know who that is, so there the yes itself asks. It asks in every case, because a page can move behind a wall later: whoever may not read a result can say no, and neither yes nor longer.
 
-All of it asks `Team::reads`, which takes the page at an address and asks `reads_page` with its id. The view of `foundation` goes in there. Until then everybody who may read the space reads each page, and only the tests put up a wall. An answer that names the judgements of before says the same for a hidden one and for one that is not there, so nobody can guess at them.
+All of it asks `Team::reads`, which takes the page at an address and asks `reads_page` with its id. The view of `foundation` goes in there: `walls.sight(&name).sees(&id)`, once the doors of the server ask it. Until then everybody who may read the space reads each page, and only the tests put up a wall. An answer that names the judgements of before says the same for a hidden one and for one that is not there, so nobody can guess at them.
 
 **Over MCP** the list of tools has almost no room: `run-plugin-bundles` measured 9,997 of 10,000 characters. So `push` gets two short fields, `suggest` and `tried`, and other descriptions are shortened first. The test of the limit stays. The push is one commit and the suggestion the next one, so the good work is never lost for a wrong word.
 

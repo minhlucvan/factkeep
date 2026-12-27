@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Button } from "../../design/button.tsx";
 import { TODAY } from "../questions.ts";
 import { Grows } from "../tasks/index.tsx";
+import { toPage } from "../heights.ts";
 import { useSpace, useTelling, useWords } from "../using.tsx";
 import { whyOf } from "../words.ts";
 
@@ -38,7 +39,7 @@ export function Judge({ name, about, version, mayYes, mayNo, yes = "Say yes", qu
       tell("");
       say({ says: act === "approve" ? `You said yes to “${name}”.` : `You said no to “${name}”.` });
       // The button goes away, and the keyboard would go with it.
-      document.getElementById("main")?.focus({ preventScroll: true });
+      toPage();
     } catch (error) {
       tell(whyOf(error));
       space.answers.again(question);

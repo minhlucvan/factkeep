@@ -55,7 +55,7 @@ The app SHALL call a person, an agent and a folder as people do, and mark which 
 - **THEN** the person is called Ana, the agent ana with the mark of an agent, and a press on it shows `agents/ana`
 
 ### Requirement: The side stays calm
-The list at the side SHALL stay in sight while a page moves. An open folder SHALL show its first pages, and more when a person asks. What a person seldom needs MUST stay closed until they open it.
+The list at the side SHALL stay in sight while a page moves, and all of it SHALL move by itself. An open folder SHALL show its first pages, and more when a person asks. What a person seldom needs MUST stay closed until they open it.
 
 #### Scenario: A folder with many pages is open
 - **GIVEN** a folder of 78 pages between two others
@@ -65,7 +65,7 @@ The list at the side SHALL stay in sight while a page moves. An open folder SHAL
 #### Scenario: Someone looks for a page far down at the side
 - **GIVEN** a list at the side that is longer than the window
 - **WHEN** a person moves it to its end, with the pointer or with the keyboard
-- **THEN** Today, the journal and the people are still in sight, and none of them covers the page that has the keyboard
+- **THEN** all of the list moves, up to the trash, and what has the keyboard is always in sight and covered by nothing
 
 ### Requirement: A page has a face
 Each page SHALL have a sign above its title, and the same one at the side. It says what the page is, or it is the one that the field `icon` of the page names. Only signs that the app or a font has MUST be drawn, and nothing is loaded for one.
@@ -108,6 +108,15 @@ Pages below one place SHALL be shown as a collection with their properties, as a
 - **WHEN** a person looks at it
 - **THEN** the table shows that it goes on to the right, the name of each page stays in sight, and the empty column is there only after a press that says its name
 
+#### Scenario: A view is changed
+- **WHEN** a person who may write there sorts a view, filters it or hides a property
+- **THEN** it is kept for everybody at once. Who may only read has it so for themself, in the address, and nothing is written
+
+#### Scenario: A link brings a changed view
+- **GIVEN** an address that asks for another order than the view has
+- **WHEN** a person who may write opens it and filters
+- **THEN** only this person sees both, until they take them back. What someone else put into an address is not kept for everybody
+
 #### Scenario: A property is changed
 - **WHEN** a person moves a page on a board from one group to another
 - **THEN** that field of the front matter has the new value, and every other byte of the page is the same
@@ -119,6 +128,10 @@ A page in the trash SHALL be in no list and in no search. Its address SHALL say 
 - **GIVEN** a page that was moved to the trash
 - **WHEN** a person lists, searches, and then opens its address
 - **THEN** only the address shows it, with all its versions. It cannot be changed there before it is brought back, and then its text is the same byte for byte
+
+#### Scenario: A page goes to the trash from the side
+- **WHEN** a person who may write moves a page to the trash in the menu of its row, and then presses "Undo"
+- **THEN** the page is back as a new version. If someone changed it meanwhile, nothing is undone, and the message says so
 
 #### Scenario: Someone looks for what is in the trash
 - **GIVEN** pages and files that were moved to the trash

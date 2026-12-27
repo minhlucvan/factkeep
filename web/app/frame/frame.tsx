@@ -35,32 +35,32 @@ export function Frame({ news, onNews, at, children }: { news: string; onNews: ((
   const [finding, setFinding] = useState({ isOpen: false, start: "", turn: 0 });
   const find = useCallback((start = "") => setFinding(({ turn: before }) => ({ isOpen: true, start, turn: before + 1 })), []);
   useEffect(() => {
-    // The keys that people know from other programs.
+    // The keys that people know from other programs. A second time they close it.
     const listen = (event: KeyboardEvent) => {
       if (event.key.toLowerCase() !== "k" || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return;
       event.preventDefault();
-      find();
+      setFinding(({ isOpen, start, turn: before }) => (isOpen ? { isOpen: false, start, turn: before } : { isOpen: true, start: "", turn: before + 1 }));
     };
     document.addEventListener("keydown", listen);
     return () => document.removeEventListener("keydown", listen);
-  }, [find]);
+  }, []);
 
   return (
     <SideContext value={context}>
       <FinderContext value={find}>
-        <div className={isShown && !isNarrow ? "frame sided" : "frame"}>
-          {isShown && (
-            <div
-              ref={side}
-              className="side"
-              onKeyDown={(event) => {
-                if (event.key === "Escape" && context.isAbove) hide();
-              }}
-            >
-              {context.isAbove && <div className="beside" onClick={hide} />}
-              <SideList onHide={hide} onFind={() => find()} />
-            </div>
-          )}
+        {isShown && (
+          <div
+            ref={side}
+            className="side"
+            onKeyDown={(event) => {
+              if (event.key === "Escape" && context.isAbove) hide();
+            }}
+          >
+            {context.isAbove && <div className="beside" onClick={hide} />}
+            <SideList onHide={hide} onFind={() => find()} />
+          </div>
+        )}
+        <main id="main">
           <div id="news" role="status">
             {news && (
               <>
@@ -74,7 +74,7 @@ export function Frame({ news, onNews, at, children }: { news: string; onNews: ((
             )}
           </div>
           {children}
-        </div>
+        </main>
         <Finding key={finding.turn} start={finding.start} isOpen={finding.isOpen} onOpen={(isOpen) => setFinding((now) => ({ ...now, isOpen }))} />
       </FinderContext>
     </SideContext>

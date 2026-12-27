@@ -20,7 +20,7 @@ I ran the hook of a finished program against invented settings in a folder of it
 
 **It is nearly one check.** Every request of a program goes through `caller::find`, which finds the login and opens the space. There the server asks the team whether this name is out. The team knows that from its index, so it costs no read when nothing was written.
 
-It is one function of the team, `reads_nothing(who)`. `foundation` builds one place that says what a reader sees. That place can call this function later, and an agent that is out then sees nothing there either.
+It is one function of the team, `reads_nothing(name)`. `foundation` builds one place that says what a reader sees, in `crates/core/src/walls.rs`. When it joins, a reader for whom `reads_nothing` is true gets `walls.nothing()`, which sees nothing at all. The refusal at the door stays, because it says why.
 
 Two more places need it, or a request that is already open goes on:
 
