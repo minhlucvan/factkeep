@@ -334,6 +334,8 @@ The sample of a task has no arrows: the check of imports reads the name `from` i
 - Seen in the new pictures: a yes read "You finished it". It reads "You said yes" now.
 - **Red** on the app before it: "not: each says its scope" (`scopes`), "not: this task" (`together`), and three of the four walks in `walk/work.rs`. **Faults on purpose:** 6 more, all caught.
 
+**After its yes to c822717:** "writer (6)" in "Filter" led to 8 tasks, because the server counts there only what is not over. "Given to", "Asked by" and "May write in" have no number now. The walk failed on it first.
+
 **A door that forgot its rooms:** 29 programs `factkeep start next --wait` ran for hours after old walks. The walk held the folder and the server, so the programs waited for a server that they still found. The test forgot them, not the program: `a_door_that_is_closed_leaves_nothing` failed first, and holds it now.
 
 ## Not run

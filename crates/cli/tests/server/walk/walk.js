@@ -275,7 +275,7 @@ async function together(step) {
   await step("the tasks can be narrowed, and the address says so", async () => {
     const rows = (words) => tasks_().length > 1 && tasks_().every((row) => row.textContent.includes(words));
     await load("/tasks");
-    await choose("Filter", "writer (");
+    await choose("Filter", "writer");
     await until("the address", () => page.location.search === "?for=agents%2Fwriter");
     await until("only the writer", () => rows("for writer"));
     await choose("Filter", "Comes later (");
@@ -913,8 +913,8 @@ async function scopes(step) {
     const row = (title) => rows().find((it) => it.textContent.includes(title)).textContent;
     is("each says its scope", row("Above").includes("in Prices") && row("Inside").includes("in Prices / Energy") && row("Old").includes("in Prices old"));
     is("one has none", !/\bin /.test(row("Free").replace("In work", "")));
-    is("the choices", (await filters("May write in")).join() === "Prices (2),Prices old (1),Prices / Energy (1)");
-    await choose("Filter", "Prices (");
+    is("the choices", (await filters("May write in")).join() === "Prices,Prices old,Prices / Energy");
+    await choose("Filter", "Prices");
     await until("the address", () => page.location.search === "?scope=prices");
     await until("only two", () => rows().length === 2 && ["Above", "Inside"].every((title) => rows().some((it) => it.textContent.includes(title))));
     is("the count", howMany() === 2);

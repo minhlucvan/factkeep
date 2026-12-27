@@ -126,6 +126,9 @@ fn the_tasks_say_what_each_thing_is() {
     has(&heard, "group \"How far they are\"");
     has(&heard, "group \"May write in\"");
     has(&heard, "menuitem \"Ready (2)\"");
+    // The server counts here only what is not over, and a press shows all. So no number stands there.
+    has(&heard, "menuitem \"writer\"");
+    has(&heard, "menuitem \"Buying\"");
     tab.browser.write("stock");
     tab.browser.press(&["Enter"]);
     tab.until(&format!("location.search === '?for=agents%2Fstock-watcher' && {ROWS} === 2 && !document.querySelector('[role=menu]')"));

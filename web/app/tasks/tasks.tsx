@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 
-import type { TaskStory, Tasks as Part, Today } from "../../client/shapes.ts";
+import type { Stage, TaskStory, Tasks as Part, Today } from "../../client/shapes.ts";
 import { Button } from "../../design/button.tsx";
 import { Label } from "../../design/label.tsx";
 import { Line, Lines } from "../../design/line.tsx";
@@ -121,15 +121,14 @@ function Chosen({ chosen }: { chosen: ReadonlyMap<Choice, string> }) {
 
 function Filter({ chosen, first }: { chosen: ReadonlyMap<Choice, string>; first: Part | undefined }) {
   const { go } = useGoing();
-  const known = { for: first?.agents, by: first?.askers, scope: first?.scopes };
-  const items = (name: Choice, all: readonly (readonly [string, number])[], called: (value: string) => string) =>
-    all.map(([value, many]) => ({ id: `${name} ${value}`, name: `${called(value)} (${many.toLocaleString("en-GB")})`, isChosen: chosen.get(name) === value }));
-  const stages = Object.entries(STAGES).map(([stage, { words }]) => ({ stage, words }));
+  const items = (name: Choice, all: readonly string[], called: (value: string) => string) => all.map((value) => ({ id: `${name} ${value}`, name: called(value), isChosen: chosen.get(name) === value }));
+  const howMany = (stage: string) => (first?.counts[stage as Stage] ?? 0).toLocaleString("en-GB");
+  // The server counts for the others only what is not over. A press shows all, so a number there would be wrong.
   const groups: MenuGroup[] = [
-    { name: "How far they are", items: items("state", stages.map(({ stage }) => [stage, first?.counts[stage as keyof typeof STAGES] ?? 0]), (stage) => says("state", stage)) },
-    { name: "Given to", items: items("for", Object.entries(known.for ?? {}), nameOf) },
-    { name: "Asked by", items: items("by", Object.entries(known.by ?? {}), nameOf) },
-    { name: "May write in", items: items("scope", Object.entries(known.scope ?? {}), wayName) },
+    { name: "How far they are", items: items("state", Object.keys(STAGES), (stage) => `${says("state", stage)} (${howMany(stage)})`) },
+    { name: "Given to", items: items("for", Object.keys(first?.agents ?? {}), nameOf) },
+    { name: "Asked by", items: items("by", Object.keys(first?.askers ?? {}), nameOf) },
+    { name: "May write in", items: items("scope", Object.keys(first?.scopes ?? {}), wayName) },
   ];
   const choose = (id: string) => {
     const at = id.indexOf(" ");
