@@ -27,14 +27,8 @@ const OLD_WAY: &str = "Review::version_of(";
 
 /// How many such lines each file still has. A number only gets smaller, and a file goes when it has none. The change
 /// `keep-identity` ends with an empty list.
-const LEFT: &[(&str, usize)] = &[
-    ("crates/app/src/change.rs", 4),
-    ("crates/app/src/load.rs", 1),
-    ("crates/review/src/act.rs", 2),
-    ("crates/review/src/desk.rs", 3),
-    ("crates/review/src/view.rs", 6),
-    ("crates/server/src/holds.rs", 1),
-];
+const LEFT: &[(&str, usize)] =
+    &[("crates/app/src/change.rs", 4), ("crates/app/src/load.rs", 1), ("crates/server/src/holds.rs", 1)];
 
 /// Lines where both sides are the address of now, because `Names` in `crates/team/src/index/names.rs` led them on when
 /// the task or the decision was read. A new line needs a look at where its link comes from before it goes in here.

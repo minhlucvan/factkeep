@@ -6,25 +6,26 @@ use std::ops::Range;
 use std::time::{Duration, Instant};
 
 use factkeep_contract::{
-    Act, Artifact, Body, Cite, Collection, Evidence, Fact, Key, Place, Record, Review, Status, Store,
-    StoreError, Unreadable, Value, Version, is_views,
+    Act, Artifact, Body, Cite, Collection, Evidence, Fact, Key, Place, Ran, Recipe, Record, Review, Script,
+    Status, Store, StoreError, Unreadable, Value, Version, is_views,
 };
 use factkeep_core::{
-    Approval, Block, Grid, Mark, Reason, Shape, Spot, Standing, Style, approval, artifacts, blocks, find,
-    left_out, problems, review, weight,
+    Approval, Block, Grid, Mark, Reason, Shape, Sources, Spot, Standing, Style, about, approval, artifacts,
+    blocks, find, left_out, problems, review, weight,
 };
 use serde_json::json;
 
 use crate::api::Answer;
 use crate::change::{Line, cells, cites_moved, kinds, lines, words_soon};
-use crate::desk::{Bad, Desk, Ground, PAGE, Refusal, Reviewed, comment, mark, now, shown, unchecked, under};
+use crate::desk::{
+    Bad, Desk, Ground, PAGE, Refusal, Reviewed, commented, mark, now, shown, unchecked, under,
+};
 use crate::files::{self, Show};
-use crate::seal::digest;
 use crate::shapes::{
     ArtifactLine, ArtifactShown, BlockShown, CannotRead, Change, ChartChange, CiteShown, CommentShown,
-    Decision, Differs, FactLine, FileInfo, Form, Home, MarkShown, PlaceShown, ShapeShown, ShownAs,
-    SourceChanges, SourceShown, SpotShown, Standings, Stood, TableChange, Terms, TextBefore, TextShown,
-    UsedShown, VersionShown, WaitingFact, WordsChange, Wrote,
+    Decision, Differs, FactLine, FileInfo, Form, Home, MadeBy, MadeShown, MarkShown, PlaceShown, ShapeShown,
+    ShownAs, SourceChanges, SourceShown, SpotShown, Standings, Stood, TableChange, Terms, TextBefore,
+    TextShown, UsedShown, VersionShown, WaitingFact, WordsChange, Wrote,
 };
 
 /// Above this many bytes an artifact is offered as a download.
@@ -46,6 +47,14 @@ impl<S: Store> Desk<S> {
         let mut bad = Bad::new();
         let mut all = self.latest(&self.keys(None).await?, &mut bad).await?;
         let mark = mark(&all, &bad);
+        let mut lost = Vec::new();
+        if !bad.is_empty() {
+            // A link can still name the old address of one that cannot be read, and only the store knows where that leads.
+            let known = Sources::new(all.iter().collect());
+            let links = all.iter().flat_map(|record| &record.fact.rests_on);
+            lost = links.filter(|link| known.nearest(link).is_none()).cloned().collect();
+        }
+        let unread = self.follow(&lost, false, &mut Bad::new()).await?.unread;
         // How a collection is shown waits for no decision. Anything else with such a name still does.
         all.retain(|record| !is_views(&record.key) || !matches!(Collection::read(&record.fact), Some(Ok(_))));
         let present: BTreeSet<Key> = all.iter().map(|record| record.key.clone()).collect();
@@ -74,20 +83,22 @@ impl<S: Store> Desk<S> {
 
         // Comments are counted as the page of the artifact counts them, whatever an agent wrote on top of one.
         let mut open: HashMap<&Key, usize> = HashMap::new();
-        let about = |record: &Record| {
-            let source =
-                record.fact.rests_on.iter().find(|source| comment(&source.key, &record.key).is_some())?;
-            reviewed.get_key_value(&source.key).map(|(key, reviewed)| (record.key.clone(), (key, reviewed)))
+        let of = |record: &Record| {
+            let page = reviewed.get_key_value(&commented(&record.key)?);
+            page.map(|page| (record.key.clone(), page))
         };
         let (names, artifacts_of): (Vec<Key>, Vec<_>) =
-            reviews.iter().filter_map(|record| about(record)).unzip();
+            reviews.iter().filter_map(|record| of(record)).unzip();
         for (keys, artifacts) in names.chunks(PAGE).zip(artifacts_of.chunks(PAGE)) {
             let histories = self.histories(keys, &mut bad).await?;
             for (history, (key, reviewed)) in histories.iter().zip(artifacts) {
-                *open.entry(key).or_default() += usize::from(self.is_open(history, &reviewed.versions));
+                let both = history.first().zip(reviewed.versions.last());
+                let is_about = both.is_some_and(|(first, newest)| about(first, newest).is_some());
+                *open.entry(key).or_default() +=
+                    usize::from(is_about && self.is_open(history, &reviewed.versions));
             }
         }
-        let unchecked = unchecked(&all, &bad);
+        let unchecked = unchecked(&all, &bad, &unread);
         let artifacts = artifacts.iter().filter_map(|record| Some((record, reviewed.get(&record.key)?)));
         let artifacts = artifacts.map(|(record, reviewed)| {
             let undecided = bad.contains_key(&Review::decision_key(&record.key));
@@ -227,7 +238,7 @@ impl<S: Store> Desk<S> {
         let seen_at = self.mark(key).await?;
         let mut bad = Bad::new();
         let reviewed = self.one(key, &mut bad).await?;
-        let newest = &reviewed.versions[reviewed.versions.len() - 1];
+        let (key, newest) = (reviewed.now(), reviewed.newest());
         let record = match version {
             Some(version) => at_version(&reviewed.versions, version)?,
             None => newest,
@@ -242,7 +253,7 @@ impl<S: Store> Desk<S> {
         let decided = self.decided(&reviewed);
         let decision = stand.decision.map(|decision| Decision {
             act: Review::read(&decision.fact).and_then(Result::ok).map(|review| review.act),
-            version: Review::version_of(decision, key),
+            version: about(decision, newest),
             by: self.room.trust.by(decision),
             recorded_at: decision.recorded_at,
             words: decision.fact.text.clone(),
@@ -266,9 +277,13 @@ impl<S: Store> Desk<S> {
         let since = since
             .filter(earlier)
             .or_else(|| decided.iter().rev().map(|(version, ..)| *version).find(earlier))
-            .or_else(|| Some(Version(record.version.0 - 1)).filter(|version| version.0 > 0));
+            .or_else(|| reviewed.versions.iter().rev().map(|one| one.version).find(earlier));
         let old = since.map(|since| at_version(&reviewed.versions, since)).transpose()?;
         let comments = self.comments(key, &mut bad).await?;
+        let made = match &record.made {
+            Some(recipe) => Some(self.made(recipe).await?),
+            None => None,
+        };
         let title = title(&record.fact);
         let value = key_is_plain(record).then(|| short(&record.fact.value));
         let rests_on: BTreeSet<_> = record.fact.rests_on.iter().map(|source| &source.key).collect();
@@ -287,6 +302,7 @@ impl<S: Store> Desk<S> {
             recorded_at: record.recorded_at,
             terms: terms(&record.fact),
             shown: shown(record, &under),
+            made,
             standing: standing_name(stand.standing),
             before: before(stand.standing),
             decision,
@@ -471,9 +487,9 @@ impl<S: Store> Desk<S> {
     ) -> Option<CommentShown> {
         let first = history.first()?;
         let review = Review::read(&first.fact)?.ok().filter(|review| review.act == Act::Comment)?;
-        let version = Review::version_of(first, &shown.key)?;
+        let version = about(first, versions.last()?)?;
         let mut comment = CommentShown {
-            key: first.key.clone(),
+            key: history.last().map_or(&first.key, Record::now).clone(),
             by: self.room.trust.by(first),
             yours,
             words: first.fact.text.clone(),
@@ -498,6 +514,35 @@ impl<S: Store> Desk<S> {
         Some(comment)
     }
 
+    /// How a version was made. What cannot be read says nothing here, because nobody approves it with the page.
+    async fn made(&self, recipe: &Recipe) -> Result<MadeShown, StoreError> {
+        let mut made =
+            MadeShown { how: recipe.how(), words: None, at: None, commit: None, file: None, by: None };
+        match recipe {
+            Recipe::Formula { words } => made.words = Some(words.clone()),
+            Recipe::Query { words, ran } => {
+                made.words = Some(words.clone());
+                match ran {
+                    Ran::Time(at) => made.at = Some(*at),
+                    Ran::Commit(commit) => made.commit = Some(*commit),
+                }
+            }
+            Recipe::Script { script: Script::File { path, .. } } => made.file = Some(path.clone()),
+            Recipe::Step { step, .. } => made.words = Some(step.clone()),
+            Recipe::Script { script: Script::Fact(_) } | Recipe::Hidden { .. } => {}
+        }
+        if let Some(link) = recipe.names() {
+            let found = self.follow(std::slice::from_ref(link), false, &mut Bad::new()).await?;
+            let newest = found.of(link).last();
+            made.by = Some(MadeBy {
+                key: newest.map_or(&link.key, Record::now).clone(),
+                version: link.version,
+                newer: newest.is_some_and(|newest| newest.version > link.version),
+            });
+        }
+        Ok(made)
+    }
+
     /// The exact version of each fact that a record rests on, and what it is now.
     ///
     /// Also returns the name of their content, made from the same records that are shown.
@@ -508,27 +553,21 @@ impl<S: Store> Desk<S> {
         bad: &mut Bad,
     ) -> Result<(BTreeMap<Key, SourceShown>, String), Refusal> {
         let rests_on = &record.fact.rests_on;
-        let shown = rests_on.len().min(MANY);
-        let keys: Vec<Key> = rests_on[..shown].iter().map(|source| source.key.clone()).collect();
-        let histories = self.histories(&keys, bad).await?;
-        let mut more = record.clone();
-        more.fact.rests_on.drain(..shown);
-        let mut contents = self.contents(std::slice::from_ref(&more), bad).await?;
-        for (source, history) in rests_on.iter().zip(&histories) {
-            if let Some(used) = history.iter().find(|record| record.version == source.version) {
-                contents.insert((source.key.clone(), source.version), digest(&used.fact));
-            }
-        }
+        let links = &rests_on[..rests_on.len().min(MANY)];
+        let followed = self.follow(rests_on, true, bad).await?;
         // The history of a removed fact can still be read, and says nothing of its end.
+        let keys: BTreeSet<Key> =
+            links.iter().filter_map(|link| Some(followed.of(link).last()?.now().clone())).collect();
+        let keys: Vec<Key> = keys.into_iter().collect();
         let present: BTreeSet<Key> =
             self.latest(&keys, bad).await?.into_iter().map(|record| record.key).collect();
         let stale = factkeep_core::stale(underneath);
         let mut found = BTreeMap::new();
-        for (source, history) in record.fact.rests_on.iter().zip(&histories) {
-            let used = history.iter().find(|record| record.version == source.version);
-            let latest = history.last();
-            let moved =
-                latest.is_none_or(|latest| latest.version != source.version) || stale.contains(&source.key);
+        for source in links {
+            let used = followed.used(source);
+            let latest = followed.of(source).last();
+            let now = latest.map_or(&source.key, Record::now);
+            let moved = latest.is_none_or(|latest| latest.version != source.version) || stale.contains(now);
             let id = used.and_then(|record| record.id.clone());
             let used = used.map(|Record { fact, recorded_at, .. }| UsedShown {
                 wrote: used.map(wrote).unwrap_or_default(),
@@ -543,10 +582,11 @@ impl<S: Store> Desk<S> {
             found.entry(source.key.clone()).or_insert_with(|| SourceShown {
                 id,
                 key: source.key.clone(),
+                stands: latest.map(|_| now.clone()),
                 version: source.version,
                 missing: used.is_none(),
-                problem: bad.get(&source.key).cloned(),
-                gone: !history.is_empty() && !present.contains(&source.key),
+                problem: followed.unread.get(source).cloned(),
+                gone: latest.is_some() && !present.contains(now),
                 latest: latest.map(|record| record.version),
                 status: latest.map(|record| record.fact.status),
                 latest_value: latest.map(|record| shown_value(&record.fact)),
@@ -555,16 +595,15 @@ impl<S: Store> Desk<S> {
                 used,
             });
         }
-        Ok((found, under(record, &contents)))
+        Ok((found, under(record, &followed)))
     }
 
     /// The versions that a person really decided on, oldest first, and who it was.
     fn decided(&self, reviewed: &Reviewed) -> Vec<(Version, Act, Option<String>)> {
         let decided = |decision: &Record| {
-            let first = reviewed.versions.first()?;
             let act = Review::read(&decision.fact)?.ok()?.act;
             self.decided_by_person(decision, reviewed).then_some((
-                Review::version_of(decision, &first.key)?,
+                about(decision, reviewed.versions.last()?)?,
                 act,
                 self.room.trust.by(decision),
             ))
@@ -590,7 +629,8 @@ impl<S: Store> Desk<S> {
 pub fn at_version(versions: &[Record], version: Version) -> Result<&Record, Refusal> {
     let found = versions.iter().find(|record| record.version == version);
     found.ok_or_else(|| {
-        Refusal::new(404, format!("version {} does not exist: the latest is {}", version.0, versions.len()))
+        let latest = versions.last().map_or(0, |newest| newest.version.0);
+        Refusal::new(404, format!("version {} does not exist: the latest is {latest}", version.0))
     })
 }
 

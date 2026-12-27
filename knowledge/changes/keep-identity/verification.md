@@ -187,6 +187,28 @@ test a_past_view_names_no_script_that_it_does_not_show ... FAILED
 
 The tests of a login in `factkeep-team` and `factkeep-app`, and the one that the server writes nothing past the team, were written after the code. The breaks below show that they can fail.
 
+**Decisions, seals and the recipe beside the yes, 6.1**, `cargo test -p factkeep-review --test moving`:
+
+```
+test a_yes_and_its_seal_go_with_the_page ... FAILED
+test a_page_that_moved_gets_its_first_yes ... FAILED
+ left: 200
+right: 409
+test a_new_page_has_a_yes_of_its_own ... FAILED
+ left: 404
+right: 200
+test a_yes_covers_what_the_page_used_and_not_what_came_there ... FAILED
+ left: (String("waiting"), Array [String("spend/search")])
+right: (String("approved"), Array [])
+test a_seal_holds_for_the_words_that_the_person_saw ... FAILED
+test what_must_not_move_is_named_where_it_stands ... FAILED
+test a_page_says_beside_the_yes_how_it_was_made ... FAILED
+test a_page_says_that_a_newer_script_exists ... FAILED
+test result: FAILED. 1 passed; 8 failed
+```
+
+The one that passed is the copied decision. The test of a moved source that cannot be read was written after the code.
+
 ## Broken on purpose
 
 Each rule was broken by itself in a copy of the repository, and the tests were run. Each break was noticed.
@@ -303,6 +325,11 @@ Eight break nothing that a test of the team can see:
 
 **Recipes and the way to the store, 4.4.** 22 breaks, one at a time: no look for a login in the team, in its way for sealed reviews or in the app, a message that repeats what cannot be read, a field that nobody looks at, a tool that drops the recipe, each rule of what a past view may name, a server that writes past the team, and a review that changes or goes alone on its way through a move. 19 were noticed at once. Three were not, and have a test now: a playbook that the view does not show, a query of a commit later than the version itself, and a run that nobody loaded for the view.
 
+**Decisions and seals, 6.1.** 27 breaks, one at a time, in the seal, the first yes and the first comment at an address that another page left, the refusal at an old address, how a link finds its version, and what the page and the first screen show. 19 were noticed at once. Six were not, and have a test now: the number of the first yes, a comment that is settled at its old address, a comment about another page, which is shown on the page and counted on the first screen, a source that moved and whose own source changed, and an open comment on an older version. Two are never noticed, and need not be:
+
+- A seal without the address of the page. The sealed decision has the same link in it, so the address is under the seal twice.
+- A source that two pages share is read twice. That costs time and changes no answer.
+
 ## Green
 
 **1.1 and 1.2.** `cargo test -p factkeep-contract`: 54 passed, 0 failed.
@@ -371,6 +398,11 @@ With all of it, `cargo test --workspace --no-fail-fast`: 2398 passed, 1 failed, 
 - A past view says `{"how": "hidden", "was": "script"}` for a recipe that names what it does not show. Nobody can write that kind.
 
 **No way around the team.** `Guarded::commit` lets a review pass its own check if it moves, because the team checks it. In the server, only the team holds the store that writes. All others hold one that refuses, so a new way past the team does not work. `a_move_goes_around_no_right` tries, with the key of an agent and of a person, to move a decision alone, to another page, and with other words, and nothing changes.
+
+**6.1.** `cargo test -p factkeep-review -p factkeep-team -p factkeep -p factkeep-server`: 1,594 passed, 0 failed. Clippy passes for the whole workspace. Two tests came after that run, and `tests/moving.rs` passes with them: 12 passed, 0 failed.
+
+- A yes, its seal and the comments go along with a page. Whoever has the old address open is told where the page stands now, and decides nothing before they looked there.
+- Both pages were looked at in a browser, with a query and with a script that has a newer version. The line stands beside the yes, and markup in a query stays text.
 
 ## Not run
 

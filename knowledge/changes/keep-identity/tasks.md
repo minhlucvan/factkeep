@@ -38,7 +38,7 @@ This starts from a branch that has 1.1 and 1.3 of `describe-one-interface`, beca
 
 ## 6. The yes and the seal
 
-- [ ] 6.1 A decision and its seal after a move, and the recipe beside the yes. Files: `crates/review/src/{desk,act,view,seal}.rs`, `crates/review/tests`. `cargo test -p factkeep-review`
+- [x] 6.1 A decision and its seal after a move, and the recipe beside the yes. Files: `crates/review/src/{desk,act,view,seal}.rs`, `crates/review/tests`. `cargo test -p factkeep-review`
 
 ## 7. Teams and the server
 
