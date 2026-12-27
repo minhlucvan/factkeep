@@ -12,11 +12,11 @@ All from outside, over HTTP, as a person or an agent meets it. One file, `routes
 | `crowd` | From a save until each watcher knows it, the save itself, 20 readers of a table, memory, processor time | 100 watchers, 5 saves a second | 10, 100 and 1,000 watchers, each with 5 and 40 saves |
 | `first` | The slow tables, see below | 5,000 pages | Also 20,000 |
 | `history` | Opening a page with many versions | 100 versions | Also 500 |
-| `app` | What a browser loads before the first screen: files, bytes, time | Yes | Also the first drawn screen, with the browser that our walks use |
+| `app` | What a browser loads before the first screen: files, bytes, time | Yes | The same. **Not built: the first drawn screen.** It needs a browser that a program drives, and the walks of the app have one |
 
 - **How often:** 15 times for each number in the short run and 30 in the long one. We show the middle, the slowest hundredth where there are 100 values, and the slowest.
 - **A save counts from the moment it was due,** not from when it was sent. Otherwise a slow server slows the measuring too, and hides its own waits. Saves are spread over the second.
-- **The watchers run in up to four processes,** and each notes how late it is itself. In the first scripts one Python process played all 1,000. If our own lateness is more than a tenth of a number, the report says that the number is about us.
+- **The watchers run in up to four processes,** and each notes how late it is itself. In the first scripts one Python process played all 1,000. If our own lateness is more than a tenth of a number and more than 5 ms, the report says that the number is about us.
 
 ## A busy computer
 

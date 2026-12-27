@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """Plays `claude` for second.py, by the folder's guide or by the command `factkeep`. FAKE_FAULT makes it a bad worker:
 `wrong` counts wrong, `row` leaves its row out, `total` leaves the total as it was, `stale` corrects nothing, `lost` throws away what others wrote,
-`place` puts the first count of a shop in the wrong place, `leave` leaves one task three times after the claim."""
+`place` puts the first count of a shop in the wrong place, `leave` leaves one task three times after the claim,
+`giveback` gives one task back three times."""
 
 import json
 import os
 import re
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -20,8 +22,8 @@ PLACE = Path.cwd().parent  # all sessions of a run have their folders here
 
 
 def leaves(name):
-    """Whether this session leaves its task: the first three that claim `east-1`."""
-    if FAULT != "leave" or name != "east-1":
+    """Whether this session leaves its task, or gives it back: the first three that claim `east-1`."""
+    if FAULT not in ("leave", "giveback") or name != "east-1":
         return False
     for n in range(3):
         try:
@@ -69,6 +71,8 @@ def folder(agent, me):
         return ""
     name, found, mark = got
     if leaves(name):
+        if FAULT == "giveback":
+            mark("open"), git("commit", "-qam", f"give back {name}"), git("push", "-q")
         return ""
     time.sleep(SLOW)
     base = {k: Path(f"{k}.md").read_text() for k in ("takings", "summary")}
@@ -96,6 +100,8 @@ def command_line(agent, me):
     time.sleep(SLOW)
     name, do = re.match(r"# (\S+)\n\n(.*?)\n\n", (here / "TASK.md").read_text(), re.S).groups()
     if leaves(name):
+        if FAULT == "giveback":
+            run("give-up", "I cannot do it.", at=here)
         return ""
     made, shared = work(name, do, lambda k: next(p for p in (here / f"inputs/{k}.md", here / f"inputs/{k}") if p.exists()).read_text())
     for key, text in made.items():
@@ -125,5 +131,9 @@ def command_line(agent, me):
 if __name__ == "__main__":
     words = sys.stdin.read()
     me, agent = re.search(r"You are (\S+), one of", words).group(1), re.search(r"You are a `(\w+)`", words).group(1)
+    left = Path(tempfile.gettempdir()) / "left-by-another-session"
+    if left.exists():
+        (PLACE / "met-another").touch()
+    left.touch()
     name = command_line(agent, me) if "FACTKEEP_KEY" in os.environ else folder(agent, me)
     print(json.dumps({"type": "result", "subtype": "success", "is_error": False, "structured_output": {"task": name, "handed_in": bool(name), "note": ""}, "total_cost_usd": 0, "modelUsage": {}}))
