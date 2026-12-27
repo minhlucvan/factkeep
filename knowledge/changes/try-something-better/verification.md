@@ -20,3 +20,12 @@ test result: FAILED. 0 passed; 4 failed
 ```
 
 With the rules, 98 tests of `factkeep-contract` and 273 of `factkeep-core` pass, and clippy says nothing.
+
+## 2.1 to 2.3, the team
+
+Work in progress. The first run over 2.1 and 2.2 had 42 of 46 tests green. What was added after it has not been built yet, because the disk was too full.
+
+Two tests failed in it, each over two stores. Both expected something wrong:
+
+- `results_are_its_own_work` looked for the words "is for" in the refusal of the page itself as a result. The refusal was right, and says "it is the page that the new words are for". The test now looks for "that the new words are for". The code did not change.
+- `a_page_that_moved_is_locked_or_went` wrote pages without saying which version it had read. The store refused the test's own write with `MissingExpectation`, before any suggestion was asked about. The test now names each version. What it asks of a suggestion did not change.

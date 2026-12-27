@@ -196,6 +196,7 @@ impl<S: Store> Team<S> {
                     instructions,
                     from_outside,
                     on_trial: self.is_on_trial(who),
+                    trying: self.trying(who).filter(|_| !runner),
                 }));
             }
             (Turn::Held, State::Claimed(claim)) => {
@@ -291,6 +292,7 @@ impl<S: Store> Team<S> {
             instructions,
             from_outside,
             on_trial: self.is_on_trial(who),
+            trying: self.trying(who).filter(|_| !runner),
         }))
     }
 
@@ -355,6 +357,7 @@ impl<S: Store> Team<S> {
                     instructions: None,
                     from_outside: None,
                     on_trial: self.is_on_trial(who),
+                    trying: None,
                 });
             }
         }

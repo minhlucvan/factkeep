@@ -22,6 +22,49 @@ fn tip() -> Value {
     json!({"title": "t", "when": "w", "do": "d", "why": "y", "not_when": "n", "ends_if": "e"})
 }
 
+/// What an agent tries, as it comes with a task.
+fn own_try() -> Value {
+    json!({
+        "suggestion": "sys/suggestions/f1042-3-k9f2/agents/writer/1", "page": "agents/writer", "path": "AGENTS.md",
+        "edits": [{"old": "one", "new": "two"}], "state": "open", "has": 1, "wants": 6, "said": said_of_try("longer"),
+    })
+}
+
+fn said_of_try(act: &str) -> Value {
+    json!({"act": act, "by": "people/ana", "at": AT, "text": "More", "wrote": {"version": 5, "before": 4}})
+}
+
+#[test]
+fn trying_something_better() {
+    let (on, edits) = ("sys/suggestions/f1042-3-k9f2/agents/writer/1", json!([{"old": "one", "new": "two"}]));
+    agrees::<BeginTry>(&[json!({
+        "page": "agents/writer", "saw": 4, "path": "AGENTS.md", "edits": edits, "why": "Ana asks for it.",
+    })]);
+    agrees::<NameResult>(&[json!({"suggestion": on, "result": at()})]);
+    agrees::<WithdrawTry>(&[json!({"suggestion": on})]);
+    let decide = |act: &str| {
+        json!({
+            "suggestion": on, "saw": 2, "act": act, "page_saw": 5, "back": 4, "text": "t", "unmoved": [at()],
+        })
+    };
+    agrees::<DecideTry>(&["yes", "longer", "no", "take_back"].map(decide));
+    agrees::<TriesAsk>(&[json!({
+        "page": "a", "by": "agents/writer", "state": "withdrawn", "after": on, "limit": 5,
+    })]);
+    let result = with(at(), json!({"title": "t", "good": false, "text": "No"}));
+    let one = json!({
+        "key": on, "version": 2, "page": at(), "title": "t", "path": "AGENTS.md",
+        "edits": [{"old": "one", "new": "two", "stands": true}], "why": "w", "by": "agents/writer", "at": AT,
+        "state": "yes", "wants": 3, "results": [result], "said": said_of_try("yes"), "decides": "people/ana",
+        "can": ["take_back"], "why_not": "It moved", "judged": [at()],
+    });
+    agrees::<TryShown>(&[one.clone()]);
+    agrees::<Tries>(&[
+        json!({"suggestions": [one], "total": 2, "next": on, "unreadable": [{"key": on, "problem": "p"}],
+        }),
+    ]);
+}
+
 fn new_task() -> Value {
     json!({
         "name": "sum", "title": "Sum", "goal": "Add up", "for": "agents/writer", "after": ["read"],
@@ -79,6 +122,7 @@ fn asking_for_work() {
     let given = with(at(), json!({"approved": true, "helped": 1, "judged": 2, "tip": tip()}));
     agrees::<Claimed>(&[json!({
         "held": held(), "task": task(), "tips": [given], "instructions": "i", "from_outside": "f", "on_trial": true,
+        "trying": {"note": "n", "suggestions": [own_try()]},
     })]);
     agrees::<Ask>(&[json!({"held": held(), "question": "Which month?"})]);
     agrees::<Answer>(&[json!({"task": "sys/tasks/1", "saw": 2, "text": "May", "drop": true})]);
@@ -242,7 +286,7 @@ fn the_day() {
     agrees::<Journal>(&[json!({
         "entries": [{
             "at": AT, "by": "ana", "act": "not_sure", "title": "t", "words": "w", "pages": [at()], "folder": "a",
-            "task": "b", "under": "c", "judged": "approved", "trashed": true,
+            "task": "b", "under": "c", "judged": "approved", "suggestion": "sys/suggestions/f1042-3-k9f2/agents/writer/1", "tried": "took_back", "trashed": true,
         }],
         "next": "n",
     })]);

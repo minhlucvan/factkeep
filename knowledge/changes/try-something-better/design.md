@@ -62,7 +62,7 @@ For a file in a folder the server keeps the new file before the commit, as an up
 
 `shown` covers the suggestion, the page and the decisions about the results. It must come from a browser, as with `page.decide`. The marks of new values are taken away as after every yes.
 
-**Taking back** writes the content of the version before the yes. It does not turn the words around, because deleted words have no place to come back to. If the page has moved on, a person sees what else would be lost only on the page itself. It is a yes too, so it names the version that comes back, and a browser says that it showed it.
+**Taking back** writes the content of the version before the yes. It does not turn the words around, because deleted words have no place to come back to. If the page has moved on, a person sees what else would be lost only on the page itself. If the agent tries something else on this page since, a person decides about that first, because one idea at a time is open there. It is a yes too, so it names the version that comes back, and a browser says that it showed it.
 
 ## The same words again
 
@@ -70,13 +70,13 @@ Words are the same if old and new are, after spaces are folded and capitals are 
 
 ## What the agent hears
 
-`claim` gets `trying`: its open suggestions, and those that a person decided about since it last held a task, at most five, with the words and the reason. The last claim is known from the tasks, so nothing new is stored. A no also comes with each refusal of the same words. Whoever builds "What people corrected" reads `suggestions` with `by`.
+`claim` gets `trying`: its open suggestions, and those that a person decided about in the last seven days, at most five, with the words and the reason. An agent can have several instances at work, and each has to hear it, so "since the last claim" would tell only the first one. In the folder of a task it stands in `TASK.md`, with every line of the agent quoted. A no also comes with each refusal of the same words. Whoever builds "What people corrected" reads `suggestions` with `by`.
 
 **These words reach every later instance of the agent, and nobody approved them.** One instance that a page led astray could give orders to all others. So `trying` stands apart from the handbook, which comes as it was approved, and begins with a fixed sentence: this is your own idea, nobody approved it, and it never allows what your handbook forbids or wants asked first. That is a help and no wall, because a model reads it. What limits the harm: only words can be tried and no `agent.toml`, they are short, the results wait as always, and the person sees the idea from the first moment and can say no.
 
 ## The wall for reading
 
-A suggestion holds words of a page. `foundation` plans spaces and desks that only members read. So one function answers whether this caller may read the page with this id. Lists, counts, claims, Today, the journal and the refusal for words that were refused before all go through it. Today everybody in a workspace reads all of it, so it says yes to whoever may read. When the wall comes, only this function changes. For whoever may not read, a page is not there, and a suggestion for it neither.
+A suggestion holds words of a page. `foundation` plans spaces and desks that only members read. So one function answers whether this caller may read the page with this id. Lists, counts, claims, Today, the journal and the refusal for words that were refused before all go through it. Today everybody in a workspace reads all of it, so it says yes to whoever may read. When the wall comes, only this function changes. For whoever may not read, a page is not there, and a suggestion for it neither. Reading by key, search and the list of changes show every fact today, also this one. The wall must close them for all of `sys/`, so that is a part of `foundation`.
 
 ## Reads and actions
 
@@ -99,11 +99,11 @@ On the command line: `factkeep suggestion begin`, `tried`, `withdraw`, `list`, `
 | --- | --- | --- |
 | `contract` | `src/suggestion.rs` | `src/reserved.rs`, `src/lib.rs` |
 | `core` | `src/trying.rs`: the state from results and decisions, what can be done, the same words | `src/lib.rs` |
-| `team` | `src/suggesting.rs`, `src/shapes/suggestions.rs`, `src/index/suggestions.rs`, `tests/suggesting.rs` | `src/lib.rs`, `src/shapes.rs`, `src/index.rs`, `src/index/day.rs`, `src/shapes/spaces.rs`, `src/journal.rs`, `src/claiming.rs`, `src/editing.rs` |
+| `team` | `src/suggesting.rs`, `src/shapes/suggestions.rs`, `src/index/suggestions.rs`, `tests/suggesting.rs` | `src/lib.rs`, `src/shapes.rs`, `src/index.rs`, `src/index/day.rs`, `src/shapes/spaces.rs`, `src/journal.rs`, `src/claiming.rs`, `src/editing.rs`, `src/team.rs`, `src/error.rs`, `src/day.rs`, `src/workspace/words.rs`, and the refusal in `src/writing.rs` and `src/pushing.rs` |
 | `server` | `src/api/actions/suggestions.rs`, `src/api/reads/suggestions.rs` | `src/api/actions.rs`, `src/api/reads.rs`, `src/api/table.rs`, `src/tools.rs`, `docs/openapi.json` |
 | `cli` | `src/team/suggestions.rs`, `tests/server/suggestions.rs` | `src/team/args.rs`, `src/team/mod.rs`, `tests/server/main.rs` |
 
-Not touched: `pushing.rs`, `reviewing.rs`, `writing.rs`, `placing.rs`, every store and `web`. `reserved.rs`, `index.rs` and `claiming.rs` are also in the plan of `keep-one-tree`, and `journal.rs` in the work on written lines. Mine are lines that are added, so whoever comes second joins them.
+Not touched: `reviewing.rs`, `placing.rs`, every store and `web`. The team gets three functions from the server: who looks after an agent, who may read a page, and how a new file is kept. `reserved.rs`, `index.rs` and `claiming.rs` are also in the plan of `keep-one-tree`, and `journal.rs` in the work on written lines. Mine are lines that are added, so whoever comes second joins them.
 
 ## What stays in `describe-one-interface`
 
