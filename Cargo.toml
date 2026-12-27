@@ -20,6 +20,7 @@ factkeep-contract = { path = "crates/contract" }
 factkeep-core = { path = "crates/core" }
 factkeep-example = { path = "crates/example" }
 factkeep-mcp = { path = "crates/mcp" }
+factkeep-office = { path = "crates/office" }
 factkeep-server = { path = "crates/server" }
 factkeep-review = { path = "crates/review" }
 factkeep-store-memory = { path = "crates/store-memory" }

@@ -455,6 +455,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "factkeep-office"
+version = "0.0.0"
+dependencies = [
+ "thiserror",
+]
+
+[[package]]
 name = "factkeep-review"
 version = "0.0.0"
 dependencies = [

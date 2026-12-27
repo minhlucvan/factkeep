@@ -128,6 +128,8 @@ const MAY_USE: &[(&str, &[&str])] = &[
             "thiserror",
         ],
     ),
+    // It reads bytes from strangers, so it stays small and pure: see D-office-files-stay-whole.
+    ("factkeep-office", &["thiserror"]),
     ("factkeep-conformance", &["factkeep-contract", "pollster", "serde_json"]),
     // It writes a folder for tests, and knows nothing of Factkeep.
     ("factkeep-example", &[]),
@@ -162,7 +164,7 @@ const MAY_USE_IN_TESTS: &[(&str, &[&str])] = &[
     ),
 ];
 
-const PURE: &[&str] = &["crates/contract/src", "crates/core/src"];
+const PURE: &[&str] = &["crates/contract/src", "crates/core/src", "crates/office/src"];
 const IMPURE: &[&str] =
     &["std::fs", "std::net", "std::process", "std::env", "std::thread", "std::io", "SystemTime", "Instant"];
 

@@ -33,6 +33,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[D-markdown-in-the-core]]: The core reads Markdown (active)
 - [[D-names-in-every-alphabet-we-can]]: The server makes a plain name from a typed one with unicode-normalization (proposed)
 - [[D-names-of-our-own]]: One rule says which names belong to Factkeep (active)
+- [[D-office-files-stay-whole]]: The real Office file is the truth, and our own small reader changes it (active)
 - [[D-official-mcp-sdk]]: The MCP server uses the official Rust SDK, in a crate of its own (proposed)
 - [[D-one-store-contract]]: Every store is equal and implements five calls (active)
 - [[D-openspec-inside-the-vault]]: OpenSpec runs inside the vault (active)
@@ -100,6 +101,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[changes/hand-in-documents-without-a-task/proposal|hand-in-documents-without-a-task]]
 - [[changes/learn-tips/proposal|learn-tips]]
 - [[changes/let-agents-read-the-pages/proposal|let-agents-read-the-pages]]
+- [[changes/read-and-change-office-files/proposal|read-and-change-office-files]]
 - [[changes/run-playbooks/proposal|run-playbooks]]
 - [[changes/run-plugin-bundles/proposal|run-plugin-bundles]]
 - [[changes/start-with-one-line/proposal|start-with-one-line]]

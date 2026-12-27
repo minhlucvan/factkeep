@@ -1,0 +1,14 @@
+[package]
+name = "factkeep-office"
+description = "Reads Excel, Word and PowerPoint files and changes one part of them: bytes in, bytes or a refusal out"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+thiserror.workspace = true
