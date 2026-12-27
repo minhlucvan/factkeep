@@ -86,7 +86,7 @@ impl Trace {
     }
 
     /// The fact that stood at `key` after the move with the number `start`, wherever it went from there.
-    fn on(log: &impl Log, mut key: Key, mut start: u64) -> Result<Self, StoreError> {
+    pub fn on(log: &impl Log, mut key: Key, mut start: u64) -> Result<Self, StoreError> {
         while let Some(next) = log.next(&key, start)? {
             (key, start) = (next.to, next.number);
         }
