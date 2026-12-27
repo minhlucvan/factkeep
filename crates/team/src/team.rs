@@ -35,7 +35,7 @@ type Reader = Arc<dyn Fn(&str) -> Result<Vec<u8>, String> + Send + Sync>;
 /// Keeps a small file, so that an artifact can name it.
 type Keeper = Arc<dyn Fn(&[u8]) -> Result<(), String> + Send + Sync>;
 /// Says who looks after an agent, and what that person may do.
-type Carers = Arc<dyn Fn(&Key) -> Option<(Key, Role)> + Send + Sync>;
+type Carers = Arc<dyn Fn(&Key) -> Result<Option<(Key, Role)>, String> + Send + Sync>;
 /// Says whether this caller may read the page with this id.
 type Walls = Arc<dyn Fn(&Who, &FactId) -> bool + Send + Sync>;
 
@@ -72,7 +72,7 @@ impl<S: Store> Team<S> {
             files: Arc::new(|_, _| Ok(())),
             reader: Arc::new(|sha256| Err(format!("the file {sha256} is not here"))),
             keeper: Arc::new(|_| Err("no file can be kept here".into())),
-            carers: Arc::new(|_| None),
+            carers: Arc::new(|_| Ok(None)),
             walls: Arc::new(|_, _| true),
             has_pages: false,
             index: Mutex::default(),
@@ -103,7 +103,11 @@ impl<S: Store> Team<S> {
     }
 
     /// The same team, which knows who looks after each agent. Without it nobody does, so anyone who may approve decides.
-    pub fn with_carers(self, who: impl Fn(&Key) -> Option<(Key, Role)> + Send + Sync + 'static) -> Self {
+    /// If it cannot say who, nobody decides.
+    pub fn with_carers(
+        self,
+        who: impl Fn(&Key) -> Result<Option<(Key, Role)>, String> + Send + Sync + 'static,
+    ) -> Self {
         Self { carers: Arc::new(who), ..self }
     }
 
@@ -136,7 +140,7 @@ impl<S: Store> Team<S> {
     }
 
     /// The person who looks after an agent, and what they may do.
-    pub(crate) fn carer(&self, agent: &Key) -> Option<(Key, Role)> {
+    pub(crate) fn carer(&self, agent: &Key) -> Result<Option<(Key, Role)>, String> {
         (self.carers)(agent)
     }
 

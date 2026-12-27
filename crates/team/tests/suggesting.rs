@@ -733,7 +733,7 @@ fn who_decides<S: Store>(world: World<S>) {
     let carer = Arc::new(Mutex::new(Role::Approve));
     let may = Arc::clone(&carer);
     let team = Team::new(world.store.clone(), world.clock.clone()).with_carers(move |agent| {
-        (agent.as_str() == "agents/writer").then(|| (key("people/ben"), *may.lock().unwrap()))
+        Ok((agent.as_str() == "agents/writer").then(|| (key("people/ben"), *may.lock().unwrap())))
     });
     let world = World { team, ..world };
     let on = begin(&world, &agent("writer"));
@@ -755,6 +755,14 @@ fn who_decides<S: Store>(world: World<S>) {
     let on = try_begin(&world, &agent("writer"), &ask(PAGE, 1, OLD, "Write three.")).unwrap().key;
     let boss = who("people/eva", Role::Manage, "page");
     decide(&world, &boss, &says(&world, &on, TryAct::No)).unwrap();
+
+    // If nobody can say who looks after the agent, that is not the same as nobody doing it.
+    let on = try_begin(&world, &agent("writer"), &ask(PAGE, 1, OLD, "Write four.")).unwrap().key;
+    let no = says(&world, &on, TryAct::No);
+    let team = Team::new(world.store.clone(), world.clock.clone()).with_carers(|_| Err("no disk".into()));
+    let world = World { team, ..world };
+    refused(&world, || decide(&world, &ana(), &no), "storage", &["no disk"]);
+    assert!(block_on(world.team.one_try(&ana(), &on)).is_err());
 }
 
 /// The same world, where one page is only for Ana and the writer, as long as `open` does not say more.
@@ -933,7 +941,7 @@ fn it_waits_for_a_person_once<S: Store>(world: World<S>) {
 
     // It waits only for the one who decides.
     let team = Team::new(world.store.clone(), world.clock.clone())
-        .with_carers(|_| Some((key("people/ben"), Role::Approve)));
+        .with_carers(|_| Ok(Some((key("people/ben"), Role::Approve))));
     let world = World { team, ..world };
     (4..=6).for_each(|number| {
         let page = format!("offers/{number}");
@@ -1075,7 +1083,7 @@ fn a_result_that_someone_may_not_read<S: Store>(world: World<S>) {
     let closed = Arc::new(Mutex::new(vec![id(&world, "offers/3")]));
     let behind = Arc::clone(&closed);
     let team = Team::new(world.store.clone(), world.clock.clone())
-        .with_carers(|_| Some((key("people/ben"), Role::Approve)))
+        .with_carers(|_| Ok(Some((key("people/ben"), Role::Approve))))
         .with_walls(move |who, page| {
             who.name.as_str() != "people/ben" || !behind.lock().unwrap().contains(page)
         });

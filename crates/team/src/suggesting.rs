@@ -318,7 +318,7 @@ impl<S: Store> Team<S> {
         if artifact.trashed {
             return wrong("it is in the trash".into());
         }
-        if let Some(person) = self.decider(&found.agent)
+        if let Some(person) = self.decider(&found.agent)?
             && !self.reads(&person, page.newest()?)
         {
             return wrong(format!(
@@ -558,9 +558,18 @@ impl<S: Store> Team<S> {
     }
 
     /// The person who decides alone about what this agent tries, if there is one.
-    fn decider(&self, agent: &Key) -> Option<Who> {
-        let (name, role) = self.carer(agent).filter(|(_, may)| *may >= Role::Approve)?;
-        Some(Who { name, role, instance: "default".into(), chosen: false, model: None })
+    ///
+    /// If nobody can say who that is, this refuses. Else anyone who may approve could decide for that person.
+    fn decider(&self, agent: &Key) -> Result<Option<Who>, Error> {
+        let carer = self.carer(agent).map_err(StoreError::Backend)?;
+        let alone = carer.filter(|(_, may)| *may >= Role::Approve);
+        Ok(alone.map(|(name, role)| Who {
+            name,
+            role,
+            instance: "default".into(),
+            chosen: false,
+            model: None,
+        }))
     }
 
     /// Whether this caller may read what stands at this address.
@@ -571,7 +580,7 @@ impl<S: Store> Team<S> {
     /// Refuses whoever does not decide. The caller has checked that this one may read the page.
     fn decides(&self, who: &Who, agent: &Key) -> Result<(), Error> {
         self.may(who, Role::Approve, "deciding what an agent tries")?;
-        match self.decider(agent) {
+        match self.decider(agent)? {
             Some(person) if person.name != who.name && role(who) < Role::Manage => {
                 Err(StoreError::NotAllowed(format!(
                     "`{}` looks after `{agent}` and decides what it tries: ask them",
@@ -758,7 +767,7 @@ impl<S: Store> Team<S> {
             wants: found.one.wants,
             hidden: gave.iter().filter(|gave| !gave.is_seen).count(),
             results,
-            decides: self.decider(&found.agent).map(|person| person.name),
+            decides: self.decider(&found.agent)?.map(|person| person.name),
             can,
             why_not: why_not.map(|problem| problem.to_string()),
             judged: gave.iter().filter(|gave| gave.is_seen).filter_map(Gave::decision).collect(),

@@ -95,7 +95,9 @@ All of it asks `Team::reads`, which takes the page at an address and asks `reads
 
 **Over MCP** the list of tools has almost no room: `run-plugin-bundles` measured 9,997 of 10,000 characters. So `push` gets two short fields, `suggest` and `tried`, and other descriptions are shortened first. The test of the limit stays. The push is one commit and the suggestion the next one, so the good work is never lost for a wrong word.
 
-On the command line: `factkeep suggestion begin`, `tried`, `withdraw`, `list`, `show`, `yes`, `longer`, `no` and `take-back`.
+On the command line: `factkeep suggestion begin`, `tried`, `withdraw`, `list`, `show`, `yes`, `longer`, `no` and `take-back`. `show` gives a word for what it showed, and each decision names it with `--shown`. It is the same word that a browser sends, so a person types no versions, and a judgement that changed in between stops the decision there too.
+
+**Who looks after an agent** comes from the keys of the server: the person who logged it in last, with what their own keys may do now. If that cannot be read, nobody decides, because "nobody looks after it" would let others decide.
 
 ## Files, so that two never write in one
 

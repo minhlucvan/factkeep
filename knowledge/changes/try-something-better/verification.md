@@ -113,3 +113,29 @@ $ cargo test -p factkeep-server -p factkeep
 The two are `people_actions::a_page_is_kept_at_hand_by_its_id`, which heard "the lists of this space are being prepared", and `news::sleepers_hold_up_neither_others_nor_the_end`. Other builds ran at that time. Alone, each passed five times out of five.
 
 The first build of the server found that a claim over MCP did not pass on what an agent tries. It does now. No test shows that yet, because nothing can be suggested over the server before part 3.
+
+### If nobody can say who looks after the agent
+
+The server reads that from the file with the keys. The team only knew "someone" or "nobody", and for "nobody" anyone who may approve decides. So a file that cannot be read would have let others decide. The new part of `who_decides` was red first:
+
+```text
+$ cargo test -p factkeep-team --test suggesting who_decides
+test who_decides::memory ... FAILED
+test who_decides::sqlite ... FAILED
+called `Result::unwrap_err()` on an `Ok` value: Dependency { key: Key("sys/suggestions/…/agents/writer/3"), version: Version(2), id: None }
+```
+
+Now that is refused, and nothing is written:
+
+```text
+$ cargo test -p factkeep-team --test suggesting
+66 passed, 0 failed, 33 ignored
+$ cargo test -p factkeep-team -p factkeep-mcp
+864 passed, 0 failed. What needs a vault did not run again.
+$ cargo clippy -p factkeep-team -p factkeep-mcp --all-targets -- -D warnings
+no warning
+```
+
+### Part 3, written and not yet compiled
+
+The reads, the actions, the two fields of `push`, the commands and `crates/cli/tests/server/suggestions.rs` are written. No build of the server has run, so none of these tests has run, red or green, and `docs/openapi.json` does not have the new addresses yet. The list of tools has 9,979 characters by counting `tests/server/tools.json`, which was changed by hand. The limit stays 10,000, and the test has to confirm the number.

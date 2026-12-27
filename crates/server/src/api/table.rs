@@ -12,22 +12,24 @@ use axum::middleware::{Next, from_fn};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{MethodRouter, any, get, post, put};
 use factkeep_contract::wire::{Commit, Get, Histories, Keys, Records, Scan, Since};
-use factkeep_contract::{Changed, Committed};
+use factkeep_contract::{Changed, Committed, Dependency};
 use factkeep_review::FileShown;
 use factkeep_team::shapes::{
-    AgentLine, Answer, Ask, AskPage, AskedPage, Assign, Assigned, Beginning, ChangeCollection,
+    AgentLine, Answer, Ask, AskPage, AskedPage, Assign, Assigned, BeginTry, Beginning, ChangeCollection,
     ChangedCollection, ClaimAsk, CloseQuestion, CommentPage, CommentedPage, ConfirmedPage, DecidePage,
-    DecidedPage, Framed, GiveUp, Inbox, KeepAnswer, KeepAtHand, Line, MakeWork, PageAt, PlaybookLine,
-    PlaybookList, PlaybooksAsk, PluginList, Push, Pushed, Queried, Query, Reply, Role, RunLine, RunList,
-    RunStory, RunsAsk, SavePage, SavedPage, SeenAsk, SetLook, SetMember, SetProperty, SettleComment,
+    DecidedPage, Framed, GiveUp, Inbox, KeepAnswer, KeepAtHand, Line, MakeWork, NameResult, PageAt,
+    PlaybookLine, PlaybookList, PlaybooksAsk, PluginList, Push, Pushed, Queried, Query, Reply, Role, RunLine,
+    RunList, RunStory, RunsAsk, SavePage, SavedPage, SeenAsk, SetLook, SetMember, SetProperty, SettleComment,
     ShowPage, Skip, Start, Started, StillRight, Stop, TipsAsk, ToolList, TriggerAsk, Triggered, TurnPage,
-    Under,
+    Under, WithdrawTry,
 };
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 
+use crate::api::actions::suggestions::{DecideSuggestion, DecidedSuggestion};
 use crate::api::actions::{self, Did, collections, work};
 use crate::api::lists::Part;
 use crate::api::reads::news::{self, NewsAsk, NewsTold};
+use crate::api::reads::suggestions::{self, SuggestionAsk, SuggestionList, SuggestionShown, SuggestionsAsk};
 use crate::api::reads::{lists as read_lists, pages, people as read_people, work as read_work};
 use crate::api::{mark, openapi};
 use crate::app::{
@@ -384,6 +386,28 @@ pub(crate) const ROUTES: &[Route] = &[
             "task",
             "Gives one task, with each version of it and all that comes before and after it.",
             || get(read_work::task),
+        )
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<SuggestionsAsk>),
+        gives: json::<Part<SuggestionList>>(),
+        refuses: SUGGESTIONS,
+        ..Route::read(
+            "/v1/suggestions",
+            "suggestions",
+            "Lists other words that agents try beside pages, the one that changed last first.",
+            || get(suggestions::list),
+        )
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<SuggestionAsk>),
+        gives: json::<SuggestionShown>(),
+        refuses: &[(404, "not_found"), (404, "unknown_name")],
+        ..Route::read(
+            "/v1/suggestion",
+            "suggestion",
+            "Gives one of them, with its results and all that a person needs to decide.",
+            || get(suggestions::one),
         )
     },
     Route {
@@ -1004,6 +1028,54 @@ pub(crate) const ROUTES: &[Route] = &[
     },
     Route {
         needs: Needs::Role(Role::Work),
+        takes: json::<BeginTry>(),
+        gives: json::<Did<Dependency>>(),
+        refuses: TRY,
+        ..Route::action(
+            "/v1/do/suggestion.begin",
+            "suggestion_begin",
+            "Begins to try other words for a page, which stays as it is. Only an agent does this.",
+            || post(actions::suggestions::begin),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<NameResult>(),
+        gives: json::<Did<Dependency>>(),
+        refuses: TRY,
+        ..Route::action(
+            "/v1/do/suggestion.tried",
+            "suggestion_tried",
+            "Names a page that came of the new words, for a person to judge.",
+            || post(actions::suggestions::tried),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<WithdrawTry>(),
+        gives: json::<Did<Dependency>>(),
+        refuses: TRY,
+        ..Route::action(
+            "/v1/do/suggestion.withdraw",
+            "suggestion_withdraw",
+            "Takes back what an agent tries. It stays in the history.",
+            || post(actions::suggestions::withdraw),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Approve),
+        takes: json::<DecideSuggestion>(),
+        gives: json::<Did<DecidedSuggestion>>(),
+        refuses: TRY,
+        ..Route::action(
+            "/v1/do/suggestion.decide",
+            "suggestion_decide",
+            "Says yes, longer or no to what an agent tries, or takes a yes back.",
+            || post(actions::suggestions::decide),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
         takes: json::<ChangeCollection>(),
         gives: json::<Did<ChangedCollection>>(),
         refuses: COLLECTION,
@@ -1159,6 +1231,24 @@ const ACTION: &[Refusal] = &[
     (409, "place_taken"),
     (409, "taken"),
 ];
+/// Trying other words for a page, and deciding about them.
+const TRY: &[Refusal] = &[
+    (400, "unreadable"),
+    (403, "only_sees"),
+    (403, "out"),
+    (403, "outside_scope"),
+    (403, "withdrawn"),
+    (404, "not_found"),
+    (404, "unknown_name"),
+    (409, "conflict"),
+    (409, "locked"),
+    (409, "moved"),
+    (409, "words_gone"),
+    (503, "busy"),
+];
+/// The list of them can be asked for one page, which may be gone or somewhere else.
+const SUGGESTIONS: &[Refusal] =
+    &[(400, "wrong_cursor"), (404, "not_found"), (404, "unknown_name"), (409, "moved")];
 /// A collection is written as a page is, and has no claim. A newer program may have written what stands there.
 const COLLECTION: &[Refusal] = &[
     (400, "unreadable"),

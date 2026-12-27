@@ -3,6 +3,7 @@
 use std::fs::{self, File, OpenOptions, TryLockError};
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use factkeep_app::Error;
 use factkeep_contract::{Clock, Key};
@@ -23,7 +24,7 @@ pub(crate) const FILES: &str = "files";
 pub struct Folder {
     path: PathBuf,
     clock: Clock,
-    keys: Keys,
+    keys: Arc<Keys>,
 }
 
 /// While this lives, no other server can use the folder. It ends with the program, however that ends.
@@ -42,7 +43,7 @@ impl Folder {
         }
         make_private(path)?;
         make_private(&path.join(WORKSPACES))?;
-        let keys = Keys::open(&path.join(KEYS), clock.clone())?;
+        let keys = Arc::new(Keys::open(&path.join(KEYS), clock.clone())?);
         Ok(Self { path: path.into(), clock, keys })
     }
 
@@ -70,12 +71,12 @@ impl Folder {
                 path.display()
             )));
         }
-        let keys = Keys::open(&path.join(KEYS), clock.clone())?;
+        let keys = Arc::new(Keys::open(&path.join(KEYS), clock.clone())?);
         Ok(Self { path: path.into(), clock, keys })
     }
 
     /// The keys to this server.
-    pub fn keys(&self) -> &Keys {
+    pub fn keys(&self) -> &Arc<Keys> {
         &self.keys
     }
 
@@ -118,7 +119,7 @@ impl Folder {
     ) -> Result<Option<(KeyLine, String)>, Error> {
         let address = random()?[..16].to_owned();
         self.add_workspace(&address)?;
-        let filled = Workspace::open(&self.workspace(&address), "", &self.clock)
+        let filled = Workspace::open(&self.workspace(&address), "", &self.clock, &self.keys)
             .and_then(|space| seed::fill(&space, person));
         let made = filled.and_then(|()| self.keys.add_space(&address, title, person, from));
         if !matches!(made, Ok(Some(_))) {
