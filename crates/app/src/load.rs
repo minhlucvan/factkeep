@@ -402,7 +402,7 @@ impl<S: Store> Facts<S> {
             let ruling = ruled.remove(&record.key);
             let is_refused = decision.as_ref().is_some_and(|decision| decision.act == Act::Refuse);
             let (accepted, held) = match ruling {
-                Some(ruling) if ruling.accepted => (Some(ruling).filter(|_| !is_refused), None),
+                Some(ruling) if ruling.accepted => ((!is_refused).then_some(ruling), None),
                 held => (None, held.filter(|_| decision.is_none())),
             };
             if decision.is_some() || accepted.is_some() {
