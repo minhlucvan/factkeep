@@ -1608,7 +1608,8 @@ async function pages(step) {
     is("in its box, and not sent", field("question").value === "Is it strong?" && page.activeElement === field("question"));
   });
   await step("a star keeps a page at the side", async () => {
-    const kept = () => all("#favourites a").map((it) => it.textContent);
+    const starred = () => inOrder("a", one("#favourites") ?? all("#side h2").find((it) => it.textContent === "Favourites")?.nextElementSibling);
+    const kept = () => starred().map((it) => it.textContent);
     await load("/pages/teas/green");
     await until("its star", () => named("Favourite")?.getAttribute("aria-pressed") === "false");
     is("nothing is kept yet", !text("#favourites"));
@@ -1625,7 +1626,7 @@ async function pages(step) {
     await set({ who: "people/ana" });
     await load("/today");
     await until("still there", () => kept().join() === "Green tea");
-    one("#favourites a").click();
+    starred()[0].click();
     await until("its page", () => text("h1") === "Green tea");
     await click("Favourite");
     await until("let go", () => !text("#favourites"));
@@ -2125,6 +2126,10 @@ async function many_pages(step) {
 
 // ---- The day of a person ----
 
+/** The parts of Today. One that has nothing in it is not there. */
+const [ASKED, NEW] = ["Questions for you", "New since you last looked"];
+const choices = () => all("[role=menuitem]");
+
 async function today(step) {
   const part = (name) => region(name)?.textContent ?? "";
   const row = (name, words) => lines(region(name)).find((it) => it.textContent.includes(words));
@@ -2146,10 +2151,10 @@ async function today(step) {
     await load("/");
     await click("Today");
     await until("the draft", () => row("Needs your yes", "May"));
-    is("a sentence of who made it and where it goes", ["writer finished May", "goes to Reports / May"].every((words) => line_(row("Needs your yes", "May")).includes(words)));
-    is("the question", row("Agents ask", "North").textContent.includes("Which money?"));
-    is("the pages with who and when", ["Green tea", "Assam"].every((name) => says(row("New", name)?.textContent ?? "", "people/di") && row("New", name).textContent.includes("wrote") && row("New", name).querySelector("time")));
-    is("each in one part", !part("New").includes("May") && !part("Needs your yes").includes("Green"));
+    is("a sentence of who made it and where it goes", ["May", "writer finished it", "goes to Reports / May"].every((words) => line_(row("Needs your yes", "May")).includes(words)));
+    is("the question", row(ASKED, "North").textContent.includes("Which money?"));
+    is("the pages with who and when", ["Green tea", "Assam"].every((name) => says(row(NEW, name)?.textContent ?? "", "people/di") && row(NEW, name).textContent.includes("made the page") && row(NEW, name).querySelector("time")));
+    is("each in one part", !part(NEW).includes("May") && !part("Needs your yes").includes("Green"));
     is("nothing ran", !ran);
   });
   await step("a new task is one press away", async () => {
@@ -2157,26 +2162,27 @@ async function today(step) {
     await until("the form", () => page.location.pathname === "/new" && field("goal 0"));
     is("for nobody yet", field("agent 0").value === "");
     await click("Today");
-    await until("Today", () => row("New", "Assam"));
+    await until("Today", () => row(NEW, "Assam"));
   });
   await step("a page that was opened is not new any more, and only for who opened it", async () => {
     const before = (await asked("people/cy")).news_total;
-    row("New", "Green tea").querySelector("a").click();
+    row(NEW, "Green tea").querySelector("a").click();
     await until("the page", () => text("h1") === "Green tea");
     await click("Today");
-    await until("only the other", () => row("New", "Assam") && !row("New", "Green tea"));
+    await until("only the other", () => row(NEW, "Assam") && !row(NEW, "Green tea"));
     is("it is still new for another person", (await asked("people/cy")).news_total === before);
   });
   await step("what comes while someone looks appears by itself", async () => {
     await push("people/di", [document_("teas/oolong", null, "Half", "Oolong")]);
-    await until("it", () => row("New", "Oolong"));
+    await until("it", () => row(NEW, "Oolong"));
   });
   await step("a person says that they have seen all", async () => {
     await click("I have seen these");
-    await until("none", () => part("New").includes("Nothing"));
-    is("what waits still waits", row("Needs your yes", "May") && row("Agents ask", "North"));
+    await until("none", () => !region(NEW));
+    is("the keyboard is not lost with the button", page.activeElement === one("#main"));
+    is("what waits still waits", row("Needs your yes", "May") && row(ASKED, "North"));
     await push("people/di", [document_("teas/oolong", 1, "Half, and floral", "Oolong")]);
-    await until("a change is new again", () => row("New", "Oolong"));
+    await until("a change is new again", () => row(NEW, "Oolong"));
   });
 
   await step("a yes to a draft says where it goes, and a taken place keeps the words", async () => {
@@ -2197,7 +2203,7 @@ async function today(step) {
     is("the draft leads to it", named("reports/may-2").getAttribute("href") === "/pages/reports/may-2");
     is("nothing to press twice", !named(YES) && !named("No"));
     await load("/today");
-    is("nothing waits", part("Needs your yes").includes("Nothing"));
+    await until("nothing waits", () => !region("Needs your yes") && text("h1") === "Today");
   });
   await step("a draft can stay with its task", async () => {
     const june = await drafted("June", "reports/june");
@@ -2227,7 +2233,7 @@ async function today(step) {
     await until("the acts", () => lines().length > 4);
     const said = lines().map(line_);
     is("the newest first", said[0].includes("July"));
-    is("an agent that was not sure", said.some((it) => it.includes("writer is not sure about") && it.includes("Which money?")));
+    is("an agent that was not sure", said.some((it) => it.includes("writer is not sure") && it.includes("North") && it.includes("Which money?")));
     is("a no with its words", said.some((it) => it.includes("You refused July") && it.includes("June is missing")));
     is(`each is a sentence: ${said.join(" | ").slice(0, 600)}`, said.some((it) => it.includes("You approved May")) && said.some((it) => it.toLowerCase().includes("di wrote taken")) && !said.some((it) => it.startsWith("Did ")));
     await as("people/cy", "/v1/team/review", { key: "reports/taken", saw: 1, act: "comment", text: "Too long" });
@@ -2241,10 +2247,10 @@ async function today(step) {
     const away = (key, title) => { const page_ = document_(key, 1, "Old", title); page_.artifact._artifact.trashed = true; return page_; };
     await push("people/di", [away("old/prices", "Old prices"), away("old/list", "Old list")]);
     await load("/today");
-    await until("under new", () => row("New", "Old list")?.textContent.includes("moved Old list to the trash"));
+    await until("under new", () => row(NEW, "Old list")?.textContent.includes("moved it to the trash"));
     is("a yes for an approved one", row("Needs your yes", "Old prices").textContent.includes("to the trash"));
     await load("/journal");
-    await until("the act", () => lines().some((it) => says(it.textContent, "people/di") && ["moved 2 pages to the trash", "old/list", "old/prices"].every((words) => it.textContent.includes(words))));
+    await until("the act", () => lines().some((it) => says(it.textContent, "people/di") && ["moved 2 pages to the trash", "List", "Prices"].every((words) => it.textContent.includes(words))));
     is("not what was written", !lines().some((it) => it.textContent.includes("to the trash") && it.textContent.includes("reports/")));
     await as("people/cy", "/v1/team/review", { key: "old/prices", saw: 2, act: "approve" });
   });
@@ -2261,12 +2267,12 @@ async function today(step) {
     const keeper = (await as("people/cy", "/v1/store/get", { keys: ["sys/folders/shop"] })).records[0].fact.value._folder.kept_by;
     await push(keeper, [await brought("a"), await brought("b"), await brought("c")]);
     await push(keeper, [await brought("d")]);
-    const words = "Brought in 4 pages from the folder shop";
+    const [words, from] = ["Brought in 4 pages", "from the folder shop"];
     await load("/today");
-    await until("Today", () => row("New", words));
+    await until("Today", () => row(NEW, words)?.textContent.toLowerCase().includes("the folder shop"));
     await load("/journal");
     const round = () => lines().filter((it) => it.textContent.includes("Brought in"));
-    is(`the journal: ${text().slice(0, 300)}`, round().length === 1 && round()[0].textContent.includes(words) && !round()[0].textContent.includes("The list a"));
+    is(`the journal: ${text().slice(0, 300)}`, round().length === 1 && round()[0].textContent.includes(`${words} ${from}`) && !round()[0].textContent.includes("The list a"));
     round()[0].querySelector("a").click();
     await until("the folder", () => page.location.pathname === "/w/sys/folders/shop");
     await load("/pages/lists/a");
@@ -2282,23 +2288,27 @@ async function today(step) {
     changed.artifact._artifact.from_file = { ...stored.value._artifact.from_file, sha256: hash };
     await push(rule.value._folder.kept_by, [changed]);
     await load("/today");
-    await until("Today", () => row("Needs your yes", "The list a changed, from the folder shop"));
+    await until("Today", () => row("Needs your yes", "The list a")?.textContent.includes("changed in the folder shop"));
     await load("/journal");
-    is(`the journal: ${lines()[0].textContent}`, lines()[0].textContent.includes("from the folder shop"));
+    const [first] = await until("the journal", () => lines().length && lines());
+    is(`the journal: ${first.textContent}`, first.textContent.includes("The list a changed in the folder shop") && !first.textContent.includes("You"));
   });
   await step("one agent alone, and the address says so", async () => {
-    put(field("by"), "agents/writer");
-    await until("only the writer", () => lines().length && lines().every((it) => says(it.textContent, "agents/writer") || it.textContent.includes("from the folder")));
+    await click("Filter. Choose whose acts are shown");
+    (await until("the choice", () => choices().find((it) => it.textContent === "writer (agent)"))).click();
+    await until("only the writer", () => page.location.search && lines().length && lines().every((it) => says(it.textContent, "agents/writer") || it.textContent.includes("the folder")));
     is("the address", page.location.search === "?by=agents%2Fwriter");
+    is("it says so", named("Only writer (agent). Choose whose acts are shown"));
     const link = all("#main li a").find((it) => it.textContent.includes("reports/may-2") || it.textContent.includes("May"));
     is("a way to the page or the task", link);
   });
   await step("older acts come when they are wanted, none twice, and stay when something new happens", async () => {
     for (let turn = 0; turn < 60; turn++) await push("agents/checker", [document_(`many/${turn}`, null, "x", `Many ${turn}`)]);
     await load("/journal?by=agents/checker");
-    is("50 at first", lines().length === 50);
+    await until("50 at first", () => lines().length === 50);
     await click("Show older");
     await until("all of them", () => lines().length === 60 && !named("Show older"));
+    is("the keyboard goes on with the first new one", page.activeElement === inOrder("a", lines()[50])[0]);
     is("none twice", new Set(lines().map((it) => it.textContent)).size === 60);
     await push("agents/checker", [document_("many/last", null, "x", "The last")]);
     await until("the new one on top", () => lines()[0].textContent.includes("The last") && lines().length === 61);
@@ -2307,7 +2317,8 @@ async function today(step) {
     await drafted("August", "reports/august");
     await set({ who: "people/bo" });
     await load("/today");
-    is("no such part", !region("Needs your yes") && region("New") && !named("New task"));
+    await until("what is new", () => region(NEW));
+    is("no such part", !region("Needs your yes") && !named("New task"));
   });
 }
 
@@ -2407,12 +2418,13 @@ async function questions(step) {
   });
   await step("Today leads to the answer", async () => {
     await load("/today");
-    is("what was read is not new", !region("New").textContent.includes("answered"));
+    await until("Today", () => region("Needs your yes") ?? region(NEW) ?? saying("Nothing new"));
+    is("what was read is not new", !text().includes("answered your question"));
     const { lines: tasks } = await as("people/cy", "/v1/team/board", { for: "agents/checker" });
     await as("people/cy", "/v1/team/answer", { task: tasks.find((line) => line.title === "Open earlier").key, saw: 1, text: "Later", drop: true });
     await answer("Is it checked?", "Yes, twice.", [], "agents/checker");
-    const line = await until("the answer", () => lines(region("New")).find((it) => it.textContent.includes("answered your question")));
-    is(`by its title: ${line.textContent}`, line.textContent.includes("under The week"));
+    const line = await until("the answer", () => lines(region(NEW)).find((it) => it.textContent.includes("answered your question")));
+    is(`by its title: ${line.textContent}`, line.textContent.includes("The week"));
     line.querySelector("a").click();
     await until("the question has the keyboard", () => page.activeElement === row("Is it checked?"));
   });
@@ -2729,7 +2741,7 @@ async function yes(step) {
     await enter(changedOwn);
     await until("it leads to each", () => both.every((name) => [...opens(changedOwn).part.querySelectorAll("a")].some((it) => it.checkVisibility() && it.getAttribute("href").endsWith(`/pages/${name}`))));
     await di("seeds/thyme", null, "One.\n", "Thyme");
-    await until("news comes by itself", () => text('[aria-label="New"]').includes("Thyme"));
+    await until("news comes by itself", () => lines(region(NEW)).some((it) => it.textContent.includes("Thyme")));
     is("what was opened stays open", opens(changedOwn).is && opens(changedOwn).part.querySelector("a").checkVisibility());
     is("for exactly this version", (await as("people/cy", "/v1/store/history", { keys: [kale] })).histories[0].length === 3 && (await (await fetch(`/api/page?key=${kale}`)).json()).approved.version === 3);
   });
@@ -3039,7 +3051,7 @@ async function agent(step) {
     await as("agents/writer", "/v1/store/commit", { writes: [{ key: "sys/folders/odd", fact: { value: { _folder: { parts: [{ path: "Notes", to: "odd", files: 2 }], out: [], kept_by: "agents/writer" } }, kind: "asserted", status: "proposed" } }], expected: [{ key: "sys/folders/odd", version: null }] });
     // The server takes no such rule today. A later one may know more than this page.
     const opened = async (change) => {
-      await load("/today");
+      await load("/start");
       const ask = view.fetch.bind(view);
       view.fetch = async (to, more) => {
         const answer = await ask(to, more);
@@ -3118,7 +3130,7 @@ async function journey(step) {
     await load(`${space}/today`);
     return lines(region(part)).map((row) => ({ words: line_(row), to: row.querySelector("a").getAttribute("href"), press: () => row.querySelector("a").click() }));
   };
-  const nothingWaits = async () => !(await today("Needs your yes")).length && text().includes("Nothing waits for you.");
+  const nothingWaits = async () => !(await today("Needs your yes")).length && one("#main h1");
   const startOf = async (name) => {
     await load(`${space}/agents/${name}`);
     return until("the text to paste", () => text('#main pre[aria-label="The text to paste"]'));
@@ -3203,7 +3215,7 @@ async function journey(step) {
     await until("admin is in", () => nextLink()?.textContent === "Read what comes in");
     const yes = await today("Needs your yes");
     const has = (words) => yes.filter((one) => one.words.includes(words)).length;
-    is(`four things wait for a yes: ${JSON.stringify(yes)}`, yes.length === 4 && has("admin wrote a handbook for") === 3 && has("admin suggested what comes in from the folder") === 1);
+    is(`four things wait for a yes: ${JSON.stringify(yes)}`, yes.length === 4 && has("admin prepared this agent. Is its handbook right?") === 3 && has("admin suggested what comes in") === 1);
     await load(`${space}/start`);
     const next = await steps();
     is(`the next step leads to the folder: ${next.done} ${next.words}`, next.done === "10000" && nextLink().getAttribute("href") === inside(pages.rule));
@@ -3314,7 +3326,7 @@ async function journey(step) {
     await until("it stands there", () => asked().textContent.includes("How many grams"));
     const { order } = await go("helps");
     is("admin does not see the question", !order.includes("grams"));
-    const told_ = (await today("New")).find((one) => one.words.includes("answered your question"));
+    const told_ = (await today(NEW)).find((one) => one.words.includes("answered your question"));
     is("Today says so", told_);
     told_.press();
     await until("the newest number", () => page.location.pathname === `${space}/pages/${at}` && asked().textContent.includes("310 grams"));
@@ -3322,10 +3334,10 @@ async function journey(step) {
     await until("what it rests on", () => inOrder("a", asked()).some((it) => it.title === at && it.textContent !== at));
   });
   await step("Today and the journal say what happened", async () => {
-    is("nothing waits any more", await nothingWaits() && text().includes("No agent asks anything."));
-    const news_ = await today("New");
-    const [folder] = news_.filter((one) => one.words.includes("from the folder"));
-    is(`the folder is one line: ${JSON.stringify(news_)}`, news_.filter((one) => one.words.includes("from the folder")).length === 1);
+    is("nothing waits any more", await nothingWaits() && !region(ASKED));
+    const news_ = await today(NEW);
+    const [folder] = news_.filter((one) => one.words.includes("The folder"));
+    is(`the folder is one line: ${JSON.stringify(news_)}`, news_.filter((one) => one.words.includes("The folder")).length === 1);
     is(`a handbook that this person approved is no news: ${JSON.stringify(news_)}`, !news_.some((one) => one.words.includes("handbook")));
     const strays = news_.filter((one) => one.words.includes("admin") && one.to.includes("/pages/") && !one.to.includes("/pages/agents/"));
     is(`each page of the folder is in its line: ${JSON.stringify(strays)}`, !strays.length);
@@ -3392,8 +3404,8 @@ async function calm(step) {
     const turn = () => all("#side button.turn").find((it) => it.getAttribute("aria-label") === "Pages below Suppliers");
     turn().click();
     await until("open", () => tree().includes("Stonecrop Nursery"));
-    await click("Journal");
-    await until("still open", () => text("h1") === "Journal" && tree().includes("Stonecrop Nursery"));
+    await click("Trash");
+    await until("still open", () => text("h1") === "Trash" && tree().includes("Stonecrop Nursery"));
     turn().click();
     is("closed", !tree().includes("Stonecrop Nursery"));
     all("#tree a").find((it) => it.textContent.trim() === "Suppliers").click();
@@ -3406,7 +3418,7 @@ async function calm(step) {
     is("closed, with the place in the bar", !one(".space").open && text("#top [aria-current]") === "Board" && one('.space [aria-current="page"]').textContent === "Board");
     await load("/pages");
     is("quiet elsewhere", !one("[role=menu]") && text("#top [aria-current]") === "acme");
-    await load("/journal");
+    await load("/trash");
     one(".space > summary").click();
     is("open", one(".space .menu").checkVisibility());
     one("h1").dispatchEvent(new view.PointerEvent("pointerdown", { bubbles: true }));
@@ -3445,8 +3457,8 @@ async function calm(step) {
     const wanted = { "people/ana": "you", "agents/ana": "ana (agent)", ana: "ana", "people/ana-b": "Ana b", "people/ana/b": "Ana / B", "people/a--b": "A--b", "people/a-": "A-", "people/a": "A", "people/you": "people/you", "agents/you": "you (agent)", "people/2-3": "2-3", "people/2/3": "2 / 3" };
     for (const [name, words] of Object.entries(wanted)) {
       await load(`/journal?${new URLSearchParams({ by: name })}`);
-      const [chosen] = (await until("the choice", () => field("by"))).selectedOptions;
-      is(`${name} is called ${chosen.textContent}`, chosen.textContent === words && chosen.value === name);
+      const chosen = await until("the choice", () => all("#main button").find((it) => it.textContent.startsWith("Only ")));
+      is(`${name} is called ${chosen.textContent}`, chosen.textContent === `Only ${words}`);
     }
   });
   await step("a wide table shows that it goes on, its names stay, and an empty column waits to be asked for", async () => {
@@ -3590,12 +3602,13 @@ async function faces(step) {
   });
   await step("what someone did has a time that people say, and the whole one for whoever asks", async () => {
     await load("/journal");
-    const time = () => all(".journal time")[0];
-    const told_ = () => time().querySelector("[aria-hidden]").textContent;
+    const time = () => inOrder("time", lines()[0])[0];
+    await until("an act", time);
+    const told_ = () => time().textContent;
     is(`now: ${told_()}`, /^(just now|\d+ min ago)$/.test(told_()));
     const at = Date.parse(time().dateTime);
     const whole = time().title;
-    is("the whole one", /^\d+ \w+ \d{4}, \d\d:\d\d$/.test(whole) && time().querySelector(".unseen").textContent === whole);
+    is("the whole one", /^\d+ \w+ \d{4}, \d\d:\d\d$/.test(whole));
     const later = async (moment, right) => {
       view.Date.now = () => moment;
       await click("Today");

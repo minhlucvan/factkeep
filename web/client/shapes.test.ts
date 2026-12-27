@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import type { Agents, AtWork, Beginning, Changes, Computer, Favourites, FieldRefused, FieldSet, Found, Head, Me, Members, Page, Places, RoleSet, SpaceMade, Spaces, StartText } from "./shapes.ts";
+import type { Agents, AtWork, Beginning, Changes, Computer, Favourites, FieldRefused, FieldSet, Found, Head, Journal, Me, Members, Page, Places, RoleSet, SpaceMade, Spaces, StartText, Today } from "./shapes.ts";
 
 // A Rust test reads the part between the two marks as JSON, and compares each with a real answer. TypeScript compares
 // them with the types. So neither can change alone. `fr\u006fm` is written so that `cargo xtask check` does not take it
@@ -87,7 +87,7 @@ const samples = /* samples */ {
   "places": {
     "places": [
       { "below": 0, "key": "teas/zhu", "written": null, "page": {
-        "title": "Zhu", "opens": true, "icon": "leaf", "version": 1, "at": "2026-02-06T09:00:00Z",
+        "id": "F1-2-NKTN", "title": "Zhu", "opens": true, "icon": "leaf", "version": 1, "at": "2026-02-06T09:00:00Z",
         "by": { "person": "people/ana", "session": "run-1" } } }
     ],
     "total": 1
@@ -95,7 +95,7 @@ const samples = /* samples */ {
   "found": {
     "found": [
       { "key": "teas/zhu", "line": "A green tea.",
-        "title": "Zhu", "opens": true, "icon": "leaf", "version": 1, "at": "2026-02-06T09:00:00Z",
+        "id": "F1-2-NKTN", "title": "Zhu", "opens": true, "icon": "leaf", "version": 1, "at": "2026-02-06T09:00:00Z",
         "by": { "person": "people/ana", "session": "run-1" } }
     ],
     "total": 1
@@ -103,12 +103,109 @@ const samples = /* samples */ {
   "favourites": {
     "favourites": [
       { "key": "teas/zhu", "written": null, "page": {
-        "title": "Zhu", "opens": true, "icon": "leaf", "version": 1, "at": "2026-02-06T09:00:00Z",
+        "id": "F1-2-NKTN", "title": "Zhu", "opens": true, "icon": "leaf", "version": 1, "at": "2026-02-06T09:00:00Z",
         "by": { "person": "people/ana", "session": "run-1" } } }
     ]
   },
   "spaces": { "spaces": [{ "address": "acme", "name": "Acme", "role": "manage", "you": "people/ana" }] },
-  "made": { "address": "52963337affb55cd", "name": "Two", "secret": "fk_1", "you": "people/ana" }
+  "made": { "address": "52963337affb55cd", "name": "Two", "secret": "fk_1", "you": "people/ana" },
+  "day": {
+    "complete": true,
+    "news": {
+      "complete": true,
+      "list": [
+        { "at": "2026-02-06T09:00:00Z", "folder": "sys/folders/shop", "kind": "folder", "pages": 1 },
+        {
+          "at": "2026-02-06T09:00:00Z",
+          "by": "agents/writer",
+          "called": { "teas/long": "Zhu" },
+          "kind": "answer",
+          "looks": { "teas/long": { "icon": "leaf" } },
+          "page": { "key": "teas/long", "version": 1 },
+          "question": "sys/tasks/2026-02-06-1a2b3c/question"
+        },
+        {
+          "at": "2026-02-06T09:00:00Z",
+          "by": "agents/writer",
+          "kind": "page",
+          "looks": { "teas/long": { "icon": "leaf" } },
+          "page": { "key": "teas/long", "version": 1 },
+          "title": "Zhu"
+        }
+      ],
+      "total": 3
+    },
+    "own": {
+      "complete": true,
+      "list": [
+        {
+          "at": "2026-02-06T09:00:00Z",
+          "by": "people/ana",
+          "key": "teas/mao",
+          "kind": "page",
+          "looks": { "teas/mao": { "icon": "leaf" } },
+          "title": "Zhu",
+          "version": 2
+        }
+      ],
+      "total": 1
+    },
+    "questions": {
+      "complete": true,
+      "list": [
+        {
+          "asked_by": "people/ana",
+          "changed_at": "2026-02-06T09:00:00Z",
+          "for": "agents/writer",
+          "key": "sys/tasks/2026-02-06-1a2b3c/count",
+          "state": { "waiting": "Which ones?" },
+          "title": "Count",
+          "version": 3
+        }
+      ],
+      "total": 1
+    },
+    "upto": 16,
+    "yes": {
+      "complete": true,
+      "list": [
+        {
+          "at": "2026-02-06T09:00:00Z",
+          "by": "agents/writer",
+          "key": "teas/zhu",
+          "kind": "page",
+          "looks": { "teas/zhu": { "icon": "leaf" } },
+          "title": "Zhu",
+          "version": 2
+        }
+      ],
+      "total": 1
+    }
+  },
+  "journal": {
+    "complete": false,
+    "entries": [
+      {
+        "act": "not_sure",
+        "at": "2026-02-06T09:00:00Z",
+        "by": "agents/writer",
+        "task": "sys/tasks/2026-02-06-1a2b3c/count",
+        "title": "Count",
+        "words": "Which ones?"
+      },
+      {
+        "act": "did",
+        "at": "2026-02-06T09:00:00Z",
+        "by": "agents/writer",
+        "called": { "notes/one": "One" },
+        "folder": "sys/folders/shop",
+        "pages": [{ "key": "notes/one", "version": 1 }],
+        "title": "One"
+      }
+    ],
+    "next": "cb92969c8829c1952231332d3022",
+    "upto": 16
+  }
 } /* end */ satisfies {
   changes: Changes;
   head: Head;
@@ -129,6 +226,8 @@ const samples = /* samples */ {
   favourites: Favourites;
   spaces: Spaces;
   made: SpaceMade;
+  journal: Journal;
+  day: Today;
 };
 
 test("the samples are JSON, as the server would send them", () => {

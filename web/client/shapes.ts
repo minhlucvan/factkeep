@@ -138,7 +138,7 @@ export type StartText = { agent: string; text: string };
 export type Computer = { computer: string | null; ends_at: string };
 
 /** What a list says of a page. Without `opens` it is no text, and the pages of today show it. */
-export type Listed = { title: string; opens: boolean; icon?: string; table?: boolean; version: number; by: Author; at: string; checked?: unknown };
+export type Listed = { id?: Id; title: string; opens: boolean; icon?: string; table?: boolean; version: number; by: Author; at: string; checked?: unknown };
 
 /** `GET /api/pages`: what stands directly in a place. A place without a page is a folder, and `written` is its name outside. */
 export type Places = { places: { key: string; page: Listed | null; below: number; written: string | null }[]; total: number };
@@ -154,6 +154,37 @@ export type Spaces = { spaces: { address: string; name: string; you: string; rol
 
 /** `POST /v1/spaces`. Nobody can read the secret a second time. */
 export type SpaceMade = { address: string; name: string; you: string; secret: string };
+
+/** The exact version of a page or a fact. */
+export type PageAt = { key: string; version: number };
+/** What a page says of its own sign. Only a page that says something is named. */
+export type Look = { icon?: string; table?: boolean };
+/** What people call the pages that a line is about, and their signs, by key. */
+type Named = { called?: Record<string, string>; looks?: Record<string, Look> };
+
+/** One of several lists in an answer. `total` counts also what is not there. */
+export type Few<One> = { list: One[]; total: number; complete: boolean; next?: string | null };
+
+/** Something that needs the yes of a person. `place` is where that puts a draft. */
+export type NeedsYes = PageAt & Named & { kind: "result" | "agent" | "folder" | "playbook" | "page"; title: string; by?: string | null; at: string; task?: string | null; place?: string | null; folder?: string | null; trashed?: boolean };
+
+/** A task in which an agent asks a person. */
+export type AgentAsks = { key: string; version: number; title: string; state: string | { waiting: string }; asked_by: string; for?: string | null; changed_at: string };
+
+export type NewsLine = Named & { at: string } & (
+    | { kind: "page"; page: PageAt; title: string; by?: string | null; trashed?: boolean }
+    | { kind: "folder"; folder: string; pages: number; changed?: number; trashed?: number }
+    | { kind: "answer"; page: PageAt; question: string; by?: string | null }
+  );
+
+/** `/v1/today`: what a person has to look at. `own` is what they changed after their own yes. */
+export type Today = { yes?: Few<NeedsYes>; own?: Few<NeedsYes>; questions?: Few<AgentAsks>; news?: Few<NewsLine>; upto: Commit; complete: boolean; unreadable?: { key: string; problem: string }[] };
+
+/** One act. `folder` is the one outside that brought all of its pages. */
+export type JournalEntry = Named & { at: string; by: string; act: "did" | "learned" | "not_sure"; title: string; words?: string; pages?: PageAt[]; folder?: string | null; task?: string | null; under?: string | null; judged?: "approved" | "refused" | "waiting" | null; trashed?: boolean };
+
+/** `/v1/journal`: a part of it, the newest first. */
+export type Journal = { entries: JournalEntry[]; upto: Commit; complete: boolean; next?: string | null; unreadable?: { key: string; problem: string }[] };
 
 /** Any refusal. `code` never changes, and `message` says what to do. */
 export type Refused = { code: string; message: string };

@@ -7,8 +7,10 @@ import { Away, Refusal, Wire } from "../client/wire.ts";
 import { Toast, type Said } from "../design/toast.tsx";
 import { Found } from "./found/index.tsx";
 import { Frame } from "./frame/index.tsx";
+import { Journal } from "./journal/index.tsx";
 import { People } from "./people/index.tsx";
 import { SpacePage } from "./space/index.tsx";
+import { Today } from "./today/index.tsx";
 import { GoingContext, SpaceContext, TellingContext, type Going, type Place, type Telling } from "./using.tsx";
 import { nameOf, whyOf } from "./words.ts";
 
@@ -17,6 +19,8 @@ function drawn({ path, query }: Place): ReactNode {
   if (path === "/pages" && query.has("find")) return <Found words={query.get("find") ?? ""} />;
   if (path === "/pages") return <SpacePage />;
   if (path === "/people") return <People />;
+  if (path === "/today") return <Today />;
+  if (path === "/journal") return <Journal by={query.get("by") || null} />;
   return null;
 }
 

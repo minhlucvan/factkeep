@@ -1,0 +1,175 @@
+//! Today and the journal in a real browser. What a program can hold about them is held here: name, role and state, the
+//! order of the keyboard, and where it is afterwards. Nobody has listened to them with a screen reader, and Safari was
+//! not tried.
+
+use serde_json::{Value, json};
+
+use super::frame::{Tab, a_shop, shot};
+use super::parts::{READ, has, sized};
+
+const ROWS: &str = "document.querySelectorAll('#main .line').length";
+
+fn page(title: &str, icon: &str, words: &str) -> Value {
+    json!({"_artifact": {"title": title, "body": {"markdown": format!("---\nicon: {icon}\n---\n\n{words}\n")}}})
+}
+
+/// A shop on a day with something in each part of Today, as far as this program knows such things. Gives the key of Ben.
+fn a_day(tab: &Tab, address: &str) -> String {
+    let ben = tab.door.folder().key(address, "people/ben", "approve").1;
+    let writer = tab.door.folder().key(address, "agents/writer", "work").1;
+    let watcher = tab.door.folder().key(address, "agents/stock-watcher", "work").1;
+    let push = |key: &str, name: &str, saw: Value, artifact: Value| {
+        let one = json!({"key": name, "saw": saw, "artifact": artifact});
+        tab.post_as(key, "/v1/team/push", &json!({"artifacts": [one]}));
+    };
+    let assign = |body: Value| tab.post("/v1/team/assign", &json!({"tasks": [body]}))["tasks"][0].clone();
+    let claim =
+        |key: &str, task: &Value| tab.post_as(key, "/v1/team/claim", &json!({"task": task}))["held"].clone();
+    // Something that a person approved, and that an agent changed after that.
+    tab.post("/v1/team/review", &json!({"key": "shop/spring", "saw": 1, "act": "approve"}));
+    push(&writer, "shop/spring", json!(1), page("Spring offer", "leaf", "Coffee and a slice of cake."));
+    // A result that waits.
+    let line = json!({"name": "line", "title": "One line for the poster", "goal": "Write it.", "for": "agents/writer", "needs_yes": true});
+    let held = claim(&writer, &assign(line));
+    let poster = json!({"key": "shop/poster", "artifact": page("Poster", "pen", "Spring begins here.")});
+    let done = json!({"held": held, "done": true, "note": "One line, as you wanted.", "artifacts": [poster]});
+    tab.post_as(&writer, "/v1/team/push", &done);
+    // A question.
+    let ask = json!({"name": "list", "title": "Read the price list", "goal": "Do it.", "for": "agents/stock-watcher"});
+    let held = claim(&watcher, &assign(ask));
+    let question = json!({"held": held, "question": "The price list has no date. Does it count from today?"});
+    tab.post_as(&watcher, "/v1/team/ask", &question);
+    // And news.
+    push(&watcher, "buying/milk", Value::Null, page("Milk", "cup", "26 left."));
+    push(&ben, "buying/harbour", Value::Null, page("Harbour Roast", "bean", "They come on Tuesday."));
+    push(&ben, "buying/milk", json!(1), page("Milk", "cup", "20 left."));
+    push(
+        &writer,
+        "shop/sundays",
+        Value::Null,
+        page("Open on Sundays?", "bulb", "Twelve customers were asked."),
+    );
+    ben
+}
+
+/// Role, name and state of what stands on both pages, as a screen reader is told, and the way through them with keys.
+#[test]
+#[ignore = "it needs a browser"]
+fn today_and_the_journal_say_what_each_thing_is() {
+    let (mut tab, address) = a_shop();
+    let ben = a_day(&tab, &address);
+    tab.go("/today", &format!("{ROWS} > 5"));
+    let heard = tab.browser.heard();
+    for wanted in [
+        "main \"\"",
+        "heading \"Today\" level=1",
+        "link \"New task\"",
+        "heading \"Needs your yes\" level=2",
+        "region \"Needs your yes\"",
+        "list \"Needs your yes\"",
+        "link \"Spring offer\"",
+        "link \"Poster\"",
+        "heading \"Questions for you\" level=2",
+        "link \"The price list has no date. Does it count from today?\"",
+        "heading \"New since you last looked\" level=2",
+        "link \"Milk\"",
+        "button \"I have seen these\"",
+        "status \"\" live=\"polite\"",
+    ] {
+        has(&heard, wanted);
+    }
+    assert_eq!(tab.run("document.title"), "Today · Factkeep");
+    let marks = "[...document.querySelectorAll('[aria-current=page]')].map((it) => it.textContent)";
+    assert_eq!(tab.run(marks), json!(["Today", "Today"]), "the row at the side, and the end of the way");
+    let signs = "[...document.querySelectorAll('svg, .tile, .mark')].every((one) => one.closest('[aria-hidden=true]'))";
+    assert_eq!(tab.run(signs), true);
+    // Who asks stands beside the question, and not on a line of its own.
+    let beside = "(() => { const at = (it) => it.getBoundingClientRect(); const row = [...document.querySelectorAll('#main .line')].find((it) => it.innerText.startsWith('The price list')); return at(row.querySelector('.when')).top < at(row.querySelector('a')).bottom; })()";
+    assert_eq!(tab.run(beside), true);
+    // The sign of a page is the one that it has at the side, and a draft has that of its page.
+    let same = "[...document.querySelectorAll('#main .line')].find((it) => it.innerText.startsWith('Spring offer')).querySelector('.tile').className";
+    let colour = tab.run(same);
+    tab.run("[...document.querySelectorAll('#tree button')].find((it) => it.ariaLabel === 'Pages in Shop').click()");
+    tab.until("[...document.querySelectorAll('#tree a')].some((it) => it.textContent === 'Spring offer')");
+    assert_eq!(
+        tab.run("[...document.querySelectorAll('#tree a')].find((it) => it.textContent === 'Spring offer').querySelector('.tile').className"),
+        colour
+    );
+
+    // What others do comes by itself, and what someone has seen goes, but never the keyboard.
+    let words = json!({"artifacts": [{"key": "shop/hours", "artifact": page("Opening hours", "clock", "From nine.")}]});
+    tab.post_as(&ben, "/v1/team/push", &words);
+    tab.until("document.querySelector('#main').innerText.includes('Opening hours')");
+    tab.run("document.querySelector('#main').focus()");
+    let before = tab.tab_to("I have seen these");
+    let at = |name: &str| {
+        before.iter().position(|one| one == name).unwrap_or_else(|| panic!("{name} is not in {before:#?}"))
+    };
+    assert!(at("New task") < at("Spring offer") && at("Spring offer") < at("Opening hours"), "{before:#?}");
+    tab.browser.press(&["Enter"]);
+    tab.until("!document.body.innerText.includes('New since you last looked')");
+    assert_eq!(tab.here().is_empty(), false);
+    assert_eq!(tab.run("document.activeElement.id"), "main");
+    assert_eq!(tab.run("document.querySelector('#main').innerText.includes('Needs your yes')"), true);
+
+    tab.go("/journal", &format!("{ROWS} > 5"));
+    let heard = tab.browser.heard();
+    for wanted in [
+        "heading \"Journal\" level=1",
+        "button \"Filter. Choose whose acts are shown\" hasPopup=\"menu\" expanded=false",
+        "list \"What everyone did, the newest first\"",
+        "link \"stock-watcher is not sure: The price list has no date. Does it count from today?\"",
+    ] {
+        has(&heard, wanted);
+    }
+    tab.run("document.querySelector('#main').focus()");
+    tab.tab_to("Filter. Choose whose acts are shown");
+    tab.browser.press(&["Enter"]);
+    tab.until("document.querySelectorAll('[role=menuitem]').length > 3");
+    has(&tab.browser.heard(), "menuitem \"Everyone , chosen\"");
+    tab.browser.write("stock");
+    tab.browser.press(&["Enter"]);
+    tab.until("location.search === '?by=agents%2Fstock-watcher' && !document.querySelector('[role=menu]')");
+    tab.until("[...document.querySelectorAll('#main .line')].length > 0 && [...document.querySelectorAll('#main .line .about > a:first-child')].every((it) => it.textContent.startsWith('stock-watcher'))");
+    has(&tab.browser.heard(), "button \"Only stock-watcher (agent). Choose whose acts are shown\"");
+    assert_eq!(tab.run("document.activeElement !== document.body"), true, "the keyboard is somewhere");
+    tab.ends_clean();
+}
+
+#[test]
+#[ignore = "it needs a browser"]
+fn each_word_of_a_day_can_be_read() {
+    let (mut tab, address) = a_shop();
+    a_day(&tab, &address);
+    for (width, scheme) in [(1130, "light"), (1130, "dark"), (375, "light"), (375, "dark")] {
+        sized(&mut tab.browser, width, 900);
+        let wanted = json!({"features": [{"name": "prefers-color-scheme", "value": scheme}]});
+        tab.browser.call("Emulation.setEmulatedMedia", &wanted);
+        for path in ["/today", "/journal"] {
+            tab.go(path, &format!("{ROWS} > 5"));
+            for size in ["", "200%"] {
+                tab.run(&format!("document.documentElement.style.fontSize = '{size}'"));
+                let found = tab.run(READ);
+                assert_eq!(found["wrong"], json!([]), "{path} {width} {scheme} {size}");
+            }
+        }
+    }
+    tab.ends_clean();
+}
+
+/// Pictures to lay beside the approved design. Nothing is judged here.
+#[test]
+#[ignore = "it writes pictures into the folder in FACTKEEP_PICTURES"]
+fn pictures_of_a_day() {
+    let Ok(folder) = std::env::var("FACTKEEP_PICTURES") else { return };
+    let (mut tab, address) = a_shop();
+    a_day(&tab, &address);
+    for (look, width, scheme) in [("wide", 1130, "light"), ("phone", 375, "light"), ("dark", 1130, "dark")] {
+        sized(&mut tab.browser, width, 900);
+        let wanted = json!({"features": [{"name": "prefers-color-scheme", "value": scheme}]});
+        tab.browser.call("Emulation.setEmulatedMedia", &wanted);
+        for name in ["today", "journal"] {
+            shot(&mut tab, &folder, name, look, &format!("/{name}"), &format!("{ROWS} > 5"), "0");
+        }
+    }
+}

@@ -1,0 +1,74 @@
+/* Sizes and distances of the approved design. */
+.day {
+  margin-bottom: 18px;
+  font-size: 0.9375rem;
+}
+.day-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.day-top a {
+  padding-block: 1px;
+  text-decoration: none;
+}
+.day-top a:hover {
+  color: var(--ink);
+}
+.day h2 {
+  margin: 20px 0 4px;
+  font-size: 0.9375rem;
+}
+.day .lines {
+  margin-inline: -8px;
+}
+.day .line {
+  gap: 10px;
+  padding: 7px 8px;
+  font-size: 0.9375rem;
+}
+.day .about {
+  gap: 2px 10px;
+}
+.day .what > bdi {
+  display: block;
+}
+.day .about > .under {
+  flex: 1 0 100%;
+}
+.day .about > .when {
+  margin-inline-start: auto;
+}
+/* The words of a button begin where the text does. */
+.day-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-inline: -8px;
+}
+.day .set-up {
+  margin-top: 14px;
+}
+.set-up a {
+  padding-block: 3px;
+  color: inherit;
+}
+.day .calm {
+  margin-top: 20px;
+}
+.own-changes {
+  margin-top: 14px;
+}
+.own-changes a {
+  padding-block: 3px;
+  color: inherit;
+}
+.own-changes li {
+  padding-block: 2px;
+}
+@media (max-width: 800px) {
+  .day .about > :is(.what, .when) {
+    flex: 1 0 100%;
+    margin: 0;
+  }
+}

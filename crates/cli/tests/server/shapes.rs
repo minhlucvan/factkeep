@@ -7,6 +7,7 @@ use serde_json::{Map, Value, json};
 use crate::client::{Folder, Server};
 use crate::keys::origin;
 use crate::people::sign_in;
+use crate::running::sha256;
 use crate::team::keep;
 
 /// TypeScript checks these samples against its types, and we compare them with what the server says.
@@ -112,6 +113,46 @@ fn of_a_team() -> Value {
     })
 }
 
+/// A day with something in each part of Today, and with each kind of news.
+fn of_a_day() -> Value {
+    let folder = Folder::new();
+    let ana = folder.key("acme", "people/ana", "manage").1;
+    let writer = folder.key("acme", "agents/writer", "work").1;
+    let server = folder.serve();
+    let post = |key: &str, path: &str, body: &Value| server.post(key, path, body).is(200).json();
+    let page = |key: &str, saw: Value, words: &str| json!({"key": key, "saw": saw, "artifact": {"_artifact": {"title": "Zhu", "body": {"markdown": format!("---\nicon: leaf\n---\n\n{words}\n")}}}});
+    let push = |key: &str, one: Value| post(key, "/v1/team/push", &json!({"artifacts": [one]}));
+    let get = |path: &str| {
+        let cookie = sign_in(&server, &ana);
+        server.ask("GET", path, &[("Cookie", cookie.as_str())], b"").is(200).json()
+    };
+    let approve = |key: &str| post(&ana, "/v1/team/review", &json!({"key": key, "saw": 1, "act": "approve"}));
+    // What an agent changed after a yes waits for one, and what Ana changed is only told.
+    push(&writer, page("teas/zhu", Value::Null, "Green."));
+    push(&writer, page("teas/mao", Value::Null, "Mild."));
+    approve("teas/zhu");
+    approve("teas/mao");
+    push(&writer, page("teas/zhu", json!(1), "Greener."));
+    push(&ana, page("teas/mao", json!(1), "Milder."));
+    // A page and an answer are news, and so is what a folder brought.
+    push(&writer, page("teas/long", Value::Null, "Strong."));
+    let asks = json!({"page": {"key": "teas/long", "version": 1}, "for": "agents/writer", "question": "Is it strong?"});
+    post(&ana, "/v1/team/ask_page", &asks);
+    let held = post(&writer, "/v1/team/claim", &json!({}))["held"].clone();
+    post(&writer, "/v1/team/reply", &json!({"held": held, "text": "Yes.", "rests_on": []}));
+    let rule = json!({"_folder": {"kept_by": "agents/writer", "parts": [{"path": "Notes", "to": "notes", "files": 1}]}});
+    server.write(&writer, "sys/folders/shop", &rule, "proposed").is(200);
+    approve("sys/folders/shop");
+    let file = json!({"folder": "sys/folders/shop", "path": "Notes/One.md", "sha256": sha256(b"One")});
+    let came = json!({"_artifact": {"title": "One", "body": {"markdown": "One"}, "from_file": file}});
+    push(&writer, json!({"key": "notes/one", "artifact": came}));
+    let work = json!({"name": "count", "title": "Count", "goal": "Do it.", "for": "agents/writer"});
+    let task = post(&ana, "/v1/team/assign", &json!({"tasks": [work]}))["tasks"][0].clone();
+    let held = post(&writer, "/v1/team/claim", &json!({"task": task}))["held"].clone();
+    post(&writer, "/v1/team/ask", &json!({"held": held, "question": "Which ones?"}));
+    json!({"day": get("/v1/today"), "journal": get("/v1/journal?limit=2")})
+}
+
 /// If the server changes one of these, the browser has to change with it.
 #[test]
 fn the_shapes_that_the_browser_knows_are_those_of_real_answers() {
@@ -120,6 +161,7 @@ fn the_shapes_that_the_browser_knows_are_those_of_real_answers() {
     let server = folder.serve();
     let (known, mut real) = (samples(), answers(&server, &key));
     real.as_object_mut().unwrap().append(of_a_team().as_object_mut().unwrap());
+    real.as_object_mut().unwrap().append(of_a_day().as_object_mut().unwrap());
     for (name, real) in real.as_object().unwrap() {
         let (known, now) = (shape(&known[name]), shape(real));
         assert_eq!(known, now, "`{name}` in web/client/shapes.test.ts. The server says {real:#}");

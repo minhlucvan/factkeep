@@ -1,0 +1,60 @@
+import { expect, test } from "vitest";
+
+import type { AgentAsks, NeedsYes, NewsLine } from "../../client/shapes.ts";
+import { askRow, newsRow, yesRow } from "./rows.ts";
+
+const at = "2026-02-06T09:00:00Z";
+const ME = "people/ana";
+
+test("what needs a yes says who did what, and where a yes puts it", () => {
+  const says = (own: Partial<NeedsYes>) => {
+    const row = yesRow({ kind: "page", key: "teas/zhu", version: 2, title: "Zhu", by: "agents/writer", at, ...own }, ME);
+    return [row.name, ...row.says, row.to];
+  };
+  expect(says({ kind: "result", key: "sys/drafts/a/may", title: "May", place: "reports/may-2" })).toEqual(["May", "writer finished it", "It goes to Reports / May 2", "/w/sys/drafts/a/may"]);
+  expect(says({ kind: "agent", key: "agents/buyer", version: 1, title: "The buyer", by: "agents/admin" })).toEqual(["buyer", "admin prepared this agent. Is its handbook right?", "/w/agents/buyer"]);
+  expect(says({ kind: "agent", key: "agents/buyer", by: "agents/admin" })).toEqual(["buyer", "admin changed its handbook. Is it still right?", "/w/agents/buyer"]);
+  expect(says({ kind: "folder", key: "sys/folders/shop", version: 1, by: "agents/admin" })).toEqual(["The folder shop", "admin suggested what comes in", "/w/sys/folders/shop"]);
+  expect(says({ kind: "folder", key: "sys/folders/shop" })).toEqual(["The folder shop", "writer changed what comes in", "/w/sys/folders/shop"]);
+  expect(says({ kind: "playbook", key: "playbooks/month", version: 1, title: "Each month" })).toEqual(["Each month", "writer wrote this playbook", "/pages/playbooks/month"]);
+  expect(says({})).toEqual(["Zhu", "writer changed it after a yes", "/pages/teas/zhu"]);
+  expect(says({ folder: "sys/folders/shop" })).toEqual(["Zhu", "It changed in the folder shop, after a yes", "/pages/teas/zhu"]);
+  expect(says({ folder: "sys/folders/shop", trashed: true })).toEqual(["Zhu", "It went to the trash, as in the folder shop", "/pages/teas/zhu"]);
+  expect(says({ by: ME, trashed: true })).toEqual(["Zhu", "You moved it to the trash", "/pages/teas/zhu"]);
+  expect(says({ by: null })[1]).toBe("Someone changed it after a yes");
+});
+
+test("a row has the sign of its page, and a draft that of the page that it changes", () => {
+  const one: NeedsYes = { kind: "result", key: "sys/drafts/a/may", version: 1, title: "May", at, place: "reports/may", looks: { "reports/may": { icon: "leaf" } } };
+  const side = yesRow({ ...one, kind: "page", key: "reports/may", place: null }, ME).look;
+  expect(yesRow(one, ME).look).toEqual(side);
+  expect(side.sign).toBe("leaf");
+  expect(yesRow({ ...one, looks: {} }, ME).look.sign).toBe("doc");
+});
+
+test("a question stands there in the words of the agent", () => {
+  const line = { key: "sys/tasks/a", version: 2, title: "North", asked_by: ME, for: "agents/writer", changed_at: at } as const;
+  expect(askRow({ ...line, state: { waiting: "Which money?" } }, ME)).toMatchObject({ name: "Which money?", says: ["About North"], by: "writer", at, to: "/t/a" });
+  const long = askRow({ ...line, for: null, state: { waiting: "x".repeat(500) } } as AgentAsks, ME);
+  expect([long.name.length, long.by]).toEqual([401, "An agent"]);
+  expect(askRow({ ...line, state: "open" }, ME)).toMatchObject({ name: "North", says: [] });
+});
+
+test("what is new says what happened, who did it and when", () => {
+  const says = (one: NewsLine) => {
+    const row = newsRow(one, ME);
+    return [row.name, ...row.says, row.by, row.to];
+  };
+  const page = (version: number, own = {}): NewsLine => ({ kind: "page", page: { key: "teas/zhu", version }, title: "Zhu", by: "people/ben", at, ...own });
+  expect(says(page(1))).toEqual(["Zhu", "Ben made the page", null, "/pages/teas/zhu"]);
+  expect(says(page(2))).toEqual(["Zhu", "Ben changed the page", null, "/pages/teas/zhu"]);
+  expect(says(page(2, { trashed: true }))).toEqual(["Zhu", "Ben moved it to the trash", null, "/pages/teas/zhu"]);
+  expect(says(page(1, { page: { key: "agents/buyer", version: 1 } }))).toEqual(["buyer", "Ben wrote its handbook", null, "/w/agents/buyer"]);
+  expect(says(page(2, { page: { key: "sys/folders/shop", version: 2 } }))).toEqual(["The folder shop", "Ben changed what comes in", null, "/w/sys/folders/shop"]);
+  expect(says({ kind: "answer", page: { key: "teas/zhu", version: 3 }, question: "sys/tasks/q", by: "agents/writer", at, called: { "teas/zhu": "Zhu" } })).toEqual(["Zhu", "writer answered your question", null, "/pages/teas/zhu#sys/tasks/q"]);
+  const folder = (pages: number, changed = 0, trashed = 0): NewsLine => ({ kind: "folder", folder: "sys/folders/shop", pages, at, changed, trashed });
+  expect(says(folder(1_174))).toEqual(["The folder shop", "Brought in 1,174 pages", null, "/w/sys/folders/shop"]);
+  expect(says(folder(6, 2, 1))[1]).toBe("Brought in 3 pages, and 2 pages changed, and 1 page went to the trash");
+  expect(says(folder(2, 2))[1]).toBe("2 pages changed");
+  expect(says(folder(1, 0, 1))[1]).toBe("1 page went to the trash");
+});

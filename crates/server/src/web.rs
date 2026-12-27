@@ -30,7 +30,7 @@ use crate::{
 
 /// The addresses that the new app draws, out of `web/`. All others have the pages below `crates/server/page`. To give a
 /// page back to those, take its line away: both apps read this list, and nothing else has to change.
-const NEW: &[&str] = &["/pages", "/people"];
+const NEW: &[&str] = &["/journal", "/pages", "/people", "/today"];
 /// Where the files of the new app are.
 const BUILT: &str = "/built/";
 
