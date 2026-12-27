@@ -142,6 +142,32 @@ fn an_agent_reads_an_accepted_price() {
     assert_eq!((&approved["held"], &approved["decision"]["act"]), (&Value::Null, &json!("approve")));
 }
 
+/// `docs/limits.md` says so. If this ever fails, the words there have to change too.
+#[test]
+fn an_agent_can_read_the_limits() {
+    let more = json!({"check": [{"rule": "moves-at-most", "percent": 20}], "over_people": true});
+    let shop = Shop::with(&more);
+    let agent = shop.agent();
+    let answers = [
+        ("get", agent.json(&["get", PLACE])),
+        ("find", agent.json(&["find", "--scope", "sys/mandates"])),
+        ("list", shop.server.get(&shop.writer, "/v1/mandates").is(200).json()),
+        ("store", shop.record(PLACE)),
+        ("read", shop.server.tool(&shop.writer, "read", &json!({"key": PLACE})).unwrap()),
+    ];
+    for (way, answer) in answers {
+        assert!(answer.to_string().contains("\"percent\":20"), "{way}: {answer}");
+    }
+    // Nor does a reason keep it back.
+    shop.write(&shop.writer, TEA, &json!(4));
+    shop.judge(TEA, 1, "approve");
+    for (price, name) in [(json!(4.4), "accepted"), (json!(9), "held")] {
+        shop.write(&shop.writer, TEA, &price);
+        let read = shop.server.tool(&shop.writer, "read", &json!({"key": TEA})).unwrap();
+        assert!(read[name].to_string().contains("20 percent is the limit"), "{name}: {read}");
+    }
+}
+
 /// Scenario: mandates: Someone writes an acceptance
 /// Scenario: mandates: A mandate for everything
 #[test]

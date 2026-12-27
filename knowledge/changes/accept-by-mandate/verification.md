@@ -69,4 +69,6 @@ The same session asked for more, also not in the accepted plan: "The yes comes l
 - **Parts 3 and 4:** "A script is not there", "The change moves on during its check", "Another agent judges", "The author is the judge", "The change talks to the judge", "Twenty of twenty", and the judge in "Someone asks why".
 - **Sources:** nothing can write below `sys/sources/` yet. The tests use an agent instead. The change `add-sources` must let only its runner hand in what a source brought.
 - **Without a server,** `add`, `set`, `apply` and the tool `write` do not go through the team. What a mandate covers waits for a person there.
+- **Small steps:** `moves-at-most` compares with the last value that counts, also with one that a mandate accepted. So with a limit of 20 percent a price can go anywhere in steps of 19, up to the limit for a day. It matters only with `over_people`, or where no person ever wrote or approved the value. The owner decides whether the rule changes.
+- **Agents read the limits:** by reading the code, on each way in. `an_agent_can_read_the_limits` says so, and has not run yet.
 - **`mandate try`** counts a past change also if a task had asked a person about it.
