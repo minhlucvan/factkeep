@@ -1263,6 +1263,7 @@ async function look(step) {
       const found = looks();
       // Whatever has a face begins with it, and all titles below one stand at the same height.
       if (one("#main .face")) found.below = Math.round(one("#main h1").getBoundingClientRect().top - one("#main .face").getBoundingClientRect().top);
+      if (one("#main .as-page") && !one("#main .face .icon")) wrong.push(`${path} has no sign above its title`);
       // On a phone what stands above a title can take two lines.
       if (width < 900) delete found.top;
       wanted ??= found;

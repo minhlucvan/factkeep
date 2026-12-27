@@ -439,6 +439,10 @@ walk `questions`: Today leads to the answer - not: by its title: checker (agent)
 walk `agent`: not: it is no start any more, so no place at the side is marked
 ```
 
+### A sign above what is read as a page
+
+The walk `look` failed first: "/w/agents/buyer has no sign above its title; /w/sys/folders/shop has no sign above its title".
+
 ## Broken on purpose
 
 ### The faults that the video showed
