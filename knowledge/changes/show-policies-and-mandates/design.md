@@ -27,6 +27,18 @@ Scripts are not drawn. They get a drawing of their own when the engine runs.
 
 **Words.** "Taken over without asking you", not "count": beside so many numbers that reads as counting. "Left to you", not "stopped", because a person can stop a mandate too. "In Buying", not "below Buying". "Accepted" is by a mandate, and "approved" only by a person.
 
+## The page of one policy
+
+A press on a policy opens its own page. That page is being made anew (`web/app/page` on the branch `claude/build-the-app-on-a-client`, read at `c2f191b`). A policy gets no page of its own kind there: its text, its properties, its versions and the yes are those of every page. This is left:
+
+1. **The way back.** The step "Policies" above the title leads to `/trust`. The new page builds its way with `folderAddress`, so it would lead to the folder. It takes `wayTo` of `web/app/frame` instead. The join shows no conflict here, so a walk has to hold it: from a policy back to "Policies".
+2. **For whom, and how long.** The new page shows `holds_for`, `from` and `until` as properties, and nothing where they are empty. For a policy, empty means everyone and without an end. One line below the title says it in words, such as "For everyone, until 31 December 2027", and also that it begins later, has ended, or has a day that cannot be read. `GET /v1/trust` has all of it for each policy that it names, so the server needs nothing new.
+3. **What holds now.** That line is about the approved version, and the properties below are of the newest. If the two differ, the page says so: after a no, or while a newer version waits, "Version 3 still holds". Today it says only that someone said no, or that it waits.
+4. **In the trash.** The page says "It is in no list". A policy there holds until a person says yes to the move, and the page has to say that.
+5. **One way to make a page.** `makePolicy` goes, and "New" uses `makePage` with `policies` as the place.
+
+Points 1 and 5 are small and come with the join. Points 2 to 4 are words that nobody has drawn: app-design sees them first, and each gets a scenario before it is built.
+
 ## A mandate
 
 It has a page of its own, `/trust/<name>`.
