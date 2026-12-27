@@ -46,6 +46,7 @@ On 28 December the disk of the shared computer was nearly full, and builds were 
 - **`crates/cli/tests/server/mandates.rs`:** the answers for agents, the attacks of 1.6, `explain`, the command, and the undo while the server is killed. The server was type-checked, but these tests never ran.
 - **The scenarios "A step asks for a yes" and "The yes comes later in the work":** `what_a_task_asks_a_person_waits`, `what_comes_before_a_yes_waits` and `no_mandate_says_yes_for_a_person`. The commits 62f26dc and 81f5a32 hold them without the code, so the red runs can still be made there.
 - **The scenario "What a yes would mean":** `one_sentence_says_what_counts_without_a_look`, also without code in 81f5a32.
+- **The scenario "Small steps add up":** `small_steps_add_up` in the team and `small_steps_do_not_add_up` in the core. The owner decided on 28 December 2026 that the rule changes. The commit before the code has the tests alone, so the red run can be made there.
 - **The page of a decision:** it had no words for "accepted", and its list would have stopped with an error at the first page that a mandate accepted. That was found by reading, and the words are there now. No browser has opened it yet.
 - **Every test of `control`** since Today was taken out and put back, and everything after a new base.
 - **`cargo xtask verify`.** `docs/openapi.json` is not made anew yet, and neither is the index of the notes.
@@ -69,6 +70,5 @@ The same session asked for more, also not in the accepted plan: "The yes comes l
 - **Parts 3 and 4:** "A script is not there", "The change moves on during its check", "Another agent judges", "The author is the judge", "The change talks to the judge", "Twenty of twenty", and the judge in "Someone asks why".
 - **Sources:** nothing can write below `sys/sources/` yet. The tests use an agent instead. The change `add-sources` must let only its runner hand in what a source brought.
 - **Without a server,** `add`, `set`, `apply` and the tool `write` do not go through the team. What a mandate covers waits for a person there.
-- **Small steps:** `moves-at-most` compares with the last value that counts, also with one that a mandate accepted. So with a limit of 20 percent a price can go anywhere in steps of 19, up to the limit for a day. It matters only with `over_people`, or where no person ever wrote or approved the value. The owner decides whether the rule changes.
 - **Agents read the limits:** by reading the code, on each way in. `an_agent_can_read_the_limits` says so, and has not run yet.
 - **`mandate try`** counts a past change also if a task had asked a person about it.

@@ -156,12 +156,25 @@ impl<'a> Past<'a> {
     /// about. A version that waits does not count, or two small steps would do what one large step may not.
     #[must_use]
     pub fn counts(self) -> Option<&'a Record> {
+        self.newest(|_| true)
+    }
+
+    /// The same without those that only a limit for one step let through, in any mandate. Else many small steps would do
+    /// what one large step may not.
+    fn settled(self) -> Option<&'a Record> {
+        self.newest(|ruling| ruling.checks.iter().all(|one| one.check != Rule::MOVES_AT_MOST))
+    }
+
+    /// The newest version that counts. Of those that a mandate accepted, only these.
+    fn newest(self, is_one: impl Fn(&Ruling) -> bool) -> Option<&'a Record> {
         let said = verdicts(self.versions, self.decisions, by_a_person);
         self.versions.iter().rev().find(|record| {
             let version = record.version;
             match said.get(&version) {
                 Some((act, _)) => *act == Act::Approve,
-                None if waits_for_a_yes(&record.fact) => accepted_by(version, self).is_some(),
+                None if waits_for_a_yes(&record.fact) => {
+                    accepted_by(version, self).is_some_and(|(_, ruling)| is_one(&ruling))
+                }
                 None => matches!(record.fact.status, Status::Supported | Status::Stale),
             }
         })
@@ -238,7 +251,7 @@ fn ruled(rule: &Rule, offered: &Offered<'_>, other: Option<&Other<'_>>) -> (Says
     match rule {
         Rule::MovesAtMost { percent } => match past.counts() {
             None => (Says::Unsure, "no value before it counts, so nobody can tell how far it moves".into()),
-            Some(before) => moved(&fact.value, before, &percent.to_string()),
+            Some(before) => far(&fact.value, before, past.settled(), &percent.to_string()),
         },
         Rule::OneOf { values } => {
             let value = short(&fact.value);
@@ -290,6 +303,30 @@ fn is_equal(one: &Value, other: &Value) -> bool {
         one.has_the_unit_of(&other) && matches!(one.apart(&other, "0"), Apart::Within(_))
     };
     one == other || both().is_some_and(is_none_apart)
+}
+
+/// How far a value moves from the one before, and from the one that counts without such a check.
+fn far(value: &Value, before: &Record, start: Option<&Record>, percent: &str) -> (Says, String) {
+    let (says, why) = moved(value, before, percent);
+    let Some(start) = start else {
+        return (
+            Says::Unsure,
+            "no value counts without such a check, so nobody can tell how far it went".into(),
+        );
+    };
+    if says != Says::Yes || start.version == before.version {
+        return (says, why);
+    }
+    match moved(value, start, percent) {
+        (Says::Yes, _) => (says, why),
+        (says, why) => {
+            let version = start.version.0;
+            (
+                says,
+                format!("{why}. That is since version {version}, the last that counts without such a check"),
+            )
+        }
+    }
 }
 
 fn moved(value: &Value, before: &Record, percent: &str) -> (Says, String) {

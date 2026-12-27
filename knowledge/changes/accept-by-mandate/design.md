@@ -78,7 +78,7 @@ instructions = "Say yes only if the quote names this price for this tea."
 
 | Rule | Says no if |
 | --- | --- |
-| `moves-at-most` | a number moved by more than so many percent, or its unit changed |
+| `moves-at-most` | a number moved by more than so many percent, or its unit changed. It is measured from the last value that counts, and from the last one that counts without such a check in any mandate, so that small steps do not add up |
 | `one-of` | the value is not in a list |
 | `agrees-with` | the fact with the same last name in another scope differs by more than the tolerance |
 | `said-by` | the quote is not from a person, or not from a source that is named |

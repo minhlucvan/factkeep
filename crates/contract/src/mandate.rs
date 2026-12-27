@@ -138,6 +138,11 @@ pub enum Rule {
     NewOnly {},
 }
 
+impl Rule {
+    /// The name of [`Rule::MovesAtMost`], as a ruling keeps it.
+    pub const MOVES_AT_MOST: &str = "moves-at-most";
+}
+
 impl<'de> Deserialize<'de> for Check {
     /// By hand, or a small slip in a rule would only say that nothing fits.
     fn deserialize<D: Deserializer<'de>>(input: D) -> Result<Self, D::Error> {
@@ -279,7 +284,7 @@ impl Check {
     pub fn name(&self) -> String {
         match self {
             Self::Rule(rule) => match rule {
-                Rule::MovesAtMost { .. } => "moves-at-most",
+                Rule::MovesAtMost { .. } => Rule::MOVES_AT_MOST,
                 Rule::OneOf { .. } => "one-of",
                 Rule::AgreesWith { .. } => "agrees-with",
                 Rule::SaidBy { .. } => "said-by",
