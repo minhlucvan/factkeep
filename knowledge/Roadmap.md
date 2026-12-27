@@ -2,58 +2,68 @@
 
 Each step is one change or a few, and each release has a gate it must pass.
 
-## 0.1 Wiki command line
+## 0.1 The first release
 
-The first user is a large existing Markdown vault. See [[D-wiki-command-line-first]].
+It began as a command line for a wiki: [[D-wiki-command-line-first]]. The owner then put teams of agents first, on 26 December 2026: [[D-agent-teams-on-one-server]]. So 0.1 holds much of what stood below it before. Nothing is released yet.
 
-1. Store contract and stale facts. **Done.**
-2. Past views, evidence and review. **Done.**
-3. Markdown vault store: reads existing notes, and rewrites only the parts it manages.
-4. Command line: `check` first, because it is useful on a vault that never adopts the rest. Then `init`, `add`, `set`, `find`, `due`, `explain`, `build`, `mv`, `link`.
-5. SQLite store.
-6. MCP server: `factkeep serve --mcp`, also with a fixed past date.
+| Part | State on 27 December 2026 |
+| --- | --- |
+| Facts with sources, versions, past views and stale facts | Done |
+| Stores: Markdown notes in Git, SQLite, a server | Done |
+| The command line, MCP, files made from facts | Done |
+| Artifacts and the review app | Done |
+| A server with keys and roles, tasks, scopes, tips | Done |
+| Spaces, folders in step, copies of a server, small edits | Built. A few checks are open |
+| Tools of a team, playbooks | Commands and MCP are built. The pages for playbooks are not in 0.1 |
+| The new web app, with an editor for pages | Being built: `changes/build-the-app-on-a-client` |
+| One tree of pages and folders, with moves and rights | Next: [[D-a-page-keeps-its-identity]] says what it stands on |
+| Types for properties | Being built: `changes/describe-properties` |
+| One interface for the app and other programs, and a saved index | Being built: `changes/describe-one-interface` and `changes/save-the-index` |
 
-**Gate:** it does the first vault's daily work with no hand-written line changed, finds more stale facts than the two baselines, never shows a later fact in a past view, and cuts what an agent reads to catch up by ten times.
+A part that does not hold is left out, and the limits say so. No check is made weaker for a date.
+
+**Not in 0.1:** suggestions, documents without a task, playbooks in the app, a runner as a service, editing Office files, scripts in a box, sources that are read by themselves, approving ahead of time, hiding pages inside a space, formulas, libraries for Python and TypeScript, S3.
+
+**The gate that was set for the wiki:** it does the first vault's daily work with no hand-written line changed, finds more stale facts than the two baselines, never shows a later fact in a past view, and cuts what an agent reads to catch up by ten times.
+
+**What the measurements say so far:** one agent did as well with plain files (`evals/counted/2026-12-25`), and teams of agents did better with a shared folder, twice (`evals/swarm`). By the rules of that test there is no third one until the product really changes.
 
 ## Later
 
-**Agent teams come first now.** The owner asked for them on 26 December 2026, with the server, the keys and the web app: [[D-agent-teams-on-one-server]]. The row 0.4 below and "sign-in and roles with a server" move there. The rest keeps the order the owner accepted on 25 December 2026: [[Q-smaller-roadmap]].
+The order is the one the owner accepted on 25 December 2026: [[Q-smaller-roadmap]]. What 0.1 already has is taken out of the table.
 
-**How agents learn is being built now,** beside the first release, which does not wait for it. The owner accepted it on 26 December 2026: first scopes and each agent's own vault, then the shared mind. Each step has a test that can stop it: [[D-agents-learn-in-two-minds]].
+**How agents learn** goes on beside the releases. The owner accepted it on 26 December 2026: first scopes and each agent's own vault, then the shared mind. Each step has a test that can stop it: [[D-agents-learn-in-two-minds]].
 
 The foundation it follows is in [Foundation](Foundation.md).
 
 | Release | Adds | Gate |
 | --- | --- | --- |
-| 0.2 From source to approved report | Tracked folders, formulas, refresh, report templates, artifacts, the review app, and the kit for it | One changed cell makes a correct report. A person approves it and can follow each number to its cell |
+| 0.2 From source to approved report | Sources that are followed, formulas, refresh, report templates, and the kit for it | One changed cell makes a correct report. A person approves it and can follow each number to its cell |
 | **Stop and look** | The second evaluation, and three outside users for two weeks | At least two of the three keep it, and we can say why. If not, make the project smaller |
-| 0.3 Open to others | Schemas, one plugin kind with its test, the Open Knowledge Format: read by settings, written as a shape | A stranger writes a plugin in an hour |
-| 0.4 Agent teams | Tasks, what changed since a commit, comments on both | [Journey](Journeys.md) 4, with spaces that only keep things tidy |
-| Then, in the order real users ask | Sign-in and roles with a server, Postgres, S3, SDKs, renderers, selectors | Each has one named user who waits for it |
+| 0.3 Open to others | One plugin kind with its test, the Open Knowledge Format: read by settings, written as a shape | A stranger writes a plugin in an hour |
+| Then, in the order real users ask | Postgres, S3, SDKs, renderers, selectors | Each has one named user who waits for it |
 | 1.0 Stable | A store contract and a plugin protocol that stop moving | Two stores and five plugins by others pass the suites for six months |
 
-Release 0.1 is proven by journeys 1, 2, 5 and 6.
+Release 0.1 is proven by journeys 1, 2, 5 and 6. The gate that was set for agent teams is [Journey](Journeys.md) 4, with spaces that only keep things tidy.
 
-- **Artifacts, review and the first loop are one release.** Alone, each is a half. The loop is in [[D-sources-in-surfaces-out]]: a local folder in, two formulas, and one report out as Markdown, HTML and CSV.
+- **The first loop is one release.** Artifacts and the review came earlier, with the teams. What is left is in [[D-sources-in-surfaces-out]]: a local folder in, two formulas, and one report out as Markdown, HTML and CSV.
 - **S3 as a store, Postgres and the SDKs wait for a user who needs them.** The owner asked for them, and they stay on the list.
 - **Redis has no known use yet,** and is not made to keep history. It comes back when someone names one.
 - **Which plugin kind is first is still open:** [[Q-first-plugin-kind]]. So is whether a connector only fills a folder: [[Q-connectors-are-folders]]. Neither is needed for 0.1.
 - **What a released version has written stays readable.** See [[D-small-core-many-outside]].
 
-**Files are a surface:** [[D-files-are-a-surface]]. The proposal is `knowledge/changes/add-file-surface`. It is part of 0.1, and needs neither the review app nor tracked folders.
+**Files are a surface:** [[D-files-are-a-surface]]. It is part of 0.1.
 
-**The way in for teams:** the owner asked on 25 December 2026 for a skill, MCP and ready starts for a team wiki, a data pipeline and reports. The proposal is `knowledge/changes/add-team-kits`. The skill, a package for Claude Code and the wiki kit are part of 0.1. A kit from data to report follows the features it shows.
-
-**What the first evaluation says:** with a capable model and a few thousand linked notes, plain files with a short guide are as good, and cheaper. See `evals/counted/2026-12-25`. So the cost of learning the tool comes down before the second evaluation, which asks about many agents, many sessions and sources that change.
+**The way in for teams:** the owner asked on 25 December 2026 for a skill, MCP and ready starts for a team wiki, a data pipeline and reports. The skills, a package for Claude Code, the wiki kit, a kit that starts agents and one with tools of a team are part of 0.1. A kit from data to report follows the features it shows.
 
 **The core:** [[D-the-core-is-a-ledger]] says what every adapter goes through, and which parts of a ledger are still missing.
 
-**Who may do what:** the owner asked on 25 December 2026 for access and scopes by team, role, person and agent. To settle in its design, together with [[D-accounts-stay-separate]]:
+**Who may do what:** the owner asked on 25 December 2026 for access and scopes by team, role, person and agent. A server has it in part, under [[D-accounts-stay-separate]]:
 
-- **Identity.** A person or an agent signs in, and an agent acts for a person or a team. The author that 0.1 stores is only what a writer said, and never gives a right.
-- **Roles belong to a space.** For example: read, propose, write, approve, manage. An agent never gets more than whoever it acts for. An agent cannot approve its own work.
-- **Where it is enforced.** Whoever can open the file or folder can read it all. So rights need a server between the agents and the store, and a local vault has only the rights of its files and of Git.
-- **When.** After 0.4, when a real user needs it. Spaces that must hold against a wrong or hostile agent need the identity first, so 0.4 says that its spaces only keep things tidy.
+- **Identity.** The key says who writes, and an agent logs in through a person. Without a server, the author is only what a writer said, and never gives a right.
+- **Roles belong to a space:** read, work, approve, manage. An agent never gets more than work, and cannot approve its own work.
+- **Rights on one page and all below it** come with the tree. They only add to the role. Hiding a page from someone in the space is not in 0.1.
+- **Without a server there are no walls.** Whoever can open the file or folder can read it all.
 
 The owner asked for the S3 store on 25 December 2026. It is an equal store under [[D-one-store-contract]], for S3 and services that speak its protocol. To settle in its design:
 

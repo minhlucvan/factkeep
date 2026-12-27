@@ -11,11 +11,15 @@ export type Place = {
   query: URLSearchParams;
 };
 
+/** `beside` is another look at the same page: nothing moves, and the keyboard stays. `instead` does the same, and the way
+ * back leads past it. */
+export type How = "anew" | "beside" | "instead";
+
 export type Going = {
   place: Place;
   /** What a link to this address of the space needs. */
-  link: (to: string) => { href: string; onOpen: (event: MouseEvent) => void };
-  go: (to: string) => void;
+  link: (to: string, how?: How) => { href: string; onOpen: (event: MouseEvent) => void };
+  go: (to: string, how?: How) => void;
   /** From now on every address here names this space. */
   settle: (space: string) => void;
 };
@@ -41,13 +45,13 @@ export const useTelling = (): Telling => given(useContext(TellingContext));
 
 /** The answer to a question, kept up to date while it is in sight. The last one stays until a newer one is here. Without a
  * question nothing is asked. */
-export function useAnswer<Value>(question: string | null): { value: Value | undefined; why: unknown } {
+export function useAnswer<Value>(question: string | null): { value: Value | undefined; why: unknown; isFresh: boolean } {
   const { answers } = useSpace();
   const [, tell] = useReducer((turn: number) => turn + 1, 0);
   useEffect(() => (question === null ? undefined : answers.watch(question, tell)), [answers, question]);
   const told = question === null ? undefined : answers.read(question);
   // The server says what each question brings. A Rust test compares that with `client/shapes.ts`.
-  return { value: told?.answer?.value as Value | undefined, why: told?.why };
+  return { value: told?.answer?.value as Value | undefined, why: told?.why, isFresh: told?.state === "fresh" };
 }
 
 /** What someone types and has not sent, by page and box. News, another page and a login that ended leave it alone. */

@@ -1,5 +1,6 @@
 import type { Journal, JournalEntry, PageAt } from "../../client/shapes.ts";
-import { many, nameOf, namesIn, parents, placeName, sentence as whole } from "../words.ts";
+import { changedInWords } from "./changed.ts";
+import { large, many, nameOf, namesIn, parents, placeName, sentence as whole } from "../words.ts";
 
 const [FOLDERS, DRAFTS, TASKS] = ["sys/folders/", "sys/drafts/", "sys/tasks/"];
 
@@ -49,7 +50,11 @@ function joined(entries: readonly JournalEntry[], isAll: boolean): Joined[] {
   for (const one of entries) {
     const last = all.at(-1);
     const goesOn = one.folder && last?.folder === one.folder && Boolean(last.trashed) === Boolean(one.trashed) && new Date(last.at).toDateString() === new Date(one.at).toDateString();
-    if (goesOn) for (const page of one.pages ?? []) last.came.set(page.key, page);
+    if (goesOn) {
+      for (const page of one.pages ?? []) last.came.set(page.key, page);
+      // What changed is said of one act, and this row has two.
+      delete last.changed;
+    }
     else all.push({ ...one, came: new Map(one.pages?.map((page) => [page.key, page])), isWhole: true });
   }
   const last = all.at(-1);
@@ -100,7 +105,7 @@ function addressOf(one: Joined, first?: PageAt): string {
 }
 
 function saysOf(one: JournalEntry, pages: readonly PageAt[]): string[] {
-  const words = one.words ? [one.words] : [];
+  const words = [one.words ?? "", one.changed ? large(changedInWords(one.changed)) : ""].filter(Boolean);
   if (one.act === "not_sure") return one.words ? [`About ${one.title}`] : [];
   if (one.under) return [one.title, ...words];
   // How a collection is shown is no page, and then these words are the sentence.

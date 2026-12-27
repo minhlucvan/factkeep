@@ -1,8 +1,8 @@
 import type { AgentAsks, Look as Known, NeedsYes, NewsLine } from "../../client/shapes.ts";
 import type { Look } from "../../design/tile.tsx";
-import { broughtBy, folderName, isFolder, pageAddress, taskAddress, whoDid } from "../journal/index.tsx";
+import { broughtBy, changedInWords, folderName, isFolder, pageAddress, taskAddress, whoDid } from "../journal/index.tsx";
 import { lookOf } from "../looks.ts";
-import { nameOf, parents, placeName } from "../words.ts";
+import { large, nameOf, parents, placeName } from "../words.ts";
 
 /** One line of Today: what it is about, what happened, and who did it when. */
 export type DayRow = {
@@ -21,7 +21,6 @@ const QUESTION: Look = { sign: "pen", tone: "yellow" };
 /** How much of a question stands there. All of it stands with its task. */
 const LONGEST = 400;
 
-const large = (words: string) => words.slice(0, 1).toUpperCase() + words.slice(1);
 const isHandbook = (key: string) => /^agents\/[^/]+$/.test(key);
 const looks = (key: string, known?: Record<string, Known>): Look => (isFolder(key) ? FOLDER : lookOf(key, known?.[key] ?? {}));
 const called = (key: string, title: string) => (isHandbook(key) ? nameOf(key) : isFolder(key) ? large(folderName(key)) : title);
@@ -84,7 +83,12 @@ export function newsRow(one: NewsLine, me: string): DayRow {
   if (one.kind === "answer") {
     return { ...own, id: one.question, name: called(key, one.called?.[key] ?? placeName(key)), to: `${addressOf(key)}#${one.question}`, says: [`${who} answered your question`] };
   }
-  return { ...own, id: key, name: called(key, one.title), to: addressOf(key), says: [`${who} ${change(key, version === 1, one.trashed === true)}`] };
+  const row = { ...own, id: key, name: called(key, one.title), to: addressOf(key) };
+  const changed = one.changed && !one.trashed ? changedInWords(one.changed) : "";
+  const does = change(key, version === 1, one.trashed === true);
+  // A handbook and a rule have a name for people, so what changed in them stands beside that.
+  if (changed && !isHandbook(key) && !isFolder(key)) return { ...row, says: [`${who} ${changed}`] };
+  return { ...row, says: [`${who} ${does}`, large(changed)].filter(Boolean) };
 }
 
 function change(key: string, isNew: boolean, isTrashed: boolean): string {

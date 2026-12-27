@@ -145,6 +145,9 @@ pub(crate) struct TasksAsk {
     asked_by: Option<String>,
     /// Only questions to tools.
     questions: bool,
+    /// Only tasks that are done, and gave something that a person has yet to say yes to. The task that comes after such
+    /// a one is not among them.
+    needs_yes: bool,
     /// Whether to give the names for these too.
     names: bool,
     /// The `next` of the part before.
@@ -187,6 +190,7 @@ pub(crate) async fn tasks(
             scope: scope.transpose().map_err(|error| Refused::invalid(error.to_string()))?,
             asked_by: ask.asked_by.clone(),
             questions: ask.questions,
+            needs_yes: ask.needs_yes,
             names: ask.names,
             after: question.after(ask.cursor.as_deref())?,
             limit: ask.limit,

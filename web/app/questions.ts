@@ -1,3 +1,5 @@
+import type { View } from "../views/view.ts";
+
 /** Questions that several parts ask, written once: whoever changes something says which of them is old. */
 export const MEMBERS = "/v1/members {}";
 export const AGENTS = "/v1/team/agents {}";
@@ -13,6 +15,22 @@ export const taskOf = (key: string): string => `/v1/task?${new URLSearchParams({
 export const calledOf = (keys: readonly string[]): string | null => (keys.length ? `/v1/ask/names ${JSON.stringify({ keys })}` : null);
 export const placesIn = (place: string, after = ""): string => `/api/pages?${new URLSearchParams({ in: place, after })}`;
 export const foundBy = (words: string): string => `/api/pages/find?${new URLSearchParams({ words })}`;
+/** One page with its text. */
+export const pageOf = (key: string): string => `/api/page?${new URLSearchParams({ key })}`;
+/** What stands directly below the place of this page, from a little before it, so that the page itself is among them. */
+export const besidesOf = (key: string): string => {
+  const before = key.slice(0, -1);
+  return placesIn(key.includes("/") ? key.slice(0, key.lastIndexOf("/")) : "", /[a-z0-9]$/.test(before) ? before : "");
+};
+/** The pages of a folder in a view. A cursor belongs to one question, so each part has all the same fields. */
+export const rowsOf = (asked: { in: string; view?: View; words?: string; month?: string; without?: boolean; limit?: number; cursor?: string }): string => `/v1/ask/rows ${JSON.stringify(asked)}`;
+/** What agents learned, in one place or in all. */
+export const tipsOf = (scope: string): string => `/api/tips?${new URLSearchParams({ scope })}`;
+export const ACTIVITY = "/api/activity";
+export const LOGINS = "/v1/logins";
+export const KEYS = "/v1/keys";
+/** What lies in a page, in its first view. Whoever asks it together with the text shows both at once. */
+export const belowOf = (key: string): string => rowsOf({ in: key });
 /** What a person looks at first. */
 export const TODAY = "/v1/today";
 /** One part of the journal. `after` is where the part before it ends. */
@@ -21,3 +39,10 @@ export const journalOf = (by: string | null, after?: string | null, most = 50): 
 export const startOf = (agent: string): string => `/v1/start ${JSON.stringify({ agent })}`;
 /** One file of a page that is a folder. */
 export const fileOf = (key: string, version: number, path: string): string => `/v1/page/file?${new URLSearchParams({ key, version: String(version), path })}`;
+
+const [PAGES, BELOW] = ["/pages", "/pages/"];
+/** One address is a page or a folder. The pages are still drawn by the app of before, so `/pages/teas` leads there, and a
+ * folder has an address of its own here. When the pages come, `folderAddress` gives `/pages/teas`, and nothing else
+ * changes. */
+export const folderAddress = (place: string, query: readonly (readonly [string, string])[] = []): string => `${PAGES}?${new URLSearchParams([["in", place], ...query.map(([name, value]) => [name, value])])}`;
+export const placeIn = (path: string, query: URLSearchParams): string | null => (path.startsWith(BELOW) ? path.slice(BELOW.length) : query.get("in")) || null;

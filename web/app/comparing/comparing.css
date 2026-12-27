@@ -1,0 +1,71 @@
+/* New has a line below it and gone has one through it, so that nobody needs the color. */
+.compared {
+  overflow-wrap: anywhere;
+}
+.compared ins {
+  background: var(--green);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.compared del {
+  background: var(--red);
+  text-decoration: line-through;
+}
+.compared-part {
+  margin: 14px 0;
+  padding-inline-start: 14px;
+  border-inline-start: 3px solid var(--line);
+}
+.compared-says {
+  margin-top: 6px;
+  color: var(--soft);
+  font-size: 0.8125rem;
+}
+.compared :is([data-shape], .compared-was) {
+  padding: 2px 0;
+  white-space: pre-wrap;
+}
+.compared [data-shape="heading"] {
+  font-size: 1.18em;
+  font-weight: 700;
+}
+.compared pre {
+  padding: 10px 12px;
+  overflow-x: auto;
+  border-radius: 8px;
+  background: var(--side);
+  font: 0.875rem/1.5 var(--code);
+}
+.compared dl > div {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  gap: 0 12px;
+  padding: 3px 0;
+}
+.compared dt {
+  color: var(--soft);
+}
+/* Half of the last line of a table stands outside of it, and would be cut. */
+.compared .table {
+  padding-inline-end: 1px;
+}
+.compared :is(td, th) {
+  padding: 6px 9px;
+  border: 1px solid var(--line);
+  vertical-align: top;
+  text-align: start;
+}
+.compared th {
+  background: var(--side);
+  font-weight: 600;
+}
+/* As high as an unsure hand needs it. */
+.compared a {
+  padding-block: 3px;
+  color: var(--act);
+}
+@media (max-width: 600px) {
+  .compared dl > div {
+    grid-template-columns: 1fr;
+  }
+}

@@ -13,7 +13,7 @@ import { useAll, useParts } from "../parts.ts";
 import { taskOf, tasksOf, TODAY } from "../questions.ts";
 import { useAnswer, useGoing, useSpace } from "../using.tsx";
 import { ago, nameOf, wayName, wholeTime } from "../words.ts";
-import { countOf, isStage, isWanted, rowOf, STAGES, type TaskRow } from "./says.ts";
+import { behind, countOf, isStage, isWanted, rowOf, STAGES, type TaskRow } from "./says.ts";
 import { Written } from "./words.tsx";
 import "./tasks.css";
 
@@ -78,8 +78,10 @@ function List({ chosen }: { chosen: ReadonlyMap<Choice, string> }) {
   const lost = parts?.reduce((sum, { unreadable = [] }) => sum + unreadable.length, 0) ?? 0;
   // All at once, so that nothing moves away under a finger.
   if (!first || (isWhole && (!waiting.value || !today.value || isLooking))) return <Waiting why={why ?? waiting.why ?? today.why} />;
+  const left = behind(today.value?.yes);
   return (
     <>
+      {left && <p className="soft small">{left}</p>}
       {rows.length > 0 ? (
         <Lines label="Tasks">
           {rows.map((row) => (

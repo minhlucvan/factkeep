@@ -120,6 +120,24 @@ fn a_folder_hands_a_draft_in_again() {
     assert_eq!((draft.as_array().unwrap().len(), &draft[0]["version"]), (1, &json!(3)), "{draft}");
 }
 
+/// Scenario: one-interface: Someone looks for what waits for a yes
+#[test]
+fn the_list_of_tasks_names_what_waits_for_a_yes() {
+    let all = given();
+    let next = json!({"name": "send", "title": "Send", "goal": "Send May", "for": "agents/sender"});
+    let list = |more: &str| all.server.with(&all.ana, "GET", &format!("/v1/tasks?needs_yes=true{more}"), b"");
+    assert_eq!(list("").is(200).json()["total"], 0, "nothing is made yet");
+    let draft = all.draft();
+    all.server.tool(&all.ana, "assign", &json!({"tasks": [next]})).unwrap();
+    let found = list("").is(200).json();
+    let line = &found["lines"][0];
+    assert_eq!((&found["total"], &found["complete"]), (&json!(1), &json!(true)), "{found}");
+    assert_eq!((&line["title"], &line["decide"][0]), (&json!("Write"), &draft), "{found}");
+    assert_eq!(list("&for=agents/sender").is(200).json()["total"], 0);
+    all.says(&draft, "approve", &json!({})).is(200);
+    assert_eq!(list("").is(200).json()["total"], 0, "a yes takes it away");
+}
+
 /// Scenario: page-questions: A person chooses another place
 #[test]
 fn a_person_decides_in_the_terminal() {

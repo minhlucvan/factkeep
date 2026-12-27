@@ -9,7 +9,7 @@ import { FAVOURITES } from "../questions.ts";
 import { useAnswer, useGoing } from "../using.tsx";
 import { namesIn } from "../words.ts";
 import { Account } from "./account.tsx";
-import { addressOf, Handbook, Whole } from "./places.tsx";
+import { addressOf, Handbook, Skills, Whole } from "./places.tsx";
 
 type Side = {
   isShown: boolean;
@@ -52,6 +52,7 @@ export function SideList({ onHide, onFind }: { onHide: () => void; onFind: () =>
       <div className="foot">
         <h2>Team</h2>
         <Row look={LOOKS.people} name="People and agents" {...row("/people")} />
+        <Skills />
         <Row look={LOOKS.tasks} name="Tasks" {...row("/tasks")} />
         <Row look={LOOKS.journal} name="Journal" {...row("/journal")} />
         <a className="to" href={trash.href} onClick={trash.onOpen}>

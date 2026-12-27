@@ -123,4 +123,8 @@ export function textOf({ title, goal }: Pick<Task, "title" | "goal">): string {
   return (isTitle ? lines.slice(first + 1).join("\n") : goal).trim();
 }
 
+/** What Today did not name, because too many pages wait there. */
+export const behind = (yes: { list: readonly unknown[]; total: number; complete: boolean } | undefined): string | undefined =>
+  !yes || yes.complete ? undefined : `${many(yes.total, "page")} wait for a yes. Tasks of the oldest ${yes.list.length} stand first here, and Today has them all.`;
+
 export const countOf = (total: number): string => (total ? many(total, "task") : "No tasks");

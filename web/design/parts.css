@@ -50,6 +50,20 @@
   stroke-width: 1.4;
 }
 
+.cover {
+  display: grid;
+  place-items: center;
+  height: 112px;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+  font-size: 38px;
+}
+.cover .sign {
+  width: 38px;
+  height: 38px;
+  stroke-width: 1.2;
+}
+
 .label {
   display: inline-block;
   max-width: 100%;
@@ -339,6 +353,21 @@ a.button.line {
   font-weight: 500;
   white-space: nowrap;
 }
+.table thead .pressed {
+  padding: 0;
+}
+.table thead button {
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 9px;
+  border-radius: 0;
+  color: inherit;
+  font-weight: inherit;
+  text-align: start;
+}
+.table thead button:hover {
+  background: var(--hover);
+}
 .table thead span {
   display: flex;
   align-items: center;
@@ -367,7 +396,7 @@ a.button.line {
   text-decoration: none;
 }
 /* The table cuts what stands over its edge. */
-.table th a:focus-visible {
+.table :is(th a, button):focus-visible {
   outline-offset: -2px;
 }
 .table .number {

@@ -133,7 +133,8 @@ impl Tab {
         while self.browser.run(&script) != true {
             if begun.elapsed() > WAIT / 4 {
                 let words = self.browser.run("document.body.innerText");
-                panic!("this never came: {wanted}. The page says: {words}");
+                let broken = self.browser.run("window.broken");
+                panic!("this never came: {wanted}. The page says: {words}. What broke: {broken}");
             }
             std::thread::sleep(std::time::Duration::from_millis(30));
         }
