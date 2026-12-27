@@ -446,6 +446,12 @@ All walks on this state: 97 passed, 0 failed. `cargo xtask verify`: "verify pass
 
 **The side shows where one is** (after 79ef70d2): types, 209 web tests and `openspec validate --strict` pass. The new walk `the_side_shows_where_one_is` was written and has not even been compiled, because there was no build slot. No other walk and no `verify` ran on this.
 
+**The side shows where one is, on the fourth join** (e0f6049c merged). The first run of that walk was red there, and it found two faults of the app. A trace of the side showed the first, in 4 of 4 runs: the side moved by whole pixels only, so 0.2 of a pixel of the row was below the edge (bottom at 420.23, the side ends at 420). With lists of 7 pages in the two places above it, the second came: the row was brought into sight once, and the lists that came later pushed it out. The walk was red there too. The row has a margin of 8 pixels now, and the side holds it for at most 5 seconds, until the person moves the side, presses a key or brings the cursor there. It is the same `hold` that the way back uses.
+
+The walk makes one of the two lists 600 ms late and the other 2 seconds. Red without the margin; red with a side that does not hear the person ("left: 541, right: 0"). It passed 10 of 10, and 3 more after the last change. All 22 walks of `frame` passed on this state, with `the_side_has_the_sign_of_each_page`, `the_way_back_leads_to_the_same_place` and the versions from a folder. For the last one the test had an invented hash of the file, and the server rightly did not say that the folder brought it. The other walks and `verify` did not run here.
+
+Not proved: that a press on the scroll bar itself is told to the page. If it is not, a side that is moved so in the first 5 seconds is taken back when a list comes.
+
 ## Not run
 
 - **All of it ran on one commit,** e362b32, after the merge of 8251294. `cargo xtask verify`: "verify passed", 2090 passed, 0 failed, 375 ignored, specs "36 passed, 0 failed". Then the walks: the 30 older ones and the 6 of the parts, 36 passed, 0 failed; the 10 of the trial, 10 passed, 0 failed. The tests that write pictures or wait for a person do nothing there unless they are asked to.
