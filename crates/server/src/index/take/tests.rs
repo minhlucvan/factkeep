@@ -179,7 +179,7 @@ impl Store for Shelf {
     }
 
     async fn changed(&self, after: CommitId, limit: usize) -> Result<Changed, StoreError> {
-        assert!(!self.panics.swap(false, Ordering::SeqCst), "a mistake of ours");
+        assert!(!self.panics.load(Ordering::SeqCst), "a mistake of ours");
         self.asked.lock().unwrap().push(after);
         let mut changed = self.store.changed(after, limit).await?;
         if let Some(torn) = &*self.torn.lock().unwrap() {
