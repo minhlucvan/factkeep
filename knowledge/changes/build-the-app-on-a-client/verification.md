@@ -511,6 +511,12 @@ A fault that no picture showed: where scroll bars take room, the handle stood 7.
 
 **Not run:** the walk `writing`, which needs an address that shows the editor (2.7). So no save of this editor has gone to the real server yet. The comparison of the shape of a saved page with a real answer is written in `shapes.rs` and has not run. `cargo xtask verify` has not run on it.
 
+## What a yes covers and the text does not show (2.7, a part)
+
+`web/app/page/covers.ts` says it in lines, as values and without drawing them. No page uses it yet. **Red first:** "Cannot find module './covers.ts'". Then 6 passed. **Faults on purpose:** 12, one at a time, all caught.
+
+Other than on the page of before, a source that cannot be read says so, and a list that is cut says how many there are.
+
 ## Not run
 
 - **All of it ran on one commit,** e362b32, after the merge of 8251294. `cargo xtask verify`: "verify passed", 2090 passed, 0 failed, 375 ignored, specs "36 passed, 0 failed". Then the walks: the 30 older ones and the 6 of the parts, 36 passed, 0 failed; the 10 of the trial, 10 passed, 0 failed. The tests that write pictures or wait for a person do nothing there unless they are asked to.
