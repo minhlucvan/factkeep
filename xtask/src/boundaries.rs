@@ -90,6 +90,7 @@ const MAY_USE: &[(&str, &[&str])] = &[
             "factkeep-app",
             "factkeep-contract",
             "factkeep-core",
+            "schemars",
             "serde",
             "serde_json",
             "sha2",
@@ -130,7 +131,7 @@ const MAY_USE: &[(&str, &[&str])] = &[
             "thiserror",
         ],
     ),
-    ("factkeep-conformance", &["factkeep-contract", "pollster", "serde_json"]),
+    ("factkeep-conformance", &["factkeep-contract", "pollster", "schemars", "serde", "serde_json"]),
     // It writes a folder for tests, and knows nothing of Factkeep.
     ("factkeep-example", &[]),
     ("xtask", &["serde_json"]),

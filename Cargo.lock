@@ -413,6 +413,8 @@ version = "0.0.0"
 dependencies = [
  "factkeep-contract",
  "pollster",
+ "schemars",
+ "serde",
  "serde_json",
 ]
 
@@ -583,6 +585,7 @@ dependencies = [
  "factkeep-store-vault",
  "pollster",
  "rusqlite",
+ "schemars",
  "serde",
  "serde_json",
  "sha2",
