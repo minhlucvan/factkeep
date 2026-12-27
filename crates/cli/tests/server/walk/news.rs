@@ -125,10 +125,13 @@ fn where_a_network_holds_the_line_back_it_asks() {
     tab.page("teas/zhu", "Zhu", "leaf");
     tab.go("/pages", &lists("Teas"));
     has_lines(&tab, 1);
+    let held = Instant::now();
     tab.door.set(&json!({"held": true}));
     tab.page("coffee", "Coffee", "cup");
-    let took = comes(&mut tab.browser, &lists("Coffee"), Duration::from_secs(20));
-    assert!(took.as_secs() > 5, "it came through the line after {took:?}");
+    comes(&mut tab.browser, &lists("Coffee"), Duration::from_secs(20));
+    // The last word came up to 8 seconds before, and the app gives up 13 seconds after it.
+    let took = held.elapsed();
+    assert!(took >= Duration::from_secs(5), "it came through the line after {took:?}");
     assert_eq!(tab.run("document.getElementById('news').innerText"), "", "the server does answer");
     // From now on it asks and waits, so it hears at once.
     tab.page("milk", "Milk", "cup");
