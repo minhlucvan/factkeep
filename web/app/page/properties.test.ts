@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import type { ChangedField, Column, Held, Page } from "../../client/shapes.ts";
-import { freeName, guessed, olderIn, rowsIn, whyNoName } from "./properties.tsx";
+import { freeName, guessed, olderIn, rowsIn, whyNoName, withNew } from "./properties.tsx";
 
 const column = (name: string, own: Partial<Column> = {}): Column => ({ name, id: `p-${name}`, called: name, kind: "words", ...own });
 const page = (values: Record<string, Held>, fields: ChangedField[] = []) => ({ properties: { list: Object.entries(values).map(([name, held]) => ({ name, held })), beside: [] }, look: {}, fields }) as unknown as Page;
@@ -27,6 +27,16 @@ test("if the server says how a page looks, all else is a property, also with suc
   expect(rows.map(({ column }) => column.name)).toEqual(["cover", "color"]);
   // Another sign is seen above the title. A colour that is gone is said.
   expect(apart.map(({ name }) => name)).toEqual(["color"]);
+});
+
+test("a new property is there with its kind until the folder knows it", () => {
+  const left: Column = { name: "Left", id: "Left", called: "Left", kind: "number" };
+  const kinds = (columns: Column[], values: Record<string, Held> = {}) => rowsIn(page(values), columns).rows.map(({ column }) => [column.name, column.kind, column.id]);
+  expect(kinds(withNew([column("price")], [left]))).toEqual([["Left", "number", "Left"], ["price", "words", "p-price"]]);
+  // It has its first value, and nobody told the folder yet what it is.
+  expect(kinds(withNew([column("Left", { id: "field:Left" })], [left]), { Left: "20" })).toEqual([["Left", "number", "Left"]]);
+  // The folder knows it.
+  expect(kinds(withNew([column("Left", { kind: "number" })], [left]), { Left: "20" })).toEqual([["Left", "number", "p-Left"]]);
 });
 
 test("a page with the older word of a property has that property, and not an empty one beside it", () => {

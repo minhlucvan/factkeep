@@ -6,7 +6,7 @@ use std::cmp::Reverse;
 use std::sync::Arc;
 
 use axum::http::StatusCode;
-use factkeep_contract::{Artifact, Author, CommitId, FactId, Key, Timestamp, Version};
+use factkeep_contract::{Artifact, Author, Color, CommitId, Face, FactId, Key, Timestamp, Version};
 use factkeep_review::field;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -15,6 +15,7 @@ use serde_json::{Value, json};
 use crate::api::lists::{Part, Question, cut, few};
 use crate::caller::Caller;
 use crate::editor::{gone, history, is_page, write};
+use crate::faces::Collections;
 use crate::index::{Known, Line};
 use crate::listing::{is_listed, known};
 use crate::refused::Refused;
@@ -38,6 +39,12 @@ pub(crate) struct Thrown {
     title: String,
     /// Whether it is a text.
     opens: bool,
+    /// The sign that somebody chose for it: a name from the list of the app, or an emoji.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    icon: Option<String>,
+    /// The colour behind the sign.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    color: Option<Color>,
     /// The file that it came from.
     file: Option<String>,
 }
@@ -79,15 +86,21 @@ fn after(
         pages.into_iter().filter(|(place, _)| after < Some(place)).take(most.saturating_add(1)).collect();
     let more = cut(&mut pages, most);
     let next = pages.last().filter(|_| more).map(|(place, _)| place.clone());
-    let pages = pages.into_iter().map(|((_, key), line)| Thrown {
-        id: line.id.clone(),
-        key,
-        version: line.version,
-        by: line.by.clone(),
-        at: line.at,
-        title: line.title.clone(),
-        opens: line.opens,
-        file: line.file.as_ref().map(|file| file.path.clone()),
+    let above = Collections::above(caller, pages.iter().map(|((_, key), line)| (key, *line)))?;
+    let pages = pages.into_iter().map(|((_, key), line)| {
+        let Face { icon, color, .. } = above.look(&key, line);
+        Thrown {
+            id: line.id.clone(),
+            key,
+            version: line.version,
+            by: line.by.clone(),
+            at: line.at,
+            title: line.title.clone(),
+            opens: line.opens,
+            icon,
+            color,
+            file: line.file.as_ref().map(|file| file.path.clone()),
+        }
     });
     let pages = pages.collect();
     Ok((ThrownPages { pages, total }, next, known))

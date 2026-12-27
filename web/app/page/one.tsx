@@ -21,7 +21,7 @@ import { coming } from "./coming.ts";
 import type { Writing } from "./editor/index.tsx";
 import { copyPage, makePage } from "./making.ts";
 import { storedAddress, When } from "./parts.tsx";
-import { olderIn, Properties, rowsIn } from "./properties.tsx";
+import { olderIn, Properties, rowsIn, withNew } from "./properties.tsx";
 import { isRead, mayApprove, passageOf } from "./says.ts";
 import { Title } from "./title.tsx";
 import { Under } from "./under.tsx";
@@ -301,25 +301,26 @@ function WithProperties({ page, adding, onAdding, touched, does }: { page: PageS
   const { key } = page;
   const place = parents(key).at(-1);
   const { value: around } = useAnswer<Rows>(place ? rowsOf({ in: place, limit: 1 }) : null);
-  /** Those that this person made on a page at the top, where no folder can say that they are there. */
-  const [own, setOwn] = useState<readonly Column[]>([]);
-  const columns = useMemo(() => [...(around?.columns ?? []), ...own], [around, own]);
+  /** Those that this person made here. The folder knows one as soon as a page has a value for it. */
+  const [made, setMade] = useState<readonly Column[]>([]);
+  const columns = useMemo(() => withNew(around?.columns ?? [], made), [around, made]);
   const linked = linkedIn({ groups: [{ rows: [{ fields: Object.fromEntries(page.properties.list.map(({ name, held }) => [name, held])) }] }], columns } as unknown as Rows);
   const { value: called } = useAnswer<Called>(calledOf(linked));
+  const { tell } = useTelling();
   const put = async (column: Column, was: Held, now: Held) => {
     await space.act<PageAt>("/v1/do/page.set", { key, ...(place && { in: place }), name: column.name, was, now }, touched);
-  };
-  const { tell } = useTelling();
-  /** In a folder, all of its pages have it from now on, and its table shows it. No page changes. */
-  const add = async (name: string, kind: Kind): Promise<boolean> => {
-    if (!place) {
-      setOwn([...own, { name, id: name, called: name, kind }]);
-      return true;
+    if (!place || !around || !made.includes(column)) return;
+    // The server describes no property that no page has, so its kind comes behind its first value. The value stands,
+    // also if this does not work.
+    const what = { type: { property: `field:${column.name}`, type: column.kind } };
+    try {
+      await space.act<ChangedCollection>("/v1/do/collection.change", { in: place, ...(around.saw !== null && { saw: around.saw }), what }, [rowsOf({ in: place, limit: 1 }), belowOf(place)]);
+    } catch (error) {
+      tell(whyOf(error));
     }
-    if (!around) return false;
-    const what = { type: { property: `field:${name}`, type: kind } };
-    return (await does<ChangedCollection>("/v1/do/collection.change", { in: place, ...(around.saw !== null && { saw: around.saw }), what }, [rowsOf({ in: place, limit: 1 }), belowOf(place)])) !== undefined;
   };
+  /** It is on this page until it has a value, and then the folder has it. */
+  const add = (name: string, kind: Kind) => setMade([...made, { name, id: name, called: name, kind }]);
   return (
     <LinkedContext value={called?.names ?? {}}>
       <Properties page={page} columns={columns} older={olderIn(around?.collection.properties as { id: string; was?: string[] }[] | undefined)} adding={adding} onAdding={onAdding} onAdd={add} onTell={tell} onPut={put} onSeen={() => void does("/api/page/seen", { key, upto: page.upto })} />

@@ -19,7 +19,7 @@ export function linesOf(trash: Trash | undefined, { before, mayWrite, why }: How
   if (!trash) return [{ name: why ?? "One moment…", items: [] }];
   const { pages, total, next } = trash;
   const nameOf = namesIn(pages.map((page) => ({ key: page.key, page, written: null })));
-  const items = pages.map(({ key }) => ({ id: PAGE + key, name: nameOf(key), look: lookOf(key, {}), isOff: !mayWrite }));
+  const items = pages.map((page) => ({ id: PAGE + page.key, name: nameOf(page.key), look: lookOf(page.key, page), isOff: !mayWrite }));
   const older = next ? total - before - pages.length : 0;
   const further = [...(before ? [{ id: "newest", name: "The newest", isStay: true }] : []), ...(older > 0 ? [{ id: "older", name: `${older.toLocaleString("en-GB")} older`, isStay: true }] : [])];
   const says = items.length ? (mayWrite ? "Click to bring back" : "You can read here, but not bring a page back") : before ? "Nothing is left here" : "The trash is empty";

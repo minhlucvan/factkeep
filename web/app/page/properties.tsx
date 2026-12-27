@@ -53,6 +53,9 @@ export function rowsIn({ properties: { list }, fields = [], look }: Page, column
   return { rows, apart: fields.filter((one) => !drawn.includes(one.name) && !hasRow(one)) };
 }
 
+/** The properties of the folder, with those that this person just made and the folder does not know yet. */
+export const withNew = (columns: readonly Column[], made: readonly Column[]): Column[] => [...made.filter(({ name }) => !columns.some((one) => one.name === name && one.id !== `field:${name}`)), ...columns];
+
 const whoDid = ({ by, folder }: ChangedField): string => (folder ? `the folder ${lastPart(folder)}` : nameOf(by.agent ?? by.person ?? "someone"));
 
 /** What the server calls the kinds that a person chooses from. */
@@ -80,7 +83,7 @@ type Own = {
   adding: KindOfProperty | undefined;
   onAdding: (kind: KindOfProperty | undefined) => void;
   /** Says whether it worked. */
-  onAdd: (name: string, kind: Kind) => Promise<boolean>;
+  onAdd: (name: string, kind: Kind) => void;
   onTell: (why: string) => void;
   page: Page;
   columns: readonly Column[];
@@ -147,13 +150,10 @@ export function Properties({ page, columns, older, adding, onAdding, onAdd, onTe
             isLeft.current = true;
             onAdding(undefined);
           }}
-          onAdd={async (name) => {
-            if (await onAdd(name, KINDS[adding])) {
-              setFresh(name);
-              onAdding(undefined);
-              return true;
-            }
-            return false;
+          onAdd={(name) => {
+            onAdd(name, KINDS[adding]);
+            setFresh(name);
+            onAdding(undefined);
           }}
         />
       )}
@@ -204,23 +204,17 @@ function OneRow({ title, row: { column, value, changed }, writes, isFresh, onPut
 }
 
 /** The row of a property that has no name yet. Enter makes it, and Escape leaves it. */
-function NewName({ kind, first, why, onAdd, onTell, onEnd }: { kind: KindOfProperty; first: string; why: (name: string) => string | undefined; onAdd: (name: string) => Promise<boolean>; onTell: (why: string) => void; onEnd: () => void }) {
+function NewName({ kind, first, why, onAdd, onTell, onEnd }: { kind: KindOfProperty; first: string; why: (name: string) => string | undefined; onAdd: (name: string) => void; onTell: (why: string) => void; onEnd: () => void }) {
   const box = useRef<HTMLInputElement>(null);
   const [name, setName] = useState(first);
-  const isSending = useRef(false);
   useEffect(() => box.current?.select(), []);
-  const make = async () => {
-    if (isSending.current) return;
+  const make = () => {
     const problem = why(name.trim());
     if (problem) {
       onTell(problem);
       return box.current?.focus();
     }
-    isSending.current = true;
-    if (!(await onAdd(name.trim()))) {
-      isSending.current = false;
-      box.current?.focus();
-    }
+    onAdd(name.trim());
   };
   const press = (event: KeyboardEvent) => {
     // The letter is not finished yet, in a language that is written in several steps.
@@ -228,7 +222,7 @@ function NewName({ kind, first, why, onAdd, onTell, onEnd }: { kind: KindOfPrope
     if (event.key === "Escape") onEnd();
     if (event.key === "Enter") {
       event.preventDefault();
-      void make();
+      make();
     }
   };
   return (
@@ -238,7 +232,7 @@ function NewName({ kind, first, why, onAdd, onTell, onEnd }: { kind: KindOfPrope
         <input ref={box} className="writing" aria-label="Name of the new property" maxLength={100} value={name} onChange={(event) => setName(event.target.value)} onKeyDown={press} />
       </span>
       <span className="value">
-        <button type="button" className="line" onClick={() => void make()}>
+        <button type="button" className="line" onClick={make}>
           Add
         </button>
       </span>

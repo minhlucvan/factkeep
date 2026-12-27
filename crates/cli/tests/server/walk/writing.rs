@@ -36,6 +36,8 @@ fn can_be_read(tab: &mut Tab) {
         tab.browser.call("Emulation.setEmulatedMedia", &wanted);
         for width in [375, 1130] {
             sized(&mut tab.browser, width, 900);
+            // A menu that is open goes to its new place a moment after the window has another size.
+            tab.run("new Promise((done) => setTimeout(done, 300))");
             assert_eq!(tab.run(READ)["wrong"], json!([]), "{scheme}, {width}");
         }
     }
@@ -190,7 +192,7 @@ fn a_page_gets_a_cover_and_loses_it() {
     for name in ["Shelf", "Field", "Stripes", "Sea", "Dots"] {
         has(&heard, &format!("menuitem \"{name}\""));
     }
-    assert!(!heard.contains("No cover"), "{heard}");
+    assert!(!heard.iter().any(|line| line.contains("No cover")), "{heard:#?}");
     tab.browser.press(&["ArrowDown", "Enter"]);
     tab.until("document.activeElement.innerText === 'Change cover'");
     has(&tab.browser.heard(), "\"Green hills\"");
@@ -209,7 +211,7 @@ fn a_page_gets_a_cover_and_loses_it() {
     tab.browser.press(&["Enter"]);
     tab.presses("No cover");
     tab.until("!document.querySelector('.cover') && document.activeElement.innerText === 'Add a cover'");
-    assert_eq!(text_of(&tab, "teas/green"), PAGE);
+    assert_eq!(text_of(&tab, "teas/green"), PAGE.replace("icon: leaf\n", "icon: leaf\ncover:\n"));
     tab.ends_clean();
 }
 
@@ -341,6 +343,19 @@ fn a_new_property_gets_a_kind_a_name_and_a_value() {
     tab.browser.press(&["Enter"]);
     tab.until("document.activeElement.ariaLabel === 'Left of Green tea: 20'");
     assert_eq!(text_of(&tab, "teas/green"), PAGE.replace("icon: leaf\n", "icon: leaf\nLeft: 20\n"));
+    // Now its folder knows it too, with its kind.
+    let known = |tab: &Tab| {
+        let rows = tab.post("/v1/ask/rows", &json!({"in": "teas"}));
+        let left = rows["columns"].as_array().unwrap().iter().find(|one| one["name"] == "Left").cloned();
+        left.is_some_and(|left| {
+            left["kind"] == "number" && !left["id"].as_str().unwrap().starts_with("field:")
+        })
+    };
+    let begun = std::time::Instant::now();
+    while !known(&tab) {
+        assert!(begun.elapsed() < crate::client::WAIT / 4, "the folder does not know the new property");
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
     // Escape makes nothing.
     tab.presses("+ Add a property");
     tab.presses("Text");

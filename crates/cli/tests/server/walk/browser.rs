@@ -131,6 +131,7 @@ impl Browser {
             "ArrowLeft" => "moveLeft",
             "ArrowRight" => "moveRight",
             "Backspace" => "deleteBackward",
+            "a" if held == MOD => "selectAll",
             _ => "",
         };
         let (code, text) = match name {

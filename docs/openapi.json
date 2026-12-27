@@ -14268,8 +14268,26 @@
             "$ref": "#/components/schemas/Author",
             "description": "Who moved it there."
           },
+          "color": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Color"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The colour behind the sign."
+          },
           "file": {
             "description": "The file that it came from.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "icon": {
+            "description": "The sign that somebody chose for it: a name from the list of the app, or an emoji.",
             "type": [
               "string",
               "null"

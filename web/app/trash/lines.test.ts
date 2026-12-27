@@ -16,6 +16,11 @@ test("each page in the trash can be brought back with a press, as in the design"
   ]);
 });
 
+test("a page has the sign and the colour that somebody chose for it", () => {
+  const [group] = linesOf(trash(1, { ...thrown("teas/green", "Green tea"), icon: "leaf", color: "green" }), { before: 0, mayWrite: true });
+  expect(group!.items[0]!.look).toEqual({ sign: "leaf", tone: "green" });
+});
+
 test("pages with one name can be told apart", () => {
   const [group] = linesOf(trash(2, thrown("teas/a", "Tea"), thrown("teas/b", "Tea")), { before: 0, mayWrite: true });
   expect(group!.items.map(({ name }) => name)).toEqual(["Tea (a)", "Tea (b)"]);

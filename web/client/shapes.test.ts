@@ -87,7 +87,7 @@ const samples = /* samples */ {
   "saved": {
     "key": "teas/zhu", "version": 1, "newest": 1, "title": "Zhu", "at": "2026-02-06T09:00:00Z",
     "by": { "person": "people/ana", "session": "run-1" },
-    "writes": true, "from_file": null, "links": {}, "written": false, "joined": false,
+    "writes": true, "from_file": null, "frame": {}, "look": {}, "links": {}, "written": false, "joined": false,
     "properties": {
       "beside": [],
       "list": [
@@ -193,8 +193,8 @@ const samples = /* samples */ {
   },
   "trash": {
     "pages": [
-      { "id": "F1-2-V3H4", "key": "teas/pu", "version": 2, "title": "Pu", "opens": true, "file": null, "at": "2026-02-06T09:00:00Z",
-        "by": { "person": "people/ana" } }
+      { "id": "F1-2-V3H4", "key": "teas/pu", "version": 2, "title": "Pu", "opens": true, "icon": "leaf", "color": "green", "file": null, "at": "2026-02-06T09:00:00Z",
+        "by": { "person": "people/ana", "session": "run-1" } }
     ],
     "total": 1, "complete": true, "upto": 1
   },

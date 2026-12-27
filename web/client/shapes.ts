@@ -182,7 +182,7 @@ export type Reviewed = Comparison & {
 };
 
 /** `POST /api/page/save`: the page as it is now, and whether that made a version, also with changes of someone else. */
-export type PageSaved = Pick<Page, "key" | "version" | "newest" | "title" | "by" | "at" | "writes" | "doc" | "links" | "links_unknown" | "properties" | "from_file"> & { written: boolean; joined: boolean };
+export type PageSaved = Pick<Page, "key" | "version" | "newest" | "title" | "by" | "at" | "writes" | "doc" | "links" | "links_unknown" | "properties" | "from_file" | "frame" | "look"> & { written: boolean; joined: boolean };
 
 /** `POST /api/page/field` */
 export type FieldSet = { key: string; version: number; fields: Record<string, Held> };
@@ -327,7 +327,7 @@ export type Versions = { id: Id; key: string; upto: Commit; complete: boolean; v
 export type Favourites = { favourites: { key: string; page: Listed | null; written: string | null }[] };
 
 /** `GET /v1/trash`: the newest first. `next` leads to those that were thrown away before. */
-export type Trash = { pages: { id: Id; key: string; version: number; by: Author; at: string; title: string; opens: boolean; file: string | null }[]; total: number; upto: Commit; complete: boolean; next?: string | null; unreadable?: { key: string; problem: string }[] };
+export type Trash = { pages: ({ id: Id; key: string; version: number; by: Author; at: string; title: string; opens: boolean; file: string | null } & Pick<Face, "icon" | "color">)[]; total: number; upto: Commit; complete: boolean; next?: string | null; unreadable?: { key: string; problem: string }[] };
 
 /** `GET /v1/spaces`: those that this browser is signed in to. */
 export type Spaces = { spaces: { address: string; name: string; you: string; role: Role }[] };
