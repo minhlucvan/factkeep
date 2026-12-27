@@ -45,7 +45,7 @@ impl<S: Store> Facts<S> {
         };
         let loaded = self.load(wanted, false, 0).await?;
         if let Some((key, problem)) = keys.iter().find_map(|key| loaded.unreadable.get_key_value(key)) {
-            let bad = Unreadable { key: key.clone(), problem: problem.clone() };
+            let bad = Unreadable::new(key.clone(), problem.clone());
             return Err(StoreError::Unreadable(vec![bad]).into());
         }
         let folder = |place: &Place| if let Place::Folder(key) = place { Some(key.clone()) } else { None };
@@ -140,7 +140,7 @@ impl<S: Store> Facts<S> {
     pub async fn explain(&self, key: &Key) -> Result<Explanation, Error> {
         let loaded = self.load(Wanted::Scope(None), true, 0).await?;
         if let Some(problem) = loaded.unreadable.get(key) {
-            let bad = Unreadable { key: key.clone(), problem: problem.clone() };
+            let bad = Unreadable::new(key.clone(), problem.clone());
             return Err(StoreError::Unreadable(vec![bad]).into());
         }
         let fact = loaded.find(key).cloned().ok_or_else(|| Error::NotFound(key.clone()))?;

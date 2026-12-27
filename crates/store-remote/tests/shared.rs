@@ -50,8 +50,8 @@ mod small_server {
                 said(block_on(store.changed(after, limit)))
             }
             "/v1/store/commit" => {
-                let Commit { writes, expected, by } = serde_json::from_slice(body).unwrap();
-                said(block_on(store.commit(writes, expected, by)))
+                let commit: Commit = serde_json::from_slice(body).unwrap();
+                said(block_on(store.apply(commit)))
             }
             other => panic!("{other}"),
         }

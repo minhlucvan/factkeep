@@ -380,7 +380,7 @@ fn refuses_to_build_on_an_edit() {
     repo.put("spend.md", "---\nstatus: supported\nvalue: 7\n---\n");
     let store = repo.open();
     let mut pace = Fact::new(1, Kind::Derived, Status::Supported);
-    pace.rests_on = vec![Dependency { key: key("spend"), version: Version(2) }];
+    pace.rests_on = vec![Dependency::new(key("spend"), Version(2))];
     let before = repo.snapshot();
     let refused = write(&store, &[("pace", pace.clone(), None)]).unwrap_err().to_string();
     assert!(refused.contains("spend.md"), "{refused}");

@@ -130,10 +130,7 @@ fn nothing_is_lost_or_done_twice() {
         "a task was done twice, or a change was lost"
     );
     for (place, task) in all.iter().enumerate() {
-        let part = Dependency {
-            key: key(&tasks[place].as_str().replace("sys/tasks/", "parts/")),
-            version: Version(1),
-        };
+        let part = Dependency::new(key(&tasks[place].as_str().replace("sys/tasks/", "parts/")), Version(1));
         assert!(task.outputs.contains(&part));
         assert_eq!(place % 3 > 0, !task.inputs.is_empty(), "each later task got what came before it");
     }

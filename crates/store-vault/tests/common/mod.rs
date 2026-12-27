@@ -156,7 +156,7 @@ pub fn versions(store: &VaultStore, name: &str) -> Vec<(u64, u64)> {
 }
 
 pub fn names(store: &VaultStore, at: At) -> Vec<String> {
-    let page = Page { after: None, limit: usize::MAX };
+    let page = Page::first(usize::MAX);
     block_on(store.scan(None, page, at)).unwrap().into_iter().map(String::from).collect()
 }
 

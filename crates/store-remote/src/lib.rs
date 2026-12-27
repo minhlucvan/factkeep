@@ -7,7 +7,7 @@ mod lenient;
 
 use factkeep_contract::wire::{Commit, Get, Histories, Keys, MOST_KEYS, Records, Refusal, Scan, Since};
 use factkeep_contract::{
-    At, Author, Changed, CommitId, Committed, Expected, FactId, Key, Page, Record, Store, StoreError, Write,
+    At, Changed, CommitId, Committed, FactId, Key, Page, Record, Store, StoreError, Write,
 };
 
 pub use client::Client;
@@ -100,11 +100,11 @@ impl Store for RemoteStore {
 
     async fn scan(&self, scope: Option<&Key>, page: Page, at: At) -> Result<Vec<Key>, StoreError> {
         let at = if page.limit > MOST_KEYS { self.one_moment(at)? } else { at };
-        let Page { mut after, limit } = page;
+        let Page { mut after, limit, which } = page;
         let mut all = Vec::new();
         loop {
             let part = (limit - all.len()).min(MOST_KEYS);
-            let page = Page { after, limit: part };
+            let page = Page { after, limit: part, which };
             let ask = Scan { scope: scope.cloned(), page, at };
             let Keys { keys } = self.client.ask("/v1/store/scan", &ask).map_err(store_error)?;
             let last = keys.last().cloned();
@@ -117,18 +117,13 @@ impl Store for RemoteStore {
         }
     }
 
-    async fn commit(
-        &self,
-        writes: Vec<Write>,
-        expected: Vec<Expected>,
-        by: Author,
-    ) -> Result<Committed, StoreError> {
+    async fn apply(&self, commit: Commit) -> Result<Committed, StoreError> {
         // These need no server, and a value that is too deep could not even be sent.
-        writes.iter().try_for_each(Write::check)?;
-        by.check()?;
+        commit.writes.iter().try_for_each(Write::check)?;
+        commit.by.check()?;
         let is_new = |write: &Write| write.from.is_some() || write.anew || write.made.is_some();
-        let has_new = writes.iter().any(is_new);
-        self.client.tell("/v1/store/commit", &Commit { writes, expected, by }).map_err(|refusal| {
+        let has_new = commit.writes.iter().any(is_new) || commit.check_only_writes().is_err();
+        self.client.tell("/v1/store/commit", &commit).map_err(|refusal| {
             // A server from before moves refuses the whole request, so nothing was written there.
             if has_new && refusal.store.is_none() && refusal.message.contains("unknown field") {
                 return StoreError::Backend(format!(

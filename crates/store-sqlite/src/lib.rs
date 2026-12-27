@@ -11,8 +11,8 @@ use std::time::Duration;
 
 use factkeep_contract::moves::{self, Admitted, Log, Move, Stretch, Trace};
 use factkeep_contract::{
-    At, Author, Changed, Clock, CommitId, Committed, Expected, FactId, Key, Page, Record, Store, StoreError,
-    Timestamp, Unreadable, Version, Write, all_or_unreadable,
+    At, Changed, Clock, Commit, CommitId, Committed, FactId, Key, Page, Record, Store, StoreError, Timestamp,
+    Unreadable, Version, Write, all_or_unreadable,
 };
 use rusqlite::{Connection, OptionalExtension, Row, ToSql, Transaction, TransactionBehavior, params};
 
@@ -138,9 +138,11 @@ fn record(
 ) -> Result<Record, StoreError> {
     let wrong = |error: serde_json::Error| {
         let problem = format!("the file is damaged: {error}: restore it from a backup");
-        StoreError::Unreadable(vec![Unreadable { key: key.clone(), problem }])
+        StoreError::Unreadable(vec![Unreadable::new(key.clone(), problem)])
     };
     Ok(Record {
+        trashed: false,
+        since: Vec::new(),
         id: None,
         key: key.clone(),
         version: Version(count(version)?),
@@ -447,6 +449,7 @@ impl Store for SqliteStore {
     }
 
     async fn scan(&self, scope: Option<&Key>, page: Page, at: At) -> Result<Vec<Key>, StoreError> {
+        page.check_only_words()?;
         let mut connection = self.lock();
         let transaction = begin(&mut connection, TransactionBehavior::Deferred)?;
         let view = View::new(&transaction, at)?;
@@ -464,12 +467,18 @@ impl Store for SqliteStore {
         let last = CommitId(count(view.at)?);
         let (mut records, mut unreadable) = (Vec::new(), Vec::new());
         if last <= after {
-            return Ok(Changed { records, unreadable, upto: after, last });
+            return Ok(Changed { entries: Vec::new(), records, unreadable, upto: after, last });
         }
         if view.end > 1 {
             for commit in after.0 + 1..=last.0 {
                 if records.len() + unreadable.len() >= limit.max(1) {
-                    return Ok(Changed { records, unreadable, upto: CommitId(commit - 1), last });
+                    return Ok(Changed {
+                        entries: Vec::new(),
+                        records,
+                        unreadable,
+                        upto: CommitId(commit - 1),
+                        last,
+                    });
                 }
                 for trace in touched_last(&view, CommitId(commit))? {
                     match view.newest_of(&trace) {
@@ -478,7 +487,7 @@ impl Store for SqliteStore {
                     }
                 }
             }
-            return Ok(Changed { records, unreadable, upto: last, last });
+            return Ok(Changed { entries: Vec::new(), records, unreadable, upto: last, last });
         }
         let first = first_row_after(&transaction, after)?;
         let mut query = transaction.prepare_cached(NEWEST_FROM_ROW).map_err(backend)?;
@@ -490,7 +499,7 @@ impl Store for SqliteStore {
             let stored = stored(row).map_err(backend)?;
             let commit = CommitId(count(stored.1)?);
             if commit != before && records.len() + unreadable.len() >= limit.max(1) {
-                return Ok(Changed { records, unreadable, upto: before, last });
+                return Ok(Changed { entries: Vec::new(), records, unreadable, upto: before, last });
             }
             before = commit;
             match record(&key, stored) {
@@ -498,15 +507,12 @@ impl Store for SqliteStore {
                 record => records.push(Record { id: view.begun(&key, Version(0))?, ..record? }),
             }
         }
-        Ok(Changed { records, unreadable, upto: last, last })
+        Ok(Changed { entries: Vec::new(), records, unreadable, upto: last, last })
     }
 
-    async fn commit(
-        &self,
-        writes: Vec<Write>,
-        expected: Vec<Expected>,
-        by: Author,
-    ) -> Result<Committed, StoreError> {
+    async fn apply(&self, commit: Commit) -> Result<Committed, StoreError> {
+        commit.check_only_writes()?;
+        let Commit { writes, expected, by, .. } = commit;
         by.check()?;
         let author = json("the author", serde_json::to_string(&by))?;
         let mut connection = self.lock();
@@ -604,7 +610,7 @@ mod tests {
     use std::sync::Arc;
 
     use factkeep_conformance::{TestClock, block_on};
-    use factkeep_contract::{Fact, Kind, Status};
+    use factkeep_contract::{Author, Expected, Fact, Kind, Status};
 
     use super::*;
 

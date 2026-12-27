@@ -340,7 +340,7 @@ mod tests {
     #[test]
     fn each_question_has_a_place_for_its_answer() {
         let key = |text: &str| Key::parse(text).unwrap();
-        let bundle = Dependency { key: key("shop/plugins/sales"), version: Version(2) };
+        let bundle = Dependency::new(key("shop/plugins/sales"), Version(2));
         let question = Question { bundle, tool: "lines".into(), event: None };
         assert_eq!(question.key(), key("shop/plugins/sales/lines"));
         let answer = question.answer(&key("sys/tasks/2026-12-26-1f0c/lines"));

@@ -982,7 +982,7 @@ fn push(
 /// A key with its version, such as `notes/weekly@3`.
 fn at_a_version(text: &str) -> Option<Dependency> {
     let Source { key, version } = text.parse().ok()?;
-    Some(Dependency { key, version: version? })
+    Some(Dependency::new(key, version?))
 }
 
 fn tip(mut given: Map<String, Value>) -> Result<Made, Refused> {

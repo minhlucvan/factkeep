@@ -280,7 +280,7 @@ impl Runner<'_> {
         me: &crate::team::Me,
         question: &Question,
     ) -> Result<Result<Ready, String>, Problem> {
-        let Dependency { key, version } = &question.bundle;
+        let Dependency { key, version, .. } = &question.bundle;
         let record = self.office.record(key, Some(*version))?;
         let files = folder_of(&record.fact.value).unwrap_or_default();
         let Some(allowed) = rules.and_then(|rules| rules.allows(key, &files)) else {

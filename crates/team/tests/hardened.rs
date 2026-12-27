@@ -10,8 +10,8 @@ use std::time::{Duration, Instant};
 use common::{World, after, agent, ana, at, block_on, done, key, made, new, nothing, who};
 use factkeep_app::{Facts, Fields};
 use factkeep_contract::{
-    Act, At, Author, Clock, Evidence, Expected, Fact, Input, Key, Kind, Lock, Review, Status, Store, Task,
-    Timestamp, Version, Write,
+    Act, At, Author, Clock, Commit, Evidence, Expected, Fact, Input, Key, Kind, Lock, Review, Status, Store,
+    Task, Timestamp, Version, Write,
 };
 use factkeep_store_memory::MemoryStore;
 use factkeep_team::shapes::{
@@ -1182,13 +1182,11 @@ impl Store for Few {
     ) -> Result<Vec<Key>, factkeep_contract::StoreError> {
         self.store.scan(scope, page, at).await
     }
-    async fn commit(
+    async fn apply(
         &self,
-        writes: Vec<Write>,
-        expected: Vec<Expected>,
-        by: Author,
+        commit: Commit,
     ) -> Result<factkeep_contract::Committed, factkeep_contract::StoreError> {
-        self.store.commit(writes, expected, by).await
+        self.store.apply(commit).await
     }
     async fn changed(
         &self,

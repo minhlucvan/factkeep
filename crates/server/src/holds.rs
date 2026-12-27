@@ -540,7 +540,7 @@ pub(crate) fn confirmed(
     let (moved, _) = moved(caller, newest)?;
     let now: Option<Vec<Dependency>> = moved
         .iter()
-        .map(|one| Some(Dependency { key: one.now().clone(), version: one.newest.as_ref()?.version }))
+        .map(|one| Some(Dependency::new(one.now().clone(), one.newest.as_ref()?.version)))
         .collect();
     let now = now.ok_or_else(|| cannot("something that it rests on is not in the store any more"))?;
     if now != read {

@@ -49,7 +49,7 @@ impl Names {
     /// The same version at the address of now.
     pub fn link(&self, link: &Dependency) -> Dependency {
         let page = self.that_left(&link.key).find(|page| page.meant_by(link) == Meant::This);
-        Dependency { key: page.map_or(&link.key, |page| &page.key).clone(), version: link.version }
+        Dependency::new(page.map_or(&link.key, |page| &page.key).clone(), link.version)
     }
 
     /// The page that was last at this address. Whoever asks knows that nothing stands there.
@@ -127,7 +127,7 @@ impl Names {
     }
 
     fn at(&self, key: &Key, version: factkeep_contract::Version) -> Key {
-        self.link(&Dependency { key: key.clone(), version }).key
+        self.link(&Dependency::new(key.clone(), version)).key
     }
 
     fn lead_on(&self, key: &mut Key, commit: CommitId) {

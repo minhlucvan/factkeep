@@ -241,7 +241,7 @@ mod tests {
             version: version.map(Version),
             newest,
         };
-        let output = |name: &str, version| Dependency { key: key(name), version: Version(version) };
+        let output = |name: &str, version| Dependency::new(key(name), Version(version));
         let asked = [
             input("fixed", Some(1), false),
             input("newest", None, false),
