@@ -120,7 +120,7 @@ A type is the page at `types/NAME`, at the top of the space and one step deep. T
 
 **What counts where** is agreed with `keep-one-tree` and stands in its design, section 8. `collection.views` counts in its newest version in every place, as in the handbook today. For a move and the trash it has the power of its place. `collection.rules` counts only with a yes, in every place, and that check is ours. It has power in every place by its own name. Else an agent could move `shop` away with its rule and begin a new `shop` without the wall.
 
-Neither file moves or goes to the trash by itself, in no place and for nobody. They go where their page goes. The tree sees to that.
+Neither file moves by itself. They go where their page goes. No agent puts one into the trash by itself or brings it back, in any place. A person may, and we say before how many pages it is about. The tree sees to the rest.
 
 The newest version of the first may count because of a rule below: an agent can add to it, and cannot change what a page already says. **It holds no words that agents work by.** If a property ever gets a description in words, that belongs on the page of the type.
 
