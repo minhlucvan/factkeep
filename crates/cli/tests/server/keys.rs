@@ -155,7 +155,11 @@ fn no_key_moves_a_page() {
         for key in [&agent, &person] {
             let answer = server.post(key, "/v1/store/commit", &to);
             assert!((400..500).contains(&answer.status), "{field}: {}", answer.text());
-            assert!(answer.text().contains("yet"), "{field} was refused for another reason: {}", answer.text());
+            assert!(
+                answer.text().contains("yet"),
+                "{field} was refused for another reason: {}",
+                answer.text()
+            );
             // The tool has no such field, in the change or beside its value.
             let mut flat = json!({"key": "desk/new", "value": 1, "kind": "observed"});
             flat[field] = value.clone();
