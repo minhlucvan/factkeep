@@ -47,7 +47,7 @@ The load is that of the computer at the start and at the end. Other work ran bes
 
 ## Faults of my harness, found after the runs
 
-I repaired neither. By the agreement with the lead, a repair now means that all ten seeds begin again.
+I repaired neither. By the agreement with the lead, a repair now means that all ten seeds begin again. On 27 December, after seeing this result, the owner decided to let it stand.
 
 - **The person did not answer in seed 1010.** The owner decided that a person answers once for a task that three claims left unfinished. My code sees this only if the third claim runs out. Here the agent gave the task back, so the server asked for a person at once and nobody came. The person answered once in all twenty runs, in seed 1005.
 - **All runs shared one temporary folder.** In the server arm, agents pulled 98 tasks into it, and about 90 times the program told them that a folder there belonged to another task. They then chose another name. This cost the server some work. I found no wrong answer that came from it, but I cannot say that it cost no points.
