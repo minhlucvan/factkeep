@@ -898,6 +898,7 @@ fn with_scope(office: &Office, claimed: Claimed, scope: &str, pages: &[(&str, bo
         instructions: None,
         from_outside: None,
         on_trial: false,
+        trying: None,
     }
 }
 
@@ -1028,6 +1029,7 @@ fn with_tips(office: &Office, claimed: Claimed, names: &[&str]) -> Claimed {
         instructions: None,
         from_outside: None,
         on_trial: false,
+        trying: None,
     }
 }
 

@@ -578,8 +578,9 @@ impl<S: Store> Team<S> {
     ) -> Result<(Artifact, Option<Vec<u8>>, bool, Vec<Expected>), Error> {
         let page = &found.page;
         let newest = page.newest()?;
-        let approved = page.approved()?;
+        // Whether it is in the trash comes first: nobody can decide about a version there.
         let (artifact, path) = self.to_try(&page.key, newest, &found.one)?;
+        let approved = page.approved()?;
         let text = self.words_of(&artifact, path.as_deref())?;
         if standing(&text, &found.one.edits).contains(&false) {
             return Err(Error::WordsGone(format!(

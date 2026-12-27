@@ -973,7 +973,7 @@ fn the_journal_tells_each_step_once<S: Store>(world: World<S>) {
     with_page(&world);
     let writer = agent("writer");
     let on = with_three(&world, &writer);
-    let mut does = |act: TryAct| decide(&world, &ana(), &says(&world, &on, act)).unwrap();
+    let does = |act: TryAct| decide(&world, &ana(), &says(&world, &on, act)).unwrap();
     does(TryAct::Yes);
     does(TryAct::TakeBack);
     does(TryAct::No);

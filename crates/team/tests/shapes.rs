@@ -58,7 +58,7 @@ fn trying_something_better() {
         "state": "yes", "wants": 3, "results": [result], "said": said_of_try("yes"), "decides": "people/ana",
         "can": ["take_back"], "why_not": "It moved", "judged": [at()],
     });
-    agrees::<TryShown>(&[one.clone()]);
+    agrees::<TryShown>(std::slice::from_ref(&one));
     agrees::<Tries>(&[
         json!({"suggestions": [one], "total": 2, "next": on, "unreadable": [{"key": on, "problem": "p"}],
         }),
