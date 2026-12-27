@@ -599,6 +599,9 @@ pub struct Moved {
     pub needs_yes: Vec<Key>,
     /// Facts that rest on an older version of one that moved. They were stale before, and still are.
     pub still_stale: Vec<Key>,
+    /// Files in folders of people that go along when the folder is next compared. Each keeps its name.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub files: Vec<String>,
 }
 
 /// One fact that moved.

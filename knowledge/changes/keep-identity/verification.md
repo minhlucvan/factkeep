@@ -245,6 +245,23 @@ test a_result_of_a_step_says_which_step_made_it::sqlite ... FAILED
 
 The test of the step stopped at a mistake of its own: a tip with a wrong field, and then keys outside the scope of the step. So it never ran red against the missing recipe. The break "a step says nothing" below shows that it notices that.
 
+### 8.2, a page that moves takes its file along
+
+The tests of the round came before the code, but they name a field that did not exist, so they did not compile. Their first run was against the first version of the code: `a_page_that_left_its_part_touches_nothing` failed, because a page that went to another part was named twice, the second time with a wrong reason. That each of the others fails without its part of the code is shown by the breaks.
+
+The refusal of a move that a file cannot follow ran red in both places, against the old behaviour:
+
+```
+a_page_that_is_a_file_stays_in_its_part (app): called `Result::unwrap_err()` on an `Ok` value: Moved { ... to: Key("other/plan") ... files: [] }
+a_page_that_is_a_file_stays_in_its_part::memory and ::sqlite (team): called `Result::unwrap_err()` on an `Ok` value: Committed { commit: CommitId(5) ... }
+```
+
+A fault that a new case found: a page that moves between the look and the write stopped the whole round.
+
+```
+a_page_that_goes_away_meanwhile_gets_no_second_one: Store(Moved { from: Key("wiki/notes/a"), to: Key("wiki/notes/old/a") })
+```
+
 ## Broken on purpose
 
 Each rule was broken by itself in a copy of the repository, and the tests were run. Each break was noticed.
@@ -376,6 +393,12 @@ Eight break nothing that a test of the team can see:
 
 **Steps and questions, 7.3.** 13 breaks, all noticed. For two of them the tests got a case before the run: a claim that ended without an answer, and a playbook that moves in the middle of a run.
 
+### 8.2
+
+25 breaks. 19 were noticed at once: no file moves; what a stopped round had moved is not found, in two places; a page out of its part is not marked; another part is as good as its own; a taken path is taken; orders move; the brake does not count them; a new page at the old address is heard of first, or takes the path of the file that leaves, or is forgotten; a page is named twice; without the index the old path counts; a new file takes a left address; the names of folders are those of keys; an order goes along; a rule without a yes counts; the team lets it out; the command names no file.
+
+Of the others, two showed code that did nothing, because another check covers it: parts never lie inside each other. It is gone, and the check that is left was broken and noticed. A page that still says its old path, a file with the right to run, and a page that moves at that moment got cases, and those breaks are noticed now. One more condition was double, because the store refuses the same, and is gone too.
+
 ## Green
 
 **1.1 and 1.2.** `cargo test -p factkeep-contract`: 54 passed, 0 failed.
@@ -457,6 +480,7 @@ With all of it, `cargo test --workspace --no-fail-fast`: 2398 passed, 1 failed, 
 - A favourite and what someone has seen are kept by the id. An older program kept them by the address, and they get the id once, when the space is opened.
 - A script gets its facts when its task is claimed. So the recipe names that commit, and not a later one of a renewal or of the answer. For a tool that needs a setting it names that moment.
 - The check `page links` refused two lines of the list. They were right, and the rule stands in the core now, as `Newest` beside `Sources`. The five breaks of it were done again there, and all were noticed.
+- 8.2: a page that moves takes its file along, also with another name, into a folder that is new or whose name has capitals, twice between two rounds, with changes on both sides, and without the index. A round that is killed at any call, before or after it, ends the same. Nothing is written over, a move of many files asks first, and a move out of the part is refused by the command and by the team, for people too.
 
 ## Not run
 
@@ -467,3 +491,4 @@ With all of it, `cargo test --workspace --no-fail-fast`: 2398 passed, 1 failed, 
 - "A favourite moves out of sight" is tested with a page that no list shows, because it is in the trash. No rule says yet which person may see which place.
 - A page that moves and cannot be read at its new address keeps its old line until it can be read.
 - An answer names the commit of its claim. A fact that came at the same moment can be in that commit and not in the answer. The links of the answer name each version exactly.
+- 8.2: on a disk that cannot rename without writing over, the file gets a second name, and the first one goes to the trash here. No such disk was tried.

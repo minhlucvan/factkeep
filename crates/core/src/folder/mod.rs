@@ -10,12 +10,46 @@ pub use join::joined_lines;
 pub use keys::{looks_like_a_key, no_key_in_a_recipe};
 pub(crate) use names::fold;
 pub use names::{
-    gives_orders, goes_back, held_content, held_name, imports, is_page_of, loose, page_key, page_path, twins,
+    gives_orders, goes_back, held_content, held_name, imports, is_page_of, loose, moved_path, page_key,
+    page_path, stands_with, twins,
 };
 
 use std::fmt;
 
-use factkeep_contract::{Folder, Part, path_problem};
+use factkeep_contract::{Folder, Key, Part, Record, path_problem};
+
+use crate::{Approval, approval, by_a_person};
+
+/// The rule of a folder that counts now: the newest version that a person approved, if they did not take it back.
+pub fn rule_that_counts(versions: &[Record], decisions: &[Record]) -> Option<Folder> {
+    let Approval::Version(version) = approval(versions, decisions, by_a_person) else { return None };
+    let record = versions.iter().find(|record| record.version == version)?;
+    Folder::read(&record.fact)?.ok()
+}
+
+/// Whether a page that is the file at `path` can move to this key: its file goes along, so it stays in its part of the
+/// folder. Gives `false` if that folder does not bring the file in any more.
+///
+/// # Errors
+///
+/// If the file could not follow. It says why, and which places are possible.
+pub fn takes_its_file_along(rule: &Folder, path: &str, to: &Key) -> Result<bool, String> {
+    let Some(part) = part_of(rule, path) else { return Ok(false) };
+    if !goes_back(path) {
+        return Err(format!(
+            "it is also the file {path:?}, which agents or programs can take as an order, so no page moves it. A person \
+             can move the file itself"
+        ));
+    }
+    if moved_path(part, to, path, std::iter::empty()).is_none() {
+        return Err(format!(
+            "it is also the file {path:?}, which goes along and stays in its part of the folder: name a place at or below \
+             `{}`",
+            part.to
+        ));
+    }
+    Ok(true)
+}
 
 /// Why a file stays where it is.
 #[derive(Clone, Debug, PartialEq, Eq)]

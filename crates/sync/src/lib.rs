@@ -8,6 +8,7 @@ mod disk;
 mod error;
 mod ignored;
 mod index;
+mod moving;
 mod page;
 mod round;
 mod rule;

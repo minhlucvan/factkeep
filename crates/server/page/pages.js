@@ -380,7 +380,7 @@ function seldomDone(view) {
   if (!view.writes || view.version !== view.newest || view.trashed) return moreOf(nameForPrograms(view.key));
   return moreOf(nameForPrograms(view.key),
     h("p", { class: "small" }, "In the trash, the page is out of every list. All its versions stay, and its address brings it back."),
-    file && h("p", { class: "small" }, "It is also a file: ", h("strong", {}, h("bdi", {}, file.path)), " in the folder ", key(file.folder), ". That file moves to the trash on that computer when the folder is next compared."),
+    file && h("p", { class: "small" }, "It is also a file: ", h("strong", {}, h("bdi", {}, file.path)), " in the folder ", key(file.folder), ". That file moves to the trash on that computer when the folder is next compared. If the page moves to another place, the file goes along in the same way, with the same name."),
     button("Move to the trash", async (event) => {
       if (await send(event, "/api/page/trash", { key: view.key, saw: view.version })) await open(false, () => $("main"));
     }));

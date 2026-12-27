@@ -52,7 +52,7 @@ The address of the move in `/v1`, its number and its tool for agents belong to `
 ## 8. The folder
 
 - [ ] 8.1 A file that was renamed: one that fits, two that fit, renamed and changed, among the rules, killed at every call. Files: `crates/sync/src/{round,send,index}.rs`, `crates/sync/tests`. `cargo test -p factkeep-sync`
-- [ ] 8.2 A page that moved takes its file along. After 8.1. Files: `crates/sync/src/{round,disk,page}.rs`, `crates/core/src/folder/keys.rs`. `cargo test -p factkeep-sync`
+- [x] 8.2 A page that moved takes its file along. After 8.1. Files: `crates/sync/src/{round,disk,page}.rs`, `crates/core/src/folder/keys.rs`. `cargo test -p factkeep-sync`
 
 ## 9. Prove it
 
