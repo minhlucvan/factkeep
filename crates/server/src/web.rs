@@ -260,6 +260,7 @@ fn data(
         (false, "/api/trash") => trash::look(caller, query),
         (true, "/api/trash/back") => trash::back(caller, &read(sent)?),
         (false, "/api/page") => editor::open(server, caller, query),
+        (true, "/api/names") => app::names(caller, &read(sent)?),
         (true, "/api/collection") => collection::look(caller, &read(sent)?),
         (true, "/api/collection/save") => collection::save(caller, &read(sent)?),
         (true, "/api/page/field") => collection::set_field(caller, &read(sent)?),

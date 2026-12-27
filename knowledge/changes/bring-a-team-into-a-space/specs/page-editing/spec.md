@@ -151,6 +151,16 @@ A person SHALL read a page, say yes or no to it and comment on it in one place, 
 - **WHEN** a person reads what their yes covers
 - **THEN** these words are not named. Any other words are, and so are the same words on a version that no folder brought
 
+#### Scenario: What a yes names is called as people call it
+- **GIVEN** a page that was made from the answer of an agent, and rests on another page
+- **WHEN** a person reads what their yes covers
+- **THEN** the question, the agent and the page stand there with their titles and names, and the names for programs are one press away. A source that is no thing of this space stands as it is written
+
+#### Scenario: A property that changed is told on its line
+- **GIVEN** two properties that someone else changed, and one that is gone
+- **WHEN** a person opens the page
+- **THEN** each changed one says on its own line what it was and who changed it. The one that is gone has no line, so a box below the properties says it
+
 #### Scenario: A person says no to a page
 - **WHEN** a person says no without a reason, and then with one
 - **THEN** the first writes nothing and asks what is wrong. The second refuses this version, and the page shows the reason

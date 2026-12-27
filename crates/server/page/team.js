@@ -43,6 +43,20 @@ const icon = (name) => svg("svg", { viewBox: "0 0 24 24", class: "icon", "aria-h
 /** What people call someone or something that has a name for programs. Two names that differ never look the same: the
     names have no capitals and no spaces, so both can be put in, and whatever would become unclear stays as it is. */
 const called = (() => {
+  /** The titles that parts of a page ask for in one moment, in one question. Without an answer the keys stay. */
+  let asked = null;
+  const titleOf = (name) => {
+    if (!asked) {
+      const names = new Set();
+      const got = new Promise((done) => setTimeout(() => {
+        asked = null;
+        done(post("/api/names", { keys: [...names].slice(0, 100) }).then((answer) => answer.names, () => ({})));
+      }));
+      asked = { names, got };
+    }
+    asked.names.add(name);
+    return asked.got.then((names) => Object.hasOwn(names, name) ? names[name] : null);
+  };
   const AGENTS = "agents/", PERSONS = "people/";
   const large = (words) => words.slice(0, 1).toUpperCase() + words.slice(1);
   /** One part of a name: `how-we-work` is "How we work", and a day such as `2026-02-06` stays one. */
@@ -70,6 +84,22 @@ const called = (() => {
       } }, inside_(name, you));
       return it;
     },
+    /** A thing that is known by its key: with its title, or as a person or an agent is called. A thing without a title
+        stays as it is written. With an address it is a link, and the page behind it tells the key. Else a press does. */
+    thing(name, href) {
+      if (isAgent(name) || name.startsWith(PERSONS)) return called.who(name);
+      const words = h("bdi", { class: "key" }, name);
+      const it = href ? h("a", { href, title: name, onclick: follow }, words) : h("span", {}, words);
+      titleOf(name).then((title) => {
+        if (!title) return;
+        if (href) return it.replaceChildren(h("bdi", {}, title));
+        const press = h("button", { type: "button", class: "who", title: name, onclick: () => press.replaceChildren(press.classList.toggle("exact") ? key(name) : h("bdi", {}, title)) }, h("bdi", {}, title));
+        it.replaceChildren(press);
+      });
+      return it;
+    },
+    /** A whole place in words, such as "Trials / 2026 / Week 48". */
+    path: (name) => h("bdi", { title: name }, name.split("/").map(part).join(" / ")),
     /** A place without a page: as its folder is called outside, or else in the words of its name. */
     place(name, written) {
       if (!written) return part(name.slice(name.lastIndexOf("/") + 1));

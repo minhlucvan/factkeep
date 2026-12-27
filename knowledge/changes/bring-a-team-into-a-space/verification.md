@@ -3,6 +3,22 @@
 Each part adds its own `###` below these four headings.
 ## Red
 
+### The faults that the video showed
+
+Each ran before its code was there.
+
+```text
+$ cargo test -p factkeep --test server holds::
+the_words_of_the_program_are_known_and_no_others: left: Null, right: Bool(true)
+$ cargo test -p factkeep --test server -- --ignored walk::
+yes: 1130 wide, at 2500: the yes ends at 222.296875 and lies on section “Questions”
+yes: not: its title stands there once
+holds: not: on its own line: Friday <img …
+agent: not: it says “Notes/Weekly goes to Weekly, and not to Notes / Weekly any more.”
+```
+
+The first form of the walk that scrolls passed without the fix, because everything below the yes fitted in the window. It now uses a low window. The names in "What it was made from" and `names_are_only_those_of_this_space` were not seen red before their code; breaking the code on purpose showed that both notice it.
+
 ### The yes on the page, 3.9
 
 Each ran before its code was there.
@@ -400,6 +416,19 @@ the page it looks at. It found two mistakes in it: the keyboard was lost after "
 of an agent showed `[object …]`. What it notices stands under "Broken on purpose".
 
 ## Broken on purpose
+
+### The faults that the video showed
+
+| Broken on purpose | What noticed it |
+| --- | --- |
+| Every `aside` sticks again | the walk `yes` |
+| The words of the program are left out on a version that no folder brought, or whatever they are | `the_words_of_the_program_are_known_and_no_others` |
+| The page does not use what the server knows about these words | the walk `journey` |
+| A property that is gone is told nowhere, the old value is not said, or two buttons stand there | the walk `holds` |
+| The title of a draft stands twice, evidence shows keys, or the key is not one press away | the walk `yes` |
+| A title with a link in it is left out | nothing at first. Now the walk `yes` |
+| The keeper of a folder stands there as a key | the walk `agent` |
+| Any number of names can be asked for at once | `names_are_only_those_of_this_space` |
 
 ### The yes on the page, 3.9
 
@@ -852,6 +881,10 @@ Each of these was put into the code alone, and the named test failed.
 low window was added.
 
 ## Green
+
+### The faults that the video showed
+
+All 29 walks and the 15 tests of `holds` pass. The full check stands in the report of this part.
 
 ### The yes on the page, 3.9
 
@@ -1315,6 +1348,11 @@ In other walks, words that changed were changed too, such as `Ana` for `people/a
 something, it still compares the name for programs, which a press shows.
 
 ## Not run
+
+### The faults that the video showed
+
+- No person has tried the new line of a changed property with a screen reader.
+- More than 100 names on one page: the others stay as keys.
 
 ### One text for work, a day in sentences, and the first steps
 

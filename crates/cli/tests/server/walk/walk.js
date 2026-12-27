@@ -1919,7 +1919,7 @@ async function today(step) {
     await load("/");
     await click("Today");
     await until("the draft", () => row("Needs your yes", "May"));
-    is("a sentence of who made it and where it goes", ["writer finished May", "goes to reports/may"].every((words) => line_(row("Needs your yes", "May")).includes(words)));
+    is("a sentence of who made it and where it goes", ["writer finished May", "goes to Reports / May"].every((words) => line_(row("Needs your yes", "May")).includes(words)));
     is("the question", row("Agents ask", "North").textContent.includes("Which money?"));
     is("the pages with who and when", ["Green tea", "Assam"].every((name) => says(row("New", name)?.textContent ?? "", "people/di") && row("New", name).textContent.includes("wrote") && row("New", name).querySelector("time")));
     is("each in one part", !part("New").includes("May") && !part("Needs your yes").includes("Green"));
@@ -2290,15 +2290,27 @@ async function holds(step) {
     const artifact = newest.fact.value._artifact;
     await push("people/di", [{ key: name, saw: newest.version, artifact: { _artifact: { ...artifact, body: { markdown: artifact.body.markdown.replace("Monday", `Friday ${EVIL}`) } } } }]);
     await load(`/pages/${name}`);
-    const mark = one(".changed-fields .new-value");
-    is("its new value, as text", mark.textContent.includes("Friday <img") && !ran);
-    mark.click();
-    is("what it was", ["Monday", "people/di"].every((words) => withNames(one(".changed-fields .was")).includes(words)));
+    const line = property("open");
+    is(`on its own line: ${line.textContent}`, line.textContent.includes("Friday <img") && line.textContent.includes(", was Monday, changed by Di") && !ran && !one(".changed-fields"));
+    line.querySelector(".changed-by").click();
+    is("who and when", withNames(line.querySelector(".was")).includes("people/di") && line.querySelector(".was time"));
     is("the note says it too", note().includes("open") && note().includes("Monday") && !note().includes("the text"));
     await click("Seen");
-    await until("gone", () => !one(".changed-fields"));
+    await until("gone", () => !text(".props").includes("was Monday"));
     await load(`/pages/${name}`);
-    is("it stays away, and the page still waits for a new look", !one(".changed-fields") && one(".look-again"));
+    is("it stays away, and the page still waits for a new look", !text(".props").includes("was Monday") && one(".look-again"));
+  });
+  await step("a property that is gone has no line, so a box says it", async () => {
+    const other = "notes/fields";
+    await push("people/di", [document_(other, null, "---\na: 1\nb: 2\nc: 3\n---\n\nWords.\n", "Fields")]);
+    await push("people/cy", [document_(other, 1, "---\na: 10\nb: 20\n---\n\nWords.\n", "Fields")]);
+    await load(`/pages/${other}`, 375);
+    is(`two lines: ${text(".props")}`, property("a").textContent.includes("10, was 1, changed by Cy") && property("b").textContent.includes("20, was 2, changed by Cy"));
+    is("and one box, for the third", text(".changed-fields").includes("c") && all(".changed-fields li").length === 1);
+    is("one press for all", all("button").filter((it) => it.textContent.startsWith("Seen")).length === 1 && named("Seen all 3"));
+    is(`nothing is cut off: ${cutOff().join("; ")}`, !cutOff().length);
+    await click("Seen all 3");
+    await until("all gone", () => !one(".changed-fields") && !one(".changed-by"));
   });
   await step("new words ask for a new look too, and can be compared", async () => {
     const [newest] = (await read()).slice(-1);
@@ -2365,9 +2377,18 @@ async function yes(step) {
     all('[aria-label="Needs your yes"] a').find((it) => it.textContent.includes("Bean")).click();
     await until("the page", () => text("h1") === "Bean" && named(YES));
     is("in this order", at("Sow it in May") < at("Is this right?") && at("Is this right?") < at("Yes means") && at("Yes means") < at(YES));
+    is("its title stands there once", all("h1, h2, h3, [role=heading]").filter((it) => it.textContent.trim() === "Bean").length === 1);
     is("the fields are no heading", !all("h1, h2, h3, [role=heading]").some((it) => it.textContent.includes("stock")) && property("stock").textContent === "340");
     is(`no warning: ${yesOf()}`, !all(".alert").some((it) => it.checkVisibility()) && !text().includes("not shown") && !one(".covers"));
     is(`nothing is cut off: ${cutOff().join("; ")}`, !cutOff().length);
+  });
+  await step("a title in the text of a draft stays if it says more than the title above it", async () => {
+    const [asks] = await assign([{ ...work("Chard"), needs_yes: true }]);
+    await push("agents/writer", [document_("seeds/chard", null, "# [Chard](https://chard.example/)\n\nSow it.\n", "Chard")], { held: await claim(asks), done: true, note: "x" });
+    await load("/today", 375);
+    all('[aria-label="Needs your yes"] a').find((it) => it.textContent.includes("Chard")).click();
+    await until("the page", () => text("h1") === "Chard" && named(YES));
+    is(`the title with a link stands there: ${text()}`, all("h1, h2, h3, [role=heading]").filter((it) => it.textContent.includes("Chard")).length === 2);
   });
   await step("evidence and sources are told, and nobody says yes to a page whose source moved", async () => {
     const price = (value, saw) => as("people/di", "/v1/store/commit", { writes: [{ key: "prices/leek", fact: { value, kind: "asserted", status: "proposed" } }], expected: [{ key: "prices/leek", version: saw }] });
@@ -2379,6 +2400,15 @@ async function yes(step) {
     const told = text("#yes .covers");
     is(`what it was made from, and what it rests on: ${told}`, ["letter-of-may", "Leeks cost three", "prices/leek"].every((words) => told.includes(words)));
     is("a yes is possible", !named(YES).disabled);
+    const [asks] = await assign([{ ...work("Price"), title: "Ask for the price" }]);
+    await as("people/di", "/v1/store/commit", { writes: [{ key: "seeds/onion", fact: { value: document_("seeds/onion", null, "Onions keep well.\n", "Onion").artifact, kind: "derived", status: "proposed", evidence: [{ source: asks }, { source: "agents/writer" }], rests_on: [{ key: "seeds/pea", version: 1 }] } }], expected: [{ key: "seeds/onion", version: null }] });
+    await load("/pages/seeds/onion", 375);
+    await click("Say yes or no, or comment");
+    const names = () => text("#yes .covers");
+    await until(`as people call it: ${names()}`, () => ["Ask for the price", "writer (agent)", "Pea, version 1"].every((words) => names().includes(words)));
+    is(`no names for programs: ${names()}`, !["sys/tasks", "agents/writer", "seeds/pea"].some((name) => names().includes(name)));
+    all("#yes .covers button").find((it) => it.textContent.includes("Ask for the price")).click();
+    is("one press away", names().includes(asks));
     await price(4, 1);
     await load("/pages/seeds/leek", 375);
     await click("Say yes or no, or comment");
@@ -2706,7 +2736,7 @@ async function agent(step) {
     is("it waits", about("Folders").includes("shop") && about("Folders").includes("Waits for a yes"));
     one('[aria-label="Folders"] a').click();
     await until("in words", () => one(".rule-of-folder table"));
-    is("what comes in and what stays out", ["Notes/Weekly", "notes/weekly", "1,200", "What stays out", "Notes/Keys", "It holds keys", "<img src=x"].every((words) => text(".rule-of-folder").includes(words)) && !ran);
+    is("what comes in and what stays out", ["Notes/Weekly", "Notes / Weekly", "1,200", "What stays out", "Notes/Keys", "It holds keys", "<img src=x"].every((words) => text(".rule-of-folder").includes(words)) && !ran);
     is("not as it is stored", !text(".rule-of-folder").includes("{"));
     is("its title in words, and no words for programs", text("h1") === "The folder “shop”" && ["Status", "Where it comes from", "rests on no facts"].every((words) => !text().includes(words)));
     is("where the person met it", all('#side [aria-current="page"]').map((it) => it.textContent.trim()).join() === "Start");
@@ -2729,8 +2759,9 @@ async function agent(step) {
     await load("/w/sys/folders/shop", 375);
     const changes = () => text('[aria-label="What changed"]');
     await until("the changes", () => changes().includes("Plans"));
-    for (const words of ["Notes/Weekly goes to weekly, and not to notes/weekly any more.", "Notes/Weekly has 1,210 files, and had 1,200.", "Plans comes in too, to plans: 7 files.", "Drafts stays out: Half done", "Notes/Keys was named to stay out, and is not any more."]) is(`it says “${words}”: ${changes()}`, changes().includes(words));
+    for (const words of ["Notes/Weekly goes to Weekly, and not to Notes / Weekly any more.", "Notes/Weekly has 1,210 files, and had 1,200.", "Plans comes in too, to Plans: 7 files.", "Drafts stays out: Half done", "Notes/Keys was named to stay out, and is not any more."]) is(`it says “${words}”: ${changes()}`, changes().includes(words));
     is("not as it is stored", !text().includes("{") && !text().includes("_folder") && !ran);
+    is("who keeps it, and where it goes, as people say it", text(".rule-of-folder").includes("Kept in step by writer (agent)") && !text(".rule-of-folder").includes("agents/writer") && all(".rule-of-folder td a").some((it) => it.title === "weekly"));
     is("which one counts meanwhile", text(".yes-line").includes("Version 3 counts until you say yes"));
     is(`nothing is cut off: ${cutOff().join("; ")}`, !cutOff().length);
     await click("Versions, sources and how it is stored");
@@ -2904,7 +2935,7 @@ async function journey(step) {
     is("no page", text().includes("There is no page here"));
   });
   await step("a person says yes to the folder, and its pages are there", async () => {
-    await approve(pages.rule, ["how we work", "agents/admin"], (await yesOf(pages.rule)));
+    await approve(pages.rule, ["how we work", "admin (agent)"], (await yesOf(pages.rule)));
     await go("folder-yes");
     const { done, words } = await steps();
     is(`the pages are in, and the agents come next: ${done} ${words}`, done === "11100" && ["reporter", "penna", "stock"].every((name) => words.includes(name)) && /weekly report/.test(words));
@@ -2926,7 +2957,7 @@ async function journey(step) {
     await go("save", { path, text: (await file(path)).replace("stock_g: 340", "stock_g: 310") });
     await until("the offer", () => news().includes("newer version"), 30000);
     await click("Show it");
-    await until("the new number", () => property("stock_g")?.textContent === "310");
+    await until("the new number", () => property("stock_g")?.textContent.startsWith("310, was 340, changed by the folder "));
   });
   await step("a person reads each handbook and says yes, and one agent begins on trial", async () => {
     for (const [name, job] of [["reporter", "weekly report"], ["penna", "newsletter"], ["stock", "suppliers"]]) {
@@ -2964,7 +2995,7 @@ async function journey(step) {
     const { task, said } = await go("wakes", { window: "reporter", as: "week-48", text: "# Week 48\n\nThe beds are empty.\n", note: "Nobody weighed the peas" });
     is("it knows of the trial", task.includes("You are on trial") && said.includes("is a draft"));
     const [waiting] = await today("Needs your yes");
-    is("it says where it goes", waiting.words.includes("reporter finished") && waiting.words.includes("goes to trials/2026/week-48"));
+    is("it says where it goes", waiting.words.includes("reporter finished") && waiting.words.includes("goes to Trials / 2026 / Week 48"));
     is("not there yet", await file("trials/2026/week-48.md") === null);
   });
   await step("with the yes it finds its place, also in the folder", async () => {
@@ -3007,7 +3038,7 @@ async function journey(step) {
     is("Today says so", told_);
     told_.press();
     await until("the newest number", () => page.location.pathname === `${space}/pages/${at}` && text(".question-row .answer").includes("310 grams"));
-    is("what it rests on", text(".question-row .answer").includes(at));
+    is("what it rests on", all(".question-row .answer a").some((it) => it.title === at && it.textContent !== at));
   });
   await step("Today and the journal say what happened", async () => {
     is("nothing waits any more", await nothingWaits() && text().includes("No agent asks anything."));

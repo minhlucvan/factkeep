@@ -432,6 +432,30 @@ fn what_the_folder_of_a_person_brought_is_not_their_own_change() {
     assert_eq!((&approved["own"], &approved["look"]), (&json!(false), &json!(true)));
 }
 
+/// Scenario: page-editing: What a yes names is called as people call it
+#[test]
+fn names_are_only_those_of_this_space() {
+    let world = World::new();
+    let ana = Person::new(&world.server, &world.ana);
+    let value = json!({"_artifact": {"title": "Kale", "body": {"markdown": "Kale"}}});
+    world.set("seeds/kale", None, &value, "proposed");
+    world.set("prices/kale", None, &json!(3), "proposed");
+    let theirs = world.folder.key("beta", "people/zed", "approve").1;
+    let secret = json!({"_artifact": {"title": "Zebra", "body": {"markdown": "Zebra"}}});
+    let fact = json!({"value": secret, "kind": "observed", "status": "proposed"});
+    let commit = json!({"writes": [{"key": "seeds/zebra", "fact": fact}], "expected": [{"key": "seeds/zebra", "version": null}]});
+    world.server.post(&theirs, "/v1/store/commit", &commit).is(200);
+
+    let keys = json!(["seeds/kale", "prices/kale", "seeds/zebra", "a letter of May", "../..", "seeds/none"]);
+    let answer = ana.post("/api/names", &json!({"keys": keys})).is(200).json();
+    assert_eq!(
+        answer,
+        json!({"names": {"seeds/kale": "Kale"}}),
+        "only what this space has and calls by a title"
+    );
+    ana.post("/api/names", &json!({"keys": vec!["a"; 101]})).is(400);
+}
+
 /// Scenario: page-editing: Only the program wrote the words beside a page
 #[test]
 fn the_words_of_the_program_are_known_and_no_others() {
