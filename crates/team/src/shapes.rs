@@ -23,8 +23,8 @@ mod spaces;
 
 pub use collections::{ChangeCollection, ChangedCollection, CollectionChange, PropertyFit};
 pub use mandates::{
-    AcceptedAsk, AcceptedFact, AcceptedList, KeptBack, MandateLine, MandateList, PauseMandate, ResumeMandate,
-    TakenBack, Tried, TryMandate, UndoMandate, Undone, WouldAccept, WouldStop,
+    AcceptedAsk, AcceptedFact, AcceptedList, KeptBack, MandateDay, MandateLine, MandateList, PauseMandate,
+    ResumeMandate, Sampled, TakenBack, Tried, TryMandate, UndoMandate, Undone, WouldAccept, WouldStop,
 };
 pub use pages::{
     CommentPage, CommentedPage, ConfirmedPage, DecidePage, DecidedPage, Framed, KeepAnswer, KeepAtHand,

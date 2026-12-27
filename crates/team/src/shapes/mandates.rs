@@ -180,6 +180,46 @@ pub struct WouldStop {
     pub why: String,
 }
 
+/// What one mandate did on its last day of work, in one line of Today.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct MandateDay {
+    /// The mandate.
+    pub mandate: Key,
+    /// The day, in UTC.
+    pub day: String,
+    /// How many changes it accepted on it.
+    pub accepted: u32,
+    /// How many wait only because its day is full, it is paused or it is over.
+    #[serde(default)]
+    pub waits: usize,
+    /// Why it is paused.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub paused: Option<Pause>,
+    /// Its last day, if that is at most two weeks away or over.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub until: Option<String>,
+    /// How many of its sample are from the last 30 days.
+    #[serde(default)]
+    pub sample: usize,
+    /// At how many of these someone looked.
+    #[serde(default)]
+    pub looked: usize,
+}
+
+/// An accepted change that a person can look at afterwards. Nothing waits for that.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct Sampled {
+    /// The accepted version.
+    #[serde(flatten)]
+    pub what: Dependency,
+    /// What a person calls it.
+    pub title: String,
+    /// When it was accepted.
+    pub at: Timestamp,
+    /// The mandate that accepted it.
+    pub mandate: Key,
+}
+
 /// Asks for the facts that a mandate accepted and that still stand. Needs `read`.
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

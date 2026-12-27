@@ -37,7 +37,7 @@ mandates: test result: FAILED. 4 passed; 30 failed; 17 ignored; 0 measured; 0 fi
 - 1.3: `cargo test -p factkeep-core` passed: 256 tests of the library, and 18, 7, 3, 1 and 1 others.
 - 1.4: `mandates` passed with 34 tests. The whole `factkeep-team` then had 2 failures in `between`, because the look for corrections made one more call to the store. Without a mandate it now makes none. After that `between` passed with 27, `mandates` with 34 and `moving` with 62. The other test files did not run again after this repair.
 - Part of 1.5: `cargo test -p factkeep-app --test asking` passed with 24 tests.
-- Part of 2.1, 2.2 and 2.4: `cargo test -p factkeep-team --test control` passed with 18 tests, 9 over each store. Two of the nine were about Today and are not in this branch any more.
+- Part of 2.1, 2.2 and 2.4: `cargo test -p factkeep-team --test control` passed with 18 tests, 9 over each store. Two of the nine are about Today, which was taken out after that and put back.
 
 ## Not run
 
@@ -45,7 +45,7 @@ On 28 December the disk of the shared computer was nearly full, and builds were 
 
 - **`crates/cli/tests/server/mandates.rs`:** the answers for agents, the attacks of 1.6, `explain`, the command, and the undo while the server is killed. The server was type-checked, but these tests never ran.
 - **The scenario "A step asks for a yes":** `what_a_task_asks_a_person_waits` and `no_mandate_says_yes_for_a_person`. The commit that adds them has no code for them, so the red run can still be made there.
-- **Every test of `control`** since Today was taken out, and everything after a new base.
+- **Every test of `control`** since Today was taken out and put back, and everything after a new base.
 - **`cargo xtask verify`.** `docs/openapi.json` is not made anew yet, and neither is the index of the notes.
 
 **Only 1.1 is ticked.** The tests of 1.3 and 1.4 passed, but both got a new scenario since.
@@ -56,7 +56,7 @@ The scenario "A step asks for a yes" came from the session that leads the releas
 
 ## Open
 
-- **2.5, Today:** built once and taken out, because the design of the app has no mandates. The owner says first how it should look. With it wait the scenarios "A normal day" and "A look afterwards".
+- **2.5, Today:** the design of the app has no mandates, so the owner was asked how it should look. On 28 December 2026 they said yes to this order: what a mandate left to a person, one line for each mandate that opens all it accepted, and a sample to look at. It stands in a commit of its own and waits for its tests, with the scenarios "A normal day" and "A look afterwards".
 - **Parts 3 and 4:** "A script is not there", "The change moves on during its check", "Another agent judges", "The author is the judge", "The change talks to the judge", "Twenty of twenty", and the judge in "Someone asks why".
 - **Sources:** nothing can write below `sys/sources/` yet. The tests use an agent instead. The change `add-sources` must let only its runner hand in what a source brought.
 - **Without a server,** `add`, `set`, `apply` and the tool `write` do not go through the team. What a mandate covers waits for a person there.

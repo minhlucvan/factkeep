@@ -349,6 +349,36 @@ fn a_mandate_from_the_file_to_the_undo() {
     assert!(refused["message"].as_str().unwrap().contains("until"), "{refused}");
 }
 
+/// Scenario: mandates: A normal day
+/// Scenario: mandates: A look afterwards
+#[test]
+fn today_shows_exceptions_first() {
+    let shop = Shop::with(
+        &json!({"sample": 100, "check": [{"rule": "one-of", "values": [4]}], "until": "2099-01-01"}),
+    );
+    let today = || shop.server.with(&shop.ana, "GET", "/v1/today", b"").is(200).json();
+    for number in 0..5 {
+        shop.write(&shop.writer, &format!("shop/market/{number}"), &json!(4));
+    }
+    shop.write(&shop.writer, "shop/market/high", &json!(9));
+    let day = today();
+    assert_eq!((&day["stopped"]["total"], &day["yes"]["total"]), (&json!(1), &json!(0)), "{day}");
+    let one = &day["stopped"]["list"][0];
+    assert_eq!((&one["kind"], &one["key"]), (&json!("stopped"), &json!("shop/market/high")));
+    assert_eq!(one["why"], "`9` is none of `4`");
+    assert_eq!((&day["mandates"][0]["mandate"], &day["mandates"][0]["accepted"]), (&json!(PLACE), &json!(5)));
+    assert_eq!(day["sample"].as_array().unwrap().len(), 5);
+    let all =
+        shop.server.with(&shop.ana, "GET", &format!("/v1/accepted?mandate={PLACE}"), b"").is(200).json();
+    assert_eq!(all["total"], 5, "the line leads to all of them");
+    // Marking one of the sample as wrong is a correction.
+    let first = &day["sample"][0];
+    shop.judge(first["key"].as_str().unwrap(), 1, "refuse");
+    let list = shop.server.with(&shop.ana, "GET", "/v1/mandates", b"").is(200).json();
+    assert_eq!(list["mandates"][0]["corrected"], 1, "{list}");
+    assert_eq!(today()["sample"].as_array().unwrap().len(), 4);
+}
+
 /// Scenario: mandates: A source was wrong for a day
 #[test]
 fn an_undo_is_whole_or_nothing_when_the_server_is_killed() {

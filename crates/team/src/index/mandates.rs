@@ -1,12 +1,13 @@
 //! What mandates there are, and what they said.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use factkeep_contract::{Dependency, Key, Record, Ruling, State, Timestamp, Version};
+use factkeep_contract::{Dependency, Key, Record, Ruling, State, StoppedBy, Timestamp, Version};
 
 use super::{Entry, Index, Ruled, Seen};
 use crate::mandates::Given;
-use crate::shapes::AcceptedFact;
+use crate::shapes::{AcceptedFact, NeedsYes, Sampled, Wants};
 
 impl Index {
     pub(super) fn take_ruling(&mut self, of: Key, record: &Record) {
@@ -125,5 +126,68 @@ impl Index {
             State::Done => self.waits_for_yes(entry).iter().any(|gave| gave.key == *key),
             _ => entry.promised().any(|promised| promised == key),
         })
+    }
+
+    /// What a check, or an earlier yes of a person, stopped, and what nobody has decided since.
+    pub fn stopped(&self) -> Vec<NeedsYes> {
+        let stopped =
+            self.held_changes().filter(|(.., by)| matches!(by, StoppedBy::Check | StoppedBy::Person));
+        let one = |(key, ruled, _): (&Key, &Ruled, _)| {
+            let draft = self.drafts.get(key)?;
+            Some(NeedsYes {
+                kind: Wants::Stopped,
+                what: Dependency { key: key.clone(), version: draft.version },
+                title: self.title(key),
+                by: draft.by.clone(),
+                at: draft.at,
+                task: self.maker(key, draft.version).cloned(),
+                place: None,
+                folder: self.pages.get(key).and_then(|page| self.came_from(page)).cloned(),
+                trashed: self.is_trashed(key),
+                why: ruled.ruling.stopped.as_ref().map(|stopped| stopped.why.clone()),
+            })
+        };
+        stopped.filter_map(one).collect()
+    }
+
+    /// How many wait only because a mandate had no room, was paused or was over.
+    pub fn held_back(&self) -> BTreeMap<Key, usize> {
+        let mut counts = BTreeMap::new();
+        for (_, ruled, by) in self.held_changes() {
+            if matches!(by, StoppedBy::Day | StoppedBy::Pause | StoppedBy::End) {
+                *counts.entry(ruled.ruling.mandate.key.clone()).or_default() += 1;
+            }
+        }
+        counts
+    }
+
+    /// What a mandate covers and did not accept, and nobody decided about.
+    fn held_changes(&self) -> impl Iterator<Item = (&Key, &Ruled, StoppedBy)> {
+        self.ruled.iter().filter_map(|(key, ruled)| {
+            let by = ruled.ruling.stopped.as_ref()?.by;
+            let draft = self.drafts.get(key).filter(|draft| ruled.about == Some(draft.version))?;
+            (!self.is_decided(key, draft).unwrap_or(false)).then_some((key, ruled, by))
+        })
+    }
+
+    /// The sample of what was accepted after this moment, each with whether someone looked at it since.
+    pub fn sample(&self, after: Timestamp) -> Vec<(Sampled, bool)> {
+        let one = |(key, ruled): (&Key, &Ruled)| {
+            let about = ruled.about.filter(|_| ruled.ruling.accepted && ruled.ruling.sample)?;
+            let is_decided = self.decided.get(key).is_some_and(|decision| decision.about == Some(about));
+            let sampled = Sampled {
+                what: Dependency { key: key.clone(), version: about },
+                title: self.title(key),
+                at: ruled.at,
+                mandate: ruled.ruling.mandate.key.clone(),
+            };
+            Some((sampled, is_decided || self.newest(key) != Some(about)))
+        };
+        self.ruled.iter().filter(|(_, ruled)| ruled.at > after).filter_map(one).collect()
+    }
+
+    /// The pages whose newest version a mandate accepted. They are told in one line, and not one by one.
+    pub fn accepted_keys(&self) -> impl Iterator<Item = &Key> {
+        self.accepted_now().map(|(key, ..)| key)
     }
 }

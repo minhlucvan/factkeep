@@ -3,12 +3,15 @@
 
 mod common;
 
-use common::{World, agent, ana, at, block_on, key};
+use common::{World, agent, ana, at, block_on, key, nothing};
 use factkeep_contract::{
     Act, At, Dependency, Expected, Fact, Kind, Mandate, Record, Ruling, Status, StoppedBy, Store, Timestamp,
     Version, Write,
 };
-use factkeep_team::shapes::{AcceptedAsk, PauseMandate, ResumeMandate, TryMandate, UndoMandate, Undone, Who};
+use factkeep_team::shapes::{
+    AcceptedAsk, PauseMandate, Push, ResumeMandate, SeenBy, Today, TryMandate, UndoMandate, Undone, Wants,
+    Who,
+};
 use serde_json::{Value, json};
 
 over_both! {
@@ -18,6 +21,8 @@ over_both! {
     all_mandates_stop
     a_person_goes_on
     the_list_counts
+    a_normal_day
+    one_of_the_sample_is_wrong
     a_try_on_the_past
 }
 
@@ -75,6 +80,10 @@ fn undo<S: Store>(world: &World<S>, since: Timestamp, yes: bool) -> Undone {
         yes,
     };
     block_on(world.team.undo(&ana(), &ask)).unwrap()
+}
+
+fn today<S: Store>(world: &World<S>) -> Today {
+    block_on(world.team.today(&ana(), &SeenBy::default())).unwrap()
 }
 
 /// Scenario: mandates: A source was wrong for a day
@@ -257,6 +266,62 @@ fn the_list_counts<S: Store>(world: World<S>) {
     let ask = AcceptedAsk { mandate: key("sys/mandates/tea"), since: None };
     let accepted = block_on(world.team.accepted(&agent("writer"), &ask)).unwrap();
     assert_eq!((accepted.total, &accepted.accepted[0].what), (1, &at("shop/market/b", 1)));
+}
+
+/// Scenario: mandates: A normal day
+fn a_normal_day<S: Store>(world: World<S>) {
+    let check = json!([{"rule": "one-of", "values": [4]}]);
+    give(&world, "tea", &json!({"per_day": 200, "check": check, "sample": 100, "until": "2026-03-10"}));
+    let fact = |name: String, value: i64| json!({"key": name, "set": {"value": value, "kind": "asserted"}});
+    let facts = (0..200).map(|number| fact(format!("shop/market/{number}"), 4));
+    let bad = (0..3).map(|number| fact(format!("shop/market/bad-{number}"), 9));
+    let push = Push { facts: facts.chain(bad).collect(), ..nothing(None) };
+    world.push(&agent("writer"), &push).unwrap();
+    write(&world, &agent("writer"), "shop/market/one-more", 4);
+
+    let day = today(&world);
+    assert_eq!((day.stopped_total, day.yes_total, day.news_total), (3, 0, 0));
+    for one in &day.stopped {
+        assert_eq!(one.kind, Wants::Stopped);
+        assert_eq!(one.why.as_deref(), Some("`9` is none of `4`"));
+    }
+    let [line] = day.mandates.as_slice() else { panic!("{:?}", day.mandates) };
+    assert_eq!((line.mandate.as_str(), line.accepted, line.waits), ("sys/mandates/tea", 200, 1));
+    assert_eq!(line.until.as_deref(), Some("2026-03-10"), "its last day is near");
+    assert_eq!((day.sample_total, day.sample.len(), line.sample, line.looked), (200, 50, 200, 0));
+    // Who may not say yes is not asked for one.
+    let reader = common::who("people/bo", factkeep_team::shapes::Role::Read, "one");
+    let theirs = block_on(world.team.today(&reader, &SeenBy::default())).unwrap();
+    assert_eq!((theirs.stopped_total, theirs.sample_total, theirs.mandates.len()), (0, 0, 1));
+    // A mandate itself needs a yes.
+    write(&world, &agent("writer"), "sys/mandates/salt", terms(&json!({})));
+    let day = today(&world);
+    assert_eq!((day.yes_total, day.yes[0].kind), (1, Wants::Mandate));
+}
+
+/// Scenario: mandates: A look afterwards
+fn one_of_the_sample_is_wrong<S: Store>(world: World<S>) {
+    give(&world, "tea", &json!({"sample": 5, "per_day": 1000}));
+    let fact =
+        |number| json!({"key": format!("shop/market/{number}"), "set": {"value": 4, "kind": "asserted"}});
+    world.push(&agent("writer"), &Push { facts: (0..1000).map(fact).collect(), ..nothing(None) }).unwrap();
+    let day = today(&world);
+    // About 50 of 1000. A chance of less than one in a billion leaves this.
+    assert!((8..=130).contains(&day.sample_total), "{} of 1000", day.sample_total);
+    assert_eq!(day.yes_total + day.stopped_total, 0, "nothing waits for the look");
+    let first = &day.sample[0].what;
+    world.judge(first.key.as_str(), first.version.0, Act::Refuse);
+    let list = block_on(world.team.mandates(&ana())).unwrap().mandates;
+    assert_eq!(list[0].accepted, 1000);
+    let counted = list[0].corrected;
+    // Only the last 50 count, so one from before is no correction any more.
+    let is_late = world.get("sys/tallies/tea").map(|tally| {
+        let last = factkeep_contract::Tally::read(&tally.fact).unwrap().last;
+        last.contains(first)
+    });
+    assert_eq!(counted, usize::from(is_late.unwrap()));
+    let after = today(&world);
+    assert_eq!((after.sample_total, after.mandates[0].looked), (day.sample_total - 1, 1));
 }
 
 /// Scenario: mandates: Someone tries before the yes
