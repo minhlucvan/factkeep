@@ -24,11 +24,21 @@ The first rule failed one of them for a real reason: the fields above a page lef
 
 **The table of words and "nobody signs",** with a function that gives nothing: 23 passed, `that_nobody_signs_is_said` failed. Another person in a role made the steps older from the start, because the words of whole pages are compared.
 
+**3.7,** `cargo test -p factkeep-team --test playbooks -- stop`, with the new promise and the old check:
+
+```text
+a_person_stops_a_run: Forbidden { what: "stopping a run", needs: Approve, has: Work }
+no_agent_skips_or_stops: your key may work, and stopping a run needs approve: ask a person who may
+test result: FAILED. 0 passed; 4 failed
+```
+
 ## Green
 
 **1.1 and 1.2,** the same command: lib 71, `earlier` 4, `shapes` 9 and `tree` 14 passed, none failed. `cargo check -p factkeep-team --tests` finishes, so the shapes fit the code that builds them. The shapes test leaves out each optional field in turn, so runs, tasks and drafts of before are read as they were.
 
 **2.1 and 2.2,** `cargo test -p factkeep-core`: lib 262, `steps` 1, `folder` 18, `links` 7, `power` 3, `unshown_words` 1, `views` 1, none failed. 4,000 random pages are read in each run. Clippy finds nothing in the two crates, `cargo check -p factkeep-team --tests` finishes, and `cargo xtask check` passes.
+
+**3.7,** `cargo test -p factkeep-team --test playbooks`: 108 passed, none failed. Over a vault, the two tests about stopping passed too.
 
 ## Breaks on purpose
 
@@ -44,6 +54,7 @@ Three were not caught at first: code left out in silence, a name in the words of
 
 ## Not run
 
+- The role that `/v1/do/run.stop` asks for is still `approve`, so the app refuses a person who may only write until part 4
 - `cargo xtask verify`, the server and the command line: they need a slot for a large build
 
 - `docs/openapi.json` is not written anew. The new fields of a run, a step and a draft change it, and that needs a build of the server. Until then the test of the description fails

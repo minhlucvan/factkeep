@@ -50,7 +50,7 @@ pub struct Skip {
     pub why: String,
 }
 
-/// Stops a run. Only a person who may approve can do it.
+/// Stops a run. Only a person can do it, and one who may write.
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Stop {

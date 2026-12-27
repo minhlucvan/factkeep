@@ -302,6 +302,14 @@ impl<S: Store> Team<S> {
         self.place(who).await
     }
 
+    /// Refuses every agent, whatever its role, and a person who may not write.
+    pub(crate) fn may_as_a_person(&self, who: &Who, what: &'static str) -> Result<(), Error> {
+        if is_agent(who) {
+            return Err(Error::OnlyPeople { agent: who.name.clone(), what });
+        }
+        self.may(who, Role::Work, what)
+    }
+
     pub(crate) fn may(&self, who: &Who, needs: Role, what: &'static str) -> Result<(), Error> {
         let has = role(who);
         if has < needs {

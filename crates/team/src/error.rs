@@ -76,6 +76,14 @@ pub enum Error {
         /// What it asked for.
         what: &'static str,
     },
+    /// An agent asks for something that only people do, whatever its key allows.
+    #[error("only a person may do this, and `{agent}` is an agent: ask one for {what}. Nothing was written")]
+    OnlyPeople {
+        /// The agent.
+        agent: Key,
+        /// What it asked for.
+        what: &'static str,
+    },
     /// A person took this agent out of the team.
     #[error(
         "a person took `{0}` out of the team, so it gets no work and writes nothing: ask them to take it in again"
@@ -142,7 +150,7 @@ impl Error {
 
     fn code(&self) -> &'static str {
         match self {
-            Self::Forbidden { .. } => "forbidden",
+            Self::Forbidden { .. } | Self::OnlyPeople { .. } => "forbidden",
             Self::NotFound(_) => "not_found",
             Self::Taken { .. } => "taken",
             Self::NotReady { .. } => "not_ready",

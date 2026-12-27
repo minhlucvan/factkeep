@@ -174,5 +174,5 @@ The list SHALL say for each run whether it runs, waits for a person, is done or 
 
 #### Scenario: It is stopped
 - **GIVEN** a run with a draft, and a step that an agent holds
-- **WHEN** a person who may approve stops it with a reason
+- **WHEN** a person who may write stops it with a reason
 - **THEN** the agent hears the reason at its next push, the draft is still with the work, and nobody gets a step of it

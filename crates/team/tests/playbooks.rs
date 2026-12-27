@@ -918,7 +918,8 @@ fn a_person_stops_a_run<S: Store>(world: World<S>) {
     office.give(&helper(), &run, "research", NOTES, "They need tea");
     let held = office.claim(&writer(), &run, "offer").unwrap();
     let last = office.world.last();
-    let story = office.stop(&ana(), &run).unwrap();
+    let ben = who("people/ben", Role::Work, "page");
+    let story = office.stop(&ben, &run).unwrap();
     assert_eq!(office.world.last().0, last.0 + 1, "one commit");
     assert_eq!(story.line.stage, RunIs::Stopped);
     assert_eq!(story.stopped.unwrap().why, "They bought elsewhere");
@@ -949,10 +950,17 @@ fn no_agent_skips_or_stops<S: Store>(world: World<S>) {
     let office = selling(world);
     let run = office.start("win", SCOPE);
     let last = office.world.last();
-    for by in [writer(), who("agents/writer", Role::Manage, "one"), who("people/ben", Role::Work, "page")] {
+    for by in [writer(), who("agents/writer", Role::Manage, "one")] {
         assert!(matches!(office.skip(&by, &run, "research"), Err(Error::Forbidden { .. })));
-        assert!(matches!(office.stop(&by, &run), Err(Error::Forbidden { .. })));
+        let error = office.stop(&by, &run).unwrap_err();
+        assert_eq!(error.report().code, "forbidden");
+        assert!(error.to_string().contains("only a person"), "{error}");
     }
+    // A person who may not write stops nothing, and one who may not approve skips nothing.
+    let sees = who("people/ben", Role::Read, "page");
+    assert!(matches!(office.stop(&sees, &run), Err(Error::Forbidden { .. })));
+    let writes = who("people/ben", Role::Work, "page");
+    assert!(matches!(office.skip(&writes, &run, "research"), Err(Error::Forbidden { .. })));
     assert_eq!(office.world.last(), last);
 }
 

@@ -325,10 +325,10 @@ impl<S: Store> Team<S> {
         Err(Error::Busy)
     }
 
-    /// Stops a run: nobody gets a task of it any more, and what was contributed stays. Needs `approve`, and an agent
-    /// never has it.
+    /// Stops a run: nobody gets a task of it any more, and what was contributed stays. Needs `work`, and no agent
+    /// can do it.
     pub async fn stop(&self, who: &Who, ask: &Stop) -> Result<RunStory, Error> {
-        self.may(who, Role::Approve, "stopping a run")?;
+        self.may_as_a_person(who, "stopping a run")?;
         let why = reason(&ask.why, "stopping a run")?;
         for _ in 0..ROUNDS {
             let (version, mut run) = self.read_run(&ask.run).await?;
