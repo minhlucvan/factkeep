@@ -129,5 +129,5 @@ Three runs before that failed, each in tests that broke under load and not in th
 
 ## Not run
 
-- The walks after `1d9ee91`. Since then only tests changed.
+- The whole suite and the other walks after the last measures of the page. Only styles changed. The 9 tests of `/v1/trust`, the 19 walks of the page and the frame, and the 196 tests of the web passed on them.
 - The wall, 1.5: it waits for 5.5 of `keep-one-tree`.

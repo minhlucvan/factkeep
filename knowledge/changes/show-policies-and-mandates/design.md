@@ -32,18 +32,30 @@ Scripts are not drawn. They get a drawing of their own when the engine runs.
 A press on a policy opens its own page. That page is being made anew (`web/app/page` on the branch `claude/build-the-app-on-a-client`, read at `c2f191b`). A policy gets no page of its own kind there: its text, its properties, its versions and the yes are those of every page. This is left:
 
 1. **The way back.** The step "Policies" above the title leads to `/trust`. The new page builds its way with `folderAddress`, so it would lead to the folder. It takes `wayTo` of `web/app/frame` instead. The join shows no conflict here, so a walk has to hold it: from a policy back to "Policies".
-2. **For whom, and how long.** The new page shows `holds_for`, `from` and `until` as properties, and nothing where they are empty. For a policy, empty means everyone and without an end. One line below the title says it in words, such as "For everyone, until 31 December 2027", and also that it begins later, has ended, or has a day that cannot be read. `GET /v1/trust` has all of it for each policy that it names, so the server needs nothing new.
-3. **What holds now.** That line is about the approved version, and the properties below are of the newest. If the two differ, the page says so: after a no, or while a newer version waits, "Version 3 still holds". Today it says only that someone said no, or that it waits.
+2. **For whom, and how long.** The new page shows `holds_for`, `from` and `until` as properties, and nothing where they are empty. For a policy, empty means everyone and without an end. The properties have to say it.
+3. **What holds now.** After a no, or while a newer version waits, the page has to say that the approved one still holds. Today it says only that someone said no, or that it waits.
 4. **In the trash.** The page says "It is in no list". A policy there holds until a person says yes to the move, and the page has to say that.
 5. **One way to make a page.** `makePolicy` goes, and "New" uses `makePage` with `policies` as the place.
 
 The lead decided on 28 December 2026: points 1, 3, 4 and 5 are in 0.1, as one commit after the new page has joined. Without 3 and 4 the page says something untrue. Point 2 is not in 0.1, because the list "Our policies" already says "Everyone" and the last day.
 
-The words for 3 and 4, unless app-design has better ones. They stand in the line that the new page has for its state, each with a link to the version that holds:
+The words for 3 and 4 are those of app-design. They are the last sentence in the box that the page already has, with a link on "the version that Ana approved", or "you approved" for the reader. They have no version number, because people know versions by person and day.
 
-- "Version 3 holds. This newer one waits for a yes."
-- "Version 3 holds. A person said no to this newer one."
-- "This policy holds until a person says yes to the trash."
+| When | Words |
+| --- | --- |
+| A newer one waits | Until a person says yes, the version that Ana approved holds. |
+| A person said no to a newer one | Ben said no to this version. The version that Ana approved still holds. |
+| In the trash, before the yes to that | This policy is in the trash, but it holds until a person says yes to that. Its versions are all here. |
+| The version that holds, opened while a newer one waits | This is the version that holds. A newer one waits for a yes. |
+| The same after a no | This is the version that holds. A person said no to a newer one. |
+
+- "A newer one waits" is also for the reader's own change, where it replaces both sentences about what agents work by, and for "look again" if the version is newer than the approved one.
+- The last two replace "This is how the page was then", which is untrue for the version that holds.
+- If the approved version begins later, it "holds from 1 March 2027". If it has ended, the sentence is left out.
+- After the yes to the trash, and for a page that never had a yes, the line of today stays.
+- After a no the page never asks to "look again" (`crates/server/src/holds.rs`), so the no is always seen.
+
+For point 2, later, app-design wants no line below the title. The property says "For" and not "Holds for", and "Everyone" if it is empty.
 
 The walk for the way back is written first and has to fail: it presses "Policies" above a policy and lands on `/trust`. Points 3 and 4 get a scenario each before they are built.
 
