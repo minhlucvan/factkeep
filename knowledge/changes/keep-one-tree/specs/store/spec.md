@@ -10,6 +10,10 @@ A store SHALL give the newest version of each fact that changed after a commit a
 - **WHEN** it moves and one page below it changes
 - **THEN** the watcher gets one entry and one fact, and knows every address from them
 
+#### Scenario: One commit moves a page and the one above it
+- **WHEN** one commit renames `teas` to `drinks` and moves `list` below it
+- **THEN** a watcher is told that `list` went to `drinks/list`, and nothing names `teas/list`
+
 #### Scenario: Someone asks what changed
 - **GIVEN** three commits, of which the last two changed two facts
 - **WHEN** someone asks what changed after the first
@@ -23,7 +27,7 @@ A store SHALL give the newest version of each fact that changed after a commit a
 #### Scenario: A changed fact cannot be read
 - **GIVEN** a store with a readable fact and a damaged one
 - **WHEN** someone asks what changed
-- **THEN** they get the first, and the name of the second with its problem
+- **THEN** they get the first, and the name and the id of the second with its problem
 
 #### Scenario: A fact only moved
 - **GIVEN** a list that someone keeps from what changed

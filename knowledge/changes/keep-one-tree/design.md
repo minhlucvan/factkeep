@@ -24,7 +24,7 @@ Facts about the code of today that decide most of this:
 | --- | --- |
 | Item | A permanent id. A page, a file or a shortcut. Each page can have others below it |
 | Entry | Item, the item above it, the name, whether it is in the trash, the commit. Only added, never changed |
-| Version | Content of an item, as now. A move adds none, and an entry adds none. An item without a version is a page in which nobody has written yet |
+| Version | Content of an item, as now. A move adds none, and an entry adds none. An item without a version is a shortcut, or a page in which nobody has written yet |
 
 The newest entry up to a commit says where an item stood then. Two items with the same item above never have the same name, unless one is in the trash. No item stands below itself.
 
@@ -88,7 +88,12 @@ struct Changed { entries: Vec<Entry>, records: Vec<Record>, unreadable, upto, la
 
 - `changed` gives **every** entry after the commit, the oldest first, and the newest version of each fact that changed. A new page is an entry and a record. Something below `sys/` has records only. One entry counts as one towards the limit, and no commit is cut in two.
 - A reader takes the entries first and then the records. It shows nothing before `upto` reaches `last`, because until then a new page can be there without its words.
-- An entry holds no address. `Tree::take(entry)` gives the address before and after, so the news can name both, and one entry stays one piece of news.
+- An entry holds no address. `Tree::take(entries)` takes **all entries of one commit at once** and gives for each the address before the commit and after it. One by one would be wrong: if `teas` becomes `drinks` and a page goes into it in the same commit, the first step alone gives `teas/page`, where the page never stood, and the news would name it. A commit has at most one entry for an item. One entry stays one piece of news.
+- A tree can be built from a list of entries, and answers the address, `trashed` and `since` of **any** item, not only of one that changed. If `sales` moves into the handbook, no page below it is in `changed`, but its yes may count no more.
+- `key`, `trashed` and `since` of a record in `changed` are of the commit `upto`. A reader in parts takes them from its tree, which says the same once it has taken the entries of that part.
+- `Unreadable` names the item by its id too, where it has one. By the key alone a reader could take away the line of another page.
+- What is below `sys/` has records and no entries. Its records have an id, as today, so every fact is found by its id.
+- A shortcut is an entry only. It has no record and no version.
 - `Record` gets `trashed`, and `since`: for each part of its key, the commit of the newest entry there. The rule for power and "nothing moved since" are both worked out from it. `addresses` and `before` are filled in by `history` only, so a record does not grow by moves.
 - **Three fields follow what moves above:** `key`, `trashed` and `since`. A proof that an index belongs to a store must leave them out. It holds two things: the last record, read again by its id as of that commit, and the last entry, read again by `changed` from the commit before. So two histories that differ only in a move are told apart.
 - `scan` gives the keys of pages, as now. `Page` can also ask for those without words, or for what is in the trash. In the trash two items can have the same address, so there it gives their ids as keys, `sys/ids/ID`.
@@ -131,13 +136,13 @@ Today the trash adds a version, so what rests on the page gets stale. That must 
 
 ## 7. Shortcuts
 
-A shortcut is an item whose content is the id of another one. Whether an item is one never changes, so no chain and no circle can come later. No address leads through a shortcut, and no list, no copy and no folder on a disk goes into one by itself. It gives no right. If its item is in the trash, it says so.
+A shortcut is an item whose entries hold the id of another one. It has no content. Whether an item is one never changes, so no chain and no circle can come later. No address leads through a shortcut, and no list, no copy and no folder on a disk goes into one by itself. It gives no right. If its item is in the trash, it says so.
 
 In a vault it is a small note of ours that names the address. A link in the file system would not work on every computer.
 
 ## 8. Power
 
-A place has power by its name, as now. An item with content that has power counts only with a yes that is younger than each entry **from the item up to the highest place that gives power**. The rule is one function in `crates/core` that takes a key and its `since`. The page, the lists and the index all ask it. So a folder that is renamed to `playbooks` asks for a yes for each page in it. If `sales` moves, `sales/tips` keeps its yeses, because what they are about moved along.
+A place has power by its name, as now. An item with content that has power counts only with a yes that is younger than each entry **from the item up to the highest place that gives power**. The rule is one function in `crates/core`. It takes the key, its `since` and the commit of the yes, and reads nothing from a store. The page, the lists and the index all ask it. So a folder that is renamed to `playbooks` asks for a yes for each page in it. If `sales` moves, `sales/tips` keeps its yeses, because what they are about moved along.
 
 Three rules were compared on random moves (`power.py` in the shared notes), 438,868 questions:
 
@@ -224,9 +229,9 @@ This is the price that keep-identity did not want to pay: a second way to find o
 
 ## 11. The copy of the addresses
 
-`index.db` holds the address of each item, for lists, counts and search. It may be lost at any time. It follows one entry in one statement, however much is below. For that the address leaves the table `words`: today a new address would write all words of the page again. The team and the server hold one `Tree` in memory, from `crates/contract`, and no address anywhere else.
+`index.db` holds the address of each item, for lists, counts and search. It may be lost at any time. It follows one entry in one statement, however much is below. For that the address leaves the table `words`: today a new address would write all words of the page again. The team holds one `Tree` in memory, from `crates/contract`. The index holds another one, because the address and the lines of a list must be of one moment, and the two can be at different commits. That costs memory twice, and 8.7 measures it. The index keeps the entries in `index.db`, so a start does not read all of them from the store. No address stands anywhere else.
 
-The owner of the index measured it in plain SQLite on a busy computer: about 75 ms for 10,000 moved pages with a table of their own for the words of the address, and about 4 s as it is today. Words of pages in the trash stay in the index, and the search leaves the pages out by their mark. A link with a path is worked out anew for a page that moved, from the link as it is written. An old address in a link leads on, so the index asks the tree for it.
+The owner of the index measured it in plain SQLite on a busy computer: about 75 ms for 10,000 moved pages with a table of their own for the words of the address, and about 4 s as it is today. Words of pages in the trash stay in the index, and the search leaves the pages out by their mark. Not in the 75 ms: what rests on a page below something that went into the trash gets stale, and yeses are counted anew after a move into a place with power. The owner of the index measures both. A link with a path is worked out anew for a page that moved, from the link as it is written. An old address in a link leads on, so the index asks the tree for it.
 
 ## 12. How large
 
