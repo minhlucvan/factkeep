@@ -6,6 +6,8 @@ Nothing starts before the owner says go. Each task is one sitting: the failing t
 
 ## 1. The contract
 
+This starts from a branch that has 1.1 and 1.3 of `describe-one-interface`, because both write `wire.rs`. Every new type gets `JsonSchema`, the id by hand with a pattern of its own, as `Key` has. The new fields go into the samples of `crates/contract/tests/shapes.rs`, and the pattern into the checker in `crates/conformance/src/shapes.rs`.
+
 - [ ] 1.1 The id and the earlier addresses in `Record`, `from` and `anew` in `Write`, the refusals for an address that was left or given away, and the one function that says which page a link means. Files: `crates/contract/src/{fact,store,wire,lib}.rs`, new `crates/contract/src/address.rs`. `cargo test -p factkeep-contract`
 - [ ] 1.2 The recipe and its limits. `Write` and `Record` get the field in 1.1, so this comes after it. File: new `crates/contract/src/recipe.rs`. `cargo test -p factkeep-contract`
 
