@@ -12,7 +12,7 @@ use axum::http::request::Parts;
 use axum::response::{IntoResponse, Response};
 use factkeep_app::Facts;
 use factkeep_contract::{Author, Clock, Key, Review, StoreError};
-use factkeep_mcp::{Tools, Writes, instructions, only_a_person};
+use factkeep_mcp::{Tools, Writes, instructions, only_a_person, reads_all};
 use factkeep_team::shapes::Role;
 use rmcp::model::{
     CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, ErrorData, Implementation,
@@ -150,7 +150,12 @@ impl ServerHandler for Handler {
                 }
                 Ok(facts(&clock, caller).call(&tool, given))
             };
-            match asked.run(&self.server, call).await {
+            let done = if reads_all(&name) {
+                asked.read_all(&self.server, call).await
+            } else {
+                asked.run(&self.server, call).await
+            };
+            match done {
                 Ok(Some(done)) => done.map_err(ours),
                 Ok(None) => {
                     let help = format!("there is no tool `{name}` for your key: list the tools");
