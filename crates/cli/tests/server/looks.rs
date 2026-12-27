@@ -298,7 +298,7 @@ fn an_agent_changes_no_frame() {
         ("ash", json!(1), json!({"format": 9})),
     ] {
         let refused = push(on, saw.clone(), data.clone());
-        refused.is(403);
+        let refused = refused.is(403);
         assert!(refused.text().contains("only a person"), "{}", refused.text());
         let fact = json!({"value": views(data), "kind": "derived", "status": "proposed"});
         let write = json!({"key": format!("teas/{on}/collection.views"), "fact": fact});

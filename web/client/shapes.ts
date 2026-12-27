@@ -85,6 +85,7 @@ export type Page = {
   writes: boolean;
   /** What somebody chose for this page. None of it is a property. */
   look: Face;
+  frame: { font?: "serif" | "mono"; wide?: true; small?: true; locked?: true };
   properties: { list: { name: string; held: Held; choice?: true }[]; beside: string[] };
   /** Left out if it cannot be read as one. */
   doc?: Doc;

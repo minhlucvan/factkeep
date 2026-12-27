@@ -2470,6 +2470,10 @@
             ],
             "description": "The type that the pages below this place have, if they do not say one themselves. Without it, the next place above\nthat says something counts."
           },
+          "page": {
+            "$ref": "#/components/schemas/Frame",
+            "description": "How the page at this place is shown."
+          },
           "pages": {
             "description": "The ids of pages below this place, in the order that people gave them. All others come after them by name. What is no\nid of a page here does nothing, so it never makes the views unreadable. The rows of a view do not follow it.",
             "items": {
@@ -2531,6 +2535,19 @@
             },
             "required": [
               "put"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "How the page at this place is shown, one of its settings at a time. So it needs no `saw`. Only a person does this.",
+            "properties": {
+              "page": {
+                "$ref": "#/components/schemas/FrameChange"
+              }
+            },
+            "required": [
+              "page"
             ],
             "type": "object"
           },
@@ -4414,6 +4431,13 @@
             ],
             "description": "The claim to name from now on, unless the task is finished."
           },
+          "locked": {
+            "description": "Those of the written pages that a person locked in the app. It is told to an agent and refuses nothing: say it to\nthe person, or take back what was not meant.",
+            "items": {
+              "$ref": "#/components/schemas/LockedPage"
+            },
+            "type": "array"
+          },
           "tasks": {
             "description": "The tasks that were made, in the order asked.",
             "items": {
@@ -5706,6 +5730,21 @@
         ],
         "type": "object"
       },
+      "Font": {
+        "description": "A font that a person can choose for a page.",
+        "oneOf": [
+          {
+            "const": "serif",
+            "description": "With serifs.",
+            "type": "string"
+          },
+          {
+            "const": "mono",
+            "description": "Each sign as wide as the others.",
+            "type": "string"
+          }
+        ]
+      },
       "ForPerson": {
         "description": "What only a person can move on: the oldest of each kind, at most 20, and how many there are.",
         "properties": {
@@ -5961,6 +6000,100 @@
           "upto"
         ],
         "type": "object"
+      },
+      "Frame": {
+        "additionalProperties": false,
+        "description": "How a page is shown to everybody. It stands beside the page and not in it, so no yes is lost. Only a person changes it.",
+        "properties": {
+          "font": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Font"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The font, if it is not the one of the app."
+          },
+          "locked": {
+            "description": "Whether the app keeps people from writing in it by accident. It is no right, and nothing is refused for it.",
+            "type": "boolean"
+          },
+          "small": {
+            "description": "Whether its text is small.",
+            "type": "boolean"
+          },
+          "wide": {
+            "description": "Whether it takes the full width.",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "FrameChange": {
+        "description": "One setting of how a page is shown.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "The font. Without one, it is the one of the app.",
+            "properties": {
+              "font": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/Font"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "font"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Whether it takes the full width.",
+            "properties": {
+              "wide": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "wide"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Whether its text is small.",
+            "properties": {
+              "small": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "small"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Whether the app keeps people from writing in it by accident.",
+            "properties": {
+              "locked": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "locked"
+            ],
+            "type": "object"
+          }
+        ]
       },
       "FromFile": {
         "additionalProperties": false,
@@ -7166,6 +7299,29 @@
           "list",
           "total",
           "complete"
+        ],
+        "type": "object"
+      },
+      "LockedPage": {
+        "description": "Who locked a page, and when. It comes from the versions of its views, so nobody can write another name there.",
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "When."
+          },
+          "by": {
+            "$ref": "#/components/schemas/Author",
+            "description": "Who locked it."
+          },
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The page."
+          }
+        },
+        "required": [
+          "key",
+          "by",
+          "at"
         ],
         "type": "object"
       },
@@ -9077,6 +9233,10 @@
             },
             "type": "array"
           },
+          "frame": {
+            "$ref": "#/components/schemas/Frame",
+            "description": "The font, the width and the size of the text that a person chose. They are those of now, also for an old version."
+          },
           "from_file": {
             "anyOf": [
               {
@@ -9108,6 +9268,17 @@
           "links_unknown": {
             "description": "Whether nobody can say yet where the links lead, because the lists of the space are being prepared. Then `links`\nis empty.",
             "type": "boolean"
+          },
+          "locked": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LockedPage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who locked it, if it is. The app then keeps people from writing in it by accident, and the server refuses nothing."
           },
           "look": {
             "$ref": "#/components/schemas/Face",
@@ -9193,6 +9364,7 @@
           "writes",
           "links",
           "look",
+          "frame",
           "properties",
           "trashed",
           "history",
