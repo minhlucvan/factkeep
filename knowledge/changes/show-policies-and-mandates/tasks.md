@@ -11,7 +11,7 @@ Waits only for the second join, with `find-and-explore`. It needs nothing of man
 - [x] 1.3 Team and server: the policies that the reader may read, and those that wait. `cargo test -p factkeep-team` and `cargo test -p factkeep --test server`
 - [x] 1.4 The page in `web/app/trust` with "Waits for you", "Our policies" and "What always needs a person", and the entry below "Handbook", called "Policies". `pnpm test`
 - [ ] 1.5 The wall for this part. This part may join before task 5.5 of the wall between spaces, but does not ship before both are green: two servers, one with a policy in a closed space, and the same answers for someone who is no member. `cargo test -p factkeep --test server`
-- [ ] 1.6 The page of one policy, after the new page of a page has joined: the five points in `design.md`. A walk goes from a policy back to "Policies". `pnpm test` and `cargo test -p factkeep --test server`
+- [ ] 1.6 The page of one policy, after the new page of a page has joined: points 1, 3, 4 and 5 in `design.md`. A walk goes from a policy back to "Policies". `pnpm test` and `cargo test -p factkeep --test server`
 
 ## 2. Mandates on the page
 

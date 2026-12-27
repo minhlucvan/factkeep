@@ -37,7 +37,15 @@ A press on a policy opens its own page. That page is being made anew (`web/app/p
 4. **In the trash.** The page says "It is in no list". A policy there holds until a person says yes to the move, and the page has to say that.
 5. **One way to make a page.** `makePolicy` goes, and "New" uses `makePage` with `policies` as the place.
 
-Points 1 and 5 are small and come with the join. Points 2 to 4 are words that nobody has drawn: app-design sees them first, and each gets a scenario before it is built.
+The lead decided on 28 December 2026: points 1, 3, 4 and 5 are in 0.1, as one commit after the new page has joined. Without 3 and 4 the page says something untrue. Point 2 is not in 0.1, because the list "Our policies" already says "Everyone" and the last day.
+
+The words for 3 and 4, unless app-design has better ones. They stand in the line that the new page has for its state, each with a link to the version that holds:
+
+- "Version 3 holds. This newer one waits for a yes."
+- "Version 3 holds. A person said no to this newer one."
+- "This policy holds until a person says yes to the trash."
+
+The walk for the way back is written first and has to fail: it presses "Policies" above a policy and lands on `/trust`. Points 3 and 4 get a scenario each before they are built.
 
 ## A mandate
 
