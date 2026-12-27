@@ -161,6 +161,35 @@ fn units_and_other_fields_must_stay() {
     }
 }
 
+/// `by` is the check that let the second version through.
+fn after_a_step(by: &str) -> Vec<Record> {
+    let mut second = ruling(2, true, None);
+    let mut said = Ruling::read(&second.fact).unwrap();
+    said.checks = vec![Checked { check: by.into(), says: Says::Yes, why: "it fits".into(), with: None }];
+    second.fact = said.fact(Dependency { key: key(TEA), version: Version(2) });
+    vec![ruling(1, true, None), second]
+}
+
+/// Scenario: mandates: Small steps add up
+#[test]
+fn small_steps_do_not_add_up() {
+    let market = || agent("agents/market");
+    let versions = [price(TEA, 1, 4, market()), price(TEA, 2, 4.7, market())];
+    let rule = json!({"rule": "moves-at-most", "percent": 20});
+    let says = |rulings: &[Record], decisions: &[Record], value: f64| {
+        check_of(&rule, Past { versions: &versions, decisions, rulings }, value, None)
+    };
+    let stepped = after_a_step("moves-at-most");
+    assert_eq!(says(&stepped, &[], 4.75).0, Says::Yes);
+    let (said, why) = says(&stepped, &[], 5.5);
+    assert!(said == Says::No && why.contains("from 4 to 5.5") && why.contains("version 1"), "{why}");
+    // Another check, or a person, sets a new start.
+    assert_eq!(says(&after_a_step("one-of"), &[], 5.5).0, Says::Yes);
+    assert_eq!(says(&stepped, &[ana(1, Act::Approve, 2)], 5.5).0, Says::Yes);
+    // If a person refused the start, nobody can tell how far it went from there.
+    assert_eq!(says(&stepped, &[ana(1, Act::Refuse, 1)], 4.75).0, Says::Unsure);
+}
+
 /// Else 4, 9 and 10 would be two steps, of which the second is small.
 #[test]
 fn a_value_that_waits_is_no_step() {

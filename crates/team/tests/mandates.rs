@@ -19,6 +19,7 @@ over_both! {
     after_its_last_day_nothing_counts
     a_change_passes_through
     a_jump_waits
+    small_steps_add_up
     two_sources
     a_silent_or_stale_source
     what_gives_power_waits
@@ -191,6 +192,31 @@ fn a_jump_waits<S: Store>(world: World<S>) {
     assert!(!is_accepted(&world, "shop/market/tea"));
     write(&world, &agent("writer"), "shop/market/tea", 4.4);
     assert!(is_accepted(&world, "shop/market/tea"));
+}
+
+/// Scenario: mandates: Small steps add up
+fn small_steps_add_up<S: Store>(world: World<S>) {
+    for from in ["market", "supplier"] {
+        let covers = json!({"scope": "shop/market", "from": [format!("agents/{from}")]});
+        let checks = json!([{"rule": "moves-at-most", "percent": 20}]);
+        give(&world, from, &json!({"covers": covers, "check": checks, "over_people": true}));
+    }
+    let tea = "shop/market/tea";
+    write(&world, &agent("market"), tea, 4);
+    world.judge(tea, 1, Act::Approve);
+    write(&world, &agent("market"), tea, 4.7);
+    assert!(is_accepted(&world, tea));
+    write(&world, &agent("supplier"), tea, 5.5);
+    let (by, why) = why(&world, tea);
+    assert!(by == StoppedBy::Check && why.contains("from 4 to 5.5") && why.contains("version 1"), "{why}");
+    // Back to the start is fine, and so is a step from a new yes.
+    write(&world, &agent("supplier"), tea, 4.2);
+    assert!(is_accepted(&world, tea));
+    write(&world, &agent("market"), tea, 5.5);
+    assert!(!is_accepted(&world, tea));
+    world.judge(tea, 5, Act::Approve);
+    write(&world, &agent("supplier"), tea, 6.4);
+    assert!(is_accepted(&world, tea));
 }
 
 fn agrees() -> Value {

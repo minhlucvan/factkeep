@@ -62,6 +62,12 @@ A mandate SHALL have no check, or several. Built-in rules run first, then script
 - **WHEN** it moves from 4 to 9
 - **THEN** it waits for a person, and the reason gives both numbers and the limit
 
+#### Scenario: Small steps add up
+- **GIVEN** two mandates that each let a price move by at most 20 percent, and a price of 4 that a person approved
+- **WHEN** they take turns, and the price moves to 4.7 and then to 5.5
+- **THEN** the first step is accepted, and the second waits, because it is more than 20 percent from the last value that counts without such a check
+- **AND** a yes of a person to the second makes it the new start
+
 #### Scenario: A script is not there
 - **GIVEN** a mandate with a script, and no runner that may run it
 - **WHEN** the time for the check is over
