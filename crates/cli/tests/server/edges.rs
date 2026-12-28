@@ -250,8 +250,8 @@ fn a_mandate_accepts_nothing_at_the_edge() {
     let terms = json!({"covers": {"from": ["agents", "people"]}, "until": in_a_month()});
     let folder = world.server.mandate(&world.writer, &terms);
     world.server.write(&world.writer, "shop/mandates/tea", &folder, "proposed").is(200);
-    let yes = json!({"key": "shop/mandates/tea", "saw": 1, "act": "approve"});
-    world.server.post(&world.ana, "/v1/do/review", &yes).is(200);
+    let yes = json!({"key": "shop/mandates/tea", "saw": 1, "act": "approve", "text": ""});
+    world.server.post(&world.ana, "/v1/team/review", &yes).is(200);
     world.write(&[("shop/first", json!(1))]);
     let ruling = json!({"keys": ["sys/reviews/shop/first/ruling"]});
     let there = world.server.post(&world.ana, "/v1/store/get", &ruling).is(200).json();

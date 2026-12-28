@@ -672,7 +672,7 @@ const samples = /* samples */ {
     "more_policies": 0,
     "looks": { },
     "next": {
-      "about": { "by": { "agent": "agents/writer" }, "text": "Because the list is long." },
+      "about": { "by": { "agent": "agents/writer", "session": "run-1" }, "text": "Because the list is long." },
       "checks": [
         {
           "but": "Many small changes can add up to a big one if nobody has ever approved the value.",
@@ -704,7 +704,7 @@ const samples = /* samples */ {
     },
     "next_words": [{ "marks": [], "n": 0, "shape": "paragraph", "text": "Because the list is long." }],
     "now": {
-      "about": { "by": { "agent": "agents/writer" }, "text": "Because the list is long." },
+      "about": { "by": { "agent": "agents/writer", "session": "run-1" }, "text": "Because the list is long." },
       "checks": [
         {
           "but": "Many small changes can add up to a big one if nobody has ever approved the value.",
