@@ -214,6 +214,22 @@ Tests  1 failed | 8 passed (9)
 
 `a_person_changes_what_an_agent_changed` in the team passed at once: both versions were already told whole. The walk `what_an_agent_changed_is_told_beside_my_own_change` did not run.
 
+## With the join of the main line, 28 December 2026
+
+`cargo xtask verify` on be579851: 3,213 passed, 0 failed, "verify passed". All walks on a release build of the same commit:
+
+```text
+test result: ok. 153 passed; 0 failed; 0 ignored; 0 measured; 593 filtered out; finished in 192.70s
+```
+
+The first run of the server and the command line had 7 red tests, and the first run of the walks 7 red walks. Four of them were faults of the page: a refused save spoke to an agent, names in a yellow line stood on lines of their own, an approved mandate named no origin, and links in a text were too low. Two were faults of the program: whoever tried a mandate waited up to 2 seconds for the index, and the task for an agent did not say where the folder of a mandate is written. The others were old tests and one example in the documents.
+
+Five faults were put into the page on purpose, in one build. Each turned the walk red that was meant for it, at the place that was foreseen.
+
+Known, and not in this join: what is typed on a version that waits is lost if a newer one comes or someone decides meanwhile. The next part mends that.
+
+This run covers 1.5, 1.7, 1.10, 3.1, 3.3, 4.2 and 4.3. Every scenario of this change has a test in it, except seven about closed places, which wait for the walls with 3.4: "A space has its own", "It names another place", "Who may not see the space", "The page is shared further than its place", "A place is closed later", "The page at the top names a closed place" and "Only an older version named it".
+
 ## What was typed, and one origin
 
 ### Red first

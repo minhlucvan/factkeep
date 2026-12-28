@@ -8,12 +8,12 @@ For 0.1, by the word of the owner on 28 December 2026. Start from the newest mai
 - [x] 1.2 A failing test for each scenario of the first two requirements, with the red run in `verification.md`
 - [x] 1.3 Core: `mandates` is a place with power, with its words for the list of fixed rules. `cargo test -p factkeep-core`
 - [x] 1.4 Team: read the file once for each approved version, check it when it is handed in, keep counts and pause by the id of the page. `cargo test -p factkeep-team`
-- [ ] 1.5 Commands: `mandate suggest FOLDER` and `mandate try FOLDER`. The help names every property, which are needed, and that `agents` means all of them. `cargo test -p factkeep`
+- [x] 1.5 Commands: `mandate suggest FOLDER` and `mandate try FOLDER`. The help names every property, which are needed, and that `agents` means all of them. `cargo test -p factkeep`
 - [x] 1.6 A place that always needs a person is refused as scope, and so is never told as "counts at once". Found in the trial with the handbook
-- [ ] 1.7 Each way in from the table in the [design](design.md), with one attack for each. `cargo test -p factkeep-team -p factkeep`
+- [x] 1.7 Each way in from the table in the [design](design.md), with one attack for each. `cargo test -p factkeep-team -p factkeep`
 - [x] 1.8 Old ones at `sys/mandates` count no more, and the list says so. `cargo test -p factkeep-team`
 - [x] 1.9 Measure 1,000 saves with 100 approved mandates and with none, before and after this change: time, calls of the store, files read. The numbers go into `verification.md`
-- [ ] 1.10 `factkeep approve` without `--saw` shows the whole mandate, and `artifact put --approve` is refused for one. `cargo test -p factkeep`
+- [x] 1.10 `factkeep approve` without `--saw` shows the whole mandate, and `artifact put --approve` is refused for one. `cargo test -p factkeep`
 
 ## 2. Nesting
 
@@ -22,16 +22,17 @@ For 0.1, by the word of the owner on 28 December 2026. Start from the newest mai
 
 ## 3. Contributing, and walls
 
-- [ ] 3.1 The result of a task is a mandate folder, and names its task. The words of the task say so. `cargo test -p factkeep-team -p factkeep`
+- [x] 3.1 The result of a task is a mandate folder, and names its task. The words of the task say so. `cargo test -p factkeep-team -p factkeep`
 - [x] 3.2 A name that is taken is refused. `cargo test -p factkeep-team`
-- [ ] 3.3 Mandates in a bundle, handed in with the yes to the plugin. `cargo test -p factkeep-team -p factkeep`
+- [x] 3.3 Mandates in a bundle, handed in with the yes to the plugin. `cargo test -p factkeep-team -p factkeep`
 - [ ] 3.4 A mandate works where it stands, and stops when its place is closed. The rule for who sees it comes from `claude/mandates-behind-walls`, also for the empty desk. It needs nothing new from `keep-one-tree`. The scenarios about closed places wait for its walls, and are listed as waiting until then
 
 ## 4. The page
 
 - [x] 4.1 A mandate opens as a page: sentence, properties, words. Properties are one line each and are changed in place, without a form. Saving makes a version that asks for its yes. `pnpm test`
-- [ ] 4.2 The list shows the tree, and where each came from. The page of an inner one shows the limits around it
-- [ ] 4.3 Walks in a real browser, wide and on a phone
+- [x] 4.2 The list shows the tree, and where each came from. The page of an inner one shows the limits around it
+- [x] 4.3 Walks in a real browser, wide and on a phone
+- [ ] 4.4 What somebody typed stays, whatever comes meanwhile, and the list tells one origin. The code stands. `cargo test -p factkeep` and the walks have to run on it
 
 ## 5. The end
 
