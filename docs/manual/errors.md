@@ -11,8 +11,8 @@ A refusal has a `code` and a `message`. The message says what is wrong in this c
 | `invalid` | The call has a wrong form | Correct what the message names. The page of the tool has an example |
 | `not_found` | Nothing stands at this key | Look with `find` or `map` |
 | `exists` | You wrote it as new, but it is there | Read it, then change it with its version as `saw` |
-| `conflict` | Someone wrote a newer version | Read it, put your change on it, and use its number. Never only raise `saw` |
-| `moved` | It stands at another key now | Use the key in the message |
+| `conflict` | Someone wrote a newer version, or something stands where you push a new page | Read it, put your change on it, and use its number. Never only raise `saw` |
+| `moved` | It stands at another key now, and only reading works at the old one | Use the key in the message |
 | `lost` | The task is not yours any more | Keep your work, `claim` the task again, then push it |
 | `taken` | Someone else holds this task | Claim another |
 | `name_taken` | Another mandate has this name, also if it still waits | `taken` names it. Take another name, or change that one: see `mandates` |
@@ -37,6 +37,7 @@ A refusal has a `code` and a `message`. The message says what is wrong in this c
 - **`held` is refused.** It is not copied whole. Your claim still stands: send it as you got it.
 - **The task does not end.** `push` needs `done`, and each result in `gives` under exactly its key.
 - **`find` gives nothing.** Give one word instead of several, and leave `scope` out.
+- **`read` gives a page that `find` does not know.** It can be in the trash: see `pages`.
 - **An answer stops in the middle.** It was cut. Go on with its `next`, `next_from` or `next_before`.
 - **You got no answer to a write.** Look with `get` or `read` before you send it again.
 - **The same refusal comes twice.** Do not send it a third time. Change the call, or ask a person.

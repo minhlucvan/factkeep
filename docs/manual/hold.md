@@ -17,7 +17,7 @@ For a task that you hold: more time, a question, an answer, or ending it.
 | --- | --- |
 | `renew` | You keep the task longer. Go on with the `held` that comes back |
 | `ask` | A person gets your question. You no longer hold the task. It comes back with the answer |
-| `give_up` | Another can claim it. You no longer hold it |
+| `give_up` | Another can claim it. You no longer hold it. A question to a tool ends with this |
 | `reply` | Your answer stands under the page, and the task is done. No page is changed |
 | `send_back` | The earlier step is open again, and whoever does it reads your `text`. You no longer hold the task |
 

@@ -51,7 +51,7 @@ impl Name {
 
     fn description(self) -> &'static str {
         match self {
-            Self::Find => "Search the facts. Start here. Without words it lists them all.",
+            Self::Find => "Search facts and pages. Start here. Without words it lists them all.",
             Self::Get => "Read facts in full by key, with why any needs attention.",
             Self::Explain => "Each source below a fact, its evidence, and what rests on it.",
             Self::History => "What each version of a fact changed, newest first.",

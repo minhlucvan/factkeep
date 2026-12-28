@@ -23,7 +23,7 @@ Building waits for the word of the owner. A task is done when its test failed fi
 ## 4. Help at the right moment
 
 - [x] 4.1 A refusal for the form of a call names its topic, and no other refusal does. File: `crates/server/src/tools.rs`, `crates/mcp/src/calls.rs`
-- [ ] 4.2 The short words after the table of 1.2, under a limit of 9,700. A test names the tool that is over its share
+- [x] 4.2 The short words after the table of 1.2, under a limit of 9,700. A test names the tool that is over its share
 
 ## 5. Does it help?
 
