@@ -44,7 +44,7 @@ impl<S: Store> Team<S> {
                 // What moved may be how this agent stands.
                 self.may_work(who, "pushing").await?;
             }
-            if let Some(mut pushed) = self.try_push(who, push, &facts).await? {
+            if let Some(mut pushed) = self.try_push(who, push, &facts, &[]).await? {
                 // The edited pages come after the whole ones.
                 let pages = pushed.written.iter().skip(push.artifacts.len() - changes.len());
                 pushed.edited = pages
@@ -55,6 +55,19 @@ impl<S: Store> Team<S> {
             }
         }
         Err(Error::Busy)
+    }
+
+    /// The same, tried once, and only as long as these stand where they are too. `None` means that something moved, so
+    /// whoever made the push out of them looks again.
+    pub(crate) async fn push_beside(
+        &self,
+        who: &Who,
+        push: &Push,
+        unmoved: &[Expected],
+    ) -> Result<Option<Pushed>, Error> {
+        self.may_work(who, "pushing").await?;
+        let push = &self.led_on(push).await?;
+        self.try_push(who, push, &self.check(who, push)?, unmoved).await
     }
 
     /// The same push with each page of its task at the address of now.
@@ -215,7 +228,13 @@ impl<S: Store> Team<S> {
     }
 
     /// `None` means that something moved while this was planned.
-    async fn try_push(&self, who: &Who, push: &Push, facts: &[Change]) -> Result<Option<Pushed>, Error> {
+    async fn try_push(
+        &self,
+        who: &Who,
+        push: &Push,
+        facts: &[Change],
+        unmoved: &[Expected],
+    ) -> Result<Option<Pushed>, Error> {
         let mut holding = match &push.held {
             Some(held) => Some(self.held(who, held).await?),
             None => None,
@@ -391,6 +410,7 @@ impl<S: Store> Team<S> {
         }
         // Whether it may write, and whether its new pages are drafts, depends on this.
         expected.extend(still);
+        expected.extend_from_slice(unmoved);
         let framed = self.only_people_frame(who, &writes).await?;
         expected.extend(
             framed

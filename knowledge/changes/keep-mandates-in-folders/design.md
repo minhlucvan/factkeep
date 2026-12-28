@@ -139,7 +139,7 @@ Properties stand at the top as on any page, one line each, and are changed in pl
 
 **What was typed belongs to the version that the person saw.** It is kept above the versions, so no newer one takes it away. While a box is open the page stays at that version. If another one stands there afterwards, the page shows both values and goes on only when the person says so.
 
-- **A change goes on from the version that stands:** the one that waits, or else the approved one. After a no that is the approved one again, so nothing of the refused version comes back with the next change.
+- **A change goes on from the version that stands:** the one that waits, or else the approved one. After a no that is the approved one again, so nothing of the refused version comes back with the next change. The commit expects the decision too, so this also holds for a no that comes at that moment.
 - **After a no a version does not wait any more.** The list and the page tell the approved one, and its origin.
 - **A version that a person changed does not say that a plugin brought it.** So the next yes to the plugin leaves it alone.
 - **Who may not read the words that wait cannot replace them.**

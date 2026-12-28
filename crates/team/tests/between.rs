@@ -559,7 +559,11 @@ run = ["python3", "lines.py"]
 fn with_files<S: Store>(store: &Arc<S>, world: &World<MemoryStore>) -> Team<S> {
     let book = |sha256: &str| if sha256.starts_with('a') { BOOK } else { SALES }.as_bytes().to_vec();
     let read = move |sha256: &str| common::kept(sha256).or_else(|_| Ok(book(sha256)));
-    Team::new(Arc::clone(store), Arc::clone(&world.clock)).with_reader(read)
+    let keep = |bytes: &[u8]| {
+        common::folder("", &[("a", std::str::from_utf8(bytes).unwrap())]);
+        Ok(())
+    };
+    Team::new(Arc::clone(store), Arc::clone(&world.clock)).with_reader(read).with_keeper(keep)
 }
 
 fn started(world: &World<MemoryStore>) -> Started {
@@ -727,6 +731,51 @@ fn a_yes_to_an_inner_mandate_is_not_missed() {
             assert_eq!(accepted, ruling.commit < yes.commit, "{:?}", ruling.fact.value);
         },
     );
+}
+
+/// A person says no to a version while somebody changes a limit on it. Whoever comes first, nothing is made of a version
+/// after its no.
+#[test]
+fn a_change_and_a_no_never_cross() {
+    const ONE: &str = "mandates/tea";
+    let put = |world: &World<MemoryStore>, saw: Option<u64>, per_day: u32| {
+        let terms = json!({"covers": {"from": ["agents"]}, "until": "2026-03-20", "per_day": per_day});
+        let fact = Fact::new(common::mandate(&terms), Kind::Asserted, Status::Proposed);
+        let expected = vec![Expected { key: key(ONE), version: saw.map(Version) }];
+        block_on(world.team.write(&agent("writer"), vec![Write::new(key(ONE), fact)], expected)).unwrap();
+    };
+    // The no to one that waits, and to the approved one, after which nothing stands.
+    for saw in [2, 1] {
+        at_every_call(
+            |world| {
+                put(world, None, 5);
+                world.judge(ONE, 1, Judged::Approve);
+                if saw == 2 {
+                    put(world, Some(1), 50);
+                }
+            },
+            |team, ()| {
+                let ask = json!({"mandate": ONE, "saw": saw, "sample": 7});
+                let changed =
+                    block_on(team.change_mandate(&common::ana(), &serde_json::from_value(ask).unwrap()));
+                if let Err(refused) = changed {
+                    assert_eq!(refused.report().code, "conflict", "{refused}");
+                }
+            },
+            move |world, ()| {
+                // Too late, the version that they saw is not the newest any more.
+                drop(says(&world.team, &common::at(ONE, saw), Judged::Refuse, None));
+            },
+            move |world, ()| {
+                let newest = world.get(ONE).unwrap();
+                let said = world.get(&format!("sys/reviews/{ONE}/decision")).unwrap();
+                let is_refused = said.fact.rests_on[0].version == Version(saw)
+                    && factkeep_contract::Review::read(&said.fact).unwrap().unwrap().act == Judged::Refuse;
+                assert!(newest.version.0 == saw || !is_refused || newest.commit < said.commit, "{saw}");
+                assert!(newest.version.0 > saw || is_refused, "one of both came through");
+            },
+        );
+    }
 }
 
 /// Scenario: runs: The no comes late

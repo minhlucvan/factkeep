@@ -226,7 +226,9 @@ The first run of the server and the command line had 7 red tests, and the first 
 
 Five faults were put into the page on purpose, in one build. Each turned the walk red that was meant for it, at the place that was foreseen.
 
-Known, and not in this join: what is typed on a version that waits is lost if a newer one comes or someone decides meanwhile.
+Known, and not in this join: what is typed on a version that waits is lost if a newer one comes or someone decides meanwhile. The next part mends that.
+
+This run covers 1.5, 1.7, 1.10, 3.1, 3.3, 4.2 and 4.3. Every scenario of this change has a test in it, except seven about closed places, which wait for the walls with 3.4: "A space has its own", "It names another place", "Who may not see the space", "The page is shared further than its place", "A place is closed later", "The page at the top names a closed place" and "Only an older version named it".
 
 ## What was typed, and one origin
 
@@ -268,3 +270,19 @@ Tests  4 failed (4)
 The tests of the drawn page in `drawn.test.tsx` came after the code and have no red run. The walk `what_was_typed_stays_whatever_comes_meanwhile` did not run.
 
 `cargo test -p factkeep-contract -p factkeep-core -p factkeep-team -p factkeep-app`: 1,693 passed, 0 failed. `vitest run`: 482 passed. `tsc`, clippy on the whole workspace, `cargo check -p factkeep --tests` and `cargo xtask check` found nothing. `cargo test -p factkeep` and the walks did not run.
+
+### A no between the look and the commit
+
+The lead asked whether the commit expects the decision that was read. It did not. Red first, with a no before each call to the store in turn, `cargo test -p factkeep-team --test between`:
+
+```text
+test a_change_and_a_no_never_cross ... FAILED
+thread 'a_change_and_a_no_never_cross' panicked at crates/team/tests/between.rs:774:17:
+test result: FAILED. 29 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out
+```
+
+The commit now also expects the decision, read before all that depends on it. If one comes between, the change is planned again and finds that its version does not stand any more. The test holds it for a version that waits and for the approved one. After it, `cargo test -p factkeep-contract -p factkeep-core -p factkeep-team -p factkeep-app`: 1,694 passed, 0 failed.
+
+### In the join, before the last mend
+
+On 0714a9df, which holds both mends but not yet the one for a no between the look and the commit: `cargo test -p factkeep --no-fail-fast`: 728 passed, 0 failed. All walks on a release build: 154 passed, 0 failed, `what_was_typed_stays_whatever_comes_meanwhile` among them.
