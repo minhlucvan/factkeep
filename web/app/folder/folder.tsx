@@ -38,7 +38,7 @@ export function Below(own: { place: string; title: string; query: URLSearchParam
   const { one } = usePlace(own.place);
   // A place without a page has no steps, and the server would say so again and again.
   const isAsked = one?.page?.opens === true;
-  const { value, why } = useAnswer<PageSteps>(isAsked ? stepsOf({ key: own.place }) : null);
+  const { value, why } = useAnswer<PageSteps>(isAsked ? stepsOf(own.place) : null);
   // Nobody sees the plain pages first and the work after them.
   if (isAsked && !value && why === undefined) return <Waiting why={undefined} />;
   return value?.is_list ? <WorkBelow {...own} /> : <PagesBelow {...own} />;

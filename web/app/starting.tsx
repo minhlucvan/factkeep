@@ -1,7 +1,7 @@
 import type { Followable, Followed, RunLine } from "../client/shapes.ts";
 import type { Space } from "../client/space.ts";
 import { OneLine } from "../design/one-line.tsx";
-import { FOLLOWABLE, folderAddress, runsOf, TODAY } from "./questions.ts";
+import { AT_WORK, FOLLOWABLE, folderAddress, GOING_ON, runsOf, stepsOf, TODAY } from "./questions.ts";
 import { useGoing, useSpace } from "./using.tsx";
 import { whyOf } from "./words.ts";
 
@@ -22,7 +22,7 @@ export function startsFor(all: readonly Followable[], words: string): Followable
 
 /** Starts work that follows this page, and gives the address of the new work. `list` is the page that lists it. */
 export async function start(space: Pick<Space, "act">, page: string, line: string, list?: string): Promise<string> {
-  const made = await space.act<Followed>("/v1/do/run.follow", { key: page, line, ...(list && { list }) }, [TODAY, FOLLOWABLE, runsOf(page), ...(list ? [runsOf(list)] : [])]);
+  const made = await space.act<Followed>("/v1/do/run.follow", { key: page, line, ...(list && { list }) }, [TODAY, AT_WORK, FOLLOWABLE, GOING_ON, stepsOf(page), runsOf(page), ...(list ? [runsOf(list)] : [])]);
   return folderAddress(made.page.key);
 }
 

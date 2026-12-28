@@ -36,12 +36,6 @@ export const touchedBy = (key: string): string[] => {
   const above = key.split("/").slice(0, -1).join("/");
   return [placesIn(above), besidesOf(key), pageOf(key), belowOf(above), belowOf(key), versionsOf(key), FAVOURITES, TRASH];
 };
-/** The steps that were read from a page, which is named by its key or its id. */
-export const stepsOf = (page: { key: string } | { id: string }): string => `/v1/page/steps?${new URLSearchParams(page)}`;
-/** The pages that work can follow. */
-export const FOLLOWABLE = "/v1/steps";
-/** The work that follows this page, or that was made below it. */
-export const runsOf = (page: string): string => `/v1/runs?${new URLSearchParams({ of: page })}`;
 /** All work that goes on. */
 export const GOING_ON = "/v1/runs?going=true";
 /** What agents learned, in one place or in all. */
@@ -69,6 +63,19 @@ export const journalOf = (by: string | null, after?: string | null, most = 50): 
 export const startOf = (agent: string): string => `/v1/start ${JSON.stringify({ agent })}`;
 /** One file of a page that is a folder. */
 export const fileOf = (key: string, version: number, path: string): string => `/v1/page/file?${new URLSearchParams({ key, version: String(version), path })}`;
+
+/** The steps of a page, by where it stands or by what it is. */
+export const stepsOf = (key: string): string => `/v1/page/steps?${new URLSearchParams({ key })}`;
+export const stepsWith = (id: string): string => `/v1/page/steps?${new URLSearchParams({ id })}`;
+/** What someone finds when they read the steps again. It writes nothing. */
+export const triedSteps = (key: string): string => `/v1/do/steps.read ${JSON.stringify({ key, try: true })}`;
+/** The steps as a work keeps them, at the version that it began with. */
+export const keptSteps = (key: string, version: number): string => `/v1/page/content?${new URLSearchParams({ key, version: String(version), all: "true" })}`;
+/** The pages that work can follow. */
+export const FOLLOWABLE = "/v1/steps";
+/** All work that follows this page, or that was made below it. */
+export const runsOf = (page: string): string => `/v1/runs?${new URLSearchParams({ of: page })}`;
+export const runOf = (run: string): string => `/v1/run?${new URLSearchParams({ run })}`;
 
 const [PAGES, BELOW] = ["/pages", "/pages/"];
 /** What a key can be made of. Whatever else stands in an address stays one word, so that it leads nowhere else. */

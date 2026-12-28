@@ -5,7 +5,7 @@ import { Tile } from "../../design/tile.tsx";
 import { Adds, Page, PageMenu, Star, Versions, Waiting } from "../frame/index.tsx";
 import { pageAddress } from "../journal/index.tsx";
 import { LOOKS } from "../looks.ts";
-import { acceptedBy, BEGINNING, stepsOf, TODAY } from "../questions.ts";
+import { acceptedBy, BEGINNING, stepsWith, TODAY } from "../questions.ts";
 import { toPage } from "../heights.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { daysAgo, mandateAddress, mandateName, many, wholeTime, whyOf } from "../words.ts";
@@ -191,7 +191,7 @@ function Part<One>({ name, few, row, draw, first = Infinity, children }: { name:
 /** The server names steps by the id of their page, so where that stands is asked for. */
 function StepsRow({ one }: { one: NeedsYes }) {
   const { me } = useSpace();
-  const { value } = useAnswer<{ page: PageAt }>(stepsOf({ id: pageOfSteps(one) ?? "" }));
+  const { value } = useAnswer<{ page: PageAt }>(stepsWith(pageOfSteps(one) ?? ""));
   const key = value?.page.key;
   const { one: listed } = usePlace(key ?? null);
   return <Row row={yesRow(key && listed?.page ? { ...one, looks: { [key]: listed.page } } : one, me.name, key)} />;

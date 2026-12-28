@@ -2,7 +2,8 @@ import { expect, test, vi } from "vitest";
 
 import type { Space } from "../../client/space.ts";
 import { Refusal } from "../../client/wire.ts";
-import { copyPage, makePage, nameFrom } from "./making.ts";
+import { nameFrom } from "../words.ts";
+import { copyPage, makePage } from "./making.ts";
 
 test("the name in the address comes from the title, and is one that the server takes", () => {
   expect(["Opening the shop", "Đường Zoë", "  A/B: 50%  ", "Straße", "茶", "—", "x".repeat(200), `${"a".repeat(59)} b`].map(nameFrom)).toEqual(["opening-the-shop", "duong-zoe", "a-b-50", "strasse", "page", "page", "x".repeat(60), "a".repeat(59)]);

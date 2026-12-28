@@ -1,19 +1,11 @@
 import type { Doc, PageSaved } from "../../client/shapes.ts";
 import type { Space } from "../../client/space.ts";
 import { Refusal } from "../../client/wire.ts";
+import { nameFrom } from "../words.ts";
 import { asLine, lineOf, withTitle } from "./editor/title.ts";
 
-/** The longest name that is still easy to read in an address. */
-const LONGEST = 60;
 /** So many pages of one name in one place are enough. */
 const TRIES = 20;
-
-/** The name of a page in its address, from its title. A title without such letters has none, and its page is a `page`. */
-export function nameFrom(title: string): string {
-  const letters = title.toLowerCase().replaceAll("đ", "d").replaceAll("ß", "ss").normalize("NFKD").replace(/\p{M}/gu, "");
-  const name = letters.replace(/[^a-z0-9]+/g, "-").slice(0, LONGEST).replace(/^-+|-+$/g, "");
-  return name || "page";
-}
 
 /** Makes an empty page with this title below another one, or at the top. */
 export const makePage = (space: Pick<Space, "act">, title: string, below: string, touches: readonly string[] = []): Promise<{ key: string; title: string }> => make(space, title, (below && `${below}/`) + nameFrom(title), [], touches);

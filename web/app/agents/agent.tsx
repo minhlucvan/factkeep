@@ -15,7 +15,7 @@ import { Page, PageMenu, Star, Versions, Waiting } from "../frame/index.tsx";
 import { rowsOf, taskAddress, TONES } from "../journal/index.tsx";
 import { LOOKS, lookOf } from "../looks.ts";
 import { Standing, useEveryone, type One } from "../people/index.tsx";
-import { AGENTS, AT_WORK, fileOf, GOING_ON, journalOf, startOf, stepsOf, tipsOf, TODAY } from "../questions.ts";
+import { AGENTS, AT_WORK, fileOf, GOING_ON, journalOf, startOf, stepsWith, tipsOf, TODAY } from "../questions.ts";
 import { Reading } from "../reading/index.tsx";
 import { toPage } from "../heights.ts";
 import { GiveWork } from "../tasks/index.tsx";
@@ -329,8 +329,8 @@ function WorksOn({ agent, works, isOut }: { agent: string; works: AtWork["agents
   const { value } = useAnswer<RunList>(GOING_ON);
   const runs = value?.runs ?? [];
   const pages = [...new Set(runs.flatMap((one) => followed(one) ?? []))];
-  useWatching(pages.map((id) => stepsOf({ id })));
-  const turns = worksFor(agent, runs, (id) => answers.read(stepsOf({ id })).answer?.value as PageSteps | undefined);
+  useWatching(pages.map((id) => stepsWith(id)));
+  const turns = worksFor(agent, runs, (id) => answers.read(stepsWith(id)).answer?.value as PageSteps | undefined);
   const tasks = [...(works?.works ?? [])];
   // The task of a step is the same work once more.
   for (const { isOwn, doing } of turns) {

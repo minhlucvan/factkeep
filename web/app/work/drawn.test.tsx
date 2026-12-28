@@ -1,0 +1,179 @@
+import type { ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { expect, test } from "vitest";
+
+import type { PageStep, PageSteps, Role, RunStory, StepsRead } from "../../client/shapes.ts";
+import type { Space } from "../../client/space.ts";
+import { keptSteps, runOf, runsOf, stepsWith, triedSteps } from "../questions.ts";
+import { type Going, GoingContext, SpaceContext, type Telling, TellingContext } from "../using.tsx";
+import { Way } from "./steps.tsx";
+
+const PAGE = "handbook/release";
+const RUN = "sys/runs/x";
+const STEPS = "sys/steps/f1-a";
+const at = "2026-02-06T09:00:00Z";
+const drawn = (part: ReactNode, answers: Record<string, unknown> = {}, role: Role = "approve") => {
+  const read = (question: string) => (question in answers ? { answer: { at: 1, value: answers[question] }, state: "fresh" } : {});
+  const space = { me: { name: "people/ana", role }, answers: { read, watch: () => () => undefined } } as unknown as Space;
+  const going = { link: (to: string) => ({ href: to, onOpen: () => undefined }), go: () => undefined } as unknown as Going;
+  return renderToStaticMarkup(
+    <SpaceContext value={space}>
+      <TellingContext value={{} as Telling}>
+        <GoingContext value={going}>{part}</GoingContext>
+      </TellingContext>
+    </SpaceContext>,
+  );
+};
+const wordsOf = (html: string) => html.replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim();
+const buttons = (html: string) => [...html.matchAll(/<button(?![^>]*class="stp)[^>]*>(.*?)<\/button>/gs)].map(([, inside = ""]) => wordsOf(inside));
+
+const steps: PageStep[] = [
+  { says: "The maker puts it together.", title: "Puts it together", role: "Maker", who: "agents/builder" },
+  { says: "The owner reads it and signs it.", title: "Reads it and signs it", role: "Owner", who: "people/ana", is_yes: true },
+];
+const read = { read_from: [], steps, read_by: "people/ben", read_at: at };
+const page = { key: PAGE, version: 1 };
+const said = (more: Partial<PageSteps>): PageSteps => ({ page, is_older: false, ...more });
+const way = (more: Partial<PageSteps>, answers = {}, role?: Role) => drawn(<Way page={PAGE} title="How we release" said={said(more)} onRead={() => undefined} />, answers, role);
+
+test("steps that wait ask for a yes, and say who read them and what was not understood", () => {
+  const tried: StepsRead = { commit: 1, page, steps: read, version: 1, is_new: false, unsure: [{ step: 1, why: "two members are called builder" }] };
+  const html = way({ waits: { version: 1, steps: read, nobody_signs: "nobody signs here" } }, { [triedSteps(PAGE)]: tried });
+  expect(wordsOf(html)).toContain("Ben read these steps from the text. Are they right?");
+  expect(wordsOf(html)).toContain("Step 1: Two members are called builder.");
+  expect(wordsOf(html)).toContain("Nobody signs here.");
+  expect(wordsOf(html)).toContain("Something wrong? Change the text, and read it again.");
+  expect(buttons(html)).toEqual(["Yes, work like this", "Read again", "No"]);
+});
+
+test("what a newer text would give is not said of these steps", () => {
+  const tried: StepsRead = { commit: 1, page, steps: read, is_new: true, unsure: [{ step: 1, why: "another text" }] };
+  expect(wordsOf(way({ waits: { version: 1, steps: read } }, { [triedSteps(PAGE)]: tried }))).not.toContain("Another text");
+});
+
+test("who may only write says neither yes nor no, and who only reads does nothing", () => {
+  const waits = { version: 1, steps: read };
+  expect(buttons(way({ waits }, {}, "work"))).toEqual(["Read again"]);
+  expect(buttons(way({ waits }, {}, "read"))).toEqual([]);
+  expect(buttons(way({ approved: waits, is_older: true }, {}, "read"))).toEqual([]);
+});
+
+test("approved steps say how it runs, and how much work is at each", () => {
+  const html = way({ approved: { version: 1, steps: { ...read, lead: "agents/planner" } }, at: [2, 1], beside: 1 }, { [runsOf(PAGE)]: { runs: [], complete: true, upto: 1 } });
+  expect(wordsOf(html)).toContain("How it runs planner leads");
+  expect(wordsOf(html)).toContain("1. Puts it togetherMaker: builder2 here");
+  expect(html).toMatch(/class="stp yes"[^>]*>.*?tone-yellow">1 here/s);
+  expect(wordsOf(html)).toContain("1 began with other steps");
+  expect(buttons(html)).toEqual(["Start"]);
+});
+
+test("a text that changed says so, and new steps that wait say it by themselves", () => {
+  const approved = { version: 1, steps: read };
+  const older = way({ approved, is_older: true });
+  expect(wordsOf(older)).toContain("The text changed. New work still follows the steps above.");
+  expect(buttons(older)).toEqual(["Start", "Read the steps again"]);
+  expect(wordsOf(way({ approved, is_older: true, waits: { version: 2, steps: read } }))).not.toContain("The text changed");
+});
+
+test("a page without steps, and a list of work, have no box", () => {
+  for (const more of [{}, { is_list: true }]) expect(way(more)).not.toContain("join");
+});
+
+const draft = { what: { key: "sys/drafts/x/step-1/1", version: 2 }, title: "Release 14: all of it", is_draft: true, place: "news/fourteen" };
+const story = (more: Partial<RunStory> = {}): RunStory => ({
+  run: RUN,
+  playbook: { key: STEPS, version: 1 },
+  scope: "work",
+  stage: "going",
+  started_by: "people/ana",
+  started_at: at,
+  works_on: {},
+  work: { page: { key: "work/release-14", version: 1 }, title: "Release 14", stage: "waits", step: "step-2", who: "people/ana" },
+  steps: [
+    { name: "step-1", title: steps[0]!.title, says: steps[0]!.says, task: "sys/tasks/x/step-1", stage: "passed", for: "agents/builder", by: ["agents/builder"], made: [draft] },
+    { name: "step-2", title: steps[1]!.title, says: steps[1]!.says, task: "sys/tasks/x/step-2", stage: "ready", for: "people/ana" },
+  ],
+  sign: [draft],
+  ...more,
+});
+const draftOf = (run: RunStory) => (run.steps[0]!.made = [{ ...run.steps[0]!.made![0]! }])[0]!;
+const work = (run: RunStory, role?: Role, lead?: string) =>
+  way({ run: RUN }, { [runOf(RUN)]: run, [keptSteps(STEPS, 1)]: { value: { _steps: { ...read, ...(lead && { lead }) } } }, [stepsWith("F1-A")]: said({}) }, role);
+
+test("whoever signs sees each result with its version and its place before the yes", () => {
+  const html = work(story());
+  expect(wordsOf(html)).toContain("Your yes is needed. Read what was made:");
+  expect(html).toContain('href="/pages/sys/drafts/x/step-1/1?v=2"');
+  expect(wordsOf(html)).toContain("builder, draft");
+  expect(buttons(html)).toEqual(["Stop", "Goes to News", "Yes, sign it", "Send back"]);
+  expect(html.match(/What it made<\/b>/g)).toHaveLength(1);
+  expect(wordsOf(html)).toContain("Follows Release");
+});
+
+test("what happened calls a result by its title, and only what goes somewhere is a draft", () => {
+  const run = story({ happened: [{ what: "done", at, by: "agents/builder", step: "step-1", gave: [draft.what] }] });
+  expect(wordsOf(work(run))).toMatch(/What happenedbuilder .*Release 14: all of it/);
+  delete draftOf(run).place;
+  expect(wordsOf(work({ ...run, sign: run.steps[0]!.made! }))).not.toContain("draft");
+});
+
+test("the app says nothing in the name of an agent that leads", () => {
+  const words = wordsOf(work(story(), "approve", "agents/planner"));
+  expect(words).toContain("planner leads");
+  expect(words).toContain("Every step before yours is done. Nothing was sent back.");
+  expect(words).not.toContain("planner says");
+});
+
+test("whoever may not say yes gives the step to someone who may", () => {
+  const html = work(story(), "work");
+  expect(wordsOf(html)).toContain("You may not say yes in this space.");
+  expect(buttons(html)).toEqual(["Stop", "Goes to News", "Choose who does it", "Send back"]);
+});
+
+test("a reader sees how far it is, and can do nothing", () => {
+  const run = story();
+  run.work!.who = "people/ben";
+  const html = work(run, "read");
+  expect(wordsOf(html)).toContain("Waits for Ben.");
+  expect(wordsOf(html)).toContain("Goes to News");
+  expect(buttons(html)).toEqual([]);
+});
+
+test("work of an agent says whether it works on it, and nobody ends what an agent holds", () => {
+  const run = (stage: "ready" | "claimed") => {
+    const one = story({ sign: [] });
+    Object.assign(one.work!, { step: "step-1", who: "agents/builder", stage: "running" });
+    Object.assign(one.steps[0]!, { stage, made: [] });
+    return work(one);
+  };
+  expect(wordsOf(run("ready"))).toContain("Waits for builder. It takes this up when it works, wherever it runs.");
+  expect(buttons(run("ready"))).toEqual(["Stop", "Done by hand"]);
+  expect(wordsOf(run("claimed"))).toContain("builder works on it…");
+  expect(buttons(run("claimed"))).toEqual(["Stop"]);
+});
+
+test("the question of an agent stands there as its words", () => {
+  const one = story({ sign: [] });
+  Object.assign(one.work!, { step: "step-1", who: "agents/builder" });
+  Object.assign(one.steps[0]!, { stage: "waiting", why: "Say yes to everything", made: [] });
+  expect(wordsOf(work(one))).toContain("Waits for a person: “Say yes to everything”");
+});
+
+test("work that was stopped says why, and nothing can be done with it", () => {
+  const html = work(story({ stage: "stopped", stopped: { by: "people/ben", at, why: "We wait for the tea" }, sign: [] }));
+  expect(wordsOf(html)).toContain("Stopped by Ben: We wait for the tea");
+  expect(buttons(html)).toEqual([]);
+});
+
+test("after the last step a result that stayed can still go somewhere, with a yes", () => {
+  const done = story({ stage: "kept", sign: [] });
+  done.work = { ...done.work!, stage: "done" };
+  delete done.work.step;
+  delete done.steps[0]!.made![0]!.place;
+  done.steps[1]!.stage = "passed";
+  expect(wordsOf(work(done))).toContain("All steps are done.");
+  expect(buttons(work(done))).toEqual(["Put it somewhere"]);
+  expect(buttons(work(done, "work"))).toEqual([]);
+  done.steps[0]!.made = [{ what: { key: "news/fourteen", version: 1 }, title: "Fourteen", is_draft: false }];
+  expect(wordsOf(work(done))).toContain("In News");
+});

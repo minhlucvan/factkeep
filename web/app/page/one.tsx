@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
-import type { Called, ChangedCollection, Column, Commit, Face, Held, Kind, Page as PageShown, PageAt, PlaceIn, Policy, Reviewed } from "../../client/shapes.ts";
+import type { Called, ChangedCollection, Column, Commit, Face, Held, Kind, Page as PageShown, PageAt, PageSteps, PlaceIn, Policy, Reviewed } from "../../client/shapes.ts";
 import type { Space } from "../../client/space.ts";
 import { Refusal } from "../../client/wire.ts";
 import { Below, hasWords, isBare, LinkedContext, linkedIn, LivesIn, OUTSIDE, partsOf, Text, whereTo, type Rows } from "../folder/index.tsx";
@@ -8,10 +8,11 @@ import { addressOf, Adds, Page, PageMenu, type KindOfProperty, type PageLook, St
 import { toPage } from "../heights.ts";
 import { lookOf } from "../looks.ts";
 import { usePlace } from "../place.ts";
-import { belowOf, besidesOf, calledOf, folderAddress, pageOf, placesIn, reviewOf, rowsOf, TODAY, touchedBy, TRUST, versionsOf } from "../questions.ts";
+import { belowOf, besidesOf, calledOf, folderAddress, pageOf, placesIn, reviewOf, rowsOf, stepsOf, TODAY, touchedBy, TRUST, versionsOf } from "../questions.ts";
 import { goesToo } from "../trash/index.tsx";
 import { copyName, forPrograms } from "../programs.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
+import { hasNoSteps, useReading, Way } from "../work/index.tsx";
 import { isMandate, nameOf, parents, placeName, whyOf } from "../words.ts";
 import { useAim } from "./aim.ts";
 import { isMoved } from "./asked.ts";
@@ -149,6 +150,8 @@ function Written({ page, title, look: lookOfPage, way, query, isNew = false, wai
   const policy = usePolicy(key);
   // A text is a column that is easy to read, and a table needs the room.
   const { value: below } = useAnswer<Rows>(belowOf(key));
+  const { value: steps } = useAnswer<PageSteps>(isNew || trashed || isOld ? null : stepsOf(key));
+  const readSteps = useReading(key);
   const { frame } = page;
   const isWide = frame.wide || (!trashed && !isOld && below !== undefined && !isBare(below));
   const mayWrite = page.writes && !isOld && !trashed && page.doc !== undefined;
@@ -203,7 +206,12 @@ function Written({ page, title, look: lookOfPage, way, query, isNew = false, wai
       tell(whyOf(error));
     }
   };
+  const makeSteps = async () => {
+    if (writing && !(await isStored(writing))) return tell("Your last words are not saved yet. Try it again in a moment.");
+    await readSteps();
+  };
   const more = [
+    ...(mayWrite && hasNoSteps(steps) ? [{ id: "steps", name: "Make steps out of it", says: "So that work can follow this page", sign: "list" as const }] : []),
     ...(mayWrite && !isNew ? [{ id: "copy", name: "Duplicate", sign: "doc" as const }] : []),
     { id: "stored", name: "How it is stored", sign: "clock" as const },
     forPrograms(key),
@@ -213,7 +221,7 @@ function Written({ page, title, look: lookOfPage, way, query, isNew = false, wai
     <>
       <Star key={key} place={key} />
       <Versions key={`of ${key}`} place={key} addressOf={(one) => (one === newest ? folderAddress(key) : versionAddress(key, one))} now={version} />
-      <PageMenu look={lookIn(frame)} {...(mayWrite && { onLook: (now: PageLook) => void setFrame(now) })} more={more} onMore={(id) => (id === "trash" ? void trash() : id === "copy" ? void copy() : id === "programs" ? void copyName(key, telling) : go(storedAddress(key, version)))} />
+      <PageMenu look={lookIn(frame)} {...(mayWrite && { onLook: (now: PageLook) => void setFrame(now) })} more={more} onMore={(id) => (id === "trash" ? void trash() : id === "copy" ? void copy() : id === "steps" ? void makeSteps() : id === "programs" ? void copyName(key, telling) : go(storedAddress(key, version)))} />
     </>
   );
   const heading = writing ? <WrittenTitle writing={writing} /> : <Title title={title} writes={false} onTitle={() => undefined} onEnter={() => undefined} />;
@@ -259,6 +267,7 @@ function Written({ page, title, look: lookOfPage, way, query, isNew = false, wai
   return (
     <Page look={look} title={title} way={way} tools={tools} heading={heading} tile={face && <IconMenu {...face} shown={look} />} cover={cover} adds={adds || undefined} isWide={isWide} font={frame.font} isSmall={frame.small}>
       <LivesIn page={page} />
+      <Way key={`way of ${key}`} page={key} title={title} said={steps} onRead={() => void makeSteps()} />
       <div role="status">
         {waits && (
           <Banner>
@@ -356,6 +365,24 @@ function useWriting(space: Space, page: PageShown, writes: boolean, editor: Edit
   // Whoever leaves the page does not leave words behind that wait for their turn.
   useEffect(() => () => writing?.now(), [writing]);
   return { writing: writes ? writing : undefined, left: writes ? undefined : writing, why: now.why };
+}
+
+/** So long one waits until typed words have arrived. */
+const ARRIVED = 5_000;
+/** Sends what was typed, and says whether all of it is saved. */
+function isStored(writing: Writing): Promise<boolean> {
+  writing.now();
+  return new Promise((resolve) => {
+    let end = () => undefined as void;
+    const done = (is: boolean) => {
+      clearTimeout(timer);
+      end();
+      resolve(is);
+    };
+    const timer = setTimeout(() => done(writing.isSaved), ARRIVED);
+    end = writing.watch(() => writing.isSaved && done(true));
+    if (writing.isSaved) done(true);
+  });
 }
 
 /** Whether the text on the screen is this version, and nothing in it waits. It can catch up long after the page came. */
