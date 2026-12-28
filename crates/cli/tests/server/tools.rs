@@ -90,6 +90,26 @@ fn a_reader_sees_no_tool_that_writes() {
     );
 }
 
+/// The most that each tool may take, so that one that grows is named. All together have less than the sum.
+const SHARES: [(&str, usize); 16] = [
+    ("map", 200),
+    ("inbox", 230),
+    ("claim", 330),
+    ("read", 380),
+    ("push", 1_750),
+    ("assign", 1_290),
+    ("hold", 800),
+    ("query", 320),
+    ("playbook", 490),
+    ("find", 520),
+    ("get", 330),
+    ("explain", 250),
+    ("history", 310),
+    ("check", 350),
+    ("write", 1_900),
+    ("manual", 240),
+];
+
 /// Scenario: mcp-over-http: The tools are few
 #[test]
 fn the_tools_are_short() {
@@ -98,8 +118,22 @@ fn the_tools_are_short() {
     let person = folder.key("acme", "people/ana", "approve").1;
     let server = folder.serve();
     for key in [&key, &person] {
-        let listed = server.rpc(key, "tools/list", &json!({})).json()["result"]["tools"].to_string();
-        assert!(listed.len() < 10_000, "{} characters", listed.len());
+        let listed = server.rpc(key, "tools/list", &json!({})).json()["result"]["tools"].clone();
+        for tool in listed.as_array().unwrap() {
+            let name = tool["name"].as_str().unwrap();
+            let share = SHARES
+                .iter()
+                .find(|(known, _)| *known == name)
+                .unwrap_or_else(|| panic!("`{name}` has no share"));
+            let size = tool.to_string().len();
+            assert!(
+                size <= share.1,
+                "`{name}` takes {size} characters, and its share is {}: say it in docs/manual",
+                share.1
+            );
+        }
+        let size = listed.to_string().len();
+        assert!(size < 9_700, "{size} characters");
     }
     let hello = json!({"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}});
     let said = server.rpc(&key, "initialize", &hello).json()["result"]["instructions"].to_string();

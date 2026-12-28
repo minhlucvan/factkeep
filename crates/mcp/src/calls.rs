@@ -133,7 +133,7 @@ pub(crate) struct Write {
 #[derive(JsonSchema)]
 #[expect(dead_code, reason = "`nested` reads it, and this describes it: a test compares them")]
 struct Flat {
-    /// Lower case words joined by - and /, such as team/price
+    /// Such as team/price
     key: Key,
     /// The version you read. A new fact has none, and needs `value` and `kind`
     saw: Option<Version>,
@@ -147,16 +147,16 @@ struct Flat {
     kind: Option<Kind>,
     /// Your claim, not a person's approval. Leave it out, unless told to or the fact is wrong
     status: Option<Status>,
-    /// The keys it was worked out from, at their version now, or key@3. Give it again with a new value
+    /// Keys it was worked out from, or key@3. Give it again with a new value
     rests_on: Option<Vec<String>>,
-    /// Where it was read, with the exact words. Give it again with a new value
+    /// With the exact words. Give it again with a new value
     evidence: Option<Vec<Read>>,
     valid: Option<Valid>,
-    /// When it became public, such as 2026-12-25, if the source says so: never guess
+    /// When it became public, if the source says so: never guess
     public_at: Option<String>,
     /// When to look again
     due: Option<String>,
-    /// How it was made. Never put a login in
+    /// Never put a login in
     #[schemars(with = "Option<Value>")]
     made: Option<Recipe>,
 }

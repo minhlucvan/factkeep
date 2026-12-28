@@ -8,14 +8,14 @@
 | --- | --- | --- | --- |
 | The eighth join | 9,985 | 9,946 | 2,815 |
 | After part A | 9,766 | 9,727 | 2,815 |
-| After part B | 9,604 | 9,565 | 2,782 |
-| With what comes back | 9,628 | 9,589 | 2,782 |
+| After part B | 9,617 | 9,578 | 2,782 |
+| With what comes back | 9,641 | 9,602 | 2,782 |
 
-The limit is 10,000. After both parts, 371 characters stay free for a person.
+The limit was 10,000 and is 9,700 now, so that nobody uses up the room unseen. 58 characters stay free for a person.
 
 ## What moves into the manual
 
-**Nothing of this is done. The lead decides first.** Every other sentence stays where it is. What leaves the short words stands on the page of the same tool.
+The lead agreed to both parts on 2026-12-28, without one row: `write` `changes.value` keeps "as any JSON", because no refusal catches a list that was written as text. Every other sentence stays where it is. What leaves the short words stands on the page of the same tool.
 
 **Part A** says less about a field:
 
@@ -41,7 +41,6 @@ The limit is 10,000. After both parts, 371 characters stay free for a person.
 | `playbook` `key` | To `start` its name or page, to `show` a key or a run | Its name or page, or a run | 27 | Give a run to `start`. It is refused |
 | `push` `facts` | …Else as in `write`. The next task gets them | …Else as in `write` | 25 | Write its numbers only into the page, where the next one must search for them |
 | `assign` `tasks.after` | What comes first, as `name` or key. It gets what they made | What comes first, as `name` or key | 24 | Name the same key in `inputs` too, which does no harm |
-| `write` `changes.value` | The value alone, as any JSON: 20, not "20 EUR a month" | The value alone: 20, not "20 EUR a month" | 13 | Not know that a list may be a value |
 
 **Comes back:** `hold` says again that `give_up` is "so that another can try". It costs 24.
 
@@ -49,7 +48,7 @@ What stays: the four kinds of `write`, the example of a fact in `push`, `saw`, t
 
 ### Why not 9,000
 
-The lead asked for 9,000. The words alone do not give that without a loss of meaning. What would, for a person, after parts A and B:
+The words alone do not give that without a loss of meaning. What would, for a person:
 
 | What goes | Saves | What is lost |
 | --- | --- | --- |
@@ -58,7 +57,7 @@ The lead asked for 9,000. The words alone do not give that without a loss of mea
 | `needs_tip` from the schema of `assign` | 72 | The same |
 | The list of kinds in `facts` of `push` | 62 | An agent guesses a kind that does not exist, and is refused |
 
-All four together give 8,955. None of them is proposed.
+All four together give 8,968. The lead agreed that they cost more than they bring.
 
 ## Red
 
@@ -99,10 +98,12 @@ With the seventh join came the page `mandates` and the code `name_taken`. Their 
 
 ## Not run
 
-On this branch nothing was compiled after the seventh join. The eighth join (a9760a54) built the server part and mended its tests. What it printed comes here when the session that joins has sent it.
+The tests of the manual ran in the eighth join: see below.
 
 - The table above: what a refusal says without the words was read in the code and not tried
-- 4.2, which waits for the word of the lead
+- **4.2: the words are cut, but nothing of it was compiled**, because less than 20 GB were free. By script a person gets 9,641 characters
+- `crates/cli/tests/server/tools.json` must be written with `cargo test -p factkeep --test server tools::write -- --ignored`. Until then `each_word_that_agents_read_is_meant` must fail
+- The limit of 9,700 against the words from before: 9,985 is over it, but the test was not run to show that
 - The trial with real agents, which needs the word of the owner
 - `cargo xtask verify`
 
