@@ -2,39 +2,63 @@
 
 ## Sizes
 
-`tools/list` in characters, from the stored list where the test of the server compares it. It is the same on the seventh join (f6347c7c) as on the branch with work that follows a page (15134976). `manual` and the table are counted with a script. To be measured again from a running server.
+`tools/list` in characters, from the stored list of the eighth join (a9760a54), which has `manual`. What comes after it is counted with a script.
 
 | | A person | An agent that works | One that only reads |
 | --- | --- | --- | --- |
-| The join | 9,910 | 9,871 | 2,704 |
-| With work that follows a page | 9,993 | 9,954 | 2,704 |
-| With `manual`, which takes 240 | 10,233 | 10,194 | 2,944 |
-| After the table below | 9,937 | 9,898 | 2,926 |
+| The eighth join | 9,985 | 9,946 | 2,815 |
+| After part A | 9,766 | 9,727 | 2,815 |
+| After part B | 9,604 | 9,565 | 2,782 |
+| With what comes back | 9,628 | 9,589 | 2,782 |
 
-The limit is 10,000. After the table, 62 characters stay free for a person.
+The limit is 10,000. After both parts, 371 characters stay free for a person.
 
 ## What moves into the manual
 
 **Nothing of this is done. The lead decides first.** Every other sentence stays where it is. What leaves the short words stands on the page of the same tool.
 
+**Part A** says less about a field:
+
 | Field | Now | Then | Saves | What an agent could do wrong without it |
 | --- | --- | --- | --- | --- |
-| `write` `changes.made` | How it was made, such as {"how": "formula", "words": "spend / days"}. Never put a login in | Never put a login in | 78 | Leave the recipe out, or guess its form. The refusal says it |
 | `write` `changes.key` | Lower case words joined by - and /, such as team/price | Such as team/price | 36 | Write a key with capitals. It is refused with what a key looks like |
 | `assign` `tasks.gives` | Results it must give, each with its `form` in words | Results it must give | 31 | Not see that `form` is there: the schema still names it |
 | `write` `changes.rests_on` | The keys it was worked out from, at their version now, or key@3. Give it again with a new value | Keys it was worked out from, or key@3. Give it again with a new value | 26 | Not know that a key alone means the version now. That is what happens |
 | `push` `documents.markdown` | The whole text. Or `html` or `json` | The whole text | 21 | Not see `html` and `json`: the schema still names them |
-| `write` `changes.public_at` | When anyone could have known it, such as 2026-12-25, if the source says so: never guess | When anyone could have known it, if the source says so: never guess | 20 | Write a date in another form. The refusal shows one |
-| `push` `learned` | Tips for next time: {"key": "sales/tips/ask", "title", "when", "do", "why", "ends_if"}. `saw` changes one | Tips for next time: {"key": "sales/tips/ask", "title", "when", "do", "why", "ends_if"} | 19 | Write a second tip and not correct the first. `saw` is on the page `push` |
+| `write` `changes.public_at` | When it became public, such as 2026-12-25, if the source says so: never guess | When it became public, if the source says so: never guess | 20 | Write a date in another form. The refusal shows one |
+| `push` `learned` | Tips for next time: key such as sales/tips/ask, title, when, do, why, ends_if. `saw` changes one | Tips for next time: key such as sales/tips/ask, title, when, do, why, ends_if | 19 | Write a second tip and not correct the first |
 | `write` `changes.evidence` | Where it was read, with the exact words. Give it again with a new value | With the exact words. Give it again with a new value | 19 | Nothing: the schema names `source` and `quote` |
-| `find` `by` | Only by writers whose name has this in it: not proof | Part of a writer's name: not proof | 18 | Nothing |
-| `assign` `tasks.inputs` | Keys to work from, or key@3 for version 3 | Keys to work from, or key@3 | 14 | Not know what `@3` means here. `rests_on` shows the same form |
-| `push` `suggest` | Words only you try: page, saw, edits [{old, new}], why, in a folder path | Words only you try, in a folder path: see `manual` | 22 | Send edits in a wrong form. The refusal has a whole example |
+| `write` `changes.made` | How it was made. Never put a login in | Never put a login in | 17 | Leave it out. The name says a little |
 | `query` `tool` | Its key, or the `task` of an earlier question | Its key, or an earlier `task` | 16 | Nothing |
+| `assign` `tasks.inputs` | Keys to work from, or key@3 for version 3 | Keys to work from, or key@3 | 14 | Not know what `@3` means. `rests_on` shows the same form |
+
+**Part B** takes a whole sentence from a tool, or a part of one:
+
+| Field | Now | Then | Saves | What an agent could do wrong without it |
+| --- | --- | --- | --- | --- |
+| `push` itself | Give back what you made, all or nothing. `done` ends the task, and `ready` counts those you can claim. | Give back what you made, all or nothing. `done` ends the task. | 40 | Ask `inbox` once more. The answer still has `ready` |
+| `find` itself | Search the facts. Start here. Without words it lists them all. | Search the facts. Start here. | 33 | Not know how to list all. `words` is not required |
+| `playbook` `key` | To `start` its name or page, to `show` a key or a run | Its name or page, or a run | 27 | Give a run to `start`. It is refused |
+| `push` `facts` | …Else as in `write`. The next task gets them | …Else as in `write` | 25 | Write its numbers only into the page, where the next one must search for them |
+| `assign` `tasks.after` | What comes first, as `name` or key. It gets what they made | What comes first, as `name` or key | 24 | Name the same key in `inputs` too, which does no harm |
+| `write` `changes.value` | The value alone, as any JSON: 20, not "20 EUR a month" | The value alone: 20, not "20 EUR a month" | 13 | Not know that a list may be a value |
 
 **Comes back:** `hold` says again that `give_up` is "so that another can try". It costs 24.
 
 What stays: the four kinds of `write`, the example of a fact in `push`, `saw`, that a push is all or nothing, what ends a claim, and that a person approves.
+
+### Why not 9,000
+
+The lead asked for 9,000. The words alone do not give that without a loss of meaning. What would, for a person, after parts A and B:
+
+| What goes | Saves | What is lost |
+| --- | --- | --- |
+| `openWorldHint: false` from every tool | 352 | A program that calls the tools must then assume that they reach outside, because that is the default of MCP. It may ask people more often |
+| `suggest` and `tried` from the schema of `push` | 187 | An agent finds them only in the manual, and a client that sends only named fields cannot send them |
+| `needs_tip` from the schema of `assign` | 72 | The same |
+| The list of kinds in `facts` of `push` | 62 | An agent guesses a kind that does not exist, and is refused |
+
+All four together give 8,955. None of them is proposed.
 
 ## Red
 
@@ -75,10 +99,9 @@ With the seventh join came the page `mandates` and the code `name_taken`. Their 
 
 ## Not run
 
-Waiting for room on the disk and for a slot:
+On this branch nothing was compiled after the seventh join. The eighth join (a9760a54) built the server part and mended its tests. What it printed comes here when the session that joins has sent it.
 
-- `cargo test -p factkeep-mcp` again, clippy, and `cargo xtask check` after the seventh join
-- **Everything of the server.** `manual` is connected there, and its tests stand in `crates/cli/tests/server/manual.rs`, but none of it was compiled yet
-- `each_word_that_agents_read_is_meant` and `the_tools_are_short` must fail now: the stored list lacks `manual`, and the list is over the limit until the table above is decided
+- The table above: what a refusal says without the words was read in the code and not tried
+- 4.2, which waits for the word of the lead
 - The trial with real agents, which needs the word of the owner
 - `cargo xtask verify`
