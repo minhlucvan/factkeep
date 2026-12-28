@@ -1204,6 +1204,29 @@ impl Store for Few {
     }
 }
 
+/// A page is saved however far the lists are, so a write may not take in all news first. Only a mandate asks for that,
+/// and here is none that a person approved.
+#[test]
+fn a_write_without_a_mandate_reads_no_news() {
+    let world = common::over(|clock| Few::new(clock, 2, 0));
+    let write = |team: &Team<Few>, name: &str| {
+        let fact = Fact::new(json!(4), Kind::Asserted, Status::Proposed);
+        let expected = vec![Expected { key: key(name), version: None }];
+        block_on(team.write(&common::ana(), vec![Write::new(key(name), fact)], expected)).unwrap();
+    };
+    for n in 0..7 {
+        write(&world.team, &format!("teas/t{n}"));
+    }
+    let fresh = Team::new(Arc::clone(&world.store), Arc::clone(&world.clock));
+    let before = world.store.asked.load(Ordering::SeqCst);
+    write(&fresh, "teas/one-more");
+    assert_eq!(
+        world.store.asked.load(Ordering::SeqCst) - before,
+        0,
+        "it took in the news of the whole space"
+    );
+}
+
 #[test]
 fn a_store_may_give_a_few_at_a_time() {
     let world = common::over(|clock| Few::new(clock, 2, 0));

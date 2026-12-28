@@ -8,7 +8,8 @@ use axum::Extension;
 use axum::extract::{RawQuery, Request, State};
 use factkeep_contract::{CommitId, Key, Lock, Marks, Run, Task, Timestamp, Unreadable};
 use factkeep_team::shapes::{
-    BoardAsk, BoardLine, ChangedFact, JournalAsk, JournalEntry, Line, NeedsYes, News, Stage, Under,
+    BoardAsk, BoardLine, ChangedFact, JournalAsk, JournalEntry, Line, MandateDay, NeedsYes, News, Sampled,
+    Stage, Under,
 };
 use pollster::block_on;
 use schemars::JsonSchema;
@@ -389,9 +390,21 @@ impl<T> Few<T> {
     }
 }
 
+/// How many of the sample one answer shows.
+const SAMPLE: usize = 50;
+
 /// What a person has to look at. Nothing here is a message that is stored.
 #[derive(JsonSchema, Serialize)]
 pub(crate) struct TodayRead {
+    /// What a mandate covers and left to a person, each with the reason, the oldest first. It comes before all others.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    stopped: Option<Few<Named<NeedsYes>>>,
+    /// What each mandate accepted, one line for each that did something lately, is paused or ends soon.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    mandates: Vec<MandateDay>,
+    /// Some accepted changes to look at afterwards, the newest first, at most 50. Nothing waits for that.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    sample: Vec<Sampled>,
     /// What needs the yes of this person, the oldest first. Empty for someone who may not say yes.
     #[serde(skip_serializing_if = "Option::is_none")]
     yes: Option<Few<Named<NeedsYes>>>,
@@ -426,6 +439,7 @@ fn first<T>(
 #[derive(Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 enum LastOfDay {
+    Stopped(Timestamp, Key),
     Yes(Timestamp, Key),
     Own(Timestamp, Key),
     Questions(Key),
@@ -445,7 +459,28 @@ pub(crate) async fn today(
         let seen = server.folder.keys().seen_by(&caller.key.workspace, &caller.key.name)?;
         let day = block_on(team.whole_day(&caller.who, &seen))?;
         let is_first = last.is_none();
-        let mut read = TodayRead { yes: None, own: None, questions: None, news: None };
+        let mut read = TodayRead {
+            stopped: None,
+            mandates: Vec::new(),
+            sample: Vec::new(),
+            yes: None,
+            own: None,
+            questions: None,
+            news: None,
+        };
+        if is_first {
+            read.mandates = day.mandates;
+            read.sample = day.sample.into_iter().take(SAMPLE).collect();
+        }
+        if is_first || matches!(last, Some(LastOfDay::Stopped(..))) {
+            let is_later = |one: &NeedsYes| match &last {
+                Some(LastOfDay::Stopped(at, key)) => (one.at, &one.what.key) > (*at, key),
+                _ => true,
+            };
+            let place = |one: &NeedsYes| LastOfDay::Stopped(one.at, one.what.key.clone());
+            read.stopped =
+                Some(first(&question, day.stopped, most, is_later, place)?.named(caller, needs_yes)?);
+        }
         if is_first || matches!(last, Some(LastOfDay::Yes(..))) {
             let is_later = |one: &NeedsYes| match &last {
                 Some(LastOfDay::Yes(at, key)) => (one.at, &one.what.key) > (*at, key),

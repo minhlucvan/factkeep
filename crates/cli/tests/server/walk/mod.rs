@@ -15,6 +15,7 @@ mod folder;
 mod frame;
 mod holding;
 mod journey;
+mod mandates;
 mod news;
 mod parts;
 mod reading;

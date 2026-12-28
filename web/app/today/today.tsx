@@ -1,6 +1,6 @@
 import { Fragment, useId, useState, type ReactNode } from "react";
 
-import type { Beginning as Space, Few, NeedsYes, Today as Answer } from "../../client/shapes.ts";
+import type { Accepted, Beginning as Space, Few, MandateDay, NeedsYes, Today as Answer } from "../../client/shapes.ts";
 import { Tile } from "../../design/tile.tsx";
 import { Adds, Page, PageMenu, Star, Versions, Waiting } from "../frame/index.tsx";
 import { pageAddress } from "../journal/index.tsx";
@@ -9,7 +9,7 @@ import { BEGINNING, TODAY } from "../questions.ts";
 import { toPage } from "../heights.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { daysAgo, many, whyOf, wholeTime } from "../words.ts";
-import { askRow, newsRow, yesRow, type DayRow } from "./rows.ts";
+import { askRow, mandateName, mandateSays, newsRow, sampleRow, yesRow, type DayRow } from "./rows.ts";
 import "./today.css";
 
 const day = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long" });
@@ -68,20 +68,64 @@ function Beginning() {
   );
 }
 
-function Parts({ day: { yes, own, questions, news, upto, unreadable = [] }, decides }: { day: Answer; decides: boolean }) {
+function Parts({ day: { stopped, mandates = [], sample = [], yes, own, questions, news, upto, unreadable = [] }, decides }: { day: Answer; decides: boolean }) {
   const { me } = useSpace();
-  const isCalm = !(decides && yes?.total) && !questions?.total && !news?.total;
+  const isCalm = !(decides && (stopped?.total || yes?.total)) && !questions?.total && !news?.total;
   return (
     <>
+      {decides && <Part name="Left to you by a mandate" few={stopped} row={(one) => yesRow(one, me.name)} />}
       {decides && <Part name="Needs your yes" few={yes} row={(one) => yesRow(one, me.name)} />}
       <OwnChanges own={own} />
       <Part name="Questions for you" few={questions} row={(one) => askRow(one, me.name)} />
+      <Mandates all={mandates} />
+      {decides && <Part name="Accepted, to look at if you like" few={{ list: sample, total: sample.length, complete: true }} row={sampleRow} first={FIRST} />}
       <Part name="New since you last looked" few={news} row={(one) => newsRow(one, me.name)} first={FIRST}>
         <Seen upto={upto} />
       </Part>
       {isCalm && <p className="calm">Nothing new, and nothing waits for you.</p>}
       {unreadable.length > 0 && <p className="soft small calm">{`${unreadable.length} of what belongs here cannot be read.`}</p>}
     </>
+  );
+}
+
+/** What was approved ahead of time did this. Each line opens all that it accepted. */
+function Mandates({ all }: { all: MandateDay[] }) {
+  const title = useId();
+  if (!all.length) return null;
+  return (
+    <section aria-labelledby={title}>
+      <h3 id={title} aria-level={2}>
+        Accepted by mandates
+      </h3>
+      {all.map((one) => (
+        <Mandate key={one.mandate} one={one} />
+      ))}
+    </section>
+  );
+}
+
+function Mandate({ one }: { one: MandateDay }) {
+  const [isOpen, setOpen] = useState(false);
+  return (
+    <details className="mandate" onToggle={({ currentTarget }) => setOpen(currentTarget.open)}>
+      <summary>
+        <b>{mandateName(one.mandate)}</b> <span className="soft">{mandateSays(one).join(". ")}</span>
+      </summary>
+      {isOpen && <AllAccepted mandate={one.mandate} />}
+    </details>
+  );
+}
+
+function AllAccepted({ mandate }: { mandate: string }) {
+  const { value, why } = useAnswer<Accepted>(`/v1/accepted?mandate=${encodeURIComponent(mandate)}`);
+  if (!value) return <Waiting why={why} />;
+  if (!value.total) return <p className="soft">Nothing that it accepted stands now.</p>;
+  return (
+    <ul aria-label={`Accepted under ${mandateName(mandate)}`}>
+      {value.accepted.map((one) => (
+        <Row key={`${one.key}@${one.version}`} row={sampleRow({ ...one, mandate })} />
+      ))}
+    </ul>
   );
 }
 

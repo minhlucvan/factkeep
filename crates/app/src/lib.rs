@@ -30,7 +30,7 @@ pub use author::author_from;
 pub use change::Prepared;
 pub use edge::{Ahead, Copied, Hand, Origin, copy, look};
 pub use error::{Error, Report};
-pub use factkeep_core::{near, nearest, plain};
+pub use factkeep_core::{in_words, near, nearest, plain};
 pub use factkeep_core::{visible, visible_json};
 pub use factkeep_store_vault::{NotPushed, Problem, Pushed, VaultStore};
 pub use locks::unlocked;
@@ -38,7 +38,7 @@ pub use project::{PROJECT_FILE, Project, first_moment, from_toml, moment, system
 pub use scopes::{Grip, in_scope, worker};
 pub use shapes::{
     Built, Change, Check, Decision, Dependent, Explanation, Fields, Finding, Found, Moved, Place, Read,
-    Reason, Search, Seen, Source, SourceSeen, View, Went, Written, WrittenFact,
+    Reason, Search, Seen, Source, SourceSeen, UnderMandate, View, Went, Written, WrittenFact,
 };
 pub use surfaces::Surfaces;
 pub use words::{Looked, searched, writers};

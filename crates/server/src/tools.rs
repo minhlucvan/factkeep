@@ -4,9 +4,10 @@ use std::collections::BTreeMap;
 use std::io::Read;
 use std::sync::Arc;
 
-use factkeep_app::{Decision, Place, Source};
+use factkeep_app::{Decision, Place, Source, UnderMandate};
 use factkeep_contract::{
-    Applied, At, Dependency, Input, Key, Kind, Record, Run, State, Store, Task, Timestamp, Version, Wanted,
+    Act, Applied, At, Dependency, Input, Key, Kind, Record, Ruling, Run, State, Store, Task, Timestamp,
+    Version, Wanted,
 };
 use factkeep_mcp::{Writes, nested, takes};
 use factkeep_team::shapes::{
@@ -704,6 +705,7 @@ fn claim_shown(
     // The task is claimed, so a decision that cannot be read must not stop it. The input then looks undecided.
     let decisions = block_on(space.team.decisions(who, &read)).unwrap_or_default();
     let mut decisions = decisions.into_iter();
+    let mut rulings = block_on(space.team.rulings(who, &read)).unwrap_or_default().into_iter();
     let inputs: Vec<Value> = task
         .inputs
         .iter()
@@ -712,7 +714,7 @@ fn claim_shown(
             // Whatever is wrong with an input, the agent must hear that too.
             let shown = record.map(|record| {
                 let mut shown = shown(space, &record, left.min(TEXT));
-                decided(&mut shown, decisions.next().flatten());
+                decided(&mut shown, decisions.next().flatten(), rulings.next().flatten());
                 if let Some(draft) = task.drafts.iter().find(|draft| draft.key == *key) {
                     shown["place"] = json!(draft.place);
                 }
@@ -842,8 +844,21 @@ pub(crate) fn record(space: &Workspace, key: &Key, version: Option<Version>) -> 
     })
 }
 
-/// Says what a person decided about the version that is shown. The key of this server proves who it was.
-fn decided(shown: &mut Value, decision: Option<Decision>) {
+/// Says what a person decided about the version that is shown, and apart from that what a mandate said. The key of this
+/// server proves who the person was, also the one who gave the mandate.
+fn decided(shown: &mut Value, decision: Option<Decision>, ruling: Option<Ruling>) {
+    let act = decision.as_ref().map(|decision| decision.act);
+    if let Some(ruling) = ruling {
+        let name = match (ruling.accepted, act) {
+            (true, None | Some(Act::Approve | Act::Comment)) => Some("accepted"),
+            (false, None) => Some("held"),
+            _ => None,
+        };
+        if let Some(name) = name {
+            shown[name] = json!(UnderMandate::from(ruling));
+            shown[name]["proved"] = json!(true);
+        }
+    }
     let Some(mut decision) = decision else { return };
     let length = decision.why.as_ref().map_or(0, |why| why.chars().count());
     decision.why = decision.why.map(|why| why.chars().take(WORDS).collect());
@@ -973,9 +988,11 @@ fn read(
     let Some(name) = file else {
         let (_, content) = content(&record.fact.value);
         if from == 0 {
-            let decision = block_on(space.team.decisions(who, std::slice::from_ref(&record)))?.pop();
+            let one = std::slice::from_ref(&record);
+            let decision = block_on(space.team.decisions(who, one))?.pop();
+            let ruling = block_on(space.team.rulings(who, one))?.pop();
             let mut shown = shown(space, &record, TEXT);
-            decided(&mut shown, decision.flatten());
+            decided(&mut shown, decision.flatten(), ruling.flatten());
             return Ok(shown);
         }
         let mut shown = json!({"key": record.key, "version": record.version});

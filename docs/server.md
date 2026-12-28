@@ -389,6 +389,7 @@ echo "Authorization: Bearer $FACTKEEP_KEY" | curl -H @- http://127.0.0.1:4600/v1
 | `POST /v1/team/ask_page`, `under`, `reply`, `keep`, `make_work`, `close` | [Questions under a page](#questions-under-a-page). The shapes are in `crates/team/src/shapes/spaces.rs` |
 | `POST /v1/team/agents`, `member` | [The place of an agent](#the-place-of-an-agent). The shapes are in the same file |
 | `POST /v1/team/today`, `seen`, `journal`, `beginning` | [Today and the journal](#today-and-the-journal). The shapes are in the same file |
+| `GET /v1/mandates`, `GET /v1/accepted`, `POST /v1/ask/mandate`, `POST /v1/do/mandate.pause`, `mandate.resume`, `mandate.undo` | What was [approved ahead of time](commands.md#mandate). The shapes are in `crates/team/src/shapes/mandates.rs` |
 | `POST /mcp` | The tools, over MCP |
 
 **The number of the protocol** is 1. Each answer has it in the header `X-Factkeep-Protocol`, and a program sends the one it was made for. Without the header it is served like the newest. A new field in an answer does not change the number, so pass over fields that you do not know. In a request, an unknown field is refused.

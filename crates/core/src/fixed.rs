@@ -87,6 +87,14 @@ listed! {
         SkipStep,
         /// Stopping a run.
         StopRun,
+        /// The yes to a mandate, after which changes count without one.
+        GiveMandate,
+        /// Stopping a mandate.
+        PauseMandate,
+        /// Letting a mandate go on after it was stopped.
+        ResumeMandate,
+        /// Taking back what a mandate accepted.
+        UndoMandate,
     }
 }
 
@@ -108,6 +116,10 @@ impl OnlyPeople {
             Self::Answer => "answering for a task",
             Self::SkipStep => "skipping a step",
             Self::StopRun => "stopping a run",
+            Self::GiveMandate => "letting changes count ahead of time, by a yes to a mandate",
+            Self::PauseMandate => "pausing a mandate",
+            Self::ResumeMandate => "going on with a mandate",
+            Self::UndoMandate => "taking back what a mandate accepted",
         }
     }
 
@@ -116,8 +128,15 @@ impl OnlyPeople {
     pub fn about(self) -> About {
         match self {
             Self::LetAgentIn | Self::PlaceAgent | Self::PassTrial => About::Agents,
-            Self::LetComputerIn | Self::GiveKeys | Self::MakeSpace => About::Rights,
-            Self::Decide | Self::WriteDecided | Self::MoveApproved | Self::Settle => About::Decided,
+            Self::LetComputerIn
+            | Self::GiveKeys
+            | Self::MakeSpace
+            | Self::GiveMandate
+            | Self::PauseMandate
+            | Self::ResumeMandate => About::Rights,
+            Self::Decide | Self::WriteDecided | Self::MoveApproved | Self::Settle | Self::UndoMandate => {
+                About::Decided
+            }
             Self::Answer | Self::SkipStep | Self::StopRun => About::Waits,
         }
     }
@@ -137,7 +156,11 @@ impl OnlyPeople {
             | Self::Settle
             | Self::Answer
             | Self::SkipStep
-            | Self::StopRun => Person::Approves,
+            | Self::StopRun
+            | Self::GiveMandate
+            | Self::PauseMandate
+            | Self::ResumeMandate
+            | Self::UndoMandate => Person::Approves,
         }
     }
 }

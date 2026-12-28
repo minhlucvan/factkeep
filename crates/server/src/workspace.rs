@@ -7,7 +7,7 @@ use std::sync::{Arc, PoisonError, RwLock, RwLockReadGuard};
 
 use factkeep_app::Error;
 use factkeep_contract::{
-    At, Changed, Clock, Commit, CommitId, Committed, Folder, Key, Lock, Page, Record, Review, Store,
+    At, Changed, Clock, Commit, CommitId, Committed, Folder, Key, Lock, Mandate, Page, Record, Review, Store,
     StoreError,
 };
 use factkeep_review::Room;
@@ -266,10 +266,10 @@ impl Guarded {
     }
 
     /// The team checks the role, the files and the locks. Here everything of ours is closed, for every role. Only the rule
-    /// of a folder can be suggested like any fact: the store takes nothing else there, and it counts for nobody before a
+    /// of a folder and a mandate can be suggested like any fact: the store takes nothing else there, and it counts for nobody before a
     /// person approved it.
     fn check(&self, key: &Key) -> Result<(), StoreError> {
-        if is_within(key.as_str(), "sys") && !Folder::is_place(key) {
+        if is_within(key.as_str(), "sys") && !Folder::is_place(key) && !Mandate::is_place(key) {
             return Err(StoreError::NotAllowed(not_yours(key.as_str())));
         }
         Ok(())

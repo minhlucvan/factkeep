@@ -1,0 +1,11 @@
+{
+  "module": "box:clean", "about": "Cleans one item of a source. The script gets `item`. The original stays.",
+  "functions": [
+    {"name": "clean", "takes": "(look: (input: CleanInput) => unknown) => Script", "says": "Makes it from a function that gives the clean text or value.", "example": "clean(({ item }) => item.text.trim())({ item: { text: \"4,00 EUR \" } })", "gives": "4,00 EUR",
+      "cases": [
+        {"says": "nothing", "run": "clean(() => undefined)({})", "error": ["clean", "undefined"]},
+        {"says": "`null` says that nothing is left", "run": "clean(() => null)({})", "gives": null},
+        {"says": "not finite", "run": "clean(() => NaN)({})", "error": ["clean", "NaN"]}
+      ] }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "module": "box:query", "about": "What a question asks over many facts. The script gets `rows` and `args`.",
+  "functions": [
+    {"name": "query", "takes": "(look: (input: QueryInput) => Row[]) => Script", "says": "Makes a query from a function that gives rows. A row is an object with names.", "example": "query(({ rows, args }) => rows.map(({ cups }) => ({ sum: cups * args.price })))({ rows: [{ cups: 2 }], args: { price: 4 } })", "gives": [{"sum": 8}],
+      "cases": [
+        {"says": "no rows are an answer", "run": "query(() => [])({})", "gives": []},
+        {"says": "a number", "run": "query(() => 4)({})", "error": ["query", "list", "4"]},
+        {"says": "a row without names", "run": "query(() => [{ a: 1 }, 2])({})", "error": ["query", "row 2"]},
+        {"says": "a number that is not finite", "run": "query(() => [{ a: { b: 1 / 0 } }])({})", "error": ["query", "0.a.b", "Infinity"]},
+        {"says": "something that is no value", "run": "query(() => [{ a: () => 1 }])({})", "error": ["query", "0.a"]}
+      ] }
+  ]
+}
