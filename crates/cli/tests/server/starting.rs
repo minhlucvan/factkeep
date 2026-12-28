@@ -266,6 +266,8 @@ fn an_order_leads_an_agent_past_the_handbook_that_it_does_not_have() {
         // What a person typed stays as they typed it.
         let typed = usize::from(order.contains("Count the chairs"));
         assert_eq!((order.matches("{come in}").count(), order.contains("{name}")), (typed, false), "{order}");
+        // None of these asks for a yes on Today, so nobody is sent there for one.
+        assert!(!order.contains("approve it on Today"), "{order}");
         if !came_in.insert(name) {
             continue;
         }

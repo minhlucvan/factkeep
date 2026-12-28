@@ -25,4 +25,4 @@ Put every file that you need on the way into the new folder `factkeep-work` in t
    factkeep artifact put how-we-work factkeep-work/how-we-work.md --title 'How we work'
    ```
 
-**You are done** when all of it is on the server. Tell the person in a few short sentences how many facts wait for them, and what you were not sure about, with the link to the server. They approve it on Today.
+**You are done** when all of it is on the server. Tell the person in a few short sentences how many facts wait for them, and what you were not sure about. Today does not ask for them, so give the address of each: that of the server, then `/w/` and the name of the fact. If you sent `how-we-work`, give them the address that was printed for it too: it counts only after their yes.

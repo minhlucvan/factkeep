@@ -23,4 +23,4 @@ The person asked for this, in their own words:
 4. Do what `TASK.md` in that folder says. Results go into `outputs/`: the file `outputs/reports/may.md` becomes the document `reports/may`.
 5. In that folder, run `factkeep push --done`.
 
-**You are done** when it is handed in. Tell the person in a few short sentences what you made, with the link to the server. They approve it on Today. Take no other task.
+**You are done** when it is handed in. Tell the person in a few short sentences what you made, with the link to the server. It stands there on Today, below "New since you last looked". Take no other task.
