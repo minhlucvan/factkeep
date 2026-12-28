@@ -332,7 +332,13 @@ pub(crate) const ROUTES: &[Route] = &[
         needs: Needs::Role(Role::Work),
         takes: json::<Commit>(),
         gives: json::<Committed>(),
-        refuses: &[(400, "unreadable"), (404, "unknown_commit"), (409, "conflict"), (409, "moved")],
+        refuses: &[
+            (400, "unreadable"),
+            (404, "unknown_commit"),
+            (409, "conflict"),
+            (409, "moved"),
+            (409, "name_taken"),
+        ],
         ..Route::new(
             "POST",
             "/v1/store/commit",
@@ -1379,6 +1385,7 @@ const ACTION: &[Refusal] = &[
     (409, "lost"),
     (409, "moved"),
     (409, "not_ready"),
+    (409, "name_taken"),
     (409, "place_taken"),
     (409, "taken"),
 ];
@@ -1430,6 +1437,7 @@ const PAGE: &[Refusal] = &[
     (409, "locked"),
     (409, "moved"),
     (409, "not_right"),
+    (409, "name_taken"),
     (409, "place_taken"),
     (409, "taken"),
     (409, "trashed"),

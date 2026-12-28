@@ -10,7 +10,6 @@ use factkeep_contract::{
     Act, At, Dependency, Drafted, Evidence, Expected, Fact, Key, Kind, Mandate, Review, State, Status, Store,
     Task, Write, mark,
 };
-use serde_json::Value;
 
 use crate::Error;
 use crate::claiming::Holding;
@@ -81,9 +80,9 @@ impl<S: Store> Team<S> {
             holding.filter(waits)
         {
             let answer = question.as_ref().map(|question| question.answer(task));
-            let pages = || push.artifacts.iter().filter(|made| is_page(&made.artifact));
+            let pages = || push.artifacts.iter().filter(|made| is_drafted(made));
             let there = self.newest(pages().map(|made| made.key.clone()).collect()).await?;
-            for made in push.artifacts.iter_mut().filter(|made| is_page(&made.artifact)) {
+            for made in push.artifacts.iter_mut().filter(|made| is_drafted(made)) {
                 let open = |draft: &&Drafted| draft.stands.is_none();
                 let old =
                     drafts.iter().filter(open).find(|draft| draft.key == made.key || draft.place == made.key);
@@ -224,7 +223,7 @@ pub(crate) fn is_draft(key: &Key) -> bool {
     is_below(key, Drafted::SCOPE)
 }
 
-/// Whether this is a page, and not a tip.
-fn is_page(value: &Value) -> bool {
-    mark(value) == Some("_artifact")
+/// Whether this is a page, and not a tip. A mandate waits for a yes where it stands, so it is never a draft before.
+fn is_drafted(Made { key, artifact, .. }: &Made) -> bool {
+    mark(artifact) == Some("_artifact") && !Mandate::is_place(key)
 }

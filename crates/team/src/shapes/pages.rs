@@ -156,6 +156,9 @@ pub struct DecidedPage {
     /// The tasks that had begun already, so the one before them was not opened again.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub begun_tasks: Vec<Key>,
+    /// The mandates that this yes to a plugin handed in. Each waits for a yes of its own.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub mandates: Vec<PageAt>,
     /// What did not work after the decision. The decision counts all the same.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub problem: Option<String>,

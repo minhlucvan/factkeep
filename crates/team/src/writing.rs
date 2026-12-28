@@ -4,8 +4,8 @@ use std::collections::BTreeSet;
 
 use factkeep_app::Grip;
 use factkeep_contract::{
-    Act, Artifact, Author, Committed, Edge, Expected, Folder, Frame, Key, Lock, Review, Status, Store,
-    StoreError, Tip, Value, Write, belongs_to_tasks, is_today, is_views, mark, views_of,
+    Act, Artifact, Author, Committed, Dependency, Edge, Expected, Folder, Frame, Key, Lock, Mandate, Review,
+    Status, Store, StoreError, Tip, Value, Write, belongs_to_tasks, is_today, is_views, mark, views_of,
 };
 use factkeep_core::{OnlyPeople, no_key_in_a_recipe};
 
@@ -57,6 +57,7 @@ impl<S: Store> Team<S> {
                 self.may_write(who, write, moves.same.contains(&write.key))?;
             }
             let framed = self.only_people_frame(who, &writes).await?;
+            all.extend(self.free_names(&writes, &expected).await?);
             // What goes along with a page is in no scope of its own, and its page is.
             let is_along = |write: &&Write| write.from.is_some() && !moves.places.contains(&write.key);
             let keys = writes.iter().filter(|write| !is_along(write)).map(|write| write.key.clone());
@@ -126,9 +127,11 @@ impl<S: Store> Team<S> {
         all.extend(unmoved.into_iter().filter(|new| !known(&new.key)));
         let placed = self.placed_by(who, writes).await?;
         all.extend(placed.expected.into_iter().filter(|new| !known(&new.key)));
+        let brought = self.handed_in_by(writes).await?;
+        all.extend(brought.expected.into_iter().filter(|new| !known(&new.key)));
         let accepting = self.by_mandates(who, writes, by).await?;
         all.extend(accepting.expected.into_iter().filter(|new| !known(&new.key)));
-        let more = opened.into_iter().chain(placed.writes).chain(accepting.writes);
+        let more = opened.into_iter().chain(placed.writes).chain(brought.writes).chain(accepting.writes);
         let both: Vec<Write> = writes.iter().cloned().chain(more).collect();
         // The caller speaks for itself. The rest is how the team sees it.
         let own = all.split_off(expected.len());
@@ -167,6 +170,27 @@ impl<S: Store> Team<S> {
             unmoved.extend(no.expected.into_iter().map(|(key, version)| Expected { key, version }));
         }
         Ok((opened, unmoved))
+    }
+
+    /// Refuses a mandate whose name another one has, unless its author names the version that they saw. Gives what the
+    /// commit must expect, so that nobody takes the name in between.
+    async fn free_names(&self, writes: &[Write], expected: &[Expected]) -> Result<Vec<Expected>, Error> {
+        let saw = |key: &Key| expected.iter().find(|one| one.key == *key).map(|one| one.version);
+        let is_new = |write: &&Write| {
+            write.from.is_none()
+                && !write.anew
+                && Mandate::is_place(&write.key)
+                && saw(&write.key).flatten().is_none()
+        };
+        let names: BTreeSet<Key> = writes.iter().filter(is_new).map(|write| write.key.clone()).collect();
+        if names.is_empty() {
+            return Ok(Vec::new());
+        }
+        if let Some((key, there)) = self.newest(names.clone()).await?.pop_first() {
+            return Err(Error::NameTaken(Dependency::new(key, there.version)));
+        }
+        let unnamed = names.into_iter().filter(|key| saw(key).is_none());
+        Ok(unnamed.map(|key| Expected { key, version: None }).collect())
     }
 
     /// How a page is shown is for people. An agent that writes the views of one leaves that as it was. Gives what the commit

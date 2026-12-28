@@ -43,6 +43,9 @@ pub struct MandateLine {
     /// The words of a person from which its newest version was made.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub asked: Option<AskedFor>,
+    /// The version of the plugin that brought its newest version.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub plugin: Option<Dependency>,
     /// What it says: the approved version, or else the one that waits.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub says: Option<Mandate>,

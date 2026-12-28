@@ -6,15 +6,15 @@ use factkeep_app::{Error, in_words, visible};
 use factkeep_contract::{Dependency, Key, Mandate, Record, Timestamp, Version, Word};
 use factkeep_team::files::Hash;
 use factkeep_team::shapes::{
-    AcceptedAsk, AcceptedList, MandateLine, MandateList, PauseMandate, ResumeMandate, Tried, TryMandate,
-    UndoMandate, Undone,
+    AcceptedAsk, AcceptedList, MandateLine, MandateList, PauseMandate, Push, ResumeMandate, Tried,
+    TryMandate, UndoMandate, Undone,
 };
 use factkeep_team::workspace::{self, Desk};
 use factkeep_team::{folder_of, read_mandate};
 use serde_json::json;
 
-use super::args::MandateCommand;
-use super::{Desktop, Office};
+use super::args::{ClaimArg, MandateCommand};
+use super::{Desktop, Grip, Office};
 use crate::Said;
 use crate::locate;
 use crate::problem::Problem;
@@ -139,15 +139,29 @@ fn suggest(
 ) -> Result<Said, Problem> {
     let key = place(folder, name)?;
     let mandate = read(folder, &key)?;
-    let office = desktop.office_to_write()?;
+    // In the folder of a task it is the result of that task.
+    let (office, mut grip) = if desktop.around()?.is_some_and(|(_, list)| !list.finished) {
+        let (office, grip) = desktop.grip(ClaimArg { claim: None })?;
+        (office, Some(grip))
+    } else {
+        (desktop.office_to_write()?, None)
+    };
     let before = saw.map(|saw| office.record(&key, Some(saw))).transpose()?;
     let made = workspace::made(&office, key.clone(), folder, None, before.as_ref())?;
-    let written = office.push(&super::only(made))?.written;
-    let version = written.first().map(|one| one.version);
+    let pushed = office.push(&Push { held: grip.as_ref().map(Grip::held), ..super::only(made) })?;
+    if let (Some(grip), Some(held)) = (&mut grip, pushed.held) {
+        grip.hold(held)?;
+    }
+    let version = pushed.written.first().map(|one| one.version);
     let version = version.ok_or_else(|| Problem::new("storage", "the store named no version"))?;
+    let end = if grip.is_some() {
+        "It is a result of your task. To finish that:\n  factkeep push --done\n"
+    } else {
+        ""
+    };
     let text = format!(
         "{key}  version {}\nA yes to it means: {}\nIt accepts nothing before a person {}\nTo see what it would have done:\n  factkeep mandate \
-         try {}\n",
+         try {}\n{end}",
         version.0,
         visible(&in_words(&mandate)),
         office.how_to_approve(&key, version),

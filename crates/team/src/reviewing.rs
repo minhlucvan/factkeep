@@ -14,6 +14,7 @@ use factkeep_core::{
 
 use crate::asking::too_long;
 use crate::index::{by_a_person, is_below};
+use crate::mandates::Brought;
 use crate::placing::{self, Placed, is_draft};
 use crate::shapes::{Decided, Doubt, Judge, Origin, Role, StepAt, Who};
 use crate::steps::No;
@@ -144,13 +145,28 @@ impl<S: Store> Team<S> {
             };
             writes.extend(placed.writes);
             expected.extend(placed.expected);
+            let brought = if *act == Act::Approve && Bundle::is_place(key) {
+                self.handed_in(&Dependency::new(key.clone(), *saw), &record.fact.value).await?
+            } else {
+                Brought::default()
+            };
+            writes.extend(brought.writes);
+            expected.extend(brought.expected);
             let first = writes.first().map(|write| write.key.clone());
             writes.extend(no.writes);
             expected.extend(no.expected.into_iter().map(|(key, version)| Expected { key, version }));
             if let (Some(done), Some(key)) = (self.commit(who, writes, expected).await?, first) {
                 let at = Dependency::new(key, done.versions[0]);
                 let No { opened, begun, opened_tasks, begun_tasks, .. } = no;
-                return Ok(Decided { at, opened, begun, opened_tasks, begun_tasks, stands: placed.stands });
+                return Ok(Decided {
+                    at,
+                    opened,
+                    begun,
+                    opened_tasks,
+                    begun_tasks,
+                    stands: placed.stands,
+                    mandates: brought.mandates,
+                });
             }
         }
         Err(Error::Busy)

@@ -18,13 +18,23 @@ use crate::team::{Team, role};
 const HOW: &str = "\n\n---\n\n\
 Make a mandate of these words of a person. Cover nothing that they did not say, and take the closest checks. \
 `factkeep mandate suggest --help` says how one is written. Try it with `factkeep mandate try FOLDER`. \
-If it does what they said, hand it in with `factkeep mandate suggest FOLDER`, and then finish this task. Only a person says yes to it.";
+If it does what they said, hand it in here, in the folder of this task, with `factkeep mandate suggest FOLDER`. So it is the \
+result of this task, and shows these words. Then finish the task with `factkeep push --done`. If there is none that fits, say \
+why with `factkeep push --done --note WHY`. Only a person says yes to a mandate.";
 /// The same for one that is there already, before its key and after it.
 const CHANGE: [&str; 2] = [
     "\n\n---\n\nA person wants the mandate `",
     "` different, as these words say. Change only that. Try it with `factkeep mandate try FOLDER`, hand in its next version \
-with `factkeep mandate suggest FOLDER`, and then finish this task. Only a person says yes to it.",
+here, in the folder of this task, with `factkeep mandate suggest FOLDER --saw VERSION`, and finish the task with \
+`factkeep push --done`. Only a person says yes to a mandate.",
 ];
+/// How both ended before a mandate was the result of its task. Tasks from then are still read.
+const OLD_HOW: &str = "\n\n---\n\n\
+Make a mandate of these words of a person. Cover nothing that they did not say, and take the closest checks. \
+`factkeep mandate suggest --help` says how one is written. Try it with `factkeep mandate try FOLDER`. \
+If it does what they said, hand it in with `factkeep mandate suggest FOLDER`, and then finish this task. Only a person says yes to it.";
+const OLD_CHANGE: &str = "` different, as these words say. Change only that. Try it with `factkeep mandate try FOLDER`, hand in its next version \
+with `factkeep mandate suggest FOLDER`, and then finish this task. Only a person says yes to it.";
 /// The name that such a task gets.
 const WISH: &str = "mandate";
 /// The longest title of a task that is made here, in letters.
@@ -39,10 +49,11 @@ fn goal(words: &str, change: Option<&Key>) -> String {
 
 /// What a person said, and the mandate that should be different, if this is such a task.
 fn words_in(goal: &str) -> Option<(&str, Option<Key>)> {
-    if let Some(words) = goal.strip_suffix(HOW) {
+    if let Some(words) = goal.strip_suffix(HOW).or_else(|| goal.strip_suffix(OLD_HOW)) {
         return Some((words, None));
     }
-    let (words, key) = goal.strip_suffix(CHANGE[1])?.rsplit_once(CHANGE[0])?;
+    let asked = goal.strip_suffix(CHANGE[1]).or_else(|| goal.strip_suffix(OLD_CHANGE))?;
+    let (words, key) = asked.rsplit_once(CHANGE[0])?;
     Some((words, Some(Key::parse(key).ok()?)))
 }
 
@@ -175,9 +186,16 @@ impl<S: Store> Team<S> {
         Ok(MandateStory { line, now, next, sample, looked, changing })
     }
 
-    /// The words of a person from which this version was made. A mandate is not handed in with a task, so it goes by what
-    /// its agent worked on. If two new ones can be meant, there are none: the wrong words are worse than no words.
+    /// The words of a person from which this version was made. If it is the result of a task, they are those of that task.
+    /// Else it goes by what its agent worked on. If two new ones can be meant, there are none: the wrong words are worse than no words.
     pub(crate) async fn words_for(&self, record: &Record) -> Result<Option<AskedFor>, Error> {
+        let maker = self.index().maker(&record.key, record.version).cloned();
+        if let Some(task) = maker {
+            let asked = self.asked_in(&task).await?;
+            let is_meant =
+                |(_, change): &(AskedFor, Option<Key>)| change.as_ref().is_none_or(|key| *key == record.key);
+            return Ok(asked.filter(is_meant).map(|(asked, _)| asked));
+        }
         let makers: Vec<Key> = self.index().makers(record).into_iter().cloned().collect();
         let (mut new, mut changes) = (Vec::new(), Vec::new());
         for task in makers {

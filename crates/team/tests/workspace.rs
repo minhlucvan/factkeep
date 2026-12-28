@@ -43,7 +43,13 @@ fn key(text: &str) -> Key {
 }
 
 fn refusal(code: &str) -> Box<Refusal> {
-    Box::new(Refusal { code: code.into(), message: format!("refused: {code}"), current: None, store: None })
+    Box::new(Refusal {
+        code: code.into(),
+        message: format!("refused: {code}"),
+        current: None,
+        store: None,
+        taken: None,
+    })
 }
 
 fn from() -> From {

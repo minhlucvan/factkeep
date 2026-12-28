@@ -4,8 +4,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_app::{Change, Fields, Source};
 use factkeep_contract::{
-    Artifact, Body, Dependency, Drafted, Evidence, Expected, Fact, Key, Kind, Recipe, Record, Stands, State,
-    Status, Store, StoreError, Suggestion, Task, Tip, Version, Write, mark,
+    Artifact, Body, Dependency, Drafted, Evidence, Expected, Fact, Key, Kind, Mandate, Recipe, Record,
+    Stands, State, Status, Store, StoreError, Suggestion, Task, Tip, Version, Write, mark,
 };
 use factkeep_core::looks_like_a_key;
 use serde_json::Value;
@@ -251,6 +251,11 @@ impl<S: Store> Team<S> {
         let mut moved = Vec::new();
         for (key, saw) in &seen {
             let now = known.get(key).map(|record| record.version);
+            if let (Some(there), None) = (now, saw)
+                && Mandate::is_place(key)
+            {
+                return Err(Error::NameTaken(Dependency::new((*key).clone(), there)));
+            }
             if now != *saw {
                 moved.push(Moved { key: (*key).clone(), saw: *saw, now });
             }

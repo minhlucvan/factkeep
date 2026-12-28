@@ -23,7 +23,7 @@ For 0.1, by the word of the owner on 28 December 2026. Start from the newest mai
 ## 3. Contributing, and walls
 
 - [ ] 3.1 The result of a task is a mandate folder, and names its task. The words of the task say so. `cargo test -p factkeep-team -p factkeep`
-- [ ] 3.2 A name that is taken is refused. `cargo test -p factkeep-team`
+- [x] 3.2 A name that is taken is refused. `cargo test -p factkeep-team`
 - [ ] 3.3 Mandates in a bundle, handed in with the yes to the plugin. `cargo test -p factkeep-team -p factkeep`
 - [ ] 3.4 A mandate works where it stands, and stops when its place is closed. The rule for who sees it comes from `claude/mandates-behind-walls`, also for the empty desk. It needs nothing new from `keep-one-tree`. The scenarios about closed places wait for its walls, and are listed as waiting until then
 

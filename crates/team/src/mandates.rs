@@ -9,9 +9,9 @@ use std::sync::Arc;
 
 use factkeep_app::{Reason, Seen as SeenFact};
 use factkeep_contract::{
-    Act, AlsoLeft, At, Author, CommitId, Dependency, Expected, Fact, FactId, Key, Mandate, Page, Pause,
-    Record, Review, Ruling, Says, Status, Stopped, StoppedBy, Store, StoreError, Tally, Task, Timestamp,
-    Version, Write,
+    Act, AlsoLeft, AskTool, At, Author, Check, CommitId, Dependency, Expected, Fact, FactId, Key, Mandate,
+    Page, Pause, Record, Review, Ruling, Says, Status, Stopped, StoppedBy, Store, StoreError, Tally, Task,
+    Timestamp, Version, Write,
 };
 use factkeep_core::{
     Against, Alone, Offered, Past, Unfit, by_a_person, checked, compares_with, covers, day_of, is_corrected,
@@ -23,8 +23,10 @@ use crate::index::Seen;
 use crate::shapes::{Role, Who};
 use crate::team::{ROUNDS, Team, author, role};
 
+mod bringing;
 mod files;
 
+pub(crate) use bringing::{Brought, plugin_of};
 pub use files::{MandateFiles, Unread, mandate_from, read_mandate};
 
 /// A mandate is given for at most so long.
@@ -414,7 +416,12 @@ impl<S: Store> Team<S> {
                 }
                 None => None,
             };
-            let said = checked(check, offered, other.as_ref().map(Compared::as_other).as_ref());
+            let mut said = checked(check, offered, other.as_ref().map(Compared::as_other).as_ref());
+            if let Check::Tool(AskTool { tool }) = check
+                && !self.has_tool(tool).await?
+            {
+                said.why = format!("the tool `{tool}` is not there: no approved version of a plugin has it");
+            }
             let is_yes = said.says == Says::Yes;
             if !is_yes {
                 ruling.stopped = stopped(StoppedBy::Check, said.why.clone());
@@ -433,6 +440,17 @@ impl<S: Store> Team<S> {
         ruling.sample = RandomState::new().hash_one(0) % 100 < u64::from(mandate.sample);
         ruling.accepted = true;
         Ok((ruling, looked_at))
+    }
+
+    /// Whether an approved version of a plugin has this tool.
+    async fn has_tool(&self, tool: &Key) -> Result<bool, Error> {
+        let Some((plugin, name)) = tool.as_str().rsplit_once('/') else { return Ok(false) };
+        let Ok(plugin) = Key::parse(plugin) else { return Ok(false) };
+        match self.approved(&plugin, None).await {
+            Ok(approved) => Ok(approved.bundle.tools.contains_key(name)),
+            Err(error @ Error::Store(_)) => Err(error),
+            Err(_) => Ok(false),
+        }
     }
 
     /// The fact that a rule compares with.

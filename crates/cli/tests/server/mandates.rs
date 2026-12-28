@@ -745,6 +745,56 @@ fn an_inner_mandate_on_the_command_line() {
     assert!(shop.is_accepted("shop/market/c"));
 }
 
+/// Scenario: mandates: An agent had several sentences
+/// Scenario: mandates: The name is taken by one that waits
+#[test]
+fn a_mandate_is_the_result_of_its_task() {
+    let shop = Shop::new();
+    let agent = shop.agent();
+    for (folder, words) in [("stock", "Stock may be counted"), ("cups", "Cups may be listed")] {
+        let ask = json!({"words": words});
+        let task = shop.server.post(&shop.ana, "/v1/do/mandate.ask", &ask).is(200).json()["task"].clone();
+        agent.json(&["pull", task.as_str().unwrap(), "--into", folder]);
+    }
+    // They are handed in the other way round.
+    for folder in ["cups", "stock"] {
+        let work = agent.work.join(folder);
+        std::fs::create_dir(work.join("rule")).unwrap();
+        agent.write(&format!("{folder}/rule/mandate.toml"), &crate::client::toml(&terms(&json!({}))));
+        agent.json_in(&work, &["mandate", "suggest", "rule", "--as", folder]);
+        let taken = agent.refused_in(&work, &["mandate", "suggest", "rule", "--as", folder]);
+        assert_eq!(taken["code"], "name_taken", "{taken}");
+        let there = json!({"key": format!("mandates/{folder}"), "version": 1});
+        assert_eq!((&taken["taken"]["key"], &taken["taken"]["version"]), (&there["key"], &there["version"]));
+        agent.json_in(&work, &["push", "--done"]);
+    }
+    let list = shop.read(&shop.ana, "/v1/mandates")["mandates"].clone();
+    let asked: Vec<_> = list.as_array().unwrap().iter().map(|one| one["asked"]["words"].clone()).collect();
+    assert_eq!(asked, ["Cups may be listed", "Stock may be counted"]);
+}
+
+/// Scenario: mandates: A plugin brings two
+#[test]
+fn a_yes_to_a_plugin_names_what_it_brought() {
+    let shop = Shop::new();
+    let ana = shop.person();
+    std::fs::create_dir_all(ana.work.join("feeds/mandates/stock")).unwrap();
+    let plugin = "name = \"feeds\"\nversion = \"0.1.0\"\nprotocol = 1\n\n[tools.unit]\nabout = \"Is the unit right\"\n\
+                  run = [\"python3\", \"unit.py\"]\n";
+    ana.write("feeds/plugin.toml", plugin);
+    ana.write("feeds/unit.py", "pass");
+    let covers = json!({"covers": {"from": ["agents"]}});
+    ana.write("feeds/mandates/stock/mandate.toml", &crate::client::toml(&terms(&covers)));
+    ana.json(&["artifact", "put", "shop/plugins/feeds", "feeds"]);
+    let said = text(&ana.run(&["approve", "shop/plugins/feeds", "--saw", "1"]));
+    assert!(said.contains("It brought the mandate shop/mandates/stock as version 1"), "{said}");
+    shop.write(&shop.writer, "shop/tea", &json!(4));
+    assert!(!shop.is_accepted("shop/tea"), "the yes to the plugin is no yes to its mandate");
+    ana.json(&["approve", "shop/mandates/stock", "--saw", "1"]);
+    shop.write(&shop.writer, "shop/tea", &json!(5));
+    assert!(shop.is_accepted("shop/tea"));
+}
+
 /// Scenario: mandates: A yes without a look
 /// Scenario: mandates: Every way in
 #[test]

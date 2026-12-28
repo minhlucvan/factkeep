@@ -82,3 +82,71 @@ The rule in the core and its tests in `crates/core/src/mandates/nested.rs` were 
 - What several accepted together counts for each of them, and each can take it back.
 
 `cargo test -p factkeep-contract -p factkeep-core -p factkeep-team`: 1,522 passed, 0 failed.
+
+## Part 3: who hands one in (3.1 to 3.3)
+
+### Red first
+
+`cargo test -p factkeep-team --test handing_in`, with the new fields in place and nothing that fills them:
+
+```text
+test a_plugin_with_a_broken_mandate::memory ... FAILED
+test the_name_is_taken_by_one_that_waits::memory ... FAILED
+test a_plugin_brings_two::memory ... FAILED
+test an_agent_had_several_sentences::memory ... FAILED
+test a_plugin_brings_a_name_that_is_taken::memory ... FAILED
+test the_plugin_is_gone::memory ... FAILED
+test the_plugin_gets_a_new_version::memory ... FAILED
+test the_name_is_taken_by_one_that_waits::sqlite ... FAILED
+test a_plugin_with_a_broken_mandate::sqlite ... FAILED
+test a_plugin_brings_two::sqlite ... FAILED
+test the_plugin_gets_a_new_version::sqlite ... FAILED
+test the_plugin_is_gone::sqlite ... FAILED
+test a_plugin_brings_a_name_that_is_taken::sqlite ... FAILED
+test an_agent_had_several_sentences::sqlite ... FAILED
+thread 'a_plugin_with_a_broken_mandate::memory' panicked at crates/team/tests/handing_in.rs:157:97:
+called `Result::unwrap_err()` on an `Ok` value: 1
+thread 'the_name_is_taken_by_one_that_waits::memory' panicked at crates/team/tests/handing_in.rs:200:9:
+assertion `left == right` failed
+  left: ("conflict", None)
+ right: ("name_taken", Some(Dependency { key: Key("shop/mandates/stock"), version: Version(1), id: None }))
+thread 'a_plugin_brings_two::memory' panicked at crates/team/tests/handing_in.rs:91:5:
+  left: []
+ right: [Dependency { key: Key("shop/mandates/stock"), version: Version(1), id: None }, Dependency { key: Key("shop/mandates/tea-prices"), version: Version(1), id: None }]
+thread 'an_agent_had_several_sentences::memory' panicked at crates/team/tests/handing_in.rs:175:5:
+thread 'a_plugin_brings_a_name_that_is_taken::memory' panicked at crates/team/tests/handing_in.rs:149:57:
+called `Result::unwrap_err()` on an `Ok` value: Decided { at: Dependency { key: Key("sys/reviews/shop/plugins/feeds/decision"), version: Version(1), id: None }, opened: [], begun: [], opened_tasks: [], begun_tasks: [], stands: None, mandates: [] }
+thread 'the_plugin_is_gone::memory' panicked at crates/team/tests/handing_in.rs:137:40:
+called `Result::unwrap()` on an `Err` value: NotFound(Key("shop/mandates/tea-prices"))
+thread 'the_plugin_gets_a_new_version::memory' panicked at crates/team/tests/handing_in.rs:110:40:
+thread 'the_name_is_taken_by_one_that_waits::sqlite' panicked at crates/team/tests/handing_in.rs:200:9:
+thread 'a_plugin_with_a_broken_mandate::sqlite' panicked at crates/team/tests/handing_in.rs:157:97:
+thread 'a_plugin_brings_two::sqlite' panicked at crates/team/tests/handing_in.rs:91:5:
+thread 'the_plugin_gets_a_new_version::sqlite' panicked at crates/team/tests/handing_in.rs:110:40:
+thread 'the_plugin_is_gone::sqlite' panicked at crates/team/tests/handing_in.rs:137:40:
+thread 'a_plugin_brings_a_name_that_is_taken::sqlite' panicked at crates/team/tests/handing_in.rs:149:57:
+thread 'an_agent_had_several_sentences::sqlite' panicked at crates/team/tests/handing_in.rs:175:5:
+test result: FAILED. 0 passed; 14 failed; 7 ignored; 0 measured; 0 filtered out; finished in 0.23s
+```
+
+Four more tests in the same file came after the code, for what I met while writing it: a mandate of a plugin that a person moved, an agent that says a plugin brought its mandate, a task that needs a yes, and a task from before with the old words. They have no red run.
+
+### Rules that the plan left open
+
+- **A plugin leaves alone what did not change.** If a mandate is as the plugin brought it last, a new yes to the plugin hands in nothing, also if a person changed or refused that mandate since.
+- **One that a person moved** to another `mandates` gets its new version there. One that a person put away, out of every `mandates`, gets none.
+- **If one name is taken,** the whole yes to the plugin is refused, and nothing is written.
+- **Only a version that no agent wrote** can say that it came with a plugin.
+- **A mandate is never a draft,** also from an agent on trial or for a task that needs a yes. It waits where it stands, so one yes is enough.
+- **A write without the version that its author saw** is refused at a taken name, as a push is.
+
+### Not done here
+
+- Who may not see the mandate that has the name should get an address with a random ending. That needs the walls, so it waits with 3.4.
+- `mandate suggest` answers with the address in `mandate`. A push over HTTP or MCP answers with it in `written`, as for all else.
+
+### Runs
+
+`cargo test -p factkeep-contract -p factkeep-core -p factkeep-team`: 1,535 passed, 1 failed. The one was `over_a_file` in `random.rs`: "too little happened: 360 claims, 39 finished, 0 writes in a scope". That test asks that chance gave at least one such write. It passed in three runs after that, with nothing changed.
+
+`cargo test -p factkeep-app -p factkeep-review -p factkeep-mcp -p factkeep-store-remote -p factkeep-contract`: 461 passed, 0 failed. Clippy on the whole workspace and `cargo xtask check` found nothing. `cargo test -p factkeep` did not run, so 3.1 and 3.3 stay open.

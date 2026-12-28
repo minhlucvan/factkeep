@@ -72,11 +72,11 @@ pub type Answered<T> = Result<T, Box<Refusal>>;
 
 fn refused(error: &factkeep_team::Error) -> Box<Refusal> {
     let report = error.report();
-    refusal(report.code, report.message)
+    Box::new(Refusal { taken: report.taken, ..*refusal(report.code, report.message) })
 }
 
 pub fn refusal(code: &str, message: String) -> Box<Refusal> {
-    Box::new(Refusal { code: code.into(), message, current: None, store: None })
+    Box::new(Refusal { code: code.into(), message, current: None, store: None, taken: None })
 }
 
 /// The folder of the files that are too large for a store on this computer. It may not be there yet.

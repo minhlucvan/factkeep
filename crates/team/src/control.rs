@@ -15,7 +15,7 @@ use factkeep_core::{
 
 use crate::Error;
 use crate::index::by_a_person;
-use crate::mandates::{Compared, Given};
+use crate::mandates::{Compared, Given, plugin_of};
 use crate::querying::folder_of;
 use crate::shapes::{
     AcceptedAsk, AcceptedList, KeptBack, LeftAsk, LeftList, MandateLine, MandateList, PauseMandate,
@@ -223,6 +223,7 @@ impl<S: Store> Team<S> {
         };
         let mut line = MandateLine {
             asked,
+            plugin: newest.and_then(plugin_of).cloned(),
             given_at: given.filter(|given| !given.by.is_empty()).map(|given| given.since),
             suggested_by: suggested.and_then(|one| one.by.agent.clone().or_else(|| one.by.person.clone())),
             suggested_at: suggested.map(|one| one.recorded_at),

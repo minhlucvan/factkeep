@@ -236,6 +236,7 @@ impl Workspace {
             message: why,
             current: None,
             store: None,
+            taken: None,
         })))
     }
 
