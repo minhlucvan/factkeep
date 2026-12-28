@@ -101,6 +101,8 @@ export type Page = {
   links: Record<string, LeadsTo>;
   /** The file of a folder outside that it is. */
   from_file: { folder: string; path: string } | null;
+  /** What the last round of its folder said about the newest version. Left out if nobody told of one. */
+  round?: { at: string; is: "same" | "apart" | "changed"; silent?: true };
   history: unknown;
   only_words_of_folder: boolean;
   /** Only the newest version has these, and only if it is not in the trash. */

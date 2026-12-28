@@ -297,7 +297,11 @@ $ cargo test -p factkeep-team --test members --test todays --test frames -- --ig
 ## Not run
 
 - **The page behind Today and the lock words in a browser:** the app does not use them yet. The walks were not run
-- **The wall for a Today:** the calls of the store, `get` and `history`, and the lists of the desk can still read one by its address, until places have rights of their own. The Today says nothing private before that
+- **The wall for a Today.** On 28 December 2026 a test that is not kept asked the routes as another person and as an agent, by the address and by the id. The Today says nothing private before the wall stands. These still tell of it:
+  - Its text: `/v1/store/get`, `/v1/store/history`, `/v1/store/changed`, `/api/artifact`, `/api/content`, `/w/KEY`, and over MCP `get`, `history`, `explain`, `read`, and `find` with a `scope`
+  - That it is there, or its version or address: `/v1/store/scan`, `/v1/store/commit` by its refusal, `/v1/ask/names`, `/api/names`, `/api/pulse` and `/api/file` with a key, `/v1/team/review` by its id, and `check` over MCP
+  - Not asked: `/api/comment` and `/api/decide` with all that they need, the MCP tools that write, and the login of a computer
+- **Two doors that this found are closed:** `/api/page` gave the text to anybody who asked by the id, and `/v1/page/questions` said whether somebody's Today is there. The test had asked the second with a wrong field, so it was refused for that. It failed for both before they were closed: once as found, and once with the fix of `/api/page` taken out
 - Ties to other pages in the server, the app, MCP and the command line (12.4). Rights, views of the past, the trash and what is approved are decided there, and handed to the pure part
 - **The walks in a browser with 12.1 and 12.2,** and the tests of `web/`, because this folder has no packages for them. The editor with 11.3. In the editor of today the mark of a box is a piece that cannot be typed into, until 12.3
 

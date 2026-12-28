@@ -13,6 +13,8 @@ use serde_json::{Value, json};
 use crate::client::{Answer, Folder, Server, commit, everything};
 use crate::commands::{Someone, err, text};
 
+mod in_step;
+
 const RULE: &str = "sys/folders/shop";
 
 /// A server, an agent that keeps the folder in step, and a person who decides.
