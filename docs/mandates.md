@@ -4,7 +4,7 @@ Agents suggest changes, and a person says yes or no. For some changes that is th
 
 A change that a mandate takes over is **accepted**. It is never called approved, because no person looked at it.
 
-You find all of this in the [app of the server](server.md#the-web-app), at the side, under "Policies and mandates".
+You find all of this in the [app of the server](server.md#the-web-app), at the side, under "Policies and mandates". A mandate is also a folder among your pages, such as `mandates/tea-prices`, and opening it there leads to the same place.
 
 ## Say what you want
 

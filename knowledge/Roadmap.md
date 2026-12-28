@@ -15,6 +15,7 @@ It began as a command line for a wiki: [[D-wiki-command-line-first]]. The owner 
 | A server with keys and roles, tasks, scopes, tips | Done |
 | Spaces, folders in step, copies of a server, small edits | Built. A few checks are open |
 | Tools of a team, playbooks | Commands and MCP are built. The pages for playbooks are not in 0.1 |
+| Mandates, which approve a kind of change ahead of time | Built, and in 0.1 since the decision of 28 December. A mandate that approves by a script is not |
 | The new web app, with an editor for pages | Being built: `changes/build-the-app-on-a-client` |
 | One tree of pages and folders, with moves and rights | Next: [[D-a-page-keeps-its-identity]] says what it stands on |
 | Types for properties | Being built: `changes/describe-properties` |
@@ -22,7 +23,7 @@ It began as a command line for a wiki: [[D-wiki-command-line-first]]. The owner 
 
 A part that does not hold is left out, and the limits say so. No check is made weaker for a date.
 
-**Not in 0.1:** suggestions, documents without a task, playbooks in the app, a runner as a service, editing Office files, scripts in a box, sources that are read by themselves, approving ahead of time, hiding pages inside a space, formulas, libraries for Python and TypeScript, S3.
+**Not in 0.1:** suggestions, documents without a task, playbooks in the app, a runner as a service, editing Office files, scripts in a box, sources that are read by themselves, hiding pages inside a space, formulas, libraries for Python and TypeScript, S3.
 
 **The gate that was set for the wiki:** it does the first vault's daily work with no hand-written line changed, finds more stale facts than the two baselines, never shows a later fact in a past view, and cuts what an agent reads to catch up by ten times.
 
