@@ -45,11 +45,12 @@ const TOOLS: [Page; 15] = [
     page!("write", ["write"]),
 ];
 
-const JOBS: [Page; 5] = [
+const JOBS: [Page; 6] = [
     page!("task", ["claim", "push"]),
     page!("facts", []),
     page!("pages", ["push"]),
     page!("questions", ["hold"]),
+    page!("mandates", ["push"]),
     page!("errors", []),
 ];
 
@@ -147,7 +148,7 @@ mod tests {
     #[test]
     fn the_list_names_each_topic_with_one_line() {
         let list = look(None, &ALL).unwrap();
-        let wanted = [&ALL[..], &["task", "facts", "pages", "questions", "errors"]].concat();
+        let wanted = [&ALL[..], &["task", "facts", "pages", "questions", "mandates", "errors"]].concat();
         assert_eq!(topics(&list), wanted);
         assert!(list.len() <= 1_500, "{} characters", list.len());
         for page in pages() {
@@ -227,6 +228,16 @@ mod tests {
             let page = look(Some(tool.as_str()), &ALL).unwrap();
             assert_eq!(described(&page), wanted, "{}", tool.as_str());
         }
+    }
+
+    /// The documents test follows the example in `docs/commands.md`, so this one works as long as it is the same.
+    #[test]
+    fn the_example_of_a_mandate_is_the_tested_one() {
+        let block = |text: &str| Some(text.split("covers = {").nth(1)?.split("\n```").next()?.to_owned());
+        let page = look(Some("mandates"), &ALL).unwrap();
+        let tested = include_str!("../../../docs/commands.md").split("mandate.toml <<'END'").nth(1).unwrap();
+        let tested = tested.split("\nEND\n").next().unwrap();
+        assert_eq!(block(&page).unwrap(), tested.split("covers = {").nth(1).unwrap());
     }
 
     /// Codes that no tool answers with, and why.

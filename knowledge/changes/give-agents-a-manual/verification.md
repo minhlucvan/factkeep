@@ -2,7 +2,7 @@
 
 ## Sizes
 
-`tools/list` in characters, from the stored list on the branch with work that follows a page (15134976), where the test of the server compares it. `manual` and the table are counted with a script. To be measured again from a running server.
+`tools/list` in characters, from the stored list where the test of the server compares it. It is the same on the seventh join (f6347c7c) as on the branch with work that follows a page (15134976). `manual` and the table are counted with a script. To be measured again from a running server.
 
 | | A person | An agent that works | One that only reads |
 | --- | --- | --- | --- |
@@ -67,15 +67,17 @@ test result: FAILED. 11 passed; 1 failed
 the_list_names_each_topic_with_one_line: 1531 characters
 ```
 
-Three lines of the list were shortened after that. The test was not run again, because less than 20 GB were free.
+Lines of the list were shortened after that. The test was not run again, because less than 20 GB were free.
 
-`cargo xtask check`: 14 ok. `openspec validate give-agents-a-manual --strict`: valid.
+With the seventh join came the page `mandates` and the code `name_taken`. Their tests stand, but the build was stopped at 20 GB before one of them ran, so there is no red output for them. A script that reads the same files says: 21 topics, 1,490 characters in the list, no code without an explanation, and the example of a mandate is the one in `docs/commands.md`.
+
+`cargo xtask check`: 14 ok, before the seventh join. `openspec validate give-agents-a-manual --strict`: valid.
 
 ## Not run
 
 Waiting for room on the disk and for a slot:
 
-- `cargo test -p factkeep-mcp` again, and clippy
+- `cargo test -p factkeep-mcp` again, clippy, and `cargo xtask check` after the seventh join
 - **Everything of the server.** `manual` is connected there, and its tests stand in `crates/cli/tests/server/manual.rs`, but none of it was compiled yet
 - `each_word_that_agents_read_is_meant` and `the_tools_are_short` must fail now: the stored list lacks `manual`, and the list is over the limit until the table above is decided
 - The trial with real agents, which needs the word of the owner

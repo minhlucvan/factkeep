@@ -1,6 +1,6 @@
 # query
 
-Asks a tool that the team added, such as a script over its data.
+Asks a tool that the team added, such as a script.
 
 ## Fields
 

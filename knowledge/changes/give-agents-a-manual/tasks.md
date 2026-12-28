@@ -17,6 +17,7 @@ Building waits for the word of the owner. A task is done when its test failed fi
 - [ ] 3.1 A page for each tool. Test: it names each field of the tool, and no other. Files: `docs/manual/*.md`
 - [ ] 3.2 The pages for whole jobs. The part "Over MCP" in `docs/for-agents.md` points there
 - [ ] 3.4 The page `errors` with every code and the usual trouble. Test: it has each code that stands in the errors of the program, apart from a list of those that no tool gives, each with why. Asked for by the owner on 2026-12-28
+- [ ] 3.5 The page `mandates`, and the code `name_taken` on the page `errors`. Test: its example is the one that the documents test follows
 - [ ] 3.3 Each example is sent to a real server and is taken. Each page keeps to 4,000 characters
 
 ## 4. Help at the right moment

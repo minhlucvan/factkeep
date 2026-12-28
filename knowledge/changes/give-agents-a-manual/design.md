@@ -11,7 +11,7 @@ An answer is Markdown. A page has at most 4,000 characters and the list at most 
 | Kind | Topics |
 | --- | --- |
 | A tool | One for each tool, with the name of the tool |
-| A whole job | `task`: from `claim` to the end. `facts`: kinds, sources and statuses. `pages`: write and change a page. `questions`: answer one on a page. `errors`: every code that a tool can answer with, what it means and what to do next, and the usual trouble, such as an empty inbox |
+| A whole job | `task`: from `claim` to the end. `facts`: kinds, sources and statuses. `pages`: write and change a page. `questions`: answer one on a page. `mandates`: hand in a rule by which changes count at once. `errors`: every code that a tool can answer with, what it means and what to do next, and the usual trouble, such as an empty inbox |
 
 Playbooks have no page of their own beside the one of the tool `playbook`: two names so near would only confuse.
 

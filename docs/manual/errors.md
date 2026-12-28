@@ -1,6 +1,6 @@
 # errors
 
-What each code means, and what to do when something does not work.
+What each code means, and what to do when stuck.
 
 A refusal has a `code` and a `message`. The message says what is wrong in this case, so read it first. Nothing was written, unless the code is `storage`.
 
@@ -15,6 +15,7 @@ A refusal has a `code` and a `message`. The message says what is wrong in this c
 | `moved` | It stands at another key now | Use the key in the message |
 | `lost` | The task is not yours any more | Keep your work, `claim` the task again, then push it |
 | `taken` | Someone else holds this task | Claim another |
+| `name_taken` | Another mandate has this name, also if it still waits | `taken` names it. Take another name, or change that one: see `mandates` |
 | `not_ready` | The task waits for something | The message says for what. Claim another |
 | `locked` | A task that someone works on holds this key | Wait until it is finished, or leave this key out |
 | `outside_scope` | It is outside the place of your task | Leave it out, or `assign` a task there |

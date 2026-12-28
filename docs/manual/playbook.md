@@ -1,6 +1,6 @@
 # playbook
 
-Approved ways to do work step by step, and the runs that go on.
+Approved ways to work in steps, and their runs.
 
 Before you plan a larger piece of work, look whether there is a playbook for it.
 
