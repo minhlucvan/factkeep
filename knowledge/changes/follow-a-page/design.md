@@ -135,6 +135,7 @@ What happened is read from the versions of the tasks, at most 20 of them, and fr
 | `run.place` | work | `PlaceResult` | `PlaceResult` | `RunLine` |
 | `run.stop` | **work**, today approve | `StopRun` | `Stop` | `RunLine` |
 
+- **By hand:** `run.stop`, `run.give`, `run.done` and `run.place` need only the right to write, and a computer's login has that in the name of its person. So the server refuses such a login there, at the door of the action, at `/v1/team/stop` and in the tool `playbook`. A person uses the app, or their own key.
 - **The gap that this closes:** the list says that whoever may write stops a run, and the table still asks for `approve`. No test sees it, because the test of the table looks only at actions that need `approve` or `manage`. It gets a second half: the role of each action with a rule is the one that the rule names. It must fail before `run.stop` is changed.
 - **People** are the members without a standing, as `member_list` tells them apart. Each is called by the last part of the name, as the team does with agents.
 - **Links** come from `leads`, for the newest version of the page. While the pages are not known yet, reading the steps is refused as busy, with the word to try again. Else each link would be told as one that leads nowhere, and a person would approve steps without their pages.

@@ -337,14 +337,21 @@ fn a_page_that_moved_is_changed_only_at_its_new_address() {
 fn what_waits_for_me_goes_on_in_parts() {
     let office = Office::ready();
     let runs: Vec<Value> = ["Release 1", "Release 2", "Release 3"].map(|line| office.at_the_yes(line)).into();
-    let part = |more: &str| look(&office.server, &office.ana, &format!("today?limit=2{more}")).is(200).json();
-    let first = part("");
-    assert_eq!((&first["complete"], &first["mine"]["total"]), (&json!(false), &json!(3)), "{first}");
-    let next = part(&format!("&cursor={}", first["mine"]["next"].as_str().unwrap()));
-    assert!(next.get("yes").is_none(), "only the list that goes on is asked for: {next}");
-    assert_eq!(next["mine"]["complete"], true, "{next}");
-    let both = [&first, &next].into_iter().flat_map(|part| part["mine"]["list"].as_array().unwrap());
-    assert_eq!(both.map(|one| one["run"].clone()).collect::<Vec<_>>(), runs, "each once, the oldest first");
+    let part = |more: &str| look(&office.server, &office.ana, &format!("today?limit=1{more}")).is(200).json();
+    let mut parts = vec![part("")];
+    assert_eq!(parts[0]["mine"]["total"], 3, "{}", parts[0]);
+    while let Some(next) = parts.last().unwrap()["mine"]["next"].as_str() {
+        let next = part(&format!("&cursor={next}"));
+        assert!(next.get("yes").is_none(), "only the list that goes on is asked for: {next}");
+        // Nothing else is in this part, so it is whole only if this list is.
+        assert_eq!(next["complete"], next["mine"]["complete"], "{next}");
+        parts.push(next);
+        assert!(parts.len() <= 3, "it never ends");
+    }
+    let is_whole: Vec<&Value> = parts.iter().map(|part| &part["complete"]).collect();
+    assert_eq!(is_whole, [false, false, true]);
+    let found = parts.iter().flat_map(|part| part["mine"]["list"].as_array().unwrap());
+    assert_eq!(found.map(|one| one["run"].clone()).collect::<Vec<_>>(), runs, "each once, the oldest first");
 }
 
 /// Kills the server at eight moments of the same action. Gives how often all of it was there, and how often nothing.

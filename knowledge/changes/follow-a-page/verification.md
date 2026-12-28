@@ -74,6 +74,17 @@ only_whose_step_it_is_sends_back::memory  following.rs:1284
 the work is at `step-2`, and `step-9` is no step before that: name an earlier one
 ```
 
+**4.0, the role of an action.** `cargo test -p factkeep-server --lib -- the_role_of_an_action`, before the change:
+
+```text
+test api::table::tests::the_role_of_an_action_is_the_one_that_its_rule_names ... FAILED
+run_stop needs Some("work")
+```
+
+**The login of a computer.** After that change two tests of the base failed, and they were right. `a_login_works_and_decides_nothing` got 404 for `/v1/team/stop` where it wants 403, and `the_rules_that_the_server_holds_are_in_the_list` got 400 for `/v1/do/run.stop`. A computer's login has the name of its person and may write, so an agent there could stop a run in that name. The new test of all five actions failed at `run.give`, which was let through. No old test was changed for this.
+
+**4.1 to 4.3** were written before the server could be built, so their tests were first run together with the code. Eight failed then, all for mistakes in the tests: an old field name, an agent's key with `approve` that cannot be made, a workspace that is not there, a refusal with 409 where the test said 400, two works with the same name for their news, and work that was sent back and claimed again. The breaks below show that they find mistakes.
+
 ## Green
 
 **1.1 and 1.2,** the same command: lib 71, `earlier` 4, `shapes` 9 and `tree` 14 passed, none failed. `cargo check -p factkeep-team --tests` finishes, so the shapes fit the code that builds them. The shapes test leaves out each optional field in turn, so runs, tasks and drafts of before are read as they were.
@@ -99,6 +110,12 @@ the work is at `step-2`, and `step-9` is no step before that: name an earlier on
 **4.0b.** `cargo test -p factkeep-contract -p factkeep-core -p factkeep-team` on the join with mandates, `acddd78e`: 1,583 passed, 0 failed, 499 ignored. Clippy with all targets of the three: nothing.
 
 **On the sixth join, `30b5d846`.** All 45 test programs of contract, core and team ended well: 1,599 passed, 0 failed, 505 ignored. `cargo clippy --all-targets` of these three, the server and the command line: nothing. The server and its tests compile, and did not run yet.
+
+**4.0 to 4.3, on the base `d2f61597`.** The whole server suite, each of 704 tests once, in two lanes: 591 passed, 0 failed, 113 ignored (they need a browser or write a file). After that only one test was made sharper, and `following::`, `tools::` and `shapes::` ran again: 42 passed, 0 failed. Unit tests of the server: 124 passed, 0 failed, 1 ignored. `cargo clippy --all-targets` for contract, core, team, server and command line: nothing.
+
+The server was killed 8 times within each of a start, a signature and a return. Counting the one that nobody disturbed: 6 whole and 3 nothing, 2 and 7, 5 and 4. Never a part.
+
+The tools have at most 10,000 characters, by the test `the_tools_are_short`.
 
 ## Breaks on purpose
 
@@ -126,10 +143,13 @@ Each of 26 changes to `crates/core/src/steps*` was made alone in a copy, and at 
 
 Three were not caught at first: code left out in silence, a name in the words of a link, and a number before a line. Each has a test now.
 
+**4.1 to 4.3 and the login of a computer:** 15 changes to the server, each alone. 14 failed a test at once: no people, no links, an old address for reading, deciding and starting, nothing that waits for me, the same part again, a start, a list and a show of a page over MCP, a return without its claim, and the refusal of a computer's login left out at each of its three places. The 15th, a day that says it is complete while more waits for me, failed one after the test was made sharper.
+
 ## Not run
 
-- The role that `/v1/do/run.stop` asks for is still `approve`, so the app refuses a person who may only write until part 4
 - 3.8, the wall: the base has the rule of who reads a page, but the list of what each place below `sys/` is about is only on `keep-one-tree`, and the team does not ask the walls yet
 - The tests over a vault on the bases e726e20 and 91aa062
-- `cargo xtask verify`, the server and the command line: they need a slot for a large build
-- `docs/openapi.json` is not written anew. The new fields of a run, a step and a draft change it, and that needs a build of the server. Until then the test of the description fails
+- `cargo xtask verify` and the walks in a browser
+- The tests of `web/`: `tsc` and `vitest` are not in this worktree. `Today` got the list `mine` in `web/client/shapes.ts` and its sample
+- Whether agents still pick the right tool with the new words. That is a paid trial
+- Refusing to read steps while nobody can say where links lead: no test brings the server into that state
