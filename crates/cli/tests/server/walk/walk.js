@@ -1192,7 +1192,7 @@ async function away(step) {
   await step("it goes on by itself and shows what changed", async () => {
     await set({ away: false });
     await until("caught up", () => one('#main a[aria-label="South, writer, Dropped"]'), 30000);
-    is("no word of it any more", !news().includes("tries again"));
+    await until("no word of it any more", () => !news().includes("tries again"));
     is("the words", one("textarea").value === "kept words");
   });
 }

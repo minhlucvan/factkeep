@@ -69,8 +69,10 @@ impl Tab {
     pub(super) fn cursor_behind(&mut self, words: &str) {
         let find = format!("[...{TEXT}.children].find((it) => it.textContent.trim() === {})", json!(words));
         self.until(&format!("{find} !== undefined"));
+        // Once it has the keyboard, the editor puts its own cursor there a moment later. A person is never that fast.
+        self.run(&format!("{TEXT}.focus(); new Promise((done) => setTimeout(done, 100))"));
         self.run(&format!(
-            "(() => {{ {TEXT}.focus(); const range = document.createRange(); range.selectNodeContents({find}); range.collapse(false); getSelection().removeAllRanges(); getSelection().addRange(range); }})()"
+            "(() => {{ const range = document.createRange(); range.selectNodeContents({find}); range.collapse(false); getSelection().removeAllRanges(); getSelection().addRange(range); }})()"
         ));
         self.browser.press(&[]);
     }
