@@ -6,6 +6,7 @@
 mod artifact;
 mod asking;
 mod claiming;
+mod control;
 mod day;
 mod editing;
 mod error;
@@ -13,6 +14,7 @@ pub mod files;
 mod folders;
 mod index;
 mod journal;
+mod mandates;
 mod members;
 mod moving;
 mod names;

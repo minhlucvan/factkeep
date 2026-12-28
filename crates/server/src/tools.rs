@@ -4,14 +4,16 @@ use std::collections::BTreeMap;
 use std::io::Read;
 use std::sync::Arc;
 
-use factkeep_app::{Decision, Place, Source};
+use factkeep_app::{Decision, Place, Source, UnderMandate};
 use factkeep_contract::{
-    Applied, At, Dependency, Input, Key, Kind, Record, Run, State, Store, Task, Timestamp, Version, Wanted,
+    Act, Applied, At, Dependency, Input, Key, Kind, Record, Ruling, Run, State, Store, Task, Timestamp,
+    Version, Wanted,
 };
 use factkeep_mcp::{Writes, nested, takes};
 use factkeep_team::shapes::{
-    Ask, Assign, Assigned, ClaimAsk, Claimed, GiveUp, Given, Held, Inbox, Line, LockedPage, Made, NewTask,
-    PlaybookLine, PlaybooksAsk, Push, Query, Reply, Role, RunsAsk, Skip, Start, Stop, Trying, Who,
+    Ask, Assign, Assigned, BeginTry, ClaimAsk, Claimed, GiveUp, Given, Held, Inbox, Line, LockedPage, Made,
+    NameResult, NewTask, PlaybookLine, PlaybooksAsk, Push, Query, Reply, Role, RunsAsk, Skip, Start, Stop,
+    Trying, Who,
 };
 use pollster::block_on;
 use rmcp::model::{JsonObject, Tool, ToolAnnotations};
@@ -150,11 +152,7 @@ fn tool(name: &'static str, role: Role) -> Tool {
     let (description, input) = match name {
         "map" => ("What is here, and which rules hold.", takes::<MapInput>()),
         "inbox" => ("See tasks you can claim now.", takes::<InboxInput>()),
-        "claim" => (
-            "Take a task, or null if none is ready. Gives your instructions, its goal and \
-             the texts of its inputs.",
-            takes::<ClaimInput>(),
-        ),
+        "claim" => ("Take a task with all you need, or null if none is ready.", takes::<ClaimInput>()),
         "read" => ("Read a document whole, or a file in it.", takes::<ReadInput>()),
         "push" => (
             "Give back what you made, all or nothing. `done` ends the task, and `ready` \
@@ -247,15 +245,15 @@ struct PushInput {
     #[serde(default)]
     documents: Vec<Document>,
     /// What you found, such as {"key": "sales/may", "value": 443, "text": "units sold", "kind": "derived", "rests_on":
-    /// ["shops/may"]}. Takes all that `write` takes. The next task gets them
+    /// ["shops/may"]}. Else as in `write`. The next task gets them
     #[serde(default)]
     #[schemars(with = "Vec<FactInput>")]
     facts: Vec<Value>,
     /// Tips you used
     #[serde(default)]
     used: Vec<String>,
-    /// Tips for next time: {"key": "sales/tips/ask-first", "title", "when", "do", "why", "ends_if"}, in
-    /// words. `saw` changes one
+    /// Tips for next time: {"key": "sales/tips/ask", "title", "when", "do", "why", "ends_if"}. `saw`
+    /// changes one
     #[serde(default)]
     learned: Vec<Map<String, Value>>,
     /// Keys to give that need no change, each with why
@@ -263,6 +261,13 @@ struct PushInput {
     stays: BTreeMap<Key, String>,
     #[serde(default)]
     done: bool,
+    /// Words only you try: page, saw, edits [{old, new}], why, in a folder path
+    #[serde(default)]
+    #[schemars(with = "Option<Map<String, Value>>")]
+    suggest: Option<Value>,
+    /// The suggestion whose words made `documents`
+    #[serde(default)]
+    tried: Option<Key>,
     /// What you did, and what is left
     // Without it a push still works.
     #[serde(default)]
@@ -314,7 +319,6 @@ struct AssignInput {
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct TaskInput {
-    /// Such as check-may
     name: String,
     title: String,
     /// What to do and what done looks like, for one who knows nothing
@@ -493,10 +497,12 @@ pub(crate) async fn call(
                 let writes = if who.role == Role::Work { Writes::Proposals } else { Writes::All };
                 let given: PushInput = input(given)?;
                 let (held, who) = open_held(caller, given.held.clone())?;
+                let trial = Trial::read(&given)?;
                 let push = push(given, held, writes)?;
                 few_parts(&push)?;
                 let pushed = block_on(space.team.push(&who, &push))?;
                 let mut shown = json!({"written": pushed.written});
+                trial.go_on(space, &who, &push, &pushed.written, &mut shown);
                 if !pushed.drafts.is_empty() {
                     shown["drafts"] = json!(pushed.drafts);
                 }
@@ -709,6 +715,7 @@ fn claim_shown(
     // The task is claimed, so a decision that cannot be read must not stop it. The input then looks undecided.
     let decisions = block_on(space.team.decisions(who, &read)).unwrap_or_default();
     let mut decisions = decisions.into_iter();
+    let mut rulings = block_on(space.team.rulings(who, &read)).unwrap_or_default().into_iter();
     let inputs: Vec<Value> = task
         .inputs
         .iter()
@@ -717,7 +724,7 @@ fn claim_shown(
             // Whatever is wrong with an input, the agent must hear that too.
             let shown = record.map(|record| {
                 let mut shown = shown(space, &record, left.min(TEXT));
-                decided(&mut shown, decisions.next().flatten());
+                decided(&mut shown, decisions.next().flatten(), rulings.next().flatten());
                 if let Some(draft) = task.drafts.iter().find(|draft| draft.key == *key) {
                     shown["place"] = json!(draft.place);
                 }
@@ -847,8 +854,21 @@ pub(crate) fn record(space: &Workspace, key: &Key, version: Option<Version>) -> 
     })
 }
 
-/// Says what a person decided about the version that is shown. The key of this server proves who it was.
-fn decided(shown: &mut Value, decision: Option<Decision>) {
+/// Says what a person decided about the version that is shown, and apart from that what a mandate said. The key of this
+/// server proves who the person was, also the one who gave the mandate.
+fn decided(shown: &mut Value, decision: Option<Decision>, ruling: Option<Ruling>) {
+    let act = decision.as_ref().map(|decision| decision.act);
+    if let Some(ruling) = ruling {
+        let name = match (ruling.accepted, act) {
+            (true, None | Some(Act::Approve | Act::Comment)) => Some("accepted"),
+            (false, None) => Some("held"),
+            _ => None,
+        };
+        if let Some(name) = name {
+            shown[name] = json!(UnderMandate::from(ruling));
+            shown[name]["proved"] = json!(true);
+        }
+    }
     let Some(mut decision) = decision else { return };
     let length = decision.why.as_ref().map_or(0, |why| why.chars().count());
     decision.why = decision.why.map(|why| why.chars().take(WORDS).collect());
@@ -978,9 +998,11 @@ fn read(
     let Some(name) = file else {
         let (_, content) = content(&record.fact.value);
         if from == 0 {
-            let decision = block_on(space.team.decisions(who, std::slice::from_ref(&record)))?.pop();
+            let one = std::slice::from_ref(&record);
+            let decision = block_on(space.team.decisions(who, one))?.pop();
+            let ruling = block_on(space.team.rulings(who, one))?.pop();
             let mut shown = shown(space, &record, TEXT);
-            decided(&mut shown, decision.flatten());
+            decided(&mut shown, decision.flatten(), ruling.flatten());
             return Ok(shown);
         }
         let mut shown = json!({"key": record.key, "version": record.version});
@@ -1028,6 +1050,68 @@ fn push(
         next: Vec::new(),
         dry_run: false,
     })
+}
+
+/// What an agent tries beside the words of a page, as it came with a push.
+///
+/// The push is one commit and this the next one, so good work is never lost for a wrong word here.
+struct Trial {
+    begins: Option<BeginTry>,
+    tried: Option<Key>,
+}
+
+impl Trial {
+    /// Reads it before anything is written.
+    fn read(given: &PushInput) -> Result<Self, Refused> {
+        let begins = given.suggest.clone().map(serde_json::from_value).transpose().map_err(|error| {
+            Refused::invalid(format!(
+                "`suggest` cannot be read, and nothing was written: {error}. An example: {{\"page\": \"notes/offer\", \
+                 \"saw\": 3, \"edits\": [{{\"old\": \"One text.\", \"new\": \"Two texts.\"}}], \"why\": \"…\"}}"
+            ))
+        })?;
+        if given.tried.is_some() && given.documents.is_empty() {
+            let help = "`tried` names the suggestion that your `documents` came of, and there are none: nothing was written";
+            return Err(Refused::invalid(help));
+        }
+        Ok(Self { begins, tried: given.tried.clone() })
+    }
+
+    /// Does it after the push. What it refuses is said beside what was written, and never looks like a push that failed.
+    fn go_on(self, space: &Workspace, who: &Who, push: &Push, written: &[Dependency], shown: &mut Value) {
+        // The words of the refusal are only about this second step.
+        let not_done = |what: &str, error: &factkeep_team::Error| {
+            format!(
+                "your push is written, and only {what} is not. Do not push the work again. The reason: {error}"
+            )
+        };
+        if let Some(suggestion) = self.tried {
+            // Tips and facts are no results, and a draft has a key of its own.
+            let is_result = |made: &&Dependency| {
+                let is_tip =
+                    push.artifacts.iter().any(|one| one.key == made.key && !one.artifact["_tip"].is_null());
+                !is_tip && !push.facts.iter().any(|fact| fact["key"] == made.key.as_str())
+            };
+            let mut named = Vec::new();
+            let mut refused = Vec::new();
+            for result in written.iter().filter(is_result) {
+                let ask = NameResult { suggestion: suggestion.clone(), result: result.clone() };
+                match block_on(space.team.name_result(who, &ask)) {
+                    Ok(_) => named.push(format!("{}@{}", result.key, result.version.0)),
+                    Err(error) => refused.push(not_done("`tried`", &error)),
+                }
+            }
+            shown["tried"] = json!({"suggestion": suggestion, "results": named});
+            if !refused.is_empty() {
+                shown["tried"]["refused"] = json!(refused);
+            }
+        }
+        if let Some(ask) = self.begins {
+            shown["suggested"] = match block_on(space.team.begin_try(who, &ask)) {
+                Ok(began) => json!({"suggestion": began.key}),
+                Err(error) => json!({"refused": not_done("`suggest`", &error)}),
+            };
+        }
+    }
 }
 
 /// A key with its version, such as `notes/weekly@3`.

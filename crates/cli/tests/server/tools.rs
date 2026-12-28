@@ -134,6 +134,31 @@ fn the_example_of_a_fact_works() {
         .unwrap();
 }
 
+/// The list has no example of a name, so the refusal shows one that is right.
+#[test]
+fn a_wrong_name_of_a_task_is_refused_with_a_right_one() {
+    let folder = Folder::new();
+    let agent = folder.key("acme", "agents/writer", "work").1;
+    let server = folder.serve();
+    let ask = |name: &str| {
+        let task = json!({"tasks": [{"name": name, "title": "May", "goal": "Check it"}]});
+        server.tool(&agent, "assign", &task)
+    };
+    for (wrong, right) in [
+        ("Check May", "check-may"),
+        ("check_may.", "check-may"),
+        ("-check--may", "check-may"),
+        ("", "check-may"),
+        ("Đơn", "n"),
+        (&"Long ".repeat(50), &format!("{}long", "long-".repeat(11))),
+    ] {
+        let said = ask(wrong).unwrap_err();
+        assert_eq!(said["code"], "invalid", "{said}");
+        assert!(said["message"].as_str().unwrap().ends_with(&format!("such as `{right}`")), "{said}");
+        ask(right).unwrap();
+    }
+}
+
 /// An agent did this in a trial, and the agents after it went on without the document.
 #[test]
 fn a_write_never_turns_a_document_into_a_plain_fact() {

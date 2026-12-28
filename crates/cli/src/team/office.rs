@@ -6,16 +6,18 @@ use std::time::{Duration, Instant};
 use factkeep_app::{Address, AnyStore, Error, from_toml, worker};
 use factkeep_contract::wire::Refusal;
 use factkeep_contract::{
-    Artifact, At, Author, Body, Clock, CommitId, Drafted, Folder, Key, Page, Question, Record, Review, Seat,
-    Store, Version,
+    Artifact, At, Author, Body, Clock, CommitId, Dependency, Drafted, Expected, Fact, Folder, Key, Mandate,
+    Page, Question, Record, Review, Seat, Store, TryState, Version, Write as Written,
 };
 use factkeep_store_remote::{Client, RemoteStore};
 use factkeep_team::files::{Files, Hash};
 use factkeep_team::shapes::{
-    Answer, Ask, Assign, Assigned, Board, BoardAsk, BoardLine, Changes, ClaimAsk, Claimed, Decided, GiveUp,
-    Held, Inbox, Judge, Line, Outbox, PlaybookLine, PlaybookList, PlaybooksAsk, Push, Pushed, Queried, Query,
-    Reply, Role, RunList, RunStory, RunsAsk, Skip, Stage, Start, Started, Stop, TipList, TipsAsk, ToolList,
-    TriggerAsk, Triggered, Who,
+    AcceptedAsk, AcceptedList, Answer, Ask, Assign, Assigned, BeginTry, Board, BoardAsk, BoardLine, Changes,
+    ClaimAsk, Claimed, DecideTry, Decided, GiveUp, Held, Inbox, Judge, Line, MandateList, NameResult, Outbox,
+    PauseMandate, PlaybookLine, PlaybookList, PlaybooksAsk, Push, Pushed, Queried, Query, Reply,
+    ResumeMandate, Role, RunList, RunStory, RunsAsk, Skip, Stage, Start, Started, Stop, TipList, TipsAsk,
+    ToolList, Tried, Tries, TriesAsk, TriggerAsk, Triggered, TryMandate, TryShown, UndoMandate, Undone, Who,
+    WithdrawTry,
 };
 use factkeep_team::workspace::{Desk, LARGEST};
 use factkeep_team::{Team, approved_version};
@@ -31,6 +33,8 @@ use crate::problem::Problem;
 const WAIT: u64 = 50;
 /// How many pages of a handbook stand in an order with their words. The others are named.
 const MOST_PAGES: usize = 50;
+/// How many suggestions are read at once.
+const PART: usize = 100;
 /// So often is a store without a server looked at while something is awaited.
 const HERE: Duration = Duration::from_millis(500);
 
@@ -102,7 +106,8 @@ pub fn page_of(app: &str, key: &Key) -> Option<String> {
     let has_page = !key.as_str().starts_with("sys/")
         || key.as_str().starts_with("sys/tasks/")
         || Drafted::task(key).is_some()
-        || Folder::is_place(key);
+        || Folder::is_place(key)
+        || Mandate::is_place(key);
     has_page.then(|| page(app, key))
 }
 
@@ -185,9 +190,15 @@ impl Office {
         let store = Arc::new(AnyStore::open(address, clock.clone())?);
         let seen = Files::seen(&files);
         let small = Files::seen(&files);
+        let made = files.clone();
         let team = Team::new(Arc::clone(&store), clock)
             .with_files(move |_, value| seen.check(value))
-            .with_reader(move |sha256| small.small(sha256));
+            .with_reader(move |sha256| small.small(sha256))
+            .with_keeper(move |mut bytes| {
+                let size = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
+                let kept = Files::open(&made).and_then(|files| files.put(&mut bytes, None, size));
+                kept.map(|_| ()).map_err(|error| error.to_string())
+            });
         let team = Box::new(team);
         Ok(Self { store, side: Side::Here { team, files, who, named: address.to_string() }, agent: None })
     }
@@ -259,6 +270,77 @@ impl Office {
         }
     }
 
+    pub fn mandates(&self) -> Answered<MandateList> {
+        match &self.side {
+            Side::Here { team, who, .. } => block_on(team.mandates(who)).map_err(|error| refused(&error)),
+            Side::There(client) => client.get("/v1/mandates"),
+        }
+    }
+
+    /// The facts that a mandate accepted and that still stand.
+    pub fn accepted(&self, ask: &AcceptedAsk) -> Answered<AcceptedList> {
+        match &self.side {
+            Side::Here { team, who, .. } => {
+                block_on(team.accepted(who, ask)).map_err(|error| refused(&error))
+            }
+            Side::There(client) => client.get(&format!("/v1/accepted?mandate={}", ask.mandate)),
+        }
+    }
+
+    pub fn try_mandate(&self, ask: &TryMandate) -> Answered<Tried> {
+        match &self.side {
+            Side::Here { team, who, .. } => {
+                block_on(team.try_mandate(who, ask)).map_err(|error| refused(&error))
+            }
+            Side::There(client) => client.tell("/v1/ask/mandate", ask),
+        }
+    }
+
+    pub fn pause_mandates(&self, ask: &PauseMandate) -> Answered<MandateList> {
+        match &self.side {
+            Side::Here { team, who, .. } => {
+                block_on(team.pause_mandates(who, ask)).map_err(|error| refused(&error))
+            }
+            Side::There(client) => client.tell("/v1/do/mandate.pause", ask),
+        }
+    }
+
+    pub fn resume_mandate(&self, ask: &ResumeMandate) -> Answered<MandateList> {
+        match &self.side {
+            Side::Here { team, who, .. } => {
+                block_on(team.resume_mandate(who, ask)).map_err(|error| refused(&error))
+            }
+            Side::There(client) => client.tell("/v1/do/mandate.resume", ask),
+        }
+    }
+
+    pub fn undo_mandate(&self, ask: &UndoMandate) -> Answered<Undone> {
+        match &self.side {
+            Side::Here { team, who, .. } => block_on(team.undo(who, ask)).map_err(|error| refused(&error)),
+            Side::There(client) => client.tell("/v1/do/mandate.undo", ask),
+        }
+    }
+
+    /// Hands in the next version of a mandate, and gives its number.
+    pub fn suggest(&self, key: &Key, fact: Fact) -> Result<Version, Problem> {
+        let versions = self.history(key)?.0;
+        let saw = versions.last().map(|record| record.version);
+        let (writes, expected) =
+            (vec![Written::new(key.clone(), fact)], vec![Expected { key: key.clone(), version: saw }]);
+        let versions = match &self.side {
+            Side::Here { team, who, .. } => {
+                block_on(team.write(who, writes, expected)).map_err(|error| refused(&error))?.versions
+            }
+            // The server knows who it is by the key, whatever this says.
+            Side::There(_) => {
+                block_on(self.store.commit(writes, expected, Author::default()))
+                    .map_err(Error::from)?
+                    .versions
+            }
+        };
+        versions.first().copied().ok_or_else(|| Problem::new("storage", "the store named no version"))
+    }
+
     pub fn playbooks(&self, ask: &PlaybooksAsk) -> Answered<PlaybookList> {
         self.either("playbooks", ask, |team, who| block_on(team.playbooks(who, ask)))
     }
@@ -286,6 +368,83 @@ impl Office {
 
     pub fn stop(&self, ask: &Stop) -> Answered<RunStory> {
         self.either("stop", ask, |team, who| block_on(team.stop(who, ask)))
+    }
+
+    /// Does something with what an agent tries, here or on a server.
+    fn try_words<Q: Serialize>(
+        &self,
+        what: &str,
+        ask: &Q,
+        here: impl FnOnce(&Team<AnyStore>, &Who) -> Result<Dependency, factkeep_team::Error>,
+    ) -> Answered<Dependency> {
+        match &self.side {
+            Side::Here { team, who, .. } => here(team, who).map_err(|error| refused(&error)),
+            Side::There(client) => client.tell(&format!("/v1/do/suggestion.{what}"), ask),
+        }
+    }
+
+    pub fn begin_try(&self, ask: &BeginTry) -> Answered<Dependency> {
+        self.try_words("begin", ask, |team, who| block_on(team.begin_try(who, ask)))
+    }
+
+    pub fn name_result(&self, ask: &NameResult) -> Answered<Dependency> {
+        self.try_words("tried", ask, |team, who| block_on(team.name_result(who, ask)))
+    }
+
+    pub fn withdraw_try(&self, ask: &WithdrawTry) -> Answered<Dependency> {
+        self.try_words("withdraw", ask, |team, who| block_on(team.withdraw_try(who, ask)))
+    }
+
+    pub fn decide_try(&self, ask: &DecideTry) -> Answered<Dependency> {
+        self.try_words("decide", ask, |team, who| block_on(team.decide_try(who, ask)))
+    }
+
+    /// One suggestion, with all that a person needs to decide.
+    pub fn one_try(&self, key: &Key) -> Answered<TryShown> {
+        match &self.side {
+            Side::Here { team, who, .. } => block_on(team.one_try(who, key)).map_err(|error| refused(&error)),
+            // A key has only signs that an address can hold.
+            Side::There(client) => client.get(&format!("/v1/suggestion?key={key}")),
+        }
+    }
+
+    /// All suggestions that fit, however many parts they come in.
+    pub fn tries(&self, page: Option<&Key>, by: Option<&Key>, state: Option<TryState>) -> Answered<Tries> {
+        let mut all = Tries::default();
+        let mut cursor: Option<String> = None;
+        loop {
+            let part = match &self.side {
+                Side::Here { team, who, .. } => {
+                    let after = all.next.take();
+                    let ask =
+                        TriesAsk { page: page.cloned(), by: by.cloned(), state, after, limit: Some(PART) };
+                    block_on(team.tries(who, &ask)).map_err(|error| refused(&error))?
+                }
+                Side::There(client) => {
+                    let state = state.map(|state| json!(state).as_str().unwrap_or_default().to_owned());
+                    let words = [
+                        ("page", page.map(Key::to_string)),
+                        ("by", by.map(Key::to_string)),
+                        ("state", state),
+                        ("cursor", cursor.take()),
+                    ];
+                    let words =
+                        words.into_iter().filter_map(|(name, word)| Some(format!("&{name}={}", word?)));
+                    let mut part: Value =
+                        client.get(&format!("/v1/suggestions?limit={PART}{}", words.collect::<String>()))?;
+                    // On a server the word to go on with is its own, and no key.
+                    cursor = part["next"].take().as_str().map(str::to_owned);
+                    serde_json::from_value(part).map_err(|error| {
+                        refusal("network", format!("the suggestions cannot be read: {error}"))
+                    })?
+                }
+            };
+            all.suggestions.extend(part.suggestions);
+            (all.total, all.unreadable, all.next) = (part.total, part.unreadable, part.next);
+            if all.next.is_none() && cursor.is_none() {
+                return Ok(all);
+            }
+        }
     }
 
     pub fn me(&self) -> Answered<Me> {

@@ -1,0 +1,19 @@
+{
+  "module": "box:start", "about": "Whether a playbook or trigger starts. The script gets `event` and `facts`.",
+  "functions": [
+    {"name": "start", "takes": "(look: (input: StartInput) => StartAnswer) => Script", "says": "Makes it from a function that answers `yes(inputs)` or `no(why)`.", "example": "start(({ facts }) => facts.length < 3 ? no(\"only 2 teas are low\") : yes())({ facts: [1, 2] })", "gives": {"answer": "no", "why": "only 2 teas are low"},
+      "cases": [
+        {"says": "true is no yes", "run": "start(() => true)({})", "error": ["start", "yes(", "true"]},
+        {"says": "no function", "run": "start()", "error": ["start", "function"]}
+      ] },
+    {"name": "yes", "takes": "(inputs?: Record<string, unknown>) => StartAnswer", "says": "It starts, with these inputs.", "example": "yes({ tea: \"green\" })", "gives": {"answer": "yes", "inputs": {"tea": "green"}},
+      "cases": [
+        {"says": "without inputs", "run": "yes()", "gives": {"answer": "yes", "inputs": {}}},
+        {"says": "inputs without names", "run": "yes([1])", "error": ["yes", "names"]}
+      ] },
+    {"name": "no", "takes": "(why: string) => StartAnswer", "says": "It does not start.", "example": "no(\"all is there\")", "gives": {"answer": "no", "why": "all is there"},
+      "cases": [
+        {"says": "without a reason", "run": "no()", "error": ["no", "reason"]}
+      ] }
+  ]
+}

@@ -163,6 +163,16 @@ A person approves one with `approve`, and then every agent gets it. Until then o
         #[command(subcommand)]
         command: PlaybookCommand,
     },
+    /// Try other words beside a page, show what came of them, and decide whether they count for everybody
+    Suggestion {
+        #[command(subcommand)]
+        command: SuggestionCommand,
+    },
+    /// Approve a kind of change ahead of time: see each mandate, try one, stop it, and take back what it did
+    Mandate {
+        #[command(subcommand)]
+        command: MandateCommand,
+    },
     /// Ask a tool that the team added, and wait for its answer. Without one, list them
     #[command(after_help = "\
 Examples:
@@ -252,6 +262,86 @@ Examples:
 }
 
 #[derive(Debug, Subcommand)]
+pub enum MandateCommand {
+    /// Hand in a mandate from a file. It accepts nothing before a person approves it
+    #[command(after_help = "\
+Example: factkeep mandate suggest tea-prices.toml
+Example of the file:
+  name = \"tea-prices\"
+  covers = { scope = \"shop/market\", from = [\"agents/reader\"] }
+  until = 2026-06-30
+
+  [[check]]
+  rule = \"moves-at-most\"
+  percent = 20
+Rules: moves-at-most, one-of, agrees-with, said-by, new-only. Without a check, all that it covers passes.")]
+    Suggest {
+        /// The file, or - for standard input
+        file: PathBuf,
+    },
+    /// Say what a mandate would have done, and which of that a person refused or corrected. It writes nothing
+    #[command(after_help = "Example: factkeep mandate try tea-prices.toml")]
+    Try {
+        /// The file, or - for standard input
+        file: PathBuf,
+        /// Over so many days until now, 1 to 366
+        #[arg(long, default_value_t = 30)]
+        days: u32,
+    },
+    /// Show each mandate and how far it is, or what one accepted
+    #[command(after_help = "\
+Examples:
+  factkeep mandate list
+  factkeep mandate list tea-prices")]
+    List {
+        /// The facts that this one accepted and that still stand
+        name: Option<String>,
+    },
+    /// Stop a mandate at once: every change waits for a person again. Only for a person who may approve
+    #[command(after_help = "\
+Examples:
+  factkeep mandate pause tea-prices --why 'The list is from last year'
+  factkeep mandate pause --all")]
+    Pause {
+        #[arg(required_unless_present = "all")]
+        name: Option<String>,
+        /// All mandates of the space
+        #[arg(long, conflicts_with = "name")]
+        all: bool,
+        /// Why, which everyone can read
+        #[arg(long, default_value = "", hide_default_value = true)]
+        why: String,
+    },
+    /// Go on with a mandate that was stopped. Only for a person who may approve
+    #[command(after_help = "Example: factkeep mandate resume tea-prices")]
+    Resume { name: String },
+    /// Take back what a mandate accepted, all of it or nothing. Without --yes it only shows it. Only for a person who may
+    /// approve
+    #[command(after_help = "\
+Examples:
+  factkeep mandate undo tea-prices --since 2026-05-04
+  factkeep mandate undo tea-prices --since 2026-05-04 --why 'The list is from last year' --yes
+  factkeep mandate undo tea-prices --only shop/market/green@2 --yes
+Each fact gets a new version with the value from before, or is marked as wrong if it had none. What someone changed
+since is named and stays as it is.")]
+    Undo {
+        name: String,
+        /// All that it accepted from this day or moment on
+        #[arg(long, value_name = "DATE", required_unless_present = "only", conflicts_with = "only")]
+        since: Option<String>,
+        /// Only this version
+        #[arg(long, value_name = "KEY@VERSION")]
+        only: Option<Source>,
+        /// Why, which stands with each new version
+        #[arg(long, default_value = "", hide_default_value = true)]
+        why: String,
+        /// Do it
+        #[arg(long)]
+        yes: bool,
+    },
+}
+
+#[derive(Debug, Subcommand)]
 pub enum PlaybookCommand {
     /// Show the playbooks, and the runs that go on
     #[command(after_help = "Example: factkeep playbook list sales")]
@@ -309,6 +399,125 @@ The nearest playbook with this name is used: that of the scope, or of the next o
         /// The reason, which everyone can read
         why: String,
     },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum SuggestionCommand {
+    /// Try other words for a page in your own work, while the page stays as it is. Only for an agent
+    #[command(after_help = "\
+Example: factkeep suggestion begin skills/offer --saw 3 --old 'Write one text.' --new 'Write two texts.' --why 'Ana often \
+asks for a second one.'
+You get these words with your next tasks. After three results, a person decides whether they count for everybody.")]
+    Begin {
+        #[arg(value_parser = Key::parse)]
+        page: Key,
+        /// The version you read. If there is a newer one, nothing is written
+        #[arg(long, value_name = "VERSION", value_parser = version)]
+        saw: Version,
+        /// The file, if the page is a folder, such as AGENTS.md. Only a file in Markdown can be tried
+        #[arg(long)]
+        path: Option<String>,
+        /// Words that stand there exactly once. Give --old and --new once for each edit
+        #[arg(long, value_name = "WORDS", allow_hyphen_values = true)]
+        old: Vec<String>,
+        /// What to try instead, or '' for nothing
+        #[arg(long, value_name = "WORDS", allow_hyphen_values = true)]
+        new: Vec<String>,
+        /// The edits as JSON: [{"old": "…", "new": "…"}], in a file or - for standard input
+        #[arg(long, value_name = "FILE")]
+        edits: Option<PathBuf>,
+        /// Why this is better, in a sentence
+        #[arg(long)]
+        why: String,
+    },
+    /// Name a page or a draft that came of the new words, for a person to judge. Only for the agent that tries them
+    #[command(after_help = "\
+Example: factkeep suggestion tried sys/suggestions/01kdh3/agents/writer/1 offers/blue-cafe@1")]
+    Tried {
+        #[arg(value_parser = Key::parse)]
+        suggestion: Key,
+        /// The page or the draft and its version, such as offers/blue-cafe@1
+        result: Source,
+    },
+    /// Take back what you try. It stays in the history. Only for the agent that tries it
+    #[command(after_help = "Example: factkeep suggestion withdraw sys/suggestions/01kdh3/agents/writer/1")]
+    Withdraw {
+        #[arg(value_parser = Key::parse)]
+        suggestion: Key,
+    },
+    /// Show what agents try, the one that changed last first
+    #[command(after_help = "Example: factkeep suggestion list skills/offer --by agents/writer --state open")]
+    List {
+        /// Only for this page
+        #[arg(value_parser = Key::parse)]
+        page: Option<Key>,
+        /// Only of this agent
+        #[arg(long, value_name = "AGENT", value_parser = Key::parse)]
+        by: Option<Key>,
+        /// Only those that stand like this
+        #[arg(long)]
+        state: Option<Stands>,
+    },
+    /// Show one with its words, its results and what can be decided now
+    #[command(after_help = "Example: factkeep suggestion show sys/suggestions/01kdh3/agents/writer/1")]
+    Show {
+        #[arg(value_parser = Key::parse)]
+        suggestion: Key,
+    },
+    /// The new words count for everybody. Only for the person who decides
+    #[command(after_help = "\
+Example: factkeep suggestion yes sys/suggestions/01kdh3/agents/writer/1 --shown 4f0c19d2a7b35e88")]
+    Yes {
+        #[command(flatten)]
+        what: Shown,
+    },
+    /// Ask for three more results before you decide. Only for the person who decides
+    #[command(after_help = "\
+Example: factkeep suggestion longer sys/suggestions/01kdh3/agents/writer/1 --shown 4f0c19d2a7b35e88")]
+    Longer {
+        #[command(flatten)]
+        what: Shown,
+    },
+    /// The page stays as it is, and nobody asks for the same again. Only for the person who decides
+    #[command(after_help = "\
+Example: factkeep suggestion no sys/suggestions/01kdh3/agents/writer/1 'Two are too much to read' --shown 4f0c19d2a7b35e88")]
+    No {
+        #[arg(value_parser = Key::parse)]
+        suggestion: Key,
+        /// The reason, which the agent gets with its next task
+        why: String,
+        /// What `factkeep suggestion show` said
+        #[arg(long, value_name = "WORD")]
+        shown: Option<String>,
+    },
+    /// Take a yes back, so that the old words stand again. Only for the person who decides
+    #[command(after_help = "\
+Example: factkeep suggestion take-back sys/suggestions/01kdh3/agents/writer/1 --back 4 --shown 4f0c19d2a7b35e88")]
+    TakeBack {
+        #[command(flatten)]
+        what: Shown,
+        /// The version of the page that comes back. Read it first
+        #[arg(long, value_name = "VERSION", value_parser = version)]
+        back: Option<Version>,
+    },
+}
+
+/// A suggestion as a person has read it.
+#[derive(Debug, clap::Args)]
+pub struct Shown {
+    #[arg(value_parser = Key::parse)]
+    pub suggestion: Key,
+    /// What `factkeep suggestion show` said, so that this holds only for what you read
+    #[arg(long, value_name = "WORD")]
+    pub shown: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, clap::ValueEnum)]
+pub enum Stands {
+    Open,
+    Yes,
+    No,
+    Withdrawn,
 }
 
 fn kind(text: &str) -> Result<(String, Key), String> {

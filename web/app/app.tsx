@@ -22,7 +22,7 @@ import { nameOf, whyOf } from "./words.ts";
 const AGENTS = new Part(() => import("./agents/index.tsx"));
 const REST = new Part(() => import("./rest/index.tsx"));
 /** The part that an address needs. The app waits for it before it draws anything, so the way back finds its height. */
-const partOf = (path: string) => (path.startsWith("/agents/") ? AGENTS : ["/tips", "/activity", "/agents", "/trust"].includes(path) ? REST : undefined);
+const partOf = (path: string) => (path.startsWith("/agents/") ? AGENTS : path.startsWith("/trust/") || ["/tips", "/activity", "/agents", "/trust"].includes(path) ? REST : undefined);
 
 /** What this app draws. The server has the same list, and sends an address that is not in it to the pages of today. */
 function drawn({ path, query }: Place): ReactNode {
@@ -35,6 +35,7 @@ function drawn({ path, query }: Place): ReactNode {
   if (path === "/journal") return <Journal by={query.get("by") || null} isByKind={query.get("view") === "kind"} />;
   if (path === "/tips") return <Later part={REST}>{({ Tips }) => <Tips scope={query.get("scope") ?? ""} />}</Later>;
   if (path === "/trust") return <Later part={REST}>{({ Trust }) => <Trust query={query} />}</Later>;
+  if (path.startsWith("/trust/")) return <Later part={REST}>{({ Mandate }) => <Mandate key={path} name={path.slice("/trust/".length)} />}</Later>;
   if (path === "/activity") return <Later part={REST}>{({ Activity }) => <Activity />}</Later>;
   if (path === "/agents") return <Later part={REST}>{({ Logins }) => <Logins />}</Later>;
   // A task has no page before it is made. An address of before still leads to where one makes it.
@@ -180,11 +181,14 @@ function useWays(onGo: () => void): Going {
         else history.pushState(heights.fresh(), "", address);
       }
       onGo();
+      const before = document.activeElement;
       // The page has to be there before the keyboard can go to it.
       flushSync(() => setPlace(here()));
       if (how !== "anew") return;
       heights.begin();
-      toPage();
+      // A page that is there to be written in takes the keyboard itself.
+      const now = document.activeElement;
+      if (now === before || !now?.matches("#scroll input")) toPage();
     };
     const link = (to: string, how?: How) => ({
       href: place.before + to,

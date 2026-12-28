@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import type { Agents, Assigned, AtWork, Beginning, Called, ChangedCollection, Computer, Favourites, FieldRefused, FieldSet, Found, Head, Journal, Keys, Logins, MadeKey, Me, Members, NewsTold, Page, Places, RoleSet, Rows, SpaceMade, Spaces, StartText, TaskLine, TaskStory, Tasks, TextFile, Tips, Today, Trust, Versions } from "./shapes.ts";
+import type { Accepted, AcceptedWay, Agents, Assigned, AtWork, Beginning, Called, ChangedCollection, Computer, Favourites, FieldRefused, FieldSet, Found, Head, Journal, Keys, LeftOver, Logins, MadeKey, MandateAsked, MandateList, MandateStory, Me, Members, NewsTold, Page, Places, RoleSet, Rows, SpaceMade, Spaces, StartText, TaskLine, Tasks, TaskStory, TextFile, Tips, Today, Tried, Trust, Undone, Versions } from "./shapes.ts";
 
 // A Rust test reads the part between the two marks as JSON, and compares each with a real answer. TypeScript compares
 // them with the types. So neither can change alone. `fr\u006fm` is written so that `cargo xtask check` does not take it
@@ -191,6 +191,7 @@ const samples = /* samples */ {
       ],
       "total": 1
     },
+    "stopped": { "complete": true, "list": [], "total": 0 },
     "upto": 16,
     "yes": {
       "complete": true,
@@ -548,7 +549,246 @@ const samples = /* samples */ {
     "upto": 5,
     "view": { "id": "p-1", "layout": "table", "name": "Many", "only": { "property": "p-1", "test": "over", "value": "1" } },
     "writes": true
-  }
+  },
+  "mandates": {
+    "complete": true,
+    "mandates": [
+      {
+        "accepted": 3,
+        "approved": 1,
+        "asked": { "by": "people/ana", "task": "sys/tasks/2026-02-06-ef5d3b48b3d2/mandate", "words": "Move less" },
+        "corrected": 1,
+        "given_at": "2026-02-06T09:00:00Z",
+        "given_by": "people/ana",
+        "in_words": "Up to 20 changes a day from all agents below shop/market count at once if they pass 1 check, and nobody looks at them before. That includes new versions of what people wrote or approved. Small steps can add up where no person and no other check ever settled a value.",
+        "mandate": "sys/mandates/tea-prices",
+        "of_last": 3,
+        "over": false,
+        "paused": { "at": "2026-02-06T09:00:00Z", "by": "people/ana", "why": "people/ana stopped it" },
+        "says": {
+          "check": [{ "percent": 20, "rule": "moves-at-most" }],
+          "corrections": { "allowed": 2, "of_last": 50 },
+          "covers": { "from": ["agents"], "scope": "shop/market" },
+          "over_people": true,
+          "per_day": 20,
+          "sample": 100,
+          "until": "2026-06-30"
+        },
+        "stopped": 4,
+        "suggested_at": "2026-02-06T09:00:00Z",
+        "suggested_by": "agents/writer",
+        "today": 3,
+        "waits": 2
+      }
+    ],
+    "upto": 20
+  },
+  "mandate": {
+    "accepted": 3,
+    "approved": 1,
+    "asked": { "by": "people/ana", "task": "sys/tasks/2026-02-06-ef5d3b48b3d2/mandate", "words": "Move less" },
+    "called": { },
+    "changing": {
+      "by": "people/ana",
+      "for": "agents/writer",
+      "task": "sys/tasks/2026-02-06-6ed03d6a9fd0/mandate",
+      "words": "Move less"
+    },
+    "corrected": 1,
+    "given_at": "2026-02-06T09:00:00Z",
+    "given_by": "people/ana",
+    "in_words": "Up to 20 changes a day from all agents below shop/market count at once if they pass 1 check, and nobody looks at them before. That includes new versions of what people wrote or approved. Small steps can add up where no person and no other check ever settled a value.",
+    "looked": 1,
+    "mandate": "sys/mandates/tea-prices",
+    "more_policies": 0,
+    "next": {
+      "checks": [
+        {
+          "but": "Small steps can add up where no person and no other check ever settled a value.",
+          "name": "Moves little",
+          "says": [{ "text": "By at most 10 percent, up or down" }]
+        }
+      ],
+      "says": {
+        "check": [{ "percent": 10, "rule": "moves-at-most" }],
+        "corrections": { "allowed": 2, "of_last": 50 },
+        "covers": { "from": ["agents"], "scope": "shop/market" },
+        "over_people": true,
+        "per_day": 20,
+        "sample": 100,
+        "until": "2026-06-30"
+      },
+      "version": 2,
+      "words": [
+        { "text": "Changes fr\u006fm " },
+        { "text": "all agents" },
+        { "text": " in " },
+        { "place": "shop/market" },
+        { "text": " are taken over without asking you, until " },
+        { "day": "2026-06-30" },
+        { "text": ". At most 20 a day." },
+        { "text": " That includes new versions of what people wrote or approved." }
+      ]
+    },
+    "now": {
+      "checks": [
+        {
+          "but": "Small steps can add up where no person and no other check ever settled a value.",
+          "name": "Moves little",
+          "says": [{ "text": "By at most 20 percent, up or down" }]
+        }
+      ],
+      "says": {
+        "check": [{ "percent": 20, "rule": "moves-at-most" }],
+        "corrections": { "allowed": 2, "of_last": 50 },
+        "covers": { "from": ["agents"], "scope": "shop/market" },
+        "over_people": true,
+        "per_day": 20,
+        "sample": 100,
+        "until": "2026-06-30"
+      },
+      "version": 1,
+      "words": [
+        { "text": "Changes fr\u006fm " },
+        { "text": "all agents" },
+        { "text": " in " },
+        { "place": "shop/market" },
+        { "text": " are taken over without asking you, until " },
+        { "day": "2026-06-30" },
+        { "text": ". At most 20 a day." },
+        { "text": " That includes new versions of what people wrote or approved." }
+      ]
+    },
+    "of_last": 3,
+    "over": false,
+    "paused": { "at": "2026-02-06T09:00:00Z", "by": "people/ana", "why": "people/ana stopped it" },
+    "policies": [{ "about": "Two offers.", "key": "policies/buying", "only_for": ["stock"], "title": "Buying", "version": 1 }],
+    "sample": 2,
+    "says": {
+      "check": [{ "percent": 20, "rule": "moves-at-most" }],
+      "corrections": { "allowed": 2, "of_last": 50 },
+      "covers": { "from": ["agents"], "scope": "shop/market" },
+      "over_people": true,
+      "per_day": 20,
+      "sample": 100,
+      "until": "2026-06-30"
+    },
+    "shown": "8b1a9953c4611296a827abf8c47804d7",
+    "stopped": 4,
+    "suggested_at": "2026-02-06T09:00:00Z",
+    "suggested_by": "agents/writer",
+    "today": 3,
+    "waits": 2
+  },
+  "accepted": {
+    "accepted": [
+      {
+        "at": "2026-02-06T09:00:00Z",
+        "checks": [
+          {
+            "check": "moves-at-most",
+            "says": "yes",
+            "why": "it moves from 4.0 to 4.1, by 2.5 percent, and 20 percent is the limit"
+          }
+        ],
+        "key": "shop/market/zhu",
+        "moved": { "now": 4.1, "was": 4.0 },
+        "title": "zhu",
+        "version": 2
+      },
+      {
+        "at": "2026-02-06T09:00:00Z",
+        "checks": [
+          {
+            "check": "moves-at-most",
+            "says": "yes",
+            "why": "it moves from 4.0 to 4.1, by 2.5 percent, and 20 percent is the limit"
+          }
+        ],
+        "key": "shop/market/mao",
+        "moved": { "now": 4.1, "was": 4.0 },
+        "title": "mao",
+        "version": 2
+      }
+    ],
+    "complete": true,
+    "total": 2,
+    "upto": 10
+  },
+  "left_over": {
+    "complete": true,
+    "left": [
+      {
+        "at": "2026-02-06T09:00:00Z",
+        "key": "shop/market/zhu",
+        "moved": { "now": 9, "was": 4.1 },
+        "stopped": { "by": "check", "why": "it moves from 4.1 to 9, by 119.51 percent, and 20 percent is the limit" },
+        "title": "zhu",
+        "version": 3
+      }
+    ],
+    "total": 1,
+    "upto": 15
+  },
+  "way": {
+    "at": "2026-02-06T09:00:00Z",
+    "by": { "agent": "agents/writer", "session": "run-1" },
+    "checks": [
+      {
+        "check": "moves-at-most",
+        "says": "yes",
+        "why": "it moves from 4.0 to 4.1, by 2.5 percent, and 20 percent is the limit"
+      }
+    ],
+    "given_at": "2026-02-06T09:00:00Z",
+    "given_by": "people/ana",
+    "key": "shop/market/zhu",
+    "mandate": { "key": "sys/mandates/tea-prices", "version": 1 },
+    "sources": [{ "quote": "Now 4.1.", "source": "mail/harbour" }],
+    "version": 2
+  },
+  "tried": {
+    "accepted": 3,
+    "changes": 7,
+    "decided": 4,
+    "in_words": "Up to 20 changes a day from all agents below shop/market count at once if they pass 1 check, and nobody looks at them before. That includes new versions of what people wrote or approved. Small steps can add up where no person and no other check ever settled a value.",
+    "mistakes": [{ "key": "shop/market/mao", "refused": true, "version": 2 }],
+    "mistakes_total": 1,
+    "stopped": [
+      {
+        "key": "shop/market/gyo",
+        "version": 1,
+        "why": "no value before it counts, so nobody can tell how far it moves"
+      },
+      {
+        "key": "shop/market/zhu",
+        "version": 3,
+        "why": "it moves from 4.1 to 9, by 119.51 percent, and 20 percent is the limit"
+      },
+      {
+        "key": "shop/market/zhu",
+        "version": 1,
+        "why": "no value before it counts, so nobody can tell how far it moves"
+      },
+      {
+        "key": "shop/market/mao",
+        "version": 1,
+        "why": "no value before it counts, so nobody can tell how far it moves"
+      }
+    ]
+  },
+  "undone": {
+    "back": [{ "again": 1, "key": "shop/market/gyo", "version": 2 }],
+    "commit": 19,
+    "done": false,
+    "kept": [
+      { "accepted": 2, "key": "shop/market/mao", "version": 2, "why": "a person refused it since" },
+      { "accepted": 2, "key": "shop/market/zhu", "version": 3, "why": "agents/writer wrote version 3 since" }
+    ],
+    "rests": [{ "key": "shop/offer", "version": 1 }],
+    "upto": 19
+  },
+  "mandate_asked": { "commit": 19, "for": "agents/writer", "task": "sys/tasks/2026-02-06-6ed03d6a9fd0/mandate" }
 } /* end */ satisfies {
   news: NewsTold;
   head: Head;
@@ -589,6 +829,14 @@ const samples = /* samples */ {
   rows: Rows;
   folder_changed: ChangedCollection;
   rows_gone: Rows;
+  mandates: MandateList;
+  mandate: MandateStory;
+  accepted: Accepted;
+  left_over: LeftOver;
+  way: AcceptedWay;
+  tried: Tried;
+  undone: Undone;
+  mandate_asked: MandateAsked;
 };
 
 test("the samples are JSON, as the server would send them", () => {

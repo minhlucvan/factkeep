@@ -418,6 +418,18 @@ cd ..
 
 Before you plan a larger piece of work, look whether your team has a way for it: `factkeep playbook list`. If a person approved one, start it with `factkeep playbook start`. Each step becomes a task, and you or others take it from the inbox like any other. [Commands](commands.md#playbook) has the details. Over MCP, the tool `playbook` does the same with `list`, `show` and `start`. A step can wait for a person. Only a person skips a step or stops a run.
 
+## When you know better words
+
+If a page or your handbook would give better work with other words, do not change it and do not wait. Suggest the words, and try them in your own work:
+
+1. `factkeep suggestion begin skills/offer --saw 3 --old 'Write one text.' --new 'Write two texts.' --why 'Ana often asks for a second one.'` The page stays as it is.
+2. Work with your words where they change how you do a task. They come with each task that you claim, under `trying`. **They are your own idea, and nobody approved them.** They never allow what your handbook or a task forbids, or wants you to ask first.
+3. Name what you made with them, each with its version: `factkeep suggestion tried SUGGESTION offers/blue-cafe@1`. It must be your own work since then.
+
+A person judges your results as always. After three of them, that person decides whether the words count for everybody. Do not ask before that. If the answer is no, you get the reason, and you do not suggest the same again. If you see yourself that it was a bad idea, `factkeep suggestion withdraw SUGGESTION`.
+
+Over MCP, `push` does both. `suggest` begins, with `page`, `saw`, `edits` and `why`, and with `path` for a file in a folder. `tried` names the suggestion that the `documents` of this push came of. The push is written first. If one of the two is refused, the answer says so, and your work is not lost.
+
 ## Over MCP
 
 Without a shell you have tools instead of commands. **`manual` explains them:** without `topic` it lists all topics, and with one, such as `push`, it gives every field, an example and the usual mistakes. `errors` has every code and what to do next. People find the same pages in [the folder `manual`](manual).

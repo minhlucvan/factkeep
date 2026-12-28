@@ -4,8 +4,9 @@ use std::collections::BTreeSet;
 
 use serde_json::{Map, Value, json};
 
-use crate::client::{Folder, Server};
+use crate::client::{Folder, Server, commit};
 use crate::keys::origin;
+use crate::mandates::in_a_month;
 use crate::people::sign_in;
 use crate::running::sha256;
 use crate::team::keep;
@@ -185,6 +186,79 @@ fn of_a_change() -> Value {
     json!({"changes": journal.is(200).json()})
 }
 
+/// A mandate that holds and has a newer version, what it accepted and left, and what a person asks for.
+fn of_mandates() -> Value {
+    let folder = Folder::new();
+    let ana = folder.key("acme", "people/ana", "manage").1;
+    let writer = folder.key("acme", "agents/writer", "work").1;
+    let server = folder.serve();
+    let cookie = sign_in(&server, &ana);
+    let headers =
+        [("Cookie", cookie.as_str()), origin(&server.address)[0], ("Content-Type", "application/json")];
+    let ask = |method: &str, path: &str, body: &str| {
+        server.ask(method, path, &headers, body.as_bytes()).is(200).json()
+    };
+    let act = |path: &str, body: &Value| ask("POST", path, &body.to_string());
+    let write = |key: &str, saw: Option<u64>, value: &Value| {
+        let mut one = commit(key, value, "proposed");
+        one["expected"][0]["version"] = json!(saw);
+        one["writes"][0]["fact"]["evidence"] = json!([{"source": "mail/harbour", "quote": "Now 4.1."}]);
+        server.post(&writer, "/v1/store/commit", &one).is(200);
+    };
+    let judge = |key: &str, saw: u64, act: &str| {
+        let said = json!({"key": key, "saw": saw, "act": act, "text": "So."});
+        server.post(&ana, "/v1/team/review", &said).is(200);
+    };
+    let place = "sys/mandates/tea-prices";
+    let policy = json!({"_artifact": {"title": "Buying", "body": {"markdown": "---\nholds_for: stock\n---\n\nTwo offers."}}});
+    server
+        .post(&ana, "/v1/team/push", &json!({"artifacts": [{"key": "policies/buying", "artifact": policy}]}))
+        .is(200);
+    judge("policies/buying", 1, "approve");
+    let terms = |percent: u64| {
+        json!({"_mandate": {
+            "covers": {"scope": "shop/market", "from": ["agents"]}, "until": in_a_month(), "over_people": true,
+            "check": [{"rule": "moves-at-most", "percent": percent}], "per_day": 20, "sample": 100}})
+    };
+    write(place, None, &terms(20));
+    judge(place, 1, "approve");
+    for tea in ["shop/market/mao", "shop/market/zhu"] {
+        write(tea, None, &json!(4.0));
+        judge(tea, 1, "approve");
+        write(tea, Some(1), &json!(4.1));
+    }
+    let way = ask("GET", "/v1/way?key=shop/market/zhu&version=2", "");
+    let accepted = ask("GET", &format!("/v1/accepted?mandate={place}"), "");
+    // Somebody corrects one, and the other cannot move so far.
+    judge("shop/market/mao", 2, "refuse");
+    write("shop/market/zhu", Some(2), &json!(9));
+    write("shop/market/gyo", None, &json!(4.0));
+    judge("shop/market/gyo", 1, "approve");
+    write("shop/market/gyo", Some(1), &json!(4.2));
+    let mut offer = commit("shop/offer", &json!(4.2), "proposed");
+    offer["writes"][0]["fact"]["rests_on"] = json!([{"key": "shop/market/gyo", "version": 2}]);
+    server.post(&writer, "/v1/store/commit", &offer).is(200);
+    let left = ask("GET", &format!("/v1/left?mandate={place}"), "");
+    let wish = json!({"words": "Move less", "change": place});
+    let task = act("/v1/do/mandate.ask", &wish)["task"].clone();
+    server.post(&writer, "/v1/team/claim", &json!({"task": task})).is(200);
+    write(place, Some(1), &terms(10));
+    let asked = act("/v1/do/mandate.ask", &wish);
+    let undone = act("/v1/do/mandate.undo", &json!({"mandate": place, "since": "2020-01-01T00:00:00Z"}));
+    act("/v1/do/mandate.pause", &json!({}));
+    let says = terms(20)["_mandate"].clone();
+    json!({
+        "way": way,
+        "accepted": accepted,
+        "left_over": left,
+        "mandate_asked": asked,
+        "undone": undone,
+        "mandates": ask("GET", "/v1/mandates", ""),
+        "mandate": ask("GET", &format!("/v1/mandate?mandate={place}"), ""),
+        "tried": act("/v1/ask/mandate", &json!({"says": says, "days": 30})),
+    })
+}
+
 /// A tip that holds with newer words that wait, a computer with an agent on it, and the keys of a space.
 fn of_the_rest() -> Value {
     let folder = Folder::new();
@@ -345,7 +419,7 @@ fn the_shapes_that_the_browser_knows_are_those_of_real_answers() {
     let server = folder.serve();
     let (known, mut real) = (samples(), answers(&server, &key));
     real.as_object_mut().unwrap().append(of_a_team().as_object_mut().unwrap());
-    for more in [of_a_day(), of_a_change(), of_the_rest(), of_tasks(), of_folders()] {
+    for more in [of_a_day(), of_a_change(), of_the_rest(), of_tasks(), of_folders(), of_mandates()] {
         real.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
     }
     for (name, real) in real.as_object().unwrap() {

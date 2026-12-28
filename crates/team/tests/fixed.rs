@@ -5,10 +5,15 @@
 mod common;
 
 use common::{World, agent, block_on, key, made, new, nothing, who};
-use factkeep_contract::{Act, At, Fact, Kind, Review, Stands, Status, Store, Version, Write};
+use factkeep_contract::{
+    Act, At, Dependency, Fact, Kind, Review, Stands, Status, Store, TryAct, Version, Write,
+};
 use factkeep_core::{OnlyPeople, Power};
 use factkeep_team::Error;
-use factkeep_team::shapes::{Answer, Judge, Push, Role, SetMember, Skip, Stop, Who};
+use factkeep_team::shapes::{
+    Answer, DecideTry, Judge, PauseMandate, Push, ResumeMandate, Role, SetMember, Skip, Stop, UndoMandate,
+    Who,
+};
 use serde_json::json;
 
 over_both! {
@@ -54,6 +59,18 @@ fn tries<S: Store>(world: &World<S>, act: OnlyPeople) -> Option<Result<(), Error
             block_on(team.write(me, writes, expected)).map(drop)
         }
         OnlyPeople::Settle => block_on(team.settle(me, &key("sys/reviews/yes/comments/a"))).map(drop),
+        OnlyPeople::DecideTry => {
+            let ask = DecideTry {
+                suggestion: key("sys/suggestions/yes/agents/scout/1"),
+                saw: Version(1),
+                act: TryAct::Yes,
+                page_saw: Some(Version(1)),
+                back: None,
+                text: why,
+                unmoved: Vec::new(),
+            };
+            block_on(team.decide_try(me, &ask)).map(drop)
+        }
         OnlyPeople::Answer => {
             let answer = Answer { task, saw: Version(1), text: why, drop: false };
             block_on(team.answer(me, &answer)).map(drop)
@@ -65,6 +82,37 @@ fn tries<S: Store>(world: &World<S>, act: OnlyPeople) -> Option<Result<(), Error
         OnlyPeople::PlaceAgent => {
             let ask = SetMember { agent: key("agents/scout"), stands: Some(Stands::Team), undo: None };
             block_on(team.set_member(me, &ask)).map(drop)
+        }
+        OnlyPeople::GiveMandate => {
+            let judge = Judge {
+                key: key("sys/mandates/tea"),
+                saw: Version(1),
+                act: Act::Approve,
+                text: String::new(),
+                at: None,
+                unmoved: Vec::new(),
+                place: None,
+                leave: false,
+            };
+            block_on(team.review(me, &judge)).map(drop)
+        }
+        OnlyPeople::PauseMandate => {
+            block_on(team.pause_mandates(me, &PauseMandate { mandate: None, why })).map(drop)
+        }
+        OnlyPeople::ResumeMandate => {
+            block_on(team.resume_mandate(me, &ResumeMandate { mandate: key("sys/mandates/tea") })).map(drop)
+        }
+        OnlyPeople::UndoMandate => {
+            let about = Dependency::new(key("yes"), Version(1));
+            let ask = UndoMandate {
+                mandate: key("sys/mandates/tea"),
+                since: None,
+                only: Some(about),
+                why,
+                yes: true,
+                saw: None,
+            };
+            block_on(team.undo(me, &ask)).map(drop)
         }
         // `placing.rs` shows that what it hands in is a draft.
         OnlyPeople::PassTrial => return None,

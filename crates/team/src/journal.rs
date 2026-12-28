@@ -5,7 +5,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use factkeep_contract::{
-    Act, Artifact, At, CommitId, Dependency, Folder, Key, Record, Review, State, Store, StoreError,
+    Act, Artifact, At, CommitId, Dependency, Folder, Key, Mandate, Record, Review, State, Store, StoreError,
     Suggestion, Task, Timestamp, Tip, TryAct, is_views, place_of_views,
 };
 
@@ -240,6 +240,7 @@ fn counts(key: &Key) -> bool {
         || [Task::SCOPE, Suggestion::SCOPE].iter().any(|scope| is_below(key, scope))
         || Review::is_review_key(key)
         || Folder::is_place(key)
+        || Mandate::is_place(key)
 }
 
 fn at(record: &Record) -> Dependency {

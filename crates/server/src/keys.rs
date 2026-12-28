@@ -387,6 +387,21 @@ impl Keys {
         owner(&self.lock(), workspace, name)
     }
 
+    /// The person who looks after an agent, with the most that one of their own keys may do now. `None` if its keys were all
+    /// made by hand, or if that person has no good key any more.
+    pub(crate) fn carer(&self, workspace: &str, agent: &Key) -> Result<Option<(Key, Role)>, Error> {
+        let connection = self.lock();
+        let Some(person) = owner(&connection, workspace, agent)?.flatten() else { return Ok(None) };
+        let now = (self.clock)();
+        let mut query = connection
+            .prepare_cached(&format!("{LINES} WHERE k.workspace = ?1 AND k.name = ?2 AND k.parent IS NULL"))
+            .map_err(failed)?;
+        let lines = query.query_map([workspace, person.as_str()], line).map_err(failed)?;
+        let lines = lines.collect::<Result<Vec<_>, _>>().map_err(failed)?;
+        let role = lines.iter().filter(|line| line.is_good(now)).map(|line| line.role).max();
+        Ok(role.map(|role| (person, role)))
+    }
+
     /// Says what a person may do from now on, with every key that they have here. What came from those keys follows.
     pub(crate) fn set_role(&self, from: &KeyLine, name: &Key, role: Role) -> Result<Change, Error> {
         self.change(from, |change, own| {

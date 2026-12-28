@@ -12,22 +12,26 @@ use axum::middleware::{Next, from_fn};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{MethodRouter, any, get, post, put};
 use factkeep_contract::wire::{Commit, Get, Histories, Keys, Records, Scan, Since};
-use factkeep_contract::{Changed, Committed};
+use factkeep_contract::{Changed, Committed, Dependency};
 use factkeep_review::{FileShown, OnlyPeople};
 use factkeep_team::shapes::{
-    AgentLine, Answer, Ask, AskPage, AskedPage, Assign, Assigned, Beginning, ChangeCollection,
-    ChangedCollection, ClaimAsk, CloseQuestion, CommentPage, CommentedPage, ConfirmedPage, DecidePage,
-    DecidedPage, FolderRound, Framed, GiveUp, Inbox, KeepAnswer, KeepAtHand, Line, MakeWork, PageAt,
-    PlaybookLine, PlaybookList, PlaybooksAsk, PluginList, Push, Pushed, Queried, Query, Reply, Role, RunLine,
-    RunList, RunStory, RunsAsk, SavePage, SavedPage, SeenAsk, SetLook, SetMember, SetProperty, SettleComment,
-    ShowPage, Skip, Start, Started, StillRight, Stop, TipsAsk, ToolList, TriggerAsk, Triggered, TurnPage,
-    Under,
+    AcceptedAsk, AgentLine, Answer, Ask, AskForMandate, AskPage, AskedForMandate, AskedPage, Assign,
+    Assigned, BeginTry, Beginning, ChangeCollection, ChangedCollection, ClaimAsk, CloseQuestion, CommentPage,
+    CommentedPage, ConfirmedPage, DecidePage, DecidedPage, FolderRound, Framed, GiveUp, Inbox, KeepAnswer,
+    KeepAtHand, LeftAsk, Line, MakeWork, MandateAsk, MandateList, NameResult, PageAt, PauseMandate,
+    PlaybookLine, PlaybookList, PlaybooksAsk, PluginList, Push, Pushed, Queried, Query, Reply, ResumeMandate,
+    Role, RunLine, RunList, RunStory, RunsAsk, SavePage, SavedPage, SeenAsk, SetLook, SetMember, SetProperty,
+    SettleComment, ShowPage, Skip, Start, Started, StillRight, Stop, TipsAsk, ToolList, Tried, TriggerAsk,
+    Triggered, TryMandate, TurnPage, Under, UndoMandate, Undone, Way, WayAsk, WithdrawTry,
 };
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 
+use crate::api::actions::suggestions::{DecideSuggestion, DecidedSuggestion};
 use crate::api::actions::{self, Did, collections, work};
 use crate::api::lists::Part;
 use crate::api::reads::news::{self, NewsAsk, NewsTold};
+use crate::api::reads::suggestions::{self, SuggestionAsk, SuggestionList, SuggestionShown, SuggestionsAsk};
+use crate::api::reads::work::{AcceptedRead, LeftRead, MandateRead};
 use crate::api::reads::{lists as read_lists, pages, people as read_people, work as read_work};
 use crate::api::{mark, openapi};
 use crate::app::{
@@ -391,6 +395,28 @@ pub(crate) const ROUTES: &[Route] = &[
         )
     },
     Route {
+        asks: Some(SchemaGenerator::subschema_for::<SuggestionsAsk>),
+        gives: json::<Part<SuggestionList>>(),
+        refuses: SUGGESTIONS,
+        ..Route::read(
+            "/v1/suggestions",
+            "suggestions",
+            "Lists other words that agents try beside pages, the one that changed last first.",
+            || get(suggestions::list),
+        )
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<SuggestionAsk>),
+        gives: json::<SuggestionShown>(),
+        refuses: &[(404, "not_found")],
+        ..Route::read(
+            "/v1/suggestion",
+            "suggestion",
+            "Gives one of them, with its results and all that a person needs to decide.",
+            || get(suggestions::one),
+        )
+    },
+    Route {
         asks: Some(SchemaGenerator::subschema_for::<RunsAsk>),
         gives: json::<Part<RunList>>(),
         ..Route::read("/v1/runs", "runs", "Lists the runs of playbooks, the newest first.", || {
@@ -415,6 +441,68 @@ pub(crate) const ROUTES: &[Route] = &[
         ..Route::read("/v1/playbook", "playbook", "Gives one playbook, with how its runs went.", || {
             get(read_work::playbook)
         })
+    },
+    Route {
+        gives: json::<Part<MandateList>>(),
+        ..Route::read(
+            "/v1/mandates",
+            "mandates",
+            "Lists the mandates: what a person approved ahead of time, and how far each is.",
+            || get(read_work::mandates),
+        )
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<AcceptedAsk>),
+        gives: json::<Part<AcceptedRead>>(),
+        ..Route::read(
+            "/v1/accepted",
+            "accepted",
+            "Lists the facts that a mandate accepted and that still stand, the newest first.",
+            || get(read_work::accepted),
+        )
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<MandateAsk>),
+        gives: json::<MandateRead>(),
+        refuses: &[(404, "not_found")],
+        ..Route::read(
+            "/v1/mandate",
+            "mandate",
+            "Gives one mandate in words, with its checks, how it went and the policies that hold where it works.",
+            || get(read_work::mandate),
+        )
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<LeftAsk>),
+        gives: json::<Part<LeftRead>>(),
+        ..Route::read(
+            "/v1/left",
+            "left",
+            "Lists what one mandate left to a person and nobody decided since, each with the reason, the newest first.",
+            || get(read_work::left),
+        )
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<WayAsk>),
+        gives: json::<Way>(),
+        refuses: &[(404, "not_found")],
+        ..Route::read(
+            "/v1/way",
+            "way",
+            "Says how one accepted version came: its source, who wrote it, the checks, the mandate and who gave that.",
+            || get(read_work::way),
+        )
+    },
+    Route {
+        takes: json::<TryMandate>(),
+        gives: json::<Tried>(),
+        ..Route::new(
+            "POST",
+            "/v1/ask/mandate",
+            "ask_mandate",
+            "Says what a mandate would have done with the changes of the last days. It writes nothing.",
+            || post(read_work::try_mandate),
+        )
     },
     Route {
         gives: json::<Part<ToolList>>(),
@@ -916,6 +1004,56 @@ pub(crate) const ROUTES: &[Route] = &[
         )
     },
     Route {
+        takes: json::<AskForMandate>(),
+        gives: json::<Did<AskedForMandate>>(),
+        refuses: ACTION,
+        ..Route::action(
+            "/v1/do/mandate.ask",
+            "mandate_ask",
+            "Asks an agent to make a mandate from the words of a person, or to change one. Nothing counts before a yes.",
+            || post(actions::work::ask_for_mandate),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Approve),
+        rule: Some(OnlyPeople::PauseMandate),
+        takes: json::<PauseMandate>(),
+        gives: json::<Did<MandateList>>(),
+        refuses: ACTION,
+        ..Route::action(
+            "/v1/do/mandate.pause",
+            "mandate_pause",
+            "Stops one mandate, or all of them, at once.",
+            || post(actions::work::pause_mandates),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Approve),
+        rule: Some(OnlyPeople::ResumeMandate),
+        takes: json::<ResumeMandate>(),
+        gives: json::<Did<MandateList>>(),
+        refuses: ACTION,
+        ..Route::action(
+            "/v1/do/mandate.resume",
+            "mandate_resume",
+            "Goes on with a mandate that was stopped.",
+            || post(actions::work::resume_mandate),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Approve),
+        rule: Some(OnlyPeople::UndoMandate),
+        takes: json::<UndoMandate>(),
+        gives: json::<Did<Undone>>(),
+        refuses: ACTION,
+        ..Route::action(
+            "/v1/do/mandate.undo",
+            "mandate_undo",
+            "Takes back what a mandate accepted, as new versions, all of it or nothing. Without `yes` it only says what it would do.",
+            || post(actions::work::undo_mandate),
+        )
+    },
+    Route {
         needs: Needs::Role(Role::Approve),
         rule: Some(OnlyPeople::PlaceAgent),
         takes: json::<SetMember>(),
@@ -1033,6 +1171,55 @@ pub(crate) const ROUTES: &[Route] = &[
             "question_close",
             "Takes a question away from under its page. It stays in the history.",
             || post(actions::questions::close),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<BeginTry>(),
+        gives: json::<Did<Dependency>>(),
+        refuses: TRY,
+        ..Route::action(
+            "/v1/do/suggestion.begin",
+            "suggestion_begin",
+            "Begins to try other words for a page, which stays as it is. Only an agent does this.",
+            || post(actions::suggestions::begin),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<NameResult>(),
+        gives: json::<Did<Dependency>>(),
+        refuses: TRY,
+        ..Route::action(
+            "/v1/do/suggestion.tried",
+            "suggestion_tried",
+            "Names a page that came of the new words, for a person to judge.",
+            || post(actions::suggestions::tried),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<WithdrawTry>(),
+        gives: json::<Did<Dependency>>(),
+        refuses: TRY,
+        ..Route::action(
+            "/v1/do/suggestion.withdraw",
+            "suggestion_withdraw",
+            "Takes back what an agent tries. It stays in the history.",
+            || post(actions::suggestions::withdraw),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Approve),
+        rule: Some(OnlyPeople::DecideTry),
+        takes: json::<DecideSuggestion>(),
+        gives: json::<Did<DecidedSuggestion>>(),
+        refuses: TRY,
+        ..Route::action(
+            "/v1/do/suggestion.decide",
+            "suggestion_decide",
+            "Says yes, longer or no to what an agent tries, or takes a yes back.",
+            || post(actions::suggestions::decide),
         )
     },
     Route {
@@ -1195,6 +1382,22 @@ const ACTION: &[Refusal] = &[
     (409, "place_taken"),
     (409, "taken"),
 ];
+/// Trying other words for a page, and deciding about them.
+const TRY: &[Refusal] = &[
+    (400, "unreadable"),
+    (403, "only_sees"),
+    (403, "out"),
+    (403, "outside_scope"),
+    (403, "withdrawn"),
+    (404, "not_found"),
+    (409, "conflict"),
+    (409, "locked"),
+    (409, "moved"),
+    (409, "words_gone"),
+    (503, "busy"),
+];
+/// The list of them can be asked for one page, which may be gone or somewhere else.
+const SUGGESTIONS: &[Refusal] = &[(400, "wrong_cursor"), (404, "not_found"), (409, "moved")];
 /// A collection is written as a page is, and has no claim. A newer program may have written what stands there.
 const COLLECTION: &[Refusal] = &[
     (400, "unreadable"),

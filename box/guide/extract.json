@@ -1,0 +1,12 @@
+{
+  "module": "box:extract", "about": "Takes facts out of one item with a fixed form. The script gets `item`, and `known` with the facts it gave before.",
+  "functions": [
+    {"name": "extract", "takes": "(look: (input: ExtractInput) => NewFact[]) => Script", "says": "Makes it from a function that gives facts made with `fact` of `box:facts`. Each quote must stand in the item, at its place.", "example": "extract(({ item }) => [{ name: \"price\", value: 4, quote: \"4\", at: 5 }])({ item: { text: \"Tea: 4\" } })", "gives": [{"name": "price", "value": 4, "quote": "4", "at": 5}],
+      "cases": [
+        {"says": "no facts are an answer", "run": "extract(() => [])({ item: { text: \"\" } })", "gives": []},
+        {"says": "a quote that does not stand there", "run": "extract(() => [{ name: \"price\", value: 4, quote: \"5\", at: 0 }])({ item: { text: \"4\" } })", "error": ["extract", "\"price\"", "\"5\""]},
+        {"says": "a name twice", "run": "extract(() => [{ name: \"a\", value: 4, quote: \"4\", at: 0 }, { name: \"a\", value: 4, quote: \"4\", at: 0 }])({ item: { text: \"4\" } })", "error": ["extract", "\"a\"", "twice"]},
+        {"says": "no list", "run": "extract(() => ({}))({ item: { text: \"\" } })", "error": ["extract", "list"]}
+      ] }
+  ]
+}

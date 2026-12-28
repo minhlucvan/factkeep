@@ -99,7 +99,8 @@ export type Page = {
   /** Left out if it cannot be read as one. */
   doc?: Doc;
   links: Record<string, LeadsTo>;
-  from_file: unknown;
+  /** The file of a folder outside that it is. */
+  from_file: { folder: string; path: string } | null;
   /** What the last round of its folder said about the newest version. Left out if nobody told of one. */
   round?: { at: string; is: "same" | "apart" | "changed"; silent?: true };
   history: unknown;
@@ -254,9 +255,10 @@ export type Places = { places: { key: string; page: Listed | null; below: number
 /** `GET /api/pages/find` */
 export type Found = { found: (Listed & { key: string; line: string | null })[]; total: number };
 
-/** `GET /api/favourites` */
-/** `GET /v1/page/versions`: the newest first. What one person saved within a short time is one line, from `from` to `version`. */
+/** `GET /v1/page/versions`: the newest first. What one person saved within a short time is one line, with its first and its last version. */
 export type Versions = { id: string; key: string; upto: number; complete: boolean; versions: { version: number; from: number; by: Author; at: string; folder?: string }[] };
+
+/** `GET /api/favourites` */
 export type Favourites = { favourites: { key: string; page: Listed | null; written: string | null }[] };
 
 /** `GET /v1/spaces`: those that this browser is signed in to. */
@@ -275,8 +277,8 @@ type Named = { called?: Record<string, string>; looks?: Record<string, Look> };
 /** One of several lists in an answer. `total` counts also what is not there. */
 export type Few<One> = { list: One[]; total: number; complete: boolean; next?: string | null };
 
-/** Something that needs the yes of a person. `place` is where that puts a draft. */
-export type NeedsYes = PageAt & Named & { kind: "result" | "agent" | "folder" | "playbook" | "page"; title: string; by?: string | null; at: string; task?: string | null; place?: string | null; folder?: string | null; trashed?: boolean };
+/** Something that needs the yes of a person. `place` is where that puts a draft. `why` is the reason why a mandate left it. */
+export type NeedsYes = PageAt & Named & { kind: "result" | "agent" | "folder" | "playbook" | "page" | "mandate" | "stopped"; why?: string; title: string; by?: string | null; at: string; task?: string | null; place?: string | null; folder?: string | null; trashed?: boolean };
 
 /** A task in which an agent asks a person. */
 export type AgentAsks = { key: string; version: number; title: string; state: string | { waiting: string }; asked_by: string; for?: string | null; changed_at: string };
@@ -290,8 +292,95 @@ export type NewsLine = Named & { at: string } & (
     | { kind: "answer"; page: PageAt; question: string; by?: string | null }
   );
 
-/** `/v1/today`: what a person has to look at. `own` is what they changed after their own yes. */
-export type Today = { yes?: Few<NeedsYes>; own?: Few<NeedsYes>; questions?: Few<AgentAsks>; news?: Few<NewsLine>; upto: Commit; complete: boolean; unreadable?: { key: string; problem: string }[] };
+/** What a mandate did on `day`, in one line. `waits` counts what it covers and left because the day was full, or because it is paused or over. */
+export type MandateDay = { mandate: string; day: string; accepted: number; waits: number; paused?: { by: string; at: string; why: string } | null; until?: string | null; sample: number; looked: number };
+
+/** An accepted change that a person may look at afterwards. Nothing waits for that. */
+export type Sampled = PageAt & { title: string; at: string; mandate: string };
+
+/** `/v1/accepted`: what a mandate accepted and that still stands. */
+export type Accepted = { accepted: MandateChange[]; total: number; complete: boolean; upto: Commit };
+
+/** A change that a mandate accepted or left. `moved` is a value that is no page, and `changed` what is new in a page. */
+export type MandateChange = PageAt & { title: string; at: string; checks?: MandateRuling[]; moved?: { was?: unknown; now: unknown }; changed?: ChangedPage; looks?: Record<string, Look> };
+
+/** What one check said about one change. */
+export type MandateRuling = { check: string; says: string; why: string };
+
+/** `/v1/left`: what one mandate left to a person, each with the reason of that mandate. */
+export type LeftOver = { left: (MandateChange & { stopped: { by: string; why: string } })[]; total: number; complete: boolean; upto: Commit };
+
+/** A part of a sentence about a mandate: words, a place, or a day. */
+export type MandateWord = { text: string } | { place: string } | { day: string };
+/** `name` is missing if the server does not know the check. Then `says` is what stands in the mandate. */
+export type MandateCheck = { name?: string; says: MandateWord[]; but?: string };
+/** `says` goes to `/v1/ask/mandate` as it is. Without it nobody can read the mandate. */
+export type MandateInWords = { version: number; says?: MandateSays; words: MandateWord[]; checks: MandateCheck[] };
+/** What stands in a mandate. The page reads few of these, and sends all of them to `/v1/ask/mandate`. */
+export type MandateSays = { until: string; covers: unknown; check?: unknown[]; per_day?: number; sample?: number; over_people?: boolean; corrections?: { allowed: number; of_last: number } };
+/** What a person said, and the task that came of it. */
+export type AskedFor = { task: string; words: string; by: string };
+export type MandatePaused = { by?: string | null; at: string; why: string; corrected?: PageAt[] };
+
+/** One mandate in `/v1/mandates`. Without `approved` nobody gave it, and `waits` is a version that needs a yes. */
+export type MandateLine = {
+  mandate: string;
+  approved?: number;
+  waits?: number;
+  given_by?: string;
+  given_at?: string;
+  suggested_by?: string;
+  suggested_at?: string;
+  asked?: AskedFor;
+  says?: MandateSays;
+  problem?: string;
+  over: boolean;
+  paused?: MandatePaused;
+  in_words?: string;
+  today: number;
+  accepted: number;
+  stopped: number;
+  corrected: number;
+  of_last: number;
+};
+export type MandateList = { mandates: MandateLine[]; complete: boolean; upto: Commit };
+
+/** `/v1/mandate`: all about one. `changing` is what a person wants different, until the new version is there. */
+export type MandateStory = MandateLine & {
+  now?: MandateInWords;
+  next?: MandateInWords;
+  sample: number;
+  looked: number;
+  changing?: AskedFor & { for?: string };
+  called: Record<string, string>;
+  policies: (PageAt & { title: string; about: string | null; only_for?: string[] })[];
+  more_policies: number;
+  /** A yes to `next` gives this back, so that nobody approves what they did not see. */
+  shown?: string;
+};
+
+/** `/v1/way`: how one accepted version came. */
+export type AcceptedWay = PageAt & {
+  sources: { source: string; quote?: string }[];
+  by: Author;
+  at: string;
+  checks: MandateRuling[];
+  mandate: PageAt;
+  given_by: string;
+  given_at?: string;
+};
+
+/** `/v1/ask/mandate`: what a mandate would have done. */
+export type Tried = { in_words: string; changes: number; accepted: number; decided: number; stopped: (PageAt & { why: string })[]; mistakes: (PageAt & { refused: boolean })[]; mistakes_total: number };
+
+/** `/v1/do/mandate.undo`. `upto` is what the person saw, and goes back as `saw`. */
+export type Undone = { commit: Commit; done: boolean; back: (PageAt & { again?: number; now?: number })[]; kept: (PageAt & { accepted: number; why: string })[]; rests: PageAt[]; upto: Commit; later?: PageAt[] };
+
+/** `/v1/do/mandate.ask`. Without `for` no agent here can do it now. */
+export type MandateAsked = { commit: Commit; task: string; for?: string };
+
+/** `/v1/today`: what a person has to look at. `own` is what they changed after their own yes, and `stopped` what a mandate left to them. */
+export type Today = { stopped?: Few<NeedsYes>; mandates?: MandateDay[]; sample?: Sampled[]; yes?: Few<NeedsYes>; own?: Few<NeedsYes>; questions?: Few<AgentAsks>; news?: Few<NewsLine>; upto: Commit; complete: boolean; unreadable?: { key: string; problem: string }[] };
 
 /** One act. `folder` is the one outside that brought all of its pages. */
 export type JournalEntry = Named & { at: string; by: string; act: "did" | "learned" | "not_sure"; title: string; words?: string; pages?: PageAt[]; folder?: string | null; task?: string | null; under?: string | null; judged?: "approved" | "refused" | "waiting" | null; trashed?: boolean; changed?: ChangedPage };
