@@ -74,7 +74,7 @@ After the yes: factkeep folder sync shop
 
 ## 4. A person says yes
 
-A person reads the rule in the browser and says yes. It stands under "Today", as "Shop", with "folder suggested what comes in". It shows the parts with their numbers of files, and how many things the program holds back and why, but not their names. In a terminal it needs their own key:
+A person reads the rule in the browser and says yes. It stands under "Today", as "The folder shop", with "folder suggested what comes in". It shows the parts with their numbers of files, and how many things the program holds back and why, but not their names. In a terminal it needs their own key:
 
 ```sh
 ANA=$(factkeep server key add --workspace acme --name people/ana --role approve --dir team)
