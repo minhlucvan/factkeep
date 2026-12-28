@@ -6,10 +6,12 @@ use axum::Extension;
 use axum::extract::{Request, State};
 use axum::http::StatusCode;
 use factkeep_contract::{At, Dependency, Key, State as TaskState, Store, StoreError, Timestamp};
+use factkeep_review::OnlyPeople;
 use factkeep_team::Error;
 use factkeep_team::shapes::{
-    Answer, Ask, Assign, Assigned, ClaimAsk, Claimed, GiveUp, Held, Line, Push, Pushed, Queried, Query, Role,
-    RunLine, Skip, Stage, Start, Started, Stop, ToolList, TriggerAsk, Triggered, Who,
+    Answer, Ask, Assign, Assigned, ClaimAsk, Claimed, GiveUp, Held, Line, MandateList, PauseMandate, Push,
+    Pushed, Queried, Query, ResumeMandate, Role, RunLine, Skip, Stage, Start, Started, Stop, ToolList,
+    TriggerAsk, Triggered, UndoMandate, Undone, Who,
 };
 use pollster::block_on;
 use schemars::JsonSchema;
@@ -129,8 +131,10 @@ pub(crate) fn take_in(space: &Workspace, who: &Who, push: &Push) -> Result<Pushe
         && let Some(fact) = push.facts.iter().find(more)
     {
         return Err(StoreError::NotAllowed(format!(
-            "your key may only propose, so leave the status of {} out",
-            fact["key"]
+            "your key may only propose, so leave the status of {} out: {} needs {}",
+            fact["key"],
+            OnlyPeople::WriteDecided.words(),
+            OnlyPeople::WriteDecided.needs().words()
         ))
         .into());
     }
@@ -256,4 +260,34 @@ pub(crate) async fn trigger(
 ) -> Answered<Did<Triggered>> {
     act(&server, &caller, request, |space, who, ask: TriggerAsk| block_on(space.team.trigger(who, &ask)))
         .await
+}
+
+pub(crate) async fn pause_mandates(
+    State(server): Here,
+    Extension(caller): Asker,
+    request: Request,
+) -> Answered<Did<MandateList>> {
+    act(&server, &caller, request, |space, who, ask: PauseMandate| {
+        block_on(space.team.pause_mandates(who, &ask))
+    })
+    .await
+}
+
+pub(crate) async fn resume_mandate(
+    State(server): Here,
+    Extension(caller): Asker,
+    request: Request,
+) -> Answered<Did<MandateList>> {
+    act(&server, &caller, request, |space, who, ask: ResumeMandate| {
+        block_on(space.team.resume_mandate(who, &ask))
+    })
+    .await
+}
+
+pub(crate) async fn undo_mandate(
+    State(server): Here,
+    Extension(caller): Asker,
+    request: Request,
+) -> Answered<Did<Undone>> {
+    act(&server, &caller, request, |space, who, ask: UndoMandate| block_on(space.team.undo(who, &ask))).await
 }

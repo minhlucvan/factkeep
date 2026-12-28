@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use factkeep_app::{Decision, Dependent, Finding, Problem, Reason, Report, Seen, SourceSeen};
+use factkeep_app::{Decision, Dependent, Finding, Problem, Reason, Report, Seen, SourceSeen, UnderMandate};
 use factkeep_contract::{
     Act, Author, Dependency, Evidence, Fact, Key, Period, Record, Status, Timestamp, Version,
 };
@@ -187,6 +187,12 @@ pub(crate) struct Shown {
     /// That a person approved this version. A refusal is under `attention`.
     #[serde(skip_serializing_if = "Option::is_none")]
     decision: Option<Approval>,
+    /// That a mandate accepted this version. No person looked at it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    accepted: Option<Under>,
+    /// That a mandate covers this version and left it to a person, and why.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    held: Option<Under>,
     #[serde(skip_serializing_if = "Option::is_none")]
     kind: Option<Value>,
     #[serde(flatten)]
@@ -221,6 +227,14 @@ impl Approval {
     fn of(Decision { act, by, why }: Decision, proved: bool) -> Option<Self> {
         (act == Act::Approve).then_some(Self { act, by, why, proved })
     }
+}
+
+/// What a mandate said, with whether the name of who gave it is proved.
+#[derive(Debug, Serialize)]
+struct Under {
+    #[serde(flatten)]
+    said: UnderMandate,
+    proved: bool,
 }
 
 #[derive(Debug, Default, Serialize)]
@@ -274,6 +288,8 @@ impl Shown {
             version,
             status: fact.status,
             decision: None,
+            accepted: None,
+            held: None,
             kind,
             content,
             recorded_at,
@@ -294,10 +310,20 @@ impl Shown {
         }
     }
 
-    /// One row of a list. It has no room for the words of an approval.
+    /// Says what a mandate said about this version, apart from what a person decided.
+    pub fn ruled(&mut self, accepted: Option<UnderMandate>, held: Option<UnderMandate>, proved: bool) {
+        let under = |said: Option<UnderMandate>| said.map(|said| Under { said, proved });
+        (self.accepted, self.held) = (under(accepted), under(held));
+    }
+
+    /// One row of a list. It has no room for the words of an approval, or for each check of a mandate.
     pub fn row(seen: Seen, proved: bool) -> Self {
         let decision =
             seen.decision.and_then(|decision| Approval::of(Decision { why: None, ..decision }, proved));
+        let brief = |under: Option<UnderMandate>| {
+            under.map(|said| Under { said: UnderMandate { checks: Vec::new(), ..said }, proved })
+        };
+        let (accepted, held) = (brief(seen.accepted), brief(seen.held));
         let Record { key, version, by, fact, .. } = seen.record;
         let mut cut = Cut { from: 0, limit: ROW, lengths: BTreeMap::new() };
         let (value, value_part) = cut.value(fact.value);
@@ -307,6 +333,8 @@ impl Shown {
             version,
             status: fact.status,
             decision,
+            accepted,
+            held,
             kind: None,
             content,
             recorded_at: None,
@@ -328,6 +356,8 @@ impl Shown {
             version,
             status,
             decision: None,
+            accepted: None,
+            held: None,
             kind: None,
             content,
             recorded_at: None,

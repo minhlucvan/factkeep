@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use axum::http::StatusCode;
-use factkeep_contract::{At, FactId, Key, Store, Version};
+use factkeep_contract::{At, FactId, Key, Store, Version, is_today};
 use factkeep_team::shapes::PageAt;
 use pollster::block_on;
 use schemars::JsonSchema;
@@ -15,6 +15,7 @@ use crate::api::unknown::{no_address, unknown};
 use crate::caller::Caller;
 use crate::listing::if_known;
 use crate::refused::Refused;
+use crate::today::own_today;
 
 /// Where a page stands.
 #[derive(Clone, Debug, JsonSchema, Serialize)]
@@ -32,12 +33,35 @@ pub(crate) struct Stands {
 }
 
 /// Finds the page. If nothing stands at `key`, it is given back as it is, so that each read refuses it in its own words.
+///
+/// The Today of a person is not there, for anybody. What opens or changes the own one asks `named_or_today`.
 pub(crate) fn named(caller: &Caller, id: Option<&FactId>, key: Option<&Key>) -> Result<Stands, Refused> {
+    seen(caller, id, key, &|key| !is_today(key))
+}
+
+/// The same, and the own Today of whoever asks is there too, also before its first version.
+pub(crate) fn named_or_today(
+    caller: &Caller,
+    id: Option<&FactId>,
+    key: Option<&Key>,
+) -> Result<Stands, Refused> {
+    let mut stands = seen(caller, id, key, &|key| !is_today(key) || own_today(caller, key))?;
+    stands.is_there |= own_today(caller, &stands.key);
+    Ok(stands)
+}
+
+fn seen(
+    caller: &Caller,
+    id: Option<&FactId>,
+    key: Option<&Key>,
+    is_shown: &dyn Fn(&Key) -> bool,
+) -> Result<Stands, Refused> {
     let asked: Vec<Key> = id.map(FactId::address).into_iter().chain(key.cloned()).collect();
     if asked.is_empty() {
         return Err(Refused::invalid("name the page: give its `id` or its `key`"));
     }
-    let mut found = block_on(caller.workspace.store.get_many(&asked, At::Latest))?.into_iter();
+    let found = block_on(caller.workspace.store.get_many(&asked, At::Latest))?.into_iter();
+    let mut found = found.map(|record| record.filter(|record| is_shown(&record.key)));
     let by_id = match id {
         Some(id) => {
             let help = || format!("there is no page with the id `{id}` in this space");
@@ -74,7 +98,19 @@ pub(crate) fn named(caller: &Caller, id: Option<&FactId>, key: Option<&Key>) -> 
 
 /// The same for a page that must be there.
 pub(crate) fn there(caller: &Caller, id: Option<&FactId>, key: Option<&Key>) -> Result<Stands, Refused> {
-    let stands = named(caller, id, key)?;
+    must_be(caller, named(caller, id, key)?)
+}
+
+/// The same, and the own Today too.
+pub(crate) fn there_or_today(
+    caller: &Caller,
+    id: Option<&FactId>,
+    key: Option<&Key>,
+) -> Result<Stands, Refused> {
+    must_be(caller, named_or_today(caller, id, key)?)
+}
+
+fn must_be(caller: &Caller, stands: Stands) -> Result<Stands, Refused> {
     if stands.is_there { Ok(stands) } else { Err(no_page(caller, &stands.key)) }
 }
 
@@ -115,12 +151,8 @@ pub(crate) fn to_change(caller: &Caller, id: Option<&FactId>, key: Option<&Key>)
     unmoved(there(caller, id, key)?)
 }
 
-/// The same for a page that need not be there yet.
-pub(crate) fn to_write(caller: &Caller, id: Option<&FactId>, key: Option<&Key>) -> Result<Key, Refused> {
-    unmoved(named(caller, id, key)?)
-}
-
-fn unmoved(stands: Stands) -> Result<Key, Refused> {
+/// The address to change, for a page that was looked up already and need not be there yet.
+pub(crate) fn unmoved(stands: Stands) -> Result<Key, Refused> {
     let Some(older) = stands.moved_from else { return Ok(stands.key) };
     let message = format!(
         "the page moved from `{older}` to `{}`, and nothing was changed: look at it there, and name that address or \

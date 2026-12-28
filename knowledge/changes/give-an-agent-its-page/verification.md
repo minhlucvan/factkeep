@@ -23,8 +23,23 @@ Seen on 28 December 2026 with a finished debug program of another worktree, whos
 
 An empty answer lets the tool through. These five are the red run for 1.2.
 
-## 1.1: written, and not run yet
+## 1.1: ran, with one gap that is fixed and not run yet
 
-The check and its tests in `crates/cli/tests/server/out.rs` are written and were never compiled, because no build was free. The runs, red and green, come with the slot. For the red one the check is taken out at each place alone: at the door, for the list of spaces and the news, in open requests, after the wait for a place, and on the open news line.
+On the base `acddd78e` with the suggestions, 28 December. With the check taken out everywhere, `what_was_open_ends_when_it_is_taken_out` is red because a request in two parts still reads the page. `an_agent_that_is_out_reads_nothing` was red too, but only because its own logins were wrong, so that run proves nothing for it.
 
-`docs/openapi.json` must be made again, because two routes can answer `out` now.
+With the check in:
+
+```text
+$ RUST_TEST_THREADS=4 cargo test -p factkeep-server -p factkeep
+826 passed, 1 failed, 108 ignored
+$ cargo test -p factkeep-contract -p factkeep-core -p factkeep-mcp -p factkeep-team -p factkeep-review -p xtask
+1586 passed, 0 failed, 439 ignored
+```
+
+The one that failed is `an_agent_that_is_out_reads_nothing`: the server refused with `out`, but the interface did not say so for `GET /v1/files/{sha}`. The table now says it once, for each address that needs a login apart from `/v1/me`. That a person takes the decision back is tried too, in the team (green) and on the server (not reached yet).
+
+Not run since that fix: anything. To do in the next slot:
+
+1. `cargo xtask openapi`, because `docs/openapi.json` does not have the new codes yet.
+2. The server tests and clippy.
+3. The check taken out at each of its five places alone: at the door, for the list of spaces and the news, in open requests, after the wait for a place, and on the open news line.

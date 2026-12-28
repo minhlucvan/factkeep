@@ -154,3 +154,20 @@ test("after the server was put back, all in sight is asked again and the past is
   await settle();
   expect(answers.read("list")).toEqual({ state: "fresh", answer: { at: 0, value: "now" } });
 });
+
+/** A part of a page is drawn first and watches a moment later. */
+test("an answer that comes between drawing and watching is told", async () => {
+  const { answers, line, settle } = stage();
+  const end = answers.watch("list", () => undefined);
+  const drawnWith = { answer: answers.read("list").answer };
+  expect(drawnWith.answer).toBeUndefined();
+  line[0]?.give({ at: 1, value: ["Ash"] });
+  await settle();
+  let told = 0;
+  answers.watch("list", () => void told++, drawnWith);
+  expect(told).toBe(1);
+  answers.watch("list", () => void told++, { answer: answers.read("list").answer });
+  answers.watch("other", () => void told++, { answer: undefined });
+  expect(told, "who saw it already needs no second telling").toBe(1);
+  end();
+});

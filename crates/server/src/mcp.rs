@@ -28,7 +28,7 @@ use crate::caller::Caller;
 use crate::refused::Refused;
 use crate::routes::few;
 use crate::workspace::{Guarded, is_within, not_yours};
-use crate::{Server, body, tools};
+use crate::{Server, body, listing, tools};
 
 const TEAM: &str = " You also work in a team. `inbox` shows the tasks for you, `claim` takes one and gives you what it \
                     needs, and `push` gives back what you made. Do what your instructions and the goal of a claimed task say. What you \
@@ -87,7 +87,10 @@ fn facts(clock: &Clock, caller: &Caller) -> Tools<Guarded> {
         Role::Work => Writes::Proposals,
         Role::Approve | Role::Manage => Writes::All,
     };
-    Tools::new(Facts::new(caller.store(), clock.clone()), writes, Author::default())
+    let facts = || Facts::new(caller.store(), clock.clone());
+    let (asked, theirs) = (caller.clone(), facts());
+    Tools::new(facts(), writes, Author::default())
+        .finding(move |search, limit| listing::find_facts(&asked, &theirs, search, limit))
 }
 
 /// What is wrong with our storage goes into the log, not to the agent.
@@ -150,7 +153,9 @@ impl ServerHandler for Handler {
                 }
                 Ok(facts(&clock, caller).call(&tool, given))
             };
-            let done = if reads_all(&name) {
+            let done = if name == "find" {
+                asked.search(&self.server, call).await
+            } else if reads_all(&name) {
                 asked.read_all(&self.server, call).await
             } else {
                 asked.run(&self.server, call).await

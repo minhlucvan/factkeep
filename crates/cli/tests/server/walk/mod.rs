@@ -14,10 +14,12 @@ mod door;
 mod folder;
 mod frame;
 mod journey;
+mod mandates;
 mod news;
 mod parts;
 mod stand_in;
 mod trial;
+mod trust;
 mod work;
 
 use std::sync::mpsc;

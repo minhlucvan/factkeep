@@ -11,7 +11,7 @@ use std::sync::Arc;
 use std::task::Poll;
 use std::time::Duration;
 
-use factkeep_contract::{CommitId, Key};
+use factkeep_contract::{CommitId, Key, is_today, today_of};
 use factkeep_team::shapes::Role;
 use pollster::block_on;
 use schemars::JsonSchema;
@@ -128,6 +128,9 @@ enum Seat {
 struct Space {
     name: String,
     key: String,
+    /// The Today of whoever listens. They hear that it changed, because they may have it open in another window, and
+    /// nobody else does.
+    today: Option<Key>,
     /// Whose login it is.
     you: Key,
     load: Load,
@@ -149,6 +152,7 @@ impl Space {
             name: line.workspace.clone(),
             key: line.id.clone(),
             you: line.name.clone(),
+            today: today_of(&line.name).filter(|_| line.is_own()),
             load: server.loads.of(line),
             told: workspace.store.last(),
             workspace,
@@ -304,7 +308,10 @@ impl Listener {
             if let Some(told) = told {
                 (space.told, space.next) = (told.upto, now + JOINED);
                 let (pages, more) = match told.news {
-                    News::Pages(pages) => (pages, false),
+                    News::Pages(mut pages) => {
+                        pages.retain(|one| !is_today(one.key()) || Some(one.key()) == space.today.as_ref());
+                        (pages, false)
+                    }
                     News::More => (Vec::new(), true),
                 };
                 if more || !pages.is_empty() {

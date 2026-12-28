@@ -70,12 +70,16 @@ The space SHALL keep views for the lists of its people, its tasks and its journa
 
 #### Scenario: A view of the tasks
 - **GIVEN** the list of tasks
-- **WHEN** a person keeps a view "Mine" that asks for their own, sorted by the day and without the column of the number
+- **WHEN** a person keeps a view "Mine" that shows what they asked for, in groups by state and without the column of the scope
 - **THEN** another person finds the view, no list, search or count has one page more, and the view asks by the same words after a new start
 
 #### Scenario: Something else is written there
 - **WHEN** someone writes a property, an order of pages, a font or a column that this list does not have, by an action, by a push and by the calls of the store
 - **THEN** each is refused with the columns that there are, and the views stay
+
+#### Scenario: A view asks for how an agent stands
+- **WHEN** someone keeps a view of the people that filters, sorts or groups by `now`
+- **THEN** it is refused, because no one place says yet what this word means. A view that only hides the column is kept
 
 #### Scenario: Two people change the views
 - **WHEN** an agent and a person keep a view at the same moment, both from the version that they read

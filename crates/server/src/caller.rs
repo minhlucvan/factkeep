@@ -31,7 +31,7 @@ const OFFERED: Duration = Duration::from_secs(20);
 const ON_OFFER: usize = 200;
 
 /// The one question that is answered also to an agent that is out, so that its program can say why it stops.
-const WHO_IT_IS: &str = "/v1/me";
+pub(crate) const WHO_IT_IS: &str = "/v1/me";
 const INSTANCE: &str = "x-factkeep-instance";
 const MODEL: &str = "x-factkeep-model";
 
@@ -60,6 +60,12 @@ impl Caller {
     /// The store, which checks what this caller may write and names them as the author.
     pub fn store(&self) -> Guarded {
         Guarded::new(&self.workspace, self.who.clone())
+    }
+
+    /// Whether this reader may see what stands at an address. Everyone may see all of their space. Once a place has rights
+    /// of its own, this says so, and the store of this caller has to ask it too: it answers when the index cannot.
+    pub(crate) fn may_see(&self, _: &Key) -> bool {
+        true
     }
 
     /// Does work that may block. The key must still be good, now that the whole request is here.
@@ -217,7 +223,11 @@ async fn in_header(server: &Arc<Server>, headers: &HeaderMap) -> Result<Option<K
 pub(crate) async fn all(server: &Arc<Server>, request: &Parts) -> Result<Vec<KeyLine>, Refused> {
     if let Some(line) = in_header(server, &request.headers).await? {
         let (space, name) = (line.workspace.clone(), line.name.clone());
-        server.blocking(move |server| check_place(&server.workspace(&space)?, &name)).await?;
+        let open = move |server: &Server| {
+            let workspace = server.workspace(&space)?;
+            check_place(&workspace, &name)
+        };
+        server.blocking(open).await?;
         return Ok(vec![line]);
     }
     // Only a person signs in with a browser, so none of these is out.

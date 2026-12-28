@@ -1,9 +1,11 @@
 //! What an agent does with its tasks, on a server or on a store without one.
 
 mod args;
+mod mandates;
 mod office;
 mod playbooks;
 mod show;
+mod suggestions;
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -489,6 +491,8 @@ pub fn run(command: TeamCommand, desktop: &Desktop) -> Result<Said, Problem> {
             Said::new(show::tips(&all.tips), json!(all))
         }
         TeamCommand::Playbook { command } => playbooks::run(command, desktop)?,
+        TeamCommand::Suggestion { command } => suggestions::run(command, desktop)?,
+        TeamCommand::Mandate { command } => mandates::run(command, desktop)?,
         TeamCommand::Agent { command: AgentCommand::Pull { name, into } } => {
             let office = desktop.office()?.0;
             saved(&office, office.agent(&name)?, into)?
@@ -509,7 +513,7 @@ pub fn run(command: TeamCommand, desktop: &Desktop) -> Result<Said, Problem> {
         TeamCommand::Artifact {
             command: ArtifactCommand::Edit { key, saw, old, new, edits, claim, dry },
         } => {
-            let edits = pairs(&key, saw, old, new, edits.as_deref())?;
+            let edits = pairs("artifact edit", &key, saw, old, new, edits.as_deref())?;
             let (office, held) = match claim {
                 Some(claim) => {
                     if desktop.around()?.is_some_and(|(_, list)| list.held.task == claim.key) {
@@ -558,6 +562,7 @@ fn decided(
 
 /// The edits that someone typed, or gave as JSON.
 fn pairs(
+    command: &str,
     key: &Key,
     saw: Version,
     old: Vec<String>,
@@ -566,7 +571,7 @@ fn pairs(
 ) -> Result<Vec<Edit>, Error> {
     let wrong = |problem: &str| {
         Error::Invalid(format!(
-            "{problem}. Nothing was sent. An example: factkeep artifact edit {key} --saw {} --old 'old words' --new \
+            "{problem}. Nothing was sent. An example: factkeep {command} {key} --saw {} --old 'old words' --new \
              'new words', or --edits - with [{{\"old\": \"…\", \"new\": \"…\"}}] on standard input",
             saw.0
         ))
@@ -586,7 +591,7 @@ fn pairs(
 }
 
 fn edited(office: &Office, page: EditedPage, held: Option<Held>, dry_run: bool) -> Result<Said, Problem> {
-    let Pushed { written, drafts, edited, held, .. } = office.push(&Push {
+    let Pushed { written, drafts, edited, locked, held, .. } = office.push(&Push {
         held,
         used: vec![],
         artifacts: vec![],
@@ -603,6 +608,10 @@ fn edited(office: &Office, page: EditedPage, held: Option<Held>, dry_run: bool) 
     let mut shown: String = written.iter().map(one).collect();
     shown += &(show::edited(&edited, dry_run) + &show::drafts(&drafts));
     let mut json = json!({"written": written, "edited": edited});
+    if !dry_run && !locked.is_empty() {
+        shown += &show::locked(&locked);
+        json["locked"] = json!(locked);
+    }
     if !drafts.is_empty() {
         json["drafts"] = json!(drafts);
     }
@@ -631,9 +640,12 @@ fn put(office: &Office, made: Made, approve: bool) -> Result<Said, Problem> {
         next: vec![],
         dry_run: false,
     };
-    let written = office.push(&push)?.written;
-    let mut shown = show::written(&written);
+    let Pushed { written, locked, .. } = office.push(&push)?;
+    let mut shown = show::written(&written) + &show::locked(&locked);
     let mut json = json!({"written": written});
+    if !locked.is_empty() {
+        json["locked"] = json!(locked);
+    }
     if approve {
         let mut decisions = Vec::new();
         for Dependency { key, version, .. } in &written {

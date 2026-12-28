@@ -225,10 +225,17 @@ const filters = async (group) => {
 
 /** One name on the page “Logins and keys”, with its versions, its work and its keys. */
 const holder = (name) => all('[aria-label="Agents"] > ul > li, [aria-label="People"] > ul > li').find((it) => it.getAttribute("aria-label").toLowerCase() === name.slice(name.indexOf("/") + 1));
+/** The keyboard comes into an open question a moment after it is drawn. It comes to a button that ends nothing. */
+const onSafe = async () => {
+  const at = () => page.activeElement.getAttribute("aria-label") ?? page.activeElement.textContent;
+  const isIn = () => one("[role=dialog]").contains(page.activeElement);
+  await until("the keyboard is in the question", isIn);
+  is(`the keyboard is on a safe button, and not on: ${at()}`, ["Close", "Keep it"].includes(at()));
+};
 /** Ends what was asked for. The keyboard is not on the button for that. */
 const endIt = async () => {
   await until("asked again", () => one("[role=dialog]") && !named("End it", one("[role=dialog]")).disabled);
-  is("the keyboard is on a safe button", ["Close", "Keep it"].includes(page.activeElement.getAttribute("aria-label") ?? page.activeElement.textContent));
+  await onSafe();
   named("End it", one("[role=dialog]")).click();
 };
 
@@ -1092,7 +1099,7 @@ async function logins(step) {
     await until("all three", () => ["helper", "reader", "late"].every((name) => asked().includes(name)) && !named("End it", one("[role=dialog]")).disabled);
     is("nobody could confirm before", !early());
     is("not the other computer's", !asked().includes("direct"));
-    is("the keyboard is on a safe button", ["Close", "Keep it"].includes(page.activeElement.getAttribute("aria-label") ?? page.activeElement.textContent));
+    await onSafe();
     is("nothing ended", await works(laptop) && await works(late));
     await click("Keep it");
     await until("closed", () => !one("[role=dialog]"));
@@ -1609,7 +1616,7 @@ async function pages(step) {
   await step("a space without a page says so, in the list and beside it", async () => {
     await load("/pages");
     await until("both", () => text("#side").includes("There are no pages yet.") && text().includes("There are no pages yet."));
-    is("nothing else to press", all("#tree a").every((it) => it.pathname.endsWith("/pages")) && all("#main a").every((it) => it.closest('[aria-label="Who is here"], .members, .steps-card, .steps')));
+    is("nothing else to press", all("#tree a").every((it) => it.pathname.endsWith("/pages") || it.pathname.endsWith("/trust")) && all("#main a").every((it) => it.closest('[aria-label="Who is here"], .members, .steps-card, .steps')));
   });
   await push("people/di", [document_("teas/green", null, words, "Green tea"), document_("teas/black/assam", null, "Strong", "Assam"), document_("teas", null, "All of them", "Our teas"), document_("garden", null, "Grass", "Garden")]);
 
@@ -1617,7 +1624,8 @@ async function pages(step) {
     await load("/");
     await toSpace();
     await until("the list", () => side().includes("Our teas") && side().includes("Garden"));
-    is("and what lies in them, but not what is below that", side().includes("Green tea") && side().includes("Black") && !side().includes("Assam"));
+    await until("what lies in them", () => side().includes("Green tea") && side().includes("Black"));
+    is("but not what is below that", !side().includes("Assam"));
     named("acme").click();
     await until("the old ones", () => ["Board", "Artifacts", "Tips", "Plugins", "Activity"].every((name) => named(name)?.checkVisibility()));
     await press("Escape");

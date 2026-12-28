@@ -4,13 +4,17 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_app::Decision;
 use factkeep_contract::{
-    Act, Artifact, At, Bundle, Dependency, Expected, Fact, Folder, Key, Kind, Page, Record, Review, State,
-    Status, Store, StoreError, Task, Tip, Version, Write, is_kept,
+    Act, Artifact, At, Bundle, Dependency, Expected, Fact, Folder, Key, Kind, Mandate, Page, Record, Review,
+    Ruling, State, Status, Store, StoreError, Task, Tip, Version, Write, is_kept,
 };
-use factkeep_core::{Approval, Standing, about, approval, artifacts, blocks, find, standing, verdicts};
+use factkeep_core::{
+    Approval, OnlyPeople, Standing, about, accepts_at, approval, artifacts, blocks, find, ruling_on,
+    standing, verdicts,
+};
 
 use crate::asking::too_long;
 use crate::index::{by_a_person, is_below};
+use crate::mandates::too_far;
 use crate::placing::{self, Placed, is_draft};
 use crate::shapes::{Decided, Doubt, Judge, Origin, Role, StepAt, Who};
 use crate::steps::No;
@@ -31,7 +35,11 @@ impl<S: Store> Team<S> {
         let Judge { key, saw, act, text, at, unmoved, .. } = judge;
         match act {
             Act::Comment => self.may_work(who, "saying something about a version").await?,
-            Act::Approve | Act::Refuse => self.may(who, Role::Approve, "approving or refusing a version")?,
+            Act::Approve | Act::Refuse => {
+                let is_mandate = Mandate::is_place(&judge.key);
+                let rule = if is_mandate { OnlyPeople::GiveMandate } else { OnlyPeople::Decide };
+                self.may(who, Role::Approve, rule.words())?;
+            }
         }
         let to = placing::to(judge)?;
         too_long(text, "the text")?;
@@ -42,7 +50,7 @@ impl<S: Store> Team<S> {
         if text.is_empty() && at.is_some() {
             return Err(Error::Invalid("there is a place without a text: say what you mean there".into()));
         }
-        if is_kept(key) && !Folder::is_place(key) && !is_draft(key) {
+        if is_kept(key) && !Folder::is_place(key) && !Mandate::is_place(key) && !is_draft(key) {
             return Err(Error::Invalid(format!(
                 "`{key}` belongs to the team itself: name a fact or an artifact"
             )));
@@ -66,6 +74,9 @@ impl<S: Store> Team<S> {
             let record = versions.iter().find(|record| record.version == *saw).ok_or_else(|| {
                 Error::Invalid(format!("`{key}` has no version {}: name the version you read", saw.0))
             })?;
+            if let (Act::Approve, Some(Ok(mandate))) = (act, Mandate::read(&record.fact)) {
+                too_far(&mandate, self.now())?;
+            }
             let say = |act, at, status, text: &str| {
                 let value = Review { act, at, by: who.name.to_string(), seal: None }.to_value();
                 let mut fact = Fact::new(value, Kind::Asserted, status);
@@ -193,6 +204,26 @@ impl<S: Store> Team<S> {
         Ok(found)
     }
 
+    /// What a mandate said about exactly these versions, in the same order. `None` also for one that it accepted and that
+    /// stands now where only a person says yes. Whoever shows it shows it apart from what a person decided. Needs `read`.
+    pub async fn rulings(&self, who: &Who, about: &[Record]) -> Result<Vec<Option<Ruling>>, Error> {
+        self.may(who, Role::Read, "asking what a mandate said")?;
+        self.refresh().await?;
+        let about: Vec<(Key, Version)> = {
+            let index = self.index();
+            about.iter().map(|record| (index.names.link(&at(record)).key, record.version)).collect()
+        };
+        let keys: Vec<Key> = about.iter().flat_map(|(key, _)| [key.clone(), Ruling::key(key)]).collect();
+        let histories = self.history(&keys).await?;
+        let said = |((_, version), both): (&(Key, Version), &[Vec<Record>])| {
+            let [versions, rulings] = both else { return None };
+            let now = versions.last()?.now();
+            let (_, ruling) = ruling_on(*version, versions, rulings)?;
+            (!ruling.accepted || accepts_at(&ruling, now)).then_some(ruling)
+        };
+        Ok(about.iter().zip(histories.chunks(2)).map(said).collect())
+    }
+
     /// The words that came with a decision. Those of an approval are written together with it. A refusal rests on the
     /// open comments of that person, and the newest one counts.
     async fn words(&self, about: &Record, act: Act, decision: &Record) -> Result<Option<String>, Error> {
@@ -216,7 +247,7 @@ impl<S: Store> Team<S> {
     ///
     /// The person writes that version, so it repeats only what a person said.
     pub async fn settle(&self, who: &Who, comment: &Key) -> Result<Dependency, Error> {
-        self.may(who, Role::Approve, "settling a comment")?;
+        self.may(who, Role::Approve, OnlyPeople::Settle.words())?;
         for _ in 0..ROUNDS {
             let versions = self.store().history(std::slice::from_ref(comment), At::Latest).await?.pop();
             let versions = versions.unwrap_or_default();

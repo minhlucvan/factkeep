@@ -31,6 +31,12 @@ fn is_out(what: &str, answer: &Answer) {
     }
 }
 
+fn all_good(answers: &[Answer]) {
+    for answer in answers {
+        assert_eq!(answer.status, 200, "{}", answer.text());
+    }
+}
+
 /// Every way in that needs a key, as `docs/openapi.json` has them, and the older ones that are not there.
 fn ways() -> Vec<(String, String)> {
     let all: Value = serde_json::from_str(include_str!("../../../../docs/openapi.json")).unwrap();
@@ -60,6 +66,8 @@ fn an_agent_that_is_out_reads_nothing() {
     let server = folder.serve();
     let secret = |made: Answer| made.is(200).json()["secret"].as_str().unwrap().to_owned();
     let computer = secret(server.post(&ana, "/v1/login/computer", &json!({})));
+    // The key by hand has no owner, so a person takes the agent as theirs first.
+    server.post(&ana, "/v1/login/agent", &json!({"as": WRITER})).is(200);
     let login = || secret(server.post(&computer, "/v1/login/agent", &json!({"as": WRITER})));
     let by_computer = login();
     save(&server, &ana, PAGE, "Zebra");
@@ -74,7 +82,7 @@ fn an_agent_that_is_out_reads_nothing() {
     };
     // Before, each of them reads.
     for key in [&by_hand, &by_computer] {
-        reads(key).map(|answer| answer.is(200));
+        all_good(&reads(key));
     }
     assert!(desk.run(&["get", PAGE]).status.success());
 
@@ -108,10 +116,18 @@ fn an_agent_that_is_out_reads_nothing() {
 
     // It holds for this space, and as long as it is out. A person is never out.
     server.post(&elsewhere, "/v1/store/get", &keys).is(200);
-    reads(&ana).map(|answer| answer.is(200));
+    all_good(&reads(&ana));
     place(&server, &ana, "team");
     for key in [&by_hand, &by_computer, &after] {
-        reads(key).map(|answer| answer.is(200));
+        all_good(&reads(key));
+    }
+    // Whoever takes the decision back gives it its reading at once, with the same logins.
+    place(&server, &ana, "out");
+    is_out("out again", &server.post(&by_hand, "/v1/store/get", &keys));
+    let undo = json!({"agent": WRITER, "undo": 3});
+    server.post(&ana, "/v1/do/member.place", &undo).is(200);
+    for key in [&by_hand, &by_computer, &after] {
+        all_good(&reads(key));
     }
 }
 
@@ -129,8 +145,8 @@ fn what_was_open_ends_when_it_is_taken_out() {
     let body = json!({"keys": [PAGE]}).to_string();
     let mut half = server.connect();
     send(&mut half, "POST", "/v1/store/get", &agent, body.len(), &body.as_bytes()[..5]);
+    let ended = |answer: Answer| (answer, Instant::now());
     thread::scope(|scope| {
-        let ended = |answer: Answer| (answer, Instant::now());
         let waits = [
             scope.spawn(|| ended(server.post(&agent, "/v1/team/inbox", &json!({"wait": 50})))),
             scope.spawn(|| {

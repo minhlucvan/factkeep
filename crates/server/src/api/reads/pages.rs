@@ -17,7 +17,7 @@ use crate::Server;
 use crate::api::lists::Part;
 use crate::api::reads::asked::asked;
 use crate::api::reads::lists::{Lost, whole};
-use crate::api::reads::named::{self, Stands, there};
+use crate::api::reads::named::{self, Stands, there, there_or_today};
 use crate::api::reads::on;
 use crate::api::unknown;
 use crate::app::{self, MadeBy, NamesAsk, NamesShown, StartAsk, StartText};
@@ -26,6 +26,7 @@ use crate::editor::{self, Opened, TRIES, Versions};
 use crate::favourites::{self, Favourites};
 use crate::refused::Refused;
 use crate::routes::{Answered, Json, Nothing};
+use crate::today::{not_begun, own_today};
 use crate::{space, web};
 
 type Asker = Extension<Caller>;
@@ -59,7 +60,7 @@ pub(crate) async fn versions(
     query: RawQuery,
 ) -> Answered<Part<Of<Versions>>> {
     whole(server, &caller, query, Lost::Nothing, |_, caller, ask: &OfPage| {
-        let page = there(caller, ask.id.as_ref(), ask.key.as_ref())?;
+        let page = there_or_today(caller, ask.id.as_ref(), ask.key.as_ref())?;
         let more = editor::versions(caller, &page.key)?;
         Ok(Of { page, more })
     })
@@ -206,7 +207,10 @@ pub(crate) async fn page(
     on(server, &caller, query, |server, caller, ask: &PageAsk| {
         let desk = app::desk(caller);
         for _ in 0..TRIES {
-            let stands = there(caller, ask.id.as_ref(), ask.key.as_ref())?;
+            let stands = there_or_today(caller, ask.id.as_ref(), ask.key.as_ref())?;
+            if stands.id.is_none() && own_today(caller, &stands.key) {
+                return Err(not_begun());
+            }
             let mut review = block_on(desk.artifact(&stands.key, ask.version, ask.since))?;
             let (version, newest) = (review.version, review.latest);
             let text = if review.kind == Form::Document {

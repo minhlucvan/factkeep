@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use factkeep_app::Facts;
 use factkeep_contract::{
     At, Author, Clock, CommitId, Committed, Expected, FactId, Key, Lock, Marks, Record, Review, Sees, Store,
-    StoreError, Task, Timestamp, Unreadable, Version, Write,
+    StoreError, Tally, Task, Timestamp, Unreadable, Version, Write, is_today,
 };
 use factkeep_core::{Standing, is_all_their_own, standing};
 use serde_json::Value;
@@ -35,7 +35,7 @@ type Reader = Arc<dyn Fn(&str) -> Result<Vec<u8>, String> + Send + Sync>;
 /// Keeps a small file, so that an artifact can name it.
 type Keeper = Arc<dyn Fn(&[u8]) -> Result<(), String> + Send + Sync>;
 /// Says who looks after an agent, and what that person may do.
-type Carers = Arc<dyn Fn(&Key) -> Option<(Key, Role)> + Send + Sync>;
+type Carers = Arc<dyn Fn(&Key) -> Result<Option<(Key, Role)>, String> + Send + Sync>;
 /// Says whether this caller may read the page with this id.
 type Walls = Arc<dyn Fn(&Who, &FactId) -> bool + Send + Sync>;
 
@@ -72,7 +72,7 @@ impl<S: Store> Team<S> {
             files: Arc::new(|_, _| Ok(())),
             reader: Arc::new(|sha256| Err(format!("the file {sha256} is not here"))),
             keeper: Arc::new(|_| Err("no file can be kept here".into())),
-            carers: Arc::new(|_| None),
+            carers: Arc::new(|_| Ok(None)),
             walls: Arc::new(|_, _| true),
             has_pages: false,
             index: Mutex::default(),
@@ -103,7 +103,11 @@ impl<S: Store> Team<S> {
     }
 
     /// The same team, which knows who looks after each agent. Without it nobody does, so anyone who may approve decides.
-    pub fn with_carers(self, who: impl Fn(&Key) -> Option<(Key, Role)> + Send + Sync + 'static) -> Self {
+    /// If it cannot say who, nobody decides.
+    pub fn with_carers(
+        self,
+        who: impl Fn(&Key) -> Result<Option<(Key, Role)>, String> + Send + Sync + 'static,
+    ) -> Self {
         Self { carers: Arc::new(who), ..self }
     }
 
@@ -136,7 +140,7 @@ impl<S: Store> Team<S> {
     }
 
     /// The person who looks after an agent, and what they may do.
-    pub(crate) fn carer(&self, agent: &Key) -> Option<(Key, Role)> {
+    pub(crate) fn carer(&self, agent: &Key) -> Result<Option<(Key, Role)>, String> {
         (self.carers)(agent)
     }
 
@@ -306,16 +310,19 @@ impl<S: Store> Team<S> {
 
     /// What changed after a commit, oldest change first, about `limit` at once and at most 1,000. Needs `read`.
     ///
-    /// Locks are left out: they come and go with the claims, which are there. So is how far each trigger is.
+    /// Locks are left out: they come and go with the claims, which are there. So is how far each trigger
+    /// and each mandate is.
     pub async fn changed(&self, who: &Who, since: CommitId, limit: usize) -> Result<Changes, Error> {
         self.may(who, Role::Read, "watching")?;
         let limit = within(limit, MOST_CHANGES)?;
         let news = self.store.changed(since, limit).await?;
         let more = news.records.len() + news.unreadable.len() >= limit;
-        let shown = news
-            .records
-            .into_iter()
-            .filter(|record| ![Lock::SCOPE, Marks::SCOPE].iter().any(|place| is_below(&record.key, place)));
+        // The Today of a person is for them alone, so nobody hears of it here, not even that it is broken.
+        let unreadable = news.unreadable.into_iter().filter(|one| !is_today(&one.key)).collect();
+        let shown = news.records.into_iter().filter(|record| {
+            ![Lock::SCOPE, Marks::SCOPE, Tally::SCOPE].iter().any(|place| is_below(&record.key, place))
+                && !is_today(&record.key)
+        });
         let changed = shown.map(|record| ChangedFact {
             id: record.id,
             key: record.key,
@@ -325,7 +332,7 @@ impl<S: Store> Team<S> {
             at: record.recorded_at,
             by: record.by,
         });
-        Ok(Changes { changed: changed.collect(), unreadable: news.unreadable, upto: news.upto, more })
+        Ok(Changes { changed: changed.collect(), unreadable, upto: news.upto, more })
     }
 
     /// Refuses whoever may not write. An agent that only sees is one of them, whatever its key allows.
@@ -588,10 +595,20 @@ impl<S: Store> Team<S> {
         writes: Vec<Write>,
         expected: Vec<Expected>,
     ) -> Result<Option<Committed>, Error> {
-        let expected = self.as_the_store_sees(&writes, expected);
+        let accepting = self.by_mandates(who, &writes, &author(who)).await?;
+        let own = writes.len();
+        let known = |key: &Key| expected.iter().any(|one| one.key == *key);
+        let more: Vec<Expected> = accepting.expected.into_iter().filter(|new| !known(&new.key)).collect();
+        let writes: Vec<Write> = writes.into_iter().chain(accepting.writes).collect();
+        let expected = self.as_the_store_sees(&writes, expected.into_iter().chain(more).collect());
         match self.store.commit(writes, expected, author(who)).await {
             Err(StoreError::Conflict { .. }) => Ok(None),
-            done => Ok(Some(done?)),
+            done => {
+                let mut done = done?;
+                done.versions.truncate(own);
+                self.stop_corrected(who).await;
+                Ok(Some(done))
+            }
         }
     }
 }

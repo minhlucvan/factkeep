@@ -33,7 +33,7 @@ A fact below `sys/tasks/`, with the value `_task`: what to do, its state, who ha
 - **A claim ends by itself** at its time. A dead agent cannot hold a task.
 - **One reason makes one task.** Its key comes from the reason, such as the fact and the version that moved. The second attempt is a conflict.
 - **We start nothing.** No task calls an agent, so tasks cannot run on by themselves. An agent or a program outside asks for open tasks. Since 26 December 2026 this holds for the server, and a runner may start the tools of a bundle: [[D-a-runner-does-the-work]].
-- **A person must still approve.** Finishing a task approves nothing.
+- **A person must still approve.** Finishing a task approves nothing. Since 28 December 2026 a person can accept a kind of change ahead of time, which is no approval: [[D-approve-ahead-of-time]].
 
 ## What must wait for a sign-in
 

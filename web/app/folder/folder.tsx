@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-import type { Called, ChangedCollection, Column, Held, Page as PageShown, PageAt, Places, RowOf } from "../../client/shapes.ts";
+import type { Called, ChangedCollection, Column, Held, Page as PageShown, PageAt, RowOf } from "../../client/shapes.ts";
 import { idOf, naming } from "../../client/which.ts";
 import { Button } from "../../design/button.tsx";
 import { Dialog } from "../../design/dialog.tsx";
@@ -8,15 +8,17 @@ import { Menu, type MenuGroup } from "../../design/menu.tsx";
 import { Note } from "../../design/note.tsx";
 import { withChange } from "../../views/groups.ts";
 import type { Layout, View } from "../../views/view.ts";
-import { addressOf as addressAt, Page, Star, Versions, Waiting } from "../frame/index.tsx";
+import { addressOf as addressAt, Page, Star, Versions, Waiting, wayTo } from "../frame/index.tsx";
 import { lookOf } from "../looks.ts";
-import { belowOf, besidesOf, calledOf, folderAddress, pageOf, rowsOf } from "../questions.ts";
+import { belowOf, calledOf, folderAddress, pageOf, rowsOf } from "../questions.ts";
+import { usePlace } from "../place.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { ago, many, nameOf, parents, placeName, whyOf } from "../words.ts";
 import { addressOf, calledIn, columnOf, columnsIn, countOf, freeName, isBare, hidden, isOf, isQuiet, KIND, LAYOUT, linkedIn, partOf, readView, sorted, viewsOf, withLayout, type Rows } from "./asked.ts";
 import { Asked, Bar, Naming } from "./bar.tsx";
 import { LinkedContext } from "./cell.tsx";
 import { Pages, Unclear } from "./pages.tsx";
+import { LivesIn } from "./lives.tsx";
 import { useRows } from "./rows.ts";
 import { hasWords, partsOf, Text } from "./text.tsx";
 import "./folder.css";
@@ -29,8 +31,7 @@ const PAUSE = 150;
 /** A page: its sign, its title, its own text, and below that what lies in it. Where nobody has written yet, the text is
  * empty and all else is the same. */
 export function Folder({ place, query }: { place: string; query: URLSearchParams }) {
-  const { value: beside, why } = useAnswer<Places>(besidesOf(place));
-  const own = beside?.places.find(({ key }) => key === place);
+  const { one: own, isKnown, why } = usePlace(place);
   const isText = own?.page?.opens ?? false;
   const { value: page, why: whyNot } = useAnswer<PageShown>(isText ? pageOf(place) : null);
   // Asked for now, so that it does not wait for the text.
@@ -39,7 +40,7 @@ export function Folder({ place, query }: { place: string; query: URLSearchParams
   const { value: called } = useAnswer<Called>(calledOf(above));
   const title = own?.page?.title ?? placeName(place, own?.written);
   // What lies in it comes with the text above it, so that nothing jumps.
-  const isThere = isText ? page !== undefined || whyNot !== undefined : beside !== undefined || why !== undefined;
+  const isThere = isText ? page !== undefined || whyNot !== undefined : isKnown || why !== undefined;
   const tools = (
     <>
       <Star key={place} place={place} />
@@ -49,7 +50,8 @@ export function Folder({ place, query }: { place: string; query: URLSearchParams
     </>
   );
   return (
-    <Page look={lookOf(place, own?.page ?? null)} title={title} way={above.map((key) => ({ name: called?.names[key] ?? placeName(key), to: folderAddress(key) }))} tools={tools} isWide>
+    <Page look={lookOf(place, own?.page ?? null)} title={title} way={above.map((key) => ({ name: called?.names[key] ?? placeName(key), to: wayTo(key) }))} tools={tools} isWide>
+      {page && <LivesIn page={page} />}
       {page ? <Own page={page} title={title} /> : whyNot !== undefined && <p role="alert">{whyOf(whyNot)}</p>}
       {own?.page && !isText && <ToPage address={addressAt(place, own.page)}>Open what stands here</ToPage>}
       {isThere && <Below place={place} title={title} query={query} />}
@@ -85,6 +87,12 @@ type Change = { id: string; field: string; now: Held; version: number };
 
 /** A view as this person wants it for everybody, until the server has it. */
 type Wanted = { id: string; at: number; view: View };
+/** Which of these views it is. The first view of a page gets its id only when it is kept, and the news of that can be here
+ * before the answer. */
+const placeOf = ({ id, at }: Wanted, views: readonly View[]): number => {
+  const found = views.findIndex((one) => one.id === id);
+  return found < 0 ? at : found;
+};
 
 /** What lies in a page: its views, and the pages in one of them. It has no title and no frame of its own. */
 export function Below({ place, title, query }: { place: string; title: string; query: URLSearchParams }) {
@@ -160,12 +168,11 @@ export function Below({ place, title, query }: { place: string; title: string; q
   };
   /** Keeps a view for everybody, one change after the other. Until the server has it, it stands in the address. */
   const keepView = async (mine: Wanted) => {
-    const { id, at, view } = mine;
+    const { id, view } = mine;
     // Someone went on meanwhile, and the later change has this one in it.
     if (wanted.current !== mine && wanted.current?.id === id) return;
     const { views } = newest.current;
-    const found = views.findIndex((one) => one.id === id);
-    const which = found < 0 ? at : found;
+    const which = placeOf(mine, views);
     const all = await changeNow({ views: views.map((one, nth) => (nth === which ? { ...view, id: one.id, name: one.name } : one)) });
     const kept = (all ?? newest.current.views)[which];
     const next = wanted.current;
@@ -173,7 +180,7 @@ export function Below({ place, title, query }: { place: string; title: string; q
     // Whoever looks at something else by now stays there.
     // The first view of a page gets its id only now, and this person may be at it under the new one already.
     const now = newest.current.here;
-    if (kept && now !== undefined && (now === id || now === kept.id)) go(addressOf(place, all ?? newest.current.views, kept, next !== mine && next?.id === id ? { ...next.view, id: kept.id, name: kept.name } : kept), "instead");
+    if (kept && now !== undefined && (now === id || now === kept.id)) go(addressOf(place, all ?? newest.current.views, kept, next !== mine && (next?.id === id || next?.id === kept.id) ? { ...next.view, id: kept.id, name: kept.name } : kept), "instead");
   };
   const { value: linked } = useAnswer<Called>(calledOf(value ? linkedIn(value) : []));
   if (!base) return <Waiting why={start.why} />;
@@ -189,7 +196,7 @@ export function Below({ place, title, query }: { place: string; title: string; q
   const { columns: every, writes } = value ?? base;
   // What hardly anyone wants stands last in each menu.
   const columns = every.toSorted((one, two) => Number(isQuiet(one)) - Number(isQuiet(two)));
-  const isKeeping = keeping?.id === saved.id;
+  const isKeeping = keeping !== undefined && placeOf(keeping, views) === views.indexOf(saved);
   const turn = (next: View) => {
     go(addressOf(place, views, saved, next), "instead");
     // Whoever may not write here changes it for themself. So does whoever came with a link to a changed view: what someone

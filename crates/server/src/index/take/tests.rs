@@ -10,6 +10,7 @@ use factkeep_contract::{
 use factkeep_store_sqlite::SqliteStore;
 use pollster::block_on;
 
+use super::super::lines::Known;
 use super::*;
 use crate::folder::FACTS;
 use crate::keys::random;
@@ -148,10 +149,14 @@ impl Shelf {
 
 impl Store for Shelf {
     async fn get_many(&self, keys: &[Key], at: At) -> Result<Vec<Option<Record>>, StoreError> {
-        if let Some(torn) = self.torn.lock().unwrap().as_ref().filter(|torn| keys.contains(torn)) {
+        let found = self.store.get_many(keys, at).await?;
+        // Also if someone asks for it by its id or by an address that it left.
+        let is_asked =
+            |torn: &&Key| keys.contains(torn) || found.iter().flatten().any(|record| record.key == **torn);
+        if let Some(torn) = self.torn.lock().unwrap().as_ref().filter(is_asked) {
             return Err(StoreError::Unreadable(vec![Unreadable::new(torn.clone(), "torn".into())]));
         }
-        self.store.get_many(keys, at).await
+        Ok(found)
     }
 
     async fn history(&self, keys: &[Key], at: At) -> Result<Vec<Vec<Record>>, StoreError> {
@@ -174,7 +179,7 @@ impl Store for Shelf {
     }
 
     async fn changed(&self, after: CommitId, limit: usize) -> Result<Changed, StoreError> {
-        assert!(!self.panics.swap(false, Ordering::SeqCst), "a mistake of ours");
+        assert!(!self.panics.load(Ordering::SeqCst), "a mistake of ours");
         self.asked.lock().unwrap().push(after);
         let mut changed = self.store.changed(after, limit).await?;
         if let Some(torn) = &*self.torn.lock().unwrap() {
@@ -222,6 +227,7 @@ pub(crate) fn picture(index: &Index) -> String {
         ),
         ("links", "SELECT page, written, wanted FROM links JOIN things ON id = thing ORDER BY 1, 2, 3"),
         ("words", "SELECT page, term, col, offset FROM said JOIN things ON id = doc ORDER BY 1, 3, 4, 2"),
+        ("says", "SELECT page, writers, says FROM says JOIN things ON id = thing ORDER BY page"),
         ("unreadable", "SELECT key, problem FROM unreadable ORDER BY key"),
     ] {
         writeln!(picture, "== {name}").unwrap();
@@ -405,7 +411,13 @@ fn a_yes_belongs_to_the_version_that_a_person_saw() {
     assert_eq!(yes(&index).unwrap(), first, "the yes is still for the first version");
     shelf.decide("teas/ash", Act::Refuse);
     fill(&mut index, &shelf, 500);
-    assert_eq!(yes(&index), None);
+    assert_eq!(yes(&index).unwrap(), first, "a no to a change takes no earlier yes away");
+    let line = |index: &Index| Known::all(index).unwrap().pages[&key("teas/ash")].clone();
+    assert!(line(&index).is_refused);
+    shelf.save("teas/ash", page("Ash", "root"));
+    fill(&mut index, &shelf, 500);
+    assert!(!line(&index).is_refused, "nobody has said anything about this one yet");
+    assert_eq!(yes(&index).unwrap(), first);
 }
 
 #[test]
