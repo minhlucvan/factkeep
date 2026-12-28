@@ -1,13 +1,16 @@
 import { useState, type ReactNode } from "react";
 
-import type { Called, PageStep, PageSteps, RunLine, RunList } from "../../client/shapes.ts";
+import type { Called, PageNow, PageStep, PageSteps, PageStepsRead, RunLine, RunList } from "../../client/shapes.ts";
 import { Label } from "../../design/label.tsx";
 import { Sign } from "../../design/signs.tsx";
 import { Tile } from "../../design/tile.tsx";
-import { calledOf, folderAddress, runsOf, stepsWith } from "../questions.ts";
+import { calledOf, folderAddress, keptSteps, runsOf, stepsWith } from "../questions.ts";
 import { useAnswer, useGoing } from "../using.tsx";
 import { nameOf, placeName } from "../words.ts";
 import { standAt } from "./says.ts";
+
+/** The page whose steps are kept at this key. */
+export const pageIn = (steps: string): string => steps.slice(steps.lastIndexOf("/") + 1).toUpperCase();
 
 /** A page by its name, as a link. */
 export function PageLink({ page, version, children }: { page: string; version?: number; children: ReactNode }) {
@@ -49,8 +52,8 @@ export function StepWords({ step }: { step: PageStep }) {
   );
 }
 
-/** `ok` is over, and `now` is the one that the work is at. */
-type Stands = "ok" | "now" | "yes" | "";
+/** `ok` is done, `out` was left out, and `now` is the one that the work is at. */
+type Stands = "ok" | "now" | "yes" | "out" | "";
 type Own = {
   steps: readonly PageStep[];
   /** How a step stands. A yes looks like one only on the page that says how it is done. */
@@ -77,13 +80,13 @@ export function StepMap({ steps, stands = (at) => (steps[at]?.is_yes ? "yes" : "
           const is = stands(at);
           const here = count[at] ?? 0;
           return (
-            <button key={at} type="button" className={`stp ${is}`.trim()} aria-pressed={chosen === at} aria-current={is === "now" ? "step" : undefined} onClick={() => setChosen(chosen === at ? undefined : at)}>
+            <button key={at} type="button" className={`stp ${is === "out" ? "" : is}`.trim()} aria-pressed={chosen === at} aria-current={is === "now" ? "step" : undefined} onClick={() => setChosen(chosen === at ? undefined : at)}>
               <b>
                 {is === "ok" ? <Sign name="tick" /> : `${at + 1}.`} <bdi>{one.title}</bdi>
               </b>
               <span className="soft">
-                {one.role && <><bdi>{one.role}</bdi>: </>}
-                {one.who ? <bdi>{nameOf(one.who)}</bdi> : "nobody yet"}
+                {one.role && is !== "out" && <><bdi>{one.role}</bdi>: </>}
+                {is === "out" ? "left out" : one.who ? <bdi>{nameOf(one.who)}</bdi> : "nobody yet"}
               </span>
               {is === "ok" && <span className="unseen">, done</span>}
               {one.is_yes && <span className="unseen">, a yes</span>}
@@ -120,6 +123,20 @@ function WorkLine({ line: { work } }: { line: RunLine }) {
   );
 }
 
+/** One work, if it stands at this step. What it began with is asked only if the steps are other ones since. */
+function OneAt({ line, version, steps, place }: { line: RunLine; version: number; steps: readonly PageStep[]; place: number }) {
+  const { playbook } = line;
+  const { value } = useAnswer<{ value: { _steps?: PageStepsRead } }>(playbook.version === version ? null : keptSteps(playbook.key, playbook.version));
+  const began = playbook.version === version ? steps : value?.value._steps?.steps;
+  return began && standAt(line, began, steps) === place ? <WorkLine line={line} /> : null;
+}
+
+/** The work that stands at one of the approved steps of a page. The list of runs has also those that only stand below it. */
+export function StandingAt({ page, runs, ...own }: { page: PageNow; runs: readonly RunLine[]; version: number; steps: readonly PageStep[]; place: number }) {
+  const isOf = ({ playbook, stage }: RunLine) => stage === "going" && pageIn(playbook.key) === page.id;
+  return runs.filter(isOf).map((line) => <OneAt key={line.run} line={line} {...own} />);
+}
+
 /** How the work of a page runs: its approved steps, and what stands at each one now. */
 export function WorkMap({ page, title, said }: { page: string; title: string; said: PageSteps }) {
   const { value } = useAnswer<RunList>(runsOf(page));
@@ -135,11 +152,11 @@ export function WorkMap({ page, title, said }: { page: string; title: string; sa
       of={title}
       steps={steps}
       count={said.at ?? []}
-      more={(at) => standAt(runs, version, steps, at).map((line) => <WorkLine key={line.run} line={line} />)}
+      more={(place) => <StandingAt page={said.page} runs={runs} version={version} steps={steps} place={place} />}
       rest={
         <>
           {done > 0 && <p className="soft">{done} done</p>}
-          {beside > 0 && <p className="soft">{beside} began with other steps</p>}
+          {beside > 0 && <p className="soft">{beside} more {beside === 1 ? "follows" : "follow"} older steps</p>}
         </>
       }
     />

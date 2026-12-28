@@ -1,5 +1,6 @@
-/* The design presses buttons here, and what leads to a page is a link. */
-:is(#way, .wy) :is(a.nm, a.ln) {
+/* The design presses buttons here, and what leads to a page is a link. In a panel the design has a rule for each line,
+ * and that one goes first. */
+:where(#way, .wy) :is(a.nm, a.ln) {
   color: inherit;
 }
 /* Large enough for a finger, and no line moves for it. */
@@ -7,11 +8,18 @@
   padding-block: 4px;
   margin-block: -4px;
 }
-:is(#way, .wy) a.ln {
+:where(#way, .wy) a.ln {
+  text-decoration: none;
+}
+#way a.ln {
   display: inline-flex;
   gap: 6px;
   align-items: center;
-  text-decoration: none;
+}
+/* The heading of the design is one of the text, which stands on the page of a space there. */
+.ways-here {
+  margin-top: 14px;
+  font-size: 1.18rem;
 }
 #way .join bdi {
   overflow-wrap: anywhere;

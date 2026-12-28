@@ -118,7 +118,7 @@ fn a_page_becomes_steps_and_work_follows_them() {
         "button \"1. Puts everything together Maker: builder\"",
         "button \"Yes, work like this\"",
         "button \"Read again\"",
-        "button \"No\" hasPopup=\"dialog\" expanded=false",
+        "button \"No\"",
     ] {
         has(&heard, wanted);
     }
@@ -233,7 +233,7 @@ fn a_page_becomes_steps_and_work_follows_them() {
     shop.tab.ends_clean();
 }
 
-/// A no needs a sentence, and the words of the page can be read again.
+/// A no needs no words, and the words of the page can be read again.
 #[test]
 #[ignore = "it needs a browser"]
 fn steps_get_a_no_and_a_changed_text_says_so() {
@@ -249,8 +249,10 @@ fn steps_get_a_no_and_a_changed_text_says_so() {
     shop.tab.presses("Read the steps again");
     shop.way_says("Are they right?");
     shop.way_says("Collects what is finished");
+    // The same words again give nothing new, and the page says so.
+    shop.tab.presses("Read again");
+    shop.tab.until("document.body.innerText.includes('The text says the same as before.')");
     shop.tab.presses("No");
-    shop.answers("What is wrong?", "The tester comes first");
     shop.tab.until(&format!("!{WAY}.includes('Are they right?')"));
     // What was approved before goes on.
     shop.way_says("Puts everything together");
