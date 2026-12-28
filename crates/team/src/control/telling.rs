@@ -93,6 +93,8 @@ pub(super) fn nest(lines: &mut [MandateLine]) {
                 };
                 let why = if outer.problem.is_some() {
                     " around it cannot be read, so this one accepts nothing."
+                } else if outer.without_giver.is_some() {
+                    " around it stopped, because who gave it may no longer approve or could not for a time. So this one accepts nothing."
                 } else if outer.over {
                     " around it is over, so this one accepts nothing."
                 } else if outer.paused.is_some() {
@@ -172,7 +174,9 @@ impl<S: Store> Team<S> {
             let title = title_in(key, &record.fact.value);
             Some(in_words(record.version, title, &record.by, self.mandate_in(key, &record.fact.value)?))
         };
-        let (now, mut next) = (told_at(line.approved), told_at(line.waits));
+        // The approved version can wait too, if its yes ended. Then it is told once.
+        let newer = line.waits.filter(|waits| Some(*waits) != line.approved);
+        let (now, mut next) = (told_at(line.approved), told_at(newer));
         // The words that wait are for who decides. Nobody works by words that no person approved.
         if role(who) < Role::Approve
             && let Some(next) = &mut next

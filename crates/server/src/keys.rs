@@ -23,7 +23,7 @@ const PREFIX: &str = "fk_";
 /// Marks the file as ours: "Fkey" in ASCII.
 const APPLICATION: i64 = 0x466b_6579;
 /// What brings a file from one format to the next. A new file goes through all of them.
-const STEPS: [&str; 9] = [
+const STEPS: [&str; 10] = [
     "CREATE TABLE keys (
         id TEXT PRIMARY KEY, hash TEXT NOT NULL UNIQUE, workspace TEXT NOT NULL, name TEXT NOT NULL,
         role TEXT NOT NULL, made_at INTEGER NOT NULL, ends_at INTEGER, ended_at INTEGER
@@ -53,6 +53,8 @@ const STEPS: [&str; 9] = [
         workspace TEXT NOT NULL, folder TEXT NOT NULL, rule INTEGER NOT NULL, upto INTEGER NOT NULL,
         told INTEGER NOT NULL, at INTEGER NOT NULL, apart TEXT, PRIMARY KEY (workspace, folder)
     ) STRICT, WITHOUT ROWID",
+    // When a key that could not approve got that right. Without it, it had its role since it was made.
+    "ALTER TABLE keys ADD COLUMN raised_at INTEGER",
 ];
 const FORMAT: i64 = STEPS.len() as i64;
 /// A key ends with the key that it came from, and that one with its own. It may never do more than they may. There are never more than two above.
@@ -402,6 +404,35 @@ impl Keys {
         Ok(role.map(|role| (person, role)))
     }
 
+    /// Whether this person could approve all the time since that moment, and still may. One key can end while another one goes on. Only
+    /// the own keys of a person can approve: a login that came from one can at most `work`.
+    pub(crate) fn approves_since(
+        &self,
+        workspace: &str,
+        person: &Key,
+        since: Timestamp,
+    ) -> Result<bool, Error> {
+        let connection = self.lock();
+        let mut query = connection
+            .prepare_cached(
+                "SELECT coalesce(raised_at, made_at), min(coalesce(ended_at, ?3), coalesce(ends_at, ?3)) FROM keys
+                 WHERE workspace = ?1 AND name = ?2 AND parent IS NULL AND role IN ('approve', 'manage')
+                 GROUP BY id ORDER BY 1",
+            )
+            .map_err(failed)?;
+        let times = query.query_map(params![workspace, person.as_str(), i64::MAX], |row| {
+            Ok((row.get::<_, i64>(0)?, row.get::<_, i64>(1)?))
+        });
+        let mut upto = since.as_millis();
+        for time in times.map_err(failed)? {
+            let (from, end) = time.map_err(failed)?;
+            if from <= upto {
+                upto = upto.max(end);
+            }
+        }
+        Ok((self.clock)().as_millis() < upto)
+    }
+
     /// Says what a person may do from now on, with every key that they have here. What came from those keys follows.
     pub(crate) fn set_role(&self, from: &KeyLine, name: &Key, role: Role) -> Result<Change, Error> {
         self.change(from, |change, own| {
@@ -413,8 +444,12 @@ impl Keys {
                 return Ok(Change::LastOne(others.into_iter().next().map(|line| line.name)));
             }
             for line in theirs {
+                let raised = line.role < Role::Approve && role >= Role::Approve;
                 change
-                    .execute("UPDATE keys SET role = ?2 WHERE id = ?1", params![line.id, word(role)])
+                    .execute(
+                        "UPDATE keys SET role = ?2, raised_at = coalesce(?3, raised_at) WHERE id = ?1",
+                        params![line.id, word(role), raised.then(|| (self.clock)().as_millis())],
+                    )
                     .map_err(failed)?;
             }
             Ok(Change::Done)
@@ -765,6 +800,62 @@ mod tests {
         assert!(keys.heard_in("beta").unwrap().is_empty());
     }
 
+    /// Scenario: mandates: Who gave it may no longer approve
+    /// Scenario: mandates: They get the right back
+    /// Scenario: mandates: One of two keys ends
+    #[test]
+    fn a_right_that_was_gone_for_a_time_is_noticed() {
+        use std::sync::atomic::{AtomicI64, Ordering};
+
+        let folder = Place::new();
+        let time = Arc::new(AtomicI64::new(1_000));
+        let read = Arc::clone(&time);
+        let clock: Clock = Arc::new(move || Timestamp::from_millis(read.load(Ordering::SeqCst)).unwrap());
+        let keys = Keys::open(&folder.0.join("keys.db"), clock).unwrap();
+        let name = |name: &str| Key::parse(name).unwrap();
+        let (ana, ben) = (name("people/ana"), name("people/ben"));
+        let later = || time.fetch_add(10, Ordering::SeqCst) + 10;
+        let could =
+            |since: i64| keys.approves_since("acme", &ben, Timestamp::from_millis(since).unwrap()).unwrap();
+        let set = |from: &KeyLine, role| {
+            assert!(matches!(keys.set_role(from, &ben, role).unwrap(), Change::Done));
+        };
+        let (boss, _) = keys.add("acme", &ana, Role::Manage, None).unwrap();
+        assert!(!could(1_000), "he has no key");
+        let (first, _) = keys.add("acme", &ben, Role::Approve, None).unwrap();
+        // The right in another space says nothing about this one.
+        keys.add("beta", &ben, Role::Manage, None).unwrap();
+        let yes = later();
+        assert!(could(yes));
+        set(&boss, Role::Manage);
+        later();
+        set(&boss, Role::Approve);
+        later();
+        assert!(could(yes), "he could approve all the time");
+        set(&boss, Role::Work);
+        later();
+        assert!(!could(yes));
+        set(&boss, Role::Approve);
+        let again = later();
+        assert!(!could(yes), "a time without the right is not forgotten");
+        assert!(could(again));
+        // A second key before the first one ends leaves no gap, and one after it does.
+        let (second, _) = keys.add("acme", &ben, Role::Approve, Some(1)).unwrap();
+        later();
+        keys.end(&first.id).unwrap();
+        later();
+        assert!(could(again));
+        keys.end_other(&boss, &second.id).unwrap();
+        assert!(!could(again));
+        later();
+        keys.add("acme", &ben, Role::Approve, Some(1)).unwrap();
+        let last = later();
+        assert!(!could(again));
+        assert!(could(last));
+        time.fetch_add(DAY, Ordering::SeqCst);
+        assert!(!could(last), "its days are over");
+    }
+
     /// Scenario: server: A server is updated
     #[test]
     fn old_keys_keep_their_name_role_and_end() {
@@ -796,6 +887,47 @@ mod tests {
             assert_eq!((line.get("parent"), line.get("owner")), (Some(&Value::Null), Some(&Value::Null)));
         }
         assert_eq!(shown.len(), 4);
+    }
+
+    /// Scenario: server: A server is updated
+    #[test]
+    fn a_file_of_format_9_keeps_its_keys_and_their_rights() {
+        let folder = Place::new();
+        let path = folder.0.join("keys.db");
+        {
+            let connection = Connection::open(&path).unwrap();
+            // These steps are what the version before ran, word for word.
+            connection.execute_batch(&STEPS[..9].join(";")).unwrap();
+            let marks = format!("PRAGMA application_id = {APPLICATION}; PRAGMA user_version = 9;");
+            connection.execute_batch(&marks).unwrap();
+            for (secret, name, role, parent) in [
+                ("fk_ana", "people/ana", "manage", None),
+                ("fk_ben", "people/ben", "work", None),
+                ("fk_computer", "people/ana", "work", Some("a")),
+            ] {
+                let id = &secret[3..4];
+                let id = if parent.is_some() { "c" } else { id };
+                let row = params![id, hash(secret.as_bytes()), name, role, parent];
+                connection
+                    .execute(
+                        "INSERT INTO keys (id, hash, workspace, name, role, made_at, parent)
+                         VALUES (?1, ?2, 'acme', ?3, ?4, 1000, ?5)",
+                        row,
+                    )
+                    .unwrap();
+            }
+        }
+        let keys = open(&path).unwrap();
+        for (secret, role) in [("fk_ana", Role::Manage), ("fk_ben", Role::Work), ("fk_computer", Role::Work)]
+        {
+            assert_eq!(keys.good(secret).unwrap().unwrap().role, role, "{secret}");
+        }
+        // A yes from before the update goes on, and nobody got a right by it.
+        let yes = Timestamp::from_millis(1_200).unwrap();
+        let could = |name: &str| keys.approves_since("acme", &Key::parse(name).unwrap(), yes).unwrap();
+        assert_eq!((could("people/ana"), could("people/ben")), (true, false));
+        let format = keys.lock().pragma_query_value(None, "user_version", |row| row.get::<_, i64>(0));
+        assert_eq!(format, Ok(10));
     }
 
     /// The server looks at a key a moment before this, and a person may end it in that moment.

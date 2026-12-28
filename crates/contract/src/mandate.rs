@@ -414,6 +414,8 @@ pub enum StoppedBy {
     Pause,
     /// Its last day was over.
     End,
+    /// Who gave it may no longer approve, or could not for a time since.
+    Giver,
     /// Another mandate, around it or inside it, is in the way: it does not cover the change, or nobody can read it.
     Nested,
 }

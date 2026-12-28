@@ -55,6 +55,27 @@ pub(crate) struct Given {
     pub since: Timestamp,
 }
 
+/// Why the yes of a person does not count for a mandate now.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum NoGiver {
+    /// They may no longer approve, or could not for a time since. Only a new yes helps.
+    Gone(String),
+    /// Nobody can tell now.
+    Unknown(String),
+}
+
+impl NoGiver {
+    pub fn why(&self) -> &str {
+        match self {
+            Self::Gone(why) | Self::Unknown(why) => why,
+        }
+    }
+
+    pub fn is_gone(&self) -> bool {
+        matches!(self, Self::Gone(_))
+    }
+}
+
 impl Given {
     /// The last moment at which it accepts something. Whoever approved it looked at the last day, but a store that is
     /// written past us may hold one that is too far away.
@@ -88,6 +109,8 @@ impl Given {
 pub(crate) struct Count {
     pub given: Arc<Given>,
     pub tally: Tally,
+    /// Why the yes to it does not count now, if so.
+    no_giver: Option<NoGiver>,
     /// The version of the tally that is stored.
     was: Option<Version>,
     changed: bool,
@@ -253,6 +276,8 @@ impl<S: Store> Team<S> {
         self.corrected(&now_counted.iter().flat_map(Count::looked_back).cloned().collect::<Vec<_>>()).await?;
         for count in &mut now_counted {
             count.turn_to(&day);
+            // Who may approve stands outside of the store, so no news tells of it, and each save asks.
+            count.no_giver = self.without_giver(&count.given);
             self.stop_after_corrections(count).await?;
         }
         counts.extend(now_counted.into_iter().map(|count| (count.given.key.clone(), count)));
@@ -383,7 +408,7 @@ impl<S: Store> Team<S> {
         now: Timestamp,
     ) -> Result<(Ruling, Decisions), Error> {
         let mut looked_at = Decisions::new();
-        let Count { given, tally, .. } = count;
+        let Count { given, tally, no_giver, .. } = count;
         let mut ruling = Ruling {
             mandate: given.link(),
             given_by: given.by.clone(),
@@ -400,6 +425,8 @@ impl<S: Store> Team<S> {
         if given.ends().is_none_or(|ends| now > ends) {
             ruling.stopped =
                 stopped(StoppedBy::End, format!("the last day of `{name}` was {}", mandate.until));
+        } else if let Some(gone) = no_giver {
+            ruling.stopped = stopped(StoppedBy::Giver, format!("`{name}` stopped: {}", gone.why()));
         } else if let Some(pause) = &tally.paused {
             ruling.stopped = stopped(StoppedBy::Pause, format!("`{name}` is paused: {}", pause.why));
         } else {
@@ -557,6 +584,33 @@ impl<S: Store> Team<S> {
         Ok(self.index().mandates_given())
     }
 
+    /// Why the yes to this mandate does not count now, if so.
+    pub(crate) fn without_giver(&self, given: &Given) -> Option<NoGiver> {
+        // One that nobody can read has no giver, and it accepts nothing anyway.
+        given.says.is_ok().then(|| self.no_giver(&given.by, given.since)).flatten()
+    }
+
+    /// Whether this person gave their yes at that moment and could approve ever since.
+    pub(crate) fn no_giver(&self, by: &str, since: Timestamp) -> Option<NoGiver> {
+        let Ok(person) = Key::parse(by) else {
+            return Some(NoGiver::Gone("nobody can tell who gave this mandate".into()));
+        };
+        let name = name_in_words(&person);
+        let is_able = |since| self.still_approves(&person, since);
+        match is_able(since) {
+            Ok(true) => None,
+            // They can have the right again. It still ended the yes that they gave before.
+            Ok(false) => Some(NoGiver::Gone(if is_able(self.now()) == Ok(true) {
+                format!("{name}, who gave this mandate, could not approve here for a time since")
+            } else {
+                format!("{name}, who gave this mandate, may no longer approve here")
+            })),
+            Err(why) => Some(NoGiver::Unknown(format!(
+                "nobody can tell whether {name}, who gave this mandate, may still approve here: {why}"
+            ))),
+        }
+    }
+
     async fn read_mandate(&self, key: &Key) -> Result<Option<Given>, Error> {
         let histories = match self.history(&[key.clone(), Review::decision_key(key)]).await {
             // Nobody can tell what a person approved. If they decided anything, it can hold what others would accept.
@@ -614,7 +668,7 @@ impl<S: Store> Team<S> {
             })?,
         };
         let was = there.map(|record| record.version);
-        Ok(Count { given: Arc::clone(given), tally, was, changed: false })
+        Ok(Count { given: Arc::clone(given), tally, no_giver: None, was, changed: false })
     }
 
     /// Those of its last acceptances that people corrected or took back.
@@ -743,7 +797,9 @@ fn counted(count: &mut Count, ruling: &Ruling, about: &Dependency) {
         }
         Some(StoppedBy::Day) => *over += 1,
         Some(StoppedBy::Check) => *stopped += 1,
-        Some(StoppedBy::Person | StoppedBy::Pause | StoppedBy::End | StoppedBy::Nested) => return,
+        Some(
+            StoppedBy::Person | StoppedBy::Pause | StoppedBy::End | StoppedBy::Giver | StoppedBy::Nested,
+        ) => return,
     }
     count.changed = true;
 }

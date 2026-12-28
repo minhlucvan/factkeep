@@ -3,7 +3,8 @@
 
 mod common;
 
-use std::sync::Arc;
+use std::collections::BTreeMap;
+use std::sync::{Arc, Mutex};
 
 use common::{World, agent, ana, block_on, key, made, nothing, toml};
 use factkeep_contract::{
@@ -26,6 +27,11 @@ over_both! {
     it_is_wrong_and_then_right_again
     its_last_day_moves_on
     it_was_paused_and_goes_on
+    it_stops_with_the_right_of_who_gave_it
+    the_right_comes_back_and_the_mandate_waits
+    another_person_says_yes_to_it
+    who_gave_the_inner_one_may_no_longer_approve
+    nobody_can_tell_who_may_approve
     only_the_words_change
     the_words_promise_more
     the_file_is_gone
@@ -145,6 +151,7 @@ fn trash<S: Store>(world: &World<S>, who: &Who, name: &str, trashed: bool) -> Re
     try_put(world, who, name, artifact.to_value())
 }
 
+/// Scenario: mandates: There is no server
 /// Scenario: mandates: Only the words change
 fn only_the_words_change<S: Store>(world: World<S>) {
     give(&world, TEA, &terms(&json!({})));
@@ -862,4 +869,130 @@ fn it_was_paused_and_goes_on<S: Store>(world: World<S>) {
         block_on(world.team.resume_mandate(&ana(), &ResumeMandate { mandate: key(TEA) })).unwrap();
         assert!(accepts(&world, &format!("shop/yes{round}"), 4), "round {round}");
     }
+}
+
+/// Since when each person may approve, as the keys of a server say it. Whoever is not in it may not.
+type Rights = Arc<Mutex<BTreeMap<String, Timestamp>>>;
+
+/// The same world on a server, where Ana and Ben may approve.
+fn on_a_server<S: Store>(world: &mut World<S>) -> Rights {
+    let rights: Rights = Arc::default();
+    for name in ["people/ana", "people/ben"] {
+        rights.lock().unwrap().insert(name.into(), (world.clock)());
+    }
+    world.later(1);
+    let asked = Arc::clone(&rights);
+    let team = Team::new(Arc::clone(&world.store), Arc::clone(&world.clock)).with_reader(common::kept);
+    world.team = team.with_approvers(move |person, since| {
+        Ok(asked.lock().unwrap().get(person.as_str()).is_some_and(|from| *from <= since))
+    });
+    rights
+}
+
+fn ben() -> Who {
+    Who { name: key("people/ben"), ..ana() }
+}
+
+fn says_yes<S: Store>(world: &World<S>, who: &Who, name: &str) {
+    world.later(1);
+    let saw = world.get(name).unwrap().version.0;
+    block_on(world.team.review(who, &judge(name, saw))).unwrap();
+    world.later(1);
+}
+
+fn why<S: Store>(world: &World<S>, name: &str) -> (String, StoppedBy, String) {
+    let ruling = ruling(world, name).unwrap();
+    let stopped = ruling.stopped.unwrap();
+    (ruling.mandate.key.to_string(), stopped.by, stopped.why)
+}
+
+/// Scenario: mandates: Who gave it may no longer approve
+/// Scenario: mandates: A person looks why it stopped
+fn it_stops_with_the_right_of_who_gave_it<S: Store>(mut world: World<S>) {
+    let rights = on_a_server(&mut world);
+    give(&world, TEA, &terms(&json!({})));
+    assert!(accepts(&world, "shop/before", 4));
+    assert_eq!(list(&world)[0].without_giver, None);
+    // No restart and no news: only the keys say it.
+    rights.lock().unwrap().remove("people/ana");
+    assert!(!accepts(&world, "shop/after", 4));
+    let (by, kind, why) = why(&world, "shop/after");
+    assert_eq!((by.as_str(), kind), (TEA, StoppedBy::Giver));
+    assert!(why.ends_with("Ana, who gave this mandate, may no longer approve here"), "{why}");
+    let before = ruling(&world, "shop/before").unwrap();
+    assert_eq!((before.accepted, before.given_by.as_str()), (true, "people/ana"));
+    let line = list(&world).remove(0);
+    assert_eq!((line.approved, line.waits), (Some(Version(1)), Some(Version(1))));
+    assert_eq!(line.given_by.as_deref(), Some("people/ana"));
+    let told = "Ana, who gave this mandate, may no longer approve here";
+    assert_eq!(line.without_giver.as_deref(), Some(told));
+    // Whoever decides today sees that it waits.
+    let today = block_on(world.team.today(&ben(), &Default::default())).unwrap();
+    let one = today.mandates.iter().find(|one| one.mandate == key(TEA)).unwrap();
+    assert_eq!((one.without_giver.as_deref(), one.waits), (Some(told), 1));
+}
+
+/// Scenario: mandates: They get the right back
+fn the_right_comes_back_and_the_mandate_waits<S: Store>(mut world: World<S>) {
+    let rights = on_a_server(&mut world);
+    give(&world, TEA, &terms(&json!({})));
+    for round in 0..2 {
+        assert!(accepts(&world, &format!("shop/yes{round}"), 4), "round {round}");
+        // Nobody wrote anything while she had no right.
+        world.later(1);
+        rights.lock().unwrap().insert("people/ana".into(), (world.clock)());
+        world.later(1);
+        assert!(!accepts(&world, &format!("shop/no{round}"), 4), "round {round}");
+        let why = list(&world).remove(0).without_giver.unwrap();
+        assert_eq!(why, "Ana, who gave this mandate, could not approve here for a time since");
+        says_yes(&world, &ana(), TEA);
+    }
+    assert!(accepts(&world, "shop/last", 4));
+    assert_eq!(list(&world)[0].waits, None);
+}
+
+/// Scenario: mandates: Another person says yes to it
+fn another_person_says_yes_to_it<S: Store>(mut world: World<S>) {
+    let rights = on_a_server(&mut world);
+    give(&world, TEA, &terms(&json!({})));
+    rights.lock().unwrap().remove("people/ana");
+    assert!(!accepts(&world, "shop/tea", 4));
+    says_yes(&world, &ben(), TEA);
+    assert!(accepts(&world, "shop/tea", 5));
+    let line = list(&world).remove(0);
+    assert_eq!((line.given_by.as_deref(), line.without_giver), (Some("people/ben"), None));
+}
+
+/// Scenario: mandates: Who gave the inner one may no longer approve
+fn who_gave_the_inner_one_may_no_longer_approve<S: Store>(mut world: World<S>) {
+    let rights = on_a_server(&mut world);
+    give(&world, PRICES, &terms(&json!({})));
+    put(&world, &agent("writer"), INNER, holds(&terms(&json!({})), "Tea."));
+    says_yes(&world, &ben(), INNER);
+    assert!(accepts(&world, "shop/one", 4));
+    let held = rights.lock().unwrap().remove("people/ben").unwrap();
+    assert!(!accepts(&world, "shop/two", 4));
+    let (by, kind, _) = why(&world, "shop/two");
+    assert_eq!((by.as_str(), kind), (INNER, StoppedBy::Giver));
+    rights.lock().unwrap().insert("people/ben".into(), held);
+    rights.lock().unwrap().remove("people/ana");
+    assert!(!accepts(&world, "shop/three", 4));
+    let (by, kind, _) = why(&world, "shop/three");
+    assert_eq!((by.as_str(), kind), (PRICES, StoppedBy::Giver));
+    let inner = list(&world).into_iter().find(|line| line.mandate == key(INNER)).unwrap();
+    assert!(!inner.held.is_empty(), "its page says that the one around it holds it");
+}
+
+/// Scenario: mandates: Nobody can tell who may approve
+fn nobody_can_tell_who_may_approve<S: Store>(mut world: World<S>) {
+    give(&world, TEA, &terms(&json!({})));
+    assert!(accepts(&world, "shop/before", 4));
+    let team = Team::new(Arc::clone(&world.store), Arc::clone(&world.clock)).with_reader(common::kept);
+    world.team = team.with_approvers(|_, _| Err("the keys cannot be read now".into()));
+    assert!(!accepts(&world, "shop/after", 4));
+    let (_, kind, why) = why(&world, "shop/after");
+    assert_eq!(kind, StoppedBy::Giver);
+    assert!(why.contains("the keys cannot be read now"), "{why}");
+    // A yes would change nothing.
+    assert_eq!(list(&world)[0].waits, None);
 }

@@ -15,7 +15,7 @@ use factkeep_core::{
 
 use crate::Error;
 use crate::index::by_a_person;
-use crate::mandates::{Compared, Given, plugin_of, title_in};
+use crate::mandates::{Compared, Given, NoGiver, plugin_of, title_in};
 use crate::querying::folder_of;
 use crate::shapes::{
     AcceptedAsk, AcceptedList, KeptBack, LeftAsk, LeftList, MandateLine, MandateList, PauseMandate,
@@ -223,7 +223,10 @@ impl<S: Store> Team<S> {
             None => (None, Some("it cannot be read".into())),
         };
         let approved = given.map(|given| given.version);
-        let suggested = newest.filter(|record| self.index().mandate_waits(approved, record));
+        let no_giver = given.and_then(|given| self.without_giver(given));
+        // The newest version needs a yes also if it is the one whose yes ended.
+        let counts = approved.filter(|_| !no_giver.as_ref().is_some_and(NoGiver::is_gone));
+        let suggested = newest.filter(|record| self.index().mandate_waits(counts, record));
         // Where it came from is told of one version, also if a newer one waits or was refused.
         let stands = given.map_or(newest, |given| given.record.as_ref());
         let writer = |one: &Record| one.by.agent.clone().or_else(|| one.by.person.clone());
@@ -260,6 +263,7 @@ impl<S: Store> Team<S> {
             held: Vec::new(),
             without: Vec::new(),
             over: given.is_some_and(|given| given.ends().is_some_and(|ends| self.now() > ends)),
+            without_giver: no_giver.map(|gone| gone.why().to_owned()),
             paused: None,
             today: 0,
             accepted: 0,

@@ -139,8 +139,14 @@ impl<S: Store> Team<S> {
                 let mut fact = say(*act, None, status, &words);
                 // A store keeps no second version of the same words. Here it matters that a person looked again.
                 // So it does if the yes from before ended, such as with a move away and back.
+                let has_ended = |last: &Record| {
+                    let by = last.by.person.as_deref().unwrap_or_default();
+                    Mandate::is_place(key) && self.no_giver(by, last.recorded_at).is_some()
+                };
                 let is_over = *act == Act::Approve
-                    && standing(record, &versions, &decisions, by_a_person).standing != Standing::Approved;
+                    && (decisions.last().is_some_and(has_ended)
+                        || standing(record, &versions, &decisions, by_a_person).standing
+                            != Standing::Approved);
                 if self.looks_again(newest, *saw, decisions.last(), *act, is_over).await? {
                     fact.text = format!("{words} Decided again at {}.", self.now()).trim_start().to_owned();
                 }

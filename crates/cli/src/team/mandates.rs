@@ -317,6 +317,15 @@ fn line(one: &MandateLine) -> String {
             one.today, one.accepted, one.stopped, one.corrected, one.of_last
         );
     }
+    if let Some(why) = &one.without_giver {
+        text += &format!("  It accepts nothing: {}\n", visible(why));
+        if one.waits.is_some() {
+            text += &format!(
+                "  To go on with it, as a person who may approve, look at it and say yes:\n    factkeep approve {}\n",
+                one.mandate
+            );
+        }
+    }
     if let Some(paused) = &one.paused {
         text += &format!("  paused at {}: {}\n", paused.at, visible(&paused.why));
         for one in &paused.corrected {

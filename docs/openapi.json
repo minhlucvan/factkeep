@@ -9672,10 +9672,17 @@
           },
           "waits": {
             "default": 0,
-            "description": "How many wait only because its day is full, it is paused or it is over.",
+            "description": "How many wait only because its day is full, it is paused, it is over, or who gave it may no longer approve.",
             "format": "uint",
             "minimum": 0,
             "type": "integer"
+          },
+          "without_giver": {
+            "description": "Why the yes of who gave it does not count any more. It accepts nothing before a new yes.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -9958,6 +9965,13 @@
               "$ref": "#/components/schemas/Word"
             },
             "type": "array"
+          },
+          "without_giver": {
+            "description": "Why the yes of who gave it does not count any more, such as because they may no longer approve. It accepts nothing\nbefore a new yes.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "written_by": {
             "description": "Who wrote the approved version, or else the newest one. `asked` and `plugin` are of the same version.",
@@ -10352,6 +10366,13 @@
               "$ref": "#/components/schemas/Word"
             },
             "type": "array"
+          },
+          "without_giver": {
+            "description": "Why the yes of who gave it does not count any more, such as because they may no longer approve. It accepts nothing\nbefore a new yes.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "written_by": {
             "description": "Who wrote the approved version, or else the newest one. `asked` and `plugin` are of the same version.",
@@ -17301,6 +17322,11 @@
           {
             "const": "end",
             "description": "Its last day was over.",
+            "type": "string"
+          },
+          {
+            "const": "giver",
+            "description": "Who gave it may no longer approve, or could not for a time since.",
             "type": "string"
           },
           {

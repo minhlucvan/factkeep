@@ -98,10 +98,11 @@ export function yesRow(one: Both, me: string, page?: string): DayRow {
 }
 
 /** What a mandate did, in words. */
-export function mandateSays({ accepted, waits, paused, until }: MandateDay): string[] {
+export function mandateSays({ accepted, waits, paused, until, without_giver }: MandateDay): string[] {
   return [
     `${many(accepted, "change")} done without asking you`,
     waits ? `${many(waits, "change")} ${waits === 1 ? "waits" : "wait"} for you` : "",
+    without_giver ?? "",
     paused ? `It is paused: ${paused.why}` : "",
     until ? `until ${dayWords(until)}` : "",
   ].filter(Boolean);
