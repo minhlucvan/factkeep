@@ -28208,13 +28208,14 @@
                 }
               }
             },
-            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `not_ready`, `place_taken`, `taken`.",
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `name_taken`, `not_ready`, `place_taken`, `taken`.",
             "x-codes": [
               "conflict",
               "exists",
               "locked",
               "lost",
               "moved",
+              "name_taken",
               "not_ready",
               "place_taken",
               "taken"
@@ -28385,13 +28386,14 @@
                 }
               }
             },
-            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `not_ready`, `place_taken`, `taken`.",
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `name_taken`, `not_ready`, `place_taken`, `taken`.",
             "x-codes": [
               "conflict",
               "exists",
               "locked",
               "lost",
               "moved",
+              "name_taken",
               "not_ready",
               "place_taken",
               "taken"
@@ -28562,13 +28564,14 @@
                 }
               }
             },
-            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `not_ready`, `place_taken`, `taken`.",
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `name_taken`, `not_ready`, `place_taken`, `taken`.",
             "x-codes": [
               "conflict",
               "exists",
               "locked",
               "lost",
               "moved",
+              "name_taken",
               "not_ready",
               "place_taken",
               "taken"
@@ -28739,13 +28742,14 @@
                 }
               }
             },
-            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `not_ready`, `place_taken`, `taken`.",
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `name_taken`, `not_ready`, `place_taken`, `taken`.",
             "x-codes": [
               "conflict",
               "exists",
               "locked",
               "lost",
               "moved",
+              "name_taken",
               "not_ready",
               "place_taken",
               "taken"
@@ -28916,13 +28920,14 @@
                 }
               }
             },
-            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `not_ready`, `place_taken`, `taken`.",
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `name_taken`, `not_ready`, `place_taken`, `taken`.",
             "x-codes": [
               "conflict",
               "exists",
               "locked",
               "lost",
               "moved",
+              "name_taken",
               "not_ready",
               "place_taken",
               "taken"
@@ -29093,13 +29098,14 @@
                 }
               }
             },
-            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `not_ready`, `place_taken`, `taken`.",
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `name_taken`, `not_ready`, `place_taken`, `taken`.",
             "x-codes": [
               "conflict",
               "exists",
               "locked",
               "lost",
               "moved",
+              "name_taken",
               "not_ready",
               "place_taken",
               "taken"
@@ -29941,13 +29947,14 @@
                 }
               }
             },
-            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `not_ready`, `place_taken`, `taken`.",
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `name_taken`, `not_ready`, `place_taken`, `taken`.",
             "x-codes": [
               "conflict",
               "exists",
               "locked",
               "lost",
               "moved",
+              "name_taken",
               "not_ready",
               "place_taken",
               "taken"

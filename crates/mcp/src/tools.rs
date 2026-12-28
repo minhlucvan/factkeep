@@ -64,9 +64,7 @@ impl Name {
             Self::Write => {
                 "Add or change facts, all or nothing. To change one, give the version you `saw` and only what changes. Then `check` what became stale, and repair that."
             }
-            Self::Manual => {
-                "How each tool and job works, with examples. Without `topic` it lists them."
-            }
+            Self::Manual => "How each tool and job works, with examples. Without `topic` it lists them.",
         }
     }
 
