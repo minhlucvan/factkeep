@@ -460,7 +460,7 @@ fn someone_new_comes_in() {
     tab.browser.press(&["Escape"]);
     assert_eq!(tab.run("document.querySelector('[role=dialog]') !== null"), true, "nobody can see it again");
     tab.run("[...document.querySelectorAll('[role=dialog] button')].find((it) => it.textContent === 'I have it').click()");
-    tab.until("!document.querySelector('[role=dialog]') && [...document.querySelectorAll('#main .lst > li')].some((it) => it.textContent.includes('Zoe long') && it.textContent.includes('sees'))");
+    tab.until("!document.querySelector('[role=dialog]') && [...document.querySelectorAll('#main .lst > li')].some((it) => it.textContent.includes('Zoe Long') && it.textContent.includes('sees'))");
     assert_eq!(tab.here(), "New");
     assert_eq!(tab.run(&format!("document.documentElement.outerHTML.includes('{key}')")), false);
     choose(&mut tab, "Add a person");
