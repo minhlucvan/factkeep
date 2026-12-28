@@ -93,15 +93,15 @@ For work that goes the same way each time, such as a release, write down once ho
 
 **1. Write the page.** Name who does what, and put the steps in a numbered list:
 
-```markdown
-- Maker: builder
-- Tester: checker
+> - Maker: builder
+> - Tester: checker
+>
+> 1. The maker puts everything together.
+> 2. The tester tries it, and goes through **What we check**.
+> 3. The maker writes what is new, and puts it into **News**.
+> 4. Ana reads all of it and signs it.
 
-1. The maker puts everything together.
-2. The tester tries it, and goes through [What we check](what-we-check.md).
-3. The maker writes what is new, and puts it into [News](../news.md).
-4. Ana reads all of it and signs it.
-```
+"What we check" and "News" are links to pages here: type `@` and the name.
 
 "Puts it into" and a link say where a result goes. "Signs" or "approves" makes the step a yes, which only a person gives. A line "Lead: planner" names who leads. The program reads this by a fixed rule and guesses nothing: it says what it did not understand.
 
