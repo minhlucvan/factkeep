@@ -4,10 +4,10 @@ The owner accepted the plan and the two changed rules on 28 December 2026. Nothi
 
 ## 1. The trial
 
-- [ ] 1.1 The ten tasks, the marks and the limit for the cost, written before any run. The owner says yes to them, to the download of `dsh` in one named version, and to the key. They stand in `evals/dsh/RULES.md`
-- [ ] 1.2 A container and a closed network by hand, on macOS and on Linux: can the agent work, and do the walls hold? What was not tried is named in `verification.md`
-- [ ] 1.3 The ten tasks with `dsh --profile headless` and with Claude Code. Results, tokens, minutes, memory and disk go into `verification.md`, also if they are bad
-- [ ] 1.4 One session over the protocol: a prompt, a cancel, an end and a return, and the settings that switch off reports and its own sandbox. The numbers in `design.md` are replaced by measured ones
+- [x] 1.1 The ten tasks, the marks and the limit for the cost, written before any run. The owner says yes to them, to the download of `dsh` in one named version, and to the key. They stand in `evals/dsh/RULES.md`
+- [ ] 1.2 A container and a closed network by hand, on macOS (done) and on Linux (not done, so it moves to 2.7): can the agent work, and do the walls hold? What was not tried is named in `verification.md`
+- [ ] 1.3 The ten tasks with `dsh --profile acp`, the way that the runner will use, and with Claude Code. Claude Code is done. Results, tokens, minutes, memory and disk go into `verification.md`, also if they are bad
+- [x] 1.4 One session over the protocol: a prompt, a cancel, an end and a return, and the settings that switch off reports and its own sandbox. The numbers in `design.md` are replaced by measured ones
 - [ ] 1.5 **Stop.** The owner reads the result and says whether it goes on
 
 ## 2. The container and the proxy

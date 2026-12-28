@@ -73,6 +73,11 @@ After the runner, the container or the computer failed, no container MUST be lef
 - **WHEN** the network is gone until the claim ends
 - **THEN** the agent is stopped at that time, and what it did stays in its folder
 
+#### Scenario: The server is away when a session begins
+- **GIVEN** an agent with a harness that begins no session without Factkeep
+- **WHEN** the server cannot be reached
+- **THEN** the runner starts no session, tries again later with longer pauses, and does not count it as a session without a result
+
 ### Requirement: A runner can be far away
 The runner SHALL open every connection itself. A runner on the computer of the server and one elsewhere SHALL do the same.
 
@@ -88,6 +93,11 @@ The runner SHALL open every connection itself. A runner on the computer of the s
 - **GIVEN** an agent whose shell runs a long command
 - **WHEN** a person presses Stop
 - **THEN** within 30 seconds the command is gone and the task is given back, and nothing starts before a message or "Go on"
+
+#### Scenario: Stop reaches what a command left behind
+- **GIVEN** an agent whose shell started a program that goes on by itself
+- **WHEN** a person presses Stop
+- **THEN** within 30 seconds that program is gone too, and the next message goes on in the same session
 
 #### Scenario: The computer is not reached
 - **GIVEN** a runner without a network

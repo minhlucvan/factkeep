@@ -1,0 +1,9 @@
+# The trial only. The base is named by its hash, and the packages by the lock file.
+FROM node@sha256:d7c0d0e26a08caae4633b9be54935402065f0fa12746fbeabc4ce59a2e19c365
+RUN apt-get update && apt-get install -y --no-install-recommends python3 git ripgrep ca-certificates procps && rm -rf /var/lib/apt/lists/*
+WORKDIR /opt/dsh
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund && npm cache clean --force
+ENV PATH=/opt/dsh/node_modules/.bin:/usr/local/bin:/usr/bin:/bin
+USER node
+WORKDIR /work

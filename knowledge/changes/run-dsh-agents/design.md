@@ -7,11 +7,12 @@ On 28 December 2026, with the documents and the source of `dsh` at 0.4.0-rc.1, a
 | Seen | How |
 | --- | --- |
 | Started with `--profile acp`, it was ready after 3.4 seconds, used about 230 MB, opened no port and ended by itself | Run once, without a network and without a key |
+| 0.4.0-rc.1 in our container was ready after 2.2 seconds and used 182 MB while it waited | Run with a stand-in for the model |
 | It has a shell, files, subagents, skills, web search, goals and MCP | Read in its list of parts |
 | Its sandbox leaves reading and the network open | Read in the source: the profiles for macOS and Linux |
 | It sends reports of its use unless that part is switched off | Read in its list of parts |
 
-**Not tried:** any call to a model, a task, a message, the container and the cost. Part 1 is there for that.
+What the trial found stands in [verification](verification.md).
 
 ## Who does what
 
@@ -25,7 +26,7 @@ On 28 December 2026, with the documents and the source of `dsh` at 0.4.0-rc.1, a
 
 - **The server starts nothing.** It keeps messages and tasks and passes on the live work.
 - **The runner** claims, starts, stops and asks the server for news with the waiting call that we have.
-- **The proxy** is `factkeep` in a second container. That one is joined to the closed network of the agent and to the outside. The container of the agent is joined only to the closed one. Part 1 shows whether this holds on macOS and Linux.
+- **The proxy** is `factkeep` in a second container. That one is joined to the closed network of the agent and to the outside. The container of the agent is joined only to the closed one. This held on a Mac. A computer with Linux was not tried.
 
 ## How we speak with dsh
 
@@ -37,6 +38,12 @@ On 28 December 2026, with the documents and the source of `dsh` at 0.4.0-rc.1, a
 | **Agent Client Protocol over standard input and output** | Sessions that come back, live news, cancel, MCP servers. Chosen |
 
 It takes one prompt at a time for each session. So a message during work waits until that turn ends, and "Stop and say this" cancels first. The answer to a request for permission is always no, because inside the container nothing should ask.
+
+**The trial showed three things that the runner must do:**
+
+- **Stop ends the container, not only the turn.** A cancel ended the turn in 3 seconds and the command with it, but a program that the command had put into the background went on. So the runner cancels, and then ends the container. The session comes back in a new one with all that was said.
+- **The runner names the model.** This protocol takes `deepseek-v4-flash` if nobody does.
+- **The runner looks for the server first.** `dsh` begins no session if an MCP server is away.
 
 **The exact version counts.** The makers promise breaking changes, so the image is named by its SHA-256. A new version is a new image, a new version of the bundle, and two new approvals.
 
@@ -110,7 +117,7 @@ These numbers are guesses, and part 1 replaces them. Without `tokens_per_day` or
 
 | Button | What happens | What starts it again |
 | --- | --- | --- |
-| Stop | What it does ends, with all that it started. Its task is given back | A message, or "Go on" |
+| Stop | The turn is cancelled and the container is ended, with all that it started. Its task is given back | A message, or "Go on" |
 | Turn off | The same, and it starts no more | Only someone at that computer |
 
 ## Messages
