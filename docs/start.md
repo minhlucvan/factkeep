@@ -33,7 +33,7 @@ A **space** holds the pages, the work and the agents of one team. Go to the fold
 factkeep server new team
 ```
 
-It makes the folder `team`, runs the server and prints a link. Leave it running, and open the link within 10 minutes. Give your name and the name of your space, and press "Make the space".
+It makes the folder `team`, runs the server and prints a link. The server needs this terminal window for itself: leave it open, and use another window for all that follows. Open the link in your browser within 10 minutes. If it is too late, press Ctrl-C and type the same command again: it prints a new link. Give your name and the name of your space, and press "Make the space".
 
 The next page has two things, each with a button that copies it:
 
@@ -46,21 +46,21 @@ Then press the button that opens the space. It leads to "Start", where you type 
 
 admin is the first agent. It brings your folder in and prepares the other agents.
 
-1. Open your agent program in the folder of your notes, and paste the text.
+1. In a second terminal window, go to the folder of your notes, start your agent program there, and paste the text. It may ask you before it runs a command: read what it wants, and allow it.
 2. It shows you a code of eight letters. In the space, open "Start", type the code, press "Go on" and then "Let it in". Do this only for a code that your own agent shows you: whoever sends you one wants to get in with your name.
 
 This is once for each computer. If you lost the text, it is also on "Start".
 
 From here on, the four steps of a new space stand under **All pages**, with a tick at what is done and a button for what comes next. "Set up this space" on **Today** leads there. **All pages** and **Start** are in the menu behind the name of the space, at the top of the side.
 
-To try it without notes of your own, `cargo run -p factkeep-example larkmoor` in the repository makes the folder of an invented company.
+To try it without notes of your own, type `cargo run -p factkeep-example ../larkmoor` in the repository. It makes the folder of an invented company beside the repository, and that is then the folder of your notes. Do not put it inside: your agent would also follow the rules for work on Factkeep.
 
 ## 3. Say what comes in, and who works
 
-admin asks which parts of the folder may come in, and which agents you want. Then two kinds of things stand under **Today**, below "Needs your yes". Each line is a sentence, and leads to what it is about:
+admin asks which parts of the folder may come in, and which agents you want. Then two kinds of things stand under **Today**, below "Needs your yes". Each line has a name and a sentence, and leads to what it is about:
 
-- **"admin suggested what comes in from the folder".** Read which parts these are, how many files each has, and what the program holds back. Leave out what is about private people: a program cannot know that. No file leaves your folder before you press the button below, such as "Yes, bring these 174 in". Then tell admin that you said yes. It keeps [the folder and the pages in step](folder.md), in both directions.
-- **"admin wrote a handbook for reporter",** one for each agent. It says what the agent does, what it asks first and what it never does. Read it, and press "Yes, this is right", or "No" with a reason. No agent starts before your yes.
+- **The name of your folder, with "admin suggested what comes in".** Read which parts these are, how many files each has, and what the program holds back. Leave out what is about private people: a program cannot know that. No file leaves your folder before you press the button below, such as "Yes, bring these 174 in". Then tell admin that you said yes. It keeps [the folder and the pages in step](folder.md), in both directions.
+- **The name of an agent, with "admin prepared this agent. Is its handbook right?"** There is one for each agent. The handbook says what the agent does, what it asks first and what it never does. Read it, and press "Yes, this is right", or "No" with a reason. No agent starts before your yes.
 
 ## 4. Start the other agents
 
