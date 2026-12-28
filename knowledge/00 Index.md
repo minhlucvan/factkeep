@@ -110,6 +110,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[changes/describe-one-interface/proposal|describe-one-interface]]
 - [[changes/describe-properties/proposal|describe-properties]]
 - [[changes/find-and-explore/proposal|find-and-explore]]
+- [[changes/give-agents-a-manual/proposal|give-agents-a-manual]]
 - [[changes/give-an-agent-its-page/proposal|give-an-agent-its-page]]
 - [[changes/hand-in-documents-without-a-task/proposal|hand-in-documents-without-a-task]]
 - [[changes/keep-identity/proposal|keep-identity]]
