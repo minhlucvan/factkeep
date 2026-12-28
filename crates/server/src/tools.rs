@@ -10,6 +10,7 @@ use factkeep_contract::{
     Version, Wanted,
 };
 use factkeep_mcp::{Writes, nested, takes};
+use factkeep_review::OnlyPeople;
 use factkeep_team::shapes::{
     Ask, Assign, Assigned, BeginTry, ClaimAsk, Claimed, Follow, Followable, GiveUp, Given, Held, Inbox, Line,
     LockedPage, Made, NameResult, NewTask, PageSteps, PlaybookLine, PlaybooksAsk, Push, Query, Reply, Role,
@@ -516,7 +517,13 @@ pub(crate) async fn call(
                 }
                 shown
             }
-            "playbook" => playbook(space, who, input(given)?)?,
+            "playbook" => {
+                let given: PlaybookInput = input(given)?;
+                if matches!(given.what, DoRun::Stop) {
+                    caller.by_hand(OnlyPeople::StopRun)?;
+                }
+                playbook(space, who, given)?
+            }
             "assign" => {
                 let AssignInput { tasks, held } = input(given)?;
                 few_tasks(tasks.len())?;

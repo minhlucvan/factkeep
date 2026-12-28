@@ -1425,7 +1425,7 @@ pub(crate) const ROUTES: &[Route] = &[
         ..Route::action("/v1/do/run.skip", "run_skip", "Skips a step of a run.", || post(work::skip))
     },
     Route {
-        needs: Needs::Role(Role::Approve),
+        needs: Needs::Role(Role::Work),
         rule: Some(OnlyPeople::StopRun),
         takes: json::<Stop>(),
         gives: json::<Did<RunLine>>(),
@@ -1599,7 +1599,13 @@ pub(crate) fn routers() -> (Router<Arc<Server>>, Router<Arc<Server>>) {
 
 /// Refuses whoever may do less than the table says, before anything of the request is read.
 async fn at_least(needed: Role, rule: Option<OnlyPeople>, request: Request, next: Next) -> Response {
-    let has = request.extensions().get::<Caller>().map(|caller| caller.who.role);
+    let caller = request.extensions().get::<Caller>();
+    if let Some((caller, rule)) = caller.zip(rule)
+        && let Err(refused) = caller.by_hand(rule)
+    {
+        return refused.into_response();
+    }
+    let has = caller.map(|caller| caller.who.role);
     if has.is_some_and(|has| has >= needed) {
         return next.run(request).await;
     }

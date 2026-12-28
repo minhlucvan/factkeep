@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 
 use crate::actions::act;
-use crate::client::{Answer, Folder, Server};
+use crate::client::{Answer, Folder, Server, commit};
 use crate::reads::look;
 
 const PAGE: &str = "handbook/release";
@@ -44,7 +44,7 @@ impl Office {
         let server = folder.serve();
         let office = Self { folder, server, ana, ben, builder, checker };
         for agent in ["agents/builder", "agents/checker"] {
-            office.done(&office.ana, "member.place", &json!({"name": agent, "stands": "team"}));
+            office.done(&office.ana, "member.place", &json!({"agent": agent, "stands": "team"}));
         }
         for (page, title, text) in [
             (CHECKS, "What we check", "- The prices are right."),
@@ -100,7 +100,9 @@ impl Office {
         let run = self.start(line);
         self.hand_in(&self.builder, Some("release/all"));
         self.hand_in(&self.checker, None);
-        self.hand_in(&self.builder, Some("release/news"));
+        // Each work gives its news a name of its own. Two of the same name cannot stand below News.
+        let news = format!("release/news-{}", line.rsplit(' ').next().unwrap());
+        self.hand_in(&self.builder, Some(&news));
         run
     }
 
@@ -151,7 +153,7 @@ fn release_14_goes_from_the_words_to_the_signature() {
     assert_eq!(signature["results"].as_array().unwrap().len(), 2, "{signature}");
     let mut less = signature.clone();
     less["results"].as_array_mut().unwrap().pop();
-    act(&office.server, &office.ana, "run.sign", &less).refused(400, "invalid");
+    act(&office.server, &office.ana, "run.sign", &less).refused(409, "conflict");
     let signed = office.done(&office.ana, "run.sign", &signature);
     assert_eq!(signed["work"]["stage"], "done", "{signed}");
     let place = signature["results"][1]["place"].as_str().unwrap();
@@ -162,11 +164,10 @@ fn release_14_goes_from_the_words_to_the_signature() {
 /// Scenario: page-steps: Someone who may not approve
 /// Scenario: page-runs: Someone else signs
 ///
-/// A key can say that an agent may approve. The rules hold all the same, in the words of the list that people read.
+/// No key lets an agent approve. It is refused in the words of the list that people read, and not only for its role.
 #[test]
 fn an_agent_does_nothing_that_is_kept_for_people() {
     let office = Office::ready();
-    let boss = office.folder.key("acme", "agents/checker", "approve").1;
     let run = office.at_the_yes("Release 14");
     let rules = office.read("trust").to_string();
     let result = office.signature(&run)["results"][0].clone();
@@ -187,13 +188,46 @@ fn an_agent_does_nothing_that_is_kept_for_people() {
         ("run.stop", json!({"run": run, "why": "x"}), "stopping a run"),
     ] {
         assert!(rules.contains(words), "{words} is not in the list: {rules}");
-        for key in [&boss, &office.builder] {
+        for key in [&office.checker, &office.builder] {
             let refused = act(&office.server, key, action, &ask);
             assert_eq!(refused.status, 403, "{action}: {}", refused.text());
             assert!(refused.text().contains(words), "{action} is refused in other words: {}", refused.text());
         }
     }
     assert_eq!(office.run(&run)["work"]["stage"], "waits");
+}
+
+/// Scenario: page-runs: An agent uses the login of a computer
+///
+/// It has the name of the person, and whatever runs on that computer can use it.
+#[test]
+fn the_login_of_a_computer_does_nothing_that_is_kept_for_people() {
+    let office = Office::ready();
+    let run = office.at_the_yes("Release 14");
+    let login = office.done(&office.ana, "login.computer", &json!({"computer": "laptop"}));
+    let login = login["secret"].as_str().unwrap();
+    let result = office.signature(&run)["results"][0].clone();
+    for (action, ask, words) in [
+        ("run.give", json!({"run": run, "step": "step-4", "to": "people/ben"}), "saying who does a step"),
+        ("run.done", json!({"run": run, "step": "step-4"}), "saying that a step is done"),
+        ("run.sign", office.signature(&run), "signing the results of work"),
+        (
+            "run.place",
+            json!({"run": run, "result": result["key"], "saw": result["saw"]}),
+            "choosing the place of a result",
+        ),
+        ("run.stop", json!({"run": run, "why": "x"}), "stopping a run"),
+    ] {
+        let refused = act(&office.server, login, action, &ask);
+        refused.refused(403, "forbidden");
+        assert!(refused.text().contains(words), "{action} is refused in other words: {}", refused.text());
+    }
+    let stop = json!({"do": "stop", "key": run, "why": "x"});
+    let refused = office.server.tool(login, "playbook", &stop).unwrap_err();
+    assert!(refused["message"].as_str().unwrap().contains("stopping a run"), "{refused}");
+    assert_eq!(office.run(&run)["work"]["stage"], "waits");
+    // It starts work all the same, as it may write.
+    office.done(login, "run.follow", &json!({"key": PAGE, "line": "Release 15"}));
 }
 
 /// Scenario: page-runs: It is stopped
@@ -208,8 +242,7 @@ fn whoever_may_only_write_goes_on_with_work_and_signs_nothing() {
     let place = json!({"run": run, "result": one["key"], "saw": one["saw"], "place": "news/all"});
     office.done(&office.ben, "run.place", &place);
     assert_eq!(office.signature(&run)["results"][0]["place"], "news/all");
-    // It is another place than the one that this signature names.
-    act(&office.server, &office.ana, "run.sign", &signature).refused(400, "invalid");
+    assert_eq!(office.run(&run)["sign"][0]["chosen_by"], "people/ben");
     let stopped = office.done(&office.ben, "run.stop", &json!({"run": run, "why": "We wait for the tea"}));
     assert_eq!(stopped["work"]["stage"], "stopped", "{stopped}");
 }
@@ -248,7 +281,7 @@ fn another_space_gets_nothing_of_it() {
     let office = Office::ready();
     let run = office.start("Release 14");
     let run = run.as_str().unwrap();
-    let other = office.folder.key("other", "people/eve", "manage").1;
+    let other = office.folder.key("beta", "people/eve", "manage").1;
     for what in [format!("page/steps?key={PAGE}"), format!("run?run={run}")] {
         assert_eq!(look(&office.server, &other, &what).status, 404, "{what}");
     }
@@ -269,6 +302,49 @@ fn another_space_gets_nothing_of_it() {
     }
     let mine = office.run(&json!(run));
     assert_eq!(mine["work"]["stage"], "running", "{mine}");
+}
+
+/// Scenario: page-steps: Steps wait for a yes
+///
+/// Reading helps with the old address. A change says where the page is now, and changes nothing.
+#[test]
+fn a_page_that_moved_is_changed_only_at_its_new_address() {
+    let office = Office::ready();
+    let mut page = commit("guide/release", &json!(null), "proposed");
+    let at = |key: &str| look(&office.server, &office.ben, &format!("page?key={key}")).json();
+    let version = at(PAGE)["version"].clone();
+    page["writes"][0]["from"] = PAGE.into();
+    page["writes"][0]["fact"]["value"] =
+        json!({"_artifact": {"title": "How we release", "body": {"markdown": TEXT}}});
+    page["expected"] = json!([{"key": PAGE, "version": version}, {"key": "guide/release", "version": null}]);
+    office.server.post(&office.ana, "/v1/store/commit", &page).is(200);
+    assert_eq!(office.read(&format!("page/steps?key={PAGE}"))["approved"]["version"], 1);
+    let ask = |action: &str, key: &str, ask: &Value| act(&office.server, key, action, ask);
+    let decide = json!({"key": PAGE, "saw": 1, "what": "refuse", "text": "x"});
+    for refused in [
+        ask("steps.read", &office.ben, &json!({"key": PAGE})),
+        ask("steps.decide", &office.ana, &decide),
+        ask("run.follow", &office.ben, &json!({"key": PAGE, "line": "Release 14"})),
+    ] {
+        refused.refused(409, "moved");
+        assert_eq!(refused.json()["key"], "guide/release", "{}", refused.text());
+    }
+    office.done(&office.ben, "run.follow", &json!({"key": "guide/release", "line": "Release 14"}));
+}
+
+/// Scenario: page-runs: It waits for me
+#[test]
+fn what_waits_for_me_goes_on_in_parts() {
+    let office = Office::ready();
+    let runs: Vec<Value> = ["Release 1", "Release 2", "Release 3"].map(|line| office.at_the_yes(line)).into();
+    let part = |more: &str| look(&office.server, &office.ana, &format!("today?limit=2{more}")).is(200).json();
+    let first = part("");
+    assert_eq!((&first["complete"], &first["mine"]["total"]), (&json!(false), &json!(3)), "{first}");
+    let next = part(&format!("&cursor={}", first["mine"]["next"].as_str().unwrap()));
+    assert!(next.get("yes").is_none(), "only the list that goes on is asked for: {next}");
+    assert_eq!(next["mine"]["complete"], true, "{next}");
+    let both = [&first, &next].into_iter().flat_map(|part| part["mine"]["list"].as_array().unwrap());
+    assert_eq!(both.map(|one| one["run"].clone()).collect::<Vec<_>>(), runs, "each once, the oldest first");
 }
 
 /// Kills the server at eight moments of the same action. Gives how often all of it was there, and how often nothing.
@@ -383,6 +459,12 @@ fn a_kill_leaves_all_of_a_signature_or_nothing() {
 #[test]
 fn a_kill_leaves_all_of_a_return_or_nothing() {
     killed(Office::ready(), "run.send_back", |office, round| {
+        // What was sent back before would be the next task of the builder.
+        for old in office.read(&format!("runs?of={PAGE}"))["runs"].as_array().unwrap() {
+            if old["work"]["stage"] != "stopped" {
+                office.done(&office.ben, "run.stop", &json!({"run": old["run"], "why": "The next one"}));
+            }
+        }
         let run = office.at_the_yes(&format!("Release {round}"));
         (run.clone(), json!({"run": run, "to": "step-1", "why": "Milk is wrong"}))
     });

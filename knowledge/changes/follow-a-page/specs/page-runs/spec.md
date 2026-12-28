@@ -181,3 +181,7 @@ The list SHALL say for each run whether it runs, waits for a person, is done or 
 - **GIVEN** a run with a draft, and a step that an agent holds
 - **WHEN** a person who may write stops it with a reason
 - **THEN** the agent hears the reason at its next push, the draft is still with the work, and nobody gets a step of it
+
+#### Scenario: An agent uses the login of a computer
+- **WHEN** an agent stops a run, gives a step to someone, ends one by hand or chooses a place, with the login that a computer has in the name of a person
+- **THEN** each is refused, and says to do it in the app or with the person's own key
