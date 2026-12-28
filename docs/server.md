@@ -240,7 +240,7 @@ This is where people read, give out work and decide. [Start](start.md) goes thro
 | **Favourites** | Pages that you gave a star. Only you see them |
 | **Spaces** | The [pages](#pages), each below its place |
 | **Company** | The handbook, as soon as there is one, and "Policies and mandates": what holds for everybody, and [what may happen without asking you](mandates.md) |
-| **People and agents** | Everyone in the space. Of an agent it shows the job, what it may do and whether it is at work, and its name leads to [its page](#the-page-of-an-agent) |
+| **People and agents** | Everyone in the space. Of an agent it shows the job, what it may do, and what it works on. If it has no work and was silent for more than three minutes, it shows when it was last here. Its name leads to [its page](#the-page-of-an-agent) |
 | **Tasks** | All tasks, as a table or a board by how far they are. "New" gives an agent work in one line, and the result waits for your yes. For more than one line, see [the first task](agent-team.md#3-the-first-task), and for work in steps [Work that comes again](start.md#work-that-comes-again) |
 | **Journal** | Who did, learned or asked what, the newest first, also for one name. Files that a folder brought in together are one line. Nobody can write there |
 | **Trash** | Pages that were moved there, the last first, each with "Bring it back" |
@@ -300,7 +300,7 @@ Its handbook is the text of the page. Below it stand what it works on, what it d
 
 ## Several spaces
 
-A space is a wall, and there is none inside it: everyone in a space can read all of its pages, and so can every agent with a key, whatever its role. That holds too for what a person writes on their own **Today**, though only that person can change it. Use another space for what some must not read. A person or an agent reaches only the spaces that they have a login for, with the role that they have in that one. No answer says whether another space exists.
+A space is a wall, and there is none inside it: everyone in a space can read all of its pages. Use another space for what some must not read. A person or an agent reaches only the spaces that they have a login for, with the role that they have in that one. No answer says whether another space exists.
 
 - **One browser can be signed in to several.** Press the name of the space at the top of the side. It lists your spaces, and "Add a space with a key" adds one. The address then says which space a page shows, such as `/s/3fa9c1d27b604e15/artifacts`.
 - **Make one more** in the same place, if you look after a space. It shows the key of the new one once. From your first space, 100 can be made.
@@ -359,6 +359,8 @@ factkeep server run team
 
 If a newer version changes how the folder is kept, the older program refuses it. To use that one again, stop the server, install it, and [go back to your backup](#go-back-to-a-backup). [Save your facts](backup.md) says the same for a store without a server.
 
+The file `keys.db` has format 10 in 0.1. An older build refuses it, and says that it is from a newer Factkeep.
+
 ## The log
 
 The server writes one line for each request to standard error: the time, the route, the result, how long it took, and the workspace and name of the key. It never writes a key, a query or content. If the storage is damaged, a line can name the fact.
@@ -385,7 +387,7 @@ echo "Authorization: Bearer $FACTKEEP_KEY" | curl -H @- http://127.0.0.1:4600/v1
 | Route | What it does |
 | --- | --- |
 | `GET /healthz` | Says that the server runs. It needs no key |
-| `GET /v1/openapi.json` | The description of these addresses in OpenAPI 3.1, the same as [openapi.json](openapi.json). It needs no key. The older addresses below `/v1/team` and `/v1/login`, `/v1/members`, `/v1/start` and `POST /v1/spaces` are not in it: actions with new names replace them before the first release |
+| `GET /v1/openapi.json` | The description of these addresses in OpenAPI 3.1, the same as [openapi.json](openapi.json). It needs no key. The older addresses below `/v1/team` and `/v1/login`, `/v1/members`, `/v1/start` and `POST /v1/spaces` are not in it. A later version can replace them, so do not build on them |
 | `POST /v1/join`, `/v1/join/wait` | A computer without a key asks for a code, and then whether a person let it in. They need no key |
 | `GET /v1/me` | Your workspace, what people call it (`title`), your name and role, and when your key ends |
 | `GET /v1/spaces` | The spaces that this browser or key opens, each with `address`, `name`, `role`, and in `you` your own name there |
