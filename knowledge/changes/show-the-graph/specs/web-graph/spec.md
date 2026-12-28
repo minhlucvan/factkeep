@@ -50,15 +50,19 @@ The graph SHALL show one thing in the middle, what it rests on to the left and w
 - **THEN** the first eight are shown, those that need a look before the others, and a press shows the rest
 
 ### Requirement: A yes in the graph is the yes of the page
-A person SHALL say yes to a waiting value in the graph with the same act as on its page, for exactly the version that stands before them. The graph SHALL offer no yes to a page, because a person reads a page before they say yes to it.
+A person SHALL say yes or no to a waiting value in the graph with the same act as on its page, for exactly the version that stands before them. A no SHALL need words, and SHALL be offered also where a yes cannot be given yet. The graph SHALL offer neither to a page, because a person reads a page before they decide about it.
 
 #### Scenario: Yes to a value
 - **WHEN** a person who may say yes chooses a value that waits and presses "Yes"
 - **THEN** the server gets the version and the mark of what was shown, and the graph is drawn with what the server says after it
 
+#### Scenario: No to a value
+- **WHEN** a person who may say yes chooses a value that waits, presses "No" and says what is wrong
+- **THEN** the server gets the no with these words for that version, as from its page, and the value leads to its page, where a yes can still be given
+
 #### Scenario: A newer version came meanwhile
 - **WHEN** the graph shows one version and the value has a newer one
-- **THEN** there is no button for the yes until both speak of the same version
+- **THEN** there is no button for the yes or the no until both speak of the same version
 
 #### Scenario: Something below the value moved
 - **WHEN** a value that waits rests on something that has a newer version

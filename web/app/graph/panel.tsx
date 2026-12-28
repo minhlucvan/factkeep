@@ -4,11 +4,12 @@ import type { Author, Page, Reviewed, TaskStory } from "../../client/shapes.ts";
 import { Button } from "../../design/button.tsx";
 import { DrawingButton, StandingTag } from "../../design/drawing.tsx";
 import { pageAddress } from "../journal/index.tsx";
+import { PenBox, useDeciding } from "../deciding.tsx";
 import { graphOf, pageOf, reviewOf, taskOf } from "../questions.ts";
-import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
+import { useAnswer, useGoing, useSpace } from "../using.tsx";
 import { dayWords, nameOf, whyOf } from "../words.ts";
 import { ThingRow } from "./row.tsx";
-import { maySayYes, mayTake } from "./taking.ts";
+import { mayRefuse, maySayYes, mayTake } from "./taking.ts";
 import { restsOnOlder, STATE_DOT, type LineKind, type Thing } from "../drawing/index.ts";
 import { dayIn, firstWords, heldWords, KINDS, older, stateWords, whyOld, whyWaits } from "./words.ts";
 
@@ -48,13 +49,14 @@ export function Panel({ one, isTrace, part, onChoose, onTrace, onClose }: Own) {
       )}
       {kind === "value" && <Value one={one} />}
       {isWaiting ? (
-        <Waits one={one} review={review} decides={decides} onChoose={onChoose}>
+        <Waits key={one.id} part={part} one={one} review={review} decides={decides} onChoose={onChoose}>
           {trace}
         </Waits>
       ) : (
         <>
           <div className="graph-acts">
-            {kind === "page" && (
+            {/* The value of a no does not stand here, and whoever takes the no back has to see it. */}
+            {(kind === "page" || standing === "refused") && (
               <a className="button line" href={open.href} onClick={open.onOpen}>
                 Open the page
               </a>
@@ -104,29 +106,27 @@ function Value({ one: { standing, value, waits_value: next } }: { one: Thing }) 
 /** With a longer value the button has only its first word. The value stands above it. */
 const SHORT = 24;
 
-/** A value that waits: why, what rests on it, and the yes. It is the same one as on its page. */
-function Waits({ one, review, decides, onChoose, children }: { one: Thing; review: Reviewed | undefined; decides: boolean; onChoose: (one: Thing) => void; children: ReactNode }) {
+/** A value that waits: why, what rests on it, and yes or no. They are the same ones as on its page. */
+function Waits({ part, one, review, decides, onChoose, children }: { part: Own["part"]; one: Thing; review: Reviewed | undefined; decides: boolean; onChoose: (one: Thing) => void; children: ReactNode }) {
   const space = useSpace();
-  const { say, tell } = useTelling();
   const { place } = useGoing();
   const [isSending, setSending] = useState(false);
   const { key, version, waits_value: next = "" } = one;
   const after = [...restsOnOlder(one)];
   const says = review && whyWaits(review);
   const isReady = mayTake(one, review, space.me.role);
+  const { approve, refuse, pen } = useDeciding(key, review, version === undefined ? [] : [graphOf(place.query.get("in")), reviewOf(key, version)]);
   const yes = async () => {
-    if (!review || version === undefined) return;
     setSending(true);
-    try {
-      const done = await space.act<{ problem?: string } | null>("/api/decide", { key, version, shown: review.shown, act: "approve", words: "" }, [graphOf(place.query.get("in")), reviewOf(key, version)]);
-      // It counts all the same, so nobody sends it again.
-      if (done?.problem) tell(done.problem);
-      else say({ says: "You said yes." });
-    } catch (error) {
-      tell(whyOf(error));
-    }
+    // The button goes away, and the keyboard would go with it.
+    if (await approve()) part.current?.focus();
     setSending(false);
   };
+  const send = pen && (async (words: string) => {
+    const isDone = await pen.send(words);
+    if (isDone) part.current?.focus();
+    return isDone;
+  });
   return (
     <>
       {says && <p className="graph-warns">{says}</p>}
@@ -145,8 +145,14 @@ function Waits({ one, review, decides, onChoose, children }: { one: Thing; revie
             {next && next.length <= SHORT ? `Yes, take ${next}` : "Yes"}
           </Button>
         )}
+        {mayRefuse(one, review, space.me.role) && <Button onClick={refuse}>No</Button>}
         {children}
       </div>
+      {pen && send && (
+        <div className="graph-no" onKeyDown={(event) => event.key === "Escape" && (event.preventDefault(), part.current?.focus(), pen.onEnd())}>
+          <PenBox pageKey={key} pen={{ ...pen, send }} />
+        </div>
+      )}
     </>
   );
 }

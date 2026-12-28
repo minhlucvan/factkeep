@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import type { Graph, GraphLine, GraphThing } from "../../client/shapes.ts";
 import { build, type Thing } from "../drawing/index.ts";
 import { choose, countOf, FIRST, type Filters } from "./choosing.ts";
-import { mayTake } from "./taking.ts";
+import { mayRefuse, mayTake } from "./taking.ts";
 
 const page = (key: string, more: Partial<GraphThing> = {}): GraphThing => ({ key, title: key.split("/").at(-1)!, kind: "page", place: key.split("/")[0]!, standing: "nobody", version: 1, ...more });
 const line = (from: number, to: number, kind: GraphLine["kind"] = "rests"): GraphLine => ({ from: from, to, kind });
@@ -65,5 +65,8 @@ test("a yes is only for the version that stands in the graph", () => {
 /// Scenario: web-graph: Something below the value moved
 test("what rests on something newer, or cannot be checked, gets no yes", () => {
   const [milk] = shop();
+  expect(mayRefuse(milk!, { ...review, moved: ["a/b"] }, "approve")).toBe(true);
+  for (const more of [{ latest: 3 }, { version: 3 }, { gone: true }]) expect(mayRefuse(milk!, { ...review, ...more }, "approve")).toBe(false);
+  expect(mayRefuse(milk!, review, "work")).toBe(false);
   for (const more of [{ moved: ["a/b"] }, { unchecked: true }, { gone: true }, { unreadable: "broken" }]) expect(mayTake(milk!, { ...review, ...more }, "approve")).toBe(false);
 });

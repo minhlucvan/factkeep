@@ -2,7 +2,8 @@ import { expect, test } from "vitest";
 
 import { Refusal } from "../../client/wire.ts";
 import type { Agents, AtWork } from "../../client/shapes.ts";
-import { ADMIN, answerers, askedAt, isMoved, named, withoutAt, waitsFor, mayPut, workFrom } from "./asked.ts";
+import { ADMIN, answerers, askedAt, named, withoutAt, waitsFor, mayPut, workFrom } from "./asked.ts";
+import { isMoved } from "../deciding.tsx";
 
 type One = Agents["agents"][number];
 const one = (agent: string, own: Partial<One> = {}, window = true): One => ({ agent: `agents/${agent}`, seat: { place: "sees", window, tools: {} }, stands: "team", quiet: false, approved: 1, ...own });

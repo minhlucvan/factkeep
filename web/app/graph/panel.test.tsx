@@ -56,9 +56,10 @@ test("a page is known by the sign that someone gave it, and one without a sign h
 });
 
 test("only who may say yes gets the button, and only a page has the way to its page", () => {
-  expect(wordsOf(panel(0))).toContain("Yes, take 3");
+  expect(wordsOf(panel(0))).toContain("Yes, take 3 No Trace it");
   expect(wordsOf(panel(0, "work"))).not.toContain("Yes");
   expect(wordsOf(panel(0, "work"))).toContain("Waits for a yes");
+  expect(wordsOf(panel(1))).not.toContain(" No ");
   expect(wordsOf(panel(1))).toContain("Open the page");
   expect(wordsOf(panel(0))).not.toContain("Open the page");
 });
@@ -110,4 +111,13 @@ test("why something is out of date names what moved, directly or further below",
   expect(whyOld(latte!)).toBe("It rests on an older version of Milk price.");
   expect(whyOld(fresh!)).toBe("Something below it changed: Milk price.");
   expect(whyOld(build({ ...SHOP, lines: [] }, []).things[1]!)).toBe("Something below it changed.");
+});
+
+/// Scenario: web-graph: No to a value
+test("a refused value leads to its page, where one can still say yes to it", () => {
+  const refused = { ...SHOP, things: [thing("prices/milk", "Milk price", { kind: "value", standing: "refused", value: "2", version: 2 })], lines: [] };
+  const one = build(refused, []).things[0]!;
+  const said = wordsOf(drawn(<Panel one={one} isTrace={false} part={{ current: null }} onChoose={() => undefined} onTrace={() => undefined} onClose={() => undefined} />));
+  expect(said).toContain("Open the page");
+  expect(said).not.toContain(" No ");
 });

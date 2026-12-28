@@ -108,3 +108,41 @@ fn a_person_says_yes_to_a_value_in_the_graph() {
     tab.until("[...document.querySelectorAll('.graph-views button')].some((it) => it.textContent === 'Needs a look 2')");
     tab.ends_clean();
 }
+
+/// Scenario: web-graph: No to a value
+#[test]
+#[ignore = "it needs a browser"]
+fn a_person_says_no_to_a_value_in_the_graph_and_takes_it_back_on_its_page() {
+    let mut tab = a_garden();
+    tab.go(
+        "/graph?view=waits&of=seeds/germination",
+        &format!("{CHOSEN} && document.querySelectorAll('.graph-acts button').length === 3"),
+    );
+    tab.tab_to("No");
+    tab.browser.press(&["Enter"]);
+    tab.until("document.activeElement.ariaLabel === 'What is wrong?'");
+    can_be_read(&mut tab);
+    tab.browser.write("The scale was wet");
+    // Whoever leaves the box finds the words again.
+    tab.browser.press(&["Escape"]);
+    tab.until("!document.querySelector('.graph-no') && document.activeElement.matches('.graph-panel')");
+    tab.tab_to("No");
+    tab.browser.press(&["Enter"]);
+    tab.until("document.activeElement.value === 'The scale was wet'");
+    tab.browser.press(&["Enter"]);
+    tab.until(&format!("!document.querySelector('.graph-no') && {PANEL}.includes('Open the page')"));
+    let standing = |tab: &Tab| {
+        let held = tab.get("/v1/graph");
+        let things = held["things"].as_array().unwrap();
+        things.iter().find(|one| one["key"] == "seeds/germination").unwrap()["standing"].clone()
+    };
+    assert_eq!(standing(&tab), "refused");
+
+    tab.run("document.querySelector('.graph-acts a').click()");
+    tab.until("document.querySelector('#yes')?.innerText.includes('The scale was wet')");
+    tab.wants_to_say_yes();
+    tab.presses("Yes, this is right");
+    tab.sees("said yes, ");
+    assert_eq!(standing(&tab), "approved");
+    tab.ends_clean();
+}

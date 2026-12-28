@@ -2,14 +2,13 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type Re
 
 import type { Called, Page as PageShown, Policy, Reviewed } from "../../client/shapes.ts";
 import type { MenuGroup } from "../../design/menu.tsx";
+import { useDeciding, type Pen } from "../deciding.tsx";
 import { calledOf, reviewOf } from "../questions.ts";
-import { useAnswer, useSpace, useTelling } from "../using.tsx";
-import { runWith, whyOf } from "../words.ts";
+import { useAnswer, useSpace } from "../using.tsx";
+import { runWith } from "../words.ts";
 import { Above } from "./above.tsx";
-import { isMoved } from "./asked.ts";
 import { coversOf, sourcesOf } from "./covers.ts";
 import type { Writing } from "./editor/index.tsx";
-import type { Pen } from "./pen.tsx";
 import { hasSeen, isRead, mayApprove, menuOfYes, passageOf, seenOf } from "./says.ts";
 import { Said } from "./yes.tsx";
 
@@ -41,7 +40,6 @@ export type Judged = {
 /** What stands around the text for whoever has to know whether it is right, and what they can do about it. */
 export function useJudged({ page, policy, isBehind, writing, isPlain, asks, touched, does }: Own): Judged {
   const space = useSpace();
-  const { tell, say } = useTelling();
   const { key, version, approved } = page;
   const me = space.me.name;
   const isDraft = isResult(key) && asks !== version;
@@ -58,7 +56,6 @@ export function useJudged({ page, policy, isBehind, writing, isPlain, asks, touc
   const { version: read } = seen;
   const hasRead = isRead(page, read, me);
   const { value: news } = useAnswer<Reviewed>(!hasRead && !isPlain ? reviewOf(key, version, read) : null);
-  const [pen, setPen] = useState<Pen>();
   /** The version that this person wants to say yes to, though nobody asks them. */
   const [wanted, setWanted] = useState<number>();
   const part = useRef<HTMLElement>(null);
@@ -67,43 +64,11 @@ export function useJudged({ page, policy, isBehind, writing, isPlain, asks, touc
   const covers = review ? coversOf(review, page.doc, page.links, called?.names, page.only_words_of_folder) : [];
   const isSaved = useIsSaved(writing, version);
   const again = [...touched, ...(question ? [question] : [])];
-  const act = async (path: string, body: unknown, says: string, onMoved?: () => void): Promise<boolean> => {
-    try {
-      const done = await space.act<{ problem?: string } | null>(path, body, again);
-      // It counts all the same, so nobody sends it again.
-      if (done?.problem) tell(done.problem);
-      else say({ says });
-      return true;
-    } catch (error) {
-      tell(whyOf(error));
-      if (isMoved(error)) onMoved?.();
-      return false;
-    }
-  };
-  const about = review && { key, version: review.version, shown: review.shown };
-  // The words can be sent long after the box opened, and what is said to have moved then counts anew.
-  const newest = useRef(about);
-  useEffect(() => {
-    newest.current = about;
-  });
-  /** A no or a comment is about the version that stood there when the person began with it. */
-  const begin = (what: Pen["what"], more: { quote?: string; at?: unknown }, path: string, body: object, says: string) => {
-    let aim = about;
-    const send = (words: string) => {
-      const to = aim ?? newest.current;
-      // The server said that something came meanwhile. Whoever sends it again after that means what stands there now.
-      return to ? act(path, { ...to, ...body, words }, says, () => (aim = undefined)) : Promise.resolve(false);
-    };
-    setPen({ what, ...(more.quote && { quote: more.quote }), send, onEnd: () => setPen(undefined) });
-  };
-  const refuse = () => begin("no", {}, "/api/decide", { act: "refuse" }, "You said no.");
+  const { act, approve, refuse, begin, pen } = useDeciding(key, review, again);
   const comment = () => {
     const words = chosen();
     const at = words && passageOf(review?.blocks ?? [], words.quote, words.before);
     begin("comment", at && words ? { quote: words.quote } : {}, "/api/comment", { at: at ?? null }, "Your comment is saved.");
-  };
-  const approve = async () => {
-    if (about && (await act("/api/decide", { ...about, act: "approve", words: "" }, "You said yes."))) setWanted(undefined);
   };
   const isCurrent = !isBehind && isSaved;
   const above = (
@@ -122,7 +87,7 @@ export function useJudged({ page, policy, isBehind, writing, isPlain, asks, touc
       hasRead={hasRead}
       news={news?.version === version && news.since === read ? news : undefined}
       onSeen={() => setSeen(seenOf(page))}
-      onYes={() => void approve()}
+      onYes={() => void approve().then((isDone) => isDone && setWanted(undefined))}
       onRead={() => {
         part.current?.scrollIntoView({ block: "center" });
         part.current?.focus({ preventScroll: true });

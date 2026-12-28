@@ -288,6 +288,29 @@ main:has(> .graph-bar):has(> #news:not(:empty)) {
   color: inherit;
   text-decoration: none;
 }
+.graph-no form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.graph-no form:focus-within {
+  border-color: var(--act);
+}
+.graph-no input {
+  flex: 1 1 100%;
+  min-width: 0;
+  min-height: 34px;
+  outline: 0;
+  background: none;
+}
+.graph-no .line {
+  min-height: 34px;
+  border-radius: 7px;
+}
 .graph-text {
   max-height: 170px;
   margin-top: 10px;
