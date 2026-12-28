@@ -374,7 +374,8 @@ mod tests {
             })
         };
         assert_eq!(only(|_| ()), None);
-        let changes: [(fn(&mut serde_json::Value), &str); 8] = [
+        type Change = fn(&mut serde_json::Value);
+        let changes: [(Change, &str); 8] = [
             (|harness| harness["about"] = json!(" "), "`about`"),
             (|harness| harness["about"] = json!("a\nb"), "`about`"),
             (|harness| harness["image"] = json!("../Containerfile"), "`image`"),
