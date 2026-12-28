@@ -1,16 +1,16 @@
 //! What a person sees of one mandate, and how they ask for one in their own words.
 
 use factkeep_contract::{
-    Author, CheckInWords, Dependency, Key, Record, Store, Task, Timestamp, Version, Word,
+    Author, CheckInWords, Dependency, Key, Mandate, Record, Store, Task, Timestamp, Version, Word,
 };
-use factkeep_core::{check_told, ruling_on, told};
+use factkeep_core::{check_told, reaches_outside, ruling_on, told};
 
 use super::a_mandate;
 use crate::Error;
 use crate::mandates::{MandateFiles, Unread};
 use crate::shapes::{
     AboutPlace, AskForMandate, AskedFor, AskedForMandate, Assign, Changing, MandateAsk, MandateInWords,
-    MandateStory, Moved, NewTask, Role, Way, WayAsk, Who,
+    MandateLine, MandateStory, Moved, NewTask, Role, Way, WayAsk, Who,
 };
 use crate::team::{Team, role};
 
@@ -60,6 +60,82 @@ fn in_words(version: Version, by: &Author, read: Result<MandateFiles, Unread>) -
     MandateInWords { version, says, words, checks, problem, about }
 }
 
+/// Says at each mandate which ones stand around it, what another one keeps it from, and who decides without it.
+pub(super) fn nest(lines: &mut [MandateLine]) {
+    let text = |text: &str| Word::Text(text.into());
+    let told: Vec<(Vec<Key>, Vec<Word>)> = lines
+        .iter()
+        .map(|line| {
+            let given = |key: &Key| lines.iter().find(|one| one.approved.is_some() && one.mandate == *key);
+            let around: Vec<&MandateLine> =
+                Mandate::around(&line.mandate).filter_map(|key| given(&key)).collect();
+            let mut held = Vec::new();
+            for outer in &around {
+                let is_outside = || {
+                    let (inner, outer) = (line.says.as_ref()?, outer.says.as_ref()?);
+                    Some(reaches_outside(inner, outer))
+                };
+                let why = if outer.problem.is_some() {
+                    " around it cannot be read, so this one accepts nothing."
+                } else if outer.over {
+                    " around it is over, so this one accepts nothing."
+                } else if outer.paused.is_some() {
+                    " around it is paused, so this one accepts nothing."
+                } else if is_outside() == Some(true) {
+                    " around it does not cover all of this. What it does not cover waits for a person."
+                } else {
+                    continue;
+                };
+                held.extend([Word::Place(outer.mandate.clone()), text(why)]);
+            }
+            let is_unread = |one: &&MandateLine| {
+                one.approved.is_some()
+                    && one.problem.is_some()
+                    && Mandate::around(&one.mandate).any(|above| above == line.mandate)
+            };
+            if let Some(inner) = lines.iter().find(is_unread) {
+                let why = " inside it cannot be read, so this one accepts nothing.";
+                held.extend([Word::Place(inner.mandate.clone()), text(why)]);
+            }
+            (around.iter().map(|outer| outer.mandate.clone()).collect(), held)
+        })
+        .collect();
+    for (line, (around, held)) in lines.iter_mut().zip(told) {
+        (line.around, line.held) = (around, held);
+    }
+    let told: Vec<Vec<Word>> = lines.iter().map(|line| without(line, lines)).collect();
+    for (line, without) in lines.iter_mut().zip(told) {
+        line.without = without;
+    }
+}
+
+/// Who decides if this approved one goes: those around it, or else those inside it.
+fn without(line: &MandateLine, lines: &[MandateLine]) -> Vec<Word> {
+    if line.approved.is_none() {
+        return Vec::new();
+    }
+    let inside = || lines.iter().filter(|one| one.approved.is_some() && one.around.contains(&line.mandate));
+    let (all, about): (Vec<&Key>, _) = if line.around.is_empty() {
+        (inside().map(|one| &one.mandate).collect(), "about what it covers")
+    } else {
+        (line.around.iter().collect(), "about what this one covers")
+    };
+    let decides = if all.len() == 1 { "decides" } else { "decide" };
+    let mut words = Vec::new();
+    for (place, key) in all.iter().enumerate() {
+        let before = match place {
+            0 => "Without this one, ",
+            place if place + 1 == all.len() => " and ",
+            _ => ", ",
+        };
+        words.extend([Word::Text(before.into()), Word::Place((*key).clone())]);
+    }
+    if !words.is_empty() {
+        words.push(Word::Text(format!(" {decides} alone {about}.")));
+    }
+    words
+}
+
 impl<S: Store> Team<S> {
     /// One mandate, with all that a person decides about it by. Needs `read`.
     pub async fn mandate(&self, who: &Who, ask: &MandateAsk) -> Result<MandateStory, Error> {
@@ -83,8 +159,8 @@ impl<S: Store> Team<S> {
         let (sample, looked) = {
             let start = Timestamp::from_millis(0).map_err(|_| Error::Busy)?;
             let mut all = self.index().sample(start);
-            all.retain(|(one, _)| one.mandate == *key);
-            (all.len(), all.iter().filter(|(_, is_seen)| *is_seen).count())
+            all.retain(|(one, _, around)| one.mandate == *key || around.contains(key));
+            (all.len(), all.iter().filter(|(_, is_seen, _)| *is_seen).count())
         };
         let mut changing = None;
         let open = self.index().named(WISH);
@@ -182,6 +258,7 @@ impl<S: Store> Team<S> {
             checks: ruling.checks,
             given_at: given.iter().find(is_same).map(|one| one.since),
             mandate: ruling.mandate,
+            around: ruling.around,
             given_by: ruling.given_by,
             what,
         })

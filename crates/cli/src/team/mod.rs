@@ -555,12 +555,20 @@ fn decided(
         if act == Act::Approve && Mandate::is_place(&key) && folder_of(&newest.fact.value).is_some() {
             return mandates::whole(&office, &newest);
         }
+        let without = if act == Act::Refuse && Mandate::is_place(&key) {
+            mandates::without(&office, &key)?
+                .map(|words| format!(". {words} Refuse it only if you want that"))
+        } else {
+            None
+        };
         let read = if Artifact::read(&newest.fact).is_some() { "artifact get" } else { "get" };
         let act = if act == Act::Approve { format!("approve {key}") } else { format!("refuse {key} WHY") };
         return Err(Error::Invalid(format!(
             "say which version you read. The newest is {}: read it with `factkeep {read} {key}`, then run \
-             `factkeep {act} --saw {}`",
-            newest.version.0, newest.version.0
+             `factkeep {act} --saw {}`{}",
+            newest.version.0,
+            newest.version.0,
+            without.unwrap_or_default()
         ))
         .into());
     };

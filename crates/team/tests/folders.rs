@@ -8,13 +8,15 @@ use std::sync::Arc;
 use common::{World, agent, ana, block_on, key, made, nothing, toml};
 use factkeep_contract::{
     Act, Artifact, At, Author, Changed, Commit, CommitId, Committed, Expected, Fact, Key, Kind, Mandate,
-    Page, Record, Ruling, Status, StoppedBy, Store, StoreError, Tally, Timestamp, Version, Write,
+    Page, Record, Ruling, Status, StoppedBy, Store, StoreError, Tally, Timestamp, Version, Word, Write,
 };
 use factkeep_store_memory::MemoryStore;
+use factkeep_team::files::Hash;
 use factkeep_team::shapes::{
-    AcceptedAsk, Judge, Made, MandateAsk, MandateLine, MandateStory, PauseMandate, Push, WayAsk, Who,
+    AcceptedAsk, Judge, Made, MandateAsk, MandateLine, MandateStory, PauseMandate, Push, ResumeMandate,
+    TryMandate, UndoMandate, WayAsk, Who,
 };
-use factkeep_team::{Error, Team};
+use factkeep_team::{Error, Team, mandate_from};
 use serde_json::{Value, json};
 
 over_both! {
@@ -37,6 +39,20 @@ over_both! {
     a_place_that_always_needs_a_person
     a_paused_one_is_renamed
     an_old_name_is_used_again
+    tea_is_stricter
+    the_inner_one_allows_more
+    the_outer_one_covers_less
+    the_outer_one_is_paused
+    the_inner_one_is_paused
+    the_inner_one_waits_for_its_yes
+    the_yes_to_the_inner_one_is_taken_back
+    the_last_day_of_the_inner_one_is_over
+    the_file_of_the_inner_one_is_damaged
+    the_day_is_full_outside
+    an_inner_one_is_taken_away
+    what_both_accepted_goes_back_from_each
+    at_most_four_deep
+    one_is_tried_where_it_would_stand
 }
 
 const TEA: &str = "mandates/tea";
@@ -438,6 +454,7 @@ fn one_is_left_from_a_trial() {
         checks: Vec::new(),
         sample: false,
         again: None,
+        around: Vec::new(),
         also: Vec::new(),
     };
     world.put("sys/reviews/shop/first/ruling", accepted.fact(common::at("shop/first", first.0)));
@@ -453,4 +470,254 @@ fn one_is_left_from_a_trial() {
     // Nobody makes a new one there.
     assert!(!Mandate::is_place(&key(OLD)));
     assert!(try_put(&world, &agent("writer"), OLD, holds(&terms(&json!({})), "")).is_err());
+}
+
+const PRICES: &str = "mandates/prices";
+const INNER: &str = "mandates/prices/tea";
+
+/// For what is below this place.
+fn below(scope: &str, more: &Value) -> Value {
+    let mut terms = terms(more);
+    terms["covers"]["scope"] = json!(scope);
+    terms
+}
+
+fn at_most(scope: &str, percent: u32) -> Value {
+    let check = json!({"check": [{"rule": "moves-at-most", "percent": percent}], "over_people": true});
+    below(scope, &check)
+}
+
+/// Why it waits: which mandate says so, what kind of reason, and the words.
+fn waits<S: Store>(world: &World<S>, name: &str, value: u32) -> (String, StoppedBy, String) {
+    assert!(!accepts(world, name, value));
+    let ruling = ruling(world, name).unwrap();
+    let stopped = ruling.stopped.unwrap();
+    (ruling.mandate.key.to_string(), stopped.by, stopped.why)
+}
+
+/// What the words of a page say, without what a place is called.
+fn plain(words: &[Word]) -> String {
+    let one = |word: &Word| match word {
+        Word::Text(text) | Word::Day(text) => text.clone(),
+        Word::Place(key) => key.to_string(),
+    };
+    words.iter().map(one).collect()
+}
+
+/// Scenario: mandates: Tea is stricter
+fn tea_is_stricter<S: Store>(world: World<S>) {
+    give(&world, PRICES, &at_most("shop", 20));
+    give(&world, INNER, &at_most("shop/tea", 5));
+    for name in ["shop/coffee/a", "shop/tea/a"] {
+        put(&world, &ana(), name, json!(100));
+        world.judge(name, 1, Act::Approve);
+    }
+    assert!(accepts(&world, "shop/coffee/a", 110));
+    let (by, kind, why) = waits(&world, "shop/tea/a", 110);
+    assert_eq!((by.as_str(), kind), (INNER, StoppedBy::Check));
+    assert!(why.contains("5 percent"), "{why}");
+    assert!(accepts(&world, "shop/tea/a", 104));
+
+    let said = ruling(&world, "shop/tea/a").unwrap();
+    assert_eq!((said.mandate, said.around), (common::at(INNER, 1), vec![common::at(PRICES, 1)]));
+    assert_eq!(said.checks.len(), 2, "each says what it looked at");
+    let lines = list(&world);
+    let accepted: Vec<_> =
+        lines.iter().map(|line| (line.mandate.as_str(), line.accepted, line.today)).collect();
+    assert_eq!(accepted, [(PRICES, 2, 2), (INNER, 1, 1)], "each counts what it let through");
+    assert_eq!((&*lines[0].around, &*lines[1].around), (&[][..], &[key(PRICES)][..]));
+}
+
+/// Scenario: mandates: The inner one allows more
+fn the_inner_one_allows_more<S: Store>(world: World<S>) {
+    give(&world, PRICES, &at_most("shop", 20));
+    give(&world, INNER, &at_most("shop/tea", 50));
+    put(&world, &ana(), "shop/tea/a", json!(100));
+    world.judge("shop/tea/a", 1, Act::Approve);
+    let (by, kind, why) = waits(&world, "shop/tea/a", 130);
+    assert_eq!((by.as_str(), kind), (PRICES, StoppedBy::Check));
+    assert!(why.contains("20 percent"), "{why}");
+}
+
+/// Scenario: mandates: The outer one covers less
+fn the_outer_one_covers_less<S: Store>(world: World<S>) {
+    give(&world, PRICES, &below("shop/market", &json!({})));
+    give(&world, INNER, &below("shop/stock", &json!({})));
+    let (by, kind, why) = waits(&world, "shop/stock/tea", 4);
+    assert_eq!((by.as_str(), kind), (INNER, StoppedBy::Nested));
+    assert!(why.contains("prices") && why.contains("does not cover"), "{why}");
+    let held = plain(&story(&world, &ana(), INNER).line.held);
+    assert!(held.contains(PRICES) && held.contains("does not cover"), "{held}");
+    assert!(list(&world)[0].held.is_empty(), "nothing is wrong with the outer one");
+    assert!(accepts(&world, "shop/market/tea", 4));
+}
+
+/// Scenario: mandates: The outer one is paused
+fn the_outer_one_is_paused<S: Store>(world: World<S>) {
+    give(&world, PRICES, &below("shop", &json!({})));
+    give(&world, INNER, &below("shop/tea", &json!({})));
+    let pause = PauseMandate { mandate: Some(key(PRICES)), why: String::new() };
+    let told = block_on(world.team.pause_mandates(&ana(), &pause)).unwrap().mandates;
+    assert!(told[1].paused.is_none() && plain(&told[1].held).contains("paused"), "{told:?}");
+    for name in ["shop/tea/a", "shop/cups"] {
+        let (by, kind, _) = waits(&world, name, 4);
+        assert_eq!((by.as_str(), kind), (PRICES, StoppedBy::Pause));
+    }
+    block_on(world.team.resume_mandate(&ana(), &ResumeMandate { mandate: key(PRICES) })).unwrap();
+    assert!(accepts(&world, "shop/tea/a", 5));
+}
+
+/// Scenario: mandates: The inner one is paused
+fn the_inner_one_is_paused<S: Store>(world: World<S>) {
+    give(&world, PRICES, &below("shop", &json!({})));
+    give(&world, INNER, &below("shop/tea", &json!({})));
+    let pause = PauseMandate { mandate: Some(key(INNER)), why: String::new() };
+    block_on(world.team.pause_mandates(&ana(), &pause)).unwrap();
+    let (by, kind, _) = waits(&world, "shop/tea/a", 4);
+    assert_eq!((by.as_str(), kind), (INNER, StoppedBy::Pause));
+    assert!(accepts(&world, "shop/cups", 4), "it is about tea only");
+}
+
+/// Scenario: mandates: The inner one waits for its yes
+fn the_inner_one_waits_for_its_yes<S: Store>(world: World<S>) {
+    give(&world, PRICES, &below("shop", &json!({})));
+    let inner = below("shop/tea", &json!({"per_day": 1}));
+    put(&world, &agent("writer"), INNER, holds(&inner, "Few."));
+    assert!(accepts(&world, "shop/tea/a", 4) && accepts(&world, "shop/tea/b", 4));
+    assert_eq!(ruling(&world, "shop/tea/b").unwrap().mandate, common::at(PRICES, 1));
+    let line = story(&world, &ana(), INNER).line;
+    assert_eq!((line.approved, line.around), (None, vec![key(PRICES)]), "a yes to it is no yes to more");
+}
+
+/// Scenario: mandates: The yes to the inner one is taken back
+fn the_yes_to_the_inner_one_is_taken_back<S: Store>(world: World<S>) {
+    give(&world, PRICES, &below("shop", &json!({})));
+    give(&world, INNER, &below("shop/tea", &json!({"per_day": 1})));
+    assert!(accepts(&world, "shop/tea/a", 4) && !accepts(&world, "shop/tea/b", 4));
+    let without = plain(&story(&world, &ana(), INNER).line.without);
+    assert!(without.contains(PRICES) && without.contains("decides alone"), "{without}");
+    world.judge(INNER, 1, Act::Refuse);
+    assert!(accepts(&world, "shop/tea/c", 4));
+    assert_eq!(ruling(&world, "shop/tea/c").unwrap().mandate, common::at(PRICES, 1));
+    let without = plain(&story(&world, &ana(), PRICES).line.without);
+    assert_eq!(without, "", "nothing takes its place");
+}
+
+/// Scenario: mandates: The last day of the inner one is over
+fn the_last_day_of_the_inner_one_is_over<S: Store>(world: World<S>) {
+    give(&world, PRICES, &below("shop", &json!({})));
+    give(&world, INNER, &below("shop/tea", &json!({"until": "2026-03-01"})));
+    assert!(accepts(&world, "shop/tea/a", 4));
+    world.later(24 * 60);
+    let (by, kind, why) = waits(&world, "shop/tea/b", 4);
+    assert_eq!((by.as_str(), kind), (INNER, StoppedBy::End));
+    assert!(why.contains("prices/tea"), "{why}");
+}
+
+/// Scenario: mandates: The file of the inner one is damaged
+fn the_file_of_the_inner_one_is_damaged<S: Store>(mut world: World<S>) {
+    let inner = toml(&below("shop/tea", &json!({"per_day": 7})));
+    give(&world, PRICES, &below("shop", &json!({})));
+    give(&world, INNER, &below("shop/tea", &json!({"per_day": 7})));
+    let team = Team::new(Arc::clone(&world.store), Arc::clone(&world.clock));
+    world.team = team.with_reader(move |sha256| {
+        let is_it = sha256 == Hash::of(inner.as_bytes()).to_string();
+        if is_it { Ok(b"until = ".to_vec()) } else { common::kept(sha256) }
+    });
+    // Nobody can tell what it is about, so it holds all that the outer one covers.
+    for name in ["shop/tea/a", "shop/cups"] {
+        let (by, kind, why) = waits(&world, name, 4);
+        assert_eq!((by.as_str(), kind), (PRICES, StoppedBy::Nested));
+        assert!(why.contains("prices/tea") && why.contains("cannot be read"), "{why}");
+    }
+    assert!(story(&world, &ana(), INNER).line.problem.is_some());
+    let held = plain(&story(&world, &ana(), PRICES).line.held);
+    assert!(held.contains(INNER) && held.contains("cannot be read"), "{held}");
+}
+
+/// Scenario: mandates: The day is full outside
+fn the_day_is_full_outside<S: Store>(world: World<S>) {
+    give(&world, PRICES, &below("shop", &json!({"per_day": 10})));
+    give(&world, INNER, &below("shop/tea", &json!({"per_day": 10})));
+    give(&world, "mandates/prices/cups", &below("shop/cups", &json!({"per_day": 10})));
+    let mut accepted = 0;
+    for name in ["shop/tea", "shop/cups"] {
+        accepted += (0..8).filter(|one| accepts(&world, &format!("{name}/{one}"), 4)).count();
+    }
+    assert_eq!(accepted, 10);
+    let counts: Vec<_> = list(&world).iter().map(|line| line.today).collect();
+    assert_eq!(counts, [10, 2, 8]);
+}
+
+/// Scenario: mandates: An inner one is taken away
+fn an_inner_one_is_taken_away<S: Store>(world: World<S>) {
+    give(&world, PRICES, &below("shop", &json!({})));
+    give(&world, INNER, &below("shop/tea", &json!({"per_day": 1})));
+    assert!(accepts(&world, "shop/tea/a", 4) && !accepts(&world, "shop/tea/b", 4));
+    let without = plain(&story(&world, &ana(), INNER).line.without);
+    assert!(without.contains(PRICES) && without.contains("decides alone"), "{without}");
+    let without = plain(&story(&world, &ana(), PRICES).line.without);
+    assert!(without.contains(INNER) && without.contains("decides alone"), "{without}");
+    for to in ["mandates/tea", "notes/tea", "shop/mandates/tea"] {
+        assert!(go(&world, &agent("writer"), INNER, to).is_err(), "{to}");
+        assert!(go(&world, &agent("writer"), PRICES, to).is_err(), "{to}");
+    }
+    assert!(trash(&world, &agent("writer"), INNER, true).is_err());
+    assert!(!accepts(&world, "shop/tea/c", 4), "it still holds");
+    trash(&world, &ana(), INNER, true).unwrap();
+    assert!(accepts(&world, "shop/tea/d", 4));
+}
+
+/// What two accepted together is taken back from whichever a person looks at.
+fn what_both_accepted_goes_back_from_each<S: Store>(world: World<S>) {
+    give(&world, PRICES, &below("shop", &json!({})));
+    give(&world, INNER, &below("shop/tea", &json!({})));
+    assert!(accepts(&world, "shop/tea/a", 4) && accepts(&world, "shop/tea/b", 4));
+    let accepted = |name: &str| {
+        let ask = AcceptedAsk { mandate: key(name), since: None };
+        block_on(world.team.accepted(&ana(), &ask)).unwrap().total
+    };
+    assert_eq!((accepted(PRICES), accepted(INNER)), (2, 2));
+    for (mandate, fact) in [(PRICES, "shop/tea/a"), (INNER, "shop/tea/b")] {
+        let undo = UndoMandate {
+            mandate: key(mandate),
+            since: None,
+            only: Some(common::at(fact, 1)),
+            why: String::new(),
+            yes: true,
+            saw: None,
+        };
+        assert!(block_on(world.team.undo(&ana(), &undo)).unwrap().done, "{mandate}");
+    }
+    assert_eq!((accepted(PRICES), accepted(INNER)), (0, 0));
+    assert_eq!(list(&world).iter().map(|line| line.corrected).collect::<Vec<_>>(), [2, 2]);
+}
+
+fn at_most_four_deep<S: Store>(world: World<S>) {
+    let whole = terms(&json!({}));
+    for name in ["mandates/a", "mandates/a/b", "mandates/a/b/c", "mandates/a/b/c/d"] {
+        give(&world, name, &whole);
+    }
+    assert!(accepts(&world, "shop/tea", 4));
+    assert_eq!(ruling(&world, "shop/tea").unwrap().around.len(), 3);
+    let fifth = try_put(&world, &agent("writer"), "mandates/a/b/c/d/e", holds(&whole, ""));
+    let refused = fifth.unwrap_err().to_string();
+    assert!(refused.contains("5 deep") && refused.contains("further out"), "{refused}");
+}
+
+/// Whoever tries an inner one hears what would happen there, and not what it would do alone.
+fn one_is_tried_where_it_would_stand<S: Store>(world: World<S>) {
+    give(&world, PRICES, &below("shop", &json!({"check": [{"rule": "new-only"}]})));
+    put(&world, &agent("writer"), "shop/tea/a", json!(1));
+    put(&world, &agent("writer"), "shop/tea/a", json!(2));
+    let says = toml(&below("shop/tea", &json!({})));
+    let tried = |at: &str| {
+        let at = key(at);
+        let ask = TryMandate { says: mandate_from(&at, &says).unwrap(), at: Some(at), days: 30 };
+        block_on(world.team.try_mandate(&ana(), &ask)).unwrap()
+    };
+    let (alone, inside) = (tried("mandates/tea"), tried(INNER));
+    assert_eq!((alone.changes, alone.accepted, &*alone.around), (2, 2, &[][..]));
+    assert_eq!((inside.changes, inside.accepted, &*inside.around), (2, 1, &[key(PRICES)][..]));
+    assert!(inside.stopped[0].why.contains("prices"), "{inside:?}");
 }

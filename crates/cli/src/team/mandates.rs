@@ -3,7 +3,7 @@
 use std::path::Path;
 
 use factkeep_app::{Error, in_words, visible};
-use factkeep_contract::{Dependency, Key, Mandate, Record, Timestamp, Version};
+use factkeep_contract::{Dependency, Key, Mandate, Record, Timestamp, Version, Word};
 use factkeep_team::files::Hash;
 use factkeep_team::shapes::{
     AcceptedAsk, AcceptedList, MandateLine, MandateList, PauseMandate, ResumeMandate, Tried, TryMandate,
@@ -161,6 +161,31 @@ fn short(key: &Key) -> &str {
     if Mandate::home(key).is_none() { Mandate::name(key) } else { key.as_str() }
 }
 
+/// Words that name places, as text.
+fn told(words: &[Word]) -> String {
+    let one = |word: &Word| match word {
+        Word::Text(text) | Word::Day(text) => visible(text),
+        Word::Place(key) => key.to_string(),
+    };
+    words.iter().map(one).collect()
+}
+
+/// That each of these must say yes too, for whoever decides.
+fn only_with(around: &[Key]) -> String {
+    if around.is_empty() {
+        return String::new();
+    }
+    let all: Vec<String> = around.iter().map(Key::to_string).collect();
+    format!("It stands inside {}, and a change counts only where that says yes too.\n", all.join(" and "))
+}
+
+/// Who decides in place of this mandate, if a person takes it away. Nothing if nobody does.
+pub fn without(office: &Office, key: &Key) -> Result<Option<String>, Problem> {
+    let list = office.mandates()?.mandates;
+    let line = list.into_iter().find(|line| line.mandate == *key);
+    Ok(line.map(|line| told(&line.without)).filter(|words| !words.is_empty()))
+}
+
 /// All of a version that a person has to see before they say yes. It decides nothing.
 pub fn whole(office: &Office, record: &Record) -> Result<Said, Problem> {
     let Record { key, version, .. } = record;
@@ -183,6 +208,8 @@ pub fn whole(office: &Office, record: &Record) -> Result<Said, Problem> {
     let properties = String::from_utf8_lossy(&properties.unwrap_or_default()).into_owned();
     let names: Vec<&str> = files.keys().map(String::as_str).collect();
     let words = in_words(&read.mandate);
+    let line = office.mandates()?.mandates.into_iter().find(|line| line.mandate == *key);
+    let around = line.map(|line| line.around).unwrap_or_default();
     let part = |title: &str, text: &str| {
         let lines: String = text.lines().map(|line| format!("  {}\n", visible(line))).collect();
         format!("{title}:\n{lines}")
@@ -192,6 +219,7 @@ pub fn whole(office: &Office, record: &Record) -> Result<Said, Problem> {
         version.0,
         visible(&words)
     );
+    text += &only_with(&around);
     text += &part("Its properties, which decide", &properties);
     if !read.words.trim().is_empty() {
         text += &part("The words of whoever wrote it, which decide nothing", &read.words);
@@ -203,7 +231,7 @@ pub fn whole(office: &Office, record: &Record) -> Result<Said, Problem> {
     );
     let json = json!({
         "key": key, "version": version, "decided": false, "in_words": words, "properties": properties,
-        "words": read.words, "files": names,
+        "words": read.words, "files": names, "around": around,
     });
     Ok(Said::new(text, json))
 }
@@ -252,6 +280,12 @@ fn line(one: &MandateLine) -> String {
     }
     if let Some(words) = &one.in_words {
         text += &format!("  {}\n", visible(words));
+    }
+    if !one.around.is_empty() {
+        text += &format!("  {}", only_with(&one.around));
+    }
+    if !one.held.is_empty() {
+        text += &format!("  {}\n", told(&one.held));
     }
     if let Some(says) = &one.says {
         let scope = says.covers.scope.as_ref().map_or("the whole space".into(), |scope| format!("{scope}/"));
@@ -327,6 +361,7 @@ fn trial(tried: &Tried, days: u32) -> String {
         tried.changes,
         tried.decided
     );
+    text += &only_with(&tried.around);
     if tried.mistakes_total > 0 {
         text += &format!("It would have accepted {} that a person did not:\n", tried.mistakes_total);
         text += &some(&tried.mistakes, |one| {

@@ -43,3 +43,42 @@ One more was found by reading, and has its line in `it_goes_away_and_comes_back`
 | 100 for `money` | 567.868 ms | 8 | 682.214 ms | 8 |
 
 "Calls" are calls of the store for each save. The computer was busy with other builds during the second run (load 12 to 14), so its times are not comparable to the percent. The calls are. A space without a mandate pays two calls more for each save, because a mandate can now also stand in each place above the fact, and one look goes to each. `a_save_does_not_read_the_files` holds that no file is read, and that 100 cost as many calls as one.
+
+## Part 2: nesting
+
+### Red first
+
+The tests of the team, with the new shapes in place and the old rule. Each of the 13 failed in memory and in SQLite:
+
+```text
+test a_yes_to_an_inner_mandate_is_not_missed ... FAILED
+test result: FAILED. 28 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.30s
+test an_inner_one_is_taken_away::memory ... FAILED
+test at_most_four_deep::memory ... FAILED
+test one_is_tried_where_it_would_stand::memory ... FAILED
+test tea_is_stricter::memory ... FAILED
+test the_day_is_full_outside::memory ... FAILED
+test the_file_of_the_inner_one_is_damaged::memory ... FAILED
+test the_inner_one_is_paused::memory ... FAILED
+test the_inner_one_waits_for_its_yes::memory ... FAILED
+test the_last_day_of_the_inner_one_is_over::memory ... FAILED
+test the_outer_one_covers_less::memory ... FAILED
+test the_outer_one_is_paused::memory ... FAILED
+test the_yes_to_the_inner_one_is_taken_back::memory ... FAILED
+test what_both_accepted_goes_back_from_each::memory ... FAILED
+test result: FAILED. 41 passed; 26 failed; 33 ignored; 0 measured; 0 filtered out; finished in 2.43s
+```
+
+The rule in the core and its tests in `crates/core/src/mandates/nested.rs` were written together, so they have no red run. `one_more_inside_never_accepts_more` puts one more mandate into 50,000 random trees.
+
+### What else came up
+
+`between.rs` read all files through a reader that gave the same text for each. So since part 1 the mandate in `a_decision_and_a_mandate_never_cross` could not be read, and that test proved nothing. The reader now gives the real file, and the test asks that a mandate answered about the new version.
+
+### Rules that the plan left open
+
+- Two inner ones beside each other that both cover a change must both say yes. If one yes were enough, a second inner one could let through what the first holds.
+- An inner one that cannot be read holds all that the one around it covers, because nobody can tell what it is about.
+- What several accepted together counts for each of them, and each can take it back.
+
+`cargo test -p factkeep-contract -p factkeep-core -p factkeep-team`: 1,522 passed, 0 failed.

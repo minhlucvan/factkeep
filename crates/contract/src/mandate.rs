@@ -176,7 +176,7 @@ impl Mandate {
     /// Where mandates were before 28 December 2026. One that is there counts no more.
     pub const OLD: &str = "sys/mandates";
     /// So many can stand inside each other.
-    pub const DEEPEST: usize = 1;
+    pub const DEEPEST: usize = 4;
     /// The most that one can accept on a day.
     pub const MOST_PER_DAY: u32 = 10_000;
     /// The most acceptances among which corrections are counted.
@@ -355,6 +355,10 @@ impl Check {
 pub struct Ruling {
     /// The mandate, at the version that a person had approved.
     pub mandate: Dependency,
+    /// The others that it stands inside, or that stand inside the same one, and that had to say yes too. The nearest first.
+    /// Nothing if it waits.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub around: Vec<Dependency>,
     /// The person who gave the mandate.
     pub given_by: String,
     /// Whether the version is accepted. Else it waits for a person.
@@ -410,6 +414,8 @@ pub enum StoppedBy {
     Pause,
     /// Its last day was over.
     End,
+    /// Another mandate, around it or inside it, is in the way: it does not cover the change, or nobody can read it.
+    Nested,
 }
 
 /// What one check said.
@@ -480,6 +486,11 @@ impl Ruling {
         of.strip_suffix(Self::NAME)?.strip_suffix('/').map(|of| Key::known(of.into()))
     }
 
+    /// Every mandate that accepted the version, the innermost first. Nothing if it waits.
+    pub fn accepting(&self) -> impl Iterator<Item = &Dependency> {
+        std::iter::once(&self.mandate).chain(&self.around).filter(|_| self.accepted)
+    }
+
     /// Reads the ruling that a fact holds, if it holds one.
     #[must_use]
     pub fn read(fact: &Fact) -> Option<Self> {
@@ -494,6 +505,7 @@ impl Ruling {
         let with = self.checks.iter().filter_map(|checked| checked.with.clone());
         fact.rests_on = [about, self.mandate.clone()]
             .into_iter()
+            .chain(self.around.clone())
             .chain(with)
             .filter(|one| seen.insert(one.key.clone()))
             .collect();
@@ -738,6 +750,7 @@ mod tests {
             checks: vec![checked.clone(), checked],
             sample: false,
             again: None,
+            around: Vec::new(),
             also: Vec::new(),
         };
         let stored = ruling.fact(link("shop/market/tea", 2));

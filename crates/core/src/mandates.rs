@@ -11,9 +11,11 @@ use crate::artifact::{Approval, about, approval, artifacts, by_a_person, verdict
 use crate::power::{has_power, yes_counts};
 
 mod amounts;
+mod nested;
 pub(crate) mod words;
 
 use amounts::{Amount, Apart, short};
+pub use nested::{Alone, Together, Unfit, reaches_outside, together};
 
 /// All that is known about one fact before a change: every version of it, of the decision about it and of what mandates
 /// said about it, oldest first.

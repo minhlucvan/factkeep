@@ -410,6 +410,7 @@ fn ruling(accepted: bool) -> Fact {
         checks: vec![said],
         sample: false,
         again: None,
+        around: Vec::new(),
         also: Vec::new(),
     }
     .fact(link("team/may"))

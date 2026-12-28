@@ -124,7 +124,9 @@ impl<S: Store> Team<S> {
             if accepted == 0 && waits == 0 && paused.is_none() && (is_over || !ends_soon) {
                 continue;
             }
-            let own = all.iter().filter(|(sampled, _)| sampled.mandate == one.key);
+            let own = all
+                .iter()
+                .filter(|(sampled, _, around)| sampled.mandate == one.key || around.contains(&one.key));
             lines.push(MandateDay {
                 mandate: one.key.clone(),
                 day,
@@ -133,11 +135,11 @@ impl<S: Store> Team<S> {
                 paused,
                 until: one.mandate().filter(|_| ends_soon).map(|mandate| mandate.until.clone()),
                 sample: own.clone().count(),
-                looked: own.filter(|(_, looked)| *looked).count(),
+                looked: own.filter(|(_, looked, _)| *looked).count(),
             });
         }
         let mut sample: Vec<Sampled> =
-            all.into_iter().filter(|(_, looked)| !looked).map(|(sampled, _)| sampled).collect();
+            all.into_iter().filter(|(_, looked, _)| !looked).map(|(sampled, ..)| sampled).collect();
         sample.sort_by(|one, other| (other.at, &one.what.key).cmp(&(one.at, &other.what.key)));
         Ok((lines, sample))
     }

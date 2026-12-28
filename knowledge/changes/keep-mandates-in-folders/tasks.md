@@ -17,8 +17,8 @@ For 0.1, by the word of the owner on 28 December 2026. Start from the newest mai
 
 ## 2. Nesting
 
-- [ ] 2.1 The rule as a pure function in the core, with a test for each scenario and one with random trees: with an inner mandate added, never more is accepted. `cargo test -p factkeep-core`
-- [ ] 2.2 Team: count for each mandate around, pause from above, the question before one is taken away. `cargo test -p factkeep-team`
+- [x] 2.1 The rule as a pure function in the core, with a test for each scenario and one with random trees: with an inner mandate added, never more is accepted. `cargo test -p factkeep-core`
+- [x] 2.2 Team: count for each mandate around, pause from above, the question before one is taken away. `cargo test -p factkeep-team`
 
 ## 3. Contributing, and walls
 

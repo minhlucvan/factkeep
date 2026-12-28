@@ -52,6 +52,15 @@ pub struct MandateLine {
     /// Why nobody can read it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub problem: Option<String>,
+    /// The approved ones around it, the nearest first. A change counts only where each of them says yes too.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub around: Vec<Key>,
+    /// Why another one, around it or inside it, holds what it would accept. Nothing if none does.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub held: Vec<Word>,
+    /// Which ones then decide alone, if this one is refused, moved away or put into the trash. Nothing if none does.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub without: Vec<Word>,
     /// Whether its last day is over.
     #[serde(default)]
     pub over: bool,
@@ -181,6 +190,9 @@ fn a_month() -> u32 {
 pub struct Tried {
     /// What a yes to it means, in one sentence.
     pub in_words: String,
+    /// The approved ones around the place where it would stand. Each of them was asked too.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub around: Vec<Key>,
     /// How many changes it covers in that time.
     pub changes: usize,
     /// How many of them it would have accepted.
@@ -423,6 +435,9 @@ pub struct Way {
     pub checks: Vec<Checked>,
     /// The mandate, at the version that accepted it.
     pub mandate: Dependency,
+    /// The others around it that said yes too.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub around: Vec<Dependency>,
     /// Who gave that.
     pub given_by: String,
     /// When they did, if it is still the version that counts.

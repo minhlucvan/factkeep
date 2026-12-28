@@ -9062,6 +9062,13 @@
             ],
             "description": "The version that a person approved. Without one, it accepts nothing."
           },
+          "around": {
+            "description": "The approved ones around it, the nearest first. A change counts only where each of them says yes too.",
+            "items": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "type": "array"
+          },
           "asked": {
             "anyOf": [
               {
@@ -9096,6 +9103,13 @@
               "string",
               "null"
             ]
+          },
+          "held": {
+            "description": "Why another one, around it or inside it, holds what it would accept. Nothing if none does.",
+            "items": {
+              "$ref": "#/components/schemas/Word"
+            },
+            "type": "array"
           },
           "in_words": {
             "description": "What a yes to that means, in one sentence.",
@@ -9188,6 +9202,13 @@
               }
             ],
             "description": "A newer version, or the first one, that waits for a person."
+          },
+          "without": {
+            "description": "Which ones then decide alone, if this one is refused, moved away or put into the trash. Nothing if none does.",
+            "items": {
+              "$ref": "#/components/schemas/Word"
+            },
+            "type": "array"
           }
         },
         "required": [
@@ -9285,6 +9306,13 @@
             ],
             "description": "The version that a person approved. Without one, it accepts nothing."
           },
+          "around": {
+            "description": "The approved ones around it, the nearest first. A change counts only where each of them says yes too.",
+            "items": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "type": "array"
+          },
           "asked": {
             "anyOf": [
               {
@@ -9340,6 +9368,13 @@
               "string",
               "null"
             ]
+          },
+          "held": {
+            "description": "Why another one, around it or inside it, holds what it would accept. Nothing if none does.",
+            "items": {
+              "$ref": "#/components/schemas/Word"
+            },
+            "type": "array"
           },
           "in_words": {
             "description": "What a yes to that means, in one sentence.",
@@ -9486,6 +9521,13 @@
               }
             ],
             "description": "A newer version, or the first one, that waits for a person."
+          },
+          "without": {
+            "description": "Which ones then decide alone, if this one is refused, moved away or put into the trash. Nothing if none does.",
+            "items": {
+              "$ref": "#/components/schemas/Word"
+            },
+            "type": "array"
           }
         },
         "required": [
@@ -13678,6 +13720,13 @@
             },
             "type": "array"
           },
+          "around": {
+            "description": "The others that it stands inside, or that stand inside the same one, and that had to say yes too. The nearest first.\nNothing if it waits.",
+            "items": {
+              "$ref": "#/components/schemas/Dependency"
+            },
+            "type": "array"
+          },
           "checks": {
             "description": "Each check that was made, in order. None comes after one that did not say yes.",
             "items": {
@@ -15780,6 +15829,11 @@
             "const": "end",
             "description": "Its last day was over.",
             "type": "string"
+          },
+          {
+            "const": "nested",
+            "description": "Another mandate, around it or inside it, is in the way: it does not cover the change, or nobody can read it.",
+            "type": "string"
           }
         ]
       },
@@ -17636,6 +17690,13 @@
             "minimum": 0,
             "type": "integer"
           },
+          "around": {
+            "description": "The approved ones around the place where it would stand. Each of them was asked too.",
+            "items": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "type": "array"
+          },
           "changes": {
             "description": "How many changes it covers in that time.",
             "format": "uint",
@@ -19027,6 +19088,13 @@
       "Way": {
         "description": "The whole way of one accepted version, from its source to the person who gave the mandate.",
         "properties": {
+          "around": {
+            "description": "The others around it that said yes too.",
+            "items": {
+              "$ref": "#/components/schemas/Dependency"
+            },
+            "type": "array"
+          },
           "at": {
             "$ref": "#/components/schemas/Timestamp",
             "description": "When."

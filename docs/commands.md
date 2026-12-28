@@ -570,6 +570,8 @@ percent = 20
 - **`said-by` trusts the writer.** The agent itself gives the quote, and nobody compares it with the source.
 - **`agrees-with` needs two sources, not a person.** It also takes a value that nobody approved, and its reason then says so. Two agents of one person count as two sources.
 - **A doubt goes to a person.** If a check says no or is not sure, the change waits, with the reason.
+- **One mandate can stand inside another,** such as `mandates/prices/tea` in `mandates/prices`, at most 4 deep. The inner one is only stricter: a change counts only if each approved one that covers it says yes, the inner and those around it. If one of them is paused, is over or cannot be read, the change waits. Only one that nobody approved is passed over.
+- **If an inner one goes,** the one around it decides alone. `factkeep refuse mandates/prices/tea WHY` without `--saw` says so and decides nothing.
 - **Who says yes sees all of it.** `factkeep approve mandates/NAME` prints the sentence, the properties, the words and the files, and decides nothing. With `--saw` it is a yes, and only to the newest version. If the mandate moves or comes back from the trash, it needs a new yes.
 - **If its file is missing or cannot be read,** the mandate accepts nothing, and `factkeep mandate list` says why.
 - **Old ones at `sys/mandates`** accept nothing. `factkeep mandate list` names them, so that you can hand them in again as folders.

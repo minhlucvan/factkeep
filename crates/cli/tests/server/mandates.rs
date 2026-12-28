@@ -713,6 +713,38 @@ fn a_person_reads_the_whole_mandate_before_their_yes() {
     assert_eq!(ana.json(&["mandate", "suggest", "tea-prices", "--saw", "1"])["version"], 2);
 }
 
+/// Scenario: mandates: The yes to the inner one is taken back
+/// Scenario: mandates: Tea is stricter
+#[test]
+fn an_inner_mandate_on_the_command_line() {
+    const INNER: &str = "mandates/tea-prices/few";
+    let shop = Shop::with(&json!({}));
+    let ana = shop.person();
+    std::fs::create_dir(ana.work.join("few")).unwrap();
+    ana.write("few/mandate.toml", &crate::client::toml(&terms(&json!({"per_day": 1}))));
+    let tried = text(&ana.run(&["mandate", "try", "few", "--as", "tea-prices/few"]));
+    assert!(tried.contains("It stands inside mandates/tea-prices"), "{tried}");
+    ana.json(&["mandate", "suggest", "few", "--as", "tea-prices/few"]);
+    let shown = text(&ana.run(&["approve", INNER]));
+    assert!(shown.contains("It stands inside mandates/tea-prices"), "{shown}");
+    ana.json(&["approve", INNER, "--saw", "1"]);
+
+    shop.write(&shop.writer, "shop/market/a", &json!(4));
+    shop.write(&shop.writer, "shop/market/b", &json!(4));
+    assert!(shop.is_accepted("shop/market/a") && !shop.is_accepted("shop/market/b"));
+    let words = text(&ana.run(&["get", "shop/market/a"]));
+    assert!(
+        words.contains("accepted under `mandates/tea-prices/few` version 1, inside `mandates/tea-prices`"),
+        "{words}"
+    );
+    let asked = ana.refused_in(&ana.work, &["refuse", INNER, "Too few"]);
+    let said = asked["message"].as_str().unwrap();
+    assert!(said.contains("Without this one, mandates/tea-prices decides alone"), "{said}");
+    ana.json(&["refuse", INNER, "Too few", "--saw", "1"]);
+    shop.write(&shop.writer, "shop/market/c", &json!(4));
+    assert!(shop.is_accepted("shop/market/c"));
+}
+
 /// Scenario: mandates: A yes without a look
 /// Scenario: mandates: Every way in
 #[test]

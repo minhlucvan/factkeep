@@ -91,12 +91,16 @@ impl Index {
 
     /// The facts about which this mandate can have said something, in order. Only the newest answers are known here.
     pub fn ever_ruled(&self, mandate: &Key) -> Vec<Key> {
-        let can_be =
-            |ruled: &Ruled| ruled.version.0 > 1 || self.names.link(&ruled.ruling.mandate).key == *mandate;
+        let can_be = |ruled: &Ruled| ruled.version.0 > 1 || self.is_under(&ruled.ruling, mandate);
         let mut keys: Vec<Key> =
             self.ruled.iter().filter(|(_, ruled)| can_be(ruled)).map(|(key, _)| key.clone()).collect();
         keys.sort();
         keys
+    }
+
+    /// Whether this mandate accepted it, alone or together with others.
+    fn is_under(&self, ruling: &Ruling, mandate: &Key) -> bool {
+        ruling.accepting().any(|one| self.names.link(one).key == *mandate)
     }
 
     /// The accepted versions that stand there, each with its answer. One that a person refused since is none.
@@ -111,8 +115,7 @@ impl Index {
 
     pub fn accepted_under(&self, mandate: &Key, since: Option<Timestamp>) -> Vec<AcceptedFact> {
         let is_one = |ruled: &Ruled| {
-            self.names.link(&ruled.ruling.mandate).key == *mandate
-                && since.is_none_or(|since| ruled.at >= since)
+            self.is_under(&ruled.ruling, mandate) && since.is_none_or(|since| ruled.at >= since)
         };
         let found = self.accepted_now().filter(|(.., ruled)| is_one(ruled));
         found
@@ -183,11 +186,12 @@ impl Index {
         stopped.filter_map(one).collect()
     }
 
-    /// How many wait only because a mandate had no room, was paused or was over.
+    /// How many wait only because a mandate had no room, was paused or was over, or because another one was in the way.
     pub fn held_back(&self) -> BTreeMap<Key, usize> {
         let mut counts = BTreeMap::new();
         for (_, ruled, by) in self.held_changes() {
-            let is_held = |by| matches!(by, StoppedBy::Day | StoppedBy::Pause | StoppedBy::End);
+            let is_held =
+                |by| matches!(by, StoppedBy::Day | StoppedBy::Pause | StoppedBy::End | StoppedBy::Nested);
             if !is_held(by) {
                 continue;
             }
@@ -228,8 +232,9 @@ impl Index {
         })
     }
 
-    /// The sample of what was accepted after this moment, each with whether someone looked at it since.
-    pub fn sample(&self, after: Timestamp) -> Vec<(Sampled, bool)> {
+    /// The sample of what was accepted after this moment, each with whether someone looked at it since, and with the others
+    /// that accepted it too.
+    pub fn sample(&self, after: Timestamp) -> Vec<(Sampled, bool, Vec<Key>)> {
         let one = |(key, ruled): (&Key, &Ruled)| {
             let about = ruled.about.filter(|_| ruled.ruling.sample && accepts_at(&ruled.ruling, key))?;
             let is_decided = self.decided.get(key).is_some_and(|decision| decision.about == Some(about));
@@ -239,7 +244,8 @@ impl Index {
                 at: ruled.at,
                 mandate: self.names.link(&ruled.ruling.mandate).key,
             };
-            Some((sampled, is_decided || self.newest(key) != Some(about)))
+            let around = ruled.ruling.around.iter().map(|one| self.names.link(one).key).collect();
+            Some((sampled, is_decided || self.newest(key) != Some(about), around))
         };
         self.ruled.iter().filter(|(_, ruled)| ruled.at > after).filter_map(one).collect()
     }

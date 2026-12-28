@@ -70,9 +70,9 @@ pub use hints::{Around, Hint, Hints, Led, MOST_HINTS, Why, hint_of_word, hints};
 pub use holds::{Days, Holds, Stands, days, first_sentence, for_whom, holds_now, is_rule_for};
 pub use mandates::words::{check_told, covers_in_words, in_one_line, told};
 pub use mandates::{
-    Against, Offered, Past, accepted_by, accepts_at, checked, compares_with, covers, in_words, is_corrected,
-    kept_by_a_person, mandate_files_problem, mandate_problem, mandate_that_counts, needs_a_person_always,
-    ruling_on, stops, waits_for_a_yes, works_at,
+    Against, Alone, Offered, Past, Together, Unfit, accepted_by, accepts_at, checked, compares_with, covers,
+    in_words, is_corrected, kept_by_a_person, mandate_files_problem, mandate_problem, mandate_that_counts,
+    needs_a_person_always, reaches_outside, ruling_on, stops, together, waits_for_a_yes, works_at,
 };
 pub use nearest::{near, nearest};
 pub use numbers::Judged;
