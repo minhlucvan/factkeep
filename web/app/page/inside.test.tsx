@@ -14,7 +14,7 @@ test("a first place with plain pages in it is a space, and nothing that somebody
   expect(isSpace("website", rows())).toBe(true);
   expect(isSpace("website/releases", rows())).toBe(false);
   expect(isSpace("website", rows({ all: 0 }))).toBe(false);
-  expect(["handbook", "skills", "policies"].map((key) => isSpace(key, rows()))).toEqual([false, false, false]);
+  expect(["handbook", "skills", "policies", "mandates"].map((key) => isSpace(key, rows()))).toEqual([false, false, false, false]);
   expect(isSpace("website", rows({ collection: { format: 1, views: [{ id: "a", name: "All", layout: "list" }] } }))).toBe(false);
   const price = { id: "price", name: "Price", called: "Price", kind: "number" };
   expect(isSpace("website", rows({ columns: [price] })), "nobody would see the prices").toBe(false);

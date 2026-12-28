@@ -728,3 +728,5 @@ app-design compared the screens with the design at e631409f and named 16 points 
 - Not tried in the editor: moving a part with keys, marks for old values, and the end of a page that is emptied.
 - Built only on a Mac. Whether Linux and Windows build the same bytes is not known.
 - The check reads words. It does not notice a forbidden word that is put together from two parts. The rules of the server still stop that in the browser.
+
+The pages of tasks come with the later part since then: the first load fell from 199,662 to 191,522 bytes packed, of 200,000. "Mandates" is no space at the side any more, because those for everybody stand under "Policies and mandates"; the walk `each_way_to_a_mandate_leads_to_its_page` opens one that a space has for itself. It was tried by hand on a practice server; the walk itself is changed, and neither compiled nor run.
