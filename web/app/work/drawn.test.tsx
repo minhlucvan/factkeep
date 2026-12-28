@@ -47,9 +47,20 @@ test("steps that wait ask for a yes, and say who read them and what was not unde
   expect(buttons(html)).toEqual(["Yes, work like this", "Read again", "No"]);
 });
 
-test("what a newer text would give is not said of these steps", () => {
+test("steps of a text that changed since say so, and the first button reads them again", () => {
   const tried: StepsRead = { commit: 1, page, steps: read, is_new: true, unsure: [{ step: 1, why: "another text" }] };
-  expect(wordsOf(way({ waits: { version: 1, steps: read } }, { [triedSteps(PAGE)]: tried }))).not.toContain("Another text");
+  const html = way({ waits: { version: 1, steps: read } }, { [triedSteps(PAGE)]: tried });
+  expect(wordsOf(html)).toContain("The text changed after these steps were read.");
+  expect(wordsOf(html)).not.toContain("Are they right?");
+  expect(wordsOf(html)).not.toContain("Another text");
+  expect(buttons(html)).toEqual(["Read again", "Yes, work like this", "No"]);
+  expect(html).toMatch(/class="main"[^>]*>Read again/);
+});
+
+test("nobody is asked whether steps are right before it is known that they fit the text", () => {
+  const html = way({ waits: { version: 1, steps: read } });
+  expect(wordsOf(html)).not.toContain("Are they right?");
+  expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Yes, work like this/);
 });
 
 test("who may only write says neither yes nor no, and who only reads does nothing", () => {
@@ -91,10 +102,10 @@ const story = (more: Partial<RunStory> = {}): RunStory => ({
   works_on: {},
   work: { page: { key: "work/release-14", version: 1 }, title: "Release 14", stage: "waits", step: "step-2", who: "people/ana" },
   steps: [
-    { name: "step-1", title: steps[0]!.title, says: steps[0]!.says, task: "sys/tasks/x/step-1", stage: "passed", for: "agents/builder", by: ["agents/builder"], made: [draft] },
+    { name: "step-1", title: steps[0]!.title, says: steps[0]!.says, task: "sys/tasks/x/step-1", stage: "passed", for: "agents/builder", by: ["agents/builder"], made: [{ ...draft }] },
     { name: "step-2", title: steps[1]!.title, says: steps[1]!.says, task: "sys/tasks/x/step-2", stage: "ready", for: "people/ana" },
   ],
-  sign: [draft],
+  sign: [{ ...draft }],
   ...more,
 });
 const draftOf = (run: RunStory) => (run.steps[0]!.made = [{ ...run.steps[0]!.made![0]! }])[0]!;
@@ -185,4 +196,31 @@ test("a space says how its work runs only if there is a way of working", () => {
   const html = drawn(<HowTheWorkRuns />, { [FOLLOWABLE]: list([{ page, title: "How we release", steps: 2, going: 0 }]) });
   expect(wordsOf(html)).toContain("How the work runs");
   expect(html).toContain('aria-label="Start How we release"');
+});
+
+test("before it is known whether a step is a yes, nothing can be done with it, and the reason is said", () => {
+  const run = story();
+  const asked = (kept: Record<string, unknown>) => way({ run: RUN }, { [runOf(RUN)]: run, ...kept });
+  const html = asked({});
+  expect(wordsOf(html)).not.toContain("This step is yours");
+  expect(buttons(html)).toEqual(["Stop", "Goes to News"]);
+  // The answer is there, and has no steps that can be read.
+  const empty = asked({ [keptSteps(STEPS, 1)]: { value: {} } });
+  expect(wordsOf(empty)).toContain("The steps of this work cannot be read, so nobody can go on with it here.");
+  expect(buttons(empty)).toEqual(["Stop", "Goes to News"]);
+  delete run.work!.who;
+  delete run.steps[1]!.for;
+  expect(buttons(asked({}))).toEqual(["Stop", "Goes to News"]);
+});
+
+test("whoever signs hears what this yes does not cover", () => {
+  const mandate = { what: { key: "mandates/prices", version: 1 }, title: "Small moves of prices", is_draft: false, why: "a mandate needs a yes of its own" };
+  const run = story();
+  run.steps[0]!.made = [draft, mandate];
+  const words = wordsOf(work(run));
+  expect(words).toContain("Not part of this yes");
+  expect(words).toContain("Small moves of prices");
+  expect(words).toContain("A mandate needs a yes of its own.");
+  expect(words.indexOf("Not part of this yes")).toBeGreaterThan(words.indexOf("Release 14: all of it"));
+  expect(wordsOf(work(story()))).not.toContain("Not part of this yes");
 });

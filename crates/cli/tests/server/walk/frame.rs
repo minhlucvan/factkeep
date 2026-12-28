@@ -67,6 +67,12 @@ impl Tab {
     }
 
     #[track_caller]
+    pub(super) fn get(&self, path: &str) -> Value {
+        let server = self.door.server();
+        server.as_ref().unwrap().with(&self.key, "GET", path, b"").is(200).json()
+    }
+
+    #[track_caller]
     pub(super) fn page(&self, key: &str, title: &str, icon: &str) {
         let text = format!("---\nicon: {icon}\n---\n\n# {title}\n\nWords about {title}.\n");
         let page =
