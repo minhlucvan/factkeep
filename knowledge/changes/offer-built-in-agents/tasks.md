@@ -1,10 +1,10 @@
 # Tasks
 
-Nothing here starts before the owner has read the plan and said go. It needs parts 2 to 4 of `run-dsh-agents`.
+The owner accepted the plan on 28 December 2026, with both changes: the pages that such an agent reads go to DeepSeek, and admin no longer sees the folder of the person. What runs an agent needs parts 2 to 4 of `run-dsh-agents`. The shapes and the templates do not.
 
 ## 1. Templates
 
-- [ ] 1.1 Contract: `runs` in `agent.toml`, and an old file that reads as before. `cargo test -p factkeep-contract`
+- [x] 1.1 Contract: `runs` in `agent.toml`, and an old file that reads as before. `cargo test -p factkeep-contract`
 - [ ] 1.2 A failing test for each scenario of "Agents come with the program". `cargo test -p factkeep`
 - [ ] 1.3 The four folders, and taking one on the command line and in the app. `cargo test -p factkeep`
 
