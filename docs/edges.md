@@ -142,6 +142,7 @@ It has the same facts and versions as the copy in Git, and the exact dates of th
 - **A source outside the scope is not in the copy.** The commands name it with its version, and say `not here`. A view with `--public-by` leaves out what rests on such a source, because nobody can know there when it was public.
 - **Dates in Git are whole seconds.** A fact can be recorded there up to one second later than on the server, and never earlier.
 - **It is no backup.** It holds one part of the server, and no server can run on it. [Save your facts](backup.md) says how to make one.
+- **A later version may ask you to begin a copy again.** The server has every version, so you lose nothing by that, unless the server [went back to a backup](server.md#go-back-to-a-backup). If you kept something of your own in the copy, save it first.
 - **Files are not copied.** The copy has the size and the hash of a [large file](commands.md#large-files), not its content.
 - **A long history takes time.** On the computer where we measured, a first copy of 10,000 commits took 27 minutes. Later runs copy only what is new.
 - **Git hooks in the folder run for each commit,** and can refuse it.
