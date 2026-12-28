@@ -210,6 +210,23 @@ fn a_page_is_made_from_its_title_and_gets_another_one_with_its_text() {
     let saved =
         send(&ana, json!({"key": "teas/green", "saw": 3, "title": "Gyokuro", "left": both})).is(200).json();
     assert_eq!((&saved["version"], &saved["title"]), (&json!(4), &json!("Gyokuro")));
+
+    // Two titles for one page are like two texts for one part: nothing is written, and the person chooses.
+    let late = json!({"key": "teas/green", "saw": 3, "title": "Assam", "left": both});
+    let refused = send(&ana, late);
+    assert_eq!(refused.status, 409);
+    let refused = refused.json();
+    assert_eq!(refused["code"], "both", "{refused}");
+    assert_eq!(
+        refused["clashes"],
+        json!([{"before": "Sencha", "mine": "Assam", "theirs": "Gyokuro"}]),
+        "{refused}"
+    );
+    // The same title is no other one, and whoever gives none has nothing against theirs.
+    let same = send(&ana, json!({"key": "teas/green", "saw": 3, "title": "Gyokuro", "left": both})).is(200);
+    assert_eq!(same.json()["written"], false);
+    send(&ana, json!({"key": "teas/green", "saw": 3, "left": both})).is(200);
+    send(&ana, json!({"key": "teas/green", "saw": 4, "title": "Assam", "left": both})).is(200);
 }
 
 #[test]

@@ -115,7 +115,8 @@ test("a title that the server writes in another way is sent once", async () => {
   expect([server.sent.length, writing.told.title, writing.isSaved]).toEqual([1, "mint", true]);
 });
 
-test("someone else's title comes in, but not over one that this person writes", async () => {
+// Until 28 December the title of this person won without a word. That loses the other one, so whoever was slower is asked.
+test("someone else's title comes in, and this person is asked if they write one too", async () => {
   const { writing, server, now, wait } = open(h(1, t("Tea")), p("Mild"));
   Object.assign(server, { version: 2, title: "Assam", content: [h(1, t("Assam")), p("Mild")] });
   writing.heard(now());
@@ -123,17 +124,21 @@ test("someone else's title comes in, but not over one that this person writes", 
   writing.entitle("Mint");
   Object.assign(server, { version: 3, title: "Zhu" });
   writing.heard(now());
-  expect(writing.told.title).toBe("Mint");
+  expect([writing.told.title, writing.told.titles]).toEqual(["Mint", { mine: "Mint", theirs: "Zhu" }]);
+  await wait();
+  expect(server.title).toBe("Zhu");
+  writing.chooseTitle("mine");
   await wait();
   expect(server.title).toBe("Mint");
 });
 
-test("two give the page a title at once: nobody is asked about a heading that they do not see", async () => {
+test("two give the page a title at once: they are asked about the title, and not about a heading that they do not see", async () => {
   const { writing, server, now, wait } = open(h(1, t("Tea")), p("Mild"));
   writing.entitle("Mint");
   Object.assign(server, { version: 2, title: "Assam", content: [h(1, t("Assam")), p("Strong")] });
   writing.heard(now());
-  expect(writing.told.clash).toBeUndefined();
+  expect([writing.told.clash, writing.told.titles]).toEqual([undefined, { mine: "Mint", theirs: "Assam" }]);
+  writing.chooseTitle("mine");
   await wait();
   expect([server.title, server.content]).toEqual(["Mint", [h(1, t("Mint")), p("Strong")]]);
   expect(writing.isSaved).toBe(true);

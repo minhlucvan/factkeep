@@ -23,12 +23,12 @@ const goesOn = async () => {
 function open(words: string, version = 1) {
   const waits: { at: number; run: () => void }[] = [];
   let clock = 0;
-  const server = { version, parts: doc(words).content!, sent: [] as { saw: number; left: Left[] }[], refuses: undefined as unknown, holds: undefined as Promise<void> | undefined };
-  const now = (): Stored => ({ version: server.version, title: "Tea", doc: { type: "doc", content: server.parts } });
+  const server = { title: "Tea", loses: false, version, parts: doc(words).content!, sent: [] as { saw: number; left: Left[] }[], refuses: undefined as unknown, holds: undefined as Promise<void> | undefined };
+  const now = (): Stored => ({ version: server.version, title: server.title, doc: { type: "doc", content: server.parts } });
   const writing = new Writing(
     now(),
     {
-      save: async (saw, left) => {
+      save: async (saw, left, title) => {
         server.sent.push({ saw, left });
         if (server.holds) await server.holds;
         if (server.refuses) throw server.refuses;
@@ -36,6 +36,8 @@ function open(words: string, version = 1) {
         const was = server.parts;
         server.parts = left.map((one) => ("same" in one ? was[one.same]! : one.node)).filter((part) => part.type === "front" || part.content?.length);
         server.version++;
+        server.title = title ?? server.title;
+        if (server.loses) throw new Error("no answer");
         return now();
       },
       read: async () => now(),
@@ -368,4 +370,74 @@ test.each([
   expect(shown().eq(before)).toBe(false);
   expect(shown().eq(schema.nodeFromJSON(theirs))).toBe(true);
   expect([writing.isSaved, writing.version]).toEqual([true, server.version]);
+});
+
+test("an answer that got lost makes no part stand twice, also if the person wrote on in it", async () => {
+  for (const [before, words, more] of [["a|b", "new", "new and more"], ["a|b", "new", "new"]] as const) {
+    const { writing, server, screen, wait, shown, stored } = open(before);
+    const { tr, doc: now } = screen.state;
+    screen.dispatch(tr.insert(now.child(0).nodeSize, schema.nodes["paragraph"]!.create(null, schema.text(words))));
+    writing.changed();
+    // The server has it, and nobody hears of that.
+    const save = server.sent.length;
+    server.loses = true;
+    await wait(1_000);
+    expect([server.sent.length, stored(), writing.told.is]).toEqual([save + 1, "a|new|b", "away"]);
+    server.loses = false;
+    const at = screen.state.doc.child(0).nodeSize + 1;
+    screen.dispatch(screen.state.tr.insertText(more, at, at + words.length));
+    writing.changed();
+    // The news of it can come first.
+    if (more === "new") writing.heard({ version: server.version, title: "Tea", doc: { type: "doc", content: server.parts } });
+    for (let turn = 0; turn < 4; turn++) await wait(2_000);
+    expect([shown(), stored(), writing.isSaved]).toEqual([`a|${more}|b`, `a|${more}|b`, true]);
+  }
+});
+
+test("an answer that got lost and what someone else wrote after it both stay", async () => {
+  const { writing, server, wait, write, shown, stored } = open("a|b|c");
+  write(0, "mine");
+  server.loses = true;
+  await wait(1_000);
+  server.loses = false;
+  server.parts = doc("mine|b|theirs").content!;
+  server.version++;
+  write(0, "mine now");
+  for (let turn = 0; turn < 4; turn++) await wait(2_000);
+  expect([shown(), stored(), writing.told.clash]).toEqual(["mine now|b|theirs", "mine now|b|theirs", undefined]);
+});
+
+test("two people change the title: whoever was slower is asked, and nothing is saved until then", async () => {
+  for (const whose of ["mine", "theirs"] as const) {
+    const { writing, server, wait } = open("a");
+    writing.entitle("Green tea");
+    writing.heard({ version: ++server.version, title: "Black tea", doc: { type: "doc", content: server.parts } });
+    expect(writing.told.titles).toEqual({ mine: "Green tea", theirs: "Black tea" });
+    server.title = "Black tea";
+    await wait(5_000);
+    expect([server.sent.length, writing.isSaved]).toEqual([0, false]);
+    writing.chooseTitle(whose);
+    await wait(1_000);
+    expect(writing.told.titles).toBeUndefined();
+    expect([writing.told.title, server.title, writing.isSaved]).toEqual([whose === "mine" ? "Green tea" : "Black tea", whose === "mine" ? "Green tea" : "Black tea", true]);
+  }
+});
+
+test("both gave it the same title, so there is nothing to ask", async () => {
+  const { writing, server } = open("a");
+  writing.entitle("Green tea");
+  writing.heard({ version: ++server.version, title: "Green tea", doc: { type: "doc", content: server.parts } });
+  expect([writing.told.titles, writing.isSaved]).toEqual([undefined, true]);
+});
+
+test("the parts that are not saved can be told, so that nobody loses them", async () => {
+  const { writing, server, wait, write } = open("a|b|c");
+  server.refuses = refusal(403, "not_allowed");
+  write(1, "mine");
+  await wait(1_000);
+  expect(writing.unsaved.map(wordsOf)).toEqual(["mine"]);
+  server.refuses = undefined;
+  write(1, "mine too");
+  await wait(1_000);
+  expect(writing.unsaved).toEqual([]);
 });

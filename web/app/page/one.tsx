@@ -146,7 +146,7 @@ function Written({ page, title, look: lookOfPage, way, query, isNew = false, wai
   const mayWrite = page.writes && !isOld && !trashed && page.doc !== undefined;
   const writes = mayWrite && !frame.locked;
   const { part: editor, why: whyNoEditor } = useEditor(writes);
-  const { writing, why: whyNoText } = useWriting(space, page, writes, editor);
+  const { writing, left, why: whyNoText } = useWriting(space, page, writes, editor);
   const touched = [pageOf(key), versionsOf(key), besidesOf(key), belowOf(key), placesIn(way.length ? (parents(key).at(-1) ?? "") : "")];
 
   /** Does one thing, once, and says if it did not work. */
@@ -291,6 +291,7 @@ function Written({ page, title, look: lookOfPage, way, query, isNew = false, wai
       )}
       <Judged page={page} isBehind={waits !== undefined} writing={writing} isPlain={isOld || isNew} touched={touched} does={does}>
         <WithProperties page={frame.locked ? { ...page, writes: false } : page} adding={adding} onAdding={setAdding} touched={touched} does={does} />
+        {left && editor && !isOld && <editor.Left writing={left} />}
         {writing && editor ? (
           <editor.PageText writing={writing} writes opensAll={isAsked} known={known} onGo={(one) => go(addressOf(one.key, one))} say={(says) => say({ says })} onOpen={open} onMake={(title) => makePage(space, title, key)} />
         ) : (
@@ -312,7 +313,7 @@ function Written({ page, title, look: lookOfPage, way, query, isNew = false, wai
 }
 
 /** The text that this person writes in. It gets what others write, and comes from the server letter by letter. */
-function useWriting(space: Space, page: PageShown, writes: boolean, editor: Editor | undefined): { writing: Writing | undefined; why: unknown } {
+function useWriting(space: Space, page: PageShown, writes: boolean, editor: Editor | undefined): { writing: Writing | undefined; left: Writing | undefined; why: unknown } {
   const { key, version } = page;
   const [now, setNow] = useState<{ writing?: Writing; why?: unknown }>({});
   const { writing } = now;
@@ -342,7 +343,7 @@ function useWriting(space: Space, page: PageShown, writes: boolean, editor: Edit
   }, [space, key, version, says, writes, writing, editor]);
   // Whoever leaves the page does not leave words behind that wait for their turn.
   useEffect(() => () => writing?.now(), [writing]);
-  return { writing: writes ? writing : undefined, why: now.why };
+  return { writing: writes ? writing : undefined, left: writes ? undefined : writing, why: now.why };
 }
 
 /** Whether the text on the screen is this version, and nothing in it waits. It can catch up long after the page came. */

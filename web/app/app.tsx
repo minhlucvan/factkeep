@@ -12,6 +12,7 @@ import { Later, Part } from "./later.tsx";
 import { OnePage } from "./page/index.tsx";
 import { People } from "./people/index.tsx";
 import { toPage, useHeights } from "./heights.ts";
+import { asksToLeave } from "./leaving.ts";
 import { newAddress, placeIn } from "./questions.ts";
 import { SpacePage } from "./space/index.tsx";
 import { OneTask, Tasks } from "./tasks/index.tsx";
@@ -107,6 +108,8 @@ function Inside({ space }: { space: Space }) {
   const [news, setNews] = useState("");
   const telling = useMemo<Telling>(() => ({ say: setSaid, tell: setNews }), []);
   const going = useWays(() => setNews(""));
+
+  useEffect(() => asksToLeave(space), [space]);
 
   const { state } = space.access;
   if (state.is === "covered") {

@@ -29,6 +29,8 @@ export type Told = {
   title: string;
   /** Both changed the same part. Nothing is saved until the person chooses. */
   clash?: Clash;
+  /** Both gave the page another title. This waits for the person too. */
+  titles?: { mine: string; theirs: string };
 };
 
 /** Where the text is shown. */
@@ -68,6 +70,10 @@ export class Writing {
   /** Where the server has the heading that says the title again. */
   #line: { at: number; line: JSONContent } | undefined;
   #typed: string | undefined;
+  /** Someone else gave the page another title since this person began with theirs. */
+  #isTitleAsked = false;
+  /** What was sent and got no answer. Nobody knows whether the server has it, until its page was read again. */
+  #unsure: { sent: readonly Part[]; title: string | undefined; isRead: boolean } | undefined;
   #told: Told;
 
   constructor(page: Stored, server: Server, later: Later = soon) {
@@ -85,7 +91,7 @@ export class Writing {
     return this.#told;
   }
   get isSaved(): boolean {
-    return this.#is === "saved" && !this.#told.clash;
+    return this.#is === "saved" && !this.#told.clash && !this.#told.titles;
   }
   /** The version that the text on the screen begins from. */
   get version(): number {
@@ -93,6 +99,11 @@ export class Writing {
   }
   get doc(): Part {
     return this.#state.doc;
+  }
+
+  /** What this person wrote and that is not saved, for whoever cannot write here any more. */
+  get unsaved(): readonly Part[] {
+    return this.#isOver ? [] : this.#follow.unsaved(this.#mine());
   }
 
   watch(tell: () => void): () => void {
@@ -159,10 +170,20 @@ export class Writing {
     this.#go();
   }
 
+  chooseTitle(whose: "mine" | "theirs"): void {
+    if (!this.#isTitleAsked) return;
+    this.#isTitleAsked = false;
+    if (whose === "theirs") this.#typed = undefined;
+    this.#wantsSave = true;
+    this.#go();
+  }
+
   /** This person may not see the page any more. */
   forget(): void {
     this.#isOver = true;
     this.#news = undefined;
+    this.#typed = undefined;
+    this.#isTitleAsked = false;
     this.#rest = EditorState.create({ schema });
     this.#say("saved");
   }
@@ -187,26 +208,32 @@ export class Writing {
     if (this.#news?.version === this.#follow.version && this.#follow.isTouched(this.#mine())) this.#news = undefined;
     if (this.#news) {
       const parts = partsOf(this.#news);
-      this.#follow.heard(this.#news.version, parts);
-      this.#title = this.#news.title;
+      const { version, title } = this.#news;
+      // It can be the answer that got lost. Else the same words would come in once more, as those of someone else.
+      if (this.#unsure && version > this.#follow.version && this.#follow.isThere(this.#unsure.sent, parts)) this.#follow.saved(this.#unsure.sent, version, parts);
+      else this.#follow.heard(version, parts);
+      if (this.#typed !== undefined && title !== this.#title && title !== this.#unsure?.title) this.#isTitleAsked = true;
+      this.#title = title;
       this.#line = lineIn(parts);
     }
     this.#news = undefined;
     const mine = this.#mine();
     if (this.#typed === this.#title) this.#typed = undefined;
+    if (this.#typed === undefined) this.#isTitleAsked = false;
     if (!this.#follow.isTouched(mine) && this.#typed === undefined) {
       this.#lay(this.#follow.look(mine).changes);
       this.#wantsSave = false;
       return this.#say("saved");
     }
     const { clashes, left } = this.#look();
-    if (!this.#wantsSave || clashes.length) return this.#say(this.#is === "saved" ? "waits" : this.#is);
+    if (!this.#wantsSave || clashes.length || this.#isTitleAsked) return this.#say(this.#is === "saved" ? "waits" : this.#is);
     void this.#send(this.#mine(), left);
   }
 
   async #send(sent: Part[], left: Left[]): Promise<void> {
     this.#wantsSave = false;
     this.#say("sends");
+    if (this.#unsure && !this.#unsure.isRead) return this.#read(this.#unsure);
     const title = this.#typed;
     const line = title === undefined ? undefined : this.#line;
     // Nobody sees that heading here, so it never clashes: it gets the new title only on its way.
@@ -218,6 +245,7 @@ export class Writing {
         title,
       );
       if (this.#isOver) return;
+      this.#unsure = undefined;
       const parts = partsOf(page);
       this.#follow.saved(sent, page.version, parts);
       this.#title = page.title;
@@ -227,8 +255,26 @@ export class Writing {
       this.#is = "waits";
     } catch (why) {
       if (this.#isOver) return;
+      if (isLost(why)) this.#unsure = { sent, title, isRead: false };
       return this.#failed(why);
     }
+    this.#go();
+  }
+
+  /** Looks what the server has, before anything is sent again. */
+  async #read(unsure: { isRead: boolean }): Promise<void> {
+    try {
+      const page = await this.#server.read();
+      if (page.version >= Math.max(this.#follow.version, this.#news?.version ?? 0)) this.#news = page;
+    } catch (why) {
+      if (this.#isOver) return;
+      // There is no such page: so it was not made.
+      if (!(why instanceof Refusal && why.status === 404)) return this.#failed(why);
+    }
+    if (this.#isOver) return;
+    unsure.isRead = true;
+    this.#is = "waits";
+    this.#wantsSave = true;
     this.#go();
   }
 
@@ -245,7 +291,7 @@ export class Writing {
       return this.#say("waits");
     }
     // A login that ended comes back, and everything else that passes too.
-    if (!(why instanceof Refusal) || why.isPassing || why.status === 401) {
+    if (isLost(why) || (why as Refusal).status === 401) {
       this.#is = "away";
       this.#again();
       return this.#say("away", why);
@@ -271,7 +317,7 @@ export class Writing {
     this.#is = is;
     this.#why = why;
     const clash = this.#isOver ? undefined : this.#look().clashes[0];
-    this.#told = { is, title: this.#typed ?? this.#title, ...(why !== undefined && { why }), ...(clash && { clash }) };
+    this.#told = { is, title: this.#typed ?? this.#title, ...(why !== undefined && { why }), ...(clash && { clash }), ...(this.#isTitleAsked && this.#typed !== undefined && { titles: { mine: this.#typed, theirs: this.#title } }) };
     for (const tell of [...this.#watchers]) tell();
   }
 
@@ -310,6 +356,9 @@ export class Writing {
     this.#follow.shown(changes);
   }
 }
+
+/** Whether nobody knows what became of what was sent. */
+const isLost = (why: unknown): boolean => !(why instanceof Refusal) || why.isPassing;
 
 const partsOf = ({ doc, links, title }: Stored): Part[] => schema.nodeFromJSON(asLinks(withTitle(doc, title), links)).content.content.slice();
 

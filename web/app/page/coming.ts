@@ -22,6 +22,7 @@ export function coming<Part>(load: () => Promise<Part>): (isWanted: boolean) => 
         isOver = true;
       };
     }, [isWanted]);
-    return isWanted ? now : {};
+    // What is here stays, for whoever needs it once more.
+    return isWanted || now.part ? now : {};
   };
 }

@@ -165,6 +165,19 @@ export class Follow {
     if (version >= this.#version) [this.#version, this.#theirs] = [version, theirs];
   }
 
+  /** Whether what was sent stands there, though no answer said so: all that is new in it, and nothing that it took away. */
+  isThere(sent: readonly Part[], theirs: readonly Part[]): boolean {
+    const gone = pairs(this.#old, sent, (one, part) => isSame(one.part, part)).flatMap((at, was) => (at === undefined ? [this.#old[was]!] : []));
+    const now = sentIn(this.#old, sent, theirs);
+    return now.every((one) => !one.isOwn || one.stored || !words(one.part)) && !gone.some((one) => theirs.some((part) => isKnown(one, part)));
+  }
+
+  /** What this person wrote and the server does not have. */
+  unsaved(mine: readonly Part[]): Part[] {
+    const kept = new Set(pairs(this.#old, mine, (one, part) => isSame(one.part, part)));
+    return mine.filter((part, at) => !kept.has(at) && !!words(part));
+  }
+
   /** Whether someone wrote here since the last save. */
   isTouched(mine: readonly Part[]): boolean {
     return mine.length !== this.#old.length || mine.some((part, at) => !isSame(part, this.#old[at]!.part));

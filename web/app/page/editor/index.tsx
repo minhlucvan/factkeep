@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 
 import { HiddenNotes } from "../../../design/notes.tsx";
 import { Asking, type Make } from "./asking.tsx";
-import { Both } from "./both.tsx";
+import { Both, BothTitles, NotSaved } from "./both.tsx";
 import { Bubble } from "./bubble.tsx";
 import { Grip } from "./grip.tsx";
 import { atWords, LAID, plugins, type First } from "./keys.ts";
@@ -15,6 +15,7 @@ import { drawn, itemView, toggleView } from "./looks.ts";
 import { areShown, notesIn, showNotes } from "./notes.ts";
 import { useTold } from "./open.ts";
 import { pasting } from "./pasting.ts";
+import { whyOf } from "../../words.ts";
 import { PARTS, schema } from "./schema.ts";
 import type { Writing } from "./writing.ts";
 
@@ -27,12 +28,25 @@ const DRAWN = PARTS.map((part) => {
   return view ? part.extend({ addNodeView: () => view }) : part;
 });
 
+/** What this person wrote, for as long as it is not saved and they cannot write here any more. */
+export function Left({ writing }: { writing: Writing }) {
+  const { is, clash, titles } = useTold(writing);
+  // Whoever locks their own page saves first, and that takes a moment.
+  if (writing.isSaved || ((is === "waits" || is === "sends") && !clash && !titles)) return null;
+  const { unsaved } = writing;
+  return (
+    <NotSaved parts={unsaved}>
+      <b>What you wrote last is not saved,</b> and nobody can write here now. {unsaved.length > 0 ? "Copy it from here if you need it." : titles ? `Your title was “${titles.mine}”.` : "It was a change without words of its own."}
+    </NotSaved>
+  );
+}
+
 /** The text of a page, to read and to write in. The elements and classes are those of the approved design, so that its
  * styles fit. `writingOf` makes the `writing`, which saves by itself, and says with `useTold` how far it is. `say` gets a line
  * for the person, such as after pasting. `onMake` makes a page below this one, and `onOpen` opens the page that a link such
  * as `[[Name]]` means. With `opensAll` no part is closed at first, such as while someone is asked for a yes. */
 export function PageText({ writing, writes, say, onMake, onOpen, onAsk, opensAll = false, known, onGo }: { writing: Writing; writes: boolean; say: (words: string) => void; onMake: Make; onOpen: (link: string) => void; onAsk?: (words: string) => void; opensAll?: boolean; known: Known; onGo: (page: { key: string; opens: boolean }) => void }) {
-  const { clash } = useTold(writing);
+  const { clash, titles, is, why } = useTold(writing);
   const speak = useRef(say);
   const opener = useRef(onOpen);
   const isAll = useRef(opensAll);
@@ -133,6 +147,20 @@ export function PageText({ writing, writes, say, onMake, onOpen, onAsk, opensAll
   return (
     <>
       {editor && count > 0 && <HiddenNotes count={count} isShown={isShown} onTurn={() => editor.view.dispatch(showNotes(editor.state, !isShown))} />}
+      {writes && (is === "refused" || is === "away") && (
+        <NotSaved parts={[]}>
+          {is === "refused" ? (
+            <>
+              <b>Your last words are not saved.</b> {whyOf(why)} They stay here, and the page tries again when you write on.
+            </>
+          ) : (
+            <>
+              <b>Your last words are not saved yet,</b> because no answer came. They stay here, and are saved when the server is back.
+            </>
+          )}
+        </NotSaved>
+      )}
+      {titles && writes && <BothTitles titles={titles} onChoose={(whose) => writing.chooseTitle(whose)} />}
       {clash && writes && <Both clash={clash} onChoose={(whose) => writing.choose(whose)} />}
       <div id="doc" ref={place} />
       {writes && (
