@@ -143,7 +143,7 @@ mod tests {
     #[test]
     fn what_was_seen_after_a_backup_does_not_count() {
         let at = Timestamp::from_millis(0).unwrap();
-        let id = FactId::of(CommitId(1), 1, at);
+        let id = FactId::begun(CommitId(1), at, &Key::parse("teas/green").unwrap());
         let page = Record {
             trashed: false,
             since: Vec::new(),

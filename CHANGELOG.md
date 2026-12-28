@@ -43,6 +43,10 @@ The first release, 0.1.0.
 - Scopes for tasks: a task can name the part of the workspace it belongs to. Its agent writes only there, and gets the rules that apply there with the task.
 - A web app on the server: a board of tasks, their chains, artifacts with two versions side by side, agents with their keys, and what happens now.
 
+### Changed
+
+- The id of a page has another form, such as `F1042-K9F2A7QX3M`, and no longer depends on what else came with the same commit. Only a space made by a build of 28 December 2026 or earlier has the other form. Its pages, versions, comments, decisions and tasks stay as they are. What hung on such an id is no longer found: favourites, what you have seen, the steps read from a page with the work that follows them, suggestions, and how far a mandate is, so its count begins again at zero. A copy of a server from that time may have to begin again. For anything but a try, make a new space.
+
 ### Fixed
 
 - `factkeep find` showed the words of an approval if the fact above it had been refused. Now a list never shows them. `factkeep get` does, as before.

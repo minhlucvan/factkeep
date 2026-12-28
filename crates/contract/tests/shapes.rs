@@ -10,7 +10,7 @@ use factkeep_contract::{
 use serde_json::{Value, json};
 
 const AT: &str = "2026-12-25T09:30:00Z";
-const ID: &str = "F1042-3-K9F2";
+const ID: &str = "F1042-K9F2A7QX3M";
 const HASH: &str = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
 
 fn dependency() -> Value {

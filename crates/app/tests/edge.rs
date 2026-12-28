@@ -11,8 +11,8 @@ use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
 use common::{block_on, get, given, key, scope};
 use factkeep_app::{AnyStore, Copied, Error, Facts, Hand, NotPushed, Origin, Search, Seen, View, copy, look};
 use factkeep_contract::{
-    Act, At, Author, Changed, Clock, Commit, CommitId, Committed, Dependency, Edge, Expected, Fact, Key,
-    Kind, MAX_PART, Page, Recipe, Record, Review, Status, Store, StoreError, Timestamp, Version, Write,
+    Act, At, Author, Changed, Clock, Commit, CommitId, Committed, Dependency, Edge, Expected, Fact, FactId,
+    Key, Kind, MAX_PART, Page, Recipe, Record, Review, Status, Store, StoreError, Timestamp, Version, Write,
 };
 use factkeep_store_memory::MemoryStore;
 use factkeep_store_sqlite::SqliteStore;
@@ -362,9 +362,24 @@ fn whole_store(store: &impl Store) -> Vec<Vec<Record>> {
     all
 }
 
+/// A copy has commits of its own and so ids of its own, worked out in the one way that every store has.
+fn assert_ids(store: &impl Store) {
+    let keys = block_on(store.scan(None, Page::first(10_000), At::Latest)).unwrap();
+    let all = block_on(store.history(&keys, At::Latest)).unwrap();
+    assert!(all.len() > 3, "{keys:?}");
+    for versions in all {
+        let first = &versions[0];
+        let id = FactId::begun(first.commit, first.recorded_at, &first.key);
+        assert!(versions.iter().all(|record| record.id.as_ref() == Some(&id)), "{versions:?}");
+        let found = block_on(store.get_many(&[id.address()], At::Latest)).unwrap().remove(0).unwrap();
+        assert_eq!(found.now(), versions[versions.len() - 1].now(), "{id}");
+    }
+}
+
 /// Scenario: edge-stores: A page moves within the scope
 /// Scenario: edge-stores: A page leaves and comes back
 /// Scenario: edge-stores: An edge is begun after the moves
+/// Scenario: identity: A copy works its ids out
 #[test]
 fn a_copy_takes_every_move_along() {
     let (ledger, place, folder) = (shop(), Place::new(), tempfile::tempdir().unwrap());
@@ -373,6 +388,7 @@ fn a_copy_takes_every_move_along() {
         let store = SqliteStore::open(&folder.path().join(name), hand.clock()).unwrap();
         let copied = block_on(look(&ledger, &store, &origin()))
             .and_then(|ahead| block_on(copy(&store, &hand, ahead, &mut |_| {})));
+        assert_ids(&store);
         (copied.unwrap_or_else(|error| panic!("{name}: {error}")).commits, whole_store(&store))
     };
     into("edge.db");
@@ -386,6 +402,8 @@ fn a_copy_takes_every_move_along() {
     }
     let fresh = Place::new();
     fresh.copy(&ledger).unwrap();
+    assert_ids(&place.open().0);
+    assert_ids(&*ledger.store);
     assert_eq!(whole_store(&place.open().0), whole_store(&fresh.open().0));
     assert_eq!(place.commits(), fresh.commits());
     assert_eq!(place.git(&["status", "--porcelain", "--untracked-files=all"]), "");

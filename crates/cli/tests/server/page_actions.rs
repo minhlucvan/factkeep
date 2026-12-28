@@ -380,7 +380,7 @@ fn a_page_is_seen_by_its_id() {
     assert_eq!(before["news"]["total"], 2);
     all.done(&all.reader, "page.seen", &json!({"upto": before["upto"], "id": id}));
     assert_eq!(day()["news"]["total"], 1);
-    let refused = json!({"upto": before["upto"], "id": "F999-1-AAAA"});
+    let refused = json!({"upto": before["upto"], "id": "F999-AAAAAAAA01"});
     act(&all.server, &all.reader, "page.seen", &refused).refused(404, "not_found");
     assert_eq!(day()["news"]["total"], 1);
 }

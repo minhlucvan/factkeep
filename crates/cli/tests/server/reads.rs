@@ -437,7 +437,7 @@ fn a_page_is_found_by_its_identity_and_by_an_older_address() {
     look(&server, &person, &format!("page?id={id}&key=notes/none")).refused(400, "invalid");
     look(&server, &person, "page?id=shop").refused(400, "invalid");
     look(&server, &person, "page/versions").refused(400, "invalid");
-    look(&server, &person, "page?id=F999-1-AAAA").refused(404, "not_found");
+    look(&server, &person, "page?id=F999-AAAAAAAA01").refused(404, "not_found");
     // In another space the identity is worth nothing.
     look(&server, &other, &format!("page?id={id}")).refused(404, "not_found");
 
