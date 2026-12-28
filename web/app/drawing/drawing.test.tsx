@@ -9,7 +9,7 @@ import { trace } from "./trace.ts";
 
 const page = (key: string, more: Partial<GraphThing> = {}): GraphThing => ({ key, title: key.split("/").at(-1)!, kind: "page", place: key.split("/")[0]!, standing: "nobody", version: 1, ...more });
 const line = (from: number, to: number, kind: GraphLine["kind"] = "rests"): GraphLine => ({ from: from, to, kind });
-const graph = (things: GraphThing[], lines: GraphLine[] = []): Graph => ({ things, lines, total: things.length, complete: true });
+const graph = (things: GraphThing[], lines: GraphLine[] = []): Graph => ({ things, lines, total: things.length, complete: true, upto: 1 });
 const names = (all: Iterable<Thing>) => [...all].map(({ key }) => key);
 const KINDS = { rests: true, links: true, made: false, approved: false };
 

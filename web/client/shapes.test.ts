@@ -1,11 +1,22 @@
 import { expect, test } from "vitest";
 
-import type { Accepted, AcceptedWay, Agents, Assigned, AtWork, Beginning, Called, ChangedCollection, Computer, Favourites, FieldRefused, FieldSet, FollowableList, Followed, Found, Head, Journal, Keys, LeftOver, Logins, MadeKey, MandateAsked, MandateChanged, MandateList, MandateStory, Me, Members, NeedsYes, NewsLine, NewsTold, Page, PageSaved, PageSteps, PageStepsRead, Places, Reviewed, RoleSet, Rows, RunChanged, RunList, RunStory, SpaceMade, Spaces, StartText, StepsDecided, StepsRead, StoredThere, TaskLine, Task, Tasks, TaskStory, TextFile, Tips, Today, Trash, Tried, Trust, Undone, Versions, WaitsForMe } from "./shapes.ts";
+import type { Accepted, AcceptedWay, Agents, Assigned, AtWork, Beginning, Called, ChangedCollection, Computer, Favourites, FieldRefused, FieldSet, FollowableList, Followed, Found, Graph, Head, Journal, Keys, LeftOver, Logins, MadeKey, MandateAsked, MandateChanged, MandateList, MandateStory, Me, Members, NeedsYes, NewsLine, NewsTold, Page, PageSaved, PageSteps, PageStepsRead, Places, Reviewed, RoleSet, Rows, RunChanged, RunList, RunStory, SpaceMade, Spaces, StartText, StepsDecided, StepsRead, StoredThere, TaskLine, Task, Tasks, TaskStory, TextFile, Tips, Today, Trash, Tried, Trust, Undone, Versions, WaitsForMe } from "./shapes.ts";
 
 // A Rust test reads the part between the two marks as JSON, and compares each with a real answer. TypeScript compares
 // them with the types. So neither can change alone. `fr\u006fm` is written so that `cargo xtask check` does not take it
 // for an import.
 const samples = /* samples */ {
+  "graph": {
+    "things": [
+      { "key": "agents/writer", "kind": "agent", "place": "agents", "title": "writer" },
+      { "id": "F13-2NDEXYJBW2", "key": "notes/one", "kind": "page", "place": "notes", "standing": "nobody", "title": "One", "version": 1 },
+      { "id": "F19-6WVWXN2Z2J", "key": "prices/offer", "kind": "value", "out_of_date": true, "place": "prices", "standing": "nobody", "title": "offer", "value": "4.2", "version": 1 },
+      { "id": "F17-HT574TYM25", "key": "prices/zhu", "kind": "value", "place": "prices", "standing": "waits", "title": "zhu", "value": "4.0", "version": 2, "waits_value": "9" },
+      { "icon": "leaf", "id": "F1-CH94AVC6Q8", "key": "teas/zhu", "kind": "page", "place": "teas", "standing": "waits", "title": "Zhu", "version": 2 }
+    ],
+    "lines": [{ "fr\u006fm": 1, "to": 0, "kind": "made" }, { "fr\u006fm": 2, "to": 3, "kind": "rests", "behind": true }],
+    "total": 5, "complete": true, "upto": 20
+  },
   "news": {
     "events": [
       { "event": "again", "space": "acme", "upto": 1 },
@@ -1284,6 +1295,7 @@ const samples = /* samples */ {
     ]
   }
 } /* end */ satisfies {
+  graph: Graph;
   news: NewsTold;
   head: Head;
   me: Me;

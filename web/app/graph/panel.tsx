@@ -27,7 +27,8 @@ export function Panel({ one, isTrace, part, onChoose, onTrace, onClose }: Own) {
   const { value: story } = useAnswer<TaskStory>(kind === "task" ? taskOf(key) : null);
   // An answer about another version says nothing of this one.
   const review = found?.version === version ? found : undefined;
-  const open = useGoing().link(pageAddress(key));
+  // What a program stored has no page to write in, only one that shows it with all that was said about it.
+  const open = useGoing().link(kind === "value" ? `/w/${key}` : pageAddress(key));
   const trace = <Button onClick={onTrace}>{isTrace ? "Show on the map" : "Trace it"}</Button>;
   const text = kind === "page" ? firstWords(page?.doc) : story?.task.goal;
   const list = (name: string, way: "in" | "out", line: LineKind) => <List name={name} things={tiedTo(one, way, line)} decides={decides} onChoose={onChoose} />;
@@ -88,9 +89,11 @@ const tiedTo = (one: Thing, way: "in" | "out", kind: LineKind): Thing[] => [...n
 const authorIn = ({ versions }: Reviewed): Author => Object.fromEntries((versions as { wrote: [string, string][] }[])[0]?.wrote ?? []);
 
 function Value({ one: { standing, value, waits_value: next } }: { one: Thing }) {
-  if (standing !== "waits") return <p className="graph-value">{value}</p>;
+  // Large letters are for a number or a few words.
+  const kind = Math.max(value?.length ?? 0, (standing === "waits" && next?.length) || 0) > SHORT ? "graph-value is-long" : "graph-value";
+  if (standing !== "waits") return <p className={kind}>{value}</p>;
   return (
-    <p className="graph-value">
+    <p className={kind}>
       {value !== undefined && (
         <>
           <span className="unseen">Now </span>

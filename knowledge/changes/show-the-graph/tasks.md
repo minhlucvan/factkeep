@@ -14,8 +14,8 @@
 
 ## 3. The page
 
-- [ ] 3.1 `web/app/graph`, loaded only when it is opened, drawn as the design. Test: `pnpm test`
-- [ ] 3.2 A walk with real clicks against the server. Test: `cargo test -p factkeep --test walk`
+- [x] 3.1 `web/app/graph`, loaded only when it is opened, drawn as the design. Test: `pnpm test`
+- [x] 3.2 A walk with real clicks against the server. Test: `cargo test -p factkeep --test walk`
 
 ## 4. The end
 

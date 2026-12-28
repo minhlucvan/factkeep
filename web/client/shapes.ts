@@ -376,7 +376,7 @@ export type GraphThing = {
 export type GraphLine = { from: number; to: number; kind: "rests" | "links" | "made" | "approved"; behind?: boolean };
 /** `GET /v1/graph`: what this reader may see of a space, or of one place in it, and the lines between that. If there is too
  * much, there are no things, or only those of the place without what they are tied to elsewhere. */
-export type Graph = { things: GraphThing[]; lines: GraphLine[]; total: number; complete: boolean };
+export type Graph = { things: GraphThing[]; lines: GraphLine[]; total: number; complete: boolean; upto: Commit };
 
 /** `GET /api/favourites` */
 export type Favourites = { favourites: { key: string; page: Listed | null; written: string | null }[] };

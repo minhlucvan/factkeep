@@ -52,7 +52,8 @@ fn a_person_goes_through_the_graph_with_keys_only() {
     assert_eq!(tab.run(loaded), false, "it comes only when somebody opens it");
     tab.tab_to("Graph");
     tab.browser.press(&["Enter"]);
-    tab.until(&format!("{ALL}?.startsWith('5 things, 3 lines')"));
+    // The handbook is in each new space.
+    tab.until(&format!("{ALL}?.startsWith('6 things, 3 lines')"));
     assert_eq!(tab.run(loaded), true);
 
     tab.browser.press(&["/"]);
@@ -68,7 +69,7 @@ fn a_person_goes_through_the_graph_with_keys_only() {
     tab.tab_to("Trace it");
     tab.browser.press(&["Enter"]);
     tab.until("location.search.includes('look=trace')");
-    tab.until(&format!("{ALL} === '1 below it, 1 that follow'"));
+    tab.until(&format!("{ALL} === '2 below it, 1 that follow'"));
 
     // To the page and back: the same thing, looked at in the same way.
     tab.run("document.querySelector('.graph-acts a').click()");
@@ -139,10 +140,15 @@ fn a_person_says_no_to_a_value_in_the_graph_and_takes_it_back_on_its_page() {
     assert_eq!(standing(&tab), "refused");
 
     tab.run("document.querySelector('.graph-acts a').click()");
-    tab.until("document.querySelector('#yes')?.innerText.includes('The scale was wet')");
-    tab.wants_to_say_yes();
-    tab.presses("Yes, this is right");
-    tab.sees("said yes, ");
+    tab.until("location.pathname.endsWith('/w/seeds/germination')");
+    tab.sees("The scale was wet");
+    tab.presses("Approve version 2");
+    tab.until("document.body.innerText.includes('Version 2 is approved.')");
     assert_eq!(standing(&tab), "approved");
+    // The side of the older pages leads back to the graph too.
+    tab.run(
+        "[...document.querySelectorAll('#side a')].find((it) => it.textContent.trim() === 'Graph').click()",
+    );
+    tab.until("[...document.querySelectorAll('.graph-views button')].some((it) => it.textContent === 'Needs a look 2')");
     tab.ends_clean();
 }

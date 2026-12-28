@@ -47,6 +47,23 @@ Two tests came later, and each failed first:
 - `a_wrong_value_is_not_there` found a mistake. A person who wrote only a value that is left out stayed in the graph, tied to nothing.
 - `a_long_value_is_cut`: values were cut after 80 characters, and not after 2,000 as planned.
 
+### The page, from 3.1
+
+The first tests of the page were red only because its files were not there. These failed first for the right reason:
+
+- 7 tests for the shape of the answer, 1 for the signs of pages, 3 for what a new version did to the pages above it.
+- 2 tests for the no: there was no button, and nothing that says when one may stand there.
+
+The test for a long value came with its code and was not seen red.
+
+### The walks, from 3.2
+
+The first run against the real server found three mistakes in the app and three in the walks. In the app:
+
+- After a no, the way led to `/pages/…`, where a value has no page. It leads to `/w/…` now.
+- The side of the older pages had no row "Graph".
+- The shape in `web/client/shapes.ts` had no `upto`. The real answer is compared with a sample now.
+
 ## Broken on purpose
 
 ### Who decided and which work gave it, from 2.3
@@ -137,7 +154,26 @@ $ cargo test -p factkeep-server -p factkeep-review -p factkeep-team
 
 The two larger runs were before the last change, which cuts a value after 2,000 characters. The numbers are in `design.md`. They were taken before that change too, with values that are not cut.
 
+### The page and the walks, from 3.1 and 3.2
+
+```text
+$ pnpm test
+Tests  624 passed (624)
+$ cargo test -p factkeep --test server walk:: -- --ignored --test-threads=1
+test result: FAILED. 165 passed; 1 failed
+$ cargo test -p factkeep --test server walk::frame::the_keyboard -- --ignored --test-threads=1
+test result: ok. 2 passed; 0 failed
+$ cargo test -p factkeep --test server
+test result: FAILED. 638 passed; 1 failed
+$ cargo test -p factkeep --test server app::
+test result: ok. 25 passed; 0 failed
+```
+
+The one walk counted key presses through the side, and the new row adds one. The one test holds the list of addresses of the app, and `/graph` was not in it. Both were put right and ran again alone, not the whole run.
+
+The page is as the design: ten pictures, light, dark, wide and phone, were laid beside it. 500 things come in 0.8 seconds and 2,000 in 3.8 seconds, in a browser without a graphics card.
+
 ## Not run
 
-- The page, which is not there yet, and `cargo xtask verify`.
+- `cargo xtask verify`.
 - The graph of a server over a vault.

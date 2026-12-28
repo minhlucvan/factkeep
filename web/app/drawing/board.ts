@@ -542,7 +542,9 @@ export class Board {
     this.#pen.font = `${weight} ${size}px ${FONT}`;
   }
 
-  #cut(words: string, room: number): string {
+  #cut(all: string, room: number): string {
+    // A value can be very long, and no room holds more than this.
+    const words = all.length > MOST_LETTERS ? `${all.slice(0, MOST_LETTERS)}…` : all;
     if (this.#pen.measureText(words).width <= room) return words;
     const letters = [...words];
     while (letters.length && this.#pen.measureText(`${letters.join("")}…`).width > room) letters.pop();
@@ -550,5 +552,6 @@ export class Board {
   }
 }
 
+const MOST_LETTERS = 120;
 const radius = ({ r }: Thing, scale: number): number => Math.max(2.6, r * Math.pow(scale, 0.8));
 const isOver = (one: Room, other: Room): boolean => one.left < other.left + other.width && one.left + one.width > other.left && one.top < other.top + other.height && one.top + one.height > other.top;

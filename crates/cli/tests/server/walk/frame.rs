@@ -309,7 +309,7 @@ fn the_keyboard_never_gets_lost() {
     assert_eq!(tab.here(), "Zhu");
 
     // Hidden and shown again.
-    tab.browser.press(&["Shift+Tab"; 7]);
+    tab.browser.press(&["Shift+Tab"; 8]);
     assert_eq!(tab.here(), "Hide this list");
     tab.browser.press(&["Enter"]);
     tab.until("document.activeElement.ariaLabel === 'Show or hide the list of pages' && !document.getElementById('side')");

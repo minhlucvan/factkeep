@@ -251,11 +251,23 @@ main:has(> .graph-bar):has(> #news:not(:empty)) {
   line-height: 1.15;
   overflow-wrap: anywhere;
 }
+.graph-value.is-long {
+  max-height: 230px;
+  overflow: auto;
+  font-size: 1rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1.5;
+}
 .graph-value s {
   margin-inline-end: 8px;
   color: var(--soft);
   font-size: 1.625rem;
   font-weight: 400;
+}
+.graph-value.is-long s {
+  display: block;
+  font-size: inherit;
 }
 .graph-warns {
   margin: 12px 0;

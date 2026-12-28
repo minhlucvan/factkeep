@@ -17,6 +17,7 @@ const SHOP: Graph = {
   lines: [{ from: 1, to: 0, kind: "rests", behind: true }, { from: 0, to: 3, kind: "rests" }, { from: 2, to: 0, kind: "rests" }],
   total: 4,
   complete: true,
+  upto: 1,
 };
 const review = { version: 2, latest: 2, shown: "mark", unchecked: false, gone: false, moved: [], versions: [{ wrote: [["agent", "agents/buyer"]] }], ruling: { mandate: { key: "mandates/prices", version: 1 }, given_by: "people/ana", accepted: false, stopped: { why: "it moves by 50 percent, and 20 is the limit" } }, recorded_at: "2026-02-06T09:00:00Z" } as unknown as Reviewed;
 
@@ -74,7 +75,7 @@ test("what went out of date is said as it is, and not as if the yes did it", () 
 
 /// Scenario: web-graph: A space with too many things
 test("a part is never drawn as the whole, and one chooses a place", () => {
-  const page = drawn(<TooMuch place={null} graph={{ things: [], lines: [], total: 5400, complete: false }} names={[{ key: "menu", name: "Menu" }]} />);
+  const page = drawn(<TooMuch place={null} graph={{ things: [], lines: [], total: 5400, complete: false, upto: 1 }} names={[{ key: "menu", name: "Menu" }]} />);
   expect(wordsOf(page)).toContain("5,400 things are too many for one drawing");
   expect(page).toContain('href="/graph?in=menu"');
   expect(page).not.toContain("<canvas");
@@ -117,7 +118,16 @@ test("why something is out of date names what moved, directly or further below",
 test("a refused value leads to its page, where one can still say yes to it", () => {
   const refused = { ...SHOP, things: [thing("prices/milk", "Milk price", { kind: "value", standing: "refused", value: "2", version: 2 })], lines: [] };
   const one = build(refused, []).things[0]!;
-  const said = wordsOf(drawn(<Panel one={one} isTrace={false} part={{ current: null }} onChoose={() => undefined} onTrace={() => undefined} onClose={() => undefined} />));
+  const html = drawn(<Panel one={one} isTrace={false} part={{ current: null }} onChoose={() => undefined} onTrace={() => undefined} onClose={() => undefined} />);
+  const said = wordsOf(html);
   expect(said).toContain("Open the page");
+  expect(html).toContain('href="/w/prices/milk"');
   expect(said).not.toContain(" No ");
+});
+
+test("a long value has the letters of a text, and a number has large ones", () => {
+  const long = build({ ...SHOP, things: [thing("notes/one", "One", { kind: "value", value: "word ".repeat(400) })], lines: [] }, []).things[0]!;
+  const of = (one: typeof long) => drawn(<Panel one={one} isTrace={false} part={{ current: null }} onChoose={() => undefined} onTrace={() => undefined} onClose={() => undefined} />);
+  expect(of(long)).toContain('class="graph-value is-long"');
+  expect(panel(0)).toContain('class="graph-value"');
 });
