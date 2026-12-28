@@ -388,7 +388,7 @@ function Given({ one, now, decides, ...own }: { one: MandateStory; now: NonNulla
           {decides && <Button onClick={() => void change("resume")}>Let it go on</Button>}
         </div>
       )}
-      {one.over && <p className="yellow">Its last day is over. Every change is left to a person.</p>}
+      {one.over && <p className="yellow">Its last day is over. Every change is left to a person.{decides && " To go on with it, set a later day below, and say yes to that."}</p>}
       {one.held?.length ? (
         <p className="yellow">
           <span>

@@ -53,6 +53,18 @@ A mandate can stand inside another one, and can only be stricter. The list shows
 - **It ends by itself** after its last day.
 - **The trash** stops the mandate that you move there, and nothing else. If you move a page there that has mandates below it, these go on.
 
+### Start it again
+
+| Why it stopped | How it goes on |
+| --- | --- |
+| It is paused | **Let it go on**, or `factkeep mandate resume NAME` |
+| Its last day is over | Set a later day on its page, and say yes to the new version |
+| It has no room left today | By itself, on the next day in UTC |
+| You refused it | **Look at its versions** on its page, and say yes there, or `factkeep approve mandates/NAME` |
+| It moved, or came back from the trash | Say yes to it where it stands now. It waits under **Needs your yes** |
+
+A mandate does not stop when the person who gave it leaves the space or may no longer approve. Pause it, or put it into the trash.
+
 ## Take back what it accepted
 
 1. Press **Take back what it accepted**, and choose since which day.
