@@ -27,6 +27,8 @@ const MOST_CONNECTIONS: usize = 128;
 /// So long may a caller take for its head and body, and a tunnel be silent in both directions.
 const SILENCE: Duration = Duration::from_secs(120);
 const CONNECT: Duration = Duration::from_secs(15);
+/// So long is read away what a caller still sends after its answer.
+const LAST_WORDS: Duration = Duration::from_secs(1);
 /// So many letters of what the agent asked for stand in the log.
 const SHOWN: usize = 200;
 
@@ -84,10 +86,24 @@ pub fn serve(listener: &TcpListener, door: &Arc<Door>) {
         let (door, open) = (Arc::clone(door), Arc::clone(&open));
         thread::spawn(move || {
             door.answer(&caller);
-            caller.shutdown(Shutdown::Both).ok();
+            end(&caller);
             open.fetch_sub(1, Ordering::SeqCst);
         });
     }
+}
+
+/// Ends a connection so that the answer arrives. A system that closes one with unread bytes takes back what it sent.
+fn end(mut caller: &TcpStream) {
+    caller.shutdown(Shutdown::Write).ok();
+    let until = Instant::now() + LAST_WORDS;
+    let mut part = [0; 16 * 1024];
+    while let Some(left) = until.checked_duration_since(Instant::now()).filter(|left| !left.is_zero()) {
+        caller.set_read_timeout(Some(left)).ok();
+        if !matches!(caller.read(&mut part), Ok(1..)) {
+            break;
+        }
+    }
+    caller.shutdown(Shutdown::Both).ok();
 }
 
 impl Door {

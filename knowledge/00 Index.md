@@ -59,8 +59,8 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[D-the-core-is-a-ledger]]: The core is a ledger, and everything else is an adapter around it (active)
 - [[D-the-design-is-the-style]]: The style of the design is the style of the app (proposed)
 - [[D-the-index-is-only-a-copy]]: The index is a copy that can be lost at any time (proposed)
-- [[D-the-wall-is-ours]]: An agent that runs by itself stands behind a wall of ours, and people write to it on its page (active)
 - [[D-the-name-is-knowstrata]]: The name is Knowstrata (superseded)
+- [[D-the-wall-is-ours]]: An agent that runs by itself stands behind a wall of ours, and people write to it on its page (active)
 - [[D-wiki-command-line-first]]: The wiki command line comes first (active)
 
 ## Lessons
@@ -126,6 +126,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[changes/keep-one-tree/proposal|keep-one-tree]]
 - [[changes/learn-tips/proposal|learn-tips]]
 - [[changes/measure-every-step/proposal|measure-every-step]]
+- [[changes/offer-built-in-agents/proposal|offer-built-in-agents]]
 - [[changes/run-dsh-agents/proposal|run-dsh-agents]]
 - [[changes/run-playbooks/proposal|run-playbooks]]
 - [[changes/run-plugin-bundles/proposal|run-plugin-bundles]]

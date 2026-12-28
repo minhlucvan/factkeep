@@ -95,3 +95,7 @@ The proxy, tried alone with the small crates that it needs, because the whole pa
 | A count that is damaged stops the calls | yes |
 | Headers of the agent stay here, and a wrong key is not repeated | yes, both |
 | Only `/mcp`, and no body without a length | yes, both |
+
+**One fault was found after that.** `nothing_goes_on_that_is_hidden_in_a_call` passed at first and then failed in 15 of 15 runs. If a call was refused with bytes unread, the connection was cut before the reason arrived. The refusal itself held. The proxy now ends its answer and reads the rest away for one second. After that 0 of 15 runs failed.
+
+The rule for addresses then moved from the core to the runner, because `cargo xtask check` lets the core use no `std::net`. Its test moved with it.
