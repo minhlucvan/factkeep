@@ -13,8 +13,14 @@ export type One = {
   works?: AtWork["agents"][number];
 };
 
-/** Who belongs to the space, the people first. An agent with a handbook belongs to it before it has a login: someone must
- * read that, and then start it. */
+/** The agents of the space. One with a handbook belongs to it before it has a login: someone must read that, and then start it.
+ * One without a login whose handbook got a no is still in the list of the server, and does not belong to it. */
+export function agentsHere(agents: Agents, members: Members): Agents["agents"] {
+  const known = new Set(members.members.map(({ name }) => name));
+  return agents.agents.filter(({ agent, approved, waits }) => known.has(agent) || approved || waits);
+}
+
+/** Who belongs to the space, the people first. */
 export function useEveryone(): { all: One[] | undefined; hasAdmin: boolean; why: unknown } {
   const members = useAnswer<Members>(MEMBERS);
   const agents = useAnswer<Agents>(AGENTS);
@@ -24,7 +30,7 @@ export function useEveryone(): { all: One[] | undefined; hasAdmin: boolean; why:
   const lines = new Map(agents.value.agents.map((line) => [line.agent, line]));
   const works = new Map(atWork.value.agents.map((one) => [one.key, one]));
   const known = new Set(members.value.members.map(({ name }) => name));
-  const coming = agents.value.agents.filter(({ agent, approved, waits }) => !known.has(agent) && (approved || waits)).map(({ agent }) => ({ name: agent }));
+  const coming = agentsHere(agents.value, members.value).filter(({ agent }) => !known.has(agent)).map(({ agent }) => ({ name: agent }));
   const all = [...members.value.members, ...coming].map((one): One => {
     const [line, work] = [lines.get(one.name), works.get(one.name)];
     return { ...one, ...(line && { line }), ...(work && { works: work }) };

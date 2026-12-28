@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 
-import { again, taskFor } from "./asked.ts";
+import type { Agents, Members } from "../../client/shapes.ts";
+import { again, doers, taskFor } from "./asked.ts";
 
 test("one line is a task, and it ends with the yes of a person", () => {
   expect(taskFor("agents/writer", "  Three lines \n for the poster ")).toEqual({ name: "work", title: "Three lines for the poster", goal: "Three lines for the poster", after: [], for: "agents/writer", needs_yes: true });
@@ -14,4 +15,11 @@ test("a task that is asked for again keeps what belonged to it", () => {
 
 test("a task without a text of its own follows the new line", () => {
   expect(again({ title: "Count", goal: "Count" }, "Count the plates")).toMatchObject({ title: "Count the plates", goal: "Count the plates" });
+});
+
+test("a task is only offered to an agent that can do it", () => {
+  const line = (agent: string, place: string, more: object = {}) => ({ agent, seat: { place, tools: [], window: true }, stands: "team", quiet: true, ...more });
+  const agents = { agents: [line("agents/by-hand", "writes"), line("agents/out", "writes", { approved: 1, stands: "out" }), line("agents/refused", "writes"), line("agents/sees", "sees", { approved: 1 }), line("agents/waits", "writes", { waits: 1 }), line("agents/writer", "writes", { approved: 1 })] } as unknown as Agents;
+  const members = { members: [{ name: "agents/by-hand", role: "work" }] } as unknown as Members;
+  expect(doers(agents, members)).toEqual(["agents/by-hand", "agents/writer"]);
 });
