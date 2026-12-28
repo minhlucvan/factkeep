@@ -20,6 +20,7 @@ mod editing;
 mod files;
 mod folders;
 mod following;
+mod graph;
 mod holds;
 mod hooks;
 mod index;

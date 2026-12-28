@@ -21,6 +21,7 @@ mod mandates;
 mod pages;
 mod playbooks;
 mod spaces;
+mod standing;
 mod suggestions;
 
 pub use collections::{
@@ -52,6 +53,7 @@ pub use spaces::{
     Journal, JournalAsk, JournalEntry, Keep, MakeWork, NeedsYes, News, Reply, SeenAsk, SeenBy, SetMember,
     Today, TrialCount, Under, UnderAsk, UnderPage, Wants,
 };
+pub use standing::{Gave, Stands, StandsAs, Stood};
 pub use suggestions::{
     BeginTry, DecideTry, NameResult, OwnTry, TriedWords, Tries, TriesAsk, TryDid, TryResult, TryShown,
     Trying, WithdrawTry,

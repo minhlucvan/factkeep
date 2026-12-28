@@ -16,6 +16,7 @@ mod faces;
 mod favourites;
 mod files;
 mod folder;
+mod graph;
 mod heard;
 mod holds;
 mod in_step;

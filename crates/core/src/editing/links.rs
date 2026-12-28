@@ -79,6 +79,14 @@ pub fn links(text: &str) -> BTreeMap<String, Link> {
     found
 }
 
+/// A link from how it is written, as [`links`] names it.
+pub fn link_as_written(written: &str) -> Option<Link> {
+    match written.strip_prefix("[[").and_then(|rest| rest.strip_suffix("]]")) {
+        Some(inner) => named(inner),
+        None => beside(written),
+    }
+}
+
 /// A link to a place, such as `[1.50](#price)`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Here {

@@ -17,6 +17,7 @@ use serde_json::{Value, json};
 over_both! {
     a_source_was_wrong_for_a_day
     one_version_is_taken_back
+    a_new_version_makes_stale_before_any_yes
     what_comes_back_counts_as_it_did
     what_moved_comes_back_as_it_was
     what_moved_to_power_comes_back_without_a_ruling
@@ -156,6 +157,36 @@ fn a_source_was_wrong_for_a_day<S: Store>(world: World<S>) {
     // A second time there is nothing left, and nothing is written.
     let again = undo(&world, since, true);
     assert_eq!((again.done, again.back.len()), (false, 0));
+}
+
+/// Scenario: staleness: The new version waits for a yes
+fn a_new_version_makes_stale_before_any_yes<S: Store>(world: World<S>) {
+    for decided in [Act::Approve, Act::Refuse] {
+        let name = |last: &str| format!("shop/{decided:?}/{last}").to_lowercase();
+        let on = |source: &str| {
+            let mut fact = proposed("rests on it");
+            fact.rests_on = vec![at(&name(source), 1)];
+            fact
+        };
+        write(&world, &agent("writer"), &name("germination"), 88);
+        world.judge(&name("germination"), 1, Act::Approve);
+        put(&world, &agent("writer"), &name("plan"), on("germination"));
+        put(&world, &agent("writer"), &name("order"), on("plan"));
+        let stale = || {
+            let facts = factkeep_app::Facts::new(world.store.clone(), world.clock.clone());
+            let scope = key(&format!("shop/{decided:?}").to_lowercase());
+            let all = block_on(facts.review(Some(&scope))).unwrap();
+            let stale = all.into_iter().filter(|one| format!("{:?}", one.reasons).contains("Stale"));
+            stale.map(|one| one.key.to_string()).collect::<Vec<_>>()
+        };
+        assert!(stale().is_empty());
+
+        write(&world, &agent("writer"), &name("germination"), 61);
+        let both = [name("order"), name("plan")];
+        assert_eq!(stale(), both, "nobody said yes yet");
+        world.judge(&name("germination"), 2, decided);
+        assert_eq!(stale(), both, "a decision changes nothing of it");
+    }
 }
 
 fn one_version_is_taken_back<S: Store>(world: World<S>) {
