@@ -91,6 +91,22 @@ The page that lists work SHALL show it as a list and as a board, with "Status" a
 - **WHEN** a person opens the pages of the two agents
 - **THEN** "Works on now" says "step 1 of 2" at both, and at the planner "leads it, now with writer"
 
+### Requirement: The app says whether a place is a choice or a yes
+A place that a person chooses for a result SHALL be a choice only while the yes about that result is still to come. After that, a press puts the result there at once, which is a yes: the page SHALL then say "Put it somewhere", and only to a person who may approve. Before the app knows which of the two it is, it MUST NOT offer either.
+
+#### Scenario: A step comes after the signature
+- **GIVEN** work with the steps "make, sign, tell everyone", which was signed, and a result that stayed with it
+- **WHEN** a person who may approve opens the page of the work
+- **THEN** "Put it somewhere" stands beside the result, and not "Where does it go after the yes?". Whoever may only write sees "Stays with this work"
+
+### Requirement: A result has the right name or none
+The name beside a result SHALL be that of whoever ended the step that made it. If nobody can tell who made it, there MUST NOT be a name.
+
+#### Scenario: Two worked on one step
+- **GIVEN** a step that Zoe ended first and the builder ended again
+- **WHEN** a person looks at what it made
+- **THEN** the builder stands beside it. A result of a part of the step has no name
+
 ### Requirement: The first computer comes in where the steps are
 The first step of a new space SHALL take the code that a computer shows, say which computer asks, and let it in or refuse it. The page MUST NOT show a code that waits, and typing a code alone MUST NOT let anyone in.
 
