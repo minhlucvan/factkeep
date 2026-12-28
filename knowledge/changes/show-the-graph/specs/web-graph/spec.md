@@ -67,7 +67,15 @@ A person SHALL say yes to a waiting value in the graph with the same act as on i
 #### Scenario: What a value that waits has done already
 - **GIVEN** a page that rests on the version before the one that waits
 - **WHEN** a person chooses the value
-- **THEN** the page stands there as out of date already, and nothing says that the yes would make it so
+- **THEN** the page and all that rests on it stand there as out of date already, and nothing says that the yes would make it so
+
+#### Scenario: The way of a new version is red
+- **WHEN** a page rests on an older version than the newest, and another page rests on that page
+- **THEN** both lines are red, before and after a yes, and a line that holds the newest version is not
+
+#### Scenario: Why a page is out of date
+- **WHEN** a person chooses a page that is out of date
+- **THEN** it says which value it holds and which is the newest, or, if the change is further below, what changed there
 
 ### Requirement: A graph has a size that people can read
 The app SHALL draw no part of a graph as if it were the whole.

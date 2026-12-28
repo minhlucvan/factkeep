@@ -93,7 +93,7 @@ fn a_person_says_yes_to_a_value_in_the_graph() {
     tab.run("[...document.querySelectorAll('.graph-views button')].find((it) => it.textContent === 'Needs a look 3').click()");
     tab.until("[...document.querySelectorAll('.graph-acts button')].some((it) => it.textContent === 'Yes, take 61')");
     let says = tab.run(PANEL).as_str().unwrap().to_owned();
-    for wanted in ["Waits for you", "88", "These 2 are out of date", "Order", "Plan"] {
+    for wanted in ["Waits for you", "88", "These rest on the version before", "Order", "Plan"] {
         assert!(says.contains(wanted), "{wanted} is not in {says}");
     }
     can_be_read(&mut tab);

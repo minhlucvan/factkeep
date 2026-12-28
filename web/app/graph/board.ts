@@ -2,7 +2,7 @@ import { DOTS, type Mark } from "../../design/drawing.tsx";
 import { lineOf, type SignName } from "../../design/signs.tsx";
 import { around, middle, zoomed, type Camera, type Point, type Room } from "./camera.ts";
 import { dotOf, type Chosen, type Filters, type Mode, type ViewName } from "./choosing.ts";
-import { followsFrom, needsLook, type GraphPlace, type Line, type Thing } from "./things.ts";
+import { carriesOld, followsFrom, needsLook, type GraphPlace, type Thing } from "./things.ts";
 import type { Trace } from "./trace.ts";
 
 /** What is to be drawn. React makes a new one with each change. */
@@ -552,7 +552,5 @@ export class Board {
   }
 }
 
-/** Whether what is out of date came over this line. */
-const carriesOld = ({ kind, from, to }: Line): boolean => kind === "rests" && from.state === "old" && needsLook(to);
 const radius = ({ r }: Thing, scale: number): number => Math.max(2.6, r * Math.pow(scale, 0.8));
 const isOver = (one: Room, other: Room): boolean => one.left < other.left + other.width && one.left + one.width > other.left && one.top < other.top + other.height && one.top + one.height > other.top;

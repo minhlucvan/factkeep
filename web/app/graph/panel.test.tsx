@@ -66,7 +66,7 @@ test("only who may say yes gets the button, and only a page has the way to its p
 /// Scenario: web-graph: What a value that waits has done already
 test("what went out of date is said as it is, and not as if the yes did it", () => {
   const milk = wordsOf(panel(0));
-  expect(milk).toContain("This is out of date Latte");
+  expect(milk).toContain("This rests on the version before Latte");
   expect(milk).not.toContain("If you say yes");
   expect(wordsOf(panel(1))).toContain("Approved Out of date");
 });
@@ -101,9 +101,13 @@ test("the address says what is chosen and how it is shown", () => {
   expect(whereIn(new URLSearchParams("view=toString")).view).toBe("all");
 });
 
-test("why something is out of date names the value that moved, or else what moved", () => {
+/// Scenario: web-graph: Why a page is out of date
+test("why something is out of date names what moved, directly or further below", () => {
   const milk = { cite: 1, key: "prices/milk", title: "Milk price", name: null, was: "2", now: "3", by: null, at: null };
-  expect(whyOld([milk])).toBe("It still rests on 2 for Milk price. That is 3 now.");
-  expect(whyOld([{ ...milk, now: null }], ["The farm"])).toBe("The farm has a newer version than the one it rests on.");
-  expect(whyOld()).toBe("Something further below it is out of date.");
+  const rests = (behind: boolean): Graph => ({ ...SHOP, things: SHOP.things.map((one) => ({ ...one, title: one.title })), lines: [{ from: 1, to: 0, kind: "rests", behind: true }, { from: 2, to: 1, kind: "rests", behind }] });
+  const [, latte, fresh] = build(rests(false), []).things;
+  expect(whyOld(latte!, [milk])).toBe("It rests on 2 for Milk price. The newest is 3.");
+  expect(whyOld(latte!)).toBe("It rests on an older version of Milk price.");
+  expect(whyOld(fresh!)).toBe("Something below it changed: Milk price.");
+  expect(whyOld(build({ ...SHOP, lines: [] }, []).things[1]!)).toBe("Something below it changed.");
 });

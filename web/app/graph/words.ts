@@ -1,7 +1,7 @@
 import type { Doc, Held, NewValue, Reviewed } from "../../client/shapes.ts";
 import { many, nameOf, sentence } from "../words.ts";
 import type { Filters } from "./choosing.ts";
-import type { LineKind, State, Thing } from "./things.ts";
+import { changedBelow, type LineKind, type State, type Thing } from "./things.ts";
 
 export const KINDS: Record<Thing["kind"], string> = { page: "Page", value: "Measured value", task: "Task", agent: "Agent", person: "Person", mandate: "Mandate" };
 export const LINES: Record<LineKind, string> = { rests: "Rests on", links: "Links to", made: "Made by", approved: "Approved by" };
@@ -20,7 +20,7 @@ export function belowName(one: Thing, decides: boolean): string {
 
 /** What stands above the list of what a new value reached. That happens as soon as it is written, and a yes changes nothing
  * about it, so it must not read as if the yes did it. */
-export const reached = (count: number): string => (count === 1 ? "This is out of date" : `These ${count} are out of date`);
+export const older = (count: number): string => (count === 1 ? "This rests on the version before" : "These rest on the version before");
 
 /** How much is drawn. */
 export function sumWords(things: number, lines: number, isWhole: boolean): string {
@@ -29,13 +29,15 @@ export function sumWords(things: number, lines: number, isWhole: boolean): strin
 }
 
 /** Why something is out of date: the words of another page that are newer now, or else what has a newer version. */
-export function whyOld(values: readonly NewValue[] = [], moved: readonly string[] = []): string {
+export function whyOld(one: Thing, values: readonly NewValue[] = []): string {
   const value = values.find(({ was, now }) => now !== null && now !== was);
-  if (value) return `It still rests on ${value.was} for ${value.title ?? value.name ?? value.key}. That is ${value.now} now.`;
-  const [first, ...more] = moved;
-  if (first === undefined) return "Something further below it is out of date.";
-  return more.length ? `${first} and ${more.length} more have a newer version than the one it rests on.` : `${first} has a newer version than the one it rests on.`;
+  if (value) return `It rests on ${value.was} for ${value.title ?? value.name ?? value.key}. The newest is ${value.now}.`;
+  const direct = one.out.filter(({ kind, isBehind }) => kind === "rests" && isBehind).map(({ to }) => to);
+  if (direct.length) return `It rests on an older version of ${namesOf(direct)}.`;
+  const below = changedBelow(one);
+  return below.length ? `Something below it changed: ${namesOf(below)}.` : "Something below it changed.";
 }
+const namesOf = ([first, ...more]: readonly Thing[]): string => (more.length ? `${first!.title} and ${more.length} more` : first!.title);
 
 /** Why a value waits: who changed it, and what the mandate said. */
 export function whyWaits({ versions, ruling }: Pick<Reviewed, "ruling"> & { versions: unknown }): string | undefined {

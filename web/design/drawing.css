@@ -51,7 +51,6 @@
 .stands-approved { background: var(--green); }
 .stands-nobody { background: var(--grey); }
 .stands-waits { background: var(--yellow); }
-.stands-pink { background: var(--pink); }
 .stands-old { background: var(--red); }
 .drawing-button {
   display: grid;

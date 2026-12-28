@@ -4,8 +4,8 @@ import { lookOf } from "../looks.ts";
 import { placeName } from "../words.ts";
 
 export type LineKind = GraphLine["kind"];
-/** `from` rests on `to`, links to it, or was made or approved by it. */
-export type Line = { from: Thing; to: Thing; kind: LineKind };
+/** `from` holds an older version than the newest if the line is behind. It rests on `to`, links to it, or was made or approved by it. */
+export type Line = { from: Thing; to: Thing; kind: LineKind; isBehind: boolean };
 /** How something looks. It can be approved and out of date, and then the second counts, because of it someone has to look. */
 export type State = "waits" | "old" | "refused" | "approved" | "nobody" | "none";
 /** A place with a colour of its own, and where its things gather on the map. */
@@ -40,7 +40,8 @@ export const OTHERS = { x: 620, y: -250 };
 
 export const isWho = ({ kind }: Pick<Thing, "kind">): boolean => kind === "agent" || kind === "person" || kind === "mandate";
 export const needsLook = ({ state }: Pick<Thing, "state">): boolean => state === "waits" || state === "old";
-/** The design has no colour for a no. Pink is free as soon as the colours do not stand for places. */
+/** The design has no colour for a no, and a page has yellow for it. Here yellow is what waits, so a no has one of its own.
+ * Pink is free as soon as the colours do not stand for places. */
 export const STATE_DOT: Record<State, DotColor> = { approved: "approved", nobody: "nobody", waits: "waits", refused: "pink", old: "old", none: "other" };
 const stateOf = ({ standing, out_of_date: isOld }: GraphThing): State => (standing === "waits" ? standing : isOld ? "old" : (standing ?? "none"));
 
@@ -84,10 +85,10 @@ export function build({ things: sent, lines }: Graph, known: readonly { key: str
     const stood = was?.isPlaced ? { x: was.x, y: was.y, nowX: was.nowX, nowY: was.nowY, seen: was.seen, isPlaced: true } : { x, y, nowX: x, nowY: y, seen: 0, isPlaced: false };
     return { ...one, id: name, state: stateOf(sent[at]!), mark: markOf(one), place, out: [], in: [], r: 0, vx: 0, vy: 0, ...stood };
   });
-  for (const { from: start, to: end, kind } of lines) {
+  for (const { from: start, to: end, kind, behind = false } of lines) {
     const [from, to] = [things[start], things[end]];
     if (!from || !to) continue;
-    const line = { from, to, kind };
+    const line = { from, to, kind, isBehind: behind };
     from.out.push(line);
     to.in.push(line);
   }
@@ -115,4 +116,26 @@ export function followsFrom(one: Thing): Set<Thing> {
     }
   }
   return found;
+}
+
+/** Whether a newer version is felt over this line: it holds an older one, or what it leads to is out of date itself. */
+export const carriesOld = ({ kind, isBehind, to }: Line): boolean => kind === "rests" && (isBehind || !!to.out_of_date);
+
+/** What rests on an older version of it, and all that rests on that. */
+export function restsOnOlder(one: Thing): Set<Thing> {
+  const direct = one.in.filter(({ kind, isBehind }) => kind === "rests" && isBehind).map(({ from }) => from);
+  return new Set([...direct, ...direct.flatMap((next) => [...followsFrom(next)])].filter((next) => next !== one));
+}
+
+/** What has a newer version somewhere below it, the nearest first. */
+export function changedBelow(one: Thing): Thing[] {
+  const [seen, found] = [new Set([one]), new Set<Thing>()];
+  for (const here of seen) {
+    for (const { kind, isBehind, to } of here.out) {
+      if (kind !== "rests") continue;
+      if (isBehind) found.add(to);
+      seen.add(to);
+    }
+  }
+  return [...found];
 }

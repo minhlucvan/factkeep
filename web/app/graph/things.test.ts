@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import type { Graph, GraphLine, GraphThing } from "../../client/shapes.ts";
-import { build, followsFrom, needsLook, type Thing } from "./things.ts";
+import { build, carriesOld, changedBelow, followsFrom, needsLook, restsOnOlder, type Thing } from "./things.ts";
 import { choose, countOf, FIRST, type Filters } from "./choosing.ts";
 import { settle } from "./layout.ts";
 import { trace } from "./trace.ts";
@@ -52,6 +52,20 @@ test("how something looks says first what a person has to do", () => {
   const { things } = build(graph([page("a/1", { standing: "waits", out_of_date: true }), page("a/2", { standing: "approved", out_of_date: true }), page("a/3", { standing: "refused" }), page("ana", { kind: "person", standing: undefined })]), []);
   expect(things.map(({ state }) => state)).toEqual(["waits", "old", "refused", "none"]);
   expect(things.filter(needsLook).map(({ key }) => key)).toEqual(["a/1", "a/2"]);
+});
+
+/// Scenario: web-graph: The way of a new version is red
+test("a line is red if it holds an older version, or leads on from something out of date", () => {
+  const old = { standing: "approved", out_of_date: true } as const;
+  const { things } = build(
+    graph([page("a/value", { kind: "value", standing: "waits" }), page("a/plan", old), page("a/order", old), page("a/new"), page("a/links", old)], [{ ...line(1, 0), behind: true }, line(2, 1), line(3, 0), line(4, 1, "links")]),
+    [],
+  );
+  const [value, plan, order] = things;
+  expect(things.flatMap(({ out }) => out).map(carriesOld)).toEqual([true, true, false, false]);
+  // What was written on the newest version is not among them.
+  expect(names(restsOnOlder(value!))).toEqual(["a/plan", "a/order"]);
+  expect([plan!, order!].map((one) => names(changedBelow(one)))).toEqual([["a/value"], ["a/value"]]);
 });
 
 /// Scenario: web-graph: Nothing leads there

@@ -6,11 +6,11 @@ import { DrawingButton, StandingTag } from "../../design/drawing.tsx";
 import { pageAddress } from "../journal/index.tsx";
 import { graphOf, pageOf, reviewOf, taskOf } from "../questions.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
-import { dayWords, nameOf, wayName, whyOf } from "../words.ts";
+import { dayWords, nameOf, whyOf } from "../words.ts";
 import { ThingRow } from "./row.tsx";
 import { maySayYes, mayTake } from "./taking.ts";
-import { followsFrom, STATE_DOT, type LineKind, type Thing } from "./things.ts";
-import { dayIn, firstWords, heldWords, KINDS, reached, stateWords, whyOld, whyWaits } from "./words.ts";
+import { restsOnOlder, STATE_DOT, type LineKind, type Thing } from "./things.ts";
+import { dayIn, firstWords, heldWords, KINDS, older, stateWords, whyOld, whyWaits } from "./words.ts";
 
 type Own = { one: Thing; isTrace: boolean; part: RefObject<HTMLElement | null>; onChoose: (one: Thing) => void; onTrace: () => void; onClose: () => void };
 
@@ -42,7 +42,7 @@ export function Panel({ one, isTrace, part, onChoose, onTrace, onClose }: Own) {
       </h2>
       {standing && (
         <>
-          <StandingTag color={STATE_DOT[standing]}>{stateWords(standing, decides)}</StandingTag>{" "}
+          <StandingTag color={standing === "refused" ? "waits" : STATE_DOT[standing]}>{stateWords(standing, decides)}</StandingTag>{" "}
           {one.out_of_date && <StandingTag color="old">{stateWords("old", decides)}</StandingTag>}
         </>
       )}
@@ -61,7 +61,7 @@ export function Panel({ one, isTrace, part, onChoose, onTrace, onClose }: Own) {
             )}
             {trace}
           </div>
-          {state === "old" && (page || review) && <p className="graph-warns is-old">{whyOld(page?.values, (page?.moved?.map((moved) => moved.key) ?? review?.moved ?? []).map((moved) => titleOf(one, moved)))}</p>}
+          {state === "old" && (page || review) && <p className="graph-warns is-old">{whyOld(one, page?.values)}</p>}
         </>
       )}
       {kind === "page" && why !== undefined && <p role="alert">{whyOf(why)}</p>}
@@ -82,9 +82,6 @@ export function Panel({ one, isTrace, part, onChoose, onTrace, onClose }: Own) {
 
 /** The things at the other ends of these lines, each once. */
 const tiedTo = (one: Thing, way: "in" | "out", kind: LineKind): Thing[] => [...new Set(one[way].filter((line) => line.kind === kind).map(({ from, to }) => (way === "in" ? from : to)))];
-
-/** What people call a source of this thing. One that is not in the graph has only its key. */
-const titleOf = (one: Thing, key: string): string => one.out.find(({ to }) => to.key === key)?.to.title ?? wayName(key);
 
 const authorIn = ({ versions }: Reviewed): Author => Object.fromEntries((versions as { wrote: [string, string][] }[])[0]?.wrote ?? []);
 
@@ -114,7 +111,7 @@ function Waits({ one, review, decides, onChoose, children }: { one: Thing; revie
   const { place } = useGoing();
   const [isSending, setSending] = useState(false);
   const { key, version, waits_value: next = "" } = one;
-  const after = [...followsFrom(one)].filter(({ out_of_date: isOld }) => isOld);
+  const after = [...restsOnOlder(one)];
   const says = review && whyWaits(review);
   const isReady = mayTake(one, review, space.me.role);
   const yes = async () => {
@@ -135,7 +132,7 @@ function Waits({ one, review, decides, onChoose, children }: { one: Thing; revie
       {says && <p className="graph-warns">{says}</p>}
       {after.length > 0 && (
         <>
-          <h3>{reached(after.length)}</h3>
+          <h3>{older(after.length)}</h3>
           {after.map((other) => (
             <ThingRow key={other.id} one={other} onChoose={onChoose} />
           ))}
@@ -156,7 +153,7 @@ function Waits({ one, review, decides, onChoose, children }: { one: Thing; revie
 
 function whyNot(one: Thing, { moved, unreadable, unchecked, latest, version }: Reviewed): string {
   if (latest !== version) return "A newer version came just now.";
-  if (moved.length) return `It can be approved when it is brought up to date. ${whyOld([], moved.map((key) => titleOf(one, key)))}`;
+  if (moved.length) return `It can be approved when it is brought up to date. ${whyOld(one)}`;
   if (unchecked || unreadable) return "It can be approved when everything under it can be read.";
   return "It cannot be approved now.";
 }
