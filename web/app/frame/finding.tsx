@@ -65,7 +65,7 @@ export function Finding({ start, isOpen, onOpen, makes }: { makes: Makes; start:
   };
   const shown = asked ? last?.found : undefined;
   return (
-    <Finder name="Find a page, or ask" hint="Find or ask" isOpen={isOpen} onOpen={onOpen} words={words} onWords={setWords}>
+    <Finder name="Find a page, or ask" hint={space.me.role === "read" ? "Find a page, or ask" : "Find a page, make one, or ask"} isOpen={isOpen} onOpen={onOpen} words={words} onWords={setWords}>
       {why !== undefined && asked ? (
         <p role="alert">{whyOf(why)}</p>
       ) : (

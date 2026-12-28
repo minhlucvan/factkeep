@@ -248,8 +248,14 @@ fn work_that_follows_a_page_starts_from_three_places() {
     // Words that no page has make a page, also with the second Enter only.
     tab.browser.press(&["Mod+k"]);
     tab.browser.write("Oat biscuits");
+    // Here a line that nothing was found stands above it.
+    let first = "document.querySelector('.finder .inside button')?.innerText ?? ''";
     tab.until(&format!("({first}).includes('New page “Oat biscuits”')"));
-    tab.browser.press(&["Enter", "Enter"]);
+    tab.browser.press(&["Enter"]);
+    tab.until("document.activeElement.innerText.startsWith('New page “Oat biscuits”')");
+    tab.run("new Promise((done) => setTimeout(done, 300))");
+    assert_eq!(tab.run("Boolean(document.querySelector('.finder'))"), true, "one Enter makes nothing");
+    tab.browser.press(&["Enter"]);
     tab.until(&at("Oat biscuits"));
 
     // In the list of its kind.
