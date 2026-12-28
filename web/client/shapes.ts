@@ -79,7 +79,17 @@ export type ChangedField = { name: string; was: Held; now: Held; by: Author; at:
 /** The yes that counts for a page, and what is not as it was then. `look` says that a person should look again, `own` that
  * only whoever asks changed it, and `agents_get` which version agents work by. */
 export type ApprovedPage = { version: number; by: string | null; at: string; words: boolean; fields: { name: string; was: Held; now: Held }[]; look: boolean; own: boolean; agents_get: number };
-export type Standing = "waiting" | "approved" | "refused";
+export type Standing = "waiting" | "approved" | "accepted" | "refused";
+/** What a mandate said about a version that no person decided on: it accepted it, or it left it to a person, and why. No
+ * agent and no person approved it. */
+export type Ruled = {
+  mandate: { key: string; version: number };
+  given_by: string;
+  accepted: boolean;
+  stopped?: { why: string };
+  checks?: { check: string; says: string; why: string }[];
+  also?: { mandate: { key: string; version: number }; stopped: { why: string } }[];
+};
 
 /** Whether a page was the same as its file when a round of its folder ended. `silent`: that is more than an hour ago. */
 export type PageRound = { at: string; is: "same" | "apart" | "changed"; silent?: true };
@@ -124,6 +134,8 @@ export type Page = {
   waits?: boolean;
   may_approve?: boolean;
   approved?: ApprovedPage;
+  /** The mandate that accepted the newest version, if no person decided on it. */
+  accepted?: Ruled;
   fields?: ChangedField[];
   values?: NewValue[];
   moved?: { key: string; version: number | null }[];
@@ -170,6 +182,7 @@ export type Reviewed = Comparison & {
   /** The version that counts as long as this one waits. */
   before: number | null;
   decision: { act: "approve" | "refuse" | null; version: number | null; by: string | null; recorded_at: string; words: string } | null;
+  ruling?: Ruled;
   /** Something under it cannot be read, so nobody can say how it stands. */
   unchecked: boolean;
   gone: boolean;

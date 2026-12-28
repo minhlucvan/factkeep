@@ -39,6 +39,8 @@ export function placeName(key: string, written?: string | null): string {
   return first === first.toLowerCase() ? large(written) : written;
 }
 
+/** A mandate has no title of its own, only a name. */
+export const mandateName = (key: string): string => placeName(lastPart(key));
 /** The whole way to a place, for where two of them end the same. */
 export const wayName = (key: string): string => [...parents(key), key].map((one) => placeName(one)).join(" / ");
 

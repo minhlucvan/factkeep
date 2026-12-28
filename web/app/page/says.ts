@@ -1,13 +1,14 @@
 import type { Held, Page, PlaceIn, Reviewed } from "../../client/shapes.ts";
 
 /** How a page stands, for the one line above its text. */
-export type Stands = "look again" | "approved" | "own" | "refused" | "waits" | "nothing";
+export type Stands = "look again" | "approved" | "accepted" | "own" | "refused" | "waits" | "nothing";
 
 export function standsNow(page: Page, review: Reviewed | undefined): Stands {
   const { approved, version, newest, trashed } = page;
   if (version !== newest || trashed) return "nothing";
   if (approved?.look) return "look again";
   if (approved?.version === version) return "approved";
+  if (page.standing === "accepted" && page.accepted) return "accepted";
   if (!review) return "nothing";
   if (approved?.own) return "own";
   if (page.standing === "refused") return "refused";

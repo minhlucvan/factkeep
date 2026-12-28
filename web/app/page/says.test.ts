@@ -14,6 +14,7 @@ const review = (more: Partial<Reviewed> = {}): Reviewed => ({
   gone: false, ignored: 0, moved: [], weak: [], cannot_read: [], cannot_read_total: 0, comments: [], comments_hidden: 0,
   by: "people/ana", mark: "m", recorded_at: "", due: null, utc_offset: 0, versions: [], terms: { kind: "asserted", status: "proposed", valid: null, public_at: null, due: null }, evidence: [], sources: {}, sources_total: 0, ...more,
 });
+const ruling = (more = {}) => ({ mandate: { key: "sys/mandates/new-pages", version: 1 }, given_by: "people/ana", accepted: true, ...more });
 const yes = (more = {}) => ({ version: 2, by: "people/ana", at: "2026-12-01T10:00:00Z", words: true, fields: [], look: false, own: false, agents_get: 2, ...more });
 
 test("how a page stands is one thing at a time", () => {
@@ -82,4 +83,13 @@ test("a person reads the reasons of a no, and no inner address", () => {
   const said = (act: "approve" | "refuse", words: string) => wordsOf({ act, words, version: 1, by: "people/ana", recorded_at: "" });
   const forAgents = "Refused. The open comments below `sys/reviews/teas/zhu` say what is wrong.";
   expect([said("refuse", forAgents), said("refuse", "It is mild."), said("approve", ""), said("refuse", `${forAgents} And more.`)]).toEqual([undefined, "It is mild.", undefined, `${forAgents} And more.`]);
+});
+
+test("what a mandate accepted is apart from what a person approved", () => {
+  const accepted = page({ standing: "accepted", accepted: ruling(), waits: false });
+  expect(standsNow(accepted, undefined)).toBe("accepted");
+  // An older yes says nothing of this version, and a page that a person has to look at says so first.
+  expect(standsNow({ ...accepted, approved: yes() }, review())).toBe("accepted");
+  expect(standsNow({ ...accepted, approved: yes({ look: true }) }, review())).toBe("look again");
+  expect(standsNow({ ...accepted, version: 2 }, review())).toBe("nothing");
 });

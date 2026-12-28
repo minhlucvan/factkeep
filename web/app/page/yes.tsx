@@ -1,10 +1,10 @@
 import { useEffect, useRef, type RefObject } from "react";
 
-import type { Comment, PlaceIn, Reviewed } from "../../client/shapes.ts";
+import type { Comment, PlaceIn, Reviewed, Ruled } from "../../client/shapes.ts";
 import { Compared } from "../comparing/index.tsx";
 import { addressOf } from "../frame/index.tsx";
 import { useWords } from "../using.tsx";
-import { many, nameOf, sentence, wayName, whyOf } from "../words.ts";
+import { mandateName, many, nameOf, sentence, wayName, whyOf } from "../words.ts";
 import { Press } from "./above.tsx";
 import type { Covered } from "./covers.ts";
 import { CoversBox } from "./covers-box.tsx";
@@ -70,12 +70,14 @@ export function Yes(own: Own) {
       )}
     </div>
   );
+  const ruled = review.ruling && <ByMandate ruling={review.ruling} />;
   const comments = <Comments review={review} me={me} decides={decides} onSettle={onSettle} />;
   if (!decides) {
     return (
       <section id="yes" ref={part} aria-label="The yes" tabIndex={-1}>
         {said}
         {!said && isAsked && <p className="soft">It waits for the yes of a person.</p>}
+        {ruled}
         {comments}
         {stored}
       </section>
@@ -93,6 +95,7 @@ export function Yes(own: Own) {
         </p>
       )}
       {isOpen && covers.length > 0 && <CoversBox all={covers} />}
+      {ruled}
       <Warnings review={review} />
       <Made review={review} />
       {isOpen && news && (
@@ -167,6 +170,34 @@ function Warnings({ review }: { review: Reviewed }) {
       {one}
     </p>
   ));
+}
+
+/** What a mandate said about this version. A source can bring the words, so they are only text. */
+export function ByMandate({ ruling: { mandate, given_by, stopped, checks = [], also = [] } }: { ruling: Ruled }) {
+  const link = ({ key, version }: Ruled["mandate"]) => <To to={`/w/${key}?v=${version}`}>{mandateName(key)}</To>;
+  return (
+    <div className="soft small">
+      <p>
+        {!stopped && "Accepted under "}
+        {link(mandate)}, version {mandate.version}, given by {nameOf(given_by)}
+        {stopped ? <>, covers this and left it to a person: <bdi>{stopped.why}</bdi></> : "."}
+      </p>
+      {checks.length > 0 && (
+        <ul>
+          {checks.map(({ check, says, why }, at) => (
+            <li key={at}>
+              {check}: {says.replace("_", " ")}, <bdi>{why}</bdi>
+            </li>
+          ))}
+        </ul>
+      )}
+      {also.map((one) => (
+        <p key={one.mandate.key}>
+          {link(one.mandate)} left it to a person too: <bdi>{one.stopped.why}</bdi>
+        </p>
+      ))}
+    </div>
+  );
 }
 
 /** How a version was made, as its writer says. The text does not show that. */
