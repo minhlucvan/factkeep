@@ -3,13 +3,66 @@
 //! The names are those of Tiptap. Two are ours: `asIs` for what the editor does not know, and `front` for the fields
 //! above the text. The number of a part is its place in the document.
 
-use factkeep_core::{Item, Kind, Left, Line, Look, Part, Row, Says, Side, Word, parts, saved};
+use factkeep_core::{
+    Boxed, Fold, Item, Kind, Left, Line, Look, Part, Row, Says, Side, Word, boxed, parts, saved, tone,
+};
 use serde_json::{Value, json};
 
 /// The page as the document of an editor.
 #[must_use]
 pub fn to_editor(text: &str) -> Value {
+    with_boxes(unboxed(text))
+}
+
+/// The same with each box as the quotation that it is in the page. Citations find their words in this one.
+pub(crate) fn unboxed(text: &str) -> Value {
     json!({"type": "doc", "content": parts(text).iter().map(|part| shown(&part.kind)).collect::<Vec<_>>()})
+}
+
+/// Each quotation that is a box becomes a `callout`, or a `toggle` if it opens. Both keep what is not seen in their
+/// attributes: the word as it is written, and what stands between the title and the words below it.
+pub(crate) fn with_boxes(mut node: Value) -> Value {
+    let found = match name(&node) {
+        "blockquote" => several(inside(&node)).ok().and_then(|parts| boxed(&parts)),
+        _ => None,
+    };
+    let Some(Value::Array(mut content)) = node.get_mut("content").map(Value::take) else { return node };
+    if let Some(Boxed { word, fold, title, next, .. }) = found {
+        let first = content.remove(0);
+        let mut line = inside(&first)[1..].iter().cloned();
+        let title_words: Vec<Value> = line.by_ref().take_while(|word| !is_break(word)).collect();
+        let below: Vec<Value> = line.collect();
+        if next.is_some() {
+            content.insert(0, self::node("paragraph", None, below));
+        }
+        if fold != Fold::No || !title.is_empty() {
+            content.insert(0, self::node("boxTitle", None, trimmed(title_words)));
+        }
+        let next = next.map(|next| if next == Says::Break { "break" } else { "wrap" });
+        let (kind, fold) = match fold {
+            Fold::No => ("callout", None),
+            Fold::Open => ("toggle", Some("open")),
+            Fold::Closed => ("toggle", Some("closed")),
+        };
+        // A part that opens has no ground of its own, unless its word says more than `note`.
+        let tone = (kind == "callout" || word != "note").then(|| tone(&word));
+        node = json!({"type": kind, "attrs": {"word": word, "tone": tone, "fold": fold, "next": next}});
+    }
+    node["content"] = content.into_iter().map(with_boxes).collect();
+    node
+}
+
+fn is_break(word: &Value) -> bool {
+    matches!(name(word), "wrap" | "hardBreak")
+}
+
+/// A title without the space that stands between it and the mark.
+fn trimmed(mut title: Vec<Value>) -> Vec<Value> {
+    if let Some(Value::String(text)) = title.first_mut().and_then(|word| word.get_mut("text")) {
+        *text = text.trim_start().to_owned();
+    }
+    title.retain(|word| word["text"] != "");
+    title
 }
 
 /// The text of a page after a person changed it in an editor. For each part it takes `{"same": 3}`, or `{"node": …}`
@@ -143,6 +196,7 @@ fn written(node: &Value) -> Result<Kind, String> {
             Kind::Heading(u8::try_from(level).unwrap_or(6), unbroken(line(inside(node))?))
         }
         "blockquote" => Kind::Quote(several(inside(node))?),
+        "callout" | "toggle" => as_quote(node)?,
         "horizontalRule" => Kind::Rule,
         "codeBlock" => {
             let code: Option<String> = inside(node).iter().map(|text| text["text"].as_str()).collect();
@@ -153,6 +207,33 @@ fn written(node: &Value) -> Result<Kind, String> {
         "table" => table(node)?,
         _ => return Err(unknown(node, "as a part")),
     })
+}
+
+fn as_quote(node: &Value) -> Result<Kind, String> {
+    let (title, below) = match inside(node).split_first() {
+        Some((title, below)) if name(title) == "boxTitle" => (unbroken(line(inside(title))?).words, below),
+        _ => (Vec::new(), inside(node)),
+    };
+    let word = attr(node, "word");
+    let whole = Boxed {
+        word: word.to_owned(),
+        fold: match (name(node), attr(node, "fold")) {
+            ("callout", _) => Fold::No,
+            (_, "open") => Fold::Open,
+            _ => Fold::Closed,
+        },
+        title,
+        next: match attr(node, "next") {
+            "wrap" => Some(Says::Wrap),
+            "break" => Some(Says::Break),
+            _ => None,
+        },
+        parts: several(below)?,
+    };
+    whole
+        .parts()
+        .map(Kind::Quote)
+        .ok_or_else(|| format!("a box cannot have the word `{word}`: give it another colour, and save again"))
 }
 
 fn several(nodes: &[Value]) -> Result<Vec<Part>, String> {

@@ -150,6 +150,7 @@ pub fn open_named<S: Store + 'static>(store: Arc<S>, folder: tempfile::TempDir, 
         utc_offset: 420,
         seal_key: folder.path().join("seal"),
         files,
+        mandate: |_, _| Err(String::new()),
     };
     let app = start(Arc::clone(&store), options).unwrap();
     let (address, secret) = app.link().split_once("/#open=").unwrap();

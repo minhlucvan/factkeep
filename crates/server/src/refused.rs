@@ -109,9 +109,8 @@ impl Refused {
         let status = match code {
             "forbidden" | "withdrawn" | "outside_scope" | "only_sees" | "out" => StatusCode::FORBIDDEN,
             "not_found" => StatusCode::NOT_FOUND,
-            "conflict" | "exists" | "moved" | "lost" | "taken" | "not_ready" | "locked" | "place_taken" => {
-                StatusCode::CONFLICT
-            }
+            "conflict" | "exists" | "moved" | "lost" | "taken" | "not_ready" | "locked" | "place_taken"
+            | "name_taken" | "words_gone" => StatusCode::CONFLICT,
             "busy" => StatusCode::SERVICE_UNAVAILABLE,
             "not_built" => StatusCode::NOT_IMPLEMENTED,
             "storage" | "address" | "project" => {
@@ -125,6 +124,15 @@ impl Refused {
     pub(crate) fn long_answer() -> Self {
         let help = "the answer would be larger than 64 MB: ask for fewer facts at once";
         Self::new(StatusCode::PAYLOAD_TOO_LARGE, "too_large", help)
+    }
+
+    /// Says where an agent can read how to call this tool, if the form of its call was wrong.
+    pub(crate) fn helped(mut self, tool: &str) -> Self {
+        let help = self.body["code"].as_str().and_then(|code| factkeep_mcp::help(tool, code));
+        if let Some(help) = help {
+            self.body["hint"] = help.into();
+        }
+        self
     }
 
     /// The refusal as text, for an agent that calls a tool.
@@ -193,8 +201,13 @@ impl From<StoreError> for Refused {
                 "there is no commit {commit} here. If you follow changes, this server was put back to an older \
                  state: start again from 0"
             );
-            let refusal =
-                Refusal { code: "unknown_commit".into(), message, current: None, store: Some(error) };
+            let refusal = Refusal {
+                code: "unknown_commit".into(),
+                message,
+                current: None,
+                store: Some(error),
+                taken: None,
+            };
             return Self { status: StatusCode::NOT_FOUND, body: json!(refusal), seeks: None };
         }
         let report = factkeep_app::Error::from(error.clone()).report();
@@ -204,8 +217,13 @@ impl From<StoreError> for Refused {
         };
         let mut refused = Self::reported(report.code, &report);
         let message = refused.body["message"].as_str().unwrap_or_default().to_owned();
-        refused.body =
-            json!(Refusal { code: report.code.into(), message, current: report.current, store: Some(store) });
+        refused.body = json!(Refusal {
+            code: report.code.into(),
+            message,
+            current: report.current,
+            store: Some(store),
+            taken: None
+        });
         refused
     }
 }

@@ -8,7 +8,7 @@ Agents now write many of the notes, reports and numbers around a project, and it
 
 ## What we build
 
-**Knowstrata is the shared mind of a team of agents, for one person, a team or a company.** It holds the goals, what is known, who does what, and how work is done well. People bring their own agents: Claude, Codex, DeepSeek or any other, on their computer or in a cloud. Agents take the work, hand it over and learn from it. People set the goals, watch, and approve what counts.
+**Factkeep is the shared mind of a team of agents, for one person, a team or a company.** It holds the goals, what is known, who does what, and how work is done well. People bring their own agents: Claude, Codex, DeepSeek or any other, on their computer or in a cloud. Agents take the work, hand it over and learn from it. People set the goals, watch, and approve what counts.
 
 Software development is one kind of project among many. Nothing in the core knows about it.
 

@@ -30,6 +30,7 @@ mod shape;
 mod sources;
 mod spread;
 mod staleness;
+mod steps;
 mod surface;
 mod tasks;
 #[cfg(test)]
@@ -68,9 +69,11 @@ pub use found::{Fitting as Candidate, Hit, Sorted, Trust, joined_by_place, sorte
 pub use gates::{Unmet, description_for, rule_problem, rules_that_count, unmet};
 pub use hints::{Around, Hint, Hints, Led, MOST_HINTS, Why, hint_of_word, hints};
 pub use holds::{Days, Holds, Stands, days, first_sentence, for_whom, holds_now, is_rule_for};
+pub use mandates::words::{check_told, covers_in_words, in_one_line, told};
 pub use mandates::{
-    Against, Offered, Past, accepted_by, accepts_at, checked, compares_with, covers, in_words, is_corrected,
-    kept_by_a_person, mandate_that_counts, needs_a_person_always, ruling_on, stops, waits_for_a_yes,
+    Against, Alone, Offered, Past, Together, Unfit, accepted_by, accepts_at, checked, compares_with, covers,
+    in_words, is_corrected, kept_by_a_person, mandate_files_problem, mandate_problem, mandate_that_counts,
+    needs_a_person_always, reaches_outside, ruling_on, stops, together, waits_for_a_yes, works_at,
 };
 pub use nearest::{near, nearest};
 pub use numbers::Judged;
@@ -79,7 +82,7 @@ pub use passages::{Passage, passages};
 pub use past::{public_by, versions_public_by};
 pub use plain::{cell, markdown, plain, visible, visible_json};
 pub use playbooks::playbook_problem;
-pub use power::{Power, came_to_power, has_power, needs_yes, power_of, yes_counts};
+pub use power::{Power, above_power, came_to_power, has_power, needs_yes, power_of, yes_counts};
 pub use readings::{Aspect, Compared, Differs, MOST_NEW, New, Reading, since_a_yes};
 pub use renewed::{NewValue, Renewed, renewed};
 pub use review::{Finding, Reason, review};
@@ -91,9 +94,14 @@ pub use scopes::{HOW_WE_WORK, applied, outside, pages};
 pub use shape::{Misfit, misfits, shape_problem};
 pub use sources::{Newest, Sources};
 pub use staleness::stale;
+pub use steps::{
+    LinkedPage, Signs, Someone, StepsRead, Unsure, WorkStage, counted_at, is_left_out, nobody_signs,
+    opened_again, read_steps, same_words, signed_at, step_is_over, work_stage,
+};
 pub use surface::{Rendered, Surface, render};
 pub use tasks::{
-    Brake, LONGEST_CLAIM, MOST_ASKED, MOST_DEPTH, MOST_TRIES, Turn, brake, circle, holds, inputs, turn,
+    Brake, LONGEST_CLAIM, MOST_ASKED, MOST_DEPTH, MOST_TRIES, Turn, brake, circle, gave_up, holds, inputs,
+    turn,
 };
 pub use ties::{
     Disagreement, Followed, Other, Shown, Tie, TieThere, Untaken, differing, disagreements, taken, ties,

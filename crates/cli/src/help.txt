@@ -19,8 +19,8 @@ Commands. A key is like team/spend. team/ is all below:
   apply    Write many changes, all or none, from a file or -
     factkeep apply batch.json
   history  KEY: every version
-  link     KEY SOURCE: add a source
-  mv       FROM TO: move a fact, with every link
+  link     KEY SOURCE
+  mv       FROM TO, with every link
   due      To check again
   init     --store vault://./knowledge: start here
   build    Files from facts
@@ -46,11 +46,12 @@ For a team. Each --help has an example:
   outbox   What you asked for
   claim    Without a folder
   tips     What was learned
+  suggestion begin, show, yes, no
   playbook list, show, start, skip, stop
   mandate  Approve ahead
   query    TOOL 'QUESTION'
   runner   Answer for tools
-  plugin   test FOLDER: try tools
+  plugin   test FOLDER
   agent    pull NAME
   hook     For a plugin
   artifact get KEY, edit KEY, put KEY PATH

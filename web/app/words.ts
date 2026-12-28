@@ -13,7 +13,7 @@ export const large = (words: string): string => words.slice(0, 1).toUpperCase() 
 const part = (name: string): string => large(/--|-$/.test(name) ? name : name.replace(/(?<!\d)-|-(?!\d)/g, " "));
 
 /** The name of a property, as it stands in a file, in words. */
-export const nameInWords = part;
+export const nameInWords = (name: string): string => part(name.replace(/(?<=\p{L})_(?=[\p{L}\p{N}])|(?<=\p{N})_(?=\p{L})/gu, " "));
 
 export const isAgent = (name: string): boolean => name.startsWith(AGENTS);
 
@@ -37,6 +37,24 @@ export function placeName(key: string, written?: string | null): string {
   if (!written) return part(lastPart(key));
   const [first = ""] = written.split(/\s/);
   return first === first.toLowerCase() ? large(written) : written;
+}
+
+/** What people call a mandate: its title, as somebody wrote it. Without one it has the words of its name. */
+export const mandateName = (key: string, title?: string): string => title || placeName(lastPart(key));
+/** Whether a mandate stands there: at the top of the space, or with the pages that it is about. */
+export const isMandate = (key: string): boolean => /^(?!sys\/)(.+\/)?mandates\/./.test(key);
+/** `/trust/tea-prices`, or `/trust/shop/mandates/tea-prices` for one that a page has for itself. */
+export const mandateAddress = (key: string): string => `/trust/${key.replace(/^mandates\//, "")}`;
+/** The mandate at such an address. */
+export const mandateAt = (name: string): string => (isMandate(name) ? name : `mandates/${name}`);
+
+/** The longest name that is still easy to read in an address. */
+const LONGEST = 60;
+/** The name of a page in its address, from its title. A title without such letters has none, and its page is a `page`. */
+export function nameFrom(title: string): string {
+  const letters = title.toLowerCase().replaceAll("đ", "d").replaceAll("ß", "ss").normalize("NFKD").replace(/\p{M}/gu, "");
+  const name = letters.replace(/[^a-z0-9]+/g, "-").slice(0, LONGEST).replace(/^-+|-+$/g, "");
+  return name || "page";
 }
 
 /** The whole way to a place, for where two of them end the same. */
@@ -69,6 +87,10 @@ const dayAlone = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "shor
 /** A day such as `2026-02-06`. It is the same day everywhere. */
 export const dayWords = (day: string): string => dayAlone.format(new Date(day));
 
+const dayInFull = new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "UTC" });
+/** The same day in a sentence, such as "1 March 2027". */
+export const longDay = (day: string): string => dayInFull.format(new Date(day));
+
 export const wholeTime = (at: number): string => whole.format(at);
 
 /** The same, and after a day the number of days, as Today says it. */
@@ -97,3 +119,21 @@ export function ago(at: number, now: number): string {
 export const CODE = /(?<!`)`(?!`)([^`\n]+)`(?!`)/;
 /** A title where only text can stand, such as the name of the window or a sentence. */
 export const plainTitle = (title: string): string => title.split(CODE).join("");
+
+/** What a screen reader says for a box, because its colour says it to nobody else. */
+export function calledBox(word: string): string {
+  const name = word.split("|")[0]!.trim().toLowerCase();
+  return name === "note" || !name ? "Note" : name[0]!.toUpperCase() + name.slice(1);
+}
+
+/** The work that has this task, if it is a step of one that follows a page. A draft stands below the name of its task. What a
+ * step split off has a name that goes on behind the one of the step. */
+export const runWith = (key: string): string | undefined => {
+  const run = /^sys\/(?:tasks|drafts)\/([^/]+)\/step-\d+(?:[^0-9].*)?$/.exec(key)?.[1];
+  return run && `sys/runs/${run}`;
+};
+
+const STEPS = "sys/steps/";
+/** The id of the page from which these steps were read, or nothing if the key is no such one. An address is written in small
+ * letters and an id in capitals, and the server knows no other form of it. */
+export const pageRead = (steps: string): string | undefined => (steps.startsWith(STEPS) ? steps.slice(STEPS.length).toUpperCase() : undefined);

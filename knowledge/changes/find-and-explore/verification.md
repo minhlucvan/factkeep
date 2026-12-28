@@ -115,3 +115,14 @@ The index itself is as it was. So lists show no yes for a page whose newest vers
 - Part 4, search by meaning: it needs 2.3, a model that somebody has to download, and a sentence in the Vision.
 - Real agents over the questions, 1.4: the owner sees the cost first.
 - `evals/speed` for this change.
+
+### In the eighth join, 2026-12-28
+
+On a9760a54, which holds work that follows a page, the manual, what a policy says, the map without held mandates and the mends of mandates: `cargo xtask verify`: passed, 3,436 tests, 0 failed. All walks on a release build: 153 passed, 2 failed.
+
+- `a_policy_says_which_version_holds`: the test looked for `v=1` in the text of the page instead of in its address. The page was right.
+- `what_others_wrote_does_nothing`: stood still once for three minutes while other programs were at work, and passed 7 times in a row by itself. Why it stood still is not known.
+
+With the test mended, all walks again: 155 passed, 0 failed, in 186 s.
+
+With the old rule put back into `map.rs`, `the_map_leaves_out_what_another_mandate_holds` failed: it still named `mandates/tea-prices/few` and `wide` inside one that was paused.

@@ -5,22 +5,25 @@ use std::sync::Arc;
 
 use factkeep_app::{Search, View};
 use factkeep_contract::{
-    Act, Dependency, Expected, Fact, Key, Kind, Mandate, Pause, Record, Review, Ruling, Says, Status, Store,
-    StoreError, Tally, Timestamp, Version, Write,
+    Act, Artifact, At, CommitId, Dependency, Expected, Fact, Key, Kind, Mandate, Page, Pause, Record, Review,
+    Ruling, Says, Status, Store, StoreError, Tally, Timestamp, Version, Write,
 };
 use factkeep_core::{
     Offered, OnlyPeople, Past, accepted_by, checked, compares_with, covers, day_of, in_words, is_corrected,
-    kept_by_a_person, needs_a_person_always, ruling_on, verdicts, waits_for_a_yes,
+    kept_by_a_person, mandate_problem, needs_a_person_always, ruling_on, verdicts, waits_for_a_yes, works_at,
 };
 
 use crate::Error;
 use crate::index::by_a_person;
-use crate::mandates::{Compared, Given};
+use crate::mandates::{Compared, Given, plugin_of, title_in};
+use crate::querying::folder_of;
 use crate::shapes::{
-    AcceptedAsk, AcceptedList, KeptBack, MandateLine, MandateList, PauseMandate, ResumeMandate, Role,
-    TakenBack, Tried, TryMandate, UndoMandate, Undone, Who, WouldAccept, WouldStop,
+    AcceptedAsk, AcceptedList, KeptBack, LeftAsk, LeftList, MandateLine, MandateList, PauseMandate,
+    ResumeMandate, Role, TakenBack, Tried, TryMandate, UndoMandate, Undone, Who, WouldAccept, WouldStop,
 };
 use crate::team::{ROUNDS, Team, author};
+
+mod telling;
 
 /// So many histories are read at once.
 const PART: usize = 300;
@@ -47,7 +50,31 @@ struct Back {
     ruling: Option<Version>,
 }
 
+/// What an undo would do.
+struct Taking {
+    back: Vec<Back>,
+    kept: Vec<KeptBack>,
+    /// What was accepted after a person looked.
+    later: Vec<Dependency>,
+    /// Whether one that they saw going back changed since.
+    is_moved: bool,
+}
+
 impl Story {
+    /// All that was known at that commit.
+    fn at(&self, commit: CommitId) -> Self {
+        let until = |all: &[Record]| all.iter().filter(|one| one.commit <= commit).cloned().collect();
+        Self {
+            versions: until(&self.versions),
+            decisions: until(&self.decisions),
+            rulings: until(&self.rulings),
+        }
+    }
+
+    fn was_there(&self, version: Version, commit: CommitId) -> bool {
+        self.versions.iter().any(|one| one.version == version && one.commit <= commit)
+    }
+
     /// Where it stands now.
     fn key(&self) -> Option<&Key> {
         self.versions.last().map(|newest| &newest.key)
@@ -67,13 +94,20 @@ impl Story {
 
     /// Whether this mandate accepted that version from this moment on. One that an undo brought back was accepted when the
     /// first one was.
-    fn is_by(&self, version: Version, mandate: &Key, since: Option<Timestamp>) -> bool {
+    /// `now` says where the page stands that a link names.
+    fn is_by(
+        &self,
+        version: Version,
+        mandate: &Key,
+        since: Option<Timestamp>,
+        now: impl Fn(&Dependency) -> Key,
+    ) -> bool {
         let mut version = version;
         loop {
             let Some((record, ruling)) = ruling_on(version, &self.versions, &self.rulings) else {
                 return false;
             };
-            if !ruling.accepted || ruling.mandate.key != *mandate {
+            if !ruling.accepting().any(|one| now(one) == *mandate) {
                 return false;
             }
             match ruling.again {
@@ -125,11 +159,12 @@ fn know_their_address(versions: &mut [Record]) {
     }
 }
 
+/// Also one from before they were folders: it accepts nothing more, and what it accepted can still be seen and taken back.
 fn a_mandate(key: &Key) -> Result<(), Error> {
-    if Mandate::is_place(key) {
+    if Mandate::is_place(key) || Mandate::is_old(key) {
         return Ok(());
     }
-    Err(Error::Invalid(format!("`{key}` is no mandate: name one, such as `{}/tea-prices`", Mandate::SCOPE)))
+    Err(Error::Invalid(format!("`{key}` is no mandate: name one, such as `{}/tea-prices`", Mandate::FOLDER)))
 }
 
 impl<S: Store> Team<S> {
@@ -144,12 +179,30 @@ impl<S: Store> Team<S> {
         for key in keys {
             let newest = records.get(&key);
             let given = given.iter().find(|given| given.key == key);
-            if newest.is_none() && given.is_none() && !unreadable.iter().any(|one| one.key == key) {
+            let is_one = |record: &Record| {
+                folder_of(&record.fact.value).is_some() && !Artifact::is_trashed(&record.fact)
+            };
+            if given.is_none() && !newest.is_some_and(is_one) && !unreadable.iter().any(|one| one.key == key)
+            {
                 continue;
             }
             mandates.push(self.mandate_line(key, newest, given).await?);
         }
-        Ok(MandateList { mandates })
+        telling::nest(&mut mandates);
+        let old = Key::parse(Mandate::OLD).ok();
+        let old = self.store().scan(old.as_ref(), Page::first(NAMED), At::Latest).await?;
+        Ok(MandateList { mandates, old })
+    }
+
+    /// What people call each of these that is approved: the title that a person saw when they said yes.
+    pub async fn mandate_titles(&self, keys: &BTreeSet<Key>) -> Result<BTreeMap<Key, String>, Error> {
+        if !keys.iter().any(Mandate::is_place) {
+            return Ok(BTreeMap::new());
+        }
+        self.refresh().await?;
+        let given = self.mandates_given().await?;
+        let named = given.iter().filter(|one| keys.contains(&one.key));
+        Ok(named.map(|one| (one.key.clone(), one.title.clone())).collect())
     }
 
     async fn mandate_line(
@@ -158,28 +211,54 @@ impl<S: Store> Team<S> {
         newest: Option<&Record>,
         given: Option<&Arc<Given>>,
     ) -> Result<MandateLine, Error> {
-        let suggested = newest.map(|record| Mandate::read(&record.fact));
-        let (says, problem) = match (given, suggested) {
-            (Some(given), _) => (Some(given.mandate.clone()), None),
-            (None, Some(Some(Ok(mandate)))) => (Some(mandate), None),
-            (None, Some(Some(Err(wrong)))) => (None, Some(wrong.to_string())),
-            (None, Some(None)) => (None, Some("it holds no mandate".into())),
-            (None, None) => (None, Some("it cannot be read".into())),
+        let read = match (given, newest) {
+            (Some(given), _) => Some(given.says.clone()),
+            (None, Some(record)) => self.mandate_in(&key, &record.fact.value),
+            (None, None) => None,
+        };
+        let (says, problem) = match read {
+            Some(Ok(files)) => (Some(files.mandate), None),
+            Some(Err(unread)) => (None, Some(unread.why)),
+            None => (None, Some("it cannot be read".into())),
         };
         let approved = given.map(|given| given.version);
-        let is_open = |record: &&Record| {
-            Some(record.version) > approved
-                && !matches!(record.fact.status, Status::Wrong | Status::Superseded)
+        let suggested = newest.filter(|record| self.index().mandate_waits(approved, record));
+        // Where it came from is told of one version, also if a newer one waits or was refused.
+        let stands = given.map_or(newest, |given| given.record.as_ref());
+        let writer = |one: &Record| one.by.agent.clone().or_else(|| one.by.person.clone());
+        let asked = match stands {
+            Some(record) => self.words_for(record).await?,
+            None => None,
+        };
+        let suggested_asked = match suggested {
+            Some(record) if approved.is_some() => self.words_for(record).await?,
+            Some(_) => asked.clone(),
+            None => None,
         };
         let mut line = MandateLine {
+            asked,
+            plugin: stands.and_then(plugin_of).cloned(),
+            given_at: given.filter(|given| !given.by.is_empty()).map(|given| given.since),
+            written_by: stands.and_then(writer),
+            suggested_by: suggested.and_then(writer),
+            suggested_at: suggested.map(|one| one.recorded_at),
+            suggested_asked,
+            suggested_plugin: suggested.and_then(plugin_of).cloned(),
+            title: given
+                .map(|given| given.title.clone())
+                .or_else(|| newest.map(|record| title_in(&key, &record.fact.value)))
+                .unwrap_or_default(),
             mandate: key,
             approved,
-            waits: newest.filter(is_open).map(|record| record.version),
-            given_by: given.map(|given| given.by.clone()),
+            waits: suggested.map(|record| record.version),
+            given_by: given.map(|given| given.by.clone()).filter(|by| !by.is_empty()),
             in_words: says.as_ref().map(in_words),
             says,
             problem,
-            over: given.is_some_and(|given| given.ends().is_none_or(|ends| self.now() > ends)),
+            around: Vec::new(),
+            held: Vec::new(),
+            without: Vec::new(),
+            over: given.is_some_and(|given| given.ends().is_some_and(|ends| self.now() > ends)),
             paused: None,
             today: 0,
             accepted: 0,
@@ -249,7 +328,7 @@ impl<S: Store> Team<S> {
                 let before = count.tally.clone();
                 change(&mut count.tally);
                 if count.tally != before {
-                    let (write, still) = count.write();
+                    let Some((write, still)) = count.write() else { continue };
                     writes.push(write);
                     expected.push(still);
                 }
@@ -274,7 +353,27 @@ impl<S: Store> Team<S> {
         accepted.sort_by(|one, other| (other.at, &one.what.key).cmp(&(one.at, &other.what.key)));
         let total = accepted.len();
         accepted.truncate(LISTED);
+        let first: Vec<_> = accepted.iter().take(NAMED).map(|one| one.what.clone()).collect();
+        for (one, moved) in accepted.iter_mut().zip(self.moved(&first).await?) {
+            one.moved = moved;
+        }
         Ok(AcceptedList { accepted, total })
+    }
+
+    /// What one mandate left to a person, with its own reason for each. Needs `read`.
+    pub async fn left(&self, who: &Who, ask: &LeftAsk) -> Result<LeftList, Error> {
+        self.may(who, Role::Read, "looking at what a mandate left")?;
+        a_mandate(&ask.mandate)?;
+        self.refresh().await?;
+        let mut left = self.index().left_by(&ask.mandate);
+        left.sort_by(|one, other| (other.at, &one.what.key).cmp(&(one.at, &other.what.key)));
+        let total = left.len();
+        left.truncate(LISTED);
+        let first: Vec<_> = left.iter().take(NAMED).map(|one| one.what.clone()).collect();
+        for (one, moved) in left.iter_mut().zip(self.moved(&first).await?) {
+            one.moved = moved;
+        }
+        Ok(LeftList { left, total })
     }
 
     /// Takes back what a mandate accepted, all of it in one commit or nothing. Without `yes` it only says what it would do.
@@ -289,9 +388,17 @@ impl<S: Store> Team<S> {
         }
         for _ in 0..ROUNDS {
             self.refresh().await?;
-            let (back, kept) = self.to_take_back(who, ask).await?;
+            let upto = self.index().upto;
+            let Taking { back, kept, later, is_moved } = self.to_take_back(who, ask, upto).await?;
+            if is_moved {
+                // They would take back something else than they saw, so they look again.
+                let again = UndoMandate { yes: false, saw: None, ..ask.clone() };
+                return Box::pin(self.undo(who, &again)).await;
+            }
             let mut undone = Undone {
                 done: false,
+                upto: ask.saw.map_or(upto, |saw| saw.min(upto)),
+                later,
                 rests: self.resting_on(&back).await?,
                 back: back
                     .iter()
@@ -356,20 +463,31 @@ impl<S: Store> Team<S> {
         Ok(found)
     }
 
-    async fn to_take_back(&self, who: &Who, ask: &UndoMandate) -> Result<(Vec<Back>, Vec<KeptBack>), Error> {
+    async fn to_take_back(&self, who: &Who, ask: &UndoMandate, upto: CommitId) -> Result<Taking, Error> {
+        let saw = ask.saw.map_or(upto, |saw| saw.min(upto));
         let keys = match &ask.only {
             Some(only) => vec![self.index().names.link(only).key],
             None => self.index().ever_ruled(&ask.mandate),
         };
         let only = ask.only.as_ref().map(|only| only.version);
-        let (mut back, mut kept) = (Vec::new(), Vec::new());
+        let (mut back, mut kept, mut later, mut is_moved) = (Vec::new(), Vec::new(), Vec::new(), false);
         for story in self.stories(&keys).await? {
-            let is_taken = |version: Version| {
-                only.is_none_or(|only| only == version) && story.is_by(version, &ask.mandate, ask.since)
+            let is_asked = |version: Version| {
+                only.is_none_or(|only| only == version)
+                    && story.is_by(version, &ask.mandate, ask.since, |link| self.index().names.link(link).key)
             };
+            // What was accepted later is not among what they saw.
+            let is_taken = |version: Version| is_asked(version) && story.was_there(version, saw);
             let Some(newest) = story.versions.last() else { continue };
-            let Some(accepted) = story.versions.iter().rfind(|one| is_taken(one.version)) else { continue };
+            let Some(accepted) = story.versions.iter().rfind(|one| is_taken(one.version)) else {
+                if is_asked(newest.version) {
+                    later.push(Dependency::new(newest.key.clone(), newest.version));
+                }
+                continue;
+            };
             if let Some(why) = story.since(accepted.version) {
+                // It would have gone back when they looked.
+                is_moved |= ask.saw.is_some() && story.at(saw).since(accepted.version).is_none();
                 kept.push(KeptBack {
                     now: Dependency::new(newest.key.clone(), newest.version),
                     accepted: accepted.version,
@@ -378,6 +496,10 @@ impl<S: Store> Team<S> {
                 continue;
             }
             let again = story.before(accepted.version, is_taken);
+            // They saw which value comes back.
+            let then = story.at(saw);
+            is_moved |= again.map(|one| one.version)
+                != then.before(accepted.version, is_taken).map(|one| one.version);
             let next = Dependency::new(newest.key.clone(), Version(newest.version.0 + 1));
             back.push(Back {
                 from: newest.clone(),
@@ -389,6 +511,7 @@ impl<S: Store> Team<S> {
         }
         if back.is_empty()
             && kept.is_empty()
+            && later.is_empty()
             && let Some(only) = &ask.only
         {
             return Err(Error::Invalid(format!(
@@ -396,7 +519,7 @@ impl<S: Store> Team<S> {
                 ask.mandate, only.version.0, only.key, only.key
             )));
         }
-        Ok((back, kept))
+        Ok(Taking { back, kept, later, is_moved })
     }
 
     /// What rests on these versions now.
@@ -420,9 +543,21 @@ impl<S: Store> Team<S> {
         if !(1..=366).contains(&ask.days) {
             return Err(Error::Invalid(format!("{} days cannot be tried: give 1 to 366", ask.days)));
         }
+        let at = match &ask.at {
+            Some(at) => at.clone(),
+            None => Mandate::key("new").ok_or(Error::Busy)?,
+        };
+        if let Some(problem) = mandate_problem(&at, &ask.says) {
+            return Err(Error::Invalid(format!("`{at}`: {problem}")));
+        }
         self.refresh().await?;
         let since = self.now().as_millis() - i64::from(ask.days) * DAY;
-        let mandate = &ask.says;
+        let mandate = &works_at(&at, ask.says.clone());
+        // Those around it are asked too, the nearest first.
+        let given = self.mandates_given().await?;
+        let around: Vec<&Given> = Mandate::around(&at)
+            .filter_map(|above| given.iter().find(|given| given.key == above).map(|given| &**given))
+            .collect();
         let keys: Vec<Key> = {
             let index = self.index();
             let scope = mandate.covers.scope.as_ref();
@@ -443,7 +578,12 @@ impl<S: Store> Team<S> {
             }
         }
         changes.sort_by_key(|(key, record, ..)| (record.commit, *key));
-        let mut tried = Tried { in_words: in_words(&ask.says), changes: changes.len(), ..Tried::default() };
+        let mut tried = Tried {
+            in_words: in_words(mandate),
+            around: around.iter().map(|given| given.key.clone()).collect(),
+            changes: changes.len(),
+            ..Tried::default()
+        };
         let mut days: BTreeMap<String, u32> = BTreeMap::new();
         for (key, record, sources, story) in changes {
             let past = story.past().before(record.version);
@@ -453,12 +593,28 @@ impl<S: Store> Team<S> {
             let is_corrected = is_corrected(record.version, &story.versions, &story.decisions);
             tried.decided += usize::from(is_corrected || said.is_some());
             let today = days.entry(day_of(record.recorded_at)).or_default();
-            let why = match self.would_stop(mandate, &offered, record.recorded_at).await? {
-                None if *today >= mandate.per_day => {
-                    Some(format!("{} were accepted on that day, which is the limit", mandate.per_day))
-                }
-                why => why,
+            let full = |mandate: &Mandate, today: u32| {
+                (today >= mandate.per_day)
+                    .then(|| format!("{} were accepted on that day, which is the limit", mandate.per_day))
             };
+            let mut why = self.would_stop(mandate, &offered, record.recorded_at).await?;
+            why = why.or_else(|| full(mandate, *today));
+            for given in &around {
+                if why.is_some() {
+                    break;
+                }
+                let why_not = match given.mandate() {
+                    None => Some("it cannot be read".into()),
+                    Some(outer) if !covers(outer, &offered) => Some("it does not cover this".into()),
+                    // At least what this one accepted counts for the day of the one around it.
+                    Some(outer) => self
+                        .would_stop(outer, &offered, record.recorded_at)
+                        .await?
+                        .or_else(|| full(outer, *today)),
+                };
+                why = why_not
+                    .map(|why| format!("`{}`, which stands around it: {why}", Mandate::name(&given.key)));
+            }
             if let Some(why) = why {
                 tried.stopped.push(WouldStop { what, why });
                 continue;

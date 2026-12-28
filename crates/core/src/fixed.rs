@@ -38,6 +38,8 @@ pub enum About {
 /// Which person it needs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Person {
+    /// One who may write.
+    Writes,
     /// One who may approve.
     Approves,
     /// One who looks after the space, with their own key.
@@ -51,6 +53,7 @@ impl Person {
     #[must_use]
     pub fn words(self) -> &'static str {
         match self {
+            Self::Writes => "a person who may write",
             Self::Approves => "a person who may approve",
             Self::Manages => "a person who looks after the space, with their own key",
             Self::OwnKey => "a person with their own key, for themselves",
@@ -81,14 +84,28 @@ listed! {
         MoveApproved,
         /// Settling a comment.
         Settle,
+        /// Saying yes, longer or no to other words that an agent tries, or taking a yes back.
+        DecideTry,
         /// Answering for a task that waits for a person.
         Answer,
         /// Skipping a step of a run.
         SkipStep,
         /// Stopping a run.
         StopRun,
+        /// Saying who does a step that names nobody, or someone else.
+        ChooseWho,
+        /// Handing in a step that an agent or a person did outside.
+        HandIn,
+        /// Sending work back at a step that nobody holds.
+        SendBack,
+        /// Saying where a result goes, if the words of the page do not.
+        PlaceResult,
+        /// The yes that a step of work is. It approves each result.
+        Sign,
         /// The yes to a mandate, after which changes count without one.
         GiveMandate,
+        /// Taking a mandate away. One around it, or one inside it, can allow more without it.
+        TrashMandate,
         /// Stopping a mandate.
         PauseMandate,
         /// Letting a mandate go on after it was stopped.
@@ -113,10 +130,17 @@ impl OnlyPeople {
             Self::WriteDecided => "writing anything that is not proposed",
             Self::MoveApproved => "moving what a person approved",
             Self::Settle => "settling a comment",
+            Self::DecideTry => "deciding what an agent tries",
             Self::Answer => "answering for a task",
             Self::SkipStep => "skipping a step",
             Self::StopRun => "stopping a run",
+            Self::ChooseWho => "saying who does a step",
+            Self::HandIn => "saying that a step is done",
+            Self::SendBack => "sending work back without holding its step",
+            Self::PlaceResult => "choosing the place of a result",
+            Self::Sign => "signing the results of work",
             Self::GiveMandate => "letting changes count ahead of time, by a yes to a mandate",
+            Self::TrashMandate => "putting a mandate into the trash",
             Self::PauseMandate => "pausing a mandate",
             Self::ResumeMandate => "going on with a mandate",
             Self::UndoMandate => "taking back what a mandate accepted",
@@ -132,12 +156,23 @@ impl OnlyPeople {
             | Self::GiveKeys
             | Self::MakeSpace
             | Self::GiveMandate
+            | Self::TrashMandate
             | Self::PauseMandate
             | Self::ResumeMandate => About::Rights,
-            Self::Decide | Self::WriteDecided | Self::MoveApproved | Self::Settle | Self::UndoMandate => {
-                About::Decided
-            }
-            Self::Answer | Self::SkipStep | Self::StopRun => About::Waits,
+            Self::Decide
+            | Self::WriteDecided
+            | Self::MoveApproved
+            | Self::Settle
+            | Self::DecideTry
+            | Self::UndoMandate => About::Decided,
+            Self::Answer
+            | Self::SkipStep
+            | Self::StopRun
+            | Self::ChooseWho
+            | Self::HandIn
+            | Self::SendBack
+            | Self::PlaceResult
+            | Self::Sign => About::Waits,
         }
     }
 
@@ -154,13 +189,18 @@ impl OnlyPeople {
             | Self::WriteDecided
             | Self::MoveApproved
             | Self::Settle
+            | Self::DecideTry
             | Self::Answer
             | Self::SkipStep
-            | Self::StopRun
+            | Self::Sign
             | Self::GiveMandate
+            | Self::TrashMandate
             | Self::PauseMandate
             | Self::ResumeMandate
             | Self::UndoMandate => Person::Approves,
+            Self::StopRun | Self::ChooseWho | Self::HandIn | Self::SendBack | Self::PlaceResult => {
+                Person::Writes
+            }
         }
     }
 }
@@ -237,5 +277,7 @@ mod tests {
         assert_eq!(OnlyPeople::LetComputerIn.needs(), Person::OwnKey);
         assert_eq!(OnlyPeople::GiveKeys.needs(), Person::Manages);
         assert_eq!(OnlyPeople::Decide.needs(), Person::Approves);
+        assert_eq!(OnlyPeople::Sign.needs(), Person::Approves);
+        assert_eq!(OnlyPeople::StopRun.needs(), Person::Writes);
     }
 }

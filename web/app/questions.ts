@@ -11,12 +11,19 @@ export const FAVOURITES = "/api/favourites";
  * question, so each part asks the same as the first. */
 export const tasksOf = (chosen: Readonly<Record<string, string>>, after?: string | null): string => `/v1/tasks?${new URLSearchParams({ limit: "50", names: "true", ...chosen, ...(after && { cursor: after }) })}`;
 export const taskOf = (key: string): string => `/v1/task?${new URLSearchParams({ task: key })}`;
+/** One part of the trash, the newest pages first. A cursor belongs to one question, so each part asks the same as the first. */
+export const trashAfter = (after?: string): string => `/v1/trash?${new URLSearchParams({ limit: "50", ...(after !== undefined && { cursor: after }) })}`;
+export const TRASH = trashAfter();
 /** What people call these pages, or `null` for none of them. */
 export const calledOf = (keys: readonly string[]): string | null => (keys.length ? `/v1/ask/names ${JSON.stringify({ keys })}` : null);
 export const placesIn = (place: string, after = ""): string => `/api/pages?${new URLSearchParams({ in: place, after })}`;
 export const foundBy = (words: string): string => `/api/pages/find?${new URLSearchParams({ words })}`;
-/** One page with its text. */
-export const pageOf = (key: string): string => `/api/page?${new URLSearchParams({ key })}`;
+/** One page with its text. Without a version it is the newest. */
+export const pageOf = (key: string, version?: number): string => `/api/page?${new URLSearchParams({ key, ...(version && { version: String(version) }) })}`;
+/** What is stored at one place, whether it is a page or not. The answer is `StoredThere`. */
+export const storedAt = (key: string): string => `/v1/store/get ${JSON.stringify({ keys: [key], at: "latest" })}`;
+/** What a yes to this version is about. With `since`, what changed after that one has a mark. */
+export const reviewOf = (key: string, version: number, since?: number): string => `/api/artifact?${new URLSearchParams({ key, version: String(version), ...(since && { since: String(since) }) })}`;
 /** Who changed a page, and when. */
 export const versionsOf = (key: string): string => `/v1/page/versions?${new URLSearchParams({ key })}`;
 /** What stands directly below the place of this page, from a little before it, so that the page itself is among them. */
@@ -26,6 +33,17 @@ export const besidesOf = (key: string): string => {
 };
 /** The pages of a folder in a view. A cursor belongs to one question, so each part has all the same fields. */
 export const rowsOf = (asked: { in: string; view?: View; words?: string; month?: string; without?: boolean; limit?: number; cursor?: string }): string => `/v1/ask/rows ${JSON.stringify(asked)}`;
+/** All pages of the space, as many as one answer has. */
+export const EVERY_PAGE = '/v1/ask/rows {"limit":200}';
+/** What is old when this page went to the trash or came back. */
+export const touchedBy = (key: string): string[] => {
+  const above = key.split("/").slice(0, -1).join("/");
+  return [placesIn(above), besidesOf(key), pageOf(key), belowOf(above), belowOf(key), versionsOf(key), FAVOURITES, TRASH];
+};
+/** All work, also what is over. */
+export const ALL_WORK = "/v1/runs";
+/** All work that goes on. */
+export const GOING_ON = "/v1/runs?going=true";
 /** What agents learned, in one place or in all. */
 export const tipsOf = (scope: string): string => `/api/tips?${new URLSearchParams({ scope })}`;
 export const ACTIVITY = "/api/activity";
@@ -35,6 +53,14 @@ export const KEYS = "/v1/keys";
 export const belowOf = (key: string): string => rowsOf({ in: key });
 /** The policies, and what always needs a person. */
 export const TRUST = "/v1/trust";
+/** What a person approved ahead of time. */
+export const MANDATES = "/v1/mandates";
+const aboutMandate = (what: string, key: string): string => `/v1/${what}?${new URLSearchParams({ mandate: key })}`;
+export const mandateOf = (key: string): string => aboutMandate("mandate", key);
+export const leftBy = (key: string): string => aboutMandate("left", key);
+export const acceptedBy = (key: string): string => aboutMandate("accepted", key);
+/** What it would have done. It writes nothing. */
+export const triedOf = (says: unknown, days: number, at: string): string => `/v1/ask/mandate ${JSON.stringify({ says, days, at })}`;
 /** What a person looks at first. */
 export const TODAY = "/v1/today";
 /** One part of the journal. `after` is where the part before it ends. */
@@ -44,9 +70,33 @@ export const startOf = (agent: string): string => `/v1/start ${JSON.stringify({ 
 /** One file of a page that is a folder. */
 export const fileOf = (key: string, version: number, path: string): string => `/v1/page/file?${new URLSearchParams({ key, version: String(version), path })}`;
 
+/** The steps of a page, by where it stands or by what it is. */
+export const stepsOf = (key: string): string => `/v1/page/steps?${new URLSearchParams({ key })}`;
+export const stepsWith = (id: string): string => `/v1/page/steps?${new URLSearchParams({ id })}`;
+/** What someone finds when they read the steps again. It writes nothing. */
+export const triedSteps = (key: string): string => `/v1/do/steps.read ${JSON.stringify({ key, try: true })}`;
+/** The steps as a work keeps them, at the version that it began with. */
+export const keptSteps = (key: string, version: number): string => `/v1/page/content?${new URLSearchParams({ key, version: String(version), all: "true" })}`;
+/** The pages that work can follow. */
+export const FOLLOWABLE = "/v1/steps";
+/** All work that follows this page, or that was made below it. */
+export const runsOf = (page: string): string => `/v1/runs?${new URLSearchParams({ of: page })}`;
+export const runOf = (run: string): string => `/v1/run?${new URLSearchParams({ run })}`;
+
 const [PAGES, BELOW] = ["/pages", "/pages/"];
-/** One address is a page or a folder. The pages are still drawn by the app of before, so `/pages/teas` leads there, and a
- * folder has an address of its own here. When the pages come, `folderAddress` gives `/pages/teas`, and nothing else
- * changes. */
-export const folderAddress = (place: string, query: readonly (readonly [string, string])[] = []): string => `${PAGES}?${new URLSearchParams([["in", place], ...query.map(([name, value]) => [name, value])])}`;
-export const placeIn = (path: string, query: URLSearchParams): string | null => (path.startsWith(BELOW) ? path.slice(BELOW.length) : query.get("in")) || null;
+/** What a key can be made of. Whatever else stands in an address stays one word, so that it leads nowhere else. */
+const KEY = /^[^/?#%.\\][^/?#%\\]*(\/[^/?#%.\\][^/?#%\\]*)*$/;
+export const isKey = (words: string): boolean => KEY.test(words) && !/\s/.test(words);
+/** The address of a place. A folder becomes a page with its first words, so both have the same one. */
+export function folderAddress(place: string, query: readonly (readonly [string, string])[] = []): string {
+  const asked = String(new URLSearchParams(query.map(([name, value]) => [name, value])));
+  return BELOW + (KEY.test(place) ? place : encodeURIComponent(place)) + (asked && `?${asked}`);
+}
+export const placeIn = (path: string, query: URLSearchParams): string | null => (path.startsWith(BELOW) ? path.slice(BELOW.length) : path === PAGES ? query.get("in") : null) || null;
+
+/** Where an address of before leads now, with all else that it says. */
+export function newAddress(path: string, query: URLSearchParams, hash: string): string | undefined {
+  const place = placeIn(path, query);
+  if (path !== PAGES || !place) return undefined;
+  return folderAddress(place, [...query].filter(([name]) => name !== "in")) + hash;
+}

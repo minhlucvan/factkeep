@@ -51,7 +51,7 @@ admin is the first agent. It brings your folder in and prepares the other agents
 
 This is once for each computer. If you lost the text, it is also on "Start".
 
-From here on, **Pages** shows the five steps of a new space at its top, with a tick at what is done and a button for what comes next. They go away when all is done, or after 14 days.
+From here on, the four steps of a new space stand under **All pages**, with a tick at what is done and a button for what comes next. "Set up this space" on **Today** leads there. **All pages** and **Start** are in the menu behind the name of the space, at the top of the side.
 
 To try it without notes of your own, `cargo run -p factkeep-example larkmoor` in the repository makes the folder of an invented company.
 
@@ -64,7 +64,7 @@ admin asks which parts of the folder may come in, and which agents you want. The
 
 ## 4. Start the other agents
 
-**People** shows each agent with its job, what it may do, and whether it is at work. Press the name of one. Copy the text on its page into a new window of your agent program, in the same folder. The agent then waits for work, and uses no model while it waits.
+**People and agents** shows each agent with its job, what it may do, and whether it is at work. Press the name of one. Copy the text below "Start it" on its page into a new window of your agent program, in the same folder. The agent then waits for work, and uses no model while it waits.
 
 Some agents only answer questions and need no window. There it says "admin starts it when needed".
 
@@ -72,11 +72,11 @@ On the same page you can put it on trial: then each of its next results waits fo
 
 ## 5. Give out work
 
-Press "New task" on **Today**, and say in your own words what you need. The first line becomes the name of the task. Say also what done looks like, and where the result goes, such as `reports/week-48.md`. Choose who does it. Tick "I want to see it first" if it shall wait for you. Then press "Ask for it".
+Press "New" under **Tasks**, choose who does it, and say in one line what you need. Say also where the result goes, such as `reports/week-48`. Press Enter, and the page of the task opens.
 
-With that tick, the result waits under **Today**. Say yes, and it stands in its place. If you say no with a reason, the agent gets the work again with your words. Without the tick, it goes to its place at once and stands under "New".
+The result waits for you under **Today**. Say yes, and it stands in its place. If you say no with a reason, the agent gets the work again with your words. A longer task, tasks that wait for others and tasks without a yes are for [the command line](agent-team.md#3-the-first-task).
 
-To ask something about a page, open it and write below "Questions". The answer stands there. You can put it into the page, or make work of it. If the agent has no window of its own, admin starts it. The page warns you if admin is not there.
+To ask something about a page, open it and write in the line below its text. The answer stands there. You can put it into the page, or make work of it. If the agent has no window of its own, admin starts it. The page warns you if admin is not there.
 
 ## 6. See what happened
 
@@ -87,9 +87,47 @@ To ask something about a page, open it and write below "Questions". The answer s
 - If the server was stopped, start it with `factkeep server run team`, in the folder that holds `team`. Sign in with your key again.
 - In a new window, an agent goes on with one line: "Run `factkeep start agent NAME`, and do what it prints." For admin it is `factkeep start admin`.
 
+## Work that comes again
+
+For work that goes the same way each time, such as a release, write down once how you do it. Then each new piece of work follows that page, step by step, and ends with your yes.
+
+**1. Write the page.** Name who does what, and put the steps in a numbered list:
+
+> - Maker: builder
+> - Tester: checker
+>
+> 1. The maker puts everything together.
+> 2. The tester tries it, and goes through **What we check**.
+> 3. The maker writes what is new, and puts it into **News**.
+> 4. Ana reads all of it and signs it.
+
+"What we check" and "News" are links to pages here: type `@` and the name.
+
+"Puts it into" and a link say where a result goes. "Signs" or "approves" makes the step a yes, which only a person gives. A line "Lead: planner" names who leads. The program reads this by a fixed rule and guesses nothing: it says what it did not understand.
+
+**2. Make steps out of it.** That is in the menu with three dots. The steps stand above the text, and you are asked "Are they right?" Press one to see its sentence. Then press "Yes, work like this", which only someone who may approve can do. If something is wrong, change the text and press "Read again". "No" takes the steps away.
+
+**3. Start.** Press "Start" and say in one line what it is, such as "Release 14". This work gets a page of its own, which lies below the page "Work: How we release", if your page is called "How we release". "New page" at the side has "Start work" too, and there you choose the way of working.
+
+**4. Watch it, or do nothing.** The page of the work shows how far it is, what it made and what happened. Each agent takes up its step when it works. **Today** says when something waits for you:
+
+- **A step of yours:** do it, and press "Done".
+- **A step that names nobody:** press "Choose who does it", or "I did it".
+- **A question of an agent:** press "Answer". This needs someone who may approve.
+
+**5. Sign.** "Your yes is needed" stands above the list of what was made. Open each result. Beside it stands where it goes after your yes, such as "Goes to News", and a press changes that. Then:
+
+- **"Yes, sign it"** puts each result in its place. Without a place it stays with the work. If something in the list changes while you read, the page says what, and you sign only after "I have read it".
+- **"Send back"** asks for the step and for what is wrong. That step and all after it are done again, and nothing that was made is lost.
+- **"Not part of this yes"** names what needs a yes of its own, such as a [mandate](mandates.md).
+
+"Stop" ends the work with a reason. What was made stays.
+
+**If you change the text later,** the page says so, and new work still follows the steps that you approved. Press "Read the steps again" and say yes to the new ones. Work that has begun keeps its own steps. [Limits](limits.md#work-that-follows-a-page) says what this cannot do yet.
+
 ## Begin with one text
 
-For one agent and one project you need no admin. "Start" in the space shows another text for that. Paste it into your agent in the folder of the project. The agent sets the folder up, writes down the goal and the first tasks, and does the first one. What it writes waits on the board.
+For one agent and one project you need no admin. "Start" in the space shows another text for that. Paste it into your agent in the folder of the project. The agent sets the folder up, writes down the goal and the first tasks, and does the first one. What it writes waits under **Today**.
 
 Claude Code asks before it runs the first few commands. Then your agent asks once whether it may go on without that, and [what you allow](commands.md#set-up-a-project-for-agents) is only the work.
 

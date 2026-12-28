@@ -12,6 +12,7 @@ use tempfile::TempDir;
 use crate::bundles::Running;
 use crate::client::{Folder, Server, contains, everything};
 use crate::commands::{Someone, err, text};
+use crate::mandates::in_a_month;
 
 fn git(folder: &Path, args: &[&str]) -> String {
     let output = Command::new("git").arg("-C").arg(folder).args(args).output().unwrap();
@@ -240,6 +241,28 @@ fn the_edge_answers_without_the_server() {
     );
     assert!(check.contains("It goes up to commit 1 there, of 20"), "{check}");
     assert!(text(&world.at_the_edge(&["get", "shop/spend"])).contains("value     1"));
+}
+
+/// Scenario: mandates: A copy at the edge
+#[test]
+fn a_mandate_accepts_nothing_at_the_edge() {
+    let world = World::new();
+    let terms = json!({"covers": {"from": ["agents", "people"]}, "until": in_a_month()});
+    let folder = world.server.mandate(&world.writer, &terms);
+    world.server.write(&world.writer, "shop/mandates/tea", &folder, "proposed").is(200);
+    let yes = json!({"key": "shop/mandates/tea", "saw": 1, "act": "approve", "text": ""});
+    world.server.post(&world.ana, "/v1/team/review", &yes).is(200);
+    world.write(&[("shop/first", json!(1))]);
+    let ruling = json!({"keys": ["sys/reviews/shop/first/ruling"]});
+    let there = world.server.post(&world.ana, "/v1/store/get", &ruling).is(200).json();
+    assert!(there["records"][0].is_object(), "on the server it counts at once: {there}");
+
+    text(&world.copy(&["--yes"]));
+    text(&world.at_the_edge(&["add", "shop/second", "--value", "2", "--kind", "observed"]));
+    let second = world.keeper.json(&["--store", world.to, "get", "shop/second"]);
+    assert!(!second.to_string().contains("mandates/tea"), "{second}");
+    let made = world.at_the_edge(&["history", "sys/reviews/shop/second/ruling"]);
+    assert!(!made.status.success(), "{}", text(&made));
 }
 
 /// Scenario: edge-stores: The copy is stopped halfway

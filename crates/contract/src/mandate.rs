@@ -6,12 +6,12 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Number, Value, json};
 
-use crate::artifact::{InvalidShape, unwrap, wrap};
-use crate::reserved::{MANDATE, REVIEWS, RULING, TALLY};
-use crate::{Dependency, Fact, Key, Kind, Status, Timestamp, Version};
+use crate::artifact::unwrap;
+use crate::reserved::{REVIEWS, RULING, TALLY};
+use crate::{Dependency, Fact, FactId, Key, Kind, Status, Timestamp, Version, is_beside};
 
-/// A kind of change that a person approves ahead of time. It is the value of a fact at `sys/mandates/NAME`, under the
-/// name `_mandate`.
+/// A kind of change that a person approves ahead of time, as `mandate.toml` in a folder says. The folder lies at
+/// `mandates/NAME`, or at `shop/mandates/NAME` for what is below `shop`. Its words for people are in `README.md`.
 ///
 /// An agent may suggest one. Only a version that a person approved counts. What passes its checks is accepted, and that is
 /// never an approval.
@@ -21,6 +21,7 @@ pub struct Mandate {
     /// Which changes it is about.
     pub covers: Covers,
     /// The last day on which it accepts something, such as `2026-06-30`, in UTC.
+    #[serde(deserialize_with = "a_day")]
     pub until: String,
     /// So many changes does it accept on one day.
     #[serde(default = "a_hundred")]
@@ -43,7 +44,7 @@ pub struct Mandate {
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Covers {
-    /// This key and everything below it. Without it, the whole space.
+    /// This key and everything below it. Without it, all that is below the place that holds its `mandates`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub scope: Option<Key>,
     /// Who writes the changes, or which source they rest on, such as `agents/reader` or `sys/sources/tea-news`. All agents
@@ -65,6 +66,13 @@ impl Default for Corrections {
     fn default() -> Self {
         Self { allowed: 2, of_last: 50 }
     }
+}
+
+/// Reads a day. TOML has days of its own, and they come as an object with one text.
+fn a_day<'de, D: Deserializer<'de>>(input: D) -> Result<String, D::Error> {
+    let given = Value::deserialize(input)?;
+    let day = given.as_str().or_else(|| given.as_object().and_then(|day| day.values().next())?.as_str());
+    day.map(str::to_owned).ok_or_else(|| serde::de::Error::custom("give a day, such as 2026-06-30"))
 }
 
 fn a_hundred() -> u32 {
@@ -159,44 +167,77 @@ impl<'de> Deserialize<'de> for Check {
 }
 
 impl Mandate {
-    /// Every mandate is directly below this key.
-    pub const SCOPE: &str = "sys/mandates";
+    /// The part of a key that holds mandates, such as in `shop/mandates/tea-prices`.
+    pub const FOLDER: &str = "mandates";
+    /// The file with its properties. Only that decides.
+    pub const FILE: &str = "mandate.toml";
+    /// The file with its words for people. They decide nothing.
+    pub const WORDS: &str = "README.md";
+    /// Where mandates were before 28 December 2026. One that is there counts no more.
+    pub const OLD: &str = "sys/mandates";
+    /// So many can stand inside each other.
+    pub const DEEPEST: usize = 4;
     /// The most that one can accept on a day.
     pub const MOST_PER_DAY: u32 = 10_000;
     /// The most acceptances among which corrections are counted.
     pub const MOST_OF_LAST: u32 = 200;
     const MOST_CHECKS: usize = 20;
 
-    /// Whether a mandate can be at this key.
+    /// The place that holds its `mandates`, and its name there. The highest one counts, so no name inside a mandate begins
+    /// a place of its own.
+    fn split(key: &Key) -> Option<(&str, &str)> {
+        let all = key.as_str();
+        let mut at = 0;
+        for part in all.split('/') {
+            let after = at + part.len() + 1;
+            if part == Self::FOLDER {
+                return all.get(after..).filter(|name| !name.is_empty()).map(|name| (&all[..at], name));
+            }
+            at = after;
+        }
+        None
+    }
+
+    /// Whether a mandate can be at this key, directly below a `mandates` or inside another one.
     #[must_use]
     pub fn is_place(key: &Key) -> bool {
-        key.as_str().rsplit_once('/').is_some_and(|(place, _)| place == Self::SCOPE)
+        !crate::reserved::is_ours(key) && !is_beside(key) && Self::split(key).is_some()
     }
 
-    /// Where the mandate with this name is. `None` if it cannot be a name.
+    /// The place that holds the `mandates` of this one. It works only there. `None` at the top of a space.
+    #[must_use]
+    pub fn home(key: &Key) -> Option<Key> {
+        let (home, _) = Self::split(key)?;
+        (!home.is_empty()).then(|| Key::known(home.trim_end_matches('/').into()))
+    }
+
+    /// Its name without the place, such as `prices/tea`.
+    #[must_use]
+    pub fn name(key: &Key) -> &str {
+        Self::split(key).map_or(key.as_str(), |(_, name)| name)
+    }
+
+    /// Where the mandates around this one would be, the nearest first.
+    pub fn around(key: &Key) -> impl Iterator<Item = Key> + use<> {
+        let levels = Self::name(key).matches('/').count();
+        let above = |key: &Key| key.as_str().rsplit_once('/').map(|(above, _)| Key::known(above.into()));
+        std::iter::successors(above(key), above).take(if Self::is_place(key) { levels } else { 0 })
+    }
+
+    /// Where the mandate with this name is: at the top of the space, if no place is named. `None` if it cannot be a name.
     #[must_use]
     pub fn key(name: &str) -> Option<Key> {
-        let name = name.strip_prefix(Self::SCOPE).and_then(|name| name.strip_prefix('/')).unwrap_or(name);
-        Key::parse(&format!("{}/{name}", Self::SCOPE)).ok().filter(Self::is_place)
+        let whole = Key::parse(name).ok()?;
+        if Self::is_place(&whole) || Self::is_old(&whole) {
+            return Some(whole);
+        }
+        Key::parse(&format!("{}/{name}", Self::FOLDER)).ok()
     }
 
-    /// Reads the mandate in a fact. `None` means that the fact is none.
+    /// Whether a mandate from before 28 December 2026 is at this key. It accepts nothing, and what it accepted still names it.
     #[must_use]
-    pub fn read(fact: &Fact) -> Option<Result<Self, InvalidShape>> {
-        Self::read_value(&fact.value)
-    }
-
-    pub(crate) fn read_value(value: &Value) -> Option<Result<Self, InvalidShape>> {
-        Some(unwrap::<Self>(value, MANDATE)?.and_then(|mandate| match mandate.problem() {
-            Some(problem) => Err(InvalidShape { mark: MANDATE, problem }),
-            None => Ok(mandate),
-        }))
-    }
-
-    /// The value to store.
-    #[must_use]
-    pub fn to_value(&self) -> Value {
-        wrap(self, MANDATE)
+    pub fn is_old(key: &Key) -> bool {
+        key.as_str().rsplit_once('/').is_some_and(|(place, _)| place == Self::OLD)
     }
 
     /// The last moment of its last day.
@@ -205,7 +246,9 @@ impl Mandate {
         Timestamp::end_of_day(&self.until, 0).ok()
     }
 
-    fn problem(&self) -> Option<String> {
+    /// Why nobody can work by it, if so.
+    #[must_use]
+    pub fn problem(&self) -> Option<String> {
         let Self { covers, per_day, corrections, sample, checks, .. } = self;
         let sys = Key::known("sys".into());
         if self.ends().is_none() {
@@ -242,6 +285,12 @@ impl Mandate {
 }
 
 impl Check {
+    /// One check as it was written. `None` if this program does not know it.
+    #[must_use]
+    pub fn read(written: &Value) -> Option<Self> {
+        Self::deserialize(written).ok()
+    }
+
     fn problem(&self) -> Option<String> {
         let sys = Key::known("sys".into());
         let bad = |percent: &Number| {
@@ -306,6 +355,10 @@ impl Check {
 pub struct Ruling {
     /// The mandate, at the version that a person had approved.
     pub mandate: Dependency,
+    /// The others that it stands inside, or that stand inside the same one, and that had to say yes too. The nearest first.
+    /// Nothing if it waits.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub around: Vec<Dependency>,
     /// The person who gave the mandate.
     pub given_by: String,
     /// Whether the version is accepted. Else it waits for a person.
@@ -361,6 +414,8 @@ pub enum StoppedBy {
     Pause,
     /// Its last day was over.
     End,
+    /// Another mandate, around it or inside it, is in the way: it does not cover the change, or nobody can read it.
+    Nested,
 }
 
 /// What one check said.
@@ -376,6 +431,31 @@ pub struct Checked {
     /// The fact that it compared with, at the version that it had.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub with: Option<Dependency>,
+}
+
+/// A part of a sentence about a mandate. Whoever shows it says a place by its name and a day as people write it.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Word {
+    /// Words as they are.
+    Text(String),
+    /// A place, a page, a person or an agent.
+    Place(Key),
+    /// A day, such as `2026-06-30`.
+    Day(String),
+}
+
+/// A check in words that people read.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct CheckInWords {
+    /// What it is called. Nothing if this program does not know it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// What it asks for, with its limit. What this program does not know stands there as it was written.
+    pub says: Vec<Word>,
+    /// What it cannot do, for whoever says yes to it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub but: Option<String>,
 }
 
 /// The answer of a check.
@@ -406,6 +486,11 @@ impl Ruling {
         of.strip_suffix(Self::NAME)?.strip_suffix('/').map(|of| Key::known(of.into()))
     }
 
+    /// Every mandate that accepted the version, the innermost first. Nothing if it waits.
+    pub fn accepting(&self) -> impl Iterator<Item = &Dependency> {
+        std::iter::once(&self.mandate).chain(&self.around).filter(|_| self.accepted)
+    }
+
     /// Reads the ruling that a fact holds, if it holds one.
     #[must_use]
     pub fn read(fact: &Fact) -> Option<Self> {
@@ -420,6 +505,7 @@ impl Ruling {
         let with = self.checks.iter().filter_map(|checked| checked.with.clone());
         fact.rests_on = [about, self.mandate.clone()]
             .into_iter()
+            .chain(self.around.clone())
             .chain(with)
             .filter(|one| seen.insert(one.key.clone()))
             .collect();
@@ -427,8 +513,8 @@ impl Ruling {
     }
 }
 
-/// How far a mandate is. It is the value of the fact `sys/tallies/NAME`, under the name `_tally`. Only the ledger
-/// writes it, with each change that the mandate covers, so two changes at one moment are counted one after the other.
+/// How far a mandate is. It is the value of the fact `sys/tallies/ID`, under the name `_tally`. It goes by the id of the
+/// page, so it follows a move, and another mandate with the same name begins at zero. Only the ledger writes it, with each change that the mandate covers, so two changes at one moment are counted one after the other.
 #[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Tally {
@@ -474,9 +560,8 @@ impl Tally {
 
     /// Where that of a mandate is.
     #[must_use]
-    pub fn key(mandate: &Key) -> Key {
-        let name = mandate.as_str().rsplit('/').next().unwrap_or_default();
-        Key::known(format!("{}/{name}", Self::SCOPE))
+    pub fn key(mandate: &FactId) -> Key {
+        Key::known(format!("{}/{}", Self::SCOPE, mandate.as_str().to_lowercase()))
     }
 
     /// Whether a tally can be at this key.
@@ -507,7 +592,7 @@ mod tests {
     }
 
     fn whole() -> Value {
-        json!({"_mandate": {
+        json!({
             "covers": {"scope": "shop/market", "from": ["sys/sources/tea-news"]}, "until": "2026-06-30",
             "check": [
                 {"rule": "moves-at-most", "percent": 20},
@@ -518,11 +603,16 @@ mod tests {
                 {"tool": "shop/plugins/feeds/unit-is-right"},
                 {"judge": "agents/checker", "instructions": "Say yes if the quote names this price."},
             ],
-        }})
+        })
     }
 
     fn fact(value: Value) -> Fact {
         Fact::new(value, Kind::Asserted, Status::Proposed)
+    }
+
+    fn read(value: Value) -> Result<Mandate, String> {
+        let mandate: Mandate = serde_json::from_value(value).map_err(|error| error.to_string())?;
+        mandate.problem().map_or(Ok(mandate), Err)
     }
 
     fn write(at: &str, value: Value) -> Result<(), StoreError> {
@@ -531,13 +621,16 @@ mod tests {
 
     #[test]
     fn a_mandate_is_read_as_it_was_written() {
-        let mandate = Mandate::read(&fact(whole())).unwrap().unwrap();
+        let mandate = read(whole()).unwrap();
         assert_eq!((mandate.per_day, mandate.sample, mandate.over_people), (100, 5, false));
         assert_eq!(mandate.corrections, Corrections { allowed: 2, of_last: 50 });
         assert_eq!(mandate.ends().unwrap().to_string(), "2026-06-30T23:59:59.999Z");
         assert_eq!(mandate.checks.iter().map(Check::turn).collect::<Vec<_>>(), [0, 0, 0, 0, 0, 1, 2]);
-        assert_eq!(Mandate::read(&fact(mandate.to_value())), Some(Ok(mandate)));
-        assert_eq!(Mandate::read(&fact(json!(1))), None);
+        assert_eq!(read(json!(mandate)), Ok(mandate));
+        // A day of TOML has no quotes, and comes as an object.
+        let mut day = whole();
+        day["until"] = json!({"$__toml_private_datetime": "2026-06-30"});
+        assert_eq!(read(day), read(whole()));
     }
 
     #[test]
@@ -548,7 +641,7 @@ mod tests {
             ("/sample", json!(101), "`sample`"),
             ("/corrections", json!({"allowed": 50, "of_last": 50}), "`of_last`"),
             ("/covers", json!({"from": []}), "`from` is empty"),
-            ("/covers", json!({"scope": "sys/mandates", "from": ["agents"]}), "belongs to Factkeep"),
+            ("/covers", json!({"scope": "sys/reviews", "from": ["agents"]}), "belongs to Factkeep"),
             ("/check", json!([{"rule": "moves-at-most", "percent": -1}]), "`percent`"),
             ("/check", json!([{"rule": "moves-at-most"}]), "percent"),
             ("/check", json!([{"rule": "moves-a-lot"}]), "moves-a-lot"),
@@ -559,29 +652,72 @@ mod tests {
             ("/check", json!([{"name": "x"}]), "`rule`, `tool` and `judge`"),
         ] {
             let mut wrong = whole();
-            wrong["_mandate"][&at[1..]] = value;
-            let refused = Mandate::read(&fact(wrong)).unwrap().unwrap_err().to_string();
+            wrong[&at[1..]] = value;
+            let refused = read(wrong).unwrap_err();
             assert!(refused.contains(says), "{at}: {refused}");
         }
         let mut endless = whole();
-        endless["_mandate"].as_object_mut().unwrap().remove("until");
-        assert!(Mandate::read(&fact(endless)).unwrap().unwrap_err().to_string().contains("until"));
+        endless.as_object_mut().unwrap().remove("until");
+        assert!(read(endless).unwrap_err().contains("until"));
     }
 
     #[test]
     fn each_has_a_place_of_its_own() {
-        let at = key("sys/mandates/tea-prices");
-        assert_eq!(Mandate::key("tea-prices"), Some(at.clone()));
-        assert_eq!(Mandate::key("sys/mandates/tea-prices"), Some(at.clone()));
-        assert_eq!((Mandate::key("a/b"), Mandate::key("")), (None, None));
-        assert!(is_kept(&at) && !belongs_to_tasks(&at), "an agent may suggest one");
-        write("sys/mandates/tea-prices", whole()).unwrap();
-        for (at, value) in [("sys/mandates/tea-prices", json!(1)), ("shop/tea-prices", whole())] {
-            assert!(matches!(write(at, value), Err(StoreError::WrongMandate { .. })), "{at}");
+        for (name, home, own, around) in [
+            ("mandates/tea", None, "tea", &[][..]),
+            ("mandates/prices/tea", None, "prices/tea", &["mandates/prices"][..]),
+            (
+                "money/eu/mandates/a/b/c",
+                Some("money/eu"),
+                "a/b/c",
+                &["money/eu/mandates/a/b", "money/eu/mandates/a"][..],
+            ),
+            // The highest one counts, or an inner one could leave those around it.
+            (
+                "mandates/prices/mandates/tea",
+                None,
+                "prices/mandates/tea",
+                &["mandates/prices/mandates", "mandates/prices"][..],
+            ),
+        ] {
+            let at = key(name);
+            assert!(Mandate::is_place(&at), "{name}");
+            assert_eq!((Mandate::home(&at), Mandate::name(&at)), (home.map(key), own), "{name}");
+            assert_eq!(
+                Mandate::around(&at).collect::<Vec<_>>(),
+                around.iter().map(|one| key(one)).collect::<Vec<_>>()
+            );
+            assert_eq!(Mandate::key(name), Some(at));
         }
+        for name in [
+            "mandates",
+            "shop/mandates",
+            "shop/mandates-2/a",
+            "sys/mandates/tea",
+            "mandates/tea/collection.views",
+        ] {
+            assert!(!Mandate::is_place(&key(name)), "{name}");
+        }
+        assert_eq!(Mandate::key("tea-prices"), Some(key("mandates/tea-prices")));
+        assert_eq!(Mandate::key("prices/tea"), Some(key("mandates/prices/tea")));
+        assert_eq!(Mandate::key(""), None);
+    }
 
-        let tally = Tally::key(&at);
-        assert!(tally == key("sys/tallies/tea-prices") && belongs_to_tasks(&tally));
+    /// Nobody writes at the old place any more. What stands there is still read.
+    #[test]
+    fn the_old_place_is_closed() {
+        let old = key("sys/mandates/tea-prices");
+        assert!(Mandate::is_old(&old) && !is_kept(&old));
+        assert_eq!(Mandate::key("sys/mandates/tea-prices"), Some(old));
+        for at in ["sys/mandates/tea-prices", "mandates/tea-prices"] {
+            assert!(write(at, json!({"_mandate": whole()})).is_err(), "{at}");
+        }
+    }
+
+    #[test]
+    fn a_tally_goes_by_the_page_and_not_by_its_name() {
+        let tally = Tally::key(&FactId::parse("F1042-K9F2A7QX3M").unwrap());
+        assert!(tally == key("sys/tallies/f1042-k9f2a7qx3m") && belongs_to_tasks(&tally));
         let one = Tally { day: "2026-05-04".into(), today: 1, accepted: 1, ..Tally::default() };
         assert_eq!(Tally::read(&one.fact()), Some(one));
     }
@@ -607,13 +743,14 @@ mod tests {
             with: Some(link("shop/supplier/tea", 3)),
         };
         let ruling = Ruling {
-            mandate: link("sys/mandates/tea-prices", 1),
+            mandate: link("mandates/tea-prices", 1),
             given_by: "people/ana".into(),
             accepted: true,
             stopped: None,
             checks: vec![checked.clone(), checked],
             sample: false,
             again: None,
+            around: Vec::new(),
             also: Vec::new(),
         };
         let stored = ruling.fact(link("shop/market/tea", 2));
@@ -621,7 +758,7 @@ mod tests {
         // Without such a list nothing is written about it, so an older answer reads as before.
         assert!(!stored.value.to_string().contains("also"), "{}", stored.value);
         let rests: Vec<_> = stored.rests_on.iter().map(|link| link.key.as_str()).collect();
-        assert_eq!(rests, ["shop/market/tea", "sys/mandates/tea-prices", "shop/supplier/tea"]);
+        assert_eq!(rests, ["shop/market/tea", "mandates/tea-prices", "shop/supplier/tea"]);
         let at = Ruling::key(&key("shop/market/tea"));
         assert_eq!(at, key("sys/reviews/shop/market/tea/ruling"));
         assert_eq!(Ruling::about(&at), Some(key("shop/market/tea")));

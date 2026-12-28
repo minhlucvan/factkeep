@@ -116,7 +116,7 @@ pub(crate) async fn decide(
         let is_yes = act == Act::Approve;
         let problem = if is_yes { holds::take_marks(&own, caller, &key, saw) } else { None };
         let page = told(caller, key, saw);
-        let Some(Decided { at, opened, begun, opened_tasks, begun_tasks, stands }) = decided else {
+        let Some(Decided { at, opened, begun, opened_tasks, begun_tasks, stands, mandates }) = decided else {
             return Ok(DecidedPage {
                 page,
                 decision: None,
@@ -125,10 +125,12 @@ pub(crate) async fn decide(
                 begun: Vec::new(),
                 opened_tasks: Vec::new(),
                 begun_tasks: Vec::new(),
+                mandates: Vec::new(),
                 problem,
             });
         };
         let stands = stands.map(|one| told(caller, one.key, one.version));
+        let mandates = mandates.into_iter().map(|one| told(caller, one.key, one.version)).collect();
         Ok(DecidedPage {
             page,
             decision: Some(at),
@@ -137,6 +139,7 @@ pub(crate) async fn decide(
             begun,
             opened_tasks,
             begun_tasks,
+            mandates,
             problem,
         })
     };

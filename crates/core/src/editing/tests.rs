@@ -1,8 +1,6 @@
 use super::*;
 
-#[path = "pages.rs"]
-mod written;
-use written::{Dice, PIECES, page};
+use super::written::{Dice, PIECES, page};
 
 /// The pages that people wrote for this repository are tried in `crates/review/tests/pages_stay.rs`.
 fn pages() -> Vec<String> {
@@ -715,4 +713,7 @@ fn each_colour_has_a_word() {
     let words = ["quote", "danger", "warning", "question", "success", "tip", "note", "example"];
     assert_eq!(words.map(tone), factkeep_contract::Color::ALL);
     assert_eq!((tone("TIP|left"), tone("my-own")), (tone("tip"), tone("note")));
+    let pink = tone("example");
+    assert_eq!((tone("note|pink"), tone("tip|left| pink")), (pink, pink));
+    assert_eq!((tone("pink"), tone("note|Pink")), (tone("note"), tone("note")));
 }

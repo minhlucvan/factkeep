@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use factkeep_app::{Change, Fields, Source};
 use factkeep_contract::{
     Artifact, Body, Closed, Dependency, Evidence, Expected, Fact, Input, Key, Kind, PageAnswer, PageQuestion,
-    State, Status, Store, Task, Version, Write,
+    State, Status, Store, Task, Version, Write, is_today,
 };
 
 use crate::asking::{Making, is_agent};
@@ -108,7 +108,11 @@ impl<S: Store> Team<S> {
         let (mut keys, total, newest) = {
             let index = self.index();
             let page = &index.place_now(page);
-            let newest = index.newest(page).ok_or_else(|| Error::NotFound(page.clone()))?;
+            // Nobody asks anything under a Today, so it is told as if none stood there.
+            let newest = index
+                .newest(page)
+                .filter(|_| !is_today(page))
+                .ok_or_else(|| Error::NotFound(page.clone()))?;
             let (total, keys) = index.under(page);
             let after = after.and_then(|after| index.place(after));
             let later = |key: &&Key| after.is_none() || index.place(key) > after;

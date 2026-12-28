@@ -5,11 +5,14 @@
 mod common;
 
 use common::{World, agent, block_on, key, made, new, nothing, who};
-use factkeep_contract::{Act, At, Dependency, Fact, Kind, Review, Stands, Status, Store, Version, Write};
+use factkeep_contract::{
+    Act, At, Dependency, Fact, Kind, Review, Stands, Status, Store, TryAct, Version, Write,
+};
 use factkeep_core::{OnlyPeople, Power};
 use factkeep_team::Error;
 use factkeep_team::shapes::{
-    Answer, Judge, PauseMandate, Push, ResumeMandate, Role, SetMember, Skip, Stop, UndoMandate, Who,
+    Answer, DecideTry, GiveStep, Judge, PauseMandate, PlaceResult, Push, ResumeMandate, Role, SetMember,
+    Skip, StepDone, Stop, UndoMandate, Who,
 };
 use serde_json::json;
 
@@ -56,6 +59,18 @@ fn tries<S: Store>(world: &World<S>, act: OnlyPeople) -> Option<Result<(), Error
             block_on(team.write(me, writes, expected)).map(drop)
         }
         OnlyPeople::Settle => block_on(team.settle(me, &key("sys/reviews/yes/comments/a"))).map(drop),
+        OnlyPeople::DecideTry => {
+            let ask = DecideTry {
+                suggestion: key("sys/suggestions/yes/agents/scout/1"),
+                saw: Version(1),
+                act: TryAct::Yes,
+                page_saw: Some(Version(1)),
+                back: None,
+                text: why,
+                unmoved: Vec::new(),
+            };
+            block_on(team.decide_try(me, &ask)).map(drop)
+        }
         OnlyPeople::Answer => {
             let answer = Answer { task, saw: Version(1), text: why, drop: false };
             block_on(team.answer(me, &answer)).map(drop)
@@ -64,13 +79,28 @@ fn tries<S: Store>(world: &World<S>, act: OnlyPeople) -> Option<Result<(), Error
             block_on(team.skip(me, &Skip { run: key("sys/runs/a"), step: "b".into(), why })).map(drop)
         }
         OnlyPeople::StopRun => block_on(team.stop(me, &Stop { run: key("sys/runs/a"), why })).map(drop),
+        OnlyPeople::ChooseWho => {
+            let ask = GiveStep { run: key("sys/runs/a"), step: "b".into(), to: key("agents/scout") };
+            block_on(team.give_step(me, &ask)).map(drop)
+        }
+        OnlyPeople::HandIn => {
+            let ask = StepDone { run: key("sys/runs/a"), step: "b".into(), note: why };
+            block_on(team.step_done(me, &ask)).map(drop)
+        }
+        OnlyPeople::PlaceResult => {
+            let (run, result) = (key("sys/runs/a"), key("sys/drafts/a/1"));
+            let ask = PlaceResult { run, result, saw: Version(1), place: Some(key("new")) };
+            block_on(team.place_result(me, &ask)).map(drop)
+        }
+        // These need work that is at that step: `following.rs` tries them there.
+        OnlyPeople::Sign | OnlyPeople::SendBack => return None,
         OnlyPeople::PlaceAgent => {
             let ask = SetMember { agent: key("agents/scout"), stands: Some(Stands::Team), undo: None };
             block_on(team.set_member(me, &ask)).map(drop)
         }
         OnlyPeople::GiveMandate => {
             let judge = Judge {
-                key: key("sys/mandates/tea"),
+                key: key("mandates/tea"),
                 saw: Version(1),
                 act: Act::Approve,
                 text: String::new(),
@@ -81,20 +111,28 @@ fn tries<S: Store>(world: &World<S>, act: OnlyPeople) -> Option<Result<(), Error
             };
             block_on(team.review(me, &judge)).map(drop)
         }
+        OnlyPeople::TrashMandate => {
+            let terms = json!({"covers": {"from": ["agents"]}, "until": "2026-06-30"});
+            let mut folder = common::mandate(&terms);
+            folder["_artifact"]["trashed"] = json!(true);
+            let write = Write::new(key("mandates/tea"), Fact::new(folder, Kind::Asserted, Status::Proposed));
+            block_on(team.write(me, vec![write], Vec::new())).map(drop)
+        }
         OnlyPeople::PauseMandate => {
             block_on(team.pause_mandates(me, &PauseMandate { mandate: None, why })).map(drop)
         }
         OnlyPeople::ResumeMandate => {
-            block_on(team.resume_mandate(me, &ResumeMandate { mandate: key("sys/mandates/tea") })).map(drop)
+            block_on(team.resume_mandate(me, &ResumeMandate { mandate: key("mandates/tea") })).map(drop)
         }
         OnlyPeople::UndoMandate => {
             let about = Dependency::new(key("yes"), Version(1));
             let ask = UndoMandate {
-                mandate: key("sys/mandates/tea"),
+                mandate: key("mandates/tea"),
                 since: None,
                 only: Some(about),
                 why,
                 yes: true,
+                saw: None,
             };
             block_on(team.undo(me, &ask)).map(drop)
         }
@@ -134,6 +172,7 @@ fn an_agent_moves_nothing_that_agents_work_by<S: Store>(world: World<S>) {
             Power::Types => "types/a",
             Power::Agents => "agents/seller/notes",
             Power::Plugins => "shop/plugins/a",
+            Power::Mandates => "shop/mandates/a",
             // No page can stand there, so nobody can move one there either.
             Power::Rules => continue,
         };

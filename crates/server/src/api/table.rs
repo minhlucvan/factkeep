@@ -12,29 +12,37 @@ use axum::middleware::{Next, from_fn};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{MethodRouter, any, get, post, put};
 use factkeep_contract::wire::{Commit, Get, Histories, Keys, Records, Scan, Since};
-use factkeep_contract::{Changed, Committed};
+use factkeep_contract::{Changed, Committed, Dependency};
 use factkeep_review::{FileShown, OnlyPeople};
 use factkeep_team::shapes::{
-    AcceptedAsk, AcceptedList, AgentLine, Answer, Ask, AskPage, AskedPage, Assign, Assigned, Beginning,
-    ChangeCollection, ChangedCollection, ClaimAsk, CloseQuestion, CommentPage, CommentedPage, ConfirmedPage,
-    DecidePage, DecidedPage, Framed, GiveUp, Inbox, KeepAnswer, KeepAtHand, Line, MakeWork, MandateList,
-    PageAt, PauseMandate, PlaybookLine, PlaybookList, PlaybooksAsk, PluginList, Push, Pushed, Queried, Query,
-    Reply, ResumeMandate, Role, RunLine, RunList, RunStory, RunsAsk, SavePage, SavedPage, SeenAsk, SetLook,
-    SetMember, SetProperty, SettleComment, ShowPage, Skip, Start, Started, StillRight, Stop, TipsAsk,
-    ToolList, Tried, TriggerAsk, Triggered, TryMandate, TurnPage, Under, UndoMandate, Undone,
+    AcceptedAsk, AgentLine, Answer, Ask, AskForMandate, AskPage, AskedForMandate, AskedPage, Assign,
+    Assigned, BeginTry, Beginning, ChangeCollection, ChangeMandate, ChangedCollection, ChangedMandate,
+    ClaimAsk, CloseQuestion, CommentPage, CommentedPage, ConfirmedPage, DecidePage, DecideSteps, DecidedPage,
+    FolderRound, Follow, FollowableAsk, Followed, Framed, GiveStep, GiveUp, Inbox, KeepAnswer, KeepAtHand,
+    LeftAsk, Line, MakeWork, MandateAsk, MandateList, NameResult, PageAt, PageSteps, PauseMandate,
+    PlaceResult, PlaybookLine, PlaybookList, PlaybooksAsk, PluginList, Push, Pushed, Queried, Query,
+    ReadFrom, ReadSteps, Reply, ResumeMandate, Role, RunLine, RunList, RunStory, RunsAsk, SavePage,
+    SavedPage, SeenAsk, SendBack, SetLook, SetMember, SetProperty, SettleComment, ShowPage, Sign, Skip,
+    Start, Started, StepDone, StillRight, Stop, TipsAsk, ToolList, TriggerAsk, Triggered, TryMandate,
+    TurnPage, Under, UndoMandate, Undone, Way, WayAsk, WithdrawTry,
 };
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 
-use crate::api::actions::{self, Did, collections, work};
+use crate::api::actions::suggestions::{DecideSuggestion, DecidedSuggestion};
+use crate::api::actions::{self, Did, collections, following, work};
 use crate::api::lists::Part;
 use crate::api::reads::news::{self, NewsAsk, NewsTold};
-use crate::api::reads::{lists as read_lists, pages, people as read_people, work as read_work};
+use crate::api::reads::suggestions::{self, SuggestionAsk, SuggestionList, SuggestionShown, SuggestionsAsk};
+use crate::api::reads::work::{AcceptedRead, LeftRead, MandateRead, TriedRead};
+use crate::api::reads::{
+    following as read_following, lists as read_lists, pages, people as read_people, work as read_work,
+};
 use crate::api::{mark, openapi};
 use crate::app::{
     EndKey, EndedKey, KeyList, MadeBy, MadeKey, MemberList, NamesAsk, NamesShown, NewKey, NewRole, StartAsk,
     StartText,
 };
-use crate::caller::Caller;
+use crate::caller::{Caller, WHO_IT_IS};
 use crate::collection::{AskRows, Rows, RowsAsk};
 use crate::editor::Versions;
 use crate::favourites::Favourites;
@@ -90,6 +98,8 @@ pub(crate) const ALWAYS: &[Refusal] =
 pub(crate) const BODY: &[Refusal] = &[(408, "slow"), (413, "too_large")];
 /// Any address that needs a login.
 pub(crate) const LOGIN: &[Refusal] = &[(400, "which_space"), (401, "no_key"), (404, "no_space")];
+/// Any address that needs a login, apart from [`WHO_IT_IS`]: a person took the agent out of the team.
+const OUT: &[Refusal] = &[(403, "out")];
 /// Any address that works in a space.
 pub(crate) const SPACE: &[Refusal] = &[(403, "forbidden"), (503, "busy")];
 
@@ -187,9 +197,10 @@ impl Route {
     pub(crate) fn refusals(&self) -> Vec<Refusal> {
         let body: &[Refusal] = if matches!(self.takes, Holds::Nothing) { &[] } else { BODY };
         let login: &[Refusal] = if self.needs == Needs::Nothing { &[] } else { LOGIN };
+        let out: &[Refusal] = if self.needs == Needs::Nothing || self.path == WHO_IT_IS { &[] } else { OUT };
         let space: &[Refusal] = if matches!(self.needs, Needs::Role(_)) { SPACE } else { &[] };
         let names: &[Refusal] = if self.names_what_is_wrong() { NAMES } else { &[] };
-        let mut all = [ALWAYS, body, login, space, names, self.refuses].concat();
+        let mut all = [ALWAYS, body, login, out, space, names, self.refuses].concat();
         all.sort_unstable();
         all.dedup();
         all
@@ -328,7 +339,13 @@ pub(crate) const ROUTES: &[Route] = &[
         needs: Needs::Role(Role::Work),
         takes: json::<Commit>(),
         gives: json::<Committed>(),
-        refuses: &[(400, "unreadable"), (404, "unknown_commit"), (409, "conflict"), (409, "moved")],
+        refuses: &[
+            (400, "unreadable"),
+            (404, "unknown_commit"),
+            (409, "conflict"),
+            (409, "moved"),
+            (409, "name_taken"),
+        ],
         ..Route::new(
             "POST",
             "/v1/store/commit",
@@ -354,7 +371,7 @@ pub(crate) const ROUTES: &[Route] = &[
         takes: Holds::Bytes,
         gives: json::<routes::Kept>(),
         good: &[200, 201],
-        refuses: &[(403, "only_sees"), (403, "out")],
+        refuses: &[(403, "only_sees")],
         ..Route::new(
             "PUT",
             "/v1/files/{sha}",
@@ -391,6 +408,28 @@ pub(crate) const ROUTES: &[Route] = &[
         )
     },
     Route {
+        asks: Some(SchemaGenerator::subschema_for::<SuggestionsAsk>),
+        gives: json::<Part<SuggestionList>>(),
+        refuses: SUGGESTIONS,
+        ..Route::read(
+            "/v1/suggestions",
+            "suggestions",
+            "Lists other words that agents try beside pages, the one that changed last first.",
+            || get(suggestions::list),
+        )
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<SuggestionAsk>),
+        gives: json::<SuggestionShown>(),
+        refuses: &[(404, "not_found")],
+        ..Route::read(
+            "/v1/suggestion",
+            "suggestion",
+            "Gives one of them, with its results and all that a person needs to decide.",
+            || get(suggestions::one),
+        )
+    },
+    Route {
         asks: Some(SchemaGenerator::subschema_for::<RunsAsk>),
         gives: json::<Part<RunList>>(),
         ..Route::read("/v1/runs", "runs", "Lists the runs of playbooks, the newest first.", || {
@@ -402,6 +441,24 @@ pub(crate) const ROUTES: &[Route] = &[
         gives: json::<RunStory>(),
         refuses: &[(404, "not_found")],
         ..Route::read("/v1/run", "run", "Gives one run, with each step.", || get(read_work::run))
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<pages::OfPage>),
+        gives: json::<PageSteps>(),
+        refuses: &[(404, "not_found"), (404, "unknown_name")],
+        ..Route::read(
+            "/v1/page/steps",
+            "page_steps",
+            "Gives the steps of a page: those that a person approved, those that wait, and whether the text is newer.",
+            || get(read_following::steps),
+        )
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<FollowableAsk>),
+        gives: json::<Part<read_following::FollowableList>>(),
+        ..Route::read("/v1/steps", "steps", "Lists the pages that work can follow.", || {
+            get(read_following::followable)
+        })
     },
     Route {
         asks: Some(SchemaGenerator::subschema_for::<PlaybooksAsk>),
@@ -427,7 +484,7 @@ pub(crate) const ROUTES: &[Route] = &[
     },
     Route {
         asks: Some(SchemaGenerator::subschema_for::<AcceptedAsk>),
-        gives: json::<Part<AcceptedList>>(),
+        gives: json::<Part<AcceptedRead>>(),
         ..Route::read(
             "/v1/accepted",
             "accepted",
@@ -436,8 +493,40 @@ pub(crate) const ROUTES: &[Route] = &[
         )
     },
     Route {
+        asks: Some(SchemaGenerator::subschema_for::<MandateAsk>),
+        gives: json::<MandateRead>(),
+        refuses: &[(404, "not_found")],
+        ..Route::read(
+            "/v1/mandate",
+            "mandate",
+            "Gives one mandate in words, with its checks, how it went and the policies that hold where it works.",
+            || get(read_work::mandate),
+        )
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<LeftAsk>),
+        gives: json::<Part<LeftRead>>(),
+        ..Route::read(
+            "/v1/left",
+            "left",
+            "Lists what one mandate left to a person and nobody decided since, each with the reason, the newest first.",
+            || get(read_work::left),
+        )
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<WayAsk>),
+        gives: json::<Way>(),
+        refuses: &[(404, "not_found")],
+        ..Route::read(
+            "/v1/way",
+            "way",
+            "Says how one accepted version came: its source, who wrote it, the checks, the mandate and who gave that.",
+            || get(read_work::way),
+        )
+    },
+    Route {
         takes: json::<TryMandate>(),
-        gives: json::<Tried>(),
+        gives: json::<TriedRead>(),
         ..Route::new(
             "POST",
             "/v1/ask/mandate",
@@ -946,6 +1035,28 @@ pub(crate) const ROUTES: &[Route] = &[
         )
     },
     Route {
+        takes: json::<AskForMandate>(),
+        gives: json::<Did<AskedForMandate>>(),
+        refuses: ACTION,
+        ..Route::action(
+            "/v1/do/mandate.ask",
+            "mandate_ask",
+            "Asks an agent to make a mandate from the words of a person, or to change one. Nothing counts before a yes.",
+            || post(actions::work::ask_for_mandate),
+        )
+    },
+    Route {
+        takes: json::<ChangeMandate>(),
+        gives: json::<Did<ChangedMandate>>(),
+        refuses: ACTION,
+        ..Route::action(
+            "/v1/do/mandate.change",
+            "mandate_change",
+            "Changes properties or the words of a mandate. The new version waits for its yes, and the approved one goes on.",
+            || post(actions::work::change_mandate),
+        )
+    },
+    Route {
         needs: Needs::Role(Role::Approve),
         rule: Some(OnlyPeople::PauseMandate),
         takes: json::<PauseMandate>(),
@@ -1006,6 +1117,19 @@ pub(crate) const ROUTES: &[Route] = &[
         ..Route::action("/v1/do/member.role", "member_role", "Says what a person may do from now on.", || {
             post(actions::people::set_role)
         })
+    },
+    Route {
+        // Whoever may not is told the same as if there were no such folder, so the table does not refuse them first.
+        needs: Needs::Role(Role::Read),
+        takes: json::<FolderRound>(),
+        gives: json::<Did<actions::It>>(),
+        refuses: &[(404, "not_found"), (404, "unknown_name")],
+        ..Route::action(
+            "/v1/do/folder.round",
+            "folder_round",
+            "Tells which pages of a folder outside are not the same as their file, after a round of its program ended.",
+            || post(actions::people::round_ended),
+        )
     },
     Route {
         needs: Needs::Role(Role::Read),
@@ -1089,6 +1213,55 @@ pub(crate) const ROUTES: &[Route] = &[
             "question_close",
             "Takes a question away from under its page. It stays in the history.",
             || post(actions::questions::close),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<BeginTry>(),
+        gives: json::<Did<Dependency>>(),
+        refuses: TRY,
+        ..Route::action(
+            "/v1/do/suggestion.begin",
+            "suggestion_begin",
+            "Begins to try other words for a page, which stays as it is. Only an agent does this.",
+            || post(actions::suggestions::begin),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<NameResult>(),
+        gives: json::<Did<Dependency>>(),
+        refuses: TRY,
+        ..Route::action(
+            "/v1/do/suggestion.tried",
+            "suggestion_tried",
+            "Names a page that came of the new words, for a person to judge.",
+            || post(actions::suggestions::tried),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<WithdrawTry>(),
+        gives: json::<Did<Dependency>>(),
+        refuses: TRY,
+        ..Route::action(
+            "/v1/do/suggestion.withdraw",
+            "suggestion_withdraw",
+            "Takes back what an agent tries. It stays in the history.",
+            || post(actions::suggestions::withdraw),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Approve),
+        rule: Some(OnlyPeople::DecideTry),
+        takes: json::<DecideSuggestion>(),
+        gives: json::<Did<DecidedSuggestion>>(),
+        refuses: TRY,
+        ..Route::action(
+            "/v1/do/suggestion.decide",
+            "suggestion_decide",
+            "Says yes, longer or no to what an agent tries, or takes a yes back.",
+            || post(actions::suggestions::decide),
         )
     },
     Route {
@@ -1182,6 +1355,89 @@ pub(crate) const ROUTES: &[Route] = &[
         )
     },
     Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<ReadSteps>(),
+        gives: json::<Did<ReadFrom>>(),
+        refuses: READING,
+        ..Route::action(
+            "/v1/do/steps.read",
+            "steps_read",
+            "Reads the steps of a page from its words. They wait for a yes then.",
+            || post(following::read),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Approve),
+        rule: Some(OnlyPeople::Decide),
+        takes: json::<DecideSteps>(),
+        gives: json::<Did<PageSteps>>(),
+        ..Route::action(
+            "/v1/do/steps.decide",
+            "steps_decide",
+            "Says yes or no to the steps of a page.",
+            || post(following::decide),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<Follow>(),
+        gives: json::<Did<Followed>>(),
+        ..Route::action(
+            "/v1/do/run.follow",
+            "run_follow",
+            "Starts work that follows the approved steps of a page.",
+            || post(following::follow),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        rule: Some(OnlyPeople::ChooseWho),
+        takes: json::<GiveStep>(),
+        gives: json::<Did<RunLine>>(),
+        ..Route::action("/v1/do/run.give", "run_give", "Says who does a step.", || post(following::give))
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        rule: Some(OnlyPeople::HandIn),
+        takes: json::<StepDone>(),
+        gives: json::<Did<RunLine>>(),
+        ..Route::action("/v1/do/run.done", "run_done", "Says that a person did a step.", || {
+            post(following::done)
+        })
+    },
+    Route {
+        needs: Needs::Role(Role::Approve),
+        rule: Some(OnlyPeople::Sign),
+        takes: json::<Sign>(),
+        gives: json::<Did<RunLine>>(),
+        ..Route::action(
+            "/v1/do/run.sign",
+            "run_sign",
+            "Signs the results of work, and puts each at its place.",
+            || post(following::sign),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<SendBack>(),
+        gives: json::<Did<RunLine>>(),
+        ..Route::action(
+            "/v1/do/run.send_back",
+            "run_send_back",
+            "Sends work back to an earlier step, with the reason.",
+            || post(following::send_back),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        rule: Some(OnlyPeople::PlaceResult),
+        takes: json::<PlaceResult>(),
+        gives: json::<Did<RunLine>>(),
+        ..Route::action("/v1/do/run.place", "run_place", "Says where a result goes.", || {
+            post(following::place)
+        })
+    },
+    Route {
         needs: Needs::Role(Role::Approve),
         rule: Some(OnlyPeople::SkipStep),
         takes: json::<Skip>(),
@@ -1189,7 +1445,7 @@ pub(crate) const ROUTES: &[Route] = &[
         ..Route::action("/v1/do/run.skip", "run_skip", "Skips a step of a run.", || post(work::skip))
     },
     Route {
-        needs: Needs::Role(Role::Approve),
+        needs: Needs::Role(Role::Work),
         rule: Some(OnlyPeople::StopRun),
         takes: json::<Stop>(),
         gives: json::<Did<RunLine>>(),
@@ -1237,7 +1493,6 @@ pub(crate) const ROUTES: &[Route] = &[
 const ACTION: &[Refusal] = &[
     (400, "unreadable"),
     (403, "only_sees"),
-    (403, "out"),
     (403, "outside_scope"),
     (403, "withdrawn"),
     (404, "not_found"),
@@ -1248,14 +1503,29 @@ const ACTION: &[Refusal] = &[
     (409, "lost"),
     (409, "moved"),
     (409, "not_ready"),
+    (409, "name_taken"),
     (409, "place_taken"),
     (409, "taken"),
 ];
+/// Trying other words for a page, and deciding about them.
+const TRY: &[Refusal] = &[
+    (400, "unreadable"),
+    (403, "only_sees"),
+    (403, "outside_scope"),
+    (403, "withdrawn"),
+    (404, "not_found"),
+    (409, "conflict"),
+    (409, "locked"),
+    (409, "moved"),
+    (409, "words_gone"),
+    (503, "busy"),
+];
+/// The list of them can be asked for one page, which may be gone or somewhere else.
+const SUGGESTIONS: &[Refusal] = &[(400, "wrong_cursor"), (404, "not_found"), (409, "moved")];
 /// A collection is written as a page is, and has no claim. A newer program may have written what stands there.
 const COLLECTION: &[Refusal] = &[
     (400, "unreadable"),
     (403, "only_sees"),
-    (403, "out"),
     (403, "outside_scope"),
     (403, "withdrawn"),
     (404, "not_found"),
@@ -1265,6 +1535,18 @@ const COLLECTION: &[Refusal] = &[
     (409, "unreadable"),
     (503, "behind"),
 ];
+/// The steps of a page are read with where its links lead, and that can still be unknown.
+const READING: &[Refusal] = &[
+    (400, "unreadable"),
+    (403, "only_sees"),
+    (403, "outside_scope"),
+    (403, "withdrawn"),
+    (404, "not_found"),
+    (404, "unknown_name"),
+    (409, "conflict"),
+    (409, "moved"),
+    (503, "behind"),
+];
 /// What someone does with one page.
 const PAGE: &[Refusal] = &[
     (400, "no_room"),
@@ -1272,7 +1554,6 @@ const PAGE: &[Refusal] = &[
     (400, "not_approved"),
     (400, "unreadable"),
     (403, "only_sees"),
-    (403, "out"),
     (403, "outside_scope"),
     (403, "withdrawn"),
     (404, "not_found"),
@@ -1283,6 +1564,7 @@ const PAGE: &[Refusal] = &[
     (409, "locked"),
     (409, "moved"),
     (409, "not_right"),
+    (409, "name_taken"),
     (409, "place_taken"),
     (409, "taken"),
     (409, "trashed"),
@@ -1334,7 +1616,13 @@ pub(crate) fn routers() -> (Router<Arc<Server>>, Router<Arc<Server>>) {
 
 /// Refuses whoever may do less than the table says, before anything of the request is read.
 async fn at_least(needed: Role, rule: Option<OnlyPeople>, request: Request, next: Next) -> Response {
-    let has = request.extensions().get::<Caller>().map(|caller| caller.who.role);
+    let caller = request.extensions().get::<Caller>();
+    if let Some((caller, rule)) = caller.zip(rule)
+        && let Err(refused) = caller.by_hand(rule)
+    {
+        return refused.into_response();
+    }
+    let has = caller.map(|caller| caller.who.role);
     if has.is_some_and(|has| has >= needed) {
         return next.run(request).await;
     }
@@ -1350,6 +1638,8 @@ async fn at_least(needed: Role, rule: Option<OnlyPeople>, request: Request, next
 
 #[cfg(test)]
 mod tests {
+    use factkeep_review::NeedsPerson;
+
     use super::*;
 
     /// Someone who adds an action for people says which rule it is, so that the refusal and the list for people have it.
@@ -1362,5 +1652,22 @@ mod tests {
         let without = ROUTES.iter().filter(for_people).filter(|route| route.rule.is_none());
         // To end a key takes rights away, and gives none.
         assert_eq!(without.map(|route| route.name).collect::<Vec<_>>(), ["key_end"]);
+    }
+
+    /// The list for people and the refusal come from the rule, and who is let through from the role. They must say the same.
+    #[test]
+    fn the_role_of_an_action_is_the_one_that_its_rule_names() {
+        let role = |rule: OnlyPeople| match rule.needs() {
+            NeedsPerson::Writes => Some(Role::Work),
+            NeedsPerson::Approves => Some(Role::Approve),
+            NeedsPerson::Manages => Some(Role::Manage),
+            NeedsPerson::OwnKey => None,
+        };
+        let role = |rule| role(rule).map(Role::word);
+        for route in ROUTES.iter().filter(|route| route.path.starts_with(ACTIONS)) {
+            let (Needs::Role(needs), Some(rule)) = (route.needs, route.rule) else { continue };
+            let wanted = role(rule);
+            assert!(wanted.is_none_or(|wanted| wanted == needs.word()), "{} needs {wanted:?}", route.name);
+        }
     }
 }

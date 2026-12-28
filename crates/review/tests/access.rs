@@ -49,6 +49,7 @@ fn stopping_the_app_frees_its_port_and_a_taken_port_is_explained() {
         utc_offset: 0,
         seal_key: folder.path().join("seal"),
         files: None,
+        mandate: |_, _| Err(String::new()),
     };
     let problem = start(MemoryStore::new(clock()).into(), options).err().unwrap();
     assert!(matches!(problem, StartError::Listen(..)) && problem.to_string().contains("another port"));
@@ -334,8 +335,15 @@ fn a_shared_seal_key_is_refused() {
     let path = desk.folder.path().join("seal");
     assert_eq!(std::fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
     let open = |seal_key: std::path::PathBuf| {
-        let options =
-            Options { port: 0, by: "Mai".into(), store: "test".into(), utc_offset: 0, seal_key, files: None };
+        let options = Options {
+            port: 0,
+            by: "Mai".into(),
+            store: "test".into(),
+            utc_offset: 0,
+            seal_key,
+            files: None,
+            mandate: |_, _| Err(String::new()),
+        };
         start(MemoryStore::new(clock()).into(), options).err()
     };
     let try_again = || open(path.clone());

@@ -38,7 +38,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Take a task, or null if none is ready. Gives your instructions, its goal and the texts of its inputs.",
+      "description": "Take a task with all you need, or null if none is ready.",
       "inputSchema": {
         "properties": {
           "minutes": {
@@ -89,7 +89,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Give back what you made, all or nothing. `done` ends the task, and `ready` counts those you can claim.",
+      "description": "Give back what you made, all or nothing. `done` ends the task.",
       "inputSchema": {
         "properties": {
           "documents": {
@@ -103,7 +103,7 @@
                   "type": "string"
                 },
                 "markdown": {
-                  "description": "The whole text. Or `html` or `json`",
+                  "description": "The whole text",
                   "type": "string"
                 },
                 "saw": {
@@ -126,7 +126,7 @@
             "type": "boolean"
           },
           "facts": {
-            "description": "What you found, such as {\"key\": \"sales/may\", \"value\": 443, \"text\": \"units sold\", \"kind\": \"derived\", \"rests_on\": [\"shops/may\"]}. Takes all that `write` takes. The next task gets them",
+            "description": "What you found, such as {\"key\": \"sales/may\", \"value\": 443, \"text\": \"units sold\", \"kind\": \"derived\", \"rests_on\": [\"shops/may\"]}. Else as in `write`",
             "items": {
               "properties": {
                 "key": {
@@ -172,7 +172,7 @@
             "type": "object"
           },
           "learned": {
-            "description": "Tips for next time: {\"key\": \"sales/tips/ask-first\", \"title\", \"when\", \"do\", \"why\", \"ends_if\"}, in words. `saw` changes one",
+            "description": "Tips for next time: key such as sales/tips/ask, title, when, do, why, ends_if",
             "items": {
               "type": "object"
             },
@@ -185,6 +185,14 @@
           "stays": {
             "description": "Keys to give that need no change, each with why",
             "type": "object"
+          },
+          "suggest": {
+            "description": "Other words for a page, which only you try: see `manual`",
+            "type": "object"
+          },
+          "tried": {
+            "description": "The suggestion whose words made `documents`",
+            "type": "string"
           },
           "used": {
             "description": "Tips you used",
@@ -218,7 +226,7 @@
             "items": {
               "properties": {
                 "after": {
-                  "description": "What comes first, as `name` or key. It gets what they made",
+                  "description": "What comes first, as `name` or key",
                   "items": {
                     "type": "string"
                   },
@@ -229,7 +237,7 @@
                   "type": "string"
                 },
                 "gives": {
-                  "description": "Results it must give, each with its `form` in words",
+                  "description": "Results it must give",
                   "items": {
                     "properties": {
                       "form": {
@@ -251,7 +259,7 @@
                   "type": "string"
                 },
                 "inputs": {
-                  "description": "Keys to work from, or key@3 for version 3",
+                  "description": "Keys to work from, or key@3",
                   "items": {
                     "type": "string"
                   },
@@ -265,7 +273,6 @@
                   "type": "array"
                 },
                 "name": {
-                  "description": "Such as check-may",
                   "type": "string"
                 },
                 "needs_tip": {
@@ -306,7 +313,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "For a task you hold: `renew` for more time, `ask` a person what you cannot decide, `give_up`, or `reply` to a question on a page. The last three end your claim.",
+      "description": "For a task you hold: `renew` it, `ask` a person what you cannot decide, `give_up` so that another can try, `reply` to a question on a page, or `send_back` the work to an earlier `step`. All but `renew` end your claim.",
       "inputSchema": {
         "properties": {
           "do": {
@@ -314,7 +321,8 @@
               "renew",
               "ask",
               "give_up",
-              "reply"
+              "reply",
+              "send_back"
             ]
           },
           "held": {
@@ -332,8 +340,11 @@
             },
             "type": "array"
           },
+          "step": {
+            "type": "string"
+          },
           "text": {
-            "description": "The question, what is done and left, or your answer",
+            "description": "The question, what is done and left, your answer, or why",
             "type": "string"
           }
         },
@@ -357,7 +368,7 @@
             "type": "string"
           },
           "tool": {
-            "description": "Its key, or the `task` of an earlier question",
+            "description": "Its key, or an earlier `task`",
             "type": "string"
           }
         },
@@ -381,7 +392,7 @@
             ]
           },
           "key": {
-            "description": "To `start` its name, to `show` a key or a run",
+            "description": "Its name or page, or a run",
             "type": "string"
           },
           "scope": {
@@ -407,7 +418,7 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Search the facts. Start here. Gives key, version, status and value of each. Without words it lists them all.",
+      "description": "Search the facts. Start here. Without words it lists them all.",
       "inputSchema": {
         "properties": {
           "after": {
@@ -415,7 +426,7 @@
             "type": "string"
           },
           "by": {
-            "description": "Only facts whose last writer gave a name with this in it: not proof",
+            "description": "Part of the writer's name: not proof",
             "type": "string"
           },
           "limit": {
@@ -427,7 +438,7 @@
             "type": "string"
           },
           "words": {
-            "description": "A fact must hold each, so give one or two. Case and accents do not matter",
+            "description": "A fact must hold each, so give one or two",
             "type": "string"
           }
         },
@@ -440,7 +451,7 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Read facts in full by key, several at once, with why any needs attention.",
+      "description": "Read facts in full by key, with why any needs attention.",
       "inputSchema": {
         "properties": {
           "from": {
@@ -466,7 +477,7 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Show where a fact comes from: every source below it with its evidence, the version it used and the one now, and what rests on it.",
+      "description": "Each source below a fact, its evidence, and what rests on it.",
       "inputSchema": {
         "properties": {
           "key": {
@@ -485,7 +496,7 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Show the versions of a fact, newest first, each with what it changed.",
+      "description": "What each version of a fact changed, newest first.",
       "inputSchema": {
         "properties": {
           "before": {
@@ -508,7 +519,7 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "List the facts that need attention and why: stale because a source moved, due, disputed, or without support. Those under `proposed` wait for a person: leave them.",
+      "description": "The facts that need attention, and why. Those under `proposed` wait for a person: leave them.",
       "inputSchema": {
         "properties": {
           "after": {
@@ -516,7 +527,7 @@
             "type": "string"
           },
           "scope": {
-            "description": "Only this and all below, such as team",
+            "description": "As in `find`",
             "type": "string"
           }
         },
@@ -541,7 +552,7 @@
                   "type": "string"
                 },
                 "evidence": {
-                  "description": "Where it was read, with the exact words. Give it again with a new value",
+                  "description": "With the exact words. Give it again with a new value",
                   "items": {
                     "properties": {
                       "quote": {
@@ -559,7 +570,7 @@
                   "type": "array"
                 },
                 "key": {
-                  "description": "Lower case words joined by - and /, such as team/price",
+                  "description": "Such as team/price",
                   "type": "string"
                 },
                 "kind": {
@@ -572,14 +583,14 @@
                   ]
                 },
                 "made": {
-                  "description": "How it was made, such as {\"how\": \"formula\", \"words\": \"spend / days\"}. Never put a login in"
+                  "description": "Never put a login in"
                 },
                 "public_at": {
-                  "description": "When anyone could have known it, such as 2026-12-25, if the source says so: never guess",
+                  "description": "When it became public, if the source says so: never guess",
                   "type": "string"
                 },
                 "rests_on": {
-                  "description": "The keys it was worked out from, at their version now, or key@3. Give it again with a new value",
+                  "description": "Keys it was worked out from, or key@3. Give it again with a new value",
                   "items": {
                     "type": "string"
                   },
@@ -590,7 +601,7 @@
                   "type": "integer"
                 },
                 "status": {
-                  "description": "Your claim, not a person's approval. Leave it out, unless you were told to set it or the fact is wrong",
+                  "description": "Your claim, not a person's approval. Leave it out, unless told to or the fact is wrong",
                   "enum": [
                     "proposed",
                     "supported",
@@ -637,6 +648,22 @@
         "type": "object"
       },
       "name": "write"
+    },
+    {
+      "annotations": {
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "How each tool and job works, with examples. Without `topic` it lists them.",
+      "inputSchema": {
+        "properties": {
+          "topic": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "manual"
     }
   ],
   "playbook_for_people": {
@@ -657,7 +684,7 @@
           ]
         },
         "key": {
-          "description": "To `start` its name, to `show` a key or a run",
+          "description": "Its name or page, or a run",
           "type": "string"
         },
         "scope": {

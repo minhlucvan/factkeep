@@ -1,6 +1,6 @@
 import { Fragment, useState, type ReactNode } from "react";
 
-import type { Called, PageAt, TaskStory } from "../../client/shapes.ts";
+import type { Called, PageAt, RunStory, TaskStory } from "../../client/shapes.ts";
 import { Button } from "../../design/button.tsx";
 import { Label } from "../../design/label.tsx";
 import { Properties, type Property } from "../../design/properties.tsx";
@@ -9,13 +9,13 @@ import { Tile } from "../../design/tile.tsx";
 import { Page, Waiting } from "../frame/index.tsx";
 import { pageAddress, taskAddress } from "../journal/index.tsx";
 import { LOOKS, lookOf } from "../looks.ts";
-import { calledOf, taskOf } from "../questions.ts";
+import { calledOf, runOf, taskOf } from "../questions.ts";
 import { toPage } from "../heights.ts";
 import { useAnswer, useGoing, useSpace, useTelling, useWords } from "../using.tsx";
-import { ago, many, nameOf, placeName, plainTitle, wayName, whyOf, wholeTime } from "../words.ts";
+import { ago, many, nameOf, placeName, plainTitle, runWith, wayName, whyOf, wholeTime } from "../words.ts";
 import { Chain } from "./chain-picture.tsx";
 import { OnceMore } from "./giving.tsx";
-import { askedIn, boxesOf, droppedIn, happened, holderOf, labelOf, textOf, until, type Happened } from "./says.ts";
+import { askedIn, boxesOf, droppedIn, happened, holderOf, labelOf, textOf, until, whereTo, type Happened } from "./says.ts";
 import { Written } from "./words.tsx";
 import "./tasks.css";
 
@@ -259,17 +259,18 @@ function Later({ story }: { story: TaskStory }) {
 }
 
 /** The pages that it made, each at the version that it gave. */
-function Made({ story: { task, steps } }: { story: TaskStory }) {
+function Made({ story: { task, steps, line } }: { story: TaskStory }) {
   const { outputs = [], drafts = [] } = task;
   const called = useCalled(outputs.map(({ key }) => key));
+  const run = drafts.some(({ stays }) => stays) ? runWith(line.key) : undefined;
+  const { value: work } = useAnswer<RunStory>(run === undefined ? null : runOf(run));
   if (!outputs.length) return null;
   const maker = steps.findLast(({ state, by }) => state === "done" && by.agent)?.by.agent;
   const about = ({ key }: PageAt): ReactNode => {
     const draft = drafts.find((one) => one.key === key);
     if (!draft) return maker && <span className="soft">{nameOf(maker)}</span>;
-    const { place, stands } = draft;
-    const where = wayName(place);
-    return stands ? <Way to={pageAddress(stands.key)}>{`In ${where}`}</Way> : <span className="soft">{`It goes to ${where}`}</span>;
+    const { stands } = draft;
+    return stands ? <Way to={pageAddress(stands.key)}>{`In ${wayName(stands.key)}`}</Way> : <span className="soft">{whereTo(draft, work?.stopped !== undefined)}</span>;
   };
   return (
     <section aria-label="What it made" className="made">

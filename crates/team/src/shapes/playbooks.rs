@@ -7,7 +7,7 @@ use factkeep_core::{RunStage, StepStage};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::{Scope, none, place, whole_place};
+use super::{Happened, Scope, ToSign, WorkAt, none, place, whole_place};
 
 /// Starts a playbook: makes a run and the task of each step.
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
@@ -50,7 +50,7 @@ pub struct Skip {
     pub why: String,
 }
 
-/// Stops a run. Only a person who may approve can do it.
+/// Stops a run. Only a person can do it, and one who may write.
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Stop {
@@ -80,6 +80,9 @@ pub struct RunsAsk {
     pub scope: Option<Key>,
     /// Only those that go on.
     pub going: bool,
+    /// Only those that follow this page, or whose pages were made below it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub of: Option<Key>,
 }
 
 /// The step of a run that a task belongs to.
@@ -153,6 +156,17 @@ impl From<RunStage> for RunIs {
     }
 }
 
+impl From<RunIs> for RunStage {
+    fn from(stage: RunIs) -> Self {
+        match stage {
+            RunIs::Going => Self::Going,
+            RunIs::Kept => Self::Kept,
+            RunIs::Skipped => Self::Skipped,
+            RunIs::Stopped => Self::Stopped,
+        }
+    }
+}
+
 /// Runs, the newest first.
 #[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct RunList {
@@ -178,6 +192,9 @@ pub struct RunLine {
     /// What a person must decide about before it goes on.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub decide: Vec<Dependency>,
+    /// Its page and the step that it is at, if it follows a page.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub work: Option<WorkAt>,
 }
 
 /// One run, with each step.
@@ -193,9 +210,15 @@ pub struct RunStory {
     pub why: String,
     /// Its steps, in the order of the playbook.
     pub steps: Vec<StepLine>,
+    /// What the next yes is about, in work that follows a page. A signature names each of them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sign: Vec<ToSign>,
     /// Who stopped it, and why.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stopped: Option<Said>,
+    /// What happened in work that follows a page, in order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub happened: Vec<Happened>,
 }
 
 /// One step of a run.
@@ -205,19 +228,28 @@ pub struct StepLine {
     pub name: String,
     /// What a person calls it.
     pub title: String,
+    /// The whole sentence that a person approved, if it follows a page.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub says: Option<String>,
     /// Its task.
     pub task: Key,
     /// How far it is.
     pub stage: StepIs,
+    /// Whether it is a yes, which a person signs, in work that follows a page.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub is_yes: bool,
     /// The agent it is for.
     #[serde(default, rename = "for", skip_serializing_if = "Option::is_none")]
     pub agent: Option<Key>,
-    /// Who worked on it.
+    /// Who worked on it, in the order in which they began.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub by: Vec<String>,
     /// What it gave.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub gave: Vec<Dependency>,
+    /// The pages that it made in work that follows a page, and where each goes.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub made: Vec<ToSign>,
     /// What it left as it was, and why.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub stays: Vec<Stays>,
@@ -317,4 +349,7 @@ pub struct Decided {
     /// Where this yes put a draft.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stands: Option<Dependency>,
+    /// The mandates that this yes to a plugin handed in. Each waits for a yes of its own.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub mandates: Vec<Dependency>,
 }

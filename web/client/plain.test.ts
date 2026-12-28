@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { plain, plainly } from "./plain.ts";
+import { hiddenIn, plain, plainly } from "./plain.ts";
 
 test("letters that turn the direction are marks, and languages and emoji stay whole", () => {
   expect(plain("\u202Eexe.txt")).toBe("\uFFFDexe.txt");
@@ -14,4 +14,12 @@ test("every text in an answer is one of these, at any depth", () => {
     places: [{ title: "\uFFFDa", below: 1, page: null }],
     "\uFFFDb": true,
   });
+});
+
+test("where they are in a text that goes back as it came", () => {
+  expect(hiddenIn("a\u200Bb\u202E")).toEqual([
+    { from: 1, to: 2 },
+    { from: 3, to: 4 },
+  ]);
+  expect(hiddenIn("Zoë ❤️")).toEqual([]);
 });

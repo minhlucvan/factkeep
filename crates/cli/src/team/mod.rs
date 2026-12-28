@@ -5,12 +5,14 @@ mod mandates;
 mod office;
 mod playbooks;
 mod show;
+mod suggestions;
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use factkeep_app::{Address, Error, Place, Source, visible};
-use factkeep_contract::{Act, Artifact, Author, Clock, Dependency, Key, State, Version};
+use factkeep_contract::{Act, Artifact, Author, Clock, Dependency, Key, Mandate, State, Version};
+use factkeep_team::folder_of;
 use factkeep_team::shapes::{
     Answer, Ask, Assign, ClaimAsk, Edit, EditedPage, GiveUp, Held, Inbox, Judge, Made, NewTask, Push, Pushed,
     Query, Reply, Stage, TipsAsk,
@@ -22,7 +24,7 @@ use args::PluginCommand;
 use args::{AgentCommand, ArtifactCommand, ClaimArg};
 pub use args::{RunnerCommand, TeamCommand};
 use office::Answered;
-pub use office::{Me, Office, Waits, files_of, page_of, refusal, whole_pages};
+pub use office::{Me, Office, Waits, files_of, page_of, refusal, text_page, whole_pages};
 
 use crate::args::input;
 use crate::locate::{self, Located};
@@ -490,6 +492,7 @@ pub fn run(command: TeamCommand, desktop: &Desktop) -> Result<Said, Problem> {
             Said::new(show::tips(&all.tips), json!(all))
         }
         TeamCommand::Playbook { command } => playbooks::run(command, desktop)?,
+        TeamCommand::Suggestion { command } => suggestions::run(command, desktop)?,
         TeamCommand::Mandate { command } => mandates::run(command, desktop)?,
         TeamCommand::Agent { command: AgentCommand::Pull { name, into } } => {
             let office = desktop.office()?.0;
@@ -501,6 +504,13 @@ pub fn run(command: TeamCommand, desktop: &Desktop) -> Result<Said, Problem> {
         }
         TeamCommand::Artifact { command: ArtifactCommand::Put { key, path, saw, title, approve } } => {
             let office = desktop.office_to_write()?;
+            if approve && Mandate::is_place(&key) {
+                return Err(Error::Invalid(format!(
+                    "a mandate gets no yes together with its writing, because nobody was shown yet what it means: hand \
+                     it in without --approve, then look at it with `factkeep approve {key}`. Nothing was written"
+                ))
+                .into());
+            }
             if approve {
                 office.may_approve(&key)?;
             }
@@ -511,7 +521,7 @@ pub fn run(command: TeamCommand, desktop: &Desktop) -> Result<Said, Problem> {
         TeamCommand::Artifact {
             command: ArtifactCommand::Edit { key, saw, old, new, edits, claim, dry },
         } => {
-            let edits = pairs(&key, saw, old, new, edits.as_deref())?;
+            let edits = pairs("artifact edit", &key, saw, old, new, edits.as_deref())?;
             let (office, held) = match claim {
                 Some(claim) => {
                     if desktop.around()?.is_some_and(|(_, list)| list.held.task == claim.key) {
@@ -542,12 +552,23 @@ fn decided(
     let Some(saw) = saw else {
         office.may_decide_here(&key)?;
         let newest = office.record(&key, None)?;
+        if act == Act::Approve && Mandate::is_place(&key) && folder_of(&newest.fact.value).is_some() {
+            return mandates::whole(&office, &newest);
+        }
+        let without = if act == Act::Refuse && Mandate::is_place(&key) {
+            mandates::without(&office, &key)?
+                .map(|words| format!(". {words} Refuse it only if you want that"))
+        } else {
+            None
+        };
         let read = if Artifact::read(&newest.fact).is_some() { "artifact get" } else { "get" };
         let act = if act == Act::Approve { format!("approve {key}") } else { format!("refuse {key} WHY") };
         return Err(Error::Invalid(format!(
             "say which version you read. The newest is {}: read it with `factkeep {read} {key}`, then run \
-             `factkeep {act} --saw {}`",
-            newest.version.0, newest.version.0
+             `factkeep {act} --saw {}`{}",
+            newest.version.0,
+            newest.version.0,
+            without.unwrap_or_default()
         ))
         .into());
     };
@@ -560,6 +581,7 @@ fn decided(
 
 /// The edits that someone typed, or gave as JSON.
 fn pairs(
+    command: &str,
     key: &Key,
     saw: Version,
     old: Vec<String>,
@@ -568,7 +590,7 @@ fn pairs(
 ) -> Result<Vec<Edit>, Error> {
     let wrong = |problem: &str| {
         Error::Invalid(format!(
-            "{problem}. Nothing was sent. An example: factkeep artifact edit {key} --saw {} --old 'old words' --new \
+            "{problem}. Nothing was sent. An example: factkeep {command} {key} --saw {} --old 'old words' --new \
              'new words', or --edits - with [{{\"old\": \"…\", \"new\": \"…\"}}] on standard input",
             saw.0
         ))
@@ -617,15 +639,16 @@ fn edited(office: &Office, page: EditedPage, held: Option<Held>, dry_run: bool) 
     } else if let Some(held) = held {
         shown += &format!("Name the claim from now on as --claim {}@{}\n", held.task, held.claim.0);
         json["held"] = json!(held);
-    } else if let Some(page) = written.first().and_then(|made| office.page(&made.key)) {
+    } else if let Some(page) = written.first().and_then(|made| office.page(&made.key, true)) {
         shown += &format!("A person reads it, and says yes or no, at {page}\n");
         json["page"] = json!(page);
     }
     Ok(Said::new(shown, json))
 }
 
-fn put(office: &Office, made: Made, approve: bool) -> Result<Said, Problem> {
-    let push = Push {
+/// A push of one artifact and nothing else.
+fn only(made: Made) -> Push {
+    Push {
         held: None,
         used: vec![],
         artifacts: vec![made],
@@ -636,8 +659,12 @@ fn put(office: &Office, made: Made, approve: bool) -> Result<Said, Problem> {
         stays: std::collections::BTreeMap::new(),
         next: vec![],
         dry_run: false,
-    };
-    let Pushed { written, locked, .. } = office.push(&push)?;
+    }
+}
+
+fn put(office: &Office, made: Made, approve: bool) -> Result<Said, Problem> {
+    let is_text = made.artifact["_artifact"]["body"]["markdown"].is_string();
+    let Pushed { written, locked, .. } = office.push(&only(made))?;
     let mut shown = show::written(&written) + &show::locked(&locked);
     let mut json = json!({"written": written});
     if !locked.is_empty() {
@@ -668,7 +695,7 @@ fn put(office: &Office, made: Made, approve: bool) -> Result<Said, Problem> {
             shown += &format!("{key}  version {}  approved\n", version.0);
         }
         json["decisions"] = json!(decisions);
-    } else if let Some(page) = written.first().and_then(|made| office.page(&made.key)) {
+    } else if let Some(page) = written.first().and_then(|made| office.page(&made.key, is_text)) {
         shown += &format!("A person reads it, and says yes or no, at {page}\n");
         json["page"] = json!(page);
     }

@@ -1,4 +1,4 @@
-import { createContext, useEffect, useRef, type RefObject } from "react";
+import { createContext, useEffect, useRef, type ReactNode, type RefObject } from "react";
 
 import type { Favourites } from "../../client/shapes.ts";
 import { Row } from "../../design/row.tsx";
@@ -6,6 +6,7 @@ import { Sign } from "../../design/signs.tsx";
 import { hold } from "../heights.ts";
 import { LOOKS, lookOf } from "../looks.ts";
 import { FAVOURITES, placeIn } from "../questions.ts";
+import { Trash } from "../trash/index.tsx";
 import { useAnswer, useGoing } from "../using.tsx";
 import { namesIn } from "../words.ts";
 import { Account } from "./account.tsx";
@@ -22,13 +23,12 @@ type Side = {
 export const SideContext = createContext<Side>({ isShown: true, isAbove: false, turn: () => undefined, button: { current: null } });
 
 /** The list of everything, beside every page. All of it moves together, as in the design. */
-export function SideList({ onHide, onFind }: { onHide: () => void; onFind: () => void }) {
+export function SideList({ onHide, onFind, adds }: { onHide: () => void; onFind: () => void; adds: ReactNode }) {
   const { place, link } = useGoing();
   const row = (to: string) => {
     const { href, onOpen } = link(to);
     return { href, onOpen, isHere: place.path === to };
   };
-  const trash = link("/trash");
   const side = useRef<HTMLElement>(null);
   const tree = useRef<HTMLDivElement>(null);
   const here = placeIn(place.path, place.query) ?? place.path;
@@ -51,6 +51,7 @@ export function SideList({ onHide, onFind }: { onHide: () => void; onFind: () =>
         <Sign name="find" />
         Find or ask
       </button>
+      {adds}
       <Row look={LOOKS.today} name="Today" {...row("/today")} />
       <div ref={tree} id="tree">
         <Kept />
@@ -63,10 +64,7 @@ export function SideList({ onHide, onFind }: { onHide: () => void; onFind: () =>
       <Skills />
       <Row look={LOOKS.tasks} name="Tasks" {...row("/tasks")} />
       <Row look={LOOKS.journal} name="Journal" {...row("/journal")} />
-      <a className="nav last" href={trash.href} onClick={trash.onOpen}>
-        <Sign name="trash" />
-        Trash
-      </a>
+      <Trash />
     </nav>
   );
 }

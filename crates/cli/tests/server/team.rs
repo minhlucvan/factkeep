@@ -214,7 +214,14 @@ fn a_stop_finishes_what_runs() {
     folder.serve().with(&key, "GET", &format!("/v1/files/{sha}"), b"").is(200);
 }
 
-fn send(stream: &mut std::net::TcpStream, method: &str, path: &str, key: &str, length: usize, body: &[u8]) {
+pub fn send(
+    stream: &mut std::net::TcpStream,
+    method: &str,
+    path: &str,
+    key: &str,
+    length: usize,
+    body: &[u8],
+) {
     let head = format!(
         "{method} {path} HTTP/1.1\r\nHost: x\r\nConnection: close\r\nAuthorization: Bearer {key}\r\n\
          Content-Length: {length}\r\n\r\n"

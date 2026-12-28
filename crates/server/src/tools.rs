@@ -10,9 +10,11 @@ use factkeep_contract::{
     Version, Wanted,
 };
 use factkeep_mcp::{Writes, nested, takes};
+use factkeep_review::OnlyPeople;
 use factkeep_team::shapes::{
-    Ask, Assign, Assigned, ClaimAsk, Claimed, GiveUp, Given, Held, Inbox, Line, LockedPage, Made, NewTask,
-    PlaybookLine, PlaybooksAsk, Push, Query, Reply, Role, RunsAsk, Skip, Start, Stop, Trying, Who,
+    Ask, Assign, Assigned, BeginTry, ClaimAsk, Claimed, Follow, Followable, GiveUp, Given, Held, Inbox, Line,
+    LockedPage, Made, NameResult, NewTask, PageSteps, PlaybookLine, PlaybooksAsk, Push, Query, Reply, Role,
+    RunsAsk, SendBack, Skip, Start, Stop, Trying, Who,
 };
 use pollster::block_on;
 use rmcp::model::{JsonObject, Tool, ToolAnnotations};
@@ -137,26 +139,23 @@ pub(crate) fn is_one(name: &str, role: Role) -> bool {
     NAMES.contains(&name) && (role >= Role::Work || matches!(name, "map" | "inbox" | "read"))
 }
 
+/// Their names for this role, for the manual.
+pub(crate) fn names(role: Role) -> Vec<&'static str> {
+    NAMES.into_iter().filter(|name| is_one(name, role)).collect()
+}
+
 /// The tools for this role.
 pub(crate) fn list(role: Role) -> Vec<Tool> {
-    NAMES.into_iter().filter(|name| is_one(name, role)).map(|name| tool(name, role)).collect()
+    names(role).into_iter().map(|name| tool(name, role)).collect()
 }
 
 fn tool(name: &'static str, role: Role) -> Tool {
     let (description, input) = match name {
         "map" => ("What is here, and which rules hold.", takes::<MapInput>()),
         "inbox" => ("See tasks you can claim now.", takes::<InboxInput>()),
-        "claim" => (
-            "Take a task, or null if none is ready. Gives your instructions, its goal and \
-             the texts of its inputs.",
-            takes::<ClaimInput>(),
-        ),
+        "claim" => ("Take a task with all you need, or null if none is ready.", takes::<ClaimInput>()),
         "read" => ("Read a document whole, or a file in it.", takes::<ReadInput>()),
-        "push" => (
-            "Give back what you made, all or nothing. `done` ends the task, and `ready` \
-             counts those you can claim.",
-            takes::<PushInput>(),
-        ),
+        "push" => ("Give back what you made, all or nothing. `done` ends the task.", takes::<PushInput>()),
         "assign" => ("Ask for tasks, for others or for later: all or none.", takes::<AssignInput>()),
         "query" => (
             "Ask a tool, such as a script over team data. Without `tool` it lists them.",
@@ -164,8 +163,8 @@ fn tool(name: &'static str, role: Role) -> Tool {
         ),
         "playbook" => ("Approved ways to do work step by step, and their runs.", playbook_for(role)),
         _ => (
-            "For a task you hold: `renew` for more time, `ask` a person what you cannot decide, `give_up`, \
-             or `reply` to a question on a page. The last three end your claim.",
+            "For a task you hold: `renew` it, `ask` a person what you cannot decide, `give_up` so that another can try, \
+             `reply` to a question on a page, or `send_back` the work to an earlier `step`. All but `renew` end your claim.",
             takes::<HoldInput>(),
         ),
     };
@@ -243,15 +242,14 @@ struct PushInput {
     #[serde(default)]
     documents: Vec<Document>,
     /// What you found, such as {"key": "sales/may", "value": 443, "text": "units sold", "kind": "derived", "rests_on":
-    /// ["shops/may"]}. Takes all that `write` takes. The next task gets them
+    /// ["shops/may"]}. Else as in `write`
     #[serde(default)]
     #[schemars(with = "Vec<FactInput>")]
     facts: Vec<Value>,
     /// Tips you used
     #[serde(default)]
     used: Vec<String>,
-    /// Tips for next time: {"key": "sales/tips/ask-first", "title", "when", "do", "why", "ends_if"}, in
-    /// words. `saw` changes one
+    /// Tips for next time: key such as sales/tips/ask, title, when, do, why, ends_if
     #[serde(default)]
     learned: Vec<Map<String, Value>>,
     /// Keys to give that need no change, each with why
@@ -259,6 +257,13 @@ struct PushInput {
     stays: BTreeMap<Key, String>,
     #[serde(default)]
     done: bool,
+    /// Other words for a page, which only you try: see `manual`
+    #[serde(default)]
+    #[schemars(with = "Option<Map<String, Value>>")]
+    suggest: Option<Value>,
+    /// The suggestion whose words made `documents`
+    #[serde(default)]
+    tried: Option<Key>,
     /// What you did, and what is left
     // Without it a push still works.
     #[serde(default)]
@@ -292,7 +297,7 @@ struct Document {
     /// The version you changed, if not new
     saw: Option<Version>,
     title: String,
-    /// The whole text. Or `html` or `json`
+    /// The whole text
     markdown: Option<String>,
     html: Option<String>,
     json: Option<Value>,
@@ -310,7 +315,6 @@ struct AssignInput {
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct TaskInput {
-    /// Such as check-may
     name: String,
     title: String,
     /// What to do and what done looks like, for one who knows nothing
@@ -320,9 +324,9 @@ struct TaskInput {
     agent: Option<Key>,
     /// Where its results go, else that of `held`
     scope: Option<String>,
-    /// What comes first, as `name` or key. It gets what they made
+    /// What comes first, as `name` or key
     after: Option<Vec<String>>,
-    /// Keys to work from, or key@3 for version 3
+    /// Keys to work from, or key@3
     // An object with `key` and `version` is taken too, as the other programs send it.
     #[schemars(with = "Option<Vec<String>>")]
     inputs: Option<Vec<Value>>,
@@ -332,7 +336,7 @@ struct TaskInput {
     needs_tip: Option<bool>,
     /// A person approves its results
     needs_yes: Option<bool>,
-    /// Results it must give, each with its `form` in words
+    /// Results it must give
     #[schemars(with = "Option<Vec<WantedInput>>")]
     gives: Option<Vec<Wanted>>,
     // Only a program that asks for the same task again and again needs it.
@@ -354,6 +358,7 @@ enum Do {
     Ask,
     GiveUp,
     Reply,
+    SendBack,
 }
 
 #[derive(Deserialize, JsonSchema)]
@@ -365,7 +370,7 @@ struct HoldInput {
     held: Value,
     #[serde(rename = "do")]
     what: Do,
-    /// The question, what is done and left, or your answer
+    /// The question, what is done and left, your answer, or why
     #[serde(default)]
     text: String,
     /// For `reply`: each page it rests on, as key@3
@@ -373,6 +378,8 @@ struct HoldInput {
     rests_on: Vec<String>,
     /// For `renew`
     minutes: Option<u32>,
+    #[serde(default)]
+    step: String,
 }
 
 #[derive(Clone, Copy, Deserialize, JsonSchema)]
@@ -390,7 +397,7 @@ enum DoRun {
 struct PlaybookInput {
     #[serde(rename = "do")]
     what: DoRun,
-    /// To `start` its name, to `show` a key or a run
+    /// Its name or page, or a run
     key: Option<Key>,
     scope: Option<Key>,
     /// A key for each kind it names
@@ -489,10 +496,12 @@ pub(crate) async fn call(
                 let writes = if who.role == Role::Work { Writes::Proposals } else { Writes::All };
                 let given: PushInput = input(given)?;
                 let (held, who) = open_held(caller, given.held.clone())?;
+                let trial = Trial::read(&given)?;
                 let push = push(given, held, writes)?;
                 few_parts(&push)?;
                 let pushed = block_on(space.team.push(&who, &push))?;
                 let mut shown = json!({"written": pushed.written});
+                trial.go_on(space, &who, &push, &pushed.written, &mut shown);
                 if !pushed.drafts.is_empty() {
                     shown["drafts"] = json!(pushed.drafts);
                 }
@@ -508,7 +517,13 @@ pub(crate) async fn call(
                 }
                 shown
             }
-            "playbook" => playbook(space, who, input(given)?)?,
+            "playbook" => {
+                let given: PlaybookInput = input(given)?;
+                if matches!(given.what, DoRun::Stop) {
+                    caller.by_hand(OnlyPeople::StopRun)?;
+                }
+                playbook(space, who, given)?
+            }
             "assign" => {
                 let AssignInput { tasks, held } = input(given)?;
                 few_tasks(tasks.len())?;
@@ -531,7 +546,7 @@ pub(crate) async fn call(
                 shown
             }
             _ => {
-                let HoldInput { held, what, text, rests_on, minutes } = input(given)?;
+                let HoldInput { held, what, text, rests_on, minutes, step } = input(given)?;
                 let (held, who) = open_held(caller, held)?;
                 let who = &who;
                 match what {
@@ -546,6 +561,12 @@ pub(crate) async fn call(
                     Do::GiveUp => {
                         block_on(space.team.give_up(who, &GiveUp { held, note: text, drop: false }))?;
                         json!({"note": "another can claim it now. You no longer hold the task"})
+                    }
+                    Do::SendBack => {
+                        let run = run_held(space, who, &held)?;
+                        let ask = SendBack { run, to: step, why: text, held: Some(held) };
+                        block_on(space.team.send_back(who, &ask))?;
+                        json!({"note": "the earlier step is open again. You no longer hold the task"})
                     }
                     Do::Reply => {
                         let rests_on = rests_on.iter().map(|text| {
@@ -578,26 +599,58 @@ fn playbook(space: &Workspace, who: &Who, given: PlaybookInput) -> Result<Value,
     if matches!(what, DoRun::List) {
         let found = block_on(team.playbooks(who, &PlaybooksAsk { scope: scope.clone() }))?.playbooks;
         let playbooks: Vec<Value> = found.iter().map(playbook_shown).collect();
-        let mut runs = block_on(team.runs(who, &RunsAsk { scope, going: true }))?.runs;
+        let mut pages = block_on(team.followable(who, scope.as_ref()))?;
+        let mut runs = block_on(team.runs(who, &RunsAsk { scope, going: true, of: None }))?.runs;
         let more = runs.len().saturating_sub(RUNS);
         runs.truncate(RUNS);
         let mut shown = json!({"playbooks": playbooks, "runs": runs});
         if more > 0 {
             shown["more_runs"] = json!(more);
         }
+        if !pages.is_empty() {
+            let more = pages.len().saturating_sub(RUNS);
+            pages.truncate(RUNS);
+            // The words of the tools have no room for this, so each line says itself how it is started.
+            let start = |key: &Key| json!({"do": "start", "key": key, "why": "one line, such as Release 14"});
+            let line = |one: &Followable| json!({"title": one.title, "steps": one.steps, "to_start": start(&one.page.key)});
+            shown["pages"] = pages.iter().map(line).collect();
+            if more > 0 {
+                shown["more_pages"] = json!(more);
+            }
+        }
         return Ok(shown);
     }
     let key = key.ok_or_else(|| Refused::invalid("`key` is missing: take one that `list` gives"))?;
     Ok(match what {
-        DoRun::Start => {
-            let scope =
-                scope.ok_or_else(|| Refused::invalid("`scope` is missing: say where the work belongs"))?;
-            json!(block_on(team.start(who, &Start { playbook: key, scope, works_on, why }))?)
-        }
+        DoRun::Start => match scope {
+            Some(scope) => json!(block_on(team.start(who, &Start { playbook: key, scope, works_on, why }))?),
+            // Where the work of a page belongs is known from the page.
+            None if steps_of(space, who, &key).is_some() => {
+                json!(block_on(team.follow(who, &Follow { key, line: why, list: None }))?)
+            }
+            None => return Err(Refused::invalid("`scope` is missing: say where the work belongs")),
+        },
         DoRun::Skip => json!(block_on(team.skip(who, &Skip { run: key, step, why }))?),
         DoRun::Stop => json!(block_on(team.stop(who, &Stop { run: key, why }))?),
         _ if is_within(key.as_str(), Run::SCOPE) => json!(block_on(team.run(who, &key))?),
-        _ => json!(block_on(team.playbook(who, &key))?),
+        _ => match steps_of(space, who, &key) {
+            Some(steps) => json!(steps),
+            None => json!(block_on(team.playbook(who, &key))?),
+        },
+    })
+}
+
+/// The steps of a page, if someone read any.
+fn steps_of(space: &Workspace, who: &Who, page: &Key) -> Option<PageSteps> {
+    let steps = block_on(space.team.steps(who, page)).ok()?;
+    (steps.approved.is_some() || steps.waits.is_some()).then_some(steps)
+}
+
+/// The run whose step this claim is.
+fn run_held(space: &Workspace, who: &Who, held: &Held) -> Result<Key, Refused> {
+    let step = block_on(space.team.task(who, &held.task))?.line.line.step;
+    step.map(|step| step.run).ok_or_else(|| {
+        Refused::invalid(format!("`{}` is no step of work, so there is no earlier one", held.task))
     })
 }
 
@@ -625,7 +678,7 @@ fn playbook_shown(line: &PlaybookLine) -> Value {
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct QueryInput {
-    /// Its key, or the `task` of an earlier question
+    /// Its key, or an earlier `task`
     tool: Option<Key>,
     #[serde(default)]
     question: String,
@@ -1040,6 +1093,68 @@ fn push(
         next: Vec::new(),
         dry_run: false,
     })
+}
+
+/// What an agent tries beside the words of a page, as it came with a push.
+///
+/// The push is one commit and this the next one, so good work is never lost for a wrong word here.
+struct Trial {
+    begins: Option<BeginTry>,
+    tried: Option<Key>,
+}
+
+impl Trial {
+    /// Reads it before anything is written.
+    fn read(given: &PushInput) -> Result<Self, Refused> {
+        let begins = given.suggest.clone().map(serde_json::from_value).transpose().map_err(|error| {
+            Refused::invalid(format!(
+                "`suggest` cannot be read, and nothing was written: {error}. An example: {{\"page\": \"notes/offer\", \
+                 \"saw\": 3, \"edits\": [{{\"old\": \"One text.\", \"new\": \"Two texts.\"}}], \"why\": \"…\"}}"
+            ))
+        })?;
+        if given.tried.is_some() && given.documents.is_empty() {
+            let help = "`tried` names the suggestion that your `documents` came of, and there are none: nothing was written";
+            return Err(Refused::invalid(help));
+        }
+        Ok(Self { begins, tried: given.tried.clone() })
+    }
+
+    /// Does it after the push. What it refuses is said beside what was written, and never looks like a push that failed.
+    fn go_on(self, space: &Workspace, who: &Who, push: &Push, written: &[Dependency], shown: &mut Value) {
+        // The words of the refusal are only about this second step.
+        let not_done = |what: &str, error: &factkeep_team::Error| {
+            format!(
+                "your push is written, and only {what} is not. Do not push the work again. The reason: {error}"
+            )
+        };
+        if let Some(suggestion) = self.tried {
+            // Tips and facts are no results, and a draft has a key of its own.
+            let is_result = |made: &&Dependency| {
+                let is_tip =
+                    push.artifacts.iter().any(|one| one.key == made.key && !one.artifact["_tip"].is_null());
+                !is_tip && !push.facts.iter().any(|fact| fact["key"] == made.key.as_str())
+            };
+            let mut named = Vec::new();
+            let mut refused = Vec::new();
+            for result in written.iter().filter(is_result) {
+                let ask = NameResult { suggestion: suggestion.clone(), result: result.clone() };
+                match block_on(space.team.name_result(who, &ask)) {
+                    Ok(_) => named.push(format!("{}@{}", result.key, result.version.0)),
+                    Err(error) => refused.push(not_done("`tried`", &error)),
+                }
+            }
+            shown["tried"] = json!({"suggestion": suggestion, "results": named});
+            if !refused.is_empty() {
+                shown["tried"]["refused"] = json!(refused);
+            }
+        }
+        if let Some(ask) = self.begins {
+            shown["suggested"] = match block_on(space.team.begin_try(who, &ask)) {
+                Ok(began) => json!({"suggestion": began.key}),
+                Err(error) => json!({"refused": not_done("`suggest`", &error)}),
+            };
+        }
+    }
 }
 
 /// A key with its version, such as `notes/weekly@3`.

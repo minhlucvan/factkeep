@@ -53,6 +53,11 @@ pub(crate) fn quoted(text: &str) -> String {
     code(&short(text))
 }
 
+/// The same as people write it, for a sentence that they read. Nothing in it is code.
+pub(crate) fn as_people_say(text: &str) -> String {
+    format!("“{}”", short(text).replace('`', ""))
+}
+
 /// One line of Markdown that reads as this text. A word that Markdown would act on is shown as code and not escaped,
 /// so that whoever copies it copies it exactly.
 pub fn markdown(text: &str) -> String {

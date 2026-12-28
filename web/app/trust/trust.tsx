@@ -1,6 +1,6 @@
-import { useId, useState, type ReactNode } from "react";
+import { useId, useState } from "react";
 
-import type { OpenPolicy, Policy, Trust as Answer } from "../../client/shapes.ts";
+import type { MandateList, OpenPolicy, Policy, Trust as Answer } from "../../client/shapes.ts";
 import { Table, type TableColumn } from "../../design/table.tsx";
 import { Label } from "../../design/label.tsx";
 import { Tile } from "../../design/tile.tsx";
@@ -8,20 +8,27 @@ import { Views } from "../../design/views.tsx";
 import { Page, Waiting } from "../frame/index.tsx";
 import { pageAddress } from "../journal/index.tsx";
 import { LOOKS, lookOf } from "../looks.ts";
-import { folderAddress, TRUST } from "../questions.ts";
+import { folderAddress, MANDATES, TRUST } from "../questions.ts";
 import { useAnswer, useGoing, useSpace } from "../using.tsx";
 import { daysAgo, large, many, nameOf, wholeTime } from "../words.ts";
 import { Bar, Chosen } from "./bar.tsx";
+import { Tree, WaitingMandate, WithoutAsking } from "./mandates.tsx";
+import { Part } from "./part.tsx";
+import { Saying } from "./saying.tsx";
 import { addressOf, ALWAYS, approversIn, dayOf, fitting, rulesOf, unreadFirst, VIEWS, viewOf, waitsFor, wantedIn, type Wanted } from "./words.ts";
 import "./trust.css";
 
 /** What people want from agents here, and what always needs a person. */
 export function Trust({ query }: { query: URLSearchParams }) {
+  return query.has("new") ? <Saying /> : <Both query={query} />;
+}
+
+function Both({ query }: { query: URLSearchParams }) {
   const { value, why } = useAnswer<Answer>(TRUST);
   return (
-    <Page look={LOOKS.trust} title="Policies">
+    <Page look={LOOKS.trust} title="Policies and mandates">
       <div className="tiptap">
-        <p className="soft">Policies say what we want.</p>
+        <p className="soft">Policies say what we want. A mandate lets agents make some changes without asking you.</p>
         {value ? <Parts all={value} wanted={wantedIn(query)} /> : <Waiting why={why} />}
       </div>
     </Page>
@@ -31,15 +38,24 @@ export function Trust({ query }: { query: URLSearchParams }) {
 function Parts({ all: { policies, waiting, more, rules, approvers, unreadable = [] }, wanted }: { all: Answer; wanted: Wanted }) {
   // Such as one that a person refused, or that waits for somebody else. Nothing at the side leads there.
   const rest = useGoing().link(folderAddress("policies"));
+  const { me } = useSpace();
+  const { value: list, why } = useAnswer<MandateList>(MANDATES);
+  const mandates = list?.mandates ?? [];
+  const suggested = me.role === "approve" || me.role === "manage" ? mandates.filter((one) => one.waits !== undefined) : [];
   return (
     <div className="news trust">
-      {waiting.length > 0 && (
+      {waiting.length + suggested.length > 0 && (
         <Part name="Waits for you">
-          <ul aria-label="Waits for you">
-            {waiting.map((one) => (
-              <Open key={one.key} one={one} />
-            ))}
-          </ul>
+          <Tree name="Waits for you" all={suggested}>
+            {(one, inner) => <WaitingMandate key={one.mandate} one={one} inner={inner} />}
+          </Tree>
+          {waiting.length > 0 && (
+            <ul aria-label="Policies that wait for you">
+              {waiting.map((one) => (
+                <Open key={one.key} one={one} />
+              ))}
+            </ul>
+          )}
         </Part>
       )}
       <Part name="Our policies">
@@ -52,21 +68,9 @@ function Parts({ all: { policies, waiting, more, rules, approvers, unreadable = 
         )}
         {unreadable.length > 0 && <p className="soft small">{`${unreadable.length} of what belongs here cannot be read.`}</p>}
       </Part>
+      <WithoutAsking all={list && mandates} why={why} />
       <Always rules={rules} approvers={approvers} />
     </div>
-  );
-}
-
-function Part({ name, children }: { name: string; children: ReactNode }) {
-  const title = useId();
-  return (
-    <section aria-labelledby={title}>
-      {/* It is the second level of the page, and the third in the design. */}
-      <h3 id={title} aria-level={2}>
-        {name}
-      </h3>
-      {children}
-    </section>
   );
 }
 

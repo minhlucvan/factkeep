@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
-import type { AgentAsks, NeedsYes, NewsLine } from "../../client/shapes.ts";
-import { askRow, mandateSays, newsRow, sampleRow, yesRow } from "./rows.ts";
+import type { AgentAsks, Few, NeedsYes, NewsLine, Today, WaitsForMe } from "../../client/shapes.ts";
+import { askRow, isCalm, mandateSays, mineRow, needed, newsRow, oncePerPage, pageOfSteps, sampleRow, yesRow } from "./rows.ts";
 
 const at = "2026-02-06T09:00:00Z";
 const ME = "people/ana";
@@ -27,12 +27,13 @@ test("what needs a yes says who did what, and where a yes puts it", () => {
 test("what a mandate did and left says so", () => {
   const stopped: NeedsYes = { kind: "stopped", key: "shop/market/tea", version: 3, title: "tea", by: "agents/reader", at, why: "it moved by 40 percent, and 20 percent is the limit" };
   expect(yesRow(stopped, ME).says).toEqual(["reader changed it, and it waits: it moved by 40 percent, and 20 percent is the limit"]);
-  const mandate = yesRow({ kind: "mandate", key: "sys/mandates/tea-prices", version: 1, title: "tea-prices", by: "agents/admin", at }, ME);
-  expect([mandate.name, ...mandate.says, mandate.to]).toEqual(["Tea prices", "admin suggested what to approve ahead of time", "/w/sys/mandates/tea-prices"]);
-  const day = { mandate: "sys/mandates/tea-prices", day: "2026-02-06", accepted: 1_204, waits: 0, sample: 5, looked: 1 };
-  expect(mandateSays(day)).toEqual(["1,204 changes accepted, and approved by nobody"]);
-  expect(mandateSays({ ...day, accepted: 1, waits: 2, paused: { by: ME, at, why: "I look first" }, until: "2026-02-20" })).toEqual(["1 change accepted, and approved by nobody", "2 changes wait for you", "It is paused: I look first", "Its last day is 2026-02-20"]);
-  expect(sampleRow({ key: "shop/market/tea", version: 2, title: "tea", at, mandate: day.mandate })).toMatchObject({ says: ["Accepted under Tea prices"], to: "/pages/shop/market/tea" });
+  const mandate = yesRow({ kind: "mandate", key: "mandates/tea-prices", version: 1, title: "tea-prices", by: "agents/admin", at }, ME);
+  expect([mandate.name, ...mandate.says, mandate.to]).toEqual(["Tea prices", "admin asks to do something without asking you", "/trust/tea-prices"]);
+  expect(yesRow({ kind: "mandate", key: "mandates/tea-prices", version: 1, title: "Prices from Harbour Roast", by: "agents/admin", at }, ME).name).toBe("Prices from Harbour Roast");
+  const day = { mandate: "mandates/tea-prices", title: "Prices from Harbour Roast", day: "2026-02-06", accepted: 1_204, waits: 0, sample: 5, looked: 1 };
+  expect(mandateSays(day)).toEqual(["1,204 changes done without asking you"]);
+  expect(mandateSays({ ...day, accepted: 1, waits: 2, paused: { by: ME, at, why: "I look first" }, until: "2026-02-20" })).toEqual(["1 change done without asking you", "2 changes wait for you", "It is paused: I look first", "until 20 Feb 2026"]);
+  expect(sampleRow({ key: "shop/market/tea", version: 2, title: "tea", at, mandate: day.mandate, under: day.title })).toMatchObject({ says: ["Accepted under Prices from Harbour Roast"], to: "/pages/shop/market/tea" });
 });
 
 test("a row has the sign of its page, and a draft that of the page that it changes", () => {
@@ -76,7 +77,63 @@ test("what is new says what is there now, and beside it who did it and when", ()
   expect(says(folder(1, 0, 1))[1]).toBe("1 page went to the trash");
 });
 
+test("what others did in a work is one line, with the step in words", () => {
+  const work = (own: object): NewsLine => ({ kind: "work", run: "sys/runs/a", page: { key: "work-release/release-14", version: 1 }, title: "Release 14", what: "done", by: "agents/checker", at, ...own });
+  const row = newsRow(work({ step: "step-3", doing: "Writes in plain words what is new", why: "It is short." }), ME);
+  expect(row).toMatchObject({ id: "sys/runs/a", name: "Release 14", says: ["Finished step 3: Writes in plain words what is new"], by: "checker", to: "/pages/work-release/release-14", look: { sign: "list", tone: "blue" } });
+  const says = (own: object) => newsRow(work(own), ME).says[0];
+  expect(says({ what: "signed", step: "step-5", doing: "Signs it", by: "people/ben" })).toBe("Signed it");
+  expect(says({ what: "sent_back", step: "step-2", to: "step-1", why: "Milk costs 1.20 on the site" })).toBe("Sent it back to step 1: Milk costs 1.20 on the site");
+  expect(says({ what: "given", step: "step-2", to: "agents/checker" })).toBe("Gave step 2 to checker");
+  expect(says({ what: "started" })).toBe("Started it");
+  expect(says({ what: "stopped", why: "We wait" })).toBe("Stopped it: We wait");
+});
+
 test("only what waits for a yes hides its time", () => {
   expect(yesRow({ kind: "page", key: "teas/zhu", version: 2, title: "Zhu", at }, ME).isTimeless).toBe(true);
   expect(newsRow({ kind: "folder", folder: "sys/folders/shop", pages: 1, at }, ME).isTimeless).toBeUndefined();
+});
+
+test("a step that waits for this person says which one, and leads to the work", () => {
+  const work: WaitsForMe = { run: "sys/runs/a", page: { key: "handbook/release/release-14", version: 1 }, title: "Release 14", stage: "waits", step: "step-4", doing: "Reads all of it and signs it", who: ME, is_yes: true, at };
+  expect(mineRow(work)).toMatchObject({ id: "sys/runs/a", name: "Release 14", says: ["Waits for you: Reads all of it and signs it"], to: "/pages/handbook/release/release-14", look: { sign: "list", tone: "blue" }, isTimeless: true });
+  expect(mineRow({ ...work, why: "nobody has this step" }).about).toBe("nobody has this step");
+  const { doing: _, ...silent } = work;
+  expect(mineRow(silent).says).toEqual(["Waits for you"]);
+});
+
+test("steps that were read ask whether they are right, and never lead to where they are kept", () => {
+  const steps: NeedsYes = { kind: "steps", key: "sys/steps/f1042-k9f2a7qx3m", version: 1, title: "How we release", by: "people/ben", at };
+  expect(pageOfSteps(steps)).toBe("F1042-K9F2A7QX3M");
+  expect(pageOfSteps({ ...steps, kind: "page", key: "teas/zhu" })).toBeUndefined();
+  const early = yesRow(steps, ME);
+  expect([early.name, early.says, early.to]).toEqual(["How we release", ["New steps were read from the text. Are they right?"], undefined]);
+  expect(yesRow(steps, ME, "handbook/release").to).toBe("/pages/handbook/release");
+});
+
+test("a step that waits for someone stands with what needs a yes, also for whoever may not approve", () => {
+  const few = <One>(...list: One[]): Few<One> => ({ list, total: list.length, complete: true });
+  const work: WaitsForMe = { run: "sys/runs/a", page: { key: "work/release-14", version: 1 }, title: "Release 14", stage: "waits", doing: "Signs it", at };
+  const page: NeedsYes = { kind: "page", key: "teas/zhu", version: 2, title: "Zhu", at: "2026-02-07T09:00:00Z" };
+  const day: Today = { yes: few(page), mine: { ...few(work), total: 3 }, upto: 4, complete: true };
+  const names = (decides: boolean) => needed(day, decides).list.map(({ title }) => title);
+  expect([names(true), needed(day, true).total, needed(day, true).complete]).toEqual([["Release 14", "Zhu"], 4, true]);
+  expect([names(false), needed(day, false).total]).toEqual([["Release 14"], 3]);
+  expect(isCalm(day, false)).toBe(false);
+  expect(isCalm({ yes: few(page), mine: few<WaitsForMe>(), upto: 4, complete: true }, false)).toBe(true);
+  expect(isCalm({ upto: 4, complete: true }, true)).toBe(true);
+});
+
+// Scenario: web-pages: A page with a new text and new steps
+test("a page whose text changed and whose steps wait stands there once", () => {
+  const steps: NeedsYes = { kind: "steps", key: "sys/steps/f1-a", version: 2, title: "How we release", by: "agents/writer", at };
+  const text: NeedsYes = { kind: "page", key: "handbook/release", version: 3, title: "How we release", by: "agents/writer", at };
+  const other: NeedsYes = { ...text, key: "handbook/photos", title: "Photos" };
+  const few: Few<NeedsYes | WaitsForMe> = { list: [text, other, steps], total: 5, complete: true };
+  const pageOf = (id: string) => (id === "F1-A" ? "handbook/release" : undefined);
+  const once = oncePerPage(few, pageOf);
+  expect([once.total, once.list.map((one) => ("key" in one ? one.key : ""))]).toEqual([4, ["sys/steps/f1-a", "handbook/photos"]]);
+  expect(yesRow(once.list[0] as NeedsYes, ME, "handbook/release")).toMatchObject({ name: "How we release", to: "/pages/handbook/release", says: ["New steps were read from the text. Are they right?", "writer changed it after a yes"] });
+  // As long as nobody knows of which page the steps are, both stand there.
+  expect(oncePerPage(few, () => undefined)).toEqual(few);
 });

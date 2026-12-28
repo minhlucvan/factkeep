@@ -23,10 +23,13 @@ use crate::day::came_from;
 use crate::mandates::Given;
 use crate::members::{Handbook, agents_in};
 use crate::placing::is_draft;
+use crate::querying::folder_of;
 use crate::shapes::{BoardLine, Line, Stage, StepAt, Who};
 use crate::steps::{noes, with_noes};
 
 mod day;
+mod following;
+pub(crate) use following::{Signer, Touched};
 mod mandates;
 pub(crate) mod names;
 mod runs;
@@ -215,8 +218,8 @@ pub(crate) struct Index {
     books: BTreeSet<Key>,
     /// The same for bundles of tools.
     bundles: BTreeSet<Key>,
-    /// What lies where mandates are.
-    suggested: BTreeSet<Key>,
+    /// What lies where mandates are, and whether its newest version is a folder. Else it only groups others.
+    suggested: BTreeMap<Key, bool>,
     /// The tasks that used a tip, in any version.
     uses: HashMap<Key, BTreeSet<Key>>,
     /// What was read about a tip, or about a result of a task that used one, when it and its newest decision had
@@ -227,6 +230,8 @@ pub(crate) struct Index {
     unreadable: HashMap<Key, String>,
     /// The runs, by key. The day is in it, so they are in the order in which they started.
     runs: BTreeMap<Key, Run>,
+    /// The commit that last wrote a run or one of its tasks.
+    last_in_run: HashMap<Key, CommitId>,
     /// The tasks of each run, the oldest first.
     steps: HashMap<Key, BTreeSet<Age>>,
     /// The steps that promise each artifact, and the tasks that gave it and need a yes.
@@ -354,6 +359,7 @@ impl Index {
         for places in [&mut self.books, &mut self.bundles, &mut self.playbooks] {
             places.remove(key);
         }
+        self.suggested.remove(key);
         if let Some(came) = self.came.remove(key) {
             self.came.insert(now.clone(), came);
         }
@@ -365,6 +371,7 @@ impl Index {
         self.read.remove(key);
         self.approved.remove(key);
         self.handbooks.remove(key);
+        self.mandates.remove(key);
     }
 
     /// The task with each page where it stands now, given the commit that wrote this version of it.
@@ -406,6 +413,7 @@ impl Index {
             }
         } else if is_below(&record.key, Run::SCOPE) {
             if let Some(run) = Run::read(&record.fact) {
+                self.wrote_in_run(&record.key, record.commit);
                 self.runs.insert(record.key, self.names.run(run, record.commit));
             }
         } else if is_below(&record.key, Member::SCOPE) {
@@ -511,6 +519,7 @@ impl Index {
         }
         if let Some(step) = &task.step {
             self.steps.entry(step.run.clone()).or_default().insert(age.clone());
+            self.wrote_in_run(&step.run, commit);
         }
         for used in &task.tips.used {
             self.uses.entry(used.key.clone()).or_default().insert(key.clone());
@@ -560,6 +569,11 @@ impl Index {
         self.tasks.insert(key, entry);
     }
 
+    fn wrote_in_run(&mut self, run: &Key, commit: CommitId) {
+        let last = self.last_in_run.entry(run.clone()).or_default();
+        *last = commit.max(*last);
+    }
+
     fn take_decision(&mut self, record: &Record) {
         let of = record.key.as_str().strip_prefix(REVIEWS).and_then(|rest| rest.strip_suffix("/decision"));
         let Some(of) = of.and_then(|of| Key::parse(of).ok()) else { return };
@@ -587,7 +601,7 @@ impl Index {
             self.bundles.insert(key.clone());
         }
         if Mandate::is_place(&key) {
-            self.suggested.insert(key.clone());
+            self.suggested.insert(key.clone(), folder_of(&fact.value).is_some());
         }
         if Playbook::is_place(&key) {
             self.playbooks.insert(key.clone());
@@ -659,6 +673,12 @@ impl Index {
             Turn::Ready | Turn::Blocked(_) if let Some(why) = self.broken(entry) => Turn::Person(why),
             Turn::Blocked(_) if let Some(why) = self.stuck(entry) => Turn::Person(why),
             Turn::Person(why) => Turn::Person(with_noes(why, entry.noes)),
+            Turn::Ready
+                if let Some(why) =
+                    entry.step.as_ref().and_then(|step| self.for_nobody(step, entry.agent.as_ref())) =>
+            {
+                Turn::Person(why)
+            }
             turn => turn,
         }
     }
@@ -692,6 +712,15 @@ impl Index {
         Some(BoardLine { stage, line })
     }
 
+    /// The line of a task that waits for a person, with the reason as people say it.
+    pub fn asks_people(&self, key: &Key, now: Timestamp) -> Option<Line> {
+        let mut line = self.line(key, now)?.line;
+        if let State::Waiting(why) = line.state {
+            line.state = State::Waiting(self.for_people(self.tasks.get(key)?, why));
+        }
+        Some(line)
+    }
+
     /// The tasks that are not over, the oldest first.
     fn live(&self) -> impl Iterator<Item = (&Key, &Entry)> {
         self.live.iter().filter_map(|(.., key)| Some((key, self.tasks.get(key)?)))
@@ -704,6 +733,10 @@ impl Index {
             // Only a runner takes a question to a script, and it names the task.
             (entry.question.is_none() || entry.agent.is_some())
                 && (place == Sees::Writes || entry.is_under)
+                && !entry
+                    .step
+                    .as_ref()
+                    .is_some_and(|step| step.is_yes || self.is_by_hand(step, entry.agent.as_ref()))
                 && entry.agent.as_ref().is_none_or(|agent| *agent == who.name)
                 && self.turn(key, entry, now) == Turn::Ready
                 && !self.barred(entry).contains_key(who.name.as_str())

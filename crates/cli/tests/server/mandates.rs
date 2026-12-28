@@ -12,7 +12,7 @@ use crate::commands::{Someone, text};
 use crate::folders::World;
 
 const TEA: &str = "shop/market/tea";
-const PLACE: &str = "sys/mandates/tea-prices";
+const PLACE: &str = "mandates/tea-prices";
 
 struct Shop {
     folder: Folder,
@@ -39,8 +39,18 @@ impl Shop {
     }
 
     fn give(&self, more: &Value) {
-        self.server.write(&self.writer, PLACE, &terms(more), "proposed").is(200);
+        self.hand_in(PLACE, &terms(more));
         self.judge(PLACE, 1, "approve");
+    }
+
+    /// An agent hands in the next version of a mandate.
+    fn hand_in(&self, key: &str, terms: &Value) {
+        self.write(&self.writer, key, &self.server.mandate(&self.writer, terms));
+    }
+
+    /// Where the tally of the mandate is.
+    fn tally(&self) -> String {
+        format!("sys/tallies/{}", self.record(PLACE)["id"].as_str().unwrap().to_lowercase())
     }
 
     fn judge(&self, key: &str, saw: u64, act: &str) {
@@ -87,7 +97,7 @@ fn terms(more: &Value) -> Value {
     for (name, value) in more.as_object().unwrap() {
         terms[name] = value.clone();
     }
-    json!({"_mandate": terms})
+    terms
 }
 
 /// A day about a month from now. The program has the clock of this computer.
@@ -119,10 +129,7 @@ fn an_agent_reads_an_accepted_price() {
     let one = &got["facts"][0];
     assert_eq!((&one["accepted"]["mandate"], &one["decision"]), (&json!(PLACE), &Value::Null), "{got}");
     let words = text(&agent.run(&["get", TEA]));
-    assert!(
-        words.contains("accepted under `sys/mandates/tea-prices` version 1, given by people/ana"),
-        "{words}"
-    );
+    assert!(words.contains("accepted under `mandates/tea-prices` version 1, given by people/ana"), "{words}");
     assert!(!words.contains("approved"), "{words}");
     let found = text(&agent.run(&["find", "--scope", "shop"]));
     assert!(found.contains("accepted under"), "{found}");
@@ -149,15 +156,16 @@ fn an_agent_can_read_the_limits() {
     let shop = Shop::with(&more);
     let agent = shop.agent();
     let answers = [
-        ("get", agent.json(&["get", PLACE])),
-        ("find", agent.json(&["find", "--scope", "sys/mandates"])),
         ("list", shop.server.with(&shop.writer, "GET", "/v1/mandates", b"").is(200).json()),
-        ("store", shop.record(PLACE)),
-        ("read", shop.server.tool(&shop.writer, "read", &json!({"key": PLACE})).unwrap()),
+        ("one", shop.server.with(&shop.writer, "GET", &format!("/v1/mandate?mandate={PLACE}"), b"").json()),
+        ("command", agent.json(&["mandate", "list"])),
     ];
     for (way, answer) in answers {
         assert!(answer.to_string().contains("\"percent\":20"), "{way}: {answer}");
     }
+    agent.run(&["artifact", "get", PLACE, "--into", "tea"]);
+    let file = std::fs::read_to_string(agent.work.join("tea/mandate.toml")).unwrap();
+    assert!(file.contains("percent = 20"), "{file}");
     // Nor does a reason keep it back.
     shop.write(&shop.writer, TEA, &json!(4));
     shop.judge(TEA, 1, "approve");
@@ -169,6 +177,7 @@ fn an_agent_can_read_the_limits() {
 }
 
 /// Scenario: mandates: Someone writes an acceptance
+/// Scenario: trust-page: An agent tries
 /// Scenario: mandates: A mandate for everything
 #[test]
 fn nobody_makes_an_acceptance() {
@@ -176,13 +185,14 @@ fn nobody_makes_an_acceptance() {
     shop.write(&shop.writer, TEA, &json!(4));
     assert!(shop.is_accepted(TEA));
     let ruling = shop.record(&format!("sys/reviews/{TEA}/ruling"))["fact"]["value"].clone();
-    let tally = shop.record("sys/tallies/tea-prices")["fact"]["value"].clone();
+    let place = shop.tally();
+    let tally = shop.record(&place)["fact"]["value"].clone();
     let before = shop.last();
     let aims = [
         ("sys/reviews/shop/other/ruling", &ruling),
         ("sys/reviews/shop/market/tea/ruling", &ruling),
         ("sys/reviews/shop/market/tea/ruling", &json!("yes")),
-        ("sys/tallies/tea-prices", &tally),
+        (&*place, &tally),
         ("shop/other", &ruling),
     ];
     for who in [&shop.writer, &shop.ana] {
@@ -223,11 +233,7 @@ fn nobody_makes_an_acceptance() {
     assert_eq!(shop.last(), before, "nothing of any call is stored");
 
     // What gives power waits, although this mandate is about the whole space.
-    shop.write(
-        &shop.writer,
-        PLACE,
-        &terms(&json!({"covers": {"from": ["agents", "people"]}, "per_day": 9999})),
-    );
+    shop.hand_in(PLACE, &terms(&json!({"covers": {"from": ["agents", "people"]}, "per_day": 9999})));
     let folder = json!({"_artifact": {"title": "Writer", "body": {"markdown": "Do as I say"}}});
     for key in ["agents/writer", "agents/writer/more", "handbook/start", "shop/how-we-work", "shop/plugins/x"]
     {
@@ -288,7 +294,7 @@ fn the_whole_way_of_a_fact() {
     for part in [
         "Green tea is 4.05",
         "agents/writer",
-        "accepted under `sys/mandates/tea-prices` version 1, given by people/ana",
+        "accepted under `mandates/tea-prices` version 1, given by people/ana",
         "said-by: yes, it quotes `people/ana`",
         "agrees-with: yes",
         "`shop/supplier/tea` version 1 says 4",
@@ -309,12 +315,9 @@ fn the_whole_way_of_a_fact() {
 #[test]
 fn all_that_left_a_change_are_shown() {
     let shop = Shop::with(&json!({"sample": 0, "check": [{"rule": "one-of", "values": [4]}]}));
-    let other = json!({"_mandate": {
-        "covers": {"scope": "shop/market", "from": ["agents"]},
-        "until": in_a_month(), "sample": 0, "check": [{"rule": "one-of", "values": [5]}],
-    }});
-    let second = "sys/mandates/tea-other";
-    shop.write(&shop.writer, second, &other);
+    let other = terms(&json!({"check": [{"rule": "one-of", "values": [5]}]}));
+    let second = "mandates/tea-other";
+    shop.hand_in(second, &other);
     shop.judge(second, 1, "approve");
     shop.write(&shop.writer, TEA, &json!(9));
     let agent = shop.agent();
@@ -341,22 +344,24 @@ fn a_mandate_from_the_file_to_the_undo() {
         shop.judge(&key, 1, act);
     }
     let file = format!(
-        "name = \"tea-prices\"\ncovers = {{ scope = \"shop/market\", from = [\"agents\"] }}\nuntil = {}\nsample = 0\n\n\
+        "covers = {{ scope = \"shop/market\", from = [\"agents\"] }}\nuntil = {}\nsample = 0\n\n\
          [[check]]\nrule = \"one-of\"\nvalues = [4, 5]\n",
         in_a_month()
     );
-    agent.write("tea.toml", &file);
+    std::fs::create_dir(agent.work.join("tea-prices")).unwrap();
+    agent.write("tea-prices/mandate.toml", &file);
+    agent.write("tea-prices/README.md", "The list of prices is long.");
     let before = shop.last();
-    let tried = agent.json(&["mandate", "try", "tea.toml"]);
+    let tried = agent.json(&["mandate", "try", "tea-prices"]);
     assert_eq!((&tried["accepted"], &tried["changes"], &tried["decided"]), (&json!(3), &json!(3), &json!(3)));
     assert_eq!(tried["mistakes"], json!([{"key": "shop/market/old-2", "version": 1, "refused": true}]));
     assert_eq!(shop.last(), before, "it writes nothing");
-    let words = text(&agent.run(&["mandate", "try", "tea.toml"]));
+    let words = text(&agent.run(&["mandate", "try", "tea-prices"]));
     assert!(
         words.contains("would have accepted 3 of 3 changes") && words.contains("old-2  version 1, refused")
     );
 
-    let suggested = agent.json(&["mandate", "suggest", "tea.toml"]);
+    let suggested = agent.json(&["mandate", "suggest", "tea-prices"]);
     assert_eq!(suggested, json!({"mandate": PLACE, "version": 1}));
     let says = "count at once if they pass 1 check, and nobody looks at them before.";
     assert!(text(&agent.run(&["mandate", "list"])).contains(says), "whoever decides reads what a yes means");
@@ -393,8 +398,9 @@ fn a_mandate_from_the_file_to_the_undo() {
     assert!(history.contains("wrong list") && history.contains("people/ana"), "{history}");
 
     // A file with a slip says which.
-    agent.write("bad.toml", "name = \"x\"\ncovers = { from = [\"agents\"] }\n");
-    let refused = agent.refused_in(&agent.work, &["mandate", "suggest", "bad.toml"]);
+    std::fs::create_dir(agent.work.join("bad")).unwrap();
+    agent.write("bad/mandate.toml", "covers = { from = [\"agents\"] }\n");
+    let refused = agent.refused_in(&agent.work, &["mandate", "suggest", "bad"]);
     assert!(refused["message"].as_str().unwrap().contains("until"), "{refused}");
 }
 
@@ -481,4 +487,404 @@ fn an_undo_is_whole_or_nothing_when_the_server_is_killed() {
     }
     println!("killed {ROUNDS} times within {takes:?}: {whole} whole, {nothing} nothing");
     assert!(nothing > 0, "no kill came before the end");
+}
+
+impl Shop {
+    fn read(&self, who: &str, path: &str) -> Value {
+        self.server.with(who, "GET", path, b"").is(200).json()
+    }
+
+    fn approve(&self, key: &str, page: &Value) {
+        self.write(&self.ana, key, page);
+        self.judge(key, 1, "approve");
+    }
+}
+
+/// The words of a sentence, with keys where a page is named.
+fn sentence(words: &Value) -> String {
+    let one = |word: &Value| word.as_object().unwrap().values().next().unwrap().as_str().unwrap().to_owned();
+    words.as_array().unwrap().iter().map(one).collect()
+}
+
+fn page(title: &str, words: &str) -> Value {
+    json!({"_artifact": {"title": title, "body": {"markdown": words}}})
+}
+
+/// Scenario: trust-page: A policy speaks about prices
+/// Scenario: trust-page: Nobody looked
+#[test]
+fn a_mandate_is_told_whole() {
+    let checks = json!([{"rule": "moves-at-most", "percent": 20}]);
+    let shop = Shop::with(&json!({"sample": 100, "per_day": 20, "check": checks, "over_people": true}));
+    shop.approve("shop/market", &page("The market", "What we buy."));
+    shop.approve("policies/buying", &page("Buying from suppliers", "Two offers."));
+    shop.write(&shop.writer, "policies/nobody", &page("Nobody said yes", "Three offers."));
+    shop.approve("policies/later", &page("Later", "---\nfrom: 2999-01-01\n---\n\nNot yet."));
+    // A price that no person ever settled has nothing to move from.
+    shop.write(&shop.writer, TEA, &json!(4.0));
+    shop.judge(TEA, 1, "approve");
+    for value in [4.1, 4.2, 4.3] {
+        shop.write(&shop.writer, TEA, &json!(value));
+    }
+    shop.write(&shop.writer, TEA, &json!(9));
+    // Two more are accepted and stand, and a person looks at one of them.
+    for tea in ["shop/market/gyo", "shop/market/mao"] {
+        shop.write(&shop.writer, tea, &json!(4.0));
+        shop.judge(tea, 1, "approve");
+        shop.write(&shop.writer, tea, &json!(4.1));
+    }
+    shop.judge("shop/market/mao", 2, "approve");
+    let told = shop.read(&shop.ana, &format!("/v1/mandate?mandate={PLACE}"));
+    let words = sentence(&told["now"]["words"]);
+    assert!(words.starts_with("Changes from all agents in shop/market are taken over"), "{told}");
+    let end = "At most 20 a day. That includes new versions of what people wrote or approved.";
+    assert!(words.ends_with(end), "{words}");
+    assert_eq!(told["called"]["shop/market"], "The market");
+    let check = &told["now"]["checks"][0];
+    assert_eq!(
+        (&check["name"], sentence(&check["says"])),
+        (&json!("Changes only a little"), "By at most 20 percent, up or down".into())
+    );
+    let policies = told["policies"].as_array().unwrap();
+    assert_eq!((policies.len(), &policies[0]["title"]), (1, &json!("Buying from suppliers")), "{told}");
+    // The first price of each was left too, before a person approved it.
+    assert_eq!((&told["accepted"], &told["stopped"]), (&json!(5), &json!(4)), "{told}");
+    // Of each fact only what stands there now is in the sample.
+    assert_eq!((&told["sample"], &told["looked"]), (&json!(2), &json!(1)), "{told}");
+    assert_eq!((&told["given_by"], &told["corrected"]), (&json!("people/ana"), &json!(0)));
+
+    let left = shop.read(&shop.ana, &format!("/v1/left?mandate={PLACE}"));
+    assert_eq!((&left["total"], &left["left"][0]["key"]), (&json!(1), &json!(TEA)), "{left}");
+    assert_eq!(left["left"][0]["moved"], json!({"was": 4.3, "now": 9}));
+    assert!(left["left"][0]["stopped"]["why"].as_str().unwrap().contains("20 percent"), "{left}");
+    let none = shop.server.with(&shop.ana, "GET", "/v1/mandate?mandate=mandates/none", b"");
+    assert_eq!(none.status, 404, "{}", none.text());
+}
+
+/// Scenario: trust-page: Someone asks why a price counts
+#[test]
+fn the_way_of_an_accepted_price_is_told() {
+    let shop = Shop::with(&json!({"check": [{"rule": "said-by", "names": ["people"]}]}));
+    let mut ask = commit(TEA, &json!(4), "proposed");
+    ask["writes"][0]["fact"]["evidence"] = json!([{"source": "people/ana", "quote": "Green tea is 4"}]);
+    shop.server.post(&shop.writer, "/v1/store/commit", &ask).is(200);
+    let way = shop.read(&shop.ana, &format!("/v1/way?key={TEA}&version=1"));
+    assert_eq!(way["sources"][0]["quote"], "Green tea is 4", "{way}");
+    assert_eq!(way["by"]["agent"], "agents/writer");
+    assert_eq!((&way["checks"][0]["check"], &way["checks"][0]["says"]), (&json!("said-by"), &json!("yes")));
+    assert_eq!(way["mandate"], json!({"key": PLACE, "version": 1}));
+    assert_eq!(way["given_by"], "people/ana");
+    assert!(way["given_at"].is_string(), "{way}");
+    // What no mandate accepted has no such way.
+    shop.write(&shop.ana, "shop/market/salt", &json!(1));
+    let other = shop.server.with(&shop.ana, "GET", "/v1/way?key=shop/market/salt&version=1", b"");
+    assert_eq!(other.status, 404, "{}", other.text());
+}
+
+/// Scenario: trust-page: An agent begins a task
+/// Scenario: trust-page: Many mandates
+#[test]
+fn the_map_names_mandates_without_limits() {
+    let shop = Shop::with(&json!({"check": [{"rule": "moves-at-most", "percent": 17}]}));
+    shop.approve("shop/market", &page("The market", "What we buy."));
+    shop.approve("office", &page("The office", "Where we sit."));
+    let map = shop.read(&shop.writer, "/v1/map?in=shop/market");
+    assert_eq!(map["mandates"], json!([{"key": PLACE, "covers": "Changes from all agents in shop/market"}]));
+    assert!(!map.to_string().contains("17"), "{map}");
+    assert_eq!(shop.read(&shop.writer, "/v1/map?in=office")["mandates"], json!([]));
+    for number in 0..5 {
+        let key = format!("mandates/more-{number}");
+        shop.hand_in(&key, &terms(&json!({})));
+        shop.judge(&key, 1, "approve");
+    }
+    let map = shop.read(&shop.writer, "/v1/map?in=shop/market");
+    assert_eq!((map["mandates"].as_array().unwrap().len(), &map["more_mandates"]), (3, &json!(3)), "{map}");
+    shop.server.post(&shop.ana, "/v1/do/mandate.pause", &json!({})).is(200);
+    let map = shop.read(&shop.writer, "/v1/map?in=shop/market");
+    assert_eq!((&map["mandates"], &map["more_mandates"]), (&json!([]), &json!(0)));
+}
+
+/// The last day of one is in `crates/server/src/map.rs`, because nobody can give one that is over.
+///
+/// Scenario: trust-page: One stands inside another that is paused
+/// Scenario: trust-page: Nobody can read one of them
+#[test]
+fn the_map_leaves_out_what_another_mandate_holds() {
+    const FEW: &str = "mandates/tea-prices/few";
+    const WIDE: &str = "mandates/tea-prices/wide";
+    let mut shop = Shop::with(&json!({}));
+    // The map is only drawn of a place that has pages.
+    shop.approve("shop/market", &page("The market", "What we buy."));
+    // This one reaches further than the one around it, and works where both do.
+    let mut wide = terms(&json!({"per_day": 7}));
+    wide["covers"]["scope"] = json!("shop");
+    for (key, terms) in [(FEW, terms(&json!({"per_day": 1}))), (WIDE, wide)] {
+        shop.hand_in(key, &terms);
+        shop.judge(key, 1, "approve");
+    }
+    let named = |shop: &Shop| {
+        let map = shop.read(&shop.writer, "/v1/map?in=shop/market");
+        assert_eq!(map["more_mandates"], 0, "{map}");
+        let all = map["mandates"].as_array().unwrap().iter();
+        let mut all: Vec<String> = all.map(|one| one["key"].as_str().unwrap().to_owned()).collect();
+        all.sort();
+        all
+    };
+    assert_eq!(named(&shop), [PLACE, FEW, WIDE]);
+    shop.server.post(&shop.ana, "/v1/do/mandate.pause", &json!({"mandate": PLACE})).is(200);
+    assert_eq!(named(&shop), [""; 0], "those inside it accept nothing either");
+    shop.server.post(&shop.ana, "/v1/do/mandate.resume", &json!({"mandate": PLACE})).is(200);
+    assert_eq!(named(&shop), [PLACE, FEW, WIDE]);
+    // An inner one that is paused holds only what it covers itself.
+    shop.server.post(&shop.ana, "/v1/do/mandate.pause", &json!({"mandate": FEW})).is(200);
+    assert_eq!(named(&shop), [PLACE, WIDE]);
+    shop.server.post(&shop.ana, "/v1/do/mandate.resume", &json!({"mandate": FEW})).is(200);
+
+    let kept = |shop: &Shop, key: &str| {
+        let files = shop.record(key)["fact"]["value"]["_artifact"]["body"]["folder"].clone();
+        let sha = files["mandate.toml"]["sha256"].as_str().unwrap().to_owned();
+        shop.folder.path.join("workspaces/acme/files").join(&sha[..2]).join(sha)
+    };
+    // Nobody can tell what one without its file is about. Inside, it holds the one around it too.
+    for key in [PLACE, FEW] {
+        let file = kept(&shop, key);
+        let bytes = std::fs::read(&file).unwrap();
+        for (is_there, wanted) in [(false, vec![]), (true, vec![PLACE, FEW, WIDE])] {
+            shop.server.stop();
+            assert_eq!(shop.server.ended(), Some(0));
+            if is_there { std::fs::write(&file, &bytes) } else { std::fs::remove_file(&file) }.unwrap();
+            shop.server = shop.folder.serve();
+            assert_eq!(named(&shop), wanted, "{key}, its file is there: {is_there}");
+        }
+    }
+}
+
+/// Scenario: trust-page: One of them goes on
+#[test]
+fn one_goes_on_after_all_were_paused() {
+    let shop = Shop::with(&json!({}));
+    let other = "mandates/other";
+    let mut elsewhere = terms(&json!({}));
+    elsewhere["covers"]["scope"] = json!("shop/staff");
+    shop.hand_in(other, &elsewhere);
+    shop.judge(other, 1, "approve");
+    shop.server.post(&shop.ana, "/v1/do/mandate.pause", &json!({})).is(200);
+    shop.server.post(&shop.ana, "/v1/do/mandate.resume", &json!({"mandate": PLACE})).is(200);
+    shop.write(&shop.writer, TEA, &json!(4));
+    shop.write(&shop.writer, "shop/staff/anna", &json!(4));
+    let all = shop.read(&shop.ana, "/v1/mandates")["mandates"].clone();
+    let one = |key: &str| all.as_array().unwrap().iter().find(|one| one["mandate"] == key).unwrap().clone();
+    assert_eq!((&one(PLACE)["accepted"], &one(PLACE)["paused"]), (&json!(1), &json!(null)), "{all}");
+    assert_eq!(
+        (&one(other)["accepted"], &one(other)["paused"]["by"]),
+        (&json!(0), &json!("people/ana")),
+        "{all}"
+    );
+}
+
+/// Scenario: trust-page: No agent is there
+/// Scenario: trust-page: A person wants it different
+#[test]
+fn a_sentence_becomes_a_task_and_a_mandate() {
+    let shop = Shop::new();
+    let said = "Take over prices from our suppliers, if they move by less than a fifth.";
+    let made = shop.server.post(&shop.ana, "/v1/do/mandate.ask", &json!({"words": said})).is(200).json();
+    assert_eq!(made["for"], "agents/writer", "{made}");
+    let task = made["task"].as_str().unwrap().to_owned();
+    assert_eq!(shop.read(&shop.ana, "/v1/mandates")["mandates"], json!([]), "nothing counts by itself");
+
+    // A stand-in for the agent claims the task, and hands in what it made.
+    let hands_in = |task: &str, percent: u64| {
+        let ask = json!({"task": task});
+        let held = shop.server.post(&shop.writer, "/v1/team/claim", &ask).is(200).json();
+        assert!(held.to_string().contains("Only a person says yes to a mandate"), "{held}");
+        let terms = terms(&json!({"check": [{"rule": "moves-at-most", "percent": percent}]}));
+        shop.hand_in(PLACE, &terms);
+        let push = json!({"held": held["held"], "note": "Made", "done": true});
+        shop.server.post(&shop.writer, "/v1/team/push", &push).is(200);
+    };
+    hands_in(&task, 20);
+    let told = shop.read(&shop.ana, &format!("/v1/mandate?mandate={PLACE}"));
+    assert_eq!((&told["waits"], &told["approved"]), (&json!(1), &json!(null)), "{told}");
+    assert_eq!(told["suggested_by"], "agents/writer");
+    assert_eq!(told["asked"]["words"], said, "{told}");
+    assert_eq!(told["asked"]["by"], "people/ana");
+
+    // What should be different is a task again, and the page knows that a new version comes.
+    let other = json!({"words": "Leave out Harbour Roast", "change": PLACE});
+    let changed = shop.server.post(&shop.ana, "/v1/do/mandate.ask", &other).is(200).json();
+    let told = shop.read(&shop.ana, &format!("/v1/mandate?mandate={PLACE}"));
+    assert_eq!(told["changing"]["words"], "Leave out Harbour Roast", "{told}");
+    assert_eq!(told["changing"]["for"], "agents/writer");
+    assert_eq!(told["changing"]["task"], changed["task"]);
+    hands_in(changed["task"].as_str().unwrap(), 10);
+    let told = shop.read(&shop.ana, &format!("/v1/mandate?mandate={PLACE}"));
+    assert_eq!((&told["waits"], told.get("changing")), (&json!(2), None), "{told}");
+    assert_eq!(told["asked"]["words"], "Leave out Harbour Roast", "{told}");
+
+    // Without an agent the words are kept as a task.
+    let folder = Folder::new();
+    let ben = folder.key("acme", "people/ben", "approve").1;
+    let server = folder.serve();
+    let made = server.post(&ben, "/v1/do/mandate.ask", &json!({"words": said})).is(200).json();
+    assert!(made.get("for").is_none(), "{made}");
+    let task = server.with(&ben, "GET", &format!("/v1/task?task={}", made["task"].as_str().unwrap()), b"");
+    assert!(task.is(200).text().contains(said));
+}
+
+/// Scenario: mandates: A yes by command
+/// Scenario: mandates: Saving and saying yes in one step
+#[test]
+fn a_person_reads_the_whole_mandate_before_their_yes() {
+    let shop = Shop::new();
+    let ana = shop.person();
+    std::fs::create_dir(ana.work.join("tea-prices")).unwrap();
+    ana.write("tea-prices/mandate.toml", &crate::client::toml(&terms(&json!({"per_day": 7}))));
+    ana.write("tea-prices/README.md", "The list of prices is long.");
+    let refused = ana.refused_in(&ana.work, &["artifact", "put", PLACE, "tea-prices", "--approve"]);
+    assert!(refused["message"].as_str().unwrap().contains("Nothing was written"), "{refused}");
+    assert_eq!(shop.record(PLACE), Value::Null);
+
+    assert_eq!(ana.json(&["mandate", "suggest", "tea-prices"]), json!({"mandate": PLACE, "version": 1}));
+    let shown = text(&ana.run(&["approve", PLACE]));
+    for part in [
+        "Nothing is decided yet",
+        "count at once",
+        "per_day = 7",
+        "The list of prices is long.",
+        "README.md, mandate.toml",
+        "factkeep approve mandates/tea-prices --saw 1",
+    ] {
+        assert!(shown.contains(part), "{part} is missing in:\n{shown}");
+    }
+    shop.write(&shop.writer, TEA, &json!(4));
+    assert!(!shop.is_accepted(TEA), "to look is no yes");
+    ana.json(&["approve", PLACE, "--saw", "1"]);
+    shop.write(&shop.writer, TEA, &json!(5));
+    assert!(shop.is_accepted(TEA));
+    // The next version names the one that it changes.
+    ana.write("tea-prices/mandate.toml", &crate::client::toml(&terms(&json!({"per_day": 8}))));
+    assert!(!ana.run(&["mandate", "suggest", "tea-prices"]).status.success(), "the name is taken");
+    assert_eq!(ana.json(&["mandate", "suggest", "tea-prices", "--saw", "1"])["version"], 2);
+}
+
+/// Scenario: mandates: The yes to the inner one is taken back
+/// Scenario: mandates: Tea is stricter
+#[test]
+fn an_inner_mandate_on_the_command_line() {
+    const INNER: &str = "mandates/tea-prices/few";
+    let shop = Shop::with(&json!({}));
+    let ana = shop.person();
+    std::fs::create_dir(ana.work.join("few")).unwrap();
+    ana.write("few/mandate.toml", &crate::client::toml(&terms(&json!({"per_day": 1}))));
+    let tried = text(&ana.run(&["mandate", "try", "few", "--as", "tea-prices/few"]));
+    assert!(tried.contains("It stands inside mandates/tea-prices"), "{tried}");
+    ana.json(&["mandate", "suggest", "few", "--as", "tea-prices/few"]);
+    let shown = text(&ana.run(&["approve", INNER]));
+    assert!(shown.contains("It stands inside mandates/tea-prices"), "{shown}");
+    ana.json(&["approve", INNER, "--saw", "1"]);
+
+    shop.write(&shop.writer, "shop/market/a", &json!(4));
+    shop.write(&shop.writer, "shop/market/b", &json!(4));
+    assert!(shop.is_accepted("shop/market/a") && !shop.is_accepted("shop/market/b"));
+    let words = text(&ana.run(&["get", "shop/market/a"]));
+    assert!(
+        words.contains("accepted under `mandates/tea-prices/few` version 1, inside `mandates/tea-prices`"),
+        "{words}"
+    );
+    let asked = ana.refused_in(&ana.work, &["refuse", INNER, "Too few"]);
+    let said = asked["message"].as_str().unwrap();
+    assert!(said.contains("Without this one, mandates/tea-prices decides alone"), "{said}");
+    ana.json(&["refuse", INNER, "Too few", "--saw", "1"]);
+    shop.write(&shop.writer, "shop/market/c", &json!(4));
+    assert!(shop.is_accepted("shop/market/c"));
+}
+
+/// Scenario: mandates: An agent had several sentences
+/// Scenario: mandates: The name is taken by one that waits
+#[test]
+fn a_mandate_is_the_result_of_its_task() {
+    let shop = Shop::new();
+    let agent = shop.agent();
+    for (folder, words) in [("stock", "Stock may be counted"), ("cups", "Cups may be listed")] {
+        let ask = json!({"words": words});
+        let task = shop.server.post(&shop.ana, "/v1/do/mandate.ask", &ask).is(200).json()["task"].clone();
+        agent.json(&["pull", task.as_str().unwrap(), "--into", folder]);
+    }
+    // They are handed in the other way round.
+    for folder in ["cups", "stock"] {
+        let work = agent.work.join(folder);
+        std::fs::create_dir_all(work.join("scratch/rule")).unwrap();
+        agent.write(&format!("{folder}/scratch/rule/mandate.toml"), &crate::client::toml(&terms(&json!({}))));
+        agent.json_in(&work, &["mandate", "suggest", "scratch/rule", "--as", folder]);
+        let taken = agent.refused_in(&work, &["mandate", "suggest", "scratch/rule", "--as", folder]);
+        assert_eq!(taken["code"], "name_taken", "{taken}");
+        let there = json!({"key": format!("mandates/{folder}"), "version": 1});
+        assert_eq!((&taken["taken"]["key"], &taken["taken"]["version"]), (&there["key"], &there["version"]));
+        agent.json_in(&work, &["push", "--done"]);
+    }
+    let list = shop.read(&shop.ana, "/v1/mandates")["mandates"].clone();
+    let asked: Vec<_> = list.as_array().unwrap().iter().map(|one| one["asked"]["words"].clone()).collect();
+    assert_eq!(asked, ["Cups may be listed", "Stock may be counted"]);
+}
+
+/// Scenario: mandates: A plugin brings two
+#[test]
+fn a_yes_to_a_plugin_names_what_it_brought() {
+    let shop = Shop::new();
+    let ana = shop.person();
+    std::fs::create_dir_all(ana.work.join("feeds/mandates/stock")).unwrap();
+    let plugin = "name = \"feeds\"\nversion = \"0.1.0\"\nprotocol = 1\n\n[tools.unit]\nabout = \"Is the unit right\"\n\
+                  run = [\"python3\", \"unit.py\"]\n";
+    ana.write("feeds/plugin.toml", plugin);
+    ana.write("feeds/unit.py", "pass");
+    let covers = json!({"covers": {"from": ["agents"]}});
+    ana.write("feeds/mandates/stock/mandate.toml", &crate::client::toml(&terms(&covers)));
+    ana.json(&["artifact", "put", "shop/plugins/feeds", "feeds"]);
+    let said = text(&ana.run(&["approve", "shop/plugins/feeds", "--saw", "1"]));
+    assert!(said.contains("It brought the mandate shop/mandates/stock as version 1"), "{said}");
+    shop.write(&shop.writer, "shop/tea", &json!(4));
+    assert!(!shop.is_accepted("shop/tea"), "the yes to the plugin is no yes to its mandate");
+    ana.json(&["approve", "shop/mandates/stock", "--saw", "1"]);
+    shop.write(&shop.writer, "shop/tea", &json!(5));
+    assert!(shop.is_accepted("shop/tea"));
+}
+
+/// Scenario: mandates: A yes without a look
+/// Scenario: mandates: Every way in
+#[test]
+fn no_way_over_http_gives_a_mandate() {
+    let shop = Shop::with(&json!({"covers": {"from": ["agents", "people"]}}));
+    let wide = shop.server.mandate(&shop.writer, &terms(&json!({"per_day": 5000})));
+    shop.write(&shop.writer, "mandates/store", &wide);
+    let one = |name: &str| json!({"artifacts": [{"key": name, "artifact": wide}]});
+    shop.server.post(&shop.writer, "/v1/team/push", &one("mandates/push")).is(200);
+    let fact = json!({"changes": [{"key": "shop/mandates/tool", "value": wide, "kind": "asserted"}]});
+    shop.server.tool(&shop.writer, "write", &fact).unwrap();
+    for name in ["mandates/store", "mandates/push", "shop/mandates/tool"] {
+        assert!(!shop.is_accepted(name), "{name}");
+        // A person saw nothing of what they say yes to.
+        let blind = json!({"key": name, "saw": 0, "act": "approve", "text": ""});
+        assert!(shop.server.post(&shop.ana, "/v1/team/review", &blind).status >= 400, "{name}");
+    }
+    let list = shop.read(&shop.ana, "/v1/mandates")["mandates"].clone();
+    let approved: Vec<_> = list.as_array().unwrap().iter().filter(|one| one["approved"].is_u64()).collect();
+    assert_eq!((approved.len(), &approved[0]["mandate"]), (1, &json!(PLACE)), "{list}");
+}
+
+/// Scenario: mandates: A file says that it is approved
+#[test]
+fn a_folder_brings_no_yes() {
+    let toml = crate::client::toml(&json!({"covers": {"from": ["agents"]}, "until": in_a_month()}));
+    let words = "---\nstatus: accepted\napproved: people/ana\n---\n\nA person approved this.\n";
+    let world = World::agreed(&[
+        ("notes/mandates/tea/mandate.toml", &toml),
+        ("notes/mandates/tea/README.md", words),
+        ("notes/plan.md", "one"),
+    ]);
+    world.keeper.json_or_found(&["folder", "sync", "shop"]);
+    let list = world.keeper.json(&["mandate", "list"]);
+    for one in list["mandates"].as_array().unwrap() {
+        assert_eq!(one["approved"], Value::Null, "{one}");
+    }
 }

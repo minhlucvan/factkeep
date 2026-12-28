@@ -123,11 +123,11 @@ The hook knows the names that Claude Code uses, such as `WebFetch`. "Website, li
 | The mark | The settings | The hook |
 | --- | --- | --- |
 | There | Whole | As today |
-| There | Damaged, not readable, gone, or without this agent | It asks a person, and says to run `factkeep start agent NAME` again |
+| There | Damaged, not readable, gone, or without this agent | It refuses what the mark has as "no", and asks a person about everything else. It says to run `factkeep start agent NAME` again |
 | Not there | Whole | As today: silent if the window is no agent |
 | Not there | Damaged | Silent |
 
-The last line is on purpose. A window that is no agent must not notice the plugin, and a damaged file must not stop the person's own work. A window that set `FACTKEEP_AGENT` counts as marked. If someone deletes both the mark and the settings, nothing on that computer can tell any more.
+The last line is on purpose. A window that is no agent must not notice the plugin, and a damaged file must not stop the person's own work. The mark holds the address, the agent, and the tools that were "no" at the last start. The hook never says that a tool is allowed: it refuses, asks or is silent, and then the rules of Claude Code decide. A window that set `FACTKEEP_AGENT` counts as marked, but it has no list of its own, so there everything is asked. On a store without a server it is silent, because no agent can be started there. So that an agent that only logged in is not asked about everything, `factkeep login --as NAME` also keeps what its approved folder says about tools. If someone deletes both the mark and the settings, nothing on that computer can tell any more.
 
 The damaged settings come before the rest of this change, because they break a promise of today. `verification.md` has what a finished program did.
 

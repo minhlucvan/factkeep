@@ -10,6 +10,7 @@ use axum::http::{HeaderMap, Method, StatusCode};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use factkeep_contract::{Author, Key};
+use factkeep_review::{NeedsPerson, OnlyPeople};
 use factkeep_team::shapes::Who;
 use pollster::block_on;
 use tokio::sync::OwnedSemaphorePermit;
@@ -30,6 +31,8 @@ const OFFERED: Duration = Duration::from_secs(20);
 /// programs one after the other, as fast as they can be served.
 const ON_OFFER: usize = 200;
 
+/// The one question that is answered also to an agent that is out, so that its program can say why it stops.
+pub(crate) const WHO_IT_IS: &str = "/v1/me";
 const INSTANCE: &str = "x-factkeep-instance";
 const MODEL: &str = "x-factkeep-model";
 
@@ -49,6 +52,22 @@ pub struct Caller {
 }
 
 impl Caller {
+    /// Refuses what a person does with their own hand and only needs the right to write, unless this is their own key or
+    /// their browser. The login of a computer has their name and may write, and any agent there can use it.
+    ///
+    /// What needs a higher role is refused by that already, because no such login has one.
+    pub(crate) fn by_hand(&self, rule: OnlyPeople) -> Result<(), Refused> {
+        if rule.needs() != NeedsPerson::Writes || self.key.is_own() {
+            return Ok(());
+        }
+        let next = if self.key.is_agent() {
+            "you are an agent, so ask a person"
+        } else {
+            "the login of a computer decides nothing. Do it in the app, or with your own key in `FACTKEEP_KEY`"
+        };
+        Err(Refused::only_people(rule, next))
+    }
+
     pub(crate) fn log_name(&self) -> LogName {
         let KeyLine { workspace, name, owner, .. } = &self.key;
         let owner = owner.as_ref().filter(|_| self.key.is_agent()).map(|owner| format!(" of {owner}"));
@@ -118,7 +137,7 @@ impl Caller {
         last: impl Future<Output = Option<OwnedSemaphorePermit>>,
         work: impl FnOnce(&Self) -> Result<T, Refused> + Send + 'static,
     ) -> Result<T, Refused> {
-        self.check_key(server).await?;
+        self.check_login(server).await?;
         let own = self.turn.load.work().await;
         let place = self.workspace.turns.take(&self.turn.load).await;
         let last = last.await;
@@ -126,6 +145,8 @@ impl Caller {
         server
             .blocking(move |_| {
                 let _places = (own, place, last);
+                // Only now, because it may have waited long for its places.
+                check_place(&caller.workspace, &caller.who.name)?;
                 work(&caller)
             })
             .await
@@ -163,11 +184,25 @@ impl Caller {
         self.turn.load.download()
     }
 
-    /// Refuses if the key has ended.
+    /// Refuses if the key has ended, or if it is that of an agent that is out.
     pub(crate) async fn check_key(&self, server: &Arc<Server>) -> Result<(), Refused> {
+        self.check_login(server).await?;
+        let (workspace, name) = (Arc::clone(&self.workspace), self.who.name.clone());
+        server.blocking(move |_| check_place(&workspace, &name)).await
+    }
+
+    async fn check_login(&self, server: &Arc<Server>) -> Result<(), Refused> {
         let role = role_of(server, &self.turn.load, &self.key.id, None).await?;
         role.map(|_| ()).ok_or_else(Refused::no_key)
     }
+}
+
+/// Refuses an agent that a person took out of the team. It may block.
+fn check_place(workspace: &Workspace, name: &Key) -> Result<(), Refused> {
+    if block_on(workspace.team.reads_nothing(name))? {
+        return Err(factkeep_team::Error::Out(name.clone()).into());
+    }
+    Ok(())
 }
 
 /// Lets a request in if its key is good, and gives the handler its [`Caller`].
@@ -204,8 +239,15 @@ async fn in_header(server: &Arc<Server>, headers: &HeaderMap) -> Result<Option<K
 /// Every login that a request comes with, whichever space it names: that of its key, or all of its browser.
 pub(crate) async fn all(server: &Arc<Server>, request: &Parts) -> Result<Vec<KeyLine>, Refused> {
     if let Some(line) = in_header(server, &request.headers).await? {
+        let (space, name) = (line.workspace.clone(), line.name.clone());
+        let open = move |server: &Server| {
+            let workspace = server.workspace(&space)?;
+            check_place(&workspace, &name)
+        };
+        server.blocking(open).await?;
         return Ok(vec![line]);
     }
+    // Only a person signs in with a browser, so none of these is out.
     let mut lines = Vec::new();
     for id in server.sessions.keys_of(&request.headers, server.clock()) {
         lines.extend(server.still_good(id).await?);
@@ -284,7 +326,15 @@ pub(crate) async fn find(server: &Arc<Server>, request: &Parts) -> Result<Caller
     };
     let turn = Arc::new(Turn::take(server.loads.of(&line)).await?);
     let name = line.workspace.clone();
-    let workspace = server.blocking(move |server| server.workspace(&name)).await?;
+    let agent = (request.uri.path() != WHO_IT_IS).then(|| line.name.clone());
+    let open = move |server: &Server| {
+        let workspace = server.workspace(&name)?;
+        if let Some(agent) = agent {
+            check_place(&workspace, &agent)?;
+        }
+        Ok(workspace)
+    };
+    let workspace = server.blocking(open).await?;
     Ok(Caller { key: line, who, named, in_browser: signed_in, workspace, turn, is_searching: false })
 }
 

@@ -1,6 +1,6 @@
 //! `factkeep folder`: keeps a folder of a person and the pages of a space in step.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::thread::sleep;
@@ -8,10 +8,11 @@ use std::time::{Duration, Instant};
 
 use clap::{Args, Subcommand};
 use factkeep_app::{Address, AnyStore, Error, visible};
-use factkeep_contract::{Author, Key, LeftOut};
+use factkeep_contract::{Author, Key, LeftOut, Version};
 use factkeep_store_remote::{Client, RemoteStore};
 use factkeep_sync::{How, Place, Round, look, root_of, round, rule_key, state_of, suggest};
 use factkeep_team::files::{Files, Hash};
+use factkeep_team::shapes::FolderRound;
 use pollster::block_on;
 use serde_json::{Value, json};
 
@@ -26,6 +27,10 @@ use crate::{Said, settings, show};
 /// never keeps the computer busy.
 const PAUSE: Duration = Duration::from_secs(5);
 const REST: u32 = 10;
+/// How often a server hears of a folder in which nothing happens, so that its pages do not say that nobody looks.
+const OFTEN: Duration = Duration::from_secs(5 * 60);
+/// So many pages that are not in step can be named to a server.
+const NAMED: usize = 1_000;
 /// How many names of one kind are shown to a person. `--json` has all of them.
 const SHOWN: usize = 20;
 const LARGEST: u64 = 20 * 1024 * 1024;
@@ -112,9 +117,59 @@ fn plain(path: &str) -> Result<String, String> {
     }
 }
 
+/// Tells the server after each round which pages are not the same as their file, so that every page can say it.
+struct Teller {
+    client: Client,
+    folder: Key,
+    /// What it heard last, and when.
+    told: RefCell<Option<(FolderRound, Instant)>>,
+    /// The version of the rule by which it wants to hear nothing. A server from before does not know the way at all.
+    deaf: Cell<Option<Version>>,
+    /// Whether the person knows already that it does not get through.
+    is_said: Cell<bool>,
+}
+
+impl Teller {
+    fn new(client: Client, folder: Key) -> Self {
+        Self { client, folder, told: RefCell::default(), deaf: Cell::default(), is_said: Cell::default() }
+    }
+
+    /// Whatever goes wrong here, the round was good.
+    fn tell(&self, round: &Round) {
+        let Some(rule) = round.rule.filter(|rule| self.deaf.get() != Some(*rule)) else { return };
+        let cut = round.apart.len() > NAMED;
+        let apart = if cut { Vec::new() } else { round.apart.iter().cloned().collect() };
+        let new = FolderRound { folder: self.folder.clone(), rule, upto: round.upto, apart, cut };
+        let is_known =
+            self.told.borrow().as_ref().is_some_and(|(told, at)| *told == new && at.elapsed() < OFTEN);
+        if is_known {
+            return;
+        }
+        match self.client.tell::<_, Value>("/v1/do/folder.round", &new) {
+            Ok(_) => {
+                self.told.replace(Some((new, Instant::now())));
+                self.is_said.set(false);
+            }
+            Err(refusal) if ["not_found", "unknown_name"].contains(&&*refusal.code) => {
+                self.deaf.set(Some(rule))
+            }
+            Err(refusal) => {
+                if !self.is_said.replace(true) {
+                    eprintln!(
+                        "factkeep: the round is good all the same, but the pages cannot say so: {}",
+                        visible(&refusal.message)
+                    );
+                }
+            }
+        }
+    }
+}
+
 /// The space on the other side.
 struct Space {
     store: AnyStore,
+    /// Nobody is there to be told if the store is on this computer.
+    teller: Option<Teller>,
     shelf: Shelf,
     /// A text that no other space has.
     space: String,
@@ -189,7 +244,7 @@ impl factkeep_sync::Files for Shelf {
 
 fn space(name: &str, desktop: &Desktop) -> Result<Space, Problem> {
     // Before a wrong name goes anywhere.
-    rule_key(name).map_err(problem)?;
+    let rule = rule_key(name).map_err(problem)?;
     let Desktop { here, typed, author, clock } = desktop;
     let Located { address, .. } = locate(typed.as_deref(), here)?;
     let Address::Remote(server) = &address else {
@@ -199,6 +254,7 @@ fn space(name: &str, desktop: &Desktop) -> Result<Space, Problem> {
         let store = AnyStore::open(&address, clock.clone())?;
         return Ok(Space {
             store,
+            teller: None,
             shelf: Shelf::Here(shelf),
             space: address.to_string(),
             app: None,
@@ -207,7 +263,7 @@ fn space(name: &str, desktop: &Desktop) -> Result<Space, Problem> {
     };
     // A copy of its own, so that a task that the agent works on elsewhere does not hold the folder to its scope.
     let client = || locate::client(server, typed.as_deref(), here, author, &format!("folder-{name}"));
-    let (client, shelf) = (client()?.0, client()?.0);
+    let (client, shelf, teller) = (client()?.0, client()?.0, client()?.0);
     let me: Value = client.get("/v1/me")?;
     let word = |name: &str| me[name].as_str().unwrap_or_default().to_owned();
     let login = word("name");
@@ -225,6 +281,7 @@ fn space(name: &str, desktop: &Desktop) -> Result<Space, Problem> {
     let at = server.strip_suffix(&format!("/s/{workspace}")).unwrap_or(server);
     Ok(Space {
         store: AnyStore::Remote(RemoteStore::new(client)),
+        teller: Some(Teller::new(teller, rule)),
         shelf: Shelf::There(shelf),
         space: format!("{at} {workspace}"),
         app: Some(format!("{server}/")),
@@ -352,7 +409,12 @@ impl<'a> Job<'a> {
     fn round(&self, dry: bool, gone: Option<usize>, changed: Option<usize>) -> Result<Round, Problem> {
         let place = Place { name: self.name, root: &self.root, state: &self.state, space: &self.side.space };
         let how = How { now: (self.desktop.clock)(), dry, gone, changed };
-        block_on(round(&self.side.store, &self.side.shelf, &place, &self.side.by, how)).map_err(problem)
+        let done = round(&self.side.store, &self.side.shelf, &place, &self.side.by, how);
+        let round = block_on(done).map_err(problem)?;
+        if let Some(teller) = self.side.teller.as_ref().filter(|_| !dry) {
+            teller.tell(&round);
+        }
+        Ok(round)
     }
 
     /// Goes on until it is stopped. Whatever is wrong is said once, and the next round tries again.

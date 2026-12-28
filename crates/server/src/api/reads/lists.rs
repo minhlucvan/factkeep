@@ -1,15 +1,16 @@
 //! The reads that give a list part by part.
 
+use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 use std::sync::Arc;
 
 use axum::Extension;
 use axum::extract::{RawQuery, Request, State};
-use factkeep_contract::{CommitId, Key, Lock, Marks, Run, Task, Timestamp, Unreadable};
+use factkeep_contract::{CommitId, Dependency, Key, Lock, Marks, Run, Task, Timestamp, Unreadable};
 use factkeep_team::shapes::{
     BoardAsk, BoardLine, ChangedFact, JournalAsk, JournalEntry, Line, MandateDay, NeedsYes, News, Sampled,
-    Stage, Under,
+    Stage, Under, WaitsForMe,
 };
 use pollster::block_on;
 use schemars::JsonSchema;
@@ -317,6 +318,33 @@ fn with_names<T>(
     Ok(named.collect())
 }
 
+/// How many lines of a long list say what is different. Each needs all versions of its page.
+const CHANGES: usize = 50;
+
+/// The same for changes that a mandate accepted or left.
+pub(crate) fn with_changes<T>(
+    caller: &Caller,
+    all: Vec<T>,
+    what: impl Fn(&T) -> &Dependency,
+) -> Result<Vec<Named<T>>, Refused> {
+    let place = Cell::new(0);
+    with_names(caller, all, |one| {
+        let what = what(one);
+        let is_first = place.replace(place.get() + 1) < CHANGES;
+        let wrote = is_first.then(|| Wrote { page: what.clone(), before: Before::Act(None) });
+        About { looks: [what.key.clone()].into(), wrote, ..About::default() }
+    })
+}
+
+/// The same with no more than how the page looks that each is about.
+pub(super) fn with_looks<T>(
+    caller: &Caller,
+    all: Vec<T>,
+    page: impl Fn(&T) -> &Key,
+) -> Result<Vec<Named<T>>, Refused> {
+    with_names(caller, all, |one| About { looks: [page(one).clone()].into(), ..About::default() })
+}
+
 fn only<T: Clone>(all: &BTreeMap<Key, T>, keys: BTreeSet<Key>) -> BTreeMap<Key, T> {
     keys.into_iter().filter_map(|key| all.get(&key).cloned().map(|one| (key, one))).collect()
 }
@@ -412,6 +440,10 @@ pub(crate) struct TodayRead {
     /// nothing, and are not among the others.
     #[serde(skip_serializing_if = "Option::is_none")]
     own: Option<Few<Named<NeedsYes>>>,
+    /// The work that waits for this person, the oldest first: a step of theirs, or one for nobody in work that they
+    /// started.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    mine: Option<Few<WaitsForMe>>,
     /// What agents ask, the oldest first.
     #[serde(skip_serializing_if = "Option::is_none")]
     questions: Option<Few<Line>>,
@@ -442,6 +474,7 @@ enum LastOfDay {
     Stopped(Timestamp, Key),
     Yes(Timestamp, Key),
     Own(Timestamp, Key),
+    Mine(Timestamp, Key),
     Questions(Key),
     News(Timestamp, Key),
 }
@@ -465,6 +498,7 @@ pub(crate) async fn today(
             sample: Vec::new(),
             yes: None,
             own: None,
+            mine: None,
             questions: None,
             news: None,
         };
@@ -497,6 +531,14 @@ pub(crate) async fn today(
             let place = |one: &NeedsYes| LastOfDay::Own(one.at, one.what.key.clone());
             read.own = Some(first(&question, day.own, most, is_later, place)?.named(caller, needs_yes)?);
         }
+        if is_first || matches!(last, Some(LastOfDay::Mine(..))) {
+            let is_later = |one: &WaitsForMe| match &last {
+                Some(LastOfDay::Mine(at, key)) => (one.at, &one.run) > (*at, key),
+                _ => true,
+            };
+            let place = |one: &WaitsForMe| LastOfDay::Mine(one.at, one.run.clone());
+            read.mine = Some(first(&question, day.mine, most, is_later, place)?);
+        }
         if is_first || matches!(last, Some(LastOfDay::Questions(..))) {
             let is_later = |one: &Line| match &last {
                 Some(LastOfDay::Questions(key)) => team.is_younger(&one.key, key),
@@ -527,12 +569,16 @@ pub(crate) async fn today(
                         ..About::default()
                     }
                 }
+                News::Work { page, .. } => {
+                    About { looks: BTreeSet::from([page.key.clone()]), ..About::default() }
+                }
                 News::Folder { .. } => About::default(),
             })?);
         }
         let is_whole = [
             read.yes.as_ref().is_none_or(|one| one.complete),
             read.own.as_ref().is_none_or(|one| one.complete),
+            read.mine.as_ref().is_none_or(|one| one.complete),
             read.questions.as_ref().is_none_or(|one| one.complete),
             read.news.as_ref().is_none_or(|one| one.complete),
         ];

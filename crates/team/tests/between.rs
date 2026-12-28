@@ -12,14 +12,15 @@ use common::{World, agent, block_on, done, in_memory, key, made, new, nothing, w
 use factkeep_app::{Facts, Fields};
 use factkeep_contract::{
     Act as Judged, At, Author, Changed, Commit, CommitId, Committed, Dependency, Expected, Fact, Key, Kind,
-    Page, Record, Ruling, Stands, State, Status, Store, StoreError, Version, Write, views_of,
+    Page, Record, Review, Ruling, Stands, State, Status, Store, StoreError, Version, Write, views_of,
 };
 use factkeep_store_memory::MemoryStore;
 use factkeep_team::shapes::{
-    Assign, ClaimAsk, Decided, Edit, EditedPage, Held, Judge, Made, NewTask, Push, Query, Role, SetMember,
-    Skip, Start, Started, Stop, Who,
+    Around, Assign, ClaimAsk, DecideSteps, Decided, Edit, EditedPage, Follow, Followed, Held, Judge, Made,
+    NewTask, PlaceResult, Push, Query, ReadSteps, Role, RunIs, SendBack, SetMember, Sign, Signed, Skip,
+    Start, Started, Stop, Verdict, Who,
 };
-use factkeep_team::{Error, Team};
+use factkeep_team::{Error, Someone, Team};
 use serde_json::json;
 
 type Act = Box<dyn FnOnce() + Send>;
@@ -557,8 +558,13 @@ run = ["python3", "lines.py"]
 
 /// The same team with two files: `aa…` is the playbook, and `bb…` the bundle.
 fn with_files<S: Store>(store: &Arc<S>, world: &World<MemoryStore>) -> Team<S> {
-    let read = |sha256: &str| Ok(if sha256.starts_with('a') { BOOK } else { SALES }.as_bytes().to_vec());
-    Team::new(Arc::clone(store), Arc::clone(&world.clock)).with_reader(read)
+    let book = |sha256: &str| if sha256.starts_with('a') { BOOK } else { SALES }.as_bytes().to_vec();
+    let read = move |sha256: &str| common::kept(sha256).or_else(|_| Ok(book(sha256)));
+    let keep = |bytes: &[u8]| {
+        common::folder("", &[("a", std::str::from_utf8(bytes).unwrap())]);
+        Ok(())
+    };
+    Team::new(Arc::clone(store), Arc::clone(&world.clock)).with_reader(read).with_keeper(keep)
 }
 
 fn started(world: &World<MemoryStore>) -> Started {
@@ -646,9 +652,9 @@ fn a_decision_and_a_mandate_never_cross() {
         block_on(world.team.write(&agent("writer"), vec![Write::new(key(name), fact)], expected)).unwrap();
     };
     let terms = |checks: serde_json::Value| {
-        json!({"_mandate": {
+        common::mandate(&json!({
             "covers": {"scope": "shop/market", "from": ["agents"]}, "until": "2026-03-20", "check": checks,
-        }})
+        }))
     };
     let agrees = json!([{"rule": "agrees-with", "scope": "shop/supplier", "percent": 2}]);
     let cases = [
@@ -660,8 +666,8 @@ fn a_decision_and_a_mandate_never_cross() {
     for (about, act, checks) in cases {
         at_every_call(
             |world| {
-                write(world, "sys/mandates/tea", terms(checks.clone()));
-                world.judge("sys/mandates/tea", 1, Judged::Approve);
+                write(world, "mandates/tea", terms(checks.clone()));
+                world.judge("mandates/tea", 1, Judged::Approve);
                 let fact = Fact::new(json!(4), Kind::Asserted, Status::Proposed);
                 let of_another = vec![Expected { key: key("shop/supplier/tea"), version: None }];
                 let supplier = vec![Write::new(key("shop/supplier/tea"), fact)];
@@ -680,10 +686,94 @@ fn a_decision_and_a_mandate_never_cross() {
             },
             |world, ()| {
                 let ruling = world.get(&format!("sys/reviews/{TEA}/ruling")).unwrap();
+                assert_eq!(
+                    ruling.fact.rests_on[0].version,
+                    Version(2),
+                    "a mandate was asked about the new one"
+                );
                 let decided = world.get(&format!("sys/reviews/{about}/decision"));
                 let is_before = decided.is_some_and(|decided| decided.commit < ruling.commit);
                 let accepted = Ruling::read(&ruling.fact).unwrap().accepted;
                 assert_eq!(accepted, !is_before, "{about} {act:?}: {:?}", ruling.fact.value);
+            },
+        );
+    }
+}
+
+/// A person says yes to an inner mandate while an agent writes what it would hold. Whoever comes first, the outer one does
+/// not decide alone after that yes.
+#[test]
+fn a_yes_to_an_inner_mandate_is_not_missed() {
+    let write = |world: &World<MemoryStore>, name: &str, terms: &serde_json::Value| {
+        let fact = Fact::new(common::mandate(terms), Kind::Asserted, Status::Proposed);
+        let expected = vec![Expected { key: key(name), version: None }];
+        block_on(world.team.write(&agent("writer"), vec![Write::new(key(name), fact)], expected)).unwrap();
+    };
+    at_every_call(
+        |world| {
+            let covers = json!({"scope": "shop", "from": ["agents"]});
+            write(world, "mandates/all", &json!({"covers": covers, "until": "2026-03-20"}));
+            world.judge("mandates/all", 1, Judged::Approve);
+            let only_five = json!([{"rule": "one-of", "values": [5]}]);
+            let inner = json!({"covers": covers, "until": "2026-03-20", "check": only_five});
+            write(world, "mandates/all/tea", &inner);
+        },
+        |team, ()| {
+            let fact = Fact::new(json!(4), Kind::Asserted, Status::Proposed);
+            let expected = vec![Expected { key: key("shop/tea"), version: None }];
+            block_on(team.write(&agent("writer"), vec![Write::new(key("shop/tea"), fact)], expected))
+                .unwrap();
+        },
+        |world, ()| world.judge("mandates/all/tea", 1, Judged::Approve),
+        |world, ()| {
+            let ruling = world.get("sys/reviews/shop/tea/ruling").unwrap();
+            let yes = world.get("sys/reviews/mandates/all/tea/decision").unwrap();
+            let accepted = Ruling::read(&ruling.fact).unwrap().accepted;
+            assert_eq!(accepted, ruling.commit < yes.commit, "{:?}", ruling.fact.value);
+        },
+    );
+}
+
+/// A person says no to a version while somebody changes a limit on it. Whoever comes first, nothing is made of a version
+/// after its no.
+#[test]
+fn a_change_and_a_no_never_cross() {
+    const ONE: &str = "mandates/tea";
+    let put = |world: &World<MemoryStore>, saw: Option<u64>, per_day: u32| {
+        let terms = json!({"covers": {"from": ["agents"]}, "until": "2026-03-20", "per_day": per_day});
+        let fact = Fact::new(common::mandate(&terms), Kind::Asserted, Status::Proposed);
+        let expected = vec![Expected { key: key(ONE), version: saw.map(Version) }];
+        block_on(world.team.write(&agent("writer"), vec![Write::new(key(ONE), fact)], expected)).unwrap();
+    };
+    // The no to one that waits, and to the approved one, after which nothing stands.
+    for saw in [2, 1] {
+        at_every_call(
+            |world| {
+                put(world, None, 5);
+                world.judge(ONE, 1, Judged::Approve);
+                if saw == 2 {
+                    put(world, Some(1), 50);
+                }
+            },
+            |team, ()| {
+                let ask = json!({"mandate": ONE, "saw": saw, "sample": 7});
+                let changed =
+                    block_on(team.change_mandate(&common::ana(), &serde_json::from_value(ask).unwrap()));
+                if let Err(refused) = changed {
+                    assert_eq!(refused.report().code, "conflict", "{refused}");
+                }
+            },
+            move |world, ()| {
+                // Too late, the version that they saw is not the newest any more.
+                drop(says(&world.team, &common::at(ONE, saw), Judged::Refuse, None));
+            },
+            move |world, ()| {
+                let newest = world.get(ONE).unwrap();
+                let said = world.get(&format!("sys/reviews/{ONE}/decision")).unwrap();
+                let is_refused = said.fact.rests_on[0].version == Version(saw)
+                    && factkeep_contract::Review::read(&said.fact).unwrap().unwrap().act == Judged::Refuse;
+                assert!(newest.version.0 == saw || !is_refused || newest.commit < said.commit, "{saw}");
+                assert!(newest.version.0 > saw || is_refused, "one of both came through");
             },
         );
     }
@@ -1112,6 +1202,155 @@ fn a_page_that_comes_during_a_move_keeps_its_views() {
                 left.is_none_or(|left| left < page.commit),
                 "the page came, and its views left after that"
             );
+        },
+    );
+}
+
+/// Work that follows a page, whose one result waits for the yes of Ana and then goes below News.
+fn waits_for_ana(world: &World<MemoryStore>) -> (Followed, Dependency) {
+    let ask = SetMember { agent: key("agents/writer"), stands: Some(Stands::Team), undo: None };
+    block_on(world.team.set_member(&common::ana(), &ask)).unwrap();
+    let text = "- Maker: writer\n\n1. The maker writes it, and puts it into [News](news.md)\n2. Ana signs it";
+    let pages = vec![made("news", None, "What is new."), made("release", None, text)];
+    world.push(&common::ana(), &Push { artifacts: pages, ..nothing(None) }).unwrap();
+    let ask = ReadSteps { key: key("release"), saw: None, is_try: false };
+    let around = Around {
+        people: vec![Someone { key: key("people/ana"), called: "ana".into() }],
+        links: [("news.md".to_owned(), key("news"))].into(),
+    };
+    block_on(world.team.read_steps(&common::ana(), &ask, &around)).unwrap();
+    let yes =
+        DecideSteps { key: key("release"), saw: Version(1), what: Verdict::Approve, text: String::new() };
+    block_on(world.team.decide_steps(&common::ana(), &yes)).unwrap();
+    let ask = Follow { key: key("release"), line: "Release 14".into(), list: None };
+    let work = block_on(world.team.follow(&common::ana(), &ask)).unwrap();
+    let held = world.claim(&agent("writer")).unwrap().held;
+    let push = Push { artifacts: vec![made("fourteen", None, "What Ana reads")], ..done(&held) };
+    let gave = world.push(&agent("writer"), &push).unwrap().written.remove(0);
+    (work, gave)
+}
+
+/// Ana signs while someone else does something. Either all of it counts or nothing, and Ana gets what Ana saw.
+fn signs_while(other: impl Fn(&World<MemoryStore>, &(Followed, Dependency)) + Clone + Send + 'static) {
+    let moment = Arc::new(AtomicU64::new(0));
+    let then = Arc::clone(&moment);
+    at_every_call(
+        waits_for_ana,
+        |team, (work, gave)| {
+            let place = Some(key("news/fourteen"));
+            let results = vec![Signed { key: gave.key.clone(), saw: gave.version, place }];
+            let ask = Sign { run: work.run.clone(), step: "step-2".into(), results, note: String::new() };
+            let signed = block_on(team.sign(&common::ana(), &ask));
+            assert!(!matches!(signed, Err(Error::Store(_) | Error::Busy)), "{signed:?}");
+        },
+        move |world, prepared| {
+            then.store(world.last().0, Ordering::SeqCst);
+            other(world, prepared);
+        },
+        |world, (work, gave)| {
+            let yes = world.get(work.tasks["step-2"].as_str()).unwrap();
+            let decision = world.get(Review::decision_key(&gave.key).as_str());
+            let story = block_on(world.team.run(&common::ana(), &work.run)).unwrap();
+            let page = world.get("news/fourteen");
+            if world.state(&work.tasks["step-2"]) == State::Done {
+                let page = page.unwrap();
+                let about = decision.unwrap();
+                assert_eq!((about.commit, page.commit), (yes.commit, yes.commit));
+                assert_eq!(about.fact.rests_on, std::slice::from_ref(gave), "Ana read this version");
+                assert!(page.fact.value.to_string().contains("What Ana reads"));
+                // Whatever the other one did came after the signature, or had nothing to do with it.
+                let moment = moment.load(Ordering::SeqCst);
+                assert!(yes.commit.0 <= moment, "both counted");
+                assert_eq!(story.line.stage, RunIs::Kept);
+            } else {
+                assert!(decision.is_none(), "a yes was written, and the step is not over");
+                let signed = page.is_some_and(|page| page.fact.value.to_string().contains("What Ana reads"));
+                assert!(!signed, "a page stands there, and the step is not over");
+            }
+        },
+    );
+}
+
+/// Only its own task changes a draft, so this is another program, which writes past the team.
+#[test]
+fn a_result_changes_while_ana_signs() {
+    signs_while(|world, (_, gave)| {
+        let page = made(gave.key.as_str(), None, "Someone was faster").artifact;
+        world.put(gave.key.as_str(), Fact::new(page, Kind::Asserted, Status::Proposed));
+    });
+}
+
+#[test]
+fn the_place_is_taken_while_ana_signs() {
+    signs_while(|world, _| {
+        let page = made("news/fourteen", None, "Someone was faster");
+        drop(world.push(&common::ana(), &Push { artifacts: vec![page], ..nothing(None) }));
+    });
+}
+
+#[test]
+fn the_work_is_stopped_while_ana_signs() {
+    signs_while(|world, (work, _)| {
+        let ask = Stop { run: work.run.clone(), why: "We wait".into() };
+        drop(block_on(world.team.stop(&common::ana(), &ask)));
+    });
+}
+
+#[test]
+fn the_work_goes_back_while_ana_signs() {
+    signs_while(|world, (work, _)| {
+        let why = "It is not right".to_owned();
+        let ask = SendBack { run: work.run.clone(), to: "step-1".into(), why, held: None };
+        drop(block_on(world.team.send_back(&common::ana(), &ask)));
+    });
+}
+
+/// Scenario: page-runs: A person chooses the place
+///
+/// Ana lets the result stay with the work, so the signature changes nothing in the step that made it.
+#[test]
+fn a_person_chooses_a_place_while_ana_signs() {
+    at_every_call(
+        waits_for_ana,
+        |team, (work, gave)| {
+            let place = Some(key("archive/fourteen"));
+            let ask =
+                PlaceResult { run: work.run.clone(), result: gave.key.clone(), saw: gave.version, place };
+            let ben = who("people/ben", Role::Work, "page");
+            let placed = block_on(team.place_result(&ben, &ask));
+            assert!(!matches!(placed, Err(Error::Store(_) | Error::Busy)), "{placed:?}");
+        },
+        |world, (work, gave)| {
+            let results = vec![Signed { key: gave.key.clone(), saw: gave.version, place: None }];
+            let ask = Sign { run: work.run.clone(), step: "step-2".into(), results, note: String::new() };
+            block_on(world.team.sign(&common::ana(), &ask)).unwrap();
+        },
+        |world, (work, _)| {
+            let maker = world.get(work.tasks["step-1"].as_str()).unwrap();
+            let yes = world.get(work.tasks["step-2"].as_str()).unwrap();
+            assert!(maker.commit < yes.commit, "a choice was written that nobody follows");
+        },
+    );
+}
+
+#[test]
+fn a_person_chooses_a_place_while_the_yes_is_skipped() {
+    at_every_call(
+        waits_for_ana,
+        |team, (work, gave)| {
+            let place = Some(key("archive/fourteen"));
+            let ask =
+                PlaceResult { run: work.run.clone(), result: gave.key.clone(), saw: gave.version, place };
+            drop(block_on(team.place_result(&who("people/ben", Role::Work, "page"), &ask)));
+        },
+        |world, (work, _)| {
+            let ask = Skip { run: work.run.clone(), step: "step-2".into(), why: "Not now".into() };
+            block_on(world.team.skip(&common::ana(), &ask)).unwrap();
+        },
+        |world, (work, _)| {
+            let maker = world.get(work.tasks["step-1"].as_str()).unwrap();
+            let yes = world.get(work.tasks["step-2"].as_str()).unwrap();
+            assert!(maker.commit < yes.commit, "a choice was written that nobody follows");
         },
     );
 }

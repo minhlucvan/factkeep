@@ -86,7 +86,8 @@ fn approval(fact: &Seen) -> Option<String> {
 /// What a mandate said, in the words that tell it apart from an approval.
 fn under(fact: &Seen) -> Option<String> {
     let given = |said: &UnderMandate| {
-        format!("`{}` version {}, given by {}", said.mandate, said.version.0, short(&said.given_by))
+        let around: String = said.around.iter().map(|one| format!(", inside `{}`", one.key)).collect();
+        format!("`{}` version {}{around}, given by {}", said.mandate, said.version.0, short(&said.given_by))
     };
     let accepted = fact.accepted.as_ref().map(|said| match said.again {
         Some(version) => format!("accepted again as version {} was, under {}", version.0, given(said)),
@@ -194,10 +195,10 @@ fn seen(fact: &Seen) -> String {
 }
 
 /// Facts, each with the address of its page if it has one.
-pub fn facts(read: &Read, page: impl Fn(&Key) -> Option<String>) -> String {
+pub fn facts(read: &Read, page: impl Fn(&Seen) -> Option<String>) -> String {
     let block = |fact: &Seen| {
         let mut text = seen(fact);
-        part(&mut text, "page", &page(&fact.record.key).unwrap_or_default());
+        part(&mut text, "page", &page(fact).unwrap_or_default());
         text
     };
     let mut blocks: Vec<String> = read.facts.iter().map(block).collect();

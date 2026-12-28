@@ -81,7 +81,7 @@ For each: its computer, whose login it is, when it was last seen, which agents i
 
 ## With a manager
 
-One rule: **the manager decides when an agent wakes, and Knowstrata what is known and what waits.** There are two ways:
+One rule: **the manager decides when an agent wakes, and Factkeep what is known and what waits.** There are two ways:
 
 | Way | How | When |
 | --- | --- | --- |

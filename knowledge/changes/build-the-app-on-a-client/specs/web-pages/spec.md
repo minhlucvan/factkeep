@@ -21,12 +21,12 @@ The page of an agent SHALL show the whole handbook as its text. How to start the
 #### Scenario: An agent is let go by mistake
 - **GIVEN** an agent in the team
 - **WHEN** a person who may approve presses "Let it go", and then "Undo"
-- **THEN** after the first they are at the list of people and agents, and the agent gets no work. After the second it is in the team again, and they are on its page
+- **THEN** after the first they are at the list of people and agents, and the agent gets no work and reads nothing here. After the second it is in the team again and reads as before, and they are on its page
 
 #### Scenario: An undo keeps good results
 - **GIVEN** an agent on trial with one good result
 - **WHEN** a person decides anew about it, and then presses "Undo"
-- **THEN** it is on trial as before, and its good result still counts
+- **THEN** it is on trial as before, and its good result still counts. The message about it has no "Undo", because that would bring the first decision back. Neither has a page of an agent that someone only opens
 
 #### Scenario: Someone else was faster
 - **GIVEN** an agent that a person has just let go
@@ -44,6 +44,102 @@ A person who may approve SHALL give work in one line, without a page of fields. 
 - **GIVEN** a line that a person has written
 - **WHEN** they close it and open it again, or the server refuses the task
 - **THEN** every typed word is still there. After a refusal its reason stands below the line, and no task is made
+
+### Requirement: Today shows the work that waits for a person
+A step of work that waits for this person SHALL stand under "Needs your yes" on Today, also for whoever may not approve, and SHALL lead to the page of that work. Steps that were read from a page and wait for a yes SHALL lead to that page. While one of these waits, Today MUST NOT say that nothing waits.
+
+#### Scenario: A step of work is theirs
+- **GIVEN** work that follows a page and is at a step of Ana
+- **WHEN** Ana opens Today
+- **THEN** the name of the work stands under "Needs your yes" with "Waits for you:" and the step, and a press opens the page of the work
+
+#### Scenario: Steps were read from a page
+- **WHEN** Ben lets the steps be read from a page, and Ana opens Today
+- **THEN** the title of the page stands there with "New steps were read from the text. Are they right?", and a press opens the page
+
+#### Scenario: A step of work made a draft
+- **GIVEN** a task that is a step of work, with a draft that nobody put anywhere yet
+- **WHEN** a person opens the page of the task
+- **THEN** it says that the steps or a person decide where it goes, and not the place that its agent wished for. If the work was stopped, it says that the draft stays with it
+
+#### Scenario: A page with a new text and new steps
+- **GIVEN** a page whose text changed after a yes, and whose new steps wait for one
+- **WHEN** a person who may approve opens Today
+- **THEN** the page has one row, with a line for each
+
+### Requirement: Work that follows a page starts where a person thinks of it
+If work can follow a page, a person who may write SHALL be able to start it from "New page" at the side, from the box to find, and in the list of that kind of work, with one line that says what it is about. After that the page of the new work SHALL open. A refusal MUST NOT lose the line.
+
+#### Scenario: Work starts from the side
+- **GIVEN** a page whose steps have a yes
+- **WHEN** Ana presses "New page", "Start work" and the title of that page, and writes "Release 14"
+- **THEN** the page of the new work opens, the box is gone, and the keyboard is on that page. Before the steps had a yes, "Start work" did not stand there
+
+#### Scenario: Work starts from the box to find
+- **WHEN** Ana types "release 15" there, and the title of a page that work can follow has the word "release"
+- **THEN** "Start “release 15”" stands first with "It follows How we release". Enter in the box only goes to it, also while the key is held down, and a second Enter starts it
+
+#### Scenario: Work starts in the list of its kind
+- **WHEN** Ana presses "New" in the list of this work
+- **THEN** the same line asks what it is, and the new work lies in that list
+
+### Requirement: A new page opens at once
+"New page" SHALL offer what the design has: an empty page, work that follows a page, a collection, a place for files, and three templates. Each but the work SHALL open its page with one press, without a question before it. A page without a title is called "Untitled", and the box for its title is empty. The owner said on 28 December 2026 that the design counts until the next version.
+
+#### Scenario: An empty page opens at once
+- **WHEN** Ana presses "New page" and "Empty page", and types "Coffee list"
+- **THEN** the page is open after the second press, nobody asked for a name, and what she types is its title
+
+#### Scenario: The menu for a new page
+- **WHEN** Ana presses "New page" while she reads the shop
+- **THEN** "New in Shop" has "Empty page", "Start work", "Collection" and "Drive", and "From a template" has "Decision", "How we do it" and "Meeting notes". "Start work" is not there if no page has steps with a yes
+
+#### Scenario: The box to find makes a page
+- **WHEN** Ana types words there that no page has
+- **THEN** "New page" with these words stands below what was found. Enter in the box makes no page before a second Enter
+
+### Requirement: The list of work says how it stands
+The page that lists work SHALL show it as a list and as a board, with "Status" and "Started by", which come from the steps. The board MUST NOT let a person move a card, because only the steps move work.
+
+#### Scenario: The list says how work stands
+- **GIVEN** three works at a step of an agent
+- **WHEN** Ana opens their list, and then "Board"
+- **THEN** each says "Running" and who started it, and the board has the columns "Running", "Waits for a person", "Done" and "Stopped"
+
+#### Scenario: A list of work has other pages too
+- **GIVEN** a page below which other pages lie, and work that somebody started there
+- **WHEN** Ana opens it
+- **THEN** the work stands in its list, and all that is no work stands below it under "Other pages"
+
+#### Scenario: An agent is at a step
+- **GIVEN** work at the first of two steps, which is a step of the writer, and led by the planner
+- **WHEN** a person opens the pages of the two agents
+- **THEN** "Works on now" says "step 1 of 2" at both, and at the planner "leads it, now with writer"
+
+### Requirement: The app says whether a place is a choice or a yes
+A place that a person chooses for a result SHALL be a choice only while the yes about that result is still to come. After that, a press puts the result there at once, which is a yes: the page SHALL then say "Put it somewhere", and only to a person who may approve. Before the app knows which of the two it is, it MUST NOT offer either.
+
+#### Scenario: A step comes after the signature
+- **GIVEN** work with the steps "make, sign, tell everyone", which was signed, and a result that stayed with it
+- **WHEN** a person who may approve opens the page of the work
+- **THEN** "Put it somewhere" stands beside the result, and not "Where does it go after the yes?". Whoever may only write sees "Stays with this work"
+
+#### Scenario: A place deep down is there at once
+- **WHEN** a person presses the place of a result
+- **THEN** the pages stand there without typing, also those deeper down, each with the name of its first place. Lists of work, work itself, people, agents, days and skills are not among them, also not after typing
+
+### Requirement: A result has the right name or none
+The name beside a result SHALL be that of whoever ended the step that made it. If nobody can tell who made it, there MUST NOT be a name.
+
+#### Scenario: Two worked on one step
+- **GIVEN** a step that Zoe ended first and the builder ended again
+- **WHEN** a person looks at what it made
+- **THEN** the builder stands beside it. A result of a part of the step has no name
+
+#### Scenario: An opened result says to which work it belongs
+- **GIVEN** a draft that the writer made for "Release 13", and that goes to "News"
+- **WHEN** a person opens it
+- **THEN** the way at the top leads to the work and not to where drafts are kept, and the line below the title says who made it, for which work, and that it goes to "News" after the yes
 
 ### Requirement: The first computer comes in where the steps are
 The first step of a new space SHALL take the code that a computer shows, say which computer asks, and let it in or refuse it. The page MUST NOT show a code that waits, and typing a code alone MUST NOT let anyone in.
@@ -67,12 +163,22 @@ An approved page that others changed SHALL say in one line what changed, with "S
 - **THEN** the line says so in words, with "Look at 3 changes" in the place of the button. "Still right" comes only after they opened it
 
 ### Requirement: A page from a folder says which file it is
-A page that is a file of a folder outside SHALL name the folder and the path of that file in one line below its title. The line MUST NOT say "in step" while the server does not know whether the program of the folder still runs.
+A page that is a file of a folder outside SHALL name the folder and the path of that file in one line below its title. If the server knows of a round of that folder, the line SHALL also say whether the page was the same as its file, and always when that was looked at. The line MUST NOT say "in step" if nobody told of a round, or if the program was silent for more than an hour.
 
 #### Scenario: A page came from a folder
 - **GIVEN** a page that a folder outside brought in, and another that a person wrote here
 - **WHEN** a person opens each of them
 - **THEN** below the title of the first stands its file, such as "shop/buying/Tea.md". Below the title of the second stands no such line
+
+#### Scenario: A page is in step with its file
+- **GIVEN** a page from a folder, and a round that ended three minutes ago and found both the same
+- **WHEN** a person opens it
+- **THEN** the line says "in step, 3 min ago" with a green dot. When the page then stands open for an hour, the dot goes
+
+#### Scenario: The program of the folder is silent, or the page is not the same
+- **GIVEN** a page from a folder
+- **WHEN** the last round was more than an hour ago, or found the page not the same as its file
+- **THEN** there is no green dot. The line says when it was last looked at and how to start the program, or that the page is not the same and which command says why
 
 #### Scenario: Who changed a file is not known
 - **GIVEN** a page that the program of a folder brought
@@ -93,12 +199,17 @@ Whoever may write SHALL be able to put a page at the side before or after the ot
 - **THEN** a line shows where it would go. After letting go it is the first one for everybody. Whoever may only read cannot do this
 
 ### Requirement: The side shows where one is
-The side SHALL show a few pages of an open place first and say how many more there are. The page that is read SHALL stand there too, wherever it is in its place, and SHALL be in sight in a low window. A place that a person opened SHALL stay open on the next page.
+The side SHALL show a few pages of an open place first and say how many more there are. The page that is read SHALL stand there too, wherever it is in its place, and SHALL be in sight in a low window. A place that a person opened, or that opened on the way to a page, SHALL stay open until a person closes it.
 
 #### Scenario: The page that is read stands far down
 - **GIVEN** a place with 79 pages, in a low window
 - **WHEN** a person opens the 71st
 - **THEN** the side shows the first eight, that page, and "70 more". The page is in sight. After a press on "70 more" the keyboard is on the ninth, and the page stands there once
+
+#### Scenario: The reader leaves a place
+- **GIVEN** a closed place
+- **WHEN** a person opens a page in it, and then goes to "People and agents"
+- **THEN** the place opens with the page, and stays open after the person left it. One press closes it
 
 #### Scenario: The lists above the page come late
 - **GIVEN** a page that is read and stands far down at the side, in a low window

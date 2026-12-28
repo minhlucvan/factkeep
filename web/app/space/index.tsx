@@ -6,6 +6,7 @@ import { PeopleHere } from "../people/index.tsx";
 import { placesIn } from "../questions.ts";
 import { useAnswer, useGoing, useSpace } from "../using.tsx";
 import { many, namesIn } from "../words.ts";
+import { HowTheWorkRuns } from "../work/index.tsx";
 import { FirstSteps } from "./first-steps.tsx";
 import "./space.css";
 
@@ -16,6 +17,7 @@ export function SpacePage() {
     <Page look={LOOKS.space} title={me.title}>
       <PeopleHere />
       <FirstSteps />
+      <HowTheWorkRuns />
       <Below />
     </Page>
   );

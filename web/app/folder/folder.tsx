@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-import type { Called, ChangedCollection, Column, Held, Page as PageShown, PageAt, RowOf } from "../../client/shapes.ts";
+import type { Called, ChangedCollection, Column, Held, PageAt, PageSteps, RowOf } from "../../client/shapes.ts";
 import { idOf, naming } from "../../client/which.ts";
 import { Button } from "../../design/button.tsx";
 import { Dialog } from "../../design/dialog.tsx";
@@ -8,19 +8,18 @@ import { Menu, type MenuGroup } from "../../design/menu.tsx";
 import { Note } from "../../design/note.tsx";
 import { withChange } from "../../views/groups.ts";
 import type { Layout, View } from "../../views/view.ts";
-import { addressOf as addressAt, Page, Star, Versions, Waiting, wayTo } from "../frame/index.tsx";
-import { lookOf } from "../looks.ts";
-import { belowOf, calledOf, folderAddress, pageOf, rowsOf } from "../questions.ts";
+import { Waiting } from "../frame/index.tsx";
 import { usePlace } from "../place.ts";
+import { belowOf, calledOf, folderAddress, rowsOf, stepsOf } from "../questions.ts";
+import { copyName, forPrograms } from "../programs.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
-import { ago, many, nameOf, parents, placeName, whyOf } from "../words.ts";
-import { addressOf, calledIn, columnOf, columnsIn, countOf, freeName, isBare, hidden, isOf, isQuiet, KIND, LAYOUT, linkedIn, partOf, readView, sorted, viewsOf, withLayout, type Rows } from "./asked.ts";
+import { ago, many, nameOf, whyOf } from "../words.ts";
+import { addressOf, apart, calledIn, columnOf, columnsIn, countOf, freeName, isBare, hidden, isOf, isQuiet, KIND, LAYOUT, linkedIn, partOf, readView, sorted, viewsOf, whereIs, withLayout, type Rows } from "./asked.ts";
 import { Asked, Bar, Naming } from "./bar.tsx";
 import { LinkedContext } from "./cell.tsx";
 import { Pages, Unclear } from "./pages.tsx";
-import { LivesIn } from "./lives.tsx";
 import { useRows } from "./rows.ts";
-import { hasWords, partsOf, Text } from "./text.tsx";
+import { WorkBelow } from "./work-list.tsx";
 import "./folder.css";
 
 /** With so many pages one looks for a word instead of reading all of them. */
@@ -28,74 +27,25 @@ const MANY = 30;
 /** Nobody waits for the answer to half a word. */
 const PAUSE = 150;
 
-/** A page: its sign, its title, its own text, and below that what lies in it. Where nobody has written yet, the text is
- * empty and all else is the same. */
-export function Folder({ place, query }: { place: string; query: URLSearchParams }) {
-  const { one: own, isKnown, why } = usePlace(place);
-  const isText = own?.page?.opens ?? false;
-  const { value: page, why: whyNot } = useAnswer<PageShown>(isText ? pageOf(place) : null);
-  // Asked for now, so that it does not wait for the text.
-  useAnswer<Rows>(belowOf(place));
-  const above = parents(place);
-  const { value: called } = useAnswer<Called>(calledOf(above));
-  const title = own?.page?.title ?? placeName(place, own?.written);
-  // What lies in it comes with the text above it, so that nothing jumps.
-  const isThere = isText ? page !== undefined || whyNot !== undefined : isKnown || why !== undefined;
-  const tools = (
-    <>
-      <Star key={place} place={place} />
-      {isText ? <Versions key={`of ${place}`} place={place} addressOf={(version) => `/pages/${place}?v=${version}`} now={page?.version} /> : <span className="ib" />}
-      {/* The room of "···", which comes with 2.7. */}
-      <span className="ib" />
-    </>
-  );
-  return (
-    <Page look={lookOf(place, own?.page ?? null)} title={title} way={above.map((key) => ({ name: called?.names[key] ?? placeName(key), to: wayTo(key) }))} tools={tools} isWide>
-      {page && <LivesIn page={page} />}
-      {page ? <Own page={page} title={title} /> : whyNot !== undefined && <p role="alert">{whyOf(whyNot)}</p>}
-      {own?.page && !isText && <ToPage address={addressAt(place, own.page)}>Open what stands here</ToPage>}
-      {isThere && <Below place={place} title={title} query={query} />}
-    </Page>
-  );
-}
-
-/** The text of the page itself. Until it can be written here (tasks 2.6 and 2.7), a line leads to where it can. */
-function Own({ page, title }: { page: PageShown; title: string }) {
-  const parts = page.doc ? partsOf(page.doc, title) : [];
-  const address = `/pages/${page.key}`;
-  return (
-    <>
-      {page.waits && <ToPage address={address}>This text waits for a yes. Read it and decide</ToPage>}
-      {hasWords(parts) && <Text parts={parts} links={page.links} />}
-      {page.doc ? page.writes && <ToPage address={address}>Write in this page</ToPage> : <ToPage address={address}>Read its text</ToPage>}
-    </>
-  );
-}
-
-function ToPage({ address, children }: { address: string; children: string }) {
-  const { link } = useGoing();
-  return (
-    <p className="folder-page">
-      <a {...opened(link(address))}>{children}</a>
-    </p>
-  );
-}
-const opened = ({ href, onOpen }: ReturnType<ReturnType<typeof useGoing>["link"]>) => ({ href, onClick: onOpen });
-
 /** A value that this person changed, until an answer has it. */
 type Change = { id: string; field: string; now: Held; version: number };
 
 /** A view as this person wants it for everybody, until the server has it. */
 type Wanted = { id: string; at: number; view: View };
-/** Which of these views it is. The first view of a page gets its id only when it is kept, and the news of that can be here
- * before the answer. */
-const placeOf = ({ id, at }: Wanted, views: readonly View[]): number => {
-  const found = views.findIndex((one) => one.id === id);
-  return found < 0 ? at : found;
-};
 
-/** What lies in a page: its views, and the pages in one of them. It has no title and no frame of its own. */
-export function Below({ place, title, query }: { place: string; title: string; query: URLSearchParams }) {
+/** What lies in a page. The page that lists work says of each how it stands, which no page has written on it. */
+export function Below(own: { place: string; title: string; query: URLSearchParams }) {
+  const { one } = usePlace(own.place);
+  // A place without a page has no steps, and the server would say so again and again.
+  const isAsked = one?.page?.opens === true;
+  const { value, why } = useAnswer<PageSteps>(isAsked ? stepsOf(own.place) : null);
+  // Nobody sees the plain pages first and the work after them.
+  if (isAsked && !value && why === undefined) return <Waiting why={undefined} />;
+  return value?.is_list ? <WorkBelow {...own} /> : <PagesBelow {...own} />;
+}
+
+/** Its views, and the pages in one of them. It has no title and no frame of its own. */
+function PagesBelow({ place, title, query }: { place: string; title: string; query: URLSearchParams }) {
   const space = useSpace();
   const { go } = useGoing();
   const { say, tell } = useTelling();
@@ -172,7 +122,7 @@ export function Below({ place, title, query }: { place: string; title: string; q
     // Someone went on meanwhile, and the later change has this one in it.
     if (wanted.current !== mine && wanted.current?.id === id) return;
     const { views } = newest.current;
-    const which = placeOf(mine, views);
+    const which = whereIs(mine, views);
     const all = await changeNow({ views: views.map((one, nth) => (nth === which ? { ...view, id: one.id, name: one.name } : one)) });
     const kept = (all ?? newest.current.views)[which];
     const next = wanted.current;
@@ -196,7 +146,7 @@ export function Below({ place, title, query }: { place: string; title: string; q
   const { columns: every, writes } = value ?? base;
   // What hardly anyone wants stands last in each menu.
   const columns = every.toSorted((one, two) => Number(isQuiet(one)) - Number(isQuiet(two)));
-  const isKeeping = keeping !== undefined && placeOf(keeping, views) === views.indexOf(saved);
+  const isKeeping = keeping !== undefined && views[whereIs(keeping, views)] === saved;
   const turn = (next: View) => {
     go(addressOf(place, views, saved, next), "instead");
     // Whoever may not write here changes it for themself. So does whoever came with a link to a changed view: what someone
@@ -240,7 +190,8 @@ export function Below({ place, title, query }: { place: string; title: string; q
     }
   };
   const shown = held ?? value;
-  const rows = shown && withChanges(shown, changes);
+  const found = shown && withChanges(shown, changes);
+  const rows = found && { ...found, columns: apart(found.columns) };
   const heading = (column: Column, inside: ReactNode) => <Heading column={column} view={view} columns={columns} writes={writes} inside={inside} onView={turn} onChange={async (what) => (await change(what)) !== undefined} />;
   const seen = rows ? columnsIn(rows.columns, view, asked) : [];
   const own = rows && { title, place, rows, columns: seen, more, isAsking, onPut: put, onEdit: (isOn: boolean) => setHeld(isOn ? value : undefined), heading, onMonth: setMonth };
@@ -313,7 +264,8 @@ type HeadingOwn = { column: Column; view: View; columns: readonly Column[]; writ
 
 /** The name above a column. A press opens what one can do with the property. */
 function Heading({ column, view, columns, writes, inside, onView, onChange }: HeadingOwn) {
-  const { say } = useTelling();
+  const telling = useTelling();
+  const { say } = telling;
   const button = useRef<HTMLButtonElement>(null);
   const [step, setStep] = useState("");
   const [opens, setOpens] = useState<"name" | "remove">();
@@ -345,12 +297,14 @@ function Heading({ column, view, columns, writes, inside, onView, onChange }: He
               { id: "left", name: "Move left", isOff: at <= 0 },
               { id: "right", name: "Move right", isOff: at >= shown.length - 1 },
               { id: "hide", name: "Hide in this view" },
+              forPrograms(column.name),
             ],
           },
           ...(writes ? [{ items: [{ id: "remove", name: "Remove", sign: "trash" as const }] }] : []),
         ];
   const choose = async (id: string) => {
     if (id === "type") setStep(id);
+    else if (id === "programs") void copyName(column.name, telling);
     else if (id === "name" || id === "remove") setOpens(id);
     else if (id === "up" || id === "down") onView(sorted(view, property, id === "down"));
     else if (id === "left" || id === "right") place(id === "left" ? -1 : 1);

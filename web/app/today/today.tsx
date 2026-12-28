@@ -1,15 +1,16 @@
 import { Fragment, useId, useState, type ReactNode } from "react";
 
-import type { Accepted, Beginning as Space, Few, MandateDay, NeedsYes, Today as Answer } from "../../client/shapes.ts";
+import type { Accepted, Beginning as Space, Few, MandateDay, NeedsYes, PageAt, Today as Answer } from "../../client/shapes.ts";
 import { Tile } from "../../design/tile.tsx";
 import { Adds, Page, PageMenu, Star, Versions, Waiting } from "../frame/index.tsx";
 import { pageAddress } from "../journal/index.tsx";
 import { LOOKS } from "../looks.ts";
-import { BEGINNING, TODAY } from "../questions.ts";
+import { acceptedBy, BEGINNING, stepsWith, TODAY } from "../questions.ts";
 import { toPage } from "../heights.ts";
-import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
-import { daysAgo, many, whyOf, wholeTime } from "../words.ts";
-import { askRow, mandateName, mandateSays, newsRow, sampleRow, yesRow, type DayRow } from "./rows.ts";
+import { useAnswer, useGoing, useSpace, useTelling, useWatching } from "../using.tsx";
+import { daysAgo, mandateAddress, mandateName, many, wholeTime, whyOf } from "../words.ts";
+import { usePlace } from "../place.ts";
+import { acceptedRow, askRow, isCalm, mandateSays, mineRow, needed, newsRow, oncePerPage, pageOfSteps, sampleRow, yesRow, type Both, type DayRow } from "./rows.ts";
 import "./today.css";
 
 const day = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long" });
@@ -68,21 +69,24 @@ function Beginning() {
   );
 }
 
-function Parts({ day: { stopped, mandates = [], sample = [], yes, own, questions, news, upto, unreadable = [] }, decides }: { day: Answer; decides: boolean }) {
-  const { me } = useSpace();
-  const isCalm = !(decides && (stopped?.total || yes?.total)) && !questions?.total && !news?.total;
+function Parts({ day, decides }: { day: Answer; decides: boolean }) {
+  const { me, answers } = useSpace();
+  const needs = needed(day, decides);
+  useWatching(needs.list.flatMap((one) => ("run" in one ? [] : (pageOfSteps(one) ?? []))).map(stepsWith));
+  const pageWith = (id: string) => (answers.read(stepsWith(id)).answer?.value as { page: PageAt } | undefined)?.page.key;
+  const { stopped, mandates = [], sample = [], own, questions, news, upto, unreadable = [] } = day;
   return (
     <>
-      {decides && <Part name="Left to you by a mandate" few={stopped} row={(one) => yesRow(one, me.name)} />}
-      {decides && <Part name="Needs your yes" few={yes} row={(one) => yesRow(one, me.name)} />}
+      {decides && <Part name="Agents may not do this alone" few={stopped} row={(one) => yesRow(one, me.name)} />}
+      <Part name="Needs your yes" few={oncePerPage(needs, pageWith)} row={(one) => ("run" in one ? mineRow(one) : yesRow(one, me.name))} draw={(one) => !("run" in one) && pageOfSteps(one) !== undefined && <StepsRow key={one.key} one={one} />} />
       <OwnChanges own={own} />
       <Part name="Questions for you" few={questions} row={(one) => askRow(one, me.name)} />
       <Mandates all={mandates} />
-      {decides && <Part name="Accepted, to look at if you like" few={{ list: sample, total: sample.length, complete: true }} row={sampleRow} first={FIRST} />}
+      {decides && <Part name="Done without asking: a few to check" few={{ list: sample, total: sample.length, complete: true }} row={sampleRow} first={FIRST} />}
       <Part name="New since you last looked" few={news} row={(one) => newsRow(one, me.name)} first={FIRST}>
         <Seen upto={upto} />
       </Part>
-      {isCalm && <p className="calm">Nothing new, and nothing waits for you.</p>}
+      {isCalm(day, decides) && <p className="calm">Nothing new, and nothing waits for you.</p>}
       {unreadable.length > 0 && <p className="soft small calm">{`${unreadable.length} of what belongs here cannot be read.`}</p>}
     </>
   );
@@ -95,7 +99,7 @@ function Mandates({ all }: { all: MandateDay[] }) {
   return (
     <section aria-labelledby={title}>
       <h3 id={title} aria-level={2}>
-        Accepted by mandates
+        Done without asking you
       </h3>
       {all.map((one) => (
         <Mandate key={one.mandate} one={one} />
@@ -106,30 +110,53 @@ function Mandates({ all }: { all: MandateDay[] }) {
 
 function Mandate({ one }: { one: MandateDay }) {
   const [isOpen, setOpen] = useState(false);
+  const { href, onOpen } = useGoing().link(mandateAddress(one.mandate));
   return (
-    <details className="mandate" onToggle={({ currentTarget }) => setOpen(currentTarget.open)}>
+    <details className="mandate opens" onToggle={({ currentTarget }) => setOpen(currentTarget.open)}>
       <summary>
-        <b>{mandateName(one.mandate)}</b> <span className="soft">{mandateSays(one).join(". ")}</span>
+        <b>
+          <bdi>{mandateName(one.mandate, one.title)}</bdi>
+        </b> <span className="soft">{mandateSays(one).join(". ")}</span>
       </summary>
-      {isOpen && <AllAccepted mandate={one.mandate} />}
+      {isOpen && (
+        <>
+          <p>
+            <a href={href} onClick={onOpen}>
+              All about this mandate
+            </a>
+          </p>
+          <AllAccepted one={one} />
+        </>
+      )}
     </details>
   );
 }
 
-function AllAccepted({ mandate }: { mandate: string }) {
-  const { value, why } = useAnswer<Accepted>(`/v1/accepted?mandate=${encodeURIComponent(mandate)}`);
+function AllAccepted({ one: { mandate, title } }: { one: MandateDay }) {
+  const [isWhole, setWhole] = useState(false);
+  const { value, why } = useAnswer<Accepted>(acceptedBy(mandate));
   if (!value) return <Waiting why={why} />;
   if (!value.total) return <p className="soft">Nothing that it accepted stands now.</p>;
+  const shown = isWhole ? value.accepted : value.accepted.slice(0, FIRST);
+  const left = value.accepted.length - shown.length;
   return (
-    <ul aria-label={`Accepted under ${mandateName(mandate)}`}>
-      {value.accepted.map((one) => (
-        <Row key={`${one.key}@${one.version}`} row={sampleRow({ ...one, mandate })} />
-      ))}
-    </ul>
+    <>
+      <ul aria-label={`Accepted under ${mandateName(mandate, title)}`}>
+        {shown.map((one) => (
+          <Row key={`${one.key}@${one.version}`} row={acceptedRow(one)} />
+        ))}
+      </ul>
+      {left > 0 && (
+        <button type="button" className="more" onClick={() => setWhole(true)}>
+          {`Show ${left} more`}
+        </button>
+      )}
+      {!left && value.total > shown.length && <p className="soft small">{`${shown.length} of ${value.total.toLocaleString("en-GB")} are shown.`}</p>}
+    </>
   );
 }
 
-function Part<One>({ name, few, row, first = Infinity, children }: { name: string; few: Few<One> | undefined; row: (one: One) => DayRow; first?: number; children?: ReactNode }) {
+function Part<One>({ name, few, row, draw, first = Infinity, children }: { name: string; few: Few<One> | undefined; row: (one: One) => DayRow; draw?: (one: One) => ReactNode; first?: number; children?: ReactNode }) {
   const title = useId();
   const [isWhole, setWhole] = useState(false);
   if (!few?.total) return null;
@@ -143,6 +170,8 @@ function Part<One>({ name, few, row, first = Infinity, children }: { name: strin
       </h3>
       <ul aria-label={name}>
         {shown.map((one) => {
+          const own = draw?.(one);
+          if (own) return own;
           const known = row(one);
           return <Row key={known.id} row={known} />;
         })}
@@ -162,15 +191,27 @@ function Part<One>({ name, few, row, first = Infinity, children }: { name: strin
   );
 }
 
+/** The server names steps by the id of their page, so where that stands is asked for. */
+function StepsRow({ one }: { one: Both }) {
+  const { me } = useSpace();
+  const { value, why } = useAnswer<{ page: PageAt }>(stepsWith(pageOfSteps(one) ?? ""));
+  const key = value?.page.key;
+  const { one: listed, isKnown, why: whyNoPlace } = usePlace(key ?? null);
+  // A row that looks another way a moment later would move under whoever wants to press it.
+  if ((key === undefined && why === undefined) || (key !== undefined && !isKnown && whyNoPlace === undefined)) return null;
+  return <Row row={yesRow(key && listed?.page ? { ...one, looks: { [key]: listed.page } } : one, me.name, key)} />;
+}
+
 /** All of a row can be pressed. For a screen reader the link has the name alone, and what is beside it comes after. */
 function Row({ row }: { row: DayRow }) {
-  const { href, onOpen } = useGoing().link(row.to);
+  const { link } = useGoing();
+  const way = row.to === undefined ? undefined : link(row.to);
   const at = Date.parse(row.at);
   return (
     <li>
       <Tile look={row.look} />
       <b>
-        <a href={href} title={row.isTimeless ? wholeTime(at) : row.about} onClick={onOpen}>
+        <a {...(way && { href: way.href, onClick: way.onOpen })} title={[row.about, row.isTimeless && wholeTime(at)].filter(Boolean).join(", ") || undefined}>
           <bdi>{row.name}</bdi>
         </a>
       </b>
@@ -223,6 +264,7 @@ function OwnChanges({ own }: { own: Few<NeedsYes> | undefined }) {
   if (!own || !first) return null;
   const to = (one: NeedsYes) => {
     const { to: address, name } = yesRow(one, me.name);
+    if (!address) return <bdi>{name}</bdi>;
     const { href, onOpen } = link(address);
     return (
       <a href={href} onClick={onOpen}>

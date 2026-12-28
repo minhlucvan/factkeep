@@ -1,10 +1,10 @@
 //! Questions under a page, the members of a team, and what happened there.
 
-use factkeep_contract::{Dependency, FactId, Key, PageAnswer, Seat, Stands, Timestamp, Version};
+use factkeep_contract::{CommitId, Dependency, FactId, Key, PageAnswer, Seat, Stands, Timestamp, Version};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::{Held, Judged, MandateDay, Sampled, Stage, TryDid};
+use super::{Happened, Held, Judged, MandateDay, Sampled, Stage, TryDid, WaitsForMe};
 
 /// Asks an agent something under a page. Needs `work`, and a person.
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
@@ -17,6 +17,26 @@ pub struct AskPage {
     pub agent: Key,
     /// The question.
     pub question: String,
+}
+
+/// Tells that a round of the program that keeps a folder outside in step has ended. Only the login that the rule names may
+/// say so.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FolderRound {
+    /// The rule of the folder, such as `sys/folders/shop`.
+    pub folder: Key,
+    /// The version of the rule that the round went by. It must be the one that counts.
+    pub rule: Version,
+    /// The commit up to which the round had read the space.
+    pub upto: CommitId,
+    /// Where the pages stood at `upto` that are not the same as their file, and those that the round itself made since.
+    /// At most 1,000. What names no page is left out.
+    #[serde(default)]
+    pub apart: Vec<Key>,
+    /// Whether there are more than fit into `apart`. Then no page of this folder says whether it is in step.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub cut: bool,
 }
 
 /// The task of a question that was asked.
@@ -149,7 +169,8 @@ pub struct SetMember {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stands: Option<Stands>,
     /// The version of the decision to take back, which is `decided` in the line of this agent. It must still be the newest
-    /// one. The agent stands as before it, and a trial counts on from where it was.
+    /// one. The agent stands as before it, and a trial counts on from where it was. Before the first decision it was in
+    /// the team.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub undo: Option<Version>,
 }
@@ -237,6 +258,12 @@ pub struct Today {
     /// How many there are.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub own_total: usize,
+    /// The work that waits for this person, the oldest first, at most 50.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub mine: Vec<WaitsForMe>,
+    /// How many there are.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub mine_total: usize,
     /// What agents ask, the oldest first, at most 50.
     pub questions: Vec<super::Line>,
     /// How many there are.
@@ -295,6 +322,8 @@ pub enum Wants {
     Playbook,
     /// An approved page that changed.
     Page,
+    /// The steps that were read from a page.
+    Steps,
     /// A mandate, which lets changes count ahead of time.
     Mandate,
     /// A change that a mandate covers and did not accept.
@@ -346,6 +375,21 @@ pub enum News {
         by: String,
         /// When.
         at: Timestamp,
+    },
+    /// The newest thing that someone else did in work that follows a page. Each work is one line.
+    Work {
+        /// The run.
+        run: Key,
+        /// The page of the work.
+        page: Dependency,
+        /// What people call it, such as "Release 14".
+        title: String,
+        /// The step in a few words, if it is about one.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        doing: Option<String>,
+        /// What it was, who did it and when.
+        #[serde(flatten)]
+        happened: Happened,
     },
 }
 

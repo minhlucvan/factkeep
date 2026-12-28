@@ -212,18 +212,21 @@ fn playbooks() {
     agrees::<Skip>(&[json!({"run": "sys/runs/1", "step": "a", "why": "w"})]);
     agrees::<Stop>(&[json!({"run": "sys/runs/1", "why": "w"})]);
     agrees::<PlaybooksAsk>(&[json!({"scope": "prices/"}), json!({})]);
-    agrees::<RunsAsk>(&[json!({"scope": "prices/", "going": true})]);
+    agrees::<RunsAsk>(&[json!({"scope": "prices/", "going": true, "of": "handbook/release"})]);
     let run = json!({
         "run": "sys/runs/1", "playbook": at(), "scope": "prices", "stage": "going", "started_by": "ana",
-        "started_at": AT, "decide": [at()],
+        "started_at": AT, "decide": [at()], "work": work_at(),
     });
     agrees::<RunList>(&[json!({"runs": [run]})]);
     agrees::<RunStory>(&[with(
         run,
         json!({
-            "works_on": {"month": "b"}, "why": "w", "stopped": said,
+            "works_on": {"month": "b"}, "why": "w", "stopped": said, "sign": [to_sign()],
+            "happened": [{
+                "what": "sent_back", "at": AT, "by": "x", "step": "step-2", "to": "step-1", "why": "w", "gave": [at()],
+            }],
             "steps": [{
-                "name": "a", "title": "A", "task": "sys/tasks/1", "stage": "undecided", "for": "agents/writer", "by": ["x"],
+                "name": "a", "title": "A", "says": "A, and B", "made": [to_sign()], "task": "sys/tasks/1", "stage": "undecided", "is_yes": true, "for": "agents/writer", "by": ["x"],
                 "gave": [at()], "stays": [{"key": "a", "version": 1, "why": "w"}], "blocked_by": ["a"], "decide": [at()],
                 "not_for": ["x"], "why": "w", "skipped": said, "noes": 1,
             }],
@@ -275,10 +278,16 @@ fn the_day() {
         {"kind": "page", "page": at(), "title": "t", "by": "ana", "at": AT, "trashed": true},
         {"kind": "folder", "folder": "a", "pages": 1, "at": AT, "changed": 1, "trashed": 1},
         {"kind": "answer", "question": "a", "page": at(), "by": "x", "at": AT},
+        {
+            "kind": "work", "run": "sys/runs/1", "page": at(), "title": "Release 14", "doing": "Tries it",
+            "what": "sent_back", "at": AT, "by": "x", "step": "step-2", "to": "step-1", "why": "w", "gave": [at()],
+        },
     ]);
+    let mine = with(work_at(), json!({"run": "sys/runs/1", "is_yes": true, "why": "w", "at": AT}));
     agrees::<Today>(&[json!({
-        "yes": wants, "yes_total": 1, "own": wants, "own_total": 1, "questions": [line()], "questions_total": 1,
-        "news": news, "news_total": 3, "upto": 9,
+        "yes": wants, "yes_total": 1, "own": wants, "own_total": 1, "mine": [mine], "mine_total": 1,
+        "questions": [line()], "questions_total": 1,
+        "news": news, "news_total": 4, "upto": 9,
     })]);
     agrees::<SeenAsk>(&[json!({"upto": 9, "page": "a"})]);
     agrees::<Beginning>(&[json!({"is_new": true, "folders": [{"key": "a", "approved": true, "pages": 3}]})]);
@@ -340,4 +349,55 @@ fn plugins() {
         }],
     });
     is_written_as_described(&Dependency::new(Key::parse("a").unwrap(), Version(1)));
+}
+
+#[test]
+fn work_that_follows_a_page() {
+    let id = "F1042-K9F2A7QX3M";
+    let page = json!({"id": id, "key": "handbook/release", "version": 2});
+    let steps = json!({
+        "read_from": [{"page": id, "version": 2}], "lead": "agents/planner", "read_by": "people/ana", "read_at": AT,
+        "steps": [{
+            "says": "The tester tries it.", "title": "Tries it", "role": "Tester", "who": "agents/checker", "uses": id,
+            "to": id, "is_yes": true,
+        }],
+    });
+    let shown = json!({"version": 1, "steps": steps, "nobody_signs": "n"});
+    agrees::<ReadSteps>(&[json!({"key": "handbook/release", "saw": 2, "try": true})]);
+    agrees::<ReadFrom>(&[json!({
+        "page": page, "steps": steps, "version": 1, "is_new": true, "unsure": [{"step": 1, "why": "w"}],
+        "nobody_signs": "n",
+    })]);
+    agrees::<DecideSteps>(&[json!({"key": "handbook/release", "saw": 1, "what": "refuse", "text": "t"})]);
+    agrees::<PageSteps>(&[
+        json!({"page": page, "approved": shown, "waits": shown, "is_older": true, "at": [0, 2], "beside": 1,
+        "run": "sys/runs/1", "is_list": true}),
+    ]);
+    agrees::<Followable>(&[json!({"page": page, "title": "t", "steps": 4, "going": 1})]);
+    agrees::<Follow>(&[json!({"key": "handbook/release", "line": "Release 14", "list": "releases"})]);
+    agrees::<Followed>(&[json!({
+        "run": "sys/runs/1", "page": page, "list": page, "steps": at(), "tasks": {"step-1": "sys/tasks/1"},
+    })]);
+    agrees::<GiveStep>(&[json!({"run": "sys/runs/1", "step": "step-1", "to": "agents/checker"})]);
+    agrees::<StepDone>(&[json!({"run": "sys/runs/1", "step": "step-1", "note": "n"})]);
+    let signed = json!({"key": "sys/drafts/1/1", "saw": 1, "place": "news/fourteen"});
+    agrees::<Sign>(&[json!({"run": "sys/runs/1", "step": "step-4", "results": [signed], "note": "n"})]);
+    agrees::<PlaceResult>(&[json!({
+        "run": "sys/runs/1", "result": "sys/drafts/1/1", "saw": 1, "place": "news/fourteen",
+    })]);
+    agrees::<ToSign>(&[to_sign()]);
+    agrees::<SendBack>(&[json!({"run": "sys/runs/1", "to": "step-1", "why": "w", "held": held()})]);
+}
+
+fn to_sign() -> Value {
+    json!({
+        "what": at(), "title": "t", "is_draft": true, "place": "news/fourteen", "chosen_by": "people/ben", "why": "w",
+    })
+}
+
+fn work_at() -> Value {
+    json!({
+        "page": {"id": "F1042-K9F2A7QX3M", "key": "releases/release-14", "version": 1}, "title": "Release 14",
+        "stage": "waits", "step": "step-4", "doing": "Reads all of it", "who": "people/ana", "trashed": true,
+    })
 }

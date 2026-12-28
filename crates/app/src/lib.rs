@@ -16,6 +16,7 @@ mod output;
 mod project;
 mod replay;
 mod scopes;
+mod settings;
 mod shapes;
 mod surfaces;
 mod words;
@@ -36,6 +37,7 @@ pub use factkeep_store_vault::{NotPushed, Problem, Pushed, VaultStore};
 pub use locks::unlocked;
 pub use project::{PROJECT_FILE, Project, first_moment, from_toml, moment, system_clock};
 pub use scopes::{Grip, in_scope, worker};
+pub use settings::with_settings;
 pub use shapes::{
     Built, Change, Check, Decision, Dependent, Explanation, Fields, Finding, Found, Moved, Place, Read,
     Reason, Search, Seen, Source, SourceSeen, UnderMandate, View, Went, Written, WrittenFact,

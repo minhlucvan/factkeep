@@ -6,20 +6,21 @@ use std::time::{Duration, Instant};
 use factkeep_app::{Address, AnyStore, Error, from_toml, worker};
 use factkeep_contract::wire::Refusal;
 use factkeep_contract::{
-    Artifact, At, Author, Body, Clock, CommitId, Drafted, Expected, Fact, Folder, Key, Mandate, Page,
-    Question, Record, Review, Seat, Store, Version, Write as Written,
+    Artifact, At, Author, Body, Clock, CommitId, Dependency, Drafted, Folder, Key, Mandate, Page, Question,
+    Record, Review, Seat, Store, TryState, Version,
 };
 use factkeep_store_remote::{Client, RemoteStore};
 use factkeep_team::files::{Files, Hash};
 use factkeep_team::shapes::{
-    AcceptedAsk, AcceptedList, Answer, Ask, Assign, Assigned, Board, BoardAsk, BoardLine, Changes, ClaimAsk,
-    Claimed, Decided, GiveUp, Held, Inbox, Judge, Line, MandateList, Outbox, PauseMandate, PlaybookLine,
-    PlaybookList, PlaybooksAsk, Push, Pushed, Queried, Query, Reply, ResumeMandate, Role, RunList, RunStory,
-    RunsAsk, Skip, Stage, Start, Started, Stop, TipList, TipsAsk, ToolList, Tried, TriggerAsk, Triggered,
-    TryMandate, UndoMandate, Undone, Who,
+    AcceptedAsk, AcceptedList, Answer, Ask, Assign, Assigned, BeginTry, Board, BoardAsk, BoardLine, Changes,
+    ClaimAsk, Claimed, DecideTry, Decided, GiveUp, Held, Inbox, Judge, Line, MandateList, NameResult, Outbox,
+    PauseMandate, PlaybookLine, PlaybookList, PlaybooksAsk, Push, Pushed, Queried, Query, Reply,
+    ResumeMandate, Role, RunList, RunStory, RunsAsk, Skip, Stage, Start, Started, Stop, TipList, TipsAsk,
+    ToolList, Tried, Tries, TriesAsk, TriggerAsk, Triggered, TryMandate, TryShown, UndoMandate, Undone, Who,
+    WithdrawTry,
 };
 use factkeep_team::workspace::{Desk, LARGEST};
-use factkeep_team::{Team, approved_version};
+use factkeep_team::{Team, approved_version, folder_of};
 use pollster::block_on;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -32,6 +33,8 @@ use crate::problem::Problem;
 const WAIT: u64 = 50;
 /// How many pages of a handbook stand in an order with their words. The others are named.
 const MOST_PAGES: usize = 50;
+/// How many suggestions are read at once.
+const PART: usize = 100;
 /// So often is a store without a server looked at while something is awaited.
 const HERE: Duration = Duration::from_millis(500);
 
@@ -69,11 +72,11 @@ pub type Answered<T> = Result<T, Box<Refusal>>;
 
 fn refused(error: &factkeep_team::Error) -> Box<Refusal> {
     let report = error.report();
-    refusal(report.code, report.message)
+    Box::new(Refusal { taken: report.taken, ..*refusal(report.code, report.message) })
 }
 
 pub fn refusal(code: &str, message: String) -> Box<Refusal> {
-    Box::new(Refusal { code: code.into(), message, current: None, store: None })
+    Box::new(Refusal { code: code.into(), message, current: None, store: None, taken: None })
 }
 
 /// The folder of the files that are too large for a store on this computer. It may not be there yet.
@@ -94,7 +97,18 @@ pub fn files_of(address: &Address) -> Option<PathBuf> {
 pub fn page(app: &str, key: &Key) -> String {
     match key.as_str().strip_prefix("sys/tasks/") {
         Some(task) => format!("{app}t/{task}"),
+        // The app leads on from there to all that a mandate says. A text that lies among them opens there too.
+        None if Mandate::is_place(key) => format!("{app}pages/{key}"),
         None => format!("{app}w/{key}"),
+    }
+}
+
+/// The page of a text, where a person reads and writes it. Only a page of text stands there: at the place of a plain
+/// fact the app shows an empty page, and a handbook gets its yes where its tools and its rights stand too.
+pub fn text_page(app: &str, key: &Key) -> String {
+    match key.as_str() {
+        name if name.starts_with("sys/") || name.starts_with("agents/") => page(app, key),
+        name => format!("{app}pages/{name}"),
     }
 }
 
@@ -103,8 +117,7 @@ pub fn page_of(app: &str, key: &Key) -> Option<String> {
     let has_page = !key.as_str().starts_with("sys/")
         || key.as_str().starts_with("sys/tasks/")
         || Drafted::task(key).is_some()
-        || Folder::is_place(key)
-        || Mandate::is_place(key);
+        || Folder::is_place(key);
     has_page.then(|| page(app, key))
 }
 
@@ -187,9 +200,15 @@ impl Office {
         let store = Arc::new(AnyStore::open(address, clock.clone())?);
         let seen = Files::seen(&files);
         let small = Files::seen(&files);
+        let made = files.clone();
         let team = Team::new(Arc::clone(&store), clock)
             .with_files(move |_, value| seen.check(value))
-            .with_reader(move |sha256| small.small(sha256));
+            .with_reader(move |sha256| small.small(sha256))
+            .with_keeper(move |mut bytes| {
+                let size = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
+                let kept = Files::open(&made).and_then(|files| files.put(&mut bytes, None, size));
+                kept.map(|_| ()).map_err(|error| error.to_string())
+            });
         let team = Box::new(team);
         Ok(Self { store, side: Side::Here { team, files, who, named: address.to_string() }, agent: None })
     }
@@ -312,26 +331,6 @@ impl Office {
         }
     }
 
-    /// Hands in the next version of a mandate, and gives its number.
-    pub fn suggest(&self, key: &Key, fact: Fact) -> Result<Version, Problem> {
-        let versions = self.history(key)?.0;
-        let saw = versions.last().map(|record| record.version);
-        let (writes, expected) =
-            (vec![Written::new(key.clone(), fact)], vec![Expected { key: key.clone(), version: saw }]);
-        let versions = match &self.side {
-            Side::Here { team, who, .. } => {
-                block_on(team.write(who, writes, expected)).map_err(|error| refused(&error))?.versions
-            }
-            // The server knows who it is by the key, whatever this says.
-            Side::There(_) => {
-                block_on(self.store.commit(writes, expected, Author::default()))
-                    .map_err(Error::from)?
-                    .versions
-            }
-        };
-        versions.first().copied().ok_or_else(|| Problem::new("storage", "the store named no version"))
-    }
-
     pub fn playbooks(&self, ask: &PlaybooksAsk) -> Answered<PlaybookList> {
         self.either("playbooks", ask, |team, who| block_on(team.playbooks(who, ask)))
     }
@@ -359,6 +358,83 @@ impl Office {
 
     pub fn stop(&self, ask: &Stop) -> Answered<RunStory> {
         self.either("stop", ask, |team, who| block_on(team.stop(who, ask)))
+    }
+
+    /// Does something with what an agent tries, here or on a server.
+    fn try_words<Q: Serialize>(
+        &self,
+        what: &str,
+        ask: &Q,
+        here: impl FnOnce(&Team<AnyStore>, &Who) -> Result<Dependency, factkeep_team::Error>,
+    ) -> Answered<Dependency> {
+        match &self.side {
+            Side::Here { team, who, .. } => here(team, who).map_err(|error| refused(&error)),
+            Side::There(client) => client.tell(&format!("/v1/do/suggestion.{what}"), ask),
+        }
+    }
+
+    pub fn begin_try(&self, ask: &BeginTry) -> Answered<Dependency> {
+        self.try_words("begin", ask, |team, who| block_on(team.begin_try(who, ask)))
+    }
+
+    pub fn name_result(&self, ask: &NameResult) -> Answered<Dependency> {
+        self.try_words("tried", ask, |team, who| block_on(team.name_result(who, ask)))
+    }
+
+    pub fn withdraw_try(&self, ask: &WithdrawTry) -> Answered<Dependency> {
+        self.try_words("withdraw", ask, |team, who| block_on(team.withdraw_try(who, ask)))
+    }
+
+    pub fn decide_try(&self, ask: &DecideTry) -> Answered<Dependency> {
+        self.try_words("decide", ask, |team, who| block_on(team.decide_try(who, ask)))
+    }
+
+    /// One suggestion, with all that a person needs to decide.
+    pub fn one_try(&self, key: &Key) -> Answered<TryShown> {
+        match &self.side {
+            Side::Here { team, who, .. } => block_on(team.one_try(who, key)).map_err(|error| refused(&error)),
+            // A key has only signs that an address can hold.
+            Side::There(client) => client.get(&format!("/v1/suggestion?key={key}")),
+        }
+    }
+
+    /// All suggestions that fit, however many parts they come in.
+    pub fn tries(&self, page: Option<&Key>, by: Option<&Key>, state: Option<TryState>) -> Answered<Tries> {
+        let mut all = Tries::default();
+        let mut cursor: Option<String> = None;
+        loop {
+            let part = match &self.side {
+                Side::Here { team, who, .. } => {
+                    let after = all.next.take();
+                    let ask =
+                        TriesAsk { page: page.cloned(), by: by.cloned(), state, after, limit: Some(PART) };
+                    block_on(team.tries(who, &ask)).map_err(|error| refused(&error))?
+                }
+                Side::There(client) => {
+                    let state = state.map(|state| json!(state).as_str().unwrap_or_default().to_owned());
+                    let words = [
+                        ("page", page.map(Key::to_string)),
+                        ("by", by.map(Key::to_string)),
+                        ("state", state),
+                        ("cursor", cursor.take()),
+                    ];
+                    let words =
+                        words.into_iter().filter_map(|(name, word)| Some(format!("&{name}={}", word?)));
+                    let mut part: Value =
+                        client.get(&format!("/v1/suggestions?limit={PART}{}", words.collect::<String>()))?;
+                    // On a server the word to go on with is its own, and no key.
+                    cursor = part["next"].take().as_str().map(str::to_owned);
+                    serde_json::from_value(part).map_err(|error| {
+                        refusal("network", format!("the suggestions cannot be read: {error}"))
+                    })?
+                }
+            };
+            all.suggestions.extend(part.suggestions);
+            (all.total, all.unreadable, all.next) = (part.total, part.unreadable, part.next);
+            if all.next.is_none() && cursor.is_none() {
+                return Ok(all);
+            }
+        }
     }
 
     pub fn me(&self) -> Answered<Me> {
@@ -473,12 +549,28 @@ impl Office {
     }
 
     fn has_no_window(&self, agent: &Key) -> bool {
-        self.agent(agent.as_str()).is_ok_and(|record| !self.seat(&record).window)
+        self.agent(agent.as_str()).and_then(|record| self.seat(&record)).is_ok_and(|seat| !seat.window)
     }
 
-    /// What this version of the folder of an agent says beside its handbook.
-    pub fn seat(&self, record: &Record) -> Seat {
-        self.file(record, Seat::FILE).ok().and_then(|words| from_toml(&words).ok()).unwrap_or_default()
+    /// What this version of the folder of an agent says beside its handbook. Without such a file it says nothing, and
+    /// one that cannot be read is an error: a tool that it sets to "no" would be free otherwise.
+    pub fn seat(&self, record: &Record) -> Result<Seat, Problem> {
+        if folder_of(&record.fact.value).is_none_or(|files| !files.contains_key(Seat::FILE)) {
+            return Ok(Seat::default());
+        }
+        let wrong = |why: &str| {
+            format!(
+                "what the `{}` of `{}` says about tools cannot be read, so it does not start: {why}. Try again, or \
+                 ask a person to approve a better version of its folder",
+                Seat::FILE,
+                record.key
+            )
+        };
+        let words = self.file(record, Seat::FILE).map_err(|mut problem| {
+            problem.message = wrong(&problem.message);
+            problem
+        })?;
+        from_toml(&words).map_err(|why| Problem::new("invalid", wrong(&why)))
     }
 
     /// Where this store is, as it was named.
@@ -572,11 +664,10 @@ impl Office {
     }
 
     /// The page of an artifact, if this is on a server.
-    pub fn page(&self, key: &Key) -> Option<String> {
-        match &self.side {
-            Side::Here { .. } => None,
-            Side::There(client) => page_of(&format!("{}/", client.address()), key),
-        }
+    pub fn page(&self, key: &Key, is_text: bool) -> Option<String> {
+        let Side::There(client) = &self.side else { return None };
+        let app = format!("{}/", client.address());
+        if is_text { Some(text_page(&app, key)) } else { page_of(&app, key) }
     }
 
     /// Refuses who may not approve, before anything is sent or written.

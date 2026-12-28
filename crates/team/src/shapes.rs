@@ -16,6 +16,7 @@ use serde_json::Value;
 use crate::files::Hash;
 
 mod collections;
+mod following;
 mod mandates;
 mod pages;
 mod playbooks;
@@ -25,9 +26,16 @@ mod suggestions;
 pub use collections::{
     ChangeCollection, ChangedCollection, CollectionChange, FrameChange, LockedPage, PropertyFit,
 };
+pub use following::{
+    Around, DecideSteps, Follow, Followable, FollowableAsk, Followed, GiveStep, Happened, PageSteps,
+    PlaceResult, ReadFrom, ReadSteps, RunEvent, SendBack, Sign, Signed, StepDone, StepsAt, ToSign,
+    UnsureStep, WaitsForMe, WorkAt, WorkIs,
+};
 pub use mandates::{
-    AcceptedAsk, AcceptedFact, AcceptedList, KeptBack, MandateDay, MandateLine, MandateList, PauseMandate,
-    ResumeMandate, Sampled, TakenBack, Tried, TryMandate, UndoMandate, Undone, WouldAccept, WouldStop,
+    AboutPlace, AcceptedAsk, AcceptedFact, AcceptedList, AskForMandate, AskedFor, AskedForMandate,
+    ChangeMandate, ChangedMandate, Changing, KeptBack, LeftAsk, LeftFact, LeftList, MandateAsk, MandateDay,
+    MandateInWords, MandateLine, MandateList, MandateStory, Moved, PauseMandate, ResumeMandate, Sampled,
+    TakenBack, Tried, TryMandate, UndoMandate, Undone, Way, WayAsk, WouldAccept, WouldStop,
 };
 pub use pages::{
     CommentPage, CommentedPage, ConfirmedPage, DecidePage, DecidedPage, Framed, KeepAnswer, KeepAtHand,
@@ -40,9 +48,9 @@ pub use playbooks::{
 };
 
 pub use spaces::{
-    AgentLine, AgentList, AskPage, AskedPage, Beginning, CloseQuestion, Did, FolderSoFar, Journal,
-    JournalAsk, JournalEntry, Keep, MakeWork, NeedsYes, News, Reply, SeenAsk, SeenBy, SetMember, Today,
-    TrialCount, Under, UnderAsk, UnderPage, Wants,
+    AgentLine, AgentList, AskPage, AskedPage, Beginning, CloseQuestion, Did, FolderRound, FolderSoFar,
+    Journal, JournalAsk, JournalEntry, Keep, MakeWork, NeedsYes, News, Reply, SeenAsk, SeenBy, SetMember,
+    Today, TrialCount, Under, UnderAsk, UnderPage, Wants,
 };
 pub use suggestions::{
     BeginTry, DecideTry, NameResult, OwnTry, TriedWords, Tries, TriesAsk, TryDid, TryResult, TryShown,

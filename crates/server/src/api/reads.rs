@@ -15,11 +15,13 @@ use crate::workspace::Workspace;
 
 pub(crate) mod asked;
 pub(crate) mod changed;
+pub(crate) mod following;
 pub(crate) mod lists;
 pub(crate) mod named;
 pub(crate) mod news;
 pub(crate) mod pages;
 pub(crate) mod people;
+pub(crate) mod suggestions;
 pub(crate) mod work;
 
 /// Reads the address, does the work on a thread that may block, and answers.

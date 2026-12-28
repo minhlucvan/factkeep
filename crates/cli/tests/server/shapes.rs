@@ -4,8 +4,9 @@ use std::collections::BTreeSet;
 
 use serde_json::{Map, Value, json};
 
-use crate::client::{Folder, Server};
+use crate::client::{Folder, Server, commit};
 use crate::keys::origin;
+use crate::mandates::in_a_month;
 use crate::people::sign_in;
 use crate::running::sha256;
 use crate::team::keep;
@@ -47,7 +48,8 @@ fn answers(server: &Server, key: &str) -> Value {
     let page =
         json!({"key": "teas/zhu", "artifact": {"_artifact": {"title": "Zhu", "body": {"markdown": text}}}});
     let news = |from: Option<&Value>| {
-        let given = from.map_or_else(|| json!({}), |from| json!({"from": from}));
+        // The index can be behind what was just saved, and then the news come later. So this waits for them.
+        let given = from.map_or_else(|| json!({}), |from| json!({"from": from, "wait": 10}));
         ask("POST", "/v1/ask/news", &given).is(200).json()
     };
     let begun = news(None);
@@ -63,13 +65,16 @@ fn answers(server: &Server, key: &str) -> Value {
     let set = |was: &str, now: &str| {
         ask("POST", "/api/page/field", &json!({"key": "teas/zhu", "name": "kind", "was": was, "now": now}))
     };
+    let same = json!({"key": "teas/zhu", "saw": 1, "left": [{"same": 0}, {"same": 1}]});
     json!({
         "news": told,
         "head": ask("GET", "/api/activity?since=9007199254740991", &Value::Null).is(200).json(),
         "me": ask("GET", "/v1/me", &Value::Null).is(200).json(),
         "page": ask("GET", "/api/page?key=teas/zhu", &Value::Null).is(200).json(),
+        "saved": ask("POST", "/api/page/save", &same).is(200).json(),
         // Before the page changes below.
         "versions": ask("GET", "/v1/page/versions?key=teas/zhu", &Value::Null).is(200).json(),
+        "reviewed": ask("GET", "/api/artifact?key=teas/zhu&version=1", &Value::Null).is(200).json(),
         "field": set("green", "black").is(200).json(),
         "refused": set("green", "white").is(409).json(),
     })
@@ -185,6 +190,81 @@ fn of_a_change() -> Value {
     json!({"changes": journal.is(200).json()})
 }
 
+/// A mandate that holds and has a newer version, what it accepted and left, and what a person asks for.
+fn of_mandates() -> Value {
+    let folder = Folder::new();
+    let ana = folder.key("acme", "people/ana", "manage").1;
+    let writer = folder.key("acme", "agents/writer", "work").1;
+    let server = folder.serve();
+    let cookie = sign_in(&server, &ana);
+    let headers =
+        [("Cookie", cookie.as_str()), origin(&server.address)[0], ("Content-Type", "application/json")];
+    let ask = |method: &str, path: &str, body: &str| {
+        server.ask(method, path, &headers, body.as_bytes()).is(200).json()
+    };
+    let act = |path: &str, body: &Value| ask("POST", path, &body.to_string());
+    let write = |key: &str, saw: Option<u64>, value: &Value| {
+        let mut one = commit(key, value, "proposed");
+        one["expected"][0]["version"] = json!(saw);
+        one["writes"][0]["fact"]["evidence"] = json!([{"source": "mail/harbour", "quote": "Now 4.1."}]);
+        server.post(&writer, "/v1/store/commit", &one).is(200);
+    };
+    let judge = |key: &str, saw: u64, act: &str| {
+        let said = json!({"key": key, "saw": saw, "act": act, "text": "So."});
+        server.post(&ana, "/v1/team/review", &said).is(200);
+    };
+    let place = "mandates/tea-prices";
+    let policy = json!({"_artifact": {"title": "Buying", "body": {"markdown": "---\nholds_for: stock\n---\n\nTwo offers."}}});
+    server
+        .post(&ana, "/v1/team/push", &json!({"artifacts": [{"key": "policies/buying", "artifact": policy}]}))
+        .is(200);
+    judge("policies/buying", 1, "approve");
+    let says = |percent: u64| {
+        json!({
+            "covers": {"scope": "shop/market", "from": ["agents"]}, "until": in_a_month(), "over_people": true,
+            "check": [{"rule": "moves-at-most", "percent": percent}], "per_day": 20, "sample": 100})
+    };
+    let terms = |percent: u64| server.mandate(&writer, &says(percent));
+    write(place, None, &terms(20));
+    judge(place, 1, "approve");
+    for tea in ["shop/market/mao", "shop/market/zhu"] {
+        write(tea, None, &json!(4.0));
+        judge(tea, 1, "approve");
+        write(tea, Some(1), &json!(4.1));
+    }
+    let way = ask("GET", "/v1/way?key=shop/market/zhu&version=2", "");
+    let accepted = ask("GET", &format!("/v1/accepted?mandate={place}"), "");
+    // Somebody corrects one, and the other cannot move so far.
+    judge("shop/market/mao", 2, "refuse");
+    write("shop/market/zhu", Some(2), &json!(9));
+    write("shop/market/gyo", None, &json!(4.0));
+    judge("shop/market/gyo", 1, "approve");
+    write("shop/market/gyo", Some(1), &json!(4.2));
+    let mut offer = commit("shop/offer", &json!(4.2), "proposed");
+    offer["writes"][0]["fact"]["rests_on"] = json!([{"key": "shop/market/gyo", "version": 2}]);
+    server.post(&writer, "/v1/store/commit", &offer).is(200);
+    let left = ask("GET", &format!("/v1/left?mandate={place}"), "");
+    let wish = json!({"words": "Move less", "change": place});
+    let task = act("/v1/do/mandate.ask", &wish)["task"].clone();
+    server.post(&writer, "/v1/team/claim", &json!({"task": task})).is(200);
+    write(place, Some(1), &terms(10));
+    let asked = act("/v1/do/mandate.ask", &wish);
+    let undone = act("/v1/do/mandate.undo", &json!({"mandate": place, "since": "2020-01-01T00:00:00Z"}));
+    act("/v1/do/mandate.pause", &json!({}));
+    json!({
+        "way": way,
+        "accepted": accepted,
+        "left_over": left,
+        "mandate_asked": asked,
+        "undone": undone,
+        "mandates": ask("GET", "/v1/mandates", ""),
+        "mandate": ask("GET", &format!("/v1/mandate?mandate={place}"), ""),
+        "tried": act("/v1/ask/mandate", &json!({"says": says(20), "days": 30, "at": place})),
+        // The last one, because it makes a newer version of what the others tell.
+        "mandate_changed": act("/v1/do/mandate.change", &json!({"mandate": place, "saw": 2, "per_day": 30})),
+    })
+}
+
 /// A tip that holds with newer words that wait, a computer with an agent on it, and the keys of a space.
 fn of_the_rest() -> Value {
     let folder = Folder::new();
@@ -227,11 +307,16 @@ fn of_the_rest() -> Value {
         server.post(&ana, "/v1/team/push", &json!({"artifacts": [one]})).is(200);
     }
     let compared = ask(&server, "/v1/page/file?key=agents/writer&version=2&since=1&path=AGENTS.md");
+    let pu = json!({"_artifact": {"title": "Pu", "body": {"markdown": "---\nicon: leaf\ncolor: green\n---\n\nDark.\n"}}});
+    server.post(&ana, "/v1/team/push", &json!({"artifacts": [{"key": "teas/pu", "artifact": pu}]})).is(200);
+    server.post(&ana, "/v1/do/page.trash", &json!({"key": "teas/pu", "saw": 1})).is(200);
+    let trash = ask(&server, "/v1/trash?limit=50");
     json!({
         "keys": keys,
         "made_key": made_key,
         "activity": activity,
         "tips": ask(&server, "/api/tips?scope="),
+        "trash": trash,
         "trust": of_policies(),
         "compared": compared,
         "logins": logins,
@@ -337,6 +422,68 @@ fn of_folders() -> Value {
     json!({"rows": rows, "folder_changed": saved, "rows_gone": post("/v1/ask/rows", &json!({"in": "teas"}))})
 }
 
+/// A page that says how it is done, and one work that follows it and waits for the yes of Ana.
+fn of_work() -> Value {
+    let folder = Folder::new();
+    let ana = folder.key("acme", "people/ana", "approve").1;
+    let ben = folder.key("acme", "people/ben", "read").1;
+    let builder = folder.key("acme", "agents/builder", "work").1;
+    let server = folder.serve();
+    let act = |action: &str, ask: &Value| server.post(&ana, &format!("/v1/do/{action}"), ask).is(200).json();
+    let get = |path: &str| server.with(&ana, "GET", path, b"").is(200).json();
+    act("member.place", &json!({"agent": "agents/builder", "stands": "team"}));
+    let how = "- Maker: builder\n- Owner: Ana\n\n1. The maker goes through [Checks](checks.md) and puts it into [News](../news.md).\n2. The owner signs it.\n";
+    for (key, title, text) in [
+        ("handbook/checks", "Checks", "- The prices are right."),
+        ("news", "News", "What is new."),
+        ("handbook/release", "How we release", how),
+    ] {
+        act("page.save", &json!({"key": key, "title": title, "text": text}));
+    }
+    let read = act("steps.read", &json!({"key": "handbook/release"}));
+    let wait: Vec<Value> = get("/v1/today")["yes"]["list"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|one| one["kind"] == "steps")
+        .cloned()
+        .collect();
+    let decided = act("steps.decide", &json!({"key": "handbook/release", "saw": 1, "what": "approve"}));
+    let followed = act("run.follow", &json!({"key": "handbook/release", "line": "Release 14"}));
+    let run = followed["run"].as_str().unwrap();
+    let tool = |name: &str, given: &Value| server.tool(&builder, name, given).unwrap();
+    let held = tool("claim", &json!({}))["held"].clone();
+    let page = json!({"key": "release/news", "title": "News of 14", "markdown": "Words"});
+    tool("push", &json!({"held": held, "documents": [page], "note": "It is short.", "done": true}));
+    let story = get(&format!("/v1/run?run={run}"));
+    let result = &story["sign"][0];
+    let steps = followed["steps"]["key"].as_str().unwrap();
+    let mine = get("/v1/today")["mine"]["list"].clone();
+    // It waits for Ana, so it is news only for the others.
+    let mut news = server.with(&ben, "GET", "/v1/today", b"").is(200).json()["news"]["list"].clone();
+    news.as_array_mut().unwrap().retain(|one| one["kind"] == "work");
+    let shown = get("/v1/page/steps?key=handbook/release");
+    let place = json!({"run": run, "result": result["what"]["key"], "saw": result["what"]["version"], "place": "news/14"});
+    let changed = act("run.place", &place);
+    let task = get(&format!("/v1/task?task={}", story["steps"][0]["task"].as_str().unwrap()));
+    json!({
+        "steps_wait": wait,
+        "drafts": task["task"]["drafts"],
+        "steps_read": read,
+        "steps_decided": decided,
+        "steps": shown,
+        "followable": get("/v1/steps"),
+        "followed": followed,
+        "runs": get("/v1/runs?of=handbook/release"),
+        "run": story,
+        "kept_steps": get(&format!("/v1/page/content?key={steps}&version=1&all=true"))["value"]["_steps"],
+        "waits_for_me": mine,
+        "work_news": news,
+        "run_changed": changed,
+        "stored": server.post(&ana, "/v1/store/get", &json!({"keys": ["nowhere"], "at": "latest"})).is(200).json(),
+    })
+}
+
 /// If the server changes one of these, the browser has to change with it.
 #[test]
 fn the_shapes_that_the_browser_knows_are_those_of_real_answers() {
@@ -345,12 +492,18 @@ fn the_shapes_that_the_browser_knows_are_those_of_real_answers() {
     let server = folder.serve();
     let (known, mut real) = (samples(), answers(&server, &key));
     real.as_object_mut().unwrap().append(of_a_team().as_object_mut().unwrap());
-    for more in [of_a_day(), of_a_change(), of_the_rest(), of_tasks(), of_folders()] {
+    for more in [of_a_day(), of_a_change(), of_the_rest(), of_tasks(), of_folders(), of_mandates(), of_work()]
+    {
         real.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
     }
+    // All of them at once, as each run needs a build.
+    let mut wrong = Vec::new();
     for (name, real) in real.as_object().unwrap() {
         let (known, now) = (shape(&known[name]), shape(real));
-        assert_eq!(known, now, "`{name}` in web/client/shapes.test.ts. The server says {real:#}");
+        if known != now {
+            wrong.push(format!("`{name}`: known {known:#}\nThe server says {real:#}"));
+        }
     }
+    assert!(wrong.is_empty(), "in web/client/shapes.test.ts: {}", wrong.join("\n\n"));
     assert_eq!(known.as_object().unwrap().len(), real.as_object().unwrap().len());
 }

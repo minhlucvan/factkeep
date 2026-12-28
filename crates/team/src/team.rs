@@ -7,7 +7,7 @@ use factkeep_contract::{
     At, Author, Clock, CommitId, Committed, Expected, FactId, Key, Lock, Marks, Record, Review, Sees, Store,
     StoreError, Tally, Task, Timestamp, Unreadable, Version, Write, is_today,
 };
-use factkeep_core::{Standing, is_all_their_own, standing};
+use factkeep_core::{NeedsPerson as Person, OnlyPeople, Standing, is_all_their_own, standing};
 use serde_json::Value;
 
 use crate::Error;
@@ -35,7 +35,7 @@ type Reader = Arc<dyn Fn(&str) -> Result<Vec<u8>, String> + Send + Sync>;
 /// Keeps a small file, so that an artifact can name it.
 type Keeper = Arc<dyn Fn(&[u8]) -> Result<(), String> + Send + Sync>;
 /// Says who looks after an agent, and what that person may do.
-type Carers = Arc<dyn Fn(&Key) -> Option<(Key, Role)> + Send + Sync>;
+type Carers = Arc<dyn Fn(&Key) -> Result<Option<(Key, Role)>, String> + Send + Sync>;
 /// Says whether this caller may read the page with this id.
 type Walls = Arc<dyn Fn(&Who, &FactId) -> bool + Send + Sync>;
 
@@ -72,7 +72,7 @@ impl<S: Store> Team<S> {
             files: Arc::new(|_, _| Ok(())),
             reader: Arc::new(|sha256| Err(format!("the file {sha256} is not here"))),
             keeper: Arc::new(|_| Err("no file can be kept here".into())),
-            carers: Arc::new(|_| None),
+            carers: Arc::new(|_| Ok(None)),
             walls: Arc::new(|_, _| true),
             has_pages: false,
             index: Mutex::default(),
@@ -103,11 +103,15 @@ impl<S: Store> Team<S> {
     }
 
     /// The same team, which knows who looks after each agent. Without it nobody does, so anyone who may approve decides.
-    pub fn with_carers(self, who: impl Fn(&Key) -> Option<(Key, Role)> + Send + Sync + 'static) -> Self {
+    /// If it cannot say who, nobody decides.
+    pub fn with_carers(
+        self,
+        who: impl Fn(&Key) -> Result<Option<(Key, Role)>, String> + Send + Sync + 'static,
+    ) -> Self {
         Self { carers: Arc::new(who), ..self }
     }
 
-    /// The same team, where not everyone who may read the workspace may read each page. Only suggestions ask this so far.
+    /// The same team, where not everyone who may read the workspace may read each page. Only suggestions and the news of pages and work ask this so far.
     pub fn with_walls(self, may_read: impl Fn(&Who, &FactId) -> bool + Send + Sync + 'static) -> Self {
         Self { walls: Arc::new(may_read), ..self }
     }
@@ -136,11 +140,12 @@ impl<S: Store> Team<S> {
     }
 
     /// The person who looks after an agent, and what they may do.
-    pub(crate) fn carer(&self, agent: &Key) -> Option<(Key, Role)> {
+    pub(crate) fn carer(&self, agent: &Key) -> Result<Option<(Key, Role)>, String> {
         (self.carers)(agent)
     }
 
-    /// Whether this caller may read the page with this id. All that tells of a suggestion asks here, and nowhere else.
+    /// Whether this caller may read the page with this id. All that tells of a suggestion asks here, and nowhere else, and so do the
+    /// news of pages and of work.
     pub(crate) fn reads_page(&self, who: &Who, page: &FactId) -> bool {
         who.role >= Role::Read && (self.walls)(who, page)
     }
@@ -344,6 +349,15 @@ impl<S: Store> Team<S> {
     pub(crate) async fn may_answer(&self, who: &Who, what: &'static str) -> Result<Sees, Error> {
         self.may(who, Role::Work, what)?;
         self.place(who).await
+    }
+
+    /// Refuses every agent, whatever its role, and a person who may do less than this needs.
+    pub(crate) fn may_as_a_person(&self, who: &Who, act: OnlyPeople) -> Result<(), Error> {
+        if is_agent(who) {
+            return Err(Error::OnlyPeople { agent: who.name.clone(), what: act.words() });
+        }
+        let needs = if act.needs() == Person::Writes { Role::Work } else { Role::Approve };
+        self.may(who, needs, act.words())
     }
 
     pub(crate) fn may(&self, who: &Who, needs: Role, what: &'static str) -> Result<(), Error> {

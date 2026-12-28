@@ -9,7 +9,7 @@ use factkeep_core::{Approval, OnlyPeople, Standing, about, approval, artifacts, 
 use serde_json::Value;
 
 use crate::asking::is_agent;
-use crate::index::by_a_person;
+use crate::index::{by_a_person, is_below};
 use crate::querying::folder_of;
 use crate::shapes::{AgentLine, AgentList, Role, SetMember, Who};
 use crate::team::{ROUNDS, Team};
@@ -92,7 +92,7 @@ impl<S: Store> Team<S> {
     }
 
     /// How an agent stood before its newest decision, and since when. A trial counts from there, so its count goes on by
-    /// itself.
+    /// itself. Before the first decision it was in the team.
     async fn before(
         &self,
         place: &Key,
@@ -103,11 +103,13 @@ impl<S: Store> Team<S> {
             return Err(Error::Conflict(vec![Moved { key: place.clone(), saw: Some(undone), now }]));
         }
         let versions = self.history(std::slice::from_ref(place)).await?.pop().unwrap_or_default();
-        let earlier = versions.iter().rev().find(|record| record.version < undone);
-        let earlier = earlier.and_then(|record| Member::read(&record.fact)).ok_or_else(|| {
+        let Some(earlier) = versions.iter().rev().find(|record| record.version < undone) else {
+            return Ok((Stands::Team, self.now()));
+        };
+        let earlier = Member::read(&earlier.fact).ok_or_else(|| {
             Error::Invalid(
-                "this is the first decision about the agent, so there is none to go back to: say with `stands` how it \
-                 stands from now on"
+                "the decision before this one cannot be read, so there is none to go back to: say with `stands` how \
+                 the agent stands from now on"
                     .into(),
             )
         })?;
@@ -143,14 +145,22 @@ impl<S: Store> Team<S> {
         })
     }
 
+    /// Whether a person took the agent with this name out of the team. Then a server tells it nothing of the space.
+    /// A person is never out: their login ends.
+    pub async fn reads_nothing(&self, name: &Key) -> Result<bool, Error> {
+        if !is_below(name, "agents") {
+            return Ok(false);
+        }
+        self.refresh().await?;
+        Ok(self.index().member(name).is_some_and(|(_, member)| member.stands == Stands::Out))
+    }
+
     /// What this caller may do here, by the folder that a person approved. A person is held only to their role.
     pub(crate) async fn place(&self, who: &Who) -> Result<Sees, Error> {
         if !is_agent(who) {
             return Ok(Sees::Writes);
         }
-        self.refresh().await?;
-        let is_out = |(_, member): (Version, &Member)| member.stands == Stands::Out;
-        if self.index().member(&who.name).is_some_and(is_out) {
+        if self.reads_nothing(&who.name).await? {
             return Err(Error::Out(who.name.clone()));
         }
         Ok(self.handbook(&who.name).await?.held.map_or(Sees::Writes, |seat| seat.place))

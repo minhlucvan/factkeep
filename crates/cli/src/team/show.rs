@@ -2,7 +2,7 @@ use std::fmt::Write as _;
 use std::path::Path;
 
 use factkeep_app::visible;
-use factkeep_contract::{Applied, Dependency, Drafted, State, Wanted};
+use factkeep_contract::{Applied, Dependency, Drafted, Key, State, Wanted};
 use factkeep_team::shapes::{
     Assigned, Changed, Claimed, Count, Doubt, Edited, ForPerson, Given, Inbox, Line, LockedPage, Outbox,
     Queried, Reach, TipLine, ToolLine, ToolList,
@@ -11,7 +11,7 @@ use factkeep_team::workspace::{Changes, Pulled, Sent, Stray};
 
 use serde_json::json;
 
-use super::office::page;
+use super::office::{page, text_page};
 
 pub fn nothing_ready() -> String {
     "No task is ready. To wait for one: factkeep inbox --wait\n".into()
@@ -109,18 +109,19 @@ fn waiting(person: &ForPerson, app: Option<&str>) -> String {
         (
             "These artifacts wait until you approve them. Read each first",
             "artifact get",
+            text_page as fn(&str, &Key) -> String,
             artifacts,
             artifacts_total,
         ),
-        ("These facts wait until you approve them. Read each first", "get", facts, facts_total),
+        ("These facts wait until you approve them. Read each first", "get", page, facts, facts_total),
     ];
-    for (words, read, all, total) in drafts.into_iter().filter(|(_, _, all, _)| !all.is_empty()) {
+    for (words, read, at, all, total) in drafts.into_iter().filter(|(.., all, _)| !all.is_empty()) {
         let how =
             if app.is_some() { "in your browser".into() } else { format!("with `factkeep {read} KEY`") };
         text += &format!("\n{words}, {how}:\n");
         for Dependency { key, version, .. } in all {
             text += &match app {
-                Some(app) => format!("{key}  version {}\n  {}\n", version.0, page(app, key)),
+                Some(app) => format!("{key}  version {}\n  {}\n", version.0, at(app, key)),
                 None => {
                     format!("{key}  version {}\n  factkeep approve {key} --saw {}\n", version.0, version.0)
                 }
@@ -368,7 +369,7 @@ pub fn asked(asked: &Queried) -> String {
 
 #[cfg(test)]
 mod tests {
-    use factkeep_contract::{Key, Version};
+    use factkeep_contract::Version;
 
     use super::*;
 
@@ -385,12 +386,30 @@ mod tests {
         assert!(!computer.contains("factkeep approve"), "{computer}");
     }
 
+    /// At the place of a plain fact the app shows an empty page to write in, and a handbook gets its yes elsewhere.
+    #[test]
+    fn only_a_page_of_text_waits_at_the_address_of_pages() {
+        let one = |key: &str| Dependency::new(Key::parse(key).unwrap(), Version(1));
+        let person = ForPerson {
+            artifacts: vec![one("reports/may"), one("agents/writer")],
+            artifacts_total: 2,
+            facts: vec![one("price/may")],
+            facts_total: 1,
+            ..ForPerson::default()
+        };
+        let words = waiting(&person, Some("https://facts.example.com/"));
+        for page in ["pages/reports/may", "w/agents/writer", "w/price/may"] {
+            assert!(words.contains(&format!("  https://facts.example.com/{page}\n")), "{page}: {words}");
+        }
+    }
+
     #[test]
     fn what_the_program_keeps_for_itself_has_no_page() {
         let page = |key: &str| super::super::page_of("https://facts.example.com/", &Key::parse(key).unwrap());
         assert_eq!(page("system/a").unwrap(), "https://facts.example.com/w/system/a");
         assert_eq!(page("sys/tasks/a/b").unwrap(), "https://facts.example.com/t/a/b");
         assert_eq!(page("sys/folders/shop").unwrap(), "https://facts.example.com/w/sys/folders/shop");
+        assert_eq!(page("shop/mandates/tea").unwrap(), "https://facts.example.com/pages/shop/mandates/tea");
         assert_eq!(page("sys/reviews/reports/may"), None);
     }
 }

@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactElement } from "react";
+import { useRef, useState, type ReactElement, type ReactNode } from "react";
 
 import type { Column } from "../../client/shapes.ts";
 import { Box } from "../../design/box.tsx";
@@ -26,6 +26,8 @@ type Own = {
   onAdd: (layout: Layout) => void;
   onRename: (name: string) => Promise<boolean>;
   onRemove: () => void;
+  /** What stands last, such as "New". */
+  children?: ReactNode;
 };
 
 const plain = (name: string): ReactElement => <button type="button">{name}</button>;
@@ -33,7 +35,7 @@ const asLayout = (id: string): Layout | undefined => LAYOUTS.find((one) => one =
 
 /** The one row above the pages: the views, and what one can change about this one. */
 export function Bar(own: Own) {
-  const { place, views, saved, view, columns, asked, writes, onView, onAsked, onAdd } = own;
+  const { place, views, saved, view, columns, asked, writes, onView, onAsked, onAdd, children } = own;
   const { link } = useGoing();
   const sort = view.sort?.[0];
   const sortsBy = (id: string | undefined) => sort !== undefined && (id === undefined ? sort.property === undefined : columnOf(columns, sort.property)?.id === id);
@@ -87,6 +89,7 @@ export function Bar(own: Own) {
           groups={[{ name: "Shown in this view", items: columns.length ? columns.map((one) => ({ id: one.id, name: calledIn(one), sign: KIND[one.kind].sign, isStay: true, isChosen: isShown(one), ...(isQuiet(one) && { says: whyQuiet(one) }) })) : [{ id: "", name: "These pages have no properties", isOff: true }] }]}
           onChoose={show}
         />
+        {children}
       </div>
     </div>
   );

@@ -1,19 +1,21 @@
 //! What a person looks at first: what needs their yes, what agents ask, and what is new.
 //!
-//! All of it is worked out from the index, so it reads nothing from the store and holds no messages.
+//! All of it is worked out, and nobody stores a message. Most of it comes from the index. Only what happened in work is read
+//! from the store, for the work that changed since this person looked.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use base64::Engine as _;
 use base64::prelude::BASE64_STANDARD;
 use factkeep_contract::{
-    Artifact, At, Body, Bytes, CommitId, FactId, Key, Store, StoreError, Tally, Timestamp,
+    Artifact, At, Body, Bytes, CommitId, FactId, Key, Store, StoreError, Tally, Timestamp, Version,
 };
 use factkeep_core::day_of;
 
 use crate::Error;
 use crate::asking::is_agent;
 use crate::files::Hash;
+use crate::mandates::name_in_words;
 use crate::shapes::{Beginning, FolderSoFar, MandateDay, News, Role, Sampled, SeenBy, Today, Who};
 use crate::team::{Team, role};
 
@@ -36,6 +38,7 @@ impl<S: Store> Team<S> {
         let mut today = self.whole_day(who, seen).await?;
         today.own.truncate(SHOWN);
         today.yes.truncate(SHOWN);
+        today.mine.truncate(SHOWN);
         today.stopped.truncate(SHOWN);
         today.sample.truncate(SHOWN);
         today.questions.truncate(SHOWN);
@@ -60,9 +63,15 @@ impl<S: Store> Team<S> {
         let (now, decides) = (self.now(), role(who) >= Role::Approve);
         let (mandates, sample) = self.what_mandates_did(now).await?;
         let sample = if decides { sample } else { Vec::new() };
+        // Whatever is written after this is told the next time.
+        let upto = self.index().upto;
+        let mut work = self.news_of_work(who, seen, NEWS).await?;
         // Before the index is held below.
         let asked = self.tries_that_ask(who);
         let index = self.index();
+        let (mine, said_there) = index.waits_for(&who.name, now);
+        // Today says already that it waits for them.
+        work.retain(|one| !mine.iter().any(|mine| mine.run == *one.about()));
         let mut yes = if decides { index.needs_a_person() } else { BTreeMap::new() };
         let mut stopped = if decides { index.stopped() } else { Vec::new() };
         // Each is there once, and the reason of the mandate says more.
@@ -71,15 +80,27 @@ impl<S: Store> Team<S> {
         let mut apart: BTreeSet<Key> = told.chain(index.accepted_keys()).cloned().collect();
         // A page that only shows how other words work is no news of its own.
         apart.extend(index.only_tried());
+        // The start of a work made its page, and is one line.
+        apart.extend(work.iter().filter_map(|one| match one {
+            News::Work { page, .. } if page.version == Version(1) => Some(page.key.clone()),
+            _ => None,
+        }));
         yes.extend(asked);
         let (mut own, mut yes): (Vec<_>, Vec<_>) =
             yes.into_values().partition(|one| index.is_all_their_own(one, who.name.as_str()));
         let mut news = index.news(who.name.as_str(), seen, &apart);
+        // Whoever may not read a page hears nothing of it, and it is not counted.
+        news.retain(|one| match one {
+            News::Page { page, .. } => index.id(&page.key).is_none_or(|id| self.reads_page(who, id)),
+            _ => true,
+        });
+        news.extend(work);
         news.sort_by_cached_key(|one| (std::cmp::Reverse(one.at()), one.about().clone()));
         for all in [&mut own, &mut yes, &mut stopped] {
             all.sort_by(|one, other| (one.at, &one.what).cmp(&(other.at, &other.what)));
         }
-        let questions = index.questions(now).filter_map(|key| Some(index.line(key, now)?.line));
+        let questions = index.questions(now).filter(|key| !said_there.contains(*key));
+        let questions = questions.filter_map(|key| index.asks_people(key, now));
         let questions: Vec<_> = questions.collect();
         let (yes_total, own_total, news_total) = (yes.len(), own.len(), news.len());
         let questions_total = questions.len();
@@ -93,11 +114,13 @@ impl<S: Store> Team<S> {
             sample,
             own,
             own_total,
+            mine_total: mine.len(),
+            mine,
             questions,
             questions_total,
             news,
             news_total,
-            upto: index.upto,
+            upto: upto.min(index.upto),
         })
     }
 
@@ -115,6 +138,8 @@ impl<S: Store> Team<S> {
             (index.sample(earlier(30 * DAY)), index.held_back())
         };
         let mut lines = Vec::new();
+        let titles: BTreeMap<Key, String> =
+            given.iter().map(|one| (one.key.clone(), one.title.clone())).collect();
         for one in given {
             let Tally { day, today, paused, .. } = self.count(&one).await?.tally;
             let accepted = if day >= yesterday { today } else { 0 };
@@ -124,20 +149,26 @@ impl<S: Store> Team<S> {
             if accepted == 0 && waits == 0 && paused.is_none() && (is_over || !ends_soon) {
                 continue;
             }
-            let own = all.iter().filter(|(sampled, _)| sampled.mandate == one.key);
+            let own = all
+                .iter()
+                .filter(|(sampled, _, around)| sampled.mandate == one.key || around.contains(&one.key));
             lines.push(MandateDay {
                 mandate: one.key.clone(),
+                title: one.title.clone(),
                 day,
                 accepted,
                 waits,
                 paused,
-                until: ends_soon.then(|| one.mandate.until.clone()),
+                until: one.mandate().filter(|_| ends_soon).map(|mandate| mandate.until.clone()),
                 sample: own.clone().count(),
-                looked: own.filter(|(_, looked)| *looked).count(),
+                looked: own.filter(|(_, looked, _)| *looked).count(),
             });
         }
         let mut sample: Vec<Sampled> =
-            all.into_iter().filter(|(_, looked)| !looked).map(|(sampled, _)| sampled).collect();
+            all.into_iter().filter(|(_, looked, _)| !looked).map(|(sampled, ..)| sampled).collect();
+        for one in &mut sample {
+            one.under = titles.get(&one.mandate).cloned().unwrap_or_else(|| name_in_words(&one.mandate));
+        }
         sample.sort_by(|one, other| (other.at, &one.what.key).cmp(&(one.at, &other.what.key)));
         Ok((lines, sample))
     }
@@ -201,16 +232,18 @@ impl News {
     pub fn at(&self) -> Timestamp {
         match self {
             Self::Page { at, .. } | Self::Folder { at, .. } | Self::Answer { at, .. } => *at,
+            Self::Work { happened, .. } => happened.at,
         }
     }
 
-    /// The page, the rule of the folder or the question that it is about. No other news has the same.
+    /// The page, the rule of the folder, the question or the run that it is about. No other news has the same.
     #[must_use]
     pub fn about(&self) -> &Key {
         match self {
             Self::Page { page, .. } => &page.key,
             Self::Folder { folder, .. } => folder,
             Self::Answer { question, .. } => question,
+            Self::Work { run, .. } => run,
         }
     }
 }

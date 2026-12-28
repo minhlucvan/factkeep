@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use factkeep_contract::{CommitId, Dependency, FactId, Folder, Key, State, Version};
+use factkeep_contract::{CommitId, Dependency, FactId, Folder, Key, State, Steps, Version};
 use factkeep_core::is_stuck;
 
 use super::{Draft, Entry, Index, Page};
@@ -58,7 +58,7 @@ impl Index {
         if self.is_decided(key, draft).unwrap_or(false) {
             return None;
         }
-        let title = self.pages.get(key).map(|page| page.title.clone());
+        let title = self.pages.get(key).or_else(|| self.page_of_steps(key)).map(|page| page.title.clone());
         let name = || key.as_str().rsplit('/').next().unwrap_or_default().to_owned();
         Some(NeedsYes {
             kind,
@@ -122,7 +122,11 @@ impl Index {
             },
             at: page.map_or(entry.changed_at, |page| page.at),
             task: Some(task.clone()),
-            place: entry.drafts.iter().find(|draft| draft.key == gave.key).map(|draft| draft.place.clone()),
+            place: entry
+                .drafts
+                .iter()
+                .find(|draft| draft.key == gave.key && !draft.stays)
+                .map(|draft| draft.place.clone()),
             folder: None,
             trashed: page.is_some_and(|page| page.trashed),
             why: None,
@@ -134,9 +138,20 @@ impl Index {
         self.pages.get(key).map(|page| page.title.clone())
     }
 
+    /// What the page at this address is, wherever it stands.
+    pub fn id(&self, key: &Key) -> Option<&FactId> {
+        self.pages.get(key)?.id.as_ref()
+    }
+
     /// Whether the newest version of a page is in the trash.
     pub fn is_trashed(&self, key: &Key) -> bool {
         self.pages.get(key).is_some_and(|page| page.trashed)
+    }
+
+    /// The page whose steps lie at this key.
+    fn page_of_steps(&self, key: &Key) -> Option<&Page> {
+        let id = Steps::page(key)?;
+        self.pages.values().find(|page| page.id.as_ref() == Some(&id))
     }
 
     fn wants(&self, key: &Key, draft: &Draft) -> Option<Wants> {
@@ -147,7 +162,9 @@ impl Index {
             None
         } else if Folder::is_place(key) {
             Some(Wants::Folder)
-        } else if self.suggested.contains(key) {
+        } else if Steps::page(key).is_some() {
+            self.page_of_steps(key).filter(|page| !page.trashed).map(|_| Wants::Steps)
+        } else if self.suggested.get(key).is_some_and(|is_folder| *is_folder) {
             Some(Wants::Mandate)
         } else if !draft.artifact {
             None

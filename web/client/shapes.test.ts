@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import type { Agents, Assigned, AtWork, Beginning, Called, ChangedCollection, Computer, Favourites, FieldRefused, FieldSet, Found, Head, Journal, Keys, Logins, MadeKey, Me, Members, NewsTold, Page, Places, RoleSet, Rows, SpaceMade, Spaces, StartText, TaskLine, TaskStory, Tasks, TextFile, Tips, Today, Trust, Versions } from "./shapes.ts";
+import type { Accepted, AcceptedWay, Agents, Assigned, AtWork, Beginning, Called, ChangedCollection, Computer, Favourites, FieldRefused, FieldSet, FollowableList, Followed, Found, Head, Journal, Keys, LeftOver, Logins, MadeKey, MandateAsked, MandateChanged, MandateList, MandateStory, Me, Members, NeedsYes, NewsLine, NewsTold, Page, PageSaved, PageSteps, PageStepsRead, Places, Reviewed, RoleSet, Rows, RunChanged, RunList, RunStory, SpaceMade, Spaces, StartText, StepsDecided, StepsRead, StoredThere, TaskLine, Task, Tasks, TaskStory, TextFile, Tips, Today, Trash, Tried, Trust, Undone, Versions, WaitsForMe } from "./shapes.ts";
 
 // A Rust test reads the part between the two marks as JSON, and compares each with a real answer. TypeScript compares
 // them with the types. So neither can change alone. `fr\u006fm` is written so that `cargo xtask check` does not take it
@@ -46,6 +46,66 @@ const samples = /* samples */ {
     ],
     "standing": "waiting", "waits": false, "may_approve": true, "fields": [], "values": [], "moved": [], "rests_on": [],
     "upto": 1
+  },
+  "reviewed": {
+    "before": null,
+    "blocks": [{"marks": [], "n": 0, "problem": null, "shape": "code", "text": "kind: green\nseen: [ana, ben]\nraw: {a: 1}\nleft:"}, {"level": 1, "marks": [], "n": 1, "shape": "heading", "text": "Zhu"}],
+    "by": "people/ana",
+    "cannot_read": [],
+    "cannot_read_total": 0,
+    "cites": [],
+    "cites_hidden": 0,
+    "comments": [],
+    "comments_hidden": 0,
+    "decision": null,
+    "due": null,
+    "evidence": [],
+    "gone": false,
+    "ignored": 0,
+    "key": "teas/zhu",
+    "kind": "document",
+    "latest": 1,
+    "left_out": [],
+    "mark": "1008c234",
+    "moved": [],
+    "problems": [],
+    "recorded_at": "2026-02-06T09:00:00Z",
+    "shown": "85fc1e58",
+    "since": null,
+    "sources": {},
+    "sources_total": 0,
+    "standing": "waiting",
+    "terms": {"due": null, "kind": "asserted", "public_at": null, "status": "supported", "valid": null},
+    "text": "",
+    "title": "Zhu",
+    "title_cut": false,
+    "unchecked": false,
+    "utc_offset": 0,
+    "version": 1,
+    "versions": [{"act": null, "act_by": null, "recorded_at": "2026-02-06T09:00:00Z", "version": 1, "wrote": [["session", "run-1"], ["person", "people/ana"]]}],
+    "weak": []
+  },
+  "saved": {
+    "key": "teas/zhu", "version": 1, "newest": 1, "title": "Zhu", "at": "2026-02-06T09:00:00Z",
+    "by": { "person": "people/ana", "session": "run-1" },
+    "writes": true, "from_file": null, "frame": { "font": "serif", "locked": true }, "look": {}, "links": {}, "written": false, "joined": false,
+    "locked": { "key": "teas/zhu", "at": "2026-02-06T09:00:00Z", "by": { "person": "people/ana", "session": "run-1" } },
+    "properties": {
+      "beside": [],
+      "list": [
+        { "name": "kind", "held": "green" },
+        { "name": "seen", "held": ["ana", "ben"], "choice": true },
+        { "name": "raw", "held": { "as_is": "{a: 1}" } },
+        { "name": "left", "held": null }
+      ]
+    },
+    "doc": {
+      "type": "doc",
+      "content": [
+        { "type": "front", "attrs": { "text": "kind: green" } },
+        { "type": "heading", "attrs": { "level": 1 }, "content": [{ "type": "text", "text": "Zhu" }] }
+      ]
+    }
   },
   "field": {
     "key": "teas/zhu", "version": 2,
@@ -123,8 +183,8 @@ const samples = /* samples */ {
     "total": 1
   },
   "versions": {
-    "id": "F1-1-V3H4", "key": "teas/zhu", "upto": 1, "complete": true,
-    "versions": [{ "version": 1, "from": 1, "by": { "person": "people/ana", "session": "run-1" }, "at": "2026-02-06T09:00:00Z" }]
+    "id": "F1-2-V3H4", "key": "teas/zhu", "upto": 1, "complete": true,
+    "versions": [{ "version": 1, "fr\u006fm": 1, "by": { "person": "people/ana", "session": "run-1" }, "at": "2026-02-06T09:00:00Z" }]
   },
   "favourites": {
     "favourites": [
@@ -133,10 +193,18 @@ const samples = /* samples */ {
         "by": { "person": "people/ana", "session": "run-1" } } }
     ]
   },
+  "trash": {
+    "pages": [
+      { "id": "F1-2-V3H4", "key": "teas/pu", "version": 2, "title": "Pu", "opens": true, "icon": "leaf", "color": "green", "file": null, "at": "2026-02-06T09:00:00Z",
+        "by": { "person": "people/ana", "session": "run-1" } }
+    ],
+    "total": 1, "complete": true, "upto": 1
+  },
   "spaces": { "spaces": [{ "address": "acme", "name": "Acme", "role": "manage", "you": "people/ana" }] },
   "made": { "address": "52963337affb55cd", "name": "Two", "secret": "fk_1", "you": "people/ana" },
   "day": {
     "complete": true,
+    "mine": { "complete": true, "list": [], "total": 0 },
     "news": {
       "complete": true,
       "list": [
@@ -549,12 +617,664 @@ const samples = /* samples */ {
     "upto": 5,
     "view": { "id": "p-1", "layout": "table", "name": "Many", "only": { "property": "p-1", "test": "over", "value": "1" } },
     "writes": true
+  },
+  "mandates": {
+    "complete": true,
+    "mandates": [
+      {
+        "accepted": 3,
+        "approved": 1,
+        "suggested_asked": { "by": "people/ana", "task": "sys/tasks/2026-02-06-ef5d3b48b3d2/mandate", "words": "Move less" },
+        "corrected": 1,
+        "given_at": "2026-02-06T09:00:00Z",
+        "given_by": "people/ana",
+        "in_words": "Up to 20 changes a day from all agents below shop/market count at once if they pass 1 check, and nobody looks at them before. That includes new versions of what people wrote or approved. Many small changes can add up to a big one if nobody has ever approved the value.",
+        "mandate": "mandates/tea-prices",
+        "of_last": 3,
+        "over": false,
+        "paused": { "at": "2026-02-06T09:00:00Z", "by": "people/ana", "why": "people/ana stopped it" },
+        "says": {
+          "check": [{ "percent": 20, "rule": "moves-at-most" }],
+          "corrections": { "allowed": 2, "of_last": 50 },
+          "covers": { "from": ["agents"], "scope": "shop/market" },
+          "over_people": true,
+          "per_day": 20,
+          "sample": 100,
+          "until": "2026-06-30"
+        },
+        "stopped": 4,
+        "suggested_at": "2026-02-06T09:00:00Z",
+        "suggested_by": "agents/writer",
+    "written_by": "agents/writer",
+        "title": "A mandate",
+        "today": 3,
+        "waits": 2
+      }
+    ],
+    "upto": 20
+  },
+  "mandate": {
+    "accepted": 3,
+    "approved": 1,
+    "suggested_asked": { "by": "people/ana", "task": "sys/tasks/2026-02-06-ef5d3b48b3d2/mandate", "words": "Move less" },
+    "called": { },
+    "changing": {
+      "by": "people/ana",
+      "for": "agents/writer",
+      "task": "sys/tasks/2026-02-06-6ed03d6a9fd0/mandate",
+      "words": "Move less"
+    },
+    "corrected": 1,
+    "given_at": "2026-02-06T09:00:00Z",
+    "given_by": "people/ana",
+    "in_words": "Up to 20 changes a day from all agents below shop/market count at once if they pass 1 check, and nobody looks at them before. That includes new versions of what people wrote or approved. Many small changes can add up to a big one if nobody has ever approved the value.",
+    "looked": 1,
+    "mandate": "mandates/tea-prices",
+    "title": "A mandate",
+    "more_policies": 0,
+    "looks": { },
+    "next": {
+      "about": { "by": { "agent": "agents/writer", "session": "run-1" }, "text": "Because the list is long." },
+      "checks": [
+        {
+          "but": "Many small changes can add up to a big one if nobody has ever approved the value.",
+          "name": "Changes only a little",
+          "says": [{ "text": "By at most 10 percent, up or down" }]
+        }
+      ],
+      "says": {
+        "check": [{ "percent": 10, "rule": "moves-at-most" }],
+        "corrections": { "allowed": 2, "of_last": 50 },
+        "covers": { "from": ["agents"], "scope": "shop/market" },
+        "over_people": true,
+        "per_day": 20,
+        "sample": 100,
+        "until": "2026-06-30"
+      },
+      "title": "A mandate",
+      "version": 2,
+      "words": [
+        { "text": "Changes fr\u006fm " },
+        { "text": "all agents" },
+        { "text": " in " },
+        { "place": "shop/market" },
+        { "text": " are taken over without asking you, until " },
+        { "day": "2026-06-30" },
+        { "text": ". At most 20 a day." },
+        { "text": " That includes new versions of what people wrote or approved." }
+      ]
+    },
+    "next_words": [{ "marks": [], "n": 0, "shape": "paragraph", "text": "Because the list is long." }],
+    "now": {
+      "about": { "by": { "agent": "agents/writer", "session": "run-1" }, "text": "Because the list is long." },
+      "checks": [
+        {
+          "but": "Many small changes can add up to a big one if nobody has ever approved the value.",
+          "name": "Changes only a little",
+          "says": [{ "text": "By at most 20 percent, up or down" }]
+        }
+      ],
+      "says": {
+        "check": [{ "percent": 20, "rule": "moves-at-most" }],
+        "corrections": { "allowed": 2, "of_last": 50 },
+        "covers": { "from": ["agents"], "scope": "shop/market" },
+        "over_people": true,
+        "per_day": 20,
+        "sample": 100,
+        "until": "2026-06-30"
+      },
+      "title": "A mandate",
+      "version": 1,
+      "words": [
+        { "text": "Changes fr\u006fm " },
+        { "text": "all agents" },
+        { "text": " in " },
+        { "place": "shop/market" },
+        { "text": " are taken over without asking you, until " },
+        { "day": "2026-06-30" },
+        { "text": ". At most 20 a day." },
+        { "text": " That includes new versions of what people wrote or approved." }
+      ]
+    },
+    "now_words": [{ "marks": [], "n": 0, "shape": "paragraph", "text": "Because the list is long." }],
+    "of_last": 3,
+    "over": false,
+    "paused": { "at": "2026-02-06T09:00:00Z", "by": "people/ana", "why": "people/ana stopped it" },
+    "policies": [{ "about": "Two offers.", "key": "policies/buying", "only_for": ["stock"], "title": "Buying", "version": 1 }],
+    "sample": 2,
+    "says": {
+      "check": [{ "percent": 20, "rule": "moves-at-most" }],
+      "corrections": { "allowed": 2, "of_last": 50 },
+      "covers": { "from": ["agents"], "scope": "shop/market" },
+      "over_people": true,
+      "per_day": 20,
+      "sample": 100,
+      "until": "2026-06-30"
+    },
+    "shown": "8b1a9953c4611296a827abf8c47804d7",
+    "stopped": 4,
+    "suggested_at": "2026-02-06T09:00:00Z",
+    "suggested_by": "agents/writer",
+    "written_by": "agents/writer",
+    "today": 3,
+    "waits": 2
+  },
+  "accepted": {
+    "accepted": [
+      {
+        "at": "2026-02-06T09:00:00Z",
+        "checks": [
+          {
+            "check": "moves-at-most",
+            "says": "yes",
+            "why": "it moves from 4.0 to 4.1, by 2.5 percent, and 20 percent is the limit"
+          }
+        ],
+        "key": "shop/market/zhu",
+        "moved": { "now": 4.1, "was": 4.0 },
+        "title": "zhu",
+        "version": 2
+      },
+      {
+        "at": "2026-02-06T09:00:00Z",
+        "checks": [
+          {
+            "check": "moves-at-most",
+            "says": "yes",
+            "why": "it moves from 4.0 to 4.1, by 2.5 percent, and 20 percent is the limit"
+          }
+        ],
+        "key": "shop/market/mao",
+        "moved": { "now": 4.1, "was": 4.0 },
+        "title": "mao",
+        "version": 2
+      }
+    ],
+    "complete": true,
+    "total": 2,
+    "upto": 10
+  },
+  "left_over": {
+    "complete": true,
+    "left": [
+      {
+        "at": "2026-02-06T09:00:00Z",
+        "key": "shop/market/zhu",
+        "moved": { "now": 9, "was": 4.1 },
+        "stopped": { "by": "check", "why": "it moves from 4.1 to 9, by 119.51 percent, and 20 percent is the limit" },
+        "title": "zhu",
+        "version": 3
+      }
+    ],
+    "total": 1,
+    "upto": 15
+  },
+  "way": {
+    "at": "2026-02-06T09:00:00Z",
+    "by": { "agent": "agents/writer", "session": "run-1" },
+    "checks": [
+      {
+        "check": "moves-at-most",
+        "says": "yes",
+        "why": "it moves from 4.0 to 4.1, by 2.5 percent, and 20 percent is the limit"
+      }
+    ],
+    "given_at": "2026-02-06T09:00:00Z",
+    "given_by": "people/ana",
+    "key": "shop/market/zhu",
+    "mandate": { "key": "mandates/tea-prices", "version": 1 },
+    "sources": [{ "quote": "Now 4.1.", "source": "mail/harbour" }],
+    "version": 2
+  },
+  "tried": {
+    "accepted": 3,
+    "changes": 7,
+    "decided": 4,
+    "in_words": "Up to 20 changes a day from all agents below shop/market count at once if they pass 1 check, and nobody looks at them before. That includes new versions of what people wrote or approved. Many small changes can add up to a big one if nobody has ever approved the value.",
+    "looks": { },
+    "mistakes": [{ "key": "shop/market/mao", "refused": true, "version": 2 }],
+    "mistakes_total": 1,
+    "stopped": [
+      {
+        "key": "shop/market/gyo",
+        "version": 1,
+        "why": "no value before it counts, so nobody can tell how far it moves"
+      },
+      {
+        "key": "shop/market/zhu",
+        "version": 3,
+        "why": "it moves from 4.1 to 9, by 119.51 percent, and 20 percent is the limit"
+      },
+      {
+        "key": "shop/market/zhu",
+        "version": 1,
+        "why": "no value before it counts, so nobody can tell how far it moves"
+      },
+      {
+        "key": "shop/market/mao",
+        "version": 1,
+        "why": "no value before it counts, so nobody can tell how far it moves"
+      }
+    ]
+  },
+  "undone": {
+    "back": [{ "again": 1, "key": "shop/market/gyo", "version": 2 }],
+    "commit": 19,
+    "done": false,
+    "kept": [
+      { "accepted": 2, "key": "shop/market/mao", "version": 2, "why": "a person refused it since" },
+      { "accepted": 2, "key": "shop/market/zhu", "version": 3, "why": "agents/writer wrote version 3 since" }
+    ],
+    "rests": [{ "key": "shop/offer", "version": 1 }],
+    "upto": 19
+  },
+  "mandate_asked": { "commit": 19, "for": "agents/writer", "task": "sys/tasks/2026-02-06-6ed03d6a9fd0/mandate" },
+  "mandate_changed": { "commit": 21, "mandate": "mandates/tea-prices", "version": 3 },
+  "steps_wait": [
+    { "key": "sys/steps/f1-2-v3h4", "version": 1, "kind": "steps", "title": "How we release", "by": "people/ana", "at": "2026-02-06T09:00:00Z" }
+  ],
+  "drafts": [
+    { "key": "sys/drafts/2026-02-06-6ed03d6a9fd0/step-1/1", "place": "release/news", "stays": true, "chosen": { "place": "news/14", "by": "people/ana" } }
+  ],
+  "steps_read": {
+    "commit": 7,
+    "page": {
+      "id": "F1-2-V3H4",
+      "key": "handbook/release",
+      "version": 1
+    },
+    "steps": {
+      "read_from": [
+        {
+          "page": "F1-2-V3H4",
+          "version": 1
+        }
+      ],
+      "steps": [
+        {
+          "says": "The maker goes through Checks and puts it into News.",
+          "title": "Goes through Checks",
+          "role": "Maker",
+          "who": "agents/builder",
+          "uses": "F1-3-V3H4",
+          "to": "F1-4-V3H4"
+        },
+        {
+          "says": "The owner signs it.",
+          "title": "Signs it",
+          "role": "Owner",
+          "who": "people/ana",
+          "is_yes": true
+        }
+      ],
+      "read_by": "people/ana",
+      "read_at": "2026-02-06T09:00:00Z"
+    },
+    "version": 1,
+    "is_new": true,
+    "unsure": []
+  },
+  "steps_decided": {
+    "commit": 8,
+    "page": {
+      "id": "F1-2-V3H4",
+      "key": "handbook/release",
+      "version": 1
+    },
+    "approved": {
+      "version": 1,
+      "steps": {
+        "read_from": [
+          {
+            "page": "F1-2-V3H4",
+            "version": 1
+          }
+        ],
+        "steps": [
+          {
+            "says": "The maker goes through Checks and puts it into News.",
+            "title": "Goes through Checks",
+            "role": "Maker",
+            "who": "agents/builder",
+            "uses": "F1-3-V3H4",
+            "to": "F1-4-V3H4"
+          },
+          {
+            "says": "The owner signs it.",
+            "title": "Signs it",
+            "role": "Owner",
+            "who": "people/ana",
+            "is_yes": true
+          }
+        ],
+        "read_by": "people/ana",
+        "read_at": "2026-02-06T09:00:00Z"
+      }
+    },
+    "is_older": false,
+    "at": [
+      0,
+      0
+    ]
+  },
+  "steps": {
+    "page": {
+      "id": "F1-2-V3H4",
+      "key": "handbook/release",
+      "version": 1
+    },
+    "approved": {
+      "version": 1,
+      "steps": {
+        "read_from": [
+          {
+            "page": "F1-2-V3H4",
+            "version": 1
+          }
+        ],
+        "steps": [
+          {
+            "says": "The maker goes through Checks and puts it into News.",
+            "title": "Goes through Checks",
+            "role": "Maker",
+            "who": "agents/builder",
+            "uses": "F1-3-V3H4",
+            "to": "F1-4-V3H4"
+          },
+          {
+            "says": "The owner signs it.",
+            "title": "Signs it",
+            "role": "Owner",
+            "who": "people/ana",
+            "is_yes": true
+          }
+        ],
+        "read_by": "people/ana",
+        "read_at": "2026-02-06T09:00:00Z"
+      }
+    },
+    "is_older": false,
+    "at": [
+      0,
+      1
+    ]
+  },
+  "followable": {
+    "pages": [
+      {
+        "page": {
+          "id": "F1-2-V3H4",
+          "key": "handbook/release",
+          "version": 1
+        },
+        "title": "How we release",
+        "steps": 2,
+        "going": 1
+      }
+    ],
+    "complete": true,
+    "upto": 11
+  },
+  "followed": {
+    "commit": 9,
+    "run": "sys/runs/2026-02-06-6ed03d6a9fd0",
+    "page": {
+      "id": "F1-2-V3H4",
+      "key": "handbook/release/release-14",
+      "version": 1
+    },
+    "list": {
+      "id": "F1-2-V3H4",
+      "key": "handbook/release",
+      "version": 1
+    },
+    "steps": {
+      "key": "sys/steps/f1-2-v3h4",
+      "version": 1
+    },
+    "tasks": {
+      "step-1": "sys/tasks/2026-02-06-6ed03d6a9fd0/step-1",
+      "step-2": "sys/tasks/2026-02-06-6ed03d6a9fd0/step-2"
+    }
+  },
+  "runs": {
+    "runs": [
+      {
+        "run": "sys/runs/2026-02-06-6ed03d6a9fd0",
+        "playbook": {
+          "key": "sys/steps/f1-2-v3h4",
+          "version": 1
+        },
+        "scope": "handbook",
+        "stage": "going",
+        "started_by": "people/ana",
+        "started_at": "2026-02-06T09:00:00Z",
+        "work": {
+          "page": {
+            "id": "F1-2-V3H4",
+            "key": "handbook/release/release-14",
+            "version": 1
+          },
+          "title": "Release 14",
+          "stage": "waits",
+          "step": "step-2",
+          "doing": "Signs it",
+          "who": "people/ana"
+        }
+      }
+    ],
+    "complete": true,
+    "upto": 11
+  },
+  "run": {
+    "run": "sys/runs/2026-02-06-6ed03d6a9fd0",
+    "playbook": {
+      "key": "sys/steps/f1-2-v3h4",
+      "version": 1
+    },
+    "scope": "handbook",
+    "stage": "going",
+    "started_by": "people/ana",
+    "started_at": "2026-02-06T09:00:00Z",
+    "work": {
+      "page": {
+        "id": "F1-2-V3H4",
+        "key": "handbook/release/release-14",
+        "version": 1
+      },
+      "title": "Release 14",
+      "stage": "waits",
+      "step": "step-2",
+      "doing": "Signs it",
+      "who": "people/ana"
+    },
+    "works_on": {},
+    "why": "Release 14",
+    "steps": [
+      {
+        "name": "step-1",
+        "title": "Goes through Checks",
+        "says": "The maker goes through Checks and puts it into News.",
+        "task": "sys/tasks/2026-02-06-6ed03d6a9fd0/step-1",
+        "stage": "passed",
+        "for": "agents/builder",
+        "by": [
+          "agents/builder"
+        ],
+        "gave": [
+          {
+            "key": "sys/drafts/2026-02-06-6ed03d6a9fd0/step-1/1",
+            "version": 1
+          }
+        ],
+        "made": [
+          {
+            "what": {
+              "key": "sys/drafts/2026-02-06-6ed03d6a9fd0/step-1/1",
+              "version": 1
+            },
+            "title": "News of 14",
+            "is_draft": true,
+            "place": "news/news"
+          }
+        ]
+      },
+      {
+        "name": "step-2",
+        "title": "Signs it",
+        "says": "The owner signs it.",
+        "task": "sys/tasks/2026-02-06-6ed03d6a9fd0/step-2",
+        "stage": "ready",
+        "is_yes": true,
+        "for": "people/ana"
+      }
+    ],
+    "sign": [
+      {
+        "what": {
+          "key": "sys/drafts/2026-02-06-6ed03d6a9fd0/step-1/1",
+          "version": 1
+        },
+        "title": "News of 14",
+        "is_draft": true,
+        "place": "news/news"
+      }
+    ],
+    "happened": [
+      {
+        "what": "started",
+        "at": "2026-02-06T09:00:00Z",
+        "by": "people/ana", "why": "Release 14"
+      },
+      {
+        "what": "taken",
+        "at": "2026-02-06T09:00:00Z",
+        "by": "agents/builder",
+        "step": "step-1"
+      },
+      {
+        "what": "done",
+        "at": "2026-02-06T09:00:00Z",
+        "by": "agents/builder",
+        "step": "step-1",
+        "why": "It is short.",
+        "gave": [
+          {
+            "key": "sys/drafts/2026-02-06-6ed03d6a9fd0/step-1/1",
+            "version": 1
+          }
+        ]
+      }
+    ]
+  },
+  "kept_steps": {
+    "read_from": [
+      {
+        "page": "F1-2-V3H4",
+        "version": 1
+      }
+    ],
+    "steps": [
+      {
+        "says": "The maker goes through Checks and puts it into News.",
+        "title": "Goes through Checks",
+        "role": "Maker",
+        "who": "agents/builder",
+        "uses": "F1-3-V3H4",
+        "to": "F1-4-V3H4"
+      },
+      {
+        "says": "The owner signs it.",
+        "title": "Signs it",
+        "role": "Owner",
+        "who": "people/ana",
+        "is_yes": true
+      }
+    ],
+    "read_by": "people/ana",
+    "read_at": "2026-02-06T09:00:00Z"
+  },
+  "waits_for_me": [
+    {
+      "run": "sys/runs/2026-02-06-6ed03d6a9fd0",
+      "page": {
+        "id": "F1-2-V3H4",
+        "key": "handbook/release/release-14",
+        "version": 1
+      },
+      "title": "Release 14",
+      "stage": "waits",
+      "step": "step-2",
+      "doing": "Signs it",
+      "who": "people/ana",
+      "is_yes": true,
+      "at": "2026-02-06T09:00:00Z"
+    }
+  ],
+  "work_news": [
+    {
+      "kind": "work",
+      "run": "sys/runs/2026-02-06-6ed03d6a9fd0",
+      "page": {
+        "key": "work-release/release-14",
+        "version": 1
+      },
+      "title": "Release 14",
+      "doing": "Goes through Checks and puts it into News",
+      "what": "done",
+      "at": "2026-02-06T09:00:00Z",
+      "by": "agents/builder",
+      "step": "step-1",
+      "why": "It is short.",
+      "gave": [
+        {
+          "key": "sys/drafts/2026-02-06-6ed03d6a9fd0/step-1/1",
+          "version": 1
+        }
+      ],
+      "looks": {
+        "work-release/release-14": {
+          "icon": "list",
+          "color": "blue"
+        }
+      }
+    }
+  ],
+  "run_changed": {
+    "commit": 12,
+    "run": "sys/runs/2026-02-06-6ed03d6a9fd0",
+    "playbook": {
+      "key": "sys/steps/f1-2-v3h4",
+      "version": 1
+    },
+    "scope": "handbook",
+    "stage": "going",
+    "started_by": "people/ana",
+    "started_at": "2026-02-06T09:00:00Z",
+    "work": {
+      "page": {
+        "id": "F1-2-V3H4",
+        "key": "handbook/release/release-14",
+        "version": 1
+      },
+      "title": "Release 14",
+      "stage": "waits",
+      "step": "step-2",
+      "doing": "Signs it",
+      "who": "people/ana"
+    }
+  },
+  "stored": {
+    "records": [
+      null
+    ]
   }
 } /* end */ satisfies {
   news: NewsTold;
   head: Head;
   me: Me;
   page: Page;
+  saved: PageSaved;
   field: FieldSet;
   refused: FieldRefused;
   members: Members;
@@ -570,7 +1290,9 @@ const samples = /* samples */ {
   places: Places;
   found: Found;
   versions: Versions;
+  reviewed: Reviewed;
   favourites: Favourites;
+  trash: Trash;
   spaces: Spaces;
   made: SpaceMade;
   journal: Journal;
@@ -590,6 +1312,29 @@ const samples = /* samples */ {
   rows: Rows;
   folder_changed: ChangedCollection;
   rows_gone: Rows;
+  mandates: MandateList;
+  mandate: MandateStory;
+  accepted: Accepted;
+  left_over: LeftOver;
+  way: AcceptedWay;
+  tried: Tried;
+  undone: Undone;
+  mandate_asked: MandateAsked;
+  mandate_changed: MandateChanged;
+  steps_wait: NeedsYes[];
+  drafts: Task["drafts"];
+  steps_read: StepsRead;
+  steps_decided: StepsDecided;
+  steps: PageSteps;
+  followable: FollowableList;
+  followed: Followed;
+  runs: RunList;
+  run: RunStory;
+  kept_steps: PageStepsRead;
+  waits_for_me: WaitsForMe[];
+  work_news: NewsLine[];
+  run_changed: RunChanged;
+  stored: StoredThere;
 };
 
 test("the samples are JSON, as the server would send them", () => {

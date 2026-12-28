@@ -28,6 +28,8 @@ type Own = {
   onEdit: (isOn: boolean) => void;
   heading: (column: Column, inside: ReactNode) => ReactNode;
   onMonth: (month: string) => void;
+  /** Stands at the end of each column of a board. */
+  foot?: () => ReactNode;
 };
 
 /** The pages of a folder as its view has them. */
@@ -181,6 +183,19 @@ function valuesOf({ rows, columns }: Pick<Own, "rows" | "columns">, row: RowOf):
     if (column === by || said(value, column.kind) === "") return [];
     return [{ column, held: value, value: <Value value={value} kind={column.kind} /> }];
   });
+}
+
+/** Pages with nothing but their names. */
+export function Plain({ title, rows }: { title: string; rows: readonly RowOf[] }) {
+  const { link } = useGoing();
+  if (!rows.length) return null;
+  return (
+    <Lines label={title}>
+      {rows.map((row) => (
+        <Line key={row.key} look={lookAt(row)} name={<bdi>{row.title}</bdi>} {...link(addressOf(row.key, row))} />
+      ))}
+    </Lines>
+  );
 }
 
 /** So many values stand in a line. All of them stand on the page. */
@@ -348,6 +363,7 @@ function Board(own: Own) {
             ))}
           </ul>
           <More {...own} of={group} left={group.count - group.rows.length} />
+          {own.foot?.()}
         </section>
       ))}
     </div>

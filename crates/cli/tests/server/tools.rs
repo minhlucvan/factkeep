@@ -70,7 +70,7 @@ fn a_reader_sees_no_tool_that_writes() {
     let server = folder.serve();
     assert_eq!(
         names(&server, &reader),
-        ["map", "inbox", "read", "find", "get", "explain", "history", "check"]
+        ["map", "inbox", "read", "find", "get", "explain", "history", "check", "manual"]
     );
     let given = json!({"changes": [{"key": "a", "value": 1, "kind": "observed"}]});
     let held = json!({"task": "sys/tasks/a", "claim": 1});
@@ -90,6 +90,26 @@ fn a_reader_sees_no_tool_that_writes() {
     );
 }
 
+/// The most that each tool may take, so that one that grows is named. All together have less than the sum.
+const SHARES: [(&str, usize); 16] = [
+    ("map", 200),
+    ("inbox", 230),
+    ("claim", 330),
+    ("read", 380),
+    ("push", 1_750),
+    ("assign", 1_290),
+    ("hold", 800),
+    ("query", 320),
+    ("playbook", 490),
+    ("find", 560),
+    ("get", 330),
+    ("explain", 250),
+    ("history", 310),
+    ("check", 350),
+    ("write", 1_900),
+    ("manual", 240),
+];
+
 /// Scenario: mcp-over-http: The tools are few
 #[test]
 fn the_tools_are_short() {
@@ -98,8 +118,22 @@ fn the_tools_are_short() {
     let person = folder.key("acme", "people/ana", "approve").1;
     let server = folder.serve();
     for key in [&key, &person] {
-        let listed = server.rpc(key, "tools/list", &json!({})).json()["result"]["tools"].to_string();
-        assert!(listed.len() < 10_000, "{} characters", listed.len());
+        let listed = server.rpc(key, "tools/list", &json!({})).json()["result"]["tools"].clone();
+        for tool in listed.as_array().unwrap() {
+            let name = tool["name"].as_str().unwrap();
+            let share = SHARES
+                .iter()
+                .find(|(known, _)| *known == name)
+                .unwrap_or_else(|| panic!("`{name}` has no share"));
+            let size = tool.to_string().len();
+            assert!(
+                size <= share.1,
+                "`{name}` takes {size} characters, and its share is {}: say it in docs/manual",
+                share.1
+            );
+        }
+        let size = listed.to_string().len();
+        assert!(size < 9_700, "{size} characters");
     }
     let hello = json!({"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}});
     let said = server.rpc(&key, "initialize", &hello).json()["result"]["instructions"].to_string();
@@ -132,6 +166,31 @@ fn the_example_of_a_fact_works() {
     server
         .tool(&agent, "push", &json!({"held": held, "facts": [example], "note": "x", "done": true}))
         .unwrap();
+}
+
+/// The list has no example of a name, so the refusal shows one that is right.
+#[test]
+fn a_wrong_name_of_a_task_is_refused_with_a_right_one() {
+    let folder = Folder::new();
+    let agent = folder.key("acme", "agents/writer", "work").1;
+    let server = folder.serve();
+    let ask = |name: &str| {
+        let task = json!({"tasks": [{"name": name, "title": "May", "goal": "Check it"}]});
+        server.tool(&agent, "assign", &task)
+    };
+    for (wrong, right) in [
+        ("Check May", "check-may"),
+        ("check_may.", "check-may"),
+        ("-check--may", "check-may"),
+        ("", "check-may"),
+        ("Đơn", "n"),
+        (&"Long ".repeat(50), &format!("{}long", "long-".repeat(11))),
+    ] {
+        let said = ask(wrong).unwrap_err();
+        assert_eq!(said["code"], "invalid", "{said}");
+        assert!(said["message"].as_str().unwrap().ends_with(&format!("such as `{right}`")), "{said}");
+        ask(right).unwrap();
+    }
 }
 
 /// An agent did this in a trial, and the agents after it went on without the document.
@@ -404,6 +463,7 @@ fn a_name_that_no_tool_has_is_refused_with_the_nearest() {
         ("history", "befroe", "before"),
         ("check", "scoep", "scope"),
         ("write", "chagnes", "changes"),
+        ("manual", "tpoic", "topic"),
     ];
     let mut all = names(&server, &agent);
     all.sort();

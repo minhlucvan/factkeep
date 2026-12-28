@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import type { TaskLine, TaskStep, TaskStory } from "../../client/shapes.ts";
-import { behind, isWanted, whoHas, until, boxesOf, codeIn, countOf, happened, rowOf, stageOf, textOf } from "./says.ts";
+import { behind, isWanted, whoHas, until, boxesOf, codeIn, countOf, happened, rowOf, stageOf, textOf, whereTo } from "./says.ts";
 
 const at = "2026-02-06T09:00:00Z";
 const ME = "people/ana";
@@ -93,4 +93,16 @@ test("how many there are", () => {
   expect(countOf(0)).toBe("No tasks");
   expect(countOf(1)).toBe("1 task");
   expect(countOf(10_000)).toBe("10,000 tasks");
+});
+
+test("where a draft goes is what its agent wished only if nobody else decides it", () => {
+  const draft = { key: "sys/drafts/a/1", place: "handbook/prices" };
+  expect(whereTo(draft)).toBe("It goes to Handbook / Prices");
+  // The place is only the wish of the agent, so it is not told.
+  const ofStep = { ...draft, stays: true };
+  expect(whereTo(ofStep)).toBe("The steps or a person decide where it goes");
+  expect(whereTo({ ...ofStep, chosen: { place: "news/may", by: ME } })).toBe("It goes to News / May");
+  expect(whereTo({ ...ofStep, chosen: { by: ME } })).toBe("It stays with this work");
+  // After a stop nothing goes anywhere by itself, whatever was chosen before.
+  for (const one of [ofStep, { ...ofStep, chosen: { place: "news/may", by: ME } }]) expect(whereTo(one, true)).toBe("It stays with this work, which was stopped");
 });

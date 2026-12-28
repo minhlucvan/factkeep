@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import { lookOf } from "./looks.ts";
-import { ago, daysAgo, namesIn, nameOf, parents, placeName, sentence } from "./words.ts";
+import { ago, daysAgo, isMandate, mandateAddress, mandateAt, mandateName, namesIn, nameInWords, nameOf, parents, placeName, runWith, sentence } from "./words.ts";
 
 test("names for programs become names for people, and two never look the same", () => {
   expect(["agents/stock-watcher", "people/anna-lee", "people/a/b", "people/you", "people/x--y"].map(nameOf)).toEqual(["stock-watcher", "Anna lee", "A / B", "people/you", "X--y"]);
@@ -13,6 +13,10 @@ test("names for programs become names for people, and two never look the same", 
   ];
   expect(all.map(({ key }) => namesIn(all)(key))).toEqual(["Prices (one)", "prices  (two)", "Three"]);
   expect([parents("a/b/c"), parents("a"), sentence("you only see"), sentence("Why?")]).toEqual([["a", "a/b"], [], "You only see.", "Why?"]);
+});
+
+test("a property is called in words, and a day or a number in its name stays one", () => {
+  expect(["stock_g", "stock-left", "week_48", "due_2026-02-06", "size_10_12", "a--b", "_own"].map(nameInWords)).toEqual(["Stock g", "Stock left", "Week 48", "Due 2026-02-06", "Size 10_12", "A--b", "_own"]);
 });
 
 test("a time is said as people say it, and what lies ahead is said whole", () => {
@@ -40,4 +44,22 @@ test("a page keeps its look, and only a sign is a sign", () => {
   for (const none of ["A", "<img src=x>", "constructor", ""]) expect(lookOf("teas/zhu", { icon: none })).toEqual(lookOf("teas/zhu", {}));
   expect([lookOf("teas", null).sign, lookOf("teas/a", { table: true }).sign, lookOf("teas/a", { icon: "day" }).sign]).toEqual(["folder", "sheet", "sun"]);
   expect([lookOf("handbook", null), lookOf("agents/writer", {}).sign, lookOf("constructor", {}).sign]).toEqual([{ sign: "book", tone: "blue" }, "agent", "doc"]);
+});
+
+test("a mandate has an address of its own, also with the pages that it is about", () => {
+  for (const [key, address] of [
+    ["mandates/tea-prices", "/trust/tea-prices"],
+    ["mandates/prices/tea", "/trust/prices/tea"],
+    ["shop/mandates/tea-prices", "/trust/shop/mandates/tea-prices"],
+  ] as const) {
+    expect(mandateAddress(key)).toBe(address);
+    expect(mandateAt(address.slice("/trust/".length))).toBe(key);
+  }
+  expect([mandateName("shop/mandates/tea-prices"), mandateName("mandates/tea", "Prices from Harbour Roast")]).toEqual(["Tea prices", "Prices from Harbour Roast"]);
+  expect(["mandates", "sys/mandates/tea", "shop/tea", "mandates-old/a"].filter(isMandate)).toEqual([]);
+});
+
+test("a task or a draft says to which work it belongs", () => {
+  expect(["sys/tasks/2026-a/step-1", "sys/drafts/2026-a/step-12/3", "sys/drafts/2026-a/step-2-photo/1"].map(runWith)).toEqual(["sys/runs/2026-a", "sys/runs/2026-a", "sys/runs/2026-a"]);
+  expect(["sys/tasks/buy", "sys/drafts/buy/1", "shop/step-1", "sys/drafts/a/steps/1"].map(runWith)).toEqual([undefined, undefined, undefined, undefined]);
 });

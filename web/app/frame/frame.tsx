@@ -2,12 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 
 import { Button } from "../../design/button.tsx";
 import { useIsNarrow } from "../using.tsx";
-import { Finding, FinderContext } from "./finding.tsx";
+import { Finding, FinderContext, type Makes } from "./finding.tsx";
 import { SideContext, SideList } from "./side.tsx";
 import "./frame.css";
 
-/** The list at the side, the box to look for something, and what a person has to know. The page itself brings its bar. */
-export function Frame({ news, onNews, at, children }: { news: string; onNews: (() => void) | undefined; at: string; children: ReactNode }) {
+/** The list at the side, the box to look for something, and what a person has to know. The page itself brings its bar.
+ * `adds` is the way to a new page, and `makes` makes one with a title. Both use this folder, so they come from outside. */
+export function Frame({ news, onNews, at, adds, makes, children }: { adds: ReactNode; makes: Makes; news: string; onNews: (() => void) | undefined; at: string; children: ReactNode }) {
   const isNarrow = useIsNarrow();
   const [isHidden, setHidden] = useState(false);
   const [isAbove, setAbove] = useState(false);
@@ -57,7 +58,7 @@ export function Frame({ news, onNews, at, children }: { news: string; onNews: ((
             }}
           >
             {context.isAbove && <div className="beside" onClick={hide} />}
-            <SideList onHide={hide} onFind={() => find()} />
+            <SideList onHide={hide} onFind={() => find()} adds={adds} />
           </div>
         )}
         <main id="main">
@@ -75,7 +76,7 @@ export function Frame({ news, onNews, at, children }: { news: string; onNews: ((
           </div>
           {children}
         </main>
-        <Finding key={finding.turn} start={finding.start} isOpen={finding.isOpen} onOpen={(isOpen) => setFinding((now) => ({ ...now, isOpen }))} />
+        <Finding key={finding.turn} makes={makes} start={finding.start} isOpen={finding.isOpen} onOpen={(isOpen) => setFinding((now) => ({ ...now, isOpen }))} />
       </FinderContext>
     </SideContext>
   );

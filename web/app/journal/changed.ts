@@ -1,4 +1,4 @@
-import type { ChangedPage, Held } from "../../client/shapes.ts";
+import type { ChangedPage, Held, MandateChange } from "../../client/shapes.ts";
 import { dayWords, nameInWords, placeName } from "../words.ts";
 
 /** So many letters of a value stand in a line. All of it stands on the page. */
@@ -29,6 +29,13 @@ export function changedInLines({ values, more, text }: ChangedPage): string[] {
   if (more > 0) lines.push(`And ${more.toLocaleString("en-GB")} more`);
   if (text) lines.push("Changed the title or the text");
   return lines;
+}
+
+const plain = (value: unknown): string => (typeof value === "string" ? value : JSON.stringify(value));
+/** What a mandate accepted or left, in one line for each thing. */
+export function whatMoved({ moved, changed }: Pick<MandateChange, "moved" | "changed">): string[] {
+  if (moved) return [moved.was === undefined ? plain(moved.now) : `${plain(moved.was)} to ${plain(moved.now)}`];
+  return changed ? changedInLines(changed) : [];
 }
 
 /** What changed in a page, after the name of who did it: "changed Price to 1.50, it was 1.20". */

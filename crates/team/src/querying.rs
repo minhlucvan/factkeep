@@ -47,7 +47,7 @@ pub(crate) enum From<'a> {
     /// The work of whoever asks: this task, or what they worked on lately.
     Caller(Option<(&'a Key, &'a Task)>),
     /// An event, and the task whose work it was if there is one.
-    Event(Option<Origin>),
+    Event(Option<Box<Origin>>),
 }
 
 impl Approved {
@@ -162,7 +162,8 @@ impl<S: Store> Team<S> {
             return Ok(());
         }
         let read = read_bundle(key, value, |sha256| self.small_file(sha256));
-        read.map(|_| ()).map_err(|problem| Error::Invalid(format!("`{key}`: {problem}")))
+        read.map_err(|problem| Error::Invalid(format!("`{key}`: {problem}")))?;
+        self.carries_mandates(key, value)
     }
 
     /// The version of a bundle that answers: this one, or the newest that a person approved.
@@ -317,7 +318,7 @@ impl<S: Store> Team<S> {
             }
         }
         let mut making = match from {
-            From::Event(origin) => self.make_from(who, &new, origin, None).await?,
+            From::Event(origin) => self.make_from(who, &new, origin.map(|origin| *origin), None).await?,
             From::Caller(parent) => self.make_as(who, &new, parent).await?,
         };
         for write in &mut making.writes {

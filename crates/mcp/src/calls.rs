@@ -13,6 +13,7 @@ use serde::de::{DeserializeOwned, Error as _};
 use serde::{Deserialize, Deserializer};
 use serde_json::{Value, json};
 
+use crate::manual::help;
 use crate::shown::{
     Answer, Older, Refusal, Shown, Wrote, WroteFact, fit, json, link_name, names_of, short_problem, unsaid,
 };
@@ -48,6 +49,8 @@ pub(crate) struct Calls<S = AnyStore> {
     problems: Problems,
     /// Who is asked first when an agent finds.
     pub finder: Option<Finder>,
+    /// The tools that this caller has apart from these.
+    pub beside: Vec<&'static str>,
     utc_offset: i32,
     /// Whether the store lets nobody decide under a name that is not theirs.
     proved: bool,
@@ -60,14 +63,14 @@ pub(crate) struct Calls<S = AnyStore> {
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Find {
-    /// A fact must hold each, so give one or two. Case and accents do not matter
+    /// A fact must hold each, so give one or two
     #[serde(default)]
     words: String,
     /// Only this and all below, such as team
     #[serde(default, deserialize_with = "scope")]
     #[schemars(with = "Option<Key>")]
     scope: Option<Key>,
-    /// Only facts whose last writer gave a name with this in it: not proof
+    /// Part of the writer's name: not proof
     by: Option<String>,
     /// Else 20
     limit: Option<usize>,
@@ -101,12 +104,18 @@ pub(crate) struct History {
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Check {
-    /// Only this and all below, such as team
+    /// As in `find`
     #[serde(default, deserialize_with = "scope")]
     #[schemars(with = "Option<Key>")]
     scope: Option<Key>,
     /// The `next` it gave
     after: Option<Key>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Manual {
+    topic: Option<String>,
 }
 
 #[derive(Deserialize, JsonSchema)]
@@ -124,7 +133,7 @@ pub(crate) struct Write {
 #[derive(JsonSchema)]
 #[expect(dead_code, reason = "`nested` reads it, and this describes it: a test compares them")]
 struct Flat {
-    /// Lower case words joined by - and /, such as team/price
+    /// Such as team/price
     key: Key,
     /// The version you read. A new fact has none, and needs `value` and `kind`
     saw: Option<Version>,
@@ -136,18 +145,18 @@ struct Flat {
     /// observed: read from a live system. extracted: quoted from a document. derived: worked out from other facts.
     /// asserted: a person told you
     kind: Option<Kind>,
-    /// Your claim, not a person's approval. Leave it out, unless you were told to set it or the fact is wrong
+    /// Your claim, not a person's approval. Leave it out, unless told to or the fact is wrong
     status: Option<Status>,
-    /// The keys it was worked out from, at their version now, or key@3. Give it again with a new value
+    /// Keys it was worked out from, or key@3. Give it again with a new value
     rests_on: Option<Vec<String>>,
-    /// Where it was read, with the exact words. Give it again with a new value
+    /// With the exact words. Give it again with a new value
     evidence: Option<Vec<Read>>,
     valid: Option<Valid>,
-    /// When anyone could have known it, such as 2026-12-25, if the source says so: never guess
+    /// When it became public, if the source says so: never guess
     public_at: Option<String>,
     /// When to look again
     due: Option<String>,
-    /// How it was made, such as {"how": "formula", "words": "spend / days"}. Never put a login in
+    /// Never put a login in
     #[schemars(with = "Option<Value>")]
     made: Option<Recipe>,
 }
@@ -190,7 +199,7 @@ impl<S: Store> Calls<S> {
         problems: Problems,
     ) -> Self {
         let writes = if view == View::Latest { writes } else { Writes::Nothing };
-        Self { facts, view, writes, problems, finder: None, utc_offset, proved, author }
+        Self { facts, view, writes, problems, finder: None, beside: Vec::new(), utc_offset, proved, author }
     }
 
     /// Answers with JSON, also when it refuses. The client is the name that the caller gave itself.
@@ -202,8 +211,13 @@ impl<S: Store> Calls<S> {
             Name::History => input(given).and_then(|input| self.history(input)),
             Name::Check => input(given).and_then(|input| self.check(input)),
             Name::Write => input(given).and_then(|input| self.write(input, client)),
+            Name::Manual => input(given).and_then(|Manual { topic }| {
+                let own = Name::of(self.writes).map(Name::as_str);
+                let has: Vec<&str> = own.chain(self.beside.iter().copied()).collect();
+                crate::manual::look(topic.as_deref(), &has).map_err(Error::Invalid)
+            }),
         };
-        answer.map_err(|error| json(&Refusal::from(error.report())))
+        answer.map_err(|error| refusal(tool.as_str(), &error))
     }
 
     fn answer(&self) -> Answer {
@@ -433,6 +447,13 @@ impl<S: Store> Calls<S> {
     }
 }
 
+/// What an agent hears that was refused.
+fn refusal(tool: &str, error: &Error) -> String {
+    let report = error.report();
+    let help = help(tool, report.code);
+    json(&Refusal::from(report).helped(help))
+}
+
 /// Refuses to write where a decision is kept, whatever the change says. Anything else there would hide what a person
 /// decided. A program with the key of a person is still a program.
 fn leave_decisions(changes: &[Change]) -> Result<(), Error> {
@@ -511,5 +532,25 @@ mod tests {
         }
         let error = nested(json!({"key": "a", "values": 1}), Writes::All).unwrap_err().to_string();
         assert!(error.contains("a change has no `values`"), "{error}");
+    }
+
+    /// Scenario: agent-manual: A call has a wrong form
+    /// Scenario: agent-manual: A refusal that the manual cannot help with
+    #[test]
+    fn only_a_wrong_form_names_its_page() {
+        let hint = |tool: &str, error: Error| {
+            serde_json::from_str::<Value>(&refusal(tool, &error)).unwrap()["hint"].clone()
+        };
+        let wrong = || input::<Get>(JsonObject::from_iter([("key".to_owned(), json!("a"))])).err().unwrap();
+        let hinted = hint("get", wrong());
+        assert!(
+            hinted.as_str().is_some_and(|hint| hint.contains("`manual`") && hint.contains("`get`")),
+            "{hinted}"
+        );
+        assert_eq!(hint("manual", wrong()), Value::Null, "that would lead nowhere");
+        let key = Key::parse("a").unwrap();
+        for other in [Error::NotFound(key), StoreError::NotAllowed("no".into()).into(), Error::Busy] {
+            assert_eq!(hint("get", other), Value::Null);
+        }
     }
 }

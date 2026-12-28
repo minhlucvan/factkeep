@@ -35,7 +35,10 @@
     if (!inSight(element) || element.matches('[tabindex="-1"][aria-hidden="true"]')) continue;
     // A link can spread its ground over the whole line that it stands in, and then all of that line is pressed.
     const spread = getComputedStyle(element, "::after");
-    const { width, height } = spread.content !== "none" && spread.position === "absolute" ? { width: parseFloat(spread.width), height: parseFloat(spread.height) } : element.getBoundingClientRect();
+    // A box to tick is pressed by all of its label. One that nobody can tick is no target.
+    const box = element.matches("input[type=checkbox]");
+    if (box && element.disabled) continue;
+    const { width, height } = spread.content !== "none" && spread.position === "absolute" ? { width: parseFloat(spread.width), height: parseFloat(spread.height) } : ((box && element.closest("label")) || element).getBoundingClientRect();
     if (Math.min(width, height) < 22) wrong.push(`"${element.textContent || element.ariaLabel}" is ${width.toFixed()} by ${height.toFixed()}`);
   }
   return { read, wrong };
