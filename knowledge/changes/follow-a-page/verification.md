@@ -200,6 +200,32 @@ Three were not caught at first: code left out in silence, a name in the words of
 
 **4.6:** 19 changes to the team, each alone. 17 failed a test at once. Two failed one only after new cases: an address in the line of the person who started a work, and the question of an agent that was changed. Both breaks of the server failed `the_app_gets_the_look_and_the_news_of_work`: no look for the news of work, and none for the pages to follow. The rule for the page that a work follows was red before its code: Dora, who may not read that page, heard of both works.
 
+**4.7:** nine changes to the team, each alone: the page of the work and the page that it follows not asked, work in the trash, a text with many properties, a word that means something else in the list, a sign that the author chose, a cover, a mandate, and results of other tasks. Eight failed a test at once. The ninth, a sign on a mandate, failed one after `a_mandate_from_a_step_waits_where_it_stands` looked at the words too.
+
+## 4.7 What the design shows in lists
+
+**Red**, with the three rules switched off, in memory and in a file:
+
+```text
+$ cargo test -p factkeep-team --test following
+test the_list_says_what_a_work_is_about::memory ... FAILED
+test a_signed_result_has_a_sign::memory ... FAILED
+test a_result_without_a_place_is_found_by_who_may_read_the_work::memory ... FAILED
+  left: []
+ right: [Key("sys/drafts/2026-03-01-a2380e4194bc/step-1/1"), ... step-2/1, ... step-3/1]
+test a_list_without_them_changes_no_word::memory ... FAILED
+  left: "Milk costs 1.20"
+ right: "---\nicon: doc\ncolor: grey\n---\n\nMilk costs 1.20"
+```
+
+**Green:** the whole of `cargo test -p factkeep-team`: 1,273 passed, 0 failed, 584 ignored. The four new or changed tests and two more over a vault: 6 passed. Clippy with all targets of the team: nothing.
+
+**Tests that ask for something else now.** A signed result has a sign above its words, so `a_list_without_them_changes_no_word`, `ana_signs_all_of_it_in_one_commit` and `following_random` take exactly this sign off before they compare every word.
+
+**A promise that got an exception.** `saved-index` said that a draft is in no search. The design finds "What is new in release 13, in Release 13", and the design counts. So a search says results of work beside its pages. They are not in `found` and not in `total`, and `A draft waits` holds for every other draft as before.
+
+**The server part of 4.7** and its tests are written, and neither compiled nor run: `drafts` in `crates/server/src/listing.rs`, `a_search_finds_a_result_with_its_work_and_no_list_does`, and the samples in `web/client/shapes.test.ts`. `docs/openapi.json` is not written anew. On this base the server does not give the team its walls, so who may read is only tested in the team.
+
 ## Not run
 
 - The server part of 4.4 and its tests in `crates/cli/tests/server/following.rs`: written, and neither compiled nor run. The same for the table of the server, where the merge had a conflict

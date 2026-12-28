@@ -8,8 +8,8 @@ use std::sync::Arc;
 
 use factkeep_app::Grip;
 use factkeep_contract::{
-    Act, Address, Artifact, Author, Bundle, Changed, CommitId, Dependency, Drafted, FactId, Holder, Key,
-    Lock, Mandate, Marks, Member, Playbook, Question, Record, Review, Ruling, Run, Sees, State, StepOf,
+    Act, Address, Artifact, Author, Body, Bundle, Changed, CommitId, Dependency, Drafted, FactId, Holder,
+    Key, Lock, Mandate, Marks, Member, Playbook, Question, Record, Review, Ruling, Run, Sees, State, StepOf,
     Suggestion, Tally, Task, Timestamp, Tip, Unreadable, Version, is_today, is_views,
 };
 pub(crate) use factkeep_core::by_a_person;
@@ -106,6 +106,8 @@ struct Page {
     at: Timestamp,
     by: Option<String>,
     title: String,
+    /// The first sentence of its text, if it has one.
+    about: Option<String>,
     /// The folder outside whose file this version holds.
     folder: Option<Key>,
     /// The folder outside that has a file for this page, also if someone changed the page here since.
@@ -617,6 +619,10 @@ impl Index {
                 commit,
                 at,
                 by: by.clone(),
+                about: match &read.body {
+                    Body::Markdown(text) => following::about(text),
+                    _ => None,
+                },
                 title: read.title,
                 folder,
                 file_of,

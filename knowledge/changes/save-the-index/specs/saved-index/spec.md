@@ -149,7 +149,7 @@ If a person refuses the newest version of a page, the index SHALL still know tha
 - **THEN** the map counts the page as approved and as not waiting, and a rule on it still holds with its approved words
 
 ### Requirement: The right to read is checked at each read
-A read from the index SHALL be let in by the same check as a read from the store, each time. The index of a space MUST NOT hold anything of another space. What Factkeep keeps for itself, such as a draft that waits for a yes, MUST NOT be in a list, a search, a link or a count.
+A read from the index SHALL be let in by the same check as a read from the store, each time. The index of a space MUST NOT hold anything of another space. What Factkeep keeps for itself, such as a draft that waits for a yes, MUST NOT be in a list, a search, a link or a count. Only a search says beside its pages which results of a work that follows a page have the words, to whoever may read that work.
 
 #### Scenario: Another space uses the same words
 - **GIVEN** two spaces with pages of the same title
