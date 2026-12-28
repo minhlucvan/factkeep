@@ -15,6 +15,19 @@ The page of a mandate SHALL show the sentence made from its properties first, th
 - **WHEN** an agent hands in a newer version, and the person saves
 - **THEN** nothing is written, and the page says that it changed
 
+### Requirement: What was typed stays
+What a person typed on the page of a mandate and did not save MUST stay there until they save it or leave it, whatever comes meanwhile. A change MUST be made of the version that the person saw. After another version came, or a person said no to theirs, the page MUST show both values of each limit that they typed, and MUST NOT save before they went on from the version that stands now. After a no, nothing of the refused version MUST come back with that change.
+
+#### Scenario: Both changed the same limit
+- **GIVEN** a version that waits, and a person who typed 50 changes a day there
+- **WHEN** an agent hands in a newer version with 70 a day
+- **THEN** the page shows 70, and 50 as typed and not saved, and saves only after the person went on from the newer one
+
+#### Scenario: Somebody decided in between
+- **GIVEN** a person who typed a limit on a version that waits
+- **WHEN** another person says yes or no to that version
+- **THEN** what was typed is still there. After a yes it can be saved, and after a no it goes on from the approved version
+
 ### Requirement: A yes sees each difference
 Before the yes to a newer version, the page of a mandate MUST show each difference from the approved version, whoever made it: the limits with what they were, each check that goes or comes, the title, and that the words are others.
 
@@ -24,12 +37,17 @@ Before the yes to a newer version, the page of a mandate MUST show each differen
 - **THEN** before the yes the page shows all that differs from the approved version: both limits with what they were, and the check that goes
 
 ### Requirement: Mandates stand in their tree
-The list SHALL show an inner mandate below the one around it, those of a plugin together under the name of the plugin, and where each came from. The page of an inner one SHALL show the limits of each one around it, and why one of them holds what it would accept.
+The list SHALL show an inner mandate below the one around it, those of a plugin together under the name of the plugin, and where each came from. All of that MUST be told of the approved version, or of the one that waits if there is none. A version that a person refused MUST NOT stand there as one that waits. The page of an inner one SHALL show the limits of each one around it, and why one of them holds what it would accept.
 
 #### Scenario: A list with inner mandates
 - **GIVEN** a mandate for all prices, one for tea inside it, and two of a plugin
 - **WHEN** a person opens the list
 - **THEN** the one for tea stands below the one for all prices, and the two stand under the name of the plugin
+
+#### Scenario: Where one came from
+- **GIVEN** an approved mandate that an agent wrote
+- **WHEN** a person changes one limit, and another person says no to that
+- **THEN** the list says before and after it that it came from the agent, and nothing waits
 
 #### Scenario: The limits around an inner one
 - **GIVEN** a mandate of 10 changes a day inside one of 100

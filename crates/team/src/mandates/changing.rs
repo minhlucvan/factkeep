@@ -23,12 +23,22 @@ impl<S: Store> Team<S> {
         self.may(who, Role::Work, "changing a mandate")?;
         let newest = self.newest([key.clone()].into()).await?.remove(key);
         let newest = newest.filter(|_| Mandate::is_place(key)).ok_or_else(|| Error::NotFound(key.clone()))?;
-        if newest.version != *saw {
-            let moved = Moved { key: key.clone(), saw: Some(*saw), now: Some(newest.version) };
-            return Err(Error::Conflict(vec![moved]));
-        }
+        self.refresh().await?;
+        let given = self.mandates_given().await?;
+        let given = given.iter().find(|given| given.key == *key);
+        let approved = given.map(|given| given.version);
+        // After a no, the approved one stands again, and nothing of the refused one may come back with a change of that.
+        let stands = if Some(newest.version) == approved || self.index().mandate_waits(approved, &newest) {
+            Some(&newest)
+        } else {
+            given.and_then(|given| given.record.as_ref())
+        };
+        let Some(stands) = stands.filter(|stands| stands.version == *saw) else {
+            let now = stands.map(|stands| stands.version);
+            return Err(Error::Conflict(vec![Moved { key: key.clone(), saw: Some(*saw), now }]));
+        };
         let wrong = |why: String| Error::Invalid(format!("`{key}`: {why}"));
-        let artifact = Artifact::read(&newest.fact).and_then(Result::ok);
+        let artifact = Artifact::read(&stands.fact).and_then(Result::ok);
         let Some(Artifact { body: Body::Folder(files), .. }) = &artifact else {
             return Err(wrong("it is a page without files: hand in a folder with a mandate.toml".into()));
         };
@@ -62,7 +72,7 @@ impl<S: Store> Team<S> {
             }
             keep(Mandate::WORDS, words)?;
         }
-        let mut value = newest.fact.value.clone();
+        let mut value = stands.fact.value.clone();
         value["_artifact"]["body"] = json!({"folder": files});
         if let Some(title) = &ask.title {
             let title = title.trim();
@@ -73,7 +83,7 @@ impl<S: Store> Team<S> {
             }
             value["_artifact"]["title"] = json!(title);
         }
-        if value == newest.fact.value {
+        if value == stands.fact.value {
             return Err(Error::Invalid(
                 "nothing is different: change a property, the words or the title".into(),
             ));
@@ -81,7 +91,7 @@ impl<S: Store> Team<S> {
         let push = Push {
             held: None,
             used: Vec::new(),
-            artifacts: vec![Made { key: key.clone(), saw: Some(*saw), artifact: value }],
+            artifacts: vec![Made { key: key.clone(), saw: Some(newest.version), artifact: value }],
             edits: Vec::new(),
             facts: Vec::new(),
             done: false,

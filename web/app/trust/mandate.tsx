@@ -18,7 +18,8 @@ import { Part } from "./part.tsx";
 import { BACK, Wish } from "./saying.tsx";
 import { besides, changesInWords, checkName, dayFrom, daysToPick, dayTyped, exampleDay, givenBy, howItWent, pausedBy, resultOf, signOf, type Since, timeFrom, undoAsk, whyInWords } from "./telling.ts";
 import { limitsOf, originOf, pluginName } from "./terms.ts";
-import { Terms, type TitleDraft } from "./terms.tsx";
+import { type Draft, draftOn } from "./draft.ts";
+import { Terms } from "./terms.tsx";
 import "./trust.css";
 
 /** So many days a try looks back. */
@@ -34,22 +35,30 @@ export function Mandate({ name }: { name: string }) {
   const { value, why } = useAnswer<MandateStory>(mandateOf(key));
   const { me } = useSpace();
   const isGone = why instanceof Refusal && why.status === 404;
-  /** What stands in the box of the title. It is saved together with the other changes. */
-  const [title, setTitle] = useState<TitleDraft>();
+  /** What was typed and not saved: limits, words and the title. It lives here, so that no newer version takes it away. */
+  const [typed, setTyped] = useState<Draft>();
+  /** What they see while a box is open. Else what they type there would go to a version that came meanwhile. */
+  const [held, setHeld] = useState<MandateStory>();
+  const story = held ?? value;
   // The one that waits is changed, if there is one. All else calls it by the title that a person approved.
-  const newest = value?.next ?? value?.now;
-  const writes = newest !== undefined && me.role !== "read" && !value?.changing;
+  const newest = story?.next ?? story?.now;
+  const open = typed ? draftOn(typed, newest).open : 0;
+  const isKept = open > 0 || typed?.from.version === newest?.version;
+  const draft = isKept ? typed : undefined;
+  const own: Drafting = { draft, isDraft: open > 0, onDraft: setTyped, onBox: (isOpen) => setHeld(isOpen ? story : undefined) };
+  const writes = newest !== undefined && me.role !== "read" && !story?.changing;
   const toWords = () => document.getElementById("own-words")?.focus();
-  const box = newest && <Title title={title?.words ?? newest.title} writes={writes} onTitle={(words) => setTitle({ words, saw: title?.saw ?? newest.version })} onEnter={toWords} />;
+  const box = newest && <Title title={draft?.title ?? newest.title} writes={writes} onTitle={(title) => setTyped({ ...(draft ?? { from: newest, typed: {} }), title })} onEnter={toWords} />;
   return (
-    <Page look={LOOKS.trust} title={mandateName(key, value?.title)} heading={box} way={[BACK]}>
+    <Page look={LOOKS.trust} title={mandateName(key, story?.title)} heading={box} way={[BACK]}>
       <div className="tiptap">
         <div className="news trust one-mandate">
           {isGone ? (
             <p role="alert">
               There is no such mandate. <Way to={pageAddress(key)}>Look for a page there</Way>
             </p>
-          ) : value ? <Story one={value} title={title} onTitle={setTitle} /> : <Waiting why={why} />}
+          ) : story ? <Story one={story} {...own} /> : <Waiting why={why} />}
+          {draft && open > 0 && !newest && (isGone || story) && <Terms one={{ mandate: key, title: story?.title ?? draft.from.title, called: story?.called ?? {} }} version={draft.from} blocks={undefined} writes={false} isGone draft={draft} onDraft={setTyped} />}
         </div>
       </div>
     </Page>
@@ -138,16 +147,16 @@ function Policies({ one: { policies, looks, more_policies: more } }: { one: Mand
   );
 }
 
-type Titled = { title: TitleDraft | undefined; onTitle: (title: undefined) => void };
+type Drafting = { draft: Draft | undefined; isDraft: boolean; onDraft: (draft: Draft | undefined) => void; onBox: (isOpen: boolean) => void };
 
-function Story({ one, ...titled }: { one: MandateStory } & Titled) {
+function Story({ one, ...own }: { one: MandateStory } & Drafting) {
   const decides = useDecides();
   const { now, next } = one;
-  if (!now && !next) return <p>{one.problem ? large(one.problem) : "Nobody gave this mandate, and nothing waits. It accepts nothing."}</p>;
+  if (!now && !next) return <p>{one.problem ? large(one.problem) : "Nobody gave this mandate, and nothing waits. It accepts nothing."} <Way to={`/w/${one.mandate}`}>Look at its versions</Way></p>;
   return (
     <>
-      {next && <Next key={next.version} one={one} next={next} decides={decides} {...titled} />}
-      {now && <Given one={one} now={now} decides={decides} {...titled} />}
+      {next && <Next one={one} next={next} decides={decides} {...own} />}
+      {now && <Given one={one} now={now} decides={decides} {...own} />}
     </>
   );
 }
@@ -200,17 +209,19 @@ function Nested({ one }: { one: MandateStory }) {
 }
 
 /** What waits for a yes: the sentence, what an agent made of it, and what it would have done, before the button. */
-function Next({ one, next, decides, ...titled }: { one: MandateStory; next: NonNullable<MandateStory["next"]>; decides: boolean } & Titled) {
+function Next({ one, next, decides, ...own }: { one: MandateStory; next: NonNullable<MandateStory["next"]>; decides: boolean } & Drafting) {
   const space = useSpace();
   const { me } = space;
   const { say, tell } = useTelling();
   const { go, link } = useGoing();
   const leave = link("/trust");
-  const [isChanging, setChanging] = useState(false);
+  /** The version of which they say what should be different. */
+  const [changing, setChanging] = useState<number>();
+  const isChanging = changing === next.version;
   const [isBusy, setBusy] = useState(false);
-  const [isDraft, setDraft] = useState(false);
   const { value: tried, why } = useAnswer<Tried>(next.says ? triedOf(next.says, DAYS, one.mandate) : null);
   const by = one.suggested_by === me.name ? "You" : one.suggested_by ? nameOf(one.suggested_by) : "Someone";
+  const { suggested_asked: asked, suggested_plugin: plugin } = one;
   const until = next.says?.until;
   const yes = async () => {
     setBusy(true);
@@ -234,19 +245,19 @@ function Next({ one, next, decides, ...titled }: { one: MandateStory; next: NonN
         </p>
       )}
       <p className="soft">
-        {one.asked ? (
+        {asked ? (
           <>
-            {one.asked.by === me.name ? "You" : nameOf(one.asked.by)} said: “<bdi>{one.asked.words}</bdi>” {by} made this of it:
+            {asked.by === me.name ? "You" : nameOf(asked.by)} said: “<bdi>{asked.words}</bdi>” {by} made this of it:
           </>
         ) : (
-          one.plugin ? `The plugin ${pluginName(one.plugin)} brought this:` : by === "You" ? "You wrote this:" : `${by} suggests this:`
+          plugin ? `The plugin ${pluginName(plugin)} brought this:` : by === "You" ? "You wrote this:" : `${by} suggests this:`
         )}
       </p>
       <p className="says">
         <Told words={next.words} called={one.called} />
       </p>
       {next.problem && <p className="yellow">{large(next.problem)}</p>}
-      <Terms one={one} version={next} blocks={one.next_words} was={one.now?.says} writes={me.role !== "read" && !one.changing} onDraft={setDraft} {...titled} />
+      <Terms one={one} version={next} blocks={one.next_words} was={one.now?.says} writes={me.role !== "read" && !one.changing} hidesWords={!decides} {...own} />
       {one.now && <Besides was={one.now} next={next} called={one.called} decides={decides} />}
       <Checks all={next.checks} called={one.called} isNew />
       {!one.now && <Nested one={one} />}
@@ -256,12 +267,12 @@ function Next({ one, next, decides, ...titled }: { one: MandateStory; next: NonN
       {!one.now && <Policies one={one} />}
       <div className="acts">
         {decides && next.says && (
-          <Button kind="main" disabled={isBusy || isDraft || !tried || one.changing !== undefined} onClick={() => void yes()}>
+          <Button kind="main" disabled={isBusy || own.isDraft || !tried || one.changing !== undefined} onClick={() => void yes()}>
             {`Yes, until ${dayWords(until ?? "")}`}
           </Button>
         )}
         {me.role !== "read" && (
-          <Button aria-expanded={isChanging || one.changing !== undefined} disabled={one.changing !== undefined} onClick={() => setChanging(!isChanging)}>
+          <Button aria-expanded={isChanging || one.changing !== undefined} disabled={one.changing !== undefined} onClick={() => setChanging(isChanging ? undefined : next.version)}>
             Change something
           </Button>
         )}
@@ -352,7 +363,7 @@ function WouldHave({ tried: { changes, accepted, decided, mistakes, mistakes_tot
   );
 }
 
-function Given({ one, now, decides, ...titled }: { one: MandateStory; now: NonNullable<MandateStory["now"]>; decides: boolean } & Titled) {
+function Given({ one, now, decides, ...own }: { one: MandateStory; now: NonNullable<MandateStory["now"]>; decides: boolean } & Drafting) {
   const space = useSpace();
   const { me } = space;
   const { say, tell } = useTelling();
@@ -404,7 +415,7 @@ function Given({ one, now, decides, ...titled }: { one: MandateStory; now: NonNu
       </div>
       {isTried && now.says && <Try mandate={one.mandate} says={now.says} onClose={() => setTried(false)} />}
       {isBack && <TakeBack one={one} onClose={() => setBack(false)} />}
-      <Terms one={one} version={now} blocks={one.now_words} writes={me.role !== "read" && !one.next} {...titled} />
+      <Terms one={one} version={now} blocks={one.now_words} writes={me.role !== "read" && !one.next} {...(!one.next && own)} />
       <Checks all={now.checks} called={one.called} />
       <Nested one={one} />
       <Part name="How it went">

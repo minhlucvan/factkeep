@@ -24,6 +24,8 @@ over_both! {
     a_person_changes_a_property_in_place
     a_change_in_place_that_cannot_be
     a_person_changes_what_an_agent_changed
+    a_change_goes_on_from_what_stands
+    where_one_came_from_is_told_of_one_version
     a_mandate_is_called_by_its_title
     a_plugin_brings_the_titles_too
 }
@@ -128,7 +130,8 @@ fn the_plugin_gets_a_new_version<S: Store>(world: World<S>) {
 
     let line = lines(&world).into_iter().find(|line| line.mandate.as_str() == ONE).unwrap();
     assert_eq!((line.approved, line.waits), (Some(Version(1)), Some(Version(2))));
-    assert_eq!(line.plugin, Some(common::at(PLUGIN, 2)));
+    let of = |version| Some(common::at(PLUGIN, version));
+    assert_eq!((line.plugin, line.suggested_plugin), (of(1), of(2)), "each version names its own");
     assert_eq!(world.get(TWO).unwrap().version, Version(1), "nothing changed in the other one");
     assert!(ruling(&world, "shop/a", 4).unwrap().accepted, "the approved one goes on");
     assert_eq!(
@@ -364,6 +367,70 @@ fn a_person_changes_what_an_agent_changed<S: Store>(world: World<S>) {
     let (now, next) = (story.now.unwrap(), story.next.unwrap());
     assert_eq!((now.version, now.says.unwrap().per_day, now.checks.len()), (Version(1), 5, 2));
     assert_eq!((next.version, next.says.unwrap().per_day, next.checks.len()), (Version(3), 3, 1));
+}
+
+/// Scenario: trust-page: Somebody decided in between
+fn a_change_goes_on_from_what_stands<S: Store>(world: World<S>) {
+    let world = keeping(world);
+    try_put(&world, ONE, None, mandate(&terms(&json!({"per_day": 5})))).unwrap();
+    says(&world, ONE, 1, Act::Approve).unwrap();
+    let wide = json!({"per_day": 50, "over_people": true});
+    try_put(&world, ONE, Some(1), mandate(&terms(&wide))).unwrap();
+    let small = |saw| ChangeMandate { sample: Some(7), ..change(ONE, saw) };
+    let ask = |ask: &ChangeMandate| block_on(world.team.change_mandate(&ana(), ask));
+    says(&world, ONE, 2, Act::Refuse).unwrap();
+    // Whoever had the refused one before them did not see the no.
+    let refused = ask(&small(2)).unwrap_err().report();
+    assert_eq!((refused.code, refused.moved[0].now), ("conflict", Some(Version(1))), "{refused:?}");
+    // The page shows the approved one again, and nothing of the refused one comes back with a change of that.
+    assert_eq!(ask(&small(1)).unwrap(), common::at(ONE, 3));
+    let line = lines(&world).remove(0);
+    assert_eq!((line.approved, line.waits), (Some(Version(1)), Some(Version(3))));
+    let story = factkeep_team::shapes::MandateAsk { mandate: key(ONE) };
+    let next = block_on(world.team.mandate(&ana(), &story)).unwrap().next.unwrap().says.unwrap();
+    assert_eq!((next.per_day, next.over_people, next.sample), (5, false, 7));
+    // A yes in between takes nothing away: it is still what they saw.
+    says(&world, ONE, 3, Act::Approve).unwrap();
+    assert_eq!(ask(&ChangeMandate { sample: Some(8), ..change(ONE, 3) }).unwrap(), common::at(ONE, 4));
+    // Nothing stands after a no to the first one.
+    try_put(&world, TWO, None, mandate(&terms(&json!({})))).unwrap();
+    says(&world, TWO, 1, Act::Refuse).unwrap();
+    let gone = ask(&ChangeMandate { sample: Some(7), ..change(TWO, 1) }).unwrap_err().report();
+    assert_eq!((gone.code, gone.moved[0].now), ("conflict", None), "{gone:?}");
+}
+
+/// Scenario: trust-page: Where one came from
+fn where_one_came_from_is_told_of_one_version<S: Store>(world: World<S>) {
+    let world = keeping(world);
+    try_put(&world, PLUGIN, None, plugin("0.1.0", &[("tea-prices", &terms(&json!({})))])).unwrap();
+    says(&world, PLUGIN, 1, Act::Approve).unwrap();
+    let from = Some(common::at(PLUGIN, 1));
+    let line = lines(&world).remove(0);
+    assert_eq!((&line.plugin, &line.suggested_plugin), (&from, &from), "it is the only one, and it waits");
+    says(&world, ONE, 1, Act::Approve).unwrap();
+    try_put(&world, TWO, None, mandate(&terms(&json!({})))).unwrap();
+    says(&world, TWO, 1, Act::Approve).unwrap();
+    for name in [ONE, TWO] {
+        let ask = ChangeMandate { sample: Some(7), ..change(name, 1) };
+        block_on(world.team.change_mandate(&ana(), &ask)).unwrap();
+    }
+    let told = |world: &World<S>| {
+        let one =
+            |line: MandateLine| (line.plugin, line.written_by, line.suggested_plugin, line.suggested_by);
+        lines(world).into_iter().map(one).collect::<Vec<_>>()
+    };
+    let (writer, ana_name) = (Some("agents/writer".to_owned()), Some(ana().name.to_string()));
+    let before = told(&world);
+    assert_eq!(before[0], (None, writer.clone(), None, ana_name.clone()), "stock");
+    assert_eq!((&before[1].0, &before[1].2, &before[1].3), (&from, &None, &ana_name), "tea");
+    let again = says(&world, PLUGIN, 1, Act::Approve).unwrap().mandates;
+    assert_eq!(again, [], "the plugin leaves alone what a person changed");
+    for name in [ONE, TWO] {
+        says(&world, name, 2, Act::Refuse).unwrap();
+    }
+    let after = told(&world);
+    assert_eq!(after[0], (None, writer, None, None), "a refused version is no origin");
+    assert_eq!((&after[1].0, &after[1].2, &after[1].3), (&from, &None, &None));
 }
 
 /// Scenario: trust-page: A mandate is called by its title

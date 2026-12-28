@@ -428,8 +428,10 @@ export type MandateLine = {
   suggested_by?: string;
   written_by?: string;
   suggested_at?: string;
+  suggested_asked?: AskedFor;
+  suggested_plugin?: PageAt;
+  /** These and `written_by` are of the approved version, or else of the newest. */
   asked?: AskedFor;
-  /** The plugin that brought its newest version. */
   plugin?: PageAt;
   says?: MandateSays;
   problem?: string;

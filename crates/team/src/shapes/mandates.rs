@@ -40,7 +40,7 @@ pub struct MandateLine {
     /// When they did.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub given_at: Option<Timestamp>,
-    /// Who wrote its newest version, approved or not.
+    /// Who wrote the approved version, or else the newest one. `asked` and `plugin` are of the same version.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub written_by: Option<String>,
     /// Who wrote the version that waits.
@@ -49,10 +49,16 @@ pub struct MandateLine {
     /// When they did.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub suggested_at: Option<Timestamp>,
-    /// The words of a person from which its newest version was made.
+    /// The words of a person from which the version that waits was made.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub suggested_asked: Option<AskedFor>,
+    /// The version of the plugin that brought the version that waits.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub suggested_plugin: Option<Dependency>,
+    /// The words of a person from which it was made.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub asked: Option<AskedFor>,
-    /// The version of the plugin that brought its newest version.
+    /// The version of the plugin that brought it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub plugin: Option<Dependency>,
     /// What it says: the approved version, or else the one that waits.
@@ -110,7 +116,7 @@ pub struct PauseMandate {
 pub struct ChangeMandate {
     /// This one.
     pub mandate: Key,
-    /// Its newest version, as whoever changes it read it.
+    /// The version that stands, as whoever changes it read it: the one that waits, or else the approved one.
     pub saw: Version,
     /// Which changes it is about.
     #[serde(default, skip_serializing_if = "Option::is_none")]

@@ -4,8 +4,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_app::{Change, Fields, Source};
 use factkeep_contract::{
-    Artifact, Body, Dependency, Drafted, Evidence, Expected, Fact, Key, Kind, Mandate, Recipe, Record,
-    Stands, State, Status, Store, StoreError, Suggestion, Task, Tip, Version, Write, mark,
+    Artifact, Body, Bundle, Dependency, Drafted, Evidence, Expected, Fact, Key, Kind, Mandate, Recipe,
+    Record, Stands, State, Status, Store, StoreError, Suggestion, Task, Tip, Version, Write, mark,
 };
 use factkeep_core::looks_like_a_key;
 use serde_json::Value;
@@ -489,7 +489,12 @@ fn change(
             };
             sources(&holding.task.inputs, own)
         }
-        None => before.map(|record| record.fact.rests_on.clone()).unwrap_or_default(),
+        None => {
+            let mut links = before.map(|record| record.fact.rests_on.clone()).unwrap_or_default();
+            // The plugin brought the version before, and not this one.
+            links.retain(|link| !(Mandate::is_place(&made.key) && Bundle::is_place(&link.key)));
+            links
+        }
     };
     let task = holding.map(|holding| Evidence { source: holding.key.to_string(), quote: None });
     let kind = if is_agent(who) || !rests_on.is_empty() { Kind::Derived } else { Kind::Asserted };

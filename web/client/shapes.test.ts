@@ -623,7 +623,7 @@ const samples = /* samples */ {
       {
         "accepted": 3,
         "approved": 1,
-        "asked": { "by": "people/ana", "task": "sys/tasks/2026-02-06-ef5d3b48b3d2/mandate", "words": "Move less" },
+        "suggested_asked": { "by": "people/ana", "task": "sys/tasks/2026-02-06-ef5d3b48b3d2/mandate", "words": "Move less" },
         "corrected": 1,
         "given_at": "2026-02-06T09:00:00Z",
         "given_by": "people/ana",
@@ -655,7 +655,7 @@ const samples = /* samples */ {
   "mandate": {
     "accepted": 3,
     "approved": 1,
-    "asked": { "by": "people/ana", "task": "sys/tasks/2026-02-06-ef5d3b48b3d2/mandate", "words": "Move less" },
+    "suggested_asked": { "by": "people/ana", "task": "sys/tasks/2026-02-06-ef5d3b48b3d2/mandate", "words": "Move less" },
     "called": { },
     "changing": {
       "by": "people/ana",

@@ -26,6 +26,8 @@ To change a limit yourself, press it: where, who, until when, how many a day, ho
 
 You can also change its title at the top. It is saved together with the limits, and until the yes the app goes on with the approved title.
 
+If someone changes the mandate while you type, the page shows their value and yours. Look at theirs, then press **Go on with my changes**.
+
 The words below the limits explain the mandate. They decide nothing, whatever they promise.
 
 If something else is wrong, press **Change something** and say what. You can say yes when the new version is there. Only a person who may approve can say yes.

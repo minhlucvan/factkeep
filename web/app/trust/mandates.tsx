@@ -46,7 +46,7 @@ export function WaitingMandate({ one, inner }: { one: MandateLine; inner: ReactN
   const { me } = useSpace();
   const who = one.suggested_by === me.name ? "You" : one.suggested_by ? nameOf(one.suggested_by) : "Someone";
   const at = Date.parse(one.suggested_at ?? "");
-  const from = one.asked?.by === me.name ? " from your sentence" : "";
+  const from = one.suggested_asked?.by === me.name ? " from your sentence" : "";
   return (
     <li>
       {inner}

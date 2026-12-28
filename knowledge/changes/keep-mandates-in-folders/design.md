@@ -137,6 +137,13 @@ Nobody has a real mandate at `sys/mandates`, and none was in a release. Nothing 
 
 Properties stand at the top as on any page, one line each, and are changed in place. There is no form. Several changes make one version, which then asks for its yes.
 
+**What was typed belongs to the version that the person saw.** It is kept above the versions, so no newer one takes it away. While a box is open the page stays at that version. If another one stands there afterwards, the page shows both values and goes on only when the person says so.
+
+- **A change goes on from the version that stands:** the one that waits, or else the approved one. After a no that is the approved one again, so nothing of the refused version comes back with the next change.
+- **After a no a version does not wait any more.** The list and the page tell the approved one, and its origin.
+- **A version that a person changed does not say that a plugin brought it.** So the next yes to the plugin leaves it alone.
+- **Who may not read the words that wait cannot replace them.**
+
 **Its title is its name for people.** The app shows it wherever it names a mandate, and the address stays as it is. Whoever hands one in from a folder gives it with the first heading of `README.md`, and without one the title is made from the address: "Tea prices" for `tea-prices`. A person changes the title where it stands. That makes a new version, which waits for its yes like the words.
 
 - **Until that yes the app shows the approved title.** Else an agent could give an approved mandate a harmless name. The page of the mandate shows both.
