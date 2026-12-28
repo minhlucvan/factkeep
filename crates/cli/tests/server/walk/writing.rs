@@ -539,7 +539,7 @@ fn a_person_asks_under_a_page_and_uses_the_answer() {
     others_write(&tab, "teas/green", &faster);
     tab.until(&format!("{TEXT}.innerText.includes('Keep it cool')"));
     tab.run("window.waits = false");
-    tab.until("document.querySelector('[role=alert]') !== null");
+    tab.until("document.body.innerText.includes('or this question changed since you looked at it')");
     assert_eq!(text_of(&tab, "teas/green"), faster);
     tab.presses("Put it in the page");
     tab.sees("It stands in the page now.");
@@ -645,7 +645,7 @@ fn pictures_of_a_page() {
 fn words_wait_until_the_server_is_back() {
     let mut tab = a_tea();
     tab.opens("teas/green");
-    tab.run("{ const old = window.fetch; window.fetch = async (to, how) => { const is = String(to?.url ?? to).includes('/api/page/save'); if (is && window.away === 'all') throw new TypeError('gone'); const it = await old(to, how); if (is && window.away === 'answer') { window.away = 'all'; throw new TypeError('gone'); } return it; }; } window.away = 'answer'");
+    tab.run("{ const old = window.fetch; window.fetch = async (to, how) => { const is = String(to?.url ?? to).includes('/api/page/save'); if (is && window.away === 'all') throw new TypeError('gone'); const it = await old(to, how); if (is && window.away === 'answer') { window.away = ''; throw new TypeError('gone'); } return it; }; } window.away = 'all'");
     tab.cursor_behind("Mild and light.");
     tab.browser.write(" Fine");
     tab.sees("Your last words are not saved yet, because no answer came.");
@@ -654,7 +654,9 @@ fn words_wait_until_the_server_is_back() {
     assert_eq!(tab.run(asked), true, "the browser asks before the tab closes");
     tab.browser.write(" now.");
     assert_eq!(tab.run(&format!("{TEXT}.innerText.includes('Mild and light. Fine now.')")), true);
-    tab.run("window.away = ''");
+    // The next try arrives, and only its answer is lost.
+    tab.run("window.away = 'answer'");
+    tab.until("window.away === ''");
     tab.saved("teas/green", &PAGE.replace("Mild and light.", "Mild and light. Fine now."));
     tab.until(&format!("!{asked}"));
     tab.ends_clean();

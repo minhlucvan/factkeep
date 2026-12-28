@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 
 import type { ChangedField, Column, Held, Page } from "../../client/shapes.ts";
+import { calledIn } from "../folder/index.tsx";
 import { freeName, guessed, leadsIn, olderIn, rowsIn, whyNoName, withNew } from "./properties.tsx";
 
 const column = (name: string, own: Partial<Column> = {}): Column => ({ name, id: `p-${name}`, called: name, kind: "words", ...own });
@@ -62,4 +63,12 @@ test("a value leads to its page or out of the app, and anything else leads nowhe
   expect(leadsIn("[[Hill]]", links)).toEqual([{ name: "Hill Farm", to: "/pages/suppliers/hill", isOutside: false }]);
   expect(leadsIn(["https://a.example/x", "[[Hill]]"], links).map(({ isOutside }) => isOutside)).toEqual([true, false]);
   for (const words of [null, "340", "[[None]]", "[[constructor]]", "javascript:alert(1)", "https://a.example and more", { as_is: "https://a.example" }]) expect(leadsIn(words, links)).toEqual([]);
+});
+
+test("two names that look the same are as they are written where both stand, and nowhere else", () => {
+  const columns = [column("stock_g"), column("stock-g")].map((one) => ({ ...one, id: `field:${one.name}` }));
+  const called = (values: Record<string, Held>) => rowsIn(page(values), columns).rows.map(({ column }) => calledIn(column));
+  expect(called({ stock_g: "1" })).toEqual(["Stock g"]);
+  expect(called({ stock_g: "1", "stock-g": "2" })).toEqual(["stock_g", "stock-g"]);
+  expect(called({ stock_g: "1", "stock-g": "2" })).toEqual(rowsIn(page({ stock_g: "1", "stock-g": "2" }), []).rows.map(({ column }) => calledIn(column)));
 });

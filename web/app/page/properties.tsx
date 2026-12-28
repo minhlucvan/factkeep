@@ -3,7 +3,7 @@ import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type MouseEv
 import type { ChangedField, Column, Held, Kind, LeadsTo, Page } from "../../client/shapes.ts";
 import { Menu } from "../../design/menu.tsx";
 import { Sign } from "../../design/signs.tsx";
-import { calledIn, columnOf, isDay, KIND, OneValue, OUTSIDE, said, whereTo } from "../folder/index.tsx";
+import { apart, calledIn, columnOf, isDay, KIND, OneValue, OUTSIDE, said, whereTo } from "../folder/index.tsx";
 import { NewProperty, type KindOfProperty } from "../frame/index.tsx";
 import { copyName, forPrograms } from "../programs.ts";
 import { useGoing, useTelling } from "../using.tsx";
@@ -64,7 +64,9 @@ export function rowsIn({ properties: { list }, fields = [], look }: Page, column
   // The folder says that its pages have these too.
   const missing = columns.filter((one) => !one.id.startsWith("field:") && !drawn.includes(one.name) && !rows.some(({ column }) => column.id === one.id));
   rows.push(...missing.map((column) => ({ column, value: null })));
-  return { rows, apart: fields.filter((one) => !drawn.includes(one.name) && !hasRow(one)) };
+  // Two that would look the same are called as they are written, if both stand on this page.
+  const named = apart(rows.map(({ column }) => column));
+  return { rows: rows.map((row, at) => ({ ...row, column: named[at]! })), apart: fields.filter((one) => !drawn.includes(one.name) && !hasRow(one)) };
 }
 
 /** The properties of the folder, with those that this person just made and the folder does not know yet. */

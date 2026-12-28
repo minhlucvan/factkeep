@@ -126,6 +126,14 @@ impl Tab {
         self.until(wanted);
     }
 
+    /// The same with words that are not saved.
+    #[track_caller]
+    pub(super) fn leaves(&mut self, path: &str, wanted: &str) {
+        let address = format!("http://{}{path}", self.door.address);
+        self.browser.leaves(&address);
+        self.until(wanted);
+    }
+
     /// Waits until this is true in the page.
     #[track_caller]
     pub(super) fn until(&mut self, wanted: &str) {

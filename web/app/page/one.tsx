@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import type { Called, ChangedCollection, Column, Commit, Face, Held, Kind, Page as PageShown, PageAt, PlaceIn, Reviewed } from "../../client/shapes.ts";
 import type { Space } from "../../client/space.ts";
 import { Refusal } from "../../client/wire.ts";
-import { apart, Below, hasWords, isBare, LinkedContext, linkedIn, LivesIn, OUTSIDE, partsOf, Text, whereTo, type Rows } from "../folder/index.tsx";
+import { Below, hasWords, isBare, LinkedContext, linkedIn, LivesIn, OUTSIDE, partsOf, Text, whereTo, type Rows } from "../folder/index.tsx";
 import { addressOf, Adds, Page, PageMenu, type KindOfProperty, type PageLook, Star, Versions, Waiting, wayTo } from "../frame/index.tsx";
 import { toPage } from "../heights.ts";
 import { lookOf } from "../looks.ts";
@@ -377,7 +377,7 @@ function WithProperties({ page, adding, onAdding, touched, does }: { page: PageS
   const { value: around } = useAnswer<Rows>(place ? rowsOf({ in: place, limit: 1 }) : null);
   /** Those that this person made here. The folder knows one as soon as a page has a value for it. */
   const [made, setMade] = useState<readonly Column[]>([]);
-  const columns = useMemo(() => apart(withNew(around?.columns ?? [], made)), [around, made]);
+  const columns = useMemo(() => withNew(around?.columns ?? [], made), [around, made]);
   const linked = linkedIn({ groups: [{ rows: [{ fields: Object.fromEntries(page.properties.list.map(({ name, held }) => [name, held])) }] }], columns } as unknown as Rows);
   const { value: called } = useAnswer<Called>(calledOf(linked));
   const { tell } = useTelling();

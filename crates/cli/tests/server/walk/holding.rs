@@ -130,14 +130,14 @@ fn still_right_is_only_for_what_was_read() {
     tab.presses("I read it");
     tab.until(&is_off(false));
     // The same for another version, which an agent or a person wrote.
-    ben_writes(&tab, "notes/shop", |text| text.replace("euros", "pounds"));
+    ben_writes(&tab, "notes/shop", |text| text.replace("Monday", "Friday"));
     tab.until(&is_off(true));
     assert_eq!(version_of(&tab, "notes/shop"), 2);
     tab.presses("I read it");
     tab.presses("Still right");
     tab.sees("You said yes");
     let text = page_of(&tab, "notes/shop")["_artifact"]["body"]["markdown"].as_str().unwrap().to_owned();
-    assert!(text.contains("1.75") && text.contains("pounds"), "{text}");
+    assert!(text.contains("1.75") && text.contains("Friday"), "{text}");
     tab.ends_clean();
 }
 

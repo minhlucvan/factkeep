@@ -98,7 +98,7 @@ const opens = (words) => {
 /** What the page says of its own accord: in the bar, or for a moment below. */
 const news = () => (one("#news").hidden ? "" : text("#news")) + text(".toast");
 const named = (words, within = page) => [...within.querySelectorAll("button, a, summary")].find((it) => it.textContent.trim() === words || it.getAttribute("aria-label") === words);
-const click = async (words) => (await until(`a button “${words}”`, () => named(words))).click();
+const click = async (words) => (await until(`a button “${words}”`, () => (words instanceof RegExp ? all("button").find((it) => words.test(it.textContent.trim())) : named(words)))).click();
 const field = (name) => one(`[data-name="${name}"]`);
 /** The page of the space that is open. It stands at the side, or in the menu behind the name of the space. */
 const toSpace = async () => {
@@ -2130,6 +2130,10 @@ async function attacks(step) {
     await load("/pages/notes/shop");
     const asked = () => one('[aria-label="Look again"]');
     await until("it is asked for", () => asked()?.textContent.includes("<img src=") && asked().querySelector("bdi"));
+    // The yes covers more than the text shows, so all of that has to be open first.
+    await click(/^Look at \d+ changes$/);
+    await openAll();
+    is(`nothing can act in what it covers: ${couldAct()[0]}`, !couldAct().length && !ran);
     await click("Still right");
     await until("an answer", () => told.length || !asked());
     await openAll();

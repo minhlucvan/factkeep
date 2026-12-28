@@ -202,8 +202,8 @@ fn a_question_is_found_and_asked_from_anywhere() {
     tab.until("!document.querySelector('.finder') && document.activeElement.id === 'ask-here'");
     assert_eq!(tab.run("document.activeElement.value"), "milk?");
     assert_eq!(tab.run("document.querySelectorAll('#under .t1').length"), 1, "nobody was asked");
-    // Without a page there is nobody to ask.
-    tab.go("/people", "document.querySelector('#main .lst')");
+    // Without a page there is nobody to ask. The question was not sent, so the browser asks before it is lost.
+    tab.leaves("/people", "document.querySelector('#main .lst')");
     tab.browser.press(&["Mod+k"]);
     tab.browser.write("milk?");
     tab.until("document.querySelector('.finder [role=status]').textContent !== ''");
@@ -434,7 +434,7 @@ fn an_answer_comes_while_someone_types() {
     tab.post("/v1/team/push", &json!({"artifacts": [next]}));
     tab.sees("about an older version");
 
-    tab.go("/journal", "document.querySelector('#main .lst')");
+    tab.leaves("/journal", "document.querySelector('#main .lst')");
     tab.sees("Hill Farm");
     tab.door.sign_in_with(&reader);
     tab.go("/pages?in=suppliers%2Fhill", "document.querySelector('#under .an') !== null");
