@@ -64,6 +64,13 @@
   margin: 0;
   padding-inline-start: 20px;
 }
+.banner > .late {
+  flex: 1 0 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
 /* What to do with an answer takes more words than a question. */
 #under textarea {
   flex: 1 1 100%;

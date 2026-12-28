@@ -38,27 +38,34 @@ async function placesIn(name, parts = Infinity) {
 async function loadTree() {
   const turn = ++tree.turn;
   const names = [...tree.open];
-  // Without them the pages can still be read.
-  loadFavourites().catch(() => null);
-  const found = await Promise.all(names.map((name) => placesIn(name, Math.ceil(mostOf(name) / PART_OF_LIST))));
+  loadTrash();
+  const [found] = await Promise.all([
+    Promise.all(names.map((name) => placesIn(name, Math.ceil(mostOf(name) / PART_OF_LIST)))),
+    // Without them the pages can still be read.
+    loadFavourites().catch(() => null),
+  ]);
   if (turn !== tree.turn) return;
   names.forEach((name, at) => tree.known.set(name, found[at]));
   drawSide();
 }
 
+// These pages will go one after the other, and until then their side has the entries of the app, in its order. That one is
+// in `web/app/frame/side.tsx`.
 /** What stands below the pages. Each has its address, its name, its look, and what else belongs to it. */
-const TEAM = [["/people", "People and agents", PLACE_LOOKS.people, "/agents/"], ["/journal", "Journal", PLACE_LOOKS.journal]];
-/** The pages that hold for everybody stand apart from the others. */
-const COMPANY = "handbook";
+const TEAM = [["/people", "People and agents", PLACE_LOOKS.people, "/agents/"], ["/tasks", "Tasks", PLACE_LOOKS.task, "/t/"], ["/journal", "Journal", PLACE_LOOKS.journal]];
+/** The pages that hold for everybody stand apart from the others, and so does what agents can learn. */
+const [COMPANY, POLICIES, SKILLS] = ["handbook", "policies", "skills"];
+/** What has a place of its own at the side, or stands on the page of the policies or of the agents. */
+const APART = [COMPANY, POLICIES, "mandates", SKILLS, "agents"];
 /** What a person seldom goes to stands behind the name of the space. */
-const SELDOM = [["/start", "Start"], ["/", "Board", "/t/", "/new"], ["/artifacts", "Artifacts", "/w/"], ["/agents", "Agents"], ["/tips", "Tips"], ["/plugins", "Plugins"], ["/activity", "Activity"]];
+const SELDOM = [[pageAddress(), "All pages"], ["/start", "Start"], ["/", "Board", "/new"], ["/artifacts", "Artifacts", "/w/"], ["/agents", "Logins and keys"], ["/tips", "Tips"], ["/plugins", "Plugins"], ["/activity", "Activity"]];
 
 /** Marks the place that is open. The links stay the same ones, so the keyboard does too. With a second space each
     address begins to name its own, also here. */
 function markPlace(path) {
   const [, name] = /^\/w\/(.+)/.exec(path) ?? [];
   // These are read as pages, and stand where a person met them. The rule of a folder stands nowhere at the side.
-  const here = !name || /[?&](stored|since|side)=/.test(location.search) ? path : name.startsWith("agents/") ? "/people" : name.startsWith("sys/folders/") ? null : name.startsWith("sys/drafts/") ? "/today" : path;
+  const here = !name || /[?&](stored|since|side)=/.test(location.search) ? path : name.startsWith("agents/") ? "/people" : name.startsWith(`${POLICIES}/`) ? "/trust" : name.startsWith("sys/folders/") ? null : name.startsWith("sys/drafts/") ? "/today" : path;
   for (const it of $("side").querySelectorAll("[data-at]")) {
     const [own, ...starts] = it.dataset.at.split(" ");
     it.setAttribute("href", inside(own));
@@ -77,15 +84,30 @@ function showSide(here) {
     const side = h("nav", { id: "side", "aria-label": "This space", onkeydown: (event) => { if (event.key === "Escape" && document.body.classList.contains("side-open")) toggleSide(); } },
       h("div", { class: "top" }, people.chooser(seldom), h("button", { type: "button", class: "ib", "aria-label": "Hide this list", onclick: () => { toggleSide(); $("all-pages").focus(); } }, icon("side"))),
       h("button", { type: "button", class: "nav", id: "find-row", onclick: () => lookFor() }, icon("find"), "Find or ask"),
+      me.role !== "read" && h("button", { type: "button", class: "nav", onclick: beginPage }, icon("plus"), "New page"),
       row("/today", PLACE_LOOKS.today, "Today"),
-      h("div", { class: "moves" }, h("div", { id: "favourites" }), h("h2", {}, "Spaces"), row(pageAddress(), PLACE_LOOKS.space, me.workspace), h("div", { id: "tree" })),
-      h("div", { class: "foot" }, h("h2", {}, "Team"), TEAM.map(([href, name, look, ...more]) => row(href, look, name, ...more)),
-        h("a", { class: "nav", href: "/trash", onclick: goTo, "data-at": "/trash" }, icon("trash"), "Trash")));
+      h("div", { id: "favourites" }),
+      h("div", { id: "tree" }, h("h2", {}, "Spaces"), h("div", { id: "spaces" }), h("h2", {}, "Company"), h("div", { id: "company" }), row("/trust", PLACE_LOOKS.trust, "Policies and mandates", "/trust/")),
+      h("h2", {}, "Team"), row(TEAM[0][0], TEAM[0][2], TEAM[0][1], TEAM[0][3]), h("div", { id: "skills" }), TEAM.slice(1).map(([href, name, look, ...more]) => row(href, look, name, ...more)),
+      h("a", { class: "nav last", href: "/trash", onclick: goTo, "data-at": "/trash" }, icon("trash"), h("span", { id: "trash" }, "Trash")));
     $("main").before(side);
     loadTree().catch((error) => error.status === 401 ? null : news(sentence(error.message)));
   }
   markPlace(here);
   drawSide();
+}
+
+/** Makes an empty page and opens it in the app, where its title is written first. Nothing in its address says one. */
+async function beginPage(event) {
+  const letters = [...crypto.getRandomValues(new Uint8Array(6))].map((byte) => (byte % 36).toString(36)).join("");
+  const made = await send(event, "/api/page/save", { key: `untitled-${letters}`, title: "Untitled", left: [] });
+  if (made) location.assign(inside(pageAddress(made.key)));
+}
+
+/** How much is in the trash. Without the answer the way to it stays. */
+async function loadTrash() {
+  const { total } = await api("trash", { most: 1 }).catch(() => ({ total: 0 }));
+  if ($("trash")) $("trash").textContent = total ? `Trash (${total.toLocaleString("en-GB")})` : "Trash";
 }
 
 /** A narrow window has no room for it, so there it lies above the page, and only when someone wants it. */
@@ -94,7 +116,8 @@ const isSideOpen = () => document.body.classList.contains(isNarrow() ? "side-ope
 function toggleSide() {
   document.body.classList.toggle(isNarrow() ? "side-open" : "side-hidden");
   $("all-pages").setAttribute("aria-expanded", String(isSideOpen()));
-  if (!isSideOpen()) $("all-pages").focus();
+  if (isSideOpen()) keepInSight();
+  else $("all-pages").focus();
 }
 
 // ---- Favourites ----
@@ -138,23 +161,23 @@ function drawSide() {
   if (!list || !tree.known.has("")) return;
   drawFavourites();
   const pressed = list.contains(document.activeElement) ? document.activeElement.dataset.name : null;
-  const isCompany = ({ key: name }) => name === COMPANY;
-  list.replaceChildren(drawPlaces("", 1, (one) => !isCompany(one)));
-  if (tree.known.get("").places.some(isCompany)) list.append(h("h2", {}, "Company"), drawPlaces("", 1, isCompany));
-  if (!tree.known.get("").places.length) list.replaceChildren(h("p", { class: "soft small" }, "There are no pages yet."));
+  const { places } = tree.known.get("");
+  $("spaces").replaceChildren(places.length ? drawPlaces("", 1, ({ key: name }) => !APART.includes(name)) : h("p", { class: "soft small" }, "There are no pages yet."));
+  $("company").replaceChildren(drawPlaces("", 1, ({ key: name }) => name === COMPANY));
+  const skills = places.find(({ key: name }) => name === SKILLS);
+  $("skills").replaceChildren(!skills ? "" : h("div", { class: "row" }, h("a", { class: "go", href: placeAddress(SKILLS, skills.page), onclick: goTo }, glyph(lookOf(SKILLS, skills.page ?? { folder: true })), h("bdi", { class: "name" }, skills.page?.title ?? "Skills"))));
   if (pressed) [...list.querySelectorAll("[data-name]")].find((it) => it.dataset.name === pressed)?.focus({ preventScroll: true });
-  keepInSight(list.querySelector("[aria-current]"));
+  keepInSight();
 }
 
 /** Moves only the side, and only when the reader came to another page. Whoever moved it themselves looks for something. */
-function keepInSight(row) {
-  if (!row || tree.seen === row.dataset.name) return;
-  tree.seen = row.dataset.name;
-  // In a low window the whole side moves, and else only the pages in it.
-  const moves = [$("side").querySelector(".moves"), $("side")].find((it) => getComputedStyle(it).overflowY === "auto");
-  if (!moves) return;
-  const [side, at] = [moves.getBoundingClientRect(), row.getBoundingClientRect()];
-  if (at.bottom > side.bottom || at.top < side.top) moves.scrollTop += at.top - (side.top + side.bottom) / 2;
+function keepInSight() {
+  const side = $("side");
+  const row = side.querySelector(".row [aria-current]");
+  if (!row || !side.clientHeight || !tree.known.has("") || tree.seen === row.dataset.at) return;
+  tree.seen = row.dataset.at;
+  const [all, at] = [side.getBoundingClientRect(), row.getBoundingClientRect()];
+  if (at.bottom > all.bottom || at.top < all.top) side.scrollTop += at.top - (all.top + all.bottom) / 2;
 }
 
 /** The names of what stands in one place. Where two would look the same, each says its own for programs too. */

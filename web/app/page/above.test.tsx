@@ -108,3 +108,25 @@ test("something that is wrong below a page is said also where nobody asks for a 
   const weak = { ...first, weak: ["prices/milk"] } as unknown as Reviewed;
   expect(plain(drawn({ page: never({ waits: false }), review: weak }))).toContain("It rests on something that is wrong or in dispute");
 });
+
+test("the yellow line calls a property as the page does", () => {
+  const approved = { version: 2, by: "people/ana", at: "2026-12-01T10:00:00Z", words: false, fields: [{ name: "stock_g", was: "40", now: "12" }], look: true, own: false, agents_get: 2 };
+  const own = plain(drawn({ page: page({ approved }) }));
+  expect(own).toContain("Stock g 40 to 12");
+  expect(own).not.toContain("stock_g");
+  const values = [{ key: "teas/zhu", title: "Zhu", name: "price_per_kg", was: "4", now: "5" }];
+  expect(plain(drawn({ page: page({ approved: { ...approved, fields: [] }, values }) }))).toContain("Zhu, Price per kg 4 to 5");
+});
+
+test("what came while the page was open stands on a line of its own, between what changed and the answers", () => {
+  const order = (html: string, parts: string[]) => {
+    const at = parts.map((part) => html.indexOf(part));
+    expect(at).not.toContain(-1);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+  };
+  const late = '<div class="late"><p>';
+  order(drawn({ isSeen: false }), ["Changed since", ">See the text<", late, ">I read it<", "</div>", ">Still right<", ">No, something is wrong<", ">Both versions side by side<"]);
+  order(drawn({ page: page({ approved: { ...page().approved!, look: false } }), hasRead: false, news: review }), [">See the text<", late, ">I read it<", "</div>", ">Yes, this is right<", ">No<"]);
+  // Without it the line is as in the design.
+  expect(drawn()).not.toContain(late);
+});
