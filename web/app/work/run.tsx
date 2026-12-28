@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from "react";
 
-import type { Called, Commit, Members, PageAt, PageStep, PageStepsRead, RunChanged, RunStory, TaskStory } from "../../client/shapes.ts";
+import type { Called, Commit, PageAt, PageStep, PageStepsRead, RunChanged, RunStory, TaskStory } from "../../client/shapes.ts";
 import { Menu, type MenuItem } from "../../design/menu.tsx";
 import { OneLine } from "../../design/one-line.tsx";
 import { Sign } from "../../design/signs.tsx";
@@ -8,7 +8,8 @@ import { Tile } from "../../design/tile.tsx";
 import { taskAddress } from "../journal/index.tsx";
 import { KIND, listOf, Value, VIEWS } from "../folder/index.tsx";
 import { lookOf } from "../looks.ts";
-import { calledOf, keptSteps, MEMBERS, pageOf, runOf, taskOf } from "../questions.ts";
+import { calledOf, keptSteps, pageOf, runOf, taskOf } from "../questions.ts";
+import { useEveryone } from "../people/index.tsx";
 import { askedIn } from "../tasks/index.tsx";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { daysAgo, isAgent, many, nameOf, pageRead, placeName, sentence, wholeTime, whyOf } from "../words.ts";
@@ -17,6 +18,7 @@ import { touchedByPlace, useNames, WhatItMade } from "./made.tsx";
 import { PageLink, PageWith, StepMap } from "./map.tsx";
 import { above, beforeIt, isLeftOut, type Made, madeBy, placeNow, saidBack, signed, toSign, trailOf, turnOf, yesesOf, type Told, type Turn } from "./says.ts";
 import { changesIn, placedBy, type Seen } from "./signing.ts";
+import { whoCan } from "./who.ts";
 
 /** The page of one work: how far it is, whose turn it is, what it made and what happened. */
 export function RunBox({ run }: { run: string }) {
@@ -62,7 +64,7 @@ function OneRun({ run, at }: { run: RunStory; at: Commit }) {
           </span>
           {mayWrite && !isOver && <Stop onStop={(why) => act("run.stop", { run: run.run, why })} />}
         </div>
-        <StepMap of={title} steps={steps} stands={(at) => (isLeftOut(lines[at]!) ? "out" : at < now ? "ok" : at === now && !run.stopped ? "now" : "")} hasWords={read !== undefined || lines.some(({ says }) => says)} />
+        <StepMap of={title} steps={steps} stands={(at) => (isLeftOut(lines[at]!, run) ? "out" : lines[at]!.stage === "dropped" ? "" : at < now ? "ok" : at === now && !run.stopped ? "now" : "")} hasWords={read !== undefined || lines.some(({ says }) => says)} />
         <Whose turn={turn} run={run} at={at} isUnreadable={isUnreadable} steps={steps} now={now} lead={read?.lead} mayWrite={mayWrite} decides={decides} act={act} does={does} answer={answer} />
         {!isMyYes && wholeList}
         <WhatHappened run={run} />
@@ -108,8 +110,8 @@ function Whose({ turn, run, at, isUnreadable, steps, now, lead, mayWrite, decide
       </button>
     );
   const choose = (isYes: boolean) => it && <ChooseWho isYes={isYes} onChoose={(to) => does("run.give", { ...it, to })} />;
-  const canGoBack = steps.slice(0, now).some((_, at) => !isLeftOut(run.steps[at]!));
-  const back = canGoBack && <SendBack steps={steps.slice(0, now)} isOff={(at) => isLeftOut(run.steps[at]!)} onSend={(to, why) => act("run.send_back", { run: run.run, to: run.steps[to]!.name, why })} />;
+  const canGoBack = steps.slice(0, now).some((_, at) => !isLeftOut(run.steps[at]!, run));
+  const back = canGoBack && <SendBack steps={steps.slice(0, now)} isOff={(at) => isLeftOut(run.steps[at]!, run)} onSend={(to, why) => act("run.send_back", { run: run.run, to: run.steps[to]!.name, why })} />;
   const acts = (inside: ReactNode) => mayWrite && <div className="acts">{inside}</div>;
   const left = leftOut(beforeIt(run).left);
   switch (turn.is) {
@@ -406,9 +408,8 @@ function Pages({ all }: { all: readonly PageAt[] }) {
 }
 
 function ChooseWho({ isYes, onChoose }: { isYes: boolean; onChoose: (who: string) => Promise<boolean> }) {
-  const { value } = useAnswer<Members>(MEMBERS);
-  const may = ({ name, role, stands }: Members["members"][number]) => stands !== "out" && (isYes ? !isAgent(name) && (role === "approve" || role === "manage") : role !== "read");
-  const items = value?.members.filter(may).map(({ name }): MenuItem => ({ id: name, name: nameOf(name), sign: isAgent(name) ? "agent" : "person", ...(isAgent(name) && { says: "Agent" }) }));
+  const { all } = useEveryone();
+  const items = all && whoCan(all, isYes).map((name): MenuItem => ({ id: name, name: nameOf(name), sign: isAgent(name) ? "agent" : "person", ...(isAgent(name) && { says: "Agent" }) }));
   return (
     <Menu
       trigger={

@@ -44,7 +44,13 @@ export type Made = Result & { by?: string };
  * is that of whoever ended its step last. A step can have several people, and parts that others did, so where nobody is
  * known there is no name. */
 export function madeBy({ steps, sign = [], happened = [] }: RunStory): Made[] {
-  const enders = new Map(happened.flatMap(({ what, by, gave = [] }) => (what === "done" ? gave.map(({ key }) => [key, by] as const) : [])));
+  const ended = happened.filter(({ what }) => what === "done");
+  const enders = new Map(ended.flatMap(({ by, gave = [] }) => gave.map(({ key }) => [key, by] as const)));
+  // After the yes a step names the page at its place, there where the draft was. What happened keeps the draft.
+  for (const { name, gave: now = [] } of steps) {
+    const last = ended.findLast(({ step }) => step === name);
+    if (last?.gave?.length === now.length) for (const { key } of now) if (!enders.has(key)) enders.set(key, last.by);
+  }
   const all = new Map<string, Made>();
   for (const { made = [] } of steps)
     for (const one of made) {
@@ -99,12 +105,14 @@ export function standAt({ work, stage }: RunLine, began: readonly PageStep[], ap
   return at < 0 ? undefined : at;
 }
 
-/** Whether nobody did this step, although the work went on. */
-export const isLeftOut = ({ stage }: RunStep): boolean => stage === "skipped" || stage === "dropped";
+/** Whether nobody did this step, although the work went on. Whoever stops a work ends its open steps too, and each of them
+ * says so with the same reason: nobody left those out. */
+export const isLeftOut = ({ stage, why }: RunStep, { stopped }: Pick<RunStory, "stopped">): boolean =>
+  stage === "skipped" || (stage === "dropped" && !(stopped && why?.endsWith(stopped.why)));
 
 /** What whoever signs has to know of the steps before: which were left out, counted from 1, and how often one was sent back. */
 export function beforeIt(run: RunStory): { left: number[]; back: number } {
-  const left = run.steps.slice(0, placeNow(run)).flatMap((step, at) => (isLeftOut(step) ? [at + 1] : []));
+  const left = run.steps.slice(0, placeNow(run)).flatMap((step, at) => (isLeftOut(step, run) ? [at + 1] : []));
   return { left, back: (run.happened ?? []).filter(({ what }) => what === "sent_back" || what === "refused").length };
 }
 
@@ -114,7 +122,8 @@ export function saidBack({ happened = [] }: RunStory, step: string): { by: strin
   return last?.why && (last.what === "sent_back" || last.what === "refused") ? { by: last.by, why: last.why } : undefined;
 }
 
-/** One line of what happened: who, and what they did. `why` are the words of whoever did it. */
+/** One line of what happened: who, and what they did. `why` are the words of whoever did it. What was signed stands above, in
+ * the list of what the work made. */
 export type Told = { by: string; did: string; isStart: boolean; why?: string; at: string; gave: PageAt[] };
 export function trailOf({ happened = [], steps }: RunStory): Told[] {
   const place = (name: string | undefined) => steps.findIndex((step) => step.name === name) + 1;
@@ -146,6 +155,6 @@ export function trailOf({ happened = [], steps }: RunStory): Told[] {
   const says: readonly Happened["what"][] = ["sent_back", "refused", "skipped"];
   return happened.flatMap((one) => {
     const words = did(one);
-    return words === undefined ? [] : [{ by: one.by, did: words, isStart: one.what === "started", at: one.at, gave: one.gave ?? [], ...(one.why && says.includes(one.what) && { why: one.why }) }];
+    return words === undefined ? [] : [{ by: one.by, did: words, isStart: one.what === "started", at: one.at, gave: one.what === "signed" ? [] : (one.gave ?? []), ...(one.why && says.includes(one.what) && { why: one.why }) }];
   });
 }

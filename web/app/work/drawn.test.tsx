@@ -197,6 +197,12 @@ test("what the app says about an agent is no quotation, and nobody answers it", 
 test("work that was stopped says why, and nothing can be done with it", () => {
   const html = work(story({ stage: "stopped", stopped: { by: "people/ben", at, why: "We wait for the tea" }, sign: [] }));
   expect(wordsOf(html)).toContain("Stopped by Ben: We wait for the tea");
+  const ended = story({ stage: "stopped", stopped: { by: "people/ben", at, why: "We wait for the tea" }, sign: [] });
+  delete ended.work!.step;
+  Object.assign(ended.steps[1]!, { stage: "dropped", why: "people/ben stopped the run: We wait for the tea" });
+  // Whoever had it stands there still, and it is not done.
+  expect(wordsOf(work(ended))).toContain("2. Reads it and signs itOwner: Ana, a yes");
+  expect(work(ended).split("stp ok")).toHaveLength(2);
   expect(buttons(html)).toEqual([]);
 });
 
