@@ -552,9 +552,27 @@ fn a_person_asks_under_a_page_and_uses_the_answer() {
     // Without words nothing is sent, and the box has the keyboard.
     tab.presses("Ask");
     tab.until("document.activeElement.ariaLabel === 'Your question'");
+    tab.sees("Write your question first.");
+    // An @ opens the list of who can answer. Escape leaves it as it is written, and a choice takes it away.
+    let is_listed = "document.querySelector('.menu')?.innerText.includes('Who should answer?')";
+    let in_box = "document.activeElement.ariaLabel === 'Your question' && document.activeElement.value";
+    tab.browser.write("@");
+    tab.until(&format!("{is_listed} && document.activeElement.innerText.includes('writer')"));
+    tab.browser.press(&["Escape"]);
+    tab.until(&format!("!document.querySelector('.menu') && ({in_box}) === '@'"));
+    tab.browser.press(&["Backspace"]);
+    tab.browser.write("@");
+    tab.until(&format!("{is_listed} && document.activeElement.innerText.includes('writer')"));
+    tab.browser.press(&["Enter"]);
+    tab.until(&format!("!document.querySelector('.menu') && ({in_box}) === ''"));
     tab.browser.write("Is it mild?");
     tab.browser.press(&["Enter"]);
     tab.sees("Nobody has answered yet. It stays here.");
+    assert_eq!(
+        tab.run("document.body.innerText.includes('Write your question first.')"),
+        false,
+        "it is done"
+    );
     assert_eq!(tab.run("document.querySelector('#under input').value"), "");
     let held = tab.post_as(&writer, "/v1/team/claim", &json!({}))["held"].clone();
     tab.sees("writer reads the page");

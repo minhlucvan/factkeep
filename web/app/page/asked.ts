@@ -1,5 +1,6 @@
 import { Refusal } from "../../client/wire.ts";
-import type { Agents, Under } from "../../client/shapes.ts";
+import type { Agents, AtWork, Under } from "../../client/shapes.ts";
+import { whoCanCome } from "../coming.ts";
 
 /** The one that starts all agents that have no window of their own. */
 export const ADMIN = "agents/admin";
@@ -12,11 +13,11 @@ const isStarted = (one: One | undefined): boolean => one?.approved !== undefined
 const isHere = (agents: Agents, name: string): boolean => agents.agents.some(({ agent, quiet, stands }) => agent === name && !quiet && stands !== "out");
 
 /** Who can answer, and whoever is likely to do it soon comes first, because a person mostly takes the first. */
-export function answerers(agents: Agents): One[] {
+export function answerers(agents: Agents, pages: AtWork["agents"]): One[] {
   const admin = isHere(agents, ADMIN);
   // Admin looks after the others, and answers only if nobody else does.
   const far = (one: One) => (one.agent === ADMIN ? 3 : !one.quiet ? 0 : admin && isStarted(one) ? 1 : 2);
-  return agents.agents.filter(({ stands }) => stands !== "out").sort((one, other) => far(one) - far(other));
+  return whoCanCome(agents.agents, pages).sort((one, other) => far(one) - far(other));
 }
 
 /** What a question waits for. `start` names the agent that a person has to start. */
@@ -27,6 +28,18 @@ export function waitsFor(one: Pick<Under["questions"][number], "stage" | "for" |
   const byAdmin = isStarted(agents.agents.find(({ agent }) => agent === one.for));
   if (byAdmin) return isHere(agents, ADMIN) ? { is: "by admin" } : { is: "start", start: ADMIN };
   return one.quiet ? { is: "start", start: one.for } : { is: "soon" };
+}
+
+/** Where a person just typed an `@` that begins a word, and so asks who can answer. */
+export function askedAt(was: string, now: string, caret: number): number | undefined {
+  const at = caret - 1;
+  return now.length > was.length && now[at] === "@" && !/\S/.test(now[at - 1] ?? "") ? at : undefined;
+}
+/** The question without that `@` and what was begun behind it, once somebody is chosen. */
+export function withoutAt(words: string, at: number): string {
+  const before = words.slice(0, at);
+  const after = words.slice(at).replace(/^@[\w-]*/, "");
+  return before + (/\s$/.test(before) || !before ? after.replace(/^ /, "") : after);
 }
 
 /** `@writer` in a question says who answers it, and is no part of the question. */

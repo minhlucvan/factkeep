@@ -55,7 +55,8 @@ const called = (() => {
     if (isAgent(name)) return name.slice(AGENTS.length);
     // We say "you" to the reader, so nobody else is called so.
     if (!name.startsWith(PERSONS) || name === `${PERSONS}you`) return name;
-    return name.slice(PERSONS.length).split("/").map(part).join(" / ");
+    // A person with two names has two capitals.
+    return name.slice(PERSONS.length).split("/").map((one) => part(one).split(" ").map(large).join(" ")).join(" / ");
   };
   const word = (name, you) => !name ? "someone" : you && name === me.name ? "you" : short(name);
   const inside_ = (name, you) => [h("bdi", {}, word(name, you)), isAgent(name) && [icon("agent"), h("span", { class: "unseen" }, " (agent)")]];

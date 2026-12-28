@@ -35,7 +35,7 @@ const entry = (id: KindOfPage): MenuItem => {
 export function entriesFor(name: string, hasWays: boolean): MenuGroup[] {
   const work: MenuItem = { id: "work", name: "Start work", says: "It follows a page of the handbook", sign: "list", isStay: true };
   return [
-    { name, items: [entry("page"), ...(hasWays ? [work] : []), entry("collection"), entry("drive")] },
+    { name, items: [entry("page"), ...(hasWays ? [work] : []), entry("collection")] },
     { name: "From a template", items: [entry("decision"), entry("how"), entry("meeting")] },
   ];
 }

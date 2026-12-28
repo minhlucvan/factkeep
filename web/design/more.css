@@ -224,7 +224,7 @@ a.nav {
   vertical-align: bottom;
 }
 /* In a line and on a card a label is as quiet as the words around it. In a table and above a column it is not. */
-:is(.lst .a .soft, .card div) > .tag {
+:is(.lst .a .soft, .card div) .tag {
   color: light-dark(color-mix(in srgb, var(--ink) var(--quiet-light), var(--soft)), color-mix(in srgb, var(--ink) var(--quiet-dark), var(--soft)));
 }
 /* The grey of the design is too weak on most of these grounds: down to 3.6 to 1, and 4.5 is the least. So each takes as

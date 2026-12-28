@@ -20,13 +20,12 @@ const list = (type: "bulletList" | "orderedList"): Doc => ({ type, content: [{ t
 /** What stands above the text and is no part of it: the sign, its colour and the first properties. */
 const front = (all: Record<string, string>): Doc => ({ type: "front", attrs: { text: ["---", ...Object.entries(all).map(([name, value]) => `${name}: ${value}`), "---"].join("\n") } });
 
-type Kind = { name: string; says?: string; sign: SignName; title?: string; parts: (day: string) => Doc[]; views?: { name: string; layout: "table" | "gallery" }[] };
+type Kind = { name: string; says?: string; sign: SignName; parts: (day: string) => Doc[]; views?: { name: string; layout: "table" }[] };
 
-/** What a new page can begin as, in the order of the design. */
+/** What a new page can begin as, in the order of the design. Its place for files waits until the app can put a file there. */
 export const KINDS = {
   page: { name: "Empty page", sign: "doc", parts: () => [] },
   collection: { name: "Collection", says: "Pages with properties, as table, board, calendar…", sign: "table", parts: () => [front({ icon: "sheet", color: "teal" })], views: [{ name: "Table", layout: "table" }] },
-  drive: { name: "Drive", says: "A place for files", sign: "folder", title: "Files", parts: () => [front({ icon: "folder" })], views: [{ name: "Previews", layout: "gallery" }, { name: "List", layout: "table" }] },
   decision: { name: "Decision", sign: "bulb", parts: () => [front({ icon: "bulb", color: "yellow" }), ...["What we decided", "Why", "What would change our mind"].map(heading)] },
   how: {
     name: "How we do it",
@@ -48,11 +47,10 @@ export function wasBegun(key: string): boolean {
 /** Makes a page of this kind at once. It has no title yet, so nothing in its address says one. `why` is what did not work
  * although the page is there. */
 export async function beginPage(space: Pick<Space, "act">, kind: KindOfPage, below: string, now = new Date()): Promise<{ key: string; why?: unknown }> {
-  const { title = UNTITLED, parts, views }: Kind = KINDS[kind];
-  const name = title === UNTITLED ? `untitled-${letters(6)}` : nameFrom(title);
+  const { parts, views }: Kind = KINDS[kind];
   // The day where this person is. This language writes it as the pages do.
   const left = parts(now.toLocaleDateString("sv")).map((node) => ({ node }));
-  const { key } = await make(space, title, (below && `${below}/`) + name, left);
+  const { key } = await make(space, UNTITLED, `${below && `${below}/`}untitled-${letters(6)}`, left);
   begun = key;
   try {
     if (views) await space.act<ChangedCollection>("/v1/do/collection.change", { in: key, what: { views: views.map((one) => ({ id: "", ...one })) } }, [belowOf(key)]);
