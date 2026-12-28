@@ -4,8 +4,8 @@ use std::collections::BTreeSet;
 
 use factkeep_app::Grip;
 use factkeep_contract::{
-    Act, Artifact, Author, Committed, Edge, Expected, Folder, Frame, Key, Lock, Review, Status, Store,
-    StoreError, Tip, Write, belongs_to_tasks, is_today, is_views, mark, views_of,
+    Act, Artifact, Author, Committed, Edge, Expected, Folder, Frame, Key, Lock, Mandate, Review, Status,
+    Store, StoreError, Tip, Write, belongs_to_tasks, is_today, is_views, mark, views_of,
 };
 use factkeep_core::{OnlyPeople, no_key_in_a_recipe};
 
@@ -14,6 +14,7 @@ use crate::asking::is_agent;
 use crate::claiming::Holding;
 use crate::following::not_by_hand;
 use crate::index::is_below;
+use crate::mandates::{no_ruling, too_far};
 use crate::shapes::{LockedPage, Role, Who};
 use crate::suggesting::only_through;
 use crate::team::{ROUNDS, Team, author, role};
@@ -75,6 +76,7 @@ impl<S: Store> Team<S> {
             all.extend(grips);
             all.extend(self.unlocked(&keys, None).await?);
             if let Some(done) = self.with_noes(who, &writes, &expected, all, &by).await? {
+                self.stop_corrected(who).await;
                 return Ok(done);
             }
         }
@@ -92,12 +94,17 @@ impl<S: Store> Team<S> {
     ) -> Result<Committed, Error> {
         self.may(who, Role::Approve, "writing a decision")?;
         writes.iter().try_for_each(no_key_in_a_recipe)?;
+        writes.iter().flat_map(|write| write.from.iter().chain([&write.key])).try_for_each(no_today)?;
         for _ in 0..ROUNDS {
             let mut all = expected.clone();
             let moves = self.moves(who, &writes).await?;
+            for write in &writes {
+                no_ruling(write, moves.same.contains(&write.key))?;
+            }
             let more = self.unlocked(&moves.places, None).await?.into_iter().chain(moves.unmoved);
             all.extend(more.filter(|one| !expected.iter().any(|own| own.key == one.key)));
             if let Some(done) = self.with_noes(who, &writes, &expected, all, &by).await? {
+                self.stop_corrected(who).await;
                 return Ok(done);
             }
         }
@@ -120,7 +127,10 @@ impl<S: Store> Team<S> {
         all.extend(unmoved.into_iter().filter(|new| !known(&new.key)));
         let placed = self.placed_by(who, writes).await?;
         all.extend(placed.expected.into_iter().filter(|new| !known(&new.key)));
-        let both: Vec<Write> = writes.iter().cloned().chain(opened).chain(placed.writes).collect();
+        let accepting = self.by_mandates(who, writes, by).await?;
+        all.extend(accepting.expected.into_iter().filter(|new| !known(&new.key)));
+        let more = opened.into_iter().chain(placed.writes).chain(accepting.writes);
+        let both: Vec<Write> = writes.iter().cloned().chain(more).collect();
         // The caller speaks for itself. The rest is how the team sees it.
         let own = all.split_off(expected.len());
         all.extend(self.as_the_store_sees(&both, own));
@@ -211,11 +221,8 @@ impl<S: Store> Team<S> {
         if let Some(problem) = not_by_hand(key) {
             return invalid(problem);
         }
-        if is_today(key) {
-            return invalid(format!(
-                "`{key}` belongs to the Today of a person: only they change it, in the app"
-            ));
-        }
+        no_today(key)?;
+        no_ruling(write, is_same)?;
         if belongs_to_tasks(key) {
             return invalid(only_through(key));
         }
@@ -229,6 +236,9 @@ impl<S: Store> Team<S> {
             if fact.status != Status::Proposed {
                 return self.may(who, Role::Approve, OnlyPeople::WriteDecided.words());
             }
+        }
+        if let Some(Ok(mandate)) = Mandate::read(fact) {
+            return too_far(&mandate, self.now());
         }
         if Tip::read(fact).is_some() || Folder::read(fact).is_some() {
             // Every store refuses one that is not whole.
@@ -292,4 +302,12 @@ impl<S: Store> Team<S> {
             unlocked => Ok(unlocked?),
         }
     }
+}
+
+/// Refuses what stands behind the Today of a person, to everybody: they themselves change it in another way.
+pub(crate) fn no_today(key: &Key) -> Result<(), Error> {
+    if !is_today(key) {
+        return Ok(());
+    }
+    Err(Error::Invalid(format!("`{key}` belongs to the Today of a person: only they change it, in the app")))
 }

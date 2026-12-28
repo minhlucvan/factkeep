@@ -187,7 +187,7 @@ impl<S: Store> Caller<'_, S> {
 
 fn many_do_random_things<S: Store>(world: &World<S>, seed: u64) {
     for name in ["builder", "checker"] {
-        let ask = SetMember { agent: agent(name).name, stands: Stands::Team };
+        let ask = SetMember { agent: agent(name).name, stands: Some(Stands::Team), undo: None };
         block_on(world.team.set_member(&ana(), &ask)).unwrap();
     }
     for (page, text) in [(NEWS, "What is new."), (PAGE, TEXT)] {

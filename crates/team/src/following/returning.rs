@@ -31,10 +31,7 @@ impl<S: Store> Team<S> {
             let (at, mut expected) = self.where_it_is(who, ask, &run, &steps).await?;
             let to = steps.iter().position(|step| step.name == ask.to);
             let Some(again) = to.and_then(|to| opened_again(at, to)) else {
-                return Err(Error::Invalid(format!(
-                    "the work is at `{}`, and `{}` is no step before that: name an earlier one",
-                    steps[at].name, ask.to
-                )));
+                return Err(Error::Invalid(no_way_back(&run, &steps, at, &ask.to)));
             };
             if run.skipped.contains_key(&ask.to) {
                 return Err(Error::Invalid(format!(
@@ -121,4 +118,15 @@ impl<S: Store> Team<S> {
         let (_, more) = self.its_turn(&free).await?;
         Ok((at, more))
     }
+}
+
+/// Whoever has only tools learns from this which steps there are.
+fn no_way_back(run: &Run, steps: &[Step], at: usize, to: &str) -> String {
+    let now = &steps[at].name;
+    let earlier = steps[..at].iter().filter(|step| !run.skipped.contains_key(&step.name));
+    let earlier: Vec<String> = earlier.map(|step| format!("`{}` ({})", step.name, step.task.title)).collect();
+    if earlier.is_empty() {
+        return format!("the work is at `{now}`, and there is no earlier step to which it could go back");
+    }
+    format!("the work is at `{now}`, and `{to}` is no step before that: name {}", earlier.join(" or "))
 }

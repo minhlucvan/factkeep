@@ -65,6 +65,15 @@ test result: FAILED. 120 passed; 2 failed; 61 ignored
 
 **3.6** is a test of what is there already, so it was green at once. The breaks below say whether it sees anything.
 
+**4.0b, the words of two refusals.** On the join with mandates, `acddd78e`, the whole team suite with the two new checks and without the change: 1,093 passed, 4 failed, 498 ignored. The four are two checks in two stores:
+
+```text
+only_a_person_who_may_approve_decides::memory  following.rs:399
+your key may work, and saying yes or no to steps needs approve: ask a person who may
+only_whose_step_it_is_sends_back::memory  following.rs:1284
+the work is at `step-2`, and `step-9` is no step before that: name an earlier one
+```
+
 ## Green
 
 **1.1 and 1.2,** the same command: lib 71, `earlier` 4, `shapes` 9 and `tree` 14 passed, none failed. `cargo check -p factkeep-team --tests` finishes, so the shapes fit the code that builds them. The shapes test leaves out each optional field in turn, so runs, tasks and drafts of before are read as they were.
@@ -86,6 +95,8 @@ test result: FAILED. 120 passed; 2 failed; 61 ignored
 **Parts 1 to 3 together,** the whole of `cargo test -p factkeep-team` on `3a117e31`: 921 passed, none failed, 412 ignored. The ignored ones are mostly the same tests over a vault, and were not run on this base.
 
 **On the base 91aa062, the third join:** `cargo test -p factkeep-contract -p factkeep-core`: 459 passed. The whole of `cargo test -p factkeep-team`: 995 passed, none failed, 448 ignored. What only a person does has one list on this base, so four entries came to it: who does a step, a step that is done, the place of a result, and signing. Stopping a run needs a person who may write there too. The first run failed on `only_the_person_it_names_signs`, because an agent was refused before anything said whose yes it was. That order went back, and the refusal now has both.
+
+**4.0b.** `cargo test -p factkeep-contract -p factkeep-core -p factkeep-team` on the join with mandates, `acddd78e`: 1,583 passed, 0 failed, 499 ignored. Clippy with all targets of the three: nothing.
 
 ## Breaks on purpose
 

@@ -59,6 +59,7 @@ main { max-width: 1240px; margin: 0 auto; padding: 1.5rem; }
 .state { font-size: 13px; font-weight: 600; white-space: nowrap; }
 .state::before { content: ""; display: inline-block; width: .55em; height: .55em; margin-inline-end: .4em; border-radius: 50%; background: currentColor; }
 .state.waiting { color: var(--act); } .state.approved { color: var(--good); }
+.state.accepted::before { background: none; box-shadow: inset 0 0 0 1.5px currentColor; }
 .state.refused { color: var(--bad); } .state.moved { color: var(--warn); }
 
 /* Home */

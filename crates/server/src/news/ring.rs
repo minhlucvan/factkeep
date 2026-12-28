@@ -33,6 +33,12 @@ pub(crate) struct Named {
     key: Key,
 }
 
+impl Named {
+    pub(crate) fn key(&self) -> &Key {
+        &self.key
+    }
+}
+
 /// What changed after a commit, each once, the latest change last.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum News {

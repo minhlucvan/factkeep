@@ -7,8 +7,8 @@ use factkeep_contract::{
     Version, Write,
 };
 use factkeep_core::{
-    Approval, LinkedPage, Someone, approval, counted_at, links, nobody_signs, read_steps, same_words,
-    verdicts,
+    Approval, LinkedPage, OnlyPeople, Someone, approval, counted_at, links, nobody_signs, read_steps,
+    same_words, verdicts,
 };
 
 use crate::index::by_a_person;
@@ -133,7 +133,7 @@ impl<S: Store> Team<S> {
     /// Says yes or no to the steps of a page, at the version that was shown. New work follows only what has a yes. The page
     /// itself gets none by it. Needs `approve`, and an agent never has it.
     pub async fn decide_steps(&self, who: &Who, ask: &DecideSteps) -> Result<PageSteps, Error> {
-        self.may(who, Role::Approve, "saying yes or no to steps")?;
+        self.may(who, Role::Approve, OnlyPeople::Decide.words())?;
         let known = self.known_steps(&ask.key).await?;
         if !known.versions.iter().any(|(version, _)| *version == ask.saw) {
             return Err(Error::Invalid(format!(

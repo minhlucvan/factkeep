@@ -423,8 +423,9 @@ pub(crate) fn add_key(server: &Server, caller: &Caller, new: &NewKey) -> Result<
     if new.name.as_str().starts_with("agents/") {
         login::has_a_yes(server, caller, &new.name)?;
     }
+    let earlier = server.folder.had_one(&caller.key.workspace, &new.name)?;
     let (key, secret) = server.folder.keys().add(&caller.key.workspace, &new.name, new.role, new.days)?;
-    Ok(MadeKey { key, secret })
+    Ok(MadeKey { key, secret, earlier })
 }
 
 /// A key that was made by hand.
@@ -433,6 +434,9 @@ pub(crate) struct MadeKey {
     key: KeyLine,
     /// What to send as the key. It is shown only here.
     secret: String,
+    /// What to know before somebody gets it, if this name had a key before.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    earlier: Option<String>,
 }
 
 /// Which key shall end.

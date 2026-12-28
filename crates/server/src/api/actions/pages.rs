@@ -6,18 +6,18 @@ use std::sync::Arc;
 
 use axum::Extension;
 use axum::extract::{Request, State};
-use factkeep_contract::{Act, Key, Version};
+use factkeep_contract::{Act, Key, Version, views_of};
 use factkeep_review::Asked;
 use factkeep_team::shapes::{
     CommentPage, CommentedPage, ConfirmedPage, DecidePage, Decided, DecidedPage, Edit, EditedPage, Framed,
-    Judge, PageAt, Push, SavePage, SavedPage, SeenAsk, SetLook, SetProperty, SettleComment, ShowPage,
-    StillRight, TurnPage,
+    Judge, LockedPage, PageAt, Push, SavePage, SavedPage, SeenAsk, SetLook, SetProperty, SettleComment,
+    ShowPage, StillRight, TurnPage,
 };
 use pollster::block_on;
 use serde_json::{Value, json};
 
 use crate::api::actions::{Did, It, act_as};
-use crate::api::reads::named::{there, to_change, to_write, told};
+use crate::api::reads::named::{named_or_today, there, there_or_today, to_change, told, unmoved};
 use crate::caller::Caller;
 use crate::collection::{SetField, put_field};
 use crate::editor::{self, Now, Saved, is_page};
@@ -46,8 +46,8 @@ pub(crate) async fn save(
 ) -> Answered<Did<SavedPage>> {
     act_as(&server, &caller, request, |caller, ask: SavePage| {
         let SavePage { id, key, saw, title, text, parts, edits } = ask;
-        let find = if saw.is_some() { to_change } else { to_write };
-        let key = find(caller, id.as_ref(), key.as_ref())?;
+        let find = if saw.is_some() { there_or_today } else { named_or_today };
+        let key = unmoved(find(caller, id.as_ref(), key.as_ref())?)?;
         let now_there = match (&text, &parts, edits) {
             (Some(text), None, None) => Now::Text(text),
             (None, Some(parts), None) => Now::Parts(parts),
@@ -59,8 +59,9 @@ pub(crate) async fn save(
         };
         let Saved { record, written, joined, .. } =
             editor::saved(caller, &key, saw, title.as_deref(), &now_there)?;
+        let locked = told_locked(caller, record.now(), written)?;
         let page = PageAt { id: record.id, key: record.key, version: record.version };
-        Ok(SavedPage { page, written, joined })
+        Ok(SavedPage { page, written, joined, locked })
     })
     .await
 }
@@ -82,7 +83,17 @@ fn edit(
     let push = Push { edits: vec![EditedPage { key: key.clone(), saw, edits }], ..Push::default() };
     let pushed = block_on(caller.workspace.team.push(&caller.who, &push))?;
     let version = pushed.written.first().ok_or_else(|| editor::gone(&key))?.version;
-    Ok(SavedPage { page: told(caller, key, version), written: version != saw, joined: false })
+    let written = version != saw;
+    let locked = told_locked(caller, &key, written)?;
+    Ok(SavedPage { page: told(caller, key, version), written, joined: false, locked })
+}
+
+/// Who locked a page that an agent wrote. A person sees it in the app before they write.
+fn told_locked(caller: &Caller, key: &Key, written: bool) -> Result<Option<LockedPage>, Refused> {
+    if !written || !caller.key.is_agent() {
+        return Ok(None);
+    }
+    Ok(LockedPage::read(key, &editor::history(caller, &views_of(Some(key)))?))
 }
 
 pub(crate) async fn decide(
@@ -209,7 +220,7 @@ pub(crate) async fn set(
 ) -> Answered<Did<PageAt>> {
     act_as(&server, &caller, request, |caller, ask: SetProperty| {
         let SetProperty { id, key, name, place, was, now } = ask;
-        let key = to_change(caller, id.as_ref(), key.as_ref())?;
+        let key = unmoved(there_or_today(caller, id.as_ref(), key.as_ref())?)?;
         let ask = SetField { key, name, place, was, now };
         let version = put_field(caller, &ask)?.version;
         Ok(told(caller, ask.key, version))
@@ -223,7 +234,7 @@ pub(crate) async fn look(
     request: Request,
 ) -> Answered<Did<PageAt>> {
     act_as(&server, &caller, request, |caller, SetLook { id, key, was, now }| {
-        let key = to_change(caller, id.as_ref(), key.as_ref())?;
+        let key = unmoved(there_or_today(caller, id.as_ref(), key.as_ref())?)?;
         let version = faces::put(caller, &key, &was, &now)?;
         Ok(told(caller, key, version))
     })

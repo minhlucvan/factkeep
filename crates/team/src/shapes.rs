@@ -17,6 +17,7 @@ use crate::files::Hash;
 
 mod collections;
 mod following;
+mod mandates;
 mod pages;
 mod playbooks;
 mod spaces;
@@ -26,9 +27,13 @@ pub use collections::{
     ChangeCollection, ChangedCollection, CollectionChange, FrameChange, LockedPage, PropertyFit,
 };
 pub use following::{
-    Around, DecideSteps, Follow, Followable, Followed, GiveStep, Happened, PageSteps, PlaceResult, ReadFrom,
-    ReadSteps, RunEvent, SendBack, Sign, Signed, StepDone, StepsAt, ToSign, UnsureStep, WaitsForMe, WorkAt,
-    WorkIs,
+    Around, DecideSteps, Follow, Followable, FollowableAsk, FollowableList, Followed, GiveStep, Happened,
+    PageSteps, PlaceResult, ReadFrom, ReadSteps, RunEvent, SendBack, Sign, Signed, StepDone, StepsAt, ToSign,
+    UnsureStep, WaitsForMe, WorkAt, WorkIs,
+};
+pub use mandates::{
+    AcceptedAsk, AcceptedFact, AcceptedList, KeptBack, MandateDay, MandateLine, MandateList, PauseMandate,
+    ResumeMandate, Sampled, TakenBack, Tried, TryMandate, UndoMandate, Undone, WouldAccept, WouldStop,
 };
 pub use pages::{
     CommentPage, CommentedPage, ConfirmedPage, DecidePage, DecidedPage, Framed, KeepAnswer, KeepAtHand,

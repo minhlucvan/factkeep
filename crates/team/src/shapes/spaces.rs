@@ -4,7 +4,7 @@ use factkeep_contract::{Dependency, FactId, Key, PageAnswer, Seat, Stands, Times
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::{Held, Judged, Stage, TryDid, WaitsForMe};
+use super::{Held, Judged, MandateDay, Sampled, Stage, TryDid, WaitsForMe};
 
 /// Asks an agent something under a page. Needs `work`, and a person.
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
@@ -137,14 +137,21 @@ pub struct CloseQuestion {
     pub saw: Version,
 }
 
-/// Says how an agent stands in the team. Needs `approve`.
+/// Says how an agent stands in the team, or takes the newest decision about that back. Needs `approve`.
+///
+/// Exactly one of `stands` and `undo` is there.
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SetMember {
     /// The agent.
     pub agent: Key,
-    /// In the team, on trial, or out.
-    pub stands: Stands,
+    /// In the team, on trial, or out. A trial begins anew with this, and its count at zero.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stands: Option<Stands>,
+    /// The version of the decision to take back, which is `decided` in the line of this agent. It must still be the newest
+    /// one. The agent stands as before it, and a trial counts on from where it was.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub undo: Option<Version>,
 }
 
 /// The agents of a team, by key.
@@ -173,6 +180,9 @@ pub struct AgentLine {
     pub job: Option<String>,
     /// How it stands.
     pub stands: Stands,
+    /// The version of the newest decision about that. Nothing if nobody decided yet: then it is in the team.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decided: Option<Version>,
     /// How its results did since the trial began.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub trial: Option<TrialCount>,
@@ -204,6 +214,22 @@ pub struct Today {
     pub yes: Vec<NeedsYes>,
     /// How many there are.
     pub yes_total: usize,
+    /// What a mandate covers and left to a person, each with the reason, the oldest first, at most 50. These come before
+    /// all others, and are not among them. Empty for someone who may not say yes.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub stopped: Vec<NeedsYes>,
+    /// How many there are.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub stopped_total: usize,
+    /// What each mandate accepted, one line for each that did something lately, is paused or ends soon.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub mandates: Vec<MandateDay>,
+    /// Some accepted changes to look at afterwards, the newest first, at most 50. Nothing waits for that.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sample: Vec<Sampled>,
+    /// How many there are.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub sample_total: usize,
     /// The approved pages that only this person changed since they approved them, the oldest first, at most 50. They
     /// ask for nothing, and are not among the others.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -256,6 +282,9 @@ pub struct NeedsYes {
     /// Whether this version moved it to the trash.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub trashed: bool,
+    /// Why a mandate that covers it did not accept it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub why: Option<String>,
 }
 
 /// Why something needs a yes.
@@ -274,6 +303,10 @@ pub enum Wants {
     Page,
     /// The steps that were read from a page.
     Steps,
+    /// A mandate, which lets changes count ahead of time.
+    Mandate,
+    /// A change that a mandate covers and did not accept.
+    Stopped,
     /// Other words that an agent tried, with all results that a person wants to read.
     Suggestion,
 }

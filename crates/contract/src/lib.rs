@@ -15,6 +15,7 @@ mod face;
 mod fact;
 mod folder;
 mod key;
+mod mandate;
 mod member;
 pub mod moves;
 mod path;
@@ -54,12 +55,16 @@ pub use face::{Color, Cover, Face};
 pub use fact::{Dependency, Evidence, Fact, Kind, Period, Record, Status, Version};
 pub use folder::{Folder, FromFile, HeldBack, HeldFor, LeftOut, Part};
 pub use key::{InvalidKey, Key};
+pub use mandate::{
+    AlsoLeft, AskJudge, AskTool, Check, Checked, Corrections, Covers, Mandate, Pause, Rule, Ruling, Says,
+    Stopped, StoppedBy, Tally,
+};
 pub use member::{Leave, Member, Seat, Sees, Stands};
 pub use path::problem as path_problem;
 pub use playbook::{Playbook, PlaybookStep};
 pub use property::{Choice, Means, Property};
 pub use recipe::{How, MAX_RECIPE, Ran, Recipe, Script};
-pub use reserved::{belongs_to_tasks, check_move, is_kept, is_today, mark};
+pub use reserved::{belongs_to_tasks, check_move, is_kept, is_today, mark, today_of};
 pub use rules::{Needed, Rules, is_rules, place_of_rules, rules_of};
 pub use run::{Run, Said, SentBack, Stays, StepOf};
 /// The type of [`Fact::value`], for crates that need no other part of `serde_json`.

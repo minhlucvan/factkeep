@@ -12,6 +12,7 @@ mod found;
 mod gates;
 mod hints;
 mod holds;
+mod mandates;
 mod nearest;
 mod numbers;
 mod order;
@@ -68,6 +69,10 @@ pub use found::{Fitting as Candidate, Hit, Sorted, Trust, joined_by_place, sorte
 pub use gates::{Unmet, description_for, rule_problem, rules_that_count, unmet};
 pub use hints::{Around, Hint, Hints, Led, MOST_HINTS, Why, hint_of_word, hints};
 pub use holds::{Days, Holds, Stands, days, first_sentence, for_whom, holds_now, is_rule_for};
+pub use mandates::{
+    Against, Offered, Past, accepted_by, accepts_at, checked, compares_with, covers, in_words, is_corrected,
+    kept_by_a_person, mandate_that_counts, needs_a_person_always, ruling_on, stops, waits_for_a_yes,
+};
 pub use nearest::{near, nearest};
 pub use numbers::Judged;
 pub use order::{in_order, put_after};

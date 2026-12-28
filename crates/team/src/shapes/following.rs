@@ -7,7 +7,7 @@ use factkeep_core::{Someone, WorkStage};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::{Held, PageAt, Verdict};
+use super::{Held, PageAt, Scope, Verdict, place};
 
 /// Reads the steps of a page from its words. They wait for a yes then. Needs `work`.
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
@@ -369,4 +369,21 @@ pub struct Followable {
     pub steps: usize,
     /// How much work that follows it goes on.
     pub going: usize,
+}
+
+/// Asks for the pages that can be followed.
+#[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct FollowableAsk {
+    /// Only those of this scope, and of all below it.
+    #[serde(deserialize_with = "place")]
+    #[schemars(with = "Option<Scope>")]
+    pub scope: Option<Key>,
+}
+
+/// The pages whose steps a person approved.
+#[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct FollowableList {
+    /// Each page once, by its address.
+    pub pages: Vec<Followable>,
 }

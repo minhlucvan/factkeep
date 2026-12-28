@@ -70,6 +70,7 @@ impl Index {
             place: None,
             folder: self.pages.get(key).and_then(|page| self.came_from(page)).cloned(),
             trashed: self.is_trashed(key),
+            why: None,
         })
     }
 
@@ -128,6 +129,7 @@ impl Index {
                 .map(|draft| draft.place.clone()),
             folder: None,
             trashed: page.is_some_and(|page| page.trashed),
+            why: None,
         })
     }
 
@@ -157,6 +159,8 @@ impl Index {
             Some(Wants::Folder)
         } else if Steps::page(key).is_some() {
             self.page_of_steps(key).filter(|page| !page.trashed).map(|_| Wants::Steps)
+        } else if self.suggested.contains(key) {
+            Some(Wants::Mandate)
         } else if !draft.artifact {
             None
         } else if is_an_agent(key) {

@@ -80,12 +80,12 @@ a.nav {
 .news {
   position: relative;
 }
-.tiptap .news section > ul {
+.tiptap .news :is(section, .mandate) > ul {
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.news section > ul > li {
+.news :is(section, .mandate) > ul > li {
   display: flex;
   position: relative;
   flex-wrap: wrap;
@@ -96,23 +96,23 @@ a.nav {
   padding: 7px 8px;
   border-radius: 6px;
 }
-.news section > ul > li:hover {
+.news :is(section, .mandate) > ul > li:hover {
   background: var(--hover);
 }
-.news section > ul a {
+.news :is(section, .mandate) > ul a {
   display: inline-block;
   outline: 0;
   color: inherit;
   text-decoration: none;
 }
 /* All of the row can be pressed. */
-.news section > ul a::after {
+.news :is(section, .mandate) > ul a::after {
   content: "";
   position: absolute;
   inset: 0;
   border-radius: 6px;
 }
-.news section > ul a:focus-visible::after {
+.news :is(section, .mandate) > ul a:focus-visible::after {
   outline: 2px solid var(--act);
   outline-offset: 1px;
 }
@@ -363,6 +363,28 @@ body:not(:has(#side)) {
 }
 #side {
   overscroll-behavior: contain;
+}
+#side li {
+  position: relative;
+}
+/* The browser moves by whole pixels, so a row at the very edge would lose a part of one. */
+#side .go {
+  scroll-margin-block: 8px;
+}
+/* The line of the design for a part of a text that is moved. */
+.drop-line {
+  position: absolute;
+  z-index: 4;
+  inset-inline: 0;
+  top: -1.5px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--act);
+  pointer-events: none;
+}
+.drop-line.after {
+  top: auto;
+  bottom: -1.5px;
 }
 #side ul {
   margin: 0;

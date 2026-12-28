@@ -40,12 +40,20 @@ pub fn run(command: ServerCommand, clock: Clock) -> Result<Said, Error> {
             Said::new(text, json!({"workspace": name}))
         }
         ServerCommand::Key { command: KeyCommand::Add { workspace, name, role, days, dir } } => {
-            let (line, secret) = Folder::open(&dir.dir, clock)?.add_key(&workspace, &name, role, days)?;
+            let folder = Folder::open(&dir.dir, clock)?;
+            let earlier = folder.had_one(&workspace, &name)?;
+            let (line, secret) = folder.add_key(&workspace, &name, role, days)?;
             // Only the key goes to standard output, so that a script can take it from there.
             eprintln!("Keep this key now: nobody can see it again. Its id is {}", line.id);
             let text = format!("{secret}\n");
+            if let Some(earlier) = &earlier {
+                eprintln!("{earlier}");
+            }
             let mut json = json!(line);
             json["secret"] = secret.into();
+            if let Some(earlier) = earlier {
+                json["earlier"] = earlier.into();
+            }
             Said::new(text, json)
         }
         ServerCommand::Key { command: KeyCommand::List { dir } } => {

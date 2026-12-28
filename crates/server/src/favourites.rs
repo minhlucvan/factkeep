@@ -18,6 +18,7 @@ use crate::kept;
 use crate::keys::{Keys, failed};
 use crate::listing::{self, AtHand};
 use crate::refused::Refused;
+use crate::today::own_today;
 
 /// So many stand at the side. A longer list helps nobody to find something.
 const MOST: usize = 50;
@@ -73,7 +74,15 @@ pub(crate) struct Favourites {
 pub(crate) fn look(server: &Server, caller: &Caller) -> Result<Favourites, Refused> {
     own(caller)?;
     let kept = server.folder.keys().favourites(&caller.key.workspace, &caller.key.name)?;
-    Ok(Favourites { favourites: listing::lines(caller, &kept)? })
+    // Each kept Today is the own one, and no list has it.
+    let (before, today) = match kept.iter().position(|key| own_today(caller, key)) {
+        Some(place) => (place, Some(AtHand::today(caller, &kept[place])?)),
+        None => (kept.len(), None),
+    };
+    let mut favourites = listing::lines(caller, &kept[..before])?;
+    favourites.extend(today);
+    favourites.extend(listing::lines(caller, kept.get(before + 1..).unwrap_or_default())?);
+    Ok(Favourites { favourites })
 }
 
 #[derive(Deserialize)]
@@ -96,11 +105,14 @@ pub(crate) fn keep(server: &Server, caller: &Caller, ask: &Keep) -> Result<Value
         }
         return Ok(json!({}));
     }
-    let Some(at_hand) = listing::lines(caller, std::slice::from_ref(&ask.key))?.pop() else {
-        let help = format!("there is no page or folder `{}` in this space", ask.key);
-        return Err(Refused::new(StatusCode::NOT_FOUND, "not_found", help));
+    let page = if own_today(caller, &ask.key) {
+        // By its address: it never moves, and it can be kept before its first version.
+        ask.key.clone()
+    } else {
+        let at_hand = listing::lines(caller, std::slice::from_ref(&ask.key))?.pop();
+        let help = || format!("there is no page or folder `{}` in this space", ask.key);
+        at_hand.ok_or_else(|| Refused::new(StatusCode::NOT_FOUND, "not_found", help()))?.name()
     };
-    let page = at_hand.name();
     let kept = keys.favourites(workspace, name)?;
     if kept.contains(&ask.key) {
         return Ok(json!({}));

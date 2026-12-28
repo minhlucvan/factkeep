@@ -72,6 +72,13 @@ export type Doc = { type: string; attrs?: Record<string, unknown>; text?: string
 /** Where a link in a text leads: to one page, or to none, or to one of several with the same name. */
 export type LeadsTo = { to: string; title: string; opens: boolean; heading: string | null } | { to: null; many: number; name?: string };
 
+/** How a page is shown to everybody. What is missing is as in the rest of the app. */
+export type Frame = { font?: "serif" | "mono"; wide?: true; small?: true; locked?: true };
+/** Who locked a page, and when. The server refuses nothing for it. */
+export type LockedPage = { key: string; by: Author; at: string };
+/** The change of one setting of a page, as `what` of `/v1/do/collection.change` with the page as `in`. Only for a person. */
+export type FrameChange = { page: { font: "serif" | "mono" | null } | { wide: boolean } | { small: boolean } | { locked: boolean } };
+
 /** `GET /api/page`. What is `unknown` is not in use yet: the page that uses it says what it is. */
 export type Page = {
   key: string;
@@ -85,12 +92,15 @@ export type Page = {
   writes: boolean;
   /** What somebody chose for this page. None of it is a property. */
   look: Face;
-  frame: { font?: "serif" | "mono"; wide?: true; small?: true; locked?: true };
+  /** As it is now, also for an old version. */
+  frame: Frame;
+  locked?: LockedPage;
   properties: { list: { name: string; held: Held; choice?: true }[]; beside: string[] };
   /** Left out if it cannot be read as one. */
   doc?: Doc;
   links: Record<string, LeadsTo>;
-  from_file: unknown;
+  /** The file of a folder outside that it is. */
+  from_file: { folder: string; path: string } | null;
   history: unknown;
   only_words_of_folder: boolean;
   /** Only the newest version has these, and only if it is not in the trash. */
@@ -131,6 +141,8 @@ export type Agents = {
     /** The first sentence of its handbook. */
     job?: string;
     stands: Stands;
+    /** The version of the newest decision about that. `member.place` takes it as `undo`. */
+    decided?: number;
     /** `decide` says that enough of its results were read. */
     trial?: { results: number; good: number; sent_back?: number; decide?: boolean };
     heard_at?: string;
@@ -241,9 +253,10 @@ export type Places = { places: { key: string; page: Listed | null; below: number
 /** `GET /api/pages/find` */
 export type Found = { found: (Listed & { key: string; line: string | null })[]; total: number };
 
-/** `GET /api/favourites` */
-/** `GET /v1/page/versions`: the newest first. What one person saved within a short time is one line, from `from` to `version`. */
+/** `GET /v1/page/versions`: the newest first. What one person saved within a short time is one line, with its first and its last version. */
 export type Versions = { id: string; key: string; upto: number; complete: boolean; versions: { version: number; from: number; by: Author; at: string; folder?: string }[] };
+
+/** `GET /api/favourites` */
 export type Favourites = { favourites: { key: string; page: Listed | null; written: string | null }[] };
 
 /** `GET /v1/spaces`: those that this browser is signed in to. */
@@ -262,8 +275,8 @@ type Named = { called?: Record<string, string>; looks?: Record<string, Look> };
 /** One of several lists in an answer. `total` counts also what is not there. */
 export type Few<One> = { list: One[]; total: number; complete: boolean; next?: string | null };
 
-/** Something that needs the yes of a person. `place` is where that puts a draft. */
-export type NeedsYes = PageAt & Named & { kind: "result" | "agent" | "folder" | "playbook" | "page"; title: string; by?: string | null; at: string; task?: string | null; place?: string | null; folder?: string | null; trashed?: boolean };
+/** Something that needs the yes of a person. `place` is where that puts a draft. `why` is the reason why a mandate left it. */
+export type NeedsYes = PageAt & Named & { kind: "result" | "agent" | "folder" | "playbook" | "page" | "mandate" | "stopped"; why?: string; title: string; by?: string | null; at: string; task?: string | null; place?: string | null; folder?: string | null; trashed?: boolean };
 
 /** A task in which an agent asks a person. */
 export type AgentAsks = { key: string; version: number; title: string; state: string | { waiting: string }; asked_by: string; for?: string | null; changed_at: string };
@@ -277,8 +290,17 @@ export type NewsLine = Named & { at: string } & (
     | { kind: "answer"; page: PageAt; question: string; by?: string | null }
   );
 
-/** `/v1/today`: what a person has to look at. `own` is what they changed after their own yes. */
-export type Today = { yes?: Few<NeedsYes>; own?: Few<NeedsYes>; questions?: Few<AgentAsks>; news?: Few<NewsLine>; upto: Commit; complete: boolean; unreadable?: { key: string; problem: string }[] };
+/** What a mandate did on `day`, in one line. `waits` counts what it covers and left because the day was full, or because it is paused or over. */
+export type MandateDay = { mandate: string; day: string; accepted: number; waits: number; paused?: { by: string; at: string; why: string } | null; until?: string | null; sample: number; looked: number };
+
+/** An accepted change that a person may look at afterwards. Nothing waits for that. */
+export type Sampled = PageAt & { title: string; at: string; mandate: string };
+
+/** `/v1/accepted`: what a mandate accepted and that still stands. */
+export type Accepted = { accepted: (PageAt & { title: string; at: string })[]; total: number };
+
+/** `/v1/today`: what a person has to look at. `own` is what they changed after their own yes, and `stopped` what a mandate left to them. */
+export type Today = { stopped?: Few<NeedsYes>; mandates?: MandateDay[]; sample?: Sampled[]; yes?: Few<NeedsYes>; own?: Few<NeedsYes>; questions?: Few<AgentAsks>; news?: Few<NewsLine>; upto: Commit; complete: boolean; unreadable?: { key: string; problem: string }[] };
 
 /** One act. `folder` is the one outside that brought all of its pages. */
 export type JournalEntry = Named & { at: string; by: string; act: "did" | "learned" | "not_sure"; title: string; words?: string; pages?: PageAt[]; folder?: string | null; task?: string | null; under?: string | null; judged?: "approved" | "refused" | "waiting" | null; trashed?: boolean; changed?: ChangedPage };
@@ -420,7 +442,8 @@ export type KeyLine = {
   computer: string | null;
 };
 export type Keys = { keys: (KeyLine & { kind: "hand" | "computer" | "agent" })[]; yours: string; complete: boolean; upto: Commit };
-export type MadeKey = { commit: Commit; key: KeyLine; secret: string };
+/** `earlier` says what to know before somebody gets it, if this name had a key before. */
+export type MadeKey = { commit: Commit; key: KeyLine; secret: string; earlier?: string };
 
 /** An approved policy, as it was when a person approved it. Without `only_for` it is for everyone. `unclear` names the days that nobody can read. */
 export type Policy = PageAt & { title: string; look?: Look; only_for: string[]; stands: "now" | "later" | "ended"; from?: string; until?: string; unclear?: string[]; approved_by?: string; approved_at: string; newer_waits?: boolean };

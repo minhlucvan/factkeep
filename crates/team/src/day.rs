@@ -6,12 +6,15 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use base64::Engine as _;
 use base64::prelude::BASE64_STANDARD;
-use factkeep_contract::{Artifact, At, Body, Bytes, CommitId, FactId, Key, Store, StoreError, Timestamp};
+use factkeep_contract::{
+    Artifact, At, Body, Bytes, CommitId, FactId, Key, Store, StoreError, Tally, Timestamp,
+};
+use factkeep_core::day_of;
 
 use crate::Error;
 use crate::asking::is_agent;
 use crate::files::Hash;
-use crate::shapes::{Beginning, FolderSoFar, News, Role, SeenBy, Today, Who};
+use crate::shapes::{Beginning, FolderSoFar, MandateDay, News, Role, Sampled, SeenBy, Today, Who};
 use crate::team::{Team, role};
 
 /// How many things that need a yes, and how many questions, one answer shows.
@@ -19,7 +22,8 @@ const SHOWN: usize = 50;
 /// How much news one answer shows.
 const NEWS: usize = 100;
 /// How long a person is led through the beginning of a space: 14 days. Whoever wants no folder is not reminded for ever.
-const LED: i64 = 14 * 24 * 3_600_000;
+const LED: i64 = 14 * DAY;
+const DAY: i64 = 24 * 3_600_000;
 
 /// The first agent of each space. A space without it was made in another way, and nobody is led there.
 fn admin() -> Key {
@@ -33,6 +37,8 @@ impl<S: Store> Team<S> {
         today.own.truncate(SHOWN);
         today.yes.truncate(SHOWN);
         today.mine.truncate(SHOWN);
+        today.stopped.truncate(SHOWN);
+        today.sample.truncate(SHOWN);
         today.questions.truncate(SHOWN);
         today.news.truncate(NEWS);
         Ok(today)
@@ -52,11 +58,18 @@ impl<S: Store> Team<S> {
         self.look_up_folders().await?;
         self.look_up_own(who.name.as_str()).await?;
         self.look_up_new(seen).await?;
+        let (now, decides) = (self.now(), role(who) >= Role::Approve);
+        let (mandates, sample) = self.what_mandates_did(now).await?;
+        let sample = if decides { sample } else { Vec::new() };
         // Before the index is held below.
         let asked = self.tries_that_ask(who);
-        let (now, index) = (self.now(), self.index());
-        let mut yes = if role(who) >= Role::Approve { index.needs_a_person() } else { BTreeMap::new() };
-        let mut apart: BTreeSet<Key> = yes.keys().cloned().collect();
+        let index = self.index();
+        let mut yes = if decides { index.needs_a_person() } else { BTreeMap::new() };
+        let mut stopped = if decides { index.stopped() } else { Vec::new() };
+        // Each is there once, and the reason of the mandate says more.
+        stopped.iter().for_each(|one| drop(yes.remove(&one.what.key)));
+        let told = yes.keys().chain(stopped.iter().map(|one| &one.what.key));
+        let mut apart: BTreeSet<Key> = told.chain(index.accepted_keys()).cloned().collect();
         // A page that only shows how other words work is no news of its own.
         apart.extend(index.only_tried());
         yes.extend(asked);
@@ -64,7 +77,7 @@ impl<S: Store> Team<S> {
             yes.into_values().partition(|one| index.is_all_their_own(one, who.name.as_str()));
         let mut news = index.news(who.name.as_str(), seen, &apart);
         news.sort_by_cached_key(|one| (std::cmp::Reverse(one.at()), one.about().clone()));
-        for all in [&mut own, &mut yes] {
+        for all in [&mut own, &mut yes, &mut stopped] {
             all.sort_by(|one, other| (one.at, &one.what).cmp(&(other.at, &other.what)));
         }
         let (mine, told) = index.waits_for(&who.name, now);
@@ -76,6 +89,11 @@ impl<S: Store> Team<S> {
         Ok(Today {
             yes,
             yes_total,
+            stopped_total: stopped.len(),
+            stopped,
+            mandates,
+            sample_total: sample.len(),
+            sample,
             own,
             own_total,
             mine_total: mine.len(),
@@ -86,6 +104,47 @@ impl<S: Store> Team<S> {
             news_total,
             upto: index.upto,
         })
+    }
+
+    /// One line for each mandate that did something since yesterday, is paused or ends soon, and the sample of the last 30
+    /// days at which nobody looked yet, the newest first.
+    async fn what_mandates_did(&self, now: Timestamp) -> Result<(Vec<MandateDay>, Vec<Sampled>), Error> {
+        let given = self.mandates_given().await?;
+        if given.is_empty() {
+            return Ok(Default::default());
+        }
+        let earlier = |by: i64| Timestamp::from_millis(now.as_millis() - by).unwrap_or(now);
+        let yesterday = day_of(earlier(DAY));
+        let (all, held) = {
+            let index = self.index();
+            (index.sample(earlier(30 * DAY)), index.held_back())
+        };
+        let mut lines = Vec::new();
+        for one in given {
+            let Tally { day, today, paused, .. } = self.count(&one).await?.tally;
+            let accepted = if day >= yesterday { today } else { 0 };
+            let ends_soon = one.ends().is_none_or(|ends| ends.as_millis() - now.as_millis() < 14 * DAY);
+            let waits = held.get(&one.key).copied().unwrap_or_default();
+            let is_over = one.ends().is_none_or(|ends| now > ends);
+            if accepted == 0 && waits == 0 && paused.is_none() && (is_over || !ends_soon) {
+                continue;
+            }
+            let own = all.iter().filter(|(sampled, _)| sampled.mandate == one.key);
+            lines.push(MandateDay {
+                mandate: one.key.clone(),
+                day,
+                accepted,
+                waits,
+                paused,
+                until: ends_soon.then(|| one.mandate.until.clone()),
+                sample: own.clone().count(),
+                looked: own.filter(|(_, looked)| *looked).count(),
+            });
+        }
+        let mut sample: Vec<Sampled> =
+            all.into_iter().filter(|(_, looked)| !looked).map(|(sampled, _)| sampled).collect();
+        sample.sort_by(|one, other| (other.at, &one.what.key).cmp(&(one.at, &other.what.key)));
+        Ok((lines, sample))
     }
 
     /// Finds out which pages of folders came after this person looked. Each is looked up once.

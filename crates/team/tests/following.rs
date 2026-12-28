@@ -129,7 +129,7 @@ impl<S: Store> Office<S> {
     }
 
     fn member(&self, name: &str, stands: Stands) {
-        let ask = SetMember { agent: agent(name).name, stands };
+        let ask = SetMember { agent: agent(name).name, stands: Some(stands), undo: None };
         block_on(self.world.team.set_member(&ana(), &ask)).unwrap();
     }
 
@@ -394,7 +394,9 @@ fn only_a_person_who_may_approve_decides<S: Store>(world: World<S>) {
     let at = key(&office.at());
     for by in [ben(), agent("builder"), boss] {
         for what in [Verdict::Approve, Verdict::Refuse] {
-            assert!(matches!(office.try_decide(&by, 1, what), Err(Error::Forbidden { .. })), "{by:?}");
+            let error = office.try_decide(&by, 1, what).unwrap_err();
+            assert!(matches!(error, Error::Forbidden { .. }), "{by:?}");
+            assert!(error.to_string().contains(OnlyPeople::Decide.words()), "{error}");
         }
         let judge = Judge {
             key: at.clone(),
@@ -1277,6 +1279,9 @@ fn only_whose_step_it_is_sends_back<S: Store>(world: World<S>) {
     refused(&checker, "step-2", Some(&held));
     refused(&checker, "step-3", Some(&held));
     refused(&checker, "step-9", Some(&held));
+    // Whoever has only tools learns from it which steps there are.
+    let error = office.send_back(&checker, &work, "step-9", Some(&held)).unwrap_err().to_string();
+    assert!(error.contains("`step-1` (") && !error.contains("`step-3`"), "{error}");
     refused(&agent("builder"), "step-1", Some(&held));
     refused(&ana(), "step-1", None);
     refused(&ben(), "step-1", None);
