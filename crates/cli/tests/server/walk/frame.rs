@@ -352,8 +352,11 @@ fn the_way_back_leads_to_the_same_place() {
     // Something changed meanwhile, so all is asked again, and the card above the list comes after the list.
     tab.run(&press("People and agents"));
     tab.until("document.title.startsWith('People and agents')");
+    // It comes only once the test lets it, so that a slow computer changes nothing.
+    let hold = "window.held = new Promise((done) => { window.letGo = done; }); 0";
+    tab.run(hold);
     tab.run(
-        "{ const old = window.fetch; window.fetch = async (to, how) => { const isLate = String(to?.url ?? to).includes('/v1/team/agents'); const it = await old(to, how); if (isLate) await new Promise((done) => setTimeout(done, 700)); return it; }; } 0",
+        "{ const old = window.fetch; window.fetch = async (to, how) => { const isLate = String(to?.url ?? to).includes('/v1/team/agents'); const it = await old(to, how); if (isLate) await window.held; return it; }; } 0",
     );
     tab.page("tea-10/one", "One", "leaf");
     tab.until("document.querySelector('#side [aria-label=\"Pages in Tea 10\"]')");
@@ -361,11 +364,13 @@ fn the_way_back_leads_to_the_same_place() {
     tab.until(
         "!document.querySelector('#main .steps') && document.querySelector('#scroll').scrollTop === 900",
     );
+    tab.run("window.letGo(); 0");
     tab.until("document.querySelector('#main .steps')");
     std::thread::sleep(std::time::Duration::from_millis(200));
     assert_eq!(tab.run("document.querySelector('#scroll').scrollTop"), 900, "what comes late moves nobody");
 
     // Whoever presses a key goes on alone, and is not taken back when the card comes.
+    tab.run(hold);
     tab.run(&press("People and agents"));
     tab.until("document.title.startsWith('People and agents')");
     tab.page("tea-11/one", "One", "leaf");
@@ -376,6 +381,7 @@ fn the_way_back_leads_to_the_same_place() {
     );
     tab.browser.press(&["ArrowDown"]);
     tab.run("document.querySelector('#scroll').scrollTop = 300");
+    tab.run("window.letGo(); 0");
     tab.until("document.querySelector('#main .steps')");
     std::thread::sleep(std::time::Duration::from_millis(200));
     assert_ne!(tab.run("document.querySelector('#scroll').scrollTop"), 900, "nobody is taken back");

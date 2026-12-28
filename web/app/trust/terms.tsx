@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import type { Block, MandateChanged, MandateInWords, MandateSays, MandateStory } from "../../client/shapes.ts";
+import { Refusal } from "../../client/wire.ts";
 import { Button } from "../../design/button.tsx";
 import { Properties } from "../../design/properties.tsx";
 import { OneValue } from "../folder/index.tsx";
@@ -64,7 +65,7 @@ export function Terms({ one, version, blocks, was, writes, title, onTitle, onDra
       say({ says: "Saved. The new version waits for a yes." });
     } catch (error) {
       // What was typed stays, so that nobody writes it twice.
-      tell(whyOf(error));
+      tell(error instanceof Refusal && error.code === "conflict" ? "Someone changed this mandate meanwhile, so nothing was saved. What you typed is still here." : whyOf(error));
     }
     setSaving(false);
   };

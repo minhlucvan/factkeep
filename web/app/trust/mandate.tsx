@@ -228,7 +228,9 @@ function Next({ one, next, decides, ...titled }: { one: MandateStory; next: NonN
       {one.now && <p className="yellow">A newer version waits for a yes. Until then the one below holds.</p>}
       {one.now && one.now.title !== next.title && (
         <p className="yellow">
-          It is called “<bdi>{one.now.title}</bdi>” until then, and “<bdi>{next.title}</bdi>” after a yes.
+          <span>
+            It is called “<bdi>{one.now.title}</bdi>” until then, and “<bdi>{next.title}</bdi>” after a yes.
+          </span>
         </p>
       )}
       <p className="soft">
@@ -378,7 +380,9 @@ function Given({ one, now, decides, ...titled }: { one: MandateStory; now: NonNu
       {one.over && <p className="yellow">Its last day is over. Every change is left to a person.</p>}
       {one.held?.length ? (
         <p className="yellow">
-          <Told words={one.held} called={one.called} />
+          <span>
+            <Told words={one.held} called={one.called} />
+          </span>
         </p>
       ) : null}
       <p className="says">

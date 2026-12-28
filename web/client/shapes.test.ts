@@ -644,6 +644,7 @@ const samples = /* samples */ {
         "stopped": 4,
         "suggested_at": "2026-02-06T09:00:00Z",
         "suggested_by": "agents/writer",
+    "written_by": "agents/writer",
         "title": "A mandate",
         "today": 3,
         "waits": 2
@@ -753,6 +754,7 @@ const samples = /* samples */ {
     "stopped": 4,
     "suggested_at": "2026-02-06T09:00:00Z",
     "suggested_by": "agents/writer",
+    "written_by": "agents/writer",
     "today": 3,
     "waits": 2
   },

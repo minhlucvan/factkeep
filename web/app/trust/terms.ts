@@ -130,7 +130,7 @@ export function asTree(all: readonly MandateLine[]): { one: MandateLine; deep: n
 export const homeOf = (key: string): string | undefined => /^(.+?)\/mandates\//.exec(key)?.[1];
 
 /** Who brought it, and where alone it works. */
-export function originOf({ mandate, plugin, asked, suggested_by: by }: MandateLine, me: string): string {
+export function originOf({ mandate, plugin, asked, written_by: by }: MandateLine, me: string): string {
   const home = homeOf(mandate);
   const from = plugin ? `from the plugin ${pluginName(plugin)}` : asked ? (asked.by === me ? "from your sentence" : `from a sentence of ${nameOf(asked.by)}`) : by ? `from ${by === me ? "you" : nameOf(by)}` : "";
   return [from, home === undefined ? "" : `only for ${placeName(home)}`].filter(Boolean).join(", ");
