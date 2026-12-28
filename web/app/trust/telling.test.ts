@@ -1,8 +1,8 @@
 import { expect, test } from "vitest";
 
-import type { MandateLine } from "../../client/shapes.ts";
+import type { MandateCheck, MandateInWords, MandateLine } from "../../client/shapes.ts";
 import { whatMoved } from "../journal/index.tsx";
-import { checkName, dayTyped, daysToPick, didSoFar, exampleDay, givenBy, howItWent, inWords, pausedBy, resultOf, signOf, timeFrom, undoAsk, untilWords, whyInWords } from "./telling.ts";
+import { besides, checkName, dayTyped, daysToPick, didSoFar, exampleDay, givenBy, howItWent, inWords, pausedBy, resultOf, signOf, timeFrom, undoAsk, untilWords, whyInWords } from "./telling.ts";
 
 const at = (day: number, hour = 10) => new Date(2026, 5, day, hour).getTime();
 const NOW = at(20);
@@ -74,4 +74,16 @@ test("the end of a trail names who gave the mandate", () => {
   expect(givenBy({ ...way, given_at: new Date(at(20, 8)).toISOString() }, NOW)).toBe("Ana gave the mandate today");
   expect(givenBy({ ...way, given_at: new Date(at(1)).toISOString() }, NOW)).toBe("Ana gave the mandate on 1 June");
   expect(givenBy(way, NOW)).toBe("Ana gave the mandate");
+});
+
+test("a yes names each check that goes or comes, and other words", () => {
+  const check = (name: string, text: string): MandateCheck => ({ name, says: [{ text }] });
+  const [few, only] = [check("Changes only a little", "By at most 20 percent"), check("Only new pages", "It replaces nothing")];
+  const version = (checks: MandateCheck[], text: string): MandateInWords => ({ version: 1, title: "Tea", words: [], checks, about: { text, by: {} } });
+  expect(besides(version([few, only], "Why."), version([few], "Why."))).toEqual({ gone: [only], come: [], isOtherText: false });
+  expect(besides(version([few], "Why."), version([only, few], "Any price."))).toEqual({ gone: [], come: [only], isOtherText: true });
+  // The same check twice is one more, and another limit is one that goes and one that comes.
+  const less = check("Changes only a little", "By at most 5 percent");
+  expect(besides(version([few], "Why."), version([few, few], "Why.")).come).toEqual([few]);
+  expect(besides(version([less], "Why."), version([few], "Why."))).toEqual({ gone: [less], come: [few], isOtherText: false });
 });

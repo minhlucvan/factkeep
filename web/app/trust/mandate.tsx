@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-import type { Accepted, AcceptedWay, Called, LeftOver, MandateChange, MandateCheck, MandateList, MandateStory, MandateWord, PageAt, Tried, Undone } from "../../client/shapes.ts";
+import type { Accepted, AcceptedWay, Called, LeftOver, MandateChange, MandateCheck, MandateInWords, MandateList, MandateStory, MandateWord, PageAt, Tried, Undone } from "../../client/shapes.ts";
 import { Refusal } from "../../client/wire.ts";
 import { Button } from "../../design/button.tsx";
 import { Menu } from "../../design/menu.tsx";
@@ -16,7 +16,7 @@ import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { dayWords, daysAgo, isMandate, large, lastPart, mandateAddress, mandateAt, mandateName, nameOf, placeName, whyOf, wholeTime } from "../words.ts";
 import { Part } from "./part.tsx";
 import { BACK, Wish } from "./saying.tsx";
-import { changesInWords, checkName, dayFrom, daysToPick, dayTyped, exampleDay, givenBy, howItWent, pausedBy, resultOf, signOf, type Since, timeFrom, undoAsk, whyInWords } from "./telling.ts";
+import { besides, changesInWords, checkName, dayFrom, daysToPick, dayTyped, exampleDay, givenBy, howItWent, pausedBy, resultOf, signOf, type Since, timeFrom, undoAsk, whyInWords } from "./telling.ts";
 import { limitsOf, originOf, pluginName } from "./terms.ts";
 import { Terms, type TitleDraft } from "./terms.tsx";
 import "./trust.css";
@@ -245,6 +245,7 @@ function Next({ one, next, decides, ...titled }: { one: MandateStory; next: NonN
       </p>
       {next.problem && <p className="yellow">{large(next.problem)}</p>}
       <Terms one={one} version={next} blocks={one.next_words} was={one.now?.says} writes={me.role !== "read" && !one.changing} onDraft={setDraft} {...titled} />
+      {one.now && <Besides was={one.now} next={next} called={one.called} decides={decides} />}
       <Checks all={next.checks} called={one.called} isNew />
       {!one.now && <Nested one={one} />}
       {next.says && (
@@ -285,6 +286,36 @@ function Next({ one, next, decides, ...titled }: { one: MandateStory; next: NonN
         </Wish>
       )}
     </section>
+  );
+}
+
+/** What else a yes would change, whoever wrote it: several people and agents can have changed this version one after the other. */
+function Besides({ was, next, called, decides }: { was: MandateInWords; next: MandateInWords; called: Readonly<Record<string, string>>; decides: boolean }) {
+  const { gone, come, isOtherText } = besides(was, next);
+  // Who does not decide does not get the words that wait.
+  const hasOtherText = decides && isOtherText;
+  if (!gone.length && !come.length && !hasOtherText) return null;
+  const line = (what: string, check: MandateCheck, at: number) => (
+    <li key={`${what} ${at}`}>
+      <b>{what}</b>
+      <span className="x">
+        <bdi>{check.name ?? "A check that this page cannot explain"}</bdi>: <Told words={check.says} called={called} />
+      </span>
+    </li>
+  );
+  return (
+    <Part name="Also different from the approved one">
+      <ul>
+        {gone.map((check, at) => line("No longer checked", check, at))}
+        {come.map((check, at) => line("New check", check, at))}
+        {hasOtherText && (
+          <li>
+            <b>Other words</b>
+            <span className="x">The approved ones stand further down.</span>
+          </li>
+        )}
+      </ul>
+    </Part>
   );
 }
 

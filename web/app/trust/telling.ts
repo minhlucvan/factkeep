@@ -1,4 +1,4 @@
-import type { AcceptedWay, Commit, MandateLine, MandatePaused, MandateWord, Undone } from "../../client/shapes.ts";
+import type { AcceptedWay, Commit, MandateCheck, MandateInWords, MandateLine, MandatePaused, MandateWord, Undone } from "../../client/shapes.ts";
 import type { SignName } from "../../design/signs.tsx";
 import { dayWords, large, many, nameOf, placeName } from "../words.ts";
 
@@ -84,6 +84,20 @@ export function daysToPick(givenAt: string | undefined, now: number): Since[] {
   const first = givenAt === undefined ? undefined : Date.parse(givenAt);
   const days = [now, now - DAY, now - 7 * DAY].filter((day) => first === undefined || beginning(day) > beginning(first)).map((day) => since(day, now));
   return first === undefined ? days : [...days, since(first, now, isSameDay(first, now) ? "" : ", its first day")];
+}
+
+/** What a yes would change beside the properties, which say it on their own lines: checks that go and come, and the words. */
+export function besides(was: MandateInWords, next: MandateInWords): { gone: MandateCheck[]; come: MandateCheck[]; isOtherText: boolean } {
+  const says = ({ name, says }: MandateCheck) => JSON.stringify([name, says]);
+  const without = (all: readonly MandateCheck[], others: readonly MandateCheck[]) => {
+    const left = others.map(says);
+    return all.filter((one) => {
+      const at = left.indexOf(says(one));
+      if (at >= 0) left.splice(at, 1);
+      return at < 0;
+    });
+  };
+  return { gone: without(was.checks, next.checks), come: without(next.checks, was.checks), isOtherText: (was.about?.text ?? "") !== (next.about?.text ?? "") };
 }
 
 /** A day as it can be typed: a week ago, so the example never gets old. */

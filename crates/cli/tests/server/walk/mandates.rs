@@ -460,6 +460,30 @@ fn a_limit_is_changed_where_it_stands() {
     }
 }
 
+/// Scenario: trust-page: An agent changed it before
+#[test]
+#[ignore = "it needs a browser"]
+fn what_an_agent_changed_is_told_beside_my_own_change() {
+    let mut shop = Prices::new();
+    let loose = json!({"per_day": 60, "check": [{"rule": "new-only"}]});
+    shop.write("mandates/tea-prices", Some(1), &terms(&loose));
+    shop.tab.go(TEA_PRICES, IS_TOLD);
+    shop.shows("A newer version waits for a yes.");
+    shop.tab.run(&format!("{}.click()", line_of("For you to check")));
+    shop.tab.until("document.activeElement.classList.contains('writing')");
+    shop.tab.run("document.activeElement.select()");
+    shop.tab.browser.write("50");
+    shop.tab.browser.key("Enter");
+    shop.press("Save");
+    shop.shows("50 of 100, if you like, was 100 of 100");
+    shop.shows("at most 60, was at most 100");
+    let told = "document.querySelector('[aria-label=\"Waits for a yes\"]').innerText";
+    for wanted in ["No longer checked", "By at most 20 percent, up or down", "New check"] {
+        shop.tab.until(&format!("{told}.includes({})", json!(wanted)));
+    }
+    shop.tab.ends_clean();
+}
+
 /// Scenario: trust-page: Somebody else changed it in between
 #[test]
 #[ignore = "it needs a browser"]

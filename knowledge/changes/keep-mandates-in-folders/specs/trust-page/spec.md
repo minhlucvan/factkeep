@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: A mandate is changed where it stands
-The page of a mandate SHALL show the sentence made from its properties first, then its properties, one line each, and then its words, with the note that the words decide nothing. Whoever may write SHALL change a property or the words where they stand. Several changes SHALL become one version, and the page MUST NOT send any of them before the person saves. A saved change MUST wait for a yes of its own, also when a person who may approve made it, and all that was not changed MUST stay as it was.
+The page of a mandate SHALL show the sentence made from its properties first, then its properties, one line each, and then its words, with the note that the words decide nothing. Whoever may write SHALL change a property or the words where they stand. Several changes SHALL become one version, and the page MUST NOT send any of them before the person saves. A saved change MUST wait for a yes of its own, also when a person who may approve made it, and all that was not changed MUST stay as it was. Before the yes the page MUST show each difference from the approved version, whoever made it.
 
 #### Scenario: A person changes a limit where it stands
 - **GIVEN** an approved mandate of 20 changes a day
@@ -14,6 +14,11 @@ The page of a mandate SHALL show the sentence made from its properties first, th
 - **GIVEN** a person who changed a line and did not save yet
 - **WHEN** an agent hands in a newer version, and the person saves
 - **THEN** nothing is written, and the page says that it changed
+
+#### Scenario: An agent changed it before
+- **GIVEN** an approved mandate, and a version of an agent that waits, with another limit and one check less
+- **WHEN** a person changes one more limit and saves
+- **THEN** before the yes the page shows all that differs from the approved version: both limits with what they were, and the check that goes
 
 ### Requirement: Mandates stand in their tree
 The list SHALL show an inner mandate below the one around it, those of a plugin together under the name of the plugin, and where each came from. The page of an inner one SHALL show the limits of each one around it, and why one of them holds what it would accept.

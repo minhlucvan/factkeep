@@ -201,3 +201,15 @@ The title from a folder, the sentence about two inner ones and the page have no 
 After the merge of the seventh join (e5190206): `cargo test -p factkeep-contract -p factkeep-core -p factkeep-team -p factkeep-app`: 1,687 passed, 0 failed. `vitest run`: 474 passed. `tsc`, clippy on the whole workspace, `cargo check -p factkeep --tests` and `cargo xtask check` found nothing.
 
 `cargo test -p factkeep` and the walks did not run. Two walks are new: `another_title_waits_for_its_yes` and `each_way_to_a_mandate_leads_to_its_page`. The samples in `shapes.test.ts` got the titles by hand.
+
+### What an agent changed before a person
+
+The lead asked for this case. The limits already said what they were, but nothing named a check that goes. Red first, `vitest run app/trust/telling.test.ts` with a function that finds nothing:
+
+```text
+FAIL  app/trust/telling.test.ts > a yes names each check that goes or comes, and other words
+AssertionError: expected { gone: [], come: [], …(1) } to deeply equal { gone: [ { …(2) } ], come: [], …(1) }
+Tests  1 failed | 8 passed (9)
+```
+
+`a_person_changes_what_an_agent_changed` in the team passed at once: both versions were already told whole. The walk `what_an_agent_changed_is_told_beside_my_own_change` did not run.

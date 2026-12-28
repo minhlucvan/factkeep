@@ -23,6 +23,7 @@ over_both! {
     an_older_task_is_still_read
     a_person_changes_a_property_in_place
     a_change_in_place_that_cannot_be
+    a_person_changes_what_an_agent_changed
     a_mandate_is_called_by_its_title
     a_plugin_brings_the_titles_too
 }
@@ -344,6 +345,25 @@ fn a_change_in_place_that_cannot_be<S: Store>(world: World<S>) {
     let ask = ChangeMandate { per_day: Some(6), ..change(ONE, 1) };
     assert!(block_on(world.team.change_mandate(&reader, &ask)).is_err());
     assert_eq!(world.get(ONE).unwrap().version, Version(1));
+}
+
+/// Scenario: trust-page: An agent changed it before
+fn a_person_changes_what_an_agent_changed<S: Store>(world: World<S>) {
+    let world = keeping(world);
+    let strict =
+        json!({"per_day": 5, "check": [{"rule": "moves-at-most", "percent": 20}, {"rule": "new-only"}]});
+    try_put(&world, ONE, None, mandate(&terms(&strict))).unwrap();
+    says(&world, ONE, 1, Act::Approve).unwrap();
+    let loose = json!({"per_day": 5, "check": [{"rule": "moves-at-most", "percent": 20}]});
+    try_put(&world, ONE, Some(1), mandate(&terms(&loose))).unwrap();
+    let ask = ChangeMandate { per_day: Some(3), ..change(ONE, 2) };
+    assert_eq!(block_on(world.team.change_mandate(&ana(), &ask)).unwrap(), common::at(ONE, 3));
+    let ask = factkeep_team::shapes::MandateAsk { mandate: key(ONE) };
+    let story = block_on(world.team.mandate(&ana(), &ask)).unwrap();
+    // Both stand there beside each other, so a page can tell each difference, also the one of the agent.
+    let (now, next) = (story.now.unwrap(), story.next.unwrap());
+    assert_eq!((now.version, now.says.unwrap().per_day, now.checks.len()), (Version(1), 5, 2));
+    assert_eq!((next.version, next.says.unwrap().per_day, next.checks.len()), (Version(3), 3, 1));
 }
 
 /// Scenario: trust-page: A mandate is called by its title
