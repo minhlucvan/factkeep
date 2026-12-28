@@ -48,7 +48,7 @@ pub(crate) struct Origin {
 
 /// The same step for a task that its work asks for.
 fn part_of(step: &StepOf) -> StepOf {
-    let StepOf { run, name, not_by, .. } = step.clone();
+    let StepOf { run, name, not_by, to, .. } = step.clone();
     let (reads, gives, stays, earlier) = Default::default();
     StepOf {
         run,
@@ -61,7 +61,7 @@ fn part_of(step: &StepOf) -> StepOf {
         stays,
         earlier,
         is_yes: false,
-        to: None,
+        to,
     }
 }
 

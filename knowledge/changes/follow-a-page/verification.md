@@ -85,6 +85,19 @@ run_stop needs Some("work")
 
 **4.1 to 4.3** were written before the server could be built, so their tests were first run together with the code. Eight failed then, all for mistakes in the tests: an old field name, an agent's key with `approve` that cannot be made, a workspace that is not there, a refusal with 409 where the test said 400, two works with the same name for their news, and work that was sent back and claimed again. The breaks below show that they find mistakes.
 
+**4.4, the mends after a second reader.** The new tests were run before the code: seven in `following` failed, each in memory and in SQLite, and one in `between`. They said:
+
+- `a_step_for_a_person_is_no_task_to_claim`: Ana's login was offered the step
+- `a_skipped_yes_signs_nothing`: the plan from before the skipped yes was not shown
+- `a_part_belongs_to_the_yes_of_its_step`: the page of the part stood where its agent chose
+- `a_part_that_ends_late_stays_with_the_work`: the run did not show it
+- `a_place_by_which_agents_work_needs_a_yes`: the reading said nothing
+- `the_work_goes_on_without_a_dropped_step`: `(Running, step-2)`, wanted `(Waits, step-3)`
+- `a_last_step_that_was_dropped_ends_the_work`: `(Going, Running)`, wanted `(Skipped, Done)`
+- `a_person_chooses_a_place_while_ana_signs`: a choice was written after the signature
+
+Two more came up on the way, each red before its mend. With a dropped step, Ana could sign while the step after it was still open. And below a page with a very long address, the push was refused with words about "the list".
+
 ## Green
 
 **1.1 and 1.2,** the same command: lib 71, `earlier` 4, `shapes` 9 and `tree` 14 passed, none failed. `cargo check -p factkeep-team --tests` finishes, so the shapes fit the code that builds them. The shapes test leaves out each optional field in turn, so runs, tasks and drafts of before are read as they were.
@@ -116,6 +129,8 @@ run_stop needs Some("work")
 The server was killed 8 times within each of a start, a signature and a return. Counting the one that nobody disturbed: 6 whole and 3 nothing, 2 and 7, 5 and 4. Never a part.
 
 The tools have at most 10,000 characters, by the test `the_tools_are_short`.
+
+**4.4, the mends after a second reader.** Contract, core and team: 45 programs, 1,615 passed, 0 failed, 512 ignored. Clippy with all targets of the three: nothing. GREENMORE
 
 ## Breaks on purpose
 

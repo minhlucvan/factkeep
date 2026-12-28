@@ -128,6 +128,11 @@ impl<S: Store> Team<S> {
             if let Some(why) = self.index().for_nobody(step, task.agent.as_ref()) {
                 return Err(not_ready(format!("{why}. Claim another one")));
             }
+            if self.index().is_by_hand(step, task.agent.as_ref()) {
+                return Err(not_ready(
+                    "a person does it, and says by hand that it is done: claim another one".into(),
+                ));
+            }
         }
         let (mut standing, mut instructions) = (None, None);
         match &task.question {
@@ -160,7 +165,7 @@ impl<S: Store> Team<S> {
         // Whoever takes it after a no changes what was refused, so they must have it. A step that is done again keeps what
         // it gave.
         let mut refused: Vec<Key> = refused(&task).map(|one| one.key.clone()).collect();
-        if self.index().is_signed_later(key).is_some() {
+        if self.index().signer(key).is_some() {
             refused.extend(task.outputs.iter().map(|one| one.key.clone()));
         }
         for key in refused {

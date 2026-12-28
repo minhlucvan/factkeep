@@ -96,6 +96,8 @@ listed! {
         ChooseWho,
         /// Handing in a step that an agent or a person did outside.
         HandIn,
+        /// Sending work back at a step that nobody holds.
+        SendBack,
         /// Saying where a result goes, if the words of the page do not.
         PlaceResult,
         /// The yes that a step of work is. It approves each result.
@@ -132,6 +134,7 @@ impl OnlyPeople {
             Self::StopRun => "stopping a run",
             Self::ChooseWho => "saying who does a step",
             Self::HandIn => "saying that a step is done",
+            Self::SendBack => "sending work back without holding its step",
             Self::PlaceResult => "choosing the place of a result",
             Self::Sign => "signing the results of work",
             Self::GiveMandate => "letting changes count ahead of time, by a yes to a mandate",
@@ -163,6 +166,7 @@ impl OnlyPeople {
             | Self::StopRun
             | Self::ChooseWho
             | Self::HandIn
+            | Self::SendBack
             | Self::PlaceResult
             | Self::Sign => About::Waits,
         }
@@ -189,7 +193,9 @@ impl OnlyPeople {
             | Self::PauseMandate
             | Self::ResumeMandate
             | Self::UndoMandate => Person::Approves,
-            Self::StopRun | Self::ChooseWho | Self::HandIn | Self::PlaceResult => Person::Writes,
+            Self::StopRun | Self::ChooseWho | Self::HandIn | Self::SendBack | Self::PlaceResult => {
+                Person::Writes
+            }
         }
     }
 }

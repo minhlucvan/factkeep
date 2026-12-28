@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use factkeep_contract::PageStep;
+use factkeep_contract::{PageStep, State};
 
 use super::*;
 use crate::editing::written::{Dice, page};
@@ -402,6 +402,28 @@ fn what_the_list_says() {
     assert_eq!(work_stage(RunStage::Kept, None), WorkStage::Done);
     assert_eq!(work_stage(RunStage::Skipped, None), WorkStage::Done);
     assert_eq!(work_stage(RunStage::Stopped, Some((StepStage::Dropped, Some(&agent)))), WorkStage::Stopped);
+}
+
+#[test]
+fn a_yes_is_about_what_came_since_the_last_one() {
+    let step = |is_yes, is_left_out| Signs { is_yes, is_left_out };
+    let (work, yes) = (step(false, false), step(true, false));
+    let all = [work, yes, work, yes];
+    assert_eq!([0, 1, 2, 3].map(|at| signed_at(&all, at)), [Some(1), Some(3), Some(3), None]);
+    let first_left_out = [work, step(true, true), work, yes];
+    assert_eq!(signed_at(&first_left_out, 0), Some(3), "nobody gave the first one");
+    assert_eq!(signed_at(&[step(false, true), yes], 0), None, "it made no result");
+    assert_eq!(signed_at(&[work, step(true, true)], 0), None);
+    assert_eq!(signed_at(&all, 4), None);
+
+    let dropped = State::Dropped("Nobody asked".into());
+    assert!(
+        step_is_over(&State::Done, false)
+            && step_is_over(&dropped, false)
+            && step_is_over(&State::Open, true)
+    );
+    assert!(!step_is_over(&State::Open, false) && !is_left_out(&State::Done, false));
+    assert!(is_left_out(&dropped, false) && is_left_out(&State::Done, true));
 }
 
 #[test]

@@ -15,7 +15,7 @@ use serde_json::Value;
 use crate::Error;
 use crate::claiming::Holding;
 use crate::following::stand;
-use crate::index::is_below;
+use crate::index::{Signer, is_below};
 use crate::shapes::{Judge, Made, Push, Who};
 use crate::team::{Team, is_ours};
 
@@ -78,7 +78,7 @@ impl<S: Store> Team<S> {
         let mut push = push.clone();
         let mut known = Vec::new();
         // In work that follows a page, what an agent calls a new page is no place. A person approved the words that say it.
-        let signed = holding.as_ref().and_then(|holding| self.index().is_signed_later(&holding.key));
+        let signed = holding.as_ref().and_then(|holding| self.index().signer(&holding.key));
         let waits = |holding: &&mut Holding| {
             signed.is_some() || (holding.task.step.is_none() && (holding.task.needs_yes || is_on_trial))
         };
@@ -116,8 +116,11 @@ impl<S: Store> Team<S> {
                             stays: signed.is_some(),
                             chosen: None,
                         };
-                        let goes_to = step.as_ref().and_then(|step| self.index().goes_to(step, &draft).0);
-                        match goes_to.filter(|_| signed == Some(false)) {
+                        let nobody = signed.as_ref().filter(|signer| **signer == Signer::Nobody);
+                        let goes_to = step.as_ref().zip(nobody);
+                        let goes_to =
+                            goes_to.and_then(|(step, nobody)| self.index().goes_to(step, &draft, nobody).0);
+                        match goes_to {
                             // Nobody signs, so it goes there at once, as a proposal like each page of an agent.
                             Some(place) if outputs.iter().any(|one| one.key == place) => place,
                             Some(place) => self.free_like(&place)?,

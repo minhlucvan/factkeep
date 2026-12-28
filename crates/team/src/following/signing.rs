@@ -6,12 +6,14 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::{
-    Act, Artifact, Chosen, Dependency, Drafted, Expected, Key, Record, State, Store, Task, Version, Write,
+    Act, Artifact, Chosen, Dependency, Drafted, Expected, Key, Record, Run, State, Store, Task, Version,
+    Write,
 };
-use factkeep_core::OnlyPeople;
+use factkeep_core::{OnlyPeople, Signs, is_left_out, signed_at, step_is_over};
 
 use super::doing::Free;
 use crate::asking::too_long;
+use crate::index::Signer;
 use crate::shapes::{Judge, PlaceResult, Role, RunStory, Sign, Signed, Who};
 use crate::team::{ROUNDS, Team, is_ours};
 use crate::{Error, Moved};
@@ -36,12 +38,8 @@ impl<S: Store> Team<S> {
             unmoved_too(unmoved);
             unmoved_too(more);
 
-            // What came before an earlier yes was signed with that one.
-            let last = before.values().filter(|one| is_yes(one)).map(|one| one.number).max();
-            let is_skipped =
-                |one: &Task| one.step.as_ref().is_some_and(|step| run.skipped.contains_key(&step.name));
-            let mut makers = before;
-            makers.retain(|_, one| last.is_none_or(|last| one.number > last) && !is_skipped(one));
+            let (mut makers, more) = self.makers(&run, &ask.run, before).await?;
+            unmoved_too(more);
             let results = self.results_of(&makers).await?;
             is_all(&named, &results)?;
 
@@ -95,16 +93,23 @@ impl<S: Store> Team<S> {
             return Err(Error::Invalid(format!("`{place}` belongs to Factkeep: choose another place")));
         }
         for _ in 0..ROUNDS {
-            let (_, run) = self.read_run(&ask.run).await?;
-            let of = Drafted::task(&ask.result).filter(|of| run.tasks.values().any(|task| task == of));
-            let Some(of) = of.filter(|_| run.page.is_some()) else {
+            self.refresh().await?;
+            let (run_at, run) = self.read_run(&ask.run).await?;
+            let is_its = |of: &Key| run.page.is_some() && self.index().tasks_of(&ask.run, None).contains(of);
+            let Some(of) = Drafted::task(&ask.result).filter(is_its) else {
                 return Err(Error::Invalid(format!("`{}` is no draft of this work", ask.result)));
             };
             self.is_open(&ask.result).await?;
             let (version, mut task) = self.read_task(&of).await?;
-            if self.index().is_signed_later(&of) != Some(true) {
+            let signer = self.index().signer(&of);
+            let Some(Signer::Later(yes)) = signer else {
                 self.place_now(who, ask).await?;
                 return self.story(&ask.run).await;
+            };
+            let (yes_at, signing) = self.read_task(&yes).await?;
+            if step_is_over(&signing.state, false) {
+                // Someone signed or dropped it since the index looked.
+                continue;
             }
             if task.state != State::Done {
                 return Err(Error::Invalid(format!("the step that makes `{}` is not over yet", ask.result)));
@@ -121,7 +126,9 @@ impl<S: Store> Team<S> {
             if let Some(draft) = task.drafts.iter_mut().find(|draft| draft.key == ask.result) {
                 draft.chosen = Some(Chosen { place: ask.place.clone(), by: who.name.to_string() });
             }
-            let expected = vec![Expected { key: of.clone(), version: Some(version) }];
+            // After the signature nobody would follow this choice.
+            let expected = [(of.clone(), version), (yes, yes_at), (ask.run.clone(), run_at)];
+            let expected = expected.map(|(key, version)| Expected { key, version: Some(version) }).into();
             if self.commit(who, vec![Write::new(of, task.fact())], expected).await?.is_some() {
                 return self.story(&ask.run).await;
             }
@@ -151,6 +158,40 @@ impl<S: Store> Team<S> {
         self.review(who, &judge).await.map(|_| ())
     }
 
+    /// The tasks whose results the next yes of this work is about, if these are the steps before it, and what must not have
+    /// moved so that this holds. What a step split off is among them once it is done.
+    async fn makers(
+        &self,
+        run: &Run,
+        key: &Key,
+        before: BTreeMap<Key, Task>,
+    ) -> Result<(BTreeMap<Key, Task>, Vec<Expected>), Error> {
+        let mut steps: Vec<(&Key, &Task)> = before.iter().collect();
+        steps.sort_by_key(|(_, task)| task.number);
+        let stand = steps.iter().filter_map(|(_, task)| {
+            let step = task.step.as_ref()?;
+            let is_left_out = is_left_out(&task.state, run.skipped.contains_key(&step.name));
+            Some(Signs { is_yes: step.is_yes, is_left_out })
+        });
+        let stand: Vec<Signs> = stand.chain([Signs { is_yes: true, is_left_out: false }]).collect();
+        let its = steps.iter().enumerate().filter(|(at, _)| signed_at(&stand, *at) == Some(steps.len()));
+        let its = its.filter_map(|(_, (key, task))| Some(((*key).clone(), task.step.as_ref()?.name.clone())));
+        let (its, names): (BTreeSet<Key>, Vec<String>) = its.unzip();
+        let mut makers = before;
+        makers.retain(|key, _| its.contains(key));
+
+        self.refresh().await?;
+        let mut parts: BTreeSet<Key> = self.index().tasks_of(key, Some(&names)).into_iter().collect();
+        parts.retain(|key| !its.contains(key));
+        let mut unmoved = Vec::new();
+        for (key, record) in self.newest(parts).await? {
+            let Some(part) = self.task_in(&record).filter(|part| part.state == State::Done) else { continue };
+            unmoved.push(Expected { key: key.clone(), version: Some(record.version) });
+            makers.insert(key, part);
+        }
+        Ok((makers, unmoved))
+    }
+
     /// The pages that these tasks gave, each at its newest version. A fact keeps its own yes, and what is in the trash is no
     /// result.
     async fn results_of(&self, makers: &BTreeMap<Key, Task>) -> Result<BTreeMap<Key, Record>, Error> {
@@ -161,10 +202,6 @@ impl<S: Store> Team<S> {
         });
         Ok(found)
     }
-}
-
-fn is_yes(task: &Task) -> bool {
-    task.step.as_ref().is_some_and(|step| step.is_yes)
 }
 
 /// The draft at this key, if this task made it and it stands nowhere yet.

@@ -92,8 +92,8 @@ fn tries<S: Store>(world: &World<S>, act: OnlyPeople) -> Option<Result<(), Error
             let ask = PlaceResult { run, result, saw: Version(1), place: Some(key("new")) };
             block_on(team.place_result(me, &ask)).map(drop)
         }
-        // It needs work that is at its yes: `following.rs` tries it there.
-        OnlyPeople::Sign => return None,
+        // These need work that is at that step: `following.rs` tries them there.
+        OnlyPeople::Sign | OnlyPeople::SendBack => return None,
         OnlyPeople::PlaceAgent => {
             let ask = SetMember { agent: key("agents/scout"), stands: Some(Stands::Team), undo: None };
             block_on(team.set_member(me, &ask)).map(drop)

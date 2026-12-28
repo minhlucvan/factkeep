@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use axum::Extension;
 use axum::extract::{Request, State};
+use factkeep_review::OnlyPeople;
 use factkeep_team::shapes::{
     DecideSteps, Follow, Followed, GiveStep, PageSteps, PlaceResult, ReadFrom, ReadSteps, RunLine, SendBack,
     Sign, StepDone, Who,
@@ -95,9 +96,14 @@ pub(crate) async fn send_back(
     Extension(caller): Asker,
     request: Request,
 ) -> Answered<Did<RunLine>> {
-    let work =
-        |space: &Workspace, who: &Who, ask: SendBack| Ok(block_on(space.team.send_back(who, &ask))?.line);
-    act(&server, &caller, request, work).await
+    act_as(&server, &caller, request, |caller, ask: SendBack| {
+        // An agent hears from the team whose turn it is, and to name its claim.
+        if ask.held.is_none() && !caller.key.is_agent() {
+            caller.by_hand(OnlyPeople::SendBack)?;
+        }
+        Ok(block_on(caller.workspace.team.send_back(&caller.who, &ask))?.line)
+    })
+    .await
 }
 
 pub(crate) async fn place(

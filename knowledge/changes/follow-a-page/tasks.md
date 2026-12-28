@@ -37,6 +37,7 @@ Design 6 says each route, its role and its words. Before anything is compiled, t
 - [x] 4.1 The reads and actions of design 5, and the description. The session of the app gets the shapes before this is built. Files: new `crates/server/src/api/reads/following.rs`, new `crates/server/src/api/actions/following.rs`, `crates/server/src/api/table.rs` (its rows), `docs/openapi.json`, new `crates/cli/tests/server/following.rs`. `cargo test -p factkeep --test server following::`
 - [x] 4.2 MCP: a start from a page, and `send_back`, within the 10,000 characters. With mcp-server, who owns the file. Files: `crates/server/src/tools.rs`, `crates/cli/tests/server/tools.json`. `cargo test -p factkeep --test server tools::`
 - [x] 4.3 The server is killed while it writes a start, a signature and a return. File: `crates/cli/tests/server/following.rs`. `cargo test -p factkeep --test server following::`
+- [ ] 4.4 What a second reader found: a login of a computer does no step of its person and sends nothing back without a claim, one rule for the yes of a step and one for a step that is over, parts, places with power, a choice while someone signs. And whole tests for "It is stopped", "The line pretends to be an order" and "Someone who may not approve". Files: `crates/core/src/steps/standing.rs`, `crates/core/src/fixed.rs`, `crates/team/src/following/`, `crates/team/src/index/following.rs`, `crates/server/src/api/actions/following.rs`, `crates/cli/tests/server/following.rs`. `cargo test -p factkeep-team`, `cargo test -p factkeep --test server following::`
 
 ## 5. The end
 

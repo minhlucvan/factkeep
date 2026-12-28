@@ -7,11 +7,10 @@ use factkeep_contract::{
     Version, Write,
 };
 use factkeep_core::{
-    Approval, LinkedPage, OnlyPeople, Someone, approval, counted_at, links, nobody_signs, read_steps,
-    same_words, verdicts,
+    Approval, LinkedPage, OnlyPeople, Someone, approval, counted_at, links, read_steps, same_words, verdicts,
 };
 
-use crate::index::by_a_person;
+use crate::index::{Index, by_a_person};
 use crate::members::is_an_agent;
 use crate::shapes::{
     Around, DecideSteps, Judge, PageAt, PageSteps, ReadFrom, ReadSteps, Role, StepsAt, UnsureStep, Who,
@@ -33,9 +32,9 @@ pub(super) struct Known {
 }
 
 impl Known {
-    fn at(&self, version: Option<Version>) -> Option<StepsAt> {
+    fn at(&self, version: Option<Version>, index: &Index) -> Option<StepsAt> {
         let (version, steps) = self.versions.iter().find(|(at, _)| Some(*at) == version)?;
-        let nobody_signs = nobody_signs(&steps.steps).map(str::to_owned);
+        let nobody_signs = index.nobody_signs(&steps.steps);
         Some(StepsAt { version: *version, steps: steps.clone(), nobody_signs })
     }
 
@@ -99,9 +98,10 @@ impl<S: Store> Team<S> {
                 read_at: self.now(),
             };
             let unsure = read.unsure.into_iter().map(|one| UnsureStep { step: one.step + 1, why: one.why });
+            self.refresh().await?;
             let mut answer = ReadFrom {
                 page: known.page_at(),
-                nobody_signs: nobody_signs(&steps.steps).map(str::to_owned),
+                nobody_signs: self.index().nobody_signs(&steps.steps),
                 steps,
                 version: None,
                 is_new: true,
@@ -172,8 +172,9 @@ impl<S: Store> Team<S> {
         let (at, beside) = known.counted(&index.standing(&Steps::key(&known.id), self.now()));
         Ok(PageSteps {
             page: known.page_at(),
-            approved: known.at(known.approved),
-            waits: known.at(newest.filter(|newest| known.decided.is_none_or(|decided| *newest > decided))),
+            approved: known.at(known.approved, &index),
+            waits: known
+                .at(newest.filter(|newest| known.decided.is_none_or(|decided| *newest > decided)), &index),
             is_older,
             at,
             beside,

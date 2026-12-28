@@ -28,6 +28,7 @@ use crate::steps::{noes, with_noes};
 
 mod day;
 mod following;
+pub(crate) use following::Signer;
 mod mandates;
 pub(crate) mod names;
 mod runs;
@@ -711,7 +712,10 @@ impl Index {
             // Only a runner takes a question to a script, and it names the task.
             (entry.question.is_none() || entry.agent.is_some())
                 && (place == Sees::Writes || entry.is_under)
-                && !entry.step.as_ref().is_some_and(|step| step.is_yes)
+                && !entry
+                    .step
+                    .as_ref()
+                    .is_some_and(|step| step.is_yes || self.is_by_hand(step, entry.agent.as_ref()))
                 && entry.agent.as_ref().is_none_or(|agent| *agent == who.name)
                 && self.turn(key, entry, now) == Turn::Ready
                 && !self.barred(entry).contains_key(who.name.as_str())

@@ -17,8 +17,8 @@ use factkeep_contract::{
 use factkeep_store_memory::MemoryStore;
 use factkeep_team::shapes::{
     Around, Assign, ClaimAsk, DecideSteps, Decided, Edit, EditedPage, Follow, Followed, Held, Judge, Made,
-    NewTask, Push, Query, ReadSteps, Role, RunIs, SendBack, SetMember, Sign, Signed, Skip, Start, Started,
-    Stop, Verdict, Who,
+    NewTask, PlaceResult, Push, Query, ReadSteps, Role, RunIs, SendBack, SetMember, Sign, Signed, Skip,
+    Start, Started, Stop, Verdict, Who,
 };
 use factkeep_team::{Error, Someone, Team};
 use serde_json::json;
@@ -1214,4 +1214,32 @@ fn the_work_goes_back_while_ana_signs() {
         let ask = SendBack { run: work.run.clone(), to: "step-1".into(), why, held: None };
         drop(block_on(world.team.send_back(&common::ana(), &ask)));
     });
+}
+
+/// Scenario: page-runs: A person chooses the place
+///
+/// Ana lets the result stay with the work, so the signature changes nothing in the step that made it.
+#[test]
+fn a_person_chooses_a_place_while_ana_signs() {
+    at_every_call(
+        waits_for_ana,
+        |team, (work, gave)| {
+            let place = Some(key("archive/fourteen"));
+            let ask =
+                PlaceResult { run: work.run.clone(), result: gave.key.clone(), saw: gave.version, place };
+            let ben = who("people/ben", Role::Work, "page");
+            let placed = block_on(team.place_result(&ben, &ask));
+            assert!(!matches!(placed, Err(Error::Store(_) | Error::Busy)), "{placed:?}");
+        },
+        |world, (work, gave)| {
+            let results = vec![Signed { key: gave.key.clone(), saw: gave.version, place: None }];
+            let ask = Sign { run: work.run.clone(), step: "step-2".into(), results, note: String::new() };
+            block_on(world.team.sign(&common::ana(), &ask)).unwrap();
+        },
+        |world, (work, _)| {
+            let maker = world.get(work.tasks["step-1"].as_str()).unwrap();
+            let yes = world.get(work.tasks["step-2"].as_str()).unwrap();
+            assert!(maker.commit < yes.commit, "a choice was written that nobody follows");
+        },
+    );
 }

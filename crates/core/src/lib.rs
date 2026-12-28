@@ -94,8 +94,8 @@ pub use shape::{Misfit, misfits, shape_problem};
 pub use sources::{Newest, Sources};
 pub use staleness::stale;
 pub use steps::{
-    LinkedPage, Someone, StepsRead, Unsure, WorkStage, counted_at, nobody_signs, opened_again, read_steps,
-    same_words, work_stage,
+    LinkedPage, Signs, Someone, StepsRead, Unsure, WorkStage, counted_at, is_left_out, nobody_signs,
+    opened_again, read_steps, same_words, signed_at, step_is_over, work_stage,
 };
 pub use surface::{Rendered, Surface, render};
 pub use tasks::{

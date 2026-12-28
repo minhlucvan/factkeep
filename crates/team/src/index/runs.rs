@@ -4,7 +4,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::{Dependency, Key, Run, State, Timestamp};
 use factkeep_core::{
-    StepRecord, StepStage, Turn, barred, counts_as, is_stuck, passed_on, run_stage, stands_by, step_stage,
+    RunStage, StepRecord, StepStage, Turn, barred, counts_as, is_stuck, passed_on, run_stage, stands_by,
+    step_stage,
 };
 
 use super::{Entry, Index};
@@ -81,7 +82,7 @@ impl Index {
     }
 
     /// Every task of a run, the oldest first.
-    fn steps_of(&self, run: &Key) -> impl Iterator<Item = (&Key, &Entry)> {
+    pub(super) fn steps_of(&self, run: &Key) -> impl Iterator<Item = (&Key, &Entry)> {
         let tasks = self.steps.get(run).into_iter().flatten();
         tasks.filter_map(|(.., key)| Some((key, self.tasks.get(key)?)))
     }
@@ -202,13 +203,22 @@ impl Index {
         record
     }
 
+    /// How far a run is. Work that follows a page goes on without a step that was dropped, as without one that was skipped.
+    pub(super) fn run_stage(&self, run: &Run, now: Timestamp) -> RunStage {
+        let stage =
+            |(_, key, entry): (&str, &Key, &Entry)| match self.stage(&self.turn(key, entry, now), entry) {
+                StepStage::Dropped if run.page.is_some() => StepStage::Skipped,
+                stage => stage,
+            };
+        let stages: Vec<_> = self.main_steps(run).into_iter().map(stage).collect();
+        run_stage(run.stopped.is_some(), &stages)
+    }
+
     /// A run at a glance.
     pub fn run_line(&self, key: &Key, now: Timestamp) -> Option<RunLine> {
         let run = self.runs.get(key)?;
         let steps = self.main_steps(run);
-        let stages: Vec<_> =
-            steps.iter().map(|(_, key, entry)| self.stage(&self.turn(key, entry, now), entry)).collect();
-        let stage = RunIs::from(run_stage(run.stopped.is_some(), &stages));
+        let stage = RunIs::from(self.run_stage(run, now));
         let decide: BTreeSet<Dependency> = match stage {
             RunIs::Stopped => BTreeSet::new(),
             _ => steps.iter().flat_map(|(.., entry)| self.waits_for_yes(entry)).collect(),
@@ -240,6 +250,11 @@ impl Index {
                 (Turn::Blocked(first), _) => blocked_by = first,
                 _ => {}
             }
+            let mut made = Vec::new();
+            if let Some(step) = entry.step.as_ref().filter(|_| run.page.is_some()) {
+                made = self.made(key, entry);
+                made.extend(self.made_by_parts(step, false));
+            }
             let names: BTreeSet<&String> = entry.held_by.iter().map(|holder| &holder.by).collect();
             let promised = entry.step.as_ref();
             let is_promised = |one: &&Dependency| {
@@ -249,7 +264,7 @@ impl Index {
                 name: name.to_owned(),
                 title: entry.title.clone(),
                 says: None,
-                made: if run.page.is_some() { self.made(key, entry) } else { Vec::new() },
+                made,
                 task: key.clone(),
                 stage,
                 agent: entry.agent.clone(),
