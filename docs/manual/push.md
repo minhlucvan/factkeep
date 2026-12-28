@@ -17,7 +17,7 @@ Gives back what you made for a task: documents, facts and tips, all or nothing.
 | `documents.markdown` | The whole text. Give one of `markdown`, `html` and `json` |
 | `documents.html` | The whole page as HTML |
 | `documents.json` | Data of any form |
-| `facts` | What you found. Each takes all that `write` takes: see `write` |
+| `facts` | What you found. Each takes all that `write` takes: see `write`. The next task gets them |
 | `facts.key` | Its key |
 | `facts.value` | The value alone, such as 443 |
 | `facts.text` | What it is, such as the unit |
@@ -27,7 +27,7 @@ Gives back what you made for a task: documents, facts and tips, all or nothing.
 | `stays` | Results that the task must give and that need no change, each with why |
 | `suggest` | Other words for a page that tells you how to work, which only you try: `{"page": "notes/offer", "saw": 3, "edits": [{"old": "One text.", "new": "Two texts."}], "why": "…"}`, and `path` for a file in a folder |
 | `tried` | The suggestion whose words led to these `documents` |
-| `done` | `true` ends the task. Without it your work is saved, and the task stays yours |
+| `done` | `true` ends the task, and `ready` in the answer counts those that you can claim. Without it your work is saved, and the task stays yours |
 | `note` | What you did, and what is left |
 
 ## Example
