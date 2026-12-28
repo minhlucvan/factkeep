@@ -1,12 +1,13 @@
 import { Fragment, useState, type ReactNode } from "react";
 
-import type { Held, Page, Reviewed } from "../../client/shapes.ts";
+import type { Held, Page, Policy, Reviewed } from "../../client/shapes.ts";
 import { Compared } from "../comparing/index.tsx";
 import { said } from "../folder/index.tsx";
 import { addressOf } from "../frame/index.tsx";
 import { mandateAddress, mandateName, many, nameOf, placeName, sentence } from "../words.ts";
 import type { Covered } from "./covers.ts";
 import { CoversBox } from "./covers-box.tsx";
+import { isPolicy, StillHolds } from "./holding.tsx";
 import { To, When } from "./parts.tsx";
 import { sinceYes, standsNow, type Differs } from "./says.ts";
 
@@ -26,6 +27,8 @@ type Own = {
   page: Page;
   review: Reviewed | undefined;
   me: string;
+  /** The approved version, if the page is a policy. */
+  policy?: Policy | undefined;
   /** What people call these, by key. */
   called?: Readonly<Record<string, string>> | undefined;
   covers: readonly Covered[];
@@ -41,13 +44,15 @@ type Own = {
 };
 
 /** What a person has to know before they trust a page: who approved it, and what changed since. */
-export function Above({ page, review, me, called = {}, covers, isCurrent, isSeen, onSeen, onGo, onStill, onRefuse }: Own) {
+export function Above({ page, review, me, policy, called = {}, covers, isCurrent, isSeen, onSeen, onGo, onStill, onRefuse }: Own) {
   const { approved: yes, may_approve: decides = false } = page;
   const known = review && !review.unreadable ? review : undefined;
   const whom = (name: string | null | undefined) => (name === me ? "You" : name ? nameOf(name) : "Someone");
-  switch (standsNow(page, known)) {
+  const stands = standsNow(page, known);
+  const still = policy && policy.version < page.version && <StillHolds policy={policy} me={me} after={stands === "refused" ? "no" : "nothing"} />;
+  switch (stands) {
     case "look again":
-      return <LookAgain page={page} review={known} covers={covers} isCurrent={isCurrent} isSeen={isSeen} onSeen={onSeen} onStill={onStill} onRefuse={onRefuse} />;
+      return <LookAgain page={page} still={still} review={known} covers={covers} isCurrent={isCurrent} isSeen={isSeen} onSeen={onSeen} onStill={onStill} onRefuse={onRefuse} />;
     case "approved":
       return (
         <p className="soft small approved">
@@ -65,7 +70,7 @@ export function Above({ page, review, me, called = {}, covers, isCurrent, isSeen
         <Banner>
           <p>
             You changed this after your yes, and nobody approved this version yet.{" "}
-            {yes!.agents_get === yes!.version ? `Agents still work by version ${yes!.version}, which you approved.` : "Agents that open the page already read the new version."}
+            {isPolicy(page.key) ? still : yes!.agents_get === yes!.version ? `Agents still work by version ${yes!.version}, which you approved.` : "Agents that open the page already read the new version."}
           </p>
           {decides && <Press onClick={onGo}>Say yes to it</Press>}
         </Banner>
@@ -73,14 +78,14 @@ export function Above({ page, review, me, called = {}, covers, isCurrent, isSeen
     case "refused":
       return (
         <Banner>
-          <p>{whom(known?.decision?.by)} said no to this version.</p>
+          <p>{whom(known?.decision?.by)} said no to this version. {still}</p>
           <Press onClick={onGo}>Read why</Press>
         </Banner>
       );
     case "waits":
       return (
         <Banner>
-          <p>{decides ? "This waits for your yes. Read it first." : "This waits for the yes of a person."}</p>
+          <p>{decides ? "This waits for your yes. Read it first." : "This waits for the yes of a person."} {still}</p>
           {decides && <Press onClick={onGo}>Go to the yes</Press>}
         </Banner>
       );
@@ -115,7 +120,7 @@ function One({ one }: { one: Differs }) {
 /** Whether nobody can tell what some of its words say now. */
 const isLost = ({ values = [], moved = [] }: Page): boolean => values.some((one) => one.now === null) || moved.some((one) => one.version === null);
 
-function LookAgain({ page, review, covers, isCurrent, isSeen, onSeen, onStill, onRefuse }: Pick<Own, "page" | "review" | "covers" | "isCurrent" | "isSeen" | "onSeen" | "onStill" | "onRefuse">) {
+function LookAgain({ page, still, review, covers, isCurrent, isSeen, onSeen, onStill, onRefuse }: Pick<Own, "page" | "review" | "covers" | "isCurrent" | "isSeen" | "onSeen" | "onStill" | "onRefuse"> & { still: ReactNode }) {
   const [isShown, setShown] = useState(false);
   /** The version whose changes this person opened. */
   const [opened, setOpened] = useState<number>();
@@ -139,6 +144,7 @@ function LookAgain({ page, review, covers, isCurrent, isSeen, onSeen, onStill, o
           </Fragment>
         ))}
       </p>
+      {still && <p>{still}</p>}
       {hasMore && <p>Your yes also covers something that the text does not show.</p>}
       {isNew && (
         <Press

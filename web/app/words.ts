@@ -78,6 +78,10 @@ const dayAlone = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "shor
 /** A day such as `2026-02-06`. It is the same day everywhere. */
 export const dayWords = (day: string): string => dayAlone.format(new Date(day));
 
+const dayInFull = new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "UTC" });
+/** The same day in a sentence, such as "1 March 2027". */
+export const longDay = (day: string): string => dayInFull.format(new Date(day));
+
 export const wholeTime = (at: number): string => whole.format(at);
 
 /** The same, and after a day the number of days, as Today says it. */
