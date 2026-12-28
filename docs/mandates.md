@@ -51,6 +51,7 @@ A mandate can stand inside another one, and can only be stricter. The list shows
 - **Pause** stops one mandate, and **Pause all** stops each of them. From then on every change waits for a person. If you let one go on, the others stay paused.
 - **It pauses by itself** when people corrected too many of its last changes. The page says which ones.
 - **It ends by itself** after its last day.
+- **The trash** stops the mandate that you move there, and nothing else. If you move a page there that has mandates below it, these go on.
 
 ## Take back what it accepted
 

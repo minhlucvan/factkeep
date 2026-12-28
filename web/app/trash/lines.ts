@@ -26,8 +26,9 @@ export function linesOf(trash: Trash | undefined, { before, mayWrite, why }: How
   return [{ name: says, items }, ...(further.length ? [{ items: further }] : [])];
 }
 
-/** What a person reads before a page goes to the trash that came from a file. */
-export function goesToo({ from_file }: Pick<Page, "from_file">): { says?: string } {
+/** What a person reads before a page goes to the trash: that its file goes too, and that what is in the page does not. */
+export function goesToo({ from_file }: Pick<Page, "from_file">, isEmpty: boolean): { says?: string } {
   const file = from_file as { path: string } | null | undefined;
-  return file ? { says: `Its file ${file.path} goes to the trash of that computer too` } : {};
+  const says = [file && `Its file ${file.path} goes to the trash of that computer too`, !isEmpty && "What is in it stays there"].filter(Boolean).join(". ");
+  return says ? { says } : {};
 }

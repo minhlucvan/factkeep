@@ -49,7 +49,10 @@ test("all of a long trash can be reached, and the way back too", () => {
   expect(names(linesOf(trash(2), { before: 2, mayWrite: true }))).toEqual([["Nothing is left here"], [undefined, "The newest"]]);
 });
 
-test("a page from a file says that the file goes too", () => {
-  expect(goesToo({ from_file: { path: "teas/green.md", folder: "shop" } })).toEqual({ says: "Its file teas/green.md goes to the trash of that computer too" });
-  expect(goesToo({ from_file: null })).toEqual({});
+test("a person reads what goes along with a page, and what does not", () => {
+  const from_file = { path: "teas/green.md", folder: "shop" };
+  expect(goesToo({ from_file }, true)).toEqual({ says: "Its file teas/green.md goes to the trash of that computer too" });
+  expect(goesToo({ from_file: null }, true)).toEqual({});
+  expect(goesToo({ from_file: null }, false)).toEqual({ says: "What is in it stays there" });
+  expect(goesToo({ from_file }, false)).toEqual({ says: "Its file teas/green.md goes to the trash of that computer too. What is in it stays there" });
 });

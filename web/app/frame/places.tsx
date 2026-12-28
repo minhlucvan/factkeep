@@ -129,7 +129,7 @@ function Item({ one: { key, page, below, is_collection }, name, depth, isNext = 
   }, [isNext]);
   return (
     <li ref={own} {...moves}>
-      <Row look={lookOf(key, page)} name={name} depth={depth} inside={hasInside ? { isShown, onTurn: () => setShown(!isShown) } : undefined} {...link(addressOf(key, page))} isHere={here === key} isMovable={moves !== undefined && page?.id !== undefined} more={<RowMenu at={key} name={name} opens={page?.opens ?? false} />} />
+      <Row look={lookOf(key, page)} name={name} depth={depth} inside={hasInside ? { isShown, onTurn: () => setShown(!isShown) } : undefined} {...link(addressOf(key, page))} isHere={here === key} isMovable={moves !== undefined && page?.id !== undefined} more={<RowMenu at={key} name={name} opens={page?.opens ?? false} isEmpty={!below} />} />
       {isShown && hasInside && <Places place={key} depth={depth + 1} />}
       {/* Last, because the row itself is measured as the first. */}
       {over && <DropLine isAfter={over.isAfter} />}
@@ -138,7 +138,7 @@ function Item({ one: { key, page, below, is_collection }, name, depth, isNext = 
 }
 
 /** What one can do with a page from the side. It asks for the page only when it opens. */
-function RowMenu({ at, name, opens }: { at: string; name: string; opens: boolean }) {
+function RowMenu({ at, name, opens, isEmpty }: { at: string; name: string; opens: boolean; isEmpty: boolean }) {
   const space = useSpace();
   const { place, go } = useGoing();
   const { say, tell } = useTelling();
@@ -168,7 +168,7 @@ function RowMenu({ at, name, opens }: { at: string; name: string; opens: boolean
   };
   const { me } = space;
   const reason = me.role === "read" ? "You can read this page, but not change it." : isMandate(at) && !opens ? "This is a mandate. Open it to pause or change it." : !opens ? "There is no text here that could go to the trash." : why !== undefined ? whyOf(why) : page && !page.writes ? "You can read this page, but not change it." : undefined;
-  const more = reason ? [] : [{ id: "trash", name: "Move to the trash", sign: "trash" as const, isOff: !page, ...(page && goesToo(page)) }];
+  const more = reason ? [] : [{ id: "trash", name: "Move to the trash", sign: "trash" as const, isOff: !page, ...(page && goesToo(page, isEmpty)) }];
   return <PageMenu of={name} more={more} {...(reason && { says: reason })} onOpen={setOpen} onMore={() => page && void trash(page.newest)} />;
 }
 

@@ -273,7 +273,7 @@ This is where people read, give out work and decide. [Start](start.md) goes thro
 - **A property that someone else changed** says so on its line: "310, was 340, changed by Di". "Seen" takes the marks away, for you alone. A property that is gone has no line, so a box says it.
 - **The handbook of an agent and the rule of a folder** are read the same way: first the words, then what they allow, then the yes. "Versions, sources and how it is stored" shows everything else.
 - **"Versions"** at the top has all of them, and "Bring it back" makes an old one the newest. What a folder brought says so, with the program that brought it. Nobody knows which person changed the file.
-- **"Move to the trash"** is in the menu with three dots. The page is then in no list and no search. All versions stay, and "Bring it back", on its page or under **Trash**, undoes it. If the page is also a file in a folder in step, that file moves to a trash on that computer.
+- **"Move to the trash"** is in the menu with three dots. The page is then in no list and no search. All versions stay, and "Bring it back", on its page or under **Trash**, undoes it. If the page is also a file in a folder in step, that file moves to a trash on that computer. The trash takes this one page: what stands below it stays where it is. A [mandate](mandates.md) below it goes on accepting changes too, and the menu of the page says how many there are. To stop one, pause it or move it to the trash itself.
 
 ### The page of an agent
 
