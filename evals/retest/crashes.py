@@ -22,7 +22,7 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from team import Findings, Refused, Team, page, temporary
+from team import CROWD, Findings, Refused, Team, page, temporary
 
 
 def whole(found, file, name):
@@ -33,7 +33,7 @@ def whole(found, file, name):
 
 
 def server(found, program, kills=40):
-    """Eight write new facts, eight add to one page each. Nobody repeats a request that got no answer before looking whether it is there."""
+    """Many write new facts, and as many count up in one fact each. Nobody repeats a request that got no answer before looking whether it is there."""
     dice = random.Random(41)
     with Team(program) as team:
         stop, sure, unsure, starts = threading.Event(), {}, set(), []
@@ -83,7 +83,7 @@ def server(found, program, kills=40):
                         return
                 sure[key] = value
 
-        crowd = [threading.Thread(target=work, args=(n,)) for work in (fresh, counter) for n in range(8)]
+        crowd = [threading.Thread(target=work, args=(n,)) for work in (fresh, counter) for n in range(CROWD)]
         [one.start() for one in crowd]
         try:
             for _ in range(kills):
@@ -190,7 +190,10 @@ def store(found, program, kills=60):
                 subprocess.run(["git", *args], cwd=work, env=env, check=True)
         try:
             assert run("init", "--store", address).returncode == 0
-            assert run("add", "k/one", "--value", 0).returncode == 0
+            if "vault" in address:  # The settings are for the person to commit.
+                for args in (["add", "-A"], ["commit", "-qm", "Settings"]):
+                    subprocess.run(["git", *args], cwd=work, env=env, check=True)
+            assert run("add", "k/one", "--kind", "asserted", "--value", 0).returncode == 0
             begun = time.monotonic()
             assert run("set", "k/one", "--saw", 1, "--value", 1).returncode == 0
             usual, counted, sure = time.monotonic() - begun, Counter(), [0, 1]
@@ -205,10 +208,10 @@ def store(found, program, kills=60):
                     sure.append(value)
                 else:
                     counted["killed"] += 1
-                    if run("add", f"k/after-{value}", "--value", value).returncode:
+                    if run("add", f"k/after-{value}", "--kind", "asserted", "--value", value).returncode:
                         counted["the next write was refused"] += 1
                         time.sleep(3)
-                        found.expect(run("add", f"k/after-{value}", "--value", value).returncode == 0, f"{kind}: after a kill nothing can be written, also not after 3 seconds")
+                        found.expect(run("add", f"k/after-{value}", "--kind", "asserted", "--value", value).returncode == 0, f"{kind}: after a kill nothing can be written, also not after 3 seconds")
             history = [find(one, "value") for one in listed(json.loads(run("history", "k/one", "--json").stdout))]
             found.expect(set(sure) <= set(history), f"{kind}: lost {sorted(set(sure) - set(history))}")
             found.expect(history == sorted(set(history)), f"{kind}: doubled or out of order: {history}")

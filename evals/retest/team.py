@@ -18,6 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "enterprise"))
 
 from server import Refused, Server, page  # noqa: E402, F401  the same server as the checks for companies
 
+CROWD = int(os.environ.get("RETEST_CROWD") or 8)  # who write at the same moment. 1 for a trial on a busy computer
 ROOM = 5  # GB. Below it everything stops.
 
 
@@ -63,6 +64,37 @@ class Team(Server):
             return db.execute("SELECT v.key, v.version, v.commit_id, c.author, v.fact FROM versions v JOIN commits c ON c.id = v.commit_id ORDER BY v.id").fetchall()
         finally:
             db.close()
+
+    def state(self, space):
+        """All that is stored about a space: its facts, and its keys, stars and rounds."""
+        db = sqlite3.connect(f"file:{self.folder}/keys.db?mode=ro", uri=True, timeout=30)
+        try:
+            kept = []
+            for (table,) in db.execute("SELECT name FROM sqlite_schema WHERE type = 'table' ORDER BY name").fetchall():
+                if table != "heard":  # when somebody last asked for something
+                    names = [row[1] for row in db.execute(f"PRAGMA table_info({table})")]
+                    where = next(name for name in ("workspace", "address") if name in names)
+                    kept.append((table, sorted(map(repr, db.execute(f"SELECT * FROM {table} WHERE {where} = ?", (space,)).fetchall()))))
+        finally:
+            db.close()
+        db = sqlite3.connect(f"file:{self.folder}/workspaces/{space}/facts.db?mode=ro", uri=True, timeout=30)
+        try:
+            return self.rows(space), db.execute("SELECT * FROM moves ORDER BY id").fetchall(), kept
+        finally:
+            db.close()
+
+    def keep(self):
+        """Remembers all of the server as it is now."""
+        self.stop()
+        shutil.rmtree(self.home / "kept", ignore_errors=True)
+        shutil.copytree(self.folder, self.home / "kept")
+        self.start()
+
+    def put_back(self):
+        self.stop()
+        shutil.rmtree(self.folder)
+        shutil.copytree(self.home / "kept", self.folder)
+        self.start()
 
     def record(self, who, key):
         return self.post(who, "/v1/store/get", {"keys": [key]})["records"][0]
