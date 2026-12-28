@@ -4,7 +4,7 @@ import type { Held, Page, Policy, Reviewed } from "../../client/shapes.ts";
 import { Compared } from "../comparing/index.tsx";
 import { said } from "../folder/index.tsx";
 import { addressOf } from "../frame/index.tsx";
-import { mandateAddress, mandateName, many, nameOf, placeName, sentence } from "../words.ts";
+import { mandateAddress, mandateName, many, nameInWords, nameOf, placeName, sentence } from "../words.ts";
 import type { Covered } from "./covers.ts";
 import { CoversBox } from "./covers-box.tsx";
 import { isPolicy, StillHolds } from "./holding.tsx";
@@ -23,6 +23,9 @@ export const Press = ({ children, kind = "line", ...own }: { children: ReactNode
     {children}
   </button>
 );
+
+/** What came while the page was open. It has a line of its own, between what changed and the answers. */
+const Late = ({ children }: { children: ReactNode }) => <div className="late">{children}</div>;
 
 type Own = {
   page: Page;
@@ -152,10 +155,10 @@ function Asks({ says, review, covers, decides, isLed, isReady, hasRead, news, on
           </Press>
         )}
         {!hasRead && (
-          <>
+          <Late>
             <p>Someone else changed this page while you had it open. Read what is new before you say yes.</p>
             {news && <Press onClick={onSeen}>I read it</Press>}
-          </>
+          </Late>
         )}
         <Press disabled={!isReady} onClick={onYes}>
           Yes, this is right
@@ -192,14 +195,14 @@ function One({ one }: { one: Differs }) {
         <To to={addressOf(key, { opens: true })}>
           <bdi>{of ?? placeName(key)}</bdi>
         </To>
-        {name !== undefined && <>, <bdi>{name}</bdi></>}
+        {name !== undefined && <>, <bdi title={name}>{nameInWords(name)}</bdi></>}
         {rests ? ", which it rests on" : now !== undefined && <> <bdi>{words(was)}</bdi> to <b><bdi>{words(now)}</bdi></b></>}
       </>
     );
   }
   return (
     <>
-      <bdi>{one.name}</bdi> <bdi>{words(one.was)}</bdi> to <b><bdi>{words(one.now)}</bdi></b>
+      <bdi title={one.name}>{nameInWords(one.name)}</bdi> <bdi>{words(one.was)}</bdi> to <b><bdi>{words(one.now)}</bdi></b>
     </>
   );
 }
@@ -245,10 +248,10 @@ function LookAgain({ page, still, review, covers, isCurrent, isSeen, onSeen, onS
         </Press>
       )}
       {isSure && !isSeen && (
-        <>
+        <Late>
           <p>This changed while you had it open. Read what is new before you say yes.</p>
           <Press onClick={onSeen}>I read it</Press>
-        </>
+        </Late>
       )}
       {isSure && isOpened && <Press disabled={!isSeen || !isCurrent || !review} onClick={onStill}>Still right</Press>}
       {decides && review && <Press onClick={onRefuse}>No, something is wrong</Press>}

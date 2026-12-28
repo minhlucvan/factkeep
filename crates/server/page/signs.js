@@ -49,6 +49,8 @@ const TOOLS = {
   side: "M4 5h16v14H4zM9 5v14",
   trash: "M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13",
   x: "M6 6l12 12M18 6L6 18",
+  plus: "M12 5v14M5 12h14",
+  tick: "M5 12l5 5 9-10",
   text: "M5 6h14M12 6v13",
   number: "M9 4L7 20M17 4l-2 16M4 9h16M3 15h16",
   select: "M12 21a9 9 0 100-18 9 9 0 000 18zM9 11l3 3 3-3",
@@ -85,7 +87,7 @@ const PLACE_LOOKS = {
   space: { icon: "people", tone: "teal" }, today: { icon: "sun", tone: "yellow" }, journal: { icon: "pen", tone: "grey" }, people: { icon: "people", tone: "blue" },
   task: { icon: "list", tone: "grey" }, board: { icon: "board", tone: "blue" }, start: { icon: "flag", tone: "green" }, artifacts: { icon: "doc", tone: "grey" },
   agents: { icon: "agent", tone: "teal" }, tips: { icon: "bulb", tone: "yellow" }, plugins: { icon: "box", tone: "orange" }, activity: { icon: "clock", tone: "grey" },
-  trash: { icon: "trash", tone: "grey" }, found: { icon: "find", tone: "grey" }, folder: { icon: "folder", tone: "orange" },
+  trash: { icon: "trash", tone: "grey" }, trust: { icon: "tick", tone: "green" }, found: { icon: "find", tone: "grey" }, folder: { icon: "folder", tone: "orange" },
 };
 
 const tile = (looks, { sign, icon: drawn_, tone }) => h("span", { class: `${looks} tone-${tone}`, "aria-hidden": "true" }, sign ? h("span", { class: "sign" }, sign) : icon(drawn_));

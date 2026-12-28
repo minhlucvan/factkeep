@@ -730,3 +730,7 @@ app-design compared the screens with the design at e631409f and named 16 points 
 - The check reads words. It does not notice a forbidden word that is put together from two parts. The rules of the server still stop that in the browser.
 
 The pages of tasks come with the later part since then: the first load fell from 199,662 to 191,522 bytes packed, of 200,000. "Mandates" is no space at the side any more, because those for everybody stand under "Policies and mandates"; the walk `each_way_to_a_mandate_leads_to_its_page` opens one that a space has for itself. It was tried by hand on a practice server; the walk itself is changed, and neither compiled nor run.
+
+**The side of the older pages, 28 December.** Its lists lay on each other in a window that was too low for all of them, and it had other entries than the app. All of it moves together now, and its entries have the names and the order of the app. A new step in `walk.js` compares the two on nine pages and at four heights. The walk did not run. Its measures ran by hand in Chrome on a practice server: 24 of 40 wrong with the old files, 18 of them because the lists lay on each other, and none with the new ones. "New page" there makes an empty page at once, while the app first asks which kind.
+
+**The yellow line, 28 December.** It calls a property as the page does, and what came while the page was open stands on a line of its own. Both tests were red first. Which button works, and when, did not change.
