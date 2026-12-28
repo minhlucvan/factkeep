@@ -478,3 +478,21 @@ test("that nothing is saved stays said while it tries again, until it is saved o
   write(0, "a3");
   expect([writing.told.is, writing.told.trouble?.is]).toEqual(["waits", "refused"]);
 });
+
+test("once the server is back and the person has to choose, nothing says that no answer came", async () => {
+  for (const isHeard of [false, true]) {
+    const { writing, server, wait, write, other, now } = open("a|b");
+    server.refuses = new Error("no answer");
+    write(0, "mine");
+    await wait(1_000);
+    expect(writing.told.trouble?.is).toBe("away");
+    server.refuses = undefined;
+    other("theirs|b");
+    if (isHeard) writing.heard(now());
+    else await wait(60_000);
+    expect(writing.told.clash).toBeDefined();
+    expect(writing.told.trouble).toBeUndefined();
+    writing.choose("mine");
+    expect(writing.told.trouble).toBeUndefined();
+  }
+});

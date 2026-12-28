@@ -326,6 +326,8 @@ export class Writing {
     if (is === "saved") this.#trouble = undefined;
     if (is === "away" || is === "refused") this.#trouble = { is, why };
     const clash = this.#isOver ? undefined : this.#look().clashes[0];
+    // What the others wrote is here, so the server is back, and only the person is waited for.
+    if ((clash || this.#isTitleAsked) && this.#trouble?.is === "away") this.#trouble = undefined;
     this.#told = { is, title: this.#typed ?? this.#title, ...(why !== undefined && { why }), ...(this.#trouble && { trouble: this.#trouble }), ...(clash && { clash }), ...(this.#isTitleAsked && this.#typed !== undefined && { titles: { mine: this.#typed, theirs: this.#title } }) };
     for (const tell of [...this.#watchers]) tell();
   }
