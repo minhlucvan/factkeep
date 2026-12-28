@@ -67,12 +67,22 @@ An approved page that others changed SHALL say in one line what changed, with "S
 - **THEN** the line says so in words, with "Look at 3 changes" in the place of the button. "Still right" comes only after they opened it
 
 ### Requirement: A page from a folder says which file it is
-A page that is a file of a folder outside SHALL name the folder and the path of that file in one line below its title. The line MUST NOT say "in step" while the server does not know whether the program of the folder still runs.
+A page that is a file of a folder outside SHALL name the folder and the path of that file in one line below its title. If the server knows of a round of that folder, the line SHALL also say whether the page was the same as its file, and always when that was looked at. The line MUST NOT say "in step" if nobody told of a round, or if the program was silent for more than an hour.
 
 #### Scenario: A page came from a folder
 - **GIVEN** a page that a folder outside brought in, and another that a person wrote here
 - **WHEN** a person opens each of them
 - **THEN** below the title of the first stands its file, such as "shop/buying/Tea.md". Below the title of the second stands no such line
+
+#### Scenario: A page is in step with its file
+- **GIVEN** a page from a folder, and a round that ended three minutes ago and found both the same
+- **WHEN** a person opens it
+- **THEN** the line says "in step, 3 min ago" with a green dot. When the page then stands open for an hour, the dot goes
+
+#### Scenario: The program of the folder is silent, or the page is not the same
+- **GIVEN** a page from a folder
+- **WHEN** the last round was more than an hour ago, or found the page not the same as its file
+- **THEN** there is no green dot. The line says when it was last looked at and how to start the program, or that the page is not the same and which command says why
 
 #### Scenario: Who changed a file is not known
 - **GIVEN** a page that the program of a folder brought

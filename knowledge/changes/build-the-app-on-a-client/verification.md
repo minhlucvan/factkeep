@@ -612,6 +612,8 @@ A press on the scroll bar itself lets go too. Tried with real presses on a small
 
 **The page and the side together** (354d2087 merged after 197ccd12): types, 401 web tests and `openspec validate --strict` pass. No walk, no `verify` and no Rust build ran on this merge, because the slot was taken.
 
+**"In step" below the title** (after c76e7df0): four web tests, red first ("stepOf is not a function"), then 405 web tests, types and `openspec validate --strict` pass. The field `round` comes from the server only with cd2b1007, which is not joined here. So nothing of it was seen in a browser: not the green dot, not the line with the command, and not 375 pixels. A walk with a real round has to come with that join. A round is no news to the browser, so an open page goes on showing the round of when it was opened, with its time.
+
 ## Not run
 
 - **All of it ran on one commit,** e362b32, after the merge of 8251294. `cargo xtask verify`: "verify passed", 2090 passed, 0 failed, 375 ignored, specs "36 passed, 0 failed". Then the walks: the 30 older ones and the 6 of the parts, 36 passed, 0 failed; the 10 of the trial, 10 passed, 0 failed. The tests that write pictures or wait for a person do nothing there unless they are asked to.
