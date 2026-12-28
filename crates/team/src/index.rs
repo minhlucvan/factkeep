@@ -694,7 +694,7 @@ impl Index {
             Turn::Person(why) => Turn::Person(with_noes(why, entry.noes)),
             Turn::Ready
                 if let Some(why) =
-                    self.no_one_takes(entry.step.as_ref(), entry.agent.as_ref(), entry.is_under) =>
+                    self.no_one_takes(entry.step.as_deref(), entry.agent.as_ref(), entry.is_under) =>
             {
                 Turn::Person(why)
             }
