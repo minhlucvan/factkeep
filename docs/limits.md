@@ -4,9 +4,11 @@ What does not work in Factkeep 0.1, what can surprise you, and what nobody has t
 
 ## Not there yet
 
-- **No release.** There is no download and no package. You build it from this repository.
+- **No package.** You build the program from this repository.
 - **No upload in the browser.** You write a page there, but a file comes in through the [command line](commands.md#work-in-a-team) or [a folder that is in step](folder.md).
 - **Office files and PDFs are only stored and downloaded.** Nothing here opens an Excel, Word, PowerPoint or PDF file, finds words in it, or shows what changed in it. A file with macros, such as `.xlsm`, is sent without a type. A folder in step leaves all of them out.
+- **A page moves only with [`factkeep mv`](commands.md#mv),** not in the browser, and only with `--all` do the pages below it go along. Those stay also when a page goes to the trash.
+- **The page of an agent shows no skills.** They are among its files. No mandate decides by a script of yours: it has only the checks that [the command](commands.md#mandate) lists.
 - **[Small edits](commands.md#artifact-edit) are not in MCP.** An agent without a shell sends the whole page.
 - **The app shows no playbooks from a file yet,** beyond the yes to one and the tasks of a run. They are for the [command line](commands.md#playbook) and MCP. In the app, [work follows a page](start.md#work-that-comes-again).
 - **No walls inside a store.** Everyone in a space can read all of its pages, and no page or folder can be closed. That includes what is stored for the page **Today** of a person, at `sys/today/`. The app shows it only to them, and only they can write there. But everyone with a key of the space, also an agent, can read it with a command or a tool, and a copy holds it. Use one store, or one workspace on a [server](server.md), for each customer.
@@ -76,7 +78,7 @@ The names of fields and settings can still change before 1.0. The [changelog](..
 - **Close every program that uses the store before you copy its file.** While one is open, the newest facts can be in the file next to it, `facts.db-wal`. A copy of only `facts.db` misses them, and nothing warns you. [Save your facts](backup.md#one-file) shows the whole way.
 - The program must be able to write in the folder, also when you only read.
 - Keep the file on a disk of the computer itself. A network drive was not tested.
-- A newer version of Factkeep can upgrade the file. An older one then refuses it.
+- **Make a copy before you update Factkeep.** A newer version can give the file a new format when it first opens it, and an older one then refuses the file. For a server, use [`factkeep server backup`](server.md#back-it-up).
 
 ## A folder in step
 

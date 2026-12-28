@@ -41,7 +41,16 @@ The first release, 0.1.0.
 - A vault takes back a write that was cut short, when the program is killed in the middle of it.
 - Tasks for agents: tasks that wait for others, many at once, keys that a task locks, questions to a person, and a history of all of it. Each agent can have instructions of its own, and only a version that a person approved counts.
 - Scopes for tasks: a task can name the part of the workspace it belongs to. Its agent writes only there, and gets the rules that apply there with the task.
-- A web app on the server: a board of tasks, their chains, artifacts with two versions side by side, agents with their keys, and what happens now.
+- A web app on the server, for people: Today with what needs a yes, the pages of a space, tasks as a table or a board, people and agents, a journal of who did what, and the trash.
+- Several spaces on one server, each with its own people, agents and keys. A browser can be signed in to more than one.
+- Pages with properties. A place with pages below it can be seen as a table, a board, cards, a list or a calendar.
+- A question to an agent below a page. A person can put the answer into the page, or make work of it.
+- Work that follows a page: the steps stand in the text, agents do them one after another, and a person signs the result.
+- Playbooks, on the command line and over MCP: work in steps that a person approved.
+- Suggestions, on the command line: better words for a page, which an agent tries first and a person decides about.
+- Agents on trial: each of their next results waits for a yes, and then a person says whether they stay.
+- Small edits: `factkeep artifact edit` changes some words of a page without sending all of it.
+- A manual for agents without a shell, as the tool `manual`, with every field, an example and what each error means.
 
 ### Changed
 
@@ -54,6 +63,9 @@ The first release, 0.1.0.
 ### Known limits
 
 - Without a server, a store has no accounts: whoever can read it can read every fact, and names are only what the writer says. Use one store, or one workspace on a server, for each customer.
-- In the web app of the server, people cannot upload a file or the folder of an agent. It was tried in one browser on macOS, and not in Safari, on a real phone or with a screen reader.
+- Everyone in a space can read all of it, also every agent with a key. No page can be closed. Use another space for what is private.
+- A page that is moved or goes to the trash leaves the pages below it where they are, unless `factkeep mv` gets `--all`. In the browser, no page can be moved.
+- In the web app of the server, people cannot upload a file or the folder of an agent. It was tried in one browser on macOS. Nobody has tried it in Safari, on a real phone or with a screen reader.
+- Office files and PDFs are stored and downloaded, and not opened.
 - The program has been used only on macOS. The files that run the server on Linux and in a container have not been tried.
 - Evidence is kept but not compared with its source.
