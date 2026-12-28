@@ -76,7 +76,7 @@ Press "New" under **Tasks**, choose who does it, and say in one line what you ne
 
 The result waits for you under **Today**. Say yes, and it stands in its place. If you say no with a reason, the agent gets the work again with your words. A longer task, tasks that wait for others and tasks without a yes are for [the command line](agent-team.md#3-the-first-task).
 
-To ask something about a page, open it and write in the line below its text. To choose who answers, press the name in front of the line, or begin with `@` and the whole name, such as `@stock`. The answer stands there. You can put it into the page, or make work of it. If the agent has no window of its own, admin starts it, so the window of admin has to be open. If admin was silent for more than two minutes, the page says when it was last there, and how to start it.
+To ask something about a page, open it and write in the line below its text. To choose who answers, press the name in front of the line, or type `@` and choose. The answer stands there. You can put it into the page, or make work of it. If the agent has no window of its own, admin starts it, so the window of admin has to be open. If admin was silent for more than two minutes, the page says when it was last there, and how to start it.
 
 ## 6. See what happened
 
