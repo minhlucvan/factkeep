@@ -42,7 +42,7 @@ use crate::app::{
     EndKey, EndedKey, KeyList, MadeBy, MadeKey, MemberList, NamesAsk, NamesShown, NewKey, NewRole, StartAsk,
     StartText,
 };
-use crate::caller::Caller;
+use crate::caller::{Caller, WHO_IT_IS};
 use crate::collection::{AskRows, Rows, RowsAsk};
 use crate::editor::Versions;
 use crate::favourites::Favourites;
@@ -98,6 +98,8 @@ pub(crate) const ALWAYS: &[Refusal] =
 pub(crate) const BODY: &[Refusal] = &[(408, "slow"), (413, "too_large")];
 /// Any address that needs a login.
 pub(crate) const LOGIN: &[Refusal] = &[(400, "which_space"), (401, "no_key"), (404, "no_space")];
+/// Any address that needs a login, apart from [`WHO_IT_IS`]: a person took the agent out of the team.
+const OUT: &[Refusal] = &[(403, "out")];
 /// Any address that works in a space.
 pub(crate) const SPACE: &[Refusal] = &[(403, "forbidden"), (503, "busy")];
 
@@ -195,9 +197,10 @@ impl Route {
     pub(crate) fn refusals(&self) -> Vec<Refusal> {
         let body: &[Refusal] = if matches!(self.takes, Holds::Nothing) { &[] } else { BODY };
         let login: &[Refusal] = if self.needs == Needs::Nothing { &[] } else { LOGIN };
+        let out: &[Refusal] = if self.needs == Needs::Nothing || self.path == WHO_IT_IS { &[] } else { OUT };
         let space: &[Refusal] = if matches!(self.needs, Needs::Role(_)) { SPACE } else { &[] };
         let names: &[Refusal] = if self.names_what_is_wrong() { NAMES } else { &[] };
-        let mut all = [ALWAYS, body, login, space, names, self.refuses].concat();
+        let mut all = [ALWAYS, body, login, out, space, names, self.refuses].concat();
         all.sort_unstable();
         all.dedup();
         all
@@ -368,7 +371,7 @@ pub(crate) const ROUTES: &[Route] = &[
         takes: Holds::Bytes,
         gives: json::<routes::Kept>(),
         good: &[200, 201],
-        refuses: &[(403, "only_sees"), (403, "out")],
+        refuses: &[(403, "only_sees")],
         ..Route::new(
             "PUT",
             "/v1/files/{sha}",
@@ -1490,7 +1493,6 @@ pub(crate) const ROUTES: &[Route] = &[
 const ACTION: &[Refusal] = &[
     (400, "unreadable"),
     (403, "only_sees"),
-    (403, "out"),
     (403, "outside_scope"),
     (403, "withdrawn"),
     (404, "not_found"),
@@ -1509,7 +1511,6 @@ const ACTION: &[Refusal] = &[
 const TRY: &[Refusal] = &[
     (400, "unreadable"),
     (403, "only_sees"),
-    (403, "out"),
     (403, "outside_scope"),
     (403, "withdrawn"),
     (404, "not_found"),
@@ -1525,7 +1526,6 @@ const SUGGESTIONS: &[Refusal] = &[(400, "wrong_cursor"), (404, "not_found"), (40
 const COLLECTION: &[Refusal] = &[
     (400, "unreadable"),
     (403, "only_sees"),
-    (403, "out"),
     (403, "outside_scope"),
     (403, "withdrawn"),
     (404, "not_found"),
@@ -1539,7 +1539,6 @@ const COLLECTION: &[Refusal] = &[
 const READING: &[Refusal] = &[
     (400, "unreadable"),
     (403, "only_sees"),
-    (403, "out"),
     (403, "outside_scope"),
     (403, "withdrawn"),
     (404, "not_found"),
@@ -1555,7 +1554,6 @@ const PAGE: &[Refusal] = &[
     (400, "not_approved"),
     (400, "unreadable"),
     (403, "only_sees"),
-    (403, "out"),
     (403, "outside_scope"),
     (403, "withdrawn"),
     (404, "not_found"),
