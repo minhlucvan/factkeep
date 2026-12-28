@@ -24,7 +24,7 @@ use args::PluginCommand;
 use args::{AgentCommand, ArtifactCommand, ClaimArg};
 pub use args::{RunnerCommand, TeamCommand};
 use office::Answered;
-pub use office::{Me, Office, Waits, files_of, page_of, refusal, text_page, whole_pages};
+pub use office::{Beside, Me, Office, Waits, files_of, page_of, refusal, text_page, whole_pages};
 
 use crate::args::input;
 use crate::locate::{self, Located};
@@ -51,8 +51,8 @@ pub struct Work {
     pub ready: usize,
     /// How many it holds.
     pub holds: usize,
-    /// The agents without a window that have work. Only admin looks after them.
-    pub beside: Vec<Key>,
+    /// The agents without a window that have work, with their tasks. Only admin looks after them.
+    pub beside: Beside,
 }
 
 impl Work {
@@ -65,12 +65,19 @@ impl Work {
 pub const ADMIN: &str = "agents/admin";
 
 /// What waits for this agent. With `waits` it can take a while, and still find nothing.
-fn work(office: &Office, is_admin: bool, waits: bool) -> Answered<Work> {
+/// `is_new` says of an agent and its tasks whether admin should hear of them now.
+fn work(
+    office: &Office,
+    is_admin: bool,
+    waits: bool,
+    is_new: impl Fn(&Key, &[String]) -> bool,
+) -> Answered<Work> {
     let one = |inbox: Inbox, beside| Work { ready: inbox.ready_total, holds: inbox.holds.len(), beside };
     if !is_admin {
-        return Ok(one(office.inbox(waits.then_some(None))?, Vec::new()));
+        return Ok(one(office.inbox(waits.then_some(None))?, Beside::new()));
     }
-    let (beside, upto) = office.beside()?;
+    let (mut beside, upto) = office.beside()?;
+    beside.retain(|agent, tasks| is_new(agent, tasks));
     let found = one(office.inbox(None)?, beside);
     if waits && !found.is_some() {
         // What was written while it looked ends this at once.
@@ -173,7 +180,7 @@ impl Desktop {
     /// What waits for this agent now.
     pub fn waiting(&self) -> Result<Work, Problem> {
         let office = self.office()?.0;
-        Ok(work(&office, office.me()?.name == ADMIN, false)?)
+        Ok(work(&office, office.me()?.name == ADMIN, false, |_, _| true)?)
     }
 
     /// Waits until there is work, and counts it for this day. `None` means that this agent began `most` today already.
@@ -181,9 +188,16 @@ impl Desktop {
     pub fn wait_for_work(&self, most: u32, is_still: impl Fn() -> bool) -> Result<Option<Work>, Problem> {
         let office = self.office()?.0;
         let me = office.me()?;
+        let place = |agent: &Key| {
+            ["woken", &me.store, me.workspace.as_deref().unwrap_or_default(), agent.as_str()].join(" ")
+        };
+        // If admin was told of an agent and nothing came of it, telling it at once again would only cost.
+        let is_new = |agent: &Key, tasks: &[String]| {
+            !settings::was_told(&place(agent), tasks, (self.clock)()).unwrap_or_default()
+        };
         let mut pause = 1;
         let found = loop {
-            let looked = work(&office, me.name == ADMIN, true);
+            let looked = work(&office, me.name == ADMIN, true, is_new);
             if !is_still() {
                 return Ok(Some(Work::default()));
             }
@@ -201,7 +215,15 @@ impl Desktop {
         if found.ready == 0 && found.beside.is_empty() {
             return Ok(Some(found));
         }
-        Ok(self.count_one(&me, most)?.then_some(found))
+        if !self.count_one(&me, most)? {
+            return Ok(None);
+        }
+        // It hears of the others only if it has no work of its own.
+        if found.ready == 0 {
+            let told = found.beside.iter().map(|(agent, tasks)| (place(agent), tasks.clone()));
+            settings::tell(told, (self.clock)())?;
+        }
+        Ok(Some(found))
     }
 
     /// Waits for a task that this window was not told of, and gives all that are ready then, each with its version.
@@ -217,19 +239,16 @@ impl Desktop {
         let is_admin = me.name == ADMIN;
         let look = || -> Answered<Option<Vec<String>>> {
             // First up to where it is known, so that nothing is missed between the two.
-            let board = office.ready(if is_admin { 200 } else { 1 })?;
+            let (beside, upto) =
+                if is_admin { office.beside()? } else { (Beside::new(), office.ready(1)?.upto) };
             let inbox = office.inbox(None)?;
             if !inbox.holds.is_empty() {
                 return Ok(None);
             }
-            let beside = if is_admin { office.beside()?.0 } else { Vec::new() };
-            let others = board.lines.into_iter().map(|asked| asked.line);
-            let others =
-                others.filter(|line| line.agent.as_ref().is_some_and(|agent| beside.contains(agent)));
-            let ready = inbox.ready.into_iter().chain(others);
-            let ready: Vec<_> = ready.map(|line| format!("{}@{}", line.key, line.version.0)).collect();
+            let ready = inbox.ready.into_iter().map(|line| format!("{}@{}", line.key, line.version.0));
+            let ready: Vec<_> = ready.chain(beside.into_values().flatten()).collect();
             if ready.iter().all(|task| told.contains(task)) {
-                office.changed(board.upto)?;
+                office.changed(upto)?;
                 return Ok(Some(Vec::new()));
             }
             Ok(Some(ready))

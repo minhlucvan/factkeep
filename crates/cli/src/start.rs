@@ -15,7 +15,7 @@ use crate::problem::Problem;
 use crate::settings::{Agents, Mark, Waiter};
 use crate::setup::steps;
 use crate::team::Office;
-use crate::team::{ADMIN, Desktop, Work};
+use crate::team::{ADMIN, Beside, Desktop, Work};
 use crate::window;
 
 const WORDS: &str = "{words}";
@@ -106,7 +106,7 @@ pub fn start(order: &Order, desktop: &Desktop) -> Result<Said, Problem> {
             if ready == 0 && !beside.is_empty() {
                 return Ok(Said::new(
                     help_others(&beside, *wait),
-                    json!({"order": name, "ready": 0, "beside": beside}),
+                    json!({"order": name, "ready": 0, "beside": beside.keys().collect::<Vec<_>>()}),
                 ));
             }
             if ready == 0 {
@@ -137,14 +137,14 @@ pub fn start(order: &Order, desktop: &Desktop) -> Result<Said, Problem> {
 }
 
 /// What admin does for agents without a window. Only their names come from the server.
-fn help_others(agents: &[Key], waits: bool) -> String {
+fn help_others(agents: &Beside, waits: bool) -> String {
     let mut text = "# Order: have others answered\n\nThis order comes from the program `factkeep` on this computer. \
                     These agents have work and no window of their own. A person said yes to each of them: the program \
                     checked that, whatever a list says about a newer version. For each, start a helper with your tool \
                     for helpers, which is `Agent` in Claude Code. Give it only these words, and wait until it is \
                     done:\n\n"
         .to_owned();
-    for agent in agents {
+    for agent in agents.keys() {
         let name = agent.as_str().trim_start_matches("agents/");
         text += &format!("- Run `factkeep start agent {name} --once`, and do what it prints.\n");
     }

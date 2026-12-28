@@ -27,11 +27,20 @@ An agent SHALL be a folder with a handbook, its place, its skills and its tools.
 - **THEN** they read the words of its handbook first, then what it may do, then what a yes means with yes and no. Names, sizes and hashes of its files are behind one press, and other files that count are named
 
 ### Requirement: The place is held
-The server SHALL refuse what the place of an agent does not allow, over every way in. An agent that only sees SHALL be able to read and to answer questions, and nothing else.
+The server SHALL refuse what the place of an agent does not allow, over every way in. An agent that only sees SHALL be able to read and to answer questions, and nothing else. Nobody SHALL be able to give it a task, and one that it has already MUST wait for a person.
 
 #### Scenario: One that only sees writes
 - **WHEN** such an agent writes a page, hands in a result, or gives out work, over MCP, HTTP or the command line
 - **THEN** each is refused, and nothing is stored
+
+#### Scenario: Work for one that only sees
+- **WHEN** someone gives a task to such an agent, or hands one in with a result
+- **THEN** it is refused before anything is stored, and the message says to name another agent or to change the place of this one
+
+#### Scenario: Its place is lowered later
+- **GIVEN** a ready task for an agent
+- **WHEN** a person approves a place in which it only sees, or takes it out of the team
+- **THEN** the task waits for a person and says why, nobody is woken for it, and it is ready again once the agent may do it
 
 ### Requirement: The start is one text
 The page of an approved agent SHALL show one text to paste, without a key. An agent that needs no window of its own SHALL be answered beside another, with its own login and handbook.
@@ -50,6 +59,11 @@ The page of an approved agent SHALL show one text to paste, without a key. An ag
 - **GIVEN** an agent that only answers, and admin at work
 - **WHEN** a person asks that agent
 - **THEN** the answer comes under its name, and follows its handbook
+
+#### Scenario: Nothing came of it
+- **GIVEN** admin, who was woken for an agent whose tasks are still as they were
+- **WHEN** admin waits again
+- **THEN** the same tasks wake it only after 10 minutes, and another task for that agent wakes it at once
 
 ### Requirement: The list says who is who
 The list of people and agents SHALL show what each agent is there for, in the first sentence of the handbook that counts, and MUST keep what it may do apart from how it stands now.

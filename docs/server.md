@@ -502,6 +502,7 @@ The folder of an agent, such as `agents/reader`, can hold a file `agent.toml` be
 
 - **Only the version that a person approved counts.** An agent that changes its own folder goes on as before, until a person approves that.
 - **The server holds the place.** An agent that only sees reads everything, and may `claim`, `renew`, `reply` to and `give_up` a question under a page. All else is refused, over HTTP, MCP and the command line, and nothing is stored.
+- **Nobody can give it a task.** `assign`, the start of a playbook and a yes to the steps of a page refuse that, and say what to do. If its place is lowered later, its tasks wait for a person, who gives them to another agent or gives it back its place.
 - **If a person takes back every approval,** the last place stays, so nobody gains by it.
 - **Nobody can enforce the tools from here.** The agent is told them.
 - **A file that nobody can read** is refused when it is handed in. If one gets in another way and is approved, that agent writes nothing until a better one is approved.

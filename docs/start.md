@@ -115,6 +115,7 @@ builder, checker and Ana are examples: write the names of your own agents and pe
 
 - **A step of yours:** do it, and press "Done".
 - **A step that names nobody:** press "Choose who does it", or "I did it". Choose yourself if it is the yes at the end.
+- **A step of an agent that may only read:** press "Choose who does it". This happens if you lower what an agent may do while work goes on. "Yes, work like this" refuses such a step from the start.
 - **A question of an agent:** press "Answer". This needs someone who may approve.
 
 **5. Sign.** "Your yes is needed" stands above the list of what was made. Open each result. Beside it stands where it goes after your yes, such as "Goes to News", and a press changes that. Then:

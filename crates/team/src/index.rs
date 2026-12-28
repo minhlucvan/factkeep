@@ -22,7 +22,7 @@ use crate::asking::is_agent;
 use crate::day::came_from;
 use crate::following::drafts_under;
 use crate::mandates::Given;
-use crate::members::{Handbook, agents_in};
+use crate::members::{Handbook, agents_in, is_an_agent};
 use crate::placing::is_draft;
 use crate::querying::folder_of;
 use crate::shapes::{BoardLine, Line, Stage, StepAt, Who};
@@ -689,7 +689,7 @@ impl Index {
             Turn::Person(why) => Turn::Person(with_noes(why, entry.noes)),
             Turn::Ready
                 if let Some(why) =
-                    entry.step.as_ref().and_then(|step| self.for_nobody(step, entry.agent.as_ref())) =>
+                    self.no_one_takes(entry.step.as_ref(), entry.agent.as_ref(), entry.is_under) =>
             {
                 Turn::Person(why)
             }
@@ -993,6 +993,23 @@ impl Index {
 
     pub fn learn_handbook(&mut self, agent: Key, seen: Seen, book: Handbook) {
         self.handbooks.insert(agent, (seen, book));
+    }
+
+    /// Whether a person gave this agent a place in which it does no tasks. The folders of those with a task are read by
+    /// then.
+    pub fn only_sees(&self, agent: &Key) -> bool {
+        let known = self.handbooks.get(agent).filter(|(then, _)| *then == self.seen(agent));
+        known.is_some_and(|(_, book)| book.only_sees())
+    }
+
+    /// The agents with a task that is not over whose folder nobody read since it changed.
+    pub fn agents_to_read(&self) -> BTreeSet<Key> {
+        let agents: BTreeSet<&Key> = self.live().filter_map(|(_, entry)| entry.agent.as_ref()).collect();
+        let is_unread = |agent: &&Key| {
+            let seen = self.seen(agent);
+            seen.0.is_some() && self.handbooks.get(*agent).is_none_or(|(then, _)| *then != seen)
+        };
+        agents.into_iter().filter(|agent| is_an_agent(agent)).filter(is_unread).cloned().collect()
     }
 
     /// The folders of which pages hold a file, and about which something changed since they were read.

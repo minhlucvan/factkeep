@@ -36,6 +36,7 @@ over_both! {
     a_no_that_was_taken_back_is_gone
     a_start_makes_every_step
     only_an_approved_one_starts
+    nothing_starts_for_one_that_only_sees
     every_kind_is_named_and_inside
     a_run_keeps_its_version
     three_runs_change_one_offer
@@ -576,6 +577,24 @@ fn a_start_makes_every_step<S: Store>(world: World<S>) {
     let blocked = StepIs::Blocked;
     let all = [("research", StepIs::Ready), ("offer", blocked), ("send", blocked), ("look-back", blocked)];
     assert_eq!(steps, all, "in the order of the playbook");
+}
+
+/// Scenario: agent-onboarding: Work for one that only sees
+fn nothing_starts_for_one_that_only_sees<S: Store>(world: World<S>) {
+    let office = office(world);
+    let step = "title = \"Judge it\"\n";
+    office
+        .approved("sales/playbooks/write", &WRITE.replace(step, &format!("{step}for = \"agents/stock\"\n")));
+    for text in ["You work.", "place = \"sees\"\n", "place = \"writes\"\n"] {
+        office.files.put(&mut Cursor::new(text), None, 1 << 20).unwrap();
+    }
+    office.world.place_of("stock", "sees");
+    let last = office.world.last();
+    let refused = office.try_start(&ana(), "write", SCOPE).unwrap_err().to_string();
+    assert!(refused.contains("`agents/stock` may only read"), "{refused}");
+    assert_eq!(office.world.last(), last, "something was stored");
+    office.world.place_of("stock", "writes");
+    office.start("write", SCOPE);
 }
 
 /// Scenario: runs: No person has approved it

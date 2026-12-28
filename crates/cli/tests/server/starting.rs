@@ -265,6 +265,73 @@ fn who(output: &Output) -> String {
 
 const AS_ADMIN: &str = "FACTKEEP_AGENT=agents/admin factkeep";
 
+/// Scenario: agent-onboarding: Its place is lowered later
+/// Scenario: agent-onboarding: Nothing came of it
+#[test]
+fn admin_is_not_woken_again_and_again_for_nothing() {
+    let (space, someone) = begun();
+    text(&window(&someone, "one", &["start", "admin"]));
+    std::fs::create_dir(someone.work.join("stock")).unwrap();
+    let place = |place: &str| {
+        let seat = format!("place = \"{place}\"\nwindow = false\n");
+        std::fs::write(someone.work.join("stock/agent.toml"), seat).unwrap();
+    };
+    let wait = || {
+        let mut admin = someone.command(&someone.work, &["start", "next", "--wait"]);
+        admin.env("CLAUDE_CODE_SESSION_ID", "one").stdout(Stdio::piped()).stderr(Stdio::piped());
+        admin.spawn().unwrap()
+    };
+    let is_woken = |mut admin: std::process::Child| {
+        let start = Instant::now();
+        while admin.try_wait().unwrap().is_none() {
+            if start.elapsed() > WAIT {
+                admin.kill().unwrap();
+                panic!("nobody told admin");
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        let order = text(&admin.wait_with_output().unwrap());
+        assert!(order.contains("factkeep start agent stock --once"), "{order}");
+    };
+    let sleeps_on = |admin: &mut std::process::Child| {
+        std::thread::sleep(Duration::from_millis(1500));
+        assert!(admin.try_wait().unwrap().is_none(), "admin was woken for nothing");
+    };
+    place("writes");
+    prepare(&someone, "stock", 0, "Count.");
+    approve(&space, "agents/stock", 1).is(200);
+    give(&space.server, &space.key, "may", "agents/stock");
+    is_woken(wait());
+    // Nothing came of it, so the same task does not wake it at once. Another one does.
+    let mut admin = wait();
+    sleeps_on(&mut admin);
+    give(&space.server, &space.key, "june", "agents/stock");
+    is_woken(admin);
+
+    // Now it may only read. Both tasks wait for a person, and a new one is refused with what to do.
+    place("sees");
+    prepare(&someone, "stock", 1, "Count.");
+    approve(&space, "agents/stock", 2).is(200);
+    let task =
+        json!({"tasks": [{"name": "july", "title": "july", "goal": "Sum up.", "for": "agents/stock"}]});
+    let refused = space.server.post(&space.key, "/v1/team/assign", &task);
+    refused.refused(400, "invalid");
+    assert!(refused.text().contains("name another agent"), "{}", refused.text());
+    let today = space.server.post(&space.key, "/v1/team/today", &json!({})).is(200).json();
+    let questions = today["questions"].as_array().unwrap();
+    assert_eq!(questions.len(), 2, "{today}");
+    assert!(questions[0]["state"]["waiting"].as_str().unwrap().starts_with("stock may only read"), "{today}");
+    // Without the pause too, or it would hide that these two still count as work.
+    std::fs::remove_file(someone.home.join(".config/factkeep/told.json")).unwrap();
+    let mut admin = wait();
+    sleeps_on(&mut admin);
+    // A question under a page is work that it may do.
+    let page = json!({"key": "handbook/how-we-work", "version": 1});
+    let ask = json!({"page": page, "for": "agents/stock", "question": "Who decides?"});
+    space.server.post(&space.key, "/v1/team/ask_page", &ask).is(200);
+    is_woken(admin);
+}
+
 /// Scenario: first-steps: An agent without a handbook begins
 #[test]
 fn an_order_leads_an_agent_past_the_handbook_that_it_does_not_have() {

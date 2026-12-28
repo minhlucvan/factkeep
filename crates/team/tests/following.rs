@@ -45,6 +45,8 @@ over_both! {
     the_line_is_no_order
     an_agent_hands_a_step_in
     a_step_for_nobody_waits_for_a_person
+    a_step_for_one_that_only_sees_gets_no_yes
+    a_step_whose_agent_only_sees_now_waits_for_a_person
     a_person_does_it_by_hand
     a_step_that_someone_holds_is_theirs
     who_left_during_the_work_gets_no_step
@@ -859,6 +861,43 @@ fn a_step_for_nobody_waits_for_a_person<S: Store>(world: World<S>) {
     // It can be said before it is its turn.
     office.give(&ben(), &work, "step-2", "people/ben").unwrap();
     assert_eq!(office.stages(&work)[1], Blocked);
+}
+
+/// Scenario: page-steps: A step for one that only sees
+fn a_step_for_one_that_only_sees_gets_no_yes<S: Store>(world: World<S>) {
+    let office = Office::new(world);
+    office.world.place_of("checker", "sees");
+    let read = office.read();
+    let unsure: Vec<_> = read.unsure.iter().map(|one| (one.step, one.why.as_str())).collect();
+    let [(2, why)] = unsure[..] else { panic!("{unsure:?}") };
+    assert!(why.starts_with("checker may only read"), "{why}");
+    let refused = office.try_decide(&ana(), 1, Verdict::Approve).unwrap_err().to_string();
+    assert!(refused.contains("step 2") && refused.contains("checker may only read"), "{refused}");
+    assert_eq!(office.stand(), (None, Some(1)));
+    // A no is always possible.
+    office.try_decide(&ana(), 1, Verdict::Refuse).unwrap();
+    office.world.place_of("checker", "writes");
+    office.yes(1);
+}
+
+/// Scenario: page-runs: The one whose step it is may only read now
+fn a_step_whose_agent_only_sees_now_waits_for_a_person<S: Store>(world: World<S>) {
+    let office = Office::ready(world);
+    let work = office.start("Release 14");
+    office.world.place_of("builder", "sees");
+    use StepIs::{Blocked, Ready, Waiting};
+    assert_eq!(office.stages(&work), [Waiting, Blocked, Blocked, Blocked]);
+    let story = office.story(&work);
+    let why = "builder may only read, so a person must say who does this step";
+    assert_eq!(story.steps[0].why.as_deref(), Some(why));
+    // Its name stays there, or the page would say that it has left.
+    assert_eq!(story.line.work.unwrap().who, Some(agent("builder").name));
+    let today = block_on(office.world.team.today(&ben(), &SeenBy::default())).unwrap();
+    assert_eq!(today.mine.iter().map(|one| one.why.as_deref()).collect::<Vec<_>>(), [Some(why)]);
+    let refused = office.give(&ben(), &work, "step-1", "agents/builder").unwrap_err().to_string();
+    assert!(refused.contains("may only read"), "{refused}");
+    office.give(&ben(), &work, "step-1", "agents/checker").unwrap();
+    assert_eq!(office.stages(&work)[0], Ready);
 }
 
 /// Scenario: page-runs: A person does it by hand

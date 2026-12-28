@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -28,6 +29,9 @@ use serde_json::{Value, json};
 
 use crate::locate;
 use crate::problem::Problem;
+
+/// Agents, each with the tasks that wait for it.
+pub type Beside = BTreeMap<Key, Vec<String>>;
 
 /// The longest that a server is asked to wait at once.
 const WAIT: u64 = 50;
@@ -537,14 +541,19 @@ impl Office {
         }
     }
 
-    /// The agents without a window of their own that have work, and up to which commit that is known.
-    /// Only a version of their folder that a person approved says so.
-    pub fn beside(&self) -> Answered<(Vec<Key>, CommitId)> {
+    /// The agents without a window of their own that have work which they may take now, each with its tasks at their
+    /// versions, and up to which commit that is known. Only a version of their folder that a person approved says so.
+    pub fn beside(&self) -> Answered<(Beside, CommitId)> {
         let board = self.ready(200)?;
-        let mut found: Vec<Key> = board.lines.into_iter().filter_map(|asked| asked.line.agent).collect();
-        found.sort();
-        found.dedup();
-        found.retain(|agent| self.has_no_window(agent));
+        let mut found = Beside::new();
+        for line in board.lines.into_iter().map(|asked| asked.line) {
+            // One that did another step of the same run may not do this one.
+            let agent = line.agent.filter(|agent| !line.not_for.iter().any(|name| name == agent.as_str()));
+            if let Some(agent) = agent {
+                found.entry(agent).or_default().push(format!("{}@{}", line.key, line.version.0));
+            }
+        }
+        found.retain(|agent, _| self.has_no_window(agent));
         Ok((found, board.upto))
     }
 

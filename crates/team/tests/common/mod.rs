@@ -231,6 +231,16 @@ impl<S: Store> World<S> {
         block_on(self.team.review(&ana(), &judge)).unwrap();
     }
 
+    /// Gives this agent a folder with this place, such as `sees`, and a person approves it.
+    pub fn place_of(&self, name: &str, place: &str) {
+        let at = format!("agents/{name}");
+        let saw = self.get(&at).map(|record| record.version);
+        let files = [("AGENTS.md", "You work."), ("agent.toml", &*format!("place = \"{place}\"\n"))];
+        let made = Made { key: key(&at), saw, artifact: folder(name, &files) };
+        self.push(&agent("admin"), &Push { artifacts: vec![made], ..nothing(None) }).unwrap();
+        self.judge(&at, saw.map_or(1, |saw| saw.0 + 1), Act::Approve);
+    }
+
     /// Claims a task and finishes it with nothing to show.
     pub fn finish(&self, who: &Who, task: &Key) {
         let claimed = self.claim_named(who, task).unwrap();

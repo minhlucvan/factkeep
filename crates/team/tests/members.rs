@@ -6,8 +6,8 @@ mod common;
 use common::{World, agent, ana, at, block_on, done, key, made, new, nothing};
 use factkeep_contract::{Act, Fact, Key, Kind, Stands, State, Status, Store, Version, Write};
 use factkeep_team::shapes::{
-    AgentLine, AskPage, Assign, ClaimAsk, GiveUp, Judge, Made, NewTask, Push, Reply, SetMember, TrialCount,
-    Who,
+    AgentLine, Answer, AskPage, Assign, BoardAsk, ClaimAsk, GiveUp, Judge, Made, NewTask, Push, Reply,
+    SeenBy, SetMember, Stage, TrialCount, Who,
 };
 use factkeep_team::{Error, Team};
 use serde_json::json;
@@ -15,6 +15,9 @@ use serde_json::json;
 over_both! {
     one_that_only_sees_changes_nothing
     one_that_only_sees_answers
+    one_that_only_sees_gets_no_work_that_it_may_never_do
+    a_task_from_before_waits_for_a_person
+    a_task_for_one_that_left_waits_for_a_person
     the_place_counts_once_a_person_approved_it
     a_place_that_nobody_can_read_is_refused
     each_first_result_waits_for_a_yes
@@ -161,6 +164,87 @@ fn one_that_only_sees_answers<S: Store>(world: World<S>) {
     let reply = Reply { held, text: "The shop was closed.".into(), rests_on: vec![at(PAGE, 1)] };
     block_on(team.reply(&reader, &reply)).unwrap();
     assert_eq!(world.state(&question), State::Done);
+}
+
+fn for_reader(name: &str) -> NewTask {
+    NewTask { agent: Some(key("agents/reader")), ..new(name) }
+}
+
+/// Scenario: agent-onboarding: Work for one that only sees
+fn one_that_only_sees_gets_no_work_that_it_may_never_do<S: Store>(world: World<S>) {
+    let world = sees(world);
+    let plain = world.assign(vec![new("write")]).remove(0);
+    let held = world.claim_named(&agent("writer"), &plain).unwrap().held;
+    let before = world.last();
+    let next = Push { next: vec![for_reader("next")], ..done(&held) };
+    for refused in [
+        world.try_assign(&ana(), vec![new("one"), for_reader("two")], None).unwrap_err(),
+        world.push(&agent("writer"), &next).unwrap_err(),
+    ] {
+        let refused = refused.to_string();
+        assert!(refused.contains("`agents/reader` may only read"), "{refused}");
+        assert!(refused.contains("name another agent"), "it says no way out: {refused}");
+    }
+    assert_eq!(world.last(), before, "something was stored");
+    // Its place counts only once a person approved it, and so does the next one.
+    hand_in(&world, Some(1), "b").unwrap();
+    assert!(world.try_assign(&ana(), vec![for_reader("two")], None).is_err());
+    world.judge("agents/reader", 2, Act::Approve);
+    world.try_assign(&ana(), vec![for_reader("two")], None).unwrap();
+    assert!(world.claim(&agent("reader")).is_some());
+}
+
+/// How a task stands on the board, and why it waits.
+fn stands<S: Store>(world: &World<S>, task: &Key) -> (Stage, Option<String>) {
+    let board = block_on(world.team.board(&ana(), &BoardAsk::default())).unwrap();
+    let line = board.lines.into_iter().find(|line| line.line.key == *task).unwrap();
+    let why = if let State::Waiting(why) = line.line.state { Some(why) } else { None };
+    (line.stage, why)
+}
+
+/// Scenario: agent-onboarding: Its place is lowered later
+fn a_task_from_before_waits_for_a_person<S: Store>(world: World<S>) {
+    let world = with_seats(world);
+    let reader = agent("reader");
+    hand_in(&world, None, "b").unwrap();
+    world.judge("agents/reader", 1, Act::Approve);
+    let task = world.assign(vec![for_reader("sort")]).remove(0);
+    assert_eq!(stands(&world, &task).0, Stage::Ready);
+    hand_in(&world, Some(1), "a").unwrap();
+    assert_eq!(stands(&world, &task).0, Stage::Ready, "nobody approved the new place");
+    world.judge("agents/reader", 2, Act::Approve);
+    let (stage, why) = stands(&world, &task);
+    assert_eq!(stage, Stage::Waiting);
+    assert!(why.unwrap().starts_with("reader may only read"));
+    let today = block_on(world.team.today(&ana(), &SeenBy::default())).unwrap();
+    assert_eq!(today.questions.iter().map(|line| &line.key).collect::<Vec<_>>(), [&task]);
+    // Words give it no other place, and the refusal says what does.
+    let version = world.get(task.as_str()).unwrap().version;
+    let answer = |drop| Answer { task: task.clone(), saw: version, text: "Go on".into(), drop };
+    let refused = block_on(world.team.answer(&ana(), &answer(false))).unwrap_err().to_string();
+    assert!(refused.contains("may only read"), "{refused}");
+    assert_eq!(code(world.claim_named(&reader, &task)), "only_sees");
+    // What it holds already ends by itself, and a question is still its work.
+    let ask = AskPage { page: at("agents/reader", 2), agent: key("agents/reader"), question: "Why?".into() };
+    let question = block_on(world.team.ask_page(&ana(), &ask)).unwrap().question;
+    assert_eq!(stands(&world, &question).0, Stage::Ready);
+    // Once it may write again, it goes on by itself.
+    hand_in(&world, Some(2), "b").unwrap();
+    world.judge("agents/reader", 3, Act::Approve);
+    assert_eq!(stands(&world, &task).0, Stage::Ready);
+    block_on(world.team.answer(&ana(), &answer(true))).unwrap();
+}
+
+/// Scenario: agent-onboarding: Its place is lowered later
+fn a_task_for_one_that_left_waits_for_a_person<S: Store>(world: World<S>) {
+    let world = with_seats(world);
+    let task = world.assign(vec![for_reader("sort")]).remove(0);
+    set(&world, "agents/reader", Stands::Out);
+    let (stage, why) = stands(&world, &task);
+    assert_eq!(stage, Stage::Waiting);
+    assert!(why.unwrap().starts_with("reader has left the team"));
+    set(&world, "agents/reader", Stands::Team);
+    assert_eq!(stands(&world, &task).0, Stage::Ready);
 }
 
 /// Scenario: agent-onboarding: An agent changes itself

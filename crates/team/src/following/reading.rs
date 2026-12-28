@@ -11,9 +11,10 @@ use factkeep_core::{
 };
 
 use crate::index::{Index, by_a_person};
-use crate::members::is_an_agent;
+use crate::members::{ONLY_READS, is_an_agent};
 use crate::shapes::{
-    Around, DecideSteps, Judge, PageAt, PageSteps, ReadFrom, ReadSteps, Role, StepsAt, UnsureStep, Who,
+    Around, DecideSteps, Judge, PageAt, PageSteps, ReadFrom, ReadSteps, Role, StepsAt, UnsureStep, Verdict,
+    Who,
 };
 use crate::team::{ROUNDS, Team};
 use crate::{Error, Moved};
@@ -98,14 +99,16 @@ impl<S: Store> Team<S> {
                 read_at: self.now(),
             };
             let unsure = read.unsure.into_iter().map(|one| UnsureStep { step: one.step + 1, why: one.why });
-            self.refresh().await?;
+            let mut unsure: Vec<UnsureStep> = unsure.collect();
+            unsure.extend(self.may_never_do(&steps).await?);
+            unsure.sort_by_key(|one| one.step);
             let mut answer = ReadFrom {
                 page: known.page_at(),
                 nobody_signs: self.index().nobody_signs(&steps.steps),
                 steps,
                 version: None,
                 is_new: true,
-                unsure: unsure.collect(),
+                unsure,
             };
             if let Some((version, last)) = known.versions.last()
                 && self.says_the_same(last, &answer.steps).await?
@@ -141,6 +144,14 @@ impl<S: Store> Team<S> {
                 ask.key, ask.saw.0
             )));
         }
+        let steps = known.versions.iter().find(|(version, _)| *version == ask.saw).map(|(_, steps)| steps);
+        if let (Some(steps), Verdict::Approve) = (steps, ask.what)
+            && let Some(UnsureStep { step, why }) = self.may_never_do(steps).await?.into_iter().next()
+        {
+            return Err(Error::Invalid(format!(
+                "step {step} cannot begin: {why}. Then read the steps again"
+            )));
+        }
         let judge = Judge {
             key: Steps::key(&known.id),
             saw: ask.saw,
@@ -153,6 +164,24 @@ impl<S: Store> Team<S> {
         };
         self.review(who, &judge).await?;
         self.steps(who, &ask.key).await
+    }
+
+    /// The steps whose agent may do none, each with what to do.
+    async fn may_never_do(&self, steps: &Steps) -> Result<Vec<UnsureStep>, Error> {
+        self.refresh().await?;
+        let mut all = Vec::new();
+        for (place, step) in steps.steps.iter().enumerate() {
+            let Some(who) = step.who.as_ref().filter(|who| is_an_agent(who)) else { continue };
+            // One whose place nobody can read gets no work either, and says so itself.
+            if self.handbook(who).await.is_ok_and(|book| book.only_sees()) {
+                let name = who.as_str().rsplit('/').next().unwrap_or_default();
+                let why = format!(
+                    "{name} {ONLY_READS}: write who else does it, or give {name} a place that writes"
+                );
+                all.push(UnsureStep { step: place + 1, why });
+            }
+        }
+        Ok(all)
     }
 
     /// The steps of a page: those that count, those that wait, and whether the words are others by now. Needs `read`.

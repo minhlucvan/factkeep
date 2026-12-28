@@ -3,7 +3,8 @@
 use std::collections::BTreeSet;
 
 use factkeep_contract::{
-    Act, Expected, Key, Member, Record, Review, Seat, Sees, Stands, Store, Task, Timestamp, Version, Write,
+    Act, Expected, Key, Member, Record, Review, Seat, Sees, Stands, Store, StoreError, Task, Timestamp,
+    Version, Write,
 };
 use factkeep_core::{Approval, OnlyPeople, Standing, about, approval, artifacts, standing};
 use serde_json::Value;
@@ -36,6 +37,16 @@ pub(crate) struct Handbook {
     /// What the handbook of the same version says that it is there for.
     job: Option<String>,
 }
+
+impl Handbook {
+    /// Whether a person gave it a place in which it does no tasks.
+    pub fn only_sees(&self) -> bool {
+        self.held.as_ref().is_some_and(|seat| seat.place == Sees::Sees)
+    }
+}
+
+/// What such an agent is, as people say it.
+pub(crate) const ONLY_READS: &str = "may only read";
 
 impl<S: Store> Team<S> {
     /// Every agent that has a folder, a task or a decision about it, by key, and those among `more`, such as the names
@@ -180,8 +191,36 @@ impl<S: Store> Team<S> {
         (stands, Some(Expected { key, version: member.map(|(version, _)| version) }))
     }
 
+    /// Reads the folder of each agent that has a task, as far as it changed.
+    pub(crate) async fn look_up_places(&self) -> Result<(), Error> {
+        let unread = self.index().agents_to_read();
+        for agent in unread {
+            match self.handbook(&agent).await {
+                // It is refused whatever it asks for then, and everyone else is not held up.
+                Err(Error::Invalid(_) | Error::Store(StoreError::Unreadable(_))) => {}
+                read => drop(read?),
+            }
+        }
+        Ok(())
+    }
+
+    /// Refuses a task for an agent that may never do it. A question under a page is none.
+    pub(crate) async fn can_do_tasks(&self, agents: impl Iterator<Item = &Key>) -> Result<(), Error> {
+        self.refresh().await?;
+        let agents: BTreeSet<&Key> = agents.filter(|name| is_an_agent(name)).collect();
+        for agent in agents {
+            if self.handbook(agent).await?.only_sees() {
+                return Err(Error::Invalid(format!(
+                    "`{agent}` {ONLY_READS}, so it can do no task: name another agent, or ask a person to give it \
+                     `place = \"writes\"` in its `agent.toml` and approve that"
+                )));
+            }
+        }
+        Ok(())
+    }
+
     /// Reads the folder of an agent, or remembers it.
-    async fn handbook(&self, name: &Key) -> Result<Handbook, Error> {
+    pub(crate) async fn handbook(&self, name: &Key) -> Result<Handbook, Error> {
         let (seen, known) = self.index().handbook(name);
         if seen.0.is_none() {
             return Ok(Handbook::default());

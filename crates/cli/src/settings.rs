@@ -19,6 +19,9 @@ const LOCK: &str = "logins.lock";
 const INSTANCE: &str = "instance";
 const STARTS: &str = "starts.json";
 const CLEARED: &str = "cleared.json";
+const TOLD: &str = "told.json";
+/// So many milliseconds after admin was told of the tasks of an agent it hears of the same ones again: 10 minutes.
+const A_PAUSE: i64 = 600_000;
 /// The folder with one file for each window of an agent.
 const WINDOWS: &str = "windows";
 /// So many milliseconds after its old conversation begins the new one of a window.
@@ -281,6 +284,32 @@ fn change_cleared<T>(clock: &Clock, change: impl FnOnce(&mut Cleared, Timestamp)
     save(CLEARED, &cleared)?;
     drop(lock);
     Ok(done)
+}
+
+/// For each agent without a window, of which tasks admin was told last, and when.
+type Told = BTreeMap<String, (Vec<String>, Timestamp)>;
+
+/// Whether admin was told of exactly these tasks a short time ago. Another task, or a new version of one, is news.
+pub fn was_told(who: &str, tasks: &[String], now: Timestamp) -> Result<bool, Error> {
+    let told: Told = read(TOLD)?;
+    Ok(told.get(who).is_some_and(|(then, at)| then == tasks && is_lately(*at, now)))
+}
+
+/// Admin is told of these agents and their tasks now.
+pub fn tell(all: impl Iterator<Item = (String, Vec<String>)>, now: Timestamp) -> Result<(), Error> {
+    let lock =
+        lock().map_err(|(folder, error)| Error::Invalid(format!("{folder} cannot be used: {error}")))?;
+    let mut told: Told = read(TOLD)?;
+    told.retain(|_, (_, at)| is_lately(*at, now));
+    told.extend(all.map(|(who, tasks)| (who, (tasks, now))));
+    save(TOLD, &told)?;
+    drop(lock);
+    Ok(())
+}
+
+/// A clock that was set back must not make the pause longer.
+fn is_lately(at: Timestamp, now: Timestamp) -> bool {
+    (0..A_PAUSE).contains(&(now.as_millis() - at.as_millis()))
 }
 
 /// Counts one more start of an agent on this day, or one less if it did not start after all. It gives `false`, and

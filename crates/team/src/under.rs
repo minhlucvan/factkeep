@@ -209,6 +209,7 @@ impl<S: Store> Team<S> {
     pub async fn make_work(&self, who: &Who, ask: &MakeWork) -> Result<Line, Error> {
         a_person(who, "makes work of an answer")?;
         self.may_work(who, "making work of an answer").await?;
+        self.can_do_tasks(ask.agent.iter()).await?;
         let from = Dependency::new(ask.question.clone(), ask.saw);
         let new = |under: &PageQuestion| NewTask {
             name: "from-an-answer".into(),
