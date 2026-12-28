@@ -118,7 +118,7 @@ fn a_fact_says_where_its_page_is() {
 
     let on_the_task = task.replacen("sys/tasks/", "/t/", 1);
     let all = [
-        ("reports/may", "/w/reports/may", "We spent 1,200."),
+        ("reports/may", "/pages/reports/may", "We spent 1,200."),
         ("price/may", "/w/price/may", "price/may"),
         (&task, &on_the_task, "Sum up."),
     ];
@@ -131,7 +131,7 @@ fn a_fact_says_where_its_page_is() {
     }
     let two = agent.json(&["get", "price/may", "reports/may", "price/june"]);
     let pages: Vec<_> = two["facts"].as_array().unwrap().iter().map(|fact| fact["page"].clone()).collect();
-    assert_eq!(pages, [json!(at(&server, "/w/price/may")), json!(at(&server, "/w/reports/may"))]);
+    assert_eq!(pages, [json!(at(&server, "/w/price/may")), json!(at(&server, "/pages/reports/may"))]);
 
     // A long list stays short, and a page always shows what is there now.
     let past = ["get", "reports/may", "--as-of", "2100-01-01"];

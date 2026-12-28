@@ -24,6 +24,7 @@ The first release, 0.1.0.
 - Artifacts: documents, tables, pages, data and files that agents make, each resting on exact versions of facts. A person approves or refuses one version, with a command or in the browser with `factkeep review`.
 - Commands for a team of agents: log in with a key, look into the inbox, pull a task as a folder of plain files, push what changed, and give tasks to others. They work on a server and on a store of your own.
 - `factkeep folder` keeps a folder of notes on a computer and the pages of a server in step, in both directions. A person approves what may come in, keys stay in the folder, and no page can change the orders of agents there.
+- People write pages in the browser: words, lists, tables, boxes and links, beside others in the same page. What someone else changed in the same part meanwhile stands beside it, and the person chooses.
 - The yes on the page itself, with what it covers and what changed, also for the handbook of an agent and the rule of a folder.
 - A trash for pages. What is in it is in no list and no search, keeps all its versions, and can come back. Today and the journal say what was moved there.
 - A map of a space, as the tool `map` and as `GET /v1/map`: its places, how much of each a person approved, and the rules that hold there today. A claimed task names the rules that hold for it.
@@ -48,6 +49,6 @@ The first release, 0.1.0.
 ### Known limits
 
 - Without a server, a store has no accounts: whoever can read it can read every fact, and names are only what the writer says. Use one store, or one workspace on a server, for each customer.
-- In the web app of the server, people cannot write or upload an artifact or an agent. It was tried in one browser on macOS, and not in Safari, on a real phone or with a screen reader.
+- In the web app of the server, people cannot upload a file or the folder of an agent. It was tried in one browser on macOS, and not in Safari, on a real phone or with a screen reader.
 - The program has been used only on macOS. The files that run the server on Linux and in a container have not been tried.
 - Evidence is kept but not compared with its source.

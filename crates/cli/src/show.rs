@@ -194,10 +194,10 @@ fn seen(fact: &Seen) -> String {
 }
 
 /// Facts, each with the address of its page if it has one.
-pub fn facts(read: &Read, page: impl Fn(&Key) -> Option<String>) -> String {
+pub fn facts(read: &Read, page: impl Fn(&Seen) -> Option<String>) -> String {
     let block = |fact: &Seen| {
         let mut text = seen(fact);
-        part(&mut text, "page", &page(&fact.record.key).unwrap_or_default());
+        part(&mut text, "page", &page(fact).unwrap_or_default());
         text
     };
     let mut blocks: Vec<String> = read.facts.iter().map(block).collect();

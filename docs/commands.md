@@ -244,7 +244,7 @@ cost/none  not in this view
 
 If some keys have no fact, `get` names them and ends with 0. If none of them has one, it ends with 2.
 
-On a server, each fact that you name by its key ends with the address of its page in [the web app](server.md#the-web-app), such as `page      https://facts.example.com/w/reports/may`. With `--json` it is in `page`. A folder and a view of the past name no pages.
+On a server, each fact that you name by its key ends with the address of its page in [the web app](server.md#the-web-app), such as `page      https://facts.example.com/pages/reports/may`. With `--json` it is in `page`. A page of text stands below `/pages/`. Anything else, such as a single fact, a table or the handbook of an agent, has its page below `/w/`. There you also find the versions and sources of a page of text. A folder and a view of the past name no pages.
 
 With a slash at the end, a key means everything below it too. Without a key, `get` shows every fact. If that is more than 50 facts, it shows none and names the `find` command that lists them.
 
@@ -266,7 +266,7 @@ tax/sales  version 1, proposed, asserted
 Every page of [the web app](server.md#the-web-app) also has a text. Copy its address, and `get` reads it:
 
 ```sh
-factkeep get https://facts.example.com/w/reports/may
+factkeep get https://facts.example.com/pages/reports/may
 ```
 
 An agent reads it under its own name. So you can say "look at this report" and give it the link.
@@ -615,7 +615,7 @@ The key comes from `FACTKEEP_KEY`, or else from standard input. It is never an o
 
 **Your own key is not kept.** The server gives this computer a login of its own for 90 days. With it you can propose and ask for tasks, and it decides nothing. So no agent on this computer can approve in your name. `approve`, `refuse` and `answer` give you the page in the web app instead. They work in the terminal only with your own key in `FACTKEEP_KEY`.
 
-- **`--computer 'red laptop'` names it** in the list of logins on the page "Agents", where you can end it. Without it, the login has no name there, and nothing about your computer is sent.
+- **`--computer 'red laptop'` names it** in the list on the page "Logins and keys", where you can end it. Without it, the login has no name there, and nothing about your computer is sent.
 - **The login can claim a task that is for you,** like every key that may `work`. So an agent that uses it could take such a task.
 - **It lies in `factkeep/logins.json`** in your settings folder: `$XDG_CONFIG_HOME` or `~/.config`, and `%APPDATA%` on Windows. Only you can read that file. To log out, end the login on the page "Agents".
 - **The key of an agent is kept as it is.** Use one on a computer where no person logs in.

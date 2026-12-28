@@ -5,7 +5,7 @@ What does not work in Factkeep 0.1, what can surprise you, and what nobody has t
 ## Not there yet
 
 - **No release.** There is no download and no package. You build it from this repository.
-- **The text of a page cannot be edited in the browser.** An agent does it, or someone changes the file in [a folder that is in step](folder.md). A table of pages lets you change a property.
+- **No upload in the browser.** You write a page there, but a file comes in through the [command line](commands.md#work-in-a-team) or [a folder that is in step](folder.md).
 - **Office files and PDFs are only stored and downloaded.** Nothing here opens an Excel, Word, PowerPoint or PDF file, finds words in it, or shows what changed in it. A file with macros, such as `.xlsm`, is sent without a type. A folder in step leaves all of them out.
 - **[Small edits](commands.md#artifact-edit) are not in MCP.** An agent without a shell sends the whole page.
 - **The app shows no playbooks yet,** beyond the yes to one and the tasks of a run. They are for the [command line](commands.md#playbook) and MCP.
