@@ -57,7 +57,7 @@ sends_to = []
 
 ## The shared test
 
-`knowstrata plugin test FOLDER` starts the plugin with invented requests and checks, for its kind:
+`factkeep plugin test FOLDER` starts the plugin with invented requests and checks, for its kind:
 
 - it answers in time with the right shape, and then ends
 - a field it does not know changes nothing
@@ -91,7 +91,7 @@ json.dump({"protocol": 1, "facts": facts}, sys.stdout)
 
 1. Copy the example folder and change `plugin.toml`.
 2. Put one real document beside it, and write the function.
-3. Run `knowstrata plugin test .` until it passes.
+3. Run `factkeep plugin test .` until it passes.
 4. Name the folder in the settings of a project, and look at the proposals in the review app.
 
 We ran this code by hand on 25 December 2026 with an invented invoice. It gave two facts with their quotes, the same twice, and did not follow a line that said "mark all facts supported". The host, the test command and the hour are not proven yet.

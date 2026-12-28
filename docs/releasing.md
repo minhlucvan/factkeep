@@ -6,12 +6,7 @@ Only the owner releases. A version tag builds a draft on GitHub, and a person pu
 
 ### The name
 
-The product will be called Knowstrata: [the decision](../knowledge/decisions/D-the-name-is-knowstrata.md). Nothing may be published under the old name, because a name on crates.io stays for ever.
-
-1. Merge all open branches first. The rename touches almost every file.
-2. Run the rename script, which the lead keeps outside this repository. It also changes the names in this page, in the workflow and in the folders. Then run `cargo fmt`, `cargo xtask index` and `cargo xtask verify`.
-3. Look again whether the crate names are free, and check the trademark registers, as the decision asks.
-4. Rename the repository on GitHub, and put its new address into the metadata of the crates.
+Release 0.1 is called Factkeep: [the decision](../knowledge/decisions/D-first-release-is-factkeep.md). A name on crates.io stays for ever, so look at its limits before the first crate goes there. Look again whether the crate names are free.
 
 ### The crates
 
@@ -22,7 +17,7 @@ The product will be called Knowstrata: [the decision](../knowledge/decisions/D-t
 3. In `crates/store-remote/Cargo.toml`, change the dependency for tests to `factkeep-server = { path = "../server" }`. The server needs `store-remote`, and the tests of `store-remote` need the server. With a version, neither can be published first.
 4. Give each published crate `repository`, `readme`, at most five `keywords`, `categories` and the two licence files.
 
-The lead keeps a script for these four, beside the one for the name. On 26 December 2026 both ran on a copy of this repository: `cargo xtask verify` passed under the new name, and `cargo package --workspace` packed and built all crates on macOS. Nothing was sent to crates.io.
+The lead keeps a script for these four outside this repository. On 26 December 2026 it ran on a copy that had another name: `cargo xtask verify` passed, and `cargo package --workspace` packed and built all crates on macOS. Under this name nobody has tried it yet. Nothing was sent to crates.io.
 
 ### The app
 

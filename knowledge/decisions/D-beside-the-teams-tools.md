@@ -3,16 +3,16 @@ id: D-beside-the-teams-tools
 type: decision
 date: 2026-12-26
 status: active
-title: Knowstrata stands beside the tools of a team and replaces none
+title: Factkeep stands beside the tools of a team and replaces none
 ---
 
-# Knowstrata stands beside the tools of a team and replaces none
+# Factkeep stands beside the tools of a team and replaces none
 
 ## Decision
 
 The owner decided this on 26 December 2026, after a study of how software teams of people and agents work.
 
-- **Tickets stay in the tracker, and code stays in the code host.** Knowstrata holds decisions, current facts, the scope of agents' work and approvals, and links to the rest.
+- **Tickets stay in the tracker, and code stays in the code host.** Factkeep holds decisions, current facts, the scope of agents' work and approvals, and links to the rest.
 - **Our own tasks are for the steps that agents do.** They are not a second place for the tickets of a team.
 - **Each connection is a separate program with a login of its own.** It only reads at first, and may only propose here ([[D-plugins-are-programs]]). The code host comes first, then the tracker, then chat.
 - **We store a link and one approved sentence,** not a copy of a message or a ticket.
