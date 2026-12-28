@@ -344,7 +344,7 @@ fn a_person_puts_an_agent_on_trial_and_lets_it_go() {
 #[ignore = "it needs a browser"]
 fn undo_changes_nothing_that_someone_else_decided() {
     let (mut tab, _) = a_team();
-    // With a decision before it, the server itself says no. Without one, the app looks first.
+    // The first decision has none before it, and the server says no all the same.
     for is_first in [true, false] {
         else_was_faster(&mut tab, is_first);
     }
