@@ -3,7 +3,7 @@ The order follows the numbers. 1.1 and 1.2 each stand alone and can land first.
 ## 1. What is weaker than it looks
 
 - [x] 1.1 The door, open requests and the news ask whether an agent is out, all through one function of the team. The attacks: an agent that is out reads a page, a file, a search, a history and the journal, over HTTP, MCP and the command line, with a second login, and in a request that was open before. Files: `crates/team/src/members.rs`, `crates/server/src/{caller,news,refused}.rs`, new `crates/cli/tests/server/out.rs`. `cargo test -p factkeep --test server out::`
-- [ ] 1.2 The hook asks if it cannot know, and the start stops if `agent.toml` cannot be read. Files: `crates/cli/src/{hook,start,settings}.rs`, `src/team/office.rs`, `tests/server/hooks.rs`. `cargo test -p factkeep --test server hooks::`
+- [x] 1.2 The hook asks if it cannot know, and the start stops if `agent.toml` cannot be read. Files: `crates/cli/src/{hook,start,settings}.rs`, `src/team/office.rs`, `tests/server/hooks.rs`. `cargo test -p factkeep --test server hooks::`
 
 ## 2. The rules
 

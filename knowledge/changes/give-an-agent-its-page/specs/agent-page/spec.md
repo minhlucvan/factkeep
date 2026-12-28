@@ -168,12 +168,13 @@ The page SHALL say for each tool whether the server stops it, a hook in the wind
 - **THEN** it runs, and the page says that the agent is only told to ask
 
 ### Requirement: The hook asks if it cannot know
-In a window that became an agent, the hook SHALL ask a person before a tool is used if it cannot read what the agent may do. In a window that is no agent it MUST stay silent.
+In a window that became an agent, the hook SHALL ask a person before a tool is used if it cannot read what the agent may do. It MUST refuse a tool that the window still remembers as "no", and MUST NOT say that a tool is allowed. In a window that is no agent it MUST stay silent.
 
 #### Scenario: The settings are damaged
 - **GIVEN** a window that is an agent, and a tool that is set to "no"
 - **WHEN** the settings on that computer have a mistake, cannot be read, are gone, or miss this agent, and the tool is used
-- **THEN** the person is asked, and told how to start the agent again
+- **THEN** the tool is refused if the window still remembers its "no", and the person is asked if it does not
+- **AND** the person is asked about every other tool, and told how to start the agent again
 
 #### Scenario: The person works in another window
 - **GIVEN** the same damaged settings

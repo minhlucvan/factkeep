@@ -710,6 +710,7 @@ An agent does all its work with the commands above, in any program that can run 
 - **It has its handbook again** at each start, after `/clear`, and after the conversation was shortened.
 - **New work wakes the window.** While nothing waits for it, a program waits and no model. It wakes the window once for each task, and at most 50 times a day.
 - **A tool that the handbook sets to `no` is refused,** and one that `asks` first asks you. The names in `agent.toml` are those of Claude Code, such as `WebFetch`, or a part between `__`, such as `gmail` for `mcp__gmail__send`. An agent with a shell can find another way, so this is a help and no lock.
+- **If your settings on this computer are damaged or gone,** the window still refuses what was `no` at its last start, and asks you about every other tool. Both say what is wrong and how to mend it. The hook is a help and no wall: whoever can delete both your settings and what the window keeps beside them is past it.
 
 A window in which nobody ran `factkeep start agent` does not notice the plugin.
 
