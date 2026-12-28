@@ -83,7 +83,7 @@ pub struct Sync {
     #[command(flatten)]
     which: Which,
     /// Go on, and look again every few seconds, until Ctrl-C
-    #[arg(long, conflicts_with_all = ["gone", "changed", "run"])]
+    #[arg(long, conflicts_with_all = ["gone", "changed", "anew", "run"])]
     watch: bool,
     /// So many are gone at once, and a person said that this is right. They go to the trash
     #[arg(long, value_name = "NUMBER")]
@@ -91,6 +91,9 @@ pub struct Sync {
     /// So many files get another text from the space, and a person said that this is right
     #[arg(long, value_name = "NUMBER")]
     changed: Option<usize>,
+    /// The server went back to a backup, and a person said that this folder may begin anew. Else it does nothing
+    #[arg(long)]
+    anew: bool,
     #[command(flatten)]
     dry: Dry,
 }
@@ -311,11 +314,12 @@ pub fn folder(command: &FolderCommand, desktop: &Desktop, json: bool) -> Result<
             if asked.watch {
                 return job.watch(json);
             }
-            job.round(asked.dry.run, asked.gone, asked.changed).map(|round| job.said(&round, asked.dry.run))
+            let Sync { gone, changed, anew, dry: Dry { run: dry, .. }, .. } = *asked;
+            job.round(dry, gone, changed, anew).map(|round| job.said(&round, dry))
         }
         FolderCommand::Status { which } => {
             let job = Job::new(which, desktop)?;
-            job.round(true, None, None).map(|round| job.said(&round, true))
+            job.round(true, None, None, false).map(|round| job.said(&round, true))
         }
     }
 }
@@ -406,9 +410,15 @@ impl<'a> Job<'a> {
         Ok(Self { name, desktop, side, root, state })
     }
 
-    fn round(&self, dry: bool, gone: Option<usize>, changed: Option<usize>) -> Result<Round, Problem> {
+    fn round(
+        &self,
+        dry: bool,
+        gone: Option<usize>,
+        changed: Option<usize>,
+        anew: bool,
+    ) -> Result<Round, Problem> {
         let place = Place { name: self.name, root: &self.root, state: &self.state, space: &self.side.space };
-        let how = How { now: (self.desktop.clock)(), dry, gone, changed };
+        let how = How { now: (self.desktop.clock)(), dry, gone, changed, anew };
         let done = round(&self.side.store, &self.side.shelf, &place, &self.side.by, how);
         let round = block_on(done).map_err(problem)?;
         if let Some(teller) = self.side.teller.as_ref().filter(|_| !dry) {
@@ -422,7 +432,7 @@ impl<'a> Job<'a> {
         // Only one that an agent started for its window ends with it. A person may close the terminal.
         let window = Window::around();
         let mut begun = Instant::now();
-        let mut last = self.round(false, None, None)?;
+        let mut last = self.round(false, None, None, false)?;
         let mut trouble: Option<String> = None;
         let is_open = Cell::new(true);
         let show = |round: &Round| {
@@ -438,12 +448,13 @@ impl<'a> Job<'a> {
                 break;
             }
             begun = Instant::now();
-            match self.round(false, None, None) {
+            match self.round(false, None, None, false) {
                 Ok(round) => {
                     let is_other =
                         (&round.waits, &round.suggested, &round.held, round.rule, round.rule_waiting)
                             != (&last.waits, &last.suggested, &last.held, last.rule, last.rule_waiting);
                     let is_well_again = trouble.take().is_some();
+                    let is_other = is_other || round.went_back != last.went_back;
                     if round.is_news() || is_other || is_well_again {
                         show(&round);
                     }
@@ -461,8 +472,13 @@ impl<'a> Job<'a> {
         Ok(Said::new(String::new(), Value::Null))
     }
 
-    fn said(&self, round: &Round, dry: bool) -> Said {
+    fn said(&self, round: &Round, asked_dry: bool) -> Said {
         let mut text = String::new();
+        if round.went_back {
+            text += "The space is not where this folder left it: the server went back to a backup, or was set up again. \
+                     Nothing was changed, here or there. A first round would do this:\n";
+        }
+        let dry = asked_dry || round.went_back;
         for (paths, done, would) in [
             (&round.sent, "Sent", "Would send"),
             (&round.written, "Wrote", "Would write"),
@@ -484,7 +500,11 @@ impl<'a> Job<'a> {
         );
         let moved = round.files_moved.iter().map(|(from, to)| format!("{} → {}", visible(from), visible(to)));
         text += &list(&format!("{title} their pages"), moved);
-        text += &format!("{} in step\n", files(round.in_step));
+        text += &if round.went_back {
+            format!("{} the same as the page\n", files(round.in_step))
+        } else {
+            format!("{} in step\n", files(round.in_step))
+        };
         let trash = visible(&self.state.join("trash").display().to_string());
         if !round.files_away.is_empty() && !dry {
             text += &format!("The trash of this computer is {trash}. Nothing in it is ever deleted\n");
@@ -517,10 +537,17 @@ impl<'a> Job<'a> {
                 version.0, self.name
             );
         }
+        if round.went_back {
+            text += &format!(
+                "If a person says that this is right: `factkeep folder sync {} --anew`. Where a file and its page \
+                 differ, both stay as they are\n",
+                self.name
+            );
+        }
         let waits = round.waits.iter().map(|one| json!({"path": one.path, "key": one.key, "why": one.why}));
         let suggested = round.suggested.iter().map(|(path, key)| json!({"path": path, "key": key}));
         let json = json!({
-            "folder": self.root, "dry_run": dry, "rule": round.rule, "rule_waiting": round.rule_waiting,
+            "folder": self.root, "dry_run": asked_dry, "went_back": round.went_back, "rule": round.rule, "rule_waiting": round.rule_waiting,
             "sent": round.sent, "written": round.written, "joined": round.joined,
             "pages_away": round.pages_away, "files_away": round.files_away,
             "files_moved": round.files_moved, "saved": round.saved,
@@ -528,7 +555,7 @@ impl<'a> Job<'a> {
             "many_changed": round.many_changed,
             "suggested": suggested.collect::<Vec<_>>(), "held": round.held, "again": round.again,
         });
-        Said { found_problems: !round.waits.is_empty(), ..Said::new(text, json) }
+        Said { found_problems: round.went_back || !round.waits.is_empty(), ..Said::new(text, json) }
     }
 }
 

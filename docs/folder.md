@@ -120,22 +120,13 @@ Two computers can keep the same pages in step, each with its own folder and its 
 
 ### If the server went back to a backup
 
-Do this on each computer that keeps a folder in step, before anyone writes in the space. End `--watch` first. Then put the record aside and name the folder again:
+The next round notices it, also when the server has as many changes again. It changes nothing on either side, says what a first round would do, and ends with 1. The same happens if the server was set up again.
 
-```sh
-mv ~/.config/factkeep/folders/shop-* ~/shop-record-before
-factkeep folder sync shop shop
-```
+If a person says that this is right, run `factkeep folder sync shop --anew`, on each computer that keeps the folder in step. `--watch` goes on by itself after that.
 
-```text
-2 files in step
-These stay here:
-  notes/door.md: something in it looks like a key or a password: take that out, or leave it here
-```
-
-What changed since the backup is not decided for you: such a file and its page are both left as they are and named, and a file whose page is gone is sent again. The record also holds the trash of this folder, so keep it until you are sure. On Windows it is in `%APPDATA%\factkeep\folders`.
-
-Without this, the next round is refused, because a commit "is not in this store". **Once the server has as many changes again, nothing is refused, and a file can be called the same as a page that differs.**
+- **A file and a page that differ both stay as they are,** and you are asked about each.
+- **A file whose page is gone is sent again.** A page without a file is written, also if you had deleted that file since the backup.
+- **If the rule itself is newer than the backup,** a person must say yes to it again first.
 
 ### What a page says about it
 

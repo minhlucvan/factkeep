@@ -345,7 +345,7 @@ factkeep server run team
 - **What was written after the backup is gone** from this server. Keep `team-broken` until you are sure that you do not need it.
 - **Keys go back too.** End those again that you ended since the backup. Make those again that you made since.
 - **Start programs that follow changes again, from the number 0.** The number that they remember is from the time after the backup. The server refuses it with `unknown_commit`, but only until it has as many changes again.
-- **Begin each [folder in step](folder.md#if-the-server-went-back-to-a-backup) anew,** before anyone writes here. Else it can later say that a file and its page are the same when they are not.
+- **Each [folder in step](folder.md#if-the-server-went-back-to-a-backup) stops and asks.** It changes nothing until a person says that it may begin anew.
 - **Begin each [copy in Git or a database](edges.md) anew** if it had more than the backup. The command says so and copies nothing.
 
 **A server that was killed needs no backup.** Everything that it answered is still there, so just start it again.
