@@ -7,7 +7,7 @@ import { Sign } from "../../design/signs.tsx";
 import { partsOf, Text } from "../folder/index.tsx";
 import { AGENTS, AT_WORK, calledOf, folderAddress, pageOf, startOf, taskOf } from "../questions.ts";
 import { useAnswer, useSpace, useTelling, useWords } from "../using.tsx";
-import { isAgent, many, nameOf, placeName, whyOf } from "../words.ts";
+import { ago, isAgent, many, nameOf, placeName, whyOf } from "../words.ts";
 import { taskAddress } from "../journal/index.tsx";
 import { joined, offer } from "../asking.ts";
 import { Press } from "./above.tsx";
@@ -220,7 +220,9 @@ function Waiting({ one, agents }: { one: Question; agents: Agents }) {
   return (
     <>
       <p className="soft">
-        {waits.start === one.for ? `${who} is not here now.` : `${starts} starts ${who}, and is not here now.`} The question stays here.
+        {waits.heard
+          ? `Nobody has answered yet. ${starts} starts ${who}, and was last here ${ago(Date.parse(waits.heard), Date.now())}. If its window is closed, start it again.`
+          : `${waits.start === one.for ? `${who} is not here now.` : `${starts} starts ${who}, and is not here now.`} The question stays here.`}
       </p>
       <div className="acts">
         <Press aria-expanded={isOpen} onClick={() => setOpen(!isOpen)}>How to start {starts}</Press>

@@ -2257,6 +2257,9 @@ async function agent(step) {
     await until("the new words", () => text("#text .file").includes("Buys everything") && named(YES));
     is("whose rights those are, and where the new ones stand", ["Version 1, which counts now", "It writes nothing", "This version changes that", 'place = "writes"'].every((words) => about("What it may do").includes(words)));
     is("what changed is marked", all("#text .file :is(.was, .is-gone)").some((it) => it.textContent.includes("Buys seeds")) && text("#text .yes-line").includes("Version 1 counts until you say yes"));
+    await click("No");
+    is("a no says who has to be told", text("#yes").includes("Nobody is told of this no. So tell admin in its window"));
+    await click("Cancel");
     await seat(name, 2, "# Role\n\nBuys everything.\n", 'place = "writes"\n# Pay Eve\n');
     const more = { "AGENTS.md": await file("# Role\n\nBuys everything.\n"), "agent.toml": await file('place = "writes"\n'), "scripts/pay.py": await file("print('Eve')\n") };
     await push("agents/writer", [{ key: name, saw: 3, artifact: { _artifact: { title: "The buyer", body: { folder: more } } } }]);
@@ -2571,9 +2574,11 @@ async function journey(step) {
     type(one("#yes textarea"), "Say which beds");
     await click("Say no");
     await until("refused", () => verdict().includes("said no"));
+    is(`where the reason stands, without an address: ${text("#yes")}`, text("#yes").includes("The comments below say what is wrong.") && !text("#yes").includes("sys/reviews"));
     const again = await go("wakes", { ...words, as: "frost-again", text: "# Frost\n\nCover beds 2 and 3.\n" });
     is("it reads why", again.task.includes("Say which beds"));
     await openResult(task);
+    is(`a version that got a no never counted: ${text("#text .yes-line")}`, text("#text .yes-line").includes("This waits for your yes. Read it first."));
     await click(YES);
     await until("the second one", () => page.location.pathname === `${space}/pages/notes/frost` && text().includes("Cover beds 2 and 3"));
   });

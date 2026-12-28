@@ -37,6 +37,14 @@ test("a question says what it waits for", () => {
   expect(waits("ready", "helper", false, agents(one("helper", {}, false)))).toEqual({ is: "start", start: ADMIN });
 });
 
+test("admin that said nothing for two minutes may be closed, and the question says so", () => {
+  const now = Date.parse("2026-02-06T09:30:00Z");
+  const waits = (heard_at: string) => waitsFor({ stage: "ready", for: "agents/helper", quiet: true }, agents(one("helper", {}, false), one("admin", { heard_at })), now);
+  // A command that waits asks at least every 100 seconds.
+  expect(waits("2026-02-06T09:28:15Z")).toEqual({ is: "by admin" });
+  expect(waits("2026-02-06T09:18:00Z")).toEqual({ is: "start", start: ADMIN, heard: "2026-02-06T09:18:00Z" });
+});
+
 test("the name behind @ says who answers", () => {
   const all = [one("writer"), one("buyer")];
   expect(named("Is it @Buyer still dear?", all)).toEqual({ to: "agents/buyer", question: "Is it still dear?" });

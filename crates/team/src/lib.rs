@@ -37,7 +37,7 @@ pub mod workspace;
 mod writing;
 
 pub use error::{Error, Moved, Report};
-pub use factkeep_core::{MOST_PER_DAY, Someone, answer_problem};
+pub use factkeep_core::{MOST_PER_DAY, Someone, answer_problem, needs_yes};
 pub use folders::is_looked_at;
 pub use mandates::{MandateFiles, Unread, mandate_from, read_mandate};
 pub use members::is_quiet;

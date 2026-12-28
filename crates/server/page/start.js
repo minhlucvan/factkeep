@@ -71,7 +71,7 @@ function adminPart(admin) {
   const text = h("pre", { class: "paste", tabindex: "0", "aria-label": "The text for admin", "data-name": "paste admin" }, admin.text);
   const paste = [text, h("p", { class: "row" }, button("Copy", () => copy(admin.text, text), { class: admin.quiet ? "button main" : "button", "aria-label": "Copy the text for admin" }))];
   return h("section", { class: "card", "aria-label": "Start admin" }, h("h2", {}, "Start admin"),
-    h("p", {}, "This text is only for admin, the agent that looks after this space. It brings your folder in and prepares the other agents. Paste it into your AI agent in the folder of your team, in one window."),
+    h("p", {}, "This text is only for admin, the agent that looks after this space. It brings your folder in and prepares the other agents. Paste it into your AI agent in the folder of your project, in one window."),
     admin.quiet ? paste : [h("p", {}, stage("claimed", "At work"), " It was heard from a short while ago, so you need no second window."), h("details", { class: "act" }, h("summary", {}, "Show the text all the same"), paste)]);
 }
 
