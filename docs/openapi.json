@@ -13760,7 +13760,7 @@
                 "type": "null"
               }
             ],
-            "description": "The version of the decision to take back, which is `decided` in the line of this agent. It must still be the newest\none. The agent stands as before it, and a trial counts on from where it was."
+            "description": "The version of the decision to take back, which is `decided` in the line of this agent. It must still be the newest\none. The agent stands as before it, and a trial counts on from where it was. Before the first decision it was in\nthe team."
           }
         },
         "required": [

@@ -491,7 +491,7 @@ The folder of an agent, such as `agents/reader`, can hold a file `agent.toml` be
 - **If a person takes back every approval,** the last place stays, so nobody gains by it.
 - **Nobody can enforce the tools from here.** The agent is told them.
 - **A file that nobody can read** is refused when it is handed in. If one gets in another way and is approved, that agent writes nothing until a better one is approved.
-- **A decision about an agent can be taken back.** The line of an agent names its newest decision in `decided`. Send that as `undo` instead of `stands`, and the agent stands as before it. A trial counts on from where it was. If someone decided meanwhile, nothing changes: 409 `conflict`. A new `stands` with a trial begins at zero. Before the first decision there is none to go back to.
+- **A decision about an agent can be taken back.** The line of an agent names its newest decision in `decided`. Send that as `undo` instead of `stands`, and the agent stands as before it. A trial counts on from where it was. If someone decided meanwhile, nothing changes: 409 `conflict`. A new `stands` with a trial begins at zero. If it was the first decision, the agent is in the team again.
 
 | Route | Needs | Takes | Gives |
 | --- | --- | --- | --- |

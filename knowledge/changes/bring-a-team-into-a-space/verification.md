@@ -1014,7 +1014,14 @@ the walk look for them now.
 | The trial begins anew after an undo | `an_undone_decision_leaves_the_count_where_it_was` |
 | The line of an agent does not name its newest decision | the same |
 | An older decision can be undone too | `an_undo_that_does_not_fit_changes_nothing` |
-| The first decision can be undone | the same |
+
+By the word of the lead, on 28 December 2026, the first decision can be undone too. Its tests ran red first: `the_first_decision_is_undone` over both stores and `an_agent_whose_first_decision_is_undone_works_again` stopped at the old refusal.
+
+| Broken on purpose | What noticed it |
+| --- | --- |
+| The agent is out after the undo of the first decision, or in the team since long ago | `the_first_decision_is_undone` |
+| An undo counts although someone decided meanwhile | the same, and `an_undo_that_does_not_fit_changes_nothing` |
+| A decision that nobody can read counts as none, so the agent comes into the team | `a_decision_that_nobody_can_read_is_not_the_first` |
 
 ### Whether a page is in step, 4.6
 

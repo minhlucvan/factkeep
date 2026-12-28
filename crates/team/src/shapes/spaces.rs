@@ -169,7 +169,8 @@ pub struct SetMember {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stands: Option<Stands>,
     /// The version of the decision to take back, which is `decided` in the line of this agent. It must still be the newest
-    /// one. The agent stands as before it, and a trial counts on from where it was.
+    /// one. The agent stands as before it, and a trial counts on from where it was. Before the first decision it was in
+    /// the team.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub undo: Option<Version>,
 }

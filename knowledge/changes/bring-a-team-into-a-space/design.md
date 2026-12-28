@@ -108,6 +108,7 @@ By the word of the lead, on 28 December 2026. The app draws it, and the server o
 - **Never from a list.** Every line of an agent has `decided`, and that is no reason to show the button.
 - **None after an undo.** The undo is itself the newest decision, so the server would take it back too, and the first decision would count again. The message after an undo has no button.
 - **If someone decided meanwhile,** the server refuses with `conflict`. The message says so, and nothing is undone.
+- **The first decision can be undone too.** The agent is then in the team, as it stands without any decision. So the app always sends `undo`, and never `stands` with what it saw before: that could replace the decision of someone who was faster.
 
 ## Pages
 
