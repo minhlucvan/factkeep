@@ -53,6 +53,7 @@ export function SideList({ onHide, onFind, adds }: { onHide: () => void; onFind:
       </button>
       {adds}
       <Row look={LOOKS.today} name="Today" {...row("/today")} />
+      <Row look={LOOKS.graph} name="Graph" {...row("/graph")} />
       <div ref={tree} id="tree">
         <Kept />
         <h2>Spaces</h2>

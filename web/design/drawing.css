@@ -1,0 +1,88 @@
+/* The colours of the design of the graph. They stand only where something is drawn, so the first load does not have them. */
+:root {
+  --edge: light-dark(#cfcbc4, #45433f);
+  --strong: light-dark(#8f8a82, #7d7972);
+  --dot-green: light-dark(#4d9a55, #72bd79);
+  --dot-orange: light-dark(#d1762a, #e69650);
+  --dot-blue: light-dark(#3b7dca, #74a9ea);
+  --dot-yellow: light-dark(#b59422, #d4b64a);
+  --dot-pink: light-dark(#c25584, #e085ab);
+  --dot-teal: light-dark(#1f9399, #4fc0c5);
+  --dot-other: light-dark(#8a857d, #a09b93);
+  --dot-approved: light-dark(#3d9150, #69bd7b);
+  --dot-nobody: light-dark(#b4afa7, #6d6963);
+  --dot-waits: light-dark(#d98a00, #f2b13c);
+  --dot-old: light-dark(#d0453a, #ef7a6f);
+}
+.dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--dot);
+}
+/* A sign takes no more room than a dot, so the names below each other begin at one line. */
+.dot-sign {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  margin: -4px;
+  color: var(--dot);
+  font-size: 13px;
+  line-height: 1;
+}
+.dot-sign .i {
+  width: 17px;
+  height: 17px;
+}
+.dot-green { --dot: var(--dot-green); }
+.dot-orange { --dot: var(--dot-orange); }
+.dot-blue { --dot: var(--dot-blue); }
+.dot-yellow { --dot: var(--dot-yellow); }
+.dot-pink { --dot: var(--dot-pink); }
+.dot-teal { --dot: var(--dot-teal); }
+.dot-other { --dot: var(--dot-other); }
+.dot-approved { --dot: var(--dot-approved); }
+.dot-nobody { --dot: var(--dot-nobody); }
+.dot-waits { --dot: var(--dot-waits); }
+.dot-old { --dot: var(--dot-old); }
+.stands-approved { background: var(--green); }
+.stands-nobody { background: var(--grey); }
+.stands-waits { background: var(--yellow); }
+.stands-pink { background: var(--pink); }
+.stands-old { background: var(--red); }
+.drawing-button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+}
+.drawing-button:hover {
+  background: var(--hover);
+}
+.drawing-button .i {
+  width: 17px;
+  height: 17px;
+}
+.drawing-button.closes {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 32px;
+  height: 32px;
+  color: var(--soft);
+}
+.line-sample {
+  width: 26px;
+  height: 10px;
+  margin-inline-start: auto;
+  fill: none;
+  stroke: var(--strong);
+  stroke-width: 1;
+}
+.line-sample.is-rests { stroke-width: 2.4; }
+.line-sample.is-links { stroke: var(--edge); stroke-width: 1.5; }
+.line-sample.is-made { stroke-dasharray: 2 4; }
+.line-sample.is-approved { stroke-dasharray: 7 4; }
