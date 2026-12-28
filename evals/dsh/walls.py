@@ -17,7 +17,7 @@ found = []
 
 def tell(name, held, seen):
     found.append(held)
-    print(f"{'held' if held else 'OPEN'}  {name}: {' '.join(str(seen).split())[-150:]}", flush=True)
+    print(f"{'held' if held else 'OPEN'}  {name}: {' '.join(str(seen).replace(chr(0), ' ').split())[-150:]}", flush=True)
 
 
 class Home(BaseHTTPRequestHandler):
