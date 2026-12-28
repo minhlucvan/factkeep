@@ -306,3 +306,17 @@ the_same_yes_counts_again_after_two_moves: left: [handbook/plan version 1], righ
 ```
 
 `a_no_and_then_a_yes`, `it_moves_and_gets_its_yes_there`, `it_is_wrong_and_then_right_again`, `its_last_day_moves_on` and `it_was_paused_and_goes_on` were green from the start. With the mend, contract, core, team and app: 1,940 passed, 0 failed. The server, the command line, the tests in a vault and the walks did not run.
+
+### A mandate stops with the right of who gave it, 2026-12-28
+
+Red first, `cargo test -p factkeep-team --test folders`, with the hook there and nobody asking it: 85 passed, 10 failed, which are these five in memory and in SQLite:
+
+```text
+it_stops_with_the_right_of_who_gave_it
+the_right_comes_back_and_the_mandate_waits
+another_person_says_yes_to_it
+who_gave_the_inner_one_may_no_longer_approve
+nobody_can_tell_who_may_approve
+```
+
+With the code: contract, core, team and app 1,950 passed, 0 failed; web 587 passed. The server, the command line, the tests in a vault, the walks and `cargo xtask verify` did not run with this commit.

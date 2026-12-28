@@ -582,7 +582,7 @@ echo "Small moves of the list prices need nobody." > tea-prices/README.md
 - **What gives power always needs a person:** mandates, the rules of folders and collections, plugins, playbooks, agents, the handbook, and `how-we-work`. So does what a step or a task gives, as long as it or a later one in the same work still asks for a yes.
 - **If an accepted page moves to such a place,** for example into the handbook, it waits for a person there, and `mv` says so. If it moves out again, it counts as before.
 - **What a person wrote or approved** waits for a person too, unless the mandate says `over_people = true`.
-- **It stops by itself** after its last day, after `per_day` changes on one day, and when people corrected too many of the last ones.
+- **It stops by itself** after its last day, after `per_day` changes on one day, and when people corrected too many of the last ones. On a server it also stops when the person who gave it may no longer approve, until somebody says yes again.
 - **To take back is to add a version** with the value from before, or to mark the fact as wrong if there was none. What someone changed since stays as it is, and the answer names it.
 - **`factkeep explain`** shows the whole way of an accepted fact: the mandate, who gave it, each check with its numbers, the writer, and the quote.
 - **Without a server,** `factkeep add`, `set` and `apply` ask no mandate, so such a change waits for a person. `factkeep push` and `artifact put` ask them.

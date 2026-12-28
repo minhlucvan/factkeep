@@ -888,3 +888,37 @@ fn a_folder_brings_no_yes() {
         assert_eq!(one["approved"], Value::Null, "{one}");
     }
 }
+
+/// Scenario: mandates: Who gave it may no longer approve
+/// Scenario: mandates: They get the right back
+/// Scenario: mandates: A person looks why it stopped
+#[test]
+fn a_mandate_stops_when_who_gave_it_may_no_longer_approve() {
+    let shop = Shop::with(&json!({}));
+    let boss = shop.folder.key("acme", "people/ben", "manage").1;
+    let turn = |role: &str| {
+        shop.server.post(&boss, "/v1/members/role", &json!({"name": "people/ana", "role": role})).is(200);
+    };
+    let line = || shop.read(&shop.writer, "/v1/mandates")["mandates"][0].clone();
+    shop.write(&shop.writer, TEA, &json!(4));
+    assert!(shop.is_accepted(TEA));
+    // The same server goes on running.
+    turn("work");
+    shop.write(&shop.writer, TEA, &json!(5));
+    assert!(!shop.is_accepted(TEA));
+    let ruling = shop.record(&format!("sys/reviews/{TEA}/ruling"))["fact"]["value"]["_ruling"].clone();
+    assert_eq!((&ruling["stopped"]["by"], &ruling["given_by"]), (&json!("giver"), &json!("people/ana")));
+    assert_eq!(line()["waits"], 1, "{}", line());
+    let map = shop.read(&shop.writer, "/v1/map?in=shop/market");
+    assert_eq!(map["mandates"], json!([]), "{map}");
+    // She may approve again, and that alone starts nothing.
+    turn("approve");
+    shop.write(&shop.writer, TEA, &json!(6));
+    assert!(!shop.is_accepted(TEA));
+    let told = text(&shop.person().run(&["mandate", "list"]));
+    assert!(told.contains(&format!("factkeep approve {PLACE}")), "{told}");
+    shop.judge(PLACE, 1, "approve");
+    assert_eq!(line().get("without_giver"), None, "{}", line());
+    shop.write(&shop.writer, TEA, &json!(7));
+    assert!(shop.is_accepted(TEA));
+}

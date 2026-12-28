@@ -10,7 +10,7 @@ import { MANDATES, TODAY } from "../questions.ts";
 import { useGoing, useSpace, useTelling } from "../using.tsx";
 import { daysAgo, mandateAddress, mandateName, nameOf, whyOf, wholeTime } from "../words.ts";
 import { Part } from "./part.tsx";
-import { didSoFar, pausedBy, untilWords } from "./telling.ts";
+import { didSoFar, noGiver, pausedBy, untilWords } from "./telling.ts";
 import { inGroups, originOf, pluginName } from "./terms.ts";
 
 function Name({ one }: { one: MandateLine }) {
@@ -52,7 +52,7 @@ export function WaitingMandate({ one, inner }: { one: MandateLine; inner: ReactN
       {inner}
       <Tile look={LOOKS.trust} />
       <Name one={one} />
-      <span className="x">{one.approved === undefined ? `${who} made this mandate${from}` : `${who} changed this mandate${from}`}</span>
+      <span className="x">{one.approved === one.waits ? "It stopped, and needs a new yes" : one.approved === undefined ? `${who} made this mandate${from}` : `${who} changed this mandate${from}`}</span>
       {at > 0 && (
         <span className="soft r" title={wholeTime(at)}>
           {daysAgo(at, Date.now())}
@@ -102,7 +102,11 @@ export function WithoutAsking({ all, why }: { all: readonly MandateLine[] | unde
               <Tile look={LOOKS.trust} />
               <Name one={one} />
               <span className="x">
-                {one.paused ? (
+                {one.without_giver ? (
+                  <>
+                    <Label tone="yellow">Stopped</Label> {noGiver(one, me.name)}
+                  </>
+                ) : one.paused ? (
                   <>
                     <Label tone="yellow">Paused</Label> {pausedBy(one.paused, me.name, Date.now())}
                   </>

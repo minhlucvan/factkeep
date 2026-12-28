@@ -203,12 +203,14 @@ impl Index {
         stopped.filter_map(one).collect()
     }
 
-    /// How many wait only because a mandate had no room, was paused or was over, or because another one was in the way.
+    /// How many wait only because a mandate had no room, was paused, was over or lost who gave it, or because another one was in the way.
     pub fn held_back(&self) -> BTreeMap<Key, usize> {
         let mut counts = BTreeMap::new();
         for (_, ruled, by) in self.held_changes() {
-            let is_held =
-                |by| matches!(by, StoppedBy::Day | StoppedBy::Pause | StoppedBy::End | StoppedBy::Nested);
+            let is_held = |by| {
+                use StoppedBy::{Day, End, Giver, Nested, Pause};
+                matches!(by, Day | Pause | End | Giver | Nested)
+            };
             if !is_held(by) {
                 continue;
             }

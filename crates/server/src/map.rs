@@ -196,7 +196,7 @@ pub(crate) fn map(caller: &Caller, ask: &MapAsk, now: Timestamp) -> Result<Map, 
     })
 }
 
-/// Those by which a change can count now. One that is paused, over or unreadable holds all that stands inside it. One
+/// Those by which a change can count now. One that is stopped, over or unreadable holds all that stands inside it. One
 /// that nobody can read could be about anything, so it holds those around it too, with all that is in them.
 fn working(all: Vec<MandateLine>) -> impl Iterator<Item = MandateLine> {
     let mut held = BTreeSet::new();
@@ -204,7 +204,7 @@ fn working(all: Vec<MandateLine>) -> impl Iterator<Item = MandateLine> {
         if line.problem.is_some() {
             held.extend(line.around.iter().cloned());
         }
-        if line.problem.is_some() || line.paused.is_some() || line.over {
+        if line.problem.is_some() || line.paused.is_some() || line.over || line.without_giver.is_some() {
             held.insert(line.mandate.clone());
         }
     }

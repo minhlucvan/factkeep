@@ -45,6 +45,10 @@ export function pausedBy({ by, at }: MandatePaused, me: string, now: number): st
   return `by ${who}, ${dayFrom(Date.parse(at), now)}`;
 }
 
+/** Why the yes to it does not count any more, with who gave it. A yes helps only if somebody can tell who may approve. */
+export const noGiver = ({ without_giver: why, given_by: by, waits }: MandateLine, me: string): string =>
+  waits === undefined ? large(whyInWords(why ?? "")) : by === me ? "You gave it, and could not approve for a time since" : `${by ? nameOf(by) : "Someone"} gave it, and may no longer approve or could not for a time since`;
+
 /** What one did, in the list of all. */
 export const didSoFar = ({ accepted, stopped }: MandateLine): string => `${accepted.toLocaleString("en-GB")} accepted, ${stopped ? stopped.toLocaleString("en-GB") : "none"} left to you`;
 

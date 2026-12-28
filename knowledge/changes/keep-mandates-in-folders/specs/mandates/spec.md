@@ -108,6 +108,53 @@ A version of a mandate SHALL count only with the yes of a person who may approve
 - **WHEN** someone hands in or tries a mandate for `handbook`
 - **THEN** it is refused, and the answer says that this place always needs a person
 
+### Requirement: A mandate stops with the right of who gave it
+On a server, a mandate SHALL accept a change only if the person who said yes to it could approve all the time from that yes until the change. This MUST be asked when the change comes, without a restart. If nobody can tell now, the change MUST wait. What it accepted before MUST stay accepted, with the name of who gave it.
+
+#### Scenario: Who gave it may no longer approve
+- **GIVEN** an approved mandate that accepted a price
+- **WHEN** the person who gave it gets a lower role, or their last key that may approve is ended or runs out, and the next price comes
+- **THEN** the next price waits, and the reason names the mandate and that person
+- **AND** the first price stays accepted, and its way still names who gave the mandate
+
+### Requirement: Only a new yes starts it again
+A mandate that stopped with the right of who gave it SHALL go on only after a person who may approve says yes to it again, also if the first person got the right back. Its page and the list of mandates MUST say why it stopped and how it goes on.
+
+#### Scenario: They get the right back
+- **GIVEN** a mandate that stopped because who gave it could no longer approve
+- **WHEN** they may approve again, and a change comes that it covers
+- **THEN** the change waits
+- **AND** after a new yes, also of the same person to the same version, the next one is accepted
+
+#### Scenario: Another person says yes to it
+- **GIVEN** a mandate that stopped because who gave it could no longer approve
+- **WHEN** another person who may approve says yes to the same version
+- **THEN** it goes on, and names that person as the one who gave it
+
+#### Scenario: One of two keys ends
+- **GIVEN** a person with two keys that may approve, who gave a mandate
+- **WHEN** one of these keys is ended
+- **THEN** the mandate goes on
+
+#### Scenario: Who gave the inner one may no longer approve
+- **GIVEN** an approved mandate, and an approved one inside it that another person gave
+- **WHEN** the person who gave one of the two may no longer approve, and a change comes that both cover
+- **THEN** it waits, and the other one does not decide alone
+
+#### Scenario: Nobody can tell who may approve
+- **GIVEN** an approved mandate on a server
+- **WHEN** a change comes that it covers, and the keys cannot be read
+- **THEN** the change waits, and the reason says so
+
+#### Scenario: There is no server
+- **GIVEN** a store on one computer, where nobody has a role
+- **WHEN** a change comes that an approved mandate covers
+- **THEN** the mandate is asked as before
+
+#### Scenario: A person looks why it stopped
+- **WHEN** a person opens a mandate that stopped so, or lists the mandates
+- **THEN** both name who gave it, say that they may no longer approve or could not for a time, and show how to say yes again
+
 ### Requirement: Old mandates do not count
 A mandate at `sys/mandates` SHALL accept nothing, and whoever lists mandates MUST be told that there are such ones and how to hand one in again. What they accepted MUST stay readable.
 
@@ -130,7 +177,7 @@ What a mandate accepted, its count for the day and its pause SHALL belong to the
 - **THEN** the new one has accepted nothing so far
 
 ### Requirement: An inner mandate is only stricter
-Mandates SHALL be able to stand inside others, at most 4 levels deep. The innermost approved one that covers a change decides, and each one around it MUST cover the change and say yes too. If the innermost one says no, is paused, is over or cannot be read, the change MUST wait. Only one without a yes is passed over.
+Mandates SHALL be able to stand inside others, at most 4 levels deep. The innermost approved one that covers a change decides, and each one around it MUST cover the change and say yes too. If the innermost one says no, is paused, is over, stopped with the right of who gave it or cannot be read, the change MUST wait. Only one without a yes is passed over.
 
 #### Scenario: Tea is stricter
 - **GIVEN** an approved mandate for prices with 20 percent, and an approved one for tea with 5 percent inside it

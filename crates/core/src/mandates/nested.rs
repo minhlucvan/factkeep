@@ -125,7 +125,8 @@ fn rank(by: StoppedBy) -> u8 {
         StoppedBy::Pause => 2,
         StoppedBy::Person => 3,
         StoppedBy::End => 4,
-        StoppedBy::Nested => 5,
+        StoppedBy::Giver => 5,
+        StoppedBy::Nested => 6,
     }
 }
 
@@ -171,9 +172,10 @@ mod tests {
     /// Scenario: mandates: The outer one is paused
     /// Scenario: mandates: The inner one is paused
     /// Scenario: mandates: The last day of the inner one is over
+    /// Scenario: mandates: Who gave the inner one may no longer approve
     #[test]
     fn one_that_does_not_work_holds_the_change() {
-        for by in [StoppedBy::Pause, StoppedBy::End, StoppedBy::Day, StoppedBy::Person] {
+        for by in [StoppedBy::Pause, StoppedBy::End, StoppedBy::Giver, StoppedBy::Day, StoppedBy::Person] {
             assert_eq!(ask(&[("a", YES), ("a/tea", Alone::Covers(Some(by)))]).left, [1], "{by:?}");
             assert_eq!(ask(&[("a", Alone::Covers(Some(by))), ("a/tea", YES)]).left, [0], "{by:?}");
         }

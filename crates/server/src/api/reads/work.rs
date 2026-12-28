@@ -179,10 +179,10 @@ pub(crate) async fn mandate(
         let now = server.clock()();
         let (policies, more_policies) = rules_for(caller, scope.as_ref(), now, is_policy)?;
         let looks = looks(caller, &policies.iter().map(|one| one.key.clone()).collect())?;
-        let shown = match &story.next {
-            Some(next) => {
+        let shown = match story.line.waits {
+            Some(waits) => {
                 let desk = desk(caller);
-                Some(block_on(desk.artifact(&story.line.mandate, Some(next.version), None))?.shown)
+                Some(block_on(desk.artifact(&story.line.mandate, Some(waits), None))?.shown)
             }
             None => None,
         };
