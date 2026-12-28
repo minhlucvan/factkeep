@@ -274,6 +274,36 @@ fn a_property_leads_to_its_page() {
     tab.ends_clean();
 }
 
+/// A table in a text that is wider than its page shows at its side that it goes on. It moves by itself, and one that
+/// fits does not.
+#[test]
+#[ignore = "it needs a browser"]
+fn a_wide_table_shows_that_it_goes_on() {
+    let (mut tab, reader) = a_shop();
+    let row = |word: &str, many: usize| format!("|{}\n", format!(" {word} |").repeat(many));
+    let table = |many: usize| [row("Tea", many), row("---", many), row("Oolong", many)].concat();
+    let text = format!("Wide:\n\n{}\nSmall:\n\n{}", table(12), table(2));
+    tab.post("/v1/team/push", &json!({"artifacts": [document("teas/list", "List", &text)]}));
+    let tables = "[...document.querySelectorAll('#doc table')].map((it) => it.parentElement)";
+    let moves = format!("{tables}.map((it) => it.scrollWidth > it.clientWidth + 1).join()");
+    for (login, there) in [(None, format!("{TEXT} !== null")), (Some(&reader), format!("{TEXT} === null"))] {
+        if let Some(login) = login {
+            tab.door.sign_in_with(login);
+        }
+        tab.go("/pages/teas/list", &format!("{there} && {tables}.length === 2"));
+        assert_eq!(tab.run(&moves), "true,false");
+        // The ground moves with the table and covers the shadow at the end. The shadow stays at the side.
+        let edge = format!(
+            "(() => {{ const it = getComputedStyle({tables}[0]); return [it.backgroundImage.split('linear-gradient').length - 1, it.backgroundAttachment]; }})()"
+        );
+        assert_eq!(tab.run(&edge), json!([2, "local, scroll"]));
+        assert_eq!(tab.run("document.documentElement.scrollWidth <= innerWidth"), true, "the page stays");
+        tab.run(&format!("{tables}[0].scrollLeft = 9999"));
+        tab.until(&format!("{tables}[0].scrollLeft > 0"));
+    }
+    tab.ends_clean();
+}
+
 /// How programs call a page and a property stands in its menu, and nowhere else.
 #[test]
 #[ignore = "it needs a browser"]

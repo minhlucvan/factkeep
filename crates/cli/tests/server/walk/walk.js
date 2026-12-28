@@ -1427,6 +1427,8 @@ async function look(step) {
   // What a person types into or presses has a border of its own, and so does a table.
   const isBox = (it) => {
     if (!it.checkVisibility() || it.closest("svg, table, a, button, input, textarea, select, summary")) return false;
+    // The approved design draws the place to ask below a page as one box.
+    if (it.matches("#under form")) return false;
     // The approved design draws the work of a task, and each step in it, as a card.
     if (it.matches('[aria-label="The work"], [aria-label="The work"] > ol > li')) return false;
     const { borderTopWidth, borderLeftWidth, borderRightWidth, backgroundColor } = view.getComputedStyle(it);
@@ -2688,8 +2690,7 @@ async function faces(step) {
     for (const [at, name] of ["light", "dark"].entries()) {
       // Each color of the design has one word for the light and one for the dark.
       const value = (what) => {
-        const both = /^light-dark\((#[0-9a-f]+),\s*(#[0-9a-f]+)\)$/i.exec(styles.map((style) => style.getPropertyValue(what).trim()).find(Boolean));
-        const short = both[at + 1];
+        const short = styles.map((style) => style.getPropertyValue(what)).find(Boolean).match(/#[0-9a-f]+/gi)[at];
         return short.length === 4 ? `#${[...short.slice(1)].map((one) => one + one).join("")}` : short;
       };
       const ink = light(hex(value("--ink")));
