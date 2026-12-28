@@ -618,6 +618,8 @@ A press on the scroll bar itself lets go too. Tried with real presses on a small
 
 **A place stays open behind the reader** (after 305039e2): the word of the lead on 28 December, because the design does it. The old app closed it. The app did it already, so only the scenario and a step in `the_side_shows_where_one_is` are new, and that step was not compiled and not run. One difference to the design stays: after the page is loaded again, only the way to the page that is read is open, and the first places if they are few. The browser keeps no names of pages (`web/client/kept.ts`).
 
+**The first decision about an agent is undone by the server too** (after ec63b7e1), so the app asks for no list any more. It needs 11b8b685 on the server: without that, an undo of the first decision is refused with 400. Types and web tests pass, and the walks did not run.
+
 ## Not run
 
 - **All of it ran on one commit,** e362b32, after the merge of 8251294. `cargo xtask verify`: "verify passed", 2090 passed, 0 failed, 375 ignored, specs "36 passed, 0 failed". Then the walks: the 30 older ones and the 6 of the parts, 36 passed, 0 failed; the 10 of the trial, 10 passed, 0 failed. The tests that write pictures or wait for a person do nothing there unless they are asked to.

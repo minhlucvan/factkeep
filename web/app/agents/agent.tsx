@@ -225,7 +225,7 @@ function Waits({ line: { agent, approved, waits, stands }, decides }: { line: Li
 }
 
 /** Says how an agent stands from now on. That happens at once, and the sentence about it has the way back. */
-function usePlacing({ agent, stands: before, decided: earlier }: Line, title: string): { isSending: boolean; place: (stands: Stands) => void } {
+function usePlacing({ agent }: Line, title: string): { isSending: boolean; place: (stands: Stands) => void } {
   const space = useSpace();
   const { say, tell } = useTelling();
   const { go } = useGoing();
@@ -239,17 +239,10 @@ function usePlacing({ agent, stands: before, decided: earlier }: Line, title: st
       tell(`Someone decided about ${title} meanwhile. Nothing was undone.`);
     };
     try {
-      if (earlier === undefined) {
-        // The first decision has none before it that the server could put back. So it is a new one, after a look.
-        const { agents } = await space.act<Agents>("/v1/team/agents", {}, []);
-        if (agents.find((one) => one.agent === agent)?.decided !== done) return meanwhile();
-        await space.act("/v1/do/member.place", { agent, stands: before }, old);
-      } else {
-        // The server puts back what was decided before, and the good results of a trial count on.
-        await space.act("/v1/do/member.place", { agent, undo: done }, old);
-      }
+      // The server puts back what was decided before, and the good results of a trial count on.
+      const { stands } = await space.act<Line>("/v1/do/member.place", { agent, undo: done }, old);
       // It has no way back of its own: the undo is the newest decision now, and to undo that would bring the first one back.
-      say({ says: words(before) });
+      say({ says: words(stands) });
       if (wasOut) go(`/${agent}`);
     } catch (error) {
       if (error instanceof Refusal && error.code === "conflict") return meanwhile();
