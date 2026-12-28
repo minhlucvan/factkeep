@@ -111,7 +111,7 @@ impl<S: Store> Team<S> {
         Self { carers: Arc::new(who), ..self }
     }
 
-    /// The same team, where not everyone who may read the workspace may read each page. Only suggestions ask this so far.
+    /// The same team, where not everyone who may read the workspace may read each page. Only suggestions and the news of pages and work ask this so far.
     pub fn with_walls(self, may_read: impl Fn(&Who, &FactId) -> bool + Send + Sync + 'static) -> Self {
         Self { walls: Arc::new(may_read), ..self }
     }
@@ -144,7 +144,8 @@ impl<S: Store> Team<S> {
         (self.carers)(agent)
     }
 
-    /// Whether this caller may read the page with this id. All that tells of a suggestion asks here, and nowhere else.
+    /// Whether this caller may read the page with this id. All that tells of a suggestion asks here, and nowhere else, and so do the
+    /// news of pages and of work.
     pub(crate) fn reads_page(&self, who: &Who, page: &FactId) -> bool {
         who.role >= Role::Read && (self.walls)(who, page)
     }

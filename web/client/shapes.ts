@@ -384,6 +384,7 @@ export type NewsLine = Named & { at: string } & (
     | { kind: "page"; page: PageAt; title: string; by?: string | null; trashed?: boolean; changed?: ChangedPage }
     | { kind: "folder"; folder: string; pages: number; changed?: number; trashed?: number }
     | { kind: "answer"; page: PageAt; question: string; by?: string | null }
+    | ({ kind: "work"; run: string; page: PageAt; title: string; doing?: string } & Happened)
   );
 
 /** What a mandate did on `day`, in one line. `waits` counts what it covers and left because the day was full, or because it is paused or over. */
@@ -518,13 +519,13 @@ export type StepsRead = { commit: Commit; page: PageNow; steps: PageStepsRead; v
 export type StepsDecided = PageSteps & { commit: Commit };
 
 /** `/v1/steps`: the pages with approved steps. `going` is how much work follows one now. */
-export type Followable = { page: PageNow; title: string; steps: number; going: number };
+export type Followable = Pick<Named, "looks"> & { page: PageNow; title: string; steps: number; going: number };
 export type FollowableList = { pages: Followable[]; complete: boolean; next?: string; upto: Commit; unreadable?: { key: string; problem: string }[] };
 
 /** `running`: an agent has its turn. `waits`: only a person can go on. */
 export type WorkStage = "running" | "waits" | "done" | "stopped";
-/** One work that follows a page. `step` is the name of the step that it is at, `doing` that step in a few words, and `who` has it. */
-export type WorkAt = { page: PageNow; title: string; stage: WorkStage; step?: string; doing?: string; who?: string };
+/** One work that follows a page. `step` is the name of the step that it is at, `doing` that step in a few words, and `who` has it. `trashed`: its page is in the trash, and a list leaves it out. */
+export type WorkAt = { page: PageNow; title: string; stage: WorkStage; step?: string; doing?: string; who?: string; trashed?: boolean };
 
 /** One line of `/v1/runs`, and what each `/v1/do/run.…` answers. `playbook` is what the work keeps: for a page its steps, at one version. */
 export type RunLine = { run: string; playbook: PageNow; scope: string; stage: "going" | "kept" | "skipped" | "stopped"; started_by: string; started_at: string; decide?: PageAt[]; work?: WorkAt };
@@ -541,7 +542,7 @@ export type SaidWhy = { by: string; at: string; why: string };
 export type Result = { what: PageNow; title: string; is_draft: boolean; place?: string; chosen_by?: string; why?: string };
 export type StepStage = "ready" | "blocked" | "claimed" | "undecided" | "waiting" | "passed" | "skipped" | "dropped";
 /** One step of a work. `name` is what an action takes, such as `step-4`. */
-export type RunStep = { name: string; title: string; says?: string; task: string; stage: StepStage; for?: string; by?: string[]; gave?: PageNow[]; made?: Result[]; stays?: (PageAt & { why: string })[]; blocked_by?: string[]; decide?: PageAt[]; not_for?: string[]; why?: string; skipped?: SaidWhy; noes?: number };
+export type RunStep = { name: string; title: string; says?: string; task: string; stage: StepStage; is_yes?: boolean; for?: string; by?: string[]; gave?: PageNow[]; made?: Result[]; stays?: (PageAt & { why: string })[]; blocked_by?: string[]; decide?: PageAt[]; not_for?: string[]; why?: string; skipped?: SaidWhy; noes?: number };
 /** `to` is the earlier step, or who has the step now. */
 export type Happened = { what: "started" | "taken" | "done" | "signed" | "given" | "refused" | "sent_back" | "skipped" | "stopped"; at: string; by: string; step?: string; to?: string; why?: string; gave?: PageNow[] };
 /** `/v1/run`: `sign` is what the next yes is about, and a signature names each of them. */

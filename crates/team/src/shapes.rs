@@ -27,8 +27,8 @@ pub use collections::{
     ChangeCollection, ChangedCollection, CollectionChange, FrameChange, LockedPage, PropertyFit,
 };
 pub use following::{
-    Around, DecideSteps, Follow, Followable, FollowableAsk, FollowableList, Followed, GiveStep, Happened,
-    PageSteps, PlaceResult, ReadFrom, ReadSteps, RunEvent, SendBack, Sign, Signed, StepDone, StepsAt, ToSign,
+    Around, DecideSteps, Follow, Followable, FollowableAsk, Followed, GiveStep, Happened, PageSteps,
+    PlaceResult, ReadFrom, ReadSteps, RunEvent, SendBack, Sign, Signed, StepDone, StepsAt, ToSign,
     UnsureStep, WaitsForMe, WorkAt, WorkIs,
 };
 pub use mandates::{

@@ -44,6 +44,10 @@ Steps SHALL be read from a page by a fixed rule, and each step MUST name the who
 - **WHEN** a page has no words outside code and live parts, or its lists have 21 items
 - **THEN** nothing is written, and the refusal says what to change in the text
 
+#### Scenario: What a person reads has no address
+- **WHEN** steps are read, and an agent should sign, a name is that of two members, a role is for nobody, or a result would go to a place by which agents work
+- **THEN** each of these sentences names agents, people and pages as people call them, without an address and without a sign of code
+
 #### Scenario: Random pages
 - **WHEN** steps are read from random Markdown with lists in lists, links, code and names
 - **THEN** no reading stops the program, each sentence is one of the page, and nothing from code is a step
@@ -110,6 +114,11 @@ If the words of the page, or of a page that its steps were read from or use, are
 - **GIVEN** approved steps, a changed text, and steps read from it
 - **WHEN** a person says no to them
 - **THEN** the approved steps still count, and the page is quiet until its words change again
+
+#### Scenario: A no without words
+- **GIVEN** steps that wait
+- **WHEN** a person who may approve says no to them and gives no reason
+- **THEN** they no longer wait, and a result of an agent still needs the reason
 
 #### Scenario: The text changes before the yes
 - **GIVEN** steps that wait

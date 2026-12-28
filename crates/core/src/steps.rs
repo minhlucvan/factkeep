@@ -15,7 +15,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use factkeep_contract::{FactId, Key, PageStep};
 
 use crate::links;
-use crate::plain::quoted;
+use crate::plain::as_people_say;
 use language::{goes_there, is_article, says_yes};
 use roles::{Named, Role, begins_with_role, named, role};
 use sentences::{Sentence, Words};
@@ -92,11 +92,7 @@ pub fn read_steps(
     let roles = roles_of(&words, members, linked, text);
     let sentences = sentences(words, members, &roles, linked);
     if sentences.is_empty() {
-        return Err(
-            "there is no step in this text: write what is done first, and what then, as a numbered list \
-                    outside of code, questions and live parts"
-                .into(),
-        );
+        return Err("there is no step in this text yet: write what is done first, and what then".into());
     }
     if sentences.len() > MOST {
         return Err(format!(
@@ -194,6 +190,11 @@ fn sentences(
     if some.is_empty() { others } else { some }
 }
 
+/// What people call this agent or person.
+fn name_in(who: &Key) -> &str {
+    who.as_str().rsplit('/').next().unwrap_or_default()
+}
+
 /// Who does it, and whether it is a yes.
 fn who_does(
     step: &mut PageStep,
@@ -209,7 +210,11 @@ fn who_does(
         step.role = begins_with_role(&step.says).filter(|_| has_roles).map(str::to_owned);
         unsure.push(match &step.role {
             Some(role) => {
-                format!("the text does not say who is {0}: add a line such as `{role}: writer`", quoted(role))
+                format!(
+                    "the text does not say who is {}: add a line such as {}",
+                    as_people_say(role),
+                    as_people_say(&format!("{role}: writer"))
+                )
             }
             None => {
                 "it names nobody of this space: write who does it, or choose someone when it is due".into()
@@ -227,15 +232,17 @@ fn who_does(
         step.who = Some(who.clone());
         if says_yes && is_agent {
             unsure.push(format!(
-                "`{who}` is an agent, and only a person gives a yes: so this is a step like any other"
+                "{} is an agent, and only a person gives a yes: so this is a step like any other",
+                name_in(who)
             ));
         }
     } else {
         step.is_yes = says_yes;
-        let who: Vec<_> = who.iter().map(|who| format!("`{who}`")).collect();
+        let kind = |who: &Key| if who.as_str().starts_with("agents/") { "agent" } else { "person" };
+        let who: Vec<_> = who.iter().map(|who| format!("the {} {}", kind(who), name_in(who))).collect();
         unsure.push(format!(
             "{} can be {}: give one of them another name, or choose someone when it is due",
-            quoted(&step.says[at]),
+            as_people_say(&step.says[at]),
             who.join(" or ")
         ));
     }
@@ -251,7 +258,7 @@ fn what_it_links(
 ) {
     let outside = sentence.outside();
     for (at, to) in &sentence.links {
-        let words = quoted(&sentence.says[at.clone()]);
+        let words = as_people_say(&sentence.says[at.clone()]);
         match linked.get(to) {
             Some(LinkedPage { of: Some(_), .. }) => {}
             Some(LinkedPage { page, .. }) => {

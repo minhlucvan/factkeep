@@ -144,6 +144,7 @@ fn release_14_goes_from_the_words_to_the_signature() {
     let all = office.read("steps");
     assert_eq!((&all["pages"][0]["title"], &all["complete"]), (&json!("How we release"), &json!(true)));
     assert_eq!(office.read("steps?scope=news")["pages"], json!([]));
+    assert!(all["pages"][0].get("looks").is_none(), "a page without a sign says nothing of one: {all}");
 
     let run = office.at_the_yes("Release 14");
     let line = office.read(&format!("runs?of={PAGE}"))["runs"][0].clone();
@@ -370,6 +371,53 @@ fn an_agent_with_only_tools_starts_work_and_sends_it_back() {
     assert!(again.to_string().contains("Milk is wrong"), "{again}");
     let happened = office.run(&run)["happened"].clone();
     assert!(happened.as_array().unwrap().iter().any(|one| one["what"] == "sent_back"), "{happened}");
+}
+
+/// What the app draws of work: how the pages look, which step is a yes, what is news, and what is in the trash.
+///
+/// Scenario: page-runs: What happened is news
+/// Scenario: page-runs: The pages of the work have a sign
+#[test]
+fn the_app_gets_the_look_and_the_news_of_work() {
+    let office = Office::new();
+    let looks = |page: &str, look: &str| {
+        let text = format!("---\n{look}\n---\n\n{TEXT}");
+        let saw = office.read(&format!("page?key={page}"))["version"].clone();
+        let ask = json!({"key": page, "saw": saw, "title": "How we release", "text": text});
+        office.done(&office.ben, "page.save", &ask);
+    };
+    looks(PAGE, "icon: book\ncolor: blue");
+    office.done(&office.ben, "steps.read", &json!({"key": PAGE}));
+    office.done(&office.ana, "steps.decide", &json!({"key": PAGE, "saw": 1, "what": "approve"}));
+    let all = office.read("steps");
+    assert_eq!(all["pages"][0]["looks"][PAGE], json!({"icon": "book", "color": "blue"}), "{all}");
+
+    let work = office.done(&office.ben, "run.follow", &json!({"key": PAGE, "line": "Release 14"}));
+    let run = work["run"].as_str().unwrap();
+    let steps = office.run(&work["run"])["steps"].clone();
+    let yes: Vec<_> = steps.as_array().unwrap().iter().map(|step| step["is_yes"] == json!(true)).collect();
+    assert_eq!(yes, [false, false, false, true], "{steps}");
+    office.done(&office.ben, "run.done", &json!({"run": run, "step": "step-1", "note": "All is there"}));
+    let page = work["page"]["key"].as_str().unwrap();
+    let news = |key: &str| look(&office.server, key, "today").is(200).json()["news"]["list"].clone();
+    let told = news(&office.ana);
+    let lines: Vec<_> = told.as_array().unwrap().iter().filter(|one| one["kind"] == "work").collect();
+    let [line] = lines.as_slice() else { panic!("{told}") };
+    assert_eq!(
+        (&line["what"], &line["step"], &line["by"], &line["why"], &line["title"], &line["page"]["key"]),
+        (
+            &json!("done"),
+            &json!("step-1"),
+            &json!("people/ben"),
+            &json!("All is there"),
+            &json!("Release 14"),
+            &json!(page)
+        ),
+        "{line}"
+    );
+    assert_eq!(line["looks"][page], json!({"icon": "list", "color": "blue"}), "{line}");
+    let own = news(&office.ben);
+    assert!(own.as_array().unwrap().iter().all(|one| one["kind"] != "work"), "{own}");
 }
 
 /// Scenario: page-steps: Someone uses the key of another space

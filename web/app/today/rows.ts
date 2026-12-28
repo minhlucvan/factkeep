@@ -132,6 +132,9 @@ export function newsRow(one: NewsLine, me: string): DayRow {
   }
   const { key, version } = one.page;
   const who = whoDid(one.by, me);
+  if (one.kind === "work") {
+    return { id: one.run, look: one.looks?.[key] ? looks(key, one.looks) : WORK, name: one.title, to: pageAddress(key), says: [happenedIn(one)], by: who, at: one.at };
+  }
   const own = { look: looks(key, one.looks), by: who, at: one.at };
   if (one.kind === "answer") {
     return { ...own, id: one.question, name: called(key, one.called?.[key] ?? placeName(key)), to: `${addressOf(key)}#${one.question}`, says: ["Answered your question"] };
@@ -141,6 +144,32 @@ export function newsRow(one: NewsLine, me: string): DayRow {
   // A handbook and a rule have a name for people, so what changed in them stands below that.
   if (changed.length && !isHandbook(key) && !isFolder(key)) return { ...row, says: changed };
   return { ...row, says: [large(change(key, version === 1, one.trashed === true)), ...changed] };
+}
+
+/** What someone did in a work, as its own page says it too. */
+function happenedIn({ what, step, to, why: words, doing }: NewsLine & { kind: "work" }): string {
+  const place = (name: string | undefined) => `step ${name?.replace("step-", "") ?? ""}`;
+  const said = (did: string, more: string | undefined) => (more ? `${did}: ${more}` : did);
+  switch (what) {
+    case "started":
+      return "Started it";
+    case "taken":
+      return said(`Began ${place(step)}`, doing);
+    case "done":
+      return said(`Finished ${place(step)}`, doing);
+    case "signed":
+      return "Signed it";
+    case "given":
+      return said(`Gave ${place(step)} to ${nameOf(to ?? "")}`, doing);
+    case "sent_back":
+      return said(`Sent it back to ${place(to)}`, words);
+    case "refused":
+      return said(`Said no to ${place(step)}`, words);
+    case "skipped":
+      return said(`Left out ${place(step)}`, words);
+    case "stopped":
+      return said("Stopped it", words);
+  }
 }
 
 function change(key: string, isNew: boolean, isTrashed: boolean): string {

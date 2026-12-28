@@ -1,7 +1,9 @@
-//! What a result says of itself in the list where it goes.
+//! What a result says of itself in the list where it goes, and the sign of the pages of a work.
 
-use factkeep_contract::{Artifact, Body, Collection, Fact, FieldKind, Key, Property, Store, views_of};
-use factkeep_core::{FieldValue, Said, fields, said_of, with_field};
+use factkeep_contract::{
+    Artifact, Body, Collection, Color, Face, Fact, FieldKind, Key, Property, Store, views_of,
+};
+use factkeep_core::{FieldValue, Said, fields, said_of, with_face, with_field};
 
 use crate::Error;
 use crate::team::Team;
@@ -49,12 +51,25 @@ impl<S: Store> Team<S> {
 
     /// The properties that count for a page at this address: those of the nearest place above it that describes some.
     async fn properties_at(&self, page: &Key) -> Result<Vec<Property>, Error> {
+        let above = self.lists_above(page).await?.into_iter();
+        Ok(above.map(|one| one.properties).find(|all| !all.is_empty()).unwrap_or_default())
+    }
+
+    /// How each place above this address shows its pages, the nearest first.
+    async fn lists_above(&self, page: &Key) -> Result<Vec<Collection>, Error> {
         let above =
             page.as_str().rmatch_indices('/').filter_map(|(end, _)| Key::parse(&page.as_str()[..end]).ok());
         let views: Vec<Key> = above.map(|place| views_of(Some(&place))).chain([views_of(None)]).collect();
         let mut found = self.newest(views.iter().cloned().collect()).await?;
-        let found = views.iter().filter_map(|key| Collection::read(&found.remove(key)?.fact)?.ok());
-        Ok(found.map(|one| one.properties).find(|all| !all.is_empty()).unwrap_or_default())
+        Ok(views.iter().filter_map(|key| Collection::read(&found.remove(key)?.fact)?.ok()).collect())
+    }
+
+    /// The words of an empty page at this address with the sign of a list on blue, as the app shows work everywhere. Where
+    /// one of these words is a property of the pages, it says something else, and so the page stays empty.
+    pub(super) async fn sign_of_work(&self, page: &Key) -> Result<String, Error> {
+        let above = self.lists_above(page).await?;
+        let look = Face { icon: Some("list".into()), color: Some(Color::Blue), cover: None };
+        Ok(with_face("", &look, &|word| above.iter().any(|one| one.takes(word))).unwrap_or_default())
     }
 }
 

@@ -1,13 +1,14 @@
 //! What a person looks at first: what needs their yes, what agents ask, and what is new.
 //!
-//! All of it is worked out from the index, so it reads nothing from the store and holds no messages.
+//! All of it is worked out, and nobody stores a message. Most of it comes from the index. Only what happened in work is read
+//! from the store, for the work that changed since this person looked.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use base64::Engine as _;
 use base64::prelude::BASE64_STANDARD;
 use factkeep_contract::{
-    Artifact, At, Body, Bytes, CommitId, FactId, Key, Store, StoreError, Tally, Timestamp,
+    Artifact, At, Body, Bytes, CommitId, FactId, Key, Store, StoreError, Tally, Timestamp, Version,
 };
 use factkeep_core::day_of;
 
@@ -62,9 +63,15 @@ impl<S: Store> Team<S> {
         let (now, decides) = (self.now(), role(who) >= Role::Approve);
         let (mandates, sample) = self.what_mandates_did(now).await?;
         let sample = if decides { sample } else { Vec::new() };
+        // Whatever is written after this is told the next time.
+        let upto = self.index().upto;
+        let mut work = self.news_of_work(who, seen, NEWS).await?;
         // Before the index is held below.
         let asked = self.tries_that_ask(who);
         let index = self.index();
+        let (mine, said_there) = index.waits_for(&who.name, now);
+        // Today says already that it waits for them.
+        work.retain(|one| !mine.iter().any(|mine| mine.run == *one.about()));
         let mut yes = if decides { index.needs_a_person() } else { BTreeMap::new() };
         let mut stopped = if decides { index.stopped() } else { Vec::new() };
         // Each is there once, and the reason of the mandate says more.
@@ -73,17 +80,27 @@ impl<S: Store> Team<S> {
         let mut apart: BTreeSet<Key> = told.chain(index.accepted_keys()).cloned().collect();
         // A page that only shows how other words work is no news of its own.
         apart.extend(index.only_tried());
+        // The start of a work made its page, and is one line.
+        apart.extend(work.iter().filter_map(|one| match one {
+            News::Work { page, .. } if page.version == Version(1) => Some(page.key.clone()),
+            _ => None,
+        }));
         yes.extend(asked);
         let (mut own, mut yes): (Vec<_>, Vec<_>) =
             yes.into_values().partition(|one| index.is_all_their_own(one, who.name.as_str()));
         let mut news = index.news(who.name.as_str(), seen, &apart);
+        // Whoever may not read a page hears nothing of it, and it is not counted.
+        news.retain(|one| match one {
+            News::Page { page, .. } => index.id(&page.key).is_none_or(|id| self.reads_page(who, id)),
+            _ => true,
+        });
+        news.extend(work);
         news.sort_by_cached_key(|one| (std::cmp::Reverse(one.at()), one.about().clone()));
         for all in [&mut own, &mut yes, &mut stopped] {
             all.sort_by(|one, other| (one.at, &one.what).cmp(&(other.at, &other.what)));
         }
-        let (mine, told) = index.waits_for(&who.name, now);
-        let questions = index.questions(now).filter(|key| !told.contains(*key));
-        let questions = questions.filter_map(|key| Some(index.line(key, now)?.line));
+        let questions = index.questions(now).filter(|key| !said_there.contains(*key));
+        let questions = questions.filter_map(|key| index.asks_people(key, now));
         let questions: Vec<_> = questions.collect();
         let (yes_total, own_total, news_total) = (yes.len(), own.len(), news.len());
         let questions_total = questions.len();
@@ -103,7 +120,7 @@ impl<S: Store> Team<S> {
             questions_total,
             news,
             news_total,
-            upto: index.upto,
+            upto: upto.min(index.upto),
         })
     }
 
@@ -215,16 +232,18 @@ impl News {
     pub fn at(&self) -> Timestamp {
         match self {
             Self::Page { at, .. } | Self::Folder { at, .. } | Self::Answer { at, .. } => *at,
+            Self::Work { happened, .. } => happened.at,
         }
     }
 
-    /// The page, the rule of the folder or the question that it is about. No other news has the same.
+    /// The page, the rule of the folder, the question or the run that it is about. No other news has the same.
     #[must_use]
     pub fn about(&self) -> &Key {
         match self {
             Self::Page { page, .. } => &page.key,
             Self::Folder { folder, .. } => folder,
             Self::Answer { question, .. } => question,
+            Self::Work { run, .. } => run,
         }
     }
 }

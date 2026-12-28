@@ -336,6 +336,15 @@ pub(crate) fn with_changes<T>(
     })
 }
 
+/// The same with no more than how the page looks that each is about.
+pub(super) fn with_looks<T>(
+    caller: &Caller,
+    all: Vec<T>,
+    page: impl Fn(&T) -> &Key,
+) -> Result<Vec<Named<T>>, Refused> {
+    with_names(caller, all, |one| About { looks: [page(one).clone()].into(), ..About::default() })
+}
+
 fn only<T: Clone>(all: &BTreeMap<Key, T>, keys: BTreeSet<Key>) -> BTreeMap<Key, T> {
     keys.into_iter().filter_map(|key| all.get(&key).cloned().map(|one| (key, one))).collect()
 }
@@ -559,6 +568,9 @@ pub(crate) async fn today(
                         wrote: (!trashed).then_some(wrote),
                         ..About::default()
                     }
+                }
+                News::Work { page, .. } => {
+                    About { looks: BTreeSet::from([page.key.clone()]), ..About::default() }
                 }
                 News::Folder { .. } => About::default(),
             })?);

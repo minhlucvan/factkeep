@@ -29,7 +29,7 @@ use crate::steps::{noes, with_noes};
 
 mod day;
 mod following;
-pub(crate) use following::Signer;
+pub(crate) use following::{Signer, Touched};
 mod mandates;
 pub(crate) mod names;
 mod runs;
@@ -230,6 +230,8 @@ pub(crate) struct Index {
     unreadable: HashMap<Key, String>,
     /// The runs, by key. The day is in it, so they are in the order in which they started.
     runs: BTreeMap<Key, Run>,
+    /// The commit that last wrote a run or one of its tasks.
+    last_in_run: HashMap<Key, CommitId>,
     /// The tasks of each run, the oldest first.
     steps: HashMap<Key, BTreeSet<Age>>,
     /// The steps that promise each artifact, and the tasks that gave it and need a yes.
@@ -411,6 +413,7 @@ impl Index {
             }
         } else if is_below(&record.key, Run::SCOPE) {
             if let Some(run) = Run::read(&record.fact) {
+                self.wrote_in_run(&record.key, record.commit);
                 self.runs.insert(record.key, self.names.run(run, record.commit));
             }
         } else if is_below(&record.key, Member::SCOPE) {
@@ -516,6 +519,7 @@ impl Index {
         }
         if let Some(step) = &task.step {
             self.steps.entry(step.run.clone()).or_default().insert(age.clone());
+            self.wrote_in_run(&step.run, commit);
         }
         for used in &task.tips.used {
             self.uses.entry(used.key.clone()).or_default().insert(key.clone());
@@ -563,6 +567,11 @@ impl Index {
             self.promised.entry(artifact.clone()).or_default().insert(key.clone());
         }
         self.tasks.insert(key, entry);
+    }
+
+    fn wrote_in_run(&mut self, run: &Key, commit: CommitId) {
+        let last = self.last_in_run.entry(run.clone()).or_default();
+        *last = commit.max(*last);
     }
 
     fn take_decision(&mut self, record: &Record) {
@@ -701,6 +710,15 @@ impl Index {
             changed_at: entry.changed_at,
         };
         Some(BoardLine { stage, line })
+    }
+
+    /// The line of a task that waits for a person, with the reason as people say it.
+    pub fn asks_people(&self, key: &Key, now: Timestamp) -> Option<Line> {
+        let mut line = self.line(key, now)?.line;
+        if let State::Waiting(why) = line.state {
+            line.state = State::Waiting(self.for_people(self.tasks.get(key)?, why));
+        }
+        Some(line)
     }
 
     /// The tasks that are not over, the oldest first.

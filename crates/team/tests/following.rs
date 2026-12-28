@@ -10,11 +10,11 @@ use factkeep_contract::{
 };
 use factkeep_core::OnlyPeople;
 use factkeep_team::shapes::{
-    Answer, Around, ClaimAsk, DecideSteps, Follow, Followed, GiveStep, GiveUp, Held, Judge, Made, PageSteps,
-    PlaceResult, Push, ReadFrom, ReadSteps, Role, RunEvent, RunIs, RunStory, RunsAsk, SeenBy, SendBack,
-    SetMember, Sign, Signed, StepDone, StepIs, Stop, Verdict, Wants, Who, WorkIs,
+    Answer, Around, Ask, ClaimAsk, DecideSteps, Follow, Followed, GiveStep, GiveUp, Held, Judge, Made, News,
+    PageSteps, PlaceResult, Push, ReadFrom, ReadSteps, Role, RunEvent, RunIs, RunStory, RunsAsk, SeenBy,
+    SendBack, SetMember, Sign, Signed, StepDone, StepIs, Stop, Verdict, Wants, Who, WorkIs,
 };
-use factkeep_team::{Error, Someone};
+use factkeep_team::{Error, Someone, Team};
 use serde_json::json;
 
 over_both! {
@@ -90,6 +90,14 @@ over_both! {
     no_mandate_signs_a_step
     a_mandate_from_a_step_waits_where_it_stands
     a_signed_plugin_brings_its_mandates
+    each_step_says_whether_it_is_a_yes_and_who_did_it
+    work_in_the_trash_says_so
+    the_pages_of_the_work_have_a_sign
+    a_place_that_means_something_else_by_a_sign
+    a_no_to_steps_needs_no_words
+    why_it_waits_is_said_in_words_for_people
+    what_happened_in_the_work_is_news
+    nobody_hears_of_work_that_they_may_not_read
 }
 
 const PAGE: &str = "handbook/release";
@@ -121,6 +129,9 @@ fn around() -> Around {
         links: links.map(|(to, page)| (to.to_owned(), key(page))).into(),
     }
 }
+
+/// A line of Today about work: which, what, the step, who, and that step in words.
+type OfWork = (String, RunEvent, Option<String>, String, Option<String>);
 
 /// An office with a page about releases, and two agents.
 struct Office<S> {
@@ -294,6 +305,36 @@ impl<S: Store> Office<S> {
 
     fn title(&self, page: &Key) -> String {
         Artifact::read(&self.world.get(page.as_str()).unwrap().fact).unwrap().unwrap().title
+    }
+
+    /// Gives a page this title. Nothing else of it changes.
+    fn call(&self, page: &str, title: &str) {
+        self.change(page, |page| title.clone_into(&mut page.title));
+    }
+
+    fn change(&self, page: &str, change: impl FnOnce(&mut Artifact)) {
+        let old = self.world.get(page).unwrap();
+        let mut now = Artifact::read(&old.fact).unwrap().unwrap();
+        change(&mut now);
+        self.world.put(page, Fact { value: now.to_value(), ..old.fact });
+    }
+
+    /// What Today tells this person of work since this commit.
+    fn news(&self, who: &Who, upto: u64) -> Vec<OfWork> {
+        let seen = SeenBy { upto: factkeep_contract::CommitId(upto), ..SeenBy::default() };
+        let today = block_on(self.world.team.today(who, &seen)).unwrap();
+        assert_eq!(today.news.len(), today.news_total);
+        let work = today.news.into_iter().filter_map(|one| match one {
+            News::Work { title, doing, happened, .. } => {
+                Some((title, happened.what, happened.step, happened.by, doing))
+            }
+            _ => None,
+        });
+        work.collect()
+    }
+
+    fn now(&self) -> u64 {
+        block_on(self.world.team.today(&ana(), &SeenBy::default())).unwrap().upto.0
     }
 
     /// Where the steps of the page are kept.
@@ -841,7 +882,7 @@ fn who_left_during_the_work_gets_no_step<S: Store>(world: World<S>) {
     let work = office.start("Release 14");
     office.member("builder", Stands::Out);
     assert_eq!(office.stages(&work)[0], StepIs::Waiting);
-    assert!(office.story(&work).steps[0].why.as_ref().unwrap().contains("agents/builder"));
+    assert!(office.story(&work).steps[0].why.as_ref().unwrap().starts_with("builder has left the team"));
     assert!(office.give(&ben(), &work, "step-1", "agents/builder").is_err());
     office.give(&ben(), &work, "step-1", "agents/checker").unwrap();
     assert!(office.world.claim(&agent("checker")).is_some());
@@ -1759,6 +1800,7 @@ fn a_part_that_ends_late_stays_with_the_work<S: Store>(world: World<S>) {
 /// Scenario: page-runs: Agents work by the place
 fn a_place_by_which_agents_work_needs_a_yes<S: Store>(world: World<S>) {
     let office = Office::new(world);
+    office.call(CHECKS, "What we check");
     let text =
         "- Maker: builder\n\n1. The maker writes it, and puts it into [What we check](what-we-check.md)";
     office.page(PAGE, &format!("{text}\n2. Ana signs it"));
@@ -1767,7 +1809,10 @@ fn a_place_by_which_agents_work_needs_a_yes<S: Store>(world: World<S>) {
     assert!(office.read().nobody_signs.unwrap().contains("step 2"), "this yes comes too early");
     office.page(PAGE, text);
     let said = office.read().nobody_signs.unwrap();
-    assert!(said.contains("step 1") && said.contains(CHECKS), "{said}");
+    assert!(
+        said.contains("step 1") && said.contains("“What we check”") && !said.contains(['`', '/']),
+        "{said}"
+    );
     let waits = office.steps().waits.unwrap();
     assert_eq!(waits.nobody_signs.as_ref(), Some(&said), "whoever says yes reads it too");
     office.yes(waits.version.0);
@@ -1775,7 +1820,7 @@ fn a_place_by_which_agents_work_needs_a_yes<S: Store>(world: World<S>) {
     let gave = office.hand_in("builder", &[("milk", "Milk is white")]);
     assert!(gave[0].key.as_str().starts_with("sys/drafts/"), "{gave:?}");
     let made = office.story(&work).steps.remove(0).made.remove(0);
-    assert!(made.place.is_none() && made.why.as_ref().unwrap().contains(CHECKS), "{made:?}");
+    assert!(made.place.is_none() && made.why.as_ref().unwrap().contains("“What we check”"), "{made:?}");
     let place = format!("{CHECKS}/milk");
     office.place(&ana(), &work, &gave[0], Some(&place)).unwrap();
     assert!(office.world.get(&place).is_some());
@@ -1971,4 +2016,258 @@ fn a_signed_plugin_brings_its_mandates<S: Store>(world: World<S>) {
         let mandate = office.world.get(name).unwrap_or_else(|| panic!("{name} was not handed in"));
         assert_eq!(mandate.fact.status, Status::Proposed);
     }
+}
+
+fn each_step_says_whether_it_is_a_yes_and_who_did_it<S: Store>(world: World<S>) {
+    let office = Office::ready(world);
+    let work = office.start("Release 14");
+    let of =
+        |work: &Followed| office.story(work).steps.into_iter().map(|step| step.is_yes).collect::<Vec<_>>();
+    assert_eq!(of(&work), [false, false, false, true]);
+    // The one who began first stands first, whatever their name.
+    office.give(&ben(), &work, "step-1", "agents/checker").unwrap();
+    office.world.claim(&agent("checker")).unwrap();
+    office.world.later(31);
+    office.give(&ben(), &work, "step-1", "agents/builder").unwrap();
+    office.hand_in("builder", &[]);
+    assert_eq!(office.story(&work).steps[0].by, ["agents/checker", "agents/builder"]);
+}
+
+/// Scenario: page-runs: The page of the work is in the trash
+fn work_in_the_trash_says_so<S: Store>(world: World<S>) {
+    let office = Office::ready(world);
+    let (work, other) = (office.start("Release 14"), office.start("Release 15"));
+    let trashed = || {
+        let all = block_on(office.world.team.runs(&agent("reader"), &RunsAsk::default())).unwrap();
+        let all = all.runs.into_iter().filter_map(|run| run.work);
+        all.filter(|work| work.trashed).map(|work| work.title).collect::<Vec<_>>()
+    };
+    assert!(trashed().is_empty());
+    office.change(work.page.key.as_str(), |page| page.trashed = true);
+    assert_eq!(trashed(), ["Release 14"]);
+    assert!(
+        office.story(&work).line.work.unwrap().trashed && !office.story(&other).line.work.unwrap().trashed
+    );
+    office.change(work.page.key.as_str(), |page| page.trashed = false);
+    assert!(trashed().is_empty());
+}
+
+const SIGN: &str = "---\nicon: list\ncolor: blue\n---\n\n";
+
+/// Scenario: page-runs: The pages of the work have a sign
+fn the_pages_of_the_work_have_a_sign<S: Store>(world: World<S>) {
+    let office = Office::ready(world);
+    let work = office.start("Release 14");
+    for page in [&work.page.key, &work.list.key] {
+        assert_eq!(text_of(&office, page.as_str()), SIGN, "{page}");
+    }
+}
+
+fn a_place_that_means_something_else_by_a_sign<S: Store>(world: World<S>) {
+    let office = Office::ready(world);
+    let first = office.start("Release 14");
+    let views = json!({"format": 2, "properties": [{"id": "p1", "field": "color", "type": "choice", "choices": [{"id": "c1", "word": "red"}]}]});
+    let artifact = json!({"_artifact": {"title": "Views", "body": {"json": views}}});
+    let at = format!("{}/collection.views", first.list.key);
+    office.world.put(&at, Fact::new(artifact, Kind::Asserted, Status::Supported));
+    let second = office.start("Release 15");
+    assert_eq!(second.list.key, first.list.key);
+    assert_eq!(text_of(&office, second.page.key.as_str()), "", "a colour is what these pages are about");
+}
+
+/// Scenario: page-steps: A no without words
+fn a_no_to_steps_needs_no_words<S: Store>(world: World<S>) {
+    let office = Office::ready(world);
+    office.page(PAGE, &TEXT.replace("The owner reads", "Ben reads"));
+    office.read();
+    let ask = DecideSteps { key: key(PAGE), saw: Version(2), what: Verdict::Refuse, text: " ".into() };
+    let refused = block_on(office.world.team.decide_steps(&ben(), &ask)).unwrap_err();
+    assert!(matches!(refused, Error::Forbidden { .. }), "{refused}");
+    let after = block_on(office.world.team.decide_steps(&ana(), &ask)).unwrap();
+    assert_eq!((after.approved.unwrap().version, after.waits, after.is_older), (Version(1), None, false));
+    assert!(office.asked(&ana()).is_empty());
+    let said = office.world.get(&format!("sys/reviews/{}/decision", office.at())).unwrap().fact;
+    assert_eq!((said.status, said.text.as_str()), (Status::Disputed, "Refused."));
+    // What an agent made is another thing: it reads the reason.
+    let judge = Judge {
+        key: key(PAGE),
+        saw: Version(2),
+        act: Act::Refuse,
+        text: String::new(),
+        at: None,
+        unmoved: Vec::new(),
+        place: None,
+        leave: false,
+    };
+    let error = block_on(office.world.team.review(&ana(), &judge)).unwrap_err().to_string();
+    assert!(error.contains("say what is wrong"), "{error}");
+}
+
+/// Scenario: page-runs: Why it waits, in words for people
+fn why_it_waits_is_said_in_words_for_people<S: Store>(world: World<S>) {
+    let office = Office::ready(world);
+    let why = |work: &Followed, step: usize| office.story(work).steps[step].why.clone().unwrap();
+    let work = office.start("Release 14");
+    for _ in 0..3 {
+        office.world.claim(&agent("builder")).unwrap();
+        office.world.later(31);
+    }
+    assert_eq!(why(&work, 0), "builder tried it 3 times, and nothing came");
+    let asked = |work: &Followed, step: &str| {
+        let today = block_on(office.world.team.today(&ana(), &SeenBy::default())).unwrap();
+        let mine = today.mine.into_iter().filter(|one| one.run == work.run).filter_map(|one| one.why);
+        let questions = today.questions.into_iter().filter(|line| line.key == work.tasks[step]);
+        let questions = questions.map(|line| match line.state {
+            State::Waiting(why) => why,
+            other => panic!("{other:?}"),
+        });
+        mine.chain(questions).collect::<Vec<_>>()
+    };
+    let mine = office.try_start(&ana(), "Release 15").unwrap();
+    // Ana started this one, so it waits for her. The other one is told to Ben, who started it.
+    office.give(&ben(), &mine, "step-1", "agents/checker").unwrap();
+    for by in ["checker", "checker"] {
+        office.world.claim(&agent(by)).unwrap();
+        office.world.later(31);
+    }
+    office.member("checker", Stands::Out);
+    assert_eq!(why(&mine, 0), "checker has left the team, so a person must say who does this step");
+    assert_eq!(asked(&mine, "step-1"), [why(&mine, 0)]);
+    // An agent still reads which task it is about.
+    let refused = office.world.claim_named(&agent("builder"), &work.tasks["step-1"]).unwrap_err();
+    assert!(refused.to_string().contains("claimed 3 times"), "{refused}");
+
+    office.member("checker", Stands::Team);
+    let started = office.try_start(&agent("builder"), "Release 16").unwrap();
+    office.give(&ben(), &started, "step-1", "agents/checker").unwrap();
+    // Its other work has a step for the checker too, and that one is older.
+    office.done(&ben(), &mine, "step-1").unwrap();
+    office.done(&ben(), &mine, "step-2").unwrap();
+    let held = office.world.claim(&agent("checker")).unwrap().held;
+    assert_eq!(held.task, started.tasks["step-1"]);
+    block_on(
+        office.world.team.give_up(&agent("checker"), &GiveUp { held, note: "No `key`".into(), drop: true }),
+    )
+    .unwrap();
+    let title = office.story(&started).steps[0].title.clone();
+    let said = why(&started, 1);
+    assert_eq!(said, format!("“{title}”, which comes first, was dropped"));
+    assert_eq!(asked(&started, "step-2"), [said]);
+    assert_eq!(why(&started, 0), "No `key`", "these are the words of the agent");
+
+    // The same in the line of the person who started it.
+    let begin = |line: &str| {
+        let work = office.try_start(&ana(), line).unwrap();
+        office.give(&ben(), &work, "step-1", "agents/checker").unwrap();
+        let held = office.world.claim(&agent("checker")).unwrap().held;
+        assert_eq!(held.task, work.tasks["step-1"]);
+        (work, held)
+    };
+    let (work, held) = begin("Release 17");
+    let question = "Is `handbook/release` right?".to_owned();
+    block_on(office.world.team.ask(&agent("checker"), &Ask { held, question: question.clone() })).unwrap();
+    assert_eq!(asked(&work, "step-1"), [question], "an agent asked this, so nobody changes it");
+    let (work, held) = begin("Release 18");
+    let gone = GiveUp { held, note: "No".into(), drop: true };
+    block_on(office.world.team.give_up(&agent("checker"), &gone)).unwrap();
+    assert_eq!(asked(&work, "step-2"), [format!("“{title}”, which comes first, was dropped")]);
+}
+
+/// Scenario: page-runs: What happened is news
+fn what_happened_in_the_work_is_news<S: Store>(world: World<S>) {
+    let office = Office::ready(world);
+    let before = office.now();
+    let work = office.start("Release 14");
+    let line = |what, step: Option<&str>, by: &str, doing: Option<&str>| {
+        vec![(
+            "Release 14".to_owned(),
+            what,
+            step.map(str::to_owned),
+            by.to_owned(),
+            doing.map(str::to_owned),
+        )]
+    };
+    let says = |step: usize| office.story(&work).steps[step].title.clone();
+    let (first, second) = (says(0), says(1));
+    assert_eq!(office.news(&ana(), before), line(RunEvent::Started, None, "people/ben", None));
+    assert!(office.news(&ben(), before).is_empty(), "they did it themself");
+    // The page of the work was made by the start, so it is not told a second time.
+    let seen = SeenBy { upto: factkeep_contract::CommitId(before), ..SeenBy::default() };
+    let today = block_on(office.world.team.today(&ana(), &seen)).unwrap();
+    let is_page = |one: &News| matches!(one, News::Page { page, .. } if page.key == work.page.key);
+    assert!(!today.news.iter().any(is_page), "{:?}", today.news);
+
+    let started = office.now();
+    let claimed = office.world.claim(&agent("builder")).unwrap();
+    assert!(office.news(&ana(), started).is_empty(), "that somebody begins a step is no news");
+    office.world.push(&agent("builder"), &common::done(&claimed.held)).unwrap();
+    let done = line(RunEvent::Done, Some("step-1"), "agents/builder", Some(&first));
+    assert_eq!((office.news(&ana(), started), office.news(&ben(), started)), (done.clone(), done));
+    let finished = office.now();
+    assert!(office.news(&ana(), finished).is_empty(), "she looked");
+
+    let claimed = office.world.claim(&agent("checker")).unwrap();
+    office.send_back(&agent("checker"), &work, "step-1", Some(&claimed.held)).unwrap();
+    assert_eq!(
+        office.news(&ana(), finished),
+        line(RunEvent::SentBack, Some("step-2"), "agents/checker", Some(&second))
+    );
+    let back = block_on(office.world.team.today(&ana(), &SeenBy::default())).unwrap().news;
+    let back = back.into_iter().find_map(|one| match one {
+        News::Work { happened, page, .. } => Some((happened.to, happened.why, page.key)),
+        _ => None,
+    });
+    assert_eq!(back, Some((Some("step-1".into()), WRONG.into(), work.page.key.clone())));
+    // Whoever looked at the page of the work has seen it.
+    let record = office.world.get(work.page.key.as_str()).unwrap();
+    let pages = [(record.id.unwrap().address(), factkeep_contract::CommitId(office.now()))].into();
+    let seen = SeenBy { upto: factkeep_contract::CommitId(finished), pages };
+    assert_eq!(block_on(office.world.team.today(&ana(), &seen)).unwrap().news_total, 0);
+
+    let sent = office.now();
+    office.hand_in("builder", &[]);
+    office.hand_in("checker", &[]);
+    office.hand_in("builder", &[]);
+    assert!(office.news(&ana(), sent).is_empty(), "it waits for her, and Today says that already");
+    assert_eq!(office.news(&ben(), sent)[0].2.as_deref(), Some("step-3"));
+    office.sign(&ana(), &work, "step-4").unwrap();
+    let fourth = says(3);
+    assert_eq!(
+        office.news(&ben(), sent),
+        line(RunEvent::Signed, Some("step-4"), "people/ana", Some(&fourth))
+    );
+    assert_eq!(
+        office.news(&ana(), sent)[0].1,
+        RunEvent::Done,
+        "what she did is no news, and what was before it is"
+    );
+
+    // One that is in the trash tells nothing more.
+    office.change(work.page.key.as_str(), |page| page.trashed = true);
+    assert!(office.news(&ben(), sent).is_empty());
+}
+
+/// Scenario: page-runs: Someone may not read the work
+fn nobody_hears_of_work_that_they_may_not_read<S: Store>(world: World<S>) {
+    let office = Office::ready(world);
+    let before = office.now();
+    let (shut, _) = (office.start("Release 14"), office.start("Release 15"));
+    let id = office.world.get(shut.page.key.as_str()).unwrap().id.unwrap();
+    let may =
+        move |who: &Who, page: &factkeep_contract::FactId| who.name.as_str() != "people/ana" || *page != id;
+    let team = Team::new(office.world.store.clone(), office.world.clock.clone()).with_walls(may);
+    let office = Office { world: World { team, ..office.world } };
+    let told = |who: &Who| office.news(who, before).into_iter().map(|one| one.0).collect::<Vec<_>>();
+    let cleo = who("people/cleo", Role::Work, "page");
+    assert_eq!(told(&ana()), ["Release 15"]);
+    let seen = SeenBy { upto: factkeep_contract::CommitId(before), ..SeenBy::default() };
+    let shown = |who: &Who| block_on(office.world.team.today(who, &seen)).unwrap().news;
+    let tells = |who: &Who| {
+        let shown = json!(shown(who)).to_string();
+        shown.contains("Release 14") || shown.contains("release-14")
+    };
+    assert!(!tells(&ana()) && tells(&cleo), "also not that its page was made");
+    office.page(shut.page.key.as_str(), "It is late");
+    assert!(!tells(&ana()) && tells(&cleo), "nor that it was changed");
+    assert_eq!(told(&cleo).len(), 2);
 }

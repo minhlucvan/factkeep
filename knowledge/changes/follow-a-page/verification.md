@@ -105,6 +105,15 @@ Two more came up on the way, each red before its mend. With a dropped step, Ana 
 - `a_plugin_that_was_a_draft_brings_them_too`: no mandate was handed in. This was so without a page to follow too
 - `a_signed_plugin_brings_its_mandates`: its first red had a mistake of the test. With the right names it was seen to fail only by taking the rule out again, see the breaks
 
+**4.6,** `cargo test -p factkeep-core --lib steps::` and `cargo test -p factkeep-team --test following --test shapes`, with the new shapes left empty:
+
+```text
+core:      FAILED. 21 passed; 5 failed
+following: FAILED. 142 passed; 18 failed; 80 ignored
+```
+
+The 18 are nine tests, each in memory and in SQLite. Two are older ones that now want a name where an address stood. `a_place_that_means_something_else_by_a_sign` passed at once, because no page had a sign yet; the breaks show that it sees something. Later `nobody_hears_of_work_that_they_may_not_read` was made stricter and failed again: the line of the work was gone, but the line of its page still told that it was made.
+
 ## Green
 
 **1.1 and 1.2,** the same command: lib 71, `earlier` 4, `shapes` 9 and `tree` 14 passed, none failed. `cargo check -p factkeep-team --tests` finishes, so the shapes fit the code that builds them. The shapes test leaves out each optional field in turn, so runs, tasks and drafts of before are read as they were.
@@ -143,6 +152,8 @@ The tools have at most 10,000 characters, by the test `the_tools_are_short`.
 
 **On the seventh join, `f6347c7c`.** Contract, core and team: 49 programs, 1,747 passed, 0 failed, 570 ignored. Clippy with all targets of the three and `cargo xtask check`: nothing.
 
+**4.6, on `9f4c3a3d`.** Contract, core, app and team: 65 programs, 1,898 passed, 0 failed, 585 ignored. After the last two cases core and team again: 48 programs, 1,654 passed, 0 failed, 581 ignored. Clippy with all targets of core and team, and `cargo xtask check`: nothing. `tsc` over the whole of `web/`: nothing. `vitest` over `app/today`, `app/work` and `client`: 16 files, 114 passed. Both ran in a copy, with the packages of another worktree.
+
 ## Breaks on purpose
 
 Each of 26 changes to `crates/core/src/steps*` was made alone in a copy, and at least one test failed:
@@ -175,10 +186,14 @@ Three were not caught at first: code left out in silence, a name in the words of
 
 **4.5:** 7 changes, each alone, and each failed a test: a mandate that accepts before the signature, a mandate in the signature and in what the run shows for it, a yes at the place of a mandate, a plugin that brings nothing when it is placed and when it is signed, and a mandate as a draft.
 
+**4.6:** 19 changes to the team, each alone. 17 failed a test at once. Two failed one only after new cases: an address in the line of the person who started a work, and the question of an agent that was changed. The server part has no breaks yet.
+
 ## Not run
 
 - The server part of 4.4 and its tests in `crates/cli/tests/server/following.rs`: written, and neither compiled nor run. The same for the table of the server, where the merge had a conflict
 
+- The server part of 4.6 and its test `the_app_gets_the_look_and_the_news_of_work`: written, and neither compiled nor run. `docs/openapi.json` is not made anew, so it does not know the new fields yet
+- The wall for the news of work and pages in a running server: the rule is tested in the team, but on this base the server does not give the team its walls
 - 3.8, the wall: the base has the rule of who reads a page, but the list of what each place below `sys/` is about is only on `keep-one-tree`, and the team does not ask the walls yet
 - The tests over a vault on the bases e726e20 and 91aa062
 - `cargo xtask verify` and the walks in a browser

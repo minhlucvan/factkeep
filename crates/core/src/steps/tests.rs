@@ -120,7 +120,7 @@ fn the_place_and_the_page_to_use() {
 fn a_link_that_leads_nowhere_is_said() {
     let read = read("1. The writer puts it into [Old news](old.md)");
     assert_eq!(read.steps[0].to, None);
-    assert!(why(&read).contains("`Old news`"), "{}", why(&read));
+    assert!(why(&read).contains("“Old news”"), "{}", why(&read));
     // An address of the web is a page to look at for people, and not one of ours.
     let web = self::read("1. The writer looks at [the site](https://example.com)");
     assert_eq!(why(&web), "");
@@ -171,10 +171,7 @@ fn nobody_is_guessed() {
     let read = read_steps("1. Ana reads it\n2. Someone reads it\n3. Zoe reads it", &two, &usual()).unwrap();
     assert_eq!(all_who(&read), ["", "", ""]);
     let why = why(&read);
-    assert!(
-        why.contains("0: `Ana`") && why.contains("`agents/ana`") && why.contains("`people/ana`"),
-        "{why}"
-    );
+    assert!(why.contains("0: “Ana” can be the person ana or the agent ana:"), "{why}");
     assert!(why.contains("1: ") && why.contains("2: "), "{why}");
     // Of a role too.
     let read = read_steps("- Owner: Ana\n\n1. The owner signs it", &two, &usual()).unwrap();
@@ -199,7 +196,31 @@ fn an_agent_never_signs() {
     let read = read("1. The checker approves it\n2. Ana approves it\n3. Someone signs it\n4. Ana designs it");
     let yes: Vec<_> = read.steps.iter().map(|step| step.is_yes).collect();
     assert_eq!(yes, [false, true, true, false]);
-    assert!(why(&read).contains("0: ") && why(&read).contains("only a person"), "{}", why(&read));
+    let said = why(&read);
+    assert!(said.contains("0: checker is an agent, and only a person gives a yes"), "{said}");
+}
+
+/// Scenario: page-steps: What a person reads has no address
+#[test]
+fn what_people_read_has_no_address() {
+    let mut two = members();
+    two.push(Someone { key: key("agents/ana"), called: "Ana".into() });
+    let mut said = Vec::new();
+    for text in [
+        "1. Ana reads it\n2. The checker signs it\n3. Someone `calls` it",
+        "- Maker: builder\n\n1. The maker makes it\n2. Tester: tries it",
+        "1. The writer puts it into [Old `news`](old.md)",
+        "1. The writer reads [News](../news.md) and [What we check](what-we-check.md)",
+        "1. The writer runs it\n\n   ```\n   make\n   ```",
+    ] {
+        let read = read_steps(text, &two, &usual()).unwrap();
+        assert!(!read.unsure.is_empty(), "{text}");
+        said.extend(read.unsure.into_iter().map(|one| one.why));
+    }
+    said.push(read_steps("# Only a heading", &two, &usual()).unwrap_err());
+    for one in said {
+        assert!(!one.contains(['`', '/']), "{one}");
+    }
 }
 
 /// Scenario: page-steps: There is no step, or there are too many
@@ -215,7 +236,11 @@ fn what_to_change_in_the_text() {
         "> [!question] Does Ana sign?",
     ] {
         let problem = refused(none);
-        assert!(problem.contains("no step") && problem.contains("write"), "{none}: {problem}");
+        assert!(
+            problem.contains("no step in this text yet")
+                && problem.contains("write what is done first, and what then"),
+            "{none}: {problem}"
+        );
     }
     let many = |count: usize| "1. Ana does it\n".repeat(count);
     assert!(refused(&many(21)).contains("21 steps"));

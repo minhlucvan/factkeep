@@ -1124,6 +1124,7 @@ const samples = /* samples */ {
         "says": "The owner signs it.",
         "task": "sys/tasks/2026-02-06-6ed03d6a9fd0/step-2",
         "stage": "ready",
+        "is_yes": true,
         "for": "people/ana"
       }
     ],

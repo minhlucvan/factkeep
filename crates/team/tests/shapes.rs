@@ -226,7 +226,7 @@ fn playbooks() {
                 "what": "sent_back", "at": AT, "by": "x", "step": "step-2", "to": "step-1", "why": "w", "gave": [at()],
             }],
             "steps": [{
-                "name": "a", "title": "A", "says": "A, and B", "made": [to_sign()], "task": "sys/tasks/1", "stage": "undecided", "for": "agents/writer", "by": ["x"],
+                "name": "a", "title": "A", "says": "A, and B", "made": [to_sign()], "task": "sys/tasks/1", "stage": "undecided", "is_yes": true, "for": "agents/writer", "by": ["x"],
                 "gave": [at()], "stays": [{"key": "a", "version": 1, "why": "w"}], "blocked_by": ["a"], "decide": [at()],
                 "not_for": ["x"], "why": "w", "skipped": said, "noes": 1,
             }],
@@ -278,12 +278,16 @@ fn the_day() {
         {"kind": "page", "page": at(), "title": "t", "by": "ana", "at": AT, "trashed": true},
         {"kind": "folder", "folder": "a", "pages": 1, "at": AT, "changed": 1, "trashed": 1},
         {"kind": "answer", "question": "a", "page": at(), "by": "x", "at": AT},
+        {
+            "kind": "work", "run": "sys/runs/1", "page": at(), "title": "Release 14", "doing": "Tries it",
+            "what": "sent_back", "at": AT, "by": "x", "step": "step-2", "to": "step-1", "why": "w", "gave": [at()],
+        },
     ]);
     let mine = with(work_at(), json!({"run": "sys/runs/1", "is_yes": true, "why": "w", "at": AT}));
     agrees::<Today>(&[json!({
         "yes": wants, "yes_total": 1, "own": wants, "own_total": 1, "mine": [mine], "mine_total": 1,
         "questions": [line()], "questions_total": 1,
-        "news": news, "news_total": 3, "upto": 9,
+        "news": news, "news_total": 4, "upto": 9,
     })]);
     agrees::<SeenAsk>(&[json!({"upto": 9, "page": "a"})]);
     agrees::<Beginning>(&[json!({"is_new": true, "folders": [{"key": "a", "approved": true, "pages": 3}]})]);
@@ -394,6 +398,6 @@ fn to_sign() -> Value {
 fn work_at() -> Value {
     json!({
         "page": {"id": "F1042-K9F2A7QX3M", "key": "releases/release-14", "version": 1}, "title": "Release 14",
-        "stage": "waits", "step": "step-4", "doing": "Reads all of it", "who": "people/ana",
+        "stage": "waits", "step": "step-4", "doing": "Reads all of it", "who": "people/ana", "trashed": true,
     })
 }

@@ -7,8 +7,8 @@ use factkeep_contract::{Author, CommitId, Dependency, Key, Record, Review, Run, 
 use factkeep_core::{Approval, approval};
 
 use crate::Error;
-use crate::index::by_a_person;
-use crate::shapes::{Followable, Happened, Role, RunEvent, RunStory, Who};
+use crate::index::{Touched, by_a_person};
+use crate::shapes::{Followable, Happened, News, Role, RunEvent, RunStory, SeenBy, Who};
 use crate::team::{Team, is_ours};
 
 impl<S: Store> Team<S> {
@@ -29,21 +29,62 @@ impl<S: Store> Team<S> {
             line.says = Some(step.says);
         }
 
-        let mut told = of_the_run(runs);
-        let back: Vec<CommitId> = told
-            .iter()
-            .filter(|(_, one)| one.what == RunEvent::SentBack)
-            .map(|(commit, _)| *commit)
-            .collect();
-        for (line, records) in story.steps.iter().zip(tasks) {
-            let tasks = records.iter().filter_map(|record| Some((record, self.task_in(record)?)));
-            told.extend(of_a_step(&line.name, &tasks.collect::<Vec<_>>(), &back));
-        }
-        // The steps are in their order, so what one commit did stays in it.
-        told.sort_by_key(|(commit, _)| *commit);
+        let mut told = self.all_told(runs, story.steps.iter().map(|step| step.name.as_str()).zip(tasks));
         self.what_was_signed(&story, &mut told).await?;
         story.happened = told.into_iter().map(|(_, one)| one).collect();
         Ok(story)
+    }
+
+    /// What the versions of a run and of the task of each step say, in order.
+    fn all_told<'a>(
+        &self,
+        run: &[Record],
+        steps: impl Iterator<Item = (&'a str, &'a Vec<Record>)>,
+    ) -> Vec<(CommitId, Happened)> {
+        let mut told = of_the_run(run);
+        let back = told.iter().filter(|(_, one)| one.what == RunEvent::SentBack);
+        let back: Vec<CommitId> = back.map(|(commit, _)| *commit).collect();
+        for (name, records) in steps {
+            let tasks = records.iter().filter_map(|record| Some((record, self.task_in(record)?)));
+            told.extend(of_a_step(name, &tasks.collect::<Vec<_>>(), &back));
+        }
+        // The steps are in their order, so what one commit did stays in it.
+        told.sort_by_key(|(commit, _)| *commit);
+        told
+    }
+
+    /// The newest thing that others did in each work since this person looked. Nothing of work whose page they may not
+    /// read, and not that somebody only began a step.
+    ///
+    /// It needs the histories of each such work, so it reads those of the `most` that changed last.
+    pub(crate) async fn news_of_work(
+        &self,
+        who: &Who,
+        seen: &SeenBy,
+        most: usize,
+    ) -> Result<Vec<News>, Error> {
+        let mut works = self.index().touched(seen);
+        works.retain(|work| self.reads_page(who, &work.id));
+        works.truncate(most);
+        let keys = works.iter().flat_map(|work| {
+            std::iter::once(&work.run).chain(work.steps.iter().map(|(_, task, _)| task)).cloned()
+        });
+        let histories = self.history(&keys.collect::<Vec<_>>()).await?;
+        let mut left = histories.as_slice();
+        let mut news = Vec::new();
+        for Touched { run, page, title, steps, seen, .. } in works {
+            let Some((own, rest)) = left.split_at_checked(steps.len() + 1) else { break };
+            left = rest;
+            let names = steps.iter().map(|(name, ..)| name.as_str());
+            let told = self.all_told(&own[0], names.zip(&own[1..])).into_iter();
+            let mut newest = told.filter(|(commit, one)| {
+                *commit > seen && one.what != RunEvent::Taken && one.by != who.name.as_str()
+            });
+            let Some((_, happened)) = newest.next_back() else { continue };
+            let its = steps.into_iter().find(|(name, ..)| Some(name) == happened.step.as_ref());
+            news.push(News::Work { run, page, title, doing: its.map(|(.., doing)| doing), happened });
+        }
+        Ok(news)
     }
 
     /// A signature is one commit with the yes to each result. So the decisions of that commit say what was signed.
