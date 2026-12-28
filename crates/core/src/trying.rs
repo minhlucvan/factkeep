@@ -25,9 +25,10 @@ pub enum NotNow {
 /// What a person said about a result of a suggestion: the version, and whether they approved it.
 ///
 /// It is the first version from the named one on that a person judged. What the agent made better after a no does not
-/// change how good the first try was.
+/// change how good the first try was. One that they only let on is judged when it is signed.
 pub fn judged(named: Version, said: &Verdicts) -> Option<(Version, bool)> {
-    said.range(named..).next().map(|(version, (act, _))| (*version, *act == Act::Approve))
+    let mut said = said.range(named..).filter(|(_, (act, _))| *act != Act::LetOn);
+    said.next().map(|(version, (act, _))| (*version, *act == Act::Approve))
 }
 
 /// Whether it asks a person now. It does so with all the results that they want to read, and not before.

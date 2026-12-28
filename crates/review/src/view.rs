@@ -193,6 +193,7 @@ impl<S: Store> Desk<S> {
     fn stood(&self, record: &Record, reviewed: &Reviewed, standing: Standing) -> Stood {
         match standing {
             Standing::Approved => Stood::Approved,
+            Standing::LetOn => Stood::LetOn,
             Standing::Refused => Stood::Refused,
             Standing::Waiting(_) => match self.ruling(record, reviewed) {
                 Some(ruling) if ruling.accepted => Stood::Accepted,

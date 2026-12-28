@@ -248,8 +248,18 @@ test a_list_without_them_changes_no_word::memory ... FAILED
 
 **The server part of 4.8** and its tests are written, and neither compiled nor run: `drafts` in `crates/server/src/listing.rs`, `a_search_finds_a_result_with_its_work_and_no_list_does`, and the samples in `web/client/shapes.test.ts`. `docs/openapi.json` is not written anew. On this base the server does not give the team its walls, so who may read is only tested in the team.
 
+**Let on is not approved.** The yes to a step on trial was stored as `approve`, so the next agent got the draft as approved before the signature. Red first, over memory and SQLite:
+
+```text
+what the claim says of it: [Some(Decision { act: Approve, by: Some("people/ana"), why: None })]
+it is handed on as approved, and Ana has not signed
+```
+
+It is an act of its own now, `let_on`. So each program that asks for `approve` leaves it out without knowing of it, and only the rule by which a step goes on takes both. `cargo test` for contract, core, app, review, mcp and team: 2,061 passed, 0 failed, 602 ignored (over a vault).
+
 ## Not run
 
+- `every_door_says_that_a_draft_is_not_signed_yet` in `crates/cli/tests/server/following.rs`, and the lines for `let_on` in the server and the command line: written, and neither compiled nor run. In `docs/openapi.json` three values were added by hand
 - `no_door_lets_a_yes_pass_the_signature` in `crates/cli/tests/server/following.rs`, which asks `/v1/team/review`, `page.decide`, the page for decisions and the command line: written, and neither compiled nor run. No tool of an agent gives a yes. A mandate is held by `no_mandate_signs_a_step`
 - 4.7: the tests over a vault, those of the server, among them that `docs/openapi.json`, where one field was added by hand, is what the server writes, and the walks
 

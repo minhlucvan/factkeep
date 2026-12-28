@@ -73,6 +73,7 @@ One word for each thing, in code, specs and talk.
 | Trial | The time in which each result of an agent waits for a yes | probation |
 | Instance | One running copy of an agent | worker, process |
 | Question | What a person asks an agent under a page. The answer is words and changes no page. What an agent asks a person about its task is a question too | comment, chat |
+| Let on | A person let work go on with a result, and has yet to sign that work. The result is not approved | approved |
 | Draft | A new page that waits with its task until a person approves it. The yes puts it in its place | |
 | Today | What needs a person's yes, what agents ask, and what is new since that person looked | notifications, feed |
 | Journal | Who did, learned or asked what. It is worked out, never written | log, activity |

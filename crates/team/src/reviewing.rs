@@ -35,6 +35,11 @@ impl<S: Store> Team<S> {
         let Judge { key, saw, act, text, at, unmoved, .. } = judge;
         match act {
             Act::Comment => self.may_work(who, "saying something about a version").await?,
+            Act::LetOn => {
+                return Err(Error::Invalid(format!(
+                    "nobody says `let_on` themself: say `approve` to `{key}`, and Factkeep knows whether it is signed yet"
+                )));
+            }
             Act::Approve | Act::Refuse => {
                 let is_mandate = Mandate::is_place(&judge.key);
                 let rule = if is_mandate { OnlyPeople::GiveMandate } else { OnlyPeople::Decide };
@@ -88,6 +93,11 @@ impl<S: Store> Team<S> {
                 }
                 still.push(Expected { key: key.clone(), version: Some(*saw) });
             }
+            let placed = match to {
+                Some(to) => self.placed(who, &Dependency::new(key.clone(), *saw), to).await?,
+                None => Placed::default(),
+            };
+            let act = if placed.is_let_on { &Act::LetOn } else { act };
             let say = |act, at, status, text: &str| {
                 let value = Review { act, at, by: who.name.to_string(), seal: None }.to_value();
                 let mut fact = Fact::new(value, Kind::Asserted, status);
@@ -152,10 +162,6 @@ impl<S: Store> Team<S> {
                 };
                 no = self.no(who, &Dependency::new(key.clone(), *saw), &words).await?;
             }
-            let placed = match to {
-                Some(to) => self.placed(who, &Dependency::new(key.clone(), *saw), to).await?,
-                None => Placed::default(),
-            };
             writes.extend(placed.writes);
             expected.extend(placed.expected);
             let mut brought = if *act == Act::Approve {
@@ -178,6 +184,7 @@ impl<S: Store> Team<S> {
                     begun,
                     opened_tasks,
                     begun_tasks,
+                    let_on: placed.is_let_on,
                     stands: placed.stands,
                     mandates: brought.mandates,
                 });
@@ -228,6 +235,7 @@ impl<S: Store> Team<S> {
             let stand = standing(record, versions, decisions, by_a_person);
             let act = match stand.standing {
                 Standing::Approved => Act::Approve,
+                Standing::LetOn => Act::LetOn,
                 Standing::Refused => Act::Refuse,
                 Standing::Waiting(_) => {
                     found.push(None);

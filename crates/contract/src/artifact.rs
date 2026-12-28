@@ -176,6 +176,20 @@ pub enum Act {
     Approve,
     /// Asks for a better version.
     Refuse,
+    /// Lets the work that made this version go on with it. A person has yet to sign that work, so this is no approval.
+    LetOn,
+}
+
+impl Act {
+    /// Whether work goes on after this. Only `Approve` says that a person approved something.
+    pub fn goes_on(self) -> bool {
+        matches!(self, Self::Approve | Self::LetOn)
+    }
+
+    /// What `LetOn` means, in the same words everywhere. `by` is the person, as a reader calls them.
+    pub fn let_on(by: Option<&str>) -> String {
+        format!("{} let the work go on with this, and it is not signed yet", by.unwrap_or("A person"))
+    }
 }
 
 /// Why a value marked as an artifact, a review or a tip is not one.

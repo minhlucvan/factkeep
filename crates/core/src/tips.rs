@@ -45,10 +45,11 @@ pub struct Outcome {
     pub at: CommitId,
 }
 
-/// How a task ended, given what a person said last about each of its results. `None` as long as nobody decided.
+/// How a task ended, given what a person said last about each of its results. `None` as long as nobody decided. A result
+/// that a person only let on is decided when it is signed.
 pub fn outcome(said: impl IntoIterator<Item = (Act, CommitId)>) -> Option<Outcome> {
     let mut last = BTreeMap::new();
-    for (act, at) in said {
+    for (act, at) in said.into_iter().filter(|(act, _)| *act != Act::LetOn) {
         let last = last.entry(act == Act::Approve).or_insert(at);
         *last = at.max(*last);
     }

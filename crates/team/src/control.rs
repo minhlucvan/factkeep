@@ -138,6 +138,7 @@ impl Story {
         }
         match self.said(accepted)? {
             Act::Approve => Some("a person approved it since".into()),
+            Act::LetOn => Some("a person let work go on with it since".into()),
             Act::Refuse => Some("a person refused it since".into()),
             Act::Comment => None,
         }
