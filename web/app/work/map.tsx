@@ -6,11 +6,8 @@ import { Sign } from "../../design/signs.tsx";
 import { Tile } from "../../design/tile.tsx";
 import { calledOf, folderAddress, keptSteps, runsOf, stepsWith } from "../questions.ts";
 import { useAnswer, useGoing } from "../using.tsx";
-import { nameOf, placeName } from "../words.ts";
+import { nameOf, pageRead, placeName } from "../words.ts";
 import { standAt } from "./says.ts";
-
-/** The page whose steps are kept at this key. */
-export const pageIn = (steps: string): string => steps.slice(steps.lastIndexOf("/") + 1).toUpperCase();
 
 /** A page by its name, as a link. */
 export function PageLink({ page, version, children }: { page: string; version?: number; children: ReactNode }) {
@@ -133,7 +130,7 @@ function OneAt({ line, version, steps, place }: { line: RunLine; version: number
 
 /** The work that stands at one of the approved steps of a page. The list of runs has also those that only stand below it. */
 export function StandingAt({ page, runs, ...own }: { page: PageNow; runs: readonly RunLine[]; version: number; steps: readonly PageStep[]; place: number }) {
-  const isOf = ({ playbook, stage }: RunLine) => stage === "going" && pageIn(playbook.key) === page.id;
+  const isOf = ({ playbook, stage }: RunLine) => stage === "going" && pageRead(playbook.key) === page.id;
   return runs.filter(isOf).map((line) => <OneAt key={line.run} line={line} {...own} />);
 }
 

@@ -11,10 +11,10 @@ import { lookOf } from "../looks.ts";
 import { calledOf, keptSteps, MEMBERS, pageOf, runOf, taskOf } from "../questions.ts";
 import { askedIn } from "../tasks/index.tsx";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
-import { daysAgo, isAgent, many, nameOf, placeName, sentence, wholeTime, whyOf } from "../words.ts";
+import { daysAgo, isAgent, many, nameOf, pageRead, placeName, sentence, wholeTime, whyOf } from "../words.ts";
 import { type Answers, type Do, useDoing } from "./doing.ts";
 import { touchedByPlace, useNames, WhatItMade } from "./made.tsx";
-import { PageLink, pageIn, PageWith, StepMap } from "./map.tsx";
+import { PageLink, PageWith, StepMap } from "./map.tsx";
 import { above, beforeIt, isLeftOut, type Made, madeBy, placeNow, saidBack, signed, toSign, trailOf, turnOf, type Told, type Turn } from "./says.ts";
 import { changesIn, placedBy, type Seen } from "./signing.ts";
 
@@ -52,7 +52,7 @@ function OneRun({ run, at }: { run: RunStory; at: Commit }) {
       <div className="join">
         <div className="wh">
           <span className="soft">
-            Follows <PageWith id={pageIn(playbook.key)} />
+            Follows <PageWith id={pageRead(playbook.key) ?? ""} />
             {read?.lead && (
               <>
                 . <bdi>{nameOf(read.lead)}</bdi> leads
