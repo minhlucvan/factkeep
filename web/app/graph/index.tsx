@@ -2,25 +2,22 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "rea
 
 import type { Graph, Places } from "../../client/shapes.ts";
 import { DrawingButton } from "../../design/drawing.tsx";
+import { Drawing, needsLook, trace, useLaid, type Board, type Laid, type Thing } from "../drawing/index.ts";
 import { SideButton, useIsBehind, Waiting } from "../frame/index.tsx";
 import { graphOf, placesIn } from "../questions.ts";
-import { useAnswer, useGoing, useMedia, useSpace } from "../using.tsx";
+import { useAnswer, useGoing, useSpace } from "../using.tsx";
 import { many, placeName } from "../words.ts";
 import { addressTo, whereIn } from "./address.ts";
 import { Bar } from "./bar.tsx";
-import type { Board } from "./board.ts";
 import { beginning, choose, FIRST, withThing, type Filters, type Mode, type ViewName } from "./choosing.ts";
-import { settle } from "./layout.ts";
-import { Map } from "./map.tsx";
 import { Panel } from "./panel.tsx";
 import { ShowBox } from "./show-box.tsx";
 import { maySayYes } from "./taking.ts";
-import { build, needsLook, type GraphPlace, type Thing } from "./things.ts";
-import { trace } from "./trace.ts";
 import { belowName, sumWords } from "./words.ts";
 import "./graph.css";
 
-type Laid = { things: Thing[]; places: GraphPlace[] };
+/** With less room the panel lies below the drawing. The styles have the same number. */
+const NARROW = 720;
 
 /** All of a space as a drawing: what rests on what, what links to what, and what needs a look. */
 export function GraphPage({ query }: { query: URLSearchParams }) {
@@ -37,30 +34,6 @@ export function GraphPage({ query }: { query: URLSearchParams }) {
   if (value && isTooMuch) return <TooMuch place={place} graph={value} names={names} />;
   if (!laid || !value) return <Empty>{<Waiting why={why} />}</Empty>;
   return <Drawn key={place ?? ""} laid={laid} isWhole={value.complete} query={query} />;
-}
-
-/** The answer with a place for each thing. A large one takes some moments, and until then the last one stays. */
-function useLaid(value: Graph | undefined, names: readonly { key: string; name: string }[]): Laid | undefined {
-  const [laid, setLaid] = useState<Laid>();
-  const last = useRef<Laid>(undefined);
-  useEffect(() => {
-    if (!value) return;
-    const next = build(value, names, last.current?.things);
-    const steps = settle(next.things);
-    let timer = 0;
-    const go = () => {
-      const until = performance.now() + 40;
-      while (performance.now() < until) {
-        if (!steps.next().done) continue;
-        last.current = next;
-        return setLaid(next);
-      }
-      timer = window.setTimeout(go);
-    };
-    go();
-    return () => clearTimeout(timer);
-  }, [value, names]);
-  return laid;
 }
 
 function Empty({ children }: { children: ReactNode }) {
@@ -108,7 +81,6 @@ function Drawn({ laid: { things, places }, isWhole, query }: { laid: Laid; isWho
   const { go } = useGoing();
   const { me } = useSpace();
   const isBehind = useIsBehind();
-  const isCalm = useMedia("(prefers-reduced-motion: reduce)");
   const decides = maySayYes(me.role);
   const board = useRef<Board>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -133,9 +105,9 @@ function Drawn({ laid: { things, places }, isWhole, query }: { laid: Laid; isWho
   const traced = useMemo(() => (mode === "trace" && chosen ? trace(chosen, chosenNow.shown, seen.lines, opened) : undefined), [mode, chosen, chosenNow, opened]);
 
   /** What the picture does after the next drawing. */
-  const aim = useRef<"center" | "near">("near");
+  const [aim, setAim] = useState<"center" | "near">("near");
   const choice = (one: Thing | undefined, how: "center" | "near") => {
-    aim.current = how;
+    setAim(how);
     if (one) setFilters((now) => withThing(now, one));
     turn({ chosen: one, view: one && !choose(things, withThing(filters, one), view).shown.has(one) ? "all" : view });
   };
@@ -174,7 +146,8 @@ function Drawn({ laid: { things, places }, isWhole, query }: { laid: Laid; isWho
   };
 
   const hasBox = isWide !== undefined && isBoxOpen;
-  const scene = { ...chosenNow, things, places, mode, view, by: filters.by, chosen, trace: traced, below: (one: Thing) => belowName(one, decides), hasBox, hasPanel: !!chosen, isCalm };
+  /** The sizes stand in the styles too. On a small screen the panel lies below the drawing. */
+  const covers = (width: number, height: number) => (width > NARROW ? { left: hasBox ? 235 : 14, right: chosen ? 355 : 14, below: 44 } : { left: 14, right: 14, below: chosen ? height * 0.52 : 44 });
   const says = traced ? `${sideOf(traced, -1)} below it, ${sideOf(traced, 1)} that follow` : sumWords(chosenNow.shown.size, chosenNow.lines.length, isWhole);
   const refits = [isWide, mode, view, isBoxOpen, mode === "trace" ? [chosen?.id, [...opened], Object.values(seen.lines)] : ""].join(" ");
   return (
@@ -193,16 +166,25 @@ function Drawn({ laid: { things, places }, isWhole, query }: { laid: Laid; isWho
         />
       </header>
       <div className={["graph-stage", hasBox && "has-box", chosen && "has-panel"].filter(Boolean).join(" ")} inert={isBehind}>
-        <Map
+        <Drawing
+          things={things}
+          places={places}
+          drawn={chosenNow}
+          chosen={chosen}
+          trace={traced}
+          by={filters.by}
+          below={(one) => belowName(one, decides)}
+          hasPlaceNames={view !== "waits"}
+          covers={covers}
+          name="The graph. Arrow keys move it, plus and minus zoom. Use the search to choose a page."
           board={board}
           canvas={canvas}
-          scene={scene}
           refits={refits}
           aim={aim}
-          onSize={(now) => {
+          onSize={(width) => {
             // On a small screen it would cover the drawing, and a trace needs the width.
-            if (isWide === undefined) setBoxOpen(now && mode === "map");
-            setWide(now);
+            if (isWide === undefined) setBoxOpen(width > NARROW && mode === "map");
+            setWide(width > NARROW);
           }}
           onChoose={(one) => (mode === "trace" ? one && choice(one, "center") : choice(one, "near"))}
           onTrace={(one) => toMode("trace", one)}

@@ -9,7 +9,7 @@ import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { dayWords, nameOf, whyOf } from "../words.ts";
 import { ThingRow } from "./row.tsx";
 import { maySayYes, mayTake } from "./taking.ts";
-import { restsOnOlder, STATE_DOT, type LineKind, type Thing } from "./things.ts";
+import { restsOnOlder, STATE_DOT, type LineKind, type Thing } from "../drawing/index.ts";
 import { dayIn, firstWords, heldWords, KINDS, older, stateWords, whyOld, whyWaits } from "./words.ts";
 
 type Own = { one: Thing; isTrace: boolean; part: RefObject<HTMLElement | null>; onChoose: (one: Thing) => void; onTrace: () => void; onClose: () => void };

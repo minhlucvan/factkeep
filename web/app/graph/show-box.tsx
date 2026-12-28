@@ -1,8 +1,8 @@
 import { useId } from "react";
 
 import { Dot, LineSample, type DotColor } from "../../design/drawing.tsx";
-import { groupOf, isOfKind, type Filters } from "./choosing.ts";
-import { STATE_DOT, type GraphPlace, type LineKind, type State, type Thing } from "./things.ts";
+import { isOfKind, type Filters } from "./choosing.ts";
+import { groupOf, STATE_DOT, type GraphPlace, type LineKind, type State, type Thing } from "../drawing/index.ts";
 import { BESIDE, LINES, stateWords } from "./words.ts";
 
 type Own = { things: readonly Thing[]; places: readonly GraphPlace[]; filters: Filters; decides: boolean; isOpen: boolean; onOpen: (isOpen: boolean) => void; onChange: (filters: Filters) => void };

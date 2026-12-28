@@ -1,7 +1,7 @@
 import type { Doc, Held, NewValue, Reviewed } from "../../client/shapes.ts";
 import { many, nameOf, sentence } from "../words.ts";
 import type { Filters } from "./choosing.ts";
-import { changedBelow, type LineKind, type State, type Thing } from "./things.ts";
+import { changedBelow, type LineKind, type State, type Thing } from "../drawing/index.ts";
 
 export const KINDS: Record<Thing["kind"], string> = { page: "Page", value: "Measured value", task: "Task", agent: "Agent", person: "Person", mandate: "Mandate" };
 export const LINES: Record<LineKind, string> = { rests: "Rests on", links: "Links to", made: "Made by", approved: "Approved by" };

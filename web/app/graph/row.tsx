@@ -1,6 +1,5 @@
 import { Dot } from "../../design/drawing.tsx";
-import { dotOf } from "./choosing.ts";
-import type { Thing } from "./things.ts";
+import { dotOf, type Thing } from "../drawing/index.ts";
 
 /** One thing in a list. A press chooses it. */
 export const ThingRow = ({ one, says = "", onChoose }: { one: Thing; says?: string; onChoose: (one: Thing) => void }) => (

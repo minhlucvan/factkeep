@@ -51,6 +51,11 @@ function markOf({ key, icon }: Pick<GraphThing, "key" | "icon">): Mark | undefin
   return own === undefined ? { sign } : { own };
 }
 
+/** What of the things is drawn, and which of their lines. */
+export type Drawn = { shown: ReadonlySet<Thing>; lines: readonly Line[] };
+/** All of it. */
+export const allOf = (things: readonly Thing[]): Drawn => ({ shown: new Set(things), lines: things.flatMap(({ out }) => out) });
+
 /** The places that hold the most, in the order in which the side has them. A page beside the places is no place. */
 function placesOf(things: readonly GraphThing[], known: readonly { key: string; name: string }[]): GraphPlace[] {
   const sizes = new Map<string, number>();
@@ -73,7 +78,7 @@ function chances(): () => number {
 
 /** The things of an answer. `known` are the places as the side names them, and `before` is what was drawn until now: it
  * stays where it is. */
-export function build({ things: sent, lines }: Graph, known: readonly { key: string; name: string }[], before: readonly Thing[] = []): { things: Thing[]; places: GraphPlace[] } {
+export function build({ things: sent, lines }: Pick<Graph, "things" | "lines">, known: readonly { key: string; name: string }[], before: readonly Thing[] = []): { things: Thing[]; places: GraphPlace[] } {
   const places = placesOf(sent, known);
   const chance = chances();
   const earlier = new Map(before.map((one) => [one.id, one]));
@@ -139,3 +144,9 @@ export function changedBelow(one: Thing): Thing[] {
   }
   return [...found];
 }
+
+/** What the colours say. */
+export type ColorsBy = "place" | "standing";
+/** What its colour stands for: the key of its place, or how it stands. */
+export const groupOf = ({ place, state }: Pick<Thing, "place" | "state">, by: ColorsBy): string => (by === "standing" ? state : (place?.key ?? "other"));
+export const dotOf = (one: Pick<Thing, "place" | "state">, by: ColorsBy = "place") => (by === "standing" || needsLook(one) ? STATE_DOT[one.state] : (one.place?.dot ?? "other"));

@@ -34,25 +34,17 @@ type Own = {
   children: ReactNode;
 };
 
-/** Shows or hides the list at the side, from the bar of a page. */
-export function SideButton() {
-  const { isShown, turn, button } = useContext(SideContext);
-  return <SignButton ref={button} sign="side" name="Show or hide the list of pages" aria-controls="side" aria-expanded={isShown} onClick={turn} />;
-}
-/** Whether the list lies above the page, so that nobody can press what is below it. */
-export const useIsBehind = (): boolean => useContext(SideContext).isAbove;
-
 /** The bar and one page below it. */
 export function Page({ look, title, short = title, heading, way = [], tools, tile, cover, adds, isWide = false, font, isSmall = false, children }: Own) {
   useEffect(() => {
     document.title = `${title} · Factkeep`;
   }, [title]);
-  const isAbove = useIsBehind();
+  const { isShown, isAbove, turn, button } = useContext(SideContext);
   const { link } = useGoing();
   return (
     <>
       <div id="bar" inert={isAbove}>
-        <SideButton />
+        <SignButton ref={button} sign="side" name="Show or hide the list of pages" aria-controls="side" aria-expanded={isShown} onClick={turn} />
         <nav className="crumbs" aria-label="Where you are">
           {way.map(({ name, to = "" }) => {
             const { href, onOpen } = link(to);

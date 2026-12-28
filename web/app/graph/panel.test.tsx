@@ -8,7 +8,7 @@ import { addressTo, whereIn } from "./address.ts";
 import { find } from "./choosing.ts";
 import { TooMuch } from "./index.tsx";
 import { Panel } from "./panel.tsx";
-import { build } from "./things.ts";
+import { build } from "../drawing/index.ts";
 import { sumWords, whyOld } from "./words.ts";
 
 const thing = (key: string, title: string, more: Partial<GraphThing> = {}): GraphThing => ({ key, title, kind: "page", place: key.split("/")[0]!, standing: "nobody", version: 1, ...more });

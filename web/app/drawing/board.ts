@@ -1,32 +1,34 @@
 import { DOTS, type Mark } from "../../design/drawing.tsx";
 import { lineOf, type SignName } from "../../design/signs.tsx";
 import { around, middle, zoomed, type Camera, type Point, type Room } from "./camera.ts";
-import { dotOf, type Chosen, type Filters, type Mode, type ViewName } from "./choosing.ts";
-import { carriesOld, followsFrom, needsLook, type GraphPlace, type Thing } from "./things.ts";
+import { carriesOld, dotOf, followsFrom, needsLook, type ColorsBy, type Drawn, type GraphPlace, type Thing } from "./things.ts";
 import type { Trace } from "./trace.ts";
 
 /** What is to be drawn. React makes a new one with each change. */
-export type Scene = Chosen & {
+export type Scene = Drawn & {
   things: readonly Thing[];
   places: readonly GraphPlace[];
-  mode: Mode;
-  view: ViewName;
-  by: Filters["by"];
+  /** Whether the names of the places stand among their things. */
+  hasPlaceNames: boolean;
+  by: ColorsBy;
   chosen: Thing | undefined;
+  /** With one it is drawn as cards in columns, and else as a map. */
   trace: Trace | undefined;
   /** What a card says below its name. */
   below: (one: Thing) => string;
-  /** The two boxes that lie above the drawing. */
-  hasBox: boolean;
-  hasPanel: boolean;
+  /** How much of each edge lies below something else, in a drawing of this size. */
+  covers: (width: number, height: number) => Covered;
   isCalm: boolean;
 };
-export type Hands = { onChoose: (one: Thing | undefined) => void; onTrace: (one: Thing) => void; onMore: (id: string) => void };
+export type Covered = { left: number; right: number; below: number };
+/** Only a little room at each edge. */
+export const NOTHING: Covered = { left: 14, right: 14, below: 22 };
+export type Hands = { onChoose: (one: Thing | undefined) => void; onTrace?: ((one: Thing) => void) | undefined; onMore?: ((id: string) => void) | undefined };
 
 /** A card of a trace, and how far its columns stand apart. */
 const [WIDE, HIGH, COLUMN] = [205, 46, 285];
-/** With less room the panel lies below the drawing. The styles have the same number. */
-export const NARROW = 720;
+/** With less room the cards of a trace may be smaller. */
+const NARROW = 720;
 const INKS = ["bg", "ink", "soft", "line", "act", "sel", "hover", "edge", "strong", ...DOTS.map((dot) => `dot-${dot}` as const)] as const;
 type Ink = (typeof INKS)[number];
 const FONT = 'Inter, -apple-system, "Segoe UI", sans-serif';
@@ -91,11 +93,7 @@ export class Board {
 
   /** What no box covers. */
   get #room(): Room {
-    const { hasBox = false, hasPanel = false } = this.#scene ?? {};
-    const isWide = this.#width > NARROW;
-    const left = isWide && hasBox ? 235 : 14;
-    const right = isWide && hasPanel ? 355 : 14;
-    const below = !isWide && hasPanel ? this.#height * 0.52 : 44;
+    const { left, right, below } = this.#scene?.covers(this.#width, this.#height) ?? NOTHING;
     return { left, top: 22, width: this.#width - left - right, height: this.#height - 22 - below };
   }
 
@@ -190,7 +188,7 @@ export class Board {
     this.#start = this.#point(event);
     this.#fingers.set(event.pointerId, this.#start);
     this.#hasMoved = false;
-    this.#held = this.#scene?.mode === "map" ? this.#under(this.#start).thing : undefined;
+    this.#held = !this.#scene?.trace ? this.#under(this.#start).thing : undefined;
     this.#goal = undefined;
   }
 
@@ -221,14 +219,14 @@ export class Board {
     this.#held = undefined;
     if (isLost || this.#hasMoved || this.#fingers.size) return;
     const { thing, more } = this.#under(this.#point(event));
-    if (more !== undefined) this.#hands().onMore(more);
+    if (more !== undefined) this.#hands().onMore?.(more);
     // Beside the cards of a trace there is nothing that a press could mean.
-    else if (thing || this.#scene?.mode === "map") this.#hands().onChoose(thing);
+    else if (thing || !this.#scene?.trace) this.#hands().onChoose(thing);
   }
 
   twice(event: MouseEvent): void {
     const { thing } = this.#under(this.#point(event));
-    if (thing) this.#hands().onTrace(thing);
+    if (thing) this.#hands().onTrace?.(thing);
   }
 
   leave(): void {
@@ -265,8 +263,8 @@ export class Board {
 
   /** What belongs to the thing under the hand, or to the chosen one. All else steps back. */
   #near(): Set<Thing> | undefined {
-    const { mode, chosen, lines = [] } = this.#scene ?? {};
-    const one = this.#hovered ?? (mode === "map" ? chosen : undefined);
+    const { trace, chosen, lines = [] } = this.#scene ?? {};
+    const one = this.#hovered ?? (trace ? undefined : chosen);
     if (!one) return undefined;
     const near = new Set([one]);
     for (const { from, to } of lines) {
@@ -405,7 +403,7 @@ export class Board {
     }
   }
 
-  #paintMap({ things, places, chosen, by, view }: Scene, near: Set<Thing> | undefined): void {
+  #paintMap({ things, places, chosen, by, hasPlaceNames }: Scene, near: Set<Thing> | undefined): void {
     const [pen, inks, { scale }] = [this.#pen, this.#inks, this.#camera];
     const names: { rank: number; one: Thing; x: number; y: number }[] = [];
     for (const one of things) {
@@ -448,7 +446,7 @@ export class Board {
     }
     // The names of places come first, and the more a thing matters, the sooner its name gets the room.
     const taken: Room[] = [];
-    if (!near && view !== "waits") this.#paintPlaces(things, places, taken);
+    if (!near && hasPlaceNames) this.#paintPlaces(things, places, taken);
     pen.textAlign = "center";
     pen.textBaseline = "top";
     this.#font(12.5);
@@ -493,7 +491,7 @@ export class Board {
     pen.fillText(words, x, y);
   }
 
-  #inkOf(one: Thing, by: Filters["by"]): string {
+  #inkOf(one: Thing, by: ColorsBy): string {
     return this.#inks[`dot-${dotOf(one, by)}`];
   }
 

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 
 import { countOf, find, VIEWS, type Filters, type Mode, type ViewName } from "./choosing.ts";
 import { ThingRow } from "./row.tsx";
-import type { Thing } from "./things.ts";
+import type { Thing } from "../drawing/index.ts";
 import { KINDS } from "./words.ts";
 
 type Own = { things: readonly Thing[]; filters: Filters; mode: Mode; view: ViewName; onMode: (mode: Mode) => void; onView: (view: ViewName) => void; onChoose: (one: Thing) => void };

@@ -1,5 +1,5 @@
 import type { Reviewed, Role } from "../../client/shapes.ts";
-import type { Thing } from "./things.ts";
+import type { Thing } from "../drawing/index.ts";
 
 export const maySayYes = (role: Role): boolean => role === "approve" || role === "manage";
 

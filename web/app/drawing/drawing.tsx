@@ -1,28 +1,47 @@
-import { useLayoutEffect, useRef, type KeyboardEvent, type RefObject } from "react";
+import { useLayoutEffect, useMemo, useRef, type KeyboardEvent, type RefObject } from "react";
 
-import { Board, NARROW, type Hands, type Scene } from "./board.ts";
+import { useMedia } from "../using.tsx";
+import { Board, NOTHING, type Hands, type Scene } from "./board.ts";
+import { allOf, type Drawn, type GraphPlace, type Thing } from "./things.ts";
+import "./drawing.css";
 
 type Own = Hands & {
-  board: RefObject<Board | null>;
-  canvas: RefObject<HTMLCanvasElement | null>;
-  scene: Scene;
-  /** When these words change, all that is shown comes into sight again. */
-  refits: string;
+  things: readonly Thing[];
+  places?: readonly GraphPlace[];
+  /** What of it is seen. Without this it is everything. */
+  drawn?: Drawn;
+  chosen?: Thing | undefined;
+  /** The words of a screen reader. All that the drawing says has to stand beside it in words too. */
+  name: string;
+  /** For whoever moves it from outside. */
+  board?: RefObject<Board | null>;
+  canvas?: RefObject<HTMLCanvasElement | null>;
+  /** When these words change, all that is shown comes into sight again. The first ones do not count: whoever gives some knows
+   * only from `onSize` what lies above the drawing. Without any it comes into sight at once. */
+  refits?: string;
   /** Whether a thing that is chosen comes into the middle, or only into sight. */
-  aim: RefObject<"center" | "near">;
-  onSize: (isWide: boolean) => void;
-};
+  aim?: "center" | "near";
+  onSize?: (width: number) => void;
+} & Partial<Pick<Scene, "trace" | "by" | "below" | "hasPlaceNames" | "covers">>;
 
 const MOVES: Record<string, [number, number]> = { ArrowLeft: [60, 0], ArrowRight: [-60, 0], ArrowUp: [0, 60], ArrowDown: [0, -60] };
 
-/** The drawing itself. All that it says stands beside it in words too. */
-export function Map({ board, canvas, scene, refits, aim, onSize, ...hands }: Own) {
+const noWords = () => "";
+const nothing = () => NOTHING;
+
+/** Things and the lines between them. It fills what it stands in, and a hand can move it, come closer and choose. */
+export function Drawing({ things, places = [], drawn, chosen, trace, by = "place", below = noWords, hasPlaceNames = true, covers = nothing, name, board: boardOutside, canvas: canvasOutside, refits, aim = "near", onSize, ...hands }: Own) {
+  const [ownBoard, ownCanvas] = [useRef<Board>(null), useRef<HTMLCanvasElement>(null)];
+  const [board, canvas] = [boardOutside ?? ownBoard, canvasOutside ?? ownCanvas];
+  const isCalm = useMedia("(prefers-reduced-motion: reduce)");
+  const all = useMemo(() => drawn ?? allOf(things), [drawn, things]);
+  const scene: Scene = { ...all, things, places, chosen, trace, by, below, hasPlaceNames, covers, isCalm };
   const sample = useRef<HTMLElement>(null);
-  /** Nothing is in its place yet. With the size it is known which boxes lie above the drawing, and then it is put there. */
+  /** Nothing is in its place yet. */
   const isFirst = useRef(true);
-  const now = useRef({ hands, onSize });
+  const now = useRef({ hands, onSize, refits });
   useLayoutEffect(() => {
-    now.current = { hands, onSize };
+    now.current = { hands, onSize, refits };
   });
 
   useLayoutEffect(() => {
@@ -38,9 +57,11 @@ export function Map({ board, canvas, scene, refits, aim, onSize, ...hands }: Own
     const sizes = new ResizeObserver(([entry]) => {
       const { width, height } = entry!.contentRect;
       if (!width || !height) return;
-      now.current.onSize(width > NARROW);
+      now.current.onSize?.(width);
       one.size(width, height);
-      if (!isFirst.current) one.fit();
+      if (isFirst.current && now.current.refits !== undefined) return;
+      one.fit(isFirst.current);
+      isFirst.current = false;
     });
     sizes.observe(own);
     // React listens to a wheel without the right to stop the page from moving.
@@ -66,7 +87,7 @@ export function Map({ board, canvas, scene, refits, aim, onSize, ...hands }: Own
       isFirst.current = false;
     }
     if (before === refits && scene.chosen && scene.chosen.id !== chosen) {
-      if (aim.current === "center") one.center(scene.chosen);
+      if (aim === "center") one.center(scene.chosen);
       else one.bringNear();
     }
   });
@@ -86,7 +107,8 @@ export function Map({ board, canvas, scene, refits, aim, onSize, ...hands }: Own
         ref={canvas}
         tabIndex={0}
         role="img"
-        aria-label="The graph. Arrow keys move it, plus and minus zoom. Use the search to choose a page."
+        className="drawing-canvas"
+        aria-label={name}
         onKeyDown={onKeyDown}
         onPointerDown={({ nativeEvent }) => board.current?.down(nativeEvent)}
         onPointerMove={({ nativeEvent }) => board.current?.over(nativeEvent)}
