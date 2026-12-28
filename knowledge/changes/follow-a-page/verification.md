@@ -98,6 +98,8 @@ the work is at `step-2`, and `step-9` is no step before that: name an earlier on
 
 **4.0b.** `cargo test -p factkeep-contract -p factkeep-core -p factkeep-team` on the join with mandates, `acddd78e`: 1,583 passed, 0 failed, 499 ignored. Clippy with all targets of the three: nothing.
 
+**On the sixth join, `30b5d846`.** All 45 test programs of contract, core and team ended well: 1,599 passed, 0 failed, 505 ignored. `cargo clippy --all-targets` of these three, the server and the command line: nothing. The server and its tests compile, and did not run yet.
+
 ## Breaks on purpose
 
 Each of 26 changes to `crates/core/src/steps*` was made alone in a copy, and at least one test failed:

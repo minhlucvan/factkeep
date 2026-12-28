@@ -92,7 +92,7 @@ impl<S: Store> Team<S> {
     }
 
     /// How an agent stood before its newest decision, and since when. A trial counts from there, so its count goes on by
-    /// itself.
+    /// itself. Before the first decision it was in the team.
     async fn before(
         &self,
         place: &Key,
@@ -103,11 +103,13 @@ impl<S: Store> Team<S> {
             return Err(Error::Conflict(vec![Moved { key: place.clone(), saw: Some(undone), now }]));
         }
         let versions = self.history(std::slice::from_ref(place)).await?.pop().unwrap_or_default();
-        let earlier = versions.iter().rev().find(|record| record.version < undone);
-        let earlier = earlier.and_then(|record| Member::read(&record.fact)).ok_or_else(|| {
+        let Some(earlier) = versions.iter().rev().find(|record| record.version < undone) else {
+            return Ok((Stands::Team, self.now()));
+        };
+        let earlier = Member::read(&earlier.fact).ok_or_else(|| {
             Error::Invalid(
-                "this is the first decision about the agent, so there is none to go back to: say with `stands` how it \
-                 stands from now on"
+                "the decision before this one cannot be read, so there is none to go back to: say with `stands` how \
+                 the agent stands from now on"
                     .into(),
             )
         })?;

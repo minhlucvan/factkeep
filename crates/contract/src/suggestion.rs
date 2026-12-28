@@ -36,6 +36,7 @@ pub struct Suggestion {
 /// Old words, and the ones that an agent tries in their place.
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[schemars(rename = "TriedEdit")]
 pub struct Tried {
     /// The words as they stand on the page.
     pub old: String,

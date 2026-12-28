@@ -24,6 +24,8 @@ over_both! {
     only_a_person_who_may_approve_decides
     the_handbook_says_what_it_is_for
     an_undone_decision_leaves_the_count_where_it_was
+    the_first_decision_is_undone
+    a_decision_that_nobody_can_read_is_not_the_first
     an_undo_that_does_not_fit_changes_nothing
 }
 
@@ -352,13 +354,48 @@ fn an_undone_decision_leaves_the_count_where_it_was<S: Store>(world: World<S>) {
     assert_eq!(undo(&world, &ana(), 8).unwrap().trial, count(4));
 }
 
+/// Scenario: agent-onboarding: The first decision about an agent is undone
+fn the_first_decision_is_undone<S: Store>(world: World<S>) {
+    let stands = || line(&world, "agents/writer").stands;
+    set(&world, "agents/writer", Stands::Out);
+    world.later(1);
+    let bo = common::who("people/bo", factkeep_team::shapes::Role::Approve, "page");
+    let back = undo(&world, &bo, 1).unwrap();
+    assert_eq!((back.stands, back.decided, back.trial), (Stands::Team, Some(Version(2)), None));
+    assert_eq!(line(&world, "agents/writer"), back);
+    let decision = world.get("sys/agents/writer").unwrap();
+    let kept = factkeep_contract::Member::read(&decision.fact).unwrap();
+    assert_eq!((kept.stands, kept.by.as_str()), (Stands::Team, "people/bo"));
+    assert_eq!(kept.at, decision.recorded_at, "it is a decision of this moment");
+    // It is one like every other, so it can be taken back too.
+    assert_eq!(undo(&world, &ana(), 2).unwrap().stands, Stands::Out);
+
+    // Someone else was faster: theirs stays.
+    let ask = |stands, undo| SetMember { agent: key("agents/reader"), stands, undo };
+    let set = |ask: &SetMember| block_on(world.team.set_member(&ana(), ask));
+    set(&ask(Some(ON_TRIAL), None)).unwrap();
+    set(&ask(Some(Stands::Out), None)).unwrap();
+    assert_eq!(code(set(&ask(None, Some(Version(1))))), "conflict");
+    assert_eq!(line(&world, "agents/reader").stands, Stands::Out);
+    assert_eq!(stands(), Stands::Out);
+}
+
+/// Scenario: agent-onboarding: The first decision about an agent is undone
+fn a_decision_that_nobody_can_read_is_not_the_first<S: Store>(world: World<S>) {
+    for stands in ["somewhere", "out"] {
+        let member = json!({"_member": {"stands": stands, "by": "people/ana", "at": "2026-01-05T09:00:00Z"}});
+        world.put("sys/agents/writer", Fact::new(member, Kind::Asserted, Status::Supported));
+    }
+    let no = undo(&world, &ana(), 2).unwrap_err();
+    assert_eq!(no.report().code, "invalid");
+    assert!(no.to_string().contains("cannot be read"), "{no}");
+    assert_eq!(line(&world, "agents/writer").stands, Stands::Out);
+}
+
 /// Scenario: agent-onboarding: An undo that does not fit
 fn an_undo_that_does_not_fit_changes_nothing<S: Store>(world: World<S>) {
     assert_eq!(code(undo(&world, &ana(), 1)), "conflict", "nobody decided yet");
     set(&world, "agents/writer", ON_TRIAL);
-    let first = undo(&world, &ana(), 1).unwrap_err();
-    assert_eq!(first.report().code, "invalid");
-    assert!(first.to_string().contains("first decision"), "{first}");
     set(&world, "agents/writer", Stands::Team);
     let before = (world.last(), line(&world, "agents/writer"));
     for version in [0, 1, 3] {

@@ -166,6 +166,24 @@ fn a_person_reads_the_first_results() {
     assert_eq!(line()["trial"], one_of_one);
 }
 
+/// Scenario: agent-onboarding: The first decision about an agent is undone
+#[test]
+fn an_agent_whose_first_decision_is_undone_works_again() {
+    let folder = Folder::new();
+    let ana = folder.key("acme", "people/ana", "approve").1;
+    let writer = folder.key("acme", "agents/writer", "work").1;
+    let server = folder.serve();
+    let place = |ask: Value| crate::actions::act(&server, &ana, "member.place", &ask);
+    let claim = || server.post(&writer, "/v1/team/claim", &json!({}));
+    let out = place(json!({"agent": "agents/writer", "stands": "out"})).is(200).json();
+    assert_eq!(out["decided"], 1, "{out}");
+    assert_ne!(claim().status, 200, "it is out");
+    let back = place(json!({"agent": "agents/writer", "undo": 1})).is(200).json();
+    assert_eq!((&back["stands"], &back["decided"]), (&json!("team"), &json!(2)), "{back}");
+    claim().is(200);
+    place(json!({"agent": "agents/writer", "undo": 1})).refused(409, "conflict");
+}
+
 /// Scenario: page-questions: Nobody is there
 #[test]
 fn a_question_says_that_its_agent_is_not_there() {

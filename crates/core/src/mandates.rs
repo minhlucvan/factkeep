@@ -11,6 +11,7 @@ use crate::artifact::{Approval, about, approval, by_a_person, verdicts};
 use crate::power::has_power;
 
 mod amounts;
+pub(crate) mod words;
 
 use amounts::{Amount, Apart, short};
 

@@ -5,6 +5,7 @@ use serde_json::{Value, json};
 
 use super::frame::{Tab, a_shop, shot};
 use super::parts::{READ, has, sized};
+use crate::client::commit;
 use crate::mandates::in_a_month;
 
 fn tea(words: &str) -> Value {
@@ -91,6 +92,284 @@ fn each_word_about_a_mandate_can_be_read() {
         }
     }
     tab.ends_clean();
+}
+
+/// The prices of a shop: a person gave a mandate for them, and an agent writes them below `shop/prices`.
+struct Prices {
+    tab: Tab,
+    writer: String,
+}
+
+fn terms(more: &Value) -> Value {
+    let mut terms = json!({
+        "covers": {"scope": "shop/prices", "from": ["agents"]}, "until": in_a_month(), "sample": 20, "over_people": true,
+        "check": [{"rule": "moves-at-most", "percent": 20}],
+    });
+    for (name, value) in more.as_object().unwrap() {
+        terms[name] = value.clone();
+    }
+    json!({"_mandate": terms})
+}
+
+impl Prices {
+    fn new() -> Self {
+        let (tab, address) = a_shop();
+        let writer = tab.door.folder().key(&address, "agents/writer", "work").1;
+        let shop = Self { tab, writer };
+        shop.tab.page("shop/prices", "Prices of tea", "cart");
+        let policy = json!({"_artifact": {"title": "Buying from suppliers", "body": {"markdown": "Ask for two offers."}}});
+        shop.tab
+            .post("/v1/team/push", &json!({"artifacts": [{"key": "policies/buying", "artifact": policy}]}));
+        shop.yes("policies/buying", 1);
+        shop.write("sys/mandates/tea-prices", None, &terms(&json!({"sample": 100})));
+        shop.write(
+            "sys/mandates/new-pages",
+            None,
+            &terms(&json!({"covers": {"scope": "website", "from": ["agents"]}})),
+        );
+        shop.yes("sys/mandates/tea-prices", 1);
+        shop.yes("sys/mandates/new-pages", 1);
+        for tea in ["green", "black", "white"] {
+            let key = format!("shop/prices/{tea}");
+            shop.write(&key, None, &json!(4.0));
+            shop.yes(&key, 1);
+            shop.write(&key, Some(1), &json!(4.2));
+        }
+        shop.write("shop/prices/white", Some(2), &json!(9));
+        shop
+    }
+
+    fn write(&self, key: &str, saw: Option<u64>, value: &Value) {
+        let mut one = commit(key, value, "proposed");
+        one["expected"][0]["version"] = json!(saw);
+        one["writes"][0]["fact"]["evidence"] =
+            json!([{"source": "mail/harbour", "quote": "From Monday: 4.2."}]);
+        self.tab.post_as(&self.writer, "/v1/store/commit", &one);
+    }
+
+    fn yes(&self, key: &str, saw: u64) {
+        self.tab.post("/v1/team/review", &json!({"key": key, "saw": saw, "act": "approve"}));
+    }
+
+    fn price(&self, tea: &str) -> Value {
+        let key = format!("shop/prices/{tea}");
+        let got = self.tab.post("/v1/store/get", &json!({"keys": [key]}));
+        got["records"][0]["fact"]["value"].clone()
+    }
+
+    fn words(&mut self) -> String {
+        self.tab.run("document.querySelector('#page').innerText").as_str().unwrap().to_owned()
+    }
+
+    fn press(&mut self, name: &str) {
+        self.tab.run("document.querySelector('#scroll').focus()");
+        self.tab.tab_to(name);
+        self.tab.browser.press(&["Enter"]);
+    }
+
+    #[track_caller]
+    fn shows(&mut self, words: &str) {
+        self.tab.until(&format!("document.body.innerText.includes({})", json!(words)));
+    }
+}
+
+const TEA_PRICES: &str = "/trust/tea-prices";
+const IS_TOLD: &str = "document.querySelector('.one-mandate details')";
+
+/// Scenario: trust-page: Pause all
+/// Scenario: trust-page: One of them goes on
+#[test]
+#[ignore = "it needs a browser"]
+fn all_are_paused_and_one_goes_on() {
+    let mut shop = Prices::new();
+    shop.tab.go(
+        "/trust",
+        "document.querySelectorAll('[aria-label=\"What agents may do without asking\"] li').length === 2",
+    );
+    has(&shop.tab.browser.heard(), "heading \"What agents may do without asking\" level=2");
+    assert!(shop.words().contains("3 accepted, 4 left to you"), "{}", shop.words());
+    shop.press("Pause all");
+    let paused =
+        "[...document.querySelectorAll('#page .tag')].filter((it) => it.textContent === 'Paused').length";
+    shop.tab.until(&format!("{paused} === 2"));
+    shop.shows("by you, today");
+    assert!(!shop.words().contains("Pause all"), "nothing is left to pause");
+    shop.write("shop/prices/green", Some(2), &json!(4.3));
+
+    shop.press("Tea prices");
+    shop.tab.until(&format!("location.pathname === '{TEA_PRICES}' && {IS_TOLD}"));
+    shop.shows("Paused by you, today. Every change is left to a person.");
+    shop.press("Let it go on");
+    shop.tab.until("!document.querySelector('.one-mandate .banner')");
+    shop.write("shop/prices/black", Some(2), &json!(4.3));
+    shop.shows("4 accepted, 4 of them today");
+    shop.tab.go("/trust", &format!("{paused} === 1"));
+    let other = "[...document.querySelectorAll('li')].find((it) => it.textContent.includes('Paused')).textContent.includes('New pages')";
+    assert_eq!(shop.tab.run(other), true, "letting one go on starts no other");
+    shop.tab.ends_clean();
+}
+
+/// Scenario: trust-page: Something changed in between
+#[test]
+#[ignore = "it needs a browser"]
+fn what_it_accepted_is_taken_back_in_two_steps() {
+    let mut shop = Prices::new();
+    shop.tab.go(TEA_PRICES, IS_TOLD);
+    shop.press("Take back what it accepted");
+    shop.shows("3 changes. 2 go back to the value from before.");
+    shop.shows("One stays, because someone changed or refused it since");
+    assert_eq!(shop.price("green"), json!(4.2), "the first step writes nothing");
+    // A person corrects one while the numbers are read.
+    shop.tab.post("/v1/store/commit", &{
+        let mut one = commit("shop/prices/green", &json!(4.1), "proposed");
+        one["expected"][0]["version"] = json!(2);
+        one
+    });
+    shop.press("Take 2 back");
+    shop.shows("Something changed since you looked, so nothing is taken back.");
+    assert_eq!((shop.price("green"), shop.price("black")), (json!(4.1), json!(4.2)));
+    shop.shows("1 goes back");
+    shop.press("Take 1 back");
+    shop.shows("1 change is back to the value from before");
+    assert_eq!((shop.price("green"), shop.price("black")), (json!(4.1), json!(4.0)));
+    shop.tab.ends_clean();
+}
+
+/// Scenario: trust-page: Someone asks why a price counts
+#[test]
+#[ignore = "it needs a browser"]
+fn the_way_of_a_price_is_told_to_its_end() {
+    let mut shop = Prices::new();
+    shop.tab.go(TEA_PRICES, IS_TOLD);
+    shop.tab.run(&format!("{IS_TOLD}.querySelector('summary').click()"));
+    shop.tab.until("document.querySelector('.trail')?.innerText.includes('No person approved it')");
+    let trail = shop.tab.run("document.querySelector('.trail').innerText").as_str().unwrap().to_owned();
+    for part in [
+        "From Monday: 4.2.",
+        "Writer wrote it",
+        "Moves little:",
+        "at its version 1",
+        "Ana gave the mandate today",
+    ] {
+        assert!(trail.contains(part), "{part} is missing in {trail}");
+    }
+    // Trying it writes nothing.
+    shop.press("Try it on the last 30 days");
+    shop.shows("This only looks. It changed nothing.");
+    shop.shows("It moves from 4.2 to 9");
+    shop.tab.ends_clean();
+}
+
+/// Scenario: trust-page: One of them had been refused
+/// Scenario: trust-page: A person wants it different
+#[test]
+#[ignore = "it needs a browser"]
+fn a_sentence_becomes_a_mandate_after_a_yes() {
+    let mut shop = Prices::new();
+    for (cup, act) in [("mug", "refuse"), ("bowl", "approve")] {
+        let key = format!("shop/cups/{cup}");
+        shop.write(&key, None, &json!(2.0));
+        shop.yes(&key, 1);
+        shop.write(&key, Some(1), &json!(2.1));
+        shop.tab.post("/v1/team/review", &json!({"key": key, "saw": 2, "act": act, "text": "So."}));
+    }
+    shop.tab.go("/trust", "document.querySelector('a[href=\"/trust?new\"]')");
+    shop.press("Let something happen without asking");
+    shop.tab.until("document.activeElement.ariaLabel === 'What may happen without asking you?'");
+    shop.tab.browser.write("Take over the prices of cups.");
+    shop.tab.browser.key("Enter");
+    shop.shows("Writer got it as a task.");
+    let task = shop.tab.run("document.querySelector('.ans a').getAttribute('href').split('/t/')[1]");
+    let task = json!(format!("sys/tasks/{}", task.as_str().unwrap()));
+    shop.tab.post_as(&shop.writer, "/v1/team/claim", &json!({"task": task}));
+    let cups = terms(&json!({"covers": {"scope": "shop/cups", "from": ["agents"]}}));
+    shop.write("sys/mandates/cup-prices", None, &cups);
+
+    shop.tab.go("/trust", "document.querySelector('[aria-label=\"Waits for you\"] li')");
+    shop.shows("Writer made this mandate from your sentence");
+    shop.press("Cup prices");
+    shop.shows("You said: “Take over the prices of cups.” Writer made this of it:");
+    shop.shows("2 of 4 changes taken over. A person refused or corrected one of these:");
+    let is_before = "document.querySelector('[aria-label=\"What a person refused or corrected\"] li').compareDocumentPosition(document.querySelector('.button.main')) === Node.DOCUMENT_POSITION_FOLLOWING";
+    assert_eq!(shop.tab.run(is_before), true, "it stands before the yes");
+    let yes =
+        "[...document.querySelectorAll('button')].find((it) => it.textContent.startsWith('Yes, until '))";
+    shop.tab.until(&format!("{yes} && !{yes}.disabled"));
+    shop.press("Change something");
+    shop.tab.until("document.activeElement.ariaLabel === 'What should be different?'");
+    shop.tab.browser.write("Only down.");
+    shop.tab.browser.key("Enter");
+    shop.shows("is asked to change it: “Only down.”");
+    shop.tab.until(&format!("{yes}.disabled"));
+    // The new version is there, so one may say yes to it.
+    let cups = terms(&json!({"covers": {"scope": "shop/cups", "from": ["agents"]}, "per_day": 5}));
+    shop.write("sys/mandates/cup-prices", Some(1), &cups);
+    shop.tab.until(&format!("{yes} && !{yes}.disabled"));
+    shop.tab.run(&format!("{yes}.click()"));
+    shop.tab.until("location.pathname === '/trust'");
+    shop.tab.until(
+        "document.querySelectorAll('[aria-label=\"What agents may do without asking\"] li').length === 3",
+    );
+    shop.tab.ends_clean();
+}
+
+#[test]
+#[ignore = "it needs a browser"]
+fn the_page_of_a_mandate_can_be_read() {
+    let mut shop = Prices::new();
+    for (width, scheme) in [(1130, "light"), (1130, "dark"), (375, "light"), (375, "dark")] {
+        sized(&mut shop.tab.browser, width, 900);
+        let wanted = json!({"features": [{"name": "prefers-color-scheme", "value": scheme}]});
+        shop.tab.browser.call("Emulation.setEmulatedMedia", &wanted);
+        for (path, there) in [
+            ("/trust", "document.querySelector('.trust a.button')"),
+            (TEA_PRICES, IS_TOLD),
+            ("/trust?new", "document.querySelector('.ask')"),
+        ] {
+            shop.tab.go(path, there);
+            if path == TEA_PRICES {
+                shop.press("Take back what it accepted");
+                shop.shows("go back");
+            }
+            for size in ["", "200%"] {
+                shop.tab.run(&format!("document.documentElement.style.fontSize = '{size}'"));
+                assert_eq!(shop.tab.run(READ)["wrong"], json!([]), "{path} {width} {scheme} {size}");
+                let fits = "document.querySelector('#scroll').scrollWidth <= document.querySelector('#scroll').clientWidth";
+                assert_eq!(shop.tab.run(fits), true, "{path} {width} {size} moves to the side");
+            }
+        }
+    }
+    shop.tab.ends_clean();
+}
+
+/// Pictures to lay beside the approved design. Nothing is judged here.
+#[test]
+#[ignore = "it writes pictures into the folder in FACTKEEP_PICTURES"]
+fn pictures_of_policies_and_mandates() {
+    let Ok(folder) = std::env::var("FACTKEEP_PICTURES") else { return };
+    let mut shop = Prices::new();
+    shop.write("sys/mandates/cup-prices", None, &terms(&json!({})));
+    let list = "document.querySelector('.trust a.button')";
+    let back = "[...document.querySelectorAll('button')].find((it) => it.textContent.startsWith('Take back')).click()";
+    for (look, width, scheme) in [("wide", 1130, "light"), ("dark", 1130, "dark"), ("phone", 375, "light")] {
+        sized(&mut shop.tab.browser, width, 1700);
+        let wanted = json!({"features": [{"name": "prefers-color-scheme", "value": scheme}]});
+        shop.tab.browser.call("Emulation.setEmulatedMedia", &wanted);
+        let tab = &mut shop.tab;
+        shot(tab, &folder, "trust-list", look, "/trust", list, "0");
+        shot(tab, &folder, "trust-new", look, "/trust?new", "document.querySelector('.ask')", "0");
+        shot(
+            tab,
+            &folder,
+            "trust-before",
+            look,
+            "/trust/cup-prices",
+            "document.querySelector('.button.main')",
+            "0",
+        );
+        let open = format!("{back};document.querySelector('.one-mandate details summary').click()");
+        shot(tab, &folder, "trust-one", look, TEA_PRICES, IS_TOLD, &open);
+    }
 }
 
 /// Pictures to lay beside the approved design. Nothing is judged here.

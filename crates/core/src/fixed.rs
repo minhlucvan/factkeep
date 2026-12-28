@@ -84,6 +84,8 @@ listed! {
         MoveApproved,
         /// Settling a comment.
         Settle,
+        /// Saying yes, longer or no to other words that an agent tries, or taking a yes back.
+        DecideTry,
         /// Answering for a task that waits for a person.
         Answer,
         /// Skipping a step of a run.
@@ -124,6 +126,7 @@ impl OnlyPeople {
             Self::WriteDecided => "writing anything that is not proposed",
             Self::MoveApproved => "moving what a person approved",
             Self::Settle => "settling a comment",
+            Self::DecideTry => "deciding what an agent tries",
             Self::Answer => "answering for a task",
             Self::SkipStep => "skipping a step",
             Self::StopRun => "stopping a run",
@@ -149,9 +152,12 @@ impl OnlyPeople {
             | Self::GiveMandate
             | Self::PauseMandate
             | Self::ResumeMandate => About::Rights,
-            Self::Decide | Self::WriteDecided | Self::MoveApproved | Self::Settle | Self::UndoMandate => {
-                About::Decided
-            }
+            Self::Decide
+            | Self::WriteDecided
+            | Self::MoveApproved
+            | Self::Settle
+            | Self::DecideTry
+            | Self::UndoMandate => About::Decided,
             Self::Answer
             | Self::SkipStep
             | Self::StopRun
@@ -175,6 +181,7 @@ impl OnlyPeople {
             | Self::WriteDecided
             | Self::MoveApproved
             | Self::Settle
+            | Self::DecideTry
             | Self::Answer
             | Self::SkipStep
             | Self::Sign

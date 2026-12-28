@@ -5,12 +5,14 @@
 mod common;
 
 use common::{World, agent, block_on, key, made, new, nothing, who};
-use factkeep_contract::{Act, At, Dependency, Fact, Kind, Review, Stands, Status, Store, Version, Write};
+use factkeep_contract::{
+    Act, At, Dependency, Fact, Kind, Review, Stands, Status, Store, TryAct, Version, Write,
+};
 use factkeep_core::{OnlyPeople, Power};
 use factkeep_team::Error;
 use factkeep_team::shapes::{
-    Answer, GiveStep, Judge, PauseMandate, PlaceResult, Push, ResumeMandate, Role, SetMember, Skip, StepDone,
-    Stop, UndoMandate, Who,
+    Answer, DecideTry, GiveStep, Judge, PauseMandate, PlaceResult, Push, ResumeMandate, Role, SetMember,
+    Skip, StepDone, Stop, UndoMandate, Who,
 };
 use serde_json::json;
 
@@ -57,6 +59,18 @@ fn tries<S: Store>(world: &World<S>, act: OnlyPeople) -> Option<Result<(), Error
             block_on(team.write(me, writes, expected)).map(drop)
         }
         OnlyPeople::Settle => block_on(team.settle(me, &key("sys/reviews/yes/comments/a"))).map(drop),
+        OnlyPeople::DecideTry => {
+            let ask = DecideTry {
+                suggestion: key("sys/suggestions/yes/agents/scout/1"),
+                saw: Version(1),
+                act: TryAct::Yes,
+                page_saw: Some(Version(1)),
+                back: None,
+                text: why,
+                unmoved: Vec::new(),
+            };
+            block_on(team.decide_try(me, &ask)).map(drop)
+        }
         OnlyPeople::Answer => {
             let answer = Answer { task, saw: Version(1), text: why, drop: false };
             block_on(team.answer(me, &answer)).map(drop)
@@ -111,6 +125,7 @@ fn tries<S: Store>(world: &World<S>, act: OnlyPeople) -> Option<Result<(), Error
                 only: Some(about),
                 why,
                 yes: true,
+                saw: None,
             };
             block_on(team.undo(me, &ask)).map(drop)
         }

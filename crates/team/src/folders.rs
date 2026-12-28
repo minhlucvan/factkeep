@@ -9,7 +9,7 @@ use factkeep_contract::{
     Act, Artifact, At, Expected, Fact, Folder, FromFile, Key, Record, Review, Store, StoreError, Version,
     Write,
 };
-use factkeep_core::{rule_that_counts, takes_its_file_along, verdicts};
+use factkeep_core::{Approval, approval, part_of, rule_that_counts, takes_its_file_along, verdicts};
 
 use crate::Error;
 use crate::day::came_from;
@@ -17,6 +17,11 @@ use crate::index::by_a_person;
 use crate::placing::is_draft;
 use crate::shapes::{Role, Who};
 use crate::team::{Team, is_ours, role};
+
+/// Whether a round by this rule looks at this file and at the page that stands here.
+pub fn is_looked_at(rule: &Folder, path: &str, page: &Key) -> bool {
+    part_of(rule, path).is_some_and(|part| page.is_within(&part.to))
+}
 
 /// Who keeps a folder in step.
 struct Keepers {
@@ -45,6 +50,17 @@ impl<S: Store> Team<S> {
             }
         }
         Ok(brought)
+    }
+
+    /// The rule of a folder that counts now, and which version of it that is.
+    pub async fn rule_now(&self, folder: &Key) -> Result<Option<(Version, Folder)>, Error> {
+        let both = [folder.clone(), Review::decision_key(folder)];
+        let histories = self.store().history(&both, At::Latest).await?;
+        let [versions, decisions] = histories.as_slice() else { return Ok(None) };
+        let Approval::Version(version) = approval(versions, decisions, by_a_person) else { return Ok(None) };
+        let record = versions.iter().find(|record| record.version == version);
+        let rule = record.and_then(|record| Folder::read(&record.fact)).and_then(Result::ok);
+        Ok(rule.map(|rule| (version, rule)))
     }
 
     async fn keepers(&self, folder: &Key) -> Result<Keepers, Error> {

@@ -194,7 +194,7 @@ export function Handbook() {
           <Item one={one} name={namesIn(value.places)(COMPANY)} depth={0} isOpen={value.total <= FEW} />
         </ul>
       )}
-      <Row look={LOOKS.trust} name="Policies" {...link("/trust")} isHere={place.path === "/trust" || here === POLICIES || (here?.startsWith(`${POLICIES}/`) ?? false)} />
+      <Row look={LOOKS.trust} name="Policies and mandates" {...link("/trust")} isHere={place.path === "/trust" || place.path.startsWith("/trust/") || here === POLICIES || (here?.startsWith(`${POLICIES}/`) ?? false)} />
     </>
   );
 }

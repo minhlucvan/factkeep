@@ -1,6 +1,9 @@
 //! What a person approved ahead of time, how far it is, and how they stop it and take back what it did.
 
-use factkeep_contract::{Checked, Dependency, Key, Mandate, Pause, Timestamp, Version};
+use factkeep_contract::{
+    Author, CheckInWords, Checked, CommitId, Dependency, Evidence, Key, Mandate, Pause, Stopped, Timestamp,
+    Value, Version, Word,
+};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -25,6 +28,18 @@ pub struct MandateLine {
     /// Who approved it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub given_by: Option<String>,
+    /// When they did.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub given_at: Option<Timestamp>,
+    /// Who wrote the version that waits.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub suggested_by: Option<String>,
+    /// When they did.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub suggested_at: Option<Timestamp>,
+    /// The words of a person from which its newest version was made.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub asked: Option<AskedFor>,
     /// What it says: the approved version, or else the one that waits.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub says: Option<Mandate>,
@@ -90,6 +105,10 @@ pub struct UndoMandate {
     /// Do it. Without this word it is only shown, and nothing is written.
     #[serde(default)]
     pub yes: bool,
+    /// The `upto` of the answer that a person saw. What was accepted after it stays and is named. If one that would go back
+    /// changed since, nothing is written, and the answer is what they would see now.
+    #[serde(default)]
+    pub saw: Option<CommitId>,
 }
 
 /// What was taken back, or would be.
@@ -103,6 +122,11 @@ pub struct Undone {
     pub kept: Vec<KeptBack>,
     /// What rests on the versions that are taken back, and is stale after that.
     pub rests: Vec<Dependency>,
+    /// The commit up to which this looked at what the mandate accepted.
+    pub upto: CommitId,
+    /// What the mandate accepted after the commit that the person saw. It stays.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub later: Vec<Dependency>,
 }
 
 /// One fact whose accepted version is taken back.
@@ -258,4 +282,173 @@ pub struct AcceptedFact {
     /// What each check said.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub checks: Vec<Checked>,
+    /// The value before and after, if it is no page. Only the first 50 have it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub moved: Option<Moved>,
+}
+
+/// The words of a person from which an agent makes a mandate.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct AskedFor {
+    /// The task that came of it.
+    pub task: Key,
+    /// What they said.
+    pub words: String,
+    /// Who said it.
+    pub by: String,
+}
+
+/// Asks an agent to make a mandate from the words of a person, or to change one. Needs `work`.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AskForMandate {
+    /// What may happen without a person, or what should be different, in their own words.
+    pub words: String,
+    /// The mandate to change. Without it, a new one.
+    #[serde(default)]
+    pub change: Option<Key>,
+    /// The agent that should do it. Without one, the server takes one that can, if there is any.
+    #[serde(default, rename = "for")]
+    pub agent: Option<Key>,
+}
+
+/// The task that came of it.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct AskedForMandate {
+    /// The task.
+    pub task: Key,
+    /// The agent that it is for. Without one, none of this space can do it now, and it waits for the first that can.
+    #[serde(default, rename = "for", skip_serializing_if = "Option::is_none")]
+    pub agent: Option<Key>,
+}
+
+/// Which mandate to show whole.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MandateAsk {
+    /// The mandate.
+    pub mandate: Key,
+}
+
+/// All about one mandate.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct MandateStory {
+    /// The same as in the list of mandates.
+    #[serde(flatten)]
+    pub line: MandateLine,
+    /// What a person approved.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub now: Option<MandateInWords>,
+    /// What waits for a yes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub next: Option<MandateInWords>,
+    /// How many of what it accepted were picked for a person to look at.
+    pub sample: usize,
+    /// At how many of these someone looked.
+    pub looked: usize,
+    /// What a person wants different, as long as the new version is not there. Nobody should say yes before.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub changing: Option<Changing>,
+}
+
+/// A change of a mandate that somebody asked for.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct Changing {
+    /// What should be different.
+    #[serde(flatten)]
+    pub asked: AskedFor,
+    /// The agent that the task is for.
+    #[serde(default, rename = "for", skip_serializing_if = "Option::is_none")]
+    pub agent: Option<Key>,
+}
+
+/// One version of a mandate, in words that people read.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct MandateInWords {
+    /// The version.
+    pub version: Version,
+    /// The mandate, to try it. Nothing if nobody can read it here, and then it accepts nothing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub says: Option<Mandate>,
+    /// What a yes to it means.
+    pub words: Vec<Word>,
+    /// Its checks, each as it was written if this program does not know it.
+    pub checks: Vec<CheckInWords>,
+}
+
+/// Asks how one accepted version came. Needs `read`.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WayAsk {
+    /// The fact.
+    pub key: Key,
+    /// The version that a mandate accepted.
+    pub version: Version,
+}
+
+/// The whole way of one accepted version, from its source to the person who gave the mandate.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct Way {
+    /// The version.
+    #[serde(flatten)]
+    pub what: Dependency,
+    /// Where it comes from, with the words there.
+    pub sources: Vec<Evidence>,
+    /// Who wrote it.
+    pub by: Author,
+    /// When.
+    pub at: Timestamp,
+    /// What each check said.
+    pub checks: Vec<Checked>,
+    /// The mandate, at the version that accepted it.
+    pub mandate: Dependency,
+    /// Who gave that.
+    pub given_by: String,
+    /// When they did, if it is still the version that counts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub given_at: Option<Timestamp>,
+}
+
+/// A value that is no page, before and after a change.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct Moved {
+    /// What counted before. Nothing if there was none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub was: Option<Value>,
+    /// What stands there after it.
+    pub now: Value,
+}
+
+/// Asks for all that one mandate left to a person. Needs `read`.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LeftAsk {
+    /// The mandate.
+    pub mandate: Key,
+}
+
+/// What one mandate left to a person, and nobody decided since.
+#[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct LeftList {
+    /// The newest first, at most 500.
+    pub left: Vec<LeftFact>,
+    /// How many there are.
+    pub total: usize,
+}
+
+/// One change that a mandate left to a person.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct LeftFact {
+    /// The version that waits.
+    #[serde(flatten)]
+    pub what: Dependency,
+    /// What a person calls it.
+    pub title: String,
+    /// When it was left.
+    pub at: Timestamp,
+    /// Why this mandate left it. Another one can have left it for another reason.
+    pub stopped: Stopped,
+    /// The value before and after, if it is no page. Only the first 50 have it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub moved: Option<Moved>,
 }

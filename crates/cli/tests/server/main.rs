@@ -61,6 +61,7 @@ mod shapes;
 mod small_edits;
 mod spaces;
 mod starting;
+mod suggestions;
 mod team;
 mod tips;
 mod todays;
