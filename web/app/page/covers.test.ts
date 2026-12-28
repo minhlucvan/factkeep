@@ -78,6 +78,11 @@ test("what a page rests on is called as people call it, and leads there", () => 
   ]);
 });
 
+test("a work is called one, and keeps the part of its key that tells it from others", () => {
+  const review = page({ evidence: [{ source: "sys/runs/2026-02-06-1f0c" }] });
+  expect(says(review)).toEqual([["What it was made from:", "a work that was started (2026-02-06-1f0c)"]]);
+});
+
 test("what the program of a folder always writes is no news", () => {
   const brought = page({ text: "From the folder shop." });
   expect(says(brought)).toEqual([["What its writer says about it: From the folder shop."]]);

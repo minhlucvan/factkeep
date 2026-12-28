@@ -221,8 +221,14 @@ fn who_only_reads_is_told_of_a_newer_version() {
     let mut next = document("suppliers/hill", "Hill Farm", &HILL.replace("In May.", "In June."));
     next["saw"] = json!(1);
     tab.post("/v1/team/push", &json!({"artifacts": [next]}));
-    tab.until(
-        "document.querySelector('#page [role=status]').innerText.includes('There is a newer version.')",
+    // Several places on a page can tell something. Only this one speaks now, so nothing is said over it.
+    let told = "[...document.querySelectorAll('#page [role=status]')].map((it) => it.innerText.trim()).filter(Boolean)";
+    tab.until(&format!("{told}.length > 0"));
+    let told = tab.run(told);
+    assert!(
+        told.as_array().unwrap().len() == 1
+            && told[0].as_str().unwrap().contains("There is a newer version."),
+        "{told}"
     );
     assert_eq!(tab.run("document.querySelector('#doc').innerText.includes('In May.')"), true);
     tab.run(
