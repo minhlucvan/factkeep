@@ -197,7 +197,8 @@ Everything runs with the join of the main line, and its output stands there. On 
 
 ## Not run
 
-- The walk `walk::trust::a_policy_says_which_version_holds`. It is written and formatted, and nobody has compiled or run it: the lead runs the server and the walks with the next join. `wayTo` was in the new page already, so this walk was never red for the way back.
+- `the_map_leaves_out_what_another_mandate_holds` and the two tests in `crates/server/src/map.rs`. They compile. The lead runs the first one red, without the new lines, and all of them green, with the next join.
+- The walk `walk::trust::a_policy_says_which_version_holds`. It compiles, and nobody has run it: the lead runs the server and the walks with the next join. `wayTo` was in the new page already, so this walk was never red for the way back.
 - The whole suite and the other walks after the last measures of the page. Only styles changed. The 9 tests of `/v1/trust`, the 19 walks of the page and the frame, and the 196 tests of the web passed on them.
 - The wall, 1.5: it waits for 5.5 of `keep-one-tree`.
 - The walls of this part, 2.7: a mandate for a closed space, and who sees a mandate sees all of it. They wait like 1.5.

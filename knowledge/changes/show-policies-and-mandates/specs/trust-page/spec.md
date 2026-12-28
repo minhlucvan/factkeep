@@ -193,12 +193,22 @@ From each accepted change the page SHALL reach its source with the quote, the wr
 - **THEN** all five stand there in this order, and the page says that no person approved the price
 
 ### Requirement: Agents know what may count
-The map of a place SHALL name the mandates that cover it and are not paused, beside the rules that hold there, and say what they cover. It MUST NOT give an agent their limits. It MUST name at most three, and how many more the reader may see.
+The map of a place SHALL name the mandates that cover it and by which a change can count now, beside the rules that hold there, and say what they cover. One that another mandate holds, around it or inside it, MUST NOT be among them. It MUST NOT give an agent their limits. It MUST name at most three, and how many more the reader may see.
 
 #### Scenario: An agent begins a task
 - **GIVEN** a mandate that covers `buying`, and one that is paused
 - **WHEN** an agent asks for the map of `buying`
 - **THEN** it gets the name of the first and what it covers, without its limits, and not the paused one
+
+#### Scenario: One stands inside another that is paused
+- **GIVEN** a mandate inside another one that covers all of it
+- **WHEN** a person pauses the outer one, and an agent asks for the map
+- **THEN** neither is there, and both are back when the outer one goes on
+
+#### Scenario: Nobody can read one of them
+- **GIVEN** a mandate inside another one, and the file of one of the two is lost
+- **WHEN** an agent asks for the map
+- **THEN** neither is there
 
 #### Scenario: Many mandates
 - **GIVEN** a place with 40 mandates
