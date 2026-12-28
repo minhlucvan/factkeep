@@ -409,6 +409,7 @@ mod tests {
         assert_eq!(page("system/a").unwrap(), "https://facts.example.com/w/system/a");
         assert_eq!(page("sys/tasks/a/b").unwrap(), "https://facts.example.com/t/a/b");
         assert_eq!(page("sys/folders/shop").unwrap(), "https://facts.example.com/w/sys/folders/shop");
+        assert_eq!(page("shop/mandates/tea").unwrap(), "https://facts.example.com/pages/shop/mandates/tea");
         assert_eq!(page("sys/reviews/reports/may"), None);
     }
 }

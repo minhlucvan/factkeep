@@ -6,8 +6,8 @@ use std::time::{Duration, Instant};
 use factkeep_app::{Address, AnyStore, Error, from_toml, worker};
 use factkeep_contract::wire::Refusal;
 use factkeep_contract::{
-    Artifact, At, Author, Body, Clock, CommitId, Dependency, Drafted, Folder, Key, Page, Question, Record,
-    Review, Seat, Store, TryState, Version,
+    Artifact, At, Author, Body, Clock, CommitId, Dependency, Drafted, Folder, Key, Mandate, Page, Question,
+    Record, Review, Seat, Store, TryState, Version,
 };
 use factkeep_store_remote::{Client, RemoteStore};
 use factkeep_team::files::{Files, Hash};
@@ -97,6 +97,8 @@ pub fn files_of(address: &Address) -> Option<PathBuf> {
 pub fn page(app: &str, key: &Key) -> String {
     match key.as_str().strip_prefix("sys/tasks/") {
         Some(task) => format!("{app}t/{task}"),
+        // The app leads on from there to all that a mandate says. A text that lies among them opens there too.
+        None if Mandate::is_place(key) => format!("{app}pages/{key}"),
         None => format!("{app}w/{key}"),
     }
 }
