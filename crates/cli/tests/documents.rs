@@ -110,6 +110,19 @@ cd ..
         "sudo cp deploy/Caddyfile /etc/caddy/Caddyfile\nsudo systemctl reload caddy\ncurl https://facts.example.com/healthz\n",
         "it needs Caddy and a name on the internet",
     ),
+    (
+        "factkeep artifact put plugins/dsh dsh\nfactkeep approve plugins/dsh --saw 1\nfactkeep runner allow plugins/dsh --saw 1\n",
+        "a server with a person and an agent belongs to it, as in the shop plugin. boxed.rs does the same",
+    ),
+    (
+        "docker build -q -f dsh/Containerfile dsh\ndocker build -q -f deploy/Containerfile .\n",
+        "it needs Docker, which downloads what it builds on",
+    ),
+    ("factkeep login --as agents/analyst\n", "it needs the server above. boxed.rs logs an agent in"),
+    (
+        "factkeep runner check\nfactkeep runner\n",
+        "it needs Docker. evals/dsh/whole.py runs both with real containers",
+    ),
 ];
 
 /// Documents for the people who make Factkeep, not for its users.

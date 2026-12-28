@@ -1,0 +1,85 @@
+# Agents with the DeepSeek Harness
+
+A bundle that runs an agent by itself, in a container on your computer. It takes a question to a tool, works on it alone, and hands in a proposal. The agent sees one folder and no key, and reaches only the model, its space in Factkeep, and the hosts that you name.
+
+## Who it is for
+
+A team that asks an agent the same kind of question again and again, such as a page for the owner each week, and wants the answer without a person beside it.
+
+## When not to use it
+
+- **The pages must not leave your computer.** What the agent reads goes to the model of DeepSeek.
+- **You do not trust the work at all.** A container shares its core with the computer. Use a computer of its own.
+- **You have no program for containers,** or the computer runs Windows.
+- **A program can answer.** A script costs nothing and says the same each time.
+
+## Start
+
+You need a server with a space, a bundle with a tool that an agent answers, such as [the shop plugin](../shop-plugin/README.md), Docker or OrbStack, and a key of DeepSeek. This costs money, so none of it is tried by our tests.
+
+### 1. Bring the bundle, and say yes twice
+
+One agent hands the folder `dsh` in. A person approves it, and a person of this computer allows it here:
+
+```sh
+factkeep artifact put plugins/dsh dsh
+factkeep approve plugins/dsh --saw 1
+factkeep runner allow plugins/dsh --saw 1
+```
+
+### 2. Build the two images
+
+The first is the harness. The second is Factkeep itself for Linux, built from the folder of its source: the proxy runs in it. Each command prints a name that begins with `sha256:`.
+
+```sh
+docker build -q -f dsh/Containerfile dsh
+docker build -q -f deploy/Containerfile .
+```
+
+### 3. Name the agent, its limits and the key
+
+Log the agent in, and write this into the file that `factkeep runner allow` named. The key stands under the bundle, and only you may read the file.
+
+```sh
+factkeep login --as agents/analyst
+```
+
+```toml
+[bundles."plugins/dsh"]
+sha256 = "..."
+env = { DEEPSEEK_KEY = "..." }
+
+[agents."agents/analyst"]
+harness = "plugins/dsh"
+image = "sha256:..."
+proxy = "sha256:..."
+model = "deepseek-flash"
+model_at = "https://api.deepseek.com/anthropic"
+key = "DEEPSEEK_KEY"
+tokens_per_day = 5_000_000
+```
+
+| If you want another | Write | Without it |
+| --- | --- | --- |
+| Hosts that it may reach, by their exact names | `hosts = ["registry.npmjs.org"]` | none |
+| Processors, memory, processes | `processors`, `memory_mb`, `processes` | 2, 2048, 256 |
+| Size of its folder | `disk_mb` | 10240 |
+| Starts in a day | `per_day` | 50 |
+
+**Whoever may write to a host can send data there.** Name only hosts that you would trust with what the agent reads.
+
+### 4. Try the walls, then run
+
+```sh
+factkeep runner check
+factkeep runner
+```
+
+The check starts no agent and asks no model. It says for each wall what it tried and whether that held. If one is open, no agent starts.
+
+## Use your own
+
+- **What the agent does** stands in the `instructions` of its tool, not here. A person approves them with that bundle.
+- **Another program for agents** works too, if it speaks the Agent Client Protocol over its input and output. Copy this folder, and change `Containerfile` and `run`.
+- **A new version of `dsh`** is a new `package.json` with its lock file. That is a new version of the bundle, so both people say yes again.
+- **What it did** lies in the folder `boxes` beside your settings: `last-session.jsonl` for the last work, and `state/calls.jsonl` for each call and its tokens. No key stands there.
