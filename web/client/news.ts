@@ -64,6 +64,10 @@ export class News {
   #stands: Record<string, Commit> = {};
   #isAway = false;
   #tries = 0;
+  /** Whether this tab holds the line, or tries to. */
+  #leads = false;
+  /** What ends each pause after a try without luck. */
+  readonly #rests = new Set<() => void>();
   /** Counts what was heard, so that silence is noticed. */
   #heard = 0;
   /** Ends the line, and it opens again. */
@@ -103,10 +107,23 @@ export class News {
     this.#channel.close();
   }
 
+  /** The server gave an answer to something else, so it is there. The news are asked for once and at once. If they fail
+   * again, the pauses go on where they were. */
+  answered(): void {
+    if (!this.#isAway || this.#end.signal.aborted) return;
+    this.#answers(true);
+    const rests = [...this.#rests];
+    for (const goOn of rests) goOn();
+    // Another tab has the line, and may rest for long.
+    if (!rests.length && !this.#leads) void this.#catchUp();
+  }
+
   /** Has the line while `may` says so, or asks and waits where no line comes through. */
   async #lead(may: () => boolean): Promise<void> {
     const { signal } = this.#end;
+    this.#leads = true;
     let turns = 0;
+    let hasFailed = false;
     while (!signal.aborted) {
       if (!may()) {
         await this.#changesSight();
@@ -117,7 +134,7 @@ export class News {
       const unwatch = this.#tab.watchSeen(() => void (may() || cut.abort()));
       let isGood: boolean;
       if (turns > 0) {
-        const wait = turns === TURNS || this.#isAway || this.#mark === undefined ? 0 : BEAT / 1_000;
+        const wait = turns === TURNS || hasFailed || this.#isAway || this.#mark === undefined ? 0 : BEAT / 1_000;
         isGood = await this.#ask(wait, cut.signal, (event, mark) => this.#tell(event, mark));
         turns--;
       } else {
@@ -126,7 +143,8 @@ export class News {
         isGood = how !== "failed";
       }
       unwatch();
-      if (!isGood && !cut.signal.aborted) await this.#pause(waitAfter(++this.#tries));
+      hasFailed = !isGood && !cut.signal.aborted;
+      if (hasFailed) await this.#rest();
     }
   }
 
@@ -269,7 +287,7 @@ export class News {
         } catch (error) {
           if (this.#end.signal.aborted) return;
           this.#failed(error);
-          await this.#pause(waitAfter(++this.#tries));
+          await this.#rest();
         }
       }
     } finally {
@@ -312,6 +330,15 @@ export class News {
       this.#later(wait, done);
       this.#end.signal.addEventListener("abort", () => done(), { once: true });
     });
+  }
+
+  /** After a try without luck. Any answer of the server ends it. */
+  async #rest(): Promise<void> {
+    let goOn: () => void = () => undefined;
+    const isBack = new Promise<void>((done) => (goOn = done));
+    this.#rests.add(goOn);
+    await Promise.race([this.#pause(waitAfter(++this.#tries)), isBack]);
+    this.#rests.delete(goOn);
   }
 
   #changesSight(): Promise<void> {

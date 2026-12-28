@@ -157,9 +157,13 @@ impl Boxed {
 }
 
 /// The colour of a box with this word. The app writes the first word of each. A word that nobody here knows is blue, as a
-/// note is.
+/// note is. A colour that stands behind a `|` goes before that of the word.
 #[must_use]
 pub fn tone(word: &str) -> Color {
+    let own = |said: &str| Color::ALL.into_iter().find(|color| color.word() == said.trim());
+    if let Some(color) = word.split('|').skip(1).find_map(own) {
+        return color;
+    }
     let word = word.split('|').next().unwrap_or(word).trim().to_lowercase();
     match word.as_str() {
         "tip" | "hint" | "important" => Color::Teal,

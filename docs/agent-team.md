@@ -61,14 +61,11 @@ FACTKEEP_KEY=$ANA_KEY factkeep add price/hosting --value 20 --text "EUR a month.
   --source https://hosting.example/prices --quote "20 EUR a month"
 ```
 
-Then ask for the task. **In the browser,** press "New task" on "Today". It is one text, and its first line is the name of the task:
+Then ask for the task. **In the browser,** press "New" under "Tasks", choose `researcher`, and write one line. It says all that the agent hears, and its result waits for your yes:
 
-> What hosting costs in a year\
-> Write the document reports/hosting: what hosting costs in a year, and how you worked it out. It is done when it names the price that it used.
+> Write what hosting costs in a year from price/hosting, as the document reports/hosting
 
-At "Who does it", choose `researcher (agent)`. Open "More", and write `price/hosting` below "Pages to work from". Then press "Ask for it".
-
-Tick "I want to see it first" if the task shall not end before your yes. A new page is then a draft until you approve it, and a no opens the task again with your words. On the command line, this is `"needs_yes": true`.
+**On the command line,** a task can say more: a goal of many lines, what to work from, tasks that [wait for others](#5-one-task-after-another), and whether it needs your yes. It is a file:
 
 **On the command line,** the same task is a file:
 
@@ -90,7 +87,8 @@ sys/tasks/hosting-2027-dc5c23abe1fa  asked for
 
 - **Write the goal for someone who knows nothing about it.** The agent sees the goal and the inputs, not your thoughts.
 - **Without an agent's name,** any agent may take it.
-- **`reason` makes it safe to ask twice.** The same reason never makes a second task, and the key of the task comes from it. Only the command line has it.
+- **`reason` makes it safe to ask twice.** The same reason never makes a second task, and the key of the task comes from it.
+- **With `"needs_yes": true`** the task does not end before your yes, like each one from the browser. A new page is then a draft until you approve it, and a no opens the task again with your words.
 
 ### Let an agent do it
 
@@ -122,13 +120,13 @@ factkeep push --done --note "12 times price/hosting"
 cd ..
 ```
 
-On the board, the task goes from "Ready" to "In work" to "Done". It belongs to the agent for 30 minutes. For a longer one, use `pull --minutes 120`, or `factkeep renew` in the folder.
+"Tasks" in the browser shows how far the task is. It belongs to the agent for 30 minutes. For a longer one, use `pull --minutes 120`, or `factkeep renew` in the folder.
 
 ## 4. Approve what was made
 
 What an agent makes is `proposed`. It counts only when a person has read and approved it.
 
-**In the browser,** the report is under "Work", on the "Board", below "Waits for you". Open it and read it. "Sources" beside the text leads to the price that it used. Then press "Approve version 1", or "Refuse" and write what is wrong. A single fact, such as a price, stands there too. If more than three facts wait, one line says how many and leads to them.
+**In the browser,** the report is under "Today", below "Needs your yes". Open it and read it. "Versions, sources and how it is stored" below the text leads to the price that it used. Then press "Yes, this is right", or "No" and write what is wrong. Single facts, such as a price, wait on the "Board", in the menu behind the name of the space.
 
 **On the command line,** your inbox shows documents and facts, each with its address in the web app. With your own key it shows the command to approve instead. Read the report before you do:
 
@@ -163,16 +161,14 @@ FACTKEEP_AGENT=researcher factkeep approve reports/hosting --saw 1
 It can read the report, and a link from the browser is enough for that. Give an agent the address of the page:
 
 ```sh
-FACTKEEP_AGENT=researcher factkeep get http://127.0.0.1:4600/w/reports/hosting
+FACTKEEP_AGENT=researcher factkeep get http://127.0.0.1:4600/pages/reports/hosting
 ```
 
 ## 5. One task after another
 
 A task can wait for others. It is ready when all of them are done, and it gets what they made as its inputs.
 
-**In the browser,** open "More" under "New task", and choose "One after another" or "At the same time, then one that joins them". "Add a task" makes room for more. The page of each task shows the ones before and after it, and how far they are.
-
-**On the command line,** `after` names the tasks that come first. Here three agents can work at once, and one puts it together:
+`after` names the tasks that come first. You make such a chain on the command line, and in the browser the page of each task shows the ones before and after it. Here three agents can work at once, and one puts it together:
 
 ```sh
 cat > office.json <<'END'
@@ -190,7 +186,7 @@ factkeep outbox
 ```
 
 - **All tasks are made, or none.** So a mistake in the last one leaves nothing half done.
-- **The board and `outbox`** show where each task stands. The summary is blocked until the other three are done, but it does not wait until you approve them. If you want to read a result before anyone builds on it, assign the next task after you approved it.
+- **"Tasks" in the browser and `outbox`** show where each task stands. The summary is blocked until the other three are done, but it does not wait until you approve them. If you want to read a result before anyone builds on it, assign the next task after you approved it.
 - **For an agent to take one certain task,** name it, as in [step 6](#6-when-an-agent-has-a-question). The page of the task and `outbox` show the name. A task without a `reason` gets one from the date. Without a name, `pull` takes the oldest, and `TASK.md` says which one it is.
 - **An agent can do the same.** While it works on a task, it writes such a list into `next.json` in the folder, and pushes it. So it can split a task that is too large.
 - **`gives`** names the results that you will look for, each with its form in words: `"gives": [{"key": "reports/office", "form": "one table with a sum"}]`. The task cannot end under another name. If a result cannot be given, the note says why, and `outbox` shows what is missing.
@@ -249,7 +245,7 @@ factkeep tips price
 FACTKEEP_KEY=$ANA_KEY factkeep approve price/tips/take-off-tax --saw 1
 ```
 
-In the browser, "Tips" under "Work" shows the same, with all the words of each and buttons to approve or refuse it.
+In the browser, "Tips" in the menu behind the name of the space shows the same, with all the words of each and buttons to approve or refuse it.
 
 - **You judge it by judging the results.** Each task names the tips that it used. If you approve its result, that counts as a help. The list shows how often.
 - **Five judged uses in a row that did not help** end it. Nobody gets it until you approve it again.
@@ -274,7 +270,7 @@ factkeep ask "There are two bills for May. Which one counts?"
 cd ..
 ```
 
-**In the browser,** the question is on the board under "Waits for you". Open it, write your answer and press "Answer and open again".
+**In the browser,** the question is under "Today", below "Questions for you". Open it, write your answer and press "Answer".
 
 **On the command line,** your inbox shows the question and, with your own key, the command to answer it. `--saw` is the version of the task:
 
@@ -309,7 +305,7 @@ FACTKEEP_KEY=$ANA_KEY factkeep artifact put agents/researcher researcher --title
 - **Only an approved version works.** `--approve` approves what you put there. Without it the agent works too, but without these instructions.
 - **The newest approved version is the one that works.** `pull` puts it into the folder `agent` beside `TASK.md`.
 - **To change it,** change the files and put them again, with `--saw 1` for the version that you changed, and `--approve`.
-- **An agent can propose better instructions for itself.** They count only when a person has approved them. In the browser, "Agents" under "Work" shows the approved and the newest version, and the name of the agent under "People" leads to [its page](server.md#the-page-of-an-agent).
+- **An agent can propose better instructions for itself.** They count only when a person has approved them. In the browser, its name under "People and agents" leads to [its page](server.md#the-page-of-an-agent), where a new version waits for your yes.
 - **What it may do** stands in a file `agent.toml` beside it: [The place of an agent](server.md#the-place-of-an-agent).
 - **If you refuse every version that you approved,** the agent gets no task until you approve another one.
 
@@ -354,7 +350,7 @@ The answer has the goal, the inputs with their versions, and `held`, which names
 | What happens | What to do |
 | --- | --- |
 | An agent stops in the middle | Nothing. Its claim ends after its time, and another can take the task |
-| A task was claimed three times without a result | It waits for a person, so that nobody pays for a loop. Answer it as in [step 6](#6-when-an-agent-has-a-question), or end it for good with "Drop this task" or `--drop` |
+| A task was claimed three times without a result | It waits for a person, so that nobody pays for a loop. Answer it as in [step 6](#6-when-an-agent-has-a-question), or end it for good with "Drop the task" or `--drop` |
 | A push is refused with `lost` | The claim ended, and someone else has the task. Nothing of the late push was written |
 | A push is refused with `conflict` | Someone changed the same document. Their version is now beside yours: put both together, move theirs away, and push again |
 | A push or a new version is refused with `locked` | A task that someone works on holds this key. Wait until it is done |

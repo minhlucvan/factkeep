@@ -23,34 +23,43 @@ Seen on 28 December 2026 with a finished debug program of another worktree, whos
 
 An empty answer lets the tool through. These five are the red run for 1.2.
 
-## 1.1: ran, with one gap that is fixed and not run yet
+## 1.1: an agent that is out reads nothing
 
-On the base `acddd78e` with the suggestions, 28 December. With the check taken out everywhere, `what_was_open_ends_when_it_is_taken_out` is red because a request in two parts still reads the page. `an_agent_that_is_out_reads_nothing` was red too, but only because its own logins were wrong, so that run proves nothing for it.
-
-With the check in:
+Ran on the eighth join (`8d0248d5`), 28 December. The first runs, on two older bases, had shown that the interface did not say `out` for every address that can answer it. The table now says it once, for each that needs a login apart from `/v1/me`.
 
 ```text
-$ RUST_TEST_THREADS=4 cargo test -p factkeep-server -p factkeep
-826 passed, 1 failed, 108 ignored
+$ cargo xtask openapi && RUST_TEST_THREADS=4 cargo test -p factkeep-server -p factkeep
+875 passed, 2 failed, 160 ignored
 $ cargo test -p factkeep-contract -p factkeep-core -p factkeep-mcp -p factkeep-team -p factkeep-review -p xtask
-1586 passed, 0 failed, 439 ignored
+1928 passed, 0 failed, 573 ignored
+$ cargo clippy (contract, core, mcp, team, server, factkeep) --all-targets -- -D warnings
+no warning
 ```
 
-The one that failed is `an_agent_that_is_out_reads_nothing`: the server refused with `out`, but the interface did not say so for `GET /v1/files/{sha}`. The table now says it once, for each address that needs a login apart from `/v1/me`. That a person takes the decision back is tried too, in the team (green) and on the server (not reached yet).
+The two that failed:
 
-Then the sixth join (`d2f61597`) came in, with the undo of the first decision about an agent. Both tests take back the first decision and a later one, and the agent has to read again at the next question.
+- `an_agent_that_is_out_reads_nothing`: a mistake in the program. `factkeep get` said `storage`, "the storage failed", because the client of the server did not know `out`. It now says `forbidden` with the reason of the server, as for everything else that a plain fact is refused for.
+- `the_index_finds_what_a_look_at_every_fact_finds`: not from here. It draws facts by chance, and wants more than 20 that cannot be read. With seed 782881697544196433 it drew 18. The next run was green.
 
 ```text
-$ cargo test -p factkeep-team --test members --test fixed
-36 passed, 0 failed, 18 ignored
-$ cargo check -p factkeep-server
+$ RUST_TEST_THREADS=4 cargo test -p factkeep-server -p factkeep -p factkeep-store-remote
+986 passed, 0 failed, 160 ignored
+$ cargo clippy -p factkeep-store-remote -p factkeep-server -p factkeep --all-targets -- -D warnings
 no warning
 $ cargo xtask check
 14 checks ok
 ```
 
-Not run since that fix, because it needs a large build:
+Then the check was taken out at each of its five places alone:
 
-1. `cargo xtask openapi`: `docs/openapi.json` does not have the new codes yet.
-2. The server tests and clippy.
-3. The check taken out at each of its five places alone: at the door, for the list of spaces and the news, in open requests, after the wait for a place, and on the open news line.
+| Taken out | Red |
+| --- | --- |
+| At the door | `an_agent_that_is_out_reads_nothing` |
+| For the list of spaces and the news | `an_agent_that_is_out_reads_nothing` |
+| After the wait for a place | `what_was_open_ends_when_it_is_taken_out` |
+| On the open news line | `what_was_open_ends_when_it_is_taken_out` |
+| Each second in an open request | nothing at first, so there is a new test for a decision by another program: `whoever_waits_hears_of_it_from_another_program_too`. Without the check it waits for 15 seconds, with it for one |
+
+The decision about an agent and the trash do not touch: its page can go into the trash and out again, and it stays out. Taking back the first decision or a later one lets it read at its next question, in the team and on the server.
+
+Not run: `cargo xtask verify` as a whole, the walks in a browser, and what needs a vault.

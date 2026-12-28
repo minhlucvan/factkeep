@@ -14,6 +14,7 @@ use factkeep_core::day_of;
 use crate::Error;
 use crate::asking::is_agent;
 use crate::files::Hash;
+use crate::mandates::name_in_words;
 use crate::shapes::{Beginning, FolderSoFar, MandateDay, News, Role, Sampled, SeenBy, Today, Who};
 use crate::team::{Team, role};
 
@@ -36,6 +37,7 @@ impl<S: Store> Team<S> {
         let mut today = self.whole_day(who, seen).await?;
         today.own.truncate(SHOWN);
         today.yes.truncate(SHOWN);
+        today.mine.truncate(SHOWN);
         today.stopped.truncate(SHOWN);
         today.sample.truncate(SHOWN);
         today.questions.truncate(SHOWN);
@@ -79,7 +81,9 @@ impl<S: Store> Team<S> {
         for all in [&mut own, &mut yes, &mut stopped] {
             all.sort_by(|one, other| (one.at, &one.what).cmp(&(other.at, &other.what)));
         }
-        let questions = index.questions(now).filter_map(|key| Some(index.line(key, now)?.line));
+        let (mine, told) = index.waits_for(&who.name, now);
+        let questions = index.questions(now).filter(|key| !told.contains(*key));
+        let questions = questions.filter_map(|key| Some(index.line(key, now)?.line));
         let questions: Vec<_> = questions.collect();
         let (yes_total, own_total, news_total) = (yes.len(), own.len(), news.len());
         let questions_total = questions.len();
@@ -93,6 +97,8 @@ impl<S: Store> Team<S> {
             sample,
             own,
             own_total,
+            mine_total: mine.len(),
+            mine,
             questions,
             questions_total,
             news,
@@ -115,6 +121,8 @@ impl<S: Store> Team<S> {
             (index.sample(earlier(30 * DAY)), index.held_back())
         };
         let mut lines = Vec::new();
+        let titles: BTreeMap<Key, String> =
+            given.iter().map(|one| (one.key.clone(), one.title.clone())).collect();
         for one in given {
             let Tally { day, today, paused, .. } = self.count(&one).await?.tally;
             let accepted = if day >= yesterday { today } else { 0 };
@@ -124,20 +132,26 @@ impl<S: Store> Team<S> {
             if accepted == 0 && waits == 0 && paused.is_none() && (is_over || !ends_soon) {
                 continue;
             }
-            let own = all.iter().filter(|(sampled, _)| sampled.mandate == one.key);
+            let own = all
+                .iter()
+                .filter(|(sampled, _, around)| sampled.mandate == one.key || around.contains(&one.key));
             lines.push(MandateDay {
                 mandate: one.key.clone(),
+                title: one.title.clone(),
                 day,
                 accepted,
                 waits,
                 paused,
-                until: ends_soon.then(|| one.mandate.until.clone()),
+                until: one.mandate().filter(|_| ends_soon).map(|mandate| mandate.until.clone()),
                 sample: own.clone().count(),
-                looked: own.filter(|(_, looked)| *looked).count(),
+                looked: own.filter(|(_, looked, _)| *looked).count(),
             });
         }
         let mut sample: Vec<Sampled> =
-            all.into_iter().filter(|(_, looked)| !looked).map(|(sampled, _)| sampled).collect();
+            all.into_iter().filter(|(_, looked, _)| !looked).map(|(sampled, ..)| sampled).collect();
+        for one in &mut sample {
+            one.under = titles.get(&one.mandate).cloned().unwrap_or_else(|| name_in_words(&one.mandate));
+        }
         sample.sort_by(|one, other| (other.at, &one.what.key).cmp(&(one.at, &other.what.key)));
         Ok((lines, sample))
     }

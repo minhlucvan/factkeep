@@ -94,7 +94,24 @@ The first run of these tests against the server still found these:
 
 `a_mandate_is_told_whole` also has a policy that nobody approved, and it is not named. The walk of the sentence asks that a refused change stands before the button for the yes.
 
+### The page of one policy, from 1.6
+
+```text
+$ pnpm test app/page/holding.test.tsx app/page/above.test.tsx
+Error: Cannot find module './holding.tsx' imported from web/app/page/holding.test.tsx
+AssertionError: look again: expected 'Changed since Ana approved it, 1 Dec:…' to contain 'Until a person says yes, the version …'
+Test Files  2 failed (2)
+```
+
 ## Green
+
+### The page of one policy, from 1.6
+
+```text
+$ pnpm types && pnpm test
+Test Files  79 passed (79)
+     Tests  480 passed (480)
+```
 
 ### Core and team, from 1.2
 
@@ -180,7 +197,9 @@ Everything runs with the join of the main line, and its output stands there. On 
 
 ## Not run
 
-- The walks after `1d9ee91`. Since then only tests changed.
+- `the_map_leaves_out_what_another_mandate_holds` and the two tests in `crates/server/src/map.rs`. They compile. The lead runs the first one red, without the new lines, and all of them green, with the next join.
+- The walk `walk::trust::a_policy_says_which_version_holds`. It compiles, and nobody has run it: the lead runs the server and the walks with the next join. `wayTo` was in the new page already, so this walk was never red for the way back.
+- The whole suite and the other walks after the last measures of the page. Only styles changed. The 9 tests of `/v1/trust`, the 19 walks of the page and the frame, and the 196 tests of the web passed on them.
 - The wall, 1.5: it waits for 5.5 of `keep-one-tree`.
 - The walls of this part, 2.7: a mandate for a closed space, and who sees a mandate sees all of it. They wait like 1.5.
 - The trial with a real agent, 3.3. Programs stood in for the agent.
@@ -191,3 +210,12 @@ Everything runs with the join of the main line, and its output stands there. On 
 `cargo xtask verify` on a1fc79a9: 3,069 passed, 0 failed, 572 ignored, "verify passed".
 
 All walks on a release build of the same commit: 108 passed, 1 failed. The one is `the_page_goes_on_after_the_server_was_away`: the page had the new content, and the bar still said that the server does not answer. It passed six times alone. This change does not touch that code. The bar waits for the next try of the news, also when another answer has come already, and that is mended apart from this change.
+
+### In the eighth join, 2026-12-28
+
+On a9760a54, which holds work that follows a page, the manual, what a policy says, the map without held mandates and the mends of mandates: `cargo xtask verify`: passed, 3,436 tests, 0 failed. All walks on a release build: 153 passed, 2 failed.
+
+- `a_policy_says_which_version_holds`: the test looked for `v=1` in the text of the page instead of in its address. The page was right.
+- `what_others_wrote_does_nothing`: stood still once for three minutes while other programs were at work, and passed 7 times in a row by itself. Why it stood still is not known.
+
+With the test mended, all walks again: 155 passed, 0 failed, in 186 s.

@@ -5,7 +5,7 @@
 //! told as that, so that someone writes it.
 
 use std::cmp::Reverse;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::{Artifact, At, Body, Key, Mandate, Record, Store, Timestamp, Version};
 use factkeep_review::{
@@ -113,7 +113,7 @@ struct TypeOnMap {
 /// A rule that holds.
 #[derive(JsonSchema, Serialize)]
 pub(crate) struct RuleOnMap {
-    key: Key,
+    pub(crate) key: Key,
     /// The version that a person approved.
     version: Version,
     title: String,
@@ -196,13 +196,30 @@ pub(crate) fn map(caller: &Caller, ask: &MapAsk, now: Timestamp) -> Result<Map, 
     })
 }
 
+/// Those by which a change can count now. One that is paused, over or unreadable holds all that stands inside it. One
+/// that nobody can read could be about anything, so it holds those around it too, with all that is in them.
+fn working(all: Vec<MandateLine>) -> impl Iterator<Item = MandateLine> {
+    let mut held = BTreeSet::new();
+    for line in all.iter().filter(|line| line.approved.is_some()) {
+        if line.problem.is_some() {
+            held.extend(line.around.iter().cloned());
+        }
+        if line.problem.is_some() || line.paused.is_some() || line.over {
+            held.insert(line.mandate.clone());
+        }
+    }
+    let works = move |line: &MandateLine| {
+        line.approved.is_some()
+            && !held.contains(&line.mandate)
+            && !line.around.iter().any(|key| held.contains(key))
+    };
+    all.into_iter().filter(works)
+}
+
 /// The mandates about this place, about one above it or about one in it.
 fn mandates(caller: &Caller, place: Option<&Key>) -> Result<(Vec<MandateOnMap>, usize), Refused> {
     let all = block_on(caller.workspace.team.mandates(&caller.who))?.mandates;
-    let counts = |line: &MandateLine| line.approved.is_some() && line.paused.is_none() && !line.over;
-    let mut found: Vec<_> = all
-        .into_iter()
-        .filter(counts)
+    let mut found: Vec<_> = working(all)
         .filter_map(|line| Some((line.mandate, line.says?)))
         .filter(|(_, says)| match (&says.covers.scope, place) {
             (Some(scope), Some(place)) => place.is_within(scope) || scope.is_within(place),
@@ -364,4 +381,48 @@ fn short(words: &str) -> String {
         return words.to_owned();
     }
     words.chars().take(LONGEST - 1).chain(['…']).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::{Value, json};
+
+    use super::*;
+
+    /// The names of those that work. `a/b` stands inside `a`.
+    fn names(all: &[(&str, Value)]) -> Vec<String> {
+        let line = |(name, more): &(&str, Value)| {
+            let above = name.match_indices('/').map(|(end, _)| format!("mandates/{}", &name[..end]));
+            let around: Vec<_> = above.rev().collect();
+            let mut line = json!({
+                "mandate": format!("mandates/{name}"), "approved": 1, "around": around,
+                "today": 0, "accepted": 0, "stopped": 0, "corrected": 0, "of_last": 0,
+            });
+            line.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+            serde_json::from_value(line).unwrap()
+        };
+        let works = working(all.iter().map(line).collect());
+        works.map(|line| line.mandate.as_str()["mandates/".len()..].to_owned()).collect()
+    }
+
+    #[test]
+    fn one_that_stopped_holds_what_is_inside_it() {
+        let paused = json!({"paused": {"at": "2026-01-01T00:00:00Z", "why": "too much"}});
+        for stopped in [paused, json!({"over": true}), json!({"problem": "it cannot be read"})] {
+            let all = [("a", stopped.clone()), ("a/b", json!({})), ("a/b/c", json!({})), ("d", json!({}))];
+            assert_eq!(names(&all), ["d"], "{stopped}");
+        }
+        // One without a yes says nothing about others.
+        let open = json!({"approved": null, "problem": "it cannot be read"});
+        assert_eq!(names(&[("a", open), ("a/b", json!({}))]), ["a/b"]);
+    }
+
+    #[test]
+    fn an_inner_one_holds_those_around_it_only_if_nobody_can_read_it() {
+        let with =
+            |inner: Value| names(&[("a", json!({})), ("a/b", inner), ("a/c", json!({})), ("d", json!({}))]);
+        assert_eq!(with(json!({"over": true})), ["a", "a/c", "d"]);
+        assert_eq!(with(json!({"problem": "it cannot be read"})), ["d"]);
+        assert_eq!(with(json!({"held": [{"text": "It covers less."}]})), ["a", "a/b", "a/c", "d"]);
+    }
 }

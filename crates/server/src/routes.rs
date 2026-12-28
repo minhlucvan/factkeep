@@ -17,11 +17,12 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{any, post};
 use factkeep_contract::wire::{Commit, Get, Histories, Keys, MOST_KEYS, PROTOCOL, Records, Scan, Since};
 use factkeep_contract::{At, CommitId, Key, Page, Store, Timestamp, document_type};
+use factkeep_review::OnlyPeople;
 use factkeep_team::files::Hash;
 use factkeep_team::shapes::{
     Answer, Ask, AskPage, Assign, BoardAsk, Changes, ClaimAsk, CloseQuestion, ForPerson, GiveUp, Inbox,
-    Judge, Keep, MakeWork, PlaybooksAsk, Push, Queried, Query, Reply, Role, RunsAsk, Skip, Start, Stop,
-    TipsAsk, TriggerAsk, Who,
+    Judge, Keep, MakeWork, PlaybooksAsk, Push, Queried, Query, Reply, Role, RunStory, RunsAsk, Skip, Start,
+    Stop, TipsAsk, TriggerAsk, Who,
 };
 use pollster::block_on;
 use schemars::JsonSchema;
@@ -770,7 +771,8 @@ async fn stop(
     State(server): State<Arc<Server>>,
     Extension(caller): Extension<Caller>,
     request: Request,
-) -> impl IntoResponse {
+) -> Answered<RunStory> {
+    caller.by_hand(OnlyPeople::StopRun)?;
     team(server, caller, request, |space, who, ask: Stop| block_on(space.team.stop(who, &ask))).await
 }
 

@@ -4,8 +4,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_app::{Change, Fields, Source};
 use factkeep_contract::{
-    Artifact, Body, Dependency, Drafted, Evidence, Expected, Fact, Key, Kind, Recipe, Record, Stands, State,
-    Status, Store, StoreError, Suggestion, Task, Tip, Version, Write, mark,
+    Artifact, Body, Bundle, Dependency, Drafted, Evidence, Expected, Fact, Key, Kind, Mandate, Recipe,
+    Record, Stands, State, Status, Store, StoreError, Suggestion, Task, Tip, Version, Write, mark,
 };
 use factkeep_core::looks_like_a_key;
 use serde_json::Value;
@@ -13,6 +13,7 @@ use serde_json::Value;
 use crate::artifact::{Laid, lay};
 use crate::asking::{count, is_agent, too_long};
 use crate::claiming::{Holding, sources};
+use crate::following::not_by_hand;
 use crate::index::is_below;
 use crate::names::{FOLDER, path_of};
 use crate::placing::is_draft;
@@ -38,13 +39,13 @@ impl<S: Store> Team<S> {
             edited = self.edited(who, push).await?;
             (&edited.0, edited.1)
         };
-        let facts = self.check(push)?;
+        let facts = self.check(who, push)?;
         for round in 0..ROUNDS {
             if round > 0 {
                 // What moved may be how this agent stands.
                 self.may_work(who, "pushing").await?;
             }
-            if let Some(mut pushed) = self.try_push(who, push, &facts).await? {
+            if let Some(mut pushed) = self.try_push(who, push, &facts, &[]).await? {
                 // The edited pages come after the whole ones.
                 let pages = pushed.written.iter().skip(push.artifacts.len() - changes.len());
                 pushed.edited = pages
@@ -55,6 +56,19 @@ impl<S: Store> Team<S> {
             }
         }
         Err(Error::Busy)
+    }
+
+    /// The same, tried once, and only as long as these stand where they are too. `None` means that something moved, so
+    /// whoever made the push out of them looks again.
+    pub(crate) async fn push_beside(
+        &self,
+        who: &Who,
+        push: &Push,
+        unmoved: &[Expected],
+    ) -> Result<Option<Pushed>, Error> {
+        self.may_work(who, "pushing").await?;
+        let push = &self.led_on(push).await?;
+        self.try_push(who, push, &self.check(who, push)?, unmoved).await
     }
 
     /// The same push with each page of its task at the address of now.
@@ -110,7 +124,7 @@ impl<S: Store> Team<S> {
     }
 
     /// Checks what can be checked without the store, and reads the facts.
-    fn check(&self, push: &Push) -> Result<Vec<Change>, Error> {
+    fn check(&self, who: &Who, push: &Push) -> Result<Vec<Change>, Error> {
         let wrong = |what: String| Err(Error::Invalid(what));
         if !push.stays.is_empty() && !push.done {
             return wrong(
@@ -147,6 +161,9 @@ impl<S: Store> Team<S> {
         too_long(&push.note, "the note")?;
         let mut keys = BTreeSet::new();
         for key in push.artifacts.iter().map(|made| &made.key).chain(facts.iter().map(|change| &change.key)) {
+            if let Some(problem) = not_by_hand(key) {
+                return wrong(problem);
+            }
             if is_ours(key) && !(is_draft(key) && push.artifacts.iter().any(|made| made.key == *key)) {
                 if is_below(key, Suggestion::SCOPE) {
                     return wrong(only_through(key));
@@ -179,9 +196,7 @@ impl<S: Store> Team<S> {
             self.files(key, artifact).map_err(|problem| {
                 Error::Invalid(format!("`{key}`: {problem}: send the file first, then push again"))
             })?;
-            self.is_bundle(key, artifact)?;
-            self.is_playbook(key, artifact)?;
-            self.is_handbook(key, artifact)?;
+            self.fits_its_place(who, key, artifact)?;
         }
         for change in &facts {
             if let Some(name) = change.set.value.as_ref().and_then(marked) {
@@ -217,7 +232,13 @@ impl<S: Store> Team<S> {
     }
 
     /// `None` means that something moved while this was planned.
-    async fn try_push(&self, who: &Who, push: &Push, facts: &[Change]) -> Result<Option<Pushed>, Error> {
+    async fn try_push(
+        &self,
+        who: &Who,
+        push: &Push,
+        facts: &[Change],
+        unmoved: &[Expected],
+    ) -> Result<Option<Pushed>, Error> {
         let mut holding = match &push.held {
             Some(held) => Some(self.held(who, held).await?),
             None => None,
@@ -240,10 +261,14 @@ impl<S: Store> Team<S> {
         let seen: BTreeMap<&Key, Option<Version>> =
             seen.chain(facts.iter().map(|change| (&change.key, change.saw))).collect();
         // A draft is held to the place where it should stand.
+        let by_words = holding.as_ref().and_then(|holding| self.index().signer(&holding.key)).is_some();
         let named: Vec<Key> = asked_for
             .artifacts
             .iter()
-            .map(|made| &made.key)
+            .zip(&push.artifacts)
+            // Unless its agent has no say in the place, and only gave it a name.
+            .filter(|(asked, made)| !by_words || asked.key == made.key)
+            .map(|(asked, _)| &asked.key)
             .filter(|key| !is_draft(key))
             .chain(facts.iter().map(|change| &change.key))
             .cloned()
@@ -253,6 +278,11 @@ impl<S: Store> Team<S> {
         let mut moved = Vec::new();
         for (key, saw) in &seen {
             let now = known.get(key).map(|record| record.version);
+            if let (Some(there), None) = (now, saw)
+                && Mandate::is_place(key)
+            {
+                return Err(Error::NameTaken(Dependency::new((*key).clone(), there)));
+            }
             if now != *saw {
                 moved.push(Moved { key: (*key).clone(), saw: *saw, now });
             }
@@ -388,6 +418,7 @@ impl<S: Store> Team<S> {
         }
         // Whether it may write, and whether its new pages are drafts, depends on this.
         expected.extend(still);
+        expected.extend_from_slice(unmoved);
         let framed = self.only_people_frame(who, &writes).await?;
         expected.extend(
             framed
@@ -486,7 +517,12 @@ fn change(
             };
             sources(&holding.task.inputs, own)
         }
-        None => before.map(|record| record.fact.rests_on.clone()).unwrap_or_default(),
+        None => {
+            let mut links = before.map(|record| record.fact.rests_on.clone()).unwrap_or_default();
+            // The plugin brought the version before, and not this one.
+            links.retain(|link| !(Mandate::is_place(&made.key) && Bundle::is_place(&link.key)));
+            links
+        }
     };
     let task = holding.map(|holding| Evidence { source: holding.key.to_string(), quote: None });
     let kind = if is_agent(who) || !rests_on.is_empty() { Kind::Derived } else { Kind::Asserted };

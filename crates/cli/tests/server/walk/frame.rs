@@ -91,7 +91,7 @@ impl Tab {
 
     /// What admin suggests from the folder of the shop, and after a yes its pages.
     #[track_caller]
-    fn folder(&self, address: &str, is_approved: bool) -> String {
+    pub(super) fn folder(&self, address: &str, is_approved: bool) -> String {
         let admin = self.door.folder().key(address, "agents/admin", "work").1;
         let parts = json!([{"path": "buying", "to": "buying", "files": 1}]);
         let rule = json!({"_folder": {"kept_by": "agents/admin", "parts": parts}});
@@ -123,6 +123,14 @@ impl Tab {
     pub(super) fn go(&mut self, path: &str, wanted: &str) {
         let address = format!("http://{}{path}", self.door.address);
         self.browser.call("Page.navigate", &json!({"url": address}));
+        self.until(wanted);
+    }
+
+    /// The same with words that are not saved.
+    #[track_caller]
+    pub(super) fn leaves(&mut self, path: &str, wanted: &str) {
+        let address = format!("http://{}{path}", self.door.address);
+        self.browser.leaves(&address);
         self.until(wanted);
     }
 
@@ -344,8 +352,11 @@ fn the_way_back_leads_to_the_same_place() {
     // Something changed meanwhile, so all is asked again, and the card above the list comes after the list.
     tab.run(&press("People and agents"));
     tab.until("document.title.startsWith('People and agents')");
+    // It comes only once the test lets it, so that a slow computer changes nothing.
+    let hold = "window.held = new Promise((done) => { window.letGo = done; }); 0";
+    tab.run(hold);
     tab.run(
-        "{ const old = window.fetch; window.fetch = async (to, how) => { const isLate = String(to?.url ?? to).includes('/v1/team/agents'); const it = await old(to, how); if (isLate) await new Promise((done) => setTimeout(done, 700)); return it; }; } 0",
+        "{ const old = window.fetch; window.fetch = async (to, how) => { const isLate = String(to?.url ?? to).includes('/v1/team/agents'); const it = await old(to, how); if (isLate) await window.held; return it; }; } 0",
     );
     tab.page("tea-10/one", "One", "leaf");
     tab.until("document.querySelector('#side [aria-label=\"Pages in Tea 10\"]')");
@@ -353,11 +364,13 @@ fn the_way_back_leads_to_the_same_place() {
     tab.until(
         "!document.querySelector('#main .steps') && document.querySelector('#scroll').scrollTop === 900",
     );
+    tab.run("window.letGo(); 0");
     tab.until("document.querySelector('#main .steps')");
     std::thread::sleep(std::time::Duration::from_millis(200));
     assert_eq!(tab.run("document.querySelector('#scroll').scrollTop"), 900, "what comes late moves nobody");
 
     // Whoever presses a key goes on alone, and is not taken back when the card comes.
+    tab.run(hold);
     tab.run(&press("People and agents"));
     tab.until("document.title.startsWith('People and agents')");
     tab.page("tea-11/one", "One", "leaf");
@@ -368,11 +381,13 @@ fn the_way_back_leads_to_the_same_place() {
     );
     tab.browser.press(&["ArrowDown"]);
     tab.run("document.querySelector('#scroll').scrollTop = 300");
+    tab.run("window.letGo(); 0");
     tab.until("document.querySelector('#main .steps')");
     std::thread::sleep(std::time::Duration::from_millis(200));
     assert_ne!(tab.run("document.querySelector('#scroll').scrollTop"), 900, "nobody is taken back");
 
-    tab.run(&press("Trash"));
+    // The older page of the trash is still at its address, though nothing at the side leads there.
+    tab.run(&format!("location.assign('{space}/trash')"));
     tab.until("document.querySelector('h1')?.textContent === 'Trash' && !document.getElementById('app')");
     assert_eq!(tab.run("location.pathname"), format!("{space}/trash"));
     assert_eq!(tab.run("document.querySelector('#side').textContent.includes('Corner shop')"), true);
@@ -520,6 +535,7 @@ fn eight_pages_are_open_at_once() {
 }
 
 /// All of the side moves together, and what has the keyboard is always in sight and covered by nothing.
+/// Scenario: page-editing: Someone looks for a page far down at the side
 #[test]
 #[ignore = "it needs a browser"]
 fn the_keyboard_is_never_out_of_sight_at_the_side() {
@@ -743,7 +759,7 @@ fn people_put_the_pages_at_the_side_in_order() {
         let key = format!("buying/{}", name.to_lowercase());
         tab.post("/v1/team/push", &json!({"artifacts": [{"key": key, "artifact": {"_artifact": page}}]}));
     }
-    tab.go("/pages?in=buying/oak", &format!("{BUYING} === 'Ash,Elm,Oak'"));
+    tab.go("/pages/buying/oak", &format!("{BUYING} === 'Ash,Elm,Oak'"));
     let oak = "[...document.querySelectorAll('#side .go')].find((it) => it.innerText === 'Oak')";
     tab.run(&format!("{oak}.focus()"));
     let up = "document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', altKey: true, bubbles: true, cancelable: true }))";
@@ -756,7 +772,7 @@ fn people_put_the_pages_at_the_side_in_order() {
         "document.querySelector('.toast')?.textContent.startsWith('Oak stands first now, for everybody.')",
     );
     // It is out of the order of the names now, and is still a page with a text.
-    tab.go("/pages?in=buying/oak", "document.querySelector('#page').innerText.includes('Words of Oak.')");
+    tab.go("/pages/buying/oak", "document.querySelector('#page').innerText.includes('Words of Oak.')");
     tab.until(&format!("{BUYING} === 'Oak,Ash,Elm'"));
 
     tab.run(&format!("{oak}.focus()"));
@@ -781,7 +797,7 @@ fn people_put_the_pages_at_the_side_in_order() {
 
     let guest = tab.door.folder().key(&address, "people/guest", "read").1;
     tab.door.sign_in_with(&guest);
-    tab.go("/pages?in=buying/ash", &format!("{BUYING} === 'Elm,Oak,Ash'"));
+    tab.go("/pages/buying/ash", &format!("{BUYING} === 'Elm,Oak,Ash'"));
     assert_eq!(tab.run("document.querySelectorAll('#side [aria-keyshortcuts]').length"), 0);
     tab.run(&drag("dragstart", "Ash"));
     tab.run(&drag("dragover", "Elm"));
@@ -790,6 +806,8 @@ fn people_put_the_pages_at_the_side_in_order() {
 }
 
 /// Scenario: web-pages: The page that is read stands far down
+/// Scenario: page-editing: Two places would be called the same
+/// Scenario: page-editing: A folder with many pages is open
 #[test]
 #[ignore = "it needs a browser"]
 fn the_side_shows_where_one_is() {
@@ -814,7 +832,7 @@ fn the_side_shows_where_one_is() {
     let in_sight = "(() => { const [own, side] = [document.querySelector('#side [aria-current=\"page\"]'), document.querySelector('#side')].map((it) => it.getBoundingClientRect()); return own.top >= side.top && own.bottom <= side.bottom; })()";
 
     sized(&mut tab.browser, 1130, 420);
-    tab.go("/pages?in=plants/p80", &format!("{plants}.length === 9"));
+    tab.go("/pages/plants/p80", &format!("{plants}.length === 9"));
     let first = "Plant 10,Plant 11,Plant 12,Plant 13,Plant 14,Plant 15,Plant 16,Plant 17,Plant 80";
     assert_eq!(tab.run(&format!("{plants}.join()")), first);
     assert_eq!(tab.run("document.querySelector('#side [aria-current=\"page\"]').textContent"), "Plant 80");
@@ -838,7 +856,7 @@ fn the_side_shows_where_one_is() {
     let has = |name: &str| {
         format!("[...document.querySelectorAll('#side .go')].some((it) => it.textContent === '{name}')")
     };
-    tab.go("/pages?in=plants/p80", &format!("{plants}.length === 9 && !{}", has("Bed 1")));
+    tab.go("/pages/plants/p80", &format!("{plants}.length === 9 && !{}", has("Bed 1")));
     tab.until(&has("Bed 1"));
     tab.until(in_sight);
     assert_eq!(tab.run(&has("Cup 1")), false, "one list is still on its way");
@@ -849,7 +867,7 @@ fn the_side_shows_where_one_is() {
 
     // Two that look the same say more, and what a person opened stays open on the next page.
     sized(&mut tab.browser, 1130, 900);
-    tab.go("/pages?in=plants/p10", &format!("{plants}.length === 8"));
+    tab.go("/pages/plants/p10", &format!("{plants}.length === 8"));
     let names = "[...document.querySelectorAll('#side .go')].map((it) => it.textContent).filter((it) => it.startsWith('Price')).sort().join()";
     assert_eq!(tab.run(names), "Price lists (price-lists),Price lists (prices)");
     let tools = "document.querySelector('#side [aria-label=\"Pages in Tools\"]')";
@@ -863,10 +881,21 @@ fn the_side_shows_where_one_is() {
     assert_eq!(tab.run(&is_open), true, "still open");
     tab.run(&format!("{tools}.click()"));
     tab.until(&format!("{tools}.ariaExpanded === 'false'"));
+
+    // A place that opened on the way to a page stays open behind the reader too, as in the design.
+    let turn = "document.querySelector('#side [aria-label=\"Pages in Plants\"]')";
+    tab.run(&format!("{turn}.click()"));
+    tab.until(&format!("{turn}.ariaExpanded === 'false' && {plants}.length === 0"));
+    tab.run("history.back()");
+    tab.until(&format!("document.title.startsWith('Plant 10') && {plants}.length === 8"));
+    tab.run("[...document.querySelectorAll('#side a')].find((it) => it.textContent.trim() === 'People and agents').click()");
+    tab.until("document.title.startsWith('People and agents')");
+    assert_eq!(tab.run(&format!("{turn}.ariaExpanded === 'true' && {plants}.length === 8")), true);
     tab.ends_clean();
 }
 
 /// A page has the same sign at the side and above its title. What is no sign is not shown as one, and runs nothing.
+/// Scenario: page-editing: A page has a face
 #[test]
 #[ignore = "it needs a browser"]
 fn the_side_has_the_sign_of_each_page() {
@@ -889,7 +918,7 @@ fn the_side_has_the_sign_of_each_page() {
         )
     };
     tab.go(
-        "/pages?in=plants",
+        "/pages/plants",
         "[...document.querySelectorAll('#tree a')].some((it) => it.textContent.endsWith('North'))",
     );
     let [red, evil, letter, someone, prices, north, folder] =
@@ -904,7 +933,7 @@ fn the_side_has_the_sign_of_each_page() {
         [("red", "Red", &red), ("evil", "Evil", &north), ("someone", "Someone", &someone)]
     {
         tab.go(
-            &format!("/pages?in=plants/{key}"),
+            &format!("/pages/plants/{key}"),
             &format!("document.querySelector('h1')?.textContent === '{name}' && document.querySelector('#main .pic')"),
         );
         assert_eq!(
@@ -931,7 +960,7 @@ fn a_page_says_which_file_it_is() {
         "/v1/team/push",
         &json!({"artifacts": [{"key": "buying/coffee", "artifact": {"_artifact": page}}]}),
     );
-    tab.go("/pages?in=buying/tea", "document.querySelector('#strip')");
+    tab.go("/pages/buying/tea", "document.querySelector('#strip')");
     assert_eq!(tab.run("document.querySelector('#strip bdi').textContent"), "shop/buying/Tea.md");
     assert_eq!(tab.run("document.querySelector('#title').nextElementSibling.id"), "strip");
     let heard = tab.run("document.querySelector('#strip').textContent");
@@ -942,7 +971,7 @@ fn a_page_says_which_file_it_is() {
     tab.until(&format!("/^Came from the folder shopbrought by the program of /.test({versions})"));
     sized(&mut tab.browser, 375, 900);
     assert_eq!(tab.run("document.querySelector('#scroll').scrollWidth"), 375);
-    tab.go("/pages?in=buying/coffee", "document.querySelector('#page').innerText.includes('Black.')");
+    tab.go("/pages/buying/coffee", "document.querySelector('#page').innerText.includes('Black.')");
     assert_eq!(tab.run("document.querySelector('#strip')"), Value::Null);
     tab.run("document.querySelector('[aria-label=\"Versions\"]').click()");
     tab.until(&format!("/ made the page/.test({versions}) && !/folder/.test({versions})"));
@@ -1241,12 +1270,23 @@ const KEPT: &str = "[...document.querySelectorAll('#tree h2')].find((it) => it.t
 fn the_bar_keeps_a_page_at_hand_and_shows_its_versions() {
     let mut tab = Tab::new();
     tab.page("tea", "Tea", "leaf");
-    tab.go("/pages?in=tea", "document.querySelector('#bar [aria-label=Favourite]')");
+    // The bar is drawn anew when the text comes, and a press belongs to the one that stays.
+    tab.go(
+        "/pages/tea",
+        "document.querySelector('#doc') && document.querySelector('#bar [aria-label=Favourite]')",
+    );
     let star = "document.querySelector('#bar [aria-label=Favourite]')";
     tab.until(&format!("{star}.ariaDisabled !== 'true'"));
     tab.run(&format!("{star}.focus()"));
     tab.browser.press(&["Enter"]);
     tab.until(&format!("{star}.ariaPressed === 'true' && {KEPT}?.textContent.includes('Tea')"));
+    // It is still there on another page, and after the way back.
+    tab.go(
+        "/people",
+        &format!("document.querySelector('#main .lst') && {KEPT}?.textContent.includes('Tea')"),
+    );
+    tab.go("/pages/tea", &format!("document.querySelector('#doc') && {star}?.ariaPressed === 'true' && {star}.ariaDisabled !== 'true'"));
+    tab.run(&format!("{star}.focus()"));
     tab.browser.press(&["Enter"]);
     tab.until(&format!("{star}.ariaPressed === 'false' && !{KEPT}?.textContent.includes('Tea')"));
     let clock = "document.querySelector('#bar [aria-label=Versions]')";
@@ -1264,13 +1304,14 @@ fn the_bar_keeps_a_page_at_hand_and_shows_its_versions() {
 }
 
 /// The menu of a row at the side has what one can do with that page, wherever one is.
+/// Scenario: page-editing: A page goes to the trash from the side
 #[test]
 #[ignore = "it needs a browser"]
 fn a_page_goes_to_the_trash_from_the_side_and_comes_back() {
     let mut tab = Tab::new();
     tab.page("tea", "Tea", "leaf");
     tab.page("cake", "Cake", "star");
-    tab.go("/pages?in=tea", "document.querySelector('#side [aria-label=\"More for Tea\"]')");
+    tab.go("/pages/tea", "document.querySelector('#side [aria-label=\"More for Tea\"]')");
     let dots = "document.querySelector('#side [aria-label=\"More for Tea\"]')";
     let is_there = "Boolean(document.querySelector('#side [aria-label=\"More for Tea\"]'))";
     let throws = |tab: &mut Tab| {
@@ -1285,7 +1326,7 @@ fn a_page_goes_to_the_trash_from_the_side_and_comes_back() {
     throws(&mut tab);
     assert_eq!(tab.run("location.pathname"), "/today", "the page that was open is gone");
     tab.run("document.querySelector('.toast button').click()");
-    tab.until(&format!("{is_there} && location.search === '?in=tea'"));
+    tab.until(&format!("{is_there} && location.pathname.endsWith('/pages/tea')"));
 
     // Someone else was faster, so nothing is undone.
     tab.go("/today", is_there);
@@ -1293,6 +1334,82 @@ fn a_page_goes_to_the_trash_from_the_side_and_comes_back() {
     tab.post("/v1/do/page.restore", &json!({"key": "tea", "saw": 4}));
     tab.run("document.querySelector('.toast button').click()");
     tab.until("document.getElementById('news').innerText.includes('changed since you looked at the trash')");
+    tab.ends_clean();
+}
+
+/// The trash at the side is a button with a menu, and what one presses there comes back and opens.
+#[test]
+#[ignore = "it needs a browser"]
+fn the_trash_says_how_much_is_in_it_and_gives_it_back() {
+    let mut tab = Tab::new();
+    let button = "document.querySelector('#side .last')";
+    tab.go("/today", &format!("{button}?.textContent === 'Trash'"));
+    let opens = |tab: &mut Tab, there: &str| {
+        tab.run(&format!("{button}.focus()"));
+        tab.browser.press(&["Enter"]);
+        tab.until(&format!("document.querySelector('[role=menu]')?.innerText.includes('{there}')"));
+    };
+    opens(&mut tab, "The trash is empty");
+    tab.browser.press(&["Escape"]);
+    tab.until(&format!("document.activeElement === {button} && !document.querySelector('[role=menu]')"));
+
+    for (key, title) in [("tea", "Tea"), ("cake", "Cake")] {
+        tab.page(key, title, "leaf");
+        tab.post("/v1/do/page.trash", &json!({"key": key, "saw": 1}));
+    }
+    tab.until(&format!("{button}.textContent === 'Trash (2)'"));
+    opens(&mut tab, "Click to bring back");
+    let heard = tab.browser.heard();
+    for one in ["menuitem \"Cake\"", "menuitem \"Tea\""] {
+        assert!(heard.iter().any(|line| line.contains(one)), "{one} in {heard:#?}");
+    }
+    // The newest is the first one.
+    tab.until("document.activeElement?.innerText === 'Cake'");
+    tab.browser.press(&["ArrowDown", "Enter"]);
+    tab.until(
+        "location.pathname.endsWith('/pages/tea') && document.querySelector('h1')?.textContent === 'Tea'",
+    );
+    tab.until(&format!("{button}.textContent === 'Trash (1)'"));
+    tab.until("document.querySelector('#side [aria-label=\"More for Tea\"]')");
+
+    // Tags of others are only words there.
+    tab.page("odd", "<img src=x onerror=broken.push(1)>", "leaf");
+    tab.post("/v1/do/page.trash", &json!({"key": "odd", "saw": 1}));
+    tab.until(&format!("{button}.textContent === 'Trash (2)'"));
+    opens(&mut tab, "<img src=x onerror=broken.push(1)>");
+    assert_eq!(tab.run("document.querySelectorAll('[role=menu] img').length"), 0);
+    tab.ends_clean();
+}
+
+/// Who only reads sees what is in the trash and brings nothing back, and on a phone nothing of it is cut off.
+#[test]
+#[ignore = "it needs a browser"]
+fn the_trash_on_a_phone_and_for_who_only_reads() {
+    let (mut tab, address) = Tab::in_a_new_space("Shop");
+    tab.page("tea", "A tea with a name that is far too long for the small window of a phone", "leaf");
+    tab.post("/v1/do/page.trash", &json!({"key": "tea", "saw": 1}));
+    let reader = tab.door.folder().key(&address, "people/cy", "read").1;
+    tab.door.sign_in_with(&reader);
+    let button = "document.querySelector('#side .last')";
+    tab.go("/today", &format!("{button}?.textContent === 'Trash (1)'"));
+    tab.run(&format!("{button}.focus()"));
+    tab.browser.press(&["Enter"]);
+    tab.until("document.querySelector('[role=menu]')?.innerText.includes('A tea with a name')");
+    assert_eq!(
+        tab.run("document.querySelector('[role=menu]').innerText.includes('Click to bring back')"),
+        false
+    );
+    tab.browser.press(&["Escape"]);
+
+    sized(&mut tab.browser, 375, 700);
+    tab.go("/today", "document.querySelector('#bar button')");
+    tab.run("document.querySelector('#bar button').click()");
+    tab.until(&format!("{button}?.getBoundingClientRect().left >= 0"));
+    tab.run(&format!("{button}.focus()"));
+    tab.browser.press(&["Enter"]);
+    tab.until("document.querySelector('[role=menu]')?.innerText.includes('A tea with a name')");
+    let cut = "(({ left, right }) => left < 0 || right > innerWidth)(document.querySelector('[role=menu]').getBoundingClientRect()) || document.documentElement.scrollWidth > innerWidth";
+    assert_eq!(tab.run(cut), false, "nothing is cut off");
     tab.ends_clean();
 }
 

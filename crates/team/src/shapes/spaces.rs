@@ -4,7 +4,7 @@ use factkeep_contract::{CommitId, Dependency, FactId, Key, PageAnswer, Seat, Sta
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::{Held, Judged, MandateDay, Sampled, Stage, TryDid};
+use super::{Held, Judged, MandateDay, Sampled, Stage, TryDid, WaitsForMe};
 
 /// Asks an agent something under a page. Needs `work`, and a person.
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
@@ -258,6 +258,12 @@ pub struct Today {
     /// How many there are.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub own_total: usize,
+    /// The work that waits for this person, the oldest first, at most 50.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub mine: Vec<WaitsForMe>,
+    /// How many there are.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub mine_total: usize,
     /// What agents ask, the oldest first, at most 50.
     pub questions: Vec<super::Line>,
     /// How many there are.
@@ -316,6 +322,8 @@ pub enum Wants {
     Playbook,
     /// An approved page that changed.
     Page,
+    /// The steps that were read from a page.
+    Steps,
     /// A mandate, which lets changes count ahead of time.
     Mandate,
     /// A change that a mandate covers and did not accept.

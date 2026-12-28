@@ -150,7 +150,7 @@ fn check_kinds(at: &Key, playbook: &Playbook, ask: &Start) -> Result<(), Error> 
     Ok(())
 }
 
-fn reason(why: &str, what: &str) -> Result<String, Error> {
+pub(crate) fn reason(why: &str, what: &str) -> Result<String, Error> {
     let why = why.trim();
     if why.is_empty() {
         return Err(Error::Invalid(format!("{what} needs a reason: say why, because everyone will read it")));
@@ -257,6 +257,9 @@ impl<S: Store> Team<S> {
                 tasks: tasks.clone(),
                 skipped: BTreeMap::new(),
                 stopped: None,
+                page: None,
+                list: None,
+                sent_back: Vec::new(),
             };
             let mut writes = vec![Write::new(run_key.clone(), run.fact())];
             for (write, step) in making.writes.into_iter().zip(&playbook.steps) {
@@ -271,6 +274,8 @@ impl<S: Store> Team<S> {
                     not_by: step.not_by.clone(),
                     stays: Vec::new(),
                     earlier: Vec::new(),
+                    is_yes: false,
+                    to: None,
                 };
                 task.goal = goal(&at, &playbook, step, &ask.works_on);
                 if let Some(more) = details.get(&step.name) {
@@ -320,10 +325,10 @@ impl<S: Store> Team<S> {
         Err(Error::Busy)
     }
 
-    /// Stops a run: nobody gets a task of it any more, and what was contributed stays. Needs `approve`, and an agent
-    /// never has it.
+    /// Stops a run: nobody gets a task of it any more, and what was contributed stays. Needs `work`, and no agent
+    /// can do it.
     pub async fn stop(&self, who: &Who, ask: &Stop) -> Result<RunStory, Error> {
-        self.may(who, Role::Approve, OnlyPeople::StopRun.words())?;
+        self.may_as_a_person(who, OnlyPeople::StopRun)?;
         let why = reason(&ask.why, "stopping a run")?;
         for _ in 0..ROUNDS {
             let (version, mut run) = self.read_run(&ask.run).await?;
@@ -374,7 +379,7 @@ impl<S: Store> Team<S> {
         Ok(true)
     }
 
-    async fn read_run(&self, key: &Key) -> Result<(Version, Run), Error> {
+    pub(crate) async fn read_run(&self, key: &Key) -> Result<(Version, Run), Error> {
         let found = self.newest([key.clone()].into()).await?.remove(key);
         let run = found.and_then(|record| Some((record.commit, record.version, Run::read(&record.fact)?)));
         let run = run.map(|(commit, version, run)| (version, self.index().names.run(run, commit)));
@@ -387,11 +392,12 @@ impl<S: Store> Team<S> {
         self.story(key).await
     }
 
-    async fn story(&self, key: &Key) -> Result<RunStory, Error> {
+    pub(crate) async fn story(&self, key: &Key) -> Result<RunStory, Error> {
         self.refresh().await?;
         let artifacts = self.index().artifacts_of(std::slice::from_ref(key));
         self.read_all(artifacts).await?;
-        self.index().run_story(key, self.now()).ok_or_else(|| Error::NotFound(key.clone()))
+        let story = self.index().run_story(key, self.now());
+        self.as_it_went(story.ok_or_else(|| Error::NotFound(key.clone()))?).await
     }
 
     /// Every run, or those in a scope and below it, the newest first. Needs `read`.
@@ -400,7 +406,11 @@ impl<S: Store> Team<S> {
         self.refresh().await?;
         let (now, index) = (self.now(), self.index());
         let is_in = |run: &Run| ask.scope.as_ref().is_none_or(|scope| run.scope.is_within(scope));
-        let runs = index.runs().filter(|(_, run)| is_in(run)).filter_map(|(key, _)| index.run_line(key, now));
+        let is_of = |run: &Run| ask.of.as_ref().is_none_or(|page| index.is_run_of(run, page));
+        let runs = index
+            .runs()
+            .filter(|(_, run)| is_in(run) && is_of(run))
+            .filter_map(|(key, _)| index.run_line(key, now));
         Ok(RunList { runs: runs.filter(|line| !ask.going || line.stage == RunIs::Going).collect() })
     }
 
@@ -475,7 +485,7 @@ impl<S: Store> Team<S> {
 }
 
 /// The run of a task that was just planned: both have the day and the request in their keys.
-fn run_of(task: &Key) -> Option<Key> {
+pub(crate) fn run_of(task: &Key) -> Option<Key> {
     let request = task.as_str().strip_prefix(Task::SCOPE)?.strip_prefix('/')?.split('/').next()?;
     Key::parse(&format!("{}/{request}", Run::SCOPE)).ok()
 }

@@ -97,7 +97,7 @@ The place of a bundle ends with `plugins/` and its name. Its tools read and answ
 
 ### 3. A person says yes, twice
 
-A script runs only after two decisions. First, that the team wants this version. Ana reads it on the page **Plugins** of the server and approves it there, or here:
+A script runs only after two decisions. First, that the team wants this version. Ana reads it on the page **Plugins** of the server, in the menu behind the name of the space, and approves it there, or here:
 
 ```sh
 FACTKEEP_KEY=$ANA_KEY factkeep approve shop/plugins/sales --saw 1

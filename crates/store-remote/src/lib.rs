@@ -82,7 +82,9 @@ impl RemoteStore {
 fn store_error(refusal: Box<Refusal>) -> StoreError {
     match refusal.store {
         Some(error) => error,
-        None if matches!(&*refusal.code, "no_key" | "forbidden") => StoreError::NotAllowed(refusal.message),
+        None if matches!(&*refusal.code, "no_key" | "forbidden" | "out") => {
+            StoreError::NotAllowed(refusal.message)
+        }
         None => StoreError::Backend(refusal.message),
     }
 }

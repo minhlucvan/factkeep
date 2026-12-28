@@ -176,7 +176,7 @@ fn with_files<S: Store>(world: &World<S>, files: &Files) -> Team<S> {
     let (seen, read) = (files.clone(), files.clone());
     Team::new(Arc::clone(&world.store), Arc::clone(&world.clock))
         .with_files(move |_, value| seen.check(value))
-        .with_reader(move |sha256| read.small(sha256))
+        .with_reader(move |sha256| read.small(sha256).or_else(|_| common::kept(sha256)))
 }
 
 fn office<S: Store>(world: World<S>) -> Office<S> {
@@ -746,9 +746,9 @@ fn nobody_goes_on_without_a_yes<S: Store>(world: World<S>) {
 /// Scenario: mandates: A step asks for a yes
 /// Scenario: mandates: The yes comes later in the work
 fn no_mandate_says_yes_for_a_person<S: Store>(world: World<S>) {
-    let mandate = json!({"_mandate": {"covers": {"from": ["agents"]}, "until": "2026-06-30"}});
+    let mandate = common::mandate(&json!({"covers": {"from": ["agents"]}, "until": "2026-06-30"}));
     let fact = Fact::new(mandate, Kind::Asserted, Status::Proposed);
-    let place = "sys/mandates/all";
+    let place = "mandates/all";
     let expected = vec![Expected { key: key(place), version: None }];
     block_on(world.team.write(&writer(), vec![Write::new(key(place), fact)], expected)).unwrap();
     world.judge(place, 1, Act::Approve);
@@ -943,7 +943,8 @@ fn a_person_stops_a_run<S: Store>(world: World<S>) {
     office.give(&helper(), &run, "research", NOTES, "They need tea");
     let held = office.claim(&writer(), &run, "offer").unwrap();
     let last = office.world.last();
-    let story = office.stop(&ana(), &run).unwrap();
+    let ben = who("people/ben", Role::Work, "page");
+    let story = office.stop(&ben, &run).unwrap();
     assert_eq!(office.world.last().0, last.0 + 1, "one commit");
     assert_eq!(story.line.stage, RunIs::Stopped);
     assert_eq!(story.stopped.unwrap().why, "They bought elsewhere");
@@ -974,10 +975,17 @@ fn no_agent_skips_or_stops<S: Store>(world: World<S>) {
     let office = selling(world);
     let run = office.start("win", SCOPE);
     let last = office.world.last();
-    for by in [writer(), who("agents/writer", Role::Manage, "one"), who("people/ben", Role::Work, "page")] {
+    for by in [writer(), who("agents/writer", Role::Manage, "one")] {
         assert!(matches!(office.skip(&by, &run, "research"), Err(Error::Forbidden { .. })));
-        assert!(matches!(office.stop(&by, &run), Err(Error::Forbidden { .. })));
+        let error = office.stop(&by, &run).unwrap_err();
+        assert_eq!(error.report().code, "forbidden");
+        assert!(error.to_string().contains("only a person"), "{error}");
     }
+    // A person who may not write stops nothing, and one who may not approve skips nothing.
+    let sees = who("people/ben", Role::Read, "page");
+    assert!(matches!(office.stop(&sees, &run), Err(Error::Forbidden { .. })));
+    let writes = who("people/ben", Role::Work, "page");
+    assert!(matches!(office.skip(&writes, &run, "research"), Err(Error::Forbidden { .. })));
     assert_eq!(office.world.last(), last);
 }
 
@@ -999,7 +1007,7 @@ fn everyone_sees_how_far_a_run_is<S: Store>(world: World<S>) {
     assert_eq!(send.blocked_by, [run.tasks["offer"].clone()]);
     let other = office.start("win", "sales/red-inn");
     let ask = |scope: Option<&str>| {
-        let ask = RunsAsk { scope: scope.map(key), going: false };
+        let ask = RunsAsk { scope: scope.map(key), going: false, of: None };
         let runs = block_on(office.world.team.runs(&agent("reader"), &ask)).unwrap().runs;
         runs.into_iter().map(|line| (line.run, line.decide.len())).collect::<Vec<_>>()
     };
@@ -1009,7 +1017,7 @@ fn everyone_sees_how_far_a_run_is<S: Store>(world: World<S>) {
     assert_eq!(ask(Some(SCOPE)), [mine]);
     let stop = Stop { run: other.run.clone(), why: "They closed".into() };
     block_on(office.world.team.stop(&ana(), &stop)).unwrap();
-    let going = RunsAsk { going: true, scope: None };
+    let going = RunsAsk { going: true, scope: None, of: None };
     let going = block_on(office.world.team.runs(&agent("reader"), &going)).unwrap().runs;
     assert_eq!(going.iter().map(|line| &line.run).collect::<Vec<_>>(), [&run.run]);
     let missing = block_on(office.world.team.run(&ana(), &key("sys/runs/none")));

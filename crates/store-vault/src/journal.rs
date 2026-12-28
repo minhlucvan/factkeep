@@ -4,7 +4,7 @@
 //! list away. So if there is one and the store is free, its writer is gone.
 
 use std::collections::HashMap;
-use std::fs;
+use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 
 use factkeep_contract::StoreError;
@@ -61,9 +61,11 @@ pub fn is_there(git: &Git) -> bool {
 }
 
 /// Puts back each file that a killed program changed, unless Git has the change or someone else made another one.
-/// Only call this with the lock of the store.
-pub fn take_back(root: &Path, git: &Git) -> Result<(), StoreError> {
-    let Some(text) = files::read(&place(git))? else { return Ok(()) };
+///
+/// Says what Git said if someone else holds its index, for example a `git add` of a person. Then no file is touched,
+/// and trying again can help.
+pub fn take_back(root: &Path, git: &Git, lock: &File) -> Result<Option<String>, StoreError> {
+    let Some(text) = files::read(&place(git))? else { return Ok(None) };
     let wrong = |error: serde_json::Error| {
         failed(format!(
             "{} cannot be read: {error}. Look at `git status`, then delete it",
@@ -108,7 +110,9 @@ pub fn take_back(root: &Path, git: &Git) -> Result<(), StoreError> {
                 ours.push(file.path.as_str());
             }
         }
-        git.unstage(&ours)?;
+        if let Some(reason) = git.unstage(lock, &ours)? {
+            return Ok(Some(reason));
+        }
         let recorded = git.staged(&paths)?;
         let mut lost = Vec::new();
         for (file, on_disk) in open.iter().zip(&on_disk) {
@@ -129,11 +133,11 @@ pub fn take_back(root: &Path, git: &Git) -> Result<(), StoreError> {
             let above = full.ancestors().skip(1).take_while(|folder| *folder != root);
             above.take_while(|folder| fs::remove_dir(folder).is_ok()).for_each(drop);
         }
-        git.put_back(&lost)?;
+        git.put_back(lock, &lost)?;
     }
     for file in &journal.files {
         files::remove_temporary(root.join(&file.path).parent().unwrap_or(root), journal.process);
     }
     end(git);
-    Ok(())
+    Ok(None)
 }

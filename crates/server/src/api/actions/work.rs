@@ -11,9 +11,10 @@ use factkeep_contract::{
 use factkeep_review::OnlyPeople;
 use factkeep_team::Error;
 use factkeep_team::shapes::{
-    AgentLine, Answer, Ask, AskForMandate, AskedForMandate, Assign, Assigned, ClaimAsk, Claimed, GiveUp,
-    Held, Line, MandateList, PauseMandate, Push, Pushed, Queried, Query, ResumeMandate, Role, RunLine, Skip,
-    Stage, Start, Started, Stop, ToolList, TriggerAsk, Triggered, UndoMandate, Undone, Who,
+    AgentLine, Answer, Ask, AskForMandate, AskedForMandate, Assign, Assigned, ChangeMandate, ChangedMandate,
+    ClaimAsk, Claimed, GiveUp, Held, Line, MandateList, PauseMandate, Push, Pushed, Queried, Query,
+    ResumeMandate, Role, RunLine, Skip, Stage, Start, Started, Stop, ToolList, TriggerAsk, Triggered,
+    UndoMandate, Undone, Who,
 };
 use pollster::block_on;
 use schemars::JsonSchema;
@@ -289,6 +290,18 @@ pub(crate) async fn ask_for_mandate(
             ask.agent = maker(&own, caller)?;
         }
         Ok(block_on(caller.workspace.team.ask_for_mandate(&caller.who, &ask))?)
+    })
+    .await
+}
+
+pub(crate) async fn change_mandate(
+    State(server): Here,
+    Extension(caller): Asker,
+    request: Request,
+) -> Answered<Did<ChangedMandate>> {
+    act(&server, &caller, request, |space, who, ask: ChangeMandate| {
+        let made = block_on(space.team.change_mandate(who, &ask))?;
+        Ok(ChangedMandate { mandate: made.key, version: made.version })
     })
     .await
 }

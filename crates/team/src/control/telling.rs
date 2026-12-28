@@ -1,30 +1,40 @@
 //! What a person sees of one mandate, and how they ask for one in their own words.
 
 use factkeep_contract::{
-    CheckInWords, Dependency, Fact, Key, Mandate, Record, Store, Task, Timestamp, Version, Word,
+    Author, CheckInWords, Dependency, Key, Mandate, Record, Store, Task, Timestamp, Version, Word,
 };
-use factkeep_core::{check_told, ruling_on, told};
+use factkeep_core::{check_told, reaches_outside, ruling_on, told};
 
 use super::a_mandate;
 use crate::Error;
+use crate::mandates::{MandateFiles, Unread, title_in};
 use crate::shapes::{
-    AskForMandate, AskedFor, AskedForMandate, Assign, Changing, MandateAsk, MandateInWords, MandateStory,
-    Moved, NewTask, Role, Way, WayAsk, Who,
+    AboutPlace, AskForMandate, AskedFor, AskedForMandate, Assign, Changing, MandateAsk, MandateInWords,
+    MandateLine, MandateStory, Moved, NewTask, Role, Way, WayAsk, Who,
 };
-use crate::team::Team;
+use crate::team::{Team, role};
 
 /// What stands below the words of a person in the task for an agent. The words above it are theirs.
 const HOW: &str = "\n\n---\n\n\
 Make a mandate of these words of a person. Cover nothing that they did not say, and take the closest checks. \
-`factkeep mandate suggest --help` says how one is written. Try it with `factkeep mandate try FILE`. \
-If it does what they said, hand it in with `factkeep mandate suggest FILE`, and then finish this task. Only a person says yes to it.";
-/// The same for one that is there already, before its key and after it. The key stands in the words because what is below
-/// `sys/` can be no scope and no input of a task.
+`factkeep mandate suggest --help` says how one is written. Write its folder in `scratch/`, and try it with \
+`factkeep mandate try FOLDER`. If it does what they said, hand it in here, in the folder of this task, with `factkeep mandate suggest FOLDER`. So it is the \
+result of this task, and shows these words. Then finish the task with `factkeep push --done`. If there is none that fits, say \
+why with `factkeep push --done --note WHY`. Only a person says yes to a mandate.";
+/// The same for one that is there already, before its key and after it.
 const CHANGE: [&str; 2] = [
     "\n\n---\n\nA person wants the mandate `",
-    "` different, as these words say. Change only that. Try it with `factkeep mandate try FILE`, hand in its next version \
-with `factkeep mandate suggest FILE`, and then finish this task. Only a person says yes to it.",
+    "` different, as these words say. Change only that. Write its folder in `scratch/`, try it with `factkeep mandate try FOLDER`, \
+hand in its next version here, in the folder of this task, with `factkeep mandate suggest FOLDER --saw VERSION`, and finish the task with \
+`factkeep push --done`. Only a person says yes to a mandate.",
 ];
+/// How both ended before a mandate was the result of its task. Tasks from then are still read.
+const OLD_HOW: &str = "\n\n---\n\n\
+Make a mandate of these words of a person. Cover nothing that they did not say, and take the closest checks. \
+`factkeep mandate suggest --help` says how one is written. Try it with `factkeep mandate try FOLDER`. \
+If it does what they said, hand it in with `factkeep mandate suggest FOLDER`, and then finish this task. Only a person says yes to it.";
+const OLD_CHANGE: &str = "` different, as these words say. Change only that. Try it with `factkeep mandate try FOLDER`, hand in its next version \
+with `factkeep mandate suggest FOLDER`, and then finish this task. Only a person says yes to it.";
 /// The name that such a task gets.
 const WISH: &str = "mandate";
 /// The longest title of a task that is made here, in letters.
@@ -39,21 +49,114 @@ fn goal(words: &str, change: Option<&Key>) -> String {
 
 /// What a person said, and the mandate that should be different, if this is such a task.
 fn words_in(goal: &str) -> Option<(&str, Option<Key>)> {
-    if let Some(words) = goal.strip_suffix(HOW) {
+    if let Some(words) = goal.strip_suffix(HOW).or_else(|| goal.strip_suffix(OLD_HOW)) {
         return Some((words, None));
     }
-    let (words, key) = goal.strip_suffix(CHANGE[1])?.rsplit_once(CHANGE[0])?;
+    let asked = goal.strip_suffix(CHANGE[1]).or_else(|| goal.strip_suffix(OLD_CHANGE))?;
+    let (words, key) = asked.rsplit_once(CHANGE[0])?;
     Some((words, Some(Key::parse(key).ok()?)))
 }
 
-fn in_words(version: Version, fact: &Fact) -> MandateInWords {
-    let says = Mandate::read(fact).and_then(Result::ok);
+fn in_words(
+    version: Version,
+    title: String,
+    by: &Author,
+    read: Result<MandateFiles, Unread>,
+) -> MandateInWords {
+    let (says, checks, text, problem) = match read {
+        Ok(MandateFiles { mandate, checks, words }) => (Some(mandate), checks, words, None),
+        Err(Unread { why, checks, words, .. }) => (None, checks, words, Some(why)),
+    };
     let words = says.as_ref().map_or_else(
         || vec![Word::Text("Nobody can read this mandate here, so it accepts nothing.".into())],
         told,
     );
-    let checks: Vec<CheckInWords> = Mandate::checks_as_written(fact).iter().map(check_told).collect();
-    MandateInWords { version, says, words, checks }
+    let checks: Vec<CheckInWords> = checks.iter().map(check_told).collect();
+    let about = (!text.trim().is_empty()).then(|| AboutPlace { text, by: by.clone() });
+    MandateInWords { version, title, says, words, checks, problem, about }
+}
+
+/// Says at each mandate which ones stand around it, what another one keeps it from, and who decides without it.
+pub(super) fn nest(lines: &mut [MandateLine]) {
+    let text = |text: &str| Word::Text(text.into());
+    let told: Vec<(Vec<Key>, Vec<Word>)> = lines
+        .iter()
+        .map(|line| {
+            let given = |key: &Key| lines.iter().find(|one| one.approved.is_some() && one.mandate == *key);
+            let around: Vec<&MandateLine> =
+                Mandate::around(&line.mandate).filter_map(|key| given(&key)).collect();
+            let mut held = Vec::new();
+            for outer in &around {
+                let is_outside = || {
+                    let (inner, outer) = (line.says.as_ref()?, outer.says.as_ref()?);
+                    Some(reaches_outside(inner, outer))
+                };
+                let why = if outer.problem.is_some() {
+                    " around it cannot be read, so this one accepts nothing."
+                } else if outer.over {
+                    " around it is over, so this one accepts nothing."
+                } else if outer.paused.is_some() {
+                    " around it is paused, so this one accepts nothing."
+                } else if is_outside() == Some(true) {
+                    " around it does not cover all of this. What it does not cover waits for a person."
+                } else {
+                    continue;
+                };
+                held.extend([Word::Place(outer.mandate.clone()), text(why)]);
+            }
+            let is_unread = |one: &&MandateLine| {
+                one.approved.is_some()
+                    && one.problem.is_some()
+                    && Mandate::around(&one.mandate).any(|above| above == line.mandate)
+            };
+            if let Some(inner) = lines.iter().find(is_unread) {
+                let why = " inside it cannot be read, so this one accepts nothing.";
+                held.extend([Word::Place(inner.mandate.clone()), text(why)]);
+            }
+            (around.iter().map(|outer| outer.mandate.clone()).collect(), held)
+        })
+        .collect();
+    for (line, (around, held)) in lines.iter_mut().zip(told) {
+        (line.around, line.held) = (around, held);
+    }
+    let told: Vec<Vec<Word>> = lines.iter().map(|line| without(line, lines)).collect();
+    for (line, without) in lines.iter_mut().zip(told) {
+        line.without = without;
+    }
+}
+
+/// Who decides if this approved one goes: those around it, or else those directly inside it. Two of these are then trees
+/// of their own, so one yes is enough where both cover a change, and before both had to say it.
+fn without(line: &MandateLine, lines: &[MandateLine]) -> Vec<Word> {
+    if line.approved.is_none() {
+        return Vec::new();
+    }
+    let inside =
+        || lines.iter().filter(|one| one.approved.is_some() && one.around.first() == Some(&line.mandate));
+    let (all, about): (Vec<&Key>, _) = if line.around.is_empty() {
+        (inside().map(|one| &one.mandate).collect(), "about what it covers")
+    } else {
+        (line.around.iter().collect(), "about what this one covers")
+    };
+    let end = match all.len() {
+        1 => format!(" decides alone {about}."),
+        _ if !line.around.is_empty() => format!(" decide alone {about}."),
+        _ => " decide, each about what it covers. Where more than one covers a change, the yes of one is then enough."
+            .into(),
+    };
+    let mut words = Vec::new();
+    for (place, key) in all.iter().enumerate() {
+        let before = match place {
+            0 => "Without this one, ",
+            place if place + 1 == all.len() => " and ",
+            _ => ", ",
+        };
+        words.extend([Word::Text(before.into()), Word::Place((*key).clone())]);
+    }
+    if !words.is_empty() {
+        words.push(Word::Text(end));
+    }
+    words
 }
 
 impl<S: Store> Team<S> {
@@ -66,15 +169,22 @@ impl<S: Store> Team<S> {
         let versions = self.history(std::slice::from_ref(key)).await?.pop().unwrap_or_default();
         let told_at = |version: Option<Version>| {
             let record: &Record = versions.iter().find(|record| Some(record.version) == version)?;
-            Some(in_words(record.version, &record.fact))
+            let title = title_in(key, &record.fact.value);
+            Some(in_words(record.version, title, &record.by, self.mandate_in(key, &record.fact.value)?))
         };
-        let (now, next) = (told_at(line.approved), told_at(line.waits));
+        let (now, mut next) = (told_at(line.approved), told_at(line.waits));
+        // The words that wait are for who decides. Nobody works by words that no person approved.
+        if role(who) < Role::Approve
+            && let Some(next) = &mut next
+        {
+            next.about = None;
+        }
         let written_at = versions.last().map(|newest| newest.recorded_at);
         let (sample, looked) = {
             let start = Timestamp::from_millis(0).map_err(|_| Error::Busy)?;
             let mut all = self.index().sample(start);
-            all.retain(|(one, _)| one.mandate == *key);
-            (all.len(), all.iter().filter(|(_, is_seen)| *is_seen).count())
+            all.retain(|(one, _, around)| one.mandate == *key || around.contains(key));
+            (all.len(), all.iter().filter(|(_, is_seen, _)| *is_seen).count())
         };
         let mut changing = None;
         let open = self.index().named(WISH);
@@ -89,9 +199,16 @@ impl<S: Store> Team<S> {
         Ok(MandateStory { line, now, next, sample, looked, changing })
     }
 
-    /// The words of a person from which this version was made. A mandate is not handed in with a task, so it goes by what
-    /// its agent worked on. If two new ones can be meant, there are none: the wrong words are worse than no words.
+    /// The words of a person from which this version was made. If it is the result of a task, they are those of that task.
+    /// Else it goes by what its agent worked on. If two new ones can be meant, there are none: the wrong words are worse than no words.
     pub(crate) async fn words_for(&self, record: &Record) -> Result<Option<AskedFor>, Error> {
+        let maker = self.index().maker(&record.key, record.version).cloned();
+        if let Some(task) = maker {
+            let asked = self.asked_in(&task).await?;
+            let is_meant =
+                |(_, change): &(AskedFor, Option<Key>)| change.as_ref().is_none_or(|key| *key == record.key);
+            return Ok(asked.filter(is_meant).map(|(asked, _)| asked));
+        }
         let makers: Vec<Key> = self.index().makers(record).into_iter().cloned().collect();
         let (mut new, mut changes) = (Vec::new(), Vec::new());
         for task in makers {
@@ -172,6 +289,7 @@ impl<S: Store> Team<S> {
             checks: ruling.checks,
             given_at: given.iter().find(is_same).map(|one| one.since),
             mandate: ruling.mandate,
+            around: ruling.around,
             given_by: ruling.given_by,
             what,
         })
@@ -193,21 +311,38 @@ impl<S: Store> Team<S> {
 
 #[cfg(test)]
 mod tests {
-    use factkeep_contract::{Fact, Kind, Status, Version, Word};
-    use serde_json::json;
+    use std::collections::BTreeMap;
 
-    /// No store of today takes such a mandate. One that a newer server keeps can hold it.
+    use factkeep_contract::{Author, FileRef, Key, Version, Word};
+
+    use crate::mandates::read_mandate;
+
+    /// No program of today takes such a mandate. One that a newer server keeps can hold it.
     ///
     /// Scenario: trust-page: A check that the page does not know
     #[test]
     fn a_check_of_tomorrow_is_not_left_out() {
-        let checks = json!([{"rule": "moves-at-most", "percent": 20}, {"rule": "smells-good", "of": "tea"}]);
-        let terms = json!({"covers": {"from": ["agents"]}, "until": "2026-06-30", "check": checks});
-        let fact = Fact::new(json!({"_mandate": terms}), Kind::Asserted, Status::Proposed);
-        let told = super::in_words(Version(1), &fact);
+        let toml = r#"
+            until = 2026-06-30
+            covers = { from = ["agents"] }
+            [[check]]
+            rule = "moves-at-most"
+            percent = 20
+            [[check]]
+            rule = "smells-good"
+            of = "tea"
+        "#;
+        let file = FileRef { sha256: "a".into(), size: 1 };
+        let files = BTreeMap::from([("mandate.toml".to_owned(), file)]);
+        let read = read_mandate(&Key::parse("mandates/tea").unwrap(), &files, |_| Ok(toml.into()));
+        let told = super::in_words(Version(1), "Tea".into(), &Author::default(), read);
         assert_eq!((told.says.is_none(), told.checks.len()), (true, 2));
-        assert_eq!((told.checks[0].name.as_deref(), &told.checks[1].name), (Some("Moves little"), &None));
+        assert_eq!(
+            (told.checks[0].name.as_deref(), &told.checks[1].name),
+            (Some("Changes only a little"), &None)
+        );
         let Word::Text(says) = &told.checks[1].says[0] else { panic!("{told:?}") };
         assert!(says.contains("smells-good"), "{says}");
+        assert!(told.problem.unwrap().contains("smells-good"));
     }
 }

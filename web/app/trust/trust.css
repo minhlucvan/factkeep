@@ -73,9 +73,48 @@
 .trust .always b {
   max-width: calc(100% - 32px);
 }
-/* A link in a sentence is high enough for a finger. */
-.one-mandate :not(b) > a:not(.button) {
+/* A link in a sentence is high enough for a finger, and does not move the words. It lies above the link of the row. */
+.one-mandate .men {
+  position: relative;
+}
+.one-mandate a.men::after {
+  content: "";
+  position: absolute;
+  inset: -3px 0;
+}
+.one-mandate :not(b) > a:not(.button, .men) {
   padding-block: 3px;
+}
+.one-mandate .says {
+  font-size: 1rem;
+  line-height: 1.55;
+}
+.one-mandate .properties {
+  margin-block: 10px 4px;
+}
+.trust h4 {
+  margin: 10px 0 2px;
+  font-size: 0.90625rem;
+  font-weight: 500;
+}
+.own-words {
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+.one-mandate section > .more {
+  margin-inline-start: -8px;
+}
+.one-mandate .join .main {
+  font-weight: 400;
+}
+/* The first row in a box has no line above it. */
+.tiptap .trust .join li {
+  border-top: 0;
 }
 /* Buttons with a line around them begin where the text begins. */
 .tiptap .trust .acts {
@@ -88,7 +127,7 @@
   margin-block: 14px;
 }
 .tiptap .trust .join h3 {
-  margin-top: 0;
+  margin: 0 0 8px;
 }
 .one-mandate .under {
   display: block;

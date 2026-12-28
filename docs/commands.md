@@ -244,7 +244,7 @@ cost/none  not in this view
 
 If some keys have no fact, `get` names them and ends with 0. If none of them has one, it ends with 2.
 
-On a server, each fact that you name by its key ends with the address of its page in [the web app](server.md#the-web-app), such as `page      https://facts.example.com/w/reports/may`. With `--json` it is in `page`. A folder and a view of the past name no pages.
+On a server, each fact that you name by its key ends with the address of its page in [the web app](server.md#the-web-app), such as `page      https://facts.example.com/pages/reports/may`. With `--json` it is in `page`. A page of text stands below `/pages/`. Anything else, such as a single fact, a table or the handbook of an agent, has its page below `/w/`. There you also find the versions and sources of a page of text. A folder and a view of the past name no pages.
 
 With a slash at the end, a key means everything below it too. Without a key, `get` shows every fact. If that is more than 50 facts, it shows none and names the `find` command that lists them.
 
@@ -266,7 +266,7 @@ tax/sales  version 1, proposed, asserted
 Every page of [the web app](server.md#the-web-app) also has a text. Copy its address, and `get` reads it:
 
 ```sh
-factkeep get https://facts.example.com/w/reports/may
+factkeep get https://facts.example.com/pages/reports/may
 ```
 
 An agent reads it under its own name. So you can say "look at this report" and give it the link.
@@ -454,7 +454,7 @@ Agents and people give each other tasks. A **task** has a goal and inputs. One a
 | `factkeep give-up` | Gives the task back with a note. With `--drop`, nobody shall do it |
 | `factkeep reply` | Answers a question about a page with the words in a Markdown file. `--rests-on` names each page it rests on, with its version. It changes no page |
 | `factkeep answer` | Answers a task that waits. `--saw` is the version that you read. Only for a person |
-| `factkeep approve` | Approves one version of a fact or an artifact: the one that you name with `--saw`. Without `--saw`, the message names the newest. It makes no new version. The draft of a task goes to the place that its agent suggested, to another one with `--place`, or nowhere with `--leave`. Only for a person |
+| `factkeep approve` | Approves one version of a fact or an artifact: the one that you name with `--saw`. Without `--saw`, the message names the newest, and a mandate is shown whole. It makes no new version. The draft of a task goes to the place that its agent suggested, to another one with `--place`, or nowhere with `--leave`. Only for a person |
 | `factkeep refuse` | Refuses one version and says why, or takes an approval back. Only for a person |
 | `factkeep assign` | Gives tasks to others |
 | `factkeep outbox` | Shows the tasks that you asked for, and what of your work waits for approval. A task that waits for others is `blocked` |
@@ -467,7 +467,7 @@ Agents and people give each other tasks. A **task** has a goal and inputs. One a
 | `factkeep plugin test` | `factkeep plugin` has this one command. It tries the tools in a folder before you hand it in. **It runs the scripts of the folder at once, on this computer and with your rights, and nobody has approved them.** It opens no store and gives them no key. See [the example](../kits/shop-plugin/README.md) |
 | `factkeep agent pull` | `factkeep agent` has this one command. It makes a folder with the newest version of an agent that a person approved |
 | `factkeep artifact get` | `factkeep artifact` has three commands. This one makes a file or folder from an artifact, or from one version such as `reports/weekly@2` |
-| `factkeep artifact put` | Writes a file or folder as an artifact. `--saw` is the version that you changed, and `--title` its name for people. With `--approve`, a person also approves it at once |
+| `factkeep artifact put` | Writes a file or folder as an artifact. `--saw` is the version that you changed, and `--title` its name for people. With `--approve`, a person also approves it at once, but never a mandate |
 | `factkeep artifact edit` | Changes [a few words](#artifact-edit) of a page or a table, without sending all of it |
 
 ### artifact edit
@@ -507,7 +507,7 @@ A **playbook** says how a kind of work is done: its steps, what each must give, 
 | `factkeep playbook show` | Shows one playbook with its steps, such as `sales/playbooks/win`, or one run and how far each step is, such as `sys/runs/2026-12-26-1f0c` |
 | `factkeep playbook start` | Starts the nearest playbook with this name that a person approved. `--scope` says where the work belongs, and each `--on KIND=KEY` which artifact a kind of the playbook is. Such an artifact need not exist yet, but must be in the scope. `--why` can be a letter that came in |
 | `factkeep playbook skip` | Skips one step with a reason. It gives nothing, and the next one can start. Only for a person who may approve |
-| `factkeep playbook stop` | Stops a run with a reason. Nobody gets a task of it any more, and what was made stays. Only for a person who may approve |
+| `factkeep playbook stop` | Stops a run with a reason. Nobody gets a task of it any more, and what was made stays. Only for a person, who must be allowed to write |
 
 - **A step that needs a yes** holds the next one back until a person approves what it gave, with `factkeep approve` or in the browser.
 - **If you refuse it,** the step is open again, with what you said. If the next step has begun, nothing is opened, and `factkeep refuse` says so.
@@ -539,18 +539,46 @@ A **mandate** says which changes count at once: where, from whom, after which ch
 
 | Command | What it does |
 | --- | --- |
-| `factkeep mandate suggest` | Hands in a mandate from a file. It accepts nothing before a person approves it |
-| `factkeep mandate try` | Says what the mandate in a file would have done with the changes of the last 30 days, or as many as `--days` says, and which of these a person refused or corrected. It writes nothing |
+| `factkeep mandate suggest` | Hands in a mandate from a folder. It accepts nothing before a person approves it. `--saw` is the version that you changed, and `--as` gives another name or place |
+| `factkeep mandate try` | Says what the mandate in a folder would have done with the changes of the last 30 days, or as many as `--days` says, and which of these a person refused or corrected. It writes nothing |
 | `factkeep mandate list` | Shows each mandate: who gave it, what it accepted, and how often people corrected it. With a name, the facts that it accepted and that still stand |
 | `factkeep mandate pause` | Stops one, or all with `--all`. Every change waits for a person again. Only for a person who may approve |
 | `factkeep mandate resume` | Goes on with one that was stopped. Only for a person who may approve |
 | `factkeep mandate undo` | Takes back what one accepted from a day on with `--since DATE`, or one version with `--only KEY@VERSION`. It shows what it would do, and does it with `--yes`: all of it, or nothing. Only for a person who may approve |
+
+A mandate is a page with two files, at `mandates/NAME`:
+
+- `mandate.toml` says what it covers and checks. Only this decides.
+- `README.md` says why, in words. It decides nothing.
+
+```sh
+mkdir tea-prices
+cat > tea-prices/mandate.toml <<'END'
+covers = { scope = "shop/market", from = ["agents/reader"] }
+until = 2026-06-30
+
+[[check]]
+rule = "moves-at-most"
+percent = 20
+END
+echo "Small moves of the list prices need nobody." > tea-prices/README.md
+```
+
+`factkeep mandate suggest --help` names every property and which are needed. A page can have mandates of its own, at `shop/mandates/NAME`. Such a one works only below `shop`.
 
 - **One sentence says what a yes means,** for example "Up to 100 changes a day from all agents below shop/market count at once, and nobody looks at them before." It stands in `suggest`, `try` and `list`, and on the page where a person decides.
 - **Small steps do not add up.** `moves-at-most` measures from the last value that counts, and also from the last one that a person approved or wrote, or that a mandate without this rule accepted. So a price that drifts further than the limit waits once, and a yes sets the new start. Where there is no such value, only the step counts, and small steps can add up.
 - **`said-by` trusts the writer.** The agent itself gives the quote, and nobody compares it with the source.
 - **`agrees-with` needs two sources, not a person.** It also takes a value that nobody approved, and its reason then says so. Two agents of one person count as two sources.
 - **A doubt goes to a person.** If a check says no or is not sure, the change waits, with the reason.
+- **One mandate can stand inside another,** such as `mandates/prices/tea` in `mandates/prices`, at most 4 deep. The inner one is only stricter: a change counts only if each approved one that covers it says yes, the inner and those around it. If one of them is paused, is over or cannot be read, the change waits. Only one that nobody approved is passed over.
+- **If an inner one goes,** the one around it decides alone. `factkeep refuse mandates/prices/tea WHY` without `--saw` says so and decides nothing.
+- **A name is taken** also by one that still waits. The refusal has the code `name_taken`, and names that mandate and its version in `taken`. Take another name, or hand in a new version with `--saw`.
+- **In the folder of a task,** `factkeep mandate suggest` makes the mandate the result of that task. Write its folder in `scratch/`, or `push` takes it for a result that was forgotten. It then shows the words from which it was made.
+- **A plugin can bring mandates,** each in its folder at `mandates/NAME`. The yes to the plugin hands them in beside it, such as at `shop/mandates/NAME`, and each waits for a yes of its own. A new version of the plugin hands in new versions of those that changed, and the approved ones go on. They also stay if the plugin goes.
+- **Who says yes sees all of it.** `factkeep approve mandates/NAME` prints the sentence, the properties, the words and the files, and decides nothing. With `--saw` it is a yes, and only to the newest version. If the mandate moves or comes back from the trash, it needs a new yes.
+- **If its file is missing or cannot be read,** the mandate accepts nothing, and `factkeep mandate list` says why.
+- **Old ones at `sys/mandates`** accept nothing. `factkeep mandate list` names them, so that you can hand them in again as folders.
 - **What gives power always needs a person:** mandates, the rules of folders and collections, plugins, playbooks, agents, the handbook, and `how-we-work`. So does what a step or a task gives, as long as it or a later one in the same work still asks for a yes.
 - **If an accepted page moves to such a place,** for example into the handbook, it waits for a person there, and `mv` says so. If it moves out again, it counts as before.
 - **What a person wrote or approved** waits for a person too, unless the mandate says `over_people = true`.
@@ -615,7 +643,7 @@ The key comes from `FACTKEEP_KEY`, or else from standard input. It is never an o
 
 **Your own key is not kept.** The server gives this computer a login of its own for 90 days. With it you can propose and ask for tasks, and it decides nothing. So no agent on this computer can approve in your name. `approve`, `refuse` and `answer` give you the page in the web app instead. They work in the terminal only with your own key in `FACTKEEP_KEY`.
 
-- **`--computer 'red laptop'` names it** in the list of logins on the page "Agents", where you can end it. Without it, the login has no name there, and nothing about your computer is sent.
+- **`--computer 'red laptop'` names it** in the list on the page "Logins and keys", where you can end it. Without it, the login has no name there, and nothing about your computer is sent.
 - **The login can claim a task that is for you,** like every key that may `work`. So an agent that uses it could take such a task.
 - **It lies in `factkeep/logins.json`** in your settings folder: `$XDG_CONFIG_HOME` or `~/.config`, and `%APPDATA%` on Windows. Only you can read that file. To log out, end the login on the page "Agents".
 - **The key of an agent is kept as it is.** Use one on a computer where no person logs in.

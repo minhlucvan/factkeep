@@ -4,10 +4,10 @@ import type { Policy } from "../../client/shapes.ts";
 import { Menu } from "../../design/menu.tsx";
 import { OneLine } from "../../design/one-line.tsx";
 import { pageAddress } from "../journal/index.tsx";
+import { makePage } from "../page/index.tsx";
 import { TODAY, TRUST } from "../questions.ts";
 import { useGoing, useSpace } from "../using.tsx";
 import { nameOf, whyOf } from "../words.ts";
-import { makePolicy } from "./making.ts";
 import { addressOf, choicesIn, SORTS, sortedBy, type Wanted } from "./words.ts";
 
 /** So long a title may be. */
@@ -67,7 +67,7 @@ function NewPolicy({ isAlone }: { isAlone: boolean }) {
   const [isOpen, setOpen] = useState(false);
   const make = async (title: string) => {
     try {
-      go(pageAddress(await makePolicy(space, title, [TRUST, TODAY])));
+      go(pageAddress((await makePage(space, title, "policies", [TRUST, TODAY])).key));
     } catch (error) {
       throw new Error(whyOf(error));
     }

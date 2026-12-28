@@ -3,17 +3,18 @@ import { useEffect, useRef, useState } from "react";
 import type { Places as Answer, Page as PageShown, PageAt } from "../../client/shapes.ts";
 import { Deep, DropLine, Row } from "../../design/row.tsx";
 import { LOOKS, lookOf } from "../looks.ts";
-import { belowOf, besidesOf, FAVOURITES, folderAddress, pageOf, placeIn, placesIn } from "../questions.ts";
+import { folderAddress, pageOf, placeIn, placesIn, touchedBy } from "../questions.ts";
+import { goesToo } from "../trash/index.tsx";
 import { usePlace } from "../place.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
-import { namesIn, whyOf } from "../words.ts";
+import { isMandate, mandateAddress, namesIn, whyOf } from "../words.ts";
 import { useOrdering, type Moves, type Over } from "./ordering.ts";
 import { PageMenu } from "./tools.tsx";
 
 type Listed = Answer["places"][number];
 
-/** What is no text, such as a table or an image, has a page of its own. */
-export const addressOf = (key: string, page: { opens: boolean } | null): string => (page && !page.opens ? `/w/${key}` : `/pages/${key}`);
+/** What is no text, such as a table or an image, has a page of its own. So has a mandate, which is a folder. */
+export const addressOf = (key: string, page: { opens: boolean } | null): string => (!page || page.opens ? `/pages/${key}` : isMandate(key) ? mandateAddress(key) : `/w/${key}`);
 
 /** The pages that hold for everybody. */
 const COMPANY = "handbook";
@@ -142,7 +143,7 @@ function RowMenu({ at, name, opens }: { at: string; name: string; opens: boolean
   const [isOpen, setOpen] = useState(false);
   const { value: page, why } = useAnswer<PageShown>(isOpen && opens ? pageOf(at) : null);
   const above = at.split("/").slice(0, -1).join("/");
-  const touched = [placesIn(above, ""), besidesOf(at), pageOf(at), belowOf(above), FAVOURITES];
+  const touched = touchedBy(at);
   const now = placeIn(place.path, place.query) ?? "";
   const trash = async (saw: number) => {
     try {
@@ -164,9 +165,8 @@ function RowMenu({ at, name, opens }: { at: string; name: string; opens: boolean
     }
   };
   const { me } = space;
-  const reason = me.role === "read" ? "You can read this page, but not change it." : !opens ? "There is no text here that could go to the trash." : why !== undefined ? whyOf(why) : page && !page.writes ? "You can read this page, but not change it." : undefined;
-  const file = page?.from_file;
-  const more = reason ? [] : [{ id: "trash", name: "Move to the trash", sign: "trash" as const, isOff: !page, ...(file && { says: `Its file ${file.path} goes to the trash of that computer too` }) }];
+  const reason = me.role === "read" ? "You can read this page, but not change it." : isMandate(at) && !opens ? "This is a mandate. Open it to pause or change it." : !opens ? "There is no text here that could go to the trash." : why !== undefined ? whyOf(why) : page && !page.writes ? "You can read this page, but not change it." : undefined;
+  const more = reason ? [] : [{ id: "trash", name: "Move to the trash", sign: "trash" as const, isOff: !page, ...(page && goesToo(page)) }];
   return <PageMenu of={name} more={more} {...(reason && { says: reason })} onOpen={setOpen} onMore={() => page && void trash(page.newest)} />;
 }
 
@@ -176,7 +176,7 @@ export function Skills() {
   const { value } = useAnswer<Answer>(placesIn(""));
   const one = value?.places.find(({ key }) => key === SKILLS);
   if (!one) return null;
-  return <Row look={lookOf(SKILLS, one.page)} name={one.page?.title ?? "Skills"} {...link(folderAddress(SKILLS))} isHere={place.query.get("in") === SKILLS} />;
+  return <Row look={lookOf(SKILLS, one.page)} name={one.page?.title ?? "Skills"} {...link(folderAddress(SKILLS))} isHere={placeIn(place.path, place.query) === SKILLS} />;
 }
 
 /** What holds for everybody: the handbook, as soon as there is one, and the policies with what always needs a person. */

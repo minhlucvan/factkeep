@@ -16,6 +16,7 @@ use serde_json::Value;
 use crate::files::Hash;
 
 mod collections;
+mod following;
 mod mandates;
 mod pages;
 mod playbooks;
@@ -25,11 +26,16 @@ mod suggestions;
 pub use collections::{
     ChangeCollection, ChangedCollection, CollectionChange, FrameChange, LockedPage, PropertyFit,
 };
+pub use following::{
+    Around, DecideSteps, Follow, Followable, FollowableAsk, FollowableList, Followed, GiveStep, Happened,
+    PageSteps, PlaceResult, ReadFrom, ReadSteps, RunEvent, SendBack, Sign, Signed, StepDone, StepsAt, ToSign,
+    UnsureStep, WaitsForMe, WorkAt, WorkIs,
+};
 pub use mandates::{
-    AcceptedAsk, AcceptedFact, AcceptedList, AskForMandate, AskedFor, AskedForMandate, Changing, KeptBack,
-    LeftAsk, LeftFact, LeftList, MandateAsk, MandateDay, MandateInWords, MandateLine, MandateList,
-    MandateStory, Moved, PauseMandate, ResumeMandate, Sampled, TakenBack, Tried, TryMandate, UndoMandate,
-    Undone, Way, WayAsk, WouldAccept, WouldStop,
+    AboutPlace, AcceptedAsk, AcceptedFact, AcceptedList, AskForMandate, AskedFor, AskedForMandate,
+    ChangeMandate, ChangedMandate, Changing, KeptBack, LeftAsk, LeftFact, LeftList, MandateAsk, MandateDay,
+    MandateInWords, MandateLine, MandateList, MandateStory, Moved, PauseMandate, ResumeMandate, Sampled,
+    TakenBack, Tried, TryMandate, UndoMandate, Undone, Way, WayAsk, WouldAccept, WouldStop,
 };
 pub use pages::{
     CommentPage, CommentedPage, ConfirmedPage, DecidePage, DecidedPage, Framed, KeepAnswer, KeepAtHand,

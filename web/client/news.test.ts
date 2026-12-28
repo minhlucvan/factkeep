@@ -497,3 +497,59 @@ test("every tab in sight ends with every change, in 500 orders", async () => {
     for (const { known, space } of tabs) expect(known.upto, `${seed}`).toBe(server.upto[space]);
   }
 });
+
+/** Tabs that heard nothing for so long that the next try is far away. The last one has no line of its own if there are locks. */
+async function longAway(hasLocks: boolean, count = 1) {
+  const all = world({ hasLocks });
+  const tabs = Array.from({ length: count }, () => all.open());
+  await all.pass(1_000);
+  all.server.goesDown(true);
+  await all.pass(58_000);
+  const tab = tabs.at(-1);
+  if (!tab) throw new Error("no tab");
+  expect(tab.states.at(-1)).toBe("away");
+  const { asked } = all.server;
+  // Nobody asks in the next moment by itself.
+  await all.pass(500);
+  expect(all.server.asked).toBe(asked);
+  return { ...all, tab, asked };
+}
+
+test.each([
+  ["one tab without locks", false, 1],
+  ["the tab with the line", true, 1],
+  ["a tab beside it", true, 2],
+])("any answer says that the server is back, and the news are asked for once and at once: %s", async (_name, hasLocks, count) => {
+  const { asked, pass, server, tab } = await longAway(hasLocks, count);
+  server.goesDown(false);
+  server.write();
+  for (let one = 0; one < 10; one++) tab.news.answered();
+  expect(tab.states.at(-1), "at once, before anything is drawn").toBe("answers");
+  await pass(100);
+  expect([server.asked - asked, tab.known.upto]).toEqual([1, 1]);
+  expect(tab.states.filter((one) => one === "away")).toHaveLength(1);
+  // From here on nothing is different.
+  await pass(20_000);
+  expect(server.lines.size).toBe(1);
+});
+
+test("if the news fail again, the word is back, and they wait as long as before", async () => {
+  const { asked, pass, server, tab } = await longAway(false);
+  for (let one = 0; one < 10; one++) tab.news.answered();
+  await pass(100);
+  expect([server.asked - asked, tab.states.at(-1)]).toEqual([1, "away"]);
+  await pass(14_000);
+  expect(server.asked - asked, "it does not begin with short pauses").toBe(1);
+  await pass(2_000);
+  expect(server.asked - asked).toBe(2);
+});
+
+test("while the news come, an answer asks for nothing", async () => {
+  const { open, pass, server } = world({ hasLocks: false });
+  const tab = open();
+  await pass(1_000);
+  const { asked } = server;
+  tab.news.answered();
+  await pass(5_000);
+  expect([server.asked, tab.states]).toEqual([asked, ["afresh"]]);
+});

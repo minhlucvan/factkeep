@@ -25,7 +25,7 @@ pub fn run(command: PlaybookCommand, desktop: &Desktop) -> Result<Said, Problem>
             let office = desktop.office()?.0;
             let scope = scope.map(Place::into_key);
             let all = office.playbooks(&PlaybooksAsk { scope: scope.clone() })?.playbooks;
-            let runs = office.runs(&RunsAsk { scope, going: true })?.runs;
+            let runs = office.runs(&RunsAsk { scope, going: true, of: None })?.runs;
             Said::new(list(&all, &runs), json!({"playbooks": all, "runs": runs}))
         }
         PlaybookCommand::Show { key } if is_run(&key) => told(&desktop.office()?.0.run(&key)?),
@@ -65,11 +65,18 @@ fn is_run(key: &Key) -> bool {
 
 /// What a no did to the steps of runs and to other tasks.
 pub fn after_a_decision(
-    Decided { opened, begun, opened_tasks, begun_tasks, stands, .. }: &Decided,
+    Decided { opened, begun, opened_tasks, begun_tasks, stands, mandates, .. }: &Decided,
 ) -> String {
     let mut text = String::new();
     if let Some(stands) = stands {
         text += &format!("It stands at {} as version {}\n", stands.key, stands.version.0);
+    }
+    for one in mandates {
+        text += &format!(
+            "It brought the mandate {} as version {}, which accepts nothing before a yes of its own. To see it:\n  \
+             factkeep approve {}\n",
+            one.key, one.version.0, one.key
+        );
     }
     for task in opened_tasks {
         text += &format!("The task {task} is open again, with what you said\n");
@@ -217,7 +224,7 @@ fn waits(decide: &[Dependency]) -> String {
 
 /// One run with its steps.
 fn show(story: &RunStory) -> String {
-    let RunStory { line, works_on, why, steps, stopped } = story;
+    let RunStory { line, works_on, why, steps, stopped, .. } = story;
     let stage = match line.stage {
         RunIs::Going => "goes on",
         RunIs::Kept => "kept every step",

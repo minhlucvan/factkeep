@@ -70,16 +70,37 @@ export type Me = {
 /** One part of a text, as the editor holds it, a document of ProseMirror. */
 export type Doc = { type: string; attrs?: Record<string, unknown>; text?: string; marks?: { type: string; attrs?: Record<string, unknown> }[]; content?: Doc[] };
 /** Where a link in a text leads: to one page, or to none, or to one of several with the same name. */
-export type LeadsTo = { to: string; title: string; opens: boolean; heading: string | null } | { to: null; many: number; name?: string };
+export type LeadsTo = { to: string; title: string; opens: boolean; heading: string | null } | { to: null; many: number; name?: string; one_of?: { key: string; title: string; opens: boolean }[] };
 
-/** How a page is shown to everybody. What is missing is as in the rest of the app. */
-export type Frame = { font?: "serif" | "mono"; wide?: true; small?: true; locked?: true };
+/** Words of a page that come from another one, which has a newer version. Without `now`, nobody can tell. */
+export type NewValue = { cite: number; key: string; title: string | null; name: string | null; was: string; now: string | null; by: Author | null; at: string | null; folder?: string };
+/** A property that someone else changed since this person said that they saw it. */
+export type ChangedField = { name: string; was: Held; now: Held; by: Author; at: string; folder?: string };
+/** The yes that counts for a page, and what is not as it was then. `look` says that a person should look again, `own` that
+ * only whoever asks changed it, and `agents_get` which version agents work by. */
+export type ApprovedPage = { version: number; by: string | null; at: string; words: boolean; fields: { name: string; was: Held; now: Held }[]; look: boolean; own: boolean; agents_get: number };
+export type Standing = "waiting" | "approved" | "accepted" | "refused";
+/** What a mandate said about a version that no person decided on: it accepted it, or it left it to a person, and why. No
+ * agent and no person approved it. */
+export type Ruled = {
+  mandate: { key: string; version: number };
+  given_by: string;
+  accepted: boolean;
+  stopped?: { why: string };
+  checks?: { check: string; says: string; why: string }[];
+  also?: { mandate: { key: string; version: number }; stopped: { why: string } }[];
+};
+
+/** Whether a page was the same as its file when a round of its folder ended. `silent`: that is more than an hour ago. */
+export type PageRound = { at: string; is: "same" | "apart" | "changed"; silent?: true };
 /** Who locked a page, and when. The server refuses nothing for it. */
 export type LockedPage = { key: string; by: Author; at: string };
 /** The change of one setting of a page, as `what` of `/v1/do/collection.change` with the page as `in`. Only for a person. */
 export type FrameChange = { page: { font: "serif" | "mono" | null } | { wide: boolean } | { small: boolean } | { locked: boolean } };
 
-/** `GET /api/page`. What is `unknown` is not in use yet: the page that uses it says what it is. */
+/** How a page is shown to everybody. What is missing is as in the rest of the app. A locked page is no right: only the app
+ * keeps people from writing in it by accident. */
+export type Frame = { font?: "serif" | "mono"; wide?: true; small?: true; locked?: true };
 export type Page = {
   key: string;
   version: number;
@@ -92,30 +113,100 @@ export type Page = {
   writes: boolean;
   /** What somebody chose for this page. None of it is a property. */
   look: Face;
-  /** As it is now, also for an old version. */
+  /** How it is shown to everybody. It is that of now, also for an old version. */
   frame: Frame;
   locked?: LockedPage;
   properties: { list: { name: string; held: Held; choice?: true }[]; beside: string[] };
   /** Left out if it cannot be read as one. */
   doc?: Doc;
   links: Record<string, LeadsTo>;
+  /** Nobody can say yet where they lead. Then `links` is empty. */
+  links_unknown?: true;
   /** The file of a folder outside that it is. */
   from_file: { folder: string; path: string } | null;
   /** What the last round of its folder said about the newest version. Left out if nobody told of one. */
-  round?: { at: string; is: "same" | "apart" | "changed"; silent?: true };
-  history: unknown;
+  round?: PageRound;
+  history: { version: number; from: number; by: Author; at: string; folder?: string }[];
   only_words_of_folder: boolean;
   /** Only the newest version has these, and only if it is not in the trash. */
-  standing?: unknown;
+  standing?: Standing;
   /** Whether it needs the yes of a person. */
   waits?: boolean;
-  may_approve?: unknown;
-  fields?: unknown;
-  values?: unknown;
-  moved?: unknown;
-  rests_on?: unknown;
-  upto?: unknown;
+  may_approve?: boolean;
+  approved?: ApprovedPage;
+  /** The mandate that accepted the newest version, if no person decided on it. */
+  accepted?: Ruled;
+  fields?: ChangedField[];
+  values?: NewValue[];
+  moved?: { key: string; version: number | null }[];
+  rests_on?: string[];
+  /** Up to where this person has seen the page. */
+  upto?: Commit;
 };
+
+/** A comment on a page. `then` is what stood at its place, and `lost` says that it does not stand there any more. */
+export type Comment = {
+  key: string;
+  by: string | null;
+  /** Whether a person wrote it. Nobody confirmed the others. */
+  yours: boolean;
+  words: string;
+  version: number;
+  recorded_at: string;
+  open: boolean;
+  at?: PlaceIn | null;
+  lost?: boolean;
+  then?: string | null;
+};
+/** A place in a text: exact words with a little of what stands around them, a cell of a table, or a part of a drawn page. */
+export type PlaceIn = { passage: { quote: string; before?: string; after?: string } } | { cell: { row: string; column: string; heading?: string } } | { element: string };
+
+/** `GET /api/artifact`: what a yes to one version of a page is about. `shown` names exactly this, and a yes gives it back. */
+export type Reviewed = Comparison & {
+  /** What this app does not use. */
+  by: string;
+  mark: string;
+  recorded_at: string;
+  due: string | null;
+  utc_offset: number;
+  versions: unknown;
+  cites?: unknown;
+  key: string;
+  kind: string;
+  version: number;
+  latest: number;
+  title: string | null;
+  title_cut: boolean;
+  shown: string;
+  standing: Standing;
+  /** The version that counts as long as this one waits. */
+  before: number | null;
+  decision: { act: "approve" | "refuse" | null; version: number | null; by: string | null; recorded_at: string; words: string } | null;
+  ruling?: Ruled;
+  /** Something under it cannot be read, so nobody can say how it stands. */
+  unchecked: boolean;
+  gone: boolean;
+  unreadable?: string;
+  ignored: number;
+  /** What it rests on and changed, and what of that is wrong or in dispute. */
+  moved: string[];
+  weak: string[];
+  problems?: string[];
+  cites_hidden?: number;
+  cannot_read: { key: string; problem: string }[];
+  cannot_read_total: number;
+  made?: { how: "formula" | "query" | "script" | "step"; words?: string; at?: string; commit?: number; file?: string; by?: { key: string; version: number; newer: boolean } };
+  comments: Comment[];
+  comments_hidden: number;
+  text?: string;
+  terms: { kind: string; status: string; valid: { from?: string; until?: string } | null; public_at: string | null; due: string | null };
+  evidence: { source: string; quote?: string }[];
+  sources: Record<string, { key: string; version: number; value?: string | null; missing?: boolean; problem?: string | null }>;
+  sources_total: number;
+};
+
+/** `POST /api/page/save`: the page as it is now, and whether that made a version, also with changes of someone else. */
+export type PageSaved = Pick<Page, "key" | "version" | "newest" | "title" | "by" | "at" | "writes" | "doc" | "links" | "links_unknown" | "properties" | "from_file" | "frame" | "locked" | "look"> & { written: boolean; joined: boolean };
 
 /** `POST /api/page/field` */
 export type FieldSet = { key: string; version: number; fields: Record<string, Held> };
@@ -255,11 +346,14 @@ export type Places = { places: { key: string; page: Listed | null; below: number
 /** `GET /api/pages/find` */
 export type Found = { found: (Listed & { key: string; line: string | null })[]; total: number };
 
-/** `GET /v1/page/versions`: the newest first. What one person saved within a short time is one line, with its first and its last version. */
-export type Versions = { id: string; key: string; upto: number; complete: boolean; versions: { version: number; from: number; by: Author; at: string; folder?: string }[] };
+/** `GET /v1/page/versions`: the newest first. What one person saved within a short time is one line, up to `version`. */
+export type Versions = { id: Id; key: string; upto: Commit; complete: boolean; versions: { version: number; from: number; by: Author; at: string; folder?: string }[] };
 
 /** `GET /api/favourites` */
 export type Favourites = { favourites: { key: string; page: Listed | null; written: string | null }[] };
+
+/** `GET /v1/trash`: the newest first. `next` leads to those that were thrown away before. */
+export type Trash = { pages: ({ id: Id; key: string; version: number; by: Author; at: string; title: string; opens: boolean; file: string | null } & Pick<Face, "icon" | "color">)[]; total: number; upto: Commit; complete: boolean; next?: string | null; unreadable?: { key: string; problem: string }[] };
 
 /** `GET /v1/spaces`: those that this browser is signed in to. */
 export type Spaces = { spaces: { address: string; name: string; you: string; role: Role }[] };
@@ -293,10 +387,10 @@ export type NewsLine = Named & { at: string } & (
   );
 
 /** What a mandate did on `day`, in one line. `waits` counts what it covers and left because the day was full, or because it is paused or over. */
-export type MandateDay = { mandate: string; day: string; accepted: number; waits: number; paused?: { by: string; at: string; why: string } | null; until?: string | null; sample: number; looked: number };
+export type MandateDay = { mandate: string; title: string; day: string; accepted: number; waits: number; paused?: { by: string; at: string; why: string } | null; until?: string | null; sample: number; looked: number };
 
-/** An accepted change that a person may look at afterwards. Nothing waits for that. */
-export type Sampled = PageAt & { title: string; at: string; mandate: string };
+/** An accepted change that a person may look at afterwards. Nothing waits for that. `under` is what people call the mandate. */
+export type Sampled = PageAt & { title: string; at: string; mandate: string; under: string };
 
 /** `/v1/accepted`: what a mandate accepted and that still stands. */
 export type Accepted = { accepted: MandateChange[]; total: number; complete: boolean; upto: Commit };
@@ -315,7 +409,7 @@ export type MandateWord = { text: string } | { place: string } | { day: string }
 /** `name` is missing if the server does not know the check. Then `says` is what stands in the mandate. */
 export type MandateCheck = { name?: string; says: MandateWord[]; but?: string };
 /** `says` goes to `/v1/ask/mandate` as it is. Without it nobody can read the mandate. */
-export type MandateInWords = { version: number; says?: MandateSays; words: MandateWord[]; checks: MandateCheck[] };
+export type MandateInWords = { version: number; title: string; says?: MandateSays; words: MandateWord[]; checks: MandateCheck[]; problem?: string; about?: { text: string; by: Author } };
 /** What stands in a mandate. The page reads few of these, and sends all of them to `/v1/ask/mandate`. */
 export type MandateSays = { until: string; covers: unknown; check?: unknown[]; per_day?: number; sample?: number; over_people?: boolean; corrections?: { allowed: number; of_last: number } };
 /** What a person said, and the task that came of it. */
@@ -325,15 +419,28 @@ export type MandatePaused = { by?: string | null; at: string; why: string; corre
 /** One mandate in `/v1/mandates`. Without `approved` nobody gave it, and `waits` is a version that needs a yes. */
 export type MandateLine = {
   mandate: string;
+  /** The title of the approved version, or else of the one that waits. */
+  title: string;
   approved?: number;
   waits?: number;
   given_by?: string;
   given_at?: string;
   suggested_by?: string;
+  written_by?: string;
   suggested_at?: string;
+  suggested_asked?: AskedFor;
+  suggested_plugin?: PageAt;
+  /** These and `written_by` are of the approved version, or else of the newest. */
   asked?: AskedFor;
+  plugin?: PageAt;
   says?: MandateSays;
   problem?: string;
+  /** The approved ones around it, the nearest first. Each of them has to say yes too. */
+  around?: string[];
+  /** Why another one holds what it would accept. */
+  held?: MandateWord[];
+  /** What would happen without it. */
+  without?: MandateWord[];
   over: boolean;
   paused?: MandatePaused;
   in_words?: string;
@@ -353,6 +460,10 @@ export type MandateStory = MandateLine & {
   looked: number;
   changing?: AskedFor & { for?: string };
   called: Record<string, string>;
+  /** The words of whoever wrote it, to read. */
+  now_words?: Block[];
+  next_words?: Block[];
+  looks: Record<string, Look>;
   policies: (PageAt & { title: string; about: string | null; only_for?: string[] })[];
   more_policies: number;
   /** A yes to `next` gives this back, so that nobody approves what they did not see. */
@@ -366,21 +477,29 @@ export type AcceptedWay = PageAt & {
   at: string;
   checks: MandateRuling[];
   mandate: PageAt;
+  /** Those around it that said yes too. */
+  around?: PageAt[];
   given_by: string;
   given_at?: string;
 };
 
 /** `/v1/ask/mandate`: what a mandate would have done. */
-export type Tried = { in_words: string; changes: number; accepted: number; decided: number; stopped: (PageAt & { why: string })[]; mistakes: (PageAt & { refused: boolean })[]; mistakes_total: number };
+export type Tried = { in_words: string; changes: number; accepted: number; decided: number; stopped: (PageAt & { why: string })[]; mistakes: (PageAt & { refused: boolean })[]; mistakes_total: number; around?: string[]; looks: Record<string, Look> };
 
 /** `/v1/do/mandate.undo`. `upto` is what the person saw, and goes back as `saw`. */
 export type Undone = { commit: Commit; done: boolean; back: (PageAt & { again?: number; now?: number })[]; kept: (PageAt & { accepted: number; why: string })[]; rests: PageAt[]; upto: Commit; later?: PageAt[] };
 
+/** `/v1/do/mandate.change`: the version that waits after it. */
+export type MandateChanged = { commit: Commit; mandate: string; version: number };
+
 /** `/v1/do/mandate.ask`. Without `for` no agent here can do it now. */
 export type MandateAsked = { commit: Commit; task: string; for?: string };
 
+/** A step of work that waits for this person, or for nobody in work that they started. `is_yes`: they sign it. */
+export type WaitsForMe = { run: string; page: PageAt; title: string; stage: "running" | "waits" | "done" | "stopped"; step?: string | null; doing?: string | null; who?: string | null; is_yes?: boolean; why?: string | null; at: string };
+
 /** `/v1/today`: what a person has to look at. `own` is what they changed after their own yes, and `stopped` what a mandate left to them. */
-export type Today = { stopped?: Few<NeedsYes>; mandates?: MandateDay[]; sample?: Sampled[]; yes?: Few<NeedsYes>; own?: Few<NeedsYes>; questions?: Few<AgentAsks>; news?: Few<NewsLine>; upto: Commit; complete: boolean; unreadable?: { key: string; problem: string }[] };
+export type Today = { stopped?: Few<NeedsYes>; mandates?: MandateDay[]; sample?: Sampled[]; yes?: Few<NeedsYes>; own?: Few<NeedsYes>; mine?: Few<WaitsForMe>; questions?: Few<AgentAsks>; news?: Few<NewsLine>; upto: Commit; complete: boolean; unreadable?: { key: string; problem: string }[] };
 
 /** One act. `folder` is the one outside that brought all of its pages. */
 export type JournalEntry = Named & { at: string; by: string; act: "did" | "learned" | "not_sure"; title: string; words?: string; pages?: PageAt[]; folder?: string | null; task?: string | null; under?: string | null; judged?: "approved" | "refused" | "waiting" | null; trashed?: boolean; changed?: ChangedPage };
@@ -524,6 +643,29 @@ export type KeyLine = {
 export type Keys = { keys: (KeyLine & { kind: "hand" | "computer" | "agent" })[]; yours: string; complete: boolean; upto: Commit };
 /** `earlier` says what to know before somebody gets it, if this name had a key before. */
 export type MadeKey = { commit: Commit; key: KeyLine; secret: string; earlier?: string };
+
+/** `/api/page/under`: what stands under a page. `kept` is the version of the page that an answer went into. */
+export type Under = {
+  questions: {
+    question: string;
+    version: number;
+    about: number;
+    text: string;
+    asked_by: string;
+    asked_at: string;
+    for: string;
+    heard_at?: string;
+    quiet: boolean;
+    stage: string;
+    answer?: { text: string; by: string; at: string; rests_on?: PageAt[] };
+    work?: string[];
+    doc?: Doc;
+    links?: Page["links"];
+    kept: number | null;
+  }[];
+  total: number;
+  newest: number | null;
+};
 
 /** An approved policy, as it was when a person approved it. Without `only_for` it is for everyone. `unclear` names the days that nobody can read. */
 export type Policy = PageAt & { title: string; look?: Look; only_for: string[]; stands: "now" | "later" | "ended"; from?: string; until?: string; unclear?: string[]; approved_by?: string; approved_at: string; newer_waits?: boolean };

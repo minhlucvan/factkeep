@@ -70,7 +70,7 @@ fn a_reader_sees_no_tool_that_writes() {
     let server = folder.serve();
     assert_eq!(
         names(&server, &reader),
-        ["map", "inbox", "read", "find", "get", "explain", "history", "check"]
+        ["map", "inbox", "read", "find", "get", "explain", "history", "check", "manual"]
     );
     let given = json!({"changes": [{"key": "a", "value": 1, "kind": "observed"}]});
     let held = json!({"task": "sys/tasks/a", "claim": 1});
@@ -429,6 +429,7 @@ fn a_name_that_no_tool_has_is_refused_with_the_nearest() {
         ("history", "befroe", "before"),
         ("check", "scoep", "scope"),
         ("write", "chagnes", "changes"),
+        ("manual", "tpoic", "topic"),
     ];
     let mut all = names(&server, &agent);
     all.sort();

@@ -24,10 +24,11 @@ The first release, 0.1.0.
 - Artifacts: documents, tables, pages, data and files that agents make, each resting on exact versions of facts. A person approves or refuses one version, with a command or in the browser with `factkeep review`.
 - Commands for a team of agents: log in with a key, look into the inbox, pull a task as a folder of plain files, push what changed, and give tasks to others. They work on a server and on a store of your own.
 - `factkeep folder` keeps a folder of notes on a computer and the pages of a server in step, in both directions. A person approves what may come in, keys stay in the folder, and no page can change the orders of agents there.
+- People write pages in the browser: words, lists, tables, boxes and links, beside others in the same page. What someone else changed in the same part meanwhile stands beside it, and the person chooses.
 - The yes on the page itself, with what it covers and what changed, also for the handbook of an agent and the rule of a folder.
 - A trash for pages. What is in it is in no list and no search, keeps all its versions, and can come back. Today and the journal say what was moved there.
 - A map of a space, as the tool `map` and as `GET /v1/map`: its places, how much of each a person approved, and the rules that hold there today. A claimed task names the rules that hold for it.
-- A page for the policies of a space, and `GET /v1/trust`: which ones hold now, later or no longer, which wait for your yes, and what always needs a person. One can filter and sort them there, and begin a new one. When an agent is refused for such a rule, it hears the same words.
+- A page for the policies of a space, and `GET /v1/trust`: which ones hold now, later or no longer, which wait for your yes, and what always needs a person. One can filter and sort them there, and begin a new one. The page of a policy says which version holds while a newer one waits, after a no, and in the trash. When an agent is refused for such a rule, it hears the same words.
 - The top place `policies` counts as much as `handbook`: what a person approved there is a rule, and an agent cannot move it. If an agent puts it in the trash, it holds until a person agrees. If your space has pages there already: one that was approved elsewhere and then moved there needs a new yes, and each page has to name its type itself, because a type from the folder no longer reaches it.
 - Every command works on a server too, with `--store https://...` or after `factkeep login`.
 - Two kinds of login: a computer logs in with the key of a person, which is not kept and never decides there, and an agent logs in with `factkeep login --as agents/NAME` and needs no key.
@@ -48,6 +49,6 @@ The first release, 0.1.0.
 ### Known limits
 
 - Without a server, a store has no accounts: whoever can read it can read every fact, and names are only what the writer says. Use one store, or one workspace on a server, for each customer.
-- In the web app of the server, people cannot write or upload an artifact or an agent. It was tried in one browser on macOS, and not in Safari, on a real phone or with a screen reader.
+- In the web app of the server, people cannot upload a file or the folder of an agent. It was tried in one browser on macOS, and not in Safari, on a real phone or with a screen reader.
 - The program has been used only on macOS. The files that run the server on Linux and in a container have not been tried.
 - Evidence is kept but not compared with its source.

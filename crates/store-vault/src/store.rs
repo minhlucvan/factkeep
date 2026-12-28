@@ -21,7 +21,7 @@ use crate::note::{self, Note};
 use crate::{Latest, VaultStore, journal, names};
 
 /// How long to wait for a person's own Git command.
-const PATIENCE: Duration = Duration::from_secs(3);
+pub const PATIENCE: Duration = Duration::from_secs(3);
 
 /// One note to write.
 struct Plan {
@@ -93,12 +93,17 @@ pub fn commit(
                 std::thread::sleep(Duration::from_millis(25));
             }
             Err(Stop::Busy(reason)) => {
-                return Err(failed(format!(
-                    "another program is using this Git repository: try again when it is done. Git said: {reason}"
-                )));
+                return Err(busy(&reason));
             }
         }
     }
+}
+
+/// Someone else uses Git, and waiting did not help.
+pub fn busy(reason: &str) -> StoreError {
+    failed(format!(
+        "another program is using this Git repository: try again when it is done. Git said: {reason}"
+    ))
 }
 
 fn attempt(

@@ -1,3 +1,5 @@
+import type { ComponentProps } from "react";
+
 import { Sign, type SignName } from "./signs.tsx";
 
 /** The colours that a page gets by a rule. Red is missing: it would look like a warning. */
@@ -19,8 +21,14 @@ export function Cover({ look: { sign, tone, own } }: { look: Look }) {
   );
 }
 
-/** The coloured tile before a name, or the large one above a title. */
-export function Tile({ look: { sign, tone, own }, isLarge = false }: { look: Look; isLarge?: boolean }) {
+/** The coloured tile before a name, or the large one above a title. With `says` it is a button. */
+export function Tile({ look: { sign, tone, own }, isLarge = false, says, ...button }: { look: Look; isLarge?: boolean; says?: string } & Omit<ComponentProps<"button">, "className">) {
+  if (says)
+    return (
+      <button {...button} type="button" className={`pic tone-${tone}`} aria-label={says}>
+        {own ? <span aria-hidden="true">{own}</span> : <Sign name={sign} />}
+      </button>
+    );
   return (
     <span className={`${isLarge ? "pic" : "glyph"} tone-${tone}`} aria-hidden="true">
       {own ?? <Sign name={sign} />}

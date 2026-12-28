@@ -4,6 +4,7 @@
 //! carries the messages. Nothing here prints to standard output: it belongs to the protocol.
 
 mod calls;
+mod manual;
 mod server;
 mod shown;
 mod takes;
@@ -15,6 +16,7 @@ use pollster::block_on;
 use rmcp::model::{JsonObject, Tool};
 
 pub use calls::{Writes, nested, only_a_person};
+pub use manual::help;
 pub use takes::{given, takes};
 pub use tools::instructions;
 
@@ -53,6 +55,13 @@ impl<S: Store> Tools<S> {
     #[must_use]
     pub fn finding(mut self, find: impl Fn(&Search, usize) -> Option<Found> + Send + Sync + 'static) -> Self {
         self.0.finder = Some(Box::new(find));
+        self
+    }
+
+    /// Says which other tools this caller has, so that the manual leaves out what they cannot use.
+    #[must_use]
+    pub fn beside(mut self, others: Vec<&'static str>) -> Self {
+        self.0.beside = others;
         self
     }
 

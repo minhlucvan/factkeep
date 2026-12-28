@@ -81,12 +81,14 @@ type Own = {
   column: Column;
   writes: boolean;
   onPut: (was: Held, now: Held) => Promise<void>;
+  /** What stands there in place of the plain value. */
+  drawn?: ReactNode;
   /** While someone writes, no news may take the box away. */
   onEdit?: (isOn: boolean) => void;
 };
 
 /** The value of a property, in a table or above a text. Whoever may write presses it and changes it where it stands. */
-export function OneValue({ title, value, column, writes, onPut, onEdit }: Own) {
+export function OneValue({ title, value, column, writes, onPut, onEdit, drawn: own }: Own) {
   const { tell } = useTelling();
   const called = useContext(LinkedContext);
   const [isWriting, setWriting] = useState(false);
@@ -96,7 +98,7 @@ export function OneValue({ title, value, column, writes, onPut, onEdit }: Own) {
     if (!isWriting && isBack.current) button.current?.focus({ preventScroll: true });
     isBack.current = false;
   }, [isWriting]);
-  const drawn = <Value value={value} kind={column.kind} />;
+  const drawn = own ?? <Value value={value} kind={column.kind} />;
   if (!writes || isAsIs(value)) return isAsIs(value) ? <span title="Change this in the text of the page">{drawn}</span> : drawn;
 
   const write = (isOn: boolean) => {

@@ -1,21 +1,25 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-import type { Accepted, AcceptedWay, Called, LeftOver, MandateChange, MandateCheck, MandateStory, MandateWord, PageAt, Tried, Undone } from "../../client/shapes.ts";
+import type { Accepted, AcceptedWay, Called, LeftOver, MandateChange, MandateCheck, MandateInWords, MandateList, MandateStory, MandateWord, PageAt, Tried, Undone } from "../../client/shapes.ts";
 import { Refusal } from "../../client/wire.ts";
 import { Button } from "../../design/button.tsx";
 import { Menu } from "../../design/menu.tsx";
 import { OneLine } from "../../design/one-line.tsx";
 import { Sign } from "../../design/signs.tsx";
 import { Tile } from "../../design/tile.tsx";
+import { Title } from "../../design/title.tsx";
 import { Page, Waiting } from "../frame/index.tsx";
-import { pageAddress, taskAddress } from "../journal/index.tsx";
+import { pageAddress, taskAddress, whatMoved } from "../journal/index.tsx";
 import { LOOKS, lookOf } from "../looks.ts";
 import { acceptedBy, calledOf, leftBy, MANDATES, mandateOf, TODAY, triedOf } from "../questions.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
-import { dayWords, daysAgo, large, lastPart, mandateName, nameOf, placeName, whyOf, wholeTime } from "../words.ts";
+import { dayWords, daysAgo, isMandate, large, lastPart, mandateAddress, mandateAt, mandateName, nameOf, placeName, whyOf, wholeTime } from "../words.ts";
 import { Part } from "./part.tsx";
 import { BACK, Wish } from "./saying.tsx";
-import { changesInWords, checkName, dayFrom, daysToPick, dayTyped, exampleDay, givenBy, howItWent, pausedBy, resultOf, undoAsk, whatMoved, type Since } from "./telling.ts";
+import { besides, changesInWords, checkName, dayFrom, daysToPick, dayTyped, exampleDay, givenBy, howItWent, pausedBy, resultOf, signOf, type Since, timeFrom, undoAsk, whyInWords } from "./telling.ts";
+import { limitsOf, originOf, pluginName } from "./terms.ts";
+import { type Draft, draftOn } from "./draft.ts";
+import { Terms } from "./terms.tsx";
 import "./trust.css";
 
 /** So many days a try looks back. */
@@ -27,14 +31,34 @@ const NAMED = 5;
 
 /** One mandate: what it says, how it went, and how a person stops it. `/trust/tea-prices` */
 export function Mandate({ name }: { name: string }) {
-  const key = `sys/mandates/${name}`;
+  const key = mandateAt(name);
   const { value, why } = useAnswer<MandateStory>(mandateOf(key));
+  const { me } = useSpace();
   const isGone = why instanceof Refusal && why.status === 404;
+  /** What was typed and not saved: limits, words and the title. It lives here, so that no newer version takes it away. */
+  const [typed, setTyped] = useState<Draft>();
+  /** What they see while a box is open. Else what they type there would go to a version that came meanwhile. */
+  const [held, setHeld] = useState<MandateStory>();
+  const story = held ?? value;
+  // The one that waits is changed, if there is one. All else calls it by the title that a person approved.
+  const newest = story?.next ?? story?.now;
+  const open = typed ? draftOn(typed, newest).open : 0;
+  const isKept = open > 0 || typed?.from.version === newest?.version;
+  const draft = isKept ? typed : undefined;
+  const own: Drafting = { draft, isDraft: open > 0, onDraft: setTyped, onBox: (isOpen) => setHeld(isOpen ? story : undefined) };
+  const writes = newest !== undefined && me.role !== "read" && !story?.changing;
+  const toWords = () => document.getElementById("own-words")?.focus();
+  const box = newest && <Title title={draft?.title ?? newest.title} writes={writes} onTitle={(title) => setTyped({ ...(draft ?? { from: newest, typed: {} }), title })} onEnter={toWords} />;
   return (
-    <Page look={LOOKS.trust} title={mandateName(key)} way={[BACK]}>
+    <Page look={LOOKS.trust} title={mandateName(key, story?.title)} heading={box} way={[BACK]}>
       <div className="tiptap">
         <div className="news trust one-mandate">
-          {isGone ? <p role="alert">There is no such mandate.</p> : value ? <Story one={value} /> : <Waiting why={why} />}
+          {isGone ? (
+            <p role="alert">
+              There is no such mandate. <Way to={pageAddress(key)}>Look for a page there</Way>
+            </p>
+          ) : story ? <Story one={story} {...own} /> : <Waiting why={why} />}
+          {draft && open > 0 && !newest && (isGone || story) && <Terms one={{ mandate: key, title: story?.title ?? draft.from.title, called: story?.called ?? {} }} version={draft.from} blocks={undefined} writes={false} isGone draft={draft} onDraft={setTyped} />}
         </div>
       </div>
     </Page>
@@ -46,10 +70,10 @@ const useDecides = (): boolean => {
   return role === "approve" || role === "manage";
 };
 
-function Way({ to, children }: { to: string; children: ReactNode }) {
+function Way({ to, isQuiet = false, children }: { to: string; isQuiet?: boolean; children: ReactNode }) {
   const { href, onOpen } = useGoing().link(to);
   return (
-    <a href={href} onClick={onOpen}>
+    <a href={href} className={isQuiet ? "men" : undefined} onClick={onOpen}>
       {children}
     </a>
   );
@@ -65,8 +89,8 @@ function Told({ words, called }: { words: readonly MandateWord[]; called: Readon
     if ("day" in word) return dayWords(word.day);
     const isSomeone = /^(agents|people)\//.test(word.place);
     return (
-      <Way key={at} to={word.place.startsWith("agents/") ? `/${word.place}` : isSomeone ? "/people" : pageAddress(word.place)}>
-        <bdi>{isSomeone ? nameOf(word.place) : (called[word.place] ?? placeName(word.place))}</bdi>
+      <Way key={at} isQuiet to={word.place.startsWith("agents/") ? `/${word.place}` : isSomeone ? "/people" : isMandate(word.place) ? mandateAddress(word.place) : pageAddress(word.place)}>
+        <bdi>{isSomeone ? nameOf(word.place) : isMandate(word.place) ? mandateName(word.place, called[word.place]) : (called[word.place] ?? placeName(word.place))}</bdi>
       </Way>
     );
   });
@@ -79,7 +103,7 @@ function Checks({ all, called, isNew = false }: { all: readonly MandateCheck[]; 
         <ul>
           {all.map((check, at) => (
             <li key={at}>
-              <Tile look={{ sign: check.name === undefined ? "doc" : "check", tone: "grey" }} />
+              <Tile look={{ sign: signOf(check.name), tone: "grey" }} />
               <b>{check.name ?? "A check that this page cannot explain"}</b>
               <span className="x">
                 {check.name === undefined ? <code>{check.says.map((word) => ("text" in word ? word.text : "")).join("")}</code> : <Told words={check.says} called={called} />}
@@ -95,14 +119,14 @@ function Checks({ all, called, isNew = false }: { all: readonly MandateCheck[]; 
   );
 }
 
-function Policies({ one: { policies, more_policies: more } }: { one: MandateStory }) {
+function Policies({ one: { policies, looks, more_policies: more } }: { one: MandateStory }) {
   return (
     <Part name="Policies here">
       {policies.length ? (
         <ul>
           {policies.map(({ key, title, about, only_for: words = [] }) => (
             <li key={key}>
-              <Tile look={lookOf(key, {})} />
+              <Tile look={lookOf(key, looks[key] ?? {})} />
               <b>
                 <Way to={pageAddress(key)}>
                   <bdi>{title}</bdi>
@@ -123,28 +147,81 @@ function Policies({ one: { policies, more_policies: more } }: { one: MandateStor
   );
 }
 
-function Story({ one }: { one: MandateStory }) {
+type Drafting = { draft: Draft | undefined; isDraft: boolean; onDraft: (draft: Draft | undefined) => void; onBox: (isOpen: boolean) => void };
+
+function Story({ one, ...own }: { one: MandateStory } & Drafting) {
   const decides = useDecides();
   const { now, next } = one;
-  if (!now && !next) return <p>{one.problem ? large(one.problem) : "Nobody gave this mandate, and nothing waits. It accepts nothing."}</p>;
+  if (!now && !next) return <p>{one.problem ? large(one.problem) : "Nobody gave this mandate, and nothing waits. It accepts nothing."} <Way to={`/w/${one.mandate}`}>Look at its versions</Way></p>;
   return (
     <>
-      {next && <Next key={next.version} one={one} next={next} decides={decides} />}
-      {now && <Given one={one} now={now} decides={decides} />}
+      {next && <Next one={one} next={next} decides={decides} {...own} />}
+      {now && <Given one={one} now={now} decides={decides} {...own} />}
+    </>
+  );
+}
+
+/** The mandates around it and inside it. A change counts only where each of them says yes. */
+function Nested({ one }: { one: MandateStory }) {
+  const { value } = useAnswer<MandateList>(MANDATES);
+  const { me } = useSpace();
+  const all = value?.mandates ?? [];
+  const around = (one.around ?? []).flatMap((key) => all.find(({ mandate }) => mandate === key) ?? []);
+  const inside = all.filter(({ mandate, approved }) => approved !== undefined && mandate.startsWith(`${one.mandate}/`));
+  const from = originOf(one, me.name);
+  const list = (some: typeof all) => (
+    <ul>
+      {some.map((other) => (
+        <li key={other.mandate}>
+          <Tile look={LOOKS.trust} />
+          <b>
+            <Way to={mandateAddress(other.mandate)}>
+              <bdi>{mandateName(other.mandate, other.title)}</bdi>
+            </Way>
+          </b>
+          <span className="x">{`${limitsOf(other.says)}${other.paused ? ". It is paused" : other.over ? ". It is over" : ""}`}</span>
+        </li>
+      ))}
+    </ul>
+  );
+  return (
+    <>
+      {from && <p className="soft">{`It came ${from}.`}</p>}
+      {around.length > 0 && (
+        <Part name="Limits around it">
+          <p>{around.length === 1 ? "A change counts only if this one says yes too." : "A change counts only if each of these says yes too."}</p>
+          {list(around)}
+        </Part>
+      )}
+      {inside.length > 0 && (
+        <Part name="Stricter inside it">
+          <p>What one of these covers counts only if that one says yes too.</p>
+          {list(inside)}
+        </Part>
+      )}
+      {one.without?.length ? (
+        <p className="soft">
+          <Told words={one.without} called={one.called} />
+        </p>
+      ) : null}
     </>
   );
 }
 
 /** What waits for a yes: the sentence, what an agent made of it, and what it would have done, before the button. */
-function Next({ one, next, decides }: { one: MandateStory; next: NonNullable<MandateStory["next"]>; decides: boolean }) {
+function Next({ one, next, decides, ...own }: { one: MandateStory; next: NonNullable<MandateStory["next"]>; decides: boolean } & Drafting) {
   const space = useSpace();
   const { me } = space;
   const { say, tell } = useTelling();
-  const { go } = useGoing();
-  const [isChanging, setChanging] = useState(false);
+  const { go, link } = useGoing();
+  const leave = link("/trust");
+  /** The version of which they say what should be different. */
+  const [changing, setChanging] = useState<number>();
+  const isChanging = changing === next.version;
   const [isBusy, setBusy] = useState(false);
-  const { value: tried, why } = useAnswer<Tried>(next.says ? triedOf(next.says, DAYS) : null);
-  const by = one.suggested_by === me.name ? "You" : one.suggested_by ? large(nameOf(one.suggested_by)) : "Someone";
+  const { value: tried, why } = useAnswer<Tried>(next.says ? triedOf(next.says, DAYS, one.mandate) : null);
+  const by = one.suggested_by === me.name ? "You" : one.suggested_by ? nameOf(one.suggested_by) : "Someone";
+  const { suggested_asked: asked, suggested_plugin: plugin } = one;
   const until = next.says?.until;
   const yes = async () => {
     setBusy(true);
@@ -160,41 +237,62 @@ function Next({ one, next, decides }: { one: MandateStory; next: NonNullable<Man
   return (
     <section aria-label="Waits for a yes">
       {one.now && <p className="yellow">A newer version waits for a yes. Until then the one below holds.</p>}
+      {one.now && one.now.title !== next.title && (
+        <p className="yellow">
+          <span>
+            It is called “<bdi>{one.now.title}</bdi>” until then, and “<bdi>{next.title}</bdi>” after a yes.
+          </span>
+        </p>
+      )}
       <p className="soft">
-        {one.asked ? (
+        {asked ? (
           <>
-            {one.asked.by === me.name ? "You" : large(nameOf(one.asked.by))} said: “<bdi>{one.asked.words}</bdi>” {by} made this of it:
+            {asked.by === me.name ? "You" : nameOf(asked.by)} said: “<bdi>{asked.words}</bdi>” {by} made this of it:
           </>
         ) : (
-          `${by} suggests this:`
+          plugin ? `The plugin ${pluginName(plugin)} brought this:` : by === "You" ? "You wrote this:" : `${by} suggests this:`
         )}
       </p>
-      <p>
+      <p className="says">
         <Told words={next.words} called={one.called} />
       </p>
+      {next.problem && <p className="yellow">{large(next.problem)}</p>}
+      <Terms one={one} version={next} blocks={one.next_words} was={one.now?.says} writes={me.role !== "read" && !one.changing} hidesWords={!decides} {...own} />
+      {one.now && <Besides was={one.now} next={next} called={one.called} decides={decides} />}
       <Checks all={next.checks} called={one.called} isNew />
+      {!one.now && <Nested one={one} />}
       {next.says && (
         <Part name={`What it would have done in the last ${DAYS} days`}>{tried ? <WouldHave tried={tried} /> : <Waiting why={why} />}</Part>
       )}
       {!one.now && <Policies one={one} />}
-      {one.changing && (
-        <p role="status">
-          {one.changing.for ? large(nameOf(one.changing.for)) : "The next agent that can"} is asked to change it: “<bdi>{one.changing.words}</bdi>” You can say yes when the new one is here. <Way to={taskAddress(one.changing.task)}>Look at the task</Way>
-        </p>
-      )}
       <div className="acts">
         {decides && next.says && (
-          <Button kind="main" disabled={isBusy || !tried || one.changing !== undefined} onClick={() => void yes()}>
+          <Button kind="main" disabled={isBusy || own.isDraft || !tried || one.changing !== undefined} onClick={() => void yes()}>
             {`Yes, until ${dayWords(until ?? "")}`}
           </Button>
         )}
-        {me.role !== "read" && !one.changing && (
-          <Button aria-expanded={isChanging} onClick={() => setChanging(!isChanging)}>
+        {me.role !== "read" && (
+          <Button aria-expanded={isChanging || one.changing !== undefined} disabled={one.changing !== undefined} onClick={() => setChanging(isChanging ? undefined : next.version)}>
             Change something
           </Button>
         )}
-        <Way to="/trust">Not now</Way>
+        <a className="button line" href={leave.href} onClick={leave.onOpen}>
+          Not now
+        </a>
       </div>
+      {one.changing && (
+        <div className="ask">
+          <div className="q">
+            <Sign name="pen" />
+            <bdi>{one.changing.words}</bdi>
+          </div>
+          <div className="ans" role="status">
+            <p>
+              {one.changing.for ? `${nameOf(one.changing.for)} is changing it.` : "The next agent that can will change it."} You can say yes when the new one is here. <Way to={taskAddress(one.changing.task)}>Look at the task</Way>
+            </p>
+          </div>
+        </div>
+      )}
       {isChanging && !one.changing && (
         <Wish name="What should be different?" hint="Such as: leave out Harbour Roast" change={one.mandate} touches={[mandateOf(one.mandate)]} isFirst>
           {() => <p>It is a task now.</p>}
@@ -204,8 +302,38 @@ function Next({ one, next, decides }: { one: MandateStory; next: NonNullable<Man
   );
 }
 
-function WouldHave({ tried: { changes, accepted, decided, mistakes, mistakes_total: total } }: { tried: Tried }) {
-  const { value } = useAnswer<Called>(calledOf(mistakes.map(({ key }) => key)));
+/** What else a yes would change, whoever wrote it: several people and agents can have changed this version one after the other. */
+function Besides({ was, next, called, decides }: { was: MandateInWords; next: MandateInWords; called: Readonly<Record<string, string>>; decides: boolean }) {
+  const { gone, come, isOtherText } = besides(was, next);
+  // Who does not decide does not get the words that wait.
+  const hasOtherText = decides && isOtherText;
+  if (!gone.length && !come.length && !hasOtherText) return null;
+  const line = (what: string, check: MandateCheck, at: number) => (
+    <li key={`${what} ${at}`}>
+      <b>{what}</b>
+      <span className="x">
+        <bdi>{check.name ?? "A check that this page cannot explain"}</bdi>: <Told words={check.says} called={called} />
+      </span>
+    </li>
+  );
+  return (
+    <Part name="Also different from the approved one">
+      <ul>
+        {gone.map((check, at) => line("No longer checked", check, at))}
+        {come.map((check, at) => line("New check", check, at))}
+        {hasOtherText && (
+          <li>
+            <b>Other words</b>
+            <span className="x">The approved ones stand further down.</span>
+          </li>
+        )}
+      </ul>
+    </Part>
+  );
+}
+
+function WouldHave({ tried: { changes, accepted, decided, mistakes, mistakes_total: total, looks, around = [] } }: { tried: Tried }) {
+  const { value } = useAnswer<Called>(calledOf([...mistakes.map(({ key }) => key), ...around]));
   if (!changes) return <p>There was no change that it is about, so nobody can say how it would do.</p>;
   return (
     <>
@@ -217,7 +345,7 @@ function WouldHave({ tried: { changes, accepted, decided, mistakes, mistakes_tot
         <ul aria-label="What a person refused or corrected">
           {mistakes.map((one) => (
             <li key={`${one.key}@${one.version}`}>
-              <Tile look={lookOf(one.key, {})} />
+              <Tile look={lookOf(one.key, looks[one.key] ?? {})} />
               <b>
                 <Way to={exactly(one)}>
                   <bdi>{value?.names[one.key] ?? placeName(one.key)}</bdi>
@@ -229,12 +357,13 @@ function WouldHave({ tried: { changes, accepted, decided, mistakes, mistakes_tot
         </ul>
       )}
       {total > mistakes.length && <p className="soft">{`${mistakes.length} of ${total} are shown.`}</p>}
+      {around.length > 0 && <p className="soft">{`${around.map((key) => mandateName(key, value?.names[key])).join(" and ")} around it had to say yes too.`}</p>}
       {changes > accepted && <p className="soft">{`The other ${(changes - accepted).toLocaleString("en-GB")} would have been left to you.`}</p>}
     </>
   );
 }
 
-function Given({ one, now, decides }: { one: MandateStory; now: NonNullable<MandateStory["now"]>; decides: boolean }) {
+function Given({ one, now, decides, ...own }: { one: MandateStory; now: NonNullable<MandateStory["now"]>; decides: boolean } & Drafting) {
   const space = useSpace();
   const { me } = space;
   const { say, tell } = useTelling();
@@ -260,14 +389,22 @@ function Given({ one, now, decides }: { one: MandateStory; now: NonNullable<Mand
         </div>
       )}
       {one.over && <p className="yellow">Its last day is over. Every change is left to a person.</p>}
-      <p>
+      {one.held?.length ? (
+        <p className="yellow">
+          <span>
+            <Told words={one.held} called={one.called} />
+          </span>
+        </p>
+      ) : null}
+      <p className="says">
         <Told words={now.words} called={one.called} />
       </p>
+      {now.problem && <p className="yellow">{large(now.problem)}</p>}
       <div className="acts">
         {decides && !one.paused && !one.over && <Button onClick={() => void change("pause")}>Pause</Button>}
         {now.says && (
           <Button aria-expanded={isTried} onClick={() => setTried(!isTried)}>
-            {`Try it on the last ${DAYS} days`}
+            {`See what it would have done in the last ${DAYS} days`}
           </Button>
         )}
         {decides && (
@@ -276,9 +413,11 @@ function Given({ one, now, decides }: { one: MandateStory; now: NonNullable<Mand
           </Button>
         )}
       </div>
-      {isTried && now.says && <Try says={now.says} />}
+      {isTried && now.says && <Try mandate={one.mandate} says={now.says} onClose={() => setTried(false)} />}
       {isBack && <TakeBack one={one} onClose={() => setBack(false)} />}
+      <Terms one={one} version={now} blocks={one.now_words} writes={me.role !== "read" && !one.next} {...(!one.next && own)} />
       <Checks all={now.checks} called={one.called} />
+      <Nested one={one} />
       <Part name="How it went">
         <p>{howItWent(one)}</p>
       </Part>
@@ -317,13 +456,16 @@ function Several({ pages }: { pages: readonly PageAt[] }) {
   );
 }
 
-function Try({ says }: { says: unknown }) {
-  const { value, why } = useAnswer<Tried>(triedOf(says, DAYS));
+function Try({ mandate, says, onClose }: { mandate: string; says: unknown; onClose: () => void }) {
+  const { value, why } = useAnswer<Tried>(triedOf(says, DAYS, mandate));
   return (
     <section className="join" aria-label="A try">
       <h3 aria-level={2}>{`In the last ${DAYS} days`}</h3>
       {value ? <WouldHave tried={value} /> : <Waiting why={why} />}
       <p className="soft">This only looks. It changed nothing.</p>
+      <div className="acts">
+        <Button onClick={onClose}>Close</Button>
+      </div>
     </section>
   );
 }
@@ -373,7 +515,7 @@ function TakeBack({ one, onClose }: { one: MandateStory; onClose: () => void }) 
     return (
       <section className="join" role="status" aria-label="Taken back">
         <h3 aria-level={2}>
-          <Sign name="tick" /> {`${changesInWords(done.back.length)} ${done.back.length === 1 ? "is" : "are"} back to the value from before`}
+          <Sign name="check" /> {`${changesInWords(done.back.length)} ${done.back.length === 1 ? "is" : "are"} back to the value from before`}
         </h3>
         <p className="soft">
           By you, today.{" "}
@@ -448,7 +590,7 @@ function TakeBack({ one, onClose }: { one: MandateStory; onClose: () => void }) 
           <p>
             {said.rests.length ? (
               <>
-                {said.rests.length === 1 ? "One page uses them and will ask to be looked at again: " : `${said.rests.length} pages use them and will ask to be looked at again: `}
+                {said.rests.length === 1 ? "One page uses them. You will be asked to look at it again: " : `${said.rests.length} pages use them. You will be asked to look at them again: `}
                 <Several pages={said.rests} />.
               </>
             ) : (
@@ -485,7 +627,7 @@ function LeftToYou({ mandate }: { mandate: string }) {
             <li key={one.key}>
               <Tile look={lookOf(one.key, one.looks?.[one.key] ?? {})} />
               <b>
-                <Way to={`/w/${one.key}`}>
+                <Way to={pageAddress(one.key)}>
                   <bdi>{nameIn(one)}</bdi>
                 </Way>
               </b>
@@ -537,7 +679,7 @@ function OneAccepted({ one }: { one: MandateChange }) {
   const [isOpen, setOpen] = useState(false);
   const at = Date.parse(one.at);
   return (
-    <details onToggle={({ currentTarget }) => setOpen(currentTarget.open)}>
+    <details className="opens" onToggle={({ currentTarget }) => setOpen(currentTarget.open)}>
       <summary>
         <b>
           <bdi>{nameIn(one)}</bdi>
@@ -545,7 +687,7 @@ function OneAccepted({ one }: { one: MandateChange }) {
         {whatMoved(one).map((line) => (
           <bdi key={line}>{`, ${line}`}</bdi>
         ))}{" "}
-        <span className="soft">{wholeTime(at)}</span>
+        <span className="soft" title={wholeTime(at)}>{timeFrom(at, Date.now())}</span>
       </summary>
       {isOpen && <Trail one={one} />}
     </details>
@@ -555,6 +697,7 @@ function OneAccepted({ one }: { one: MandateChange }) {
 /** Its whole way: the source, who wrote it, the checks, the mandate, and the person who gave that. */
 function Trail({ one }: { one: PageAt }) {
   const { value, why } = useAnswer<AcceptedWay>(`/v1/way?${new URLSearchParams({ key: one.key, version: String(one.version) })}`);
+  const { value: called } = useAnswer<Called>(calledOf((value?.around ?? []).map(({ key }) => key)));
   if (!value) return <Waiting why={why} />;
   return (
     <div className="trail">
@@ -562,7 +705,7 @@ function Trail({ one }: { one: PageAt }) {
         value.sources.map(({ source, quote }, at) => (
           <div key={at}>
             <b>
-              <bdi>{source}</bdi>
+              <bdi title={source}>{source.includes(" ") ? source : placeName(source)}</bdi>
             </b>
             {quote ? (
               <>
@@ -578,16 +721,23 @@ function Trail({ one }: { one: PageAt }) {
         <div>It names no source</div>
       )}
       <div>
-        <b>{large(nameOf(value.by.agent ?? value.by.person ?? "someone"))}</b> wrote it, {dayFrom(Date.parse(value.at), Date.now())}
+        <b>{nameOf(value.by.agent ?? value.by.person ?? "Someone")}</b> wrote it, {dayFrom(Date.parse(value.at), Date.now())}
       </div>
       {value.checks.map(({ check, why: said }, at) => (
         <div key={at}>
-          <b>{checkName(check)}:</b> <bdi>{said}</bdi>
+          <b>{checkName(check)}:</b> <bdi>{whyInWords(said)}</bdi>
         </div>
       ))}
       <div>
         <b>This mandate</b> accepted it, at its version {value.mandate.version}
       </div>
+      {value.around?.map((outer) => (
+        <div key={outer.key}>
+          <b>
+            <bdi>{mandateName(outer.key, called?.names[outer.key])}</bdi>
+          </b> around it said yes too, at its version {outer.version}
+        </div>
+      ))}
       <div>{givenBy(value, Date.now())}</div>
       <div className="soft">
         No person approved it. <Way to={exactly(one)}>Look at this version</Way>

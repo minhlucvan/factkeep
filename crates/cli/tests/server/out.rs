@@ -4,6 +4,9 @@ use std::io::Write as _;
 use std::thread;
 use std::time::{Duration, Instant};
 
+use factkeep_app::{Address, AnyStore, system_clock};
+use factkeep_contract::{Author, Expected, Key, Member, Stands, Store as _, Write};
+use pollster::block_on;
 use serde_json::{Value, json};
 
 use crate::client::{Answer, Folder, HELLO, Server};
@@ -101,16 +104,19 @@ fn an_agent_that_is_out_reads_nothing() {
         let body: &[u8] = if how == "POST" { b"{}" } else { b"" };
         is_out(&format!("{how} {path}"), &server.with(&by_computer, &how, &path, body));
     }
-    for words in [
-        &["get", PAGE][..],
-        &["find", "zebra"],
-        &["history", PAGE],
-        &["explain", PAGE],
-        &["check"],
-        &["inbox"],
+    // The commands for facts know one word for all that is not allowed, and give the reason of the server.
+    for (words, code) in [
+        (&["get", PAGE][..], "forbidden"),
+        (&["find", "zebra"], "forbidden"),
+        (&["history", PAGE], "forbidden"),
+        (&["explain", PAGE], "forbidden"),
+        (&["check"], "forbidden"),
+        (&["inbox"], "out"),
     ] {
         let refused = desk.refused_in(&desk.work, words);
-        assert_eq!(refused["code"], "out", "{words:?}: {refused}");
+        assert_eq!(refused["code"], code, "{words:?}: {refused}");
+        let why = refused["message"].as_str().unwrap();
+        assert!(why.contains("a person took `agents/writer` out of the team"), "{words:?}: {why}");
         assert!(!refused.to_string().contains("Zebra"), "{words:?}: {refused}");
     }
 
@@ -126,9 +132,14 @@ fn an_agent_that_is_out_reads_nothing() {
     for key in [&by_hand, &by_computer, &after] {
         all_good(&reads(key));
     }
-    // A later one too.
+    // A later one too. Its own page in the trash, or out of it again, says nothing about its place.
+    save(&server, &ana, WRITER, "Writer");
     place(&server, &ana, "out");
     is_out("out again", &server.post(&by_hand, "/v1/store/get", &keys));
+    for (saw, way) in [(1, "trash"), (2, "restore")] {
+        server.post(&ana, &format!("/v1/do/page.{way}"), &json!({"key": WRITER, "saw": saw})).is(200);
+        is_out(way, &server.post(&by_hand, "/v1/store/get", &keys));
+    }
     undo(3);
     for key in [&by_hand, &by_computer, &after] {
         all_good(&reads(key));
@@ -180,5 +191,33 @@ fn what_was_open_ends_when_it_is_taken_out() {
         assert_eq!(last, json!({"event": "ended", "space": "acme"}));
         assert_eq!(line.next(), None, "nothing comes after the end");
         assert!(start.elapsed() < Duration::from_secs(4), "{:?}", start.elapsed());
+    });
+}
+
+/// No bell rings in this server when another program writes, and it looks at the facts again only much later.
+#[test]
+fn whoever_waits_hears_of_it_from_another_program_too() {
+    let folder = Folder::new();
+    let agent = folder.key("acme", WRITER, "work").1;
+    let server = folder.serve();
+    thread::scope(|scope| {
+        let wait = scope.spawn(|| {
+            let answer = server.post(&agent, "/v1/team/inbox", &json!({"wait": 50}));
+            (answer, Instant::now())
+        });
+        thread::sleep(Duration::from_millis(700));
+        assert!(!wait.is_finished(), "it waits");
+        let store = Address::Sqlite(folder.path.join("workspaces/acme/facts.db"));
+        let store = AnyStore::open(&store, system_clock().unwrap()).unwrap();
+        let at = "2026-12-28T09:00:00Z".parse().unwrap();
+        let out = Member { stands: Stands::Out, by: "people/ana".into(), at };
+        let place = Member::key(&Key::parse(WRITER).unwrap()).unwrap();
+        let write = Write::new(place.clone(), out.fact());
+        let start = Instant::now();
+        block_on(store.commit(vec![write], vec![Expected { key: place, version: None }], Author::default()))
+            .unwrap();
+        let (answer, at) = wait.join().unwrap();
+        is_out("a wait", &answer);
+        assert!(at - start < Duration::from_secs(3), "it went on for {:?}", at - start);
     });
 }

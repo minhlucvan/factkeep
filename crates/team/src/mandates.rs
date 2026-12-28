@@ -9,19 +9,27 @@ use std::sync::Arc;
 
 use factkeep_app::{Reason, Seen as SeenFact};
 use factkeep_contract::{
-    Act, AlsoLeft, At, Author, CommitId, Dependency, Expected, Fact, Key, Mandate, Page, Pause, Record,
-    Review, Ruling, Says, Status, Stopped, StoppedBy, Store, StoreError, Tally, Task, Timestamp, Version,
-    Write,
+    Act, AlsoLeft, AskTool, At, Author, Check, CommitId, Dependency, Expected, Fact, FactId, Key, Mandate,
+    Page, Pause, Record, Review, Ruling, Says, Status, Stopped, StoppedBy, Store, StoreError, Tally, Task,
+    Timestamp, Version, Write,
 };
 use factkeep_core::{
-    Against, Offered, Past, by_a_person, checked, compares_with, covers, day_of, is_corrected,
-    kept_by_a_person, mandate_that_counts, needs_a_person_always, stops, waits_for_a_yes,
+    Against, Alone, Offered, Past, Unfit, by_a_person, checked, compares_with, covers, day_of, is_corrected,
+    kept_by_a_person, mandate_that_counts, needs_a_person_always, stops, together, waits_for_a_yes,
 };
 
 use crate::Error;
 use crate::index::Seen;
 use crate::shapes::{Role, Who};
 use crate::team::{ROUNDS, Team, author, role};
+
+mod bringing;
+mod changing;
+mod files;
+
+pub(crate) use bringing::{Brought, plugin_of};
+pub use files::{MandateFiles, Unread, mandate_from, read_mandate};
+pub(crate) use files::{first_title, name_in_words, title_in, title_of_words};
 
 /// A mandate is given for at most so long.
 const LONGEST: i64 = 366 * 24 * 3_600_000;
@@ -32,9 +40,16 @@ const SOURCES: &str = "sys/sources/";
 #[derive(Clone, Debug)]
 pub(crate) struct Given {
     pub key: Key,
+    /// Its page. The tally goes by it. Without one, nobody can read the mandate either.
+    pub id: Option<FactId>,
     /// The version that they approved.
     pub version: Version,
-    pub mandate: Mandate,
+    /// The title of that version.
+    pub title: String,
+    /// What its files say.
+    pub says: Result<MandateFiles, Unread>,
+    /// That version itself, unless nobody can read it.
+    pub record: Option<Record>,
     /// Who approved it, and when.
     pub by: String,
     pub since: Timestamp,
@@ -45,11 +60,27 @@ impl Given {
     /// written past us may hold one that is too far away.
     pub fn ends(&self) -> Option<Timestamp> {
         let latest = Timestamp::from_millis(self.since.as_millis().saturating_add(LONGEST)).ok();
-        self.mandate.ends().zip(latest).map(|(ends, latest)| ends.min(latest))
+        self.mandate()?.ends().zip(latest).map(|(ends, latest)| ends.min(latest))
+    }
+
+    /// What it allows. Without that nobody can read it, and it accepts nothing.
+    pub fn mandate(&self) -> Option<&Mandate> {
+        self.says.as_ref().ok().map(|files| &files.mandate)
     }
 
     pub fn link(&self) -> Dependency {
         Dependency::new(self.key.clone(), self.version)
+    }
+
+    /// One that nobody can read, so nobody can tell what it would hold.
+    fn unread(key: &Key, id: Option<FactId>, version: Version, since: Timestamp, why: &str) -> Self {
+        let says = Err(Unread { why: why.into(), checks: Vec::new(), words: String::new(), is_lost: true });
+        let (title, by) = (name_in_words(key), String::new());
+        Self { key: key.clone(), id, version, title, says, record: None, by, since }
+    }
+
+    fn tally(&self) -> Option<Key> {
+        self.id.as_ref().map(Tally::key)
     }
 }
 
@@ -71,9 +102,16 @@ impl Count {
         }
     }
 
-    pub fn write(&self) -> (Write, Expected) {
-        let key = Tally::key(&self.given.key);
-        (Write::new(key.clone(), self.tally.fact()), Expected { key, version: self.was })
+    /// Those of its last acceptances among which corrections are counted.
+    fn looked_back(&self) -> &[Dependency] {
+        let most = self.given.mandate().map_or(0, |mandate| mandate.corrections.of_last as usize);
+        &self.tally.last[self.tally.last.len().saturating_sub(most)..]
+    }
+
+    /// Nothing for one that nobody can count.
+    pub fn write(&self) -> Option<(Write, Expected)> {
+        let key = self.given.tally()?;
+        Some((Write::new(key.clone(), self.tally.fact()), Expected { key, version: self.was }))
     }
 }
 
@@ -177,8 +215,7 @@ impl<S: Store> Team<S> {
             return Ok(none);
         }
         // A page is saved however far the lists are, so only a space with a mandate has to know all news first.
-        let scope = Key::parse(Mandate::SCOPE).ok();
-        if self.store().scan(scope.as_ref(), Page::first(1), At::Latest).await?.is_empty() {
+        if !self.may_have_mandates(asked.iter().map(|write| &write.key)).await? {
             return Ok(none);
         }
         self.refresh().await?;
@@ -198,38 +235,75 @@ impl<S: Store> Team<S> {
         }
         let candidates = self.candidates(asked).await?;
         let (now, day) = (self.now(), day_of(self.now()));
+        let offers = candidates.iter().map(|candidate| Offered {
+            key: &candidate.write.key,
+            fact: &candidate.write.fact,
+            by,
+            sources: &candidate.sources,
+            past: candidate.past(),
+        });
+        let offers: Vec<Offered<'_>> = offers.collect();
+        let is_about = |given: &&Arc<Given>| {
+            given.mandate().is_some_and(|mandate| offers.iter().any(|offered| covers(mandate, offered)))
+        };
+        let covering: Vec<&Arc<Given>> = given.iter().filter(is_about).collect();
+        // All are asked for at once, so a hundred mandates cost no more calls of the store than one.
         let mut counts: BTreeMap<Key, Count> = BTreeMap::new();
-        for candidate in &candidates {
-            let offered = Offered {
-                key: &candidate.write.key,
-                fact: &candidate.write.fact,
-                by,
-                sources: &candidate.sources,
-                past: candidate.past(),
-            };
-            let mut said: Vec<Ruling> = Vec::new();
-            for given in given.iter().filter(|given| covers(&given.mandate, &offered)) {
-                if !counts.contains_key(&given.key) {
-                    let mut count = self.count(given).await?;
-                    count.turn_to(&day);
-                    self.stop_after_corrections(&mut count).await?;
-                    counts.insert(given.key.clone(), count);
-                }
-                let count = &counts[&given.key];
-                let (one, looked_at) = self.answer_of(who, count, &offered, &candidates, now).await?;
-                said.push(one);
-                none.expect(looked_at);
+        let mut now_counted = self.counts(&covering).await?;
+        self.corrected(&now_counted.iter().flat_map(Count::looked_back).cloned().collect::<Vec<_>>()).await?;
+        for count in &mut now_counted {
+            count.turn_to(&day);
+            self.stop_after_corrections(count).await?;
+        }
+        counts.extend(now_counted.into_iter().map(|count| (count.given.key.clone(), count)));
+        for (candidate, offered) in candidates.iter().zip(&offers) {
+            let (mut said, mut rulings) = (Vec::new(), BTreeMap::new());
+            for (place, given) in given.iter().enumerate() {
+                let alone = match given.mandate() {
+                    None => Alone::Unread,
+                    Some(mandate) if covers(mandate, offered) => {
+                        let count = counts.get(&given.key).ok_or(Error::Busy)?;
+                        let (one, looked_at) =
+                            self.answer_of(who, count, mandate, offered, &candidates, now).await?;
+                        none.expect(looked_at);
+                        let by = one.stopped.as_ref().map(|stopped| stopped.by);
+                        rulings.insert(place, one);
+                        Alone::Covers(by)
+                    }
+                    Some(_) => Alone::Outside,
+                };
+                said.push((&given.key, alone));
             }
-            let Some((mut ruling, others)) = foremost(said) else { continue };
+            let together = together(&said);
+            for (place, why) in &together.unfit {
+                if let Some(ruling) = rulings.get_mut(place) {
+                    ruling.stopped = Some(in_the_way(&ruling.mandate.key, *why, |place| &given[place].key));
+                }
+            }
             let about = Dependency::new(candidate.write.key.clone(), candidate.version);
-            // If one accepts it, nothing is left to anybody. Else each that left it counts that by its own reason.
-            let left = others.into_iter().filter(|other| !ruling.accepted && other.stopped.is_some());
-            let left: Vec<Ruling> = left.collect();
-            for said in std::iter::once(&ruling).chain(&left) {
+            // If some accept it together, nothing is left to anybody. Else each that left it counts that by its own reason.
+            let is_accepted = !together.accept.is_empty();
+            let places = if is_accepted { together.accept } else { together.left };
+            let mut all = places.into_iter().filter_map(|place| rulings.remove(&place));
+            let Some(mut ruling) = all.next() else { continue };
+            let others: Vec<Ruling> = all.collect();
+            for said in std::iter::once(&ruling).chain(&others) {
                 if let Some(count) = counts.get_mut(&said.mandate.key) {
                     counted(count, said, &about);
                 }
             }
+            let left = if is_accepted {
+                for other in others {
+                    ruling.around.push(other.mandate);
+                    ruling.checks.extend(other.checks);
+                    ruling.sample |= other.sample;
+                }
+                Vec::new()
+            } else {
+                // Here one that would accept it alone waits for another one, so it says nothing about samples.
+                (ruling.accepted, ruling.sample) = (false, false);
+                others
+            };
             let also = left
                 .into_iter()
                 .filter_map(|Ruling { mandate, stopped, .. }| Some(AlsoLeft { mandate, stopped: stopped? }));
@@ -249,11 +323,25 @@ impl<S: Store> Team<S> {
             let write = Write::new(key, ruling.fact(about));
             none.writes.push(Write { anew: candidate.write.anew, ..write });
         }
+        // Also those inside and around that nobody approved: a yes that comes at this moment must not be missed.
+        let near: Vec<(Key, Seen)> = {
+            let index = self.index();
+            let is_near = |key: &Key| {
+                counts.keys().any(|one| {
+                    one == key
+                        || Mandate::around(one).any(|above| above == *key)
+                        || Mandate::around(key).any(|above| above == *one)
+                })
+            };
+            let near = index.mandates_suggested().filter(|key| is_near(key));
+            near.map(|key| (key.clone(), index.mandate_seen(key))).collect()
+        };
+        for (key, (newest, decision)) in near {
+            let yes = Review::decision_key(&key);
+            none.expect([(key, newest), (yes, decision)]);
+        }
         for count in counts.values() {
-            let Given { key, .. } = &*count.given;
-            let (newest, decision) = self.index().mandate_seen(key);
-            none.expect([(key.clone(), newest), (Review::decision_key(key), decision)]);
-            let (write, expected) = count.write();
+            let Some((write, expected)) = count.write() else { continue };
             none.expect([(expected.key, expected.version)]);
             if count.changed {
                 none.writes.push(write);
@@ -262,18 +350,40 @@ impl<S: Store> Team<S> {
         Ok(none)
     }
 
+    /// Whether a mandate could cover one of these. One covers only what is below the place that holds its `mandates`, so it
+    /// is enough to look there. It takes in no news.
+    async fn may_have_mandates(&self, keys: impl Iterator<Item = &Key>) -> Result<bool, Error> {
+        if self.index().mandates_suggested().next().is_some() {
+            return Ok(true);
+        }
+        let mut places: BTreeSet<String> = [Mandate::FOLDER.to_owned()].into();
+        for key in keys {
+            let above = key.as_str().match_indices('/').map(|(at, _)| &key.as_str()[..at]);
+            places.extend(above.map(|above| format!("{above}/{}", Mandate::FOLDER)));
+        }
+        for place in places {
+            let place = Key::parse(&place).ok();
+            if place.is_some()
+                && !self.store().scan(place.as_ref(), Page::first(1), At::Latest).await?.is_empty()
+            {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
     /// What one mandate says about one change, and the decisions that it rests on.
     async fn answer_of(
         &self,
         who: &Who,
         count: &Count,
+        mandate: &Mandate,
         offered: &Offered<'_>,
         batch: &[Candidate<'_>],
         now: Timestamp,
     ) -> Result<(Ruling, Decisions), Error> {
         let mut looked_at = Decisions::new();
         let Count { given, tally, .. } = count;
-        let mandate = &given.mandate;
         let mut ruling = Ruling {
             mandate: given.link(),
             given_by: given.by.clone(),
@@ -282,9 +392,10 @@ impl<S: Store> Team<S> {
             checks: Vec::new(),
             sample: false,
             again: None,
+            around: Vec::new(),
             also: Vec::new(),
         };
-        let name = given.key.as_str().rsplit('/').next().unwrap_or_default();
+        let name = Mandate::name(&given.key);
         let stopped = |by, why| Some(Stopped { by, why });
         if given.ends().is_none_or(|ends| now > ends) {
             ruling.stopped =
@@ -312,7 +423,12 @@ impl<S: Store> Team<S> {
                 }
                 None => None,
             };
-            let said = checked(check, offered, other.as_ref().map(Compared::as_other).as_ref());
+            let mut said = checked(check, offered, other.as_ref().map(Compared::as_other).as_ref());
+            if let Check::Tool(AskTool { tool }) = check
+                && !self.has_tool(tool).await?
+            {
+                said.why = format!("the tool `{tool}` is not there: no approved version of a plugin has it");
+            }
             let is_yes = said.says == Says::Yes;
             if !is_yes {
                 ruling.stopped = stopped(StoppedBy::Check, said.why.clone());
@@ -331,6 +447,17 @@ impl<S: Store> Team<S> {
         ruling.sample = RandomState::new().hash_one(0) % 100 < u64::from(mandate.sample);
         ruling.accepted = true;
         Ok((ruling, looked_at))
+    }
+
+    /// Whether an approved version of a plugin has this tool.
+    async fn has_tool(&self, tool: &Key) -> Result<bool, Error> {
+        let Some((plugin, name)) = tool.as_str().rsplit_once('/') else { return Ok(false) };
+        let Ok(plugin) = Key::parse(plugin) else { return Ok(false) };
+        match self.approved(&plugin, None).await {
+            Ok(approved) => Ok(approved.bundle.tools.contains_key(name)),
+            Err(error @ Error::Store(_)) => Err(error),
+            Err(_) => Ok(false),
+        }
     }
 
     /// The fact that a rule compares with.
@@ -432,15 +559,32 @@ impl<S: Store> Team<S> {
 
     async fn read_mandate(&self, key: &Key) -> Result<Option<Given>, Error> {
         let histories = match self.history(&[key.clone(), Review::decision_key(key)]).await {
-            // Nobody can tell what a person approved, so nothing counts by it.
-            Err(StoreError::Unreadable(_)) => return Ok(None),
+            // Nobody can tell what a person approved. If they decided anything, it can hold what others would accept.
+            Err(StoreError::Unreadable(_)) => {
+                let (newest, decision) = self.index().mandate_seen(key);
+                let version = newest.unwrap_or(Version(1));
+                return Ok(decision.map(|_| {
+                    Given::unread(key, None, version, self.now(), "a version of it cannot be read")
+                }));
+            }
             histories => histories?,
         };
         let [versions, decisions] = histories.as_slice() else { return Ok(None) };
-        Ok(mandate_that_counts(versions, decisions).map(|(record, mandate, decision)| Given {
+        let Some((record, decision)) = mandate_that_counts(versions, decisions) else { return Ok(None) };
+        // A page without files only groups others.
+        let Some(says) = self.mandate_in(key, &record.fact.value) else { return Ok(None) };
+        // Without an id nobody could count what it accepts. Only a change in a vault that is not recorded yet has none.
+        let Some(id) = versions.last().and_then(|newest| newest.id.clone()) else {
+            let why = "its page is not recorded yet, so nobody can count what it accepts";
+            return Ok(Some(Given::unread(key, None, record.version, self.now(), why)));
+        };
+        Ok(Some(Given {
             key: key.clone(),
+            id: Some(id),
             version: record.version,
-            mandate,
+            title: title_in(key, &record.fact.value),
+            says,
+            record: Some(record.clone()),
             by: decision.by.person.clone().unwrap_or_default(),
             since: decision.recorded_at,
         }))
@@ -448,12 +592,25 @@ impl<S: Store> Team<S> {
 
     /// How far this mandate is.
     pub(crate) async fn count(&self, given: &Arc<Given>) -> Result<Count, Error> {
-        let key = Tally::key(&given.key);
-        let there = self.newest([key.clone()].into()).await?.remove(&key);
+        self.counts(&[given]).await?.pop().ok_or(Error::Busy)
+    }
+
+    /// The same for several, with one call of the store.
+    pub(crate) async fn counts(&self, all: &[&Arc<Given>]) -> Result<Vec<Count>, Error> {
+        let mut there = self.newest(all.iter().filter_map(|given| given.tally()).collect()).await?;
+        all.iter()
+            .map(|given| Self::count_in(given, given.tally().and_then(|key| there.remove(&key))))
+            .collect()
+    }
+
+    fn count_in(given: &Arc<Given>, there: Option<Record>) -> Result<Count, Error> {
         let tally = match &there {
             None => Tally::default(),
             Some(record) => Tally::read(&record.fact).ok_or_else(|| {
-                Error::Invalid(format!("`{key}` is no tally, so nobody can tell how far the mandate is"))
+                Error::Invalid(format!(
+                    "`{}` is no tally, so nobody can tell how far the mandate is",
+                    record.key
+                ))
             })?,
         };
         let was = there.map(|record| record.version);
@@ -488,14 +645,15 @@ impl<S: Store> Team<S> {
         if count.tally.paused.is_some() {
             return Ok(());
         }
-        let corrections = count.given.mandate.corrections;
-        let from = count.tally.last.len().saturating_sub(corrections.of_last as usize);
-        let corrected = self.corrected(&count.tally.last[from..]).await?;
+        let Some(corrections) = count.given.mandate().map(|mandate| mandate.corrections) else {
+            return Ok(());
+        };
+        let corrected = self.corrected(count.looked_back()).await?;
         if stops(corrected.len(), corrections) {
             let why = format!(
                 "people corrected {} of the last {} changes that it accepted, and {} is the limit",
                 corrected.len(),
-                count.tally.last.len() - from,
+                count.looked_back().len(),
                 corrections.allowed
             );
             count.tally.paused = Some(Pause { by: None, at: self.now(), why, corrected });
@@ -526,8 +684,7 @@ impl<S: Store> Team<S> {
         for given in self.mandates_given().await? {
             let mut count = self.count(&given).await?;
             self.stop_after_corrections(&mut count).await?;
-            if count.changed {
-                let (write, still) = count.write();
+            if let Some((write, still)) = count.write().filter(|_| count.changed) {
                 writes.push(write);
                 expected.push(still);
             }
@@ -560,20 +717,19 @@ impl Candidate<'_> {
     }
 }
 
-/// Which answer goes for a change that several mandates cover. A check that says no or is in doubt holds it, whatever
-/// others say. Else the first that accepts it counts, and else the first reason. The others come after it.
-fn foremost(mut said: Vec<Ruling>) -> Option<(Ruling, Vec<Ruling>)> {
-    let rank = |ruling: &Ruling| match &ruling.stopped {
-        Some(Stopped { by: StoppedBy::Check, .. }) => 0,
-        None => 1,
-        Some(Stopped { by: StoppedBy::Day, .. }) => 2,
-        Some(Stopped { by: StoppedBy::Pause, .. }) => 3,
-        Some(Stopped { by: StoppedBy::Person, .. }) => 4,
-        Some(Stopped { by: StoppedBy::End, .. }) => 5,
+/// Why a mandate leaves a change, although nothing of its own stops it.
+fn in_the_way<'a>(key: &Key, why: Unfit, at: impl Fn(usize) -> &'a Key) -> Stopped {
+    let name = Mandate::name(key);
+    let why = match why {
+        Unfit::OutsideOf(other) => {
+            format!("`{name}` stands inside `{}`, which does not cover this", Mandate::name(at(other)))
+        }
+        Unfit::Unread(other) => format!(
+            "`{}` cannot be read, so nobody can tell what it would hold: a person mends it or takes it away",
+            Mandate::name(at(other))
+        ),
     };
-    let place = (0..said.len()).min_by_key(|place| rank(&said[*place]))?;
-    let first = said.remove(place);
-    Some((first, said))
+    Stopped { by: StoppedBy::Nested, why }
 }
 
 fn counted(count: &mut Count, ruling: &Ruling, about: &Dependency) {
@@ -582,12 +738,12 @@ fn counted(count: &mut Count, ruling: &Ruling, about: &Dependency) {
         None => {
             (*today, *accepted) = (*today + 1, *accepted + 1);
             last.push(about.clone());
-            let most = count.given.mandate.corrections.of_last as usize;
+            let most = count.given.mandate().map_or(0, |mandate| mandate.corrections.of_last as usize);
             last.drain(..last.len().saturating_sub(most));
         }
         Some(StoppedBy::Day) => *over += 1,
         Some(StoppedBy::Check) => *stopped += 1,
-        Some(StoppedBy::Person | StoppedBy::Pause | StoppedBy::End) => return,
+        Some(StoppedBy::Person | StoppedBy::Pause | StoppedBy::End | StoppedBy::Nested) => return,
     }
     count.changed = true;
 }

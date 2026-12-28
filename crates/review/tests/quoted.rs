@@ -59,6 +59,20 @@ fn a_new_value_is_shown_with_a_mark_and_not_written() {
     assert_eq!(with_new(PAGE, &cites(), &[]).0, to_editor(PAGE));
 }
 
+/// The first line of a box has the title and the words below it. Both can hold a value.
+#[test]
+fn a_new_value_stands_in_a_box_too() {
+    let page = "> [!tip]- Milk costs 1.20\n> and bread 2.10\n";
+    let cites = [passage("1.20", "costs ", ""), passage("2.10", "bread ", "")];
+    let (doc, shown) = with_new(page, &cites, &[new(0, 0..4, "1.50"), new(1, 0..4, "2.30")]);
+    assert_eq!((shown, marked(&doc)), (vec![0, 1], vec!["1.20>1.50".to_owned(), "2.10>2.30".to_owned()]));
+    assert_eq!(doc["content"][0]["type"], "toggle");
+    let left = json!([{"was": 0, "node": doc["content"][0]}]);
+    assert_eq!(from_editor(page, &left).unwrap(), page);
+    let (text, _) = renew(page, &cites, &[new(0, 0..4, "1.50")]).unwrap();
+    assert_eq!(text, "> [!tip]- Milk costs 1.50\n> and bread 2.10\n");
+}
+
 /// Scenario: page-editing: Still right
 #[test]
 fn a_confirmed_value_changes_only_its_own_part() {

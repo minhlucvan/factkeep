@@ -26,7 +26,7 @@ The page of an agent SHALL show the whole handbook as its text. How to start the
 #### Scenario: An undo keeps good results
 - **GIVEN** an agent on trial with one good result
 - **WHEN** a person decides anew about it, and then presses "Undo"
-- **THEN** it is on trial as before, and its good result still counts
+- **THEN** it is on trial as before, and its good result still counts. The message about it has no "Undo", because that would bring the first decision back. Neither has a page of an agent that someone only opens
 
 #### Scenario: Someone else was faster
 - **GIVEN** an agent that a person has just let go
@@ -67,12 +67,22 @@ An approved page that others changed SHALL say in one line what changed, with "S
 - **THEN** the line says so in words, with "Look at 3 changes" in the place of the button. "Still right" comes only after they opened it
 
 ### Requirement: A page from a folder says which file it is
-A page that is a file of a folder outside SHALL name the folder and the path of that file in one line below its title. The line MUST NOT say "in step" while the server does not know whether the program of the folder still runs.
+A page that is a file of a folder outside SHALL name the folder and the path of that file in one line below its title. If the server knows of a round of that folder, the line SHALL also say whether the page was the same as its file, and always when that was looked at. The line MUST NOT say "in step" if nobody told of a round, or if the program was silent for more than an hour.
 
 #### Scenario: A page came from a folder
 - **GIVEN** a page that a folder outside brought in, and another that a person wrote here
 - **WHEN** a person opens each of them
 - **THEN** below the title of the first stands its file, such as "shop/buying/Tea.md". Below the title of the second stands no such line
+
+#### Scenario: A page is in step with its file
+- **GIVEN** a page from a folder, and a round that ended three minutes ago and found both the same
+- **WHEN** a person opens it
+- **THEN** the line says "in step, 3 min ago" with a green dot. When the page then stands open for an hour, the dot goes
+
+#### Scenario: The program of the folder is silent, or the page is not the same
+- **GIVEN** a page from a folder
+- **WHEN** the last round was more than an hour ago, or found the page not the same as its file
+- **THEN** there is no green dot. The line says when it was last looked at and how to start the program, or that the page is not the same and which command says why
 
 #### Scenario: Who changed a file is not known
 - **GIVEN** a page that the program of a folder brought
@@ -93,12 +103,17 @@ Whoever may write SHALL be able to put a page at the side before or after the ot
 - **THEN** a line shows where it would go. After letting go it is the first one for everybody. Whoever may only read cannot do this
 
 ### Requirement: The side shows where one is
-The side SHALL show a few pages of an open place first and say how many more there are. The page that is read SHALL stand there too, wherever it is in its place, and SHALL be in sight in a low window. A place that a person opened SHALL stay open on the next page.
+The side SHALL show a few pages of an open place first and say how many more there are. The page that is read SHALL stand there too, wherever it is in its place, and SHALL be in sight in a low window. A place that a person opened, or that opened on the way to a page, SHALL stay open until a person closes it.
 
 #### Scenario: The page that is read stands far down
 - **GIVEN** a place with 79 pages, in a low window
 - **WHEN** a person opens the 71st
 - **THEN** the side shows the first eight, that page, and "70 more". The page is in sight. After a press on "70 more" the keyboard is on the ninth, and the page stands there once
+
+#### Scenario: The reader leaves a place
+- **GIVEN** a closed place
+- **WHEN** a person opens a page in it, and then goes to "People and agents"
+- **THEN** the place opens with the page, and stays open after the person left it. One press closes it
 
 #### Scenario: The lists above the page come late
 - **GIVEN** a page that is read and stands far down at the side, in a low window

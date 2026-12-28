@@ -1,12 +1,13 @@
-import { useCallback, useRef, useState, useSyncExternalStore, type KeyboardEvent, type MouseEvent, type Ref } from "react";
+import { Fragment, useCallback, useRef, useState, useSyncExternalStore, type KeyboardEvent, type MouseEvent, type ReactElement, type Ref } from "react";
 
 import type { Favourites, Versions as History } from "../../client/shapes.ts";
 import { Refusal } from "../../client/wire.ts";
 import { SignButton } from "../../design/button.tsx";
 import { Menu, type MenuGroup } from "../../design/menu.tsx";
+import { copyName } from "../programs.ts";
 import { FAVOURITES, versionsOf } from "../questions.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
-import { ago, whyOf } from "../words.ts";
+import { ago, nameOf, wholeTime, whyOf } from "../words.ts";
 import { toldOf } from "./told.ts";
 import { Waiting } from "./waiting.tsx";
 
@@ -87,13 +88,15 @@ export function Versions(own: Past) {
 function Lines({ place, addressOf, now, none }: Past) {
   const { value, why } = useAnswer<History>(versionsOf(place));
   const { link } = useGoing();
+  const telling = useTelling();
   if (!value) return none && isMissing(why) ? <p className="soft">{none}</p> : <Waiting why={why} />;
   return value.versions.map((one) => {
     const { version, at } = one;
-    const { what, folder, beside } = toldOf(one);
+    const { what, folder, beside, agent } = toldOf(one);
     const { href, onOpen } = link(addressOf(version));
     return (
-      <a key={version} className="v" href={href} aria-current={version === now || undefined} onClick={onOpen}>
+      <Fragment key={version}>
+      <a className="v" href={href} aria-current={version === now || undefined} onClick={onOpen}>
         {what}
         {folder !== undefined && (
           <>
@@ -103,9 +106,17 @@ function Lines({ place, addressOf, now, none }: Past) {
         )}
         <small>
           {beside && `${beside}, `}
-          {ago(Date.parse(at), Date.now())}
+          <time dateTime={at} title={wholeTime(Date.parse(at))}>
+            {ago(Date.parse(at), Date.now())}
+          </time>
         </small>
       </a>
+      {agent && (
+        <button type="button" className="more" aria-label={`Name for programs of ${nameOf(agent)}: ${agent}`} title="Name for programs" onClick={() => void copyName(agent, telling)}>
+          {agent}
+        </button>
+      )}
+      </Fragment>
     );
   });
 }
@@ -181,7 +192,12 @@ export function Adds({ onCover, onProperty }: { onCover?: () => void; onProperty
           Add a cover
         </button>
       )}
-      <Menu trigger={<button type="button">Add a property</button>} groups={[{ name: "New property", items: KINDS }]} onChoose={(id) => onProperty(id as KindOfProperty)} />
+      <NewProperty trigger={<button type="button">Add a property</button>} onChoose={onProperty} />
     </>
   );
 }
+
+/** Asks what a new property holds. The keyboard goes on to its name. */
+export const NewProperty = ({ trigger, onChoose }: { trigger: ReactElement; onChoose: (kind: KindOfProperty) => void }) => (
+  <Menu trigger={trigger} groups={[{ name: "New property", items: KINDS.map((one) => ({ ...one, isLeading: true })) }]} onChoose={(id) => onChoose(id as KindOfProperty)} />
+);

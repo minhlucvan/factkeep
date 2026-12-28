@@ -33,7 +33,7 @@ struct Found {
 fn find(link: &str, known: Vec<String>) -> Result<Found, Problem> {
     let wrong = || {
         let help = "this is not the address of a page: copy it from the browser, such as \
-                    https://facts.example.com/w/reports/may";
+                    https://facts.example.com/pages/reports/may";
         Error::Address(help.into())
     };
     let link = link.split('#').next().unwrap_or_default();

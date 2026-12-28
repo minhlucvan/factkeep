@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::reserved::RUN;
-use crate::{Dependency, Fact, Key, Kind, Status, Timestamp, Version};
+use crate::{Dependency, Fact, FactId, Key, Kind, Status, Timestamp, Version};
 
 /// One use of a playbook in one scope. It is the value of a fact below `sys/runs/`, under the name `_run`.
 ///
@@ -13,7 +13,7 @@ use crate::{Dependency, Fact, Key, Kind, Status, Timestamp, Version};
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Run {
-    /// The playbook, at the version that a person had approved when it started.
+    /// The playbook, or the steps of a page, at the version that a person had approved when it started.
     pub playbook: Dependency,
     /// Where its work belongs: this key and everything below it.
     pub scope: Key,
@@ -35,6 +35,28 @@ pub struct Run {
     /// Who stopped it, and why.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stopped: Option<Said>,
+    /// Its own page, if it follows the steps of a page. It is a link, because a page gets its id only with the commit that
+    /// also writes this.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub page: Option<Dependency>,
+    /// The page below which its own page was made. The next run of the same work goes there too.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub list: Option<Dependency>,
+    /// Each time that it was sent back to an earlier step, the oldest first.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sent_back: Vec<SentBack>,
+}
+
+/// A run that was sent back, because something in it was not right.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SentBack {
+    /// The step that it was at.
+    pub from: String,
+    /// The step that is done again, with all after it.
+    pub to: String,
+    /// Who, when and why.
+    pub said: Said,
 }
 
 /// What a person said about a run.
@@ -80,6 +102,12 @@ pub struct StepOf {
     /// What it ended with before a no opened it again.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub earlier: Vec<Dependency>,
+    /// Whether it is the yes of a person to what the steps before it made. Only a person ends it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub is_yes: bool,
+    /// The page below which a new page of this step goes, if the approved words name one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub to: Option<FactId>,
 }
 
 /// An artifact in which a step had nothing to change.
@@ -131,6 +159,9 @@ mod tests {
             tasks: BTreeMap::from([("offer".into(), key("sys/tasks/2026-03-01-1f0c/offer"))]),
             skipped: BTreeMap::new(),
             stopped: None,
+            page: None,
+            list: None,
+            sent_back: Vec::new(),
         }
     }
 

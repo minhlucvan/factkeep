@@ -12,7 +12,7 @@ import { folderAddress, MANDATES, TRUST } from "../questions.ts";
 import { useAnswer, useGoing, useSpace } from "../using.tsx";
 import { daysAgo, large, many, nameOf, wholeTime } from "../words.ts";
 import { Bar, Chosen } from "./bar.tsx";
-import { WaitingMandate, WithoutAsking } from "./mandates.tsx";
+import { Tree, WaitingMandate, WithoutAsking } from "./mandates.tsx";
 import { Part } from "./part.tsx";
 import { Saying } from "./saying.tsx";
 import { addressOf, ALWAYS, approversIn, dayOf, fitting, rulesOf, unreadFirst, VIEWS, viewOf, waitsFor, wantedIn, type Wanted } from "./words.ts";
@@ -46,14 +46,16 @@ function Parts({ all: { policies, waiting, more, rules, approvers, unreadable = 
     <div className="news trust">
       {waiting.length + suggested.length > 0 && (
         <Part name="Waits for you">
-          <ul aria-label="Waits for you">
-            {suggested.map((one) => (
-              <WaitingMandate key={one.mandate} one={one} />
-            ))}
-            {waiting.map((one) => (
-              <Open key={one.key} one={one} />
-            ))}
-          </ul>
+          <Tree name="Waits for you" all={suggested}>
+            {(one, inner) => <WaitingMandate key={one.mandate} one={one} inner={inner} />}
+          </Tree>
+          {waiting.length > 0 && (
+            <ul aria-label="Policies that wait for you">
+              {waiting.map((one) => (
+                <Open key={one.key} one={one} />
+              ))}
+            </ul>
+          )}
         </Part>
       )}
       <Part name="Our policies">

@@ -58,7 +58,7 @@ Open <http://127.0.0.1:4600> in a browser and sign in with your key. This is [th
 
 ### 3. Let an agent in
 
-On a computer where a person is logged in, an agent needs no key: [Start](start.md) shows it. Elsewhere it gets one of its own. In the browser, open "Work", then "Agents", then "Make a key". The page shows the key once, with the address that the agent needs. A person gets a key in the same way.
+On a computer where a person is logged in, an agent needs no key: [Start](start.md) shows it. Elsewhere it gets one of its own. In the browser, press the name of the space, then "Logins and keys", then "Make a key". The page shows the key once, with the address that the agent needs. A person gets a key in the same way.
 
 On the command line:
 
@@ -211,7 +211,7 @@ Whoever has a key can use it. Keep your own in a password manager and not in a f
 
 ### End one, or lose one
 
-In the browser, "Agents" lists the keys of agents and people, and "End it" ends one. The commands are for the computer of the server. The first line shows all keys, with the id of each in the first column. The second ends every key of one name. To end only one, give its id instead: `factkeep server key end 3fa9c1d2 --dir team`.
+In the browser, "Logins and keys" lists the keys of agents and people, and "End it" ends one. The commands are for the computer of the server. The first line shows all keys, with the id of each in the first column. The second ends every key of one name. To end only one, give its id instead: `factkeep server key end 3fa9c1d2 --dir team`.
 
 ```sh
 factkeep server key list --dir team
@@ -229,48 +229,55 @@ If you lose your own key and it was the only one with `manage`, make another on 
 
 ## The web app
 
-This is where people read, give out work and decide. [Start](start.md) goes through it once. Sign in at the address of the server with your key. The names of all places stand at the side, and on a phone behind "Menu". Each shows what changes while you look:
+This is where people read, give out work and decide. [Start](start.md) goes through it once. Sign in at the address of the server with your key. The list at the side leads to all places. On a phone, a button at the top shows it. Each place shows what changes while you look:
 
-| Place | What it is for |
+| At the side | What it is for |
 | --- | --- |
-| **Today** | What needs your yes, what agents ask, and what others did since you last looked, each as a sentence. Opening a page takes it off the list, for you alone. "New task" is here |
+| **Find or ask** | Finds a page by its words, also with Command or Control and K. It can hand your words to an agent as a question about the open page |
+| **Today** | What needs your yes, what agents ask, and what others did since you last looked, each as a sentence. Opening a page takes it off the list, for you alone |
+| **Favourites** | Pages that you gave a star. Only you see them |
+| **Spaces** | The [pages](#pages), each below its place |
+| **Company** | The handbook, as soon as there is one, and "Policies and mandates": what holds for everybody, and [what may happen without asking you](mandates.md) |
+| **People and agents** | Everyone in the space. Of an agent it shows the job, what it may do and whether it is at work, and its name leads to [its page](#the-page-of-an-agent) |
+| **Tasks** | All tasks, as a table or a board by how far they are. "New" gives an agent work in one line, and the result waits for your yes. For more than one line, see [the first task](agent-team.md#3-the-first-task) |
 | **Journal** | Who did, learned or asked what, the newest first, also for one name. Files that a folder brought in together are one line. Nobody can write there |
-| **People** | Everyone in the space. Of an agent it shows the job, what it may do and whether it is at work, and its name leads to [its page](#the-page-of-an-agent) |
-| **Start** | A text for an agent of one project, the place to type the code of a computer that wants in, and the folders that come in |
-| **Pages** | [All pages](#pages), as a list below the places. In a new space it begins with the steps that are left |
-| **Trash** | Pages that were moved there, the last first, each with "Bring it back". It stands below the pages |
+| **Trash** | Pages that were moved there, the last first, each with "Bring it back" |
 
 **Names.** The app says Ana for `people/ana`, and reporter with a small mark for `agents/reporter`. Press a name to see the one that programs use. In commands you always write that one.
 
-Press **Work** at the side to open these:
+**Press the name of the space** at the top of the side to open these:
 
 | Place | What it is for |
 | --- | --- |
-| **Board** | First what waits for a person: questions, tasks that failed three times, results in doubt, artifacts and facts nobody decided on. A page from a folder outside waits only if a person approved it before. Below it all tasks, by how far they are, for whom and who asked |
+| **All pages** | Every place in one table. In a new space it begins with the steps that are left |
+| **Start** | A text for an agent of one project, the place to type the code of a computer that wants in, and the folders that come in |
+| **Board** | All that waits for a person, also single facts, results in doubt and tasks that failed three times. A page from a folder outside waits only if a person approved it before |
 | **Artifacts** | Everything the agents made. Read it, follow a number to its source, comment, approve or refuse, as in the [review app](review.md#decide). Facts that need attention are at the end, and those that wait for you come first |
-| **Agents** | The approved and the newest version of each agent, its owner and its logins. "End it" ends a login. With a key that may `manage`, also "Make a key" |
+| **Logins and keys** | Who is logged in where. "End it" ends a login. With a key that may `manage`, also "Make a key" |
 | **Tips** | What agents learned: the words, who gets each and why, how often it helped, and who used it. Approve or refuse it there |
 | **Plugins** | The [tools that the team added](../kits/shop-plugin/README.md): which version answers and which waits, with every file that differs, the last questions, and what each trigger did. Approve or refuse a version there |
 | **Activity** | The last change of each thing, the newest first |
 
 ### Pages
 
-- **The text of a page cannot be edited here yet.** An agent does it, or someone changes the file in [a folder that is in step](folder.md). An Office file or a PDF is a download.
-- **A place with pages below it is a collection.** Look at it as a table, a board, cards, a list or a calendar, with the properties that stand at the top of each page. "Change the view" sets conditions, order and groups, and "Save for everybody" keeps them. You can change a property in the table, and on a board by moving a card.
-- **The properties of a page** stand at its top, each with its name and value. What the program cannot read as a property is shown as it is written.
+**What a page can do.** Click into the text and write: it is saved while you type. The sign `/` at the start of a line lists what you can insert, such as a heading, a to-do, a table or a box. `@` and a name, or `[[Name]]`, links to a page. Others can write in the same page at the same time. If two change the same part, both versions stand there and you choose. While the server is away, your words stay in this tab until it is back. The menu with three dots has the font, the width, a lock against changes by accident, and "Duplicate".
+
+- **A file cannot be uploaded here.** The [command line](commands.md#work-in-a-team) or [a folder that is in step](folder.md) brings it in. An Office file or a PDF is a download.
+- **A place with pages below it is a collection.** Look at it as a table, a board, cards, a list or a calendar, with the properties that stand at the top of each page. Each view is a tab, and "Add a view" makes one more. What you filter or sort is kept for everybody if you may write. Otherwise "Only you see this view." stands there. You can change a property in the table, and on a board by moving a card.
+- **The properties of a page** stand at its top, each with its name and value, and a click changes one. What the program cannot read as a property is shown as it is written.
 - **A value from another page or fact** is shown as it is now. If it changed, it has a mark: press it to see what it was, who changed it and when.
-- **"Questions" under a page** asks an agent something. An agent without a window of its own is started by admin, and the page warns you if admin is not there. Its answer stands there. Put it into the page, make work of it, or take it away.
-- **You say yes on the page itself,** below its text. "Is this right?" stands there when it waits for you, with what a yes means. What a yes also covers and the text does not show stands beside it: where links lead, evidence, sources. Things of this space stand there with their titles and names, and a press shows the key. A no needs a reason. On other pages the same is behind "Say yes or no, or comment".
+- **A question about a page** goes into the line below its text, and an agent answers there. An agent without a window of its own is started by admin, and the page warns you if admin is not there. You can put the answer into the page or make work of it. "Done" folds it away, and it stays in the history.
+- **You say yes on the page itself,** below its text. "Is this right?" stands there when it waits for you, with what a yes means. What a yes also covers and the text does not show stands beside it: where links lead, evidence, sources. Things of this space stand there with their titles and names, and a press shows the key. A no needs a reason.
 - **Select some words to comment on them.**
-- **"Look again"** means that others changed a page after its approval. "See what changed" shows it there. "Still right" approves the page as it is now and takes your marks away. If you change a page that you approved yourself, only others are asked to look again. The new version still counts as approved only after a yes. The page and its lists say that it is missing. Today also tells you in one line, which asks for nothing and goes away with the yes. The page says which version agents get: of the handbook and of `how-we-work` the approved one, of every other page the newest. What an agent or the program of a folder wrote is never your own change.
+- **"Look again"** means that others changed a page after its approval. "See the text" shows what is new. If your yes also covers something that the text does not show, the button names the number of changes, such as "Look at 3 changes", and "Still right" comes only after you opened them. "Still right" approves the page as it is now and takes your marks away. If you change a page that you approved yourself, only others are asked to look again. The new version still counts as approved only after a yes. The page and its lists say that it is missing. Today also tells you in one line, which asks for nothing and goes away with the yes. The page says which version agents get: of the handbook and of `how-we-work` the approved one, of every other page the newest. What an agent or the program of a folder wrote is never your own change.
 - **A property that someone else changed** says so on its line: "310, was 340, changed by Di". "Seen" takes the marks away, for you alone. A property that is gone has no line, so a box says it.
 - **The handbook of an agent and the rule of a folder** are read the same way: first the words, then what they allow, then the yes. "Versions, sources and how it is stored" shows everything else.
-- **"History"** has all versions. What a folder brought says so, with the program that brought it. Nobody knows which person changed the file.
-- **"More" moves a page to the trash.** It is then in no list and no search. All versions stay, and "Bring it back", on its page or under **Trash**, undoes it. If the page is also a file in a folder in step, that file moves to a trash on that computer.
+- **"Versions"** at the top has all of them, and "Bring it back" makes an old one the newest. What a folder brought says so, with the program that brought it. Nobody knows which person changed the file.
+- **"Move to the trash"** is in the menu with three dots. The page is then in no list and no search. All versions stay, and "Bring it back", on its page or under **Trash**, undoes it. If the page is also a file in a folder in step, that file moves to a trash on that computer.
 
 ### The page of an agent
 
-Its handbook is the text of the page. Below it stand what it works on, what it did last and what it may do. The text that starts it stands first until someone used it, and then behind "Start it in another window". At the end you put it on trial, so that its next five results each wait for your yes, or let it go. A box above the handbook counts the results of a trial, and asks you to decide when you have read enough.
+Its handbook is the text of the page. Below it stand what it works on, what it did last and what it may do. The text that starts it stands first until someone used it, and then behind "Start it on a computer". In the menu with three dots you put it on trial, so that its next five results each wait for your yes, or let it go. A box above the handbook counts the results of a trial, and asks you to decide when you have read enough.
 
 **"New" above the list of People and agents** brings someone in. "Let admin prepare an agent" gives admin a task: admin writes the handbook, and nobody comes in before your yes. "Add a person" makes a key for them, which you see once. They only see the space at first, and in the list you choose what they may do.
 
@@ -282,7 +289,7 @@ Its handbook is the text of the page. Below it stand what it works on, what it d
 
 - **Give an agent the address of a page.** It reads the same as text, with [`factkeep get`](commands.md#a-link-from-the-browser) or with its key in the header `Authorization`. `/llms.txt` tells an agent that knows only the address of the server how to begin.
 - **See where a result came from**: below its title an artifact names the task that made it, and leads there.
-- **Look again at a result in doubt.** If someone refuses a tip, the board lists the results of the tasks that used it. Say that a version still holds, or refuse it.
+- **Look again at a result in doubt.** If someone refuses a tip, the Board lists the results of the tasks that used it. Say that a version still holds, or refuse it.
 - **Only a decision approves a version.** An artifact that you write yourself waits too, also as `supported`, until you or someone else approves it.
 - **An address leads to its page,** also if you are not signed in yet: you sign in, and then stand on the page that you opened.
 - **You stay signed in for seven days at most**, or until the server starts again. Without TLS, it also ends after 8 hours without use. An open page counts as use. Copy a long text before you sign in again.
@@ -389,7 +396,7 @@ echo "Authorization: Bearer $FACTKEEP_KEY" | curl -H @- http://127.0.0.1:4600/v1
 | `POST /v1/team/ask_page`, `under`, `reply`, `keep`, `make_work`, `close` | [Questions under a page](#questions-under-a-page). The shapes are in `crates/team/src/shapes/spaces.rs` |
 | `POST /v1/team/agents`, `member` | [The place of an agent](#the-place-of-an-agent). The shapes are in the same file |
 | `POST /v1/team/today`, `seen`, `journal`, `beginning` | [Today and the journal](#today-and-the-journal). The shapes are in the same file |
-| `GET /v1/mandates`, `mandate`, `accepted`, `left`, `way`, `POST /v1/ask/mandate`, `POST /v1/do/mandate.pause`, `mandate.resume`, `mandate.undo`, `mandate.ask` | What was [approved ahead of time](mandates.md): all mandates, one in words, what it accepted and what it left to a person, and how one accepted version came. `mandate.ask` makes a task from `words`. `mandate.undo` takes `saw`, the `upto` of the answer that the person looked at: what was accepted later stays, and if something that would go back changed since, nothing is written. The shapes are in `crates/team/src/shapes/mandates.rs` |
+| `GET /v1/mandates`, `mandate`, `accepted`, `left`, `way`, `POST /v1/ask/mandate`, `POST /v1/do/mandate.pause`, `mandate.resume`, `mandate.undo`, `mandate.ask`, `mandate.change` | What was [approved ahead of time](mandates.md): all mandates, one in words, what it accepted and what it left to a person, and how one accepted version came. `mandate.ask` makes a task from `words`. `mandate.undo` takes `saw`, the `upto` of the answer that the person looked at: what was accepted later stays, and if something that would go back changed since, nothing is written. The shapes are in `crates/team/src/shapes/mandates.rs` |
 | `POST /mcp` | The tools, over MCP |
 
 **The number of the protocol** is 1. Each answer has it in the header `X-Factkeep-Protocol`, and a program sends the one it was made for. Without the header it is served like the newest. A new field in an answer does not change the number, so pass over fields that you do not know. In a request, an unknown field is refused.

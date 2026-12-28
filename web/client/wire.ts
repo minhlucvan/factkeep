@@ -101,9 +101,9 @@ export class Wire {
     return this.#get<Me>("/v1/me");
   }
 
-  async page(key: string): Promise<Version<Page>> {
+  async page(key: string, version?: number): Promise<Version<Page>> {
     const at = this.#known;
-    const value = await this.#get<Page>(`/api/page?${new URLSearchParams({ key })}`);
+    const value = await this.#get<Page>(`/api/page?${new URLSearchParams({ key, ...(version && { version: String(version) }) })}`);
     return { id: key, version: value.version, at, value };
   }
 

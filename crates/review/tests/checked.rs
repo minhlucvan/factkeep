@@ -27,7 +27,11 @@ fn an_approval_names_all_that_must_not_move() {
         artifact("July", Body::Markdown("41".into()), Vec::new(), &[("spend/search", 1)]),
     );
     let files = Files::kept(Box::new(|_, _| Ok(None)), "/files/");
-    let desk = Desk::new(store, "people/ana".into(), Arc::new(Room::with_proved_authors(files)));
+    let desk = Desk::new(
+        store,
+        "people/ana".into(),
+        Arc::new(Room::with_proved_authors(files, |_, _| Err(String::new()))),
+    );
     let seen = block(desk.answer(Asked {
         post: false,
         path: "/api/artifact",

@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use factkeep_app::Decision;
 use factkeep_contract::{
     Act, Artifact, At, Bundle, Dependency, Expected, Fact, Folder, Key, Kind, Mandate, Page, Record, Review,
-    Ruling, State, Status, Store, StoreError, Task, Tip, Version, Write, is_kept,
+    Ruling, State, Status, Steps, Store, StoreError, Task, Tip, Version, Write, is_kept,
 };
 use factkeep_core::{
     Approval, OnlyPeople, Standing, about, accepts_at, approval, artifacts, blocks, find, ruling_on,
@@ -14,7 +14,7 @@ use factkeep_core::{
 
 use crate::asking::too_long;
 use crate::index::{by_a_person, is_below};
-use crate::mandates::too_far;
+use crate::mandates::Brought;
 use crate::placing::{self, Placed, is_draft};
 use crate::shapes::{Decided, Doubt, Judge, Origin, Role, StepAt, Who};
 use crate::steps::No;
@@ -50,7 +50,8 @@ impl<S: Store> Team<S> {
         if text.is_empty() && at.is_some() {
             return Err(Error::Invalid("there is a place without a text: say what you mean there".into()));
         }
-        if is_kept(key) && !Folder::is_place(key) && !Mandate::is_place(key) && !is_draft(key) {
+        let is_ours = Folder::is_place(key) || Steps::page(key).is_some();
+        if is_kept(key) && !is_ours && !is_draft(key) {
             return Err(Error::Invalid(format!(
                 "`{key}` belongs to the team itself: name a fact or an artifact"
             )));
@@ -74,8 +75,15 @@ impl<S: Store> Team<S> {
             let record = versions.iter().find(|record| record.version == *saw).ok_or_else(|| {
                 Error::Invalid(format!("`{key}` has no version {}: name the version you read", saw.0))
             })?;
-            if let (Act::Approve, Some(Ok(mandate))) = (act, Mandate::read(&record.fact)) {
-                too_far(&mandate, self.now())?;
+            let mut still = Vec::new();
+            if *act == Act::Approve && Mandate::is_place(key) {
+                self.is_mandate(key, &record.fact.value)?;
+                // Whoever says yes ahead of time has seen the newest one.
+                if newest.version != *saw {
+                    let moved = Moved { key: key.clone(), saw: Some(*saw), now: Some(newest.version) };
+                    return Err(Error::Conflict(vec![moved]));
+                }
+                still.push(Expected { key: key.clone(), version: Some(*saw) });
             }
             let say = |act, at, status, text: &str| {
                 let value = Review { act, at, by: who.name.to_string(), seal: None }.to_value();
@@ -85,6 +93,7 @@ impl<S: Store> Team<S> {
                 fact
             };
             let (mut writes, mut expected, mut said) = (Vec::new(), self.still(unmoved).await?, None);
+            expected.extend(still);
             if *act == Act::Refuse && text.is_empty() {
                 let (comment, words) = self.open_comment(who, key, *saw).await?.ok_or_else(|| {
                     Error::Invalid(
@@ -137,13 +146,29 @@ impl<S: Store> Team<S> {
             };
             writes.extend(placed.writes);
             expected.extend(placed.expected);
+            let mut brought = if *act == Act::Approve {
+                self.brought_by(&Dependency::new(key.clone(), *saw), &record.fact.value).await?
+            } else {
+                Brought::default()
+            };
+            brought.mandates.extend(placed.mandates);
+            writes.extend(brought.writes);
+            expected.extend(brought.expected);
             let first = writes.first().map(|write| write.key.clone());
             writes.extend(no.writes);
             expected.extend(no.expected.into_iter().map(|(key, version)| Expected { key, version }));
             if let (Some(done), Some(key)) = (self.commit(who, writes, expected).await?, first) {
                 let at = Dependency::new(key, done.versions[0]);
                 let No { opened, begun, opened_tasks, begun_tasks, .. } = no;
-                return Ok(Decided { at, opened, begun, opened_tasks, begun_tasks, stands: placed.stands });
+                return Ok(Decided {
+                    at,
+                    opened,
+                    begun,
+                    opened_tasks,
+                    begun_tasks,
+                    stands: placed.stands,
+                    mandates: brought.mandates,
+                });
             }
         }
         Err(Error::Busy)

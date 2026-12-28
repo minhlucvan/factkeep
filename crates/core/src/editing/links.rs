@@ -177,7 +177,7 @@ fn each_line(parts: &[Part], look: &mut dyn FnMut(&Line)) {
 
 /// What stands between `[[` and `]]` in one line, without brackets of its own. `![[…]]` puts something into the page and
 /// is no link. The page in the browser looks for the same.
-fn in_brackets(text: &str) -> impl Iterator<Item = &str> {
+pub(crate) fn in_brackets(text: &str) -> impl Iterator<Item = &str> {
     text.match_indices('[').filter_map(|(at, _)| {
         let rest = text[at..].strip_prefix("[[")?;
         let end = rest.find(['[', ']', '\n'])?;

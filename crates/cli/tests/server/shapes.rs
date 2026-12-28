@@ -65,13 +65,16 @@ fn answers(server: &Server, key: &str) -> Value {
     let set = |was: &str, now: &str| {
         ask("POST", "/api/page/field", &json!({"key": "teas/zhu", "name": "kind", "was": was, "now": now}))
     };
+    let same = json!({"key": "teas/zhu", "saw": 1, "left": [{"same": 0}, {"same": 1}]});
     json!({
         "news": told,
         "head": ask("GET", "/api/activity?since=9007199254740991", &Value::Null).is(200).json(),
         "me": ask("GET", "/v1/me", &Value::Null).is(200).json(),
         "page": ask("GET", "/api/page?key=teas/zhu", &Value::Null).is(200).json(),
+        "saved": ask("POST", "/api/page/save", &same).is(200).json(),
         // Before the page changes below.
         "versions": ask("GET", "/v1/page/versions?key=teas/zhu", &Value::Null).is(200).json(),
+        "reviewed": ask("GET", "/api/artifact?key=teas/zhu&version=1", &Value::Null).is(200).json(),
         "field": set("green", "black").is(200).json(),
         "refused": set("green", "white").is(409).json(),
     })
@@ -210,17 +213,18 @@ fn of_mandates() -> Value {
         let said = json!({"key": key, "saw": saw, "act": act, "text": "So."});
         server.post(&ana, "/v1/team/review", &said).is(200);
     };
-    let place = "sys/mandates/tea-prices";
+    let place = "mandates/tea-prices";
     let policy = json!({"_artifact": {"title": "Buying", "body": {"markdown": "---\nholds_for: stock\n---\n\nTwo offers."}}});
     server
         .post(&ana, "/v1/team/push", &json!({"artifacts": [{"key": "policies/buying", "artifact": policy}]}))
         .is(200);
     judge("policies/buying", 1, "approve");
-    let terms = |percent: u64| {
-        json!({"_mandate": {
+    let says = |percent: u64| {
+        json!({
             "covers": {"scope": "shop/market", "from": ["agents"]}, "until": in_a_month(), "over_people": true,
-            "check": [{"rule": "moves-at-most", "percent": percent}], "per_day": 20, "sample": 100}})
+            "check": [{"rule": "moves-at-most", "percent": percent}], "per_day": 20, "sample": 100})
     };
+    let terms = |percent: u64| server.mandate(&writer, &says(percent));
     write(place, None, &terms(20));
     judge(place, 1, "approve");
     for tea in ["shop/market/mao", "shop/market/zhu"] {
@@ -247,7 +251,6 @@ fn of_mandates() -> Value {
     let asked = act("/v1/do/mandate.ask", &wish);
     let undone = act("/v1/do/mandate.undo", &json!({"mandate": place, "since": "2020-01-01T00:00:00Z"}));
     act("/v1/do/mandate.pause", &json!({}));
-    let says = terms(20)["_mandate"].clone();
     json!({
         "way": way,
         "accepted": accepted,
@@ -256,7 +259,9 @@ fn of_mandates() -> Value {
         "undone": undone,
         "mandates": ask("GET", "/v1/mandates", ""),
         "mandate": ask("GET", &format!("/v1/mandate?mandate={place}"), ""),
-        "tried": act("/v1/ask/mandate", &json!({"says": says, "days": 30})),
+        "tried": act("/v1/ask/mandate", &json!({"says": says(20), "days": 30, "at": place})),
+        // The last one, because it makes a newer version of what the others tell.
+        "mandate_changed": act("/v1/do/mandate.change", &json!({"mandate": place, "saw": 2, "per_day": 30})),
     })
 }
 
@@ -302,11 +307,16 @@ fn of_the_rest() -> Value {
         server.post(&ana, "/v1/team/push", &json!({"artifacts": [one]})).is(200);
     }
     let compared = ask(&server, "/v1/page/file?key=agents/writer&version=2&since=1&path=AGENTS.md");
+    let pu = json!({"_artifact": {"title": "Pu", "body": {"markdown": "---\nicon: leaf\ncolor: green\n---\n\nDark.\n"}}});
+    server.post(&ana, "/v1/team/push", &json!({"artifacts": [{"key": "teas/pu", "artifact": pu}]})).is(200);
+    server.post(&ana, "/v1/do/page.trash", &json!({"key": "teas/pu", "saw": 1})).is(200);
+    let trash = ask(&server, "/v1/trash?limit=50");
     json!({
         "keys": keys,
         "made_key": made_key,
         "activity": activity,
         "tips": ask(&server, "/api/tips?scope="),
+        "trash": trash,
         "trust": of_policies(),
         "compared": compared,
         "logins": logins,
