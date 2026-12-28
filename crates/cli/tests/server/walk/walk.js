@@ -1442,7 +1442,9 @@ async function look(step) {
     await load("/pages/notes/cover");
     const box = () => {
       const [cover, face] = [one(".cover"), one("#main .pic")].map((it) => it.getBoundingClientRect());
-      return [cover.height, cover.bottom - face.top, page.documentElement.clientWidth - cover.right].map(Math.round).join();
+      // As far as the bar with which the page moves.
+      const edge = one("#scroll").getBoundingClientRect().left + one("#scroll").clientWidth;
+      return [cover.height, cover.bottom - face.top, edge - cover.right].map(Math.round).join();
     };
     // The page can still grow while its parts come.
     await until(`half over the edge: ${box()}`, () => box() === "178,34,0");
@@ -2623,7 +2625,7 @@ async function calm(step) {
   await step("an empty column waits to be asked for, and the names stay while a wide table moves", async () => {
     await load("/pages/plants");
     await until("the table", () => all("#main .coll tbody tr").length > 50);
-    is(`the empty ones are not there: ${columns_()}`, !columns_().includes("Tags") && columns_().includes("Kind"));
+    is(`the empty ones are not there: ${columns_()}`, !columns_().includes("Empty") && columns_().includes("Kind"));
     const holder = [...all("#main .coll *")].find((it) => it.querySelector("table") && ["auto", "scroll"].includes(view.getComputedStyle(it).overflowX));
     is("it moves by itself", holder.scrollWidth > holder.clientWidth);
     holder.scrollLeft = 99999;
@@ -2750,7 +2752,7 @@ async function faces(step) {
   await step("a value that repeats has a quiet color, always the same, and its word stands there", async () => {
     await load("/pages/plants/p1");
     const quiet = await until("its word, on a ground", () => groundOf("for sale", property("Status")));
-    is("a number has none", !groundOf("1", property("Stock g")));
+    is("a number has none", !groundOf("1", property("stock_g")));
     await load("/pages/plants");
     const at = (words) => groundOf(words, one("#main .coll table"));
     await until("the table", () => at("for sale") && at("sold out"));
