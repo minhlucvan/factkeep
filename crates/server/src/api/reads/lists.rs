@@ -1,12 +1,13 @@
 //! The reads that give a list part by part.
 
+use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 use std::sync::Arc;
 
 use axum::Extension;
 use axum::extract::{RawQuery, Request, State};
-use factkeep_contract::{CommitId, Key, Lock, Marks, Run, Task, Timestamp, Unreadable};
+use factkeep_contract::{CommitId, Dependency, Key, Lock, Marks, Run, Task, Timestamp, Unreadable};
 use factkeep_team::shapes::{
     BoardAsk, BoardLine, ChangedFact, JournalAsk, JournalEntry, Line, MandateDay, NeedsYes, News, Sampled,
     Stage, Under,
@@ -315,6 +316,24 @@ fn with_names<T>(
         changed,
     });
     Ok(named.collect())
+}
+
+/// How many lines of a long list say what is different. Each needs all versions of its page.
+const CHANGES: usize = 50;
+
+/// The same for changes that a mandate accepted or left.
+pub(crate) fn with_changes<T>(
+    caller: &Caller,
+    all: Vec<T>,
+    what: impl Fn(&T) -> &Dependency,
+) -> Result<Vec<Named<T>>, Refused> {
+    let place = Cell::new(0);
+    with_names(caller, all, |one| {
+        let what = what(one);
+        let is_first = place.replace(place.get() + 1) < CHANGES;
+        let wrote = is_first.then(|| Wrote { page: what.clone(), before: Before::Act(None) });
+        About { looks: [what.key.clone()].into(), wrote, ..About::default() }
+    })
 }
 
 fn only<T: Clone>(all: &BTreeMap<Key, T>, keys: BTreeSet<Key>) -> BTreeMap<Key, T> {

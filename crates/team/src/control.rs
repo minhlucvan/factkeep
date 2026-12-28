@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use factkeep_app::{Search, View};
 use factkeep_contract::{
-    Act, Dependency, Expected, Fact, Key, Kind, Mandate, Pause, Record, Review, Ruling, Says, Status, Store,
-    StoreError, Tally, Timestamp, Version, Write,
+    Act, CommitId, Dependency, Expected, Fact, Key, Kind, Mandate, Pause, Record, Review, Ruling, Says,
+    Status, Store, StoreError, Tally, Timestamp, Version, Write,
 };
 use factkeep_core::{
     Offered, OnlyPeople, Past, accepted_by, checked, compares_with, covers, day_of, in_words, is_corrected,
@@ -17,10 +17,12 @@ use crate::Error;
 use crate::index::by_a_person;
 use crate::mandates::{Compared, Given};
 use crate::shapes::{
-    AcceptedAsk, AcceptedList, KeptBack, MandateLine, MandateList, PauseMandate, ResumeMandate, Role,
-    TakenBack, Tried, TryMandate, UndoMandate, Undone, Who, WouldAccept, WouldStop,
+    AcceptedAsk, AcceptedList, KeptBack, LeftAsk, LeftList, MandateLine, MandateList, PauseMandate,
+    ResumeMandate, Role, TakenBack, Tried, TryMandate, UndoMandate, Undone, Who, WouldAccept, WouldStop,
 };
 use crate::team::{ROUNDS, Team, author};
+
+mod telling;
 
 /// So many histories are read at once.
 const PART: usize = 300;
@@ -47,7 +49,31 @@ struct Back {
     ruling: Option<Version>,
 }
 
+/// What an undo would do.
+struct Taking {
+    back: Vec<Back>,
+    kept: Vec<KeptBack>,
+    /// What was accepted after a person looked.
+    later: Vec<Dependency>,
+    /// Whether one that they saw going back changed since.
+    is_moved: bool,
+}
+
 impl Story {
+    /// All that was known at that commit.
+    fn at(&self, commit: CommitId) -> Self {
+        let until = |all: &[Record]| all.iter().filter(|one| one.commit <= commit).cloned().collect();
+        Self {
+            versions: until(&self.versions),
+            decisions: until(&self.decisions),
+            rulings: until(&self.rulings),
+        }
+    }
+
+    fn was_there(&self, version: Version, commit: CommitId) -> bool {
+        self.versions.iter().any(|one| one.version == version && one.commit <= commit)
+    }
+
     /// Where it stands now.
     fn key(&self) -> Option<&Key> {
         self.versions.last().map(|newest| &newest.key)
@@ -171,10 +197,19 @@ impl<S: Store> Team<S> {
             Some(record.version) > approved
                 && !matches!(record.fact.status, Status::Wrong | Status::Superseded)
         };
+        let suggested = newest.filter(is_open);
+        let asked = match newest {
+            Some(record) => self.words_for(record).await?,
+            None => None,
+        };
         let mut line = MandateLine {
+            asked,
+            given_at: given.map(|given| given.since),
+            suggested_by: suggested.and_then(|one| one.by.agent.clone().or_else(|| one.by.person.clone())),
+            suggested_at: suggested.map(|one| one.recorded_at),
             mandate: key,
             approved,
-            waits: newest.filter(is_open).map(|record| record.version),
+            waits: suggested.map(|record| record.version),
             given_by: given.map(|given| given.by.clone()),
             in_words: says.as_ref().map(in_words),
             says,
@@ -274,7 +309,27 @@ impl<S: Store> Team<S> {
         accepted.sort_by(|one, other| (other.at, &one.what.key).cmp(&(one.at, &other.what.key)));
         let total = accepted.len();
         accepted.truncate(LISTED);
+        let first: Vec<_> = accepted.iter().take(NAMED).map(|one| one.what.clone()).collect();
+        for (one, moved) in accepted.iter_mut().zip(self.moved(&first).await?) {
+            one.moved = moved;
+        }
         Ok(AcceptedList { accepted, total })
+    }
+
+    /// What one mandate left to a person, with its own reason for each. Needs `read`.
+    pub async fn left(&self, who: &Who, ask: &LeftAsk) -> Result<LeftList, Error> {
+        self.may(who, Role::Read, "looking at what a mandate left")?;
+        a_mandate(&ask.mandate)?;
+        self.refresh().await?;
+        let mut left = self.index().left_by(&ask.mandate);
+        left.sort_by(|one, other| (other.at, &one.what.key).cmp(&(one.at, &other.what.key)));
+        let total = left.len();
+        left.truncate(LISTED);
+        let first: Vec<_> = left.iter().take(NAMED).map(|one| one.what.clone()).collect();
+        for (one, moved) in left.iter_mut().zip(self.moved(&first).await?) {
+            one.moved = moved;
+        }
+        Ok(LeftList { left, total })
     }
 
     /// Takes back what a mandate accepted, all of it in one commit or nothing. Without `yes` it only says what it would do.
@@ -289,9 +344,17 @@ impl<S: Store> Team<S> {
         }
         for _ in 0..ROUNDS {
             self.refresh().await?;
-            let (back, kept) = self.to_take_back(who, ask).await?;
+            let upto = self.index().upto;
+            let Taking { back, kept, later, is_moved } = self.to_take_back(who, ask, upto).await?;
+            if is_moved {
+                // They would take back something else than they saw, so they look again.
+                let again = UndoMandate { yes: false, saw: None, ..ask.clone() };
+                return Box::pin(self.undo(who, &again)).await;
+            }
             let mut undone = Undone {
                 done: false,
+                upto: ask.saw.map_or(upto, |saw| saw.min(upto)),
+                later,
                 rests: self.resting_on(&back).await?,
                 back: back
                     .iter()
@@ -356,20 +419,30 @@ impl<S: Store> Team<S> {
         Ok(found)
     }
 
-    async fn to_take_back(&self, who: &Who, ask: &UndoMandate) -> Result<(Vec<Back>, Vec<KeptBack>), Error> {
+    async fn to_take_back(&self, who: &Who, ask: &UndoMandate, upto: CommitId) -> Result<Taking, Error> {
+        let saw = ask.saw.map_or(upto, |saw| saw.min(upto));
         let keys = match &ask.only {
             Some(only) => vec![self.index().names.link(only).key],
             None => self.index().ever_ruled(&ask.mandate),
         };
         let only = ask.only.as_ref().map(|only| only.version);
-        let (mut back, mut kept) = (Vec::new(), Vec::new());
+        let (mut back, mut kept, mut later, mut is_moved) = (Vec::new(), Vec::new(), Vec::new(), false);
         for story in self.stories(&keys).await? {
-            let is_taken = |version: Version| {
+            let is_asked = |version: Version| {
                 only.is_none_or(|only| only == version) && story.is_by(version, &ask.mandate, ask.since)
             };
+            // What was accepted later is not among what they saw.
+            let is_taken = |version: Version| is_asked(version) && story.was_there(version, saw);
             let Some(newest) = story.versions.last() else { continue };
-            let Some(accepted) = story.versions.iter().rfind(|one| is_taken(one.version)) else { continue };
+            let Some(accepted) = story.versions.iter().rfind(|one| is_taken(one.version)) else {
+                if is_asked(newest.version) {
+                    later.push(Dependency::new(newest.key.clone(), newest.version));
+                }
+                continue;
+            };
             if let Some(why) = story.since(accepted.version) {
+                // It would have gone back when they looked.
+                is_moved |= ask.saw.is_some() && story.at(saw).since(accepted.version).is_none();
                 kept.push(KeptBack {
                     now: Dependency::new(newest.key.clone(), newest.version),
                     accepted: accepted.version,
@@ -378,6 +451,10 @@ impl<S: Store> Team<S> {
                 continue;
             }
             let again = story.before(accepted.version, is_taken);
+            // They saw which value comes back.
+            let then = story.at(saw);
+            is_moved |= again.map(|one| one.version)
+                != then.before(accepted.version, is_taken).map(|one| one.version);
             let next = Dependency::new(newest.key.clone(), Version(newest.version.0 + 1));
             back.push(Back {
                 from: newest.clone(),
@@ -389,6 +466,7 @@ impl<S: Store> Team<S> {
         }
         if back.is_empty()
             && kept.is_empty()
+            && later.is_empty()
             && let Some(only) = &ask.only
         {
             return Err(Error::Invalid(format!(
@@ -396,7 +474,7 @@ impl<S: Store> Team<S> {
                 ask.mandate, only.version.0, only.key, only.key
             )));
         }
-        Ok((back, kept))
+        Ok(Taking { back, kept, later, is_moved })
     }
 
     /// What rests on these versions now.

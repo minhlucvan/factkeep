@@ -9,8 +9,8 @@ use factkeep_contract::{
     Version, Write,
 };
 use factkeep_team::shapes::{
-    AcceptedAsk, PauseMandate, Push, ResumeMandate, SeenBy, Today, TryMandate, UndoMandate, Undone, Wants,
-    Who,
+    AcceptedAsk, LeftAsk, LeftFact, PauseMandate, Push, ResumeMandate, SeenBy, Today, TryMandate,
+    UndoMandate, Undone, Wants, Who,
 };
 use serde_json::{Value, json};
 
@@ -26,6 +26,9 @@ over_both! {
     a_normal_day
     one_of_the_sample_is_wrong
     a_try_on_the_past
+    more_was_accepted_since_they_looked
+    one_changed_since_they_looked
+    what_one_mandate_left
 }
 
 const DAY: i64 = 24 * 60;
@@ -80,6 +83,7 @@ fn undo<S: Store>(world: &World<S>, since: Timestamp, yes: bool) -> Undone {
         only: None,
         why: "the list was from last year".into(),
         yes,
+        saw: None,
     };
     block_on(world.team.undo(&ana(), &ask)).unwrap()
 }
@@ -166,6 +170,7 @@ fn one_version_is_taken_back<S: Store>(world: World<S>) {
         only: Some(only),
         why: String::new(),
         yes,
+        saw: None,
     };
     let one = ask("sys/mandates/all", at("shop/staff/a", 1), true);
     let done = block_on(world.team.undo(&ana(), &one)).unwrap();
@@ -394,4 +399,103 @@ fn a_try_on_the_past<S: Store>(world: World<S>) {
     world.later(40 * DAY);
     let tried = block_on(world.team.try_mandate(&agent("writer"), &ask(30))).unwrap();
     assert_eq!(tried.changes, 0, "that is too long ago");
+}
+
+/// Takes back all since then, as whoever saw this answer.
+fn undo_as_seen<S: Store>(world: &World<S>, since: Timestamp, seen: &Undone) -> Undone {
+    let ask = UndoMandate {
+        mandate: key("sys/mandates/tea"),
+        since: Some(since),
+        only: None,
+        why: String::new(),
+        yes: true,
+        saw: Some(seen.upto),
+    };
+    block_on(world.team.undo(&ana(), &ask)).unwrap()
+}
+
+fn names(all: &[Dependency]) -> Vec<&str> {
+    all.iter().map(|one| one.key.as_str()).collect()
+}
+
+/// Scenario: trust-page: More was accepted in between
+fn more_was_accepted_since_they_looked<S: Store>(world: World<S>) {
+    give(&world, "tea", &json!({}));
+    let since = (world.clock)();
+    for number in 0..12 {
+        write(&world, &agent("writer"), &format!("shop/market/a{number}"), 9);
+    }
+    let seen = undo(&world, since, false);
+    assert_eq!((seen.back.len(), seen.later.len()), (12, 0));
+    for number in 0..3 {
+        write(&world, &agent("writer"), &format!("shop/market/b{number}"), 9);
+    }
+    let done = undo_as_seen(&world, since, &seen);
+    assert_eq!((done.done, done.back.len(), done.upto), (true, 12, seen.upto));
+    assert_eq!(names(&done.later), ["shop/market/b0", "shop/market/b1", "shop/market/b2"]);
+    assert!(is_accepted(&world, "shop/market/b0"), "it stays");
+    assert_eq!(world.get("shop/market/a0").unwrap().fact.status, Status::Wrong);
+}
+
+/// Scenario: trust-page: Something changed in between
+fn one_changed_since_they_looked<S: Store>(world: World<S>) {
+    let changes: [fn(&World<S>, &str); 3] = [
+        |world, name| {
+            write(world, &ana(), name, 5);
+        },
+        |world, name| world.judge(name, 1, Act::Refuse),
+        // Also the mandate itself: they saw another value going back.
+        |world, name| {
+            write(world, &agent("writer"), name, 8);
+        },
+    ];
+    // Else it would pause after the corrections of the first round.
+    give(&world, "tea", &json!({"corrections": {"allowed": 40, "of_last": 50}}));
+    for (round, change) in changes.into_iter().enumerate() {
+        world.later(1);
+        let since = (world.clock)();
+        let name = |number: usize| format!("shop/market/{round}-{number}");
+        for number in 0..3 {
+            write(&world, &agent("writer"), &name(number), 9);
+        }
+        let seen = undo(&world, since, false);
+        assert_eq!(seen.back.len(), 3);
+        change(&world, &name(1));
+        let last = world.last();
+        let again = undo_as_seen(&world, since, &seen);
+        assert!(!again.done && again.upto > seen.upto, "{again:?}");
+        assert_eq!((again.back.len() + again.kept.len(), world.last()), (3, last), "nothing is written");
+        assert!(undo_as_seen(&world, since, &again).done, "what they see now can be taken back");
+    }
+}
+
+/// Scenario: trust-page: What waits because of one mandate
+/// Scenario: trust-page: Two mandates left the same change
+fn what_one_mandate_left<S: Store>(world: World<S>) {
+    let one_of = |values: Value| json!({"check": [{"rule": "one-of", "values": values}]});
+    give(&world, "tea", &one_of(json!([4])));
+    let mut closer = one_of(json!([5]));
+    closer["covers"] = json!({"scope": "shop/market/near", "from": ["agents"]});
+    give(&world, "near", &closer);
+    write(&world, &agent("writer"), "shop/market/far", 9);
+    write(&world, &agent("writer"), "shop/market/near/both", 9);
+    // The closer one lets it through. Both have to, so it waits because of the other one alone.
+    write(&world, &agent("writer"), "shop/market/near/one", 5);
+    let left = |name: &str| {
+        let ask = LeftAsk { mandate: key(&format!("sys/mandates/{name}")) };
+        let said = block_on(world.team.left(&ana(), &ask)).unwrap();
+        assert_eq!(said.total, said.left.len());
+        let one = |one: &LeftFact| (one.what.key.to_string(), one.stopped.why.clone());
+        said.left.iter().map(one).collect::<std::collections::BTreeMap<_, _>>()
+    };
+    let (tea, near) = (left("tea"), left("near"));
+    assert_eq!(
+        tea.keys().collect::<Vec<_>>(),
+        ["shop/market/far", "shop/market/near/both", "shop/market/near/one"]
+    );
+    assert_eq!(near.keys().collect::<Vec<_>>(), ["shop/market/near/both"]);
+    let both = "shop/market/near/both";
+    assert!(tea[both].contains("none of `4`") && near[both].contains("none of `5`"), "{tea:?} {near:?}");
+    world.judge(both, 1, Act::Approve);
+    assert!(left("near").is_empty() && left("tea").len() == 2, "a person decided");
 }
