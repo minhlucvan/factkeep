@@ -7,7 +7,6 @@ import { Space } from "../client/space.ts";
 import { Away, Refusal, Wire } from "../client/wire.ts";
 import { Toast, type Said } from "../design/toast.tsx";
 import { Frame } from "./frame/index.tsx";
-import { Journal } from "./journal/index.tsx";
 import { Later, Part } from "./later.tsx";
 import { makeNamed, NewPage } from "./new-page.tsx";
 import { OnePage } from "./page/index.tsx";
@@ -24,7 +23,7 @@ import { nameOf, whyOf } from "./words.ts";
 const AGENTS = new Part(() => import("./agents/index.tsx"));
 const REST = new Part(() => import("./rest/index.tsx"));
 /** The part that an address needs. The app waits for it before it draws anything, so the way back finds its height. */
-const partOf = ({ path, query }: Place) => (path.startsWith("/agents/") ? AGENTS : (path === "/pages" && query.has("find")) || path.startsWith("/trust/") || ["/tips", "/activity", "/agents", "/trust"].includes(path) ? REST : undefined);
+const partOf = ({ path, query }: Place) => (path.startsWith("/agents/") ? AGENTS : (path === "/pages" && query.has("find")) || path.startsWith("/trust/") || ["/journal", "/tips", "/activity", "/agents", "/trust"].includes(path) ? REST : undefined);
 
 /** What this app draws. The server has the same list, and sends an address that is not in it to the pages of today. */
 function drawn({ path, query }: Place): ReactNode {
@@ -34,7 +33,7 @@ function drawn({ path, query }: Place): ReactNode {
   if (path === "/pages") return <SpacePage />;
   if (path === "/people") return <People isTable={query.get("view") === "table"} />;
   if (path === "/today") return <Today />;
-  if (path === "/journal") return <Journal by={query.get("by") || null} isByKind={query.get("view") === "kind"} />;
+  if (path === "/journal") return <Later part={REST}>{({ Journal }) => <Journal by={query.get("by") || null} isByKind={query.get("view") === "kind"} />}</Later>;
   if (path === "/tips") return <Later part={REST}>{({ Tips }) => <Tips scope={query.get("scope") ?? ""} />}</Later>;
   if (path === "/trust") return <Later part={REST}>{({ Trust }) => <Trust query={query} />}</Later>;
   if (path.startsWith("/trust/")) return <Later part={REST}>{({ Mandate }) => <Mandate key={path} name={path.slice("/trust/".length)} />}</Later>;
