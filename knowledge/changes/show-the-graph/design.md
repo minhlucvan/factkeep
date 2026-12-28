@@ -1,0 +1,45 @@
+# Design
+
+## Context
+
+The index of a space holds what each fact rests on, with its source and whether that moved, and all links as they are written. Pages stand in memory as lines. The team knows in memory which task gave a fact, who decided about it, and what a mandate said.
+
+## The shape
+
+`GET /v1/graph?in=<place>`
+
+| Field | What |
+| --- | --- |
+| `things[]` | `key`, `id`, `version`, `title`, `kind`, `place`, `icon`, `standing`, `value`, `waits_value` |
+| `lines[]` | `from`, `to`: places in `things`. `kind`: `rests`, `links`, `made`, `approved` |
+| `total`, `complete`, `upto` | As in other lists |
+
+What is different from the first sketch, and why:
+
+1. **`version` is new.** A yes goes to the version that the person saw, so the page needs it.
+2. **`standing` has a fifth word, `refused`.** Without it, a page that a person refused would stand there as "Nobody looked yet". Tasks and people have no standing.
+3. **Above the most there are no things at all,** and not the first ones. The view "Not connected" would else show pages whose lines were cut.
+4. **`in` also gives what the things there are tied to elsewhere.** A supplier in another place is why someone asks. `place` tells them apart. `total` counts all things of the answer, or, if none are given, those in the place.
+5. **Only tasks that wrote the newest version of something in the answer.** A space can have 100,000 finished tasks, and most would stand there alone.
+6. **`id` is missing** for a person without a page, and `value` for all but values. If a value waits, `value` is the approved one, or nothing if there was none, and `waits_value` the new one.
+
+`made` leads from a thing to whoever wrote its newest version, and to the task in which they did. From a task it leads to whoever worked on it last. Who asked for the task has no line.
+
+## Decisions
+
+**Links are resolved when someone asks.** A link means another page as soon as pages come, move or change their title, so a table of ends would have to be put right with each of these. The words under which each link is looked for are already in the index, and the pages that have them in memory. `Known::leads` is the same rule that a page uses, so the graph cannot say something else. If 5,000 pages with 20,000 lines take longer than 200 ms, this decision is looked at again.
+
+**Out of date is worked out here through all levels.** The lists mark a page only if something directly below it moved. The graph follows `rests` upward with the rule that `staleness` already has. So the graph can mark a page that a list does not. Making the lists the same is a change of its own.
+
+**One moment for pages and lines, a second one for tasks and decisions.** The index answers for one commit. The team can be a little further. What only one of them knows is left out, so no line leads to nothing.
+
+**The rule for who may see something is asked for every thing before a line is made,** also for tasks, agents and people. Lines are made only from what is left.
+
+## Limits
+
+The most is set after measuring: time, size of the answer and memory, with 5,000 pages and 20,000 lines. It is written here and in `docs/limits.md`.
+
+## Risks
+
+- **The browser can be slower than the server.** The drawing compares each thing with each other. If it is slow with fewer things than the server gives, the smaller number counts.
+- **The first request after a start** waits for the team to read its store, as every first request that needs it.
