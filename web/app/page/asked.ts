@@ -1,6 +1,6 @@
 import { Refusal } from "../../client/wire.ts";
 import type { Agents, AtWork, Under } from "../../client/shapes.ts";
-import { whoCanCome } from "../coming.ts";
+import { isSilent, whoCanCome } from "../coming.ts";
 
 /** The one that starts all agents that have no window of their own. */
 export const ADMIN = "agents/admin";
@@ -20,9 +20,6 @@ export function answerers(agents: Agents, pages: AtWork["agents"]): One[] {
   return whoCanCome(agents.agents, pages).sort((one, other) => far(one) - far(other));
 }
 
-/** A command that waits for work asks at least every 100 seconds. An agent that was silent for longer may work, or be closed. */
-const SILENT = 2 * 60_000;
-
 /** What a question waits for. `start` names the agent that a person has to start, and `heard` when it was last there, if
  * nobody can know whether it still is. */
 export type Waits = { is: "read" | "dropped" | "soon" | "by admin" } | { is: "start"; start: string; heard?: string };
@@ -33,7 +30,7 @@ export function waitsFor(one: Pick<Under["questions"][number], "stage" | "for" |
   if (byAdmin) {
     if (!isHere(agents, ADMIN)) return { is: "start", start: ADMIN };
     const heard = agents.agents.find(({ agent }) => agent === ADMIN)?.heard_at;
-    return heard && now - Date.parse(heard) > SILENT ? { is: "start", start: ADMIN, heard } : { is: "by admin" };
+    return heard && isSilent(heard, now) ? { is: "start", start: ADMIN, heard } : { is: "by admin" };
   }
   return one.quiet ? { is: "start", start: one.for } : { is: "soon" };
 }

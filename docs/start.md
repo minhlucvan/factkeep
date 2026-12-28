@@ -64,7 +64,7 @@ admin asks which parts of the folder may come in, and which agents you want. The
 
 ## 4. Start the other agents
 
-**People and agents** shows each agent with its job, what it may do, and whether it has work. It does not notice when you close the window of an agent, for up to 26 hours. Press the name of one. Copy the text below "Start it" on its page into a new window of your agent program, in the same folder. The agent then waits for work, and uses no model while it waits.
+**People and agents** shows each agent with its job, what it may do, and whether it has work. A few minutes after you close the window of an agent, it says when the agent was last here. Press the name of one. Copy the text below "Start it" on its page into a new window of your agent program, in the same folder. The agent then waits for work, and uses no model while it waits.
 
 Some agents only answer questions and need no window. There it says "admin starts it when needed".
 
@@ -76,7 +76,7 @@ Press "New" under **Tasks**, choose who does it, and say in one line what you ne
 
 The result waits for you under **Today**. Say yes, and it stands in its place. If you say no with a reason, the agent gets the work again with your words. A longer task, tasks that wait for others and tasks without a yes are for [the command line](agent-team.md#3-the-first-task).
 
-To ask something about a page, open it and write in the line below its text. To choose who answers, press the name in front of the line, or type `@` and choose. The answer stands there. You can put it into the page, or make work of it. If the agent has no window of its own, admin starts it, so the window of admin has to be open. If admin was silent for more than two minutes, the page says when it was last there, and how to start it.
+To ask something about a page, open it and write in the line below its text. To choose who answers, press the name in front of the line, or type `@` and choose. The answer stands there. You can put it into the page, or make work of it. If the agent has no window of its own, admin starts it, so the window of admin has to be open. If admin was silent for more than three minutes, the page says when it was last there, and how to start it.
 
 ## 6. See what happened
 

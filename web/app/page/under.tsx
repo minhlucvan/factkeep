@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ComponentProps, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type ComponentProps, type FormEvent } from "react";
 
 import type { Agents, AtWork, Called, Page as PageShown, PageAt, Under as UnderShown } from "../../client/shapes.ts";
 import { Menu } from "../../design/menu.tsx";
@@ -232,7 +232,9 @@ function TaskName({ task, isFirst }: { task: string; isFirst: boolean }) {
 }
 
 function Waiting({ one, agents }: { one: Question; agents: Agents }) {
-  const waits = waitsFor(one, agents);
+  // An open page does not ask again only because admin was heard. So what counts is how old that was when the answer came.
+  const came = useMemo(() => Date.now(), [agents]);
+  const waits = waitsFor(one, agents, came);
   const [isOpen, setOpen] = useState(false);
   const { value: start, why } = useAnswer<{ text: string }>(isOpen && waits.is === "start" ? startOf(waits.start) : null);
   const who = nameOf(one.for);
