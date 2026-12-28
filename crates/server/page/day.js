@@ -4,22 +4,8 @@
 
 const dayPages = (() => {
 
-// ---- What someone has seen ----
 
-/** Says that this person has looked at a page. What came since the page was asked for stays new. */
-const looked = (page, upto) => post("/v1/team/seen", { upto, page }).catch(() => null);
 
-/** Whoever opens the newest version of a page has seen it. */
-function andLooked(place, path, query) {
-  const name = spacePages.inPages(path) && path !== spacePages.pageAddress() && !query.has("v") ? path.slice(spacePages.PAGES.length) : null;
-  if (!name || !place) return place;
-  return { ...place, ask: async () => {
-    const upto = live.at;
-    const view = await place.ask();
-    if (upto !== null && (view.doc || view.elsewhere)) looked(name, upto);
-    return view;
-  } };
-}
 
 // ---- Today ----
 
@@ -266,8 +252,9 @@ function yesToDraft(view) {
       const { stands } = await quietly(post("/v1/team/review", { key: view.key, saw: view.version, act: "approve", unmoved, ...to }));
       [slot, stays].forEach((name) => drafts.delete(name));
       say(`Version ${view.version} is approved.`);
-      if (stands) history.pushState(null, "", inside(spacePages.pageAddress(stands.key)));
-      await open(Boolean(stands), () => $("main"));
+      // The page stands in the new app, which this one can only lead to.
+      if (stands) return location.assign(inside(spacePages.pageAddress(stands.key)));
+      await open(false, () => $("main"));
     } catch (error) {
       if (error.more?.code !== "place_taken" && error.status !== 400) return news(sentence(error.message));
       why.textContent = error.more.code === "place_taken" ? `Something stands at “${plain(place.value.trim())}”, and a yes replaces nothing. Name another place, or leave the draft with its task.` : sentence(error.message);
@@ -289,7 +276,7 @@ host.also = async (name) => {
 host.place = (path, query) => {
   if (path === "/today") return { ask: askToday, draw: drawToday, fresh: () => again() };
   if (path === "/journal") return { ask: () => askJournal(query.get("by")), draw: drawJournal, fresh: freshJournal };
-  return andLooked(place(path, query), path, query);
+  return place(path, query);
 };
 
 return { entryRows };

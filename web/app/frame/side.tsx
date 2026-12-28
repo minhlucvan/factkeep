@@ -6,6 +6,7 @@ import { Sign } from "../../design/signs.tsx";
 import { hold } from "../heights.ts";
 import { LOOKS, lookOf } from "../looks.ts";
 import { FAVOURITES, placeIn } from "../questions.ts";
+import { Trash } from "../trash/index.tsx";
 import { useAnswer, useGoing } from "../using.tsx";
 import { namesIn } from "../words.ts";
 import { Account } from "./account.tsx";
@@ -28,7 +29,6 @@ export function SideList({ onHide, onFind }: { onHide: () => void; onFind: () =>
     const { href, onOpen } = link(to);
     return { href, onOpen, isHere: place.path === to };
   };
-  const trash = link("/trash");
   const side = useRef<HTMLElement>(null);
   const tree = useRef<HTMLDivElement>(null);
   const here = placeIn(place.path, place.query) ?? place.path;
@@ -63,10 +63,7 @@ export function SideList({ onHide, onFind }: { onHide: () => void; onFind: () =>
       <Skills />
       <Row look={LOOKS.tasks} name="Tasks" {...row("/tasks")} />
       <Row look={LOOKS.journal} name="Journal" {...row("/journal")} />
-      <a className="nav last" href={trash.href} onClick={trash.onOpen}>
-        <Sign name="trash" />
-        Trash
-      </a>
+      <Trash />
     </nav>
   );
 }

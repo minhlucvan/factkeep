@@ -333,7 +333,14 @@ fn stays_in_scope(commit: &[Record], now: &BTreeMap<Key, Task>, seed: u64) -> bo
 
 fn random_work<S: Store>(seeds: RangeInclusive<u64>, open: impl Fn(Clock, &Path) -> S) {
     let (mut claims, mut finished, mut kept) = (0, 0, 0);
-    for seed in seeds {
+    let last = *seeds.end();
+    let most = last + 3 * (last + 1 - seeds.start());
+    // The threads meet each time in another way, so a few rounds can miss one kind of write. Then more rounds follow, and
+    // each of them has to hold as well.
+    for seed in *seeds.start()..=most {
+        if seed > last && claims > 100 && finished > 20 && kept > 0 {
+            break;
+        }
         let folder = tempfile::tempdir().unwrap();
         let time = Arc::new(AtomicI64::new("2026-03-01T09:00:00Z".parse::<Timestamp>().unwrap().as_millis()));
         let read = Arc::clone(&time);

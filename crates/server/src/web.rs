@@ -38,6 +38,7 @@ const NEW: &[&str] = &[
     "/journal",
     "/new",
     "/pages",
+    "/pages/",
     "/people",
     "/t/",
     "/tasks",
@@ -53,14 +54,12 @@ const PAGE: &str = include_str!("../page/index.html");
 const SCRIPT: &str = include_str!("../page/team.js");
 const SIGNS: &str = include_str!("../page/signs.js");
 const START: &str = include_str!("../page/start.js");
-const ASKING: &str = include_str!("../page/asking.js");
 const STEPS: &str = include_str!("../page/steps.js");
 const DAY: &str = include_str!("../page/day.js");
 const AGENTS: &str = include_str!("../page/agents.js");
 const TRASH: &str = include_str!("../page/trash.js");
 const STYLE: &str = include_str!("../page/team.css");
 const PEOPLE: &str = include_str!("../page/people.js");
-const COLLECTION: &str = include_str!("../page/collection.js");
 const PAGES: &str = include_str!("../page/pages.js");
 const YES: &str = include_str!("../page/yes.js");
 const PAGES_STYLE: &str = include_str!("../page/pages.css");
@@ -215,14 +214,12 @@ fn part(path: &str, packed: bool) -> Option<Answer> {
         "/team.js" => Some(Answer::script(SCRIPT)),
         "/signs.js" => Some(Answer::script(SIGNS)),
         "/start.js" => Some(Answer::script(START)),
-        "/asking.js" => Some(Answer::script(ASKING)),
         "/steps.js" => Some(Answer::script(STEPS)),
         "/day.js" => Some(Answer::script(DAY)),
         "/agents.js" => Some(Answer::script(AGENTS)),
         "/trash.js" => Some(Answer::script(TRASH)),
         "/team.css" => Some(Answer::style(STYLE)),
         "/people.js" => Some(Answer::script(PEOPLE)),
-        "/collection.js" => Some(Answer::script(COLLECTION)),
         "/pages.js" => Some(Answer::script(PAGES)),
         "/yes.js" => Some(Answer::script(YES)),
         "/pages.css" => Some(Answer::style(PAGES_STYLE)),

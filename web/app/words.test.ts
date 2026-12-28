@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import { lookOf } from "./looks.ts";
-import { ago, daysAgo, isMandate, mandateAddress, mandateAt, namesIn, nameOf, parents, placeName, sentence } from "./words.ts";
+import { ago, daysAgo, isMandate, mandateAddress, mandateAt, namesIn, nameInWords, nameOf, parents, placeName, sentence } from "./words.ts";
 
 test("names for programs become names for people, and two never look the same", () => {
   expect(["agents/stock-watcher", "people/anna-lee", "people/a/b", "people/you", "people/x--y"].map(nameOf)).toEqual(["stock-watcher", "Anna lee", "A / B", "people/you", "X--y"]);
@@ -13,6 +13,10 @@ test("names for programs become names for people, and two never look the same", 
   ];
   expect(all.map(({ key }) => namesIn(all)(key))).toEqual(["Prices (one)", "prices  (two)", "Three"]);
   expect([parents("a/b/c"), parents("a"), sentence("you only see"), sentence("Why?")]).toEqual([["a", "a/b"], [], "You only see.", "Why?"]);
+});
+
+test("a property is called in words, and a day or a number in its name stays one", () => {
+  expect(["stock_g", "stock-left", "week_48", "due_2026-02-06", "size_10_12", "a--b", "_own"].map(nameInWords)).toEqual(["Stock g", "Stock left", "Week 48", "Due 2026-02-06", "Size 10_12", "A--b", "_own"]);
 });
 
 test("a time is said as people say it, and what lies ahead is said whole", () => {

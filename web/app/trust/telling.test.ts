@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 
 import type { MandateLine } from "../../client/shapes.ts";
 import { whatMoved } from "../journal/index.tsx";
-import { checkName, dayTyped, daysToPick, didSoFar, givenBy, howItWent, inWords, pausedBy, resultOf, signOf, timeFrom, undoAsk, untilWords, whyInWords } from "./telling.ts";
+import { checkName, dayTyped, daysToPick, didSoFar, exampleDay, givenBy, howItWent, inWords, pausedBy, resultOf, signOf, timeFrom, undoAsk, untilWords, whyInWords } from "./telling.ts";
 
 const at = (day: number, hour = 10) => new Date(2026, 5, day, hour).getTime();
 const NOW = at(20);
@@ -53,6 +53,8 @@ test("one can pick the first day, and none before it", () => {
   // A day begins at midnight of whoever looks.
   expect(daysToPick(undefined, NOW)[0]?.at).toBe(new Date(2026, 5, 20).toISOString());
   expect(dayTyped("2026-06-02", NOW)?.at).toBe(new Date(2026, 5, 2).toISOString());
+  expect(exampleDay(NOW)).toBe("2026-06-13");
+  expect(dayTyped(exampleDay(NOW), NOW)?.id).toBe("2026-06-13");
   for (const wrong of ["", "June", "2026-02-31", "2026-06-21"]) expect(dayTyped(wrong, NOW)).toBeUndefined();
 });
 

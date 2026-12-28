@@ -40,6 +40,12 @@ fn writes_once() {
 
 #[test]
 #[ignore = "another test starts it as a program of its own"]
+fn opens_once() {
+    child_store();
+}
+
+#[test]
+#[ignore = "another test starts it as a program of its own"]
 fn writes_for_ever() {
     let store = child_store();
     let count = |name: &str| block_on(store.history(&[key(name)], At::Latest)).unwrap()[0].len() as u64;
@@ -100,6 +106,81 @@ fn a_commit_that_was_not_made_is_taken_back() {
     assert!(!repo.dir.path().join(".git/index.lock").exists());
     let done = write(&store, &[("spend", number(2), Some(1)), ("deep/fresh", number(2), None)]).unwrap();
     assert_eq!(done.versions, [Version(2), Version(1)]);
+}
+
+/// The same, when Git has given up too and nobody has opened the store since.
+fn left_by_a_kill() -> (Repo, Snapshot) {
+    let (repo, before) = killed_in(&format!("{KILL}\nexit 1"));
+    // Git holds this one until its hook has ended.
+    std::fs::File::open(repo.dir.path().join(".git/factkeep.lock")).unwrap().lock().unwrap();
+    repo.hook("pre-commit", "");
+    assert_ne!(repo.snapshot(), before, "something is left");
+    (repo, before)
+}
+
+/// Something else uses Git when the next program comes, such as an editor: it waits, and then takes the files back.
+///
+/// Scenario: vault-store: The program is killed while it writes
+#[test]
+fn taking_back_waits_for_git() {
+    let (repo, before) = left_by_a_kill();
+    let lock = repo.dir.path().join(".git/index.lock");
+    std::fs::write(&lock, "").unwrap();
+    std::thread::scope(|scope| {
+        scope.spawn(|| {
+            std::thread::sleep(Duration::from_millis(300));
+            std::fs::remove_file(&lock).unwrap();
+        });
+        repo.open();
+    });
+    assert_eq!(repo.snapshot(), before);
+}
+
+/// What the killed program left must never look like the work of someone else.
+///
+/// Scenario: vault-store: Git is busy
+#[test]
+fn a_store_that_cannot_take_back_says_so() {
+    let (repo, before) = left_by_a_kill();
+    let lock = repo.dir.path().join(".git/index.lock");
+    std::fs::write(&lock, "").unwrap();
+    let left = repo.snapshot();
+    let refused = VaultStore::open(&repo.vault, repo.clock.clock()).err().unwrap().to_string();
+    assert!(refused.contains("index.lock") && refused.contains("try again"), "{refused}");
+    assert_eq!(repo.snapshot(), left, "nothing was touched");
+    std::fs::remove_file(&lock).unwrap();
+    repo.open();
+    assert_eq!(repo.snapshot(), before);
+}
+
+/// Git cannot make its lock there either, and that is no reason to wait or to refuse.
+#[test]
+fn whoever_may_only_read_still_reads() {
+    use std::os::unix::fs::PermissionsExt;
+    let (repo, _) = left_by_a_kill();
+    let git = repo.dir.path().join(".git");
+    std::fs::remove_file(git.join("index.lock")).unwrap();
+    let may = |mode| std::fs::set_permissions(&git, std::fs::Permissions::from_mode(mode)).unwrap();
+    may(0o555);
+    let opened = VaultStore::open(&repo.vault, repo.clock.clock());
+    may(0o755);
+    let found = get(&opened.unwrap(), "spend", At::Commit(CommitId(1))).unwrap();
+    assert_eq!(found.version, Version(1));
+}
+
+/// The second program is killed too, while Git takes back for it. Git goes on alone, and the third one waits for it.
+///
+/// Scenario: vault-store: The program is killed while it writes
+#[test]
+fn a_kill_while_taking_back_is_waited_for() {
+    let (repo, before) = left_by_a_kill();
+    let once = "[ -e .git/killed ] && exit 0\ntouch .git/killed";
+    repo.hook("post-index-change", &format!("{once}\n{KILL}\ntouch .git/ended"));
+    child("opens_once", &repo).wait().unwrap();
+    assert!(repo.dir.path().join(".git/killed").exists(), "it was killed while Git took back");
+    repo.open();
+    assert!(repo.dir.path().join(".git/ended").exists(), "Git was still at it");
+    assert_eq!(repo.snapshot(), before);
 }
 
 /// Git finishes the commit alone. Whoever opens the store meanwhile waits for it, and keeps it.

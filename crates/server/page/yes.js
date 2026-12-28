@@ -4,7 +4,7 @@
 // becomes text.
 "use strict";
 
-const yesPart = (() => {
+(() => {
 
 /** What the part below the text is about: the review of the version that is read, and what else to say about it. */
 let now = null;
@@ -17,38 +17,7 @@ const whom = (name) => name === me.name ? "You" : called.who(name);
 /** Where all that is stored of one version is shown as it is stored. */
 const storedAt = (name, version) => `${address(name, version)}&stored=1`;
 
-// ---- Asking for what a yes needs to know ----
-
-/** What the server knows for a decision about exactly this version. A page is read all the same if that fails. */
-async function askFor({ key: name, version, approved }) {
-  const get = (more) => ask(`/api/artifact?${new URLSearchParams({ key: name, ...more })}`);
-  try {
-    const review = await get({ version });
-    const since = approved?.version;
-    return since && since < version && review.since !== since ? await get({ version, since }) : review;
-  } catch (error) {
-    if (error.status === 401) throw error;
-    return { problem: error.message };
-  }
-}
-
-/** Whether this person is asked for a yes now. */
-const isAsked = (view) => host.decides && Boolean(view.review) && !view.review.problem && (view.waits || view.approved?.own === true);
-
 // ---- Above the text ----
-
-/** What a person has to know before they trust a page: who approved it, and what changed since. */
-function top(view) {
-  const { approved: yes, review } = view;
-  if (yes?.look) return lookAgain(view);
-  if (yes?.version === view.version) return h("p", { class: "approved-by soft small" }, "Approved by ", byWhom(yes.by), ", ", when(yes.at));
-  if (!review || review.problem) return null;
-  if (yes?.own) return line(["You changed this after your yes, and nobody approved this version yet. ", yes.agents_get === yes.version
-    ? `Agents still work by version ${yes.version}, which you approved.` : "Agents that open the page already read the new version."], host.decides && "Say yes to it");
-  if (view.standing === "refused") return line([whom(review.decision.by), " said no to this version."], "Read why");
-  if (view.waits) return line(host.decides ? "This waits for your yes. Read it first." : "This waits for the yes of a person.", host.decides && "Go to the yes");
-  return null;
-}
 
 const line = (words, label) => h("p", { class: "yes-line" }, h("span", {}, words), label && button(label, () => jump(), { class: "plain" }));
 
@@ -59,52 +28,10 @@ function jump() {
   part.focus({ preventScroll: true });
 }
 
-/** Everything that is not as it was approved, each once. */
-function sinceThen({ values, fields, words, moved, only }) {
-  const { said, sourceOf } = spacePages;
-  const fromTo = (name, one) => h("li", {}, name, one.now === undefined ? null : [": ", h("bdi", {}, said(one.was)), ", now ", h("strong", {}, h("bdi", {}, said(one.now)))]);
-  const known = new Map(values.map((one) => [JSON.stringify([one.key, one.name, one.was, one.now]), one]));
-  const list = [
-    ...[...known.values()].map((one) => fromTo([sourceOf(one), one.name && [", ", h("bdi", {}, one.name)]], one.now === null ? {} : one)),
-    ...moved.filter(({ key: name }) => !values.some((one) => one.key === name)).map(({ key: name }) => h("li", {}, sourceOf({ key: name }), ", which it rests on")),
-    ...fields.map((one) => fromTo(h("bdi", {}, one.name), one)),
-    words && h("li", {}, "the text"),
-  ].filter(Boolean);
-  return list.length || !only ? list : [h("li", {}, "what it rests on")];
-}
-
-function lookAgain(view) {
-  const { approved: yes, may_approve: may, review } = view;
-  const lost = view.values.some((one) => one.now === null) || view.moved.some((one) => one.version === null);
-  const isNew = yes.version !== view.version;
-  const still = button("Still right", async (event) => {
-    if (await send(event, "/api/page/still", { key: view.key, saw: view.version, moved: view.moved })) await open(false, () => $("main"));
-  }, { class: "button main" });
-  const told = isNew && review && !review.problem ? covers(now) : [];
-  return h("section", { class: "look-again", "aria-label": "Look again" },
-    h("p", {}, h("strong", {}, "Look again. "), "Changed since ", byWhom(yes.by), " approved it, ", when(yes.at), ":"),
-    h("ul", {}, sinceThen({ ...yes, values: view.values, moved: view.moved, only: isNew })),
-    isNew && textBefore(view),
-    told.length > 0 && coversBox(told),
-    lost && h("p", {}, "Nobody can tell what some of its words say now. Bring the page up to date first, or ask an agent to."),
-    may && h("div", { class: "row" }, !lost && still, review && !review.problem && button("No, something is wrong", refuse)));
-}
-
 /** What changed besides the text, with words for people in place of those of the store. */
 function besides(review) {
   const kinds = (one) => KNOWN[one] ?? one;
   return alsoChanged({ ...review, also: (review.also ?? []).map((one) => one.name === "known by" ? { name: "where it comes from", was: kinds(one.was), now: kinds(one.now) } : one) });
-}
-
-/** The text before and now, right here. */
-function textBefore({ key: name, approved: yes, review }) {
-  const all = h("a", { href: `${address(name)}?since=${yes.version}&side=1`, onclick: follow }, "Both versions side by side");
-  if (!review || review.problem || review.since !== yes.version || !review.blocks) return h("p", {}, all);
-  const changed = review.blocks.filter((block) => block.change);
-  return h("details", { class: "before-now" }, h("summary", {}, "See what changed"),
-    besides(review),
-    changed.length ? h("div", { class: "file" }, changed.map((block) => drawBlock(block, [], [], review.blocks))) : h("p", {}, "The words are the same."),
-    h("p", { class: "small" }, all));
 }
 
 // ---- What a yes covers and the text does not show ----
@@ -164,23 +91,8 @@ const coversBox = (told) => h("div", { class: "covers" }, h("h3", {}, "Your yes 
 
 // ---- Below the text ----
 
-/** What a yes means, in words, for a page. */
-const forPage = (view) => view.trashed
-  ? "Someone moved this page to the trash. Yes means that it can stay there. All its versions stay, and anyone who writes can bring it back."
-  : "Yes means that people and agents can rely on this text as it stands now. When someone changes it, the new version needs its own yes.";
-
-function foot(view) {
-  if (!view.review) return null;
-  return h("aside", { id: ID, class: "yes-part", "aria-label": "Your yes", tabindex: "-1" }, inFoot());
-}
-
-/** Remembers what the page is about, before its parts are drawn. */
-function set(view, more = {}) {
-  now = view.review ? { key: view.key, review: view.review, doc: view.doc, links: view.links, onlyFolder: view.only_words_of_folder === true, asked: isAsked(view), look: view.approved?.look, means: forPage(view), ...more } : null;
-}
-
 function inFoot() {
-  const { key: name, review, asked, look, means } = now;
+  const { key: name, review, asked, means } = now;
   const stored_ = h("p", { class: "small soft stored-as" }, h("a", { href: review.version ? storedAt(name, review.version) : address(name), onclick: follow }, "Versions, sources and how it is stored"));
   if (review.problem) return [h("p", { class: "alert bad" }, sentence(review.problem)), stored_];
   const { standing, decision } = review;
@@ -193,21 +105,21 @@ function inFoot() {
   const alerts = warnings(review);
   const told = covers(now);
   const row = h("div", { class: "row" },
-    standing !== "approved" && !own?.closed && !look && button(now.yes ?? YES, () => own ? own.approve() : decide("approve"), { class: "button main", disabled: review.unchecked || review.moved.length > 0 }),
+    standing !== "approved" && !own?.closed && button(now.yes ?? YES, () => own ? own.approve() : decide("approve"), { class: "button main", disabled: review.unchecked || review.moved.length > 0 }),
     standing !== "refused" && !own?.closed && button("No", refuse),
     button("Comment", () => commentOnWhole()));
   const whole = [
-    !look && standing !== "approved" && !own?.closed && h("p", {}, means),
-    !look && told.length > 0 && coversBox(told),
+    standing !== "approved" && !own?.closed && h("p", {}, means),
+    told.length > 0 && coversBox(told),
     alerts.length > 0 && h("div", { class: "alerts" }, alerts),
     howMade(review, (name, version) => called.thing(name, address(name, version))),
     own?.part,
     row,
     review.unchecked ? h("p", { class: "soft small" }, "It can be approved when everything under it can be read.")
-      : review.moved.length > 0 && standing !== "approved" && !look && h("p", { class: "soft small" }, "It can be approved when it is brought up to date with what it rests on."),
+      : review.moved.length > 0 && standing !== "approved" && h("p", { class: "soft small" }, "It can be approved when it is brought up to date with what it rests on."),
   ];
-  if (asked && !look) return [h("h2", {}, "Is this right?"), verdict(review), whole, comments, stored_].flat().filter(Boolean);
-  const label = standing === "approved" || look ? "Say no, or comment" : "Say yes or no, or comment";
+  if (asked) return [h("h2", {}, "Is this right?"), verdict(review), whole, comments, stored_].flat().filter(Boolean);
+  const label = standing === "approved" ? "Say no, or comment" : "Say yes or no, or comment";
   return [isHere && verdict(review), comments, h("details", { class: "quiet" }, h("summary", {}, label), add_(h("div", {}), whole), stored_)].filter(Boolean);
 }
 
@@ -308,7 +220,7 @@ function offer() {
   const range = selection.getRangeAt(0).cloneRange();
   const text = $("text");
   const from = range.startContainer.parentElement?.closest("p, h2, h3, h4, h5, h6, li, td, th, pre");
-  if (!from || !text?.contains(from) || from.closest(".look-again, .changed-fields, .yes-line, .hidden-notes")) return;
+  if (!from || !text?.contains(from) || from.closest(".yes-line")) return;
   // A comment is about words of one part.
   if (!from.contains(range.endContainer)) range.setEndAfter(from.lastChild);
   const quote = range.toString().trim();
@@ -539,5 +451,4 @@ function inFootWithout(place) {
   return parts;
 }
 
-return { askFor, foot, isAsked, set, top };
 })();

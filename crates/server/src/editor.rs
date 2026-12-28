@@ -342,8 +342,13 @@ pub(crate) fn saved(
     for _ in 0..TRIES {
         let history = history(caller, key)?;
         let newest = history.iter().max_by_key(|record| record.version);
+        let mut before = None;
         let (mut artifact, base) = match (saw, newest) {
-            (Some(saw), Some(newest)) => (page(newest)?.0, page(at(&history, saw)?)?.1),
+            (Some(saw), Some(newest)) => {
+                let (opened, text) = page(at(&history, saw)?)?;
+                before = Some(opened.title);
+                (page(newest)?.0, text)
+            }
             (Some(_), None) => return Err(gone(key)),
             (None, Some(_)) => {
                 let help = format!("there is already a page `{key}`: open it, or choose another name");
@@ -366,7 +371,15 @@ pub(crate) fn saved(
         let faster = now != saw;
         let text =
             if faster { joined(&base, &mine, &stored).map_err(|clashes| both(&clashes, now))? } else { mine };
-        let title = title.unwrap_or(&artifact.title).to_owned();
+        // Whoever gives back the title that they read wants no other one.
+        let title =
+            title.filter(|title| before.as_deref() != Some(*title)).unwrap_or(&artifact.title).to_owned();
+        if let Some(before) =
+            before.filter(|before| faster && *before != artifact.title && title != artifact.title)
+        {
+            // Whoever is slower is asked about a title as about any other part.
+            return Err(both(&[Clash { before, mine: title, theirs: artifact.title }], now));
+        }
         if let Some(newest) = newest.filter(|_| text == stored && title == artifact.title) {
             let (record, newest) = (newest.clone(), newest.version);
             return Ok(Saved { record, newest, written: false, joined: faster });

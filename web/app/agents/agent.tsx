@@ -1,6 +1,7 @@
 import { useRef, useState, type ReactNode } from "react";
 
 import type { Agents, AtWork, Journal, Stands, StartText, TextFile, Tips } from "../../client/shapes.ts";
+import { Refusal } from "../../client/wire.ts";
 import { Button } from "../../design/button.tsx";
 import { Label } from "../../design/label.tsx";
 import type { MenuItem } from "../../design/menu.tsx";
@@ -224,7 +225,7 @@ function Waits({ line: { agent, approved, waits, stands }, decides }: { line: Li
 }
 
 /** Says how an agent stands from now on. That happens at once, and the sentence about it has the way back. */
-function usePlacing({ agent, stands: before, decided: earlier }: Line, title: string): { isSending: boolean; place: (stands: Stands) => void } {
+function usePlacing({ agent }: Line, title: string): { isSending: boolean; place: (stands: Stands) => void } {
   const space = useSpace();
   const { say, tell } = useTelling();
   const { go } = useGoing();
@@ -233,18 +234,18 @@ function usePlacing({ agent, stands: before, decided: earlier }: Line, title: st
   const words = (stands: Stands): string => (stands === "out" ? `${title} is not in the team, and gets no work.` : stands === "team" ? `${title} is in the team. Its results need no yes of their own.` : `${title} is on trial. Its next ${stands.trial.results} results wait for a yes.`);
   /** Someone may have decided otherwise before the way back is pressed, and then nothing is undone. */
   const back = async (done: number | undefined, wasOut: boolean) => {
+    const meanwhile = () => {
+      for (const question of old) space.answers.again(question);
+      tell(`Someone decided about ${title} meanwhile. Nothing was undone.`);
+    };
     try {
-      const { agents } = await space.act<Agents>("/v1/team/agents", {}, []);
-      const now = agents.find((one) => one.agent === agent)?.decided;
-      if (now !== done) {
-        for (const question of old) space.answers.again(question);
-        return tell(`Someone decided about ${title} meanwhile. Nothing was undone.`);
-      }
-      // The server puts back what was decided before, and the good results of a trial count on. The first decision has none before it.
-      await space.act("/v1/do/member.place", { agent, ...(earlier === undefined ? { stands: before } : { undo: done }) }, old);
-      say({ says: words(before) });
+      // The server puts back what was decided before, and the good results of a trial count on.
+      const { stands } = await space.act<Line>("/v1/do/member.place", { agent, undo: done }, old);
+      // It has no way back of its own: the undo is the newest decision now, and to undo that would bring the first one back.
+      say({ says: words(stands) });
       if (wasOut) go(`/${agent}`);
     } catch (error) {
+      if (error instanceof Refusal && error.code === "conflict") return meanwhile();
       tell(whyOf(error));
     }
   };
