@@ -270,3 +270,15 @@ Tests  4 failed (4)
 The tests of the drawn page in `drawn.test.tsx` came after the code and have no red run. The walk `what_was_typed_stays_whatever_comes_meanwhile` did not run.
 
 `cargo test -p factkeep-contract -p factkeep-core -p factkeep-team -p factkeep-app`: 1,693 passed, 0 failed. `vitest run`: 482 passed. `tsc`, clippy on the whole workspace, `cargo check -p factkeep --tests` and `cargo xtask check` found nothing. `cargo test -p factkeep` and the walks did not run.
+
+### A no between the look and the commit
+
+The lead asked whether the commit expects the decision that was read. It did not. Red first, with a no before each call to the store in turn, `cargo test -p factkeep-team --test between`:
+
+```text
+test a_change_and_a_no_never_cross ... FAILED
+thread 'a_change_and_a_no_never_cross' panicked at crates/team/tests/between.rs:774:17:
+test result: FAILED. 29 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out
+```
+
+The commit now also expects the decision, read before all that depends on it. If one comes between, the change is planned again and finds that its version does not stand any more. The test holds it for a version that waits and for the approved one. After it, `cargo test -p factkeep-contract -p factkeep-core -p factkeep-team -p factkeep-app`: 1,694 passed, 0 failed.

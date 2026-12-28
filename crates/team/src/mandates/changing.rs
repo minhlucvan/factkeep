@@ -2,13 +2,13 @@
 
 use std::collections::BTreeMap;
 
-use factkeep_contract::{Artifact, Body, Dependency, FileRef, Mandate, Store};
+use factkeep_contract::{Artifact, Body, Dependency, Expected, FileRef, Mandate, Review, Store};
 use serde_json::json;
 
 use crate::error::{Error, Moved};
 use crate::files::Hash;
 use crate::shapes::{ChangeMandate, Made, Push, Role, Who};
-use crate::team::Team;
+use crate::team::{ROUNDS, Team};
 
 /// Words for people are at most so long, in bytes.
 const LONGEST_WORDS: usize = 64 * 1024;
@@ -19,11 +19,23 @@ impl<S: Store> Team<S> {
     /// Hands in the next version of a mandate, with these changes and all else as it was. It accepts nothing before its yes,
     /// and the approved one goes on until then. Needs `work`.
     pub async fn change_mandate(&self, who: &Who, ask: &ChangeMandate) -> Result<Dependency, Error> {
-        let ChangeMandate { mandate: key, saw, words, .. } = ask;
         self.may(who, Role::Work, "changing a mandate")?;
+        for _ in 0..ROUNDS {
+            if let Some(changed) = self.try_change(who, ask).await? {
+                return Ok(changed);
+            }
+        }
+        Err(Error::Busy)
+    }
+
+    /// `None` means that something moved while this was planned, such as a person who said no.
+    async fn try_change(&self, who: &Who, ask: &ChangeMandate) -> Result<Option<Dependency>, Error> {
+        let ChangeMandate { mandate: key, saw, words, .. } = ask;
         let newest = self.newest([key.clone()].into()).await?.remove(key);
         let newest = newest.filter(|_| Mandate::is_place(key)).ok_or_else(|| Error::NotFound(key.clone()))?;
         self.refresh().await?;
+        // It is read before all that depends on it, so a decision that comes later is noticed at the commit.
+        let (_, decision) = self.index().mandate_seen(key);
         let given = self.mandates_given().await?;
         let given = given.iter().find(|given| given.key == *key);
         let approved = given.map(|given| given.version);
@@ -100,6 +112,8 @@ impl<S: Store> Team<S> {
             next: Vec::new(),
             dry_run: false,
         };
-        self.push(who, &push).await?.written.pop().ok_or(Error::Busy)
+        let unmoved = [Expected { key: Review::decision_key(key), version: decision }];
+        let pushed = self.push_beside(who, &push, &unmoved).await?;
+        Ok(pushed.and_then(|mut pushed| pushed.written.pop()))
     }
 }
