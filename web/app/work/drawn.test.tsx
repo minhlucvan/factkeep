@@ -135,6 +135,9 @@ test("the app says nothing in the name of an agent that leads", () => {
   const words = wordsOf(work(story(), "approve", "agents/planner"));
   expect(words).toContain("planner leads");
   expect(words).toContain("Every step before yours is done. Nothing was sent back.");
+  const again = story();
+  again.happened!.unshift({ what: "sent_back", at, by: "agents/checker", step: "step-2", to: "step-1", why: "Milk is wrong" });
+  expect(wordsOf(work(again, "approve", "agents/planner"))).toContain("Every step before yours is done. Sent back and corrected on the way: 1.");
   expect(words).not.toContain("planner says");
 });
 
@@ -178,6 +181,7 @@ test("the question of an agent stands there as its words, and whoever may answer
   const html = stuck("Which milk?", { waiting: "Which milk?" });
   expect(wordsOf(html)).toContain("builder asks: “Which milk?”");
   expect(buttons(html)).toEqual(["Stop", "Answer", "Choose who does it", "Done by hand"]);
+  expect(html.split('class="acts"')).toHaveLength(2);
   expect(buttons(stuck("Which milk?", { waiting: "Which milk?" }, "work"))).toEqual(["Stop", "Choose who does it", "Done by hand"]);
 });
 
@@ -193,6 +197,12 @@ test("what the app says about an agent is no quotation, and nobody answers it", 
 test("work that was stopped says why, and nothing can be done with it", () => {
   const html = work(story({ stage: "stopped", stopped: { by: "people/ben", at, why: "We wait for the tea" }, sign: [] }));
   expect(wordsOf(html)).toContain("Stopped by Ben: We wait for the tea");
+  const ended = story({ stage: "stopped", stopped: { by: "people/ben", at, why: "We wait for the tea" }, sign: [] });
+  delete ended.work!.step;
+  Object.assign(ended.steps[1]!, { stage: "dropped", why: "people/ben stopped the run: We wait for the tea" });
+  // Whoever had it stands there still, and it is not done.
+  expect(wordsOf(work(ended))).toContain("2. Reads it and signs itOwner: Ana, a yes");
+  expect(work(ended).split("stp ok")).toHaveLength(2);
   expect(buttons(html)).toEqual([]);
 });
 
@@ -244,6 +254,21 @@ test("a space says how its work runs only if there is a way of working", () => {
   expect(html).toContain('aria-label="Start How we release"');
 });
 
+test("a server that says which step is a yes lets a person sign without the words that the work keeps", () => {
+  const run = story();
+  run.steps[1]!.is_yes = true;
+  const asked = (kept: Record<string, unknown>) => way({ run: RUN }, { [runOf(RUN)]: run, ...kept });
+  for (const kept of [{}, { [keptSteps(STEPS, 1)]: { value: {} } }]) {
+    expect(wordsOf(asked(kept))).toContain("Your yes is needed.");
+    expect(buttons(asked(kept))).toEqual(["Stop", "Goes to News", "Yes, sign it", "Send back"]);
+  }
+  // Another step of the same work is none, and that is known too.
+  Object.assign(run.work!, { step: "step-1" });
+  Object.assign(run.steps[0]!, { stage: "ready", for: "people/ana" });
+  expect(wordsOf(asked({}))).toContain("This step is yours.");
+});
+
+// A server of before says it of no step, and one of now leaves it out where it is not so.
 test("before it is known whether a step is a yes, nothing can be done with it, and the reason is said", () => {
   const run = story();
   const asked = (kept: Record<string, unknown>) => way({ run: RUN }, { [runOf(RUN)]: run, ...kept });

@@ -1,7 +1,8 @@
 import { expect, test } from "vitest";
 
 import type { Result, RunLine, RunStep, RunStory } from "../../client/shapes.ts";
-import { beforeIt, hasYesAhead, madeBy, placeNow, saidBack, signed, standAt, toSign, trailOf, turnOf } from "./says.ts";
+import { beforeIt, hasYesAhead, isLeftOut, madeBy, placeNow, saidBack, signed, standAt, toSign, trailOf, turnOf } from "./says.ts";
+import { whoCan } from "./who.ts";
 
 const step = (at: number, more: Partial<RunStep> = {}): RunStep => ({ name: `step-${at}`, title: `Step ${at}`, task: `sys/tasks/x/step-${at}`, stage: "blocked", ...more });
 const result = (key: string, version: number, more: Partial<Result> = {}): Result => ({ what: { key, version }, title: key, is_draft: true, ...more });
@@ -72,6 +73,17 @@ test("a place is a choice only while the yes about this result is still to come"
   // What is left out itself is signed by nobody.
   expect(ahead("skipped", "ready", "blocked", "blocked")).toBe(false);
   expect(hasYesAhead([step(1, { made: [made] }), step(2)], undefined, made.what.key)).toBeUndefined();
+  expect(hasYesAhead([step(1, { made: [made] }), step(2, { is_yes: true })], undefined, made.what.key)).toBe(true);
+});
+
+test("whoever made a result is named also after it went to its place", () => {
+  const [first, news] = [result("sys/drafts/x/step-1/1", 1), result("sys/drafts/x/step-1/2", 3)];
+  const there = result("news/14", 1, { is_draft: false });
+  // Its step names the page now, in the place where the draft was. What happened keeps the draft.
+  const made = (...gave: Result[]) => madeBy(run(9, [step(1, { stage: "passed", made: [there, first], gave: gave.map(({ what }) => what) })], { happened: [done(1, "agents/builder", first), done(1, "agents/writer", first, news)] }));
+  expect(made(first, there).map(({ what, by }) => [what.key, by])).toEqual([["news/14", "agents/writer"], [first.what.key, "agents/writer"]]);
+  // If something came since, nobody can say which is which.
+  expect(made(first, news, there)[0]?.by).toBeUndefined();
 });
 
 test("a signature names each result that was shown, its version and its place, and nothing else", () => {
@@ -114,6 +126,31 @@ test("what happened is told in order, and a note is no reason", () => {
     ["people/ana", "gave step 1 to Ben", undefined],
   ]);
   expect(told[1]?.gave).toEqual([page]);
+});
+
+test("a signature is told without what was signed, which stands above", () => {
+  const told = trailOf(run(2, [step(1), step(2)], { happened: [{ what: "signed", at: "", by: "people/ana", step: "step-2", gave: [page] }] }));
+  expect(told).toEqual([{ by: "people/ana", did: "signed it", isStart: false, at: "", gave: [] }]);
+});
+
+test("a step that ended with the work was not left out", () => {
+  const stopped = { by: "people/ben", at: "", why: "We wait for the tea" };
+  const ended = step(2, { stage: "dropped", why: "people/ben stopped the run: We wait for the tea" });
+  const own = step(1, { stage: "dropped", why: "Nobody asked for it" });
+  expect([own, ended].map((one) => isLeftOut(one, { stopped }))).toEqual([true, false]);
+  expect([own, ended].map((one) => isLeftOut(one, {}))).toEqual([true, true]);
+});
+
+test("a step is given to people first, and only to who can take it", () => {
+  const seat = (place: "sees" | "writes") => ({ place, window: true, tools: {} });
+  const agent = (name: string, more: object = {}) => ({ name, role: "work" as const, line: { agent: name, approved: 1, seat: seat("writes"), stands: "team" as const, quiet: false, ...more } });
+  const all = [
+    { name: "people/ana", role: "manage" as const }, { name: "people/ben", role: "work" as const }, { name: "people/di", role: "read" as const },
+    agent("agents/admin", { seat: seat("sees") }), agent("agents/answerer", { approved: undefined, waits: 1 }), agent("agents/gone", { stands: "out" }),
+    agent("agents/new", { stands: { trial: { results: 5 } } }), { name: "agents/plain", role: "work" as const }, { name: "agents/releaser" }, agent("agents/writer"),
+  ];
+  expect(whoCan(all as never, false)).toEqual(["people/ana", "people/ben", "agents/plain", "agents/writer"]);
+  expect(whoCan(all as never, true)).toEqual(["people/ana"]);
 });
 
 test("a step that was left out is not done, and what was sent back is counted whoever did it", () => {

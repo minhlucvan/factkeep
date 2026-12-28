@@ -8,7 +8,7 @@ What does not work in Factkeep 0.1, what can surprise you, and what nobody has t
 - **No upload in the browser.** You write a page there, but a file comes in through the [command line](commands.md#work-in-a-team) or [a folder that is in step](folder.md).
 - **Office files and PDFs are only stored and downloaded.** Nothing here opens an Excel, Word, PowerPoint or PDF file, finds words in it, or shows what changed in it. A file with macros, such as `.xlsm`, is sent without a type. A folder in step leaves all of them out.
 - **[Small edits](commands.md#artifact-edit) are not in MCP.** An agent without a shell sends the whole page.
-- **The app shows no playbooks yet,** beyond the yes to one and the tasks of a run. They are for the [command line](commands.md#playbook) and MCP.
+- **The app shows no playbooks from a file yet,** beyond the yes to one and the tasks of a run. They are for the [command line](commands.md#playbook) and MCP. In the app, [work follows a page](start.md#work-that-comes-again).
 - **No walls inside a store.** Factkeep cannot hide one part of a store from a person who can read the rest. Use one store, or one workspace on a [server](server.md), for each customer.
 - **A [scope](agent-team.md#rules-for-one-part-of-the-work) is no wall either.** It keeps an agent in its part of the work, but not one that wants to get out. An agent is free again when it gives its task up, takes one without a scope, or says that it is another agent or another running copy. Without a server, `factkeep serve --mcp` counts as the copy that claimed only if both have the same `FACTKEEP_AGENT` and `FACTKEEP_INSTANCE`. It also gets past if it changes the files of a vault by hand, if a program without a name in `X-Factkeep-Instance` asks for a task elsewhere without its claim and then takes that task itself, or if one program writes in the same moment in which another of the same copy claims.
 - **No proof of who wrote** without a server. The names on a version are what the writer said. On a [server](server.md), the name comes from the key.
@@ -173,6 +173,13 @@ What [`factkeep folder`](folder.md) cannot do, or was not tested for:
 - **That page shows the last five questions** of agents and people, and the last three of each trigger. The others are on the board. The numbers count the questions to all versions.
 - **`factkeep plugin test` proves only what it tried.** It uses few requests, and it cannot see what a script does beside its answer: read the script. It starts no agent, and nobody has tried it on Windows or Linux.
 - `query` is there on the command line and over MCP on a server, not in `factkeep serve --mcp`. The name of an event can be given only on the command line.
+
+## Work that follows a page
+
+- **A yes is found only in English:** "sign", "approve" or "say yes". If no step is a yes, the page says that nobody signs, and results go to their place without one.
+- **A page has at most 20 steps,** and they go one after another.
+- **Nobody can leave out a step in the app.** On the command line a person who may approve can, with [`factkeep playbook skip`](commands.md#playbook).
+- **A result does not go to a place by which agents work,** such as the handbook, before a person signs it or puts it there.
 
 ## Dates
 
