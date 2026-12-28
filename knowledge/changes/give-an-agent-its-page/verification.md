@@ -63,3 +63,7 @@ Then the check was taken out at each of its five places alone:
 The decision about an agent and the trash do not touch: its page can go into the trash and out again, and it stays out. Taking back the first decision or a later one lets it read at its next question, in the team and on the server.
 
 Not run: `cargo xtask verify` as a whole, the walks in a browser, and what needs a vault.
+
+### In the ninth join, 2026-12-28
+
+On e9e38f59: `cargo xtask verify` passed, 3,441 tests, 0 failed. All 155 walks passed on a release build.
