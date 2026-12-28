@@ -1,5 +1,3 @@
-import type { JSONContent } from "@tiptap/core";
-
 import type { Doc, PageSaved } from "../../client/shapes.ts";
 import type { Space } from "../../client/space.ts";
 import { Refusal } from "../../client/wire.ts";
@@ -21,7 +19,7 @@ export function nameFrom(title: string): string {
 export const makePage = (space: Space, title: string, below: string): Promise<{ key: string; title: string }> => make(space, title, (below && `${below}/`) + nameFrom(title), []);
 
 /** The same without the marks of values. The copy has none of the sources, so it says what one sees. */
-const seen = (part: JSONContent): JSONContent => ({
+const seen = (part: Doc): Doc => ({
   ...part,
   ...(part.marks && { marks: part.marks.filter(({ type }) => type !== "value") }),
   ...(part.content && { content: part.content.map(seen) }),
@@ -34,7 +32,7 @@ export async function copyPage(space: Space, key: string): Promise<{ key: string
   if (!doc) throw new Error("this page cannot be copied, because its text cannot be read as parts");
   const name = `${title} copy`;
   // A heading that only repeats the title follows it.
-  const parts = (withTitle(doc, title).content ?? []).map((part) => (part.type === "titleLine" ? lineOf(asLine(part), name) : seen(part)));
+  const parts = (withTitle(doc, title).content ?? []).map((part) => (part.type === "titleLine" ? lineOf(asLine(part), name) : seen(part as Doc)));
   return make(space, name, `${key}-copy`, parts.map((part) => ({ node: part as Doc })));
 }
 
