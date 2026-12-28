@@ -2,7 +2,7 @@ import type { AgentAsks, Look as Known, MandateDay, NeedsYes, NewsLine, Sampled 
 import type { Look } from "../../design/tile.tsx";
 import { broughtBy, changedInLines, folderName, isFolder, pageAddress, taskAddress, whoDid } from "../journal/index.tsx";
 import { lookOf } from "../looks.ts";
-import { large, lastPart, many, nameOf, parents, placeName } from "../words.ts";
+import { large, mandateAddress, mandateName, many, nameOf, parents, placeName } from "../words.ts";
 
 /** One line of Today: what it is about, what happened, and who did it when. */
 export type DayRow = {
@@ -29,7 +29,7 @@ const isHandbook = (key: string) => /^agents\/[^/]+$/.test(key);
 const looks = (key: string, known?: Record<string, Known>): Look => (isFolder(key) ? FOLDER : lookOf(key, known?.[key] ?? {}));
 const called = (key: string, title: string) => (isHandbook(key) ? nameOf(key) : isFolder(key) ? large(folderName(key)) : title);
 /** A handbook gets its yes where its tools and its rights stand too, and a mandate where all that it says stands. */
-const addressOf = (key: string) => (key.startsWith("agents/") || key.startsWith("sys/mandates/") ? `/w/${key}` : pageAddress(key));
+const addressOf = (key: string) => (key.startsWith("sys/mandates/") ? mandateAddress(key) : key.startsWith("agents/") ? `/w/${key}` : pageAddress(key));
 
 /** What waits for the yes of this person, and why. */
 export function yesRow(one: NeedsYes, me: string): DayRow {
@@ -44,9 +44,6 @@ export function yesRow(one: NeedsYes, me: string): DayRow {
     isTimeless: true,
   };
 }
-
-/** A mandate has no title of its own, only a name. */
-export const mandateName = (key: string): string => placeName(lastPart(key));
 
 /** What a mandate did, in words. */
 export function mandateSays({ accepted, waits, paused, until }: MandateDay): string[] {

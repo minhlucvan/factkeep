@@ -61,6 +61,39 @@ Tests  3 failed | 7 passed (10)
 TypeError: wantedIn is not a function
 ```
 
+### Taking back what the person saw, and what one mandate left, from 2.4
+
+The tests ran before the rules were there, over memory and SQLite.
+
+```text
+$ cargo test -p factkeep-team --test control
+test result: FAILED. 22 passed; 6 failed; 14 ignored
+more_was_accepted_since_they_looked:  left: (true, 15, CommitId(14))  right: (true, 12, CommitId(14))
+one_changed_since_they_looked:        done: true
+what_one_mandate_left:                left: []  right: ["shop/market/far", "shop/market/near/both"]
+```
+
+### The other tests of parts 2 and 3
+
+The tests for 2.1, 2.2, 2.3 and 3.1 were written together with the code, so there is no red run from before it. In its place each rule was broken on purpose. The breaks stand below.
+
+The first run of these tests against the server still found these:
+
+- A task with a scope or an input below `sys/` is refused. So the key of a mandate that should be different stands in the words of its task.
+- An agent hands in a mandate with `factkeep mandate suggest`, not with its task. So the sentence is found by what that agent worked on. If two sentences can be meant, the page shows none.
+- **The button for the yes did nothing.** The server refuses a yes from a browser that does not say what was on the screen. A walk that goes to the end found it. The answer for one mandate has `shown` now.
+
+### Breaks on purpose
+
+| Break | What failed |
+| --- | --- |
+| A check without words is left out | `a_check_of_tomorrow_is_not_left_out`: 1 check in place of 2 |
+| What the person saw is not compared | `one_changed_since_they_looked`, over both stores |
+| The map tells the whole mandate | `the_map_names_mandates_without_limits` |
+| Each change that was picked counts as looked at | Nothing at first, because the test only asked for "at least". It has exact numbers now, and `a_mandate_is_told_whole` fails with 2 in place of 1 |
+
+`a_mandate_is_told_whole` also has a policy that nobody approved, and it is not named. The walk of the sentence asks that a refused change stands before the button for the yes.
+
 ## Green
 
 ### Core and team, from 1.2
@@ -127,7 +160,34 @@ verify passed
 
 Three runs before that failed, each in tests that broke under load and not in this page: one was stopped after a test of the index failed that has passed since, one met lists that were behind (`8b55627`), and one met a race in a test of the index (`9441334`).
 
+### Parts 2 and 3
+
+```text
+$ cargo test -p factkeep-team --lib --test control
+10 passed; 0 failed
+30 passed; 0 failed; 15 ignored
+$ cargo test -p factkeep --test server -- mandates::
+14 passed; 0 failed; 9 ignored
+$ pnpm test
+Tests  217 passed (217)
+```
+
+The walks are in `crates/cli/tests/server/walk/mandates.rs`: pause all and let one go on, take back in two steps with a change in between, the way of a price, a sentence until the yes, and each word on a wide screen and a phone, in light and dark, also with letters of twice the size.
+
+Under a high load `the_shapes_that_the_browser_knows_are_those_of_real_answers` failed once in its part `news`: the event `changed` was missing, and the mark still stood at 0. The server waits at most 2 seconds for its index and then answers without the news, which come with the next question. The test asked once and took no later news. With the news held back by half a second it failed in the same way, and with `wait`, as a listener asks, it passed. So the test waits now, and the server is as it was.
+
+Everything runs with the join of the main line, and its output stands there. On this branch alone `cargo xtask verify` did not run to its end.
+
 ## Not run
 
 - The walks after `1d9ee91`. Since then only tests changed.
 - The wall, 1.5: it waits for 5.5 of `keep-one-tree`.
+- The walls of this part, 2.7: a mandate for a closed space, and who sees a mandate sees all of it. They wait like 1.5.
+- The trial with a real agent, 3.3. Programs stood in for the agent.
+- A look by a person, 5.1. Pictures of each screen were laid beside the drawing.
+
+## With the join of the main line, 28 December 2026
+
+`cargo xtask verify` on a1fc79a9: 3,069 passed, 0 failed, 572 ignored, "verify passed".
+
+All walks on a release build of the same commit: 108 passed, 1 failed. The one is `the_page_goes_on_after_the_server_was_away`: the page had the new content, and the bar still said that the server does not answer. It passed six times alone. This change does not touch that code. The bar waits for the next try of the news, also when another answer has come already, and that is mended apart from this change.

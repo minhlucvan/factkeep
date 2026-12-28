@@ -1,13 +1,15 @@
 //! The reads of tasks, runs, playbooks, tools and tips.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use axum::Extension;
 use axum::extract::{RawQuery, Request, State};
+use factkeep_contract::{Key, Word};
 use factkeep_team::shapes::{
-    AcceptedAsk, AcceptedList, Beginning, Doubt, Inbox, Line, MandateList, PlaybookLine, PlaybookList,
-    PlaybooksAsk, PluginList, Queried, RunList, RunStory, RunsAsk, Story, TipList, TipsAsk, ToolList, Tried,
-    TryMandate,
+    AcceptedAsk, AcceptedFact, AcceptedList, Beginning, Doubt, Inbox, LeftAsk, LeftFact, LeftList, Line,
+    MandateAsk, MandateList, MandateStory, PlaybookLine, PlaybookList, PlaybooksAsk, PluginList, Queried,
+    RunList, RunStory, RunsAsk, Story, TipList, TipsAsk, ToolList, Tried, TryMandate, Way, WayAsk,
 };
 use pollster::block_on;
 use schemars::JsonSchema;
@@ -16,16 +18,21 @@ use serde::Serialize;
 use crate::Server;
 use crate::api::lists::Part;
 use crate::api::reads::asked::asked;
-use crate::api::reads::lists::{Lost, whole};
-use crate::api::reads::look;
+use crate::api::reads::lists::{Lost, Named, whole, with_changes};
+use crate::api::reads::{look, on};
 use crate::api::unknown;
-use crate::app::{Arrow, beside};
+use crate::app::{Arrow, beside, desk};
 use crate::caller::Caller;
+use crate::listing::called;
+use crate::map::{RuleOnMap, rules_for};
 use crate::routes::{Answered, InboxAsk, Json, Nothing, PlaybookAsk, QueriedAsk, RunAsk, TaskAsk};
 use crate::routes::{inbox_of, queried_after};
 
 type Asker = Extension<Caller>;
 type Here = State<Arc<Server>>;
+
+/// Only what stands below this place is a policy.
+const POLICIES: &str = "policies/";
 
 pub(crate) async fn inbox(
     State(server): Here,
@@ -117,11 +124,84 @@ pub(crate) async fn accepted(
     State(server): Here,
     Extension(caller): Asker,
     query: RawQuery,
-) -> Answered<Part<AcceptedList>> {
+) -> Answered<Part<AcceptedRead>> {
     whole(server, &caller, query, Lost::Others, |_, caller, ask: &AcceptedAsk| {
-        Ok(block_on(caller.workspace.team.accepted(&caller.who, ask))?)
+        let AcceptedList { accepted, total } = block_on(caller.workspace.team.accepted(&caller.who, ask))?;
+        Ok(AcceptedRead { accepted: with_changes(caller, accepted, |one| &one.what)?, total })
     })
     .await
+}
+
+/// One mandate as a person sees it, with what else stands beside it.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct MandateRead {
+    #[serde(flatten)]
+    story: MandateStory,
+    /// What people call the places and pages in its words, by key.
+    called: BTreeMap<Key, String>,
+    /// The policies that hold where it works. Whether they fit, nobody says here.
+    policies: Vec<RuleOnMap>,
+    /// How many more there are.
+    more_policies: usize,
+    /// What a yes to the version that waits has to give as `shown`, so that nobody approves what they did not see.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    shown: Option<String>,
+}
+
+pub(crate) async fn mandate(
+    State(server): Here,
+    Extension(caller): Asker,
+    query: RawQuery,
+) -> Answered<MandateRead> {
+    on(server, &caller, query, |server, caller, ask: &MandateAsk| {
+        let story = block_on(caller.workspace.team.mandate(&caller.who, ask))?;
+        let both = [&story.now, &story.next].into_iter().flatten();
+        let words =
+            both.flat_map(|one| one.words.iter().chain(one.checks.iter().flat_map(|check| &check.says)));
+        let place = |word: &Word| match word {
+            Word::Place(key) => Some(key.clone()),
+            Word::Text(_) | Word::Day(_) => None,
+        };
+        let called = called(caller, &words.filter_map(place).collect());
+        let scope = story.line.says.as_ref().and_then(|says| says.covers.scope.clone());
+        let is_policy = |key: &Key| key.as_str().starts_with(POLICIES);
+        let now = server.clock()();
+        let (policies, more_policies) = rules_for(caller, scope.as_ref(), now, is_policy)?;
+        let shown = match &story.next {
+            Some(next) => {
+                let desk = desk(caller);
+                Some(block_on(desk.artifact(&story.line.mandate, Some(next.version), None))?.shown)
+            }
+            None => None,
+        };
+        Ok(MandateRead { story, called, policies, more_policies, shown })
+    })
+    .await
+}
+
+/// The changes that a mandate left, each with what is different.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct LeftRead {
+    /// The newest first, at most 500.
+    left: Vec<Named<LeftFact>>,
+    /// How many there are.
+    total: usize,
+}
+
+pub(crate) async fn left(
+    State(server): Here,
+    Extension(caller): Asker,
+    query: RawQuery,
+) -> Answered<Part<LeftRead>> {
+    whole(server, &caller, query, Lost::Others, |_, caller, ask: &LeftAsk| {
+        let LeftList { left, total } = block_on(caller.workspace.team.left(&caller.who, ask))?;
+        Ok(LeftRead { left: with_changes(caller, left, |one| &one.what)?, total })
+    })
+    .await
+}
+
+pub(crate) async fn way(State(server): Here, Extension(caller): Asker, query: RawQuery) -> Answered<Way> {
+    look(&server, &caller, query, |space, who, ask: WayAsk| block_on(space.team.way(who, &ask))).await
 }
 
 pub(crate) async fn try_mandate(
@@ -164,6 +244,15 @@ pub(crate) async fn plugins(
         Ok(block_on(caller.workspace.team.plugins(&caller.who))?)
     })
     .await
+}
+
+/// What a mandate accepted, each with what is different.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct AcceptedRead {
+    /// The newest first, at most 500.
+    accepted: Vec<Named<AcceptedFact>>,
+    /// How many there are.
+    total: usize,
 }
 
 /// What agents learned, by key, and what rests on a tip that turned out to be wrong.

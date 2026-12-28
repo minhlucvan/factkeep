@@ -38,8 +38,19 @@ $ cargo test -p factkeep-contract -p factkeep-core -p factkeep-mcp -p factkeep-t
 
 The one that failed is `an_agent_that_is_out_reads_nothing`: the server refused with `out`, but the interface did not say so for `GET /v1/files/{sha}`. The table now says it once, for each address that needs a login apart from `/v1/me`. That a person takes the decision back is tried too, in the team (green) and on the server (not reached yet).
 
-Not run since that fix: anything. To do in the next slot:
+Then the sixth join (`d2f61597`) came in, with the undo of the first decision about an agent. Both tests take back the first decision and a later one, and the agent has to read again at the next question.
 
-1. `cargo xtask openapi`, because `docs/openapi.json` does not have the new codes yet.
+```text
+$ cargo test -p factkeep-team --test members --test fixed
+36 passed, 0 failed, 18 ignored
+$ cargo check -p factkeep-server
+no warning
+$ cargo xtask check
+14 checks ok
+```
+
+Not run since that fix, because it needs a large build:
+
+1. `cargo xtask openapi`: `docs/openapi.json` does not have the new codes yet.
 2. The server tests and clippy.
 3. The check taken out at each of its five places alone: at the door, for the list of spaces and the news, in open requests, after the wait for a place, and on the open news line.

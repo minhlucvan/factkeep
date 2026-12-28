@@ -26,8 +26,10 @@ pub use collections::{
     ChangeCollection, ChangedCollection, CollectionChange, FrameChange, LockedPage, PropertyFit,
 };
 pub use mandates::{
-    AcceptedAsk, AcceptedFact, AcceptedList, KeptBack, MandateDay, MandateLine, MandateList, PauseMandate,
-    ResumeMandate, Sampled, TakenBack, Tried, TryMandate, UndoMandate, Undone, WouldAccept, WouldStop,
+    AcceptedAsk, AcceptedFact, AcceptedList, AskForMandate, AskedFor, AskedForMandate, Changing, KeptBack,
+    LeftAsk, LeftFact, LeftList, MandateAsk, MandateDay, MandateInWords, MandateLine, MandateList,
+    MandateStory, Moved, PauseMandate, ResumeMandate, Sampled, TakenBack, Tried, TryMandate, UndoMandate,
+    Undone, Way, WayAsk, WouldAccept, WouldStop,
 };
 pub use pages::{
     CommentPage, CommentedPage, ConfirmedPage, DecidePage, DecidedPage, Framed, KeepAnswer, KeepAtHand,
@@ -40,9 +42,9 @@ pub use playbooks::{
 };
 
 pub use spaces::{
-    AgentLine, AgentList, AskPage, AskedPage, Beginning, CloseQuestion, Did, FolderSoFar, Journal,
-    JournalAsk, JournalEntry, Keep, MakeWork, NeedsYes, News, Reply, SeenAsk, SeenBy, SetMember, Today,
-    TrialCount, Under, UnderAsk, UnderPage, Wants,
+    AgentLine, AgentList, AskPage, AskedPage, Beginning, CloseQuestion, Did, FolderRound, FolderSoFar,
+    Journal, JournalAsk, JournalEntry, Keep, MakeWork, NeedsYes, News, Reply, SeenAsk, SeenBy, SetMember,
+    Today, TrialCount, Under, UnderAsk, UnderPage, Wants,
 };
 pub use suggestions::{
     BeginTry, DecideTry, NameResult, OwnTry, TriedWords, Tries, TriesAsk, TryDid, TryResult, TryShown,

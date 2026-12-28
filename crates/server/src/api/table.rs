@@ -15,14 +15,14 @@ use factkeep_contract::wire::{Commit, Get, Histories, Keys, Records, Scan, Since
 use factkeep_contract::{Changed, Committed, Dependency};
 use factkeep_review::{FileShown, OnlyPeople};
 use factkeep_team::shapes::{
-    AcceptedAsk, AcceptedList, AgentLine, Answer, Ask, AskPage, AskedPage, Assign, Assigned, BeginTry,
-    Beginning, ChangeCollection, ChangedCollection, ClaimAsk, CloseQuestion, CommentPage, CommentedPage,
-    ConfirmedPage, DecidePage, DecidedPage, Framed, GiveUp, Inbox, KeepAnswer, KeepAtHand, Line, MakeWork,
-    MandateList, NameResult, PageAt, PauseMandate, PlaybookLine, PlaybookList, PlaybooksAsk, PluginList,
-    Push, Pushed, Queried, Query, Reply, ResumeMandate, Role, RunLine, RunList, RunStory, RunsAsk, SavePage,
-    SavedPage, SeenAsk, SetLook, SetMember, SetProperty, SettleComment, ShowPage, Skip, Start, Started,
-    StillRight, Stop, TipsAsk, ToolList, Tried, TriggerAsk, Triggered, TryMandate, TurnPage, Under,
-    UndoMandate, Undone, WithdrawTry,
+    AcceptedAsk, AgentLine, Answer, Ask, AskForMandate, AskPage, AskedForMandate, AskedPage, Assign,
+    Assigned, BeginTry, Beginning, ChangeCollection, ChangedCollection, ClaimAsk, CloseQuestion, CommentPage,
+    CommentedPage, ConfirmedPage, DecidePage, DecidedPage, FolderRound, Framed, GiveUp, Inbox, KeepAnswer,
+    KeepAtHand, LeftAsk, Line, MakeWork, MandateAsk, MandateList, NameResult, PageAt, PauseMandate,
+    PlaybookLine, PlaybookList, PlaybooksAsk, PluginList, Push, Pushed, Queried, Query, Reply, ResumeMandate,
+    Role, RunLine, RunList, RunStory, RunsAsk, SavePage, SavedPage, SeenAsk, SetLook, SetMember, SetProperty,
+    SettleComment, ShowPage, Skip, Start, Started, StillRight, Stop, TipsAsk, ToolList, Tried, TriggerAsk,
+    Triggered, TryMandate, TurnPage, Under, UndoMandate, Undone, Way, WayAsk, WithdrawTry,
 };
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 
@@ -31,6 +31,7 @@ use crate::api::actions::{self, Did, collections, work};
 use crate::api::lists::Part;
 use crate::api::reads::news::{self, NewsAsk, NewsTold};
 use crate::api::reads::suggestions::{self, SuggestionAsk, SuggestionList, SuggestionShown, SuggestionsAsk};
+use crate::api::reads::work::{AcceptedRead, LeftRead, MandateRead};
 use crate::api::reads::{lists as read_lists, pages, people as read_people, work as read_work};
 use crate::api::{mark, openapi};
 use crate::app::{
@@ -455,12 +456,44 @@ pub(crate) const ROUTES: &[Route] = &[
     },
     Route {
         asks: Some(SchemaGenerator::subschema_for::<AcceptedAsk>),
-        gives: json::<Part<AcceptedList>>(),
+        gives: json::<Part<AcceptedRead>>(),
         ..Route::read(
             "/v1/accepted",
             "accepted",
             "Lists the facts that a mandate accepted and that still stand, the newest first.",
             || get(read_work::accepted),
+        )
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<MandateAsk>),
+        gives: json::<MandateRead>(),
+        refuses: &[(404, "not_found")],
+        ..Route::read(
+            "/v1/mandate",
+            "mandate",
+            "Gives one mandate in words, with its checks, how it went and the policies that hold where it works.",
+            || get(read_work::mandate),
+        )
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<LeftAsk>),
+        gives: json::<Part<LeftRead>>(),
+        ..Route::read(
+            "/v1/left",
+            "left",
+            "Lists what one mandate left to a person and nobody decided since, each with the reason, the newest first.",
+            || get(read_work::left),
+        )
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<WayAsk>),
+        gives: json::<Way>(),
+        refuses: &[(404, "not_found")],
+        ..Route::read(
+            "/v1/way",
+            "way",
+            "Says how one accepted version came: its source, who wrote it, the checks, the mandate and who gave that.",
+            || get(read_work::way),
         )
     },
     Route {
@@ -974,6 +1007,17 @@ pub(crate) const ROUTES: &[Route] = &[
         )
     },
     Route {
+        takes: json::<AskForMandate>(),
+        gives: json::<Did<AskedForMandate>>(),
+        refuses: ACTION,
+        ..Route::action(
+            "/v1/do/mandate.ask",
+            "mandate_ask",
+            "Asks an agent to make a mandate from the words of a person, or to change one. Nothing counts before a yes.",
+            || post(actions::work::ask_for_mandate),
+        )
+    },
+    Route {
         needs: Needs::Role(Role::Approve),
         rule: Some(OnlyPeople::PauseMandate),
         takes: json::<PauseMandate>(),
@@ -1034,6 +1078,19 @@ pub(crate) const ROUTES: &[Route] = &[
         ..Route::action("/v1/do/member.role", "member_role", "Says what a person may do from now on.", || {
             post(actions::people::set_role)
         })
+    },
+    Route {
+        // Whoever may not is told the same as if there were no such folder, so the table does not refuse them first.
+        needs: Needs::Role(Role::Read),
+        takes: json::<FolderRound>(),
+        gives: json::<Did<actions::It>>(),
+        refuses: &[(404, "not_found"), (404, "unknown_name")],
+        ..Route::action(
+            "/v1/do/folder.round",
+            "folder_round",
+            "Tells which pages of a folder outside are not the same as their file, after a round of its program ended.",
+            || post(actions::people::round_ended),
+        )
     },
     Route {
         needs: Needs::Role(Role::Read),

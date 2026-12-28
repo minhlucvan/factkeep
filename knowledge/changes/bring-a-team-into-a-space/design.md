@@ -100,6 +100,16 @@ Added on 28 December 2026, by the lead. The program is the only one that sees bo
 
 **Rejected: the time when the login was last heard.** Any window with this login counts there, and it says nothing about a file. **Rejected: a fact in the space.** Each round would be a commit.
 
+### "Undo" after a decision about an agent
+
+By the word of the lead, on 28 December 2026. The app draws it, and the server only gives it what it needs.
+
+- **Once, right after the decision:** in the message that says what was decided, for the person who decided, in this window. The app takes `decided` from the answer of that action and sends it as `undo`.
+- **Never from a list.** Every line of an agent has `decided`, and that is no reason to show the button.
+- **None after an undo.** The undo is itself the newest decision, so the server would take it back too, and the first decision would count again. The message after an undo has no button.
+- **If someone decided meanwhile,** the server refuses with `conflict`. The message says so, and nothing is undone.
+- **The first decision can be undone too.** The agent is then in the team, as it stands without any decision. So the app always sends `undo`, and never `stands` with what it saw before: that could replace the decision of someone who was faster.
+
 ## Pages
 
 The text that is stored stays the Markdown of the file, with its front matter. The editor shows it, and writes back **only the parts that a person changed**. Each part of the page remembers its lines. A part that the editor does not understand is shown as it is and is never touched. Test: every page of a large folder is opened and saved without a change, and not one byte differs.

@@ -259,7 +259,7 @@ fn the_keyboard_never_gets_lost() {
         "More for Teas",
         "Zhu",
         "More for Zhu",
-        "Policies",
+        "Policies and mandates",
         "People and agents",
         "Tasks",
         "Journal",
@@ -1044,7 +1044,7 @@ fn forty_agents_push_nothing_away() {
     // The first places stand directly below "Spaces", as in the design. A few of them begin open, and can be closed.
     let first = "[...document.querySelectorAll('#tree .row:not(:has(.deep)) a')].map((it) => it.innerText)";
     tab.go("/pages", &format!("{first}.length === 3 && document.querySelector('#tree .deep')"));
-    assert_eq!(tab.run(first), json!(["Buying", "Handbook", "Policies"]));
+    assert_eq!(tab.run(first), json!(["Buying", "Handbook", "Policies and mandates"]));
     tab.tab_to("Pages in Buying");
     has(&tab.browser.heard(), "button \"Pages in Buying\" focused=true expanded=true");
     let rows = tab.run("document.querySelectorAll('#tree .row').length").as_u64().unwrap();

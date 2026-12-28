@@ -7,10 +7,12 @@
 use std::cmp::Reverse;
 use std::collections::BTreeMap;
 
-use factkeep_contract::{Artifact, At, Body, Key, Record, Store, Timestamp, Version};
+use factkeep_contract::{Artifact, At, Body, Key, Mandate, Record, Store, Timestamp, Version};
 use factkeep_review::{
-    Field, FieldValue, HOW_WE_WORK, Holds, fields, first_sentence, holds_now, is_rule_for,
+    Field, FieldValue, HOW_WE_WORK, Holds, covers_in_words, fields, first_sentence, holds_now, in_one_line,
+    is_rule_for,
 };
+use factkeep_team::shapes::MandateLine;
 use pollster::block_on;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -24,6 +26,8 @@ use crate::refused::Refused;
 const PLACES: usize = 40;
 /// How many rules it names.
 const RULES: usize = 20;
+/// How many mandates it names.
+const MANDATES: usize = 3;
 /// How many types it names.
 const TYPES: usize = 20;
 /// The longest title or word that it shows, in letters.
@@ -53,9 +57,21 @@ pub(crate) struct Map {
     rules: Vec<RuleOnMap>,
     /// How many more rules hold here.
     more_rules: usize,
+    /// The mandates by which changes here can count without a person, at most three. The nearest place comes first.
+    mandates: Vec<MandateOnMap>,
+    /// How many more there are.
+    more_mandates: usize,
     /// How to see what is left out, if something is.
     #[serde(skip_serializing_if = "Option::is_none")]
     how_to_see_more: Option<&'static str>,
+}
+
+/// A mandate that is given, not paused and not over. Its limits do not stand here.
+#[derive(JsonSchema, Serialize)]
+struct MandateOnMap {
+    key: Key,
+    /// Whose changes it is about, and where.
+    covers: String,
 }
 
 /// How much there is, and how far it can be trusted.
@@ -164,6 +180,7 @@ pub(crate) fn map(caller: &Caller, ask: &MapAsk, now: Timestamp) -> Result<Map, 
     let mut types: Vec<_> = types.into_iter().collect();
     types.sort_by_key(|(_, pages)| Reverse(*pages));
     let is_more = more_places > 0 || more_rules > 0;
+    let (mandates, more_mandates) = mandates(caller, place)?;
     Ok(Map {
         counts,
         places,
@@ -171,10 +188,40 @@ pub(crate) fn map(caller: &Caller, ask: &MapAsk, now: Timestamp) -> Result<Map, 
         types: types.into_iter().take(TYPES).map(|(name, pages)| TypeOnMap { name: short(name), pages }).collect(),
         rules,
         more_rules,
+        mandates,
+        more_mandates,
         how_to_see_more: is_more.then_some(
             "ask for the map of one place, or list all with `find` and a `scope`, or with `GET /v1/pages?in=PLACE`",
         ),
     })
+}
+
+/// The mandates about this place, about one above it or about one in it.
+fn mandates(caller: &Caller, place: Option<&Key>) -> Result<(Vec<MandateOnMap>, usize), Refused> {
+    let all = block_on(caller.workspace.team.mandates(&caller.who))?.mandates;
+    let counts = |line: &MandateLine| line.approved.is_some() && line.paused.is_none() && !line.over;
+    let mut found: Vec<_> = all
+        .into_iter()
+        .filter(counts)
+        .filter_map(|line| Some((line.mandate, line.says?)))
+        .filter(|(_, says)| match (&says.covers.scope, place) {
+            (Some(scope), Some(place)) => place.is_within(scope) || scope.is_within(place),
+            _ => true,
+        })
+        .collect();
+    let depth = |says: &Mandate| says.covers.scope.as_ref().map_or(0, |scope| scope.as_str().len());
+    // What is only about a part of the place comes after what is about all of it.
+    let is_part = |says: &Mandate| {
+        says.covers.scope.as_ref().is_some_and(|scope| place.is_none_or(|place| !place.is_within(scope)))
+    };
+    found.sort_by_key(|(_, says)| (is_part(says), Reverse(depth(says))));
+    let more = found.len().saturating_sub(MANDATES);
+    let first = found.into_iter().take(MANDATES);
+    let one = |(key, says): (Key, Mandate)| MandateOnMap {
+        key,
+        covers: short(&in_one_line(&covers_in_words(&says))),
+    };
+    Ok((first.map(one).collect(), more))
 }
 
 /// The first places, each with what its own page says.

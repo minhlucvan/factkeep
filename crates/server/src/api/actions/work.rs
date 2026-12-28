@@ -5,13 +5,15 @@ use std::sync::Arc;
 use axum::Extension;
 use axum::extract::{Request, State};
 use axum::http::StatusCode;
-use factkeep_contract::{At, Dependency, Key, State as TaskState, Store, StoreError, Timestamp};
+use factkeep_contract::{
+    At, Dependency, Key, Sees, Stands, State as TaskState, Store, StoreError, Timestamp,
+};
 use factkeep_review::OnlyPeople;
 use factkeep_team::Error;
 use factkeep_team::shapes::{
-    Answer, Ask, Assign, Assigned, ClaimAsk, Claimed, GiveUp, Held, Line, MandateList, PauseMandate, Push,
-    Pushed, Queried, Query, ResumeMandate, Role, RunLine, Skip, Stage, Start, Started, Stop, ToolList,
-    TriggerAsk, Triggered, UndoMandate, Undone, Who,
+    AgentLine, Answer, Ask, AskForMandate, AskedForMandate, Assign, Assigned, ClaimAsk, Claimed, GiveUp,
+    Held, Line, MandateList, PauseMandate, Push, Pushed, Queried, Query, ResumeMandate, Role, RunLine, Skip,
+    Stage, Start, Started, Stop, ToolList, TriggerAsk, Triggered, UndoMandate, Undone, Who,
 };
 use pollster::block_on;
 use schemars::JsonSchema;
@@ -22,6 +24,7 @@ use crate::Server;
 use crate::api::actions::{Did, act, act_as};
 use crate::api::unknown::unknown;
 use crate::caller::Caller;
+use crate::members::agents_of;
 use crate::own::Own;
 use crate::refused::Refused;
 use crate::routes::{Answered, few_parts, few_tasks};
@@ -260,6 +263,34 @@ pub(crate) async fn trigger(
 ) -> Answered<Did<Triggered>> {
     act(&server, &caller, request, |space, who, ask: TriggerAsk| block_on(space.team.trigger(who, &ask)))
         .await
+}
+
+/// Who can make a mandate: an agent of this space that writes and is not out. Of these, the one that was heard last.
+fn maker(server: &Server, caller: &Caller) -> Result<Option<Key>, Refused> {
+    let can = |one: &AgentLine| {
+        let writes = one.seat.place == Sees::Writes;
+        let is_ready = if one.approved.is_none() { one.waits.is_none() } else { writes };
+        is_ready && one.stands != Stands::Out
+    };
+    let all = agents_of(server, caller)?.agents;
+    let last =
+        all.into_iter().filter(can).max_by_key(|one| (one.heard_at, std::cmp::Reverse(one.agent.clone())));
+    Ok(last.map(|one| one.agent))
+}
+
+pub(crate) async fn ask_for_mandate(
+    State(server): Here,
+    Extension(caller): Asker,
+    request: Request,
+) -> Answered<Did<AskedForMandate>> {
+    let own = Arc::clone(&server);
+    act_as(&server, &caller, request, move |caller, mut ask: AskForMandate| {
+        if ask.agent.is_none() {
+            ask.agent = maker(&own, caller)?;
+        }
+        Ok(block_on(caller.workspace.team.ask_for_mandate(&caller.who, &ask))?)
+    })
+    .await
 }
 
 pub(crate) async fn pause_mandates(

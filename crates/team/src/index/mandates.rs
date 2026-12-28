@@ -8,7 +8,7 @@ use factkeep_core::accepts_at;
 
 use super::{Index, Ruled, Seen, chain};
 use crate::mandates::Given;
-use crate::shapes::{AcceptedFact, NeedsYes, Sampled, Wants};
+use crate::shapes::{AcceptedFact, LeftFact, NeedsYes, Sampled, Wants};
 
 impl Index {
     pub(super) fn take_ruling(&mut self, of: Key, record: &Record) {
@@ -114,6 +114,7 @@ impl Index {
                 title: self.title_or_name(key),
                 at: ruled.at,
                 checks: ruled.ruling.checks.clone(),
+                moved: None,
             })
             .collect()
     }
@@ -193,6 +194,24 @@ impl Index {
         counts
     }
 
+    /// What waits because of this mandate, for any reason, each with its own one.
+    pub fn left_by(&self, mandate: &Key) -> Vec<LeftFact> {
+        let one = |(key, ruled, _): (&Key, &Ruled, _)| {
+            let Ruling { mandate: first, stopped, also, .. } = &ruled.ruling;
+            let others = also.iter().map(|other| (&other.mandate, &other.stopped));
+            let mut all = stopped.iter().map(|stopped| (first, stopped)).chain(others);
+            let (_, stopped) = all.find(|(by, _)| self.names.link(by).key == *mandate)?;
+            Some(LeftFact {
+                what: Dependency::new(key.clone(), ruled.about?),
+                title: self.title_or_name(key),
+                at: ruled.at,
+                stopped: stopped.clone(),
+                moved: None,
+            })
+        };
+        self.held_changes().filter_map(one).collect()
+    }
+
     /// What a mandate covers and did not accept, and nobody decided about.
     fn held_changes(&self) -> impl Iterator<Item = (&Key, &Ruled, StoppedBy)> {
         self.ruled.iter().filter_map(|(key, ruled)| {
@@ -221,5 +240,17 @@ impl Index {
     /// The pages whose newest version a mandate accepted. They are told in one line, and not one by one.
     pub fn accepted_keys(&self) -> impl Iterator<Item = &Key> {
         self.accepted_now().map(|(key, ..)| key)
+    }
+
+    /// The open tasks that were made with this name, the oldest first.
+    pub fn named(&self, name: &str) -> Vec<(Key, Timestamp, Option<Key>)> {
+        let is_open = |state: &State| !matches!(state, State::Done | State::Dropped(_));
+        let ones = self.tasks.iter().filter(|(key, task)| {
+            key.as_str().rsplit('/').next().is_some_and(|one| one.starts_with(name)) && is_open(&task.state)
+        });
+        let mut ones: Vec<_> =
+            ones.map(|(key, task)| (key.clone(), task.asked_at, task.agent.clone())).collect();
+        ones.sort_by_key(|(_, at, _)| *at);
+        ones
     }
 }

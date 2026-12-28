@@ -117,15 +117,19 @@ fn an_agent_that_is_out_reads_nothing() {
     // It holds for this space, and as long as it is out. A person is never out.
     server.post(&elsewhere, "/v1/store/get", &keys).is(200);
     all_good(&reads(&ana));
-    place(&server, &ana, "team");
+    // Whoever takes the decision back gives it its reading at once, with the same logins. It was the first one.
+    let undo = |decided: u64| {
+        let ask = json!({"agent": WRITER, "undo": decided});
+        server.post(&ana, "/v1/do/member.place", &ask).is(200);
+    };
+    undo(1);
     for key in [&by_hand, &by_computer, &after] {
         all_good(&reads(key));
     }
-    // Whoever takes the decision back gives it its reading at once, with the same logins.
+    // A later one too.
     place(&server, &ana, "out");
     is_out("out again", &server.post(&by_hand, "/v1/store/get", &keys));
-    let undo = json!({"agent": WRITER, "undo": 3});
-    server.post(&ana, "/v1/do/member.place", &undo).is(200);
+    undo(3);
     for key in [&by_hand, &by_computer, &after] {
         all_good(&reads(key));
     }

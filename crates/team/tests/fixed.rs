@@ -110,6 +110,7 @@ fn tries<S: Store>(world: &World<S>, act: OnlyPeople) -> Option<Result<(), Error
                 only: Some(about),
                 why,
                 yes: true,
+                saw: None,
             };
             block_on(team.undo(me, &ask)).map(drop)
         }

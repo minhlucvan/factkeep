@@ -54,8 +54,14 @@ pub fn run(command: MandateCommand, desktop: &Desktop) -> Result<Said, Problem> 
                 Error::Invalid(format!("name the version too, such as `--only {}@2`", one.key))
             })?;
             let mandate = key(&name)?;
-            let undone =
-                desktop.office_to_write()?.undo_mandate(&UndoMandate { mandate, since, only, why, yes })?;
+            let undone = desktop.office_to_write()?.undo_mandate(&UndoMandate {
+                mandate,
+                since,
+                only,
+                why,
+                yes,
+                saw: None,
+            })?;
             Said::new(undo(&undone), json!(undone))
         }
     })

@@ -23,7 +23,7 @@ const PREFIX: &str = "fk_";
 /// Marks the file as ours: "Fkey" in ASCII.
 const APPLICATION: i64 = 0x466b_6579;
 /// What brings a file from one format to the next. A new file goes through all of them.
-const STEPS: [&str; 8] = [
+const STEPS: [&str; 9] = [
     "CREATE TABLE keys (
         id TEXT PRIMARY KEY, hash TEXT NOT NULL UNIQUE, workspace TEXT NOT NULL, name TEXT NOT NULL,
         role TEXT NOT NULL, made_at INTEGER NOT NULL, ends_at INTEGER, ended_at INTEGER
@@ -48,6 +48,11 @@ const STEPS: [&str; 8] = [
     // The spaces whose pages these two tables still name by address: see `kept`.
     "CREATE TABLE by_address (workspace TEXT PRIMARY KEY) STRICT, WITHOUT ROWID;
     INSERT INTO by_address SELECT workspace FROM seen UNION SELECT workspace FROM favourites",
+    // The last round of each folder outside that ended: see `in_step`. Without `apart`, there were too many to name.
+    "CREATE TABLE rounds (
+        workspace TEXT NOT NULL, folder TEXT NOT NULL, rule INTEGER NOT NULL, upto INTEGER NOT NULL,
+        told INTEGER NOT NULL, at INTEGER NOT NULL, apart TEXT, PRIMARY KEY (workspace, folder)
+    ) STRICT, WITHOUT ROWID",
 ];
 const FORMAT: i64 = STEPS.len() as i64;
 /// A key ends with the key that it came from, and that one with its own. It may never do more than they may. There are never more than two above.
