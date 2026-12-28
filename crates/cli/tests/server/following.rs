@@ -498,7 +498,7 @@ fn a_search_finds_a_result_with_its_work_and_no_list_does() {
     let told = find("zebrawood");
     assert_eq!((&told["total"], &told["drafts"][0]["line"]), (&json!(0), &json!("Milk costs zebrawood")));
     // The app asks another address, and gets the same.
-    let app = office.server.get(&office.ana, "/api/pages/find?words=zebrawood").is(200).json();
+    let app = office.server.with(&office.ana, "GET", "/api/pages/find?words=zebrawood", b"").is(200).json();
     assert_eq!(app["drafts"], told["drafts"]);
     for nothing in ["zebrawood tea", "", "%2b"] {
         assert!(find(nothing).get("drafts").is_none(), "{nothing}");
@@ -512,7 +512,7 @@ fn a_search_finds_a_result_with_its_work_and_no_list_does() {
         );
     }
     let facts = office.tool(&office.checker, "find", &json!({"words": "zebrawood"}));
-    assert_eq!(facts["total"], 0, "{facts}");
+    assert_eq!(facts["facts"], json!([]), "{facts}");
     // Another part of the same list does not say it again.
     let first = office.read("find?words=release&limit=1");
     assert_eq!(first["drafts"].as_array().unwrap().len(), 1, "{first}");

@@ -455,8 +455,9 @@ fn of_work() -> Value {
     let held = tool("claim", &json!({}))["held"].clone();
     let page = json!({"key": "release/news", "title": "News of 14", "markdown": "Words"});
     tool("push", &json!({"held": held, "documents": [page], "note": "It is short.", "done": true}));
-    let text =
-        json!({"key": followed["page"]["key"], "saw": 1, "title": "Release 14", "text": "The new photos."});
+    // As the app does, with the lines that hold its sign.
+    let text = "---\nicon: list\ncolor: blue\n---\n\nThe new photos.";
+    let text = json!({"key": followed["page"]["key"], "saw": 1, "title": "Release 14", "text": text});
     act("page.save", &text);
     let story = get(&format!("/v1/run?run={run}"));
     let result = &story["sign"][0];
