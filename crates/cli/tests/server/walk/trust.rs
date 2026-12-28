@@ -46,7 +46,7 @@ fn a_policy_says_which_version_holds() {
     let said = tab.run("document.querySelector('.banner').innerText").as_str().unwrap().to_owned();
     assert!(said.contains("A person said no to a newer one."), "{said}");
     assert!(!said.contains("how the page was then"), "{said}");
-    assert!(tab.here().contains("v=1"), "{}", tab.here());
+    assert_eq!(tab.run("location.search"), "?v=1");
 
     push(&tab, json!(2), &page("Travel", "Up to 90 a night."));
     let waits = "Until a person says yes, the version that you approved holds.";

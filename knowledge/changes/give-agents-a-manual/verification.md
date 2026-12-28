@@ -82,3 +82,14 @@ Waiting for room on the disk and for a slot:
 - `each_word_that_agents_read_is_meant` and `the_tools_are_short` must fail now: the stored list lacks `manual`, and the list is over the limit until the table above is decided
 - The trial with real agents, which needs the word of the owner
 - `cargo xtask verify`
+
+### In the eighth join, 2026-12-28
+
+On a9760a54, which holds work that follows a page, the manual, what a policy says, the map without held mandates and the mends of mandates: `cargo xtask verify`: passed, 3,436 tests, 0 failed. All walks on a release build: 153 passed, 2 failed.
+
+- `a_policy_says_which_version_holds`: the test looked for `v=1` in the text of the page instead of in its address. The page was right.
+- `what_others_wrote_does_nothing`: stood still once for three minutes while other programs were at work, and passed 7 times in a row by itself. Why it stood still is not known.
+
+With the test mended, all walks again: 155 passed, 0 failed, in 186 s.
+
+With `manual`, the tools had 10,194 characters for an agent. The limit of 10,000 stayed, and what the manual says was cut from the tools: 9,946 for an agent, 9,985 for a person.

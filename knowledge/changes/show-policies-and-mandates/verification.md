@@ -210,3 +210,12 @@ Everything runs with the join of the main line, and its output stands there. On 
 `cargo xtask verify` on a1fc79a9: 3,069 passed, 0 failed, 572 ignored, "verify passed".
 
 All walks on a release build of the same commit: 108 passed, 1 failed. The one is `the_page_goes_on_after_the_server_was_away`: the page had the new content, and the bar still said that the server does not answer. It passed six times alone. This change does not touch that code. The bar waits for the next try of the news, also when another answer has come already, and that is mended apart from this change.
+
+### In the eighth join, 2026-12-28
+
+On a9760a54, which holds work that follows a page, the manual, what a policy says, the map without held mandates and the mends of mandates: `cargo xtask verify`: passed, 3,436 tests, 0 failed. All walks on a release build: 153 passed, 2 failed.
+
+- `a_policy_says_which_version_holds`: the test looked for `v=1` in the text of the page instead of in its address. The page was right.
+- `what_others_wrote_does_nothing`: stood still once for three minutes while other programs were at work, and passed 7 times in a row by itself. Why it stood still is not known.
+
+With the test mended, all walks again: 155 passed, 0 failed, in 186 s.

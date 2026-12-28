@@ -286,3 +286,12 @@ The commit now also expects the decision, read before all that depends on it. If
 ### In the join, before the last mend
 
 On 0714a9df, which holds both mends but not yet the one for a no between the look and the commit: `cargo test -p factkeep --no-fail-fast`: 728 passed, 0 failed. All walks on a release build: 154 passed, 0 failed, `what_was_typed_stays_whatever_comes_meanwhile` among them.
+
+### In the eighth join, 2026-12-28
+
+On a9760a54, which holds work that follows a page, the manual, what a policy says, the map without held mandates and the mends of mandates: `cargo xtask verify`: passed, 3,436 tests, 0 failed. All walks on a release build: 153 passed, 2 failed.
+
+- `a_policy_says_which_version_holds`: the test looked for `v=1` in the text of the page instead of in its address. The page was right.
+- `what_others_wrote_does_nothing`: stood still once for three minutes while other programs were at work, and passed 7 times in a row by itself. Why it stood still is not known.
+
+With the test mended, all walks again: 155 passed, 0 failed, in 186 s.
