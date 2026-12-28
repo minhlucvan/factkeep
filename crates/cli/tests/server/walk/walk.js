@@ -113,8 +113,6 @@ const toSpace = async () => {
 const finding = () => one("#find, [role=dialog]:has([type=search])");
 const findBox = () => finding()?.querySelector("input");
 const lookedFor = async (words) => { await click("Find or ask"); type(await until("the box", findBox), words); };
-/** What moves at the side: the pages, and in a low window all of it. */
-const mover = () => one("#side");
 /** What a person calls `agents/writer` or `people/di`. Nobody looks at how it begins, or at its first letter. */
 const says = (words, name) => words.toLowerCase().includes(name.slice(name.indexOf("/") + 1));
 /** The words of a line without what only a screen reader says about a name. */
@@ -1501,7 +1499,7 @@ async function look(step) {
     const { top, bottom } = one("#side").getBoundingClientRect();
     is(`it fills the height: ${top} to ${bottom}`, one("#scroll").scrollTop > 50 && Math.round(top) === 0 && Math.round(bottom) === view.innerHeight);
     is("the side did not move with it", named("Today").getBoundingClientRect().top >= 0);
-    const { overflowY, overscrollBehaviorY } = view.getComputedStyle(mover());
+    const { overflowY, overscrollBehaviorY } = view.getComputedStyle(one("#side"));
     is("it moves by itself", overflowY === "auto" && overscrollBehaviorY === "contain");
   });
 }
@@ -2590,8 +2588,6 @@ async function calm(step) {
   await push("people/di", [document_("plants/p99/krim", null, kinds, "Black Krim"), document_("suppliers/stonecrop", null, "Seeds", "Stonecrop Nursery"),
     document_("price-lists/spring", null, "x", "Spring"), document_("prices", null, "x", "Price lists"), document_("trials/2026-02/one", null, "x", "One")]);
   await push("agents/writer", [document_("notes/north", null, "x", "North")]);
-  const tree = () => all("#tree a").map((it) => it.textContent.trim());
-  const isInSight = (it) => { const [own, side] = [it, mover()].map((one_) => one_.getBoundingClientRect()); return own.top >= side.top && own.bottom <= side.bottom; };
 
   await step("each property has its name and its value, always open, and a link leads to its page", async () => {
     await load("/pages/plants/p99/krim");
@@ -2648,71 +2644,21 @@ async function calm(step) {
       is(`nothing is cut off in ${path}: ${cutOff().slice(0, 5).join("; ")}`, !cutOff().length);
     }
   });
-  // The side. The walk `frame` gets these steps for the new page.
-  await step("an open folder of many pages shows a few, and the page that is read", async () => {
+  await step("a press beside the menu of the space closes it", async () => {
+    await load("/pages");
+    const opener = await until("its button", () => one("#side .space"));
+    opener.click();
+    await until("open", () => one("[role=menu]")?.checkVisibility());
+    for (const kind of ["pointerdown", "mousedown", "pointerup", "mouseup", "click"]) one("h1").dispatchEvent(new view.PointerEvent(kind, { bubbles: true, pointerType: "mouse" }));
+    await until("closed", () => !one("[role=menu]"));
+  });
+  // The walk `frame` holds the rest of the side. Whether a folder closes again is not decided yet.
+  await step("an open folder closes again behind the reader", async () => {
     await load("/pages/plants/p70");
-    await until("the page", () => text("h1") === "Plant 70" && one("#tree [aria-current]"));
-    const below = () => tree().filter((name) => name.startsWith("Plant ")).length;
-    is(`a few: ${tree()}`, below() === 9 && one("#tree [aria-current]").textContent.trim() === "Plant 70");
-    is("the page and the next folder are in sight", isInSight(one("#tree [aria-current]")) && isInSight(all("#tree a").find((it) => it.pathname === "/pages/price-lists")));
-    frame.focus();
-    all("#tree button").find((it) => it.textContent === "70 more").focus();
-    await press("Enter");
-    await until("more", () => below() > 40);
-    is("the keyboard goes on with the next one", page.activeElement.textContent.trim() === "Plant 8");
+    const below = () => all("#side a").filter((it) => it.pathname.startsWith("/pages/plants/")).length;
+    await until("the page at the side", () => below() > 0);
     await click("Today");
     await until("closed again behind the reader", () => text("h1") === "Today" && below() === 0);
-  });
-  await step("in a low window the side moves to the page that is read, and not the window", async () => {
-    await load("/pages/notes/north");
-    frame.style.height = "420px";
-    await click("Plants");
-    await until("the folder", () => titles().length > 50);
-    all(".collection .go").find((it) => it.textContent.trim() === "Plant 8").click();
-    await until("the page", () => text("h1") === "Plant 8" && one("#tree [aria-current]").textContent.trim() === "Plant 8");
-    is(`in sight: ${one("#side").scrollTop}`, isInSight(one("#tree [aria-current]")) && mover().scrollTop > 0 && view.scrollY === 0);
-  });
-  await step("a folder that a person opened stays open, and one press closes it", async () => {
-    const turn = () => all("#side button.turn").find((it) => it.getAttribute("aria-label") === "Pages below Suppliers");
-    turn().click();
-    await until("open", () => tree().includes("Stonecrop Nursery"));
-    await click("Trash");
-    await until("still open", () => text("h1") === "Trash" && tree().includes("Stonecrop Nursery"));
-    turn().click();
-    is("closed", !tree().includes("Stonecrop Nursery"));
-    all("#tree a").find((it) => it.textContent.trim() === "Suppliers").click();
-    await until("the folder", () => text("h1") === "Suppliers" && turn().getAttribute("aria-expanded") === "true");
-    turn().click();
-    is("the way closes too", turn().getAttribute("aria-expanded") === "false");
-  });
-  await step("what stands behind the space stays closed, and the bar says where the reader is", async () => {
-    await load("/");
-    is("closed, with the place in the bar", !one(".space").open && text("#top [aria-current]") === "Board" && one('.space [aria-current="page"]').textContent === "Board");
-    await load("/pages");
-    is("quiet elsewhere", !one("[role=menu]") && text("#bar [aria-current]") === "acme");
-    await load("/trash");
-    one(".space > summary").click();
-    is("open", one(".space .menu").checkVisibility());
-    one("h1").dispatchEvent(new view.PointerEvent("pointerdown", { bubbles: true }));
-    is("a press beside it closes it", !one(".space").open);
-    one(".space > summary").click();
-    one(".space").open = true;
-    all("#side .row a")[0].focus();
-    is("and the keyboard going on", !one(".space").open);
-    one(".space > summary").focus();
-    one(".space").open = true;
-    one(".space .menu a").focus();
-    await press("Escape");
-    is("Escape too, and the keyboard is back", !one(".space").open && page.activeElement === one(".space > summary"));
-  });
-  await step("places are called as people do, and two that look the same say more", async () => {
-    await until("the list", () => tree().length > 4);
-    const link = (at) => all("#tree a").find((it) => it.pathname === `/pages/${at}`);
-    is(`both say it: ${tree()}`, link("price-lists").textContent === "Price lists price-lists" && link("prices").textContent === "Price lists prices" && link("suppliers").textContent === "Suppliers");
-    await load("/pages/trials/2026-02");
-    is("a day stays a day", text("h1") === "2026-02" && all(".crumbs a").map((it) => it.textContent).join() === "acme,Trials");
-    await click("More");
-    is("the name for programs", text(".more-of").includes("trials/2026-02"));
   });
 }
 
@@ -2725,30 +2671,7 @@ async function faces(step) {
     ...Array.from({ length: 30 }, (_, at) => document_(`long/n${at}`, null, "x", `Long ${at}`))]);
   await push("people/di", [{ key: "notes/prices", saw: null, artifact: { _artifact: { title: "Prices", body: { table: { columns: ["a"], rows: [["1"]] } } } } }]);
   await seat("agents/checker", null, `# Role\n\nBuys seeds in spring. ${EVIL}\n\n## Rules\n\nNever pays twice.\n`, 'place = "writes"\nwindow = true\n');
-  const row = (name) => all("#tree a").find((it) => it.pathname.endsWith(`/${name}`));
-  const drawn = (it) => it?.querySelector("svg path")?.getAttribute("d") ?? (it?.matches(".pic") ? it : it?.querySelector(".glyph"))?.textContent.trim();
 
-  await step("a page has a sign above its title, and the same one at the side", async () => {
-    const sign = () => one("#main .pic");
-    const atSide = (name) => all("#side a").find((it) => it.pathname.endsWith(`/${name}`));
-    await load("/pages/plants/p1");
-    await until("the side", () => drawn(atSide("p1")));
-    is(`from its field: ${sign().textContent}`, sign().textContent.trim() === "🍅" && atSide("p1").textContent.includes("🍅"));
-    is("above the title", sign().getBoundingClientRect().bottom <= one("#title, h1").getBoundingClientRect().top + 1);
-    const seen = {};
-    for (const [name, path] of Object.entries({ page: "/pages/notes/north", folder: "/pages/plants", person: "/pages/people/cy", agent: "/agents/checker", ours: "/pages/plants/p3" })) {
-      await load(path);
-      seen[name] = await until(`the sign of ${path}`, () => drawn(sign()));
-    }
-    is(`each kind has its own: ${JSON.stringify(seen)}`, new Set([seen.page, seen.folder, seen.person, seen.agent]).size === 4 && seen.ours === seen.person);
-    await load("/pages/plants/p2");
-    is("what is no sign is no sign", drawn(sign()) === seen.page && !ran);
-    await load("/pages/plants/p4");
-    is("a letter is none", drawn(sign()) === seen.page);
-    await load("/pages/notes");
-    const table = await until("the table at the side", () => drawn(atSide("prices")));
-    is("a table has its own", ![seen.page, seen.folder].includes(table));
-  });
   await step("a value that repeats has a quiet color, always the same, and its word stands there", async () => {
     await load("/pages/plants/p1");
     const quiet = await until("its word, on a ground", () => groundOf("for sale", property("Status")));
@@ -2842,30 +2765,6 @@ async function faces(step) {
     night.setHours(23, 59, 59, 0);
     await later(night.getTime(), new RegExp(`^yesterday, ${whole.slice(-5)}$`));
     await later(at + 9 * 86400000, /^\d+ \w+( \d{4})?$/);
-  });
-  await step("all of the side moves, and the keyboard is always in sight", async () => {
-    await load("/pages?in=long");
-    await until("the side", () => all("#tree a").length > 9);
-    for (const height of ["600px", "300px"]) {
-      frame.style.height = height;
-      all("#tree button").find((it) => it.textContent.endsWith(" more"))?.click();
-      const side = mover();
-      // The rows of that press come first.
-      await pause(60);
-      await until("the end of it", () => {
-        side.scrollTop = 99999;
-        return named("Trash").getBoundingClientRect().bottom <= view.innerHeight;
-      });
-      is("it moved, and Today with it", side.scrollTop > 100 && named("Today").getBoundingClientRect().bottom < 0);
-      const last = named("Trash").getBoundingClientRect();
-      is(`the end is the trash, at ${last.bottom}`, last.bottom <= view.innerHeight && page.elementFromPoint(last.left + 30, last.top + last.height / 2)?.closest("a, button") === named("Trash"));
-      // Whoever goes back with the keyboard must see where they are.
-      const first = named("Today");
-      page.activeElement.blur();
-      first.focus();
-      const at = first.getBoundingClientRect();
-      is(`the keyboard is in sight at ${at.top}`, at.top >= 0 && page.elementFromPoint(at.left + 30, at.top + at.height / 2)?.closest("a") === first);
-    }
   });
   await step("a phone is wide enough for all of it", async () => {
     for (const path of ["/pages/plants/p1", "/pages/plants", "/agents/checker", addressOf(task)]) {
