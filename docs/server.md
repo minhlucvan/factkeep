@@ -273,7 +273,7 @@ This is where people read, give out work and decide. [Start](start.md) goes thro
 - **A property that someone else changed** says so on its line: "310, was 340, changed by Di". "Seen" takes the marks away, for you alone. A property that is gone has no line, so a box says it.
 - **The handbook of an agent and the rule of a folder** are read the same way: first the words, then what they allow, then the yes. "Versions, sources and how it is stored" shows everything else.
 - **"Versions"** at the top has all of them, and "Bring it back" makes an old one the newest. What a folder brought says so, with the program that brought it. Nobody knows which person changed the file.
-- **"Move to the trash"** is in the menu with three dots. The page is then in no list and no search. All versions stay, and "Bring it back", on its page or under **Trash**, undoes it. If the page is also a file in a folder in step, that file moves to a trash on that computer.
+- **"Move to the trash"** is in the menu with three dots. The page is then in no list and no search. The pages below it stay where they are. All versions stay, and "Bring it back", on its page or under **Trash**, undoes it. If the page is also a file in a folder in step, that file moves to a trash on that computer.
 
 ### The page of an agent
 
@@ -297,7 +297,7 @@ Its handbook is the text of the page. Below it stand what it works on, what it d
 
 ## Several spaces
 
-A space is a wall. A person or an agent reaches only the spaces that they have a login for, with the role that they have in that one. No answer says whether another space exists.
+A space is a wall, and there is none inside it: everyone in a space can read all of its pages. A person or an agent reaches only the spaces that they have a login for, with the role that they have in that one. No answer says whether another space exists.
 
 - **One browser can be signed in to several.** Press the name of the space at the top of the side. It lists your spaces, and "Add a space with a key" adds one. The address then says which space a page shows, such as `/s/3fa9c1d27b604e15/artifacts`.
 - **Make one more** in the same place, if you look after a space. It shows the key of the new one once. From your first space, 100 can be made.

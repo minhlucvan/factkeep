@@ -180,7 +180,7 @@ factkeep mv price/tax tax/sales
 price/tax  tax/sales  version 1  moved
 ```
 
-- `--all` moves everything below the key too, in the same commit: `factkeep mv costs archive/costs --all`.
+- **Without `--all`, what is below the key stays where it is.** `--all` moves it too, in the same commit: `factkeep mv costs archive/costs --all`.
 - A write to an old key is refused, and names the new one. To put another fact there, use `factkeep add price/tax --anew`, or `"anew": true` in a batch. Old links still mean the fact that left.
 - An approval goes along, except into a place that agents work by, such as the handbook. There the fact needs a new yes, and `mv` says so. `--dry-run` says it before.
 - An agent cannot move a fact that a person approved, and cannot move one into or out of such a place.
