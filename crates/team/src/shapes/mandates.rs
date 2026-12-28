@@ -40,6 +40,9 @@ pub struct MandateLine {
     /// When they did.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub given_at: Option<Timestamp>,
+    /// Who wrote its newest version, approved or not.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub written_by: Option<String>,
     /// Who wrote the version that waits.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub suggested_by: Option<String>,

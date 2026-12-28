@@ -92,7 +92,9 @@ fn policies_are_narrowed_sorted_and_begun() {
         thread::sleep(Duration::from_millis(30));
     }
     tab.go("/trust", "document.querySelectorAll('#main .news section > ul > li').length === 1");
-    has(&tab.browser.heard(), "list \"Waits for you\"");
+    let heard = tab.browser.heard();
+    has(&heard, "region \"Waits for you\"");
+    has(&heard, "list \"Policies that wait for you\"");
     assert_eq!(tab.run(&format!("{NAMES}.length")), 3, "nobody said yes to it");
     tab.ends_clean();
 }

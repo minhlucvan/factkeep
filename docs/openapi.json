@@ -9788,6 +9788,13 @@
               "$ref": "#/components/schemas/Word"
             },
             "type": "array"
+          },
+          "written_by": {
+            "description": "Who wrote its newest version, approved or not.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -10153,6 +10160,13 @@
               "$ref": "#/components/schemas/Word"
             },
             "type": "array"
+          },
+          "written_by": {
+            "description": "Who wrote its newest version, approved or not.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
