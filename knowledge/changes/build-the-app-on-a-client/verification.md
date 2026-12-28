@@ -651,6 +651,10 @@ A press on the scroll bar itself lets go too. Tried with real presses on a small
 
 **The first decision about an agent is undone by the server too** (after ec63b7e1), so the app asks for no list any more. It needs 11b8b685 on the server: without that, an undo of the first decision is refused with 400. Types and web tests pass, and the walks did not run.
 
+**Any answer says that the server is back** (on d2f61597). The walk `away` was red once in a run of all walks: the new content stood there, and beside it still that the server does not answer. Only the news could take that sentence away, after a pause of up to 15 seconds. Eight tests were red first, the main one with "expected [ true ] to deeply equal [ false ]": the sentence was there while the answer was drawn. Two faults beside it are mended with it: a tab that does not hold the line now asks by itself, and whoever signs in again after the server was away no longer reads that it still is.
+
+After it: 227 web tests, types, `openspec validate --strict` and `cargo xtask check` pass. The walk `the_page_goes_on_after_the_server_was_away`, unchanged, passed 10 of 10, and so did the three walks of the news and the way back, while others built on this Mac. The race itself was not made to happen in a browser; the web tests hold it. The other walks and `cargo xtask verify` did not run.
+
 ## Not run
 
 - **All of it ran on one commit,** e362b32, after the merge of 8251294. `cargo xtask verify`: "verify passed", 2090 passed, 0 failed, 375 ignored, specs "36 passed, 0 failed". Then the walks: the 30 older ones and the 6 of the parts, 36 passed, 0 failed; the 10 of the trial, 10 passed, 0 failed. The tests that write pictures or wait for a person do nothing there unless they are asked to.
