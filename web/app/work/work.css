@@ -17,9 +17,116 @@
 }
 /* The heading of the design is one of the text, which stands on the page of a space there. */
 .ways-here {
-  margin-top: 14px;
+  margin-block: 14px 2px;
+  padding-block: 3px;
   font-size: 1.18rem;
+}
+.ways-here + .panel {
+  padding-block: 3px;
 }
 #way .join bdi {
   overflow-wrap: anywhere;
+}
+/* The design draws the steps as cards beside each other. The owner wants rows, 28 December 2026: names stand below names, who does
+ * it below who does it, and a long name does not make each card higher. */
+.map.rows {
+  grid-template-columns: minmax(0, 1fr) fit-content(45%) auto;
+  gap: 0 14px;
+  margin-inline: -8px;
+}
+.map.rows > .stp {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  gap: 2px 14px;
+  align-items: start;
+  padding: 7px 8px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
+  font-size: 15px;
+  line-height: 22px;
+}
+.map.rows > .stp:first-child {
+  border-top: 0;
+}
+.map.rows > .stp:is(:hover, [aria-pressed="true"]) {
+  background: var(--hover);
+}
+.map.rows > .stp[aria-pressed="true"]:not(:focus-visible) {
+  outline: 0;
+}
+.map.rows > .stp > b {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  min-width: 0;
+  font-weight: 500;
+}
+.map.rows > .stp.now > b {
+  font-weight: 600;
+}
+.map.rows > .stp :is(bdi, .soft) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.map.rows > .stp > .soft {
+  color: var(--soft);
+}
+.map.rows > .stp > .tag {
+  align-self: start;
+}
+/* The number says how the step stands: done, the one the work is at, or a yes of a person. */
+.rows .nr {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+  text-align: center;
+}
+/* The dot is for whoever hears it. Hidden in another way, a screen reader would say "1 . Puts". */
+.rows .nr i {
+  font-size: 0;
+}
+.rows .yes .nr {
+  border: 1px dashed var(--soft);
+}
+.rows .ok .nr {
+  border-color: transparent;
+  background: var(--green);
+}
+.rows .now .nr {
+  border-color: transparent;
+  background: var(--act);
+  color: var(--on);
+}
+.map.rows > .says {
+  grid-column: 1 / -1;
+  padding: 2px 8px 10px 40px;
+  background: var(--hover);
+}
+:is(#way, .wy) .rows > .says a.ln {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  margin: 0 14px 0 0;
+  padding: 3px 0;
+}
+@media (max-width: 800px) {
+  .map.rows > .stp > b {
+    grid-column: 1 / -1;
+  }
+  .map.rows > .stp > .soft {
+    grid-column: 1;
+    padding-inline-start: 32px;
+  }
+  .map.rows > .stp > .tag {
+    grid-column: 2 / -1;
+    justify-self: end;
+  }
 }

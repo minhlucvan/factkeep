@@ -5,7 +5,7 @@ import type { Space } from "../../client/space.ts";
 import type { Rows } from "../folder/index.tsx";
 import { FOLLOWABLE, journalOf, placesIn } from "../questions.ts";
 import { type Going, GoingContext, SpaceContext, type Telling, TellingContext } from "../using.tsx";
-import { InsideSpace, isIn, isSpace, tableAddress } from "./inside.tsx";
+import { InsideSpace, isIn, isListOf, isSpace, tableAddress } from "./inside.tsx";
 
 const rows = (more: object = {}) => ({ all: 3, collection: { format: 1 }, columns: [], view: { id: "", name: "All", layout: "table" }, ...more }) as unknown as Rows;
 
@@ -20,6 +20,20 @@ test("a first place with plain pages in it is a space, and nothing that somebody
   expect(isSpace("website", rows({ columns: [price] })), "nobody would see the prices").toBe(false);
   expect(isSpace("website", rows({ columns: [{ ...price, empty: true }] }))).toBe(true);
   expect(tableAddress("website", rows())).toBe("/pages/website?view=All");
+});
+
+// Scenario: web-pages: A list of works opens slowly
+test("nobody can say that a page is no list before both answers are here", () => {
+  const works = { value: { is_list: true } };
+  const plain = { value: {} };
+  const views = { value: rows({ collection: { format: 1, views: [{ id: "a", name: "All", layout: "list" }] } }) };
+  expect(isListOf({ value: rows() }, {}), "the works are not known yet").toBeUndefined();
+  expect(isListOf({}, plain)).toBeUndefined();
+  expect(isListOf({ value: rows() }, works)).toBe(true);
+  expect(isListOf({}, works)).toBe(true);
+  expect(isListOf(views, {})).toBe(true);
+  expect(isListOf({ value: rows() }, plain)).toBe(false);
+  expect(isListOf({ why: new Error("gone") }, { why: new Error("gone") }), "a refusal keeps nobody from writing").toBe(false);
 });
 
 test("an act belongs to a space if one of its pages lies there", () => {

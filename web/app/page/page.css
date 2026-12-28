@@ -80,6 +80,13 @@
   padding-block: 4px;
 }
 /* The pages and the journal on the page of a space. The design presses buttons here, and these are links. */
+.inside {
+  padding-block: 3px;
+}
+/* What a space holds comes right after its words. The room to press below a short text is for a page that ends there. */
+#doc:has(~ .inside) > .tiptap {
+  min-height: 0;
+}
 .inside ul {
   margin: 0;
   padding: 0;

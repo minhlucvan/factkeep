@@ -206,9 +206,26 @@ A page that has text SHALL have the width of a text, also if other pages lie bel
 - **WHEN** a person opens it
 - **THEN** it has the width of a text. A place with a view or a property of its own is a list, and is wide
 
+#### Scenario: A list of works opens slowly
+- **GIVEN** a page without words, and it is a list only because work stands in it
+- **WHEN** the pages below it arrive before the app knows about the work
+- **THEN** no empty place for words shows above the list, neither then nor later
+
 #### Scenario: Someone writes above a list
 - **WHEN** a person chooses "Write above the list" in the menu of a list without words
 - **THEN** a place for them opens above the list, with the keyboard in it
+
+### Requirement: Steps stand in rows
+The steps of a page, of a work and on the page of a space SHALL stand below each other, one in a row: its number, what happens, who does it, and how much work is there. The number SHALL show which steps are done, where the work is, and which step is a yes, and the same MUST be said in words for whoever cannot see it. The design has cards beside each other. The owner chose rows on 28 December 2026: "the step can be rows are better".
+
+#### Scenario: A person opens a step
+- **GIVEN** a page with five approved steps, and two works at the second one
+- **WHEN** a person presses the second step
+- **THEN** the sentence that it came from and both works show right below its row, above the third one. A second press takes them away
+
+#### Scenario: Steps on a phone
+- **WHEN** a person looks at the steps with a width of 375 pixels
+- **THEN** who does a step stands below what happens, and nothing is cut off
 
 ### Requirement: A label in a line is quiet, and can be read
 A label in a line of a list or on a card SHALL be as quiet as the words around it, and its contrast with its ground MUST be at least 4.5 to 1, in the light and in the dark. In a table and above a column of a board it SHALL have the colour of the text.
