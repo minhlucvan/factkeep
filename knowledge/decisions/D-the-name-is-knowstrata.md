@@ -2,11 +2,13 @@
 id: D-the-name-is-knowstrata
 type: decision
 date: 2026-12-25
-status: active
+status: superseded
 title: The name is Knowstrata
 ---
 
 # The name is Knowstrata
+
+Replaced for release 0.1 on 28 December 2026: [[D-first-release-is-factkeep]].
 
 ## Decision
 

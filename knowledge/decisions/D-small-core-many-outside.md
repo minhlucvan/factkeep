@@ -47,7 +47,7 @@ When three people have each had several changes merged, the owner asks them to r
 
 ## Names
 
-`knowstrata-store-…` for a store, `knowstrata-plugin-…` for a plugin. Anyone may use these. "Official" is only what is in this repository. A store or plugin may say that it passes the shared suite if its own CI shows it, with the version of the suite.
+`factkeep-store-…` for a store, `factkeep-plugin-…` for a plugin. Anyone may use these. "Official" is only what is in this repository. A store or plugin may say that it passes the shared suite if its own CI shows it, with the version of the suite.
 
 ## First tasks for newcomers
 
