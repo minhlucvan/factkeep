@@ -5,10 +5,10 @@ What does not work in Factkeep 0.1, what can surprise you, and what nobody has t
 ## Not there yet
 
 - **No package.** You build the program from this repository.
-- **No upload in the browser.** You write a page there, but a file comes in through the [command line](commands.md#work-in-a-team) or [a folder that is in step](folder.md).
+- **No upload in the browser,** and no place for files there. You write a page, but a file comes in through the [command line](commands.md#work-in-a-team) or [a folder that is in step](folder.md).
 - **Office files and PDFs are only stored and downloaded.** Nothing here opens an Excel, Word, PowerPoint or PDF file, finds words in it, or shows what changed in it. A file with macros, such as `.xlsm`, is sent without a type. A folder in step leaves all of them out.
 - **A page moves only with [`factkeep mv`](commands.md#mv),** not in the browser, and only with `--all` do the pages below it go along. Those stay also when a page goes to the trash.
-- **The page of an agent shows no skills.** They are among its files. No mandate decides by a script of yours: it has only the checks that [the command](commands.md#mandate) lists.
+- **The page of an agent shows no skills.** They are among its files. No mandate decides by a script of yours: it has only the checks that [the command](commands.md#mandate) lists. Tools of a team do run scripts, on [a computer of yours](#scripts-of-a-team).
 - **[Small edits](commands.md#artifact-edit) are not in MCP.** An agent without a shell sends the whole page.
 - **The app shows no playbooks from a file yet,** beyond the yes to one and the tasks of a run. They are for the [command line](commands.md#playbook) and MCP. In the app, [work follows a page](start.md#work-that-comes-again).
 - **No walls inside a store.** Everyone in a space can read all of its pages, and no page or folder can be closed. That includes what is stored for the page **Today** of a person, at `sys/today/`. The app shows it only to them, and only they can write there. But everyone with a key of the space, also an agent, can read it with a command or a tool, and a copy holds it. Use one store, or one workspace on a [server](server.md), for each customer.
@@ -35,6 +35,8 @@ This version knows `_artifact`, `_tip`, `_review`, `_task`, `_lock`, `_edge`, `_
 `find`, `check`, `due` and `get` without a key leave out what is in those places. Name one to see it: `factkeep find --scope sys/reviews`.
 
 **Agents can read what a [mandate](commands.md#mandate) allows,** with each limit, and the reason of each answer names the limit too. So a mandate stops mistakes. It does not hide from a writer how far they can go.
+
+**Each save asks whether the giver of a mandate may still approve,** once for each mandate that covers it. On a server, the answer comes from the file with the keys. Nobody has measured what that costs with many mandates.
 
 **A decision counts before a mandate, also at the same moment.** That holds for the fact itself and for the one that `agrees-with` compares it with. If something further away changes at that very moment, such as a source below the compared fact, the change can still be accepted by what was true just before.
 
@@ -143,7 +145,6 @@ What [`factkeep folder`](folder.md) cannot do, or was not tested for:
 
 ## Teams of agents
 
-- **No page is closed to anyone in the space.** Every key of it reads all, also what a person puts on their own Today. Use a space of its own for what some must not read.
 - **An agent can write without a task.** It needs a place for its own notes. All it writes is a proposal. Use a lock to keep others away from a key while a task works on it.
 - **A lock is for one exact key,** not for the keys below it. The team, the command line and the MCP server respect it. A program that uses a store directly, or a person who edits a note by hand, does not.
 - **Only a decision about one exact version approves it.** What a person pushes is not approved by that. An agent that was never approved can work, but it has no approved instructions. In a vault, a commit that names no agent belongs to the Git user, so a decision written that way counts as a person's. Let only the server commit there.
