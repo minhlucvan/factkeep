@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 
-import type { Agents, Assigned, NewTask, Task } from "../../client/shapes.ts";
+import type { Agents, Assigned, AtWork, NewTask, Task } from "../../client/shapes.ts";
 import { Button } from "../../design/button.tsx";
 import { Menu } from "../../design/menu.tsx";
 import { OneLine } from "../../design/one-line.tsx";
@@ -8,7 +8,7 @@ import { taskAddress } from "../journal/index.tsx";
 import { AGENTS, AT_WORK, TODAY } from "../questions.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { nameOf, whyOf } from "../words.ts";
-import { again, taskFor } from "./asked.ts";
+import { again, takeTasks, taskFor } from "./asked.ts";
 
 /** So long a title may be. */
 const MOST = 200;
@@ -41,12 +41,12 @@ export function GiveWork({ agent, ...own }: Given) {
 /** "New" at the tasks: who does it, and then what. */
 export function NewWork() {
   const { value } = useAnswer<Agents>(AGENTS);
+  const { value: pages } = useAnswer<AtWork>(AT_WORK);
   const button = useRef<HTMLButtonElement>(null);
   const [who, setWho] = useState<string>();
   const [isOpen, setOpen] = useState(false);
-  // One without a handbook was made by hand, and does tasks. One whose handbook has no yes yet cannot come in.
-  const all = value?.agents.filter(({ approved, waits, stands, seat }) => stands !== "out" && (approved === undefined ? waits === undefined : seat.place === "writes"));
-  const items = all?.map(({ agent }) => ({ id: agent, name: nameOf(agent), says: "Agent", sign: "agent" as const, isLeading: true }));
+  const all = value && pages && takeTasks(value.agents, pages.agents);
+  const items = all?.map((agent) => ({ id: agent, name: nameOf(agent), says: "Agent", sign: "agent" as const, isLeading: true }));
   // Without any agent the task still can wait for the first one.
   const other = items ? { id: "", name: "Whoever comes first", sign: "people" as const, isLeading: true } : { id: "", name: "Opening…", isOff: true };
   return (
