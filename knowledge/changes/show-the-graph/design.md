@@ -42,7 +42,7 @@ What is different from the first sketch, and why:
 
 ## Limits
 
-The most is 2,000 things for now, because of the browser: laying them out took 2.6 s in node on one Mac, with four links for each, and 5,000 took 15 s. The number is also in `docs/limits.md`.
+The most is 2,000 things for now, because of the browser. In Chrome on one Mac, without the graphics card and with four lines for each thing, the graph was open after 3.8 s with 2,000 things and moved with about 30 pictures a second. With 1,000 it took 1.3 s and moved with 50, and with 5,000 it took 21 s and moved with 13. The number is also in `docs/limits.md`.
 
 The server, built for release, on the same Mac, with an invented space. Each page had three links and rested on one value. The first number is the first answer after a start, the second the median of the next 11.
 

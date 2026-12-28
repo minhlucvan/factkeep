@@ -18,7 +18,7 @@ use crate::index::{Known, Line as PageLine, Ties, Value, writer};
 use crate::listing::{asked, known};
 use crate::refused::Refused;
 
-/// How many things one answer has. The browser is the limit: it lays these out in under three seconds.
+/// How many things one answer has. The browser is the limit: see the design of `show-the-graph`.
 const MOST: usize = 2_000;
 /// Of how many values all versions are read at once.
 const FEW: usize = 50;
