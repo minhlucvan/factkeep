@@ -11,9 +11,11 @@ ranked AS (
         -- An approval holds for the version that a person saw, while its sources still say the same.
         yes IS NULL OR json_extract(yes, '$.version') <> version
             OR EXISTS (SELECT 1 FROM rests WHERE thing = things.id AND moved) AS is_open,
-        title, key
+        title, key,
+        -- Of all of them, also of those before this part.
+        count(*) OVER () AS total
     FROM best JOIN things USING (id)
 )
-SELECT place, is_open, title, key FROM ranked
+SELECT place, is_open, title, key, total FROM ranked
 WHERE ?4 IS NULL OR (place, is_open, title, key) > (?4, ?5, ?6, ?7)
 ORDER BY place, is_open, title, key LIMIT ?8

@@ -154,7 +154,7 @@ What [`factkeep folder`](folder.md) cannot do, or was not tested for:
 - **A tip does not show that it helps.** Its record counts what people decided about the results of tasks that used it. If a task used three, each gets the same outcome. An agent can also name one that it did not use, or leave out one that it did.
 - **Tips are found by words, not by meaning.** A claim gives at most five: first those a person approved, then those that share the most words with the task. One that says the same in other words can be missed.
 - **A claim gets slower with each use of the tips that fit it,** because the uses are counted again each time. With 20 tips, each used by 5,000 finished tasks, a claim took 46 ms in the median, and 58 ms or less in 99 of 100 cases. That was measured once on one Mac, over SQLite without a server. A claim that no tip fits took 6 ms.
-- A program keeps a list of all tasks in memory, and reads all of them when it starts.
+- **A program keeps a list of all tasks in memory,** also of those that are over, and reads all of them when it is first asked for one after a start. With 100,000 finished tasks, each with a result, a server took about 440 MB, and that first answer took 1.1 seconds. That was measured on one Mac.
 
 ## Scripts of a team
 
