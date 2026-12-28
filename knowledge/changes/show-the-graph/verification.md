@@ -28,6 +28,25 @@ assertion `left == right` failed: #place
 test result: FAILED. 7 passed; 1 failed
 ```
 
+### The server, from 2.1 to 2.4
+
+The route was there and gave nothing.
+
+```text
+$ cargo test -p factkeep-server --lib graph::
+test result: FAILED. 0 passed; 2 failed
+$ cargo test -p factkeep --test server graph::
+`plan` is missing: {"complete":true,"lines":[],"things":[],"total":0,"upto":3}
+test result: FAILED. 0 passed; 10 failed
+```
+
+`a_value_reaches_a_plan` failed there for a wrong reason: its claim came from another program than its push. That was put right, and with a limit of 0 things it fails because nothing is there.
+
+Two tests came later, and each failed first:
+
+- `a_wrong_value_is_not_there` found a mistake. A person who wrote only a value that is left out stayed in the graph, tied to nothing.
+- `a_long_value_is_cut`: values were cut after 80 characters, and not after 2,000 as planned.
+
 ## Broken on purpose
 
 ### Who decided and which work gave it, from 2.3
@@ -53,6 +72,31 @@ One of the two places of a mandate that moved was not noticed at first. The test
 ### Out of date through all levels
 
 `stale` goes through `stale_through` now, so both have one rule. With one level only, the tests of `staleness` fail.
+
+### The server, from 2.1 to 2.4
+
+The first three were noticed by the tests in `crates/server/src/graph.rs`, the others by `cargo test -p factkeep --test server graph::`.
+
+| Broken | Noticed by |
+| --- | --- |
+| The gate lets everything through | `graph::tests` |
+| A place that is tied to too much keeps its neighbours | `graph::tests` |
+| Above the most, the first ones are given | `graph::tests` |
+| Out of date goes through one level only | `a_value_waits_and_then_a_person_says_yes` |
+| No line is behind | the same |
+| A waiting value counts, a refused one counts, or a refused one waits | the same |
+| There are lines between things elsewhere | `a_place_comes_with_what_it_is_tied_to` |
+| A link forgets on which page it stands | four tests |
+| A wrong value stays, or who came only with it | `a_wrong_value_is_not_there` |
+| Who approved is not told | four tests |
+| The task is not told | `a_value_reaches_a_plan` |
+| No icon | `a_page_has_its_sign` |
+
+Three changes were not noticed:
+
+- A mandate that approved is taken for a person. Its page is in the graph already, so the answer is the same.
+- The question to the index does not leave out what is below `sys`. The index does not take what Factkeep keeps for itself as a value, so this is a second guard.
+- A link with several possible pages takes the first one. The two pages with one name in the test are another case, and no line leads to them.
 
 ## Green
 
@@ -80,6 +124,20 @@ test result: ok. 350 passed; 0 failed
 
 The ignored ones run over a vault. After that run, one test of `standing` got one more value.
 
+### The server, from 2.1 to 2.5
+
+```text
+$ cargo test -p factkeep --test server graph::
+test result: ok. 12 passed; 0 failed
+$ cargo test -p factkeep --test server
+test result: ok. 638 passed; 0 failed; 167 ignored
+$ cargo test -p factkeep-server -p factkeep-review -p factkeep-team
+0 failed
+```
+
+The two larger runs were before the last change, which cuts a value after 2,000 characters. The numbers are in `design.md`. They were taken before that change too, with values that are not cut.
+
 ## Not run
 
-- All of it in the whole server.
+- The page, which is not there yet, and `cargo xtask verify`.
+- The graph of a server over a vault.

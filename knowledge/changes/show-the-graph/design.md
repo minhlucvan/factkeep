@@ -42,7 +42,18 @@ What is different from the first sketch, and why:
 
 ## Limits
 
-The most is set after measuring: time, size of the answer and memory, with 5,000 pages and 20,000 lines. It is written here and in `docs/limits.md`.
+The most is 2,000 things for now, because of the browser: laying them out took 2.6 s in node on one Mac, with four links for each, and 5,000 took 15 s. The number is also in `docs/limits.md`.
+
+The server, built for release, on the same Mac, with an invented space. Each page had three links and rested on one value. The first number is the first answer after a start, the second the median of the next 11.
+
+| Things | Lines | Time | Size | Memory of the server |
+| --- | --- | --- | --- | --- |
+| 1,102 | 5,397 | 23 ms, 12 ms | 328 KB | from 21 to 30 MB |
+| 1,982 | 9,875 | 41 ms, 23 ms | 605 KB | from 23 to 39 MB |
+| 5,502, with a higher limit | 25,797 | 99 ms, 67 ms | 1.6 MB | from 28 to 60 MB |
+| 1,676, one place of the 5,500 | 1,955 | 68 ms, 40 ms | 280 KB | from 28 to 56 MB |
+
+So links stay resolved when someone asks: that takes less than the 200 ms from above. The values were single numbers. A value can have 2,000 characters, and then the answer is larger.
 
 ## Risks
 

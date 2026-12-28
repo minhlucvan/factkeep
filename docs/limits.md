@@ -193,6 +193,11 @@ What [`factkeep folder`](folder.md) cannot do, or was not tested for:
 - That depends on the public dates that you write. If you write one that is too early, Factkeep believes it.
 - **The days of a rule are days in UTC.** `from` and `until` on a page change at midnight UTC for everyone, on the map and with a claimed task. In Hanoi, a rule with `until: 2026-05-31` still holds until 7 in the morning of 1 June. In New York, it ends at 8 in the evening of 31 May.
 
+## The graph
+
+- **`GET /v1/graph` gives at most 2,000 things.** If a space has more, the answer has their number and no things, because a part would show things as not connected that are. Ask for one place then, with `in`. If a place fits but is tied to too much elsewhere, only what stands in the place is there, and `complete` is false.
+- **A list can say less than the graph.** The graph marks everything that is out of date, through any number of steps. The lists, the map and the trust page mark only what directly rests on something that changed.
+
 ## Not tested
 
 - **The whole way of [Start](start.md) with real agents.** Programs without a model stood in for them. So nobody has shown that a real agent understands every order, or that it obeys no text that was planted in a folder.
