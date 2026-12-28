@@ -128,7 +128,10 @@ impl<S: Store> Team<S> {
                 };
                 let mut fact = say(*act, None, status, &words);
                 // A store keeps no second version of the same words. Here it matters that a person looked again.
-                if self.looks_again(newest, *saw, decisions.last(), *act).await? {
+                // So it does if the yes from before ended, such as with a move away and back.
+                let is_over = *act == Act::Approve
+                    && standing(record, &versions, &decisions, by_a_person).standing != Standing::Approved;
+                if self.looks_again(newest, *saw, decisions.last(), *act, is_over).await? {
                     fact.text = format!("{words} Decided again at {}.", self.now()).trim_start().to_owned();
                 }
                 let last = decisions.last().map(|record| record.version);
@@ -187,13 +190,14 @@ impl<S: Store> Team<S> {
     }
 
     /// Whether a person says the same again about something for which that counts: a tip, which can have faded
-    /// since, a bundle, whose triggers can have stopped, or a result that a tip put in doubt.
+    /// since, a bundle, whose triggers can have stopped, a result that a tip put in doubt, or anything whose yes is over.
     async fn looks_again(
         &self,
         newest: &Record,
         saw: Version,
         last: Option<&Record>,
         act: Act,
+        is_over: bool,
     ) -> Result<bool, Error> {
         let key = &newest.key;
         let said = last.and_then(|last| {
@@ -202,6 +206,9 @@ impl<S: Store> Team<S> {
         });
         if said != Some((act, saw)) {
             return Ok(false);
+        }
+        if is_over {
+            return Ok(true);
         }
         self.refresh().await?;
         let is_result = |doubt: &Doubt| doubt.result.key == *key && doubt.result.version == saw;

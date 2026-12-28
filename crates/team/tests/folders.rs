@@ -20,6 +20,12 @@ use factkeep_team::{Error, Team, mandate_from};
 use serde_json::{Value, json};
 
 over_both! {
+    a_no_and_then_a_yes
+    it_moves_away_and_back
+    it_moves_and_gets_its_yes_there
+    it_is_wrong_and_then_right_again
+    its_last_day_moves_on
+    it_was_paused_and_goes_on
     only_the_words_change
     the_words_promise_more
     the_file_is_gone
@@ -780,4 +786,80 @@ fn one_is_tried_where_it_would_stand<S: Store>(world: World<S>) {
     assert_eq!((alone.changes, alone.accepted, &*alone.around), (2, 2, &[][..]));
     assert_eq!((inside.changes, inside.accepted, &*inside.around), (2, 1, &[key(PRICES)][..]));
     assert!(inside.stopped[0].why.contains("prices"), "{inside:?}");
+}
+
+/// The version that stands at this address gets a yes, as the page asks for it.
+fn yes<S: Store>(world: &World<S>, name: &str) {
+    world.judge(name, world.get(name).unwrap().version.0, Act::Approve);
+}
+
+/// Each way in which a mandate stops has a way to start it again. First: a person takes back their yes, twice.
+fn a_no_and_then_a_yes<S: Store>(world: World<S>) {
+    give(&world, TEA, &terms(&json!({})));
+    for round in 0..2 {
+        world.judge(TEA, 1, Act::Refuse);
+        assert!(!accepts(&world, &format!("shop/no{round}"), 4));
+        yes(&world, TEA);
+        assert!(accepts(&world, &format!("shop/yes{round}"), 4), "round {round}");
+    }
+}
+
+/// Back at its first address, the new yes has the same words as the first one.
+fn it_moves_away_and_back<S: Store>(world: World<S>) {
+    give(&world, TEA, &terms(&json!({})));
+    for (round, away) in ["notes/tea", "mandates/leaves"].into_iter().enumerate() {
+        go(&world, &ana(), TEA, away).unwrap();
+        go(&world, &ana(), away, TEA).unwrap();
+        // Each decision has its moment.
+        world.later(1);
+        assert!(!accepts(&world, &format!("shop/no{round}"), 4), "it waits for a new yes");
+        yes(&world, TEA);
+        assert!(accepts(&world, &format!("shop/yes{round}"), 4), "after {away}");
+    }
+}
+
+fn it_moves_and_gets_its_yes_there<S: Store>(world: World<S>) {
+    give(&world, TEA, &terms(&json!({})));
+    go(&world, &ana(), TEA, "mandates/leaves").unwrap();
+    assert!(!accepts(&world, "shop/a", 4));
+    yes(&world, "mandates/leaves");
+    assert!(accepts(&world, "shop/b", 4));
+}
+
+fn it_is_wrong_and_then_right_again<S: Store>(world: World<S>) {
+    give(&world, TEA, &terms(&json!({})));
+    let value = world.get(TEA).unwrap().fact.value;
+    for (status, name) in [(Status::Wrong, "a"), (Status::Superseded, "b")] {
+        block_on(world.team.write(
+            &ana(),
+            vec![Write::new(key(TEA), Fact::new(value.clone(), Kind::Asserted, status))],
+            vec![Expected { key: key(TEA), version: world.get(TEA).map(|now| now.version) }],
+        ))
+        .unwrap();
+        assert!(!accepts(&world, &format!("shop/no-{name}"), 4), "{status:?}");
+        put(&world, &ana(), TEA, value.clone());
+        yes(&world, TEA);
+        assert!(accepts(&world, &format!("shop/yes-{name}"), 4), "{status:?}");
+    }
+}
+
+fn its_last_day_moves_on<S: Store>(world: World<S>) {
+    give(&world, TEA, &terms(&json!({"until": "2026-03-01"})));
+    world.later(2 * 24 * 60);
+    assert!(!accepts(&world, "shop/a", 4));
+    put(&world, &ana(), TEA, holds(&terms(&json!({"until": "2026-06-01"})), ""));
+    assert!(!accepts(&world, "shop/b", 4), "the new day needs a yes");
+    yes(&world, TEA);
+    assert!(accepts(&world, "shop/c", 4));
+}
+
+fn it_was_paused_and_goes_on<S: Store>(world: World<S>) {
+    give(&world, TEA, &terms(&json!({})));
+    for round in 0..2 {
+        let pause = PauseMandate { mandate: Some(key(TEA)), why: "I look first".into() };
+        block_on(world.team.pause_mandates(&ana(), &pause)).unwrap();
+        assert!(!accepts(&world, &format!("shop/no{round}"), 4));
+        block_on(world.team.resume_mandate(&ana(), &ResumeMandate { mandate: key(TEA) })).unwrap();
+        assert!(accepts(&world, &format!("shop/yes{round}"), 4), "round {round}");
+    }
 }
