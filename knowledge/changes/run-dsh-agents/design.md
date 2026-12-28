@@ -73,24 +73,32 @@ The image has a fixed `dsh`, and a settings file that switches off its reports o
 ## The settings of the computer
 
 ```toml
+[bundles."plugins/dsh"]
+sha256 = "…"
+env = { DEEPSEEK_KEY = "…" }
+
 [agents."agents/builder"]
 harness = "plugins/dsh"
 image = "sha256:…"
-takes = "every task for it"
+proxy = "sha256:…"
 model = "deepseek-flash"
+model_at = "https://api.deepseek.com/anthropic"
 key = "DEEPSEEK_KEY"
 hosts = ["github.com", "registry.npmjs.org"]
 tokens_per_day = 5_000_000
-hours = 4
 processors = 2
-memory = "2 GB"
+memory_mb = 2048
 processes = 256
-disk = "10 GB"
+disk_mb = 10_240
 ```
+
+`proxy` is the image of Factkeep for Linux, from `deploy/Containerfile`. `model_at` stands here and not in the bundle, because the key goes there. `takes` and `hours` come with tasks that are no questions, in part 3.
 
 In the trial, 2 processors, 2 GB and 256 processes were enough, and the most that was used was 337 MB. Large builds need more, and then the owner of the computer writes more. 5 million tokens are about 140 tasks as small as those of the trial. `hours` and `disk` are still guesses. Without `tokens_per_day` or `image` the runner refuses the agent, so nobody runs one without a limit. The key stands where the settings of scripts stand today, until `keep-secrets` has a better place. The runner refuses a file with a key that others can read. If the owner accepts `keep-secrets`, the proxy uses its code to add the key, so that there is one such place and not two.
 
-`factkeep runner check` starts the container without an agent and tries the walls: a file of the computer, an address on the local network, a host that is not allowed. It says in one line each what held.
+`factkeep runner check` starts a container in the place of the agent and tries the walls: a file of the computer, an address on the local network, a host that is not allowed. It says in one line each what held. What tries them is Factkeep itself, from the image of the proxy, so it needs nothing from the image of the harness. The runner does the same once after each start, before the first work of an agent.
+
+**An agent answers a tool first.** The runner of 0.1 starts an agent when a question to a tool waits for it. An agent with a harness takes the same way, so it does not wait for the runner for any task. Until messages exist, each question gets a new session in the same folder: old talk would only cost tokens and mix two questions.
 
 ## The walls
 

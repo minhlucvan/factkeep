@@ -61,9 +61,9 @@ Run on 28 December 2026 on a Mac with OrbStack, `dsh` 0.4.0-rc.1 and Node 24.24.
 
 ## Not run
 
-- **The proxy inside the program `factkeep`.** It is not joined to the runner yet, so `cargo test -p factkeep` does not run its tests, and no scenario of `agent-container` is held by a test.
-- **A tunnel to a real host** through the new proxy. Port 443 cannot be had in a test. The trial did it with the old one.
-
+- **The new way with the real model.** `evals/dsh/whole.py` used a stand-in. The trial used the real one with the old proxy.
+- A tunnel to an allowed host through the new proxy. Refusals were tried, and the trial did both with the old one.
+- Too much memory, too many processes and a full folder with the new runner. The limits are those of the trial, where memory and processes held.
 - A computer with Linux. The containers ran in the small Linux machine of OrbStack.
 - Work that is longer than a minute, and a task handed in over Factkeep's MCP server.
 - A limit for the disk. In the trial nothing held it.
@@ -99,3 +99,32 @@ The proxy, tried alone with the small crates that it needs, because the whole pa
 **One fault was found after that.** `nothing_goes_on_that_is_hidden_in_a_call` passed at first and then failed in 15 of 15 runs. If a call was refused with bytes unread, the connection was cut before the reason arrived. The refusal itself held. The proxy now ends its answer and reads the rest away for one second. After that 0 of 15 runs failed.
 
 The rule for addresses then moved from the core to the runner, because `cargo xtask check` lets the core use no `std::net`. Its test moved with it.
+
+## One agent from the beginning to the end
+
+29 December 2026, after version 0.1.0 was merged in.
+
+**In tests**, with a real server, runner and proxy, and a stand-in for the container program and for `dsh`: `cargo test -p factkeep --test server boxed`, 9 tests, none failed. **They were written before the code, but not run against the old program**, so there is no red run of them. In its place each promise was broken by hand afterwards, one at a time:
+
+| Broken | Noticed |
+| --- | --- |
+| A permission is granted | yes |
+| A link that the agent left is followed | yes |
+| An open wall does not stop the start | yes |
+| Nobody hears that the limit was reached | yes |
+| A harness that nobody approved runs | yes |
+| The agent stands in the open network | yes |
+| The containers stay | yes |
+
+**With real containers and the real `dsh`**, and a stand-in for the model: `python3 evals/dsh/whole.py`, 38 seconds.
+
+| Seen | |
+| --- | --- |
+| The walls | 8 of 8 held, in 13 seconds |
+| The question of the shop plugin, with two scripts before it | answered, and proposed under the name of the agent |
+| The key and the login | in no file of its folder, and in no call to the model |
+| Afterwards | no container left |
+
+**The control:** an ordinary container reached a server on this Mac, by name and by its address in the network, and the internet.
+
+`python3 evals/dsh/whole.py --kill`: the runner was killed while a command ran in the container. No container ran 4.5 seconds later. Two stopped ones were left, and the next start took them and their networks away.

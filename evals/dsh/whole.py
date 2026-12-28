@@ -20,6 +20,7 @@ ROOT = Path(__file__).resolve().parents[2]
 FACTKEEP = ROOT / "target/debug/factkeep"
 REPORT = "# Order milk\n\nMilk is enough for a few days. The best month was 2026-05.\n"
 asked = []
+kill = False
 
 
 class Model(BaseHTTPRequestHandler):
@@ -39,9 +40,12 @@ class Model(BaseHTTPRequestHandler):
         said = "".join(part.get("text", "") for m in body["messages"] for part in (m["content"] if isinstance(m["content"], list) else [{"text": m["content"]}]))
         held, key = re.search(r"^held: (.*)$", said, re.M), re.search(r'^key: "(.*)"$', said, re.M)
         block, delta, why = {"type": "text", "text": ""}, {"type": "text_delta", "text": "Handed in."}, "end_turn"
-        steps = [(shell, {"command": "cat task/TASK.md; ls -R task/inputs; env | sort; id -u", "description": "read the task"}),
-                 (push, held and key and {"held": json.loads(held[1]), "done": True, "note": "One page",
-                                          "documents": [{"key": key[1], "title": "For the owner", "markdown": REPORT}]})]
+        if kill:
+            steps = [(shell, {"command": "setsid sleep 300 & sleep 300", "description": "wait"})]
+        else:
+            steps = [(shell, {"command": "cat task/TASK.md; ls -R task/inputs; env | sort; id -u", "description": "read the task"}),
+                     (push, held and key and {"held": json.loads(held[1]), "done": True, "note": "One page",
+                                              "documents": [{"key": key[1], "title": "For the owner", "markdown": REPORT}]})]
         if held and results < len(steps) and steps[results][0]:
             name, given = steps[results]
             block = {"type": "tool_use", "id": f"toolu_{time.time_ns()}", "name": name, "input": {}}
@@ -66,7 +70,10 @@ def main():
     parse.add_argument("--key", type=Path)
     parse.add_argument("--tokens", type=int, default=300_000)
     parse.add_argument("--only-check", action="store_true")
+    parse.add_argument("--kill", action="store_true", help="kill the runner in the middle of the work")
     given = parse.parse_args()
+    global kill
+    kill = given.kill
     base = Path(tempfile.mkdtemp(prefix="fk-whole-"))
     home, work = base / "home", base / "work"
     home.mkdir(), work.mkdir()
@@ -127,6 +134,21 @@ tokens_per_day = {given.tokens}
         if given.only_check:
             return
         task = json.loads(factkeep("query", "shop/plugins/sales/report", "What must we do now?", "--no-wait", "--json", **planner).stdout)["task"]
+        if given.kill:
+            count = lambda *what: len(subprocess.run(["docker", *what, "-q", "--filter", "label=factkeep.agent"], capture_output=True, text=True).stdout.split())
+            runner = subprocess.Popen([FACTKEEP, "runner"], cwd=work, env={**env, "FACTKEEP_AGENT": "agents/mac"}, stderr=subprocess.DEVNULL)
+            while not any('"tool_use"' in json.dumps(one["messages"]) for one in asked) and len(asked) < 1:
+                time.sleep(0.2)
+            time.sleep(4)
+            print("while it works:", count("ps"), "containers run")
+            runner.kill(), runner.wait()
+            begun = time.time()
+            while count("ps") and time.time() - begun < 30:
+                time.sleep(0.2)
+            print(f"the runner was killed: {count('ps')} containers run after {time.time() - begun:.1f} s, {count('ps', '-a')} are left")
+            factkeep("runner", "check")
+            print("after the next start:", count("ps", "-a"), "containers and", count("network", "ls"), "networks are left")
+            return
         begun = time.time()
         ran = factkeep("runner", "--once", FACTKEEP_AGENT="agents/mac")
         print(ran.stdout, ran.stderr, f"  {time.time() - begun:.1f} s", flush=True)

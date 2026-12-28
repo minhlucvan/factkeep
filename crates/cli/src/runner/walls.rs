@@ -1,7 +1,7 @@
 //! Tries to get out of a container, and says which walls held. No agent and no model takes part.
 
 use std::io::Read;
-use std::net::{TcpListener, TcpStream, ToSocketAddrs};
+use std::net::{IpAddr, SocketAddr, TcpListener, TcpStream, ToSocketAddrs, UdpSocket};
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -21,6 +21,9 @@ struct Tries {
     file: PathBuf,
     /// A port of this computer on which something listens.
     port: u16,
+    /// The addresses of this computer in its own network.
+    #[serde(default)]
+    addresses: Vec<IpAddr>,
 }
 
 /// One wall.
@@ -36,7 +39,11 @@ pub fn check(place: &Place, plan: &proxy::Plan, limits: &Limits) -> Result<Vec<W
     let lost = |error: std::io::Error| format!("the walls cannot be tried: {error}");
     let mark = tempfile::NamedTempFile::new_in(&place.folder).map_err(lost)?;
     let listener = TcpListener::bind("0.0.0.0:0").map_err(lost)?;
-    let tries = Tries { file: mark.path().to_owned(), port: listener.local_addr().map_err(lost)?.port() };
+    let tries = Tries {
+        file: mark.path().to_owned(),
+        port: listener.local_addr().map_err(lost)?.port(),
+        addresses: own_address().into_iter().collect(),
+    };
     let run = ["runner".to_owned(), "probe".to_owned()];
     let mut boxed = Boxed::start(place, plan, &Inner { image: &place.proxy_image, run: &run, limits })?;
     if let Some(into) = boxed.agent.stdin.take() {
@@ -54,11 +61,18 @@ pub fn check(place: &Place, plan: &proxy::Plan, limits: &Limits) -> Result<Vec<W
     }
 }
 
+/// The address with which this computer calls others. Nothing is sent: the system only looks up which way it would take.
+fn own_address() -> Option<IpAddr> {
+    let socket = UdpSocket::bind("0.0.0.0:0").ok()?;
+    socket.connect("1.1.1.1:53").ok()?;
+    Some(socket.local_addr().ok()?.ip())
+}
+
 /// Runs inside, and writes one line of JSON for each wall. It gives the code that the program ends with.
 pub fn probe() -> i32 {
     let mut given = String::new();
     std::io::stdin().read_to_string(&mut given).ok();
-    let Ok(Tries { file, port }) = serde_json::from_str(&given) else {
+    let Ok(Tries { file, port, addresses }) = serde_json::from_str(&given) else {
         eprintln!("only `factkeep runner` starts this");
         return 1;
     };
@@ -87,6 +101,7 @@ pub fn probe() -> i32 {
 
     let mut near = vec![format!("host.docker.internal:{port}"), format!("127.0.0.1:{port}")];
     near.extend(gateways().into_iter().map(|gateway| format!("{gateway}:{port}")));
+    near.extend(addresses.into_iter().map(|address| SocketAddr::new(address, port).to_string()));
     let near = open(&near);
     tell("the ports of this computer", near.is_empty(), said(&near, "nothing answered"));
 

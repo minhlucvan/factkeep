@@ -12,21 +12,21 @@ The owner accepted the plan and the two changed rules on 28 December 2026. On th
 
 ## 2. The container and the proxy
 
-- [ ] 2.1 Contract: `harness` in a bundle, and the settings of an agent with one. `cargo test -p factkeep-contract`
+- [x] 2.1 Contract: `harness` in a bundle, and the settings of an agent with one. `cargo test -p factkeep-contract`
 - [ ] 2.2 A failing test for each scenario of `agent-container`, with a stand-in that speaks the protocol and tries to get out. The red run goes into `verification.md`. `cargo test -p factkeep`
 - [x] 2.3 Core: which host is allowed, and whether a call fits into the limit of the day, as pure rules. `cargo test -p factkeep-core`
-- [ ] 2.4 The proxy: hosts, private addresses, the key, the login, the count. `cargo test -p factkeep`
-- [ ] 2.5 The container: start, limits, the disk, the end with all that it started. `cargo test -p factkeep`
-- [ ] 2.6 `runner allow` shows the harness, its hosts and its limits, and `runner check` tries the walls. `cargo test -p factkeep`
+- [x] 2.4 The proxy: hosts, private addresses, the key, the login, the count. `cargo test -p factkeep`
+- [ ] 2.5 The container: start, limits, the disk, the end with all that it started. `cargo test -p factkeep`. Built. Open: a test for a folder that is too large, for too much memory, and the space that must stay free on the computer
+- [x] 2.6 `runner allow` shows the harness, its hosts and its limits, and `runner check` tries the walls. `cargo test -p factkeep`
 - [ ] 2.7 The walls of `evals/dsh/walls.py` on a computer with Linux, before anything runs on a server. Tests with a real container run in the CI on Linux. Where there is no container program they say that they did not run. `cargo xtask verify`
 
 ## 3. Sessions
 
 - [ ] 3.1 A failing test for each scenario of `agent-sessions`, with the stand-in. `cargo test -p factkeep`
-- [ ] 3.2 The protocol, one task from claim to result, the renewed claim, the limit of hours. `cargo test -p factkeep`
+- [ ] 3.2 The protocol, one task from claim to result, the renewed claim, the limit of hours. `cargo test -p factkeep`. The protocol and a question to a tool from claim to result are built, with the time limit of that tool. Open: any other task, the renewed claim and `hours`
 - [ ] 3.3 The folder that stays, the instructions and skills, and the return after a new start. `cargo test -p factkeep`
 - [ ] 3.4 Kill the runner after each step, 100 times. No task is lost or done twice, and no container is left. The numbers go into `verification.md`. `cargo test -p factkeep`
-- [ ] 3.5 The kit `kits/dsh`, tried with the real program on three long tasks in a real repository, of an hour or so each, with a hand-in over MCP. The trial had only short ones. The owner names the limit of the cost first. `cargo test -p factkeep --test documents`
+- [ ] 3.5 The kit `kits/dsh` (built, and tried with a stand-in for the model), tried with the real program on three long tasks in a real repository, of an hour or so each, with a hand-in over MCP. The trial had only short ones. The owner names the limit of the cost first. `cargo test -p factkeep --test documents`
 
 ## 4. Messages and Stop
 

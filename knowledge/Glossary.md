@@ -44,6 +44,8 @@ One word for each thing, in code, specs and talk.
 | Bundle | A folder with a `plugin.toml` and its tools and triggers. It is an artifact, so a person approves each version | package |
 | Trigger | What makes a tool of its bundle answer by itself: a change, an approval or a time of day | hook, automation |
 | Runner | The program that answers questions to tools on the computer of a person who allows it | worker, executor |
+| Harness | A program from a bundle that runs an agent in a container | engine, runtime |
+| Proxy | The only way out for an agent in a container. It adds the keys, holds the hosts and counts the tokens | gateway |
 | Selector | A plugin that orders search results and leaves out what does not help | reranker, gate |
 | Processor | A plugin that turns a document into proposed facts with quotes | parser, extractor |
 | Connector | A plugin that fills a folder from a source | sync, importer |
