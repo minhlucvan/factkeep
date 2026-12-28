@@ -108,6 +108,11 @@ def requests(known):
         ("POST", "/v1/team/give_up", {"held": known["held"], "note": "mine"}), ("POST", "/v1/team/board", {}), ("POST", "/v1/team/journal", {}), ("POST", "/v1/team/review", {"key": known["key"], "saw": 2, "act": "approve"}),
         ("POST", "/v1/members", {}), ("GET", f"/w/{known['key']}", None), ("GET", "/llms.txt", None),
     ]
+    # The addresses that only the app uses stand in no description, so they are read from the source.
+    source = (ROOT / "crates/server/src/web.rs").read_text()
+    body = {**get, "key": known["key"], "in": "secret", "saw": 2, "act": "approve", "text": "mine", "name": "kind", "page": known["key"], "id": known["id"]}
+    for post, path in sorted(set(re.findall(r'\((true|false), "(/api/[a-z/]+)"', source))):
+        all_of_them.append(("POST", path, body) if post == "true" else ("GET", f"{path}?key={known['key']}&words={CANARY}&in=secret", None))
     return all_of_them
 
 
