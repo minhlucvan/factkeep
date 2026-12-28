@@ -237,6 +237,13 @@ a.nav {
 .tw2 {
   position: relative;
 }
+/* The name of each page stays in sight while a wide table moves below it. */
+.grid2 tr > :first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  background: var(--bg);
+}
 .grid2 th > span {
   display: flex;
   gap: 7px;
