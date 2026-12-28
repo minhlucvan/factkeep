@@ -1,21 +1,43 @@
-  :root { color-scheme: light dark; --sheet: #ffffff; --ink: #23211e; --soft: #66625b; --line: #e8e6e2; --rise: #f0eeeb; --act: #1f5fbf; --on-act: #ffffff; --bad: #ad3027; }
-  @media (prefers-color-scheme: dark) { :root { --sheet: #191919; --ink: #e8e6e2; --soft: #a5a199; --line: #33322f; --rise: #2a2927; --act: #7fb0f5; --on-act: #0f1f36; --bad: #f1938a; } }
-  * { box-sizing: border-box; }
-  body { max-width: 40rem; margin: 12vh auto 4rem; padding: 0 1.25rem; background: var(--sheet); color: var(--ink); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-  h1 { margin: 0 0 .6rem; font-size: 38px; font-weight: 700; line-height: 1.15; letter-spacing: -.022em; overflow-wrap: anywhere; }
-  h2 { margin: 2.2rem 0 .3rem; font-size: 17px; font-weight: 650; }
-  p { margin: .4rem 0; } a { color: var(--act); }
-  .soft { color: var(--soft); }
-  label { display: block; margin-top: 1rem; font-size: 14px; font-weight: 600; }
+  /* The look of the app before it is open: the values of `web/design/app.css`, which a test compares. */
+  :root { color-scheme: light dark; --bg: light-dark(#fff,#191919); --ink: light-dark(#23211e,#e8e6e2); --soft: light-dark(#6f6b64,#9d9991); --line: light-dark(#e8e6e2,#33322f); --hover: light-dark(#f0eeeb,#2a2927); --act: light-dark(#1f5fbf,#7fb0f5); --on: light-dark(#fff,#0f1f36); --grey: light-dark(#edebe8,#373632); --yellow: light-dark(#faefc3,#4a4020); --green: light-dark(#dcefdc,#264232); --teal: light-dark(#d5eeee,#1f4346); }
+  :root { --bad: light-dark(#ad3027,#f1938a); }
+  * { box-sizing: border-box; min-width: 0; }
+  body { display: grid; place-items: center; min-height: 100dvh; margin: 0; padding: 24px; background: var(--bg); color: var(--ink); font: 16px/1.55 Inter, -apple-system, "Segoe UI", sans-serif; }
+  main { width: min(470px, 100%); }
+  main.wide { width: min(620px, 100%); padding-block: 24px; }
+  .i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .pic { display: grid; place-items: center; width: 64px; height: 64px; margin-bottom: 22px; border-radius: 14px; }
+  .pic .i { width: 30px; height: 30px; }
+  .yellow { background: var(--yellow); } .teal { background: var(--teal); } .green { background: var(--green); } .grey { background: var(--grey); }
+  h1 { margin: 0 0 22px; font-size: 32px; font-weight: 700; line-height: 1.2; letter-spacing: -.02em; overflow-wrap: anywhere; }
+  h2 { margin: 30px 0 4px; font-size: 17px; font-weight: 600; }
+  p { margin: 0; } a { color: var(--act); }
+  .soft { color: var(--soft); font-size: 14.5px; }
+  h1 + .soft { margin-top: -12px; }
   [hidden] { display: none !important; }
-  input { display: block; width: 100%; margin-top: .3rem; padding: .55rem .7rem; font: inherit; color: inherit; background: var(--sheet); border: 1px solid var(--soft); border-radius: 6px; }
-  button { margin-top: 1.4rem; padding: .5rem 1rem; font: inherit; font-weight: 550; color: var(--on-act); background: var(--act); border: 1px solid var(--act); border-radius: 6px; cursor: pointer; }
-  button.copy { margin-top: .6rem; color: var(--ink); background: var(--sheet); border-color: var(--line); }
-  button.copy.main { color: var(--on-act); background: var(--act); border-color: var(--act); }
-  :focus-visible { outline: 2px solid var(--act); outline-offset: 2px; border-radius: 3px; }
-  pre { margin: .6rem 0 0; padding: .7rem .9rem; border-radius: 6px; background: var(--rise); font: 13px/1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+  label { display: block; margin-bottom: 6px; font-weight: 600; }
+  input:not([type=hidden]) + label { margin-top: 18px; }
+  input { width: 100%; padding: 11px 14px; font: inherit; font-size: 18px; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 9px; }
+  input:focus-visible { outline: 2px solid var(--act); outline-offset: -1px; }
+  [role=alert] { margin-top: 8px; color: var(--bad); font-size: 14.5px; }
+  form:has([role=alert]) input:not(:focus) { border-color: var(--bad); }
+  /* It is about the whole form, so it stands above it. */
+  main > [role=alert] { margin: 0 0 18px; }
+  ul { margin: 20px 0 0; padding: 0; list-style: none; }
+  li { display: flex; gap: 10px; align-items: flex-start; padding: 5px 0; }
+  li .i { margin-top: 3px; }
+  .acts { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin-top: 22px; }
+  button, a.main { display: inline-block; padding: 10px 20px; font: inherit; font-weight: 600; text-decoration: none; overflow-wrap: anywhere; color: var(--on); background: var(--act); border: 1px solid var(--act); border-radius: 9px; cursor: pointer; }
+  button.copy { margin-top: 10px; padding: 6px 14px; font-size: 14.5px; color: var(--ink); background: var(--bg); border-color: var(--line); }
+  button.copy.main { color: var(--on); background: var(--act); border-color: var(--act); }
+  .copied { margin-left: 12px; color: var(--soft); font-size: 14.5px; }
+  pre { margin: 10px 0 0; padding: 12px 14px; border-radius: 9px; background: var(--hover); font: 13px/1.5 ui-monospace, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
   /* It is written for people too, and they read it first. */
-  #admin { font: inherit; }
-  .copied { margin-left: .8rem; color: var(--soft); font-size: 14px; }
-  [role=alert] { padding-left: .75rem; border-left: 3px solid var(--bad); }
-  @media (max-width: 600px) { body { margin-top: 6vh; } h1 { font-size: 31px; } }
+  #admin { font: inherit; font-size: 14.5px; }
+  code { padding: 1px 5px; border-radius: 4px; background: var(--hover); font: 13px/1.5 ui-monospace, Menlo, monospace; overflow-wrap: anywhere; }
+  details { margin-top: 34px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 14.5px; }
+  summary { width: fit-content; padding: 4px 0; color: var(--soft); cursor: pointer; }
+  summary:hover { color: var(--ink); }
+  details p { margin-top: 8px; }
+  :is(button, a, summary, pre):focus-visible { outline: 2px solid var(--act); outline-offset: 2px; border-radius: 9px; }
+  @media (max-width: 600px) { body { place-items: start center; padding-top: 12vh; } main.wide { padding-top: 0; } .acts button, a.main { width: 100%; min-height: 46px; text-align: center; } }

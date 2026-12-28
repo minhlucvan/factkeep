@@ -34,11 +34,14 @@ const MOST_SPACES: usize = 50;
 const SIGN_IN: &str = include_str!("sign-in.html");
 /// The look of the pages before the app. It stands in each of them, so nothing else has to be asked for.
 const LOOK: &str = include_str!("door.css");
-const WRONG: &str =
-    "<p role=\"alert\">This key is not good. Look for a missing letter, or ask for a new key.</p>";
+/// What is wrong stands below the field.
+const WRONG: &str = "<p id=\"why\" role=\"alert\">This key is not good. Look for a missing letter, or ask for a new \
+     key.</p>";
 
-const NO_PERSON: &str = "<p role=\"alert\">Only a person signs in here, with their own key. An agent logs in with \
-     <code>factkeep login --as agents/NAME</code>, on a computer where a person is logged in.</p>";
+/// It fits the key of an agent and the login of a computer, because the page takes neither.
+const NO_PERSON: &str = "<p id=\"why\" role=\"alert\">This key belongs to an agent or to a computer. Sign in with \
+     your own key, or ask for one. An agent logs in with <code>factkeep login --as agents/NAME</code>, on a computer \
+     where a person is logged in.</p>";
 
 /// How many browsers sign in at once, and how long each may take to send its form.
 const STARTING: usize = 64;
@@ -281,7 +284,12 @@ pub(crate) fn ask_for_key(why: Asking, wanted: Option<&str>) -> Response {
         Asking::NoPerson => (StatusCode::FORBIDDEN, NO_PERSON),
     };
     let to = wanted.map(|to| format!("<input type=\"hidden\" name=\"to\" value=\"{}\">", escaped(to)));
-    bare(status, SIGN_IN.replace("<!--wrong-->", said).replace("<!--to-->", &to.unwrap_or_default()))
+    let mut page = SIGN_IN.replace("<!--wrong-->", said);
+    if !said.is_empty() {
+        // Whoever hears the page and stands in the field hears the reason too.
+        page = page.replacen("id=\"key\"", "id=\"key\" aria-describedby=\"why\"", 1);
+    }
+    bare(status, page.replace("<!--to-->", &to.unwrap_or_default()))
 }
 
 /// The page that asks for a key, also for someone who is signed in and wants to add a space.
@@ -374,6 +382,22 @@ mod tests {
 
     use super::*;
 
+    /// The pages before the app have the colours of the app. They cannot load its style, so they hold a copy.
+    #[test]
+    fn the_door_has_the_colours_of_the_app() {
+        let app = include_str!("../../../web/design/app.css");
+        let root = LOOK.split_once(":root {").unwrap().1.split_once('}').unwrap().0;
+        let colours: Vec<_> = root.split(';').map(str::trim).filter(|one| one.starts_with("--")).collect();
+        assert!(colours.len() > 6, "{colours:?}");
+        for colour in colours {
+            let plain = colour.replace(": ", ":");
+            assert!(
+                app.contains(&plain),
+                "`web/design/app.css` has another value than `{colour}` in `door.css`"
+            );
+        }
+    }
+
     const HOUR: i64 = 60 * 60 * 1000;
 
     fn line(space: &str, id: &str) -> KeyLine {
@@ -414,6 +438,7 @@ mod tests {
     fn a_visit_without_tls_ends_when_nobody_uses_it() {
         assert_eq!(asks(false, &[7, 7, 7, 9, 0]), [true, true, true, false, false]);
         assert_eq!(asks(true, &[100, 60, 9]), [true, true, false]);
+        assert!(SIGN_IN.contains("for up to a week"), "the page promises what stands here");
         // Use does not keep it open for ever.
         let week = asks(false, &[7; 25]);
         assert!(week[..23].iter().all(|open| *open) && !week[24], "{week:?}");
