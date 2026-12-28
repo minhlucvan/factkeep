@@ -17,4 +17,4 @@ pub(crate) use follow::{Behind, Bell, Follower};
 pub(crate) use lines::{Known, Line};
 pub(crate) use says::found;
 pub(crate) use search::{Found, Rank, line_with};
-pub(crate) use words::Asked;
+pub(crate) use words::{Asked, cut as cut_words};
