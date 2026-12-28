@@ -26,7 +26,7 @@ The page of an agent SHALL show the whole handbook as its text. How to start the
 #### Scenario: An undo keeps good results
 - **GIVEN** an agent on trial with one good result
 - **WHEN** a person decides anew about it, and then presses "Undo"
-- **THEN** it is on trial as before, and its good result still counts
+- **THEN** it is on trial as before, and its good result still counts. The message about it has no "Undo", because that would bring the first decision back. Neither has a page of an agent that someone only opens
 
 #### Scenario: Someone else was faster
 - **GIVEN** an agent that a person has just let go
