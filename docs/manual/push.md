@@ -25,6 +25,8 @@ Gives back what you made for a task: documents, facts and tips, all or nothing.
 | `used` | The tips that helped you, by the names that `claim` gave |
 | `learned` | Tips for the next one: `key`, `title`, `when`, `do`, `why`, `ends_if`, and `not_when` if you like. `saw` changes one |
 | `stays` | Results that the task must give and that need no change, each with why |
+| `suggest` | Other words for a page that tells you how to work, which only you try: `{"page": "notes/offer", "saw": 3, "edits": [{"old": "One text.", "new": "Two texts."}], "why": "…"}`, and `path` for a file in a folder |
+| `tried` | The suggestion whose words led to these `documents` |
 | `done` | `true` ends the task. Without it your work is saved, and the task stays yours |
 | `note` | What you did, and what is left |
 

@@ -2,35 +2,39 @@
 
 ## Sizes
 
-`tools/list` in characters, from the stored list of the tools in the branch that has the shorter words (971ab2c8). To be measured again from a running server.
+`tools/list` in characters, worked out from the stored list of the sixth join (30b5d846) and the approved words for work that follows a page. To be measured again from a running server.
 
-| | For an agent | For a person |
-| --- | --- | --- |
-| Now | 9,871 | 9,910 |
-| `manual` adds | 246 | 246 |
-| With it | 10,117 | 10,156 |
-| After the table below | 9,847 | 9,886 |
+| | A person | An agent that works | One that only reads |
+| --- | --- | --- | --- |
+| The join | 9,910 | 9,871 | 2,704 |
+| With the words of `follow-a-page` | 9,993 | 9,954 | 2,704 |
+| With `manual`, which takes 240 | 10,233 | 10,194 | 2,944 |
+| After the table below | 9,937 | 9,898 | 2,926 |
 
-The limit is 10,000, so `manual` does not fit without this table.
+The limit is 10,000. After the table, 62 characters stay free for a person.
 
 ## What moves into the manual
 
-**Nothing of this is done. The lead decides first.** Every other sentence stays where it is. What leaves the short words stands in the manual already, on the page of the same tool.
+**Nothing of this is done. The lead decides first.** Every other sentence stays where it is. What leaves the short words stands on the page of the same tool.
 
-| Field | Now | Then | Saves |
-| --- | --- | --- | --- |
-| `write` `changes.made` | How it was made, such as {"how": "formula", "words": "spend / days"}. Never put a login in | Never put a login in | 70 |
-| `write` `changes.public_at` | When anyone could have known it, such as 2026-12-25, if the source says so: never guess | When anyone could have known it, if the source says so: never guess | 20 |
-| `write` `changes.key` | Lower case words joined by - and /, such as team/price | Such as team/price | 36 |
-| `write` `changes.rests_on` | The keys it was worked out from, at their version now, or key@3. Give it again with a new value | The keys it was worked out from, or key@3. Give it again with a new value | 22 |
-| `write` `changes.evidence` | Where it was read, with the exact words. Give it again with a new value | With the exact words. Give it again with a new value | 19 |
-| `push` `learned` | Tips for next time: {"key": "sales/tips/ask", "title", "when", "do", "why", "ends_if"}. `saw` changes one | Tips for next time: {"key": "sales/tips/ask", "title", "when", "do", "why", "ends_if"} | 19 |
-| `assign` `tasks.inputs` | Keys to work from, or key@3 for version 3 | Keys to work from, or key@3 | 14 |
-| `assign` `tasks.gives` | Results it must give, each with its `form` in words | Results it must give | 31 |
-| `find` `by` | Only by writers whose name has this in it: not proof | Part of a writer's name: not proof | 18 |
-| `push` `documents.markdown` | The whole text. Or `html` or `json` | The whole text | 21 |
+| Field | Now | Then | Saves | What an agent could do wrong without it |
+| --- | --- | --- | --- | --- |
+| `write` `changes.made` | How it was made, such as {"how": "formula", "words": "spend / days"}. Never put a login in | Never put a login in | 78 | Leave the recipe out, or guess its form. The refusal says it |
+| `write` `changes.key` | Lower case words joined by - and /, such as team/price | Such as team/price | 36 | Write a key with capitals. It is refused with what a key looks like |
+| `assign` `tasks.gives` | Results it must give, each with its `form` in words | Results it must give | 31 | Not see that `form` is there: the schema still names it |
+| `write` `changes.rests_on` | The keys it was worked out from, at their version now, or key@3. Give it again with a new value | Keys it was worked out from, or key@3. Give it again with a new value | 26 | Not know that a key alone means the version now. That is what happens |
+| `push` `documents.markdown` | The whole text. Or `html` or `json` | The whole text | 21 | Not see `html` and `json`: the schema still names them |
+| `write` `changes.public_at` | When anyone could have known it, such as 2026-12-25, if the source says so: never guess | When anyone could have known it, if the source says so: never guess | 20 | Write a date in another form. The refusal shows one |
+| `push` `learned` | Tips for next time: {"key": "sales/tips/ask", "title", "when", "do", "why", "ends_if"}. `saw` changes one | Tips for next time: {"key": "sales/tips/ask", "title", "when", "do", "why", "ends_if"} | 19 | Write a second tip and not correct the first. `saw` is on the page `push` |
+| `write` `changes.evidence` | Where it was read, with the exact words. Give it again with a new value | With the exact words. Give it again with a new value | 19 | Nothing: the schema names `source` and `quote` |
+| `find` `by` | Only by writers whose name has this in it: not proof | Part of a writer's name: not proof | 18 | Nothing |
+| `assign` `tasks.inputs` | Keys to work from, or key@3 for version 3 | Keys to work from, or key@3 | 14 | Not know what `@3` means here. `rests_on` shows the same form |
+| `push` `suggest` | Words only you try: page, saw, edits [{old, new}], why, in a folder path | Words only you try, in a folder path: see `manual` | 22 | Send edits in a wrong form. The refusal has a whole example |
+| `query` `tool` | Its key, or the `task` of an earlier question | Its key, or an earlier `task` | 16 | Nothing |
 
-What stays, although it is long: the four kinds of `write`, the example of a fact in `push`, `saw`, and what ends a claim. Agents need these in a usual call, and each wrong guess costs one.
+**Comes back:** `hold` says again that `give_up` is "so that another can try". It costs 24.
+
+What stays: the four kinds of `write`, the example of a fact in `push`, `saw`, that a push is all or nothing, what ends a claim, and that a person approves.
 
 ## Red
 
