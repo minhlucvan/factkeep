@@ -1,0 +1,167 @@
+# Design
+
+## What was looked at
+
+On 28 December 2026, with the documents and the source of `dsh` at 0.4.0-rc.1, and a copy of 0.2.2-rc.3 on a Mac.
+
+| Seen | How |
+| --- | --- |
+| Started with `--profile acp`, it was ready after 3.4 seconds, used about 230 MB, opened no port and ended by itself | Run once, without a network and without a key |
+| It has a shell, files, subagents, skills, web search, goals and MCP | Read in its list of parts |
+| Its sandbox leaves reading and the network open | Read in the source: the profiles for macOS and Linux |
+| It sends reports of its use unless that part is switched off | Read in its list of parts |
+
+**Not tried:** any call to a model, a task, a message, the container and the cost. Part 1 is there for that.
+
+## Who does what
+
+```text
+ person ── page ── server ◄── calls ── runner ──┬─ lines of JSON ── container: dsh, one folder
+                                                └─ starts ── proxy ◄── all traffic of the container
+                                                               ├─► the model      (adds the key, counts)
+                                                               ├─► Factkeep /mcp  (adds the login)
+                                                               └─► allowed hosts
+```
+
+- **The server starts nothing.** It keeps messages and tasks and passes on the live work.
+- **The runner** claims, starts, stops and asks the server for news with the waiting call that we have.
+- **The proxy** is `factkeep` in a second container. That one is joined to the closed network of the agent and to the outside. The container of the agent is joined only to the closed one. Part 1 shows whether this holds on macOS and Linux.
+
+## How we speak with dsh
+
+| Way | Why not, or why |
+| --- | --- |
+| One start for each task (`headless`) | No messages and no lasting session. Good enough for the trial, and used there |
+| Its own SDK protocol | Tells more, but has no call to cancel, and only `dsh` speaks it |
+| Its web app | Opens a port that controls the agent. The published hole was there |
+| **Agent Client Protocol over standard input and output** | Sessions that come back, live news, cancel, MCP servers. Chosen |
+
+It takes one prompt at a time for each session. So a message during work waits until that turn ends, and "Stop and say this" cancels first. The answer to a request for permission is always no, because inside the container nothing should ask.
+
+**The exact version counts.** The makers promise breaking changes, so the image is named by its SHA-256. A new version is a new image, a new version of the bundle, and two new approvals.
+
+## The bundle
+
+```toml
+name = "dsh"
+version = "0.1.0"
+protocol = 1
+
+[harness]
+about = "Runs agents with the DeepSeek Harness"
+image = "Containerfile"
+run = ["dsh", "--profile", "acp"]
+hosts = ["api.deepseek.com"]
+
+[pages.agents]
+title = "DeepSeek agents"
+shows = "agents"
+```
+
+`shows` names a part that the app has. In this change there is one, `agents`. We add a second one when a second bundle needs it. A page made by the bundle itself was rejected: code of a plugin in the browser would act with the rights of the person who looks.
+
+The image has a fixed `dsh`, and a settings file that switches off its reports of use, its web app and its own sandbox. That sandbox does not work inside most containers, and it is not the wall. The file cannot be written from inside.
+
+## The settings of the computer
+
+```toml
+[agents."agents/builder"]
+harness = "plugins/dsh"
+image = "sha256:…"
+takes = "every task for it"
+model = "deepseek-flash"
+key = "DEEPSEEK_KEY"
+hosts = ["github.com", "registry.npmjs.org"]
+tokens_per_day = 20_000_000
+hours = 4
+processors = 2
+memory = "4 GB"
+processes = 512
+disk = "10 GB"
+```
+
+These numbers are guesses, and part 1 replaces them. Without `tokens_per_day` or `image` the runner refuses the agent, so nobody runs one without a limit. The key stands where the settings of scripts stand today, until `keep-secrets` has a better place.
+
+`factkeep runner check` starts the container without an agent and tries the walls: a file of the computer, an address on the local network, a host that is not allowed. It says in one line each what held.
+
+## The walls
+
+| Danger | What holds it | What is left |
+| --- | --- | --- |
+| It reads files of the computer | Only its own folder is there. No home, no key, no control of the container program | A hole in the system itself: a container shares its core |
+| It reaches the server or other computers nearby | The proxy refuses private and local addresses, also if a name leads there | Only `/mcp` of its own space, with its own login |
+| It sends something out | Only allowed hosts | **Whoever may write to an allowed host can send data there.** The page of the runner says so |
+| It takes a key | It has none | It can use up the limit of the day |
+| It spends too much | Before each call the proxy sets aside the most that it can cost, and refuses if that is over the limit | The counts are those of the model's own answer |
+| It fills the disk | The system is read-only. The folder is measured each minute, and too much stops the session | It can be over for a minute. The runner starts nothing if the disk has too little left |
+| Text gives it orders | It can only propose, and reads facts as data | It can still do bad work. A person or a mandate sees it |
+| The runner's user is powerful | On Linux the container program must run without the rights of root, or the runner refuses | On a Mac it runs in a small machine of its own |
+
+**For work or code that nobody trusts, use a computer of its own.** We say so in the guide, and do not call the container safe against it.
+
+## Sessions
+
+- **One agent, one folder, one session** on a runner. `at_once` stays 1 for an agent with a harness. Two copies in one folder would write over each other.
+- **What starts it:** a task for it, or a message. Without either, nothing runs and nothing is paid. An idle container is ended after ten minutes, and the session comes back with the next one.
+- **Work:** the runner claims, gives the task as a prompt, and renews the claim while the agent works, up to `hours`. The agent hands in over MCP. If the turn ends without that, the task is given back with the reason, as the runner does today.
+- **Its instructions** are the approved version of its folder, with its skills. They are written into its own folder in the forms `AGENTS.md` and `SKILL.md`, which `dsh` reads.
+- **The server cannot be reached:** the agent goes on until its claim ends. Then the runner stops it, because someone else may have the task. So "Stop" reaches a lost computer at that time at the latest, and the page says that it has not arrived yet.
+- **Five sessions in a row without a result:** the runner stops the agent, as with other agents.
+
+| Button | What happens | What starts it again |
+| --- | --- | --- |
+| Stop | What it does ends, with all that it started. Its task is given back | A message, or "Go on" |
+| Turn off | The same, and it starts no more | Only someone at that computer |
+
+## Messages
+
+A message is one record below `sys/messages/`, under the name `_message`: who, when, the words, and what became of it. It is a new name that belongs to Factkeep.
+
+- **People with `work` or more write.** Whoever reads the space reads the messages.
+- **An agent reads only messages to itself.** It answers with the last words of its turn.
+- **Marked first, then given.** If the runner dies in between, the message says "It is not known whether the agent read this". It is not sent again by itself, because an order that is done twice can do harm.
+- **A message is no task.** If the agent should make something that lasts, it asks for a task, as any agent can. Then the work has an owner, a claim and a result.
+- **A question of the agent about its task** goes the way that exists, to Today.
+
+**The live work** is which tool runs, on what, and how it ended. The server holds the last 200 lines of a session in memory and writes them nowhere. The full log stays on the runner for 14 days. Rejected: every step as a fact. Nothing stored is ever deleted, and what a tool prints can hold anything.
+
+## Pages
+
+As few as possible, and as Notion has them. The owner looks at a drawing before anything is built.
+
+- **DeepSeek agents:** a table with name, what it does now, its runner, tokens today of its limit.
+- **The page of an agent,** which exists, gets three parts: the messages with one box to write in, the live work folded below, and the limits, which can only be read. "Stop" is at the top.
+- **Today** shows an agent that stopped by itself, with the reason.
+- **Runners** comes with `start-with-one-line` and gets the state of the container and what `runner check` found.
+
+If the bundle is taken back, its page goes and its agents stop. Their messages and work stay.
+
+## The cost
+
+Prices of [DeepSeek](https://api-docs.deepseek.com/quick_start/pricing) on 28 December 2026, for the dearer hours. The example is invented: 2 million tokens in, nine of ten from its memory, and 40,000 out.
+
+| Model | One such task |
+| --- | --- |
+| `deepseek-flash` | about 0.12 USD |
+| `deepseek-v4-pro` | about 0.50 USD |
+
+The limit counts tokens, because prices change. The page shows money only if the settings name a price.
+
+## The trial that can stop it
+
+Ten real tasks from an invented shop, each done by `dsh` and by Claude Code, in the same container and with the same time. The tasks, the marks and a limit for the cost are written before the first run, and the owner says yes to them. It goes on only if `dsh` does at least 8 of 10, and at most one fewer than Claude Code.
+
+## Later, if it is needed: a plugin inside dsh
+
+It could turn a message into a change of course in the middle of a turn, and refuse single tools before they run. `dsh` has the places for both. It would run with the rights of the agent, so it is a help and never a wall. It is worth it if people often use "Stop and say this" and lose work by it.
+
+## What would reverse it
+
+See [D-the-wall-is-ours](../../decisions/D-the-wall-is-ours.md).
+
+## Decided with the plan
+
+The owner accepted both as proposed on 28 December 2026.
+
+- **The network of an agent.** It is closed, except the model and the hosts that the computer names. Installing packages then needs their host. Rejected: all public hosts. It is easier, and an agent that was talked into something could send its folder anywhere.
+- **Who may write to an agent.** Everyone with `work`. Each message can cost money, up to the limit of the day.
