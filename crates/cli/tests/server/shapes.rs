@@ -440,6 +440,13 @@ fn of_work() -> Value {
         act("page.save", &json!({"key": key, "title": title, "text": text}));
     }
     let read = act("steps.read", &json!({"key": "handbook/release"}));
+    let wait: Vec<Value> = get("/v1/today")["yes"]["list"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|one| one["kind"] == "steps")
+        .cloned()
+        .collect();
     let decided = act("steps.decide", &json!({"key": "handbook/release", "saw": 1, "what": "approve"}));
     let followed = act("run.follow", &json!({"key": "handbook/release", "line": "Release 14"}));
     let run = followed["run"].as_str().unwrap();
@@ -453,7 +460,11 @@ fn of_work() -> Value {
     let mine = get("/v1/today")["mine"]["list"].clone();
     let shown = get("/v1/page/steps?key=handbook/release");
     let place = json!({"run": run, "result": result["what"]["key"], "saw": result["what"]["version"], "place": "news/14"});
+    let changed = act("run.place", &place);
+    let task = get(&format!("/v1/task?task={}", story["steps"][0]["task"].as_str().unwrap()));
     json!({
+        "steps_wait": wait,
+        "drafts": task["task"]["drafts"],
         "steps_read": read,
         "steps_decided": decided,
         "steps": shown,
@@ -463,7 +474,7 @@ fn of_work() -> Value {
         "run": story,
         "kept_steps": get(&format!("/v1/page/content?key={steps}&version=1&all=true"))["value"]["_steps"],
         "waits_for_me": mine,
-        "run_changed": act("run.place", &place),
+        "run_changed": changed,
         "stored": server.post(&ana, "/v1/store/get", &json!({"keys": ["nowhere"], "at": "latest"})).is(200).json(),
     })
 }

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import type { Accepted, AcceptedWay, Agents, Assigned, AtWork, Beginning, Called, ChangedCollection, Computer, Favourites, FieldRefused, FieldSet, FollowableList, Followed, Found, Head, Journal, Keys, LeftOver, Logins, MadeKey, MandateAsked, MandateChanged, MandateList, MandateStory, Me, Members, NewsTold, Page, PageSaved, PageSteps, PageStepsRead, Places, Reviewed, RoleSet, Rows, RunChanged, RunList, RunStory, SpaceMade, Spaces, StartText, StepsDecided, StepsRead, StoredThere, TaskLine, Tasks, TaskStory, TextFile, Tips, Today, Trash, Tried, Trust, Undone, Versions, WaitsForMe } from "./shapes.ts";
+import type { Accepted, AcceptedWay, Agents, Assigned, AtWork, Beginning, Called, ChangedCollection, Computer, Favourites, FieldRefused, FieldSet, FollowableList, Followed, Found, Head, Journal, Keys, LeftOver, Logins, MadeKey, MandateAsked, MandateChanged, MandateList, MandateStory, Me, Members, NeedsYes, NewsTold, Page, PageSaved, PageSteps, PageStepsRead, Places, Reviewed, RoleSet, Rows, RunChanged, RunList, RunStory, SpaceMade, Spaces, StartText, StepsDecided, StepsRead, StoredThere, TaskLine, Task, Tasks, TaskStory, TextFile, Tips, Today, Trash, Tried, Trust, Undone, Versions, WaitsForMe } from "./shapes.ts";
 
 // A Rust test reads the part between the two marks as JSON, and compares each with a real answer. TypeScript compares
 // them with the types. So neither can change alone. `fr\u006fm` is written so that `cargo xtask check` does not take it
@@ -870,6 +870,12 @@ const samples = /* samples */ {
   },
   "mandate_asked": { "commit": 19, "for": "agents/writer", "task": "sys/tasks/2026-02-06-6ed03d6a9fd0/mandate" },
   "mandate_changed": { "commit": 21, "mandate": "mandates/tea-prices", "version": 3 },
+  "steps_wait": [
+    { "key": "sys/steps/f1-2-v3h4", "version": 1, "kind": "steps", "title": "How we release", "by": "people/ana", "at": "2026-02-06T09:00:00Z" }
+  ],
+  "drafts": [
+    { "key": "sys/drafts/2026-02-06-6ed03d6a9fd0/step-1/1", "place": "release/news", "stays": true, "chosen": { "place": "news/14", "by": "people/ana" } }
+  ],
   "steps_read": {
     "commit": 7,
     "page": {
@@ -1284,6 +1290,8 @@ const samples = /* samples */ {
   undone: Undone;
   mandate_asked: MandateAsked;
   mandate_changed: MandateChanged;
+  steps_wait: NeedsYes[];
+  drafts: Task["drafts"];
   steps_read: StepsRead;
   steps_decided: StepsDecided;
   steps: PageSteps;
