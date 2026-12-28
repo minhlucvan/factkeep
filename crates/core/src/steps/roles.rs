@@ -5,6 +5,8 @@ use std::ops::Range;
 
 use factkeep_contract::{FactId, Key};
 
+use crate::folder::loose;
+
 use super::language::is_article;
 use super::sentences::Sentence;
 use super::{LinkedPage, Someone};
@@ -32,9 +34,19 @@ pub(super) struct Named<'a> {
 /// Reads a line that only says who has a role.
 pub(super) fn role(line: &Sentence, members: &[Someone], from: Option<&FactId>) -> Option<Role> {
     let (name, called) = line.says.trim_end_matches('.').split_once(':')?;
-    let (name, called) = (name.trim(), called.trim().to_lowercase());
-    let who = members.iter().filter(|one| one.called.to_lowercase() == called);
-    let who: Vec<Key> = who.map(|one| one.key.clone()).collect();
+    let (name, called) = (name.trim(), called.trim());
+    let whole = |one: &&Someone| {
+        one.called.to_lowercase() == called.to_lowercase()
+            || names_of(one).is_some_and(|names| names_at(called, 0, &names) == Some(called.len()))
+    };
+    let mut who: Vec<Key> = members.iter().filter(whole).map(|one| one.key.clone()).collect();
+    if who.is_empty() && !called.is_empty() {
+        who = by_first_name(called, 0, members)
+            .into_iter()
+            .filter(|(end, _)| *end == called.len())
+            .flat_map(|(_, who)| who)
+            .collect();
+    }
     let fits = is_role(name) && !who.is_empty();
     fits.then(|| Role { name: name.to_owned(), who, from: from.cloned() })
 }
@@ -66,12 +78,25 @@ pub(super) fn named<'a>(
     for one in members {
         let mut letters = one.called.chars();
         let large: String = letters.next().into_iter().flat_map(char::to_uppercase).chain(letters).collect();
-        let is = |at| name_at(&words, at, &one.called, false).or_else(|| name_at(&words, at, &large, false));
+        let names = names_of(one);
+        let is = |at| {
+            name_at(&words, at, &one.called, false)
+                .or_else(|| name_at(&words, at, &large, false))
+                .or_else(|| names_at(&words, at, names.as_ref()?))
+        };
         let Some(at) = first(&words, is) else { continue };
         match found.iter_mut().find(|other| other.role.is_none() && other.at == at) {
             Some(same) => same.who.push(one.key.clone()),
             None => found.push(Named { at, role: None, who: vec![one.key.clone()] }),
         }
+    }
+    // One who has the name alone was found above, and is meant.
+    let is = |at| by_first_name(&words, at, members).map(|(end, _)| end);
+    if let Some(at) = first(&words, is)
+        && !found.iter().any(|one| one.role.is_none() && one.at.start == at.start)
+        && let Some((_, who)) = by_first_name(&words, at.start, members)
+    {
+        found.push(Named { at, role: None, who });
     }
     for (at, to) in &sentence.links {
         let of = linked.get(to).and_then(|page| page.of.clone());
@@ -99,6 +124,56 @@ fn first(words: &str, is: impl Fn(usize) -> Option<usize>) -> Option<Range<usize
         before = Some(letter);
     }
     None
+}
+
+/// The names of a person, such as `ana` and `berg`, as their key has them. An agent has one name.
+fn names_of(one: &Someone) -> Option<Vec<String>> {
+    let names = || loose(&one.called).split('-').map(str::to_owned).collect();
+    one.key.as_str().starts_with("people/").then(names)
+}
+
+/// The word that begins here, if its first letter is large.
+fn large_word(words: &str, at: usize) -> Option<&str> {
+    let rest = &words[at..];
+    let is_large = rest.chars().next().is_some_and(char::is_uppercase);
+    is_large.then(|| rest.split(|letter: char| !is_of_word(letter)).next()).flatten()
+}
+
+/// Where the names of a person end, if all of them stand here as people write them: `Ana Berg` for `ana-berg`.
+fn names_at(words: &str, at: usize, names: &[String]) -> Option<usize> {
+    large_word(words, at)?;
+    let mut end = at;
+    for (place, name) in names.iter().enumerate() {
+        if place > 0 {
+            end += words[end..].chars().next().filter(|between| " -'’".contains(*between))?.len_utf8();
+        }
+        let word = words[end..].split(|letter: char| !is_of_word(letter)).next()?;
+        if word.is_empty() || loose(word) != *name {
+            return None;
+        }
+        end += word.len();
+    }
+    (!words[end..].chars().next().is_some_and(joins)).then_some(end)
+}
+
+/// Every person whose first name stands here, and where it ends. With another name after it, it is someone else.
+fn by_first_name(words: &str, at: usize, members: &[Someone]) -> Option<(usize, Vec<Key>)> {
+    let word = large_word(words, at)?;
+    let end = at + word.len();
+    let mut after = words[end..].chars();
+    let next = after.next();
+    if next.is_some_and(joins) || (next == Some(' ') && after.next().is_some_and(char::is_uppercase)) {
+        return None;
+    }
+    let first = loose(word);
+    let is = |one: &&Someone| names_of(one).is_some_and(|names| names.len() > 1 && names[0] == first);
+    let who: Vec<Key> = members.iter().filter(is).map(|one| one.key.clone()).collect();
+    (!who.is_empty()).then_some((end, who))
+}
+
+/// Whether this belongs to a word. The marks of a letter that is written in two parts do.
+fn is_of_word(letter: char) -> bool {
+    letter.is_alphanumeric() || matches!(letter, '\u{300}'..='\u{36f}')
 }
 
 /// Where this name ends, if it stands here and nothing goes on after it.
