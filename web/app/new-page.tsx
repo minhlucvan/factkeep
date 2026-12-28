@@ -1,20 +1,18 @@
 import { useRef, useState } from "react";
 
-import type { FollowableList } from "../client/shapes.ts";
-import { Menu, type MenuGroup } from "../design/menu.tsx";
-import { OneLine } from "../design/one-line.tsx";
-import { Sign } from "../design/signs.tsx";
+import type { Followable, FollowableList, Places } from "../client/shapes.ts";
+import type { Space } from "../client/space.ts";
+import { Menu, type MenuGroup, type MenuItem } from "../design/menu.tsx";
+import { Sign, type SignName } from "../design/signs.tsx";
+import type { Look } from "../design/tile.tsx";
 import { isApart } from "./frame/index.tsx";
 import { lookOf } from "./looks.ts";
-import { makePage } from "./page/index.tsx";
+import { beginPage, KINDS, makePage, type KindOfPage } from "./page/index.tsx";
 import { usePlace } from "./place.ts";
-import { FOLLOWABLE, folderAddress, placeIn } from "./questions.ts";
+import { FOLLOWABLE, folderAddress, placeIn, placesIn } from "./questions.ts";
 import { StartWork } from "./starting.tsx";
-import { useAnswer, useGoing, useSpace } from "./using.tsx";
-import { many, placeName, whyOf } from "./words.ts";
-
-/** So long the title of a page may be here. */
-const MOST = 200;
+import { useAnswer, useGoing, useSpace, useTelling, useWatching } from "./using.tsx";
+import { many, parents, placeName, whyOf } from "./words.ts";
 
 /** The place at the top in which a new page lies: the one that is read. Everything that has a place of its own at the side
  * takes no page this way, and then the new one lies beside the first places. */
@@ -23,9 +21,29 @@ export function placeFor(here: string | null): string {
   return isApart(top) || top === "sys" ? "" : top;
 }
 
-/** "New page" at the side: an empty one, or work that follows a page. */
+/** Makes a page with these words as its title, where a new one lies for whoever reads `here`, and gives its address. */
+export async function makeNamed(space: Pick<Space, "act">, here: string | null, title: string): Promise<string> {
+  return folderAddress((await makePage(space, title, placeFor(here))).key);
+}
+
+const entry = (id: KindOfPage): MenuItem => {
+  const { name, sign, says }: { name: string; sign: SignName; says?: string } = KINDS[id];
+  return { id, name, sign, isLeading: true, ...(says && { says }) };
+};
+
+/** What can be made. Without a page that work can follow, none can start. */
+export function entriesFor(name: string, hasWays: boolean): MenuGroup[] {
+  const work: MenuItem = { id: "work", name: "Start work", says: "It follows a page of the handbook", sign: "list", isStay: true };
+  return [
+    { name, items: [entry("page"), ...(hasWays ? [work] : []), entry("collection"), entry("drive")] },
+    { name: "From a template", items: [entry("decision"), entry("how"), entry("meeting")] },
+  ];
+}
+
+/** "New page" at the side: an empty one, work that follows a page, or one that begins with something in it. */
 export function NewPage() {
   const space = useSpace();
+  const { tell } = useTelling();
   const { place, go } = useGoing();
   const below = placeFor(placeIn(place.path, place.query));
   const { one } = usePlace(below || null);
@@ -34,28 +52,28 @@ export function NewPage() {
   const button = useRef<HTMLButtonElement>(null);
   const [step, setStep] = useState("");
   const [opens, setOpens] = useState("");
-  if (!isWriting) return null;
   const ways = value?.pages ?? [];
+  const lookAt = useLooks(step === "work" ? ways : []);
+  if (!isWriting) return null;
   const way = ways.find(({ page }) => page.key === opens);
   const groups: MenuGroup[] =
     step === "work"
-      ? [{ name: "Which way of working?", items: ways.map(({ page: { key }, title, steps }) => ({ id: key, name: title, look: lookOf(key, {}), says: many(steps, "step"), isLeading: true })) }]
-      : [
-          {
-            name: below ? `New in ${one?.page?.title ?? placeName(below, one?.written)}` : "New page",
-            items: [{ id: "page", name: "Empty page", sign: "doc", isLeading: true }, ...(ways.length ? [{ id: "work", name: "Start work", says: "It follows a page of the handbook", sign: "list" as const, isStay: true }] : [])],
-          },
-        ];
-  const make = async (title: string) => {
+      ? [{ name: "Which way of working?", items: ways.map(({ page: { key }, title, steps }) => ({ id: key, name: title, look: lookAt(key), says: many(steps, "step"), isLeading: true })) }]
+      : entriesFor(below ? `New in ${one?.page?.title ?? placeName(below, one?.written)}` : "New page", ways.length > 0);
+  const begin = async (kind: KindOfPage) => {
     try {
-      const { key } = await makePage(space, title, below);
+      const { key, why } = await beginPage(space, kind, below);
       go(folderAddress(key));
-      setOpens("");
+      if (why !== undefined) tell(whyOf(why));
     } catch (error) {
-      throw new Error(whyOf(error));
+      tell(whyOf(error));
     }
   };
-  const own = { at: () => button.current, onClose: () => setOpens("") };
+  const choose = (id: string) => {
+    if (step === "work") setOpens(id);
+    else if (id === "work") setStep(id);
+    else void begin(id as KindOfPage);
+  };
   return (
     <>
       <Menu
@@ -67,14 +85,21 @@ export function NewPage() {
         }
         step={step}
         groups={groups}
-        onChoose={(id) => (id === "work" ? setStep(id) : setOpens(id === "page" && step === "" ? EMPTY : id))}
+        onChoose={choose}
         onOpen={(isOpen) => isOpen && setStep("")}
       />
-      <OneLine {...own} name="What is the page called?" hint="A name" most={MOST} isOpen={opens === EMPTY} onSend={make} />
-      {way && <StartWork {...own} key={opens} page={opens} title={way.title} isOpen />}
+      {way && <StartWork key={opens} page={opens} title={way.title} at={() => button.current} isOpen onClose={() => setOpens("")} />}
     </>
   );
 }
 
-/** No page has this key. */
-const EMPTY = " ";
+/** How these pages look at the side, which says it best. */
+function useLooks(ways: readonly Followable[]): (key: string) => Look {
+  const { answers } = useSpace();
+  const listIn = (key: string) => placesIn(parents(key).at(-1) ?? "");
+  useWatching([...new Set(ways.map(({ page }) => listIn(page.key)))].sort());
+  return (key) => {
+    const list = answers.read(listIn(key)).answer?.value as Places | undefined;
+    return lookOf(key, list?.places.find((one) => one.key === key)?.page ?? {});
+  };
+}

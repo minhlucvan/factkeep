@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 
-import type { Called, Found, PageStepsRead, Places, RunStory } from "../../client/shapes.ts";
-import { Choosing, type Choice } from "../../design/choosing.tsx";
+import type { Called, Found, PageStepsRead, Rows, RunList, RunStory } from "../../client/shapes.ts";
+import { Choosing } from "../../design/choosing.tsx";
 import { Tile } from "../../design/tile.tsx";
-import { lookOf } from "../looks.ts";
-import { calledOf, foundBy, keptSteps, pageOf, placesIn, runOf } from "../questions.ts";
+import { usePlace } from "../place.ts";
+import { ALL_WORK, calledOf, EVERY_PAGE, foundBy, keptSteps, pageOf, placesIn, runOf } from "../questions.ts";
 import { useAnswer, useSpace, useTelling } from "../using.tsx";
 import { nameFrom, nameOf, placeName, sentence } from "../words.ts";
 import type { Do } from "./doing.ts";
 import { PageLink } from "./map.tsx";
+import { lookOfResult, placesFor } from "./places.ts";
 import { above, below, hasYesAhead, type Made } from "./says.ts";
 
 /** Nobody waits for the answer to half a word. */
@@ -56,15 +57,16 @@ type OneOwn = Omit<Own, "all" | "isOpen"> & { one: Made; isAhead: boolean | unde
 
 function OneMade({ one, run, isAhead, mayPlace, mayApprove, act, nameOfPage }: OneOwn) {
   const { what, title, by, is_draft: isDraft, place, why } = one;
+  const { one: listed } = usePlace(isDraft ? null : what.key);
   // Nothing is offered before it is known what a press would do.
   const isFree = isDraft && mayPlace && (isAhead || (isAhead === false && mayApprove));
   const goes = isAhead !== false && place !== undefined;
   const to = place === undefined ? undefined : above(place);
-  const says = !goes ? "Stays with this work" : `Goes to ${to ? nameOfPage(to) : title}`;
+  const says = !goes ? "Stays with this work" : `Goes to ${to ? nameOfPage(to) : "the top of the space"}`;
   const its = above(what.key);
   return (
     <div className="out">
-      <Tile look={lookOf(what.key, {})} />
+      <Tile look={lookOfResult(what.key, listed?.page ?? {})} />
       <span className="on">
         <PageLink page={what.key} version={what.version}>
           {title}
@@ -102,13 +104,14 @@ function Place({ one, run, says, isOpen: isChoice, act }: { one: Made; run: stri
     const timer = setTimeout(() => setAsked(words.trim()), PAUSE);
     return () => clearTimeout(timer);
   }, [words]);
-  const { value } = useAnswer<Found | Places>(!isOpen ? null : asked ? foundBy(asked) : placesIn(""));
+  const { value: every } = useAnswer<Rows>(isOpen ? EVERY_PAGE : null);
+  const { value: work } = useAnswer<RunList>(isOpen ? ALL_WORK : null);
+  const { value: found } = useAnswer<Found>(isOpen && asked ? foundBy(asked) : null);
   const { what, title, place } = one;
   const now = place === undefined ? undefined : above(place);
-  const pages: Choice[] = !value ? [] : "found" in value ? value.found.map((page) => choice(page.key, page)) : value.places.flatMap(({ key, page }) => (page?.opens ? [choice(key, page)] : []));
-  function choice(key: string, page: { title: string; icon?: string }): Choice {
-    return { id: `page ${key}`, name: page.title, says: above(key) ? placeName(above(key)) : "", look: lookOf(key, page), isChosen: key === now };
-  }
+  const listed = every?.groups.flatMap(({ rows }) => rows) ?? [];
+  // Nothing is offered before it is known what lists work.
+  const pages = !work || !every ? [] : placesFor(asked ? (found?.found.map(({ checked: _, ...page }) => ({ ...page, fields: {} })) ?? []) : listed, work.runs, now, listed);
   const choose = async (id: string) => {
     const to = id === STAYS ? undefined : id.slice("page ".length);
     // Afterwards nothing is to be done for one that stays.

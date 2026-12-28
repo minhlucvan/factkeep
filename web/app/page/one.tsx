@@ -29,8 +29,9 @@ import { coversOf, sourcesOf } from "./covers.ts";
 import { coming } from "./coming.ts";
 import { NoPage, ToWhatIsThere, useEmpty } from "./empty.tsx";
 import type { Writing } from "./editor/index.tsx";
-import { copyPage, makePage } from "./making.ts";
+import { copyPage, makePage, wasBegun } from "./making.ts";
 import { storedAddress, When } from "./parts.tsx";
+import { MadeFor, useOfWork, type OfWork } from "./of-work.tsx";
 import { olderIn, Properties, rowsIn, withNew } from "./properties.tsx";
 import { hasSeen, isRead, mayApprove, passageOf, seenOf } from "./says.ts";
 import { useStill } from "./still.ts";
@@ -61,7 +62,9 @@ export function OnePage({ place, query }: { place: string; query: URLSearchParam
   // Whoever opens the newest version has seen it. So has whoever opens what the app cannot draw, and is led to it.
   const isLeading = own?.page?.opens === false;
   useLooked(place, isLeading ? own?.page?.version : page && !waits && !page.trashed && page.version === page.newest ? page.version : undefined, isLeading ? (isBesideFresh ? besideAt : undefined) : isFresh ? at : undefined);
-  const above = parents(place);
+  const ofWork = useOfWork(place);
+  // A result stands with its work, as long as it has no place of its own.
+  const above = ofWork ? [...parents(ofWork.work.key), ofWork.work.key] : parents(place);
   const { value: called } = useAnswer<Called>(calledOf(above));
   const title = page?.title ?? own?.page?.title ?? placeName(place, own?.written);
   // The page knows best how it looks, also one of before or in the trash.
@@ -84,7 +87,7 @@ export function OnePage({ place, query }: { place: string; query: URLSearchParam
     if (isDrawn && wasHere.current && document.activeElement === document.body) toPage();
     wasHere.current = false;
   }, [isDrawn]);
-  if (page) return <Written page={page} title={title} look={look} way={way} query={query} {...(waits && { waits, onShow: show })} />;
+  if (page) return <Written page={page} title={title} look={look} way={way} query={query} {...(ofWork && { ofWork })} {...(waits && { waits, onShow: show })} />;
   if (isNew) return <Written page={noPage(place, title)} title={title} look={look} way={way} query={query} isNew />;
   return (
     <Page look={look} title={title} way={way} isWide tools={<Star key={place} place={place} />}>
@@ -140,9 +143,9 @@ const noPage = (key: string, title: string): PageShown => ({
   only_words_of_folder: false,
 });
 
-type Own = { page: PageShown; title: string; look: ReturnType<typeof lookOf>; way: { name: string; to: string }[]; query: URLSearchParams; isNew?: boolean; waits?: string; onShow?: () => void };
+type Own = { page: PageShown; title: string; look: ReturnType<typeof lookOf>; way: { name: string; to: string }[]; query: URLSearchParams; isNew?: boolean; ofWork?: OfWork; waits?: string; onShow?: () => void };
 
-function Written({ page, title, look: lookOfPage, way, query, isNew = false, waits, onShow }: Own) {
+function Written({ page, title, look: lookOfPage, way, query, isNew = false, ofWork, waits, onShow }: Own) {
   const space = useSpace();
   const { go } = useGoing();
   const telling = useTelling();
@@ -226,7 +229,7 @@ function Written({ page, title, look: lookOfPage, way, query, isNew = false, wai
       <PageMenu look={lookIn(frame)} {...(mayWrite && { onLook: (now: PageLook) => void setFrame(now) })} more={more} onMore={(id) => (id === "trash" ? void trash() : id === "copy" ? void copy() : id === "steps" ? void makeSteps() : id === "programs" ? void copyName(key, telling) : go(storedAddress(key, version)))} />
     </>
   );
-  const heading = writing ? <WrittenTitle writing={writing} /> : <Title title={title} writes={false} onTitle={() => undefined} onEnter={() => undefined} />;
+  const heading = writing ? <WrittenTitle page={key} writing={writing} /> : <Title title={title} writes={false} onTitle={() => undefined} onEnter={() => undefined} />;
   const [adding, setAdding] = useState<KindOfProperty>();
   const whyNot = whyNoEditor ?? whyNoText;
   const setFrame = async (now: PageLook) => {
@@ -269,6 +272,7 @@ function Written({ page, title, look: lookOfPage, way, query, isNew = false, wai
   return (
     <Page look={look} title={title} way={way} tools={tools} heading={heading} tile={face && <IconMenu {...face} shown={look} />} cover={cover} adds={adds || undefined} isWide={isWide} font={frame.font} isSmall={frame.small}>
       <LivesIn page={page} />
+      {ofWork && <MadeFor result={ofWork} />}
       <Way key={`way of ${key}`} page={key} title={title} said={steps} onRead={() => void makeSteps()} />
       <div role="status">
         {waits && (
@@ -394,11 +398,16 @@ const useIsSaved = (writing: Writing | undefined, version: number): boolean =>
     () => !writing || (writing.isSaved && writing.version === version),
   );
 
-function WrittenTitle({ writing }: { writing: Writing }) {
+function WrittenTitle({ page, writing }: { page: string; writing: Writing }) {
   const title = useSyncExternalStore(
     useCallback((tell: () => void) => writing.watch(tell), [writing]),
     () => writing.told.title,
   );
+  useEffect(() => {
+    // Whoever made it a moment ago begins with its title, unless they went on to something else already.
+    const at = document.activeElement;
+    if (wasBegun(page) && (!at || at === document.body || at.id === "scroll")) document.getElementById("title")?.focus({ preventScroll: true });
+  }, [page]);
   const toText = () => document.querySelector<HTMLElement>("#doc [contenteditable=true]")?.focus();
   return <Title title={title} writes onTitle={(words) => writing.entitle(words)} onEnter={toText} />;
 }

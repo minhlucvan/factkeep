@@ -7,10 +7,10 @@ import { pageAddress } from "../journal/index.tsx";
 import { LOOKS } from "../looks.ts";
 import { acceptedBy, BEGINNING, stepsWith, TODAY } from "../questions.ts";
 import { toPage } from "../heights.ts";
-import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
+import { useAnswer, useGoing, useSpace, useTelling, useWatching } from "../using.tsx";
 import { daysAgo, mandateAddress, mandateName, many, wholeTime, whyOf } from "../words.ts";
 import { usePlace } from "../place.ts";
-import { acceptedRow, askRow, isCalm, mandateSays, mineRow, needed, newsRow, pageOfSteps, sampleRow, yesRow, type DayRow } from "./rows.ts";
+import { acceptedRow, askRow, isCalm, mandateSays, mineRow, needed, newsRow, oncePerPage, pageOfSteps, sampleRow, yesRow, type Both, type DayRow } from "./rows.ts";
 import "./today.css";
 
 const day = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long" });
@@ -70,12 +70,15 @@ function Beginning() {
 }
 
 function Parts({ day, decides }: { day: Answer; decides: boolean }) {
-  const { me } = useSpace();
+  const { me, answers } = useSpace();
+  const needs = needed(day, decides);
+  useWatching(needs.list.flatMap((one) => ("run" in one ? [] : (pageOfSteps(one) ?? []))).map(stepsWith));
+  const pageWith = (id: string) => (answers.read(stepsWith(id)).answer?.value as { page: PageAt } | undefined)?.page.key;
   const { stopped, mandates = [], sample = [], own, questions, news, upto, unreadable = [] } = day;
   return (
     <>
       {decides && <Part name="Agents may not do this alone" few={stopped} row={(one) => yesRow(one, me.name)} />}
-      <Part name="Needs your yes" few={needed(day, decides)} row={(one) => ("run" in one ? mineRow(one) : yesRow(one, me.name))} draw={(one) => !("run" in one) && pageOfSteps(one) !== undefined && <StepsRow key={one.key} one={one} />} />
+      <Part name="Needs your yes" few={oncePerPage(needs, pageWith)} row={(one) => ("run" in one ? mineRow(one) : yesRow(one, me.name))} draw={(one) => !("run" in one) && pageOfSteps(one) !== undefined && <StepsRow key={one.key} one={one} />} />
       <OwnChanges own={own} />
       <Part name="Questions for you" few={questions} row={(one) => askRow(one, me.name)} />
       <Mandates all={mandates} />
@@ -189,11 +192,13 @@ function Part<One>({ name, few, row, draw, first = Infinity, children }: { name:
 }
 
 /** The server names steps by the id of their page, so where that stands is asked for. */
-function StepsRow({ one }: { one: NeedsYes }) {
+function StepsRow({ one }: { one: Both }) {
   const { me } = useSpace();
-  const { value } = useAnswer<{ page: PageAt }>(stepsWith(pageOfSteps(one) ?? ""));
+  const { value, why } = useAnswer<{ page: PageAt }>(stepsWith(pageOfSteps(one) ?? ""));
   const key = value?.page.key;
-  const { one: listed } = usePlace(key ?? null);
+  const { one: listed, isKnown, why: whyNoPlace } = usePlace(key ?? null);
+  // A row that looks another way a moment later would move under whoever wants to press it.
+  if ((key === undefined && why === undefined) || (key !== undefined && !isKnown && whyNoPlace === undefined)) return null;
   return <Row row={yesRow(key && listed?.page ? { ...one, looks: { [key]: listed.page } } : one, me.name, key)} />;
 }
 
