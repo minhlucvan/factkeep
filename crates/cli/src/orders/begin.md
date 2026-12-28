@@ -28,4 +28,4 @@ Put every file that you need on the way into the new folder `factkeep-work` in t
 
 7. Do the first one. Run `factkeep pull --into factkeep-work/NAME`, do what `TASK.md` in that folder says, and write the results into its `outputs/`. Then run `factkeep push --done` in that folder.
 
-**You are done** after the first task. Tell the person in at most five short sentences: what you understood as the goal, which tasks there are, and what you made. Give them the link to the server, where they approve it on the page "Board". Ask whether you shall go on with the next task.
+**You are done** after the first task. Tell the person in at most five short sentences: what you understood as the goal, which tasks there are, and what you made. Give them the link to the server, where they approve it on Today. Ask whether you shall go on with the next task.

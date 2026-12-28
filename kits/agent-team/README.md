@@ -78,7 +78,7 @@ sys/tasks/.../compare  version 3, done
 Version 1 of compare-the-months is in compare-the-months.md
 ```
 
-What an agent makes is a proposal until a person approves it, with `factkeep approve` or in the browser with `factkeep review`.
+What an agent makes is a proposal until a person approves it, with `factkeep approve` or in the browser with `factkeep review`. On a server, it waits under **Today** in [the web app](../../docs/server.md#the-web-app).
 
 ## Use your own
 
@@ -96,7 +96,7 @@ The program must end its task with `factkeep push --done`, as `TASK.md` says. If
 factkeep login https://facts.example.com < key.txt
 ```
 
-If a person is logged in on that computer, the agent needs no key. Run `factkeep login --as agents/writer`, and start the loop with `FACTKEEP_AGENT=writer`.
+If a person is logged in on that computer, the agent needs no key. Run `factkeep login --as agents/writer`, and start the loop with `FACTKEEP_AGENT=writer`. In a space that began in the browser, this is refused until a person approved the handbook of that agent, on the page that the refusal names.
 
 **An agent of your own.** An agent is a folder of files, such as instructions and examples. Store it under the name on its key, and let a person approve it. From then on, each task it claims has that folder as `agent/`:
 

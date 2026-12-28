@@ -1,9 +1,10 @@
 //! Finds the store and does what was typed.
 
 use factkeep_app::{
-    Address, Change, Error, Facts, Fields, Project, Search, Surfaces, View, author_from, moment, system_clock,
+    Address, Change, Error, Facts, Fields, Project, Search, Seen, Surfaces, View, author_from, moment,
+    system_clock,
 };
-use factkeep_contract::Key;
+use factkeep_contract::{Artifact, Body};
 use factkeep_review::App;
 use pollster::block_on;
 use serde_json::{Value, json};
@@ -20,7 +21,7 @@ use crate::review::{Review, review};
 use crate::runner::guard::guard;
 use crate::setup::setup;
 use crate::start::start;
-use crate::team::{self, Desktop, RunnerCommand, TeamCommand, files_of, page_of};
+use crate::team::{self, Desktop, RunnerCommand, TeamCommand, files_of, page_of, text_page};
 use crate::{Said, server, show};
 
 /// Does what was typed. The review app comes back running.
@@ -185,10 +186,17 @@ pub fn execute(facts: &Facts, command: Command, utc_offset: i32, app: Option<&st
             let read = block_on(facts.read_places(&keys))?;
             // A list of a folder stays short.
             let app = app.filter(|_| read.total.is_none());
-            let page = |key: &Key| app.and_then(|app| page_of(app, key));
+            let page = |fact: &Seen| {
+                let key = &fact.record.key;
+                let is_text = matches!(
+                    Artifact::read(&fact.record.fact),
+                    Some(Ok(Artifact { body: Body::Markdown(_), .. }))
+                );
+                app.and_then(|app| if is_text { Some(text_page(app, key)) } else { page_of(app, key) })
+            };
             let mut json = json!(read);
             for (shown, fact) in json["facts"].as_array_mut().into_iter().flatten().zip(&read.facts) {
-                if let Some(page) = page(&fact.record.key) {
+                if let Some(page) = page(fact) {
                     shown["page"] = page.into();
                 }
             }

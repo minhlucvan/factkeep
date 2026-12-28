@@ -11,7 +11,7 @@ A team that already keeps notes in Git, or wants to, and whose people and AI age
 - **You have a few notes, and one person or agent reads them all.** In our first test, plain notes with a short guide gave answers as good, and the agent read less.
 - **Not everybody may see everything.** Whoever can read the folder can read every fact, and old versions stay in Git.
 - **Nobody will look at what the check finds.** It does not correct anything by itself.
-- **You need proof that a person agreed.** The program keeps the name that a writer gives, and does not check it.
+- **You need proof that a person agreed.** The program keeps the name that a writer gives, and does not check it. A [server](../../docs/server.md) does, and shows the pages in a browser. [A folder in step](../../docs/folder.md) brings notes like these into it.
 
 ## Start
 

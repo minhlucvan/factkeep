@@ -51,7 +51,7 @@ admin is the first agent. It brings your folder in and prepares the other agents
 
 This is once for each computer. If you lost the text, it is also on "Start".
 
-From here on, **Pages** shows the five steps of a new space at its top, with a tick at what is done and a button for what comes next. They go away when all is done, or after 14 days.
+From here on, the four steps of a new space stand under **All pages**, with a tick at what is done and a button for what comes next. "Set up this space" on **Today** leads there. **All pages** and **Start** are in the menu behind the name of the space, at the top of the side.
 
 To try it without notes of your own, `cargo run -p factkeep-example larkmoor` in the repository makes the folder of an invented company.
 
@@ -64,7 +64,7 @@ admin asks which parts of the folder may come in, and which agents you want. The
 
 ## 4. Start the other agents
 
-**People** shows each agent with its job, what it may do, and whether it is at work. Press the name of one. Copy the text on its page into a new window of your agent program, in the same folder. The agent then waits for work, and uses no model while it waits.
+**People and agents** shows each agent with its job, what it may do, and whether it is at work. Press the name of one. Copy the text below "Start it" on its page into a new window of your agent program, in the same folder. The agent then waits for work, and uses no model while it waits.
 
 Some agents only answer questions and need no window. There it says "admin starts it when needed".
 
@@ -72,11 +72,11 @@ On the same page you can put it on trial: then each of its next results waits fo
 
 ## 5. Give out work
 
-Press "New task" on **Today**, and say in your own words what you need. The first line becomes the name of the task. Say also what done looks like, and where the result goes, such as `reports/week-48.md`. Choose who does it. Tick "I want to see it first" if it shall wait for you. Then press "Ask for it".
+Press "New" under **Tasks**, choose who does it, and say in one line what you need. Say also where the result goes, such as `reports/week-48`. Press Enter, and the page of the task opens.
 
-With that tick, the result waits under **Today**. Say yes, and it stands in its place. If you say no with a reason, the agent gets the work again with your words. Without the tick, it goes to its place at once and stands under "New".
+The result waits for you under **Today**. Say yes, and it stands in its place. If you say no with a reason, the agent gets the work again with your words. A longer task, tasks that wait for others and tasks without a yes are for [the command line](agent-team.md#3-the-first-task).
 
-To ask something about a page, open it and write below "Questions". The answer stands there. You can put it into the page, or make work of it. If the agent has no window of its own, admin starts it. The page warns you if admin is not there.
+To ask something about a page, open it and write in the line below its text. The answer stands there. You can put it into the page, or make work of it. If the agent has no window of its own, admin starts it. The page warns you if admin is not there.
 
 ## 6. See what happened
 
@@ -89,7 +89,7 @@ To ask something about a page, open it and write below "Questions". The answer s
 
 ## Begin with one text
 
-For one agent and one project you need no admin. "Start" in the space shows another text for that. Paste it into your agent in the folder of the project. The agent sets the folder up, writes down the goal and the first tasks, and does the first one. What it writes waits on the board.
+For one agent and one project you need no admin. "Start" in the space shows another text for that. Paste it into your agent in the folder of the project. The agent sets the folder up, writes down the goal and the first tasks, and does the first one. What it writes waits under **Today**.
 
 Claude Code asks before it runs the first few commands. Then your agent asks once whether it may go on without that, and [what you allow](commands.md#set-up-a-project-for-agents) is only the work.
 

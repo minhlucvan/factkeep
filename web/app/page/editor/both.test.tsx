@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 
 import { beside } from "./beside.ts";
-import { Both, BothTitles } from "./both.tsx";
+import { Both, BothTitles, Trouble } from "./both.tsx";
 import { schema } from "./schema.ts";
 
 const text = (words: string, ...marks: object[]) => ({ type: "text", text: words, ...(marks.length && { marks }) });
@@ -30,4 +30,11 @@ test("the choice shows it, and signs that nobody sees have a mark there", () => 
   expect(drawn(p(text("one")), p(text("two")))).not.toContain("The words are the same");
   expect(drawn(p(text("one\u202Eexe")), p(text("two")))).toContain("one\uFFFDexe");
   expect(renderToStaticMarkup(<BothTitles titles={{ mine: "Mint", theirs: "Assam<b>" }} onChoose={() => {}} />)).toContain("Assam&lt;b&gt;");
+});
+
+test("after a refused save, the page says when it tries again: with the next words, or once the person has chosen", () => {
+  const drawn = (hasToChoose: boolean) => renderToStaticMarkup(<Trouble trouble={{ is: "refused", why: new Error("no") }} hasToChoose={hasToChoose} />);
+  expect(drawn(false)).toContain("tries again when you write on");
+  expect(drawn(true)).not.toContain("when you write on");
+  expect(drawn(true)).toContain("tries again when you have chosen below");
 });

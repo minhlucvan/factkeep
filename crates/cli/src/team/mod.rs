@@ -24,7 +24,7 @@ use args::PluginCommand;
 use args::{AgentCommand, ArtifactCommand, ClaimArg};
 pub use args::{RunnerCommand, TeamCommand};
 use office::Answered;
-pub use office::{Me, Office, Waits, files_of, page_of, refusal, whole_pages};
+pub use office::{Me, Office, Waits, files_of, page_of, refusal, text_page, whole_pages};
 
 use crate::args::input;
 use crate::locate::{self, Located};
@@ -639,7 +639,7 @@ fn edited(office: &Office, page: EditedPage, held: Option<Held>, dry_run: bool) 
     } else if let Some(held) = held {
         shown += &format!("Name the claim from now on as --claim {}@{}\n", held.task, held.claim.0);
         json["held"] = json!(held);
-    } else if let Some(page) = written.first().and_then(|made| office.page(&made.key)) {
+    } else if let Some(page) = written.first().and_then(|made| office.page(&made.key, true)) {
         shown += &format!("A person reads it, and says yes or no, at {page}\n");
         json["page"] = json!(page);
     }
@@ -663,6 +663,7 @@ fn only(made: Made) -> Push {
 }
 
 fn put(office: &Office, made: Made, approve: bool) -> Result<Said, Problem> {
+    let is_text = made.artifact["_artifact"]["body"]["markdown"].is_string();
     let Pushed { written, locked, .. } = office.push(&only(made))?;
     let mut shown = show::written(&written) + &show::locked(&locked);
     let mut json = json!({"written": written});
@@ -694,7 +695,7 @@ fn put(office: &Office, made: Made, approve: bool) -> Result<Said, Problem> {
             shown += &format!("{key}  version {}  approved\n", version.0);
         }
         json["decisions"] = json!(decisions);
-    } else if let Some(page) = written.first().and_then(|made| office.page(&made.key)) {
+    } else if let Some(page) = written.first().and_then(|made| office.page(&made.key, is_text)) {
         shown += &format!("A person reads it, and says yes or no, at {page}\n");
         json["page"] = json!(page);
     }
