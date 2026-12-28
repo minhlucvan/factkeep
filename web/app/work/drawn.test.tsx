@@ -252,6 +252,9 @@ test("a space says how its work runs only if there is a way of working", () => {
   const html = drawn(<HowTheWorkRuns />, { [FOLLOWABLE]: list([{ page, title: "How we release", steps: 2, going: 0 }]) });
   expect(wordsOf(html)).toContain("How the work runs");
   expect(html).toContain('aria-label="Start How we release"');
+  const both = { [FOLLOWABLE]: list([{ page, title: "How we release", steps: 2, going: 0 }, { page: { key: "handbooks/buy", version: 1 }, title: "How we buy", steps: 2, going: 0 }]) };
+  expect(wordsOf(drawn(<HowTheWorkRuns within="handbook" />, both))).not.toContain("How we buy");
+  expect(drawn(<HowTheWorkRuns within="shop" />, both)).toBe("");
 });
 
 test("a server that says which step is a yes lets a person sign without the words that the work keeps", () => {

@@ -693,6 +693,25 @@ Not every point had a failing test first. Seen red: the choice of a place and th
 
 After it: 545 web tests, types, `openspec validate --strict` and `cargo xtask check` pass. The two changed walks were neither compiled nor run, because another session has the slot for large builds, and nobody has seen these screens in a browser yet. Five differences to the design are left. "Space" is missing until the wall for reading is there. A new collection has no "Status", because the server refuses a property that no page has. A template loses its empty lines when it is stored, so there is no free line below a heading. A result that is in its place does not say which work made it, because the server does not tell. A place for files takes no files in the app yet.
 
+## The work screens, pixel by pixel (28 December)
+
+app-design compared the screens with the design at e631409f and named 16 points outside the screens of work itself. The lead asked for them, on the word of the owner of 28 December that the design is the truth until the next version. The app has its part of all of them now, and nobody has compared the pixels again.
+
+**A yes stands in one place less.** Where nobody asks for one, the page shows nothing about it: a yes is in "···", and a comment goes into the box at the end. Where one is asked for, the line above the text has the yes, the no and all that the yes covers and the text does not show. So the old box below the text keeps only what was said: a no with its reason, comments, and what a mandate decided.
+
+**Kept, though the design is without it:**
+
+- A no needs a reason. The design takes one without words. The server refuses that, and the scenario "A person says no to a page" promises it.
+- "Show all 12" in the box to find is there for the keyboard and a screen reader, and one sees it only when the keyboard is on it.
+
+**Labels in lists are quieter than our rule.** Soft words on a coloured label have 4.2 to 4.6 to 1 in light and 3.6 to 4.3 to 1 in dark, and we want 4.5. The design has it so.
+
+**Tests.** Seen red: who answers first, and the tests of the line above the text, which knew the old one. The tests for the menu of a yes, for a collection, for a result, for the page above a found one and for the first line of a work came together with the code and were never seen red. CSS has no test: the rounded height of a title was measured in a browser on a page made for it (87 and 43 pixels, as in the design).
+
+**Website as the page of a space.** It shows how its work runs, its pages and its journal, and no longer a table of all 16 pages. The app reads this from what lies there, because the server knows no spaces yet. Not there: who is a member, which waits for the rights of a space, and "Write in the journal", because the server keeps no act that somebody writes by hand. The journal is filtered in the browser from the acts of the whole company, so for a quiet space it may first say "Nothing in the last days." The tests for it came together with the code and were never seen red.
+
+**Not run:** no walk and no build of the server. The walks `holding`, `writing`, `mandates`, `reading` and `frame` were changed to the new places and not even compiled, because no session may start a large build now. Four things wait for the server: see 2.8a in `tasks.md`.
+
 ## Not run
 
 - **All of it ran on one commit,** e362b32, after the merge of 8251294. `cargo xtask verify`: "verify passed", 2090 passed, 0 failed, 375 ignored, specs "36 passed, 0 failed". Then the walks: the 30 older ones and the 6 of the parts, 36 passed, 0 failed; the 10 of the trial, 10 passed, 0 failed. The tests that write pictures or wait for a person do nothing there unless they are asked to.

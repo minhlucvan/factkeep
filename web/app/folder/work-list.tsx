@@ -9,7 +9,7 @@ import { FOLLOWABLE, folderAddress, placesIn, runsOf } from "../questions.ts";
 import { followed, StartWork } from "../starting.tsx";
 import { useAnswer, useGoing, useSpace } from "../using.tsx";
 import { many } from "../words.ts";
-import { addressOf, columnsIn, readView } from "./asked.ts";
+import { addressOf, columnsIn, readView, withLayout } from "./asked.ts";
 import { Asked, Bar } from "./bar.tsx";
 import { Pages, Plain } from "./pages.tsx";
 import { listOf, othersIn, VIEWS } from "./work.ts";
@@ -21,6 +21,7 @@ const MANY = 30;
  * address. A card goes to no other column by hand, because work goes on by its steps. */
 export function WorkBelow({ place, title, query }: { place: string; title: string; query: URLSearchParams }) {
   const { go } = useGoing();
+  const { me } = useSpace();
   const [words, setWords] = useState("");
   const { value, why } = useAnswer<RunList>(runsOf(place));
   const read = readView(query, VIEWS);
@@ -34,7 +35,7 @@ export function WorkBelow({ place, title, query }: { place: string; title: strin
   const turn = (next: View) => go(addressOf(place, VIEWS, saved, next), "instead");
   return (
     <section className="coll" aria-label={`Pages in ${title}`}>
-      <Bar place={place} views={VIEWS} saved={saved} view={view} isChanged={isChanged} columns={columns} asked={new Set()} writes={false} onView={turn} onAsked={() => undefined} onAdd={() => undefined} onRename={() => Promise.resolve(false)} onRemove={() => undefined}>
+      <Bar place={place} views={VIEWS} saved={saved} view={view} isChanged={isChanged} columns={columns} asked={new Set()} writes={false} onView={turn} onAsked={() => undefined} mayAdd={me.role !== "read"} onAdd={(layout) => turn(withLayout(view, layout, columns))} onRename={() => Promise.resolve(false)} onRemove={() => undefined}>
         <NewWork place={place} runs={value.runs} />
       </Bar>
       <Asked view={view} isChanged={isChanged} columns={columns} onView={turn} onBack={() => turn(saved)} />

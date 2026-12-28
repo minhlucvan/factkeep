@@ -101,7 +101,7 @@ fn a_page_says_what_a_mandate_did_with_it() {
         let words = tab.run(about).as_str().unwrap().to_owned();
         assert!(words.starts_with("Accepted under "), "{words}");
         assert!(words.ends_with(", and approved by nobody"), "{words}");
-        assert_eq!(tab.run("document.querySelector('#page').innerText.includes('Approved by')"), false);
+        assert_eq!(tab.run("document.querySelector('#page').innerText.includes('said yes')"), false);
         can_be_read(&mut tab);
 
         // Two mandates left this one to a person, each with its reason.

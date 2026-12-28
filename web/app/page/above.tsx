@@ -1,4 +1,4 @@
-import { Fragment, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 
 import type { Held, Page, Policy, Reviewed } from "../../client/shapes.ts";
 import { Compared } from "../comparing/index.tsx";
@@ -10,10 +10,11 @@ import { CoversBox } from "./covers-box.tsx";
 import { isPolicy, StillHolds } from "./holding.tsx";
 import { To, When } from "./parts.tsx";
 import { sinceYes, standsNow, type Differs } from "./says.ts";
+import { Made, Warnings } from "./warnings.tsx";
 
 /** The yellow box of the design. */
-export const Banner = ({ children, label }: { children: ReactNode; label?: string }) => (
-  <div className="banner" role="note" aria-label={label}>
+export const Banner = ({ children, label, ref }: { children: ReactNode; label?: string; ref?: Ref<HTMLDivElement> }) => (
+  <div ref={ref} className="banner" role="note" aria-label={label} tabIndex={ref ? -1 : undefined}>
     {children}
   </div>
 );
@@ -32,8 +33,12 @@ type Own = {
   /** What people call these, by key. */
   called?: Readonly<Record<string, string>> | undefined;
   covers: readonly Covered[];
-  /** Goes to the yes below the text. */
-  onGo: () => void;
+  /** Whether this person decides here. */
+  decides: boolean;
+  /** Whether this person wants to say yes, though nobody asks them. */
+  isWanted?: boolean;
+  /** Goes to the reason of a no, below the text. */
+  onRead: () => void;
   onStill: () => void;
   /** Whether this person read all of it since they opened the page. */
   isSeen: boolean;
@@ -41,57 +46,139 @@ type Own = {
   /** Whether the version on the screen is the one that the server has, with nothing that waits. */
   isCurrent: boolean;
   onRefuse: () => void;
-};
+} & Pick<AsksOwn, "isReady" | "hasRead" | "news" | "onYes">;
 
-/** What a person has to know before they trust a page: who approved it, and what changed since. */
-export function Above({ page, review, me, policy, called = {}, covers, isCurrent, isSeen, onSeen, onGo, onStill, onRefuse }: Own) {
-  const { approved: yes, may_approve: decides = false } = page;
+/** What a person has to know before they trust a page: what changed since its yes, and whether it waits for one. That a
+ * person approved exactly this stands in the line below the title. */
+export function Above({ page, review, me, policy, called = {}, covers, decides, isWanted = false, isReady, hasRead, news, isCurrent, isSeen, onSeen, onYes, onRead, onStill, onRefuse }: Own) {
+  const { approved: yes } = page;
   const known = review && !review.unreadable ? review : undefined;
   const whom = (name: string | null | undefined) => (name === me ? "You" : name ? nameOf(name) : "Someone");
   const stands = standsNow(page, known);
   const still = policy && policy.version < page.version && <StillHolds policy={policy} me={me} after={stands === "refused" ? "no" : "nothing"} />;
+  const asks = (says: ReactNode, mayRefuse = true) => known && <Asks says={says} review={known} covers={covers} decides={decides} isLed={isWanted} isReady={isReady} hasRead={hasRead} news={news} onSeen={onSeen} onYes={onYes} onRefuse={mayRefuse ? onRefuse : undefined} />;
+  if (page.trashed && page.waits) return asks("Someone moved this page to the trash. Yes means that it can stay there. All its versions stay, and anyone who writes can bring it back.");
+  if (isWanted && stands !== "look again" && stands !== "approved" && stands !== "own") return asks("Yes means that people and agents can rely on this text as it stands now. When someone changes it, the new version needs its own yes.");
+  // What is wrong with it is said also where nobody asks for a yes.
+  const warned = known && decides && <Warnings review={known} />;
   switch (stands) {
     case "look again":
-      return <LookAgain page={page} still={still} review={known} covers={covers} isCurrent={isCurrent} isSeen={isSeen} onSeen={onSeen} onStill={onStill} onRefuse={onRefuse} />;
-    case "approved":
       return (
-        <p className="soft small approved">
-          Approved by {yes!.by ? nameOf(yes!.by) : "a person"}, <When at={yes!.at} />
-        </p>
+        <>
+          <LookAgain page={page} still={still} review={known} covers={covers} isCurrent={isCurrent} isSeen={isSeen} onSeen={onSeen} onStill={onStill} onRefuse={onRefuse} />
+          {/* That something moved stands in that line already. */}
+          {known && decides && <Warnings review={{ ...known, moved: [] }} />}
+        </>
       );
     case "accepted":
       return (
-        <p className="soft small approved">
-          Accepted under <To to={mandateAddress(page.accepted!.mandate.key)}><bdi>{mandateName(page.accepted!.mandate.key, called[page.accepted!.mandate.key])}</bdi></To>, and approved by nobody
-        </p>
+        <>
+          <p className="soft small approved">
+            Accepted under <To to={mandateAddress(page.accepted!.mandate.key)}><bdi>{mandateName(page.accepted!.mandate.key, called[page.accepted!.mandate.key])}</bdi></To>, and approved by nobody
+          </p>
+          {warned}
+        </>
       );
     case "own":
-      return (
-        <Banner>
-          <p>
-            You changed this after your yes, and nobody approved this version yet.{" "}
-            {isPolicy(page.key) ? still : yes!.agents_get === yes!.version ? `Agents still work by version ${yes!.version}, which you approved.` : "Agents that open the page already read the new version."}
-          </p>
-          {decides && <Press onClick={onGo}>Say yes to it</Press>}
-        </Banner>
+      return asks(
+        <>
+          You changed this after your yes, and nobody approved this version yet.{" "}
+          {isPolicy(page.key) ? still : yes!.agents_get === yes!.version ? `Agents still work by version ${yes!.version}, which you approved.` : "Agents that open the page already read the new version."}
+        </>,
+        false,
       );
     case "refused":
       return (
-        <Banner>
-          <p>{whom(known?.decision?.by)} said no to this version. {still}</p>
-          <Press onClick={onGo}>Read why</Press>
-        </Banner>
+        <>
+          <Banner>
+            <p>{whom(known?.decision?.by)} said no to this version. {still}</p>
+            <Press onClick={onRead}>Read why</Press>
+          </Banner>
+          {warned}
+        </>
       );
     case "waits":
-      return (
-        <Banner>
-          <p>{decides ? "This waits for your yes. Read it first." : "This waits for the yes of a person."} {still}</p>
-          {decides && <Press onClick={onGo}>Go to the yes</Press>}
-        </Banner>
+      return asks(
+        <>
+          <bdi>{whom(page.by.agent ?? page.by.person)}</bdi> {page.version === 1 ? "wrote" : "changed"} it, and it waits for {decides ? "your yes" : "the yes of a person"}. {still}
+        </>,
       );
     default:
-      return null;
+      return warned;
   }
+}
+
+type AsksOwn = {
+  says: ReactNode;
+  review: Reviewed;
+  covers: readonly Covered[];
+  decides: boolean;
+  /** Whether this person came here to say yes, so that the keyboard goes along. */
+  isLed: boolean;
+  /** Whether a yes counts for exactly what stands on the screen. */
+  isReady: boolean;
+  /** Whether this person read what others wrote while the page was open, and what that is, as soon as it is here. */
+  hasRead: boolean;
+  news: Reviewed | undefined;
+  onSeen: () => void;
+  onYes: () => void;
+  onRefuse: (() => void) | undefined;
+};
+
+/** The yellow line of a page that waits for a yes, with the yes in it. What the yes covers and the text does not show
+ * stands beside it, always open. */
+function Asks({ says, review, covers, decides, isLed, isReady, hasRead, news, onSeen, onYes, onRefuse }: AsksOwn) {
+  const [isShown, setShown] = useState(false);
+  const own = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!isLed) return;
+    own.current?.focus({ preventScroll: true });
+    own.current?.scrollIntoView({ block: "center" });
+  }, [isLed]);
+  const { since, unchecked, moved, made } = review;
+  if (!decides)
+    return (
+      <Banner>
+        <p>{says}</p>
+      </Banner>
+    );
+  return (
+    <>
+      <Banner ref={own} label="Is this right?">
+        <p>{says}</p>
+        {since != null && (
+          <Press aria-expanded={isShown} onClick={() => setShown(!isShown)}>
+            {isShown ? "Hide the text" : "See the text"}
+          </Press>
+        )}
+        {!hasRead && (
+          <>
+            <p>Someone else changed this page while you had it open. Read what is new before you say yes.</p>
+            {news && <Press onClick={onSeen}>I read it</Press>}
+          </>
+        )}
+        <Press disabled={!isReady} onClick={onYes}>
+          Yes, this is right
+        </Press>
+        {onRefuse && <Press onClick={onRefuse}>No</Press>}
+        {unchecked && <p className="diff">It can be approved when everything under it can be read.</p>}
+        {!unchecked && moved.length > 0 && <p className="diff">It can be approved when it is brought up to date with what it rests on.</p>}
+        {!hasRead && <div className="diff">{news ? <Compared told={news} /> : <p>The comparison is not here yet.</p>}</div>}
+        {isShown && since != null && (
+          <div className="diff">
+            <Compared told={review} />
+          </div>
+        )}
+        {(covers.length > 0 || made) && (
+          <div className="diff">
+            {covers.length > 0 && <CoversBox all={covers} />}
+            <Made review={review} />
+          </div>
+        )}
+      </Banner>
+      <Warnings review={review} />
+    </>
+  );
 }
 
 const words = (value: Held | undefined): string => said(value, "words") || "nothing";

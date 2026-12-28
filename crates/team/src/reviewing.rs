@@ -59,6 +59,9 @@ impl<S: Store> Team<S> {
         for _ in 0..ROUNDS {
             if is_draft(key) {
                 self.is_open(key).await?;
+                if *act == Act::Refuse {
+                    self.before_the_signature(who, &Dependency::new(key.clone(), *saw), false).await?;
+                }
             }
             let decision = Review::decision_key(key);
             let versions = self.store().history(std::slice::from_ref(key), At::Latest).await?.pop();

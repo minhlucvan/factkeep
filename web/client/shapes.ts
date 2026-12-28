@@ -337,14 +337,16 @@ export type Face = {
   cover?: "shelf" | "field" | "stripes" | "sea" | "dots";
 };
 
-/** What a list says of a page. `id` stays when it moves. Without `opens` it is no text, and the pages of today show it. */
-export type Listed = { id?: string; title: string; opens: boolean; table?: boolean; version: number; by: Author; at: string; checked?: unknown } & Face;
+/** What a list says of a page. `id` stays when it moves. Without `opens` it is no text, and the pages of today show it.
+ * `about` is the first sentence of its text. */
+export type Listed = { id?: string; title: string; about?: string; opens: boolean; table?: boolean; version: number; by: Author; at: string; checked?: unknown } & Face;
 
-/** `GET /api/pages`: what stands directly in a place. A place without a page is a folder, and `written` is its name outside. */
-export type Places = { places: { key: string; page: Listed | null; below: number; written: string | null }[]; total: number };
+/** `GET /api/pages`: what stands directly in a place. A place without a page is a folder, and `written` is its name outside.
+ * `is_collection`: its pages are the rows of its views, so the side does not show them. */
+export type Places = { places: { key: string; page: Listed | null; below: number; written: string | null; is_collection?: boolean }[]; total: number };
 
-/** `GET /api/pages/find` */
-export type Found = { found: (Listed & { key: string; line: string | null })[]; total: number };
+/** `GET /api/pages/find`. `drafts` are results of work that have no place yet. They are not counted in `total`. */
+export type Found = { found: (Listed & { key: string; line: string | null })[]; total: number; drafts?: (Listed & { key: string; line: string | null; work: { page: PageAt; title: string } })[] };
 
 /** `GET /v1/page/versions`: the newest first. What one person saved within a short time is one line, up to `version`. */
 export type Versions = { id: Id; key: string; upto: Commit; complete: boolean; versions: { version: number; from: number; by: Author; at: string; folder?: string }[] };
@@ -524,8 +526,8 @@ export type FollowableList = { pages: Followable[]; complete: boolean; next?: st
 
 /** `running`: an agent has its turn. `waits`: only a person can go on. */
 export type WorkStage = "running" | "waits" | "done" | "stopped";
-/** One work that follows a page. `step` is the name of the step that it is at, `doing` that step in a few words, and `who` has it. `trashed`: its page is in the trash, and a list leaves it out. */
-export type WorkAt = { page: PageNow; title: string; stage: WorkStage; step?: string; doing?: string; who?: string; trashed?: boolean };
+/** One work that follows a page. `step` is the name of the step that it is at, `doing` that step in a few words, and `who` has it. `about` is the first sentence of its text. `trashed`: its page is in the trash, and a list leaves it out. */
+export type WorkAt = { page: PageNow; title: string; stage: WorkStage; step?: string; doing?: string; who?: string; about?: string; trashed?: boolean };
 
 /** One line of `/v1/runs`, and what each `/v1/do/run.…` answers. `playbook` is what the work keeps: for a page its steps, at one version. */
 export type RunLine = { run: string; playbook: PageNow; scope: string; stage: "going" | "kept" | "skipped" | "stopped"; started_by: string; started_at: string; decide?: PageAt[]; work?: WorkAt };

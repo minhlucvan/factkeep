@@ -27,7 +27,7 @@ export function changedInLines({ values, more, text }: ChangedPage): string[] {
     return `${name} ${now || "taken away"}${was && `, was ${was}`}`;
   });
   if (more > 0) lines.push(`And ${more.toLocaleString("en-GB")} more`);
-  if (text) lines.push("Changed the title or the text");
+  if (text) lines.push("Edited the text");
   return lines;
 }
 
@@ -47,6 +47,6 @@ export function changedInWords({ values, more, text }: ChangedPage): string {
     return was ? `changed ${name} to ${now}${before}` : `set ${name} to ${now}`;
   });
   if (more > 0) parts.push(`and ${more.toLocaleString("en-GB")} more`);
-  if (text) parts.push(`changed the title or the text${parts.length ? " too" : ""}`);
+  if (text) parts.push(`edited the text${parts.length ? " too" : ""}`);
   return parts.join("; ");
 }

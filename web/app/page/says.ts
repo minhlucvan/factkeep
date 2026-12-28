@@ -32,6 +32,18 @@ export function sinceYes({ approved, values = [], moved = [] }: Page): Differs[]
 /** Whether this person wrote every version after this one. What others wrote while the page was open, they may not have read. */
 export const isRead = ({ history }: Page, last: number, me: string): boolean => history.every(({ version, by }) => version <= last || (by.person === me && !by.agent));
 
+/** Agents work by these only as somebody said yes to them. */
+const isRule = (key: string): boolean => /^(agents|handbook|policies|skills)(\/|$)/.test(key);
+/** What one can do about a yes that nobody asks for. It stands in "···", so that the page itself asks for nothing. */
+export function menuOfYes(page: Page, review: Reviewed | undefined, decides: boolean, me: string): { id: "yes" | "no"; name: string; says: string; sign: "close" | "check"; isLeading: true }[] {
+  if (!decides || !review || review.unreadable) return [];
+  const isMine = page.approved?.by === me;
+  const stands = standsNow(page, review);
+  if (stands === "approved") return [{ id: "no", name: isMine ? "Take back my yes" : "Take back the yes", says: isRule(page.key) ? "Agents stop working by it" : "The page says so to everybody", sign: "close", isLeading: true }];
+  if (stands === "nothing" || stands === "refused" || stands === "accepted") return [{ id: "yes", name: "Say yes to this page", says: "People and agents can rely on it", sign: "check", isLeading: true }];
+  return [];
+}
+
 /** Whether this person can say yes now: only to the version whose words stand on the screen, and that they read. */
 export const mayApprove = (page: Page, review: Reviewed, onScreen: number, isRead: boolean): boolean =>
   page.may_approve === true && isRead && review.version === page.version && onScreen === page.version && !review.unchecked && !review.gone && !review.unreadable && !review.moved.length;

@@ -15,8 +15,9 @@ use crate::Error;
 use crate::claiming::Holding;
 use crate::following::stand;
 use crate::index::{Signer, is_below};
-use crate::mandates::Brought;
+use crate::mandates::{Brought, name_in_words};
 use crate::shapes::{Judge, Made, Push, Who};
+use crate::steps::waits_for;
 use crate::team::{Team, is_ours};
 
 /// Where a yes puts a draft.
@@ -27,6 +28,12 @@ pub(crate) enum To<'a> {
     At(&'a Key),
     /// It stays with its task.
     Nowhere,
+}
+
+impl To<'_> {
+    fn is_a_place(self) -> bool {
+        matches!(self, Self::At(_))
+    }
 }
 
 /// What a yes to a draft writes beside the decision.
@@ -167,11 +174,49 @@ impl<S: Store> Team<S> {
         }
     }
 
+    /// Refuses a decision about a draft whose work a person has yet to sign: they see all results at once, and what is
+    /// approved before counts for whoever goes by that. Only a step that waits for a yes itself, as that of an agent on trial
+    /// does, gets it, and that puts the draft nowhere. Gives what must not have moved so that this holds.
+    pub(crate) async fn before_the_signature(
+        &self,
+        who: &Who,
+        draft: &Dependency,
+        puts_it_somewhere: bool,
+    ) -> Result<Vec<Expected>, Error> {
+        let missing = || Error::NotFound(draft.key.clone());
+        let of = Drafted::task(&draft.key).ok_or_else(missing)?;
+        let (_, task) = self.read_task(&of).await?;
+        let Some(step) = &task.step else { return Ok(Vec::new()) };
+        // Sending work back opens a signature again, and that writes the run.
+        let (version, _) = self.read_run(&step.run).await?;
+        self.refresh().await?;
+        let signer = self.index().signer(&of);
+        let Some(Signer::Later(yes)) = signer else {
+            return Ok(vec![Expected { key: step.run.clone(), version: Some(version) }]);
+        };
+        if !puts_it_somewhere && waits_for(&task).contains(draft) {
+            return Ok(Vec::new());
+        }
+        let signer = self.read_task(&yes).await?.1.agent.as_ref().map(name_in_words);
+        let index = self.index();
+        let page = index.page_of_run(&step.run);
+        let page = page.filter(|page| index.id(page).is_some_and(|id| self.reads_page(who, id)));
+        let work = match page.and_then(|page| index.title(&page)) {
+            Some(title) => format!("the work {title}"),
+            None => "the work that it belongs to".to_owned(),
+        };
+        Err(Error::Invalid(format!(
+            "{} signs this with {work}: open it, or send it back there",
+            signer.as_deref().unwrap_or("A person")
+        )))
+    }
+
     /// What a yes to this version of a draft writes beside the decision.
     pub(crate) async fn placed(&self, who: &Who, draft: &Dependency, to: To<'_>) -> Result<Placed, Error> {
         let missing = || Error::NotFound(draft.key.clone());
         let of = Drafted::task(&draft.key).ok_or_else(missing)?;
         self.is_open(&draft.key).await?;
+        let mut signed = self.before_the_signature(who, draft, to.is_a_place()).await?;
         let (version, mut task) = self.read_task(&of).await?;
         let known = task.drafts.iter().find(|one| one.key == draft.key).ok_or_else(missing)?;
         if task.state != State::Done || !task.outputs.contains(draft) {
@@ -180,14 +225,12 @@ impl<S: Store> Team<S> {
                 draft.version.0, draft.key
             )));
         };
-        let unmoved = Expected { key: of.clone(), version: Some(version) };
+        signed.push(Expected { key: of.clone(), version: Some(version) });
         let place = match to {
-            To::Nowhere => return Ok(Placed { expected: vec![unmoved], ..Placed::default() }),
+            To::Nowhere => return Ok(Placed { expected: signed, ..Placed::default() }),
             To::At(place) => place.clone(),
             // The words or a person say where it goes, and that counts with the signature.
-            To::Suggested if known.stays => {
-                return Ok(Placed { expected: vec![unmoved], ..Placed::default() });
-            }
+            To::Suggested if known.stays => return Ok(Placed { expected: signed, ..Placed::default() }),
             To::Suggested => known.place.clone(),
         };
         let work = task.step.as_ref().and_then(|step| self.index().page_of_run(&step.run));
@@ -197,7 +240,7 @@ impl<S: Store> Team<S> {
         let mut placed = self.put_at(who, &record, &place, work.as_ref()).await?;
         stand(&mut task, draft, &place);
         placed.writes.push(Write::new(of, task.fact()));
-        placed.expected.push(unmoved);
+        placed.expected.extend(signed);
         Ok(placed)
     }
 

@@ -69,3 +69,10 @@ export const LOOKS = {
   activity: { sign: "clock", tone: "grey" },
   logins: { sign: "key", tone: "grey" },
 } as const satisfies Record<string, Look>;
+
+/** What a result looks like: as its page says, or else by what it is. The key of a draft is only a number. */
+export function lookOfResult(key: string, page: { icon?: string; color?: string; table?: boolean } = {}): Look {
+  const { sign, own } = lookOf(key, page);
+  const tone = page.color !== undefined && isColor(page.color) ? page.color : sign === "pic" ? "yellow" : sign === "sheet" ? "teal" : "grey";
+  return { sign, tone, ...(own !== undefined && { own }) };
+}

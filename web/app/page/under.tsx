@@ -13,13 +13,14 @@ import { joined, offer } from "../asking.ts";
 import { Press } from "./above.tsx";
 import { answerers, mayPut, named, underOf, waitsFor, workFrom } from "./asked.ts";
 import { To, When } from "./parts.tsx";
+import { PenBox, type Pen } from "./pen.tsx";
 
 type Question = UnderShown["questions"][number];
 /** Does it, says so, and gives whether it worked. */
 type Does = (path: string, body: unknown, says: string) => Promise<boolean>;
 
 /** The questions under a page: a person asks an agent, reads its answer, and puts it into the page or makes work of it. */
-export function Under({ page }: { page: PageShown }) {
+export function Under({ page, pen, onComment }: { page: PageShown; pen: Pen | undefined; onComment: (() => void) | undefined }) {
   const space = useSpace();
   const { tell, say } = useTelling();
   const { key } = page;
@@ -27,7 +28,9 @@ export function Under({ page }: { page: PageShown }) {
   const { value: agents } = useAnswer<Agents>(AGENTS);
   const pages = [...new Set((under?.questions ?? []).flatMap(({ answer }) => (answer?.rests_on ?? []).map(({ key }) => key)))];
   const { value: called } = useAnswer<Called>(calledOf(pages));
-  if (!under || !agents) return why === undefined ? null : <section id="under" aria-label="Questions about this page"><p role="alert">{whyOf(why)}</p></section>;
+  // Neither a no nor a comment waits for the questions.
+  const box = pen && <PenBox pageKey={key} pen={pen} />;
+  if (page.trashed || !under || !agents) return box ? <section id="under" aria-label="Questions about this page"><h2>Questions about this page</h2>{box}</section> : page.trashed ? null : <NoAnswer why={why} />;
   const does: Does = async (path, body, says) => {
     try {
       await space.act(path, body, [underOf(key), pageOf(key)]);
@@ -41,7 +44,7 @@ export function Under({ page }: { page: PageShown }) {
   const { questions, total, newest } = under;
   // Only a person asks, and only who may write.
   const asks = page.writes && !isAgent(space.me.name);
-  if (!asks && !questions.length) return null;
+  if (!asks && !questions.length && !box) return null;
   return (
     <section id="under" aria-label="Questions about this page">
       <h2>Questions about this page</h2>
@@ -51,12 +54,17 @@ export function Under({ page }: { page: PageShown }) {
         ))}
         {total > questions.length && <p className="soft">{many(total, "question")} stand here, and the newest {questions.length} are shown.</p>}
       </div>
-      {asks && <Ask page={page} agents={agents} does={does} />}
+      {box ?? (asks && <Ask page={page} agents={agents} does={does} onComment={onComment} />)}
     </section>
   );
 }
 
-function Ask({ page, agents, does }: { page: PageShown; agents: Agents; does: Does }) {
+const NoAnswer = ({ why }: { why: unknown }) => (why === undefined ? null : <section id="under" aria-label="Questions about this page"><p role="alert">{whyOf(why)}</p></section>);
+
+/** Stands for whoever answers, if nobody has to. */
+const NOBODY = "nobody";
+
+function Ask({ page, agents, does, onComment }: { page: PageShown; agents: Agents; does: Does; onComment: (() => void) | undefined }) {
   const all = answerers(agents);
   const [words, setWords] = useWords(page.key, "question");
   const [to, setTo] = useWords(page.key, "who answers");
@@ -79,6 +87,7 @@ function Ask({ page, agents, does }: { page: PageShown; agents: Agents; does: Do
     return (
       <p className="soft">
         No agent is here yet that could answer. <To to="/people">Bring in an agent</To>
+        {onComment && <> or <button type="button" className="more" onClick={onComment}>write a comment</button></>}
       </p>
     );
   const ask = async (event: FormEvent) => {
@@ -96,8 +105,8 @@ function Ask({ page, agents, does }: { page: PageShown; agents: Agents; does: Do
   };
   return (
     <form onSubmit={(event) => void ask(event)}>
-      <Who all={all} chosen={who.agent} name="Choose who answers" title="Who should answer?" onChoose={(agent) => { setTo(agent); setWords(words.replace(/@[\w-]*$/, "")); box.current?.focus(); }} />
-      <input ref={box} id="ask-here" aria-label="Your question" placeholder="Ask about this page. Write @ and a name to choose who answers" maxLength={10000} value={words} onChange={(event) => setWords(event.target.value)} />
+      <Who all={all} chosen={who.agent} name="Choose who answers" title="Who should answer?" isComment={onComment !== undefined} onChoose={(agent) => { if (agent === NOBODY) return onComment?.(); setTo(agent); setWords(words.replace(/@[\w-]*$/, "")); box.current?.focus(); }} />
+      <input ref={box} id="ask-here" aria-label="Your question" placeholder="Ask about this page. Write @ to choose who answers" maxLength={10000} value={words} onChange={(event) => setWords(event.target.value)} />
       <button type="submit" className="line">
         Ask
       </button>
@@ -105,7 +114,7 @@ function Ask({ page, agents, does }: { page: PageShown; agents: Agents; does: Do
   );
 }
 
-function Who({ all, chosen, name, title, onChoose }: { all: ReturnType<typeof answerers>; chosen: string; name: string; title: string; onChoose: (agent: string) => void }) {
+function Who({ all, chosen, name, title, isComment = false, onChoose }: { isComment?: boolean; all: ReturnType<typeof answerers>; chosen: string; name: string; title: string; onChoose: (agent: string) => void }) {
   const items = all.map(({ agent, job }) => ({ id: agent, name: nameOf(agent), sign: "agent" as const, isChosen: agent === chosen, isLeading: true, ...(job && { says: job }) }));
   return (
     <Menu
@@ -115,7 +124,7 @@ function Who({ all, chosen, name, title, onChoose }: { all: ReturnType<typeof an
           {nameOf(chosen)}
         </button>
       }
-      groups={[{ name: title, items }]}
+      groups={[{ name: title, items: isComment ? [...items, { id: NOBODY, name: "Nobody", sign: "pen" as const, isLeading: true, says: "A comment for whoever wrote it" }] : items }]}
       onChoose={onChoose}
     />
   );

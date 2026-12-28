@@ -16,7 +16,7 @@ export const VIEWS: readonly View[] = [
 
 const rowOf = ({ run, started_by, started_at, work }: RunLine): RowOf[] =>
   work
-    ? [{ id: work.page.id ?? run, key: work.page.key, version: work.page.version, title: work.title, opens: true, by: {}, at: started_at, icon: "list", color: "blue", fields: { [STATUS.name]: STANDS[work.stage], [STARTED.name]: started_by } }]
+    ? [{ id: work.page.id ?? run, key: work.page.key, version: work.page.version, title: work.title, opens: true, by: {}, at: started_at, icon: "list", color: "blue", ...(work.about && { about: work.about }), fields: { [STATUS.name]: STANDS[work.stage], [STARTED.name]: started_by } }]
     : [];
 
 /** What else lies in a page that lists work. Work can be put below any page, and the pages that were there are still there.

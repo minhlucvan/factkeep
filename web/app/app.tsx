@@ -6,7 +6,6 @@ import { thisTab } from "../client/news.ts";
 import { Space } from "../client/space.ts";
 import { Away, Refusal, Wire } from "../client/wire.ts";
 import { Toast, type Said } from "../design/toast.tsx";
-import { Found } from "./found/index.tsx";
 import { Frame } from "./frame/index.tsx";
 import { Journal } from "./journal/index.tsx";
 import { Later, Part } from "./later.tsx";
@@ -25,11 +24,11 @@ import { nameOf, whyOf } from "./words.ts";
 const AGENTS = new Part(() => import("./agents/index.tsx"));
 const REST = new Part(() => import("./rest/index.tsx"));
 /** The part that an address needs. The app waits for it before it draws anything, so the way back finds its height. */
-const partOf = (path: string) => (path.startsWith("/agents/") ? AGENTS : path.startsWith("/trust/") || ["/tips", "/activity", "/agents", "/trust"].includes(path) ? REST : undefined);
+const partOf = ({ path, query }: Place) => (path.startsWith("/agents/") ? AGENTS : (path === "/pages" && query.has("find")) || path.startsWith("/trust/") || ["/tips", "/activity", "/agents", "/trust"].includes(path) ? REST : undefined);
 
 /** What this app draws. The server has the same list, and sends an address that is not in it to the pages of today. */
 function drawn({ path, query }: Place): ReactNode {
-  if (path === "/pages" && query.has("find")) return <Found words={query.get("find") ?? ""} />;
+  if (path === "/pages" && query.has("find")) return <Later part={REST}>{({ Found }) => <Found words={query.get("find") ?? ""} />}</Later>;
   const folder = placeIn(path, query);
   if (folder) return <OnePage key={folder} place={folder} query={query} />;
   if (path === "/pages") return <SpacePage />;
@@ -73,7 +72,7 @@ export function App() {
       const wire = new Wire(here().before);
       try {
         // A part that does not come says so itself, on its own page.
-        const part = partOf(here().path)?.get().catch(() => undefined);
+        const part = partOf(here())?.get().catch(() => undefined);
         const [me, at] = await Promise.all([wire.me(), wire.head(), part]);
         if (isOver) return;
         setSpace(new Space(me, at, wire, thisTab()));

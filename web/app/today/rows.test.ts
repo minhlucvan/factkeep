@@ -64,7 +64,7 @@ test("what is new says what is there now, and beside it who did it and when", ()
   const price = { name: "price", was: "1.20", now: "1.50" };
   const [left, note, gone] = [{ name: "left", was: "26", now: "20" }, { name: "note", was: null, now: "Fresh" }, { name: "old-name", was: "Zu", now: null }];
   expect(says(page(2, { changed: { values: [left, price], more: 0, text: false } }))).toEqual(["Zhu", "Left 20, was 26", "Price 1.50, was 1.20", "Ben", "/pages/teas/zhu"]);
-  expect(newsRow(page(2, { changed: { values: [note, gone], more: 3, text: true } }), ME).says).toEqual(["Note Fresh", "Old name taken away, was Zu", "And 3 more", "Changed the title or the text"]);
+  expect(newsRow(page(2, { changed: { values: [note, gone], more: 3, text: true } }), ME).says).toEqual(["Note Fresh", "Old name taken away, was Zu", "And 3 more", "Edited the text"]);
   expect(says(page(2, { page: { key: "agents/buyer", version: 2 }, changed: { values: [price], more: 0, text: false } })).slice(1, 3)).toEqual(["Changed its handbook", "Price 1.50, was 1.20"]);
   expect(says(page(2, { trashed: true }))).toEqual(["Zhu", "Moved it to the trash", "Ben", "/pages/teas/zhu"]);
   expect(says(page(1, { page: { key: "agents/buyer", version: 1 } }))).toEqual(["buyer", "Wrote its handbook", "Ben", "/w/agents/buyer"]);

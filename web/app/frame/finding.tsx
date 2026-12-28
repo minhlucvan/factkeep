@@ -9,7 +9,7 @@ import { FOLLOWABLE, foundBy, placeIn } from "../questions.ts";
 import { start as startWork, startsFor } from "../starting.tsx";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { many, whyOf } from "../words.ts";
-import { FoundLines } from "./found-lines.tsx";
+import { Hits } from "./found-lines.tsx";
 
 /** Opens the box to look for something, with words in it if there are some. */
 export const FinderContext = createContext<(words?: string) => void>(() => undefined);
@@ -20,6 +20,8 @@ export type Makes = (space: Pick<Space, "act">, here: string | null, title: stri
 
 /** So many are shown while someone types. All of them have a page of their own. */
 const MOST = 7;
+/** So many of them can be results of work that have no place yet. More of those are found with more words. */
+const DRAFTS = 2;
 /** Nobody waits for the answer to half a word. */
 const PAUSE = 150;
 
@@ -57,6 +59,7 @@ export function Finding({ start, isOpen, onOpen, makes }: { makes: Makes; start:
     onOpen(false);
     // The box to find gives the keyboard back when it closes.
     if (page) setTimeout(() => page.take(words));
+    else tell("Open a page that you can write on, and ask there.");
   };
   const all = link(`/pages?${new URLSearchParams({ find: asked })}`);
   const away = (onOpenLink: (event: MouseEvent) => void) => (event: MouseEvent) => {
@@ -64,6 +67,7 @@ export function Finding({ start, isOpen, onOpen, makes }: { makes: Makes; start:
     onOpenLink(event);
   };
   const shown = asked ? last?.found : undefined;
+  const drafts = shown?.drafts?.slice(0, Math.max(DRAFTS, MOST - shown.found.length)) ?? [];
   return (
     <Finder name="Find a page, or ask" hint={space.me.role === "read" ? "Find a page, or ask" : "Find a page, make one, or ask"} isOpen={isOpen} onOpen={onOpen} words={words} onWords={setWords}>
       {why !== undefined && asked ? (
@@ -79,14 +83,14 @@ export function Finding({ start, isOpen, onOpen, makes }: { makes: Makes; start:
               </span>
             </button>
           ))}
-          {shown && <FoundLines isShort found={shown.found.slice(0, MOST)} onOpen={away} />}
-          <p className={shown?.total ? "unseen" : "soft"} role="status">
-            {!asked ? "Type a word of the page that you look for." : !shown ? "" : shown.total ? many(shown.total, "page") : "No page has these words. Try fewer, or another one."}
+          {shown && <Hits found={shown.found.slice(0, MOST - drafts.length)} drafts={drafts} onOpen={away} />}
+          <p className={shown?.total || drafts.length ? "unseen" : "soft"} role="status">
+            {!asked ? "Type a word of the page that you look for." : !shown ? "" : shown.total || drafts.length ? [shown.total ? many(shown.total, "page") : "", drafts.length ? many(drafts.length, "draft") : ""].filter(Boolean).join(", ") : "No page has these words. Try fewer, or another one."}
           </p>
           {shown && shown.total > 0 && (
-            <a href={all.href} onClick={away(all.onOpen)}>
+            <a className="all" href={all.href} onClick={away(all.onOpen)}>
               <Sign name="find" />
-              {shown.total > MOST ? `Show all ${shown.total.toLocaleString("en-GB")}` : "Show this list as a page"}
+              {shown.total > MOST - drafts.length ? `Show all ${shown.total.toLocaleString("en-GB")}` : "Show this list as a page"}
             </a>
           )}
           {space.me.role !== "read" && words.trim() && (
@@ -95,7 +99,7 @@ export function Finding({ start, isOpen, onOpen, makes }: { makes: Makes; start:
               {`New page “${words.trim()}”`}
             </button>
           )}
-          {page && words.trim() ? (
+          {words.trim() && (
             <button type="button" onClick={ask}>
               <Sign name="ask" />
               <span>
@@ -103,8 +107,6 @@ export function Finding({ start, isOpen, onOpen, makes }: { makes: Makes; start:
                 <small>An agent answers in the page</small>
               </span>
             </button>
-          ) : (
-            <p className="soft">To ask something, open the page that it is about. The box for questions stands below its text.</p>
           )}
         </>
       )}

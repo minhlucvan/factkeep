@@ -1,4 +1,4 @@
-export { apart, calledIn, columnOf, isBare, isDay, KIND, linkedIn, said, type Rows } from "./asked.ts";
+export { apart, calledIn, columnOf, isCollection, isDay, KIND, linkedIn, said, type Rows } from "./asked.ts";
 export { LinkedContext, OneValue, Value } from "./cell.tsx";
 export { Below } from "./folder.tsx";
 export { LivesIn } from "./lives.tsx";
