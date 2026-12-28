@@ -45,3 +45,13 @@ test("a copy has the same words under another name, and stands beside the page",
   Object.assign(one, { asStored: async () => ({ title: "Zhu" }) });
   await expect(copyPage(one, "teas/zhu")).rejects.toThrow("cannot be copied");
 });
+
+test("a copy has a value as one sees it, because it takes no source with it", async () => {
+  const { act, space: one } = space([]);
+  const bold = { type: "bold" };
+  const price = (marks: object[]) => ({ type: "bulletList", content: [{ type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: "1.50", marks }] }] }] });
+  Object.assign(one, { asStored: async () => ({ title: "Zhu", doc: { type: "doc", content: [price([bold, { type: "value", attrs: { cite: 0, shown: "1.50", stored: "1.20" } }])] } }) });
+  await copyPage(one, "teas/zhu");
+  expect(act.mock.lastCall?.[1]).toMatchObject({ left: [{ node: price([bold]) }] });
+  expect(JSON.stringify(act.mock.lastCall)).not.toContain("1.20");
+});

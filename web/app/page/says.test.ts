@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import type { Page, Reviewed } from "../../client/shapes.ts";
-import { isRead, mayApprove, passageOf, sinceYes, standsNow, wordsOf } from "./says.ts";
+import { hasSeen, isRead, mayApprove, passageOf, seenOf, sinceYes, standsNow, wordsOf } from "./says.ts";
 
 const by = (person: string) => ({ person });
 const page = (more: Partial<Page> = {}): Page => ({
@@ -92,4 +92,14 @@ test("what a mandate accepted is apart from what a person approved", () => {
   expect(standsNow({ ...accepted, approved: yes() }, review())).toBe("accepted");
   expect(standsNow({ ...accepted, approved: yes({ look: true }) }, review())).toBe("look again");
   expect(standsNow({ ...accepted, version: 2 }, review())).toBe("nothing");
+});
+
+test("nobody says that a page is still right for what came while they looked at it", () => {
+  const one = (version: number, person = "people/ben") => ({ version, from: version, by: by(person), at: "2026-12-01T10:00:00Z" });
+  const milk = (version: number) => [{ key: "prices/milk", version }];
+  const now = page({ moved: milk(2), history: [one(3)] });
+  expect(hasSeen(now, seenOf(now), "people/ana")).toBe(true);
+  expect(hasSeen(page({ moved: milk(3), history: [one(3)] }), seenOf(now), "people/ana")).toBe(false);
+  expect(hasSeen(page({ version: 4, moved: milk(2), history: [one(4), one(3)] }), seenOf(now), "people/ana")).toBe(false);
+  expect(hasSeen(page({ version: 4, moved: milk(2), history: [one(4, "people/ana"), one(3)] }), seenOf(now), "people/ana")).toBe(true);
 });

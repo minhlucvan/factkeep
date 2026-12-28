@@ -93,6 +93,49 @@ fn a_price_moves_and_the_page_asks_for_a_new_look() {
     tab.ends_clean();
 }
 
+/// "Still right" is for what stood there when the person looked. What comes after that has to be read first, also if it
+/// comes a moment before the press. A copy says what one sees, and not the old value that its page still has.
+/// Scenario: page-editing: Still right
+#[test]
+#[ignore = "it needs a browser"]
+fn still_right_is_only_for_what_was_read() {
+    let (mut tab, _) = a_shop();
+    let is_off = |yes: bool| {
+        format!(
+            "[...document.querySelectorAll('.banner button')].find((it) => it.innerText === 'Still right')?.disabled === {yes}"
+        )
+    };
+    tab.opens("notes/shop");
+    write(&tab, "prices/milk", Some(1), &json!(1.5), &json!([]));
+    tab.until(&format!("{MOVED} === '1.50,1.50'"));
+    tab.until(&is_off(false));
+    tab.run("document.querySelector('#bar button[aria-label=More]').focus()");
+    tab.browser.press(&["Enter"]);
+    tab.presses("Duplicate");
+    tab.until("location.href.includes('notes/shop-copy')");
+    let copy = page_of(&tab, "notes/shop-copy")["_artifact"]["body"]["markdown"].as_str().unwrap().to_owned();
+    assert!(copy.contains("1.50") && !copy.contains("1.20"), "{copy}");
+
+    tab.opens("notes/shop");
+    tab.until(&is_off(false));
+    write(&tab, "prices/milk", Some(2), &json!(1.75), &json!([]));
+    tab.sees("This changed again while you had it open. Read what is new before you say yes.");
+    tab.until(&is_off(true));
+    can_be_read(&mut tab);
+    tab.presses("I read it");
+    tab.until(&is_off(false));
+    // The same for another version, which an agent or a person wrote.
+    ben_writes(&tab, "notes/shop", |text| text.replace("euros", "pounds"));
+    tab.until(&is_off(true));
+    assert_eq!(version_of(&tab, "notes/shop"), 2);
+    tab.presses("I read it");
+    tab.presses("Still right");
+    tab.sees("You said yes");
+    let text = page_of(&tab, "notes/shop")["_artifact"]["body"]["markdown"].as_str().unwrap().to_owned();
+    assert!(text.contains("1.75") && text.contains("pounds"), "{text}");
+    tab.ends_clean();
+}
+
 /// A value that is a link too keeps its link when it moves.
 #[test]
 #[ignore = "it needs a browser"]

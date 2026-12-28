@@ -1,3 +1,5 @@
+import type { JSONContent } from "@tiptap/core";
+
 import type { Doc, PageSaved } from "../../client/shapes.ts";
 import type { Space } from "../../client/space.ts";
 import { Refusal } from "../../client/wire.ts";
@@ -18,6 +20,13 @@ export function nameFrom(title: string): string {
 /** Makes an empty page with this title below another one, or at the top. */
 export const makePage = (space: Space, title: string, below: string): Promise<{ key: string; title: string }> => make(space, title, (below && `${below}/`) + nameFrom(title), []);
 
+/** The same without the marks of values. The copy has none of the sources, so it says what one sees. */
+const seen = (part: JSONContent): JSONContent => ({
+  ...part,
+  ...(part.marks && { marks: part.marks.filter(({ type }) => type !== "value") }),
+  ...(part.content && { content: part.content.map(seen) }),
+});
+
 /** Makes another page beside this one, with the same words. */
 export async function copyPage(space: Space, key: string): Promise<{ key: string; title: string }> {
   // As it is stored, letter by letter.
@@ -25,7 +34,7 @@ export async function copyPage(space: Space, key: string): Promise<{ key: string
   if (!doc) throw new Error("this page cannot be copied, because its text cannot be read as parts");
   const name = `${title} copy`;
   // A heading that only repeats the title follows it.
-  const parts = (withTitle(doc, title).content ?? []).map((part) => (part.type === "titleLine" ? lineOf(asLine(part), name) : part));
+  const parts = (withTitle(doc, title).content ?? []).map((part) => (part.type === "titleLine" ? lineOf(asLine(part), name) : seen(part)));
   return make(space, name, `${key}-copy`, parts.map((part) => ({ node: part as Doc })));
 }
 

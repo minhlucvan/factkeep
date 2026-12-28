@@ -1,6 +1,7 @@
 import { AllSelection, EditorState, TextSelection } from "@tiptap/pm/state";
 import { expect, test } from "vitest";
 
+import { duplicate } from "./acts.ts";
 import { guard, KEYS, LAID, textOnly } from "./keys.ts";
 import { copied, pasted } from "./pasting.ts";
 import { schema, wordsOf } from "./schema.ts";
@@ -71,4 +72,17 @@ test("nobody takes the hidden properties away without seeing it", () => {
     expect([shape(now), now.selection.eq(start.selection)]).toEqual([shape(page), true]);
   }
   expect(textOnly(open(p("Tea")))).toBeUndefined();
+});
+
+const priced: Json = { type: "paragraph", content: [{ type: "text", text: "Milk is " }, { type: "text", text: "1.50", marks: [{ type: "value", attrs: { cite: 0, shown: "1.50", stored: "1.20" } }] }] } as Json;
+test("a copied value is the words that one sees, and not the old ones that its page has", () => {
+  const { now } = paste(open(p("")), copied(all(open(priced))));
+  expect(JSON.stringify(now.doc.toJSON())).toContain('"text":"Milk is 1.50"');
+  // Also from a page that is still open as it was before.
+  const old = JSON.stringify({ content: [priced] });
+  expect(JSON.stringify(paste(open(p("")), { "application/x-factkeep-parts": old }).now.doc.toJSON())).not.toContain("1.20");
+  let twice = open(priced);
+  duplicate(twice, (tr) => (twice = twice.apply(tr)));
+  expect(JSON.stringify(twice.doc.toJSON()).match(/1\.20/g)).toHaveLength(1);
+  expect(shape(twice)).toEqual(["paragraph:Milk is 1.50", "paragraph:Milk is 1.50"]);
 });

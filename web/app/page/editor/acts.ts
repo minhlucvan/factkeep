@@ -7,7 +7,7 @@ import type { SignName } from "../../../design/signs.tsx";
 import type { Color } from "../../../design/tile.tsx";
 import { colored, NEW } from "./boxes.ts";
 import { isOpenAt } from "./opened.ts";
-import { isUnseen, leafWords, OUTSIDE, unseenIn } from "./schema.ts";
+import { isUnseen, leafWords, OUTSIDE, seenIn, unseenIn } from "./schema.ts";
 
 /** What a part with words can be. */
 export const KINDS = ["text", "h1", "h2", "h3", "bullets", "numbers", "todo", "toggle", "quote", "callout", "code"] as const;
@@ -399,7 +399,7 @@ export const move =
 export const duplicate: Command = (state, dispatch) => {
   const own = chosen(state);
   if (!own) return false;
-  dispatch?.(state.tr.insert(own.to, state.doc.slice(own.from, own.to).content).scrollIntoView());
+  dispatch?.(state.tr.insert(own.to, seenIn(state.doc.slice(own.from, own.to).content)).scrollIntoView());
   return true;
 };
 

@@ -36,6 +36,12 @@ export const isRead = ({ history }: Page, last: number, me: string): boolean => 
 export const mayApprove = (page: Page, review: Reviewed, onScreen: number, isRead: boolean): boolean =>
   page.may_approve === true && isRead && review.version === page.version && onScreen === page.version && !review.unchecked && !review.gone && !review.unreadable && !review.moved.length;
 
+/** What a person had in front of them: this version, with what moved under it. */
+export type Seen = { version: number; moved: string };
+export const seenOf = ({ version, moved = [] }: Page): Seen => ({ version, moved: JSON.stringify(moved) });
+/** Whether all of the page is as they saw it, but for what they wrote themself. */
+export const hasSeen = (page: Page, seen: Seen, me: string): boolean => isRead(page, seen.version, me) && seenOf(page).moved === seen.moved;
+
 /** So much of the text stands on each side of what a comment is about. */
 const AROUND = 32;
 

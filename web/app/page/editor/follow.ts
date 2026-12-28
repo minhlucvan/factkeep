@@ -11,8 +11,9 @@ export type Change = { from: number; to: number; parts: readonly Part[]; old: Ra
 export type Clash = { before: readonly Part[]; mine: readonly Part[]; theirs: readonly Part[]; from: number; to: number; old: Range; inside?: Clash };
 
 type Range = { from: number; to: number; by: readonly Known[] };
-/** `isOwn`: it was written here. The server may have another form for the same words, such as no space at the end. */
-type Known = { part: Part; isOwn: boolean };
+/** `isOwn`: it was written here. `stored` is the form that the server gave it in its answer, such as without a space at the
+ * end. All that comes later is compared with exactly that, so that no change of someone else is taken for it. */
+type Known = { part: Part; isOwn: boolean; stored?: Part };
 /** These parts of one list stand for those of another. */
 type Hunk = { a: number; b: number; c: number; d: number };
 
@@ -21,7 +22,11 @@ const MOST = 4_000_000;
 
 const isSame = (one: Part, other: Part): boolean => one === other || one.eq(other);
 const words = (part: Part): string => part.textBetween(0, part.content.size, "", ({ attrs }) => String(attrs["text"] ?? "")).replace(/\s+/g, "");
-const isSaid = ({ part, isOwn }: Known, other: Part): boolean => isSame(part, other) || (isOwn && part.type === other.type && part.attrs["word"] === other.attrs["word"] && words(part) === words(other));
+const atServer = ({ part, stored }: Known): Part => stored ?? part;
+const isKnown = (one: Known, other: Part): boolean => isSame(atServer(one), other);
+/** Whether this can be the form of the server for what was just sent to it. Nothing else may be compared like this. */
+const isFormOf = (sent: Part, other: Part): boolean =>
+  isSame(sent, other) || (sent.type === other.type && sent.attrs["word"] === other.attrs["word"] && (words(sent) === words(other) || (isJoined(sent) && hasSameLine(sent, other))));
 
 const childrenOf = (part: Part): readonly Part[] => part.content.content;
 /** Columns, a column and a part that opens are joined part by part, as the page is. The server does the same, and
@@ -32,6 +37,38 @@ const isJoined = (part: Part): boolean => part.type.name === "toggle" || (part.t
 function hasSameLine(one: Part, other: Part): boolean {
   const [title, its] = [one, other].map(({ firstChild }) => (firstChild?.type.name === "boxTitle" ? firstChild : null));
   return one.hasMarkup(other.type, other.attrs) && (title ? !!its && title.eq(its) : !its);
+}
+
+/** What is in a joined part, each with the form that the server has for it. */
+function inOf({ part, isOwn, stored }: Known): Known[] {
+  const own = childrenOf(part).map((part): Known => ({ part, isOwn }));
+  return stored ? withForms(own, childrenOf(stored), () => undefined) : own;
+}
+/** What the server has of these. It keeps no empty line. */
+const atServerOf = (all: readonly Known[]): Part[] => all.filter((one) => one.stored || !one.isOwn || words(one.part)).map(atServer);
+
+/** Gives each part that was just sent the form from the answer. The server joins what several people change in one box, so
+ * the answer can hold more than this person sent: `before` gives what was known of such a box, and only what they wrote
+ * in it gets its form from there. */
+function withForms(all: readonly Known[], answer: readonly Part[], before: (at: number) => Known | undefined): Known[] {
+  const isNew = (one: Known) => one.isOwn && !one.stored;
+  const found = pairs(all, answer, (one, other) => (isNew(one) ? isFormOf(one.part, other) : isKnown(one, other)));
+  return all.map((one, at) => {
+    const form = found[at] === undefined ? undefined : answer[found[at]];
+    if (!form || !isNew(one)) return one;
+    const was = before(at);
+    if (!was || !isJoined(one.part) || !hasSameLine(one.part, form)) return { ...one, stored: form };
+    return { ...one, stored: form.copy(Fragment.from(atServerOf(sentIn(inOf(was), childrenOf(one.part), childrenOf(form))))) };
+  });
+}
+
+/** What is known after these parts were sent and this answer came. */
+function sentIn(old: readonly Known[], sent: readonly Part[], answer: readonly Part[]): Known[] {
+  const found = pairs(old, sent, (one, part) => isSame(one.part, part));
+  const kept = new Map(found.map((at, was) => [at, old[was]]));
+  // A part in the place of one other is that one, written on.
+  const from = new Map(hunks(found, sent.length).flatMap(({ a, b, c, d }) => (b - a === 1 && d - c === 1 ? [[c, old[a]] as const] : [])));
+  return withForms(sent.map((part, at) => kept.get(at) ?? { part, isOwn: true }), answer, (at) => from.get(at));
 }
 
 /** These parts with other ones in the place of what changed. */
@@ -46,8 +83,12 @@ type Common = { old: Range; inside?: readonly Common[] };
 function known(old: readonly Known[], changes: readonly Common[]): Known[] {
   const all = [...old];
   for (const { old, inside } of changes.toSorted((one, two) => two.old.from - one.old.from)) {
-    const { part, isOwn } = all[old.from] ?? {};
-    const by = part && inside ? [{ part: withInside(part, (own) => known(own.map((part) => ({ part, isOwn: false })), inside).map(({ part }) => part)), isOwn: isOwn === true }] : old.by;
+    const one = all[old.from];
+    let by = old.by;
+    if (one && inside) {
+      const its = known(inOf(one), inside);
+      by = [{ isOwn: one.isOwn, part: one.part.copy(Fragment.from(its.map(({ part }) => part))), stored: atServer(one).copy(Fragment.from(atServerOf(its))) }];
+    }
     all.splice(old.from, old.to - old.from, ...by);
   }
   return all;
@@ -120,8 +161,7 @@ export class Follow {
 
   /** The server saved what stood here when `look` was asked, and has this now. */
   saved(sent: readonly Part[], version: number, theirs: readonly Part[]): void {
-    const kept = new Map(pairs(this.#old, sent, (one, part) => isSame(one.part, part)).map((at, old) => [at, this.#old[old]]));
-    this.#old = sent.map((part, at) => kept.get(at) ?? { part, isOwn: true });
+    this.#old = sentIn(this.#old, sent, theirs);
     if (version >= this.#version) [this.#version, this.#theirs] = [version, theirs];
   }
 
@@ -138,9 +178,9 @@ export class Follow {
 
   /** The same for what is in one part, if it is joined and nobody changed its first line. */
   #inside(old: Known, mine: Part, theirs: Part): { changes: Change[]; clashes: Clash[] } | undefined {
-    if (![mine, theirs].every((one) => isJoined(one) && hasSameLine(old.part, one))) return undefined;
+    if (![mine, theirs].every(isJoined) || !hasSameLine(old.part, mine) || !hasSameLine(atServer(old), theirs)) return undefined;
     const inner = new Follow(0, childrenOf(theirs));
-    inner.#old = childrenOf(old.part).map((part) => ({ part, isOwn: old.isOwn }));
+    inner.#old = inOf(old);
     const { changes, clashes } = inner.look(childrenOf(mine));
     return changes.length || clashes.length ? { changes, clashes } : undefined;
   }
@@ -149,7 +189,7 @@ export class Follow {
    * nobody may send `left`: it has only the words of this person. */
   look(mine: readonly Part[]): { left: Left[]; changes: Change[]; clashes: Clash[] } {
     const [old, theirs] = [this.#old, this.#theirs];
-    const toTheirs = pairs(old, theirs, isSaid);
+    const toTheirs = pairs(old, theirs, isKnown);
     const toMine = pairs(old, mine, (one, part) => isSame(one.part, part));
     const own = hunks(toMine, mine.length);
     const changes: Change[] = [];

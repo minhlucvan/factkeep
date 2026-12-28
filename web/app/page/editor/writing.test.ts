@@ -339,3 +339,33 @@ test("a value of another page moves in the text, though the page has no new vers
   expect(writing.isSaved).toBe(true);
   expect(screen.state.doc.childCount).toBe(2);
 });
+
+/** What another person changes in a part that was written here, without another letter in it. */
+const linked = (href: string): JSONContent => ({ type: "paragraph", content: [{ type: "text", text: "Pay here", marks: [{ type: "link", attrs: { href, title: "" } }] }] });
+const table = (...cells: string[]): JSONContent => ({
+  type: "table",
+  content: [{ type: "tableRow", content: cells.map((text) => ({ type: "tableHeader", content: [{ type: "paragraph", content: [{ type: "text", text }] }] })) }],
+});
+const todo = (done: boolean): JSONContent => ({ type: "bulletList", content: [{ type: "listItem", attrs: { done }, content: [{ type: "paragraph", content: [{ type: "text", text: "Order" }] }] }] });
+const heading = (level: number): JSONContent => ({ type: "heading", attrs: { level }, content: [{ type: "text", text: "Tea" }] });
+test.each([
+  ["a link that leads elsewhere", linked("https://good.example"), linked("https://bad.example")],
+  ["a tick", todo(false), todo(true)],
+  ["digits in other cells", table("12", "3"), table("1", "23")],
+  ["another heading", heading(1), heading(2)],
+])("%s is shown, also in a part that I wrote", async (_, mine, theirs) => {
+  const { writing, server, screen, wait } = open("a|b");
+  const { tr, doc } = screen.state;
+  screen.dispatch(tr.replaceWith(doc.child(0).nodeSize, doc.content.size, schema.nodeFromJSON(mine)));
+  writing.changed();
+  await wait(1_000);
+  const shown = () => screen.state.doc.child(1);
+  expect([writing.isSaved, server.sent.length]).toEqual([true, 1]);
+  const before = shown();
+  server.parts = [server.parts[0]!, theirs];
+  server.version++;
+  writing.heard({ version: server.version, title: "Tea", doc: { type: "doc", content: server.parts } });
+  expect(shown().eq(before)).toBe(false);
+  expect(shown().eq(schema.nodeFromJSON(theirs))).toBe(true);
+  expect([writing.isSaved, writing.version]).toEqual([true, server.version]);
+});

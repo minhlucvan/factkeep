@@ -1,5 +1,5 @@
 import { getSchema, Mark, Node, type AnyExtension } from "@tiptap/core";
-import type { Node as Part, Schema } from "@tiptap/pm/model";
+import { Fragment, type Node as Part, type Schema } from "@tiptap/pm/model";
 
 import { calledBox } from "../../words.ts";
 import type { Boxed } from "./boxes.ts";
@@ -112,6 +112,11 @@ export const PARTS: AnyExtension[] = [
 ];
 
 export const schema: Schema = getSchema(PARTS);
+
+/** The same words without the marks of values. A value has its source only at its place in its page. Anywhere else the
+ * server would write the old words, which nobody saw. */
+export const seenIn = (parts: Fragment): Fragment =>
+  Fragment.from(parts.content.map((part) => (part.isText ? part.mark(part.marks.filter(({ type }) => type.name !== "value")) : part.copy(seenIn(part.content)))));
 
 /** What stands before the text and is not shown in it: the properties, and the title. */
 export const isUnseen = ({ type }: Part): boolean => type.name === "front" || type.name === "titleLine";

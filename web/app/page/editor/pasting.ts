@@ -5,23 +5,23 @@ import type { EditorView } from "@tiptap/pm/view";
 import { around } from "./acts.ts";
 import { cellsOf } from "./cells.ts";
 import { textOnly } from "./keys.ts";
-import { isUnseen, schema, wordsOf } from "./schema.ts";
+import { isUnseen, schema, seenIn, wordsOf } from "./schema.ts";
 
 /** Our own form on the clipboard. Only a page of ours writes it. */
 const OURS = "application/x-factkeep-parts";
 
-/** The properties and the title of one page are not those of another. */
-function withoutFront(slice: Slice): Slice {
-  const parts = slice.content.content;
+/** What goes to another place, also in the same page. The properties and the title of one page are not those of another. */
+function loose(slice: Slice): Slice {
+  const parts = seenIn(slice.content).content;
   const seen = parts.filter((part) => !isUnseen(part));
-  return seen.length === parts.length ? slice : new Slice(Fragment.from(seen), 0, slice.openEnd);
+  return new Slice(Fragment.from(seen), seen.length === parts.length ? slice.openStart : 0, slice.openEnd);
 }
 
 type Given = Pick<DataTransfer, "getData" | "types">;
 
 /** What was chosen, for a page of ours and for everyone else. */
 export function copied(state: EditorState): Record<string, string> {
-  const slice = withoutFront(state.selection.content());
+  const slice = loose(state.selection.content());
   return { "text/plain": slice.content.content.map(wordsOf).join("\n\n"), [OURS]: JSON.stringify(slice.toJSON()) };
 }
 
@@ -35,7 +35,7 @@ export function pasted(state: EditorState, data: Given): { tr: Transaction; isWh
   const ours = isCode ? "" : data.getData(OURS);
   if (ours) {
     try {
-      const slice = withoutFront(Slice.fromJSON(schema, JSON.parse(ours)));
+      const slice = loose(Slice.fromJSON(schema, JSON.parse(ours)));
       slice.content.forEach((part) => part.check());
       if (slice.size) return { tr: tr.replaceSelection(slice), isWhole: true };
     } catch {
@@ -92,7 +92,11 @@ export const pasting = (say: (words: string) => void): Plugin => {
         cut: keep,
         paste: (view, event) => take(view, event, event.clipboardData),
         drop(view, event) {
-          if (view.dragging) return false;
+          if (view.dragging) {
+            // With one of these keys it stays where it was too.
+            if (event.altKey || event.ctrlKey) view.dragging = { ...view.dragging, slice: loose(view.dragging.slice) };
+            return false;
+          }
           const at = view.posAtCoords({ left: event.clientX, top: event.clientY });
           if (at && view.editable) {
             const { doc, tr } = view.state;

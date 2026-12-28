@@ -8,7 +8,7 @@ import { mandateName, nameOf, placeName, sentence } from "../words.ts";
 import type { Covered } from "./covers.ts";
 import { CoversBox } from "./covers-box.tsx";
 import { To, When } from "./parts.tsx";
-import { sinceYes, standsNow, type Differs } from "./says.ts";
+import { hasSeen, seenOf, sinceYes, standsNow, type Differs } from "./says.ts";
 
 /** The yellow box of the design. */
 export const Banner = ({ children, label }: { children: ReactNode; label?: string }) => (
@@ -30,17 +30,19 @@ type Own = {
   /** Goes to the yes below the text. */
   onGo: () => void;
   onStill: () => void;
+  /** Whether the version on the screen is the one that the server has, with nothing that waits. */
+  isCurrent: boolean;
   onRefuse: () => void;
 };
 
 /** What a person has to know before they trust a page: who approved it, and what changed since. */
-export function Above({ page, review, me, covers, onGo, onStill, onRefuse }: Own) {
+export function Above({ page, review, me, covers, isCurrent, onGo, onStill, onRefuse }: Own) {
   const { approved: yes, may_approve: decides = false } = page;
   const known = review && !review.unreadable ? review : undefined;
   const whom = (name: string | null | undefined) => (name === me ? "You" : name ? nameOf(name) : "Someone");
   switch (standsNow(page, known)) {
     case "look again":
-      return <LookAgain page={page} review={known} covers={covers} onStill={onStill} onRefuse={onRefuse} />;
+      return <LookAgain page={page} review={known} me={me} covers={covers} isCurrent={isCurrent} onStill={onStill} onRefuse={onRefuse} />;
     case "approved":
       return (
         <p className="soft small approved">
@@ -105,13 +107,19 @@ function One({ one }: { one: Differs }) {
   );
 }
 
-function LookAgain({ page, review, covers, onStill, onRefuse }: Pick<Own, "page" | "review" | "covers" | "onStill" | "onRefuse">) {
+/** Whether nobody can tell what some of its words say now. */
+const isLost = ({ values = [], moved = [] }: Page): boolean => values.some((one) => one.now === null) || moved.some((one) => one.version === null);
+
+function LookAgain({ page, review, me, covers, isCurrent, onStill, onRefuse }: Pick<Own, "page" | "review" | "me" | "covers" | "isCurrent" | "onStill" | "onRefuse">) {
   const [isShown, setShown] = useState(false);
-  const { approved: yes, may_approve: decides, values = [], moved = [] } = page;
+  /** What stood here when the box came, or when the person said that they read it. */
+  const [seen, setSeen] = useState(() => seenOf(page));
+  const { approved: yes, may_approve: decides } = page;
   if (!yes) return null;
   const all = sinceYes(page);
+  const isSeen = hasSeen(page, seen, me);
+  const isSure = decides && !isLost(page);
   const isNew = yes.version !== page.version;
-  const isLost = values.some((one) => one.now === null) || moved.some((one) => one.version === null);
   // Without a comparison with exactly the version that was approved, nobody may read it as one.
   const isCompared = review?.since === yes.version;
   return (
@@ -130,10 +138,16 @@ function LookAgain({ page, review, covers, onStill, onRefuse }: Pick<Own, "page"
           {isShown ? "Hide the text" : "See the text"}
         </Press>
       )}
-      {decides && !isLost && <Press onClick={onStill}>Still right</Press>}
+      {isSure && !isSeen && (
+        <>
+          <p>This changed again while you had it open. Read what is new before you say yes.</p>
+          <Press onClick={() => setSeen(seenOf(page))}>I read it</Press>
+        </>
+      )}
+      {isSure && <Press disabled={!isSeen || !isCurrent || !review} onClick={onStill}>Still right</Press>}
       {decides && review && <Press onClick={onRefuse}>No, something is wrong</Press>}
       {isNew && <To to={`/w/${page.key}?since=${yes.version}&side=1`}>Both versions side by side</To>}
-      {isLost && <p className="diff">Nobody can tell what some of its words say now. Bring the page up to date first, or ask an agent to.</p>}
+      {isLost(page) && <p className="diff">Nobody can tell what some of its words say now. Bring the page up to date first, or ask an agent to.</p>}
       {isNew && isShown && (
         <div className="diff">
           {isCompared ? <Compared told={review} /> : <p>{review ? sentence("the version that was approved cannot be compared with this one: read all of it") : "The comparison is not here yet."}</p>}

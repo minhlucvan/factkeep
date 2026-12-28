@@ -118,3 +118,18 @@ test("another colour of a box is a change of someone else, also if I wrote the b
   follow.heard(3, [box("note|red")]);
   expect(follow.look([box("note|grey")]).changes.map(({ parts }) => parts[0]?.attrs["word"])).toEqual(["note|red"]);
 });
+
+test("the answer to my own save can hold a change of someone else in the same box", () => {
+  const link = (href: string) => schema.nodes["paragraph"]!.create(null, schema.text("Pay here", [schema.marks["link"]!.create({ href, title: "" })]));
+  const box = (...inside: Part[]) => schema.nodes["toggle"]!.create(null, [schema.nodes["boxTitle"]!.create(null, schema.text("More")), ...inside]);
+  const follow = new Follow(1, [box(link("https://good.example"), part("a"))]);
+  // I wrote with a space at the end, which the server does not keep, and someone else changed only where the link leads.
+  const mine = [box(link("https://good.example"), part("a and b "))];
+  follow.saved(mine, 3, [box(link("https://bad.example"), part("a and b"))]);
+  const { changes, clashes } = follow.look(mine);
+  expect(clashes).toEqual([]);
+  expect(changes.map(({ inside }) => inside?.map(({ from, to, parts }) => [from, to, parts[0]!.eq(link("https://bad.example"))]))).toEqual([[[1, 2, true]]]);
+  follow.shown(changes);
+  expect(follow.look([box(link("https://bad.example"), part("a and b "))]).changes).toEqual([]);
+  expect(follow.isTouched([box(link("https://bad.example"), part("a and b "))])).toBe(false);
+});

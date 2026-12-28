@@ -443,7 +443,7 @@ function Judged({ page, isBehind, writing, isPlain, touched, does, children }: J
   return (
     <>
       {/* The text stays at its place in here, whatever comes and goes beside it. Else the cursor would be lost. */}
-      <Above page={page} review={review} me={me} covers={covers} onGo={go} onStill={() => void does("/api/page/still", { key, saw: version, moved: page.moved })} onRefuse={() => { setWrites({ what: "no" }); go(); }} />
+      <Above page={page} review={review} me={me} covers={covers} isCurrent={!isBehind && isSaved} onGo={go} onStill={() => void does("/api/page/still", { key, saw: version, moved: page.moved })} onRefuse={() => { setWrites({ what: "no" }); go(); }} />
       {children}
       {!isPlain && <Yes
         pageKey={key}
