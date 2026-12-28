@@ -139,9 +139,14 @@ pub(crate) fn is_one(name: &str, role: Role) -> bool {
     NAMES.contains(&name) && (role >= Role::Work || matches!(name, "map" | "inbox" | "read"))
 }
 
+/// Their names for this role, for the manual.
+pub(crate) fn names(role: Role) -> Vec<&'static str> {
+    NAMES.into_iter().filter(|name| is_one(name, role)).collect()
+}
+
 /// The tools for this role.
 pub(crate) fn list(role: Role) -> Vec<Tool> {
-    NAMES.into_iter().filter(|name| is_one(name, role)).map(|name| tool(name, role)).collect()
+    names(role).into_iter().map(|name| tool(name, role)).collect()
 }
 
 fn tool(name: &'static str, role: Role) -> Tool {

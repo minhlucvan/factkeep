@@ -126,6 +126,15 @@ impl Refused {
         Self::new(StatusCode::PAYLOAD_TOO_LARGE, "too_large", help)
     }
 
+    /// Says where an agent can read how to call this tool, if the form of its call was wrong.
+    pub(crate) fn helped(mut self, tool: &str) -> Self {
+        let help = self.body["code"].as_str().and_then(|code| factkeep_mcp::help(tool, code));
+        if let Some(help) = help {
+            self.body["hint"] = help.into();
+        }
+        self
+    }
+
     /// The refusal as text, for an agent that calls a tool.
     pub(crate) fn json(&self) -> String {
         self.body.to_string()

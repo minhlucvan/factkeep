@@ -90,6 +90,7 @@ fn facts(clock: &Clock, caller: &Caller) -> Tools<Guarded> {
     let facts = || Facts::new(caller.store(), clock.clone());
     let (asked, theirs) = (caller.clone(), facts());
     Tools::new(facts(), writes, Author::default())
+        .beside(tools::names(caller.who.role))
         .finding(move |search, limit| listing::find_facts(&asked, &theirs, search, limit))
 }
 
@@ -136,7 +137,9 @@ impl ServerHandler for Handler {
         let caller = caller(&context)?;
         let (name, given) = (request.name.to_string(), request.arguments.unwrap_or_default());
         let done = if tools::is_one(&name, caller.who.role) {
-            tools::call(&self.server, &caller, &name, given).await.map_err(|refused| refused.json())
+            tools::call(&self.server, &caller, &name, given)
+                .await
+                .map_err(|refused| refused.helped(&name).json())
         } else {
             let (tool, asked) = (name.clone(), caller.clone());
             let clock = self.server.clock().clone();

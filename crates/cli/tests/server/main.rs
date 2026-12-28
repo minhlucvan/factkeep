@@ -32,6 +32,7 @@ mod links;
 mod lists;
 mod logins;
 mod looks;
+mod manual;
 mod mandates;
 mod map;
 mod mcp_find;

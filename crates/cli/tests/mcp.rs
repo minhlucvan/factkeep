@@ -218,7 +218,7 @@ fn few_tools_in_few_words() {
     let folder = project();
     let tools = Client::open(folder.path(), &[]).tools();
     let names: Vec<_> = tools.iter().map(|tool| tool["name"].as_str().unwrap()).collect();
-    assert_eq!(names, ["find", "get", "explain", "history", "check", "write"]);
+    assert_eq!(names, ["find", "get", "explain", "history", "check", "write", "manual"]);
     for tool in &tools {
         assert!(tool["description"].as_str().unwrap().len() > 40, "{tool}");
         assert_eq!(tool["annotations"]["readOnlyHint"], tool["name"] != "write", "{tool}");
@@ -236,7 +236,7 @@ fn both_generations_of_clients_are_served() {
     assert_eq!(greeting["result"]["protocolVersion"], "2025-06-18");
     assert_eq!(greeting["result"]["serverInfo"]["name"], "factkeep");
     assert!(greeting["result"]["instructions"].as_str().unwrap().contains("stored data"));
-    assert_eq!(old.tools().len(), 6);
+    assert_eq!(old.tools().len(), 7);
 
     let mut new = Client::start(folder.path(), &[]);
     let meta = json!({
@@ -566,7 +566,7 @@ fn a_past_view_cannot_write() {
     let folder = project();
     let mut past = before_may(folder.path());
     let names: Vec<_> = past.tools().iter().map(|tool| tool["name"].clone()).collect();
-    assert_eq!(names, ["find", "get", "explain", "history", "check"]);
+    assert_eq!(names, ["find", "get", "explain", "history", "check", "manual"]);
     let refused = past.ask(
         "tools/call",
         &json!({"name": "write", "arguments": {"changes": [
