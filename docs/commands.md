@@ -435,6 +435,7 @@ With `--json`, `commits` is how many commits were made now, `edge` says how far 
 | `--watch` | Goes on, and looks again every few seconds until you press Ctrl-C |
 | `--gone NUMBER` | Agrees that so many are gone in the last 24 hours |
 | `--changed NUMBER` | Agrees that so many files get another text from the space |
+| `--anew` | Agrees that this folder begins anew, after [the server went back to a backup](folder.md#if-the-server-went-back-to-a-backup). Else it does nothing |
 | `--dry-run` | The same as `status` |
 
 `sync` and `status` end with 1 if something waits for a person. The text shows the first 20 names of a kind, and `--json` has all of them.

@@ -5,12 +5,13 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use factkeep_contract::{
     Act, Artifact, At, Author, Body, Changed, Commit, CommitId, Committed, Dependency, Evidence, Expected,
     Fact, Folder, FromFile, Key, Kind, LeftOut, Page, Part, Record, Review, Status, Store, StoreError,
-    Timestamp, Write,
+    Timestamp, Version, Write,
 };
 use factkeep_core::page_key;
 use factkeep_store_memory::MemoryStore;
@@ -25,6 +26,8 @@ struct Space {
     reading: Mutex<Option<Moment>>,
     writing: Mutex<Option<Moment>>,
     calls: Calls,
+    /// A server refuses to say what changed after a commit that it does not have.
+    refuses: bool,
 }
 
 /// Counts every call of a round to the outside, and can end the round at one of them.
@@ -88,7 +91,8 @@ impl Store for Space {
     }
 
     async fn changed(&self, since: CommitId, limit: usize) -> Result<Changed, StoreError> {
-        self.calls.ask(self.store.changed(since, limit))
+        let found = self.calls.ask(self.store.changed(since, limit))?;
+        if self.refuses && found.last < since { Err(StoreError::UnknownCommit(since)) } else { Ok(found) }
     }
 }
 
@@ -122,7 +126,7 @@ fn part(path: &str, to: &str) -> Part {
 }
 
 fn how() -> How {
-    How { now: now(), dry: false, gone: None, changed: None }
+    How { now: now(), dry: false, gone: None, changed: None, anew: false }
 }
 
 fn key(text: &str) -> Key {
@@ -149,8 +153,13 @@ impl World {
         fs::create_dir_all(home.path().join("folder/notes")).unwrap();
         let store = Arc::new(MemoryStore::new(Arc::new(now)));
         let calls = Calls::default();
-        let space =
-            Space { store, reading: Mutex::default(), writing: Mutex::default(), calls: calls.clone() };
+        let space = Space {
+            store,
+            reading: Mutex::default(),
+            writing: Mutex::default(),
+            calls: calls.clone(),
+            refuses: true,
+        };
         let rule = Folder {
             parts: vec![part("notes", "wiki/notes")],
             out: Vec::new(),
@@ -337,6 +346,51 @@ impl World {
         let page = Page::first(usize::MAX);
         let keys = block_on(self.space.store.scan(None, page, At::Latest)).unwrap();
         format!("{:?}", block_on(self.space.store.history(&keys, At::Latest)).unwrap())
+    }
+
+    /// The server is set up again from a backup that ends at this commit. What it writes from then on has a later date.
+    fn go_back_to(&mut self, last: CommitId) {
+        let page = Page::first(usize::MAX);
+        let keys = block_on(self.space.store.scan(None, page, At::Latest)).unwrap();
+        let all = block_on(self.space.store.history(&keys, At::Latest)).unwrap();
+        let mut all: Vec<Record> = all.into_iter().flatten().filter(|one| one.commit <= last).collect();
+        all.sort_by_key(|record| record.commit);
+        let late = Arc::new(AtomicBool::new(false));
+        let is_late = Arc::clone(&late);
+        let clock = move || {
+            let later = if is_late.load(Ordering::Relaxed) { 3_600_000 } else { 0 };
+            Timestamp::from_millis(now().as_millis() + later).unwrap()
+        };
+        let store = MemoryStore::new(Arc::new(clock));
+        for commit in all.chunk_by(|a, b| a.commit == b.commit) {
+            let writes = commit.iter().map(|one| Write::new(one.key.clone(), one.fact.clone())).collect();
+            let before =
+                |one: &Record| one.version.0.checked_sub(1).filter(|version| *version > 0).map(Version);
+            let expected = commit.iter().map(|one| Expected { key: one.key.clone(), version: before(one) });
+            let done = block_on(store.commit(writes, expected.collect(), commit[0].by.clone())).unwrap();
+            assert_eq!(done.commit, commit[0].commit);
+        }
+        late.store(true, Ordering::Relaxed);
+        self.space.store = Arc::new(store);
+    }
+
+    /// Other work, until the space has this many commits.
+    fn fill_up_to(&self, last: CommitId) {
+        for number in self.commits().0..last.0 {
+            self.write(&format!("elsewhere/{number}"), Fact::new(number, Kind::Asserted, Status::Proposed));
+        }
+        assert_eq!(self.commits(), last);
+    }
+
+    /// A round that finds another history. It leaves both sides and its own record as they were.
+    fn assert_went_back(&self) -> Round {
+        let state = self.home.path().join("state");
+        let before = (self.commits(), everything(&self.root()), everything(&state));
+        let round = self.round();
+        assert!(round.went_back, "{round:?}");
+        assert!((self.commits(), everything(&self.root()), everything(&state)) == before, "{round:?}");
+        assert!(!round.is_news(), "{round:?}");
+        round
     }
 
     fn lose_the_index(&self) {
@@ -2007,4 +2061,206 @@ fn what_waits_for_a_yes_is_not_the_same() {
     let round = world.round();
     assert_eq!(round.many_changed, Some(30));
     assert_eq!(round.apart.len(), 30, "{round:?}");
+}
+
+/// Two files in step. Then the first one changes here and is sent, and the server loses that again.
+fn a_lost_change() -> (World, CommitId) {
+    let mut world = World::new(&[("notes/a.md", b"one"), ("notes/b.md", b"two")]);
+    world.round();
+    let backup = world.commits();
+    world.save("notes/a.md", "one, changed here");
+    assert_eq!(world.round().sent, ["notes/a.md"]);
+    let reached = world.commits();
+    world.go_back_to(backup);
+    (world, reached)
+}
+
+/// Scenario: folder-sync: The server went back to a backup
+#[test]
+fn the_server_went_back_to_a_backup() {
+    // At once, when it has as many commits again, and when it has more.
+    for (more, refuses) in [(None, true), (None, false), (Some(0), true), (Some(1), true), (Some(5), true)] {
+        let (mut world, reached) = a_lost_change();
+        world.space.refuses = refuses;
+        if let Some(more) = more {
+            world.edit("wiki/notes/b", "two, changed in the space");
+            world.fill_up_to(CommitId(reached.0 + more).max(world.commits()));
+        }
+        for _ in 0..2 {
+            let round = world.assert_went_back();
+            assert!(why(&round, "notes/a.md").contains("differ"), "{round:?}");
+            let same = if more.is_some() { 0 } else { 1 };
+            assert_eq!((round.in_step, round.waits.len()), (same, 2 - same), "{more:?} {round:?}");
+            assert_eq!(round.apart.contains(&key("wiki/notes/b")), more.is_some(), "{round:?}");
+        }
+        let round = world.try_with(How { dry: true, anew: true, ..how() }).unwrap();
+        assert!(round.went_back, "a dry round never begins anew");
+        world.assert_went_back();
+    }
+}
+
+/// The person says that it is right. Then nobody's text is overwritten, and what the backup did not have goes there again.
+#[test]
+fn a_folder_begins_anew_after_a_backup() {
+    let mut world = World::new(&[("notes/a.md", b"one"), ("notes/b.md", b"two")]);
+    world.round();
+    let backup = world.commits();
+    world.save("notes/a.md", "one, changed here");
+    world.save("notes/new.md", "only here");
+    world.round();
+    let reached = world.commits();
+    world.go_back_to(backup);
+    world.edit("wiki/notes/from-the-space", "only there");
+    world.fill_up_to(reached.max(world.commits()));
+    let round = world.assert_went_back();
+    assert_eq!(
+        (&*round.sent, &*round.written),
+        (&["notes/new.md".into()][..], &["notes/from-the-space.md".into()][..])
+    );
+
+    let round = world.try_with(How { anew: true, ..how() }).unwrap();
+    assert!(!round.went_back, "{round:?}");
+    assert_eq!(
+        (&*round.sent, &*round.written),
+        (&["notes/new.md".into()][..], &["notes/from-the-space.md".into()][..])
+    );
+    assert!(why(&round, "notes/a.md").contains("differ"), "{round:?}");
+    assert_eq!(world.file("notes/a.md"), "one, changed here");
+    assert_eq!(world.page("wiki/notes/a").as_deref(), Some("one"));
+    assert_eq!(world.page("wiki/notes/new").as_deref(), Some("only here"));
+    // From then on all is as ever, without the word.
+    assert_eq!(world.assert_quiet().waits.len(), 1);
+    world.edit("wiki/notes/a", "one, changed here");
+    let round = world.assert_quiet();
+    assert_eq!((round.in_step, round.waits, round.went_back), (4, vec![], false));
+}
+
+/// Without a server that went back, the word does nothing: a page whose file was deleted does not come back.
+#[test]
+fn to_begin_anew_does_nothing_else() {
+    let world = World::new(&[("notes/a.md", b"one"), ("notes/b.md", b"two")]);
+    world.round();
+    fs::remove_file(world.root().join("notes/a.md")).unwrap();
+    let round = world.try_with(How { anew: true, ..how() }).unwrap();
+    assert_eq!((&*round.pages_away, round.went_back), (&["notes/a.md".into()][..], false));
+    assert_eq!(world.paths(), ["notes/b.md"]);
+}
+
+/// The last thing that the folder saw can be a move, which writes no version. It can also be no page of the folder.
+#[test]
+fn whatever_came_last_is_known_again() {
+    let mut moved = World::new(&[("notes/a.md", b"one"), ("notes/b.md", b"two")]);
+    moved.round();
+    let backup = moved.commits();
+    moved.go("wiki/notes/a", "wiki/notes/c");
+    moved.round();
+    moved.go_back_to(backup);
+    moved.fill_up_to(CommitId(backup.0 + 1));
+    moved.assert_went_back();
+
+    let mut other = World::new(&[("notes/a.md", b"one")]);
+    other.round();
+    let backup = other.commits();
+    other.write("elsewhere/x", Fact::new(1, Kind::Asserted, Status::Proposed));
+    other.round();
+    other.go_back_to(backup);
+    other.edit("wiki/notes/a", "one, changed in the space");
+    assert!(why(&other.assert_went_back(), "notes/a.md").contains("differ"));
+}
+
+/// What it knows again can change, move and go to the trash, and that is no other history.
+#[test]
+fn work_in_the_space_is_no_other_history() {
+    let world = World::new(&[("notes/a.md", b"one"), ("notes/b.md", b"two")]);
+    world.round();
+    for _ in 0..3 {
+        world.save("notes/a.md", world.file("notes/a.md") + "!");
+        world.round();
+        world.edit("wiki/notes/b", &(world.page("wiki/notes/b").unwrap() + "?"));
+        assert!(!world.round().went_back);
+    }
+    world.save("notes/a.md", "last");
+    world.round();
+    world.go("wiki/notes/a", "wiki/notes/c");
+    assert!(!world.round().went_back);
+    world.trash_page("wiki/notes/c");
+    assert!(!world.round().went_back);
+    world.anew("wiki/notes/a", "another page at the old place");
+    assert!(!world.round().went_back);
+}
+
+/// A record of an earlier program does not say where it stood. It is taken as it is, and says it from then on.
+#[test]
+fn an_older_record_learns_where_it_stands() {
+    let mut world = World::new(&[("notes/a.md", b"one"), ("notes/b.md", b"two")]);
+    world.round();
+    let backup = world.commits();
+    world.save("notes/a.md", "one, changed here");
+    world.round();
+    let mut index: factkeep_contract::Value =
+        serde_json::from_slice(&fs::read(world.index()).unwrap()).unwrap();
+    assert!(index.as_object_mut().unwrap().remove("stood").is_some());
+    fs::write(world.index(), index.to_string()).unwrap();
+    // Nothing is new, and it learns it all the same.
+    assert_eq!(world.assert_quiet().in_step, 2);
+    let reached = world.commits();
+    world.go_back_to(backup);
+    world.fill_up_to(reached);
+    world.assert_went_back();
+}
+
+/// The same page gets another text in the commit with the same number. Only the date tells them apart.
+#[test]
+fn the_same_number_is_not_the_same_change() {
+    let (world, reached) = a_lost_change();
+    world.edit("wiki/notes/a", "one, changed in the space");
+    assert_eq!(world.commits(), reached);
+    let round = world.assert_went_back();
+    assert!(why(&round, "notes/a.md").contains("differ"), "{round:?}");
+}
+
+/// Many pages were in the trash when the backup was made. Their files go there only after a yes of its own.
+#[test]
+fn many_go_with_a_backup_only_after_a_yes() {
+    let mut world = World::new(&[("notes/stays.md", b"stays")]);
+    (0..30).for_each(|number| world.save(&format!("notes/{number}.md"), "text"));
+    world.round();
+    let pages: Vec<String> = (0..30).map(|number| format!("wiki/notes/{number}")).collect();
+    world.edit("wiki/notes/stays", "stays here");
+    pages.iter().for_each(|page| world.trash_page(page));
+    let backup = world.commits();
+    pages.iter().for_each(|page| world.edit(page, "text"));
+    assert_eq!(world.round().in_step, 31);
+    let recent = || {
+        let index = fs::read(world.index()).unwrap();
+        serde_json::from_slice::<factkeep_contract::Value>(&index).unwrap()["recent"].clone()
+    };
+    let before = recent();
+    assert_eq!(before.as_array().unwrap().len(), 1, "{before}");
+    world.go_back_to(backup);
+    let round = world.assert_went_back();
+    assert_eq!((round.files_away.len(), round.in_step, round.many_gone), (30, 1, None), "{round:?}");
+
+    let round = world.try_with(How { anew: true, ..how() }).unwrap();
+    assert_eq!((round.files_away.len(), round.many_gone), (0, Some(30)), "{round:?}");
+    // What happened to the files a moment ago counts on.
+    let index = fs::read(world.index()).unwrap();
+    let index: factkeep_contract::Value = serde_json::from_slice(&index).unwrap();
+    assert_eq!(index["recent"], before);
+    assert_eq!(world.round().many_gone, Some(30));
+    assert_eq!(world.try_with(How { gone: Some(30), ..how() }).unwrap().files_away.len(), 30);
+    assert_eq!((world.assert_quiet().in_step, world.trash().len()), (1, 30));
+}
+
+/// A round that was stopped left a text of a person beside a file. It stays there too, until all is clear.
+#[test]
+fn a_text_that_was_left_waits_for_the_word() {
+    let (world, reached) = a_lost_change();
+    world.fill_up_to(reached);
+    let index = fs::read_to_string(world.index()).unwrap();
+    let mark = index.split_once(r#""mark":""#).unwrap().1.split_once('"').unwrap().0;
+    world.save(&format!("notes/.factkeep-{mark}.tmp"), "typed at that moment");
+    world.assert_went_back();
+    assert_eq!(world.try_with(How { anew: true, ..how() }).unwrap().saved.len(), 1);
+    assert_eq!(world.trash().into_values().collect::<Vec<_>>(), ["typed at that moment"]);
 }

@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::thread::sleep;
 use std::time::{Duration, Instant, UNIX_EPOCH};
 
-use factkeep_contract::{CommitId, Key, Version};
+use factkeep_contract::{CommitId, Key, Record, Timestamp, Version};
 use serde::{Deserialize, Serialize};
 
 use crate::Error;
@@ -33,6 +33,10 @@ pub(crate) struct Index {
     pub rule: Option<Version>,
     /// The last commit of the space that was looked at.
     pub upto: CommitId,
+    /// The newest thing that it saw there. If that is not there any more, the space has another history, and nothing else
+    /// in this index is about it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stood: Option<Stood>,
     /// Each file or page, by its path in the folder.
     pub files: BTreeMap<String, Known>,
     /// Each page that gets no file, with the path that it says it has, and why. It is said again until the page changes.
@@ -44,6 +48,35 @@ pub(crate) struct Index {
     /// The mark of the folder that this file was made in. A copy elsewhere is not about the files there.
     #[serde(default)]
     pub mark: String,
+}
+
+/// One version or move of a fact, so that it is known again. A number alone is not enough: after a backup was brought back,
+/// the space counts on from there, and gives the same numbers to other work.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct Stood {
+    /// Where the fact is read by its id, wherever it stands.
+    pub fact: Key,
+    pub commit: CommitId,
+    /// When the space recorded that commit.
+    pub at: Timestamp,
+}
+
+impl Stood {
+    /// The last thing that happened to a fact. `None` if the store has not recorded it, as an open change in a vault.
+    pub fn of(record: &Record) -> Option<Self> {
+        let moved = record.addresses.iter().map(|address| (address.commit, address.moved_at));
+        let (commit, at) = moved.fold((record.commit, record.recorded_at), Ord::max);
+        Some(Self { fact: record.id.as_ref()?.address(), commit, at })
+    }
+
+    /// Whether it is in the history of its fact.
+    pub fn is_in(&self, history: &[Record]) -> bool {
+        let is_it = |commit, at| (commit, at) == (self.commit, self.at);
+        history.iter().any(|record| {
+            is_it(record.commit, record.recorded_at)
+                || record.addresses.iter().any(|address| is_it(address.commit, address.moved_at))
+        })
+    }
 }
 
 /// One thing that was about to happen to a file or its page.
@@ -153,6 +186,12 @@ impl Kept {
         // The files beside a copy can be older than it. Then an old text would look like a change of a person.
         let index = if index.mark == mark { index } else { Index { recent: index.recent, ..new } };
         Ok(Self { state: state.to_owned(), index, saved, lock })
+    }
+
+    /// Forgets what both sides had, as if there was no index yet. What was taken away not long ago still counts.
+    pub fn begin_anew(&mut self) {
+        let Index { format, root, space, rule, recent, mark, .. } = std::mem::take(&mut self.index);
+        self.index = Index { format, root, space, rule, recent, mark, ..Index::default() };
     }
 
     /// Writes it if it changed, in one step.

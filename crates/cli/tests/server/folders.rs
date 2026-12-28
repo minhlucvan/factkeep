@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
-use crate::client::{Answer, Folder, Server, commit, everything};
+use crate::client::{Answer, Folder, Server, commit, everything, factkeep, said};
 use crate::commands::{Someone, err, text};
 
 mod in_step;
@@ -658,6 +658,56 @@ fn a_lost_and_a_copied_record_overwrite_nothing() {
         world.save("notes/a.md", "new");
         assert_eq!(world.sync()["in_step"], 2);
     }
+}
+
+/// Scenario: folder-sync: The server went back to a backup
+#[test]
+fn a_server_that_went_back_is_noticed() {
+    let mut world = World::agreed(&[("notes/a.md", "one"), ("notes/b.md", "two")]);
+    world.sync();
+    let backup = world.folder.path.with_file_name("backup");
+    said(&["server", "backup", world.folder.text(), backup.to_str().unwrap()]);
+    world.save("notes/a.md", "one, changed here");
+    world.save("notes/c.md", "only here");
+    assert_eq!(world.sync()["sent"], json!(["notes/a.md", "notes/c.md"]));
+    let reached = world.page("notes/a")["commit"].as_u64().unwrap();
+    // The same address, as after `mv` and `cp`.
+    world.server.stop();
+    world.server.ended();
+    let address = world.server.address.clone();
+    world.server = Server::run(factkeep(&["server", "run", backup.to_str().unwrap(), "--listen", &address]));
+
+    let went_back = || {
+        let files = everything(&world.company);
+        let round = world.sync();
+        assert_eq!((&round["went_back"], &round["dry_run"]), (&json!(true), &json!(false)), "{round}");
+        assert_eq!(round["waits"][0]["path"], "notes/a.md", "{round}");
+        assert!(everything(&world.company) == files, "{round}");
+        assert_eq!((&*world.text_of("notes/a"), world.page("notes/c")), ("one", Value::Null));
+        round
+    };
+    assert_eq!(went_back()["in_step"], 1);
+    let newest = |key: &str| world.page(key)["commit"].as_u64().unwrap();
+    world.edit("notes/b", "two, changed in the space");
+    while newest("notes/b") < reached + 1 {
+        world.edit("notes/b", &(world.text_of("notes/b") + "!"));
+    }
+    // It has as many changes again, so the number alone would not tell.
+    assert_eq!((&went_back()["in_step"], &went_back()["sent"]), (&json!(0), &json!(["notes/c.md"])));
+    let output = world.keeper.run(&["folder", "sync", "shop"]);
+    assert_eq!(output.status.code(), Some(1));
+    let shown = String::from_utf8(output.stdout).unwrap();
+    assert!(shown.starts_with("The space is not where this folder left it"), "{shown}");
+    assert!(shown.contains("`factkeep folder sync shop --anew`") && !shown.contains("in step"), "{shown}");
+
+    let round = world.keeper.json_or_found(&["folder", "sync", "shop", "--anew"]);
+    assert_eq!((&round["went_back"], &round["sent"]), (&json!(false), &json!(["notes/c.md"])), "{round}");
+    assert_eq!(round["waits"].as_array().unwrap().len(), 2, "{round}");
+    assert_eq!((&*world.file("notes/a.md"), &*world.text_of("notes/a")), ("one, changed here", "one"));
+    world.edit("notes/a", "one, changed here");
+    world.save("notes/b.md", &world.text_of("notes/b"));
+    let round = world.sync();
+    assert_eq!((&round["in_step"], &round["waits"]), (&json!(3), &json!([])), "{round}");
 }
 
 /// Scenario: folder-sync: Two computers share one folder

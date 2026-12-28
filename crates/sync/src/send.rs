@@ -3,13 +3,13 @@
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use factkeep_app::unlocked;
-use factkeep_contract::{At, Expected, Fact, FromFile, Key, Store, StoreError, Write};
+use factkeep_contract::{At, Expected, Fact, FactId, FromFile, Key, Store, StoreError, Write};
 use factkeep_core::{held_content, page_key, part_of};
 
 use crate::Error;
 use crate::disk::hash;
 use crate::error::failed;
-use crate::index::{Known, Seen};
+use crate::index::{Known, Seen, Stood};
 use crate::page::{Files, from_file, to_trash};
 use crate::round::Side;
 
@@ -119,6 +119,8 @@ impl<S: Store, F: Files> Side<'_, S, F> {
             }
         };
         let mut writes = Vec::new();
+        let ids: Vec<Option<FactId>> =
+            now.iter().map(|record| record.as_ref().and_then(|record| record.id.clone())).collect();
         for (one, record) in batch.iter().zip(now) {
             let known = self.kept.index.files.get(&one.path).and_then(|known| known.version);
             // The page must be at the version that was compared, or a change of somebody would be lost.
@@ -149,6 +151,15 @@ impl<S: Store, F: Files> Side<'_, S, F> {
             Err(StoreError::Conflict { .. } | StoreError::Moved { .. }) => return Ok(false),
             done => done?,
         };
+        // What this round writes can be lost too, and nobody reads it again.
+        let mut new = ids.iter().zip(batch).zip(&done.versions).filter(|((_, one), version)| {
+            self.kept.index.files.get(&one.path).and_then(|known| known.version).as_ref() != Some(version)
+        });
+        let stood = new.next().map(|((id, one), _)| {
+            let id = id.clone().unwrap_or_else(|| FactId::begun(done.commit, done.recorded_at, &one.key));
+            Stood { fact: id.address(), commit: done.commit, at: done.recorded_at }
+        });
+        self.stands_at(stood);
         for (one, version) in batch.iter().zip(done.versions) {
             let mut known = Known::new(one.key.clone(), Some(version));
             if let Some(bytes) = &one.bytes {

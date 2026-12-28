@@ -111,6 +111,6 @@ cmp ../photo.bin ../photo-again.bin
 ## What is not in any of these
 
 - **Your logins.** They are in the folder `factkeep` in `~/.config`, or in `%APPDATA%` on Windows, and hold keys. You need no copy: `factkeep login` makes a new one.
-- **What a folder in step remembers.** It can be made again. After a server went back to a backup it must be: see [If the server went back to a backup](folder.md#if-the-server-went-back-to-a-backup).
+- **What a folder in step remembers.** It can be made again. After a server went back to a backup, the next round [says so and asks](folder.md#if-the-server-went-back-to-a-backup).
 
 This was tried on macOS only.
