@@ -135,6 +135,9 @@ test("the app says nothing in the name of an agent that leads", () => {
   const words = wordsOf(work(story(), "approve", "agents/planner"));
   expect(words).toContain("planner leads");
   expect(words).toContain("Every step before yours is done. Nothing was sent back.");
+  const again = story();
+  again.happened!.unshift({ what: "sent_back", at, by: "agents/checker", step: "step-2", to: "step-1", why: "Milk is wrong" });
+  expect(wordsOf(work(again, "approve", "agents/planner"))).toContain("Every step before yours is done. Sent back and corrected on the way: 1.");
   expect(words).not.toContain("planner says");
 });
 
@@ -178,6 +181,7 @@ test("the question of an agent stands there as its words, and whoever may answer
   const html = stuck("Which milk?", { waiting: "Which milk?" });
   expect(wordsOf(html)).toContain("builder asks: “Which milk?”");
   expect(buttons(html)).toEqual(["Stop", "Answer", "Choose who does it", "Done by hand"]);
+  expect(html.split('class="acts"')).toHaveLength(2);
   expect(buttons(stuck("Which milk?", { waiting: "Which milk?" }, "work"))).toEqual(["Stop", "Choose who does it", "Done by hand"]);
 });
 

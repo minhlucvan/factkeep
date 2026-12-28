@@ -153,15 +153,17 @@ function Whose({ turn, run, at, isUnreadable, steps, now, lead, mayWrite, decide
       );
     case "stuck":
       return (
-        <>
-          <Stuck turn={turn} mayAnswer={decides} answer={answer} />
-          {acts(
-            <>
-              {choose(false)}
-              {byHand("Done by hand", "more")}
-            </>,
-          )}
-        </>
+        <Stuck turn={turn} mayAnswer={decides} answer={answer}>
+          {(own) =>
+            acts(
+              <>
+                {own}
+                {choose(false)}
+                {byHand("Done by hand", "more")}
+              </>,
+            )
+          }
+        </Stuck>
       );
     case "agent":
       return (
@@ -223,8 +225,8 @@ function SentBack({ run, step }: { run: RunStory; step: string }) {
 }
 
 /** A step that an agent has and does not go on with. Only what the agent wrote itself is shown as its words, and has an
- * answer. Its task knows which of the two it is. */
-function Stuck({ turn: { who, why, task }, mayAnswer, answer }: { turn: Extract<Turn, { is: "stuck" }>; mayAnswer: boolean; answer: Answers }) {
+ * answer. Its task knows which of the two it is. `children` draws the buttons, with that for the answer first. */
+function Stuck({ turn: { who, why, task }, mayAnswer, answer, children }: { turn: Extract<Turn, { is: "stuck" }>; mayAnswer: boolean; answer: Answers; children: (own: ReactNode) => ReactNode }) {
   const { value } = useAnswer<TaskStory>(taskOf(task));
   const { href, onOpen } = useGoing().link(taskAddress(task));
   const button = useRef<HTMLButtonElement>(null);
@@ -238,9 +240,12 @@ function Stuck({ turn: { who, why, task }, mayAnswer, answer }: { turn: Extract<
   );
   if (!line || asks === undefined) {
     return (
-      <p>
-        {line ? sentence(why) : "Waits for a person."} {look}
-      </p>
+      <>
+        <p>
+          {line ? sentence(why) : "Waits for a person."} {look}
+        </p>
+        {children(null)}
+      </>
     );
   }
   return (
@@ -251,23 +256,25 @@ function Stuck({ turn: { who, why, task }, mayAnswer, answer }: { turn: Extract<
         </b>{" "}
         “<bdi>{asks}</bdi>” {look}
       </p>
-      {mayAnswer && (
-        <div className="acts">
-          <button ref={button} type="button" className="main" aria-haspopup="dialog" aria-expanded={isOpen} onClick={() => setOpen(true)}>
-            Answer
-          </button>
-          <OneLine
-            name="Your answer"
-            hint="One sentence"
-            at={() => button.current}
-            isOpen={isOpen}
-            onClose={() => setOpen(false)}
-            onSend={async (text) => {
-              await answer(task, line.version, text);
-              setOpen(false);
-            }}
-          />
-        </div>
+      {children(
+        mayAnswer && (
+          <>
+            <button ref={button} type="button" className="main" aria-haspopup="dialog" aria-expanded={isOpen} onClick={() => setOpen(true)}>
+              Answer
+            </button>
+            <OneLine
+              name="Your answer"
+              hint="One sentence"
+              at={() => button.current}
+              isOpen={isOpen}
+              onClose={() => setOpen(false)}
+              onSend={async (text) => {
+                await answer(task, line.version, text);
+                setOpen(false);
+              }}
+            />
+          </>
+        ),
       )}
     </>
   );
@@ -316,7 +323,7 @@ function MyYes({ run, at, step, lead, decides, mayWrite, act, back, choose }: Ye
       <SentBack run={run} step={step} />
       {(lead || were) && (
         <p className="soft">
-          {were ? `${were}.` : "Every step before yours is done."} {backs ? `Sent back and done again on the way: ${backs}.` : "Nothing was sent back."}
+          {were ? `${were}.` : "Every step before yours is done."} {backs ? `Sent back and corrected on the way: ${backs}.` : "Nothing was sent back."}
         </p>
       )}
       <WhatItMade all={all} run={run.run} isOpen mayPlace={mayWrite} act={place} />
