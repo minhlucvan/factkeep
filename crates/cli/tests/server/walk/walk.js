@@ -2762,17 +2762,21 @@ async function faces(step) {
     const light = ([r, g, b]) => [r, g, b].map((part_) => part_ / 255).map((part_) => part_ <= 0.04045 ? part_ / 12.92 : ((part_ + 0.055) / 1.055) ** 2.4).reduce((sum, part_, at) => sum + part_ * [0.2126, 0.7152, 0.0722][at], 0);
     const hex = (it) => [1, 3, 5].map((at) => parseInt(it.trim().slice(at, at + 2), 16));
     const rules = [...page.styleSheets].flatMap((sheet) => [...sheet.cssRules]);
-    const inDark = rules.filter((rule) => rule.conditionText?.includes("dark")).flatMap((rule) => [...rule.cssRules]);
-    for (const [name, some] of Object.entries({ light: rules, dark: inDark })) {
-      const styles = some.filter((rule) => rule.selectorText === ":root").map((rule) => rule.style);
-      const value = (what) => styles.map((style) => style.getPropertyValue(what)).find(Boolean);
+    const styles = rules.filter((rule) => rule.selectorText === ":root").map((rule) => rule.style);
+    for (const [at, name] of ["light", "dark"].entries()) {
+      // Each color of the design has one word for the light and one for the dark.
+      const value = (what) => {
+        const both = /^light-dark\((#[0-9a-f]+),\s*(#[0-9a-f]+)\)$/i.exec(styles.map((style) => style.getPropertyValue(what).trim()).find(Boolean));
+        const short = both[at + 1];
+        return short.length === 4 ? `#${[...short.slice(1)].map((one) => one + one).join("")}` : short;
+      };
       const ink = light(hex(value("--ink")));
       const tones = rules.map((rule) => /^\.tone-([a-z]+)$/.exec(rule.selectorText ?? "")?.[1]).filter(Boolean);
       is(`all of them: ${tones}`, tones.length === 8);
-      for (const at of tones) {
-        const ground = light(hex(value(`--${at}`)));
+      for (const tone of tones) {
+        const ground = light(hex(value(`--${tone}`)));
         const contrast = (Math.max(ink, ground) + 0.05) / (Math.min(ink, ground) + 0.05);
-        is(`${name} ${at} has ${contrast}`, contrast >= 7);
+        is(`${name} ${tone} has ${contrast}`, contrast >= 7);
       }
     }
   });
