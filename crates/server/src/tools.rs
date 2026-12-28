@@ -155,11 +155,7 @@ fn tool(name: &'static str, role: Role) -> Tool {
         "inbox" => ("See tasks you can claim now.", takes::<InboxInput>()),
         "claim" => ("Take a task with all you need, or null if none is ready.", takes::<ClaimInput>()),
         "read" => ("Read a document whole, or a file in it.", takes::<ReadInput>()),
-        "push" => (
-            "Give back what you made, all or nothing. `done` ends the task, and `ready` \
-             counts those you can claim.",
-            takes::<PushInput>(),
-        ),
+        "push" => ("Give back what you made, all or nothing. `done` ends the task.", takes::<PushInput>()),
         "assign" => ("Ask for tasks, for others or for later: all or none.", takes::<AssignInput>()),
         "query" => (
             "Ask a tool, such as a script over team data. Without `tool` it lists them.",
@@ -167,8 +163,8 @@ fn tool(name: &'static str, role: Role) -> Tool {
         ),
         "playbook" => ("Approved ways to do work step by step, and their runs.", playbook_for(role)),
         _ => (
-            "For a task you hold: `renew` it, `ask` a person what you cannot decide, `give_up`, `reply` to a question \
-             on a page, or `send_back` the work to an earlier `step`. All but `renew` end your claim.",
+            "For a task you hold: `renew` it, `ask` a person what you cannot decide, `give_up` so that another can try, \
+             `reply` to a question on a page, or `send_back` the work to an earlier `step`. All but `renew` end your claim.",
             takes::<HoldInput>(),
         ),
     };
@@ -246,14 +242,14 @@ struct PushInput {
     #[serde(default)]
     documents: Vec<Document>,
     /// What you found, such as {"key": "sales/may", "value": 443, "text": "units sold", "kind": "derived", "rests_on":
-    /// ["shops/may"]}. Else as in `write`. The next task gets them
+    /// ["shops/may"]}. Else as in `write`
     #[serde(default)]
     #[schemars(with = "Vec<FactInput>")]
     facts: Vec<Value>,
     /// Tips you used
     #[serde(default)]
     used: Vec<String>,
-    /// Tips for next time: key such as sales/tips/ask, title, when, do, why, ends_if. `saw` changes one
+    /// Tips for next time: key such as sales/tips/ask, title, when, do, why, ends_if
     #[serde(default)]
     learned: Vec<Map<String, Value>>,
     /// Keys to give that need no change, each with why
@@ -301,7 +297,7 @@ struct Document {
     /// The version you changed, if not new
     saw: Option<Version>,
     title: String,
-    /// The whole text. Or `html` or `json`
+    /// The whole text
     markdown: Option<String>,
     html: Option<String>,
     json: Option<Value>,
@@ -328,9 +324,9 @@ struct TaskInput {
     agent: Option<Key>,
     /// Where its results go, else that of `held`
     scope: Option<String>,
-    /// What comes first, as `name` or key. It gets what they made
+    /// What comes first, as `name` or key
     after: Option<Vec<String>>,
-    /// Keys to work from, or key@3 for version 3
+    /// Keys to work from, or key@3
     // An object with `key` and `version` is taken too, as the other programs send it.
     #[schemars(with = "Option<Vec<String>>")]
     inputs: Option<Vec<Value>>,
@@ -340,7 +336,7 @@ struct TaskInput {
     needs_tip: Option<bool>,
     /// A person approves its results
     needs_yes: Option<bool>,
-    /// Results it must give, each with its `form` in words
+    /// Results it must give
     #[schemars(with = "Option<Vec<WantedInput>>")]
     gives: Option<Vec<Wanted>>,
     // Only a program that asks for the same task again and again needs it.
@@ -401,7 +397,7 @@ enum DoRun {
 struct PlaybookInput {
     #[serde(rename = "do")]
     what: DoRun,
-    /// To `start` its name or page, to `show` a key or a run
+    /// Its name or page, or a run
     key: Option<Key>,
     scope: Option<Key>,
     /// A key for each kind it names
@@ -682,7 +678,7 @@ fn playbook_shown(line: &PlaybookLine) -> Value {
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct QueryInput {
-    /// Its key, or the `task` of an earlier question
+    /// Its key, or an earlier `task`
     tool: Option<Key>,
     #[serde(default)]
     question: String,
