@@ -88,7 +88,8 @@ const samples = /* samples */ {
   "saved": {
     "key": "teas/zhu", "version": 1, "newest": 1, "title": "Zhu", "at": "2026-02-06T09:00:00Z",
     "by": { "person": "people/ana", "session": "run-1" },
-    "writes": true, "from_file": null, "frame": {}, "look": {}, "links": {}, "written": false, "joined": false,
+    "writes": true, "from_file": null, "frame": { "font": "serif", "locked": true }, "look": {}, "links": {}, "written": false, "joined": false,
+    "locked": { "key": "teas/zhu", "at": "2026-02-06T09:00:00Z", "by": { "person": "people/ana", "session": "run-1" } },
     "properties": {
       "beside": [],
       "list": [
