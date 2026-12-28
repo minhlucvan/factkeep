@@ -115,6 +115,64 @@ What happened is read from the versions of the tasks, at most 20 of them, and fr
 
 **On Today** a step of a person is a line for that person, and a step for nobody is one for whoever started the work. If an agent started it, it stands among the questions, for everyone. Each is said once.
 
+## 6. Part 4 in detail, before it is built
+
+**Every route is a line in the table.** "Rule" is the entry in the list of what only a person does. The table looks at the role, and the team refuses an agent. Both must say the same words. `decide_steps` still has words of its own, and gets `Decide`.
+
+| Address | Role | Rule | Takes | Gives |
+| --- | --- | --- | --- | --- |
+| `GET /v1/page/steps` | read | | `id` or `key` | `PageSteps` |
+| `GET /v1/steps` | read | | `scope` | A list of `Followable` |
+| `GET /v1/runs` | read | | `RunsAsk`, now with `of` | `RunList` |
+| `GET /v1/run` | read | | `run` | `RunStory` |
+| `steps.read` | work | | `ReadSteps` | `ReadFrom` |
+| `steps.decide` | approve | `Decide` | `DecideSteps` | `PageSteps` |
+| `run.follow` | work | | `Follow` | `Followed` |
+| `run.give` | work | `ChooseWho` | `GiveStep` | `RunLine` |
+| `run.done` | work | `HandIn` | `StepDone` | `RunLine` |
+| `run.sign` | approve | `Sign` | `Sign` | `RunLine` |
+| `run.send_back` | work | | `SendBack` | `RunLine` |
+| `run.place` | work | `PlaceResult` | `PlaceResult` | `RunLine` |
+| `run.stop` | **work**, today approve | `StopRun` | `Stop` | `RunLine` |
+
+- **The gap that this closes:** the list says that whoever may write stops a run, and the table still asks for `approve`. No test sees it, because the test of the table looks only at actions that need `approve` or `manage`. It gets a second half: the role of each action with a rule is the one that the rule names. It must fail before `run.stop` is changed.
+- **People** are the members without a standing, as `member_list` tells them apart. Each is called by the last part of the name, as the team does with agents.
+- **Links** come from `leads`, for the newest version of the page. While the pages are not known yet, reading the steps is refused as busy, with the word to try again. Else each link would be told as one that leads nowhere, and a person would approve steps without their pages.
+- **A step for an agent program** goes through `task.claim` and `task.hand_in` as today. No second way.
+
+**Over MCP** no tool is added:
+
+| Tool | New | How an agent learns the rest |
+| --- | --- | --- |
+| `playbook` | `start` takes the key of a page too, with the line in `why` and no `scope` | `list` shows such pages with the call that starts each one |
+| `hold` | `send_back`, with `step` and the reason in `text` | A wrong step is refused. The refusal names the step that the work is at, and is to name the earlier ones too, which it does not yet |
+
+The words were counted in `tools.json`, as the test counts them, for a person's key, whose list is the longest:
+
+| | Third join | With suggestions, `44553fbc` |
+| --- | --- | --- |
+| Today | 9,997 | 9,979 |
+| With both | 10,080 | 10,062 |
+| With both, and shorter words | 10,008 | 9,990 |
+
+So it fits below 10,000 only on a base that has the shorter words of the suggestions, and with 9 characters to spare. If mandates add words, more must go. Shorter, each to be agreed with office-core and mcp-server:
+
+| Where | New words |
+| --- | --- |
+| `hold` | For a task you hold: `renew` it, `ask` a person what you cannot decide, `give_up`, `reply` to a question on a page, or `send_back` the work to an earlier `step`. All but `renew` end your claim. |
+| `text` of `hold` | The question, what is done and left, your answer, or why |
+| `rests_on` of `hold` | For `reply`: what it rests on, as key@3 |
+| `minutes` of `hold` | None. `claim` says what it is |
+| `key` of `playbook` | To `start` its name or page, to `show` a key or a run |
+| `query` | Ask a tool, such as a script. Without `tool` it lists them. |
+| `evidence` of `write` | Where it was read, with the exact words. Again with a new value |
+| `rests_on` of `write` | The keys it was worked out from, at their version now, or key@3. Again with a new value |
+| `public_at` of `write` | When anyone could have known it, such as 2026-12-25: only if the source says so |
+
+No test in this repository shows that agents still choose the right tool after such a change: `the_tools_are_short` counts, and `evals/find` measures the search without a model. A trial with agents costs money and is the lead's to start.
+
+**Tests, all in `crates/cli/tests/server/following.rs`:** Release 14 from the reading to the signature over HTTP. The same start and return over MCP. For each action with a rule, an agent whose key may approve is refused, in the words of the list. A person who may only write stops a run and cannot sign. A key of another space gets nothing of the steps, the runs and their pages. The server is killed while it writes a start, a signature and a return, and afterwards there is all of it or nothing.
+
 ## Decisions
 
 - **Beside the page, not in it.** Steps inside the page would need a new version of the page for each reading, and a yes to one would be a yes to both.
