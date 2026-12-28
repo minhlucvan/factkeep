@@ -10,6 +10,7 @@ use axum::http::{HeaderMap, Method, StatusCode};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use factkeep_contract::{Author, Key};
+use factkeep_review::{NeedsPerson, OnlyPeople};
 use factkeep_team::shapes::Who;
 use pollster::block_on;
 use tokio::sync::OwnedSemaphorePermit;
@@ -49,6 +50,22 @@ pub struct Caller {
 }
 
 impl Caller {
+    /// Refuses what a person does with their own hand and only needs the right to write, unless this is their own key or
+    /// their browser. The login of a computer has their name and may write, and any agent there can use it.
+    ///
+    /// What needs a higher role is refused by that already, because no such login has one.
+    pub(crate) fn by_hand(&self, rule: OnlyPeople) -> Result<(), Refused> {
+        if rule.needs() != NeedsPerson::Writes || self.key.is_own() {
+            return Ok(());
+        }
+        let next = if self.key.is_agent() {
+            "you are an agent, so ask a person"
+        } else {
+            "the login of a computer decides nothing. Do it in the app, or with your own key in `FACTKEEP_KEY`"
+        };
+        Err(Refused::only_people(rule, next))
+    }
+
     pub(crate) fn log_name(&self) -> LogName {
         let KeyLine { workspace, name, owner, .. } = &self.key;
         let owner = owner.as_ref().filter(|_| self.key.is_agent()).map(|owner| format!(" of {owner}"));

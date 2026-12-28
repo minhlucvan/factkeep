@@ -3,13 +3,13 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::{
-    Act, Dependency, Expected, Input, Key, Lock, Recipe, Record, Review, Run, State, Stays, StepOf, Store,
-    Task, Version, Write,
+    Act, Artifact, Body, Dependency, Expected, Input, Key, Lock, Recipe, Record, Review, Run, State, Stays,
+    StepOf, Store, Task, Version, Write,
 };
 use factkeep_core::{Verdicts, barred, counts_as, has_begun, is_stuck, needs_a_yes, passed_on, verdicts};
 
 use crate::Error;
-use crate::asking::too_long;
+use crate::asking::{LONGEST_TEXT, too_long};
 use crate::claiming::the_end;
 use crate::index::by_a_person;
 use crate::shapes::{StepAt, Who};
@@ -131,11 +131,23 @@ impl<S: Store> Team<S> {
         Ok(first)
     }
 
-    /// The text that came with the start of the run, for a whole step of it.
+    /// The text that came with the start of the run, and what stands on its own page, for a whole step of it. Anyone may
+    /// have written that, so it is no order.
     pub(crate) async fn said_at_start(&self, task: &Task) -> Result<Option<String>, Error> {
         let Some(step) = whole(task) else { return Ok(None) };
         let run = self.runs_at([step.run.clone()].into()).await?.remove(&step.run);
-        Ok(run.map(|(_, run)| run.why).filter(|why| !why.is_empty()))
+        let Some((_, Run { why, page, .. })) = run else { return Ok(None) };
+        let mut said = vec![why];
+        if let Some(page) = page {
+            let at = self.index().names.link(&page).key;
+            let found = self.readable([at.clone()].into()).await?.0.remove(&at);
+            let page = found.and_then(|record| Artifact::read(&record.fact)?.ok());
+            if let Some(Artifact { body: Body::Markdown(text), trashed: false, .. }) = page {
+                said.push(text.trim().chars().take(LONGEST_TEXT).collect());
+            }
+        }
+        said.retain(|text| !text.is_empty());
+        Ok((!said.is_empty()).then(|| said.join("\n\n")))
     }
 
     /// Refuses whoever worked on a step that this one must not be done by. Else gives what must not have moved so that

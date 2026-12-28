@@ -28,6 +28,7 @@ over_both! {
     where_one_came_from_is_told_of_one_version
     a_mandate_is_called_by_its_title
     a_plugin_brings_the_titles_too
+    a_plugin_that_was_a_draft_brings_them_too
 }
 
 const PLUGIN: &str = "shop/plugins/feeds";
@@ -483,4 +484,20 @@ fn a_plugin_brings_the_titles_too<S: Store>(world: World<S>) {
     assert_eq!(titles, ["Stock", "Prices from Harbour Roast"]);
     let stored = world.get(ONE).unwrap().fact.value["_artifact"]["title"].clone();
     assert_eq!(stored, "Prices from Harbour Roast", "each page of it has this title");
+}
+
+/// Scenario: mandates: A plugin brings two
+fn a_plugin_that_was_a_draft_brings_them_too<S: Store>(world: World<S>) {
+    let task = factkeep_team::shapes::NewTask { needs_yes: true, ..common::new("feeds") };
+    world.assign(vec![task]);
+    let writer = agent("writer");
+    let held = world.claim(&writer).unwrap().held;
+    let value = plugin("0.1.0", &[("tea-prices", &terms(&json!({})))]);
+    let made = Made { artifact: value, ..common::made(PLUGIN, None, "") };
+    let push = Push { artifacts: vec![made], ..common::done(&held) };
+    let draft = world.push(&writer, &push).unwrap().written.remove(0);
+    assert!(draft.key.as_str().starts_with("sys/drafts/"), "{draft:?}");
+    let decided = says(&world, draft.key.as_str(), 1, Act::Approve).unwrap();
+    assert_eq!(decided.stands, Some(common::at(PLUGIN, 1)));
+    assert_eq!(decided.mandates, [common::at(ONE, 1)]);
 }

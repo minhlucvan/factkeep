@@ -509,6 +509,13 @@ pub(crate) struct MemberList {
     members: Vec<MemberLine>,
 }
 
+impl MemberList {
+    /// The people among them. A person has no standing.
+    pub(crate) fn people(self) -> impl Iterator<Item = Key> {
+        self.members.into_iter().filter(|line| line.stands.is_none()).map(|line| line.name)
+    }
+}
+
 /// One person or agent.
 #[derive(JsonSchema, Serialize)]
 pub(crate) struct MemberLine {

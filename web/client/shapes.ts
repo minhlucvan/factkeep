@@ -495,8 +495,11 @@ export type MandateChanged = { commit: Commit; mandate: string; version: number 
 /** `/v1/do/mandate.ask`. Without `for` no agent here can do it now. */
 export type MandateAsked = { commit: Commit; task: string; for?: string };
 
+/** A step of work that waits for this person, or for nobody in work that they started. `is_yes`: they sign it. */
+export type WaitsForMe = { run: string; page: PageAt; title: string; stage: "running" | "waits" | "done" | "stopped"; step?: string | null; doing?: string | null; who?: string | null; is_yes?: boolean; why?: string | null; at: string };
+
 /** `/v1/today`: what a person has to look at. `own` is what they changed after their own yes, and `stopped` what a mandate left to them. */
-export type Today = { stopped?: Few<NeedsYes>; mandates?: MandateDay[]; sample?: Sampled[]; yes?: Few<NeedsYes>; own?: Few<NeedsYes>; questions?: Few<AgentAsks>; news?: Few<NewsLine>; upto: Commit; complete: boolean; unreadable?: { key: string; problem: string }[] };
+export type Today = { stopped?: Few<NeedsYes>; mandates?: MandateDay[]; sample?: Sampled[]; yes?: Few<NeedsYes>; own?: Few<NeedsYes>; mine?: Few<WaitsForMe>; questions?: Few<AgentAsks>; news?: Few<NewsLine>; upto: Commit; complete: boolean; unreadable?: { key: string; problem: string }[] };
 
 /** One act. `folder` is the one outside that brought all of its pages. */
 export type JournalEntry = Named & { at: string; by: string; act: "did" | "learned" | "not_sure"; title: string; words?: string; pages?: PageAt[]; folder?: string | null; task?: string | null; under?: string | null; judged?: "approved" | "refused" | "waiting" | null; trashed?: boolean; changed?: ChangedPage };

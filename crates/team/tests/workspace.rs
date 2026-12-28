@@ -1187,6 +1187,8 @@ fn step(gives: &[&str]) -> StepOf {
         not_by: vec![],
         stays: vec![],
         earlier: vec![],
+        is_yes: false,
+        to: None,
     }
 }
 

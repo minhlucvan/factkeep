@@ -110,7 +110,7 @@ A step MAY name other steps whose agents must not do it. A claim MUST NOT give i
 - **THEN** it gets it
 
 ### Requirement: A person can skip and stop
-A person with the role `approve` SHALL be able to skip a step or stop a run with a reason. An agent MUST NOT. What was contributed SHALL stay.
+A person with the role `approve` SHALL be able to skip a step with a reason, and a person with the role `work` to stop a run with one. An agent MUST NOT do either, whatever its role. What was contributed SHALL stay.
 
 #### Scenario: A step is skipped
 - **WHEN** a person skips a step with a reason
@@ -118,7 +118,7 @@ A person with the role `approve` SHALL be able to skip a step or stop a run with
 
 #### Scenario: A run is stopped
 - **GIVEN** a run with one finished step, one that an agent works on, and two that wait
-- **WHEN** a person stops it
+- **WHEN** a person who may write, and may not approve, stops it
 - **THEN** nobody gets a task of it, the push of the agent is refused with the reason, and the first contribution is still there
 
 #### Scenario: An agent wants to skip

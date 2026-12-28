@@ -11,8 +11,8 @@ use factkeep_contract::{
 use factkeep_core::{OnlyPeople, Power};
 use factkeep_team::Error;
 use factkeep_team::shapes::{
-    Answer, DecideTry, Judge, PauseMandate, Push, ResumeMandate, Role, SetMember, Skip, Stop, UndoMandate,
-    Who,
+    Answer, DecideTry, GiveStep, Judge, PauseMandate, PlaceResult, Push, ResumeMandate, Role, SetMember,
+    Skip, StepDone, Stop, UndoMandate, Who,
 };
 use serde_json::json;
 
@@ -79,6 +79,21 @@ fn tries<S: Store>(world: &World<S>, act: OnlyPeople) -> Option<Result<(), Error
             block_on(team.skip(me, &Skip { run: key("sys/runs/a"), step: "b".into(), why })).map(drop)
         }
         OnlyPeople::StopRun => block_on(team.stop(me, &Stop { run: key("sys/runs/a"), why })).map(drop),
+        OnlyPeople::ChooseWho => {
+            let ask = GiveStep { run: key("sys/runs/a"), step: "b".into(), to: key("agents/scout") };
+            block_on(team.give_step(me, &ask)).map(drop)
+        }
+        OnlyPeople::HandIn => {
+            let ask = StepDone { run: key("sys/runs/a"), step: "b".into(), note: why };
+            block_on(team.step_done(me, &ask)).map(drop)
+        }
+        OnlyPeople::PlaceResult => {
+            let (run, result) = (key("sys/runs/a"), key("sys/drafts/a/1"));
+            let ask = PlaceResult { run, result, saw: Version(1), place: Some(key("new")) };
+            block_on(team.place_result(me, &ask)).map(drop)
+        }
+        // These need work that is at that step: `following.rs` tries them there.
+        OnlyPeople::Sign | OnlyPeople::SendBack => return None,
         OnlyPeople::PlaceAgent => {
             let ask = SetMember { agent: key("agents/scout"), stands: Some(Stands::Team), undo: None };
             block_on(team.set_member(me, &ask)).map(drop)

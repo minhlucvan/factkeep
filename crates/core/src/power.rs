@@ -92,6 +92,13 @@ fn place_of_power(key: &Key) -> Option<(usize, Power)> {
     None
 }
 
+/// The nearest place above this page by which no agent works. `None` means the whole space.
+pub fn above_power(key: &Key) -> Option<Key> {
+    let parts: Vec<&str> = key.as_str().split('/').collect();
+    let above = place_of_power(key).map_or(parts.len() - 1, |(at, _)| at);
+    Key::parse(&parts.get(..above)?.join("/")).ok()
+}
+
 /// The highest place with power in an address.
 #[must_use]
 pub fn power_of(key: &Key) -> Option<Power> {
@@ -202,6 +209,21 @@ mod tests {
             "sales/collection.views",
         ] {
             assert!(!has_power(&key(name)), "{name}");
+        }
+    }
+
+    #[test]
+    fn work_belongs_above_what_has_power() {
+        let above = |name: &str| above_power(&key(name)).map(|key| key.to_string());
+        for (page, place) in [
+            ("release", None),
+            ("team/release", Some("team")),
+            ("handbook/release", None),
+            ("handbook/a/release", None),
+            ("team/web/playbooks/release/notes", Some("team/web")),
+            ("notes/handbook/release", Some("notes/handbook")),
+        ] {
+            assert_eq!(above(page).as_deref(), place, "{page}");
         }
     }
 

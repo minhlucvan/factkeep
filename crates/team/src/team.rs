@@ -7,7 +7,7 @@ use factkeep_contract::{
     At, Author, Clock, CommitId, Committed, Expected, FactId, Key, Lock, Marks, Record, Review, Sees, Store,
     StoreError, Tally, Task, Timestamp, Unreadable, Version, Write, is_today,
 };
-use factkeep_core::{Standing, is_all_their_own, standing};
+use factkeep_core::{NeedsPerson as Person, OnlyPeople, Standing, is_all_their_own, standing};
 use serde_json::Value;
 
 use crate::Error;
@@ -348,6 +348,15 @@ impl<S: Store> Team<S> {
     pub(crate) async fn may_answer(&self, who: &Who, what: &'static str) -> Result<Sees, Error> {
         self.may(who, Role::Work, what)?;
         self.place(who).await
+    }
+
+    /// Refuses every agent, whatever its role, and a person who may do less than this needs.
+    pub(crate) fn may_as_a_person(&self, who: &Who, act: OnlyPeople) -> Result<(), Error> {
+        if is_agent(who) {
+            return Err(Error::OnlyPeople { agent: who.name.clone(), what: act.words() });
+        }
+        let needs = if act.needs() == Person::Writes { Role::Work } else { Role::Approve };
+        self.may(who, needs, act.words())
     }
 
     pub(crate) fn may(&self, who: &Who, needs: Role, what: &'static str) -> Result<(), Error> {

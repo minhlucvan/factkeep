@@ -418,7 +418,7 @@ The nearest playbook with this name is used: that of the scope, or of the next o
         /// The reason, which everyone can read
         why: String,
     },
-    /// Stop a run: nobody gets a task of it any more, and its results stay. Only for a person who may approve
+    /// Stop a run: nobody gets a task of it any more, and its results stay. Only for a person, who must be allowed to write
     #[command(
         after_help = "Example: factkeep playbook stop sys/runs/2026-12-26-1f0c 'They bought elsewhere'"
     )]

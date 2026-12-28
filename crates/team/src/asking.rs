@@ -48,9 +48,21 @@ pub(crate) struct Origin {
 
 /// The same step for a task that its work asks for.
 fn part_of(step: &StepOf) -> StepOf {
-    let StepOf { run, name, not_by, .. } = step.clone();
+    let StepOf { run, name, not_by, to, .. } = step.clone();
     let (reads, gives, stays, earlier) = Default::default();
-    StepOf { run, name, part: true, reads, gives, needs_yes: false, not_by, stays, earlier }
+    StepOf {
+        run,
+        name,
+        part: true,
+        reads,
+        gives,
+        needs_yes: false,
+        not_by,
+        stays,
+        earlier,
+        is_yes: false,
+        to,
+    }
 }
 
 /// How the reason begins of a task that an event makes. Nobody can give such a reason, or they could take the place of

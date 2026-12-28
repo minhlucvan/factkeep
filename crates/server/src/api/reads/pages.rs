@@ -48,10 +48,10 @@ pub(crate) struct Of<T> {
 pub(crate) struct OfPage {
     /// What the page is, wherever it stands.
     #[serde(default)]
-    id: Option<FactId>,
+    pub(super) id: Option<FactId>,
     /// Where it stands, or stood before. Name this or the `id`.
     #[serde(default, deserialize_with = "address")]
-    key: Option<Key>,
+    pub(super) key: Option<Key>,
 }
 
 pub(crate) async fn versions(

@@ -77,9 +77,14 @@ impl<S: Store> Team<S> {
         too_far(&read.mandate, self.now()).map_err(|error| wrong(error.to_string()))
     }
 
+    /// What a yes to this version of a page hands in. Nothing if it is no plugin.
+    pub(crate) async fn brought_by(&self, about: &Dependency, value: &Value) -> Result<Brought, Error> {
+        if Bundle::is_place(&about.key) { self.handed_in(about, value).await } else { Ok(Brought::default()) }
+    }
+
     /// What a yes to this version of a plugin hands in. One that is as this plugin brought it last is left as it is, also
     /// if a person changed or refused it since. One that a person moved gets its new version where it stands now.
-    pub(crate) async fn handed_in(&self, plugin: &Dependency, value: &Value) -> Result<Brought, Error> {
+    async fn handed_in(&self, plugin: &Dependency, value: &Value) -> Result<Brought, Error> {
         let mut brought = Brought::default();
         let wrong = |why: String| Error::Invalid(format!("`{}`: {why}", plugin.key));
         let carried = carried(&plugin.key, value).map_err(wrong)?;

@@ -8,6 +8,7 @@ use factkeep_contract::{
 };
 use factkeep_core::accepts_at;
 
+use super::following::Signer;
 use super::{Index, Ruled, Seen, chain};
 use crate::mandates::Given;
 use crate::shapes::{AcceptedFact, LeftFact, NeedsYes, Sampled, Wants};
@@ -168,6 +169,10 @@ impl Index {
 
     fn wants_a_yes(&self, task: &Key) -> bool {
         let Some(entry) = self.tasks.get(task) else { return false };
+        if matches!(self.signer(task), Some(Signer::Later(_))) {
+            // In work that follows a page, the yes is a step of its own.
+            return true;
+        }
         let asks = entry.needs_yes || entry.step.as_ref().is_some_and(|step| step.needs_yes);
         asks && match entry.state {
             State::Dropped(_) => false,

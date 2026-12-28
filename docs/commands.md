@@ -507,7 +507,7 @@ A **playbook** says how a kind of work is done: its steps, what each must give, 
 | `factkeep playbook show` | Shows one playbook with its steps, such as `sales/playbooks/win`, or one run and how far each step is, such as `sys/runs/2026-12-26-1f0c` |
 | `factkeep playbook start` | Starts the nearest playbook with this name that a person approved. `--scope` says where the work belongs, and each `--on KIND=KEY` which artifact a kind of the playbook is. Such an artifact need not exist yet, but must be in the scope. `--why` can be a letter that came in |
 | `factkeep playbook skip` | Skips one step with a reason. It gives nothing, and the next one can start. Only for a person who may approve |
-| `factkeep playbook stop` | Stops a run with a reason. Nobody gets a task of it any more, and what was made stays. Only for a person who may approve |
+| `factkeep playbook stop` | Stops a run with a reason. Nobody gets a task of it any more, and what was made stays. Only for a person, who must be allowed to write |
 
 - **A step that needs a yes** holds the next one back until a person approves what it gave, with `factkeep approve` or in the browser.
 - **If you refuse it,** the step is open again, with what you said. If the next step has begun, nothing is opened, and `factkeep refuse` says so.

@@ -6,7 +6,7 @@
 use serde_json::Value;
 
 use crate::{
-    Drafted, Folder, Key, Lock, Marks, Member, Ruling, Run, StoreError, Suggestion, Tally, Task, Tip,
+    Drafted, Folder, Key, Lock, Marks, Member, Ruling, Run, Steps, StoreError, Suggestion, Tally, Task, Tip,
 };
 
 pub(crate) const ARTIFACT: &str = "_artifact";
@@ -16,6 +16,7 @@ pub(crate) const LOCK: &str = "_lock";
 pub(crate) const TIP: &str = "_tip";
 pub(crate) const TRIGGERS: &str = "_triggers";
 pub(crate) const RUN: &str = "_run";
+pub(crate) const STEPS: &str = "_steps";
 pub(crate) const FOLDER: &str = "_folder";
 pub(crate) const MEMBER: &str = "_member";
 pub(crate) const RULING: &str = "_ruling";
@@ -35,8 +36,9 @@ pub(crate) const TODAY: &str = "sys/today";
 const OLD_TIP: &str = "_playbook";
 
 /// The names a value may have. A new one is one more line here.
-const VALUES: &[&str] =
-    &[ARTIFACT, REVIEW, TASK, LOCK, TIP, EDGE, TRIGGERS, RUN, FOLDER, MEMBER, RULING, TALLY, SUGGESTION];
+const VALUES: &[&str] = &[
+    ARTIFACT, REVIEW, TASK, LOCK, TIP, EDGE, TRIGGERS, RUN, STEPS, FOLDER, MEMBER, RULING, TALLY, SUGGESTION,
+];
 /// The places below `sys/` that a fact may be in. A new one is one more line here.
 const PLACES: &[&str] = &[
     REVIEWS,
@@ -44,6 +46,7 @@ const PLACES: &[&str] = &[
     Lock::SCOPE,
     Marks::SCOPE,
     Run::SCOPE,
+    Steps::SCOPE,
     Folder::SCOPE,
     Member::SCOPE,
     Drafted::SCOPE,
@@ -114,14 +117,16 @@ pub fn is_kept(key: &Key) -> bool {
     key.as_str() == EDGE_KEY || PLACES.iter().any(|place| key.is_within(&Key::known((*place).into())))
 }
 
-/// Whether a key belongs to a task, a lock, a run, a member, a draft, a suggestion, the triggers of a bundle, the tally of a mandate or
-/// the Today of a person. Only a team changes those, because each change has rules of its own.
+/// Whether a key belongs to a task, a lock, a run, the steps of a page, a member, a draft, a suggestion, the triggers of
+/// a bundle, the tally of a mandate or the Today of a person. Only a team changes those, because each change has rules of
+/// its own.
 pub fn belongs_to_tasks(key: &Key) -> bool {
     [
         Task::SCOPE,
         Lock::SCOPE,
         Marks::SCOPE,
         Run::SCOPE,
+        Steps::SCOPE,
         Member::SCOPE,
         Drafted::SCOPE,
         Suggestion::SCOPE,

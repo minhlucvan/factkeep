@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use factkeep_app::Decision;
 use factkeep_contract::{
     Act, Artifact, At, Bundle, Dependency, Expected, Fact, Folder, Key, Kind, Mandate, Page, Record, Review,
-    Ruling, State, Status, Store, StoreError, Task, Tip, Version, Write, is_kept,
+    Ruling, State, Status, Steps, Store, StoreError, Task, Tip, Version, Write, is_kept,
 };
 use factkeep_core::{
     Approval, OnlyPeople, Standing, about, accepts_at, approval, artifacts, blocks, find, ruling_on,
@@ -50,7 +50,8 @@ impl<S: Store> Team<S> {
         if text.is_empty() && at.is_some() {
             return Err(Error::Invalid("there is a place without a text: say what you mean there".into()));
         }
-        if is_kept(key) && !Folder::is_place(key) && !is_draft(key) {
+        let is_ours = Folder::is_place(key) || Steps::page(key).is_some();
+        if is_kept(key) && !is_ours && !is_draft(key) {
             return Err(Error::Invalid(format!(
                 "`{key}` belongs to the team itself: name a fact or an artifact"
             )));
@@ -145,11 +146,12 @@ impl<S: Store> Team<S> {
             };
             writes.extend(placed.writes);
             expected.extend(placed.expected);
-            let brought = if *act == Act::Approve && Bundle::is_place(key) {
-                self.handed_in(&Dependency::new(key.clone(), *saw), &record.fact.value).await?
+            let mut brought = if *act == Act::Approve {
+                self.brought_by(&Dependency::new(key.clone(), *saw), &record.fact.value).await?
             } else {
                 Brought::default()
             };
+            brought.mandates.extend(placed.mandates);
             writes.extend(brought.writes);
             expected.extend(brought.expected);
             let first = writes.first().map(|write| write.key.clone());

@@ -25,7 +25,7 @@ pub fn run(command: PlaybookCommand, desktop: &Desktop) -> Result<Said, Problem>
             let office = desktop.office()?.0;
             let scope = scope.map(Place::into_key);
             let all = office.playbooks(&PlaybooksAsk { scope: scope.clone() })?.playbooks;
-            let runs = office.runs(&RunsAsk { scope, going: true })?.runs;
+            let runs = office.runs(&RunsAsk { scope, going: true, of: None })?.runs;
             Said::new(list(&all, &runs), json!({"playbooks": all, "runs": runs}))
         }
         PlaybookCommand::Show { key } if is_run(&key) => told(&desktop.office()?.0.run(&key)?),
@@ -224,7 +224,7 @@ fn waits(decide: &[Dependency]) -> String {
 
 /// One run with its steps.
 fn show(story: &RunStory) -> String {
-    let RunStory { line, works_on, why, steps, stopped } = story;
+    let RunStory { line, works_on, why, steps, stopped, .. } = story;
     let stage = match line.stage {
         RunIs::Going => "goes on",
         RunIs::Kept => "kept every step",
