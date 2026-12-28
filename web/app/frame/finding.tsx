@@ -20,6 +20,8 @@ export type Makes = (space: Pick<Space, "act">, here: string | null, title: stri
 
 /** So many are shown while someone types. All of them have a page of their own. */
 const MOST = 7;
+/** So many of them can be results of work that have no place yet. More of those are found with more words. */
+const DRAFTS = 2;
 /** Nobody waits for the answer to half a word. */
 const PAUSE = 150;
 
@@ -65,6 +67,7 @@ export function Finding({ start, isOpen, onOpen, makes }: { makes: Makes; start:
     onOpenLink(event);
   };
   const shown = asked ? last?.found : undefined;
+  const drafts = shown?.drafts?.slice(0, Math.max(DRAFTS, MOST - shown.found.length)) ?? [];
   return (
     <Finder name="Find a page, or ask" hint={space.me.role === "read" ? "Find a page, or ask" : "Find a page, make one, or ask"} isOpen={isOpen} onOpen={onOpen} words={words} onWords={setWords}>
       {why !== undefined && asked ? (
@@ -80,14 +83,14 @@ export function Finding({ start, isOpen, onOpen, makes }: { makes: Makes; start:
               </span>
             </button>
           ))}
-          {shown && <Hits found={shown.found.slice(0, MOST)} onOpen={away} />}
-          <p className={shown?.total ? "unseen" : "soft"} role="status">
-            {!asked ? "Type a word of the page that you look for." : !shown ? "" : shown.total ? many(shown.total, "page") : "No page has these words. Try fewer, or another one."}
+          {shown && <Hits found={shown.found.slice(0, MOST - drafts.length)} drafts={drafts} onOpen={away} />}
+          <p className={shown?.total || drafts.length ? "unseen" : "soft"} role="status">
+            {!asked ? "Type a word of the page that you look for." : !shown ? "" : shown.total || drafts.length ? [shown.total ? many(shown.total, "page") : "", drafts.length ? many(drafts.length, "draft") : ""].filter(Boolean).join(", ") : "No page has these words. Try fewer, or another one."}
           </p>
           {shown && shown.total > 0 && (
             <a className="all" href={all.href} onClick={away(all.onOpen)}>
               <Sign name="find" />
-              {shown.total > MOST ? `Show all ${shown.total.toLocaleString("en-GB")}` : "Show this list as a page"}
+              {shown.total > MOST - drafts.length ? `Show all ${shown.total.toLocaleString("en-GB")}` : "Show this list as a page"}
             </a>
           )}
           {space.me.role !== "read" && words.trim() && (

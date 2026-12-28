@@ -210,6 +210,15 @@ A page that has text SHALL have the width of a text, also if other pages lie bel
 - **WHEN** a person chooses "Write above the list" in the menu of a list without words
 - **THEN** a place for them opens above the list, with the keyboard in it
 
+### Requirement: A place of the first level is read as a space
+A page of the first level with other pages in it, for which nobody made a view and whose pages have no values of their own, SHALL show below its words how the work in it runs, the pages directly in it, and what was done in it. Only what lies in this place counts for all three. The table of all its pages, with its filters and views, MUST stay one press away.
+
+#### Scenario: A place of the first level is read as a space
+- **GIVEN** a page "Website" with a way of working, a collection and a text in it, and a page "Shop" with a way of working of its own
+- **WHEN** a person opens "Website"
+- **THEN** it shows the way of working of Website only, each page with what it is about, the collection with how many pages it has, and the acts about pages of Website only
+- **AND** "Show all pages in a table" in its menu leads to all of its pages with filters and views. A page whose pages have a price keeps its table
+
 ### Requirement: Nobody passes a signature
 The result of a step that still belongs to its work SHALL say so in one line, and MUST NOT offer a yes or a no of its own, because both are said at the step.
 

@@ -24,6 +24,7 @@ import { frameChange, lookIn } from "./frame.ts";
 import { AllHere, InTheTrash, isPolicy, usePolicy, WasThen } from "./holding.tsx";
 import { IconMenu } from "./icon-menu.tsx";
 import { lookNow } from "./icon.ts";
+import { InsideSpace, isSpace, tableAddress } from "./inside.tsx";
 import { isResult, useJudged } from "./judged.tsx";
 import { coming } from "./coming.ts";
 import { NoPage, ToWhatIsThere, useEmpty } from "./empty.tsx";
@@ -157,7 +158,10 @@ function Written({ page, title, look: lookOfPage, way, query, isNew = false, ofW
   const readSteps = useReading(key);
   const { frame } = page;
   const isList = !trashed && !isOld && ((below !== undefined && isCollection(below)) || steps?.is_list === true);
-  const isWide = frame.wide || isList;
+  // Whoever chose a view, or a part of one, in the address sees the table.
+  const isPlace = !isNew && !trashed && !isOld && !isList && below !== undefined && isSpace(key, below);
+  const isTable = isPlace && query.size > 0;
+  const isWide = frame.wide || isList || isTable;
   const mayWrite = page.writes && !isOld && !trashed && page.doc !== undefined;
   const writes = mayWrite && !frame.locked;
   const { part: editor, why: whyNoEditor } = useEditor(writes);
@@ -225,6 +229,7 @@ function Written({ page, title, look: lookOfPage, way, query, isNew = false, ofW
     ...(mayWrite && hasNoSteps(steps) ? [{ id: "steps", name: "Make steps out of it", says: "So that work can follow this page", sign: "list" as const }] : []),
     ...(mayWrite && !isNew ? [{ id: "copy", name: "Duplicate", sign: "doc" as const }] : []),
     ...judged.menu,
+    ...(isPlace ? [isTable ? { id: "space", name: "Show how the work runs", says: "And the pages of this place", sign: "list" as const } : { id: "table", name: "Show all pages in a table", says: "With filters and views", sign: "table" as const }] : []),
     ...(hides && writes ? [{ id: "text", name: "Write above the list", says: "What these pages are about", sign: "text" as const, isLeading: true as const }] : []),
     { id: "stored", name: "How it is stored", sign: "clock" as const },
     forPrograms(key),
@@ -234,7 +239,7 @@ function Written({ page, title, look: lookOfPage, way, query, isNew = false, ofW
     <>
       <Star key={key} place={key} />
       <Versions key={`of ${key}`} place={key} addressOf={(one) => (one === newest ? folderAddress(key) : versionAddress(key, one))} now={version} />
-      <PageMenu look={lookIn(frame)} {...(mayWrite && { onLook: (now: PageLook) => void setFrame(now) })} more={more} onMore={(id) => (judged.onMenu(id) ? undefined : id === "text" ? setText("wanted") : id === "trash" ? void trash() : id === "copy" ? void copy() : id === "steps" ? void makeSteps() : id === "programs" ? void copyName(key, telling) : go(storedAddress(key, version)))} />
+      <PageMenu look={lookIn(frame)} {...(mayWrite && { onLook: (now: PageLook) => void setFrame(now) })} more={more} onMore={(id) => (judged.onMenu(id) ? undefined : id === "text" ? setText("wanted") : id === "space" ? go(folderAddress(key)) : id === "table" && below ? go(tableAddress(key, below)) : id === "trash" ? void trash() : id === "copy" ? void copy() : id === "steps" ? void makeSteps() : id === "programs" ? void copyName(key, telling) : go(storedAddress(key, version)))} />
     </>
   );
   const heading = writing ? <WrittenTitle page={key} writing={writing} /> : <Title title={title} writes={false} onTitle={() => undefined} onEnter={() => undefined} />;
@@ -344,7 +349,7 @@ function Written({ page, title, look: lookOfPage, way, query, isNew = false, ofW
       )}
       {!page.doc && <ToWhatIsThere address={storedAddress(key, version)} />}
       {judged.below}
-      {!trashed && !isOld && <Below place={key} title={title} query={query} />}
+      {!trashed && !isOld && (isPlace && !isTable ? <InsideSpace place={key} /> : <Below place={key} title={title} query={query} />)}
       {!isOld && !isNew && <Under key={key} page={page} pen={judged.pen} onComment={judged.onComment} />}
     </Page>
   );

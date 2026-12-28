@@ -34,8 +34,9 @@ test("the list has a line for each work, with how it stands and who started it",
 
 // Scenario: web-pages: The list says how work stands
 test("the first line of a work stands in its row, if there is one", () => {
-  const told = { ...run("15", "running"), line: "The spring offer" };
-  expect(listOf([told, run("14", "running")], all).groups[0]?.rows.map(({ line }) => line)).toEqual([undefined, "The spring offer"]);
+  const told = run("15", "running");
+  told.work = { ...told.work!, about: "The spring offer." };
+  expect(listOf([told, run("14", "running")], all).groups[0]?.rows.map(({ about }) => about)).toEqual([undefined, "The spring offer."]);
 });
 
 test("two works of one day stand in the order in which they were started", () => {

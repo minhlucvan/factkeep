@@ -708,6 +708,8 @@ app-design compared the screens with the design at e631409f and named 16 points 
 
 **Tests.** Seen red: who answers first, and the tests of the line above the text, which knew the old one. The tests for the menu of a yes, for a collection, for a result, for the page above a found one and for the first line of a work came together with the code and were never seen red. CSS has no test: the rounded height of a title was measured in a browser on a page made for it (87 and 43 pixels, as in the design).
 
+**Website as the page of a space.** It shows how its work runs, its pages and its journal, and no longer a table of all 16 pages. The app reads this from what lies there, because the server knows no spaces yet. Not there: who is a member, which waits for the rights of a space, and "Write in the journal", because the server keeps no act that somebody writes by hand. The journal is filtered in the browser from the acts of the whole company, so for a quiet space it may first say "Nothing in the last days." The tests for it came together with the code and were never seen red.
+
 **Not run:** no walk and no build of the server. The walks `holding`, `writing`, `mandates`, `reading` and `frame` were changed to the new places and not even compiled, because no session may start a large build now. Four things wait for the server: see 2.8a in `tasks.md`.
 
 ## Not run

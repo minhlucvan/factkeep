@@ -79,3 +79,17 @@
   color: inherit;
   padding-block: 4px;
 }
+/* The pages and the journal on the page of a space. The design presses buttons here, and these are links. */
+.inside ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.inside a.ln {
+  color: inherit;
+  text-decoration: none;
+}
+.inside h3 {
+  margin: 18px 0 4px;
+  font-size: 15px;
+}

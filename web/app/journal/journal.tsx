@@ -166,6 +166,6 @@ export function Act({ row }: { row: JournalRow }) {
   );
 }
 
-function Said({ words }: { words: Words }) {
+export function Said({ words }: { words: Words }) {
   return inOneLine(words);
 }
