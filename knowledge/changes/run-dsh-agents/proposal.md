@@ -48,6 +48,10 @@ None. A bundle without a harness and without pages works as before.
 - **It needs first:** `run-plugin-bundles`, part 3 of `start-with-one-line` (the runner for any task), and `give-an-agent-its-page`. It is better with `keep-secrets`, and does not wait for it.
 - **It comes after 0.1.** The design of 0.1 is final and does not have these pages.
 
+## What the trial showed
+
+On 28 December 2026 `dsh` did ten of ten small tasks inside our walls for 0.03 USD, and so did Claude Code. All 22 walls held. The bar is met, so the plan stands, with four changes in how the runner works. Long work, a computer with Linux and a limit for the disk were not tried. They have places in [tasks](tasks.md), and the numbers stand in [verification](verification.md).
+
 ## Not in this change
 
 - **Windows** as the computer of a runner.

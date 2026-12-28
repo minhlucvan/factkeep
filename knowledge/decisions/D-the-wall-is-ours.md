@@ -10,7 +10,7 @@ title: An agent that runs by itself stands behind a wall of ours, and people wri
 
 ## Decision
 
-The owner accepted this on 28 December 2026, with the change `run-dsh-agents`. Nothing is built yet, and the trial in its part 1 can end it.
+The owner accepted this on 28 December 2026, with the change `run-dsh-agents`. Nothing is built yet. The trial of the same day met its bar.
 
 - **The wall, the keys and the limits stand outside the program that runs the agent.** We never count on a sandbox, a permission or a promise of that program.
 - **Inside its container an agent asks nobody.** Outside of it, it can only propose.

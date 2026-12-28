@@ -39,9 +39,10 @@ What the trial found stands in [verification](verification.md).
 
 It takes one prompt at a time for each session. So a message during work waits until that turn ends, and "Stop and say this" cancels first. The answer to a request for permission is always no, because inside the container nothing should ask.
 
-**The trial showed three things that the runner must do:**
+**The trial showed four things that the runner must do:**
 
 - **Stop ends the container, not only the turn.** A cancel ended the turn in 3 seconds and the command with it, but a program that the command had put into the background went on. So the runner cancels, and then ends the container. The session comes back in a new one with all that was said.
+- **The end of a turn is not the end of the work.** The agent started a command, ended its turn, and the command went on. So a task ends with its container, and "Stop" is there as long as the container is.
 - **The runner names the model.** This protocol takes `deepseek-v4-flash` if nobody does.
 - **The runner looks for the server first.** `dsh` begins no session if an MCP server is away.
 
@@ -79,15 +80,15 @@ takes = "every task for it"
 model = "deepseek-flash"
 key = "DEEPSEEK_KEY"
 hosts = ["github.com", "registry.npmjs.org"]
-tokens_per_day = 20_000_000
+tokens_per_day = 5_000_000
 hours = 4
 processors = 2
-memory = "4 GB"
-processes = 512
+memory = "2 GB"
+processes = 256
 disk = "10 GB"
 ```
 
-These numbers are guesses, and part 1 replaces them. Without `tokens_per_day` or `image` the runner refuses the agent, so nobody runs one without a limit. The key stands where the settings of scripts stand today, until `keep-secrets` has a better place. The runner refuses a file with a key that others can read. If the owner accepts `keep-secrets`, the proxy uses its code to add the key, so that there is one such place and not two.
+In the trial, 2 processors, 2 GB and 256 processes were enough, and the most that was used was 337 MB. Large builds need more, and then the owner of the computer writes more. 5 million tokens are about 140 tasks as small as those of the trial. `hours` and `disk` are still guesses. Without `tokens_per_day` or `image` the runner refuses the agent, so nobody runs one without a limit. The key stands where the settings of scripts stand today, until `keep-secrets` has a better place. The runner refuses a file with a key that others can read. If the owner accepts `keep-secrets`, the proxy uses its code to add the key, so that there is one such place and not two.
 
 `factkeep runner check` starts the container without an agent and tries the walls: a file of the computer, an address on the local network, a host that is not allowed. It says in one line each what held.
 
@@ -145,6 +146,8 @@ If the bundle is taken back, its page goes and its agents stop. Their messages a
 
 ## The cost
 
+**Measured in the trial:** 0.003 USD for a small task with `deepseek-flash`, or 0.08 USD for a million tokens, because the model remembered nine of ten. So the limit of 5 million tokens is about 0.40 USD a day for such work. If nothing were remembered it would be 1.50 USD, and 6 USD if all of it were answers.
+
 Prices of [DeepSeek](https://api-docs.deepseek.com/quick_start/pricing) on 28 December 2026, for the dearer hours. The example is invented: 2 million tokens in, nine of ten from its memory, and 40,000 out.
 
 | Model | One such task |
@@ -154,7 +157,9 @@ Prices of [DeepSeek](https://api-docs.deepseek.com/quick_start/pricing) on 28 De
 
 The limit counts tokens, because prices change. The page shows money only if the settings name a price.
 
-## The trial that can stop it
+## The trial that could stop it
+
+**Done on 28 December 2026, and the bar was met:** `dsh` 10 of 10, Claude Code 10 of 10. The rule was:
 
 Ten real tasks from an invented shop, each done by `dsh` and by Claude Code, in the same container and with the same time. The tasks, the marks and a limit for the cost are written before the first run, and the owner says yes to them. It goes on only if `dsh` does at least 8 of 10, and at most one fewer than Claude Code.
 

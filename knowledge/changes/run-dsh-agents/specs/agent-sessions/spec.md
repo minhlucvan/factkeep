@@ -94,6 +94,11 @@ The runner SHALL open every connection itself. A runner on the computer of the s
 - **WHEN** a person presses Stop
 - **THEN** within 30 seconds the command is gone and the task is given back, and nothing starts before a message or "Go on"
 
+#### Scenario: The turn ended and a command goes on
+- **GIVEN** an agent that started a program and ended its turn
+- **WHEN** its task is handed in or given back, or the container was idle for ten minutes
+- **THEN** the program is ended with the container, and the page showed until then that something still ran
+
 #### Scenario: Stop reaches what a command left behind
 - **GIVEN** an agent whose shell started a program that goes on by itself
 - **WHEN** a person presses Stop

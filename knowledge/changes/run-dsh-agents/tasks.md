@@ -5,8 +5,8 @@ The owner accepted the plan and the two changed rules on 28 December 2026. Nothi
 ## 1. The trial
 
 - [x] 1.1 The ten tasks, the marks and the limit for the cost, written before any run. The owner says yes to them, to the download of `dsh` in one named version, and to the key. They stand in `evals/dsh/RULES.md`
-- [ ] 1.2 A container and a closed network by hand, on macOS (done) and on Linux (not done, so it moves to 2.7): can the agent work, and do the walls hold? What was not tried is named in `verification.md`
-- [ ] 1.3 The ten tasks with `dsh --profile acp`, the way that the runner will use, and with Claude Code. Claude Code is done. Results, tokens, minutes, memory and disk go into `verification.md`, also if they are bad
+- [x] 1.2 A container and a closed network by hand, on macOS (done) and on Linux (not done, so it moves to 2.7): can the agent work, and do the walls hold? What was not tried is named in `verification.md`
+- [x] 1.3 The ten tasks with `dsh --profile acp`, the way that the runner will use, and with Claude Code. Both did 10 of 10. Results, tokens, minutes, memory and disk go into `verification.md`, also if they are bad
 - [x] 1.4 One session over the protocol: a prompt, a cancel, an end and a return, and the settings that switch off reports and its own sandbox. The numbers in `design.md` are replaced by measured ones
 - [ ] 1.5 **Stop.** The owner reads the result and says whether it goes on
 
@@ -18,7 +18,7 @@ The owner accepted the plan and the two changed rules on 28 December 2026. Nothi
 - [ ] 2.4 The proxy: hosts, private addresses, the key, the login, the count. `cargo test -p factkeep`
 - [ ] 2.5 The container: start, limits, the disk, the end with all that it started. `cargo test -p factkeep`
 - [ ] 2.6 `runner allow` shows the harness, its hosts and its limits, and `runner check` tries the walls. `cargo test -p factkeep`
-- [ ] 2.7 Tests with a real container run in the CI on Linux. Where there is no container program they say that they did not run. `cargo xtask verify`
+- [ ] 2.7 The walls of `evals/dsh/walls.py` on a computer with Linux, before anything runs on a server. Tests with a real container run in the CI on Linux. Where there is no container program they say that they did not run. `cargo xtask verify`
 
 ## 3. Sessions
 
@@ -26,7 +26,7 @@ The owner accepted the plan and the two changed rules on 28 December 2026. Nothi
 - [ ] 3.2 The protocol, one task from claim to result, the renewed claim, the limit of hours. `cargo test -p factkeep`
 - [ ] 3.3 The folder that stays, the instructions and skills, and the return after a new start. `cargo test -p factkeep`
 - [ ] 3.4 Kill the runner after each step, 100 times. No task is lost or done twice, and no container is left. The numbers go into `verification.md`. `cargo test -p factkeep`
-- [ ] 3.5 The kit `kits/dsh`, tried once with the real program within the limit that the owner gave. `cargo test -p factkeep --test documents`
+- [ ] 3.5 The kit `kits/dsh`, tried with the real program on three long tasks in a real repository, of an hour or so each, with a hand-in over MCP. The trial had only short ones. The owner names the limit of the cost first. `cargo test -p factkeep --test documents`
 
 ## 4. Messages and Stop
 

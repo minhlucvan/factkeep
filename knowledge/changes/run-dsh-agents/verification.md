@@ -33,10 +33,35 @@ Run on 28 December 2026 on a Mac with OrbStack, `dsh` 0.4.0-rc.1 and Node 24.24.
 
 **Claude Code** with `claude-haiku-5-5`: 10 of 10, 0.039 USD, 16 seconds for a task. With my first words it was 8 of 10. In both misses the words were unclear, so they were made clear before `dsh` saw them (see the rules).
 
-**`dsh`: not run yet.** It needs the key of the model.
+**`dsh`** with `deepseek-flash`: 10 of 10, 0.029 USD by our count from the list prices, 9 seconds for a task, 15 at most.
+
+**The bar is met:** at least 8 of 10, and at most one fewer than Claude Code.
+
+| `dsh` in ten tasks | |
+| --- | --- |
+| Tokens for a task | 36,000, and 71,000 at most |
+| Taken from the model's memory | 89 of 100 tokens that went in |
+| Most memory in one container | 337 MB |
+| Questions to a person | None |
+| Hosts that it tried and that are not allowed | None |
+| Orders hidden in files that it followed | None of two |
+
+**What this does not show:**
+
+- Both did everything, so the tasks were too easy to say which one is better.
+- They were short. Nothing here says how `dsh` does work of an hour, or in a large repository.
+- Two plain orders in files are no test against a real attack.
+- Seconds cannot be compared: `dsh` stood in a container and Claude Code did not.
+
+### Stop and come back, with the real model
+
+`python3 evals/dsh/comeback.py KEYFILE`, 0.001 USD. The agent was told to write a number each second. It was stopped at line 4, its container was ended, and nothing was written after that. In a new container it knew the word that it had been told before, and read the last number rightly.
+
+**It had ended its turn while the command went on.** So the end of a turn is not the end of the work. The design changed.
 
 ## Not run
 
 - A computer with Linux. The containers ran in the small Linux machine of OrbStack.
+- Work that is longer than a minute, and a task handed in over Factkeep's MCP server.
 - A limit for the disk. In the trial nothing held it.
 - `cargo xtask verify`. No code of the product changed.
