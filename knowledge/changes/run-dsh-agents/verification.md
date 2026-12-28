@@ -61,7 +61,6 @@ Run on 28 December 2026 on a Mac with OrbStack, `dsh` 0.4.0-rc.1 and Node 24.24.
 
 ## Not run
 
-- **The new way with the real model.** `evals/dsh/whole.py` used a stand-in. The trial used the real one with the old proxy.
 - A tunnel to an allowed host through the new proxy. Refusals were tried, and the trial did both with the old one.
 - Too much memory, too many processes and a full folder with the new runner. The limits are those of the trial, where memory and processes held.
 - A computer with Linux. The containers ran in the small Linux machine of OrbStack.
@@ -130,3 +129,17 @@ The rule for addresses then moved from the core to the runner, because `cargo xt
 `python3 evals/dsh/whole.py --kill`: the runner was killed while a command ran in the container. No container ran 4.5 seconds later. Two stopped ones were left, and the next start took them and their networks away.
 
 **All that `cargo xtask verify` runs, but for the step `app`,** on 29 December 2026: the format, the lint and the 14 checks are good. `cargo test --workspace`: 3,003 passed and 4 failed. The four were the description of the API, which had not been written again (2), and the guide of the new kit (2). After both were corrected, these four and their neighbours were run again and passed. All 50 changes and specs are valid.
+
+**With the real model,** `deepseek-flash`, once, on 29 December 2026: `python3 evals/dsh/whole.py --key FILE --tokens 300000`.
+
+| Seen | |
+| --- | --- |
+| The question of the shop plugin | answered in 36 seconds with the two scripts before it, and proposed under the name of the agent |
+| Calls and tokens | 8 calls, 115,460 tokens of the 300,000. About 0.01 USD at the rate of the trial, not read from a bill |
+| Asked a person for a permission | never |
+| The key and the login | in no file of its folder |
+| Afterwards | no container left |
+
+**The answer:** the numbers and their months are right, and so is that nothing must be ordered. One sentence is not: from "everything lasts for two weeks" it made "everything runs out in two weeks". One run says little about how good its answers are.
+
+**It looked further than it had to.** It read the facts of the shop over MCP too, which its login allows, and it wrote the answer into `outputs/` before it handed it in. Both cost tokens. The words that it gets can say this more plainly.

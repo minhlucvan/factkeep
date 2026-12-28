@@ -70,6 +70,7 @@ def main():
     parse.add_argument("--key", type=Path)
     parse.add_argument("--tokens", type=int, default=300_000)
     parse.add_argument("--only-check", action="store_true")
+    parse.add_argument("--keep", type=Path, help="copy the live work of the agent into this file")
     parse.add_argument("--kill", action="store_true", help="kill the runner in the middle of the work")
     given = parse.parse_args()
     global kill
@@ -155,6 +156,8 @@ tokens_per_day = {given.tokens}
         answer = factkeep("query", task, good=(0, 1, 2), **planner)
         print(answer.stdout, answer.stderr)
         box = next((home / ".config/factkeep/boxes").iterdir())
+        if given.keep:
+            shutil.copy(box / "last-session.jsonl", given.keep)
         print("calls:", (box / "state/calls.jsonl").read_text())
         print("used:", (box / "state/used.json").read_text())
         # No key may be anywhere that the agent, the model or a reader of the logs could see.
