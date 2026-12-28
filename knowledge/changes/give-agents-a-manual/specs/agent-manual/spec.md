@@ -22,6 +22,10 @@ The tools over MCP SHALL include `manual`, for every role, on a server and on a 
 - **WHEN** its agent lists the topics, or asks for the one of a tool that writes
 - **THEN** the list leaves that tool out, and the page says that this key does not have it
 
+#### Scenario: An agent was refused with a code
+- **WHEN** an agent looks up `errors`, or a code such as `conflict`
+- **THEN** it gets every code that a tool can answer with, what each means and what to do next, and the usual trouble that has no code, such as an inbox with nothing in it
+
 ### Requirement: The manual is always right for this program
 The manual SHALL come with the program and fit its version. Nothing that is stored in a space MUST be able to change it.
 
@@ -33,6 +37,10 @@ The manual SHALL come with the program and fit its version. Nothing that is stor
 #### Scenario: A tool changes
 - **WHEN** a tool gets a field, or loses one, and its page in the manual does not follow
 - **THEN** a test fails and names the tool and the field
+
+#### Scenario: A new code
+- **WHEN** Factkeep gets a new code for a refusal, and the page `errors` does not explain it
+- **THEN** a test fails and names the code
 
 #### Scenario: An example is tried
 - **WHEN** the tests run

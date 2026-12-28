@@ -4,14 +4,16 @@
 
 `manual` has one field, `topic`, and it may be left out. Its short words are about: "How to use these tools, with examples. Without `topic` it lists them." With its form this is about 200 characters. That is a guess: the first task measures it.
 
-An answer is Markdown. A page has at most 4,000 characters and the list at most 1,500, so looking something up stays cheap.
+An answer is Markdown. A page has at most 4,000 characters and the list at most 1,500, so looking something up stays cheap. A code of an error is a topic too, such as `conflict`, and gives the page `errors`: an agent that was refused has that word in front of it.
 
 ## The pages
 
 | Kind | Topics |
 | --- | --- |
 | A tool | One for each tool, with the name of the tool |
-| A whole job | `task`: from `claim` to the end. `facts`: kinds, sources and statuses. `pages`: write and change a page. `questions`: answer one on a page. `playbooks`: follow one step by step. `refused`: what each refusal means and what to do next |
+| A whole job | `task`: from `claim` to the end. `facts`: kinds, sources and statuses. `pages`: write and change a page. `questions`: answer one on a page. `errors`: every code that a tool can answer with, what it means and what to do next, and the usual trouble, such as an empty inbox |
+
+Playbooks have no page of their own beside the one of the tool `playbook`: two names so near would only confuse.
 
 Each page of a tool has the same parts in the same order: what it is for, the fields, an example, the usual mistakes.
 

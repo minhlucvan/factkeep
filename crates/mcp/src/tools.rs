@@ -5,7 +5,7 @@ use std::sync::Arc;
 use factkeep_app::View;
 use rmcp::model::{JsonObject, Tool, ToolAnnotations};
 
-use crate::calls::{Check, Explain, Find, Get, History, Write, Writes};
+use crate::calls::{Check, Explain, Find, Get, History, Manual, Write, Writes};
 use crate::takes::takes;
 
 /// The tools, in the order an agent needs them.
@@ -17,10 +17,12 @@ pub(crate) enum Name {
     History,
     Check,
     Write,
+    Manual,
 }
 
 impl Name {
-    const ALL: [Self; 6] = [Self::Find, Self::Get, Self::Explain, Self::History, Self::Check, Self::Write];
+    const ALL: [Self; 7] =
+        [Self::Find, Self::Get, Self::Explain, Self::History, Self::Check, Self::Write, Self::Manual];
 
     /// The tools for someone who may write this. A past view has none that writes.
     pub fn of(writes: Writes) -> impl Iterator<Item = Self> {
@@ -31,7 +33,7 @@ impl Name {
     pub fn reads_all(self) -> bool {
         match self {
             Self::Find | Self::Explain | Self::Check => true,
-            Self::Get | Self::History | Self::Write => false,
+            Self::Get | Self::History | Self::Write | Self::Manual => false,
         }
     }
 
@@ -43,6 +45,7 @@ impl Name {
             Self::History => "history",
             Self::Check => "check",
             Self::Write => "write",
+            Self::Manual => "manual",
         }
     }
 
@@ -64,6 +67,9 @@ impl Name {
             Self::Write => {
                 "Add or change facts, all or nothing. To change one, give the version you `saw` and only what changes. Then `check` what became stale, and repair that."
             }
+            Self::Manual => {
+                "How each tool and whole jobs work, with examples. Without `topic` it lists them."
+            }
         }
     }
 
@@ -75,6 +81,7 @@ impl Name {
             Self::History => takes::<History>(),
             Self::Check => takes::<Check>(),
             Self::Write => takes::<Write>(),
+            Self::Manual => takes::<Manual>(),
         }
     }
 

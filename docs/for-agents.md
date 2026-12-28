@@ -420,7 +420,9 @@ Before you plan a larger piece of work, look whether your team has a way for it:
 
 ## Over MCP
 
-Without a shell you have tools instead of commands. For facts:
+Without a shell you have tools instead of commands. **`manual` explains them:** without `topic` it lists all topics, and with one, such as `push`, it gives every field, an example and the usual mistakes. `errors` has every code and what to do next. People find the same pages in [the folder `manual`](manual).
+
+For facts:
 
 | Tool | Question |
 | --- | --- |

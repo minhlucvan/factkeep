@@ -1,5 +1,7 @@
 //! The shapes an agent reads. They are flat and short, use the names that `write` takes, and say what they cut.
 
+use std::borrow::Cow;
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_app::{Decision, Dependent, Finding, Problem, Reason, Report, Seen, SourceSeen};
@@ -158,7 +160,7 @@ pub(crate) struct Refusal {
     #[serde(skip_serializing_if = "Option::is_none")]
     note: Option<&'static str>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    hint: Option<&'static str>,
+    hint: Option<Cow<'static, str>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     current: Option<Shown>,
 }
@@ -172,9 +174,17 @@ impl From<Report> for Refusal {
             code,
             message: short(message, FIELD),
             note: (current.is_some() || unreadable).then_some(WARNING),
-            hint: unreadable.then_some(REPAIR),
+            hint: unreadable.then_some(REPAIR.into()),
             current,
         }
+    }
+}
+
+impl Refusal {
+    /// Adds where to look the call up, unless there is already something to do.
+    pub fn helped(mut self, help: Option<String>) -> Self {
+        self.hint = self.hint.or(help.map(Into::into));
+        self
     }
 }
 
