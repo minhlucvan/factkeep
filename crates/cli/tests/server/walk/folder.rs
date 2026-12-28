@@ -8,6 +8,7 @@ use serde_json::{Value, json};
 use super::frame::{Tab, a_shop, shot};
 use super::parts::{READ, has, sized};
 use crate::client::WAIT;
+use crate::index::stands_in;
 
 const EVIL: &str = "<img src=x onerror=window.broken.push(1)>";
 const NAMES: &str = "[...document.querySelectorAll('.coll :is(.grid2 tbody th a, .card b a, .lst b > a)')].map((it) => it.innerText.trim())";
@@ -537,7 +538,7 @@ fn who_only_reads_looks_in_their_own_way_and_a_phone_is_wide_enough() {
 #[test]
 #[ignore = "it needs a browser and some minutes"]
 fn five_thousand_pages_are_there_within_a_second() {
-    let (mut tab, _) = Tab::in_a_new_space("Tea shop");
+    let (mut tab, address) = Tab::in_a_new_space("Tea shop");
     let kinds = ["black", "green", "white", "red"];
     let all: Vec<Value> = (0..5000)
         .map(|at| {
@@ -550,6 +551,13 @@ fn five_thousand_pages_are_there_within_a_second() {
         push(&tab, some);
     }
     tab.go("/pages", "document.querySelector('#side')");
+    // If the index goes on between these two, the page waited for it.
+    let index = |tab: &Tab, when: &str| {
+        println!(
+            "the index {when}: {:?}, up to which commit and whether whole",
+            stands_in(tab.door.folder(), &address)
+        );
+    };
     let within = |tab: &mut Tab, what: &str, wanted: &str| {
         let begun = Instant::now();
         tab.until(wanted);
@@ -557,8 +565,12 @@ fn five_thousand_pages_are_there_within_a_second() {
         println!("{what}: {took} ms");
         // What the page waited for, so that a slow one says why.
         println!("{}", tab.run("performance.getEntriesByType('resource').filter((it) => it.name.includes('/v1/') || it.duration > 100).map((it) => [it.name.replace(/.*?\\/(s\\/[^/]*\\/)?/, '').slice(-60), Math.round(it.startTime), Math.round(it.duration)].join(' ')).join('; ')"));
+        if what == "the first pages" {
+            index(tab, "after");
+        }
         assert!(took < 1000, "{what} took {took} ms");
     };
+    index(&tab, "before");
     tab.browser.call("Page.navigate", &json!({"url": format!("http://{}{TABLE}", tab.door.address)}));
     within(
         &mut tab,

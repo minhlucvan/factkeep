@@ -94,8 +94,13 @@ fn forget(folder: &Folder, space: &str) {
 
 /// Up to which commit the file is, and whether that is all.
 fn stands(folder: &Folder) -> Option<(i64, bool)> {
+    stands_in(folder, "acme")
+}
+
+/// The same for any space. It reads the file, because the server waits for the index before it answers.
+pub fn stands_in(folder: &Folder, space: &str) -> Option<(i64, bool)> {
     let index = rusqlite::Connection::open_with_flags(
-        file(folder, "acme"),
+        file(folder, space),
         rusqlite::OpenFlags::SQLITE_OPEN_READ_WRITE | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX,
     )
     .ok()?;
