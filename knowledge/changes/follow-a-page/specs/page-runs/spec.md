@@ -198,12 +198,33 @@ What a step or its part makes while a person still signs it later MUST NOT count
 - **THEN** the mandate is handed in with the same commit and waits, as after any yes to a plugin
 
 ### Requirement: Work is sent back with a sentence
-The person or the agent whose step it is SHALL be able to send the work back to an earlier step with a reason. That step and all after it up to now SHALL be open again in one commit. Nothing that was made MUST be lost. While a yes is still to come, a new page that the agent wrote in the step from which it sends the work back SHALL stand at that entry of what happened, without a yes. It MUST be a result like any other once it is handed in again, or once a result rests on it or cites it. No mandate MUST accept it.
+The person or the agent whose step it is SHALL be able to send the work back to an earlier step with a reason. That step and all after it up to now SHALL be open again in one commit. Nothing that was made MUST be lost.
 
 #### Scenario: The checker finds a mistake
 - **GIVEN** a run at its second step, which `agents/checker` holds
 - **WHEN** it sends the work back to step 1 with "Milk costs 1.20 on the site, and 1.50 on its page"
 - **THEN** step 1 is ready, its next claim has these words and its earlier result, and step 2 waits
+
+#### Scenario: Ana sends it back
+- **GIVEN** a run that waits for the yes of Ana after three steps
+- **WHEN** Ana sends it back to step 2
+- **THEN** steps 2 and 3 are done again before Ana is asked again, and the result of step 1 is as it was
+
+#### Scenario: The same page, made again
+- **WHEN** the agent hands in the result again
+- **THEN** the work has that result once, with one more version
+
+#### Scenario: Without a reason, or by someone else
+- **WHEN** someone sends work back without a reason, to a later step, or while it is not their step
+- **THEN** it is refused, and nothing is written
+
+#### Scenario: To and fro
+- **GIVEN** two agents, of which one sends the work back each time
+- **WHEN** a step was claimed three times
+- **THEN** no agent gets it until a person says how it goes on
+
+### Requirement: What comes with sending work back is no result
+While a yes is still to come, a new page that the agent wrote in the step from which it sends the work back SHALL stand at that entry of what happened, without a yes. It MUST be a result like any other once it is handed in again, or once a result rests on it or cites it. No mandate MUST accept it.
 
 #### Scenario: What came with sending it back
 - **GIVEN** `agents/checker`, which writes "First check" and sends the work back
@@ -223,24 +244,6 @@ The person or the agent whose step it is SHALL be able to send the work back to 
 - **GIVEN** a mandate that covers all that agents write
 - **WHEN** a page comes with sending work back, before and after the signature
 - **THEN** no mandate accepts it
-
-#### Scenario: Ana sends it back
-- **GIVEN** a run that waits for the yes of Ana after three steps
-- **WHEN** Ana sends it back to step 2
-- **THEN** steps 2 and 3 are done again before Ana is asked again, and the result of step 1 is as it was
-
-#### Scenario: The same page, made again
-- **WHEN** the agent hands in the result again
-- **THEN** the work has that result once, with one more version
-
-#### Scenario: Without a reason, or by someone else
-- **WHEN** someone sends work back without a reason, to a later step, or while it is not their step
-- **THEN** it is refused, and nothing is written
-
-#### Scenario: To and fro
-- **GIVEN** two agents, of which one sends the work back each time
-- **WHEN** a step was claimed three times
-- **THEN** no agent gets it until a person says how it goes on
 
 ### Requirement: Everyone sees the work as a list of pages
 The list SHALL say for each run whether it runs, waits for a person, is done or was stopped, and who started it. A run SHALL tell what happened, in order. Nobody MUST be able to write any of this.
