@@ -31,8 +31,8 @@ export function othersIn(places: Places["places"], runs: readonly RunLine[]): Ro
 
 /** The work in a list, as this view wants it. All of it comes with one answer, so nothing here is asked of the server. */
 export function listOf(runs: readonly RunLine[], view: View, words = ""): Rows {
-  // The server gives the newest first, and here work stands in the order in which it was made.
-  const every = runs.toReversed().flatMap(rowOf);
+  // Here work stands in the order in which it was started. The server gives the last day first, and works of one day by chance.
+  const every = runs.toReversed().toSorted((one, other) => Date.parse(one.started_at) - Date.parse(other.started_at)).flatMap(rowOf);
   const columns = [STATUS, { ...STARTED, values: [...new Set(runs.map(({ started_by }) => started_by))].sort() }];
   const valueOf = (row: RowOf, property: string | undefined): string => {
     const column = columnOf(columns, property);

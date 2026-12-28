@@ -259,9 +259,12 @@ fn work_that_follows_a_page_starts_from_three_places() {
     tab.until(&at("Oat biscuits"));
 
     // In the list of its kind.
-    let rows = "[...document.querySelectorAll('.coll > .lst > li')].map((it) => it.innerText.replaceAll('\\n', ' '))";
+    let rows = "[...document.querySelectorAll('.coll > div > .lst > li')].map((it) => it.innerText.replaceAll('\\n', ' '))";
     tab.go(&format!("/pages/{list}"), &format!("({rows}).length === 2"));
     let all = tab.run(rows);
+    let is_in_order = all[0].as_str().unwrap().starts_with("Release 14")
+        && all[1].as_str().unwrap().starts_with("release 15");
+    assert!(is_in_order, "the first one stands first: {all}");
     for one in all.as_array().unwrap() {
         let one = one.as_str().unwrap();
         assert!(one.contains("Running") && one.to_lowercase().contains("ana"), "{all}");
@@ -272,12 +275,12 @@ fn work_that_follows_a_page_starts_from_three_places() {
     tab.browser.press(&["Enter"]);
     tab.until(&at("Release 16"));
 
-    // What is no work is still found there.
+    // What is no work is still found there: two pages that Ana made while she read a work, and one of Ben.
     let words = json!({"key": format!("{list}/house"), "title": "The house", "text": "Old and warm."});
     tab.post_as(&ben, "/v1/do/page.save", &words);
-    let others = "[...document.querySelectorAll('.coll section[aria-label^=\"Other pages\"] a')].map((it) => it.innerText)";
-    tab.go(&format!("/pages/{list}"), &format!("({others}).length === 1"));
-    assert_eq!(tab.run(others), json!(["The house"]));
+    let others = "[...document.querySelectorAll('.coll section[aria-label^=\"Other pages\"] a')].map((it) => it.innerText).sort()";
+    tab.go(&format!("/pages/{list}"), &format!("({others}).length === 3"));
+    assert_eq!(tab.run(others), json!(["Coffee list", "Oat biscuits", "The house"]));
     picture(&mut tab, "others");
 
     // The board has all four columns, and shows the same on a phone.

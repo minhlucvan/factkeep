@@ -32,6 +32,12 @@ test("the list has a line for each work, with how it stands and who started it",
   expect(listOf([...runs, gone], all).all).toBe(4);
 });
 
+test("two works of one day stand in the order in which they were started", () => {
+  // The server orders them by their keys, which have the day and then a part by chance.
+  const [first, second, third] = [run("c", "running", "people/ana", "2026-02-06T09:00:00Z"), run("a", "running", "people/ana", "2026-02-06T09:00:00.5Z"), run("b", "running", "people/ana", "2026-02-06T11:00:00Z")];
+  expect(listOf([first, third, second], all).groups[0]?.rows.map(({ title }) => title)).toEqual(["Release c", "Release a", "Release b"]);
+});
+
 // Scenario: web-pages: A list of work has other pages too
 test("a page that is no work is named below the work, also one without text", () => {
   const listed = (key: string, page: { title: string } | null, below = 0) => ({ key, page: page && { ...page, opens: true, version: 1, by: {}, at: "" }, below, written: null });
