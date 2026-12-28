@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import type { Accepted, AcceptedWay, Agents, Assigned, AtWork, Beginning, Called, ChangedCollection, Computer, Favourites, FieldRefused, FieldSet, FollowableList, Followed, Found, Head, Journal, Keys, LeftOver, Logins, MadeKey, MandateAsked, MandateChanged, MandateList, MandateStory, Me, Members, NeedsYes, NewsTold, Page, PageSaved, PageSteps, PageStepsRead, Places, Reviewed, RoleSet, Rows, RunChanged, RunList, RunStory, SpaceMade, Spaces, StartText, StepsDecided, StepsRead, StoredThere, TaskLine, Task, Tasks, TaskStory, TextFile, Tips, Today, Trash, Tried, Trust, Undone, Versions, WaitsForMe } from "./shapes.ts";
+import type { Accepted, AcceptedWay, Agents, Assigned, AtWork, Beginning, Called, ChangedCollection, Computer, Favourites, FieldRefused, FieldSet, FollowableList, Followed, Found, Head, Journal, Keys, LeftOver, Logins, MadeKey, MandateAsked, MandateChanged, MandateList, MandateStory, Me, Members, NeedsYes, NewsLine, NewsTold, Page, PageSaved, PageSteps, PageStepsRead, Places, Reviewed, RoleSet, Rows, RunChanged, RunList, RunStory, SpaceMade, Spaces, StartText, StepsDecided, StepsRead, StoredThere, TaskLine, Task, Tasks, TaskStory, TextFile, Tips, Today, Trash, Tried, Trust, Undone, Versions, WaitsForMe } from "./shapes.ts";
 
 // A Rust test reads the part between the two marks as JSON, and compares each with a real answer. TypeScript compares
 // them with the types. So neither can change alone. `fr\u006fm` is written so that `cargo xtask check` does not take it
@@ -1211,6 +1211,35 @@ const samples = /* samples */ {
       "at": "2026-02-06T09:00:00Z"
     }
   ],
+  "work_news": [
+    {
+      "kind": "work",
+      "run": "sys/runs/2026-02-06-6ed03d6a9fd0",
+      "page": {
+        "key": "work-release/release-14",
+        "version": 1
+      },
+      "title": "Release 14",
+      "doing": "Goes through Checks and puts it into News",
+      "what": "done",
+      "at": "2026-02-06T09:00:00Z",
+      "by": "agents/builder",
+      "step": "step-1",
+      "why": "It is short.",
+      "gave": [
+        {
+          "key": "sys/drafts/2026-02-06-6ed03d6a9fd0/step-1/1",
+          "version": 1
+        }
+      ],
+      "looks": {
+        "work-release/release-14": {
+          "icon": "list",
+          "color": "blue"
+        }
+      }
+    }
+  ],
   "run_changed": {
     "commit": 12,
     "run": "sys/runs/2026-02-06-6ed03d6a9fd0",
@@ -1303,6 +1332,7 @@ const samples = /* samples */ {
   run: RunStory;
   kept_steps: PageStepsRead;
   waits_for_me: WaitsForMe[];
+  work_news: NewsLine[];
   run_changed: RunChanged;
   stored: StoredThere;
 };

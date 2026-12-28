@@ -426,6 +426,7 @@ fn of_folders() -> Value {
 fn of_work() -> Value {
     let folder = Folder::new();
     let ana = folder.key("acme", "people/ana", "approve").1;
+    let ben = folder.key("acme", "people/ben", "read").1;
     let builder = folder.key("acme", "agents/builder", "work").1;
     let server = folder.serve();
     let act = |action: &str, ask: &Value| server.post(&ana, &format!("/v1/do/{action}"), ask).is(200).json();
@@ -458,6 +459,9 @@ fn of_work() -> Value {
     let result = &story["sign"][0];
     let steps = followed["steps"]["key"].as_str().unwrap();
     let mine = get("/v1/today")["mine"]["list"].clone();
+    // It waits for Ana, so it is news only for the others.
+    let mut news = server.with(&ben, "GET", "/v1/today", b"").is(200).json()["news"]["list"].clone();
+    news.as_array_mut().unwrap().retain(|one| one["kind"] == "work");
     let shown = get("/v1/page/steps?key=handbook/release");
     let place = json!({"run": run, "result": result["what"]["key"], "saw": result["what"]["version"], "place": "news/14"});
     let changed = act("run.place", &place);
@@ -474,6 +478,7 @@ fn of_work() -> Value {
         "run": story,
         "kept_steps": get(&format!("/v1/page/content?key={steps}&version=1&all=true"))["value"]["_steps"],
         "waits_for_me": mine,
+        "work_news": news,
         "run_changed": changed,
         "stored": server.post(&ana, "/v1/store/get", &json!({"keys": ["nowhere"], "at": "latest"})).is(200).json(),
     })

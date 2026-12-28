@@ -53,8 +53,8 @@ impl<S: Store> Team<S> {
         told
     }
 
-    /// The newest thing that others did in each work since this person looked. Nothing of work whose page they may not
-    /// read, and not that somebody only began a step.
+    /// The newest thing that others did in each work since this person looked. Nothing of work whose page, or the page that
+    /// it follows, they may not read, and not that somebody only began a step.
     ///
     /// It needs the histories of each such work, so it reads those of the `most` that changed last.
     pub(crate) async fn news_of_work(
@@ -64,7 +64,7 @@ impl<S: Store> Team<S> {
         most: usize,
     ) -> Result<Vec<News>, Error> {
         let mut works = self.index().touched(seen);
-        works.retain(|work| self.reads_page(who, &work.id));
+        works.retain(|work| self.reads_page(who, &work.id) && self.reads_page(who, &work.follows));
         works.truncate(most);
         let keys = works.iter().flat_map(|work| {
             std::iter::once(&work.run).chain(work.steps.iter().map(|(_, task, _)| task)).cloned()

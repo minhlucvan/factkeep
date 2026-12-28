@@ -32,6 +32,8 @@ pub(crate) struct Touched {
     /// Its page, and what that is wherever it stands.
     pub page: Dependency,
     pub id: FactId,
+    /// The page that it follows. The words of the steps come from there.
+    pub follows: FactId,
     pub title: String,
     /// The name, the task and the few words of each step, in their order.
     pub steps: Vec<(String, Key, String)>,
@@ -332,14 +334,25 @@ impl Index {
             let run_now = self.runs.get(run)?;
             let key = self.names.link(run_now.page.as_ref()?).key;
             let page = self.pages.get(&key).filter(|page| !page.trashed)?;
-            let id = page.id.clone()?;
+            let (id, follows) = (page.id.clone()?, Steps::page(&run_now.playbook.key)?);
             let upto = seen.of(&key, Some(&id), self.upto);
             (*last > upto).then(|| {
                 let steps = self.main_steps(run_now).into_iter();
                 let steps =
                     steps.map(|(name, task, entry)| (name.to_owned(), task.clone(), entry.title.clone()));
                 let (page, title) = (Dependency::new(key, page.version), page.title.clone());
-                (*last, Touched { run: run.clone(), page, id, title, steps: steps.collect(), seen: upto })
+                (
+                    *last,
+                    Touched {
+                        run: run.clone(),
+                        page,
+                        id,
+                        follows,
+                        title,
+                        steps: steps.collect(),
+                        seen: upto,
+                    },
+                )
             })
         };
         let mut all: Vec<_> = self.last_in_run.iter().filter_map(one).collect();

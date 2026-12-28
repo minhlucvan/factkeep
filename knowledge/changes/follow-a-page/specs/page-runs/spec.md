@@ -216,7 +216,7 @@ The list SHALL say for each run whether it runs, waits for a person, is done or 
 - **AND** what she did herself is no news, and neither is work that waits for her, because Today says that already
 
 #### Scenario: Someone may not read the work
-- **GIVEN** a person who may not read the page of a work
+- **GIVEN** a person who may not read the page of a work, or the page that it follows
 - **WHEN** something happens in it, and that person opens Today
 - **THEN** nothing there tells of it, and the number of news does not count it
 

@@ -2253,8 +2253,12 @@ fn nobody_hears_of_work_that_they_may_not_read<S: Store>(world: World<S>) {
     let before = office.now();
     let (shut, _) = (office.start("Release 14"), office.start("Release 15"));
     let id = office.world.get(shut.page.key.as_str()).unwrap().id.unwrap();
-    let may =
-        move |who: &Who, page: &factkeep_contract::FactId| who.name.as_str() != "people/ana" || *page != id;
+    let followed = office.world.get(PAGE).unwrap().id.unwrap();
+    let may = move |who: &Who, page: &factkeep_contract::FactId| match who.name.as_str() {
+        "people/ana" => *page != id,
+        "people/dora" => *page != followed,
+        _ => true,
+    };
     let team = Team::new(office.world.store.clone(), office.world.clock.clone()).with_walls(may);
     let office = Office { world: World { team, ..office.world } };
     let told = |who: &Who| office.news(who, before).into_iter().map(|one| one.0).collect::<Vec<_>>();
@@ -2270,4 +2274,6 @@ fn nobody_hears_of_work_that_they_may_not_read<S: Store>(world: World<S>) {
     office.page(shut.page.key.as_str(), "It is late");
     assert!(!tells(&ana()) && tells(&cleo), "nor that it was changed");
     assert_eq!(told(&cleo).len(), 2);
+    // The words of the steps are those of the page that it follows.
+    assert_eq!(told(&who("people/dora", Role::Work, "page")), [""; 0]);
 }
