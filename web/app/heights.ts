@@ -9,6 +9,23 @@ const stateNow = (): State | null => (typeof history.state?.id === "string" ? (h
 /** So long a page may take to come before nobody holds its height any more. */
 const LONGEST = 5_000;
 
+/** Does it again each time something comes into `grows`. It ends when someone moves something in `where` themself, or when
+ * nobody waits any more. Gives what ends it. */
+export function hold(grows: Element | null, go: () => void, where: Pick<EventTarget, "addEventListener" | "removeEventListener"> = globalThis): () => void {
+  const sizes = new ResizeObserver(go);
+  // Whoever moves it themself has the last word. The cursor can come into the text without a key or a press.
+  const own = ["wheel", "touchmove", "keydown", "pointerdown", "focusin"];
+  const stop = () => {
+    sizes.disconnect();
+    clearTimeout(timer);
+    for (const name of own) where.removeEventListener(name, stop, { capture: true });
+  };
+  const timer = setTimeout(stop, LONGEST);
+  for (const name of own) where.addEventListener(name, stop, { capture: true, passive: true });
+  if (grows) sizes.observe(grows);
+  return stop;
+}
+
 /** How far down each page was when someone left it. The browser keeps that only for a whole window, and in the design only
  * the page moves. The way back leads there again, also after a reload and from a page outside of this app. */
 export class Heights {
@@ -52,19 +69,7 @@ export class Heights {
     // At the top nothing can come in above.
     if (top === 0) return;
     const go = () => void (box.scrollTop = top);
-    const sizes = new ResizeObserver(go);
-    const timer = setTimeout(() => this.#stop(), LONGEST);
-    // Whoever moves the page themself has the last word. The cursor can come into the text without a key or a press.
-    const own = ["wheel", "touchmove", "keydown", "pointerdown", "focusin"];
-    const stop = () => this.#stop();
-    this.#stop = () => {
-      this.#stop = () => undefined;
-      sizes.disconnect();
-      clearTimeout(timer);
-      for (const name of own) removeEventListener(name, stop, { capture: true });
-    };
-    for (const name of own) addEventListener(name, stop, { capture: true, passive: true });
-    if (box.firstElementChild) sizes.observe(box.firstElementChild);
+    this.#stop = hold(box.firstElementChild, go);
   }
 
   /** Keeps the heights as long as the app is there. Gives what ends that. */

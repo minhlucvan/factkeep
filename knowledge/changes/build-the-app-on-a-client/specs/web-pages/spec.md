@@ -74,6 +74,11 @@ A page that is a file of a folder outside SHALL name the folder and the path of 
 - **WHEN** a person opens each of them
 - **THEN** below the title of the first stands its file, such as "shop/buying/Tea.md". Below the title of the second stands no such line
 
+#### Scenario: Who changed a file is not known
+- **GIVEN** a page that the program of a folder brought
+- **WHEN** a person opens its versions
+- **THEN** each version from the folder names the folder and whose program brought it, and names nobody as its writer. A version that was written here says who made it
+
 ### Requirement: People put the pages at the side in order
 Whoever may write SHALL be able to put a page at the side before or after the others of its place, with the mouse and with Alt and an arrow key. The order SHALL hold for everybody. The sentence about it SHALL have "Undo", which MUST change nothing if someone changed that list meanwhile. A page MUST open with its text wherever it stands in the order.
 
@@ -94,6 +99,11 @@ The side SHALL show a few pages of an open place first and say how many more the
 - **GIVEN** a place with 79 pages, in a low window
 - **WHEN** a person opens the 71st
 - **THEN** the side shows the first eight, that page, and "70 more". The page is in sight. After a press on "70 more" the keyboard is on the ninth, and the page stands there once
+
+#### Scenario: The lists above the page come late
+- **GIVEN** a page that is read and stands far down at the side, in a low window
+- **WHEN** the lists above it come one after the other
+- **THEN** the page stays in sight. When the person has moved the side themself, a later list does not take them back
 
 ### Requirement: A page is kept by its id
 The app SHALL know a page by its id and version, and not by its address. An old address SHALL lead to the page where it is now.

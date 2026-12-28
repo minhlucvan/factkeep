@@ -101,9 +101,11 @@ impl Tab {
         if is_approved {
             let yes = json!({"key": "sys/folders/shop", "saw": 1, "act": "approve"});
             server.post(&self.key, "/v1/team/review", &yes).is(200);
-            let from =
-                json!({"folder": "sys/folders/shop", "path": "buying/Tea.md", "sha256": "a".repeat(64)});
-            let page = json!({"title": "Tea", "body": {"markdown": "# Tea\n\nGreen.\n"}, "from_file": from});
+            let text = "# Tea\n\nGreen.\n";
+            // Only the very bytes of the file count as brought by the folder.
+            let sha = crate::running::sha256(text.as_bytes());
+            let from = json!({"folder": "sys/folders/shop", "path": "buying/Tea.md", "sha256": sha});
+            let page = json!({"title": "Tea", "body": {"markdown": text}, "from_file": from});
             let push = json!({"artifacts": [{"key": "buying/tea", "artifact": {"_artifact": page}}]});
             server.post(&admin, "/v1/team/push", &push).is(200);
         }
@@ -802,6 +804,10 @@ fn the_side_shows_where_one_is() {
         tab.post("/v1/team/push", &json!({"artifacts": some}));
     }
     tab.page("tools/spade", "Spade", "leaf");
+    for at in 1..8 {
+        tab.page(&format!("beds/b{at}"), &format!("Bed {at}"), "leaf");
+        tab.page(&format!("cups/c{at}"), &format!("Cup {at}"), "leaf");
+    }
     tab.page("prices", "Price lists", "leaf");
     tab.page("price-lists", "Price lists", "leaf");
     let plants = "[...document.querySelectorAll('#side .go')].map((it) => it.textContent).filter((it) => it.startsWith('Plant '))";
@@ -826,6 +832,21 @@ fn the_side_shows_where_one_is() {
     );
     tab.until(&format!("{plants}.length === 79 && new Set({plants}).size === 79"));
 
+    // The lists above it come late. It stays in sight, and whoever moves the side themself is not taken back.
+    let late = "{ const old = window.fetch; window.fetch = async (to, how) => { const it = await old(to, how); const asked = String(to?.url ?? to); await new Promise((done) => setTimeout(done, asked.includes('in=beds') ? 600 : asked.includes('in=cups') ? 2000 : 0)); return it; }; }";
+    tab.browser.call("Page.addScriptToEvaluateOnNewDocument", &json!({"source": late}));
+    let has = |name: &str| {
+        format!("[...document.querySelectorAll('#side .go')].some((it) => it.textContent === '{name}')")
+    };
+    tab.go("/pages?in=plants/p80", &format!("{plants}.length === 9 && !{}", has("Bed 1")));
+    tab.until(&has("Bed 1"));
+    tab.until(in_sight);
+    assert_eq!(tab.run(&has("Cup 1")), false, "one list is still on its way");
+    tab.run("{ const side = document.querySelector('#side'); side.dispatchEvent(new WheelEvent('wheel', { bubbles: true })); side.scrollTop = 0; } 0");
+    tab.until(&has("Cup 1"));
+    std::thread::sleep(std::time::Duration::from_millis(200));
+    assert_eq!(tab.run("document.querySelector('#side').scrollTop"), 0, "nobody is taken back");
+
     // Two that look the same say more, and what a person opened stays open on the next page.
     sized(&mut tab.browser, 1130, 900);
     tab.go("/pages?in=plants/p10", &format!("{plants}.length === 8"));
@@ -845,6 +866,60 @@ fn the_side_shows_where_one_is() {
     tab.ends_clean();
 }
 
+/// A page has the same sign at the side and above its title. What is no sign is not shown as one, and runs nothing.
+#[test]
+#[ignore = "it needs a browser"]
+fn the_side_has_the_sign_of_each_page() {
+    let mut tab = Tab::new();
+    tab.page("plants/red", "Red", "\"🍅\"");
+    tab.page("plants/evil", "Evil", &json!("<img src=x onerror=window.broken.push(1)>").to_string());
+    tab.page("plants/letter", "Letter", "A");
+    tab.page("plants/someone", "Someone", "person");
+    let table =
+        json!({"_artifact": {"title": "Prices", "body": {"table": {"columns": ["a"], "rows": [["1"]]}}}});
+    let plain = json!({"_artifact": {"title": "North", "body": {"markdown": "# North\n\nWords.\n"}}});
+    tab.post(
+        "/v1/team/push",
+        &json!({"artifacts": [{"key": "plants/prices", "artifact": table}, {"key": "plants/north", "artifact": plain}]}),
+    );
+    let drawn = "(it) => it.querySelector('path')?.getAttribute('d') ?? it.textContent";
+    let at_the_side = |name: &str| {
+        format!(
+            "({drawn})([...document.querySelectorAll('#tree a')].find((it) => it.textContent.endsWith('{name}')).querySelector('.glyph'))"
+        )
+    };
+    tab.go(
+        "/pages?in=plants",
+        "[...document.querySelectorAll('#tree a')].some((it) => it.textContent.endsWith('North'))",
+    );
+    let [red, evil, letter, someone, prices, north, folder] =
+        ["Red", "Evil", "Letter", "Someone", "Prices", "North", "Plants"]
+            .map(|name| tab.run(&at_the_side(name)));
+    assert_eq!(red, "🍅");
+    assert_eq!((&evil, &letter), (&north, &north), "words are no sign");
+    let kinds: std::collections::BTreeSet<_> =
+        [&someone, &prices, &north, &folder].map(|sign| sign.as_str().unwrap().to_owned()).into();
+    assert_eq!(kinds.len(), 4, "a person, a table, a page and a folder look different");
+    for (key, name, sign) in
+        [("red", "Red", &red), ("evil", "Evil", &north), ("someone", "Someone", &someone)]
+    {
+        tab.go(
+            &format!("/pages?in=plants/{key}"),
+            &format!("document.querySelector('h1')?.textContent === '{name}' && document.querySelector('#main .pic')"),
+        );
+        assert_eq!(
+            &tab.run(&format!("({drawn})(document.querySelector('#main .pic'))")),
+            sign,
+            "above {name}"
+        );
+        tab.until(&format!(
+            "document.querySelector('#side [aria-current=\"page\"]')?.textContent.endsWith('{name}')"
+        ));
+        assert_eq!(&tab.run(&at_the_side(name)), sign, "beside {name}");
+    }
+    tab.ends_clean();
+}
+
 /// The page of a file says below its title which one, on a phone too. A page that was written here has no such line.
 #[test]
 #[ignore = "it needs a browser"]
@@ -861,10 +936,16 @@ fn a_page_says_which_file_it_is() {
     assert_eq!(tab.run("document.querySelector('#title').nextElementSibling.id"), "strip");
     let heard = tab.run("document.querySelector('#strip').textContent");
     assert_eq!(heard, "Its file: shop/buying/Tea.md", "nobody knows whether it is in step");
+    // Nobody knows who changed a file on a computer, so its versions name the folder and nobody as the writer.
+    let versions = "document.querySelector('#hist .v')?.textContent";
+    tab.run("document.querySelector('[aria-label=\"Versions\"]').click()");
+    tab.until(&format!("/^Came from the folder shopbrought by the program of /.test({versions})"));
     sized(&mut tab.browser, 375, 900);
     assert_eq!(tab.run("document.querySelector('#scroll').scrollWidth"), 375);
     tab.go("/pages?in=buying/coffee", "document.querySelector('#page').innerText.includes('Black.')");
     assert_eq!(tab.run("document.querySelector('#strip')"), Value::Null);
+    tab.run("document.querySelector('[aria-label=\"Versions\"]').click()");
+    tab.until(&format!("/ made the page/.test({versions}) && !/folder/.test({versions})"));
     tab.ends_clean();
 }
 
@@ -963,7 +1044,7 @@ fn forty_agents_push_nothing_away() {
     // The first places stand directly below "Spaces", as in the design. A few of them begin open, and can be closed.
     let first = "[...document.querySelectorAll('#tree .row:not(:has(.deep)) a')].map((it) => it.innerText)";
     tab.go("/pages", &format!("{first}.length === 3 && document.querySelector('#tree .deep')"));
-    assert_eq!(tab.run(first), json!(["Buying", "Handbook", "Policies"]));
+    assert_eq!(tab.run(first), json!(["Buying", "Handbook", "Policies and mandates"]));
     tab.tab_to("Pages in Buying");
     has(&tab.browser.heard(), "button \"Pages in Buying\" focused=true expanded=true");
     let rows = tab.run("document.querySelectorAll('#tree .row').length").as_u64().unwrap();
