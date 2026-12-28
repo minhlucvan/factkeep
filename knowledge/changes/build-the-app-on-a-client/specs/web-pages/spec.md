@@ -68,7 +68,7 @@ If work can follow a page, a person who may write SHALL be able to start it from
 #### Scenario: Work starts from the side
 - **GIVEN** a page whose steps have a yes
 - **WHEN** Ana presses "New page", "Start work" and the title of that page, and writes "Release 14"
-- **THEN** the page of the new work opens. Before the steps had a yes, "Start work" did not stand there
+- **THEN** the page of the new work opens, the box is gone, and the keyboard is on that page. Before the steps had a yes, "Start work" did not stand there
 
 #### Scenario: Work starts from the box to find
 - **WHEN** Ana types "release 15" there, and the title of a page that work can follow has the word "release"

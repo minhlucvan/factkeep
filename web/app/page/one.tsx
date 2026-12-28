@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import type { Called, ChangedCollection, Column, Commit, Face, Held, Kind, Page as PageShown, PageAt, PageSteps, PlaceIn, Policy, Reviewed } from "../../client/shapes.ts";
 import type { Space } from "../../client/space.ts";
@@ -73,18 +73,34 @@ export function OnePage({ place, query }: { place: string; query: URLSearchParam
   // Whoever writes the first words goes on in the same text while the page is made.
   const [hasBegun, setBegun] = useState(false);
   const { empty, why: whyNotKnown } = useEmpty(isNone && !isOurs(place) && !hasBegun ? place : null);
+  // Nothing below may be pushed down by the line that comes with this answer.
+  const isAsking = isNone && !isOurs(place) && empty === "unknown" && whyNotKnown === undefined;
   const isNew = me.role !== "read" && !isOurs(place) && ((isNone && empty === "free") || hasBegun);
   if (isNew && !hasBegun) setBegun(true);
+  // The frame is drawn anew when the text comes. A keyboard that was on it goes on there, and no other.
+  const wasHere = useRef(false);
+  const isDrawn = page !== undefined || isNew;
+  useEffect(() => {
+    if (isDrawn && wasHere.current && document.activeElement === document.body) toPage();
+    wasHere.current = false;
+  }, [isDrawn]);
   if (page) return <Written page={page} title={title} look={look} way={way} query={query} {...(waits && { waits, onShow: show })} />;
   if (isNew) return <Written page={noPage(place, title)} title={title} look={look} way={way} query={query} isNew />;
   return (
     <Page look={look} title={title} way={way} isWide tools={<Star key={place} place={place} />}>
+      <Leaving onLeave={(isHere) => (wasHere.current = isHere)} />
       {own?.page && !own.page.opens && <ToWhatIsThere address={addressOf(place, own.page)} isAtOnce={isMandate(place) && version === undefined} />}
       {why !== undefined && !isNone && <p role="alert">{whyOf(why)}</p>}
-      {isNone && <NoPage place={place} empty={isOurs(place) ? "taken" : empty} why={whyNotKnown} />}
-      {isThere ? <Below place={place} title={title} query={query} /> : <Waiting why={whyNoPlace} />}
+      {isNone && !isAsking && <NoPage place={place} empty={isOurs(place) ? "taken" : empty} why={whyNotKnown} />}
+      {isThere && !isAsking ? <Below place={place} title={title} query={query} /> : <Waiting why={whyNoPlace} />}
     </Page>
   );
+}
+
+/** Says whether the page has the keyboard in the moment in which its frame goes. */
+function Leaving({ onLeave }: { onLeave: (isHere: boolean) => void }) {
+  useLayoutEffect(() => () => onLeave(document.activeElement?.id === "scroll"), []);
+  return null;
 }
 
 /** Where Factkeep keeps what is no page, such as a mandate or the rule of a folder. Nobody can write a page there. */

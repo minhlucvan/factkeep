@@ -92,7 +92,7 @@ test("a step that waits for this person says which one, and leads to the work", 
 
 test("steps that were read ask whether they are right, and never lead to where they are kept", () => {
   const steps: NeedsYes = { kind: "steps", key: "sys/steps/f1042-k9f2a7qx3m", version: 1, title: "How we release", by: "people/ben", at };
-  expect(pageOfSteps(steps)).toBe("f1042-k9f2a7qx3m");
+  expect(pageOfSteps(steps)).toBe("F1042-K9F2A7QX3M");
   expect(pageOfSteps({ ...steps, kind: "page", key: "teas/zhu" })).toBeUndefined();
   const early = yesRow(steps, ME);
   expect([early.name, early.says, early.to]).toEqual(["How we release", ["New steps were read from the text. Are they right?"], undefined]);
