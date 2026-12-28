@@ -285,7 +285,7 @@ fn the_keyboard_never_gets_lost() {
     assert_eq!(order, wanted);
 
     // The menu of the space: it opens, Escape closes it, and the last thing in it is to sign out.
-    tab.browser.press(&["Shift+Tab"; 15]);
+    tab.browser.press(&["Shift+Tab"; 16]);
     assert_eq!(tab.here(), "acme");
     tab.browser.press(&["Enter"]);
     tab.until("document.querySelectorAll('[role=menuitem]').length > 10");
@@ -307,7 +307,7 @@ fn the_keyboard_never_gets_lost() {
     assert_eq!(tab.here(), "Zhu");
 
     // Hidden and shown again.
-    tab.browser.press(&["Shift+Tab"; 6]);
+    tab.browser.press(&["Shift+Tab"; 7]);
     assert_eq!(tab.here(), "Hide this list");
     tab.browser.press(&["Enter"]);
     tab.until("document.activeElement.ariaLabel === 'Show or hide the list of pages' && !document.getElementById('side')");

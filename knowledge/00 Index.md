@@ -26,11 +26,12 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[D-agents-learn-in-two-minds]]: Each agent learns its craft in its own vault, and the shared mind holds what only a team can know (active)
 - [[D-agents-share-the-ledger]]: Agents work together through facts, not through a chat (active)
 - [[D-approve-ahead-of-time]]: A person may accept a kind of change ahead of time, and it is never called an approval (active)
-- [[D-beside-the-teams-tools]]: Knowstrata stands beside the tools of a team and replaces none (active)
+- [[D-beside-the-teams-tools]]: Factkeep stands beside the tools of a team and replaces none (active)
 - [[D-commits-add-versions]]: A commit adds versions and never overwrites (active)
 - [[D-every-store-is-equal]]: Every store is equal (superseded)
 - [[D-everything-is-a-fact]]: A few concepts, and everything stored is a fact (active)
 - [[D-files-are-a-surface]]: Plain files are something we make, not something we compete with (active)
+- [[D-first-release-is-factkeep]]: The first release is called Factkeep (active)
 - [[D-licence]]: The licence is MIT or Apache-2.0 (active)
 - [[D-links-are-the-pipeline]]: The links between facts are the pipeline (active)
 - [[D-markdown-in-the-core]]: The core reads Markdown (active)
@@ -58,7 +59,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[D-the-core-is-a-ledger]]: The core is a ledger, and everything else is an adapter around it (active)
 - [[D-the-design-is-the-style]]: The style of the design is the style of the app (proposed)
 - [[D-the-index-is-only-a-copy]]: The index is a copy that can be lost at any time (proposed)
-- [[D-the-name-is-knowstrata]]: The name is Knowstrata (active)
+- [[D-the-name-is-knowstrata]]: The name is Knowstrata (superseded)
 - [[D-wiki-command-line-first]]: The wiki command line comes first (active)
 
 ## Lessons

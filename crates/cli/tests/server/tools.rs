@@ -101,7 +101,7 @@ const SHARES: [(&str, usize); 16] = [
     ("hold", 800),
     ("query", 320),
     ("playbook", 490),
-    ("find", 520),
+    ("find", 560),
     ("get", 330),
     ("explain", 250),
     ("history", 310),

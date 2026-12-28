@@ -48,7 +48,9 @@ export function NewPage() {
         ];
   const make = async (title: string) => {
     try {
-      go(folderAddress((await makePage(space, title, below)).key));
+      const { key } = await makePage(space, title, below);
+      go(folderAddress(key));
+      setOpens("");
     } catch (error) {
       throw new Error(whyOf(error));
     }

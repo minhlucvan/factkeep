@@ -40,12 +40,30 @@ export function turnOf(run: RunStory, me: string, isYes: boolean | undefined): T
 }
 
 export type Made = Result & { by?: string };
-/** All that this work made, each once and at its newest version. What the next yes is about says best where it goes. */
-export function madeBy({ steps, sign = [] }: RunStory): Made[] {
+/** All that this work made, each once and at its newest version. What the next yes is about says best where it goes. The name
+ * is that of whoever ended its step last. A step can have several people, and parts that others did, so where nobody is
+ * known there is no name. */
+export function madeBy({ steps, sign = [], happened = [] }: RunStory): Made[] {
+  const enders = new Map(happened.flatMap(({ what, by, gave = [] }) => (what === "done" ? gave.map(({ key }) => [key, by] as const) : [])));
   const all = new Map<string, Made>();
-  for (const { made = [], by } of steps) for (const one of made) all.set(one.what.key, { ...one, ...(by?.length && { by: by.at(-1)! }) });
+  for (const { made = [] } of steps)
+    for (const one of made) {
+      const by = enders.get(one.what.key);
+      all.set(one.what.key, { ...one, ...(by && { by }) });
+    }
   for (const one of sign) all.set(one.what.key, { ...all.get(one.what.key), ...one });
   return [...all.values()];
+}
+
+const LEFT_OUT: readonly RunStep["stage"][] = ["skipped", "dropped"];
+/** Whether the yes about this result is still to come. It is the first one after its step that is not left out, as for the
+ * server: a later one is about other results. Without the words of the steps nobody knows. */
+export function hasYesAhead(steps: readonly RunStep[], words: readonly PageStep[] | undefined, key: string): boolean | undefined {
+  if (!words) return undefined;
+  const from = steps.findIndex(({ made }) => made?.some(({ what }) => what.key === key));
+  if (from < 0 || LEFT_OUT.includes(steps[from]!.stage)) return false;
+  const yes = steps.find(({ stage }, at) => at > from && words[at]?.is_yes === true && !LEFT_OUT.includes(stage));
+  return yes !== undefined && yes.stage !== "passed" && yes.stage !== "undecided";
 }
 
 /** The same for what a signature is about, and nothing else: a person signs what they see. */

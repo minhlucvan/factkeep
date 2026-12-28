@@ -672,6 +672,16 @@ After it: 227 web tests, types, `openspec validate --strict` and `cargo xtask ch
 
 **Starting and listing work that follows a page** (on a573c3c8). Red first: the three new modules `starting`, `folder/work` and `agents/turn` did not exist. After it: 501 web tests, types, `openspec validate --strict` and `cargo xtask check` pass. The new walk `work_that_follows_a_page_starts_from_three_places` and the two changed lists in the walks of the frame were neither compiled nor run, because another session has the slot for large builds, and nobody has seen these screens in a browser yet. Three differences to the design are left: "New page" does not offer a space, a collection, a drive or a template yet, "Empty page" asks for a name first, so that its address is not `page`, and the box to find does not offer "New page" with the words.
 
+**The walks of work that follows a page** (on 356c8b95). In the first run of all walks four of these were red, and pictures of the screens showed a fifth fault:
+
+- The id of a page is in capitals, and the address of its steps in small letters. The app asked for the id in small letters and got nothing, so a row of Today led nowhere and "New" was missing in the list of work. The tests had invented ids in small letters. Two were red with real ones.
+- "There is no page here." came after what lies below it and pushed that down. Both come together now, and the walk is as it was.
+- The keyboard passes "New page" now, so two counts in the walk of the keyboard are one higher.
+- The box of "Start work" and of "Empty page" stayed open over the new page, and the keyboard went back to the button. A page now takes the keyboard in its first drawing and keeps it when its text comes.
+- The walk of Today named the task by the last part of its key only.
+
+After it: 527 web tests, types and `cargo xtask check` pass. Of all 161 walks 156 pass: 138 in a run with three at a time, and 18 after their two trial pages were built. Five are red that another session mends: `admin_starts_where_the_steps_are`, `who_only_reads_is_told_of_a_newer_version` and three in `ways`. `cargo xtask verify` did not run.
+
 ## Not run
 
 - **All of it ran on one commit,** e362b32, after the merge of 8251294. `cargo xtask verify`: "verify passed", 2090 passed, 0 failed, 375 ignored, specs "36 passed, 0 failed". Then the walks: the 30 older ones and the 6 of the parts, 36 passed, 0 failed; the 10 of the trial, 10 passed, 0 failed. The tests that write pictures or wait for a person do nothing there unless they are asked to.
