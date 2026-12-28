@@ -147,15 +147,16 @@ What happened is read from the versions of the tasks, at most 20 of them, and fr
 | `playbook` | `start` takes the key of a page too, with the line in `why` and no `scope` | `list` shows such pages with the call that starts each one |
 | `hold` | `send_back`, with `step` and the reason in `text` | A wrong step is refused. The refusal names the step that the work is at, and is to name the earlier ones too, which it does not yet |
 
-The words were counted in `tools.json`, as the test counts them, for a person's key, whose list is the longest:
+The words were counted in `tools.json` of the suggestions, `44553fbc`, as the test counts them, for a person's key, whose list is the longest:
 
-| | Third join | With suggestions, `44553fbc` |
-| --- | --- | --- |
-| Today | 9,997 | 9,979 |
-| With both | 10,080 | 10,062 |
-| With both, and shorter words | 10,008 | 9,990 |
+| | Characters |
+| --- | --- |
+| Before | 9,979 |
+| With both | 10,062 |
+| With shorter words in `hold` | 10,029 |
+| With those of the suggestions too | 9,934 |
 
-So it fits below 10,000 only on a base that has the shorter words of the suggestions, and with 9 characters to spare. If mandates add words, more must go. Shorter, each to be agreed with office-core and mcp-server:
+So the shorter words of the suggestions come first, as a commit of their own. If the mandates add words, it is counted again. The change here is only in `hold` and `playbook`:
 
 | Where | New words |
 | --- | --- |
@@ -164,10 +165,8 @@ So it fits below 10,000 only on a base that has the shorter words of the suggest
 | `rests_on` of `hold` | For `reply`: what it rests on, as key@3 |
 | `minutes` of `hold` | None. `claim` says what it is |
 | `key` of `playbook` | To `start` its name or page, to `show` a key or a run |
-| `query` | Ask a tool, such as a script. Without `tool` it lists them. |
-| `evidence` of `write` | Where it was read, with the exact words. Again with a new value |
-| `rests_on` of `write` | The keys it was worked out from, at their version now, or key@3. Again with a new value |
-| `public_at` of `write` | When anyone could have known it, such as 2026-12-25: only if the source says so |
+
+The session of the suggestions shortens `scope` of `check`, the example in `facts` of `push`, `learned` of `push` and `name` of `assign`.
 
 No test in this repository shows that agents still choose the right tool after such a change: `the_tools_are_short` counts, and `evals/find` measures the search without a model. A trial with agents costs money and is the lead's to start.
 
