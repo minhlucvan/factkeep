@@ -43,7 +43,7 @@ pub use artifact::{
 };
 pub use author::{Author, MAX_NAME};
 pub use bundle::{
-    AnswerFact, Bundle, Event, GivenAnswer, GivenFact, Mark, Marks, On, Question, Tool, ToolAnswer,
+    AnswerFact, Bundle, Event, GivenAnswer, GivenFact, Harness, Mark, Marks, On, Question, Tool, ToolAnswer,
     ToolRequest, Trigger,
 };
 pub use collection::{

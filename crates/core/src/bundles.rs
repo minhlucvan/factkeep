@@ -2,9 +2,10 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use factkeep_contract::{Bundle, Key, Tool, ToolAnswer, Trigger};
+use factkeep_contract::{Bundle, Harness, Key, Tool, ToolAnswer, Trigger};
 
 use crate::circle;
+use crate::outlet::host_problem;
 use crate::triggers::trigger_problem;
 
 /// So many seconds may a script take at most.
@@ -19,6 +20,7 @@ const MOST_TOOLS: usize = 50;
 const MOST_WORDS: usize = 100;
 const MOST_READS: usize = 20;
 const MOST_FIRST: usize = 20;
+const MOST_HOSTS: usize = 50;
 const AGENTS: &str = "agents/";
 /// The settings of the computer and those of ours. A bundle cannot ask for them.
 const OWN: [&str; 2] = ["PATH", "HOME"];
@@ -40,7 +42,12 @@ pub fn bundle_problem(key: &Key, bundle: &Bundle) -> Option<String> {
         let (is, knows) = (bundle.protocol, Bundle::PROTOCOL);
         return Some(format!("`protocol` is {is}, and this version of Factkeep knows only {knows}"));
     }
-    if bundle.tools.is_empty() || bundle.tools.len() > MOST_TOOLS {
+    if let Some(harness) = &bundle.harness
+        && let Some(problem) = harness_problem(harness)
+    {
+        return Some(format!("`harness`: {problem}"));
+    }
+    if bundle.tools.is_empty() && bundle.harness.is_none() || bundle.tools.len() > MOST_TOOLS {
         let has = bundle.tools.len();
         return Some(format!("it has {has} tools, and needs 1 to {MOST_TOOLS}: add one as `[tools.NAME]`"));
     }
@@ -67,15 +74,45 @@ pub fn bundle_problem(key: &Key, bundle: &Bundle) -> Option<String> {
         .or_else(|| bundle.triggers.iter().find_map(wrong_trigger))
 }
 
+fn harness_problem(harness: &Harness) -> Option<String> {
+    if let Some(problem) = about_problem(&harness.about) {
+        return Some(problem);
+    }
+    let is_inside = |part: &str| !matches!(part, "" | "." | "..") && !part.contains(['\\', '\0']);
+    if !harness.image.split('/').all(is_inside) {
+        return Some("`image` must be the path of a file in the bundle, such as Containerfile".into());
+    }
+    if harness.run.first().is_none_or(String::is_empty) || !are_words(&harness.run) {
+        return Some(format!(
+            "`run` must be a program of the image and its words, at most {MOST_WORDS}, such as [\"dsh\", \"--profile\", \
+             \"acp\"]"
+        ));
+    }
+    if harness.hosts.len() > MOST_HOSTS {
+        return Some(format!(
+            "`hosts` names more than {MOST_HOSTS}: name only those that it cannot do without"
+        ));
+    }
+    harness.hosts.iter().find_map(|host| host_problem(host)).map(|problem| format!("`hosts`: {problem}"))
+}
+
+fn about_problem(about: &str) -> Option<String> {
+    let about = about.trim();
+    let is_wrong =
+        about.is_empty() || about.chars().count() > LONGEST_ABOUT || about.chars().any(char::is_control);
+    is_wrong.then(|| format!("`about` must say what it does, in one line of 1 to {LONGEST_ABOUT} characters"))
+}
+
+fn are_words(run: &[String]) -> bool {
+    run.len() <= MOST_WORDS && !run.iter().any(|word| word.contains('\0'))
+}
+
 fn tool_problem(name: &str, tool: &Tool, scope: Option<&Key>) -> Option<String> {
     if !is_name(name, LONGEST_NAME) {
         return Some(format!("a name has 1 to {LONGEST_NAME} of a-z, 0-9 and `-`"));
     }
-    let about = tool.about.trim();
-    if about.is_empty() || about.chars().count() > LONGEST_ABOUT || about.chars().any(char::is_control) {
-        return Some(format!(
-            "`about` must say what it answers, in one line of 1 to {LONGEST_ABOUT} characters"
-        ));
+    if let Some(problem) = about_problem(&tool.about) {
+        return Some(problem);
     }
     match (tool.run.is_empty(), &tool.agent) {
         (true, None) => return Some("it has neither `run` nor `agent`: give one".into()),
@@ -90,10 +127,7 @@ fn tool_problem(name: &str, tool: &Tool, scope: Option<&Key>) -> Option<String> 
             "`first` names more than {MOST_FIRST} tools: let one of them put some together"
         ));
     }
-    if tool.run.first().is_some_and(String::is_empty)
-        || tool.run.len() > MOST_WORDS
-        || tool.run.iter().any(|word| word.contains('\0'))
-    {
+    if tool.run.first().is_some_and(String::is_empty) || !are_words(&tool.run) {
         return Some(format!(
             "`run` must be a program and its words, at most {MOST_WORDS}, such as [\"python3\", \"lines.py\"]"
         ));
@@ -327,6 +361,33 @@ mod tests {
         assert!(found.contains("`triggers.morning`") && found.contains("`at`"), "{found}");
         let found = bundle(|bundle| bundle["tools"]["lines"]["first"] = json!(["gone"])).unwrap();
         assert!(found.contains("`gone`"), "{found}");
+    }
+
+    #[test]
+    fn a_harness_needs_no_tool_and_each_wrong_part_is_named() {
+        let only = |change: fn(&mut serde_json::Value)| {
+            bundle(|bundle| {
+                bundle["tools"] = json!({});
+                bundle["harness"] = json!({"about": "Runs agents", "image": "Containerfile",
+                    "run": ["dsh", "--profile", "acp"], "hosts": ["api.deepseek.com"]});
+                change(&mut bundle["harness"]);
+            })
+        };
+        assert_eq!(only(|_| ()), None);
+        let changes: [(fn(&mut serde_json::Value), &str); 8] = [
+            (|harness| harness["about"] = json!(" "), "`about`"),
+            (|harness| harness["about"] = json!("a\nb"), "`about`"),
+            (|harness| harness["image"] = json!("../Containerfile"), "`image`"),
+            (|harness| harness["run"] = json!([]), "`run`"),
+            (|harness| harness["run"] = json!(["a\0"]), "`run`"),
+            (|harness| harness["hosts"] = json!(["*.deepseek.com"]), "`*.deepseek.com`"),
+            (|harness| harness["hosts"] = json!(["10.0.0.1"]), "`10.0.0.1`"),
+            (|harness| harness["hosts"] = json!(vec!["a.example"; 51]), "`hosts`"),
+        ];
+        for (change, named) in changes {
+            let found = only(change).unwrap_or_else(|| panic!("{named} is taken"));
+            assert!(found.contains("`harness`") && found.contains(named), "{named}: {found}");
+        }
     }
 
     #[test]

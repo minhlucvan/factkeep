@@ -65,3 +65,18 @@ Run on 28 December 2026 on a Mac with OrbStack, `dsh` 0.4.0-rc.1 and Node 24.24.
 - Work that is longer than a minute, and a task handed in over Factkeep's MCP server.
 - A limit for the disk. In the trial nothing held it.
 - `cargo xtask verify`. No code of the product changed.
+
+## Red
+
+28 December 2026, part 2, the shape of a harness and the pure rules for hosts, addresses and the day, against empty functions:
+
+```text
+$ cargo test -p factkeep-core --lib -- outlet harness
+test result: FAILED. 0 passed; 8 failed; 0 ignored; 0 measured; 349 filtered out
+```
+
+Each failed because the rule was missing, such as `0.0.0.0` taken as public, and a call larger than the day set aside.
+
+## Green
+
+The same eight, with all others of both crates: `cargo test -p factkeep-core -p factkeep-contract`, 357 tests in the core, none failed.

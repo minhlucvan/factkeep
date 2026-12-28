@@ -1,6 +1,6 @@
 # Tasks
 
-The owner accepted the plan and the two changed rules on 28 December 2026. Nothing starts before 0.1 is out, and no paid run or download before the yes in 1.1. Each part ends with something that works, and part 1 can end the change.
+The owner accepted the plan and the two changed rules on 28 December 2026. On the same day, after the trial, the owner said to start building. That is now, on a branch of its own, and nothing of it goes into 0.1. Each part ends with something that works, and part 1 can end the change.
 
 ## 1. The trial
 
@@ -8,13 +8,13 @@ The owner accepted the plan and the two changed rules on 28 December 2026. Nothi
 - [x] 1.2 A container and a closed network by hand, on macOS (done) and on Linux (not done, so it moves to 2.7): can the agent work, and do the walls hold? What was not tried is named in `verification.md`
 - [x] 1.3 The ten tasks with `dsh --profile acp`, the way that the runner will use, and with Claude Code. Both did 10 of 10. Results, tokens, minutes, memory and disk go into `verification.md`, also if they are bad
 - [x] 1.4 One session over the protocol: a prompt, a cancel, an end and a return, and the settings that switch off reports and its own sandbox. The numbers in `design.md` are replaced by measured ones
-- [ ] 1.5 **Stop.** The owner reads the result and says whether it goes on
+- [x] 1.5 **Stop.** The owner read the result and said to start building, on 28 December 2026
 
 ## 2. The container and the proxy
 
 - [ ] 2.1 Contract: `harness` in a bundle, and the settings of an agent with one. `cargo test -p factkeep-contract`
 - [ ] 2.2 A failing test for each scenario of `agent-container`, with a stand-in that speaks the protocol and tries to get out. The red run goes into `verification.md`. `cargo test -p factkeep`
-- [ ] 2.3 Core: which host is allowed, and whether a call fits into the limit of the day, as pure rules. `cargo test -p factkeep-core`
+- [x] 2.3 Core: which host is allowed, and whether a call fits into the limit of the day, as pure rules. `cargo test -p factkeep-core`
 - [ ] 2.4 The proxy: hosts, private addresses, the key, the login, the count. `cargo test -p factkeep`
 - [ ] 2.5 The container: start, limits, the disk, the end with all that it started. `cargo test -p factkeep`
 - [ ] 2.6 `runner allow` shows the harness, its hosts and its limits, and `runner check` tries the walls. `cargo test -p factkeep`

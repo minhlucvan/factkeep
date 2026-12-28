@@ -24,6 +24,25 @@ pub struct Bundle {
     /// What asks a tool by itself, each by its name.
     #[serde(default)]
     pub triggers: BTreeMap<String, Trigger>,
+    /// A program that runs agents, if the bundle brings one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub harness: Option<Harness>,
+}
+
+/// A program that runs agents. It works only in a container, and speaks the Agent Client Protocol over its input and
+/// output.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Harness {
+    /// What it is, in one line.
+    pub about: String,
+    /// The file of the bundle that the image is built from.
+    pub image: String,
+    /// The program in the image and its words.
+    pub run: Vec<String>,
+    /// The hosts that it cannot do without, such as that of its model. They count only if the computer allows them.
+    #[serde(default)]
+    pub hosts: Vec<String>,
 }
 
 /// Asks a tool when something happens.
