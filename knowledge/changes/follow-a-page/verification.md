@@ -200,7 +200,27 @@ Three were not caught at first: code left out in silence, a name in the words of
 
 **4.6:** 19 changes to the team, each alone. 17 failed a test at once. Two failed one only after new cases: an address in the line of the person who started a work, and the question of an agent that was changed. Both breaks of the server failed `the_app_gets_the_look_and_the_news_of_work`: no look for the news of work, and none for the pages to follow. The rule for the page that a work follows was red before its code: Dora, who may not read that page, heard of both works.
 
+**A yes before the signature, 2026-12-28.** Cleo, who may approve and does not sign this work, could say yes to one result of it with a place of its own. It stood there, approved, before Ana had signed. `cargo test -p factkeep-team --test following` without the refusal, on fc42722a with the first test:
+
+```text
+a_yes_to_a_result_does_not_pass_the_signature: called `Result::unwrap_err()` on an `Ok` value:
+  Decided { …, stands: Some(Dependency { key: Key("news/early"), version: Version(1), id: None }), … }
+test result: FAILED. 160 passed; 2 failed; 81 ignored
+```
+
+With all four tests and the refusal switched off, over both stores: three of them fail, and so does `an_agent_does_not_choose_the_place`, whose last part said that a yes to the draft alone is taken and now says that it is refused. The fourth new test, for work in which no signature comes, passes at once, as it must.
+
+```text
+test result: FAILED. 160 passed; 8 failed; 84 ignored
+```
+
+One yes stays: a step of an agent on trial waits for a yes before the next one begins, and without it that work would stand still for good. It puts the draft nowhere, and naming a place with it is refused.
+
+With the refusal, `cargo test -p factkeep-team`: 1275 passed, 0 failed, 585 ignored (over a vault).
+
 ## Not run
+
+- `no_door_lets_a_yes_pass_the_signature` in `crates/cli/tests/server/following.rs`, which asks `/v1/team/review`, `page.decide`, the page for decisions and the command line: written, and neither compiled nor run. No tool of an agent gives a yes. A mandate is held by `no_mandate_signs_a_step`
 
 - The server part of 4.4 and its tests in `crates/cli/tests/server/following.rs`: written, and neither compiled nor run. The same for the table of the server, where the merge had a conflict
 

@@ -13,15 +13,15 @@ import type { Pen } from "./pen.tsx";
 import { hasSeen, isRead, mayApprove, menuOfYes, passageOf, seenOf } from "./says.ts";
 import { Said } from "./yes.tsx";
 
-/** Whether this page is a result that is still with its work. The yes to it is the signature of that work, and nowhere
- * else, or somebody could pass the signature. */
+/** Whether this page is a result that is still with its work. The yes to it is the signature of that work, or somebody
+ * could pass the signature. Only a step that waits for a yes itself gets it on the page. */
 export const isResult = (key: string): boolean => key.startsWith("sys/drafts/") && runWith(key) !== undefined;
 
 /** The mandates that said something about this version. */
 const mandatesOf = ({ accepted }: PageShown, review: Reviewed | undefined): string[] => [...new Set([accepted?.mandate, review?.ruling?.mandate, ...(review?.ruling?.also ?? []).map(({ mandate }) => mandate)].flatMap((one) => one?.key ?? []))];
 
 type Does = <Value>(path: string, body: unknown, also?: readonly string[]) => Promise<Value | undefined>;
-type Own = { page: PageShown; policy: Policy | undefined; isBehind: boolean; writing: Writing | undefined; isPlain: boolean; touched: readonly string[]; does: Does };
+type Own = { page: PageShown; policy: Policy | undefined; isBehind: boolean; writing: Writing | undefined; isPlain: boolean; asks: number | undefined; touched: readonly string[]; does: Does };
 
 export type Judged = {
   /** Stands above the text: what one has to know before one trusts it, and the yes if somebody has to say one. */
@@ -39,12 +39,12 @@ export type Judged = {
 };
 
 /** What stands around the text for whoever has to know whether it is right, and what they can do about it. */
-export function useJudged({ page, policy, isBehind, writing, isPlain, touched, does }: Own): Judged {
+export function useJudged({ page, policy, isBehind, writing, isPlain, asks, touched, does }: Own): Judged {
   const space = useSpace();
   const { tell, say } = useTelling();
   const { key, version, approved } = page;
   const me = space.me.name;
-  const isDraft = isResult(key);
+  const isDraft = isResult(key) && asks !== version;
   const may = page.may_approve === true || (page.trashed && (space.me.role === "approve" || space.me.role === "manage"));
   const decides = may && !isDraft;
   // What was approved is compared with what stands there now, and nothing else counts as that comparison.
@@ -108,7 +108,7 @@ export function useJudged({ page, policy, isBehind, writing, isPlain, touched, d
   const isCurrent = !isBehind && isSaved;
   const above = (
     <Above
-      page={isDraft ? { ...page, waits: false } : page}
+      page={isDraft ? { ...page, waits: false } : asks === version ? { ...page, waits: true } : page}
       review={review}
       me={me}
       policy={policy}

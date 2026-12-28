@@ -218,7 +218,7 @@ function Written({ page, title, look: lookOfPage, way, query, isNew = false, ofW
     if (writing && !(await isStored(writing))) return tell("Your last words are not saved yet. Try it again in a moment.");
     await readSteps();
   };
-  const judged = useJudged({ page, policy, isBehind: waits !== undefined, writing, isPlain: isOld || isNew, touched, does });
+  const judged = useJudged({ page, policy, isBehind: waits !== undefined, writing, isPlain: isOld || isNew, asks: ofWork?.asks, touched, does });
   const parts = page.doc ? partsOf(page.doc, page.title) : [];
   /** Whether there is a place for a text. A list without one has none, until somebody wants to write above it. */
   const [text, setText] = useState<"wanted" | "there" | undefined>(isNew ? "there" : undefined);

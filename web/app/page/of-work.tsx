@@ -6,16 +6,18 @@ import { When } from "./parts.tsx";
 import { standsNow } from "./says.ts";
 import { above, hasYesAhead, madeBy, PageLink, useNames } from "../work/index.tsx";
 
-/** A result of work that follows a page. `goes` is the page below which the next yes puts it, or `null` if it stays with the
+/** A result of work that follows a page. `asks` is the version for whose yes its step waits, as that of an agent on trial
+ * does: the work stands still until then, and the yes puts it nowhere. `goes` is the page below which the next yes puts it, or `null` if it stays with the
  * work. Without it nobody can tell. */
-export type OfWork = { by: string | undefined; work: { key: string; title: string }; goes: string | null | undefined };
+export type OfWork = { by: string | undefined; work: { key: string; title: string }; goes: string | null | undefined; asks?: number };
 
 export function resultOf(run: RunStory, steps: readonly PageStep[] | undefined, key: string): OfWork | undefined {
   const { work } = run;
   const one = madeBy(run).find(({ what }) => what.key === key);
   if (!one || !work) return undefined;
+  const asks = run.stopped ? undefined : run.steps.find(({ stage, decide }) => stage === "undecided" && decide?.some((page) => page.key === key))?.decide?.find((page) => page.key === key);
   const isAhead = run.stopped ? false : hasYesAhead(run.steps, steps, key);
-  return { by: one.by, work: { key: work.page.key, title: work.title }, goes: one.place === undefined || isAhead === false ? null : isAhead ? above(one.place) : undefined };
+  return { by: one.by, work: { key: work.page.key, title: work.title }, goes: one.place === undefined || isAhead === false ? null : isAhead ? above(one.place) : undefined, ...(asks && { asks: asks.version }) };
 }
 
 /** The run that this place in the trail of a page names. A page that went to its place after a yes keeps the draft that it was. */
@@ -68,10 +70,12 @@ export function Strip({ page, of, evidence }: { page: Page; of: OfWork | undefin
 const isApproved = (page: Page): boolean => standsNow(page, undefined) === "approved";
 
 /** The line below the title of a result: who made it, for which work, and what a yes does with it. */
-function MadeFor({ result: { by, work, goes } }: { result: OfWork }) {
+function MadeFor({ result: { by, work, goes, asks } }: { result: OfWork }) {
   // The names of pages are asked for by what lies in them.
   const nameOfPage = useNames([goes ? `${goes}/x` : undefined]);
   const isDraft = goes !== null;
+  // The yes that the step waits for lets the work go on, and moves nothing.
+  const after = asks === undefined ? "after the yes" : "when the work is signed";
   return (
     <div id="strip">
       <p className="soft path">
@@ -85,11 +89,11 @@ function MadeFor({ result: { by, work, goes } }: { result: OfWork }) {
           )}{" "}
           for <PageLink page={work.key}>{work.title}</PageLink>.
           {goes === null && " Stays with this work."}
-          {goes === "" && " Goes to the top of the space after the yes."}
+          {goes === "" && ` Goes to the top of the space ${after}.`}
           {goes && (
             <>
               {" "}
-              Goes to <bdi>{nameOfPage(goes)}</bdi> after the yes.
+              Goes to <bdi>{nameOfPage(goes)}</bdi> {after}.
             </>
           )}
         </span>

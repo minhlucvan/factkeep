@@ -220,12 +220,17 @@ A page of the first level with other pages in it, for which nobody made a view a
 - **AND** "Show all pages in a table" in its menu leads to all of its pages with filters and views. A page whose pages have a price keeps its table
 
 ### Requirement: Nobody passes a signature
-The result of a step that still belongs to its work SHALL say so in one line, and MUST NOT offer a yes or a no of its own, because both are said at the step.
+The result of a step that still belongs to its work SHALL say so in one line, and MUST NOT offer a yes or a no of its own, because both are said at the step. Only while its step waits for a yes itself, as that of an agent on trial does, SHALL the page ask for it.
 
 #### Scenario: A result has no yes of its own
 - **GIVEN** a work whose signature is still to come, and a draft that one of its steps made
 - **WHEN** a person who may approve opens the draft
 - **THEN** the page says to which step it belongs, and has no "Yes, this is right" and no "No". The draft of a task without a work still asks for its yes
+
+#### Scenario: A step waits for a yes of its own
+- **GIVEN** the draft of an agent on trial, whose step waits for a yes before the next one begins
+- **WHEN** a person who may approve opens the draft
+- **THEN** the page asks for the yes and says where the draft goes when the work is signed. After the yes the next step begins, and the draft stands where it stood
 
 #### Scenario: A page at its place says which work made it
 - **GIVEN** a page that a work put at its place after the yes of a person, and a page whose evidence names the draft of another work

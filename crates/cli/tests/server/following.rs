@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 
 use crate::actions::act;
+use crate::app::Browser;
 use crate::client::{Answer, Folder, Server, commit};
 use crate::commands::Someone;
 use crate::reads::look;
@@ -304,6 +305,51 @@ fn nobody_approves_steps_from_the_command_line_without_the_right() {
     }
     let shown = office.read(&format!("page/steps?key={PAGE}"));
     assert!(shown.get("approved").is_none() && shown["waits"]["version"] == 1, "{shown}");
+}
+
+/// Scenario: page-runs: Someone else signs
+///
+/// Each way in to a yes or a no gives the same answer, and none of them writes anything. No tool of an agent is one.
+#[test]
+fn no_door_lets_a_yes_pass_the_signature() {
+    let office = Office::ready();
+    let run = office.at_the_yes("Release 14");
+    let result = office.signature(&run)["results"][0].clone();
+    let (draft, saw) = (result["key"].as_str().unwrap(), &result["saw"]);
+    let before = office.run(&run);
+    let words = "Ana signs this with the work Release 14";
+    for more in [
+        json!({"act": "approve", "place": "news/early"}),
+        json!({"act": "approve", "leave": true}),
+        json!({"act": "approve"}),
+        json!({"act": "refuse", "text": "Too short"}),
+    ] {
+        let mut ask = json!({"key": draft, "saw": saw});
+        ask.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        for refused in [
+            office.server.post(&office.ana, "/v1/team/review", &ask),
+            act(&office.server, &office.ana, "page.decide", &ask),
+        ] {
+            refused.refused(400, "invalid");
+            assert!(refused.text().contains(words), "{more}: {}", refused.text());
+        }
+    }
+    let browser = Browser::new(&office.server, &office.ana);
+    let refused = browser.decide(&browser.artifact(draft), "approve", "");
+    assert!(refused.status >= 400 && refused.text().contains(words), "{}", refused.text());
+    let ana = Someone::logged_in(&office.server, &office.ana).with("FACTKEEP_KEY", &office.ana);
+    let saw = saw.to_string();
+    for args in [
+        &["approve", draft, "--saw", &saw, "--place", "news/early"][..],
+        &["approve", draft, "--saw", &saw, "--leave"],
+        &["approve", draft, "--saw", &saw],
+        &["refuse", draft, "Too short", "--saw", &saw],
+    ] {
+        let refused = ana.refused_in(&ana.work, args);
+        assert!(refused["message"].as_str().unwrap().contains(words), "{args:?}: {refused}");
+    }
+    assert_eq!(office.run(&run), before, "nothing was written");
+    office.done(&office.ana, "run.sign", &office.signature(&run));
 }
 
 /// Scenario: page-runs: A person chooses the place
