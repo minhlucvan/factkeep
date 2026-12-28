@@ -1,6 +1,6 @@
 # inbox
 
-The tasks that you hold, and those that you can claim now.
+Your tasks, and those that you can claim now.
 
 ## Fields
 
