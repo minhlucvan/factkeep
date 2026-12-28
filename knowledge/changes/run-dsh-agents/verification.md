@@ -67,7 +67,7 @@ Run on 28 December 2026 on a Mac with OrbStack, `dsh` 0.4.0-rc.1 and Node 24.24.
 - A computer with Linux. The containers ran in the small Linux machine of OrbStack.
 - Work that is longer than a minute, and a task handed in over Factkeep's MCP server.
 - A limit for the disk. In the trial nothing held it.
-- `cargo xtask verify`. No code of the product changed.
+- **`cargo xtask verify` as a whole.** It ends at the step `app`, because the packages below `web` are not installed on this computer. This branch changes nothing there. The other steps were run one by one, see below.
 
 ## Red
 
@@ -120,7 +120,7 @@ The rule for addresses then moved from the core to the runner, because `cargo xt
 
 | Seen | |
 | --- | --- |
-| The walls | 8 of 8 held, in 13 seconds |
+| The walls | 8 of 8 held, in 11 seconds. Also the address of this Mac in its network, in the second run |
 | The question of the shop plugin, with two scripts before it | answered, and proposed under the name of the agent |
 | The key and the login | in no file of its folder, and in no call to the model |
 | Afterwards | no container left |
@@ -128,3 +128,5 @@ The rule for addresses then moved from the core to the runner, because `cargo xt
 **The control:** an ordinary container reached a server on this Mac, by name and by its address in the network, and the internet.
 
 `python3 evals/dsh/whole.py --kill`: the runner was killed while a command ran in the container. No container ran 4.5 seconds later. Two stopped ones were left, and the next start took them and their networks away.
+
+**All that `cargo xtask verify` runs, but for the step `app`,** on 29 December 2026: the format, the lint and the 14 checks are good. `cargo test --workspace`: 3,003 passed and 4 failed. The four were the description of the API, which had not been written again (2), and the guide of the new kit (2). After both were corrected, these four and their neighbours were run again and passed. All 50 changes and specs are valid.

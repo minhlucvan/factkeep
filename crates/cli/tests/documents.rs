@@ -571,7 +571,8 @@ fn the_reference_names_everything() {
 #[test]
 fn a_block_that_is_not_run_is_still_in_a_document() {
     let documents = documents().into_iter().map(|(_, document)| document);
-    let all: String = documents.chain([read("kits/agent-team/README.md")]).collect();
+    let all: String =
+        documents.chain(["agent-team", "dsh"].map(|kit| read(&format!("kits/{kit}/README.md")))).collect();
     for (block, _) in NOT_RUN {
         assert!(all.contains(&format!("```sh\n{block}```")), "remove this from NOT_RUN: {block}");
     }

@@ -2056,6 +2056,17 @@
         "additionalProperties": false,
         "description": "Tools that a team added, as `plugin.toml` in a folder says. The folder lies at `shop/plugins/sales`, or at\n`plugins/sales` for the whole workspace.",
         "properties": {
+          "harness": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Harness"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A program that runs agents, if the bundle brings one."
+          },
           "name": {
             "description": "The last part of its key.",
             "type": "string"
@@ -7865,6 +7876,42 @@
           "what",
           "at",
           "by"
+        ],
+        "type": "object"
+      },
+      "Harness": {
+        "additionalProperties": false,
+        "description": "A program that runs agents. It works only in a container, and speaks the Agent Client Protocol over its input and\noutput.",
+        "properties": {
+          "about": {
+            "description": "What it is, in one line.",
+            "type": "string"
+          },
+          "hosts": {
+            "default": [],
+            "description": "The hosts that it cannot do without, such as that of its model. They count only if the computer allows them.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "image": {
+            "description": "The file of the bundle that the image is built from.",
+            "type": "string"
+          },
+          "run": {
+            "description": "The program in the image and its words.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "about",
+          "image",
+          "run",
+          "hosts"
         ],
         "type": "object"
       },
@@ -15669,6 +15716,17 @@
             "$ref": "#/components/schemas/Sees",
             "default": "writes",
             "description": "What it may do here. The server holds it to this."
+          },
+          "runs": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Key"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The bundle whose harness runs it, such as `plugins/dsh`. Then `window` does not count. This starts nothing by\nitself: the computer of a runner must allow the bundle and the agent."
           },
           "tools": {
             "additionalProperties": {

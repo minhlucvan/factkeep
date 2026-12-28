@@ -38,15 +38,14 @@ docker build -q -f deploy/Containerfile .
 
 ### 3. Name the agent, its limits and the key
 
-Log the agent in, and write this into the file that `factkeep runner allow` named. The key stands under the bundle, and only you may read the file.
+Log the agent in. Then write this to the end of the file that `factkeep runner allow` named, right below the lines of `plugins/dsh`, with your own values. Only you may read the file, because the key is in it.
 
 ```sh
 factkeep login --as agents/analyst
 ```
 
-```toml
-[bundles."plugins/dsh"]
-sha256 = "..."
+```sh
+cat >> runner.toml <<'END'
 env = { DEEPSEEK_KEY = "..." }
 
 [agents."agents/analyst"]
@@ -57,6 +56,7 @@ model = "deepseek-flash"
 model_at = "https://api.deepseek.com/anthropic"
 key = "DEEPSEEK_KEY"
 tokens_per_day = 5_000_000
+END
 ```
 
 | If you want another | Write | Without it |
