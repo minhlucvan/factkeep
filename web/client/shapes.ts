@@ -527,23 +527,23 @@ export type WorkStage = "running" | "waits" | "done" | "stopped";
 export type WorkAt = { page: PageNow; title: string; stage: WorkStage; step?: string; doing?: string; who?: string };
 
 /** One line of `/v1/runs`, and what each `/v1/do/run.…` answers. `playbook` is what the work keeps: for a page its steps, at one version. */
-export type RunLine = { run: string; playbook: PageAt; scope: string; stage: "going" | "kept" | "skipped" | "stopped"; started_by: string; started_at: string; decide?: PageAt[]; work?: WorkAt };
+export type RunLine = { run: string; playbook: PageNow; scope: string; stage: "going" | "kept" | "skipped" | "stopped"; started_by: string; started_at: string; decide?: PageAt[]; work?: WorkAt };
 export type RunChanged = RunLine & { commit: Commit };
 /** `/v1/runs`: the newest first. With `of` only the work that follows this page, or that was made below it. */
 export type RunList = { runs: RunLine[]; complete: boolean; next?: string; upto: Commit; unreadable?: { key: string; problem: string }[] };
 
 /** `/v1/do/run.follow`: the page of the new work, and the page that lists all of its kind. */
-export type Followed = { commit: Commit; run: string; page: PageNow; list: PageNow; steps: PageAt; tasks: Record<string, string> };
+export type Followed = { commit: Commit; run: string; page: PageNow; list: PageNow; steps: PageNow; tasks: Record<string, string> };
 
 /** What a person said when they stopped a work or left a step out. */
 export type SaidWhy = { by: string; at: string; why: string };
 /** One result, at its newest version. `is_draft` can go to a `place`, and any other is there already. Without a place it stays with the work. */
-export type Result = { what: PageAt; title: string; is_draft: boolean; place?: string; chosen_by?: string; why?: string };
+export type Result = { what: PageNow; title: string; is_draft: boolean; place?: string; chosen_by?: string; why?: string };
 export type StepStage = "ready" | "blocked" | "claimed" | "undecided" | "waiting" | "passed" | "skipped" | "dropped";
 /** One step of a work. `name` is what an action takes, such as `step-4`. */
-export type RunStep = { name: string; title: string; says?: string; task: string; stage: StepStage; for?: string; by?: string[]; gave?: PageAt[]; made?: Result[]; stays?: (PageAt & { why: string })[]; blocked_by?: string[]; decide?: PageAt[]; not_for?: string[]; why?: string; skipped?: SaidWhy; noes?: number };
+export type RunStep = { name: string; title: string; says?: string; task: string; stage: StepStage; for?: string; by?: string[]; gave?: PageNow[]; made?: Result[]; stays?: (PageAt & { why: string })[]; blocked_by?: string[]; decide?: PageAt[]; not_for?: string[]; why?: string; skipped?: SaidWhy; noes?: number };
 /** `to` is the earlier step, or who has the step now. */
-export type Happened = { what: "started" | "taken" | "done" | "signed" | "given" | "refused" | "sent_back" | "skipped" | "stopped"; at: string; by: string; step?: string; to?: string; why?: string; gave?: PageAt[] };
+export type Happened = { what: "started" | "taken" | "done" | "signed" | "given" | "refused" | "sent_back" | "skipped" | "stopped"; at: string; by: string; step?: string; to?: string; why?: string; gave?: PageNow[] };
 /** `/v1/run`: `sign` is what the next yes is about, and a signature names each of them. */
 export type RunStory = RunLine & { works_on: Record<string, string>; why?: string; steps: RunStep[]; sign?: Result[]; stopped?: SaidWhy; happened?: Happened[] };
 

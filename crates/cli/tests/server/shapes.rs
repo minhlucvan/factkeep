@@ -422,6 +422,52 @@ fn of_folders() -> Value {
     json!({"rows": rows, "folder_changed": saved, "rows_gone": post("/v1/ask/rows", &json!({"in": "teas"}))})
 }
 
+/// A page that says how it is done, and one work that follows it and waits for the yes of Ana.
+fn of_work() -> Value {
+    let folder = Folder::new();
+    let ana = folder.key("acme", "people/ana", "approve").1;
+    let builder = folder.key("acme", "agents/builder", "work").1;
+    let server = folder.serve();
+    let act = |action: &str, ask: &Value| server.post(&ana, &format!("/v1/do/{action}"), ask).is(200).json();
+    let get = |path: &str| server.with(&ana, "GET", path, b"").is(200).json();
+    act("member.place", &json!({"agent": "agents/builder", "stands": "team"}));
+    let how = "- Maker: builder\n- Owner: Ana\n\n1. The maker goes through [Checks](checks.md) and puts it into [News](../news.md).\n2. The owner signs it.\n";
+    for (key, title, text) in [
+        ("handbook/checks", "Checks", "- The prices are right."),
+        ("news", "News", "What is new."),
+        ("handbook/release", "How we release", how),
+    ] {
+        act("page.save", &json!({"key": key, "title": title, "text": text}));
+    }
+    let read = act("steps.read", &json!({"key": "handbook/release"}));
+    let decided = act("steps.decide", &json!({"key": "handbook/release", "saw": 1, "what": "approve"}));
+    let followed = act("run.follow", &json!({"key": "handbook/release", "line": "Release 14"}));
+    let run = followed["run"].as_str().unwrap();
+    let tool = |name: &str, given: &Value| server.tool(&builder, name, given).unwrap();
+    let held = tool("claim", &json!({}))["held"].clone();
+    let page = json!({"key": "release/news", "title": "News of 14", "markdown": "Words"});
+    tool("push", &json!({"held": held, "documents": [page], "note": "It is short.", "done": true}));
+    let story = get(&format!("/v1/run?run={run}"));
+    let result = &story["sign"][0];
+    let steps = followed["steps"]["key"].as_str().unwrap();
+    let mine = get("/v1/today")["mine"]["list"].clone();
+    let shown = get("/v1/page/steps?key=handbook/release");
+    let place = json!({"run": run, "result": result["what"]["key"], "saw": result["what"]["version"], "place": "news/14"});
+    json!({
+        "steps_read": read,
+        "steps_decided": decided,
+        "steps": shown,
+        "followable": get("/v1/steps"),
+        "followed": followed,
+        "runs": get("/v1/runs?of=handbook/release"),
+        "run": story,
+        "kept_steps": get(&format!("/v1/page/content?key={steps}&version=1&all=true"))["value"]["_steps"],
+        "waits_for_me": mine,
+        "run_changed": act("run.place", &place),
+        "stored": server.post(&ana, "/v1/store/get", &json!({"keys": ["nowhere"], "at": "latest"})).is(200).json(),
+    })
+}
+
 /// If the server changes one of these, the browser has to change with it.
 #[test]
 fn the_shapes_that_the_browser_knows_are_those_of_real_answers() {
@@ -430,7 +476,8 @@ fn the_shapes_that_the_browser_knows_are_those_of_real_answers() {
     let server = folder.serve();
     let (known, mut real) = (samples(), answers(&server, &key));
     real.as_object_mut().unwrap().append(of_a_team().as_object_mut().unwrap());
-    for more in [of_a_day(), of_a_change(), of_the_rest(), of_tasks(), of_folders(), of_mandates()] {
+    for more in [of_a_day(), of_a_change(), of_the_rest(), of_tasks(), of_folders(), of_mandates(), of_work()]
+    {
         real.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
     }
     for (name, real) in real.as_object().unwrap() {
