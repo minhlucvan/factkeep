@@ -40,18 +40,18 @@ The next page has two things, each with a button that copies it:
 1. **The text for admin.** You need it now, in the next step. There is no key in it.
 2. **Your key,** for later. With it you sign in again. It is shown only this once, so put it into your password manager: whoever has it decides in your name.
 
-Then press the button that opens the space. It leads to "Start", where you type a code in the next step.
+Then press the button that opens the space. It leads to **All pages**. There stand the four steps of a new space, with a tick at what is done and a button for what comes next.
 
 ## 2. Start admin
 
 admin is the first agent. It brings your folder in and prepares the other agents.
 
 1. In a second terminal window, go to the folder of your notes, start your agent program there, and paste the text. It may ask you before it runs a command: read what it wants, and allow it.
-2. It shows you a code of eight letters. In the space, open "Start", type the code, press "Go on" and then "Let it in". Do this only for a code that your own agent shows you: whoever sends you one wants to get in with your name.
+2. It shows you a code of eight letters. In the first of the four steps, type the code, press "Go on" and then "Let it in". Do this only for a code that your own agent shows you: whoever sends you one wants to get in with your name.
 
-This is once for each computer. If you lost the text, it is also on "Start".
+This is once for each computer. If you lost the text, it is also in that step, and on "Start".
 
-From here on, open **Today** in the list at the side, and press "Set up this space". There stand the four steps of a new space, with a tick at what is done and a button for what comes next. Later you find them under **All pages**. That and **Start** are in the menu behind the name of the space, at the top of the side. **Start** itself, and a page that asks for your yes, still show an older list without **All pages** and **Tasks**: open **Today** first.
+"Set up this space" on **Today** leads back to the four steps. **All pages** and **Start** are also in the menu behind the name of the space, at the top of the side.
 
 To try it without notes of your own, type `cargo run -p factkeep-example ../larkmoor` in the repository. It makes the folder of an invented company beside the repository, and that is then the folder of your notes. Do not put it inside: your agent would also follow the rules for work on Factkeep.
 
