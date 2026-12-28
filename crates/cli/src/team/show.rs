@@ -3,12 +3,12 @@ use std::path::Path;
 
 use factkeep_app::visible;
 use factkeep_contract::{Applied, Dependency, Drafted, Folder, Key, State, Wanted};
-use factkeep_team::needs_yes;
 use factkeep_team::shapes::{
     Assigned, Changed, Claimed, Count, Doubt, Edited, ForPerson, Given, Inbox, Line, LockedPage, Outbox,
     Queried, Reach, TipLine, ToolLine, ToolList,
 };
 use factkeep_team::workspace::{Changes, Pulled, Sent, Stray};
+use factkeep_team::{Power, needs_yes, power_of};
 
 use serde_json::json;
 
@@ -17,7 +17,17 @@ use super::office::{page, text_page};
 /// Where a person reads what was written. It promises a yes only where one is needed.
 pub fn read_at(Dependency { key, version, .. }: &Dependency, page: &str) -> String {
     if needs_yes(key) || Folder::is_place(key) || Drafted::task(key).is_some() {
-        format!("A person reads it, and says yes or no, at {page}\n")
+        // The others with power are asked for on Today, or have a page of their own.
+        let is_quiet = matches!(
+            power_of(key),
+            Some(Power::Handbook | Power::HowWeWork | Power::Policies | Power::Tips | Power::Types)
+        );
+        let quiet = if is_quiet {
+            "It counts only after that yes. Today does not ask for it, so give them this address.\n"
+        } else {
+            ""
+        };
+        format!("A person reads it, and says yes or no, at {page}\n{quiet}")
     } else if version.0 > 1 {
         format!("A person reads it at {page}. It waits for a yes only if a person approved it before\n")
     } else {
@@ -403,9 +413,12 @@ mod tests {
         let said = |key: &str, version| {
             read_at(&Dependency::new(Key::parse(key).unwrap(), Version(version)), "PAGE")
         };
-        for key in ["agents/writer", "handbook/prices", "how-we-work", "sys/folders/shop", "tips/round-down"]
-        {
+        for key in ["agents/writer", "sys/folders/shop"] {
             assert_eq!(said(key, 1), "A person reads it, and says yes or no, at PAGE\n", "{key}");
+        }
+        for key in ["handbook/prices", "how-we-work", "tips/round-down"] {
+            assert!(said(key, 1).starts_with("A person reads it, and says yes or no, at PAGE\n"), "{key}");
+            assert!(said(key, 1).contains("Today does not ask for it"), "{key}: {}", said(key, 1));
         }
         assert_eq!(said("goal", 1), "It needs no yes. A person can read it at PAGE\n");
         assert!(said("goal", 2).contains("only if a person approved it before"), "{}", said("goal", 2));

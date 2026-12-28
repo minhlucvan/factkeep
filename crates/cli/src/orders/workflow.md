@@ -26,4 +26,4 @@ Put every file that you need on the way into the new folder `factkeep-work` in t
    factkeep artifact put workflows/NAME factkeep-work/workflow.md --title 'TITLE'
    ```
 
-**You are done** when a try has run through once and the document is on the server. Show the person the steps in a few short sentences, with the link to the server. They approve it on Today. Tell them how to use it: they say to an agent "Do workflows/NAME with this", and add the real data. Nothing starts by itself.
+**You are done** when a try has run through once and the document is on the server. Show the person the steps in a few short sentences, with the link to the server. It stands there on Today, below "New since you last looked". Tell them how to use it: they say to an agent "Do workflows/NAME with this", and add the real data. Nothing starts by itself.

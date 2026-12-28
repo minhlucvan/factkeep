@@ -40,14 +40,14 @@ The next page has two things, each with a button that copies it:
 1. **The text for admin.** You need it now, in the next step. There is no key in it.
 2. **Your key,** for later. With it you sign in again. It is shown only this once, so put it into your password manager: whoever has it decides in your name.
 
-Then press the button that opens the space. It leads to **All pages**. There stand the four steps of a new space, with a tick at what is done and a button for what comes next.
+Then press the button that opens the space. It leads to **All pages**, which has the name of your space as its title. There stand the four steps of a new space, with a tick at what is done and a button for what comes next.
 
 ## 2. Start admin
 
 admin is the first agent. It brings your folder in and prepares the other agents.
 
 1. In a second terminal window, go to the folder of your project, which is the one with your notes, start your agent program there, and paste the text. It may ask you before it runs a command: read what it wants, and allow it.
-2. It shows you a code of eight letters. In the first of the four steps, type the code, press "Go on" and then "Let it in". Do this only for a code that your own agent shows you: whoever sends you one wants to get in with your name.
+2. It shows you a code of eight letters. In the first of the four steps, type the code, press "Go on" and then "Yes, let it in". Do this only for a code that your own agent shows you: whoever sends you one wants to get in with your name.
 
 This is once for each computer. If you lost the text, it is also in that step, and on "Start".
 
@@ -131,7 +131,7 @@ builder, checker and Ana are examples: write the names of your own agents and pe
 
 For one agent and one project you need no admin. "Start" in the space shows another text for that. Paste it into your agent in the folder of the project. The agent sets the folder up, writes down the goal and the first tasks, and does the first one. What it writes is a page at once. It stands under **Today**, below "New since you last looked", and does not ask for your yes.
 
-In a space that you made in the browser, the agent first writes a few sentences about what it does here, and gives you the address of that page. The page asks "Is this right?". Press "Yes, this is right", and tell the agent. Only then can it go on.
+In a space that you made in the browser, the agent first writes a few sentences about what it does here. admin hands in that page, so it names admin as its writer: the agent uses the login of admin for this one page and nothing else. It gives you the address. The page asks "Is this right?". Press "Yes, this is right", and tell the agent. Only then can it go on, under its own name. If admin belongs to someone else, ask them to have admin hand the page in.
 
 Claude Code asks before it runs the first few commands. Then your agent asks once whether it may go on without that, and [what you allow](commands.md#set-up-a-project-for-agents) is only the work.
 
@@ -150,7 +150,13 @@ claude plugin marketplace add ../factkeep --scope local
 claude plugin install factkeep@factkeep --scope local
 ```
 
-Both commands write to `.claude/settings.local.json` in your project. Do not share that file: it holds the path on your computer. The project needs a `.factkeep.toml`, which `factkeep init` makes, or the server does not start.
+Both commands write to `.claude/settings.local.json` in your project. Do not share that file: it holds the path on your computer. The project needs a `.factkeep.toml`, or the MCP server does not start. If it has none, make it there:
+
+```sh
+factkeep init --store sqlite://facts.db
+```
+
+That keeps the facts in one file. To keep them as notes that you can read, use `--store vault://./knowledge` instead. The folder must then be in a Git repository: if it is in none, run `git init` first. For a project that uses a server, run `factkeep login` with its address first, and then `factkeep init --skills`.
 
 A second plugin keeps an agent of a space at work in its window: [Keep an agent at work in Claude Code](commands.md#keep-an-agent-at-work-in-claude-code).
 
