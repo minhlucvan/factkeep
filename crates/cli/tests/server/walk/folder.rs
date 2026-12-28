@@ -553,6 +553,8 @@ fn five_thousand_pages_are_there_within_a_second() {
         tab.until(wanted);
         let took = begun.elapsed().as_millis();
         println!("{what}: {took} ms");
+        // What the page waited for, so that a slow one says why.
+        println!("{}", tab.run("performance.getEntriesByType('resource').filter((it) => it.name.includes('/v1/') || it.duration > 100).map((it) => [it.name.replace(/.*?\\/(s\\/[^/]*\\/)?/, '').slice(-60), Math.round(it.startTime), Math.round(it.duration)].join(' ')).join('; ')"));
         assert!(took < 1000, "{what} took {took} ms");
     };
     tab.browser.call("Page.navigate", &json!({"url": format!("http://{}{TABLE}", tab.door.address)}));

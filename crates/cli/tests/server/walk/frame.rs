@@ -1252,7 +1252,11 @@ const KEPT: &str = "[...document.querySelectorAll('#tree h2')].find((it) => it.t
 fn the_bar_keeps_a_page_at_hand_and_shows_its_versions() {
     let mut tab = Tab::new();
     tab.page("tea", "Tea", "leaf");
-    tab.go("/pages/tea", "document.querySelector('#bar [aria-label=Favourite]')");
+    // The bar is drawn anew when the text comes, and a press belongs to the one that stays.
+    tab.go(
+        "/pages/tea",
+        "document.querySelector('#doc') && document.querySelector('#bar [aria-label=Favourite]')",
+    );
     let star = "document.querySelector('#bar [aria-label=Favourite]')";
     tab.until(&format!("{star}.ariaDisabled !== 'true'"));
     tab.run(&format!("{star}.focus()"));

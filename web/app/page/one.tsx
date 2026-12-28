@@ -68,7 +68,7 @@ export function OnePage({ place, query }: { place: string; query: URLSearchParam
   const isNone = version === undefined && (own?.page === null || isMissing(why));
   // Whoever writes the first words goes on in the same text while the page is made.
   const [hasBegun, setBegun] = useState(false);
-  const isNew = me.role !== "read" && (isNone || hasBegun);
+  const isNew = me.role !== "read" && !isOurs(place) && (isNone || hasBegun);
   if (isNew && !hasBegun) setBegun(true);
   if (page) return <Written page={page} title={title} look={look} way={way} query={query} {...(waits && { waits, onShow: show })} />;
   if (isNew) return <Written page={noPage(place, title)} title={title} look={look} way={way} query={query} isNew />;
@@ -76,11 +76,14 @@ export function OnePage({ place, query }: { place: string; query: URLSearchParam
     <Page look={look} title={title} way={way} isWide tools={<Star key={place} place={place} />}>
       {own?.page && !own.page.opens && <ToWhatIsThere address={addressOf(place, own.page)} />}
       {why !== undefined && !isNone && <p role="alert">{whyOf(why)}</p>}
-      {isNone && <p className="soft">There is no page here.</p>}
+      {isNone && (isOurs(place) ? <ToWhatIsThere address={`/w/${place}`} /> : <p className="soft">There is no page here.</p>)}
       {isThere ? <Below place={place} title={title} query={query} /> : <Waiting why={whyNoPlace} />}
     </Page>
   );
 }
+
+/** Where Factkeep keeps what is no page, such as a mandate or the rule of a folder. Nobody can write a page there. */
+const isOurs = (place: string): boolean => place === "sys" || place.startsWith("sys/");
 
 /** Tells the server once for each version that this person has it before them. */
 function useLooked(place: string, version: number | undefined, at: Commit | undefined): void {

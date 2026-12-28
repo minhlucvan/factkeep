@@ -81,6 +81,7 @@ fn what_a_mandate_did_is_seen_and_is_no_approval() {
 #[ignore = "it needs a browser"]
 fn a_page_says_what_a_mandate_did_with_it() {
     let (mut tab, reader) = a_market();
+    let owner = tab.key.clone();
     let about = "document.querySelector('#page .approved')?.innerText";
     let part = "document.querySelector('#yes')?.innerText";
     for login in [None, Some(reader)] {
@@ -109,8 +110,13 @@ fn a_page_says_what_a_mandate_did_with_it() {
     tab.until("location.pathname.includes('/w/sys/mandates/') && document.querySelector('.decide .state')");
     let words = tab.run("document.querySelector('.decide').innerText").as_str().unwrap().to_owned();
     assert!(words.contains("shop/market"), "{words}");
-    // Whoever writes the address of a mandate as that of a page gets there too.
-    tab.go("/pages/sys/mandates/new-pages", "location.pathname.endsWith('/w/sys/mandates/new-pages')");
+    // Whoever writes the address of a mandate as that of a page finds the way too, and nobody writes a page there.
+    tab.door.sign_in_with(&owner);
+    let way = "[...document.querySelectorAll('#page a')].find((it) => it.pathname.endsWith('/w/sys/mandates/new-pages'))";
+    tab.go("/pages/sys/mandates/new-pages", way);
+    assert_eq!(tab.run("!document.querySelector('#doc, [data-begins], textarea')"), true);
+    tab.run(&format!("{way}.click()"));
+    tab.until("document.querySelector('.decide')?.innerText.includes('shop/market')");
     tab.ends_clean();
 }
 
