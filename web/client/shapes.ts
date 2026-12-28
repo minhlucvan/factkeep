@@ -340,8 +340,9 @@ export type Face = {
 /** What a list says of a page. `id` stays when it moves. Without `opens` it is no text, and the pages of today show it. */
 export type Listed = { id?: string; title: string; opens: boolean; table?: boolean; version: number; by: Author; at: string; checked?: unknown } & Face;
 
-/** `GET /api/pages`: what stands directly in a place. A place without a page is a folder, and `written` is its name outside. */
-export type Places = { places: { key: string; page: Listed | null; below: number; written: string | null }[]; total: number };
+/** `GET /api/pages`: what stands directly in a place. A place without a page is a folder, and `written` is its name outside.
+ * `is_collection`: its pages are the rows of its views, so the side does not show them. */
+export type Places = { places: { key: string; page: Listed | null; below: number; written: string | null; is_collection?: boolean }[]; total: number };
 
 /** `GET /api/pages/find` */
 export type Found = { found: (Listed & { key: string; line: string | null })[]; total: number };
@@ -528,7 +529,8 @@ export type WorkStage = "running" | "waits" | "done" | "stopped";
 export type WorkAt = { page: PageNow; title: string; stage: WorkStage; step?: string; doing?: string; who?: string; trashed?: boolean };
 
 /** One line of `/v1/runs`, and what each `/v1/do/run.…` answers. `playbook` is what the work keeps: for a page its steps, at one version. */
-export type RunLine = { run: string; playbook: PageNow; scope: string; stage: "going" | "kept" | "skipped" | "stopped"; started_by: string; started_at: string; decide?: PageAt[]; work?: WorkAt };
+/** `line` is the first line of the text of its page. A server that does not say it is an older one. */
+export type RunLine = { run: string; line?: string; playbook: PageNow; scope: string; stage: "going" | "kept" | "skipped" | "stopped"; started_by: string; started_at: string; decide?: PageAt[]; work?: WorkAt };
 export type RunChanged = RunLine & { commit: Commit };
 /** `/v1/runs`: the newest first. With `of` only the work that follows this page, or that was made below it. */
 export type RunList = { runs: RunLine[]; complete: boolean; next?: string; upto: Commit; unreadable?: { key: string; problem: string }[] };
@@ -635,7 +637,7 @@ export type Column = { name: string; id: string; called: string; kind: Kind; emp
 /** Who approved a page. `look` says that something changed since. */
 export type Checked = { by?: string | null; at: string; look: boolean; no_yes: boolean };
 /** A page in a collection. `both` has the properties for which it has two words that say different things. */
-export type RowOf = Omit<Listed, "checked"> & { key: string; checked?: Checked; fields: Record<string, Held>; both?: Record<string, { name: string; held: Held }[]>; unfit?: string[] };
+export type RowOf = Omit<Listed, "checked"> & { key: string; line?: string | null; checked?: Checked; fields: Record<string, Held>; both?: Record<string, { name: string; held: Held }[]>; unfit?: string[] };
 export type RowGroup = { name: string | null; count: number; rows: RowOf[]; next?: string };
 /** `/v1/ask/rows`. What a view is stands in `views/view.ts`. */
 export type Rows<View = unknown, Property = unknown> = {

@@ -233,6 +233,7 @@ function AsList(own: Own & { pages: readonly RowOf[] }) {
               )}
             </>
           }
+          {...(row.line && { says: <span className="w">{row.line}</span> })}
         />
       ))}
     </Lines>

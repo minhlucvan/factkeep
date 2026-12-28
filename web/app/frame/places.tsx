@@ -110,10 +110,12 @@ function Rest({ at, beside, left, depth, onMore }: { at: string | null; beside: 
   );
 }
 
-function Item({ one: { key, page, below }, name, depth, isNext = false, isOpen = false, moves, over }: { one: Listed; name: string; depth: number; isNext?: boolean; isOpen?: boolean; moves?: Moves | undefined; over?: Over | undefined }) {
+function Item({ one: { key, page, below, is_collection }, name, depth, isNext = false, isOpen = false, moves, over }: { one: Listed; name: string; depth: number; isNext?: boolean; isOpen?: boolean; moves?: Moves | undefined; over?: Over | undefined }) {
   const { place, link } = useGoing();
   const here = placeIn(place.path, place.query);
   const isAbove = here?.startsWith(`${key}/`) ?? false;
+  // The pages of a collection are the rows of its views.
+  const hasInside = below > 0 && !is_collection;
   const [isShown, setShown] = useState(isAbove || isOpen);
   // Whoever comes to a folder further in sees where it stands, and can still close what is around it.
   const [wasAbove, setWasAbove] = useState(isAbove);
@@ -127,8 +129,8 @@ function Item({ one: { key, page, below }, name, depth, isNext = false, isOpen =
   }, [isNext]);
   return (
     <li ref={own} {...moves}>
-      <Row look={lookOf(key, page)} name={name} depth={depth} inside={below > 0 ? { isShown, onTurn: () => setShown(!isShown) } : undefined} {...link(addressOf(key, page))} isHere={here === key} isMovable={moves !== undefined && page?.id !== undefined} more={<RowMenu at={key} name={name} opens={page?.opens ?? false} />} />
-      {isShown && below > 0 && <Places place={key} depth={depth + 1} />}
+      <Row look={lookOf(key, page)} name={name} depth={depth} inside={hasInside ? { isShown, onTurn: () => setShown(!isShown) } : undefined} {...link(addressOf(key, page))} isHere={here === key} isMovable={moves !== undefined && page?.id !== undefined} more={<RowMenu at={key} name={name} opens={page?.opens ?? false} />} />
+      {isShown && hasInside && <Places place={key} depth={depth + 1} />}
       {/* Last, because the row itself is measured as the first. */}
       {over && <DropLine isAfter={over.isAfter} />}
     </li>
