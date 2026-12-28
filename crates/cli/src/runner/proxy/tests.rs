@@ -1,7 +1,6 @@
 use std::sync::mpsc::{Receiver, channel};
 
 use super::*;
-use crate::runner::addresses::is_public;
 
 const KEY: &str = "invented-model-key";
 const LOGIN: &str = "Bearer fk_invented";

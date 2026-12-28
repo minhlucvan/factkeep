@@ -13,8 +13,10 @@ use factkeep_team::shapes::{Claimed, GiveUp, Held};
 use factkeep_team::workspace::{From, Workspace};
 
 use super::guard::Plan;
+use super::harness::Harnessed;
 use super::rules::{Rules, Start, how_to_start};
 use super::script::{Ended, tail, watch};
+use super::walls::Wall;
 use crate::problem::Problem;
 use crate::settings;
 use crate::team::{Desktop, Me, Office};
@@ -39,6 +41,8 @@ pub struct Agent {
     pub office: Office,
     from: From,
     start: Start,
+    /// What runs it in a container, if that is no program of this computer.
+    boxed: Option<Harnessed>,
     /// Under which name its starts are counted.
     counted: String,
     clock: Clock,
@@ -70,7 +74,24 @@ impl Agent {
             Err(refusal) => return Err(refusal.into()),
         }
         let counted = [&*me.store, me.workspace.as_deref().unwrap_or_default(), name.as_str()].join(" ");
-        Ok(Ok(Self { name: name.clone(), office, from, start, counted, clock: desktop.clock.clone() }))
+        let boxed = match rules.filter(|_| start.harness.is_some()) {
+            None => None,
+            Some(rules) => match Harnessed::find(&office, rules, file, name, &counted, &from)? {
+                Ok(boxed) => Some(boxed),
+                Err(why) => return Ok(Err(why)),
+            },
+        };
+        Ok(Ok(Self { name: name.clone(), office, from, start, boxed, counted, clock: desktop.clock.clone() }))
+    }
+
+    /// Why it cannot start now, if so.
+    pub fn problem(&self) -> Option<String> {
+        self.boxed.as_ref()?.problem()
+    }
+
+    /// Tries the walls around it.
+    pub fn check(&self) -> Result<Vec<Wall>, String> {
+        self.boxed.as_ref().map_or_else(|| Ok(Vec::new()), Harnessed::check)
     }
 
     /// Counts one more start, or says why there is none today.
@@ -98,13 +119,17 @@ impl Agent {
     /// Starts the program in a new folder with the task, and says what became of it.
     pub fn answer(&self, tool: &Tool, claimed: &Claimed, loud: bool) -> End {
         let task = &claimed.held.task;
-        let (why, last) = match self.run(tool, claimed) {
-            Ok(Ended { wrong, code, last, .. }) => (
-                wrong.unwrap_or_else(|| format!("the agent ended with code {code}, without an answer")),
-                last,
-            ),
-            Err(why) => (why, String::new()),
+        let limit = Duration::from_secs(tool.seconds().into());
+        let ran = match &self.boxed {
+            Some(boxed) => boxed.work(&self.office, &self.from, claimed, limit),
+            None => self.run(claimed, limit).map(|Ended { wrong, code, last, .. }| {
+                (
+                    wrong.unwrap_or_else(|| format!("the agent ended with code {code}, without an answer")),
+                    last,
+                )
+            }),
         };
+        let (why, last) = ran.unwrap_or_else(|why| (why, String::new()));
         let (end, said) = self.look(task, &why);
         match end {
             End::Answered if loud => eprintln!("answered  {task}"),
@@ -122,7 +147,7 @@ impl Agent {
         end
     }
 
-    fn run(&self, tool: &Tool, claimed: &Claimed) -> Result<Ended, String> {
+    fn run(&self, claimed: &Claimed, limit: Duration) -> Result<Ended, String> {
         // Each run has a new folder, which is gone with it.
         let place = tempfile::Builder::new().prefix("factkeep-task-").tempdir();
         let place = place.map_err(|error| format!("this computer has no place for the task: {error}"))?;
@@ -137,7 +162,7 @@ impl Agent {
             folder: root,
             input: String::new(),
         };
-        watch("the agent", &plan, Duration::from_secs(tool.seconds().into()), false)
+        watch("the agent", &plan, limit, false)
     }
 
     /// The environment of the runner, because an agent program needs its own login and settings, but without a key, a

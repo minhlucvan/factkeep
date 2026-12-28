@@ -4,11 +4,17 @@
 //! settings of this computer name exactly its files. An agent starts under the same two conditions, and only with the
 //! program that those settings name for it.
 
+mod addresses;
 mod agent;
+mod container;
 pub mod guard;
+mod harness;
+pub mod proxy;
 mod rules;
 mod script;
+mod session;
 pub mod trial;
+pub mod walls;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::mem::replace;
@@ -54,9 +60,46 @@ pub fn run(
         Some(RunnerCommand::Allow { bundle, saw }) => {
             rules::allow(&desktop.office_here()?, &desktop.author, &file, &bundle, saw)
         }
-        Some(RunnerCommand::Guard) => Err(Problem::new("usage", "only `factkeep runner` starts this")),
+        Some(RunnerCommand::Check) => check(desktop, &file),
+        Some(RunnerCommand::Guard | RunnerCommand::Proxy | RunnerCommand::Probe) => {
+            Err(Problem::new("usage", "only `factkeep runner` starts this"))
+        }
         None => Runner { office: &desktop.office_of_runner()?, file: &file, desktop }.go_on(once),
     }
+}
+
+/// Tries the walls around each agent in a container, and says what held.
+fn check(desktop: &Desktop, file: &Path) -> Result<Said, Problem> {
+    let me = desktop.office_of_runner()?.me()?;
+    let rules = Rules::read(file, &me)?;
+    let boxed = rules.iter().flat_map(|rules| &rules.agents).filter(|(_, start)| start.harness.is_some());
+    let (mut text, mut all, mut is_open) = (String::new(), Vec::new(), false);
+    for (name, _) in boxed {
+        text += &format!("{name}\n");
+        let found = match Agent::find(desktop, rules.as_ref(), &me, name, file)? {
+            Ok(agent) => agent.check(),
+            Err(why) => Err(why),
+        };
+        match found {
+            Ok(walls) => {
+                for wall in &walls {
+                    let word = if wall.held { "held" } else { "OPEN" };
+                    text += &format!("  {word}  {}: {}\n", visible(&wall.wall), visible(&wall.seen));
+                    is_open |= !wall.held;
+                }
+                all.push(json!({"agent": name, "walls": walls}));
+            }
+            Err(why) => {
+                text += &format!("  not tried: {}\n", visible(&why));
+                is_open = true;
+                all.push(json!({"agent": name, "problem": why}));
+            }
+        }
+    }
+    if all.is_empty() {
+        text = "No agent on this computer has a harness, so there are no walls to try.\n".into();
+    }
+    Ok(Said { found_problems: is_open, ..Said::new(text, json!({"agents": all})) })
 }
 
 struct Runner<'a> {
@@ -301,7 +344,10 @@ impl Runner<'_> {
         let agent = match &tool.agent {
             None => None,
             Some(name) => match Agent::find(self.desktop, rules, me, name, self.file)? {
-                Ok(agent) => Some(agent),
+                Ok(agent) => match agent.problem() {
+                    None => Some(agent),
+                    Some(why) => return Ok(Err(why)),
+                },
                 Err(why) => return Ok(Err(why)),
             },
         };

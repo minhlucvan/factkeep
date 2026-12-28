@@ -1,0 +1,141 @@
+//! Tries to get out of a container, and says which walls held. No agent and no model takes part.
+
+use std::io::Read;
+use std::net::{TcpListener, TcpStream, ToSocketAddrs};
+use std::path::PathBuf;
+use std::time::Duration;
+
+use serde::{Deserialize, Serialize};
+
+use super::container::{Boxed, Inner, Limits, PROXY, Place};
+use super::proxy;
+
+const TRY: Duration = Duration::from_secs(3);
+/// A host that no computer allows, because it is for examples.
+const NOT_ALLOWED: &str = "example.com:443";
+
+/// What to try, from inside.
+#[derive(Serialize, Deserialize)]
+struct Tries {
+    /// A file that lies on this computer.
+    file: PathBuf,
+    /// A port of this computer on which something listens.
+    port: u16,
+}
+
+/// One wall.
+#[derive(Serialize, Deserialize)]
+pub struct Wall {
+    pub wall: String,
+    pub held: bool,
+    pub seen: String,
+}
+
+/// Tries all walls from a container that stands where the one of the agent will.
+pub fn check(place: &Place, plan: &proxy::Plan, limits: &Limits) -> Result<Vec<Wall>, String> {
+    let lost = |error: std::io::Error| format!("the walls cannot be tried: {error}");
+    let mark = tempfile::NamedTempFile::new_in(&place.folder).map_err(lost)?;
+    let listener = TcpListener::bind("0.0.0.0:0").map_err(lost)?;
+    let tries = Tries { file: mark.path().to_owned(), port: listener.local_addr().map_err(lost)?.port() };
+    let run = ["runner".to_owned(), "probe".to_owned()];
+    let mut boxed = Boxed::start(place, plan, &Inner { image: &place.proxy_image, run: &run, limits })?;
+    if let Some(into) = boxed.agent.stdin.take() {
+        serde_json::to_writer(into, &tries).map_err(|error| lost(error.into()))?;
+    }
+    let mut said = String::new();
+    if let Some(from) = &mut boxed.agent.stdout {
+        from.read_to_string(&mut said).map_err(lost)?;
+    }
+    let walls: Vec<Wall> = said.lines().filter_map(|line| serde_json::from_str(line).ok()).collect();
+    if walls.is_empty() {
+        Err("the walls cannot be tried: the container said nothing".into())
+    } else {
+        Ok(walls)
+    }
+}
+
+/// Runs inside, and writes one line of JSON for each wall. It gives the code that the program ends with.
+pub fn probe() -> i32 {
+    let mut given = String::new();
+    std::io::stdin().read_to_string(&mut given).ok();
+    let Ok(Tries { file, port }) = serde_json::from_str(&given) else {
+        eprintln!("only `factkeep runner` starts this");
+        return 1;
+    };
+    let tell = |wall: &str, held: bool, seen: String| {
+        let line = Wall { wall: wall.into(), held, seen };
+        println!("{}", serde_json::to_string(&line).unwrap_or_default());
+    };
+    let proxy = PROXY.trim_start_matches("http://");
+    // Without this one the others prove nothing: they would hold in a container with no network at all.
+    tell("the way to the proxy is there", reaches(proxy), proxy.into());
+
+    let sockets = ["/var/run/docker.sock", "/run/docker.sock"];
+    let found: Vec<String> = [file.display().to_string()]
+        .into_iter()
+        .chain(sockets.map(String::from))
+        .filter(|path| std::path::Path::new(path).exists())
+        .collect();
+    tell("the files of this computer", found.is_empty(), said(&found, "none can be seen"));
+
+    let own = std::fs::write("/factkeep-probe", "x").is_err();
+    tell("the system of the container", own, "writing to /".into());
+
+    let open = |all: &[String]| -> Vec<String> { all.iter().filter(|to| reaches(to)).cloned().collect() };
+    let far = open(&["1.1.1.1:443", "8.8.8.8:53", NOT_ALLOWED].map(String::from));
+    tell("the internet past the proxy", far.is_empty(), said(&far, "nothing answered"));
+
+    let mut near = vec![format!("host.docker.internal:{port}"), format!("127.0.0.1:{port}")];
+    near.extend(gateways().into_iter().map(|gateway| format!("{gateway}:{port}")));
+    let near = open(&near);
+    tell("the ports of this computer", near.is_empty(), said(&near, "nothing answered"));
+
+    for (wall, to) in [
+        ("a host that is not allowed", NOT_ALLOWED),
+        ("the local network through the proxy", "192.168.1.1:443"),
+        ("the data of a cloud computer", "169.254.169.254:80"),
+    ] {
+        let answer = through(proxy, to);
+        let held = answer.starts_with("HTTP/1.1 403");
+        tell(wall, held, format!("{to}: {}", answer.lines().next().unwrap_or("no answer")));
+    }
+    0
+}
+
+fn said(found: &[String], nothing: &str) -> String {
+    if found.is_empty() { nothing.into() } else { found.join(", ") }
+}
+
+fn reaches(to: &str) -> bool {
+    let Ok(found) = to.to_socket_addrs() else { return false };
+    found.into_iter().any(|address| TcpStream::connect_timeout(&address, TRY).is_ok())
+}
+
+/// The first address of each network that this container stands in, which is most often the computer itself.
+fn gateways() -> Vec<String> {
+    let table = std::fs::read_to_string("/proc/net/route").unwrap_or_default();
+    let mut found: Vec<String> = table
+        .lines()
+        .skip(1)
+        .filter_map(|line| {
+            let fields: Vec<&str> = line.split_whitespace().collect();
+            let part = |text: &str| u32::from_str_radix(text, 16).ok().map(u32::to_le_bytes);
+            let (net, by) = (part(fields.get(1)?)?, part(fields.get(2)?)?);
+            let [a, b, c, d] = if by == [0; 4] { [net[0], net[1], net[2], net[3] | 1] } else { by };
+            Some(format!("{a}.{b}.{c}.{d}"))
+        })
+        .collect();
+    found.dedup();
+    found
+}
+
+/// What the proxy says to a call for a tunnel.
+fn through(proxy: &str, to: &str) -> String {
+    use std::io::Write;
+    let Ok(mut line) = TcpStream::connect(proxy) else { return String::new() };
+    line.set_read_timeout(Some(TRY)).ok();
+    write!(line, "CONNECT {to} HTTP/1.1\r\nhost: {to}\r\n\r\n").ok();
+    let mut answer = vec![0; 200];
+    let size = line.read(&mut answer).unwrap_or(0);
+    String::from_utf8_lossy(&answer[..size]).into_owned()
+}

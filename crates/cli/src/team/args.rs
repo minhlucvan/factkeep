@@ -256,9 +256,17 @@ Examples:
         #[arg(long, value_name = "VERSION", value_parser = version)]
         saw: Option<Version>,
     },
+    /// Try the walls around each agent in a container, without starting it
+    Check,
     /// Stands between the runner and a script
     #[command(hide = true)]
     Guard,
+    /// Stands between an agent in a container and everything else
+    #[command(hide = true)]
+    Proxy,
+    /// Tries to get out of a container
+    #[command(hide = true)]
+    Probe,
 }
 
 #[derive(Debug, Subcommand)]

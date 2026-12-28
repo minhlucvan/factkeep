@@ -6,6 +6,7 @@ mod after_a_move;
 mod agent_tools;
 mod app;
 mod attacks;
+mod boxed;
 mod bundles;
 mod changed;
 mod client;

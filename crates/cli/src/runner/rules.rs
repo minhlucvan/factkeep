@@ -6,10 +6,12 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
 use factkeep_app::{Error, from_toml, visible};
-use factkeep_contract::{Author, Bundle, FileRef, Key, On, Record, Tool, Trigger, Version};
+use factkeep_contract::{Author, Bundle, FileRef, Harness, Key, On, Record, Tool, Trigger, Version};
 use factkeep_team::files::Hash;
 use factkeep_team::workspace::Desk;
-use factkeep_team::{MOST_PER_DAY, approved_version, bundle_from, fingerprint, folder_of, is_approved};
+use factkeep_team::{
+    MOST_PER_DAY, approved_version, bundle_from, fingerprint, folder_of, host_problem, is_approved,
+};
 use serde::Deserialize;
 use serde_json::json;
 
@@ -49,6 +51,7 @@ pub struct Rules {
 #[serde(deny_unknown_fields)]
 pub struct Start {
     /// The program and its words, exactly as they are used. Nothing is ever added.
+    #[serde(default)]
     pub start: Vec<String>,
     /// So many of it may run at the same time.
     #[serde(default = "one")]
@@ -56,6 +59,46 @@ pub struct Start {
     /// So often it is started in one day at the most, counted in UTC. Each start can cost money.
     #[serde(default = "per_day")]
     pub per_day: u32,
+    /// The bundle whose harness runs it in a container, in place of `start`. What follows is only for that.
+    pub harness: Option<Key>,
+    /// The image of the harness, by its SHA-256.
+    pub image: Option<String>,
+    /// The image with this program for Linux, by its SHA-256. The proxy runs in it.
+    pub proxy: Option<String>,
+    pub model: Option<String>,
+    /// Where the model is, such as `https://api.deepseek.com/anthropic`.
+    pub model_at: Option<String>,
+    /// The name of the setting of that bundle which holds the key of the model.
+    pub key: Option<String>,
+    /// The hosts that it may reach.
+    #[serde(default)]
+    pub hosts: Vec<String>,
+    pub tokens_per_day: Option<u64>,
+    #[serde(default = "processors")]
+    pub processors: u32,
+    #[serde(default = "memory")]
+    pub memory_mb: u32,
+    #[serde(default = "processes")]
+    pub processes: u32,
+    /// So large may its folder become.
+    #[serde(default = "disk")]
+    pub disk_mb: u64,
+}
+
+fn processors() -> u32 {
+    2
+}
+
+fn memory() -> u32 {
+    2048
+}
+
+fn processes() -> u32 {
+    256
+}
+
+fn disk() -> u64 {
+    10_240
 }
 
 fn one() -> usize {
@@ -137,6 +180,21 @@ fn parse(file: &Path, text: &str) -> Result<Rules, Error> {
         let wrong = |problem: String| wrong(format!("`[agents.\"{name}\"]`: {problem}"));
         if !name.as_str().starts_with("agents/") {
             return Err(wrong("write the name of an agent, such as `agents/analyst`".into()));
+        }
+        if agent.harness.is_some() {
+            if !agent.start.is_empty() {
+                return Err(wrong("write `start` or `harness`, and not both".into()));
+            }
+            if agent.at_once != 1 {
+                return Err(wrong("an agent with a harness has one folder, so `at_once` stays 1".into()));
+            }
+            if [agent.processors, agent.memory_mb, agent.processes].contains(&0) || agent.disk_mb == 0 {
+                return Err(wrong("a limit of 0 lets nothing run".into()));
+            }
+            if let Some(problem) = agent.hosts.iter().find_map(|host| host_problem(host)) {
+                return Err(wrong(format!("`hosts`: {problem}")));
+            }
+            continue;
         }
         let program = agent.start.first().map(String::as_str).unwrap_or_default();
         // It works in the folder of a task, and what lies there comes from others.
@@ -240,6 +298,11 @@ pub fn allow(
         }
         tools(&mut text, &bundle.tools);
         triggers(&mut text, &bundle.triggers);
+        if let Some(harness) = &bundle.harness {
+            let before = old.and_then(|old| folder_of(&old.fact.value));
+            let before = before.and_then(|files| bundle_of(office, key, &files).ok()?.harness);
+            harness_in_words(&mut text, harness, before.as_ref());
+        }
         text += &programs(&bundle, rules.as_ref(), file);
         let before = old.and_then(|old| folder_of(&old.fact.value)).unwrap_or_default();
         changes(&mut text, office, &before, &files)?;
@@ -352,6 +415,22 @@ fn tools(text: &mut String, tools: &BTreeMap<String, Tool>) {
         }
         _ = writeln!(text, "  for at most {} seconds", tool.seconds());
     }
+}
+
+/// The program that runs agents, and which of its hosts are new since the version that may run here.
+fn harness_in_words(text: &mut String, harness: &Harness, before: Option<&Harness>) {
+    _ = writeln!(
+        text,
+        "\nharness: {}\n  runs  {}\n  in a container, whose image is built from {}",
+        visible(&harness.about),
+        visible(&harness.run.join(" ")),
+        visible(&harness.image)
+    );
+    for host in &harness.hosts {
+        let is_new = before.is_some_and(|before| !before.hosts.contains(host));
+        _ = writeln!(text, "  {}  {}", if is_new { "new host" } else { "wants host" }, visible(host));
+    }
+    text.push_str("  It reaches a host only if `hosts` of its agent names it on this computer\n");
 }
 
 /// What asks these tools without a person.

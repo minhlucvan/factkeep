@@ -14,7 +14,10 @@ use std::time::{Duration, Instant};
 
 use factkeep_store_remote::{Forward, May, Passed};
 use factkeep_team::{Used, may_reach, most_tokens};
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+
+use super::addresses::is_public;
 
 /// Where the agent finds the model and Factkeep.
 const MODEL: &str = "/model/v1/messages";
@@ -31,6 +34,89 @@ const CONNECT: Duration = Duration::from_secs(15);
 const LAST_WORDS: Duration = Duration::from_secs(1);
 /// So many letters of what the agent asked for stand in the log.
 const SHOWN: usize = 200;
+
+/// The folder of the proxy that outlives it.
+pub const STATE: &str = "/state";
+/// Its first word, when it listens. The address follows.
+pub const READY: &str = "ready ";
+/// The calls of an agent, in [`STATE`].
+pub const CALLS: &str = "calls.jsonl";
+/// So many tokens may the model write in one answer.
+const MOST_WRITTEN: u64 = 64_000;
+
+/// What a proxy may do. It is the first line of its input, because anyone on the computer can read the words of a
+/// command. The input then stays open for as long as the runner wants the proxy.
+#[derive(Serialize, Deserialize)]
+pub struct Plan {
+    pub listen: String,
+    pub place: PathBuf,
+    pub hosts: Vec<String>,
+    pub model: String,
+    /// The person named an address on this computer or its network for the model.
+    pub is_near: bool,
+    pub model_key: String,
+    pub facts: String,
+    pub login: String,
+    /// The running copy that holds the task, so that the server takes the agent for its holder.
+    pub instance: String,
+    pub limit: u64,
+}
+
+/// Runs a proxy until its input ends, and gives the code that the program ends with.
+pub fn stand() -> i32 {
+    let mut runner = BufReader::new(io::stdin());
+    let mut line = String::new();
+    let plan = runner.read_line(&mut line).ok().and_then(|_| serde_json::from_str::<Plan>(&line).ok());
+    let Some(plan) = plan else {
+        eprintln!("only `factkeep runner` starts this");
+        return 1;
+    };
+    let begun = open(plan).and_then(|(listener, door)| {
+        let at = listener.local_addr().map_err(|error| error.to_string())?;
+        println!("{READY}{at}");
+        thread::spawn(move || serve(&listener, &Arc::new(door)));
+        Ok(())
+    });
+    if let Err(why) = begun {
+        eprintln!("{why}");
+        return 1;
+    }
+    io::copy(&mut runner, &mut io::sink()).ok();
+    0
+}
+
+fn open(plan: Plan) -> Result<(TcpListener, Door), String> {
+    let calls = plan.place.join(CALLS);
+    let log = std::fs::File::options().create(true).append(true).open(&calls);
+    let log = log.map_err(|error| format!("{} cannot be written: {error}", calls.display()))?;
+    let bearer = format!("Bearer {}", plan.login);
+    let may: May = if plan.is_near { |_| true } else { is_public };
+    let door = Door {
+        hosts: plan.hosts,
+        may: is_public,
+        model: Forward::new(&plan.model, may, vec![("x-api-key", plan.model_key)])?,
+        // The person of this computer logged in there, so it may be near.
+        facts: Forward::new(
+            &plan.facts,
+            |_| true,
+            vec![("authorization", bearer), ("x-factkeep-instance", plan.instance)],
+        )?,
+        limit: plan.limit,
+        most_written: MOST_WRITTEN,
+        used: plan.place.join("used.json"),
+        today,
+        log: Mutex::new(Box::new(log)),
+        counting: Mutex::new(()),
+    };
+    let listener = TcpListener::bind(&plan.listen);
+    Ok((listener.map_err(|error| format!("{} cannot be used: {error}", plan.listen))?, door))
+}
+
+/// The day in UTC. Without a clock it is always the same day, so the limit holds all the more.
+fn today() -> String {
+    let now = factkeep_app::system_clock().map(|clock| clock().to_string()).unwrap_or_default();
+    now.chars().take_while(|letter| *letter != 'T').collect()
+}
 
 /// What an agent may do here.
 pub struct Door {
