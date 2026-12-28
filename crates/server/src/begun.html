@@ -4,6 +4,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Your space is ready</title>
 <style>/*look*/</style>
+<main class="wide">
+<span class="pic green"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4h13l-3 4 3 4H5"/></svg></span>
 <h1>{space} is ready</h1>
 <p class="soft">You look after it. Your name here is <code>{person}</code>.</p>
 <h2>1. Now: start admin</h2>
@@ -20,7 +22,8 @@ into your password manager.</p>
   <input type="hidden" name="to" value="{place}/pages">
   <input name="username" value="{person}" autocomplete="username" readonly hidden>
   <input name="key" type="password" value="{key}" autocomplete="new-password" readonly hidden>
-  <button>Open {space}</button>
+  <div class="acts"><button>Open {space}</button></div>
 </form>
+</main>
 <script src="/begun.js"></script>
 </html>

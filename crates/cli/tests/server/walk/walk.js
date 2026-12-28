@@ -2452,7 +2452,8 @@ async function journey(step) {
       const cut = cutOff();
       is(`the first page is whole at ${width} pixels: ${cut.slice(0, 5).join("; ")}`, !cut.length);
     }
-    is("the page has the look of the app", view.getComputedStyle(one("h1")).fontSize === "38px");
+    const drawn = (what, name) => view.getComputedStyle(one(what))[name];
+    is("the page has the look of the door", drawn("h1", "fontSize") === "32px" && drawn(".pic", "width") === "64px" && drawn("form button", "borderRadius") === "9px");
     named("Open Larkmoor Seeds").click();
     await until("the space", () => { turned(); return page.location.pathname.startsWith("/s/") && one("#main"); });
     space = /^\/s\/[^/]+/.exec(page.location.pathname)[0];

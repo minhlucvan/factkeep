@@ -4,13 +4,20 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sign in to Factkeep</title>
 <style>/*look*/</style>
+<main>
+<span class="pic yellow"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 10a4 4 0 10-3 4l2 2h2v2h2v2h3v-3l-6-6zM8 9h.01"/></svg></span>
 <h1>Sign in to Factkeep</h1>
-<!--wrong-->
 <form method="post" action="/sign-in">
   <!--to-->
   <label for="key">Your key</label>
-  <input id="key" name="key" type="password" autocomplete="current-password" autofocus required>
-  <button>Sign in</button>
+  <input id="key" name="key" type="password" placeholder="fk_…" autocomplete="current-password" autofocus required>
+  <!--wrong-->
+  <div class="acts"><button>Sign in</button><span class="soft">You stay signed in for up to a week.</span></div>
 </form>
-<p>The person who runs this server gives you a key.</p>
+<details>
+  <summary>No key, or lost it?</summary>
+  <p>Ask someone who manages your space. They make a new key under “Logins and keys”.</p>
+  <p>Do you run the server yourself? <code>factkeep server key add</code> makes one.</p>
+</details>
+</main>
 </html>

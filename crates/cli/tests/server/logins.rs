@@ -361,6 +361,8 @@ impl World<'_> {
         assert!(page.header("set-cookie").is_none(), "{}", page.head);
         let page = page.is(403).text();
         assert!(page.contains("login --as agents/") && page.contains("name=\"key\""), "{page}");
+        // It is the key of an agent or the login of a computer, and the words fit both.
+        assert!(page.contains("belongs to an agent or to a computer. Sign in with your own key"), "{page}");
         assert!(!page.contains(key), "{page}");
     }
 }

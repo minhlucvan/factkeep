@@ -4,14 +4,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>This link does not work</title>
 <style>/*look*/</style>
+<main>
+<span class="pic grey"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 100-18 9 9 0 000 18zM12 7v5l3 2"/></svg></span>
 <h1>This link does not work</h1>
-<p>A link to make the first space works once, and for 10 minutes.</p>
-<ul>
-  <li>Did you make your space already? <a href="/sign-in">Sign in with your key</a>.</li>
-  <li>If not, stop the server with Ctrl-C and run the same <code>factkeep server new FOLDER</code> again. It prints a
-  new link.</li>
-  <li>If your key is lost, <code>factkeep server key list --dir FOLDER</code> shows the space, and
-  <code>factkeep server key add --workspace SPACE --name people/YOU --role manage --dir FOLDER</code> makes a new
-  key.</li>
-</ul>
+<p>A link to make the first space works once, and for 10 minutes. Did you make your space already? Then sign in.</p>
+<div class="acts"><a class="main" href="/sign-in">Sign in with your key</a></div>
+<h2>No space yet?</h2>
+<p>Stop the server with Ctrl-C and run the same <code>factkeep server new FOLDER</code> again. It prints a new link.</p>
+<h2>Lost your key?</h2>
+<p><code>factkeep server key list --dir FOLDER</code> shows the space.</p>
+<p><code>factkeep server key add --workspace SPACE --name people/YOU --role manage --dir FOLDER</code> makes a new key.</p>
+</main>
 </html>
