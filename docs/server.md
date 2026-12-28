@@ -195,6 +195,8 @@ A key opens one workspace, under one name and with one role. A request that name
 | `approve` | Also approve or refuse a version, write facts that are not proposed, and answer for tasks that wait |
 | `manage` | Also make and end keys of the workspace in the browser |
 
+**Every key of a space reads all of it,** whatever its role. No page is closed to some of them in this version. That is so, too, for the words and the cover that a person puts on their own Today: nobody else can change them, and everyone can read them.
+
 - **An agent never accepts.** A name below `agents/` gets at most `work`, and what it writes is `proposed` until a person approves it.
 - **The server says who wrote.** The name on each version comes from the key. The model and the session are what the writer says.
 - The server keeps only a SHA-256 of each key, so it cannot show one again.

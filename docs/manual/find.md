@@ -1,12 +1,12 @@
 # find
 
-Searches the facts. Start here.
+Searches facts and pages. Start here.
 
 ## Fields
 
 | Field | What it is |
 | --- | --- |
-| `words` | A fact must hold each of them, so give one or two. Capitals and accents do not matter. Without words you get all facts |
+| `words` | A fact or page must hold each of them, so give one or two. Capitals and accents do not matter. Without words you get all facts |
 | `scope` | Only this place and all below it, such as `sales` |
 | `by` | Only facts whose last writer gave a name with this in it. The name is no proof |
 | `limit` | How many. Without it, 20 |
@@ -18,7 +18,9 @@ Searches the facts. Start here.
 {"words": "units", "scope": "sales"}
 ```
 
-Each row has the key, the version, the status and the value. `more` says how many are left.
+Each row has the key, the version, the status and the value. `more` says how many are left. A page has `_artifact` in its value: `read` gives it whole.
+
+What is in the trash is not found.
 
 ## Mistakes
 

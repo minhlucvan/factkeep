@@ -47,4 +47,5 @@ To change it, give the version that you read and only what changes:
 - **You write a new value and leave the old evidence.** Give `evidence` or `rests_on` again with each new value.
 - **You raise `saw` to get past a `conflict`.** Read the fact again first. Perhaps your change is not needed any more.
 - **You set `supported` yourself.** A person approves. Leave `status` out.
+- **You set `wrong` and get `forbidden`.** Your key may only propose. Write the right value, or say in `text` what is wrong, and tell a person.
 - **You add the same fact under another key.** `find` it first, and change that one.

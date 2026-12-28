@@ -294,8 +294,53 @@ $ cargo test -p factkeep-team --test members --test todays --test frames -- --ig
 9 passed, 0 failed
 ```
 
+### The words of all tools as a whole, 18.1
+
+Counted on 28 December with a script over `crates/cli/tests/server/tools.json`, the list that a test compares with a running server. `playbook` is the one of a person: with `skip`, `stop` and `step` it has 39 characters more than that of an agent.
+
+| Tool | Now | Its share | Free |
+| --- | --- | --- | --- |
+| `map` | 194 | 200 | 6 |
+| `inbox` | 228 | 230 | 2 |
+| `claim` | 330 | 330 | 0 |
+| `read` | 371 | 380 | 9 |
+| `push` | 1,745 | 1,750 | 5 |
+| `assign` | 1,290 | 1,290 | 0 |
+| `hold` | 792 | 800 | 8 |
+| `query` | 316 | 320 | 4 |
+| `playbook` | 485 | 490 | 5 |
+| `find` | 557 | 560 | 3 |
+| `get` | 328 | 330 | 2 |
+| `explain` | 244 | 250 | 6 |
+| `history` | 303 | 310 | 7 |
+| `check` | 347 | 350 | 3 |
+| `write` | 1,894 | 1,900 | 6 |
+| `manual` | 239 | 240 | 1 |
+
+All together, with the signs between them: 9,680 for a person and 9,641 for an agent. The limit is 9,700, so 19 characters are free for a person. The shares together are more than that, so a tool within its share can still break the limit.
+
+- **Room for what came:** `send_back` with `step` in `hold`, and a start from a page in `playbook`, are in these numbers.
+- **`hold`** says again that `give_up` is "so that another can try".
+
+Again looked at, what `map` had shortened. Nothing has to come back beyond `hold`:
+
+| Words | What was lost | Where it stands now |
+| --- | --- | --- |
+| `hold` | That another can try after `give_up` | In the tool again |
+| `assign` `after`, `for`, `goal`, `gives` | Nothing with `map`. Later `gives` lost that `form` is in words, and `after` that it gets what they made | The manual, `assign` |
+| `claim` | Nothing | |
+| `push` itself, `learned`, `stays` | Nothing with `map`. Later `learned` lost that `saw` changes a tip | The manual, `push` |
+| `query` | Nothing | |
+
+What was lost later is in the table that the lead agreed to, in `give-agents-a-manual`. **For the next tool or field there is no room:** whoever adds one says first what goes.
+
+`find` got 6 characters: "Search the facts" is "Search facts and pages" now, because it finds both. No tool lost a word for it.
+
+**The run behind 18.1 and 18.2** was on the branch of the tree and not on the main line: on `605abf74`, all of `tools::` gave 15 passed and 0 failed, with `the_tools_are_short` and `each_word_that_agents_read_is_meant`. `tools::write` is ignored, because it writes the stored list. The session of the tree ran it. The stored list and the tests were the same files as on `e631409f`, and it was before the new words of `find`.
+
 ## Not run
 
+- **18:** `tools::` with the new words of `find`. Nobody has seen `the_tools_are_short` name a tool
 - **The page behind Today and the lock words in a browser:** the app does not use them yet. The walks were not run
 - **The wall for a Today.** On 28 December 2026 a test that is not kept asked the routes as another person and as an agent, by the address and by the id. The Today says nothing private before the wall stands. These still tell of it:
   - Its text: `/v1/store/get`, `/v1/store/history`, `/v1/store/changed`, `/api/artifact`, `/api/content`, `/w/KEY`, and over MCP `get`, `history`, `explain`, `read`, and `find` with a `scope`
