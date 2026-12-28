@@ -1,0 +1,6 @@
+
+server
+  note   60 kills. 4834 facts confirmed, 480 requests without an answer, of these 30 were written. Longest start 0.03 s
+  21 held, 0 did not, 22 s
+
+21 held, 0 did not

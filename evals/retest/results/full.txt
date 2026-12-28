@@ -1,0 +1,20 @@
+
+full, a server
+  note   939 pages were written, then it said: 500: {'code': 'storage', 'message': 'the server could not do this: try again, and if it lasts, tell the person who runs it to look at its log', 'store': {'backend': 'the server could not do this: try again, and if it lasts, tell the person who runs it to look at its log'}}
+  FAULT  the answer does not say that the disk is full
+  note   the log of the server says: factkeep: the storage failed: database or disk is full: free some disk space, then try again
+  8 held, 1 did not, 12 s
+
+full, a store
+  note   SQLite: 2752 facts, then: error: the storage failed: database or disk is full: free some disk space, then try again
+  note   SQLite: 12.8 s after there was room, a write was taken
+  note   a vault: 1406 facts, then: error: the storage failed: Git refused, and everything is as it was. It said: fatal: couldn't set 'refs/heads/main'
+  FAULT  a vault: the message does not say that the disk is full
+  note   a vault: 30.8 s after there was room, a write was taken
+  FAULT  a vault: with room again nothing can be written: error: the storage failed: Git refused, and everything is as it was. It said: fatal: couldn't set 'refs/heads/main'
+  5 held, 2 did not, 612 s
+
+13 held, 3 did not
+  FAULT  the answer does not say that the disk is full
+  FAULT  a vault: the message does not say that the disk is full
+  FAULT  a vault: with room again nothing can be written: error: the storage failed: Git refused, and everything is as it was. It said: fatal: couldn't set 'refs/heads/main'
