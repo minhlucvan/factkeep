@@ -198,13 +198,55 @@ Whoever may write SHALL be able to put a page at the side before or after the ot
 - **WHEN** a person drags the last one over the upper half of the first
 - **THEN** a line shows where it would go. After letting go it is the first one for everybody. Whoever may only read cannot do this
 
+### Requirement: A page shows one thing first
+A page that has text SHALL have the width of a text, also if other pages lie below it. A list SHALL be wide, and its pages SHALL come right after its title. A list without words above it SHALL offer no empty place for them on the page: "Write above the list" stands in its menu. The app SHALL show the result of a step on the quiet ground of a text that an agent made.
+
+#### Scenario: A text with pages below it
+- **GIVEN** a page with a text, and three pages below it, and nothing that makes a collection of it
+- **WHEN** a person opens it
+- **THEN** it has the width of a text. A place with a view or a property of its own is a list, and is wide
+
+#### Scenario: Someone writes above a list
+- **WHEN** a person chooses "Write above the list" in the menu of a list without words
+- **THEN** a place for them opens above the list, with the keyboard in it
+
+### Requirement: Nobody passes a signature
+The result of a step that still belongs to its work SHALL say so in one line, and MUST NOT offer a yes or a no of its own, because both are said at the step.
+
+#### Scenario: A result has no yes of its own
+- **GIVEN** a work whose signature is still to come, and a draft that one of its steps made
+- **WHEN** a person who may approve opens the draft
+- **THEN** the page says to which step it belongs, and has no "Yes, this is right" and no "No". The draft of a task without a work still asks for its yes
+
+#### Scenario: A page at its place says which work made it
+- **GIVEN** a page that a work put at its place after the yes of a person, and a page whose evidence names the draft of another work
+- **WHEN** a person opens them
+- **THEN** the first says in one line which work made it and who said yes. The second names no work, because that work does not know it
+
+### Requirement: The box to find says little of each page
+While someone types, the box to find SHALL show of each page its name and the one page right above it. All that was found MUST stay in reach of the keyboard and of a screen reader. A question typed there SHALL never be sent before the person sends it on a page.
+
+#### Scenario: A page is found while someone types
+- **GIVEN** a page three levels deep, and an agent, that both have the word
+- **WHEN** a person types it
+- **THEN** the page says "in" and the title of the page right above it, and the agent says "in People and agents"
+
+#### Scenario: Someone asks where there is no page
+- **WHEN** a person chooses "Ask … on this page" on the list of people
+- **THEN** nobody is asked, and the app says to open a page and ask there
+
 ### Requirement: The side shows where one is
-The side SHALL show a few pages of an open place first and say how many more there are. The page that is read SHALL stand there too, wherever it is in its place, and SHALL be in sight in a low window. A place that a person opened, or that opened on the way to a page, SHALL stay open until a person closes it.
+The side SHALL show a few pages of an open place first and say how many more there are. The page that is read SHALL stand there too, wherever it is in its place, and SHALL be in sight in a low window. A place that a person opened, or that opened on the way to a page, SHALL stay open until a person closes it. A collection SHALL have no arrow and show no pages at the side, also not the one that is read, because they are the rows of its views.
 
 #### Scenario: The page that is read stands far down
 - **GIVEN** a place with 79 pages, in a low window
 - **WHEN** a person opens the 71st
 - **THEN** the side shows the first eight, that page, and "70 more". The page is in sight. After a press on "70 more" the keyboard is on the ninth, and the page stands there once
+
+#### Scenario: A collection stands at the side
+- **GIVEN** a collection with six pages, and a text with two
+- **WHEN** a person looks at the side, and then opens a page of the collection
+- **THEN** only the text has an arrow, and none of the six pages stands at the side
 
 #### Scenario: The reader leaves a place
 - **GIVEN** a closed place

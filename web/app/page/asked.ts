@@ -14,7 +14,8 @@ const isHere = (agents: Agents, name: string): boolean => agents.agents.some(({ 
 /** Who can answer, and whoever is likely to do it soon comes first, because a person mostly takes the first. */
 export function answerers(agents: Agents): One[] {
   const admin = isHere(agents, ADMIN);
-  const far = (one: One) => (!one.quiet ? 0 : admin && isStarted(one) ? 1 : 2);
+  // Admin looks after the others, and answers only if nobody else does.
+  const far = (one: One) => (one.agent === ADMIN ? 3 : !one.quiet ? 0 : admin && isStarted(one) ? 1 : 2);
   return agents.agents.filter(({ stands }) => stands !== "out").sort((one, other) => far(one) - far(other));
 }
 

@@ -11,10 +11,11 @@ const agents = (...all: One[]): Agents => ({ agents: all });
 test("whoever is likely to answer soon comes first, and nobody who is out", () => {
   const names = (...all: One[]) => answerers(agents(...all)).map(({ agent }) => agent.slice(7));
   const away = [one("far", { quiet: true }), one("near", { quiet: true }, false), one("gone", { stands: "out" }), one("here")];
-  expect(names(...away, one("admin"))).toEqual(["here", "admin", "near", "far"]);
+  expect(names(...away, one("admin"))).toEqual(["here", "near", "far", "admin"]);
   expect(names(...away, one("admin", { quiet: true }))).toEqual(["here", "far", "near", "admin"]);
   // Nobody starts an agent whose handbook has no yes.
-  expect(names(one("far", { quiet: true }), one("new", { quiet: true, approved: undefined }, false), one("admin"))).toEqual(["admin", "far", "new"]);
+  expect(names(one("far", { quiet: true }), one("new", { quiet: true, approved: undefined }, false), one("admin"))).toEqual(["far", "new", "admin"]);
+  expect(names(one("admin")), "admin answers if nobody else can").toEqual(["admin"]);
 });
 
 test("a question says what it waits for", () => {
