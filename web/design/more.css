@@ -397,6 +397,11 @@ body:not(:has(#side)) {
 #side .go {
   scroll-margin-block: 8px;
 }
+/* What to do about a page that is not in step. It stands on a line of its own. */
+.path > .next {
+  flex-basis: 100%;
+  overflow-wrap: anywhere;
+}
 /* The line of the design for a part of a text that is moved. */
 .drop-line {
   position: absolute;

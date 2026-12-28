@@ -81,6 +81,8 @@ export type ChangedField = { name: string; was: Held; now: Held; by: Author; at:
 export type ApprovedPage = { version: number; by: string | null; at: string; words: boolean; fields: { name: string; was: Held; now: Held }[]; look: boolean; own: boolean; agents_get: number };
 export type Standing = "waiting" | "approved" | "refused";
 
+/** Whether a page was the same as its file when a round of its folder ended. `silent`: that is more than an hour ago. */
+export type PageRound = { at: string; is: "same" | "apart" | "changed"; silent?: true };
 /** Who locked a page, and when. The server refuses nothing for it. */
 export type LockedPage = { key: string; by: Author; at: string };
 /** The change of one setting of a page, as `what` of `/v1/do/collection.change` with the page as `in`. Only for a person. */
@@ -112,6 +114,8 @@ export type Page = {
   links_unknown?: true;
   /** The file of a folder outside that it is. */
   from_file: { folder: string; path: string } | null;
+  /** What the last round of its folder said about the newest version. Left out if nobody told of one. */
+  round?: PageRound;
   history: { version: number; from: number; by: Author; at: string; folder?: string }[];
   only_words_of_folder: boolean;
   /** Only the newest version has these, and only if it is not in the trash. */
