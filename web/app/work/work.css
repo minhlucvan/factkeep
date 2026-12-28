@@ -1,0 +1,13 @@
+/* The design presses buttons here, and what leads to a page is a link. */
+:is(#way, .wy) :is(a.nm, a.ln) {
+  color: inherit;
+}
+:is(#way, .wy) a.ln {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  text-decoration: none;
+}
+#way .join bdi {
+  overflow-wrap: anywhere;
+}
