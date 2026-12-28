@@ -92,7 +92,9 @@ impl Place {
         self.sessions.retain(|(known, _)| known != session);
         self.sessions.push((session.to_owned(), agent));
         let old = self.sessions.len().saturating_sub(MOST_SESSIONS);
-        self.sessions.drain(..old);
+        for (session, _) in self.sessions.drain(..old) {
+            Mark::remove(&session);
+        }
     }
 }
 
@@ -124,6 +126,55 @@ impl Agents {
         save(AGENTS, &agents)?;
         drop(lock);
         Ok(done)
+    }
+}
+
+/// What a window keeps for itself when it becomes an agent, beside the settings of all agents. If those are damaged, a
+/// hook still knows that the window is an agent, and what it must not use.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Mark {
+    pub address: String,
+    pub agent: Key,
+    /// The tools that were set to "no" at the last start.
+    pub no: Vec<String>,
+}
+
+impl Mark {
+    /// Marks the window of this session as this agent, with what the place knows of its tools.
+    pub fn keep(session: &str, address: &str, agent: &Key, place: &Place) -> Result<(), Error> {
+        let tools = place.tools.get(agent).into_iter().flatten();
+        let no = tools.filter(|(_, leave)| **leave == Leave::No).map(|(name, _)| name.clone()).collect();
+        Self { address: address.to_owned(), agent: agent.clone(), no }.save(session)
+    }
+
+    pub fn save(&self, session: &str) -> Result<(), Error> {
+        let Some(file) = Self::file(session)? else { return Ok(()) };
+        let text = serde_json::to_vec(self).map_err(|error| Error::Invalid(error.to_string()))?;
+        write_private(&file, &text)
+            .map_err(|error| Error::Invalid(format!("{} cannot be kept: {error}", file.display())))
+    }
+
+    /// `None` if this window has no mark, and an error if it has one that cannot be read.
+    pub fn of(session: &str) -> Result<Option<Self>, Error> {
+        let Some(file) = Self::file(session)? else { return Ok(None) };
+        let wrong = |why: String| Error::Invalid(format!("{} cannot be read: {why}", file.display()));
+        match std::fs::read(&file) {
+            Ok(text) => serde_json::from_slice(&text).map(Some).map_err(|error| wrong(error.to_string())),
+            Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(wrong(error.to_string())),
+        }
+    }
+
+    pub fn remove(session: &str) {
+        if let Ok(Some(file)) = Self::file(session) {
+            std::fs::remove_file(file).ok();
+        }
+    }
+
+    /// The name of a session has no dot, so no other file of a window is called like this.
+    fn file(session: &str) -> Result<Option<PathBuf>, Error> {
+        Ok(Waiter::place(session)?.map(|place| place.with_extension("agent")))
     }
 }
 

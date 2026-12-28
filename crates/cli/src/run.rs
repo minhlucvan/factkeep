@@ -13,14 +13,15 @@ use crate::args::{Cli, Command, Order, Wanted, input};
 use crate::edge::edge;
 use crate::folder::folder;
 use crate::hook::{hook, lay_out};
-use crate::locate::{Located, instance_at, locate, named_store, no_store, open};
+use crate::locate::{self, Located, instance_at, locate, named_store, no_store, open};
 use crate::login::login;
 use crate::page::page;
 use crate::problem::Problem;
 use crate::review::{Review, review};
 use crate::runner::guard::guard;
+use crate::settings::Agents;
 use crate::setup::setup;
-use crate::start::start;
+use crate::start::{learn_tools, start};
 use crate::team::{self, Desktop, RunnerCommand, TeamCommand, files_of, page_of, text_page};
 use crate::{Said, server, show};
 
@@ -75,7 +76,24 @@ pub fn run(cli: Cli) -> Result<(Said, Option<App>), Problem> {
         return Ok((show::init(&Project::init(&here, &store, clock, dry.run)?, dry.run), None));
     }
     if let Command::Login(asked) = &cli.command {
-        return Ok((login(asked, typed.as_deref(), &here, &author)?, None));
+        let mut said = login(asked, typed.as_deref(), &here, &author)?;
+        if let (Some(name), Some(server)) = (&asked.name, said.json["address"].as_str()) {
+            let name = locate::agent(name)?;
+            let desktop = Desktop { here, typed: None, author, clock };
+            // The login holds without the list.
+            if let Err(problem) = learn_tools(&name, server, &desktop) {
+                let is_known = Agents::at(server).is_ok_and(|place| place.tools.contains_key(&name));
+                let until = if is_known { "goes by the list from before" } else { "asks about each tool" };
+                let note = format!(
+                    "What {name} may do with its tools could not be read, so the plugin for Claude Code {until} \
+                     until the next `factkeep start`: {}",
+                    factkeep_app::visible(&problem.message)
+                );
+                said.text += &format!("{note}\n");
+                said.json["note"] = note.into();
+            }
+        }
+        return Ok((said, None));
     }
     if let Command::Start { order } = &cli.command {
         return Ok((

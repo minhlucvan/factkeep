@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 
 use crate::args::Login;
 use crate::problem::Problem;
-use crate::settings::{Agents, Logins};
+use crate::settings::{Agents, Logins, Mark};
 use crate::team::whole_pages;
 use crate::{Said, locate};
 
@@ -319,6 +319,7 @@ pub fn agent(
         // Helpers that share a session say who they are, and leave the session to the agent they help.
         if let (true, None, Some(session)) = (binds, &named, &author.session) {
             place.remember(session, name.clone());
+            Mark::keep(session, &server, name, place)?;
         }
         Ok(me)
     })
