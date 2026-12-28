@@ -239,6 +239,51 @@ fn admin_answers_beside_an_agent_without_a_window() {
     assert_eq!((&shown["for"], &shown["answer"]["text"]), (&json!("agents/reader"), &json!("Ana does.")));
 }
 
+/// Scenario: first-steps: An agent without a handbook begins
+#[test]
+fn an_order_leads_an_agent_past_the_handbook_that_it_does_not_have() {
+    let (space, someone) = begun();
+    // The commands stand in the order, and this agent only runs what it reads there.
+    let line = |order: &str, begins: &str| -> Vec<String> {
+        let line = order.split('`').find(|words| words.starts_with(begins));
+        let line = line.unwrap_or_else(|| panic!("no `{begins}`: {order}"));
+        line.split(' ').skip(1).map(str::to_owned).collect()
+    };
+    let run = |words: &[String]| someone.run(&words.iter().map(String::as_str).collect::<Vec<_>>());
+    let orders: [(&[&str], &str); 5] = [
+        (&["start"], "helper"),
+        (&["start", "new-project"], "planner"),
+        (&["start", "this-project"], "reader"),
+        (&["start", "workflow"], "planner"),
+        (&["start", "task", "Count the chairs, {come in}"], "helper"),
+    ];
+    let mut came_in = std::collections::BTreeSet::new();
+    for (order, name) in orders {
+        let order = text(&someone.run(order));
+        let log_in = line(&order, "factkeep login --as");
+        assert_eq!(log_in.last().unwrap(), &format!("agents/{name}"), "{order}");
+        let put = line(&order, "factkeep artifact put agents/");
+        // What a person typed stays as they typed it.
+        let typed = usize::from(order.contains("Count the chairs"));
+        assert_eq!((order.matches("{come in}").count(), order.contains("{name}")), (typed, false), "{order}");
+        if !came_in.insert(name) {
+            continue;
+        }
+        let words = err(&run(&log_in));
+        assert!(words.contains("has no handbook yet"), "{words}");
+        let folder = someone.work.join("factkeep-work/me");
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join("AGENTS.md"), format!("# {name}\n\nI look after this project.\n"))
+            .unwrap();
+        let said = text(&run(&put));
+        assert!(said.contains(&format!("/w/agents/{name}")), "it says where the person reads it: {said}");
+        assert!(!run(&log_in).status.success(), "nobody said yes yet");
+        approve(&space, &format!("agents/{name}"), 1).is(200);
+        text(&run(&log_in));
+    }
+    assert_eq!(came_in.len(), 3);
+}
+
 /// Scenario: agent-onboarding: Nobody installed the plugin
 #[test]
 fn the_command_line_is_enough() {

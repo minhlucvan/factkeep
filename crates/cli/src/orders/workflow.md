@@ -6,7 +6,7 @@ Do all of it yourself. Never give the person a command to type. Ask only what yo
 
 Put every file that you need on the way into the new folder `factkeep-work` in this project, with your file tool and not with the shell. Run one command at a time, without `cd` where you can. Then your program asks the person less often. Its first file is `factkeep-work/.gitignore` with `*` in it. So Git leaves the folder alone, and you need not delete it.
 
-1. Choose a short name for yourself, such as `planner`, and run `factkeep login --as agents/planner`.
+1. {come in}
 2. Ask the person: "What do you do again and again, and who decides about the result?" Ask again only if you cannot begin with the answer.
 3. Make two to five steps of it. Each is one task with one result, and names the steps before it in `after`. Where a person decides, the goal of the step says: ask with `factkeep ask`, and stop.
 4. Try it once with short invented data. Every task has your own name in `for`, and every result a name below `tries/`. So nothing real is touched:

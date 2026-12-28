@@ -101,7 +101,7 @@ For work that goes the same way each time, such as a release, write down once ho
 > 3. The maker writes what is new, and puts it into **News**.
 > 4. Ana reads all of it and signs it.
 
-builder, checker and Ana are examples: write the names of your own agents and people. An agent has the name under **People and agents**. A person with one name is called by it, and one with several needs a hyphen between them: Ana Berg is `Ana-berg`. A name that the program does not know leaves the step with "nobody yet".
+builder, checker and Ana are examples: write the names of your own agents and people. An agent has the name under **People and agents**. A person is found by the whole name, such as Ana Berg, and by the first name alone if only one person has it. Write names of people with a large first letter. A name that the program does not know leaves the step with "nobody yet".
 
 "What we check" and "News" are links to pages here, so make those pages first. Then type `@` and the name.
 
@@ -131,11 +131,7 @@ builder, checker and Ana are examples: write the names of your own agents and pe
 
 For one agent and one project you need no admin. "Start" in the space shows another text for that. Paste it into your agent in the folder of the project. The agent sets the folder up, writes down the goal and the first tasks, and does the first one. What it writes is a page at once. It stands under **Today**, below "New since you last looked", and does not ask for your yes.
 
-**In a space that you made in the browser, the agent stops on the way.** It chooses a name, and the program says that this one "has no handbook yet". Then paste this:
-
-> Write a file `AGENTS.md` into a new folder `factkeep-work/me`, and say in it in a few sentences what you do here. Hand it in with `factkeep artifact put agents/helper factkeep-work/me --title helper`, with your own name in place of `helper`. Give me the page that it prints, and wait for my yes. Then go on.
-
-The page asks "Is this right?". Press "Yes, this is right", and tell the agent.
+In a space that you made in the browser, the agent first writes a few sentences about what it does here, and gives you the address of that page. The page asks "Is this right?". Press "Yes, this is right", and tell the agent. Only then can it go on.
 
 Claude Code asks before it runs the first few commands. Then your agent asks once whether it may go on without that, and [what you allow](commands.md#set-up-a-project-for-agents) is only the work.
 
