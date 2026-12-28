@@ -1,6 +1,8 @@
 //! Sending work back to an earlier step, because something in it is not right.
 
-use factkeep_contract::{Expected, Key, Run, Said, SentBack, State, Store, Task, Version, Write};
+use std::collections::BTreeSet;
+
+use factkeep_contract::{Dependency, Expected, Key, Run, Said, SentBack, State, Store, Task, Version, Write};
 use factkeep_core::{OnlyPeople, is_left_out, opened_again, step_is_over};
 
 use super::doing::Free;
@@ -52,6 +54,11 @@ impl<S: Store> Team<S> {
             });
             expected.push(Expected { key: ask.run.clone(), version: Some(version) });
             let mut writes = Vec::new();
+            let gave = if ask.held.is_some() && is_an_agent(&who.name) {
+                self.goes_along(&mut steps[at]).await?
+            } else {
+                Vec::new()
+            };
             for step in &mut steps[again] {
                 expected.push(Expected { key: step.key.clone(), version: Some(step.version) });
                 if step.is_left_out(&run) {
@@ -71,6 +78,7 @@ impl<S: Store> Team<S> {
                 from: steps[at].name.clone(),
                 to: ask.to.clone(),
                 said: Said { by: who.name.to_string(), at: self.now(), why: why.clone() },
+                gave,
             });
             writes.push(Write::new(ask.run.clone(), run.fact()));
             if self.commit(who, writes, expected).await?.is_some() {
@@ -78,6 +86,24 @@ impl<S: Store> Team<S> {
             }
         }
         Err(Error::Busy)
+    }
+
+    /// Takes the drafts out of the results of this step that its agent wrote since it has the step, and gives them. A change
+    /// of a page that is there, or of a result from before, stays a result, or it would get past whoever signs.
+    async fn goes_along(&self, step: &mut Step) -> Result<Vec<Dependency>, Error> {
+        let versions = self.history(std::slice::from_ref(&step.key)).await?.pop().unwrap_or_default();
+        let free = versions.iter().rev().filter_map(|record| self.task_in(record));
+        let had = free.into_iter().find(|task| !matches!(task.state, State::Claimed(_)));
+        let had: BTreeSet<Key> = had.into_iter().flat_map(|task| task.outputs).map(|one| one.key).collect();
+        let Task { outputs, drafts, .. } = &mut step.task;
+        let mut gave = Vec::new();
+        for draft in drafts.iter_mut().filter(|draft| draft.stands.is_none() && !had.contains(&draft.key)) {
+            if let Some(at) = outputs.iter().position(|output| output.key == draft.key) {
+                gave.push(outputs.remove(at));
+                draft.went_back = true;
+            }
+        }
+        Ok(gave)
     }
 
     async fn steps_in_order(&self, run: &Run) -> Result<Vec<Step>, Error> {

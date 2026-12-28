@@ -3,17 +3,19 @@
 //! A signature names every result with its version and its place. So what happens is what the person saw, also if someone
 //! changed a result or chose another place in the same moment.
 
+use std::collections::btree_map::Entry;
 use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::{
-    Act, Artifact, Chosen, Dependency, Drafted, Expected, Key, Mandate, Record, Run, State, Store, Task,
-    Version, Write,
+    Act, Artifact, Chosen, Dependency, Drafted, Expected, Fact, Key, Mandate, Record, Run, State, Store,
+    Task, Version, Write,
 };
 use factkeep_core::{OnlyPeople, Signs, is_left_out, signed_at, step_is_over};
 
 use super::doing::Free;
 use crate::asking::too_long;
 use crate::index::Signer;
+use crate::placing::is_draft;
 use crate::shapes::{Judge, PlaceResult, Role, RunStory, Sign, Signed, Who};
 use crate::team::{ROUNDS, Team, is_ours};
 use crate::{Error, Moved};
@@ -40,18 +42,24 @@ impl<S: Store> Team<S> {
 
             let (mut makers, more) = self.makers(&run, &ask.run, before).await?;
             unmoved_too(more);
-            let results = self.results_of(&makers).await?;
+            let (results, more) = self.results_of(&run, &mut makers).await?;
+            unmoved_too(more);
             is_all(&named, &results)?;
 
             let page = self.index().page_of_run(&ask.run);
             let (mut writes, mut places) = (Vec::new(), BTreeSet::new());
-            let mut placed: BTreeSet<Key> = BTreeSet::new();
+            let mut changed: BTreeSet<Key> = BTreeSet::new();
             for (at, record) in &results {
                 let place = named.get(at).and_then(|one| one.place.as_ref());
-                let maker = makers.iter_mut().find(|(_, one)| open_draft(one, at).is_some());
+                let mut maker = makers.iter_mut().find(|(_, one)| open_draft(one, at).is_some());
                 let yes = self.yes_to(who, record).await?;
                 writes.extend(yes.writes);
                 unmoved_too(yes.expected);
+                if let Some((key, made)) = &mut maker
+                    && takes_in(made, &Dependency::new(at.clone(), record.version))
+                {
+                    changed.insert((*key).clone());
+                }
                 let Some(place) = place else { continue };
                 let Some((maker, made)) = maker else {
                     return Err(Error::Invalid(format!(
@@ -67,12 +75,12 @@ impl<S: Store> Team<S> {
                 writes.extend(put.writes);
                 unmoved_too(put.expected);
                 stand(made, &Dependency::new(at.clone(), record.version), place);
-                placed.insert(maker.clone());
+                changed.insert(maker.clone());
             }
             writes.extend(
                 makers
                     .iter()
-                    .filter(|(key, _)| placed.contains(*key))
+                    .filter(|(key, _)| changed.contains(*key))
                     .map(|(key, one)| Write::new(key.clone(), one.fact())),
             );
             self.end_by_hand(who, &mut task, &ask.note);
@@ -101,6 +109,10 @@ impl<S: Store> Team<S> {
             };
             self.is_open(&ask.result).await?;
             let (version, mut task) = self.read_task(&of).await?;
+            let went_back = open_draft(&task, &ask.result).is_some_and(|draft| draft.went_back);
+            if went_back && !self.index().is_brought(&ask.run, &ask.result) {
+                return Err(no_result(&ask.result));
+            }
             let signer = self.index().signer(&of);
             let Some(Signer::Later(yes)) = signer else {
                 self.place_now(who, ask).await?;
@@ -114,9 +126,9 @@ impl<S: Store> Team<S> {
             if task.state != State::Done {
                 return Err(Error::Invalid(format!("the step that makes `{}` is not over yet", ask.result)));
             }
-            let output = task.outputs.iter().find(|one| one.key == ask.result);
-            if output.is_none_or(|one| one.version != ask.saw) {
-                let now = output.map(|one| one.version);
+            let output = task.outputs.iter().find(|one| one.key == ask.result).map(|one| one.version);
+            let now = if went_back { self.index().newest(&ask.result) } else { output };
+            if now != Some(ask.saw) {
                 return Err(Error::Conflict(vec![Moved {
                     key: ask.result.clone(),
                     saw: Some(ask.saw),
@@ -194,16 +206,71 @@ impl<S: Store> Team<S> {
 
     /// The pages that these tasks gave, each at its newest version. A fact keeps its own yes, and what is in the trash is no
     /// result. A mandate needs a yes of its own, after somebody saw what it means where it stands.
-    async fn results_of(&self, makers: &BTreeMap<Key, Task>) -> Result<BTreeMap<Key, Record>, Error> {
+    ///
+    /// What went along with sending the work back is a result only if one of these rests on it. Then its task is a maker too.
+    async fn results_of(
+        &self,
+        run: &Run,
+        makers: &mut BTreeMap<Key, Task>,
+    ) -> Result<(BTreeMap<Key, Record>, Vec<Expected>), Error> {
         let keys = makers.values().flat_map(|task| &task.outputs).map(|output| output.key.clone());
         let mut found = self.newest(keys.collect()).await?;
+        let mut unmoved = Vec::new();
+        let mut left: BTreeSet<Key> = found.values().flat_map(|record| drafts_under(&record.fact)).collect();
+        while let Some(draft) = left.pop_first() {
+            let Some(of) = Drafted::task(&draft).filter(|of| run.tasks.values().any(|task| task == of))
+            else {
+                continue;
+            };
+            let went_back = |task: &Task| open_draft(task, &draft).is_some_and(|draft| draft.went_back);
+            if found.contains_key(&draft) || makers.get(&of).is_some_and(|task| !went_back(task)) {
+                continue;
+            }
+            if let Entry::Vacant(new) = makers.entry(of) {
+                let of = new.key().clone();
+                let (version, task) = self.read_task(&of).await?;
+                if !went_back(&task) {
+                    continue;
+                }
+                unmoved.push(Expected { key: of, version: Some(version) });
+                new.insert(task);
+            }
+            let brought = self.newest([draft].into()).await?;
+            left.extend(brought.values().flat_map(|record| drafts_under(&record.fact)));
+            found.extend(brought);
+        }
         found.retain(|key, record| {
             !Mandate::is_place(key)
                 && Artifact::read(&record.fact).is_some()
                 && !Artifact::is_trashed(&record.fact)
         });
-        Ok(found)
+        Ok((found, unmoved))
     }
+}
+
+/// The drafts that this rests on or cites.
+pub(crate) fn drafts_under(fact: &Fact) -> BTreeSet<Key> {
+    let cites = Artifact::read(fact).and_then(Result::ok).map(|page| page.cites).unwrap_or_default();
+    let keys = fact.rests_on.iter().map(|link| &link.key).chain(cites.iter().map(|cite| &cite.key));
+    keys.filter(|key| is_draft(key)).cloned().collect()
+}
+
+/// Why nobody says yes to a draft that went along with sending the work back.
+fn no_result(draft: &Key) -> Error {
+    Error::Invalid(format!(
+        "`{draft}` came with sending the work back, so it is no result, and no yes is about it: whoever has its step can \
+         hand it in again"
+    ))
+}
+
+/// Makes a draft that went along with sending the work back a result of its task. Gives whether it was one.
+fn takes_in(task: &mut Task, draft: &Dependency) -> bool {
+    let Some(one) = task.drafts.iter_mut().find(|one| one.key == draft.key && one.went_back) else {
+        return false;
+    };
+    one.went_back = false;
+    task.outputs.push(draft.clone());
+    true
 }
 
 /// The draft at this key, if this task made it and it stands nowhere yet.

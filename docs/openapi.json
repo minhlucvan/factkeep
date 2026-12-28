@@ -5951,6 +5951,10 @@
           "stays": {
             "description": "Whether its agent has no say in where it goes, because its task is a step of work that follows a page. Then `place`\nis only what its agent called it.",
             "type": "boolean"
+          },
+          "went_back": {
+            "description": "Whether its agent sent the work back with it. Then it is no result until it is handed in again, or until a person\nsigns a result that rests on it.",
+            "type": "boolean"
           }
         },
         "required": [

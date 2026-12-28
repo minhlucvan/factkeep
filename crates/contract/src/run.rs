@@ -57,6 +57,9 @@ pub struct SentBack {
     pub to: String,
     /// Who, when and why.
     pub said: Said,
+    /// The new pages that its agent wrote in this step and sent along. They are no results, so no yes is about them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub gave: Vec<Dependency>,
 }
 
 /// What a person said about a run.

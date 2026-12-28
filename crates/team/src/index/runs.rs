@@ -239,6 +239,7 @@ impl Index {
     /// A run with each of its steps.
     pub fn run_story(&self, key: &Key, now: Timestamp) -> Option<RunStory> {
         let (line, run) = (self.run_line(key, now)?, self.runs.get(key)?);
+        let brought = self.brought(key, self.steps_of(key).flat_map(|(_, entry)| &entry.outputs));
         let step = |(name, key, entry): (&str, &Key, &Entry)| {
             let turn = self.turn(key, entry, now);
             let stage = self.stage(&turn, entry).into();
@@ -254,7 +255,9 @@ impl Index {
             let mut made = Vec::new();
             if let Some(step) = entry.step.as_ref().filter(|_| run.page.is_some()) {
                 made = self.made(key, entry);
-                made.extend(self.made_by_parts(step, false));
+                made.extend(self.parts_of(step).flat_map(|(key, part)| self.made(key, part)));
+                let its = brought.iter().filter(|(task, ..)| *task == key);
+                made.extend(its.flat_map(|(.., one)| self.shown(key, entry, std::slice::from_ref(one))));
             }
             let promised = entry.step.as_ref();
             let is_promised = |one: &&Dependency| {
@@ -285,7 +288,7 @@ impl Index {
             works_on: run.works_on.clone(),
             why: run.why.clone(),
             steps: self.main_steps(run).into_iter().map(step).collect(),
-            sign: self.to_sign(run, now),
+            sign: self.to_sign(key, run, now),
             stopped: run.stopped.clone(),
             happened: Vec::new(),
         })

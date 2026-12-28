@@ -114,6 +114,8 @@ following: FAILED. 142 passed; 18 failed; 80 ignored
 
 The 18 are nine tests, each in memory and in SQLite. Two are older ones that now want a name where an address stood. `a_place_that_means_something_else_by_a_sign` passed at once, because no page had a sign yet; the breaks show that it sees something. Later `nobody_hears_of_work_that_they_may_not_read` was made stricter and failed again: the line of the work was gone, but the line of its page still told that it was made.
 
+**4.7,** `cargo test -p factkeep-team --test following`, with the new field left empty: 164 passed, 6 failed. `what_came_with_sending_it_back_is_no_result`: the second page of the same name was a conflict with the first one. `only_a_new_page_goes_with_sending_it_back`: the page of the return was among the results. The first form of `a_result_that_rests_on_what_was_sent_along_brings_it` had a mistake of the test: a draft cannot be an input, so a fact names it now. Two passed at once: a page handed in again, because nothing went away yet, and the mandate. The breaks show what they see. In the app, `a page that came with sending the work back is linked there by its title` was red, because no list names a draft.
+
 ## Green
 
 **1.1 and 1.2,** the same command: lib 71, `earlier` 4, `shapes` 9 and `tree` 14 passed, none failed. `cargo check -p factkeep-team --tests` finishes, so the shapes fit the code that builds them. The shapes test leaves out each optional field in turn, so runs, tasks and drafts of before are read as they were.
@@ -166,6 +168,8 @@ The tools have at most 10,000 characters, by the test `the_tools_are_short`.
 
 Other programs were at work at the same time.
 
+**4.7.** The whole of `cargo test -p factkeep-team`: 39 programs, 1,281 passed, 0 failed, 588 ignored. After that one place was written in another way for Clippy, and `following` ran again: 174 passed. Contract and core passed with the change. Web: 570 passed.
+
 ## Breaks on purpose
 
 Each of 26 changes to `crates/core/src/steps*` was made alone in a copy, and at least one test failed:
@@ -217,10 +221,12 @@ test result: FAILED. 160 passed; 8 failed; 84 ignored
 One yes stays: a step of an agent on trial waits for a yes before the next one begins, and without it that work would stand still for good. It puts the draft nowhere, and naming a place with it is refused.
 
 With the refusal, `cargo test -p factkeep-team`: 1275 passed, 0 failed, 585 ignored (over a vault).
+**4.7:** 7 changes, each alone. Six failed a test: all drafts go along, also a result from before; a result that rests on one brings nothing; cites are left out; what such a page cites itself is left out; the rule of mandates without drafts (`nothing_of_our_own_is_ever_covered`); and that rule without the claim of whoever writes (`no_mandate_accepts_what_was_sent_along`). The seventh hid drafts only from the look at the claim and failed nothing, because no mandate covers anything below `sys/` in the first place. So that place has the guard now.
 
 ## Not run
 
 - `no_door_lets_a_yes_pass_the_signature` in `crates/cli/tests/server/following.rs`, which asks `/v1/team/review`, `page.decide`, the page for decisions and the command line: written, and neither compiled nor run. No tool of an agent gives a yes. A mandate is held by `no_mandate_signs_a_step`
+- 4.7: the tests over a vault, those of the server, among them that `docs/openapi.json`, where one field was added by hand, is what the server writes, and the walks
 
 - The server part of 4.4 and its tests in `crates/cli/tests/server/following.rs`: written, and neither compiled nor run. The same for the table of the server, where the merge had a conflict
 

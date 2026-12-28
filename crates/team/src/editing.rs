@@ -41,7 +41,9 @@ impl<S: Store> Team<S> {
         // The place of a draft stands for the draft, as for a whole page.
         let real = |key: &Key| {
             let open = |draft: &&Drafted| draft.stands.is_none() && draft.place == *key;
-            drafts.iter().find(open).map_or_else(|| key.clone(), |draft| draft.key.clone())
+            let mut found: Vec<&Drafted> = drafts.iter().filter(open).collect();
+            found.sort_by_key(|draft| draft.went_back);
+            found.first().map_or_else(|| key.clone(), |draft| draft.key.clone())
         };
         for EditedPage { key, .. } in &push.edits {
             if is_ours(key) && !is_draft(key) {

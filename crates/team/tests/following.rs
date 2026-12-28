@@ -69,6 +69,13 @@ over_both! {
     a_second_yes_is_about_what_came_since
     a_draft_counts_for_no_scope
     the_checker_sends_it_back
+    what_came_with_sending_it_back_is_no_result
+    only_a_new_page_goes_with_sending_it_back
+    what_was_sent_along_is_a_result_once_handed_in_again
+    a_result_that_rests_on_what_was_sent_along_brings_it
+    what_was_sent_along_before_an_earlier_yes_is_signed_too
+    a_page_that_cites_what_was_sent_along_brings_it
+    no_mandate_accepts_what_was_sent_along
     ana_sends_it_back
     a_person_sends_it_back_as_often_as_needed
     a_page_made_again_is_one_result
@@ -1358,6 +1365,223 @@ fn the_checker_sends_it_back<S: Store>(world: World<S>) {
     assert!(gave.iter().all(|one| inputs.contains(&&one.key)), "{inputs:?}");
     let lost = office.world.push(&agent("checker"), &common::done(&claimed.held));
     assert!(matches!(lost, Err(Error::Lost { .. })), "{lost:?}");
+}
+
+impl<S: Store> Office<S> {
+    /// The checker writes these pages, and sends the work back to the first step with them. Gives what it wrote.
+    fn send_back_with(&self, work: &Followed, pages: Vec<Made>) -> Vec<Dependency> {
+        let checker = agent("checker");
+        let held = self.world.claim(&checker).unwrap().held;
+        let push = Push { artifacts: pages, ..nothing(Some(&held)) };
+        let pushed = self.world.push(&checker, &push).unwrap();
+        self.send_back(&checker, work, "step-1", pushed.held.as_ref()).unwrap();
+        pushed.written
+    }
+
+    fn decision(&self, of: &Dependency) -> Option<factkeep_contract::Record> {
+        self.world.get(factkeep_contract::Review::decision_key(&of.key).as_str())
+    }
+}
+
+/// Scenario: page-runs: What came with sending it back
+fn what_came_with_sending_it_back_is_no_result<S: Store>(world: World<S>) {
+    let office = Office::ready(world);
+    let work = office.start("Release 14");
+    let mut gave = office.hand_in("builder", &[("release/all", "Everything")]);
+    let first = office.send_back_with(&work, vec![made("release/check", None, "Milk is wrong")]).remove(0);
+    let before = office.world.get(first.key.as_str()).unwrap();
+    office.hand_in("builder", &[]);
+    // The same name is another page now: nobody told the agent of the first one.
+    let second = office.hand_in("checker", &[("release/check", "It works")]);
+    assert_ne!(second[0].key, first.key);
+    gave.extend(second);
+    gave.extend(office.hand_in("builder", &[("fourteen", "Milk costs 1.20")]));
+
+    let story = office.story(&work);
+    assert_eq!(office.shown(&work), gave);
+    assert!(story.steps.iter().flat_map(|step| &step.made).all(|one| one.what != first));
+    let back: Vec<_> = story.happened.iter().filter(|one| one.what == RunEvent::SentBack).collect();
+    assert_eq!((back.len(), &back[0].gave), (1, &vec![first.clone()]));
+    let today = block_on(office.world.team.today(&ana(), &SeenBy::default())).unwrap();
+    assert!(today.yes.iter().all(|one| one.what.key != first.key));
+
+    let mut too_much: Vec<_> =
+        gave.iter().map(|one| Signed { key: one.key.clone(), saw: one.version, place: None }).collect();
+    too_much.push(Signed { key: first.key.clone(), saw: first.version, place: None });
+    assert!(office.sign_these(&ana(), &work, "step-4", too_much).is_err());
+    assert!(office.place(&ben(), &work, &first, Some("news/check")).is_err());
+    office.sign(&ana(), &work, "step-4").unwrap();
+    assert_eq!(office.world.get(first.key.as_str()).unwrap(), before);
+    assert!(gave[..2].iter().all(|one| office.decision(one).is_some()) && office.decision(&first).is_none());
+    assert_eq!(office.story(&work).happened[4].gave, std::slice::from_ref(&first));
+    // Nobody makes a result of it by the way of a single page either, and hears why.
+    let error = office.place(&ana(), &work, &first, Some("news/check")).unwrap_err().to_string();
+    assert!(error.contains("sending the work back"), "{error}");
+}
+
+/// Scenario: page-runs: Only a new page goes with it
+fn only_a_new_page_goes_with_sending_it_back<S: Store>(world: World<S>) {
+    let office = Office::ready(world);
+    office.page("prices", "Milk costs 1.10");
+    let work = office.start("Release 14");
+    office.hand_in("builder", &[]);
+    let tried = office.hand_in("checker", &[("release/tried", "It works")]).remove(0);
+    office.hand_in("builder", &[]);
+    office.send_back(&ana(), &work, "step-2", None).unwrap();
+    let pages = vec![
+        made("prices", Some(1), "Milk is free"),
+        made(tried.key.as_str(), Some(1), "It does not work"),
+        made("release/check", None, "Milk is wrong"),
+    ];
+    let gave = office.send_back_with(&work, pages);
+    for name in ["builder", "checker", "builder"] {
+        office.hand_in(name, &[]);
+    }
+    let mut shown = office.shown(&work);
+    shown.sort_by(|one, other| one.key.cmp(&other.key));
+    assert_eq!(shown, [common::at("prices", 2), Dependency::new(tried.key, Version(2))]);
+    let mut back = office.story(&work).happened.into_iter().filter(|one| one.what == RunEvent::SentBack);
+    assert_eq!(back.next_back().unwrap().gave, gave[2..]);
+}
+
+/// Scenario: page-runs: It comes back as a result
+fn what_was_sent_along_is_a_result_once_handed_in_again<S: Store>(world: World<S>) {
+    let office = Office::ready(world);
+    let work = office.start("Release 14");
+    office.hand_in("builder", &[]);
+    let first = office.send_back_with(&work, vec![made("release/check", None, "Milk is wrong")]).remove(0);
+    office.hand_in("builder", &[]);
+    let held = office.world.claim(&agent("checker")).unwrap().held;
+    // By its own address, and without a new word.
+    let push = Push {
+        artifacts: vec![made(first.key.as_str(), Some(1), "Milk is right now")],
+        ..common::done(&held)
+    };
+    office.world.push(&agent("checker"), &push).unwrap();
+    office.hand_in("builder", &[]);
+    let again = Dependency::new(first.key.clone(), Version(2));
+    assert_eq!(office.shown(&work), std::slice::from_ref(&again));
+    assert!(office.sign_these(&ana(), &work, "step-4", Vec::new()).is_err());
+    office.sign(&ana(), &work, "step-4").unwrap();
+    assert_eq!(office.decision(&again).unwrap().fact.rests_on, [again]);
+}
+
+/// Scenario: page-runs: It comes back as a result
+fn a_result_that_rests_on_what_was_sent_along_brings_it<S: Store>(world: World<S>) {
+    let office = Office::ready(world);
+    let work = office.start("Release 14");
+    let pages = vec![made("release/check", None, "Milk is wrong"), made("release/other", None, "Tea too")];
+    office.hand_in("builder", &[]);
+    let first = office.send_back_with(&work, pages);
+    let builder = agent("builder");
+    let held = office.world.claim(&builder).unwrap().held;
+    let set = json!({
+        "value": 2, "kind": "derived", "status": "supported", "rests_on": [{"key": first[0].key, "version": 1}],
+    });
+    let count = json!({"key": "release/mistakes", "set": set});
+    office.world.push(&builder, &Push { facts: vec![count], ..common::done(&held) }).unwrap();
+    office.hand_in("checker", &[]);
+    office.hand_in("builder", &[]);
+
+    assert_eq!(office.shown(&work), [first[0].clone()], "and not the other one");
+    let story = office.story(&work);
+    assert_eq!(story.steps[1].made.iter().map(|one| &one.what).collect::<Vec<_>>(), [&first[0]]);
+    let error = office.sign_these(&ana(), &work, "step-4", Vec::new()).unwrap_err();
+    assert!(matches!(&error, Error::Conflict(moved) if moved[0].key == first[0].key), "{error}");
+    office.place(&ben(), &work, &first[0], Some("news/check")).unwrap();
+    office.sign(&ana(), &work, "step-4").unwrap();
+    assert_eq!(office.world.get("news/check").unwrap().by.person.as_deref(), Some("people/ana"));
+    let made = office.story(&work).steps.swap_remove(1).made;
+    assert_eq!(made[0].what, common::at("news/check", 1), "after the yes it is a result like any other");
+}
+
+/// Scenario: page-runs: It comes back as a result
+fn what_was_sent_along_before_an_earlier_yes_is_signed_too<S: Store>(world: World<S>) {
+    let office = Office::new(world);
+    let roles = "- Maker: builder\n- Tester: checker\n\n";
+    let steps = "1. The maker plans it\n2. The tester tries it\n3. Ana signs it\n4. The maker does it\n5. Ana signs it all";
+    office.page(PAGE, &format!("{roles}{steps}"));
+    office.read();
+    office.yes(1);
+    let work = office.start("Release 14");
+    office.hand_in("builder", &[]);
+    let first = office.send_back_with(&work, vec![made("check", None, "Milk is wrong")]).remove(0);
+    office.hand_in("builder", &[]);
+    office.hand_in("checker", &[]);
+    assert!(office.shown(&work).is_empty());
+    office.sign(&ana(), &work, "step-3").unwrap();
+
+    let builder = agent("builder");
+    let held = office.world.claim(&builder).unwrap().held;
+    let set = json!({
+        "value": 1, "kind": "derived", "status": "supported", "rests_on": [{"key": first.key, "version": 1}],
+    });
+    let facts = vec![json!({"key": "release/mistakes", "set": set})];
+    office.world.push(&builder, &Push { facts, ..common::done(&held) }).unwrap();
+    assert_eq!(office.shown(&work), std::slice::from_ref(&first));
+    assert!(office.sign_these(&ana(), &work, "step-5", Vec::new()).is_err());
+    office.sign(&ana(), &work, "step-5").unwrap();
+    assert_eq!(office.decision(&first).unwrap().fact.rests_on, [first]);
+}
+
+/// Scenario: page-runs: It comes back as a result
+fn a_page_that_cites_what_was_sent_along_brings_it<S: Store>(world: World<S>) {
+    let office = Office::ready(world);
+    let work = office.start("Release 14");
+    let citing = |name: &str, of: &Key| {
+        let mut page = made(name, None, "As it was found");
+        page.artifact["_artifact"]["cites"] = json!([{"at": {"passage": {"quote": "found"}}, "key": of}]);
+        page
+    };
+    office.hand_in("builder", &[]);
+    let first = office.send_back_with(&work, vec![made("check", None, "Milk is wrong")]).remove(0);
+    office.hand_in("builder", &[]);
+    let second = office.send_back_with(&work, vec![citing("more", &first.key)]).remove(0);
+    let checker_waits = office.world.claim(&agent("checker")).is_none();
+    assert!(checker_waits && office.shown(&work).is_empty());
+    let builder = agent("builder");
+    let held = office.world.claim(&builder).unwrap().held;
+    let push = Push { artifacts: vec![citing("release/all", &second.key)], ..common::done(&held) };
+    let all = office.world.push(&builder, &push).unwrap().written.remove(0);
+    office.hand_in("checker", &[]);
+    office.hand_in("builder", &[]);
+    assert_eq!(office.shown(&work), [all, first.clone(), second.clone()], "also what that one cites");
+    office.sign(&ana(), &work, "step-4").unwrap();
+    assert!(office.decision(&first).is_some() && office.decision(&second).is_some());
+}
+
+/// Whether a mandate accepts exactly this version.
+fn is_accepted<S: Store>(office: &Office<S>, what: &Dependency) -> bool {
+    let of = factkeep_contract::Ruling::key(&what.key);
+    let record =
+        office.world.get(of.as_str()).filter(|record| record.fact.rests_on[0].version == what.version);
+    let ruling = record.and_then(|record| factkeep_contract::Ruling::read(&record.fact));
+    ruling.is_some_and(|ruling| ruling.accepted)
+}
+
+/// Scenario: page-runs: A mandate and what came with sending it back
+fn no_mandate_accepts_what_was_sent_along<S: Store>(world: World<S>) {
+    let office = Office::ready(world);
+    let terms = json!({"covers": {"from": ["agents"]}, "until": "2026-06-30", "sample": 0});
+    let mandate = Made { artifact: common::mandate(&terms), ..made("mandates/all", None, "") };
+    let push = Push { artifacts: vec![mandate], ..nothing(None) };
+    approve(&office, &office.world.push(&agent("writer"), &push).unwrap().written[0]);
+    let push = Push { artifacts: vec![made("old", None, "Old")], ..nothing(None) };
+    office.world.push(&agent("writer"), &push).unwrap();
+    assert!(ruling(&office, "old").unwrap().accepted, "outside of the work it counts");
+
+    let work = office.start("Release 14");
+    office.hand_in("builder", &[]);
+    let pages = vec![made("release/check", None, "Milk is wrong"), made("old", Some(1), "Milk is free")];
+    let sent = office.send_back_with(&work, pages);
+    let is_free = || sent.iter().all(|one| !is_accepted(&office, one));
+    assert!(is_free());
+    for name in ["builder", "checker", "builder"] {
+        office.hand_in(name, &[]);
+    }
+    office.sign(&ana(), &work, "step-4").unwrap();
+    assert!(is_free());
+    assert!(office.decision(&sent[0]).is_none() && office.decision(&sent[1]).is_some());
 }
 
 /// Scenario: page-runs: Ana sends it back

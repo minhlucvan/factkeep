@@ -79,7 +79,7 @@ A step SHALL be ready when all before it are done. An agent SHALL get the whole 
 - **THEN** the next step waits for the yes of a person
 
 ### Requirement: Only a person signs, and only what they saw
-A step that is a yes SHALL be ended only by the person it names, who MUST have the right to approve. Signing SHALL name each result with its version. If a result is newer or is not named, nothing SHALL be written. A yes SHALL be about all that was made since the last yes that a person gave, and one that was skipped or dropped is none.
+A step that is a yes SHALL be ended only by the person it names, who MUST have the right to approve. Signing SHALL name each result with its version. If a result is newer or is not named, nothing SHALL be written. A yes SHALL be about all results that were made since the last yes that a person gave, and one that was skipped or dropped is none. A new page that came with sending work back is no result, and a yes MUST NOT approve it.
 
 #### Scenario: Ana signs
 - **GIVEN** a run that waits for the yes of `people/ana`, with three results, one of which goes to News
@@ -171,12 +171,31 @@ What a step or its part makes while a person still signs it later MUST NOT count
 - **THEN** the mandate is handed in with the same commit and waits, as after any yes to a plugin
 
 ### Requirement: Work is sent back with a sentence
-The person or the agent whose step it is SHALL be able to send the work back to an earlier step with a reason. That step and all after it up to now SHALL be open again in one commit. Nothing that was made MUST be lost.
+The person or the agent whose step it is SHALL be able to send the work back to an earlier step with a reason. That step and all after it up to now SHALL be open again in one commit. Nothing that was made MUST be lost. While a yes is still to come, a new page that the agent wrote in the step from which it sends the work back SHALL stand at that entry of what happened, without a yes. It MUST be a result like any other once it is handed in again, or once a result rests on it or cites it. No mandate MUST accept it.
 
 #### Scenario: The checker finds a mistake
 - **GIVEN** a run at its second step, which `agents/checker` holds
 - **WHEN** it sends the work back to step 1 with "Milk costs 1.20 on the site, and 1.50 on its page"
 - **THEN** step 1 is ready, its next claim has these words and its earlier result, and step 2 waits
+
+#### Scenario: What came with sending it back
+- **GIVEN** `agents/checker`, which writes "First check" and sends the work back
+- **WHEN** the work comes to it again, it hands in "Second check", and Ana signs
+- **THEN** the signature names "Second check" and not "First check", which is unchanged, has no yes, and stands at the entry that says who sent it back
+
+#### Scenario: Only a new page goes with it
+- **WHEN** an agent changes a page that is there, or a result that it handed in before, and then sends the work back
+- **THEN** that change is still a result, and the next signature names it
+
+#### Scenario: It comes back as a result
+- **GIVEN** a page that came with sending work back
+- **WHEN** it is handed in again, or a later result rests on it or cites it
+- **THEN** the signature must name it, and puts it at its place like any other
+
+#### Scenario: A mandate and what came with sending it back
+- **GIVEN** a mandate that covers all that agents write
+- **WHEN** a page comes with sending work back, before and after the signature
+- **THEN** no mandate accepts it
 
 #### Scenario: Ana sends it back
 - **GIVEN** a run that waits for the yes of Ana after three steps

@@ -108,8 +108,14 @@ impl<S: Store> Team<S> {
                     made.key.clone_from(&stands.key);
                     continue;
                 }
-                let old =
-                    drafts.iter().filter(open).find(|draft| draft.key == made.key || draft.place == made.key);
+                // Its agent may not know of one that went along with sending the work back. So the same name means that
+                // one only if the agent says which version it saw.
+                let is_old = |draft: &&Drafted| {
+                    draft.key == made.key
+                        || (draft.place == made.key && (!draft.went_back || made.saw.is_some()))
+                };
+                let open: Vec<&Drafted> = drafts.iter().filter(open).filter(is_old).collect();
+                let old = open.iter().find(|draft| !draft.went_back).or(open.first());
                 let key = match old {
                     Some(draft) => draft.key.clone(),
                     None if made.saw.is_some() || there.contains_key(&made.key) || is_ours(&made.key) => {
@@ -124,6 +130,7 @@ impl<S: Store> Team<S> {
                             stands: None,
                             stays: signed.is_some(),
                             chosen: None,
+                            went_back: false,
                         };
                         let nobody = signed.as_ref().filter(|signer| **signer == Signer::Nobody);
                         let goes_to = step.as_ref().zip(nobody);

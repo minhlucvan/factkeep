@@ -20,6 +20,7 @@ use factkeep_core::{
 
 use crate::asking::is_agent;
 use crate::day::came_from;
+use crate::following::drafts_under;
 use crate::mandates::Given;
 use crate::members::{Handbook, agents_in};
 use crate::placing::is_draft;
@@ -193,6 +194,8 @@ pub(crate) struct Index {
     locks: HashMap<Key, Lock>,
     /// The task that gave the newest version of a fact, for those that a task gave.
     made: HashMap<Key, (Version, Key)>,
+    /// The drafts that a fact rests on or cites, for the facts that do.
+    rests_on_drafts: HashMap<Key, BTreeSet<Key>>,
     pages: HashMap<Key, Page>,
     pages_by_age: BTreeSet<(CommitId, Key)>,
     drafts: HashMap<Key, Draft>,
@@ -431,6 +434,7 @@ impl Index {
     /// A new version can be something else, so nothing of the old one may stay.
     fn forget(&mut self, key: &Key) {
         self.unreadable.remove(key);
+        self.rests_on_drafts.remove(key);
         self.locks.remove(key);
         self.runs.remove(key);
         self.tries.remove(key);
@@ -590,6 +594,10 @@ impl Index {
     fn take_fact(&mut self, record: Record) {
         let Record { key, id, version, commit, recorded_at: at, fact, by, .. } = record;
         self.versions.insert(key.clone(), version);
+        let drafts = drafts_under(&fact);
+        if !drafts.is_empty() {
+            self.rests_on_drafts.insert(key.clone(), drafts);
+        }
         // The Today of a person is for them alone: it waits for nobody, and it is news for nobody.
         if is_today(&key) {
             return;
