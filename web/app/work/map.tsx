@@ -131,7 +131,7 @@ function OneAt({ line, version, steps, place }: { line: RunLine; version: number
 /** The work that stands at one of the approved steps of a page. The list of runs has also those that only stand below it. */
 export function StandingAt({ page, runs, ...own }: { page: PageNow; runs: readonly RunLine[]; version: number; steps: readonly PageStep[]; place: number }) {
   const isOf = ({ playbook, stage }: RunLine) => stage === "going" && pageRead(playbook.key) === page.id;
-  return runs.filter(isOf).map((line) => <OneAt key={line.run} line={line} {...own} />);
+  return runs.filter(isOf).toSorted((one, other) => Date.parse(one.started_at) - Date.parse(other.started_at)).map((line) => <OneAt key={line.run} line={line} {...own} />);
 }
 
 /** How the work of a page runs: its approved steps, and what stands at each one now. */

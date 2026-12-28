@@ -343,3 +343,9 @@ test("reading a text that did not change says so", () => {
   newOrSame({ is_new: false }, (says) => told.push(says));
   expect(told).toEqual(["The text says the same as before. Change it, and read it again."]);
 });
+
+test("work at one step stands in the order in which it began", () => {
+  const one = (run: string, title: string, day: string) => ({ ...story(), run, started_at: `2026-02-${day}T09:00:00Z`, work: { ...story().work!, title, step: "step-1" } });
+  const runs = [one("sys/runs/b", "Second", "07"), one("sys/runs/a", "First", "06")];
+  expect(wordsOf(drawn(<StandingAt page={{ ...page, id: "F1-A" }} version={1} steps={steps} place={0} runs={runs} />))).toBe("FirstSecond");
+});
