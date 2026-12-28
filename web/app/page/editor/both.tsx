@@ -3,9 +3,11 @@ import type { Node as Part } from "@tiptap/pm/model";
 import type { ReactNode } from "react";
 
 import { plain } from "../../../client/plain.ts";
+import { whyOf } from "../../words.ts";
 import { beside, readsAs } from "./beside.ts";
 import type { Clash } from "./follow.ts";
 import { wordsOf } from "./schema.ts";
+import type { Told } from "./writing.ts";
 
 const Words = ({ name, parts, more = [] }: { name: string; parts: readonly Part[]; more?: readonly string[] }) => (
   <div>
@@ -88,4 +90,19 @@ export const NotSaved = ({ parts, children }: { parts: readonly Part[]; children
       </div>
     )}
   </div>
+);
+
+/** Why the last words are not saved, and when the page tries again. */
+export const Trouble = ({ trouble: { is, why }, hasToChoose }: { trouble: NonNullable<Told["trouble"]>; hasToChoose: boolean }) => (
+  <NotSaved parts={[]}>
+    {is === "refused" ? (
+      <>
+        <b>Your last words are not saved.</b> {whyOf(why)} They stay here, and the page tries again when you {hasToChoose ? "have chosen below" : "write on"}.
+      </>
+    ) : (
+      <>
+        <b>Your last words are not saved yet,</b> because no answer came. They stay here, and are saved when the server is back.
+      </>
+    )}
+  </NotSaved>
 );

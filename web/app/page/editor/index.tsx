@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 
 import { HiddenNotes } from "../../../design/notes.tsx";
 import { Asking, type Make } from "./asking.tsx";
-import { Both, BothTitles, NotSaved } from "./both.tsx";
+import { Both, BothTitles, NotSaved, Trouble } from "./both.tsx";
 import { Bubble } from "./bubble.tsx";
 import { Grip } from "./grip.tsx";
 import { atWords, LAID, plugins, type First } from "./keys.ts";
@@ -15,7 +15,6 @@ import { drawn, itemView, toggleView } from "./looks.ts";
 import { areShown, notesIn, showNotes } from "./notes.ts";
 import { useTold } from "./open.ts";
 import { pasting } from "./pasting.ts";
-import { whyOf } from "../../words.ts";
 import { PARTS, schema } from "./schema.ts";
 import type { Writing } from "./writing.ts";
 
@@ -148,17 +147,7 @@ export function PageText({ writing, writes, say, onMake, onOpen, onAsk, opensAll
     <>
       {editor && count > 0 && <HiddenNotes count={count} isShown={isShown} onTurn={() => editor.view.dispatch(showNotes(editor.state, !isShown))} />}
       {writes && trouble && (
-        <NotSaved parts={[]}>
-          {trouble.is === "refused" ? (
-            <>
-              <b>Your last words are not saved.</b> {whyOf(trouble.why)} They stay here, and the page tries again when you write on.
-            </>
-          ) : (
-            <>
-              <b>Your last words are not saved yet,</b> because no answer came. They stay here, and are saved when the server is back.
-            </>
-          )}
-        </NotSaved>
+        <Trouble trouble={trouble} hasToChoose={!!(clash || titles)} />
       )}
       {titles && writes && <BothTitles titles={titles} onChoose={(whose) => writing.chooseTitle(whose)} />}
       {clash && writes && <Both clash={clash} onChoose={(whose) => writing.choose(whose)} />}
