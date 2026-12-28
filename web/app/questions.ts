@@ -20,6 +20,8 @@ export const placesIn = (place: string, after = ""): string => `/api/pages?${new
 export const foundBy = (words: string): string => `/api/pages/find?${new URLSearchParams({ words })}`;
 /** One page with its text. Without a version it is the newest. */
 export const pageOf = (key: string, version?: number): string => `/api/page?${new URLSearchParams({ key, ...(version && { version: String(version) }) })}`;
+/** What is stored at one place, whether it is a page or not. The answer is `StoredThere`. */
+export const storedAt = (key: string): string => `/v1/store/get ${JSON.stringify({ keys: [key], at: "latest" })}`;
 /** What a yes to this version is about. With `since`, what changed after that one has a mark. */
 export const reviewOf = (key: string, version: number, since?: number): string => `/api/artifact?${new URLSearchParams({ key, version: String(version), ...(since && { since: String(since) }) })}`;
 /** Who changed a page, and when. */

@@ -495,6 +495,9 @@ export type MandateChanged = { commit: Commit; mandate: string; version: number 
 /** `/v1/do/mandate.ask`. Without `for` no agent here can do it now. */
 export type MandateAsked = { commit: Commit; task: string; for?: string };
 
+/** `/v1/store/get` for one key: what is stored there, or `null`. The app only looks whether something is. */
+export type StoredThere = { records: ({ key: string; version: number } | null)[] };
+
 /** A page as an action names it. Its `id` stays when it moves. */
 export type PageNow = PageAt & { id?: Id };
 

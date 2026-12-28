@@ -27,6 +27,7 @@ import { IconMenu } from "./icon-menu.tsx";
 import { lookNow } from "./icon.ts";
 import { coversOf, sourcesOf } from "./covers.ts";
 import { coming } from "./coming.ts";
+import { NoPage, ToWhatIsThere, useEmpty } from "./empty.tsx";
 import type { Writing } from "./editor/index.tsx";
 import { copyPage, makePage } from "./making.ts";
 import { storedAddress, When } from "./parts.tsx";
@@ -71,7 +72,8 @@ export function OnePage({ place, query }: { place: string; query: URLSearchParam
   const isNone = version === undefined && (own?.page === null || isMissing(why));
   // Whoever writes the first words goes on in the same text while the page is made.
   const [hasBegun, setBegun] = useState(false);
-  const isNew = me.role !== "read" && !isOurs(place) && (isNone || hasBegun);
+  const { empty, why: whyNotKnown } = useEmpty(isNone && !isOurs(place) && !hasBegun ? place : null);
+  const isNew = me.role !== "read" && !isOurs(place) && ((isNone && empty === "free") || hasBegun);
   if (isNew && !hasBegun) setBegun(true);
   if (page) return <Written page={page} title={title} look={look} way={way} query={query} {...(waits && { waits, onShow: show })} />;
   if (isNew) return <Written page={noPage(place, title)} title={title} look={look} way={way} query={query} isNew />;
@@ -79,7 +81,7 @@ export function OnePage({ place, query }: { place: string; query: URLSearchParam
     <Page look={look} title={title} way={way} isWide tools={<Star key={place} place={place} />}>
       {own?.page && !own.page.opens && <ToWhatIsThere address={addressOf(place, own.page)} isAtOnce={isMandate(place) && version === undefined} />}
       {why !== undefined && !isNone && <p role="alert">{whyOf(why)}</p>}
-      {isNone && (isOurs(place) ? <ToWhatIsThere address={`/w/${place}`} /> : <p className="soft">There is no page here.</p>)}
+      {isNone && <NoPage place={place} empty={isOurs(place) ? "taken" : empty} why={whyNotKnown} />}
       {isThere ? <Below place={place} title={title} query={query} /> : <Waiting why={whyNoPlace} />}
     </Page>
   );
@@ -121,22 +123,6 @@ const noPage = (key: string, title: string): PageShown => ({
   history: [],
   only_words_of_folder: false,
 });
-
-function ToWhatIsThere({ address, isAtOnce = false }: { address: string; isAtOnce?: boolean }) {
-  const { go, link } = useGoing();
-  const { href, onOpen } = link(address);
-  // The way back does not stop at a place that only leads on.
-  useEffect(() => {
-    if (isAtOnce) go(address, "instead");
-  }, [isAtOnce, address, go]);
-  return (
-    <p>
-      <a href={href} onClick={onOpen}>
-        Open what stands here
-      </a>
-    </p>
-  );
-}
 
 type Own = { page: PageShown; title: string; look: ReturnType<typeof lookOf>; way: { name: string; to: string }[]; query: URLSearchParams; isNew?: boolean; waits?: string; onShow?: () => void };
 
