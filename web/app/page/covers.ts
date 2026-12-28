@@ -12,6 +12,7 @@ export type Covered = { says: string; names?: readonly { name: string; words?: s
 
 /** The words of the server for a text that nobody marked in another way. */
 const ORDINARY = ["proposed", "supported"];
+const RUNS = "sys/runs/";
 const MOST_LEFT_OUT = 50;
 const MOST_WORDS = 60;
 
@@ -23,6 +24,8 @@ const day = (at: string): string => at.slice(0, 10);
  * `isOnlyFolder` says that its writer is a program, which says the same of each page that it brings from a folder. */
 export function coversOf(review: Review, doc: Doc | undefined, links: Readonly<Record<string, unknown>>, called: Readonly<Record<string, string>> = {}, isOnlyFolder = false): Covered[] {
   const source = (key: string, words: string) => {
+    // A run has no name of its own. Whoever wrote this can name any, so nothing says that it is the one of this page.
+    if (key.startsWith(RUNS)) return named("a work that was started", [key.slice(RUNS.length), words].filter(Boolean).join(", "));
     const name = Object.hasOwn(called, key) ? called[key]! : isPerson(key) ? nameOf(key) : undefined;
     return name === undefined ? named(key, words) : { ...named(name, words), key };
   };

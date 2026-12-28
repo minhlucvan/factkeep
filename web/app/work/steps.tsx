@@ -1,10 +1,11 @@
 import { useRef, useState } from "react";
 
 import type { PageSteps, StepsAt, StepsRead } from "../../client/shapes.ts";
+import { Refusal } from "../../client/wire.ts";
 import { OneLine } from "../../design/one-line.tsx";
 import { FOLLOWABLE, runsOf, stepsOf, triedSteps } from "../questions.ts";
 import { useAnswer, useSpace } from "../using.tsx";
-import { isAgent, nameOf, sentence } from "../words.ts";
+import { isAgent, nameOf, sentence, whyOf } from "../words.ts";
 import { useDoing } from "./doing.ts";
 import { StepMap, WorkMap } from "./map.tsx";
 import { RunBox } from "./run.tsx";
@@ -87,6 +88,9 @@ function HowItRuns({ page, title, said, onRead }: Own & { said: PageSteps; onRea
   );
 }
 
+/** The text of now has no steps at all, or none that can be read. */
+const isRefused = (why: unknown): boolean => why instanceof Refusal && why.status === 400;
+
 function AreTheyRight({ page, title, waits, onRead }: Own & { waits: StepsAt; onRead: Reads }) {
   const { me } = useSpace();
   const { act, does } = useDoing(touched(page));
@@ -94,15 +98,28 @@ function AreTheyRight({ page, title, waits, onRead }: Own & { waits: StepsAt; on
   const [isOpen, setOpen] = useState(false);
   const mayWrite = me.role !== "read";
   const decides = (me.role === "approve" || me.role === "manage") && !isAgent(me.name);
-  // What was not understood is stored nowhere, so the same rule is asked again. If the words are others by now, its
-  // answer is about them and not about these steps.
-  const { value: tried } = useAnswer<StepsRead>(mayWrite ? triedSteps(page) : null);
-  const unsure = tried && !tried.is_new && tried.version === waits.version ? tried.unsure : [];
+  // What was not understood is stored nowhere, so the same rule is asked again. It says too whether the text is still the
+  // one that these steps were read from: nobody is asked about steps beside a text that says something else.
+  const { value: tried, why } = useAnswer<StepsRead>(mayWrite ? triedSteps(page) : null);
+  const fits = tried ? !tried.is_new && tried.version === waits.version : isRefused(why) ? false : undefined;
+  const unsure = fits && tried ? tried.unsure : [];
   const by = waits.steps.read_by;
+  const again = (kind: "main" | "line") =>
+    mayWrite && (
+      <button type="button" className={kind} onClick={onRead}>
+        Read again
+      </button>
+    );
   return (
     <>
       <p>
+        {fits === false ? (
+          <b>The text changed after these steps were read.</b>
+        ) : fits === undefined && mayWrite ? (
+          <b>These steps were read from the text.</b>
+        ) : (
         <b>{by === me.name ? "These steps were read" : <><bdi>{nameOf(by)}</bdi> read these steps</>} from the text. Are they right?</b>
+        )}
       </p>
       <StepMap of={title} steps={waits.steps.steps} />
       {unsure.map(({ step, why }, at) => (
@@ -111,17 +128,15 @@ function AreTheyRight({ page, title, waits, onRead }: Own & { waits: StepsAt; on
         </p>
       ))}
       {waits.nobody_signs && <p>{sentence(waits.nobody_signs)}</p>}
+      {!tried && fits === undefined && why !== undefined && <p role="alert">{whyOf(why)}</p>}
       <div className="acts">
+        {fits === false && again("main")}
         {decides && (
-          <button type="button" className="main" onClick={() => void does("steps.decide", { key: page, saw: waits.version, what: "approve" }, "New work follows these steps. Work that has begun keeps its own.")}>
+          <button type="button" className={fits === false ? "line" : "main"} disabled={fits === undefined} onClick={() => void does("steps.decide", { key: page, saw: waits.version, what: "approve" }, "New work follows these steps. Work that has begun keeps its own.")}>
             Yes, work like this
           </button>
         )}
-        {mayWrite && (
-          <button type="button" className="line" onClick={onRead}>
-            Read again
-          </button>
-        )}
+        {fits !== false && again("line")}
         {decides && (
           <button ref={button} type="button" className="more" aria-haspopup="dialog" aria-expanded={isOpen} onClick={() => setOpen(true)}>
             No

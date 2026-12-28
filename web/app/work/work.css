@@ -2,6 +2,11 @@
 :is(#way, .wy) :is(a.nm, a.ln) {
   color: inherit;
 }
+/* Large enough for a finger, and no line moves for it. */
+:is(#way, .wy) a.nm {
+  padding-block: 4px;
+  margin-block: -4px;
+}
 :is(#way, .wy) a.ln {
   display: inline-flex;
   gap: 6px;

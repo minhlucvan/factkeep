@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import type { Result, RunLine, RunStep, RunStory } from "../../client/shapes.ts";
-import { madeBy, placeNow, signed, standAt, toSign, trailOf, turnOf } from "./says.ts";
+import { hasYesAhead, madeBy, placeNow, signed, standAt, toSign, trailOf, turnOf } from "./says.ts";
 
 const step = (at: number, more: Partial<RunStep> = {}): RunStep => ({ name: `step-${at}`, title: `Step ${at}`, task: `sys/tasks/x/step-${at}`, stage: "blocked", ...more });
 const result = (key: string, version: number, more: Partial<Result> = {}): Result => ({ what: { key, version }, title: key, is_draft: true, ...more });
@@ -48,10 +48,36 @@ test("a work that is stopped or done waits for nobody", () => {
   expect(turnOf(run(9, [step(1, { stage: "passed" })]), "people/ana", false)).toEqual({ is: "over" });
 });
 
+const done = (at: number, by: string, ...gave: Result[]) => ({ what: "done" as const, at: "", by, step: `step-${at}`, gave: gave.map(({ what }) => what) });
+// Scenario: web-pages: Two worked on one step
+test("a result has the name of whoever ended its step last, and no name if nobody can tell", () => {
+  const [text, part] = [result("sys/drafts/x/step-1/1", 2), result("sys/drafts/x/step-1.photo/1", 1)];
+  // The server sorts who worked on a step by their names.
+  const steps = [step(1, { made: [text, part], by: ["agents/builder", "people/zoe"] })];
+  const names = (happened: RunStory["happened"]) => madeBy(run(9, steps, { ...(happened && { happened }) })).map(({ by }) => by);
+  expect(names([done(1, "people/zoe", text), done(1, "agents/builder", text)])).toEqual(["agents/builder", undefined]);
+  expect(names(undefined)).toEqual([undefined, undefined]);
+});
+
+test("a place is a choice only while the yes about this result is still to come", () => {
+  const made = result("sys/drafts/x/step-1/1", 1);
+  const words = [false, true, false, true].map((is_yes) => ({ says: "", title: "", is_yes }));
+  const ahead = (...stages: RunStep["stage"][]) => hasYesAhead(stages.map((stage, at) => step(at + 1, { stage, ...(at === 0 && { made: [made] }) })), words, made.what.key);
+  expect(ahead("passed", "ready", "blocked", "blocked")).toBe(true);
+  // The later yes is about what comes after the first one.
+  expect(ahead("passed", "passed", "ready", "blocked")).toBe(false);
+  expect(ahead("passed", "undecided", "blocked", "blocked")).toBe(false);
+  expect(ahead("passed", "skipped", "ready", "blocked")).toBe(true);
+  expect(ahead("passed", "dropped", "passed", "passed")).toBe(false);
+  // What is left out itself is signed by nobody.
+  expect(ahead("skipped", "ready", "blocked", "blocked")).toBe(false);
+  expect(hasYesAhead([step(1, { made: [made] }), step(2)], undefined, made.what.key)).toBeUndefined();
+});
+
 test("a signature names each result that was shown, its version and its place, and nothing else", () => {
   const news = result("sys/drafts/x/step-3/1", 2, { place: "news/14" });
   const older = result("sys/drafts/x/step-1/1", 1);
-  const work = run(1, [step(1, { made: [older], by: ["agents/builder"] }), step(3, { made: [result(news.what.key, 2)], by: ["agents/writer"] })], { sign: [news] });
+  const work = run(1, [step(1, { made: [older] }), step(3, { made: [result(news.what.key, 2)] })], { sign: [news], happened: [done(1, "agents/builder", older), done(3, "agents/writer", news)] });
   expect(madeBy(work).map(({ what, by, place }) => [what.key, by, place])).toEqual([["sys/drafts/x/step-1/1", "agents/builder", undefined], ["sys/drafts/x/step-3/1", "agents/writer", "news/14"]]);
   const shown = toSign(work);
   expect(shown).toEqual([{ ...news, by: "agents/writer" }]);
