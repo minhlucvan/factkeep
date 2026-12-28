@@ -3,7 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, use
 import type { Called, ChangedCollection, Column, Commit, Face, Held, Kind, Page as PageShown, PageAt, PageSteps } from "../../client/shapes.ts";
 import type { Space } from "../../client/space.ts";
 import { Refusal } from "../../client/wire.ts";
-import { Below, hasWords, isCollection, LinkedContext, linkedIn, LivesIn, OUTSIDE, partsOf, Text, whereTo, type Rows } from "../folder/index.tsx";
+import { Below, hasWords, LinkedContext, linkedIn, LivesIn, OUTSIDE, partsOf, Text, whereTo, type Rows } from "../folder/index.tsx";
 import { addressOf, Adds, Page, PageMenu, type KindOfProperty, type PageLook, Star, Versions, Waiting, wayTo } from "../frame/index.tsx";
 import { toPage } from "../heights.ts";
 import { lookOf } from "../looks.ts";
@@ -24,7 +24,7 @@ import { frameChange, lookIn } from "./frame.ts";
 import { AllHere, InTheTrash, isPolicy, usePolicy, WasThen } from "./holding.tsx";
 import { IconMenu } from "./icon-menu.tsx";
 import { lookNow } from "./icon.ts";
-import { InsideSpace, isSpace, tableAddress } from "./inside.tsx";
+import { InsideSpace, isListOf, isSpace, tableAddress } from "./inside.tsx";
 import { isResult, useJudged } from "./judged.tsx";
 import { coming } from "./coming.ts";
 import { NoPage, ToWhatIsThere, useEmpty } from "./empty.tsx";
@@ -154,10 +154,11 @@ function Written({ page, title, look: lookOfPage, way, query, isNew = false, ofW
   const policy = usePolicy(key);
   // A text is a column that is easy to read, and a list of pages needs the room. That pages lie below a text makes it none.
   const { value: below, why: whyNotBelow } = useAnswer<Rows>(belowOf(key));
-  const { value: steps } = useAnswer<PageSteps>(isNew || trashed || isOld ? null : stepsOf(key));
+  const { value: steps, why: whyNoSteps } = useAnswer<PageSteps>(isNew || trashed || isOld ? null : stepsOf(key));
   const readSteps = useReading(key);
   const { frame } = page;
-  const isList = !trashed && !isOld && ((below !== undefined && isCollection(below)) || steps?.is_list === true);
+  const isAList = trashed || isOld ? false : isListOf({ value: below, why: whyNotBelow }, { value: steps, why: whyNoSteps });
+  const isList = isAList === true;
   // Whoever chose a view, or a part of one, in the address sees the table.
   const isPlace = !isNew && !trashed && !isOld && !isList && below !== undefined && isSpace(key, below);
   const isTable = isPlace && query.size > 0;
@@ -222,8 +223,7 @@ function Written({ page, title, look: lookOfPage, way, query, isNew = false, ofW
   const parts = page.doc ? partsOf(page.doc, page.title) : [];
   /** Whether there is a place for a text. A list without one has none, until somebody wants to write above it. */
   const [text, setText] = useState<"wanted" | "there" | undefined>(isNew ? "there" : undefined);
-  const isKnownList = below !== undefined || whyNotBelow !== undefined;
-  if (text === undefined && (hasWords(parts) || (isKnownList && !isList) || trashed || isOld)) setText("there");
+  if (text === undefined && (hasWords(parts) || isAList === false)) setText("there");
   const hides = text === undefined && isList;
   const more = [
     ...(mayWrite && hasNoSteps(steps) ? [{ id: "steps", name: "Make steps out of it", says: "So that work can follow this page", sign: "list" as const }] : []),

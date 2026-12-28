@@ -1,6 +1,6 @@
 import { useRef } from "react";
 
-import type { Journal, JournalEntry, Places } from "../../client/shapes.ts";
+import type { Journal, JournalEntry, PageSteps, Places } from "../../client/shapes.ts";
 import { Label } from "../../design/label.tsx";
 import { Tile } from "../../design/tile.tsx";
 import { calledIn, isCollection, type Rows } from "../folder/index.tsx";
@@ -17,6 +17,14 @@ import { beginPage } from "./making.ts";
 /** Whether this page is that of a space: one of the first places, with other pages in it that no view shows. Pages that
  * have values stay in a table, because here nobody would see the values. */
 export const isSpace = (key: string, rows: Rows): boolean => parents(key).length === 0 && !isApart(key) && rows.all > 0 && !isCollection(rows) && !rows.columns.some((one) => !one.empty && calledIn(one));
+
+type Asked<Value> = { value?: Value | undefined; why?: unknown };
+/** Whether a page is a list: by a view or a property of its own, or because work stands in it. The two answers come one after the
+ * other, so until both are here nobody can say no, and the answer is `undefined`. One that was refused says nothing. */
+export function isListOf(below: Asked<Rows>, steps: Asked<Pick<PageSteps, "is_list">>): boolean | undefined {
+  if ((below.value && isCollection(below.value)) || steps.value?.is_list === true) return true;
+  return [below, steps].every(({ value, why }) => value !== undefined || why !== undefined) ? false : undefined;
+}
 
 /** Where all pages of a space stand in one table, with filters and views. */
 export const tableAddress = (key: string, { view }: Rows): string => folderAddress(key, [["view", view.id || view.name]]);
@@ -104,21 +112,23 @@ function Done({ place }: { place: string }) {
   if (!parts) return <Waiting why={why} />;
   const rows = rowsOf(inside(parts), me.name, !more);
   return (
-    <section className="panel inside" aria-labelledby="done-here">
+    <section aria-labelledby="done-here">
       <h2 id="done-here" className="ways-here">
         Journal
       </h2>
-      <ul>
-        {rows.map((row) => (
-          <Act key={row.id} row={row} />
-        ))}
-      </ul>
-      {!rows.length && <p className="soft">{more ? "Nothing in the last days." : "Nothing written yet."}</p>}
-      {more && (
-        <button type="button" className="more" disabled={isAsking} onClick={more}>
-          Show older
-        </button>
-      )}
+      <div className="panel inside">
+        <ul>
+          {rows.map((row) => (
+            <Act key={row.id} row={row} />
+          ))}
+        </ul>
+        {!rows.length && <p className="soft">{more ? "Nothing in the last days." : "Nothing written yet."}</p>}
+        {more && (
+          <button type="button" className="more" disabled={isAsking} onClick={more}>
+            Show older
+          </button>
+        )}
+      </div>
     </section>
   );
 }

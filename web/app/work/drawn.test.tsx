@@ -75,6 +75,8 @@ test("approved steps say how it runs, and how much work is at each", () => {
   const html = way({ approved: { version: 1, steps: { ...read, lead: "agents/planner" } }, at: [2, 1], beside: 1 }, { [runsOf(PAGE)]: { runs: [], complete: true, upto: 1 } });
   expect(wordsOf(html)).toContain("How it runs planner leads");
   expect(wordsOf(html)).toContain("1. Puts it togetherMaker: builder2 here");
+  // Scenario: web-pages: A person opens a step
+  expect(html, "each step is a row").toMatch(/class="map rows"/);
   expect(html).toMatch(/class="stp yes"[^>]*>.*?tone-yellow">1 here/s);
   expect(wordsOf(html)).toContain("1 more follows older steps");
   expect(buttons(html)).toEqual(["Start"]);
