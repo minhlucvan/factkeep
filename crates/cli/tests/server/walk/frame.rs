@@ -424,7 +424,9 @@ fn a_page_is_found_from_anywhere() {
     let first = tab.run("document.querySelector('.finder .lst > li a').textContent");
     assert_eq!(json!(tab.here()), first);
     tab.browser.press(&["ArrowUp", "ArrowUp"]);
-    assert_eq!(tab.here(), "Show all 12", "from the box the way up leads to the end");
+    assert_eq!(tab.here(), "New page “tea”", "from the box the way up leads to the end");
+    tab.browser.press(&["ArrowUp"]);
+    assert_eq!(tab.here(), "Show all 12", "all that was found stands above it");
     tab.browser.press(&["Escape"]);
     assert_eq!(tab.here(), "Find or ask", "the keyboard is back");
     tab.browser.press(&["Enter"]);
@@ -435,7 +437,7 @@ fn a_page_is_found_from_anywhere() {
     tab.browser.press(&["Escape", "Enter"]);
     tab.browser.write("tea");
     tab.until("document.querySelector('.finder [role=status]').textContent === '12 pages'");
-    tab.browser.press(&["ArrowUp", "Enter"]);
+    tab.browser.press(&["ArrowUp", "ArrowUp", "Enter"]);
     tab.until("document.querySelectorAll('#main .lst > li').length === 12");
     assert_eq!(
         tab.run("[location.search, !!document.querySelector('.finder'), document.activeElement.id]"),
