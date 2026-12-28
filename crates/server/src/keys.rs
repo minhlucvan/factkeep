@@ -702,6 +702,9 @@ pub(crate) fn failed(error: rusqlite::Error) -> Error {
     let advice = match error.sqlite_error_code() {
         Some(ErrorCode::NotADatabase | ErrorCode::DatabaseCorrupt) => "restore it from a backup",
         Some(ErrorCode::DatabaseBusy) => "another program is holding it: try again",
+        Some(ErrorCode::DiskFull | ErrorCode::SystemIoFailure) => {
+            "look whether its disk is full, make room, then try again"
+        }
         _ => "check that you may read and write it and its folder",
     };
     Error::Address(format!("the file with the keys cannot be used: {error}: {advice}"))

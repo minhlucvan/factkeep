@@ -199,15 +199,20 @@ fn attempt(
 
     let written = plans.iter().map(|plan| (plan.path.as_str(), Some(plan.on_disk.as_slice())));
     let left = plans.iter().filter_map(|plan| Some((plan.from.as_deref()?, None)));
-    journal::begin(&store.git, written.chain(left))?;
+    journal::begin(&store.git, written.chain(left)).map_err(|error| told(store, error))?;
     let mut undo = Undo::default();
     let mut index = None;
     let stopped = carry_out(store, lock, &plans, &message, &date, &mut undo, &mut index).err();
+    // Before anything is put back, because that makes room.
+    let stopped = stopped.map(|stop| match stop {
+        Stop::Refused(error) => Stop::Refused(told(store, error)),
+        Stop::Busy(reason) => Stop::Busy(reason),
+    });
     // Git can fail after it has made the commit, and a hook can change what is in it. Only reading it tells.
     let now = store.recorded().map_err(|error| lost(&error));
     if stopped.is_some() && now.as_ref().map_or(true, |now| find(&now.state, &changes).is_none()) {
         let shown = index.map_or(Ok(()), Index::back);
-        let kept = undo.back(&store.git)?;
+        let kept = undo.back(&store.git).map_err(|error| told(store, error))?;
         journal::end(&store.git);
         if let Err(error) = shown {
             return Err(failed(format!(
@@ -247,6 +252,18 @@ fn attempt(
         failed(format!("the commit was made, but Git's list of files is still locked. {error}"))
     })?;
     Ok(Committed { commit, recorded_at, versions })
+}
+
+/// Names a full disk as the reason. Git often says only which of its files it could not write.
+fn told(store: &VaultStore, error: StoreError) -> StoreError {
+    match error {
+        StoreError::Backend(reason) if files::is_full(&reason, || files::try_room(&store.git)) => {
+            failed(format!(
+                "the disk of the store is full, so this was not written: make room, then try again. {reason}"
+            ))
+        }
+        other => other,
+    }
 }
 
 fn lost(error: &StoreError) -> StoreError {
