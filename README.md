@@ -97,6 +97,7 @@ Now let your agent do this work: [Teach your agent](docs/start.md#teach-your-age
 | Start one agent for each task, again and again | [Agent team](kits/agent-team/README.md) |
 | Give your agents a tool of your own, or let one run when a fact changes | [Shop plugin](kits/shop-plugin/README.md) |
 | Keep a folder of notes and the pages of a server in step | [A folder in step](docs/folder.md) |
+| Save everything before an update, and bring it back | [Save your facts](docs/backup.md) |
 | Keep a copy of a server's facts in Git or SQLite | [Copies of a server](docs/edges.md) |
 | Look up a command, a date rule or an error code | [Commands](docs/commands.md) |
 | Approve what an agent made, without a server | [Review](docs/review.md) |

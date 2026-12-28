@@ -132,6 +132,7 @@ It has the same facts and versions as the copy in Git, and the exact dates of th
 | A change in the folder that is not committed | Undo it, or keep it on another branch. Then run the command again |
 | The branch at the remote has commits that are not here | Nothing was pushed. Look at who wrote there. To go on, use a new branch name |
 | This edge is a copy of another scope or server | One folder stays a copy of one scope. Make another folder. This also holds if the server gets a new address |
+| The server went back to a backup, and this copy has more than that | It says that a commit is not what it was, and copies nothing. Begin a new copy in an empty place. The old one still has what the server lost |
 | The server gives no answer | Nothing is lost. Run it again later |
 
 ## What to know
@@ -140,6 +141,7 @@ It has the same facts and versions as the copy in Git, and the exact dates of th
 - **Approval is not in the note.** Someone who only opens the Markdown sees the status that the writer gave. `factkeep get` shows what a person decided.
 - **A source outside the scope is not in the copy.** The commands name it with its version, and say `not here`. A view with `--public-by` leaves out what rests on such a source, because nobody can know there when it was public.
 - **Dates in Git are whole seconds.** A fact can be recorded there up to one second later than on the server, and never earlier.
+- **It is no backup.** It holds one part of the server, and no server can run on it. [Save your facts](backup.md) says how to make one.
 - **Files are not copied.** The copy has the size and the hash of a [large file](commands.md#large-files), not its content.
 - **A long history takes time.** On the computer where we measured, a first copy of 10,000 commits took 27 minutes. Later runs copy only what is new.
 - **Git hooks in the folder run for each commit,** and can refuse it.
