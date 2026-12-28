@@ -28,4 +28,6 @@ Building waits for the word of the owner. A task is done when its test failed fi
 ## 5. Does it help?
 
 - [ ] 5.1 A trial with real agents, on invented data: the same tasks with and without the manual. Count the calls, the refusals and the tasks that were done right. It needs the word of the owner, because it costs model calls
+  - **Cost:** 4 tasks, with and without the manual, 5 runs each, so 40 runs with Sonnet: about 5 to 6 USD. Earlier runs of a like kind cost 0.12 to 0.14 USD each (`start-with-one-line`)
+  - **Stop:** at 8 USD. Each run has a limit of 0.30 USD, and none starts if what was spent and the limits of those that run could pass 8. A trial that was stopped has no result
 - [ ] 5.2 `cargo xtask verify`, and what it printed in `verification.md`
