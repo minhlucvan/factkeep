@@ -47,7 +47,7 @@ pub fn decision(of: &str, version: u64, act: Act, about: u64) -> Record {
 
 /// The id of the fact with this number. Two facts of a test may have the same key, one after the other.
 pub fn id(number: u64) -> FactId {
-    FactId::of(CommitId(number), 1, time(0))
+    FactId::begun(CommitId(number), time(0), &key("x"))
 }
 
 /// The newest version of the fact `number`, which left these addresses: each with the last version there and the moment

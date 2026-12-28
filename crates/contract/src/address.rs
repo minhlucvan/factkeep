@@ -11,8 +11,6 @@ use crate::{Author, CommitId, Dependency, Key, Record, Timestamp, Version};
 /// What an item is, wherever it stands, such as `F1042-K9F2A7QX3M`. The key is only its address.
 ///
 /// A store works it out from the first commit of the item, so nothing is stored for it. It is no secret and no right.
-/// The form with a place, such as `F1042-3-K9F2`, is the one before the tree and goes away with the last store that
-/// gives it.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
 pub struct FactId(String);
@@ -27,15 +25,14 @@ pub struct InvalidId(String);
 
 impl FactId {
     /// The rule of [`FactId::parse`], as a pattern for programs in other languages.
-    pub const PATTERN: &str =
-        "^F[1-9][0-9]{0,18}-([0-9A-HJKMNP-TV-Z]{10}|[1-9][0-9]{0,18}-[0-9A-HJKMNP-TV-Z]{4})$";
+    pub const PATTERN: &str = "^F[1-9][0-9]{0,18}-[0-9A-HJKMNP-TV-Z]{10}$";
     /// Where a fact is read by its id. Nothing is stored here, and no list shows it.
     pub const SCOPE: &str = "sys/ids";
 
     /// The id of a new item: its first commit, when that was recorded, and its first address.
     ///
     /// Nothing else of the commit goes into it, so an id is right or it leads nowhere, also in a vault where a setting
-    /// makes one more note a fact. A store refuses a commit in which two addresses give the same one.
+    /// makes one more note a fact. Two addresses of one commit give the same one about once in 10^15 pairs.
     pub fn begun(commit: CommitId, recorded_at: Timestamp, address: &Key) -> Self {
         // FNV-1a over the time and the address. The last steps spread it over all bits, as in SplitMix64.
         let bytes = recorded_at.as_millis().to_le_bytes().into_iter().chain(address.as_str().bytes());
@@ -49,45 +46,23 @@ impl FactId {
         Self(format!("F{}-{}", commit.0, mark.collect::<String>()))
     }
 
-    /// The id of a new fact before the tree: its first commit, its place among the new facts of that commit in the order of their
-    /// keys, from 1, and when that commit was recorded.
-    pub fn of(commit: CommitId, place: usize, recorded_at: Timestamp) -> Self {
-        // Any two moments that are near each other differ in the upper bits of this product.
-        let mixed = recorded_at.as_millis().cast_unsigned().wrapping_mul(0x9E37_79B9_7F4A_7C15) >> 44;
-        let mark = (0..4).rev().map(|sign| char::from(SIGNS[(mixed >> (5 * sign)) as usize & 31]));
-        Self(format!("F{}-{place}-{}", commit.0, mark.collect::<String>()))
-    }
-
     /// Checks `text` and returns it as an id.
     pub fn parse(text: &str) -> Result<Self, InvalidId> {
-        let number = |part: &str| {
-            (1..=19).contains(&part.len())
-                && !part.starts_with('0')
-                && part.bytes().all(|sign| sign.is_ascii_digit())
-        };
-        let mark = |part: &str, long| part.len() == long && part.bytes().all(|sign| SIGNS.contains(&sign));
-        let parts: Vec<&str> = text.strip_prefix('F').unwrap_or_default().splitn(4, '-').collect();
-        let good = match parts[..] {
-            [commit, own] => number(commit) && mark(own, 10),
-            [commit, place, own] => number(commit) && number(place) && mark(own, 4),
-            _ => false,
-        };
+        let good =
+            text.strip_prefix('F').and_then(|rest| rest.split_once('-')).is_some_and(|(commit, own)| {
+                (1..=19).contains(&commit.len())
+                    && !commit.starts_with('0')
+                    && commit.bytes().all(|sign| sign.is_ascii_digit())
+                    && own.len() == 10
+                    && own.bytes().all(|sign| SIGNS.contains(&sign))
+            });
         if good { Ok(Self(text.into())) } else { Err(InvalidId(text.chars().take(100).collect())) }
     }
 
     /// The commit in which it began. Only a claim, until a store has looked there.
     pub fn commit(&self) -> CommitId {
-        self.first().0
-    }
-
-    /// The commit and the place that [`FactId::of`] was given. The place is 0 for an id without one.
-    pub(crate) fn first(&self) -> (CommitId, usize) {
-        let mut parts = self.0.trim_start_matches('F').split('-');
-        let mut number = || parts.next().and_then(|part| part.parse::<u64>().ok()).unwrap_or(0);
-        let commit = CommitId(number());
-        // Its own ten signs can be digits only, and are no place.
-        let place = if self.0.matches('-').count() == 2 { number() } else { 0 };
-        (commit, usize::try_from(place).unwrap_or(0))
+        let number = self.0.trim_start_matches('F').split('-').next().and_then(|number| number.parse().ok());
+        CommitId(number.unwrap_or(0))
     }
 
     /// The key at which a store gives this fact.
@@ -228,19 +203,21 @@ mod tests {
         text.parse().unwrap()
     }
 
-    fn id(place: usize) -> FactId {
-        FactId::of(CommitId(1042), place, time("2026-12-27T09:30:00Z"))
+    fn id(number: usize) -> FactId {
+        FactId::begun(CommitId(1042), time("2026-12-27T09:30:00Z"), &key(&format!("plan-{number}")))
     }
 
     #[test]
     fn an_id_is_never_a_key_and_comes_back_from_its_address() {
         let id = id(3);
-        assert!(id.as_str().starts_with("F1042-3-"), "{id}");
+        assert!(id.as_str().starts_with("F1042-"), "{id}");
         assert_eq!(FactId::parse(id.as_str()), Ok(id.clone()));
         assert!(Key::parse(id.as_str()).is_err());
         assert_eq!(id.address().as_str(), format!("sys/ids/{}", id.as_str().to_lowercase()));
         assert_eq!(FactId::at(&id.address()), Some(id));
-        for other in ["sys/ids", "sys/ids/f1-1-aaaa/b", "sys/ids/plan", "sys/tasks/f1-1-aaaa", "f1-1-aaaa"] {
+        for other in
+            ["sys/ids", "sys/ids/f1-aaaaaaaaaa/b", "sys/ids/plan", "sys/tasks/f1-aaaaaaaaaa", "f1-aaaaaaaaaa"]
+        {
             assert_eq!(FactId::at(&key(other)), None, "{other}");
         }
     }
@@ -251,10 +228,8 @@ mod tests {
         let mut seen = std::collections::BTreeSet::new();
         for minute in 0..60 {
             let at = time(&format!("2026-12-27T09:{minute:02}:00Z"));
-            assert!(seen.insert(FactId::of(CommitId(7), 1, at)), "minute {minute}");
+            assert!(seen.insert(FactId::begun(CommitId(7), at, &key("plan"))), "minute {minute}");
         }
-        let at = time("2026-12-27T09:00:00Z");
-        assert_eq!(FactId::of(CommitId(7), 1, at), FactId::of(CommitId(7), 1, at));
     }
 
     /// Scenario: identity: The first commit gets one more fact
@@ -279,19 +254,17 @@ mod tests {
 
     #[test]
     fn a_text_that_no_store_gives_is_no_id() {
-        let long = format!("F1-1-{}", "A".repeat(5_000));
+        let long = format!("F1-{}", "A".repeat(5_000));
         for text in [
             "",
             "F",
-            "f1-1-AAAA",
-            "F0-1-AAAA",
-            "F01-1-AAAA",
-            "F1-0-AAAA",
-            "F1-1-AAA",
-            "F1-1-AAAAA",
-            "F1-1-AAIA",
-            "F1-1-aaaa",
-            "F1-1-AAAA\n",
+            "f1-AAAAAAAAAA",
+            "F0-AAAAAAAAAA",
+            "F1-aaaaaaaaaa",
+            "F1-AAAAAAAAAA\n",
+            "F-AAAAAAAAAA",
+            // The form that an id had while 0.1 was built. It named a place in the commit, and that can shift.
+            "F1-1-AAAA",
             "F1-AAAAAAAAA",
             "F1-AAAAAAAAAAA",
             "F1-AAAAAAAAIA",
@@ -299,7 +272,7 @@ mod tests {
             "F1-AAAAAAAAAA-1",
             "F1--AAAA",
             "F1-1-1-AAAA",
-            "F20000000000000000000-1-AAAA",
+            "F20000000000000000000-AAAAAAAAAA",
             &long,
         ] {
             let refused = FactId::parse(text).unwrap_err().to_string();

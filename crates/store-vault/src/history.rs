@@ -40,8 +40,8 @@ pub struct State {
     owners: HashMap<Key, BTreeSet<String>>,
     pub facts: BTreeMap<Key, Timeline>,
     pub moves: Moves,
-    /// The keys that each commit wrote a version at, in order.
-    wrote: BTreeMap<CommitId, Arc<[Key]>>,
+    /// Where each commit wrote a version, by the id of a fact that begins there.
+    wrote: BTreeMap<CommitId, Arc<HashMap<FactId, Key>>>,
     /// What looks like a move and is none.
     pub misses: Vec<Miss>,
 }
@@ -396,9 +396,9 @@ impl Log for Then<'_> {
         Ok(self.versions(key).iter().find(|record| record.version > above).and_then(|first| first.id.clone()))
     }
 
-    fn written(&self, commit: CommitId, place: usize) -> Result<Option<(Key, u64)>, StoreError> {
-        let keys = self.state.wrote.get(&commit).filter(|_| commit <= self.at);
-        let key = keys.and_then(|keys| keys.get(place.checked_sub(1)?));
+    fn written(&self, id: &FactId) -> Result<Option<(Key, u64)>, StoreError> {
+        let commit = id.commit();
+        let key = self.state.wrote.get(&commit).filter(|_| commit <= self.at).and_then(|wrote| wrote.get(id));
         Ok(key.map(|key| (key.clone(), self.state.moves.upto(commit))))
     }
 
@@ -526,10 +526,10 @@ impl State {
         }
         let numbers: BTreeMap<_, _> =
             fresh.iter().map(|(key, (_, _, version))| (key.clone(), *version)).collect();
-        for (place, (key, (draft, is_named, version))) in fresh.into_iter().enumerate() {
+        for (key, (draft, is_named, version)) in fresh {
             let from = self.owner(&key).unwrap_or_default().to_owned();
             let fact = self.resolve(&draft, is_named, &from, &numbers, self.before(&key));
-            let id = step.is_recorded.then(|| FactId::of(commit, place + 1, step.recorded_at));
+            let id = step.is_recorded.then(|| FactId::begun(commit, step.recorded_at, &key));
             let record = Arc::new(Record {
                 trashed: false,
                 since: Vec::new(),
@@ -556,7 +556,8 @@ impl State {
             }
         }
         if step.is_recorded && !numbers.is_empty() {
-            self.wrote.insert(commit, numbers.into_keys().collect());
+            let id = |key| (FactId::begun(commit, step.recorded_at, &key), key);
+            self.wrote.insert(commit, Arc::new(numbers.into_keys().map(id).collect()));
         }
     }
 

@@ -31,18 +31,22 @@ A move is an entry in the ordered log of its own: a commit that says "the page a
 
 ## 2. The id
 
-`Record` gets `id`, given by the store. It is **worked out, not drawn**: the number of the first commit of the fact, its place among the versions of that commit in key order, and four characters from the time of that commit, such as `F1042-3-K9F2`. The capital at the start makes sure that it is never a key. In Rust it is `FactId`, in every answer `id`.
+`Record` gets `id`, given by the store. It is **worked out, not drawn**: the number of the first commit of the fact, and ten characters from the time of that commit and the first address, such as `F1042-K9F2A7QX3M`. The capital at the start makes sure that it is never a key. In Rust it is `FactId`, in every answer `id`.
 
 - **Facts that exist have one at once.** No migration, no new version, no write.
 - **All four stores give the same id for the same log,** so the shared suite can test it.
-- **It finds its page without a table,** because the commit is in it. The four characters catch a number that came again after a server went back to a backup.
+- **It finds its page without a table,** because the commit is in it. The ten characters catch a number that came again after a server went back to a backup.
 - **It says nothing** about the name, and it is no secret and no right. Whoever asks passes the same check as for the key.
+
+**Changed on 28 December 2026, before the first release.** The id held the place of the fact in its commit, such as `F1042-3-K9F2`. If a setting of a vault made one more note a fact, each place after it shifted, and each id then named the next page, with all that hangs on it: the steps of a page, suggestions, the limit of a mandate. [One tree](../keep-one-tree/design.md) needs the other form, and after a release every stored id would have to be translated. **The earlier form is no id any more:** nobody outside has one, and a published pattern can take in more later, but never less.
+
+Two addresses of one commit give the same ten characters about once in 10^15 pairs. This is not refused.
 
 **Rejected:** a random id. It needs a write for each fact that exists, and a vault has no place for it outside the notes. **What would reverse it:** a page must keep its id in a second store, for example when a space is split.
 
 An id can be read like a key, at `sys/ids/` and the id in small letters. So a link that must never break needs no sixth call. Nothing is stored there, and no list shows it.
 
-**The limit:** if someone rewrites the history of a vault, or changes its settings so that other notes are facts, commit numbers or places shift, and ids with them. Version numbers do that today. An edit in a vault that is not committed has no id yet.
+**The limit:** if someone rewrites the history of a vault, or changes its settings so that a commit counts that did not before, commit numbers shift, and ids with them. Version numbers do that today. An edit in a vault that is not committed has no id yet.
 
 ## 3. How a move is written
 

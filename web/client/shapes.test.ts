@@ -10,7 +10,7 @@ const samples = /* samples */ {
     "events": [
       { "event": "again", "space": "acme", "upto": 1 },
       { "event": "hello", "spaces": [{ "space": "acme", "role": "approve", "upto": 1 }] },
-      { "event": "changed", "space": "acme", "upto": 1, "pages": [{ "id": "F1-2-V3H4", "key": "teas/zhu" }], "more": false }
+      { "event": "changed", "space": "acme", "upto": 1, "pages": [{ "id": "F1-V3H4V3H402", "key": "teas/zhu" }], "more": false }
     ],
     "mark": "run.acme:1:approve"
   },
@@ -169,7 +169,7 @@ const samples = /* samples */ {
   "places": {
     "places": [
       { "below": 0, "key": "teas/zhu", "written": null, "page": {
-        "id": "F1-2-V3H4", "title": "Zhu", "opens": true, "icon": "leaf", "version": 1, "at": "2026-02-06T09:00:00Z",
+        "id": "F1-V3H4V3H402", "title": "Zhu", "opens": true, "icon": "leaf", "version": 1, "at": "2026-02-06T09:00:00Z",
         "by": { "person": "people/ana", "session": "run-1" } } }
     ],
     "total": 1
@@ -177,25 +177,25 @@ const samples = /* samples */ {
   "found": {
     "found": [
       { "key": "teas/zhu", "line": "A green tea.",
-        "id": "F1-2-V3H4", "title": "Zhu", "opens": true, "icon": "leaf", "version": 1, "at": "2026-02-06T09:00:00Z",
+        "id": "F1-V3H4V3H402", "title": "Zhu", "opens": true, "icon": "leaf", "version": 1, "at": "2026-02-06T09:00:00Z",
         "by": { "person": "people/ana", "session": "run-1" } }
     ],
     "total": 1
   },
   "versions": {
-    "id": "F1-2-V3H4", "key": "teas/zhu", "upto": 1, "complete": true,
+    "id": "F1-V3H4V3H402", "key": "teas/zhu", "upto": 1, "complete": true,
     "versions": [{ "version": 1, "fr\u006fm": 1, "by": { "person": "people/ana", "session": "run-1" }, "at": "2026-02-06T09:00:00Z" }]
   },
   "favourites": {
     "favourites": [
       { "key": "teas/zhu", "written": null, "page": {
-        "id": "F1-2-V3H4", "title": "Zhu", "opens": true, "icon": "leaf", "version": 1, "at": "2026-02-06T09:00:00Z",
+        "id": "F1-V3H4V3H402", "title": "Zhu", "opens": true, "icon": "leaf", "version": 1, "at": "2026-02-06T09:00:00Z",
         "by": { "person": "people/ana", "session": "run-1" } } }
     ]
   },
   "trash": {
     "pages": [
-      { "id": "F1-2-V3H4", "key": "teas/pu", "version": 2, "title": "Pu", "opens": true, "icon": "leaf", "color": "green", "file": null, "at": "2026-02-06T09:00:00Z",
+      { "id": "F1-V3H4V3H402", "key": "teas/pu", "version": 2, "title": "Pu", "opens": true, "icon": "leaf", "color": "green", "file": null, "at": "2026-02-06T09:00:00Z",
         "by": { "person": "people/ana", "session": "run-1" } }
     ],
     "total": 1, "complete": true, "upto": 1
@@ -320,7 +320,7 @@ const samples = /* samples */ {
   "activity": {
     "changed": [
       {
-        "at": "2026-02-06T09:00:00Z", "by": { "agent": "agents/writer", "session": "run-1" }, "commit": 1, "id": "F1-2-V3H4",
+        "at": "2026-02-06T09:00:00Z", "by": { "agent": "agents/writer", "session": "run-1" }, "commit": 1, "id": "F1-V3H4V3H402",
         "is": "artifact", "key": "teas/zhu", "status": "proposed", "title": "Zhu", "version": 1
       }
     ],
@@ -557,7 +557,7 @@ const samples = /* samples */ {
             "checked": { "at": "2026-02-06T09:00:00Z", "by": "people/ana", "look": false, "no_yes": false },
             "fields": { "kind": "green", "left": "90", "note": null },
             "icon": "leaf",
-            "id": "F1-1-60GE",
+            "id": "F1-60GE60GE01",
             "key": "teas/assam",
             "opens": true,
             "title": "Zhu",
@@ -879,14 +879,14 @@ const samples = /* samples */ {
   "steps_read": {
     "commit": 7,
     "page": {
-      "id": "F1-2-V3H4",
+      "id": "F1-V3H4V3H402",
       "key": "handbook/release",
       "version": 1
     },
     "steps": {
       "read_from": [
         {
-          "page": "F1-2-V3H4",
+          "page": "F1-V3H4V3H402",
           "version": 1
         }
       ],
@@ -896,8 +896,8 @@ const samples = /* samples */ {
           "title": "Goes through Checks",
           "role": "Maker",
           "who": "agents/builder",
-          "uses": "F1-3-V3H4",
-          "to": "F1-4-V3H4"
+          "uses": "F1-V3H4V3H403",
+          "to": "F1-V3H4V3H404"
         },
         {
           "says": "The owner signs it.",
@@ -917,7 +917,7 @@ const samples = /* samples */ {
   "steps_decided": {
     "commit": 8,
     "page": {
-      "id": "F1-2-V3H4",
+      "id": "F1-V3H4V3H402",
       "key": "handbook/release",
       "version": 1
     },
@@ -926,7 +926,7 @@ const samples = /* samples */ {
       "steps": {
         "read_from": [
           {
-            "page": "F1-2-V3H4",
+            "page": "F1-V3H4V3H402",
             "version": 1
           }
         ],
@@ -936,8 +936,8 @@ const samples = /* samples */ {
             "title": "Goes through Checks",
             "role": "Maker",
             "who": "agents/builder",
-            "uses": "F1-3-V3H4",
-            "to": "F1-4-V3H4"
+            "uses": "F1-V3H4V3H403",
+            "to": "F1-V3H4V3H404"
           },
           {
             "says": "The owner signs it.",
@@ -959,7 +959,7 @@ const samples = /* samples */ {
   },
   "steps": {
     "page": {
-      "id": "F1-2-V3H4",
+      "id": "F1-V3H4V3H402",
       "key": "handbook/release",
       "version": 1
     },
@@ -968,7 +968,7 @@ const samples = /* samples */ {
       "steps": {
         "read_from": [
           {
-            "page": "F1-2-V3H4",
+            "page": "F1-V3H4V3H402",
             "version": 1
           }
         ],
@@ -978,8 +978,8 @@ const samples = /* samples */ {
             "title": "Goes through Checks",
             "role": "Maker",
             "who": "agents/builder",
-            "uses": "F1-3-V3H4",
-            "to": "F1-4-V3H4"
+            "uses": "F1-V3H4V3H403",
+            "to": "F1-V3H4V3H404"
           },
           {
             "says": "The owner signs it.",
@@ -1003,7 +1003,7 @@ const samples = /* samples */ {
     "pages": [
       {
         "page": {
-          "id": "F1-2-V3H4",
+          "id": "F1-V3H4V3H402",
           "key": "handbook/release",
           "version": 1
         },
@@ -1019,12 +1019,12 @@ const samples = /* samples */ {
     "commit": 9,
     "run": "sys/runs/2026-02-06-6ed03d6a9fd0",
     "page": {
-      "id": "F1-2-V3H4",
+      "id": "F1-V3H4V3H402",
       "key": "handbook/release/release-14",
       "version": 1
     },
     "list": {
-      "id": "F1-2-V3H4",
+      "id": "F1-V3H4V3H402",
       "key": "handbook/release",
       "version": 1
     },
@@ -1061,7 +1061,7 @@ const samples = /* samples */ {
         "started_at": "2026-02-06T09:00:00Z",
         "work": {
           "page": {
-            "id": "F1-2-V3H4",
+            "id": "F1-V3H4V3H402",
             "key": "handbook/release/release-14",
             "version": 1
           },
@@ -1089,7 +1089,7 @@ const samples = /* samples */ {
     "started_at": "2026-02-06T09:00:00Z",
     "work": {
       "page": {
-        "id": "F1-2-V3H4",
+        "id": "F1-V3H4V3H402",
         "key": "handbook/release/release-14",
         "version": 1
       },
@@ -1182,7 +1182,7 @@ const samples = /* samples */ {
   "kept_steps": {
     "read_from": [
       {
-        "page": "F1-2-V3H4",
+        "page": "F1-V3H4V3H402",
         "version": 1
       }
     ],
@@ -1192,8 +1192,8 @@ const samples = /* samples */ {
         "title": "Goes through Checks",
         "role": "Maker",
         "who": "agents/builder",
-        "uses": "F1-3-V3H4",
-        "to": "F1-4-V3H4"
+        "uses": "F1-V3H4V3H403",
+        "to": "F1-V3H4V3H404"
       },
       {
         "says": "The owner signs it.",
@@ -1210,7 +1210,7 @@ const samples = /* samples */ {
     {
       "run": "sys/runs/2026-02-06-6ed03d6a9fd0",
       "page": {
-        "id": "F1-2-V3H4",
+        "id": "F1-V3H4V3H402",
         "key": "handbook/release/release-14",
         "version": 1
       },
@@ -1266,7 +1266,7 @@ const samples = /* samples */ {
     "started_at": "2026-02-06T09:00:00Z",
     "work": {
       "page": {
-        "id": "F1-2-V3H4",
+        "id": "F1-V3H4V3H402",
         "key": "handbook/release/release-14",
         "version": 1
       },

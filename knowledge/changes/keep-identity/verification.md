@@ -280,6 +280,21 @@ a_source_that_moved_is_no_change_of_the_page
   right: []
 ```
 
+**The id from commit, time and first address, 28 December.** On `5454f592`, with the tests changed and the code as it was:
+
+```text
+test address::tests::a_text_that_no_store_gives_is_no_id ... FAILED
+test works_an_id_out_from_the_log ... FAILED            (memory, SQLite and vault)
+  left: Some(FactId("F1-1-DC5W"))
+ right: Some(FactId("F1-GS6AP56SV0"))
+test a_setting_that_makes_one_more_fact_changes_no_id ... FAILED
+  left: ["F1-2-XMCT", "F1-4-XMCT", "F1-5-XMCT"]
+ right: ["F1-1-XMCT", "F1-2-XMCT", "F1-3-XMCT"]
+test a_copy_takes_every_move_along ... FAILED           (the copy gave `F3-1-EZX0`)
+```
+
+The third one is the mistake itself: `F1-2-XMCT` was the page `c`, and after one line in `factkeep.toml` it was the page `b`.
+
 ## Broken on purpose
 
 Each rule was broken by itself in a copy of the repository, and the tests were run. Each break was noticed.
@@ -423,6 +438,11 @@ Of the others, two showed code that did nothing, because another check covers it
 - 13 in the team and the review app, by the comparison of two spaces and by the tests above. Two were missed at first, and have a test now: the views of a page leave alone, and a page comes to the place at the moment when its views leave (`a_page_that_comes_during_a_move_keeps_its_views`, which tries each moment).
 - One is missed for good, because it changes nothing: whether a source is gone can be asked at its old address too, because the store leads on.
 
+**The id from commit, time and first address.** 11 breaks.
+
+- Noticed: the address left out of the id, the time left out, small letters taken as an id, and in SQLite the commit read anew for each id. For the last one the test got a limit first.
+- Missed, because each changes nothing: a store that looks beyond the moment of a past view (three stores), the comparison of the id after the lookup, and both of these together (three stores). A read of the past finds no later version, so a third net holds. No test had asked for it, and `reads_a_fact_by_its_id` does now.
+
 ## Green
 
 **1.1 and 1.2.** `cargo test -p factkeep-contract`: 54 passed, 0 failed.
@@ -537,6 +557,12 @@ One folder that gets another name, there and back, six times:
 
 After part 9: `cargo test` for the crates core, review, team, server, app, sync, the command line and `xtask`: 2,054 passed, 0 failed, 428 ignored. Clippy passes for the whole workspace.
 
+**The id from commit, time and first address.** On the first form of the change `contract`, `core`, `conformance`, `review`, `app`, `team`, `mcp` and the three stores gave 2,357 passed, 1 failed, 597 ignored. The one was `moves_a_place_of_10000_facts` in the vault: 240.2 seconds with a limit of 240, beside other builds. Alone it took 35 and 29 seconds. Then the lookup got a map for each commit, and `contract`, `conformance`, `app` and all four stores gave 682 passed, 0 failed, 15 ignored. After the last line in the shared suite, its tests ran again in the three stores, 65 each, without the one of 10,000, which ran in SQLite.
+
+10,000 facts of one commit, read by their ids in a build for tests: 0.08 seconds in memory, 0.5 in SQLite, 0.13 in a vault.
+
+The files that an earlier program wrote (`before.rs` in SQLite and in the vault) give the same answers apart from the id, and no row changed. Clippy for the whole workspace and `cargo xtask check` are clean. Of the server, 78 tests of the index and one of `changed` were run.
+
 ## Not run
 
 - `cargo xtask verify` as a whole and the walks were not run after 7.1.
@@ -550,3 +576,5 @@ After part 9: `cargo test` for the crates core, review, team, server, app, sync,
 - **Waits for the owner, and then replaced:** 8.1, a renamed file moves its page. `identity` says that an agent must not move a page that has a yes, and `folder-sync` says that a renamed file is the same page. Nothing of 8.1 is written. The change `keep-one-tree` answers it.
 - After the mends of part 9, the walks and `cargo xtask verify` as a whole were not run.
 - A folder with more than 500 pages does not move in one commit over a server. See 9.2.
+
+**The id from commit, time and first address.** The command line, the rest of the server, the documents, the walks, the tests of the web client and `cargo xtask verify` were not run. `docs/openapi.json` and the ids in the documents were changed by hand. The store over HTTP gives on what the server says, and was not run against a real one with the new ids. A space of a build from before was not opened as a whole. That two addresses of one commit give one id is not refused.

@@ -933,7 +933,7 @@ factkeep get price/hosting --json
         "status": "supported",
         "value": 25
       },
-      "id": "F1-1-5FNG",
+      "id": "F1-F7JWT4ANPP",
       "key": "price/hosting",
       "reasons": [
         {
@@ -1024,7 +1024,7 @@ factkeep set price/hosting --saw 1 --value 30 --json
       "status": "supported",
       "value": 25
     },
-    "id": "F1-1-5FNG",
+    "id": "F1-F7JWT4ANPP",
     "key": "price/hosting",
     "recorded_at": "2026-12-25T15:39:53.308Z",
     "version": 4

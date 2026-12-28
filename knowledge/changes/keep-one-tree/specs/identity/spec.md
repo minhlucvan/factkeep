@@ -15,6 +15,11 @@ A store SHALL give each item an id with its first entry, and MUST give the same 
 - **WHEN** a setting makes one more of these notes a fact
 - **THEN** the comment stands with the same page, and no other id has changed
 
+#### Scenario: A copy works its ids out
+- **GIVEN** a copy of a scope, in Git or in SQLite, with pages that moved, left and came back
+- **WHEN** someone works out an id from the first commit of a fact in this copy, its date and its address there
+- **THEN** it is the id that the copy gives, and reading by it gives that fact
+
 #### Scenario: A page is read by its id
 - **WHEN** someone reads `sys/ids/` and the id, in small letters, before the page moved and after
 - **THEN** both give the page at its address of that time, no list names this key, and writing to it is refused

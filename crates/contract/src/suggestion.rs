@@ -245,7 +245,7 @@ mod tests {
 
     #[test]
     fn its_place_names_the_page_and_the_agent() {
-        for id in ["F1042-K9F2A7QX3M", "F1042-3-K9F2"] {
+        for id in ["F1042-K9F2A7QX3M", "F7-S3Q2KRWK2P"] {
             let id = FactId::parse(id).unwrap();
             let at = Suggestion::key(&id, &key("agents/writer"), 2);
             assert_eq!(
@@ -260,7 +260,7 @@ mod tests {
         {
             assert_eq!(Suggestion::of(&key(other)), None, "{other}");
         }
-        assert_eq!(Suggestion::of(&key("sys/suggestions/f1042-3-k9f2/agents/writer/x")), None);
+        assert_eq!(Suggestion::of(&key("sys/suggestions/f1042-k9f2a7qx3m/agents/writer/x")), None);
     }
 
     /// Scenario: suggestions: The words are too long

@@ -583,7 +583,7 @@ mod tests {
         );
         assert_eq!(said(of("firm", None), of("firm", None)), [""; 0]);
         // It has another name now, and is the same.
-        let (one, other) = (Some("F1-2-V3H4"), Some("F2-2-V3H4"));
+        let (one, other) = (Some("F1-V3H4V3H402"), Some("F2-V3H4V3H402"));
         assert_eq!(said(of("company", one), of("firm", one)), [""; 0]);
         assert_eq!(said(of("firm", one), of("firm", other)).len(), 1);
         assert_eq!(said(None, of("firm", None)), [""; 0], "nobody said what the page is");

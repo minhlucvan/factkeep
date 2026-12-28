@@ -35,9 +35,8 @@ const FIRST_ABOVE: &str = "SELECT commit_id, recorded_at FROM versions JOIN comm
     WHERE key = ?1 AND commit_id <= ?2 AND version > ?3 ORDER BY commit_id LIMIT 1";
 const NEWEST_NUMBER: &str = "SELECT version FROM versions
     WHERE key = ?1 AND commit_id <= ?2 AND version <= ?3 ORDER BY commit_id DESC LIMIT 1";
-const PLACE_IN_COMMIT: &str = "SELECT count(*) FROM versions WHERE commit_id = ?1 AND key <= ?2";
 const KEYS_OF_COMMIT: &str = "SELECT key FROM versions WHERE commit_id = ?1 ORDER BY key";
-const KEY_AT_PLACE: &str = "SELECT key FROM versions WHERE commit_id = ?1 ORDER BY key LIMIT 1 OFFSET ?2";
+const COMMIT: &str = "SELECT recorded_at FROM commits WHERE id = ?1";
 const LAST_MOVE: &str = "SELECT id FROM moves ORDER BY id DESC LIMIT 1";
 const LAST_MOVE_OF: &str =
     "SELECT id FROM moves WHERE commit_id <= ?1 ORDER BY commit_id DESC, id DESC LIMIT 1";
@@ -162,8 +161,8 @@ struct View<'a> {
     at: i64,
     /// Every move of this view has a smaller number. It is 1 as long as nothing ever moved.
     end: i64,
-    /// The keys of a commit that was asked for more than once, so that a large import does not cost a count for each.
-    commits: RefCell<HashMap<i64, Option<Rc<[String]>>>>,
+    /// What a commit wrote, once something was asked for by its id, so that a large import is not read again for each.
+    commits: RefCell<HashMap<i64, Rc<HashMap<FactId, Key>>>>,
 }
 
 impl<'a> View<'a> {
@@ -211,24 +210,23 @@ impl<'a> View<'a> {
         }))
     }
 
-    fn place(&self, commit: i64, key: &Key) -> Result<usize, StoreError> {
-        let kept = self.commits.borrow().get(&commit).cloned();
-        let keys = match kept {
-            None => {
-                self.commits.borrow_mut().insert(commit, None);
-                let place = self.one(PLACE_IN_COMMIT, params![commit, key.as_str()], |row| row.get(0))?;
-                return Ok(usize::try_from(place.unwrap_or(0_i64)).unwrap_or(0));
+    /// The facts that a commit wrote, by the id of one that begins there.
+    fn wrote(&self, commit: i64) -> Result<Rc<HashMap<FactId, Key>>, StoreError> {
+        if let Some(kept) = self.commits.borrow().get(&commit) {
+            return Ok(Rc::clone(kept));
+        }
+        let mut wrote = HashMap::new();
+        if let Some(recorded_at) = self.one(COMMIT, params![commit], |row| row.get(0))? {
+            let (number, recorded_at) = (CommitId(count(commit)?), moment(recorded_at)?);
+            let mut query = self.connection.prepare_cached(KEYS_OF_COMMIT).map_err(backend)?;
+            for key in query.query_map([commit], |row| row.get::<_, String>(0)).map_err(backend)? {
+                let key = known(&key.map_err(backend)?)?;
+                wrote.insert(FactId::begun(number, recorded_at, &key), key);
             }
-            Some(Some(keys)) => keys,
-            Some(None) => {
-                let mut query = self.connection.prepare_cached(KEYS_OF_COMMIT).map_err(backend)?;
-                let found = query.query_map([commit], |row| row.get(0)).map_err(backend)?;
-                let keys: Rc<[String]> = found.collect::<Result<Vec<_>, _>>().map_err(backend)?.into();
-                self.commits.borrow_mut().insert(commit, Some(Rc::clone(&keys)));
-                keys
-            }
-        };
-        Ok(keys.partition_point(|other| other.as_str() <= key.as_str()))
+        }
+        let wrote = Rc::new(wrote);
+        self.commits.borrow_mut().insert(commit, Rc::clone(&wrote));
+        Ok(wrote)
     }
 
     /// The row of a version, by the key it was written at.
@@ -341,17 +339,16 @@ impl Log for View<'_> {
         let read = |row: &Row<'_>| Ok((row.get(0)?, row.get(1)?));
         let first = self.one(FIRST_ABOVE, params![key.as_str(), self.at, number(above)], read)?;
         let Some((commit, recorded_at)) = first else { return Ok(None) };
-        let place = self.place(commit, key)?;
-        Ok(Some(FactId::of(CommitId(count(commit)?), place, moment(recorded_at)?)))
+        Ok(Some(FactId::begun(CommitId(count(commit)?), moment(recorded_at)?, key)))
     }
 
-    fn written(&self, commit: CommitId, place: usize) -> Result<Option<(Key, u64)>, StoreError> {
-        let (commit, place) = (upto(commit.0), i64::try_from(place).unwrap_or(i64::MAX) - 1);
-        if commit > self.at || place < 0 {
+    fn written(&self, id: &FactId) -> Result<Option<(Key, u64)>, StoreError> {
+        let commit = upto(id.commit().0);
+        if commit > self.at {
             return Ok(None);
         }
-        let key: Option<String> = self.one(KEY_AT_PLACE, params![commit, place], |row| row.get(0))?;
-        key.map(|key| Ok((known(&key)?, count(self.last_move_of(commit)?)?))).transpose()
+        let key = self.wrote(commit)?.get(id).cloned();
+        key.map(|key| Ok((key, count(self.last_move_of(commit)?)?))).transpose()
     }
 
     fn newest(
@@ -636,9 +633,8 @@ mod tests {
             NEWEST_FROM_ROW,
             FIRST_ABOVE,
             NEWEST_NUMBER,
-            PLACE_IN_COMMIT,
             KEYS_OF_COMMIT,
-            KEY_AT_PLACE,
+            COMMIT,
             LAST_MOVE,
             LAST_MOVE_OF,
             LEFT,

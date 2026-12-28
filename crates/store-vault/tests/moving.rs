@@ -331,3 +331,36 @@ fn a_refused_move_leaves_everything_as_it_was() {
     let refused = go(&store, &[("b", "c")]).unwrap_err();
     assert!(matches!(refused, StoreError::NotRecorded(_)), "{refused}");
 }
+
+/// What an id names must not depend on what else is a fact. Before, each id after the new one in its commit meant the
+/// next page, and with it what hangs on an id, such as the limit of a mandate.
+///
+/// Scenario: identity: The first commit gets one more fact
+#[test]
+fn a_setting_that_makes_one_more_fact_changes_no_id() {
+    let repo = Repo::new();
+    for name in ["b", "c", "d/e"] {
+        repo.put(&format!("{name}.md"), PLAIN);
+    }
+    // Both stand before one of the others, and are no facts until a setting knows this word.
+    for name in ["a", "b2"] {
+        repo.put(&format!("{name}.md"), "---\nstatus: sure\n---\nWords.\n");
+    }
+    repo.commit_all();
+    let ids = |store: &VaultStore, names: &[&str]| -> Vec<String> {
+        names.iter().map(|name| get(store, name, At::Latest).unwrap().id.unwrap().to_string()).collect()
+    };
+    let store = repo.open();
+    assert_eq!(names(&store, At::Latest), ["b", "c", "d/e"]);
+    let first = ids(&store, &["b", "c", "d/e"]);
+    drop(store);
+
+    repo.put("factkeep.toml", "[status]\nsure = \"supported\"\n");
+    let store = repo.open();
+    assert_eq!(names(&store, At::Latest), ["a", "b", "b2", "c", "d/e"]);
+    assert_eq!(ids(&store, &["b", "c", "d/e"]), first);
+    for (name, id) in ["b", "c", "d/e"].into_iter().zip(&first) {
+        let found = get(&store, &format!("sys/ids/{}", id.to_lowercase()), At::Latest).unwrap();
+        assert_eq!(found.key, key(name), "{id}");
+    }
+}
