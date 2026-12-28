@@ -103,12 +103,17 @@ Whoever may write SHALL be able to put a page at the side before or after the ot
 - **THEN** a line shows where it would go. After letting go it is the first one for everybody. Whoever may only read cannot do this
 
 ### Requirement: The side shows where one is
-The side SHALL show a few pages of an open place first and say how many more there are. The page that is read SHALL stand there too, wherever it is in its place, and SHALL be in sight in a low window. A place that a person opened SHALL stay open on the next page.
+The side SHALL show a few pages of an open place first and say how many more there are. The page that is read SHALL stand there too, wherever it is in its place, and SHALL be in sight in a low window. A place that a person opened, or that opened on the way to a page, SHALL stay open until a person closes it.
 
 #### Scenario: The page that is read stands far down
 - **GIVEN** a place with 79 pages, in a low window
 - **WHEN** a person opens the 71st
 - **THEN** the side shows the first eight, that page, and "70 more". The page is in sight. After a press on "70 more" the keyboard is on the ninth, and the page stands there once
+
+#### Scenario: The reader leaves a place
+- **GIVEN** a closed place
+- **WHEN** a person opens a page in it, and then goes to "People and agents"
+- **THEN** the place opens with the page, and stays open after the person left it. One press closes it
 
 #### Scenario: The lists above the page come late
 - **GIVEN** a page that is read and stands far down at the side, in a low window
