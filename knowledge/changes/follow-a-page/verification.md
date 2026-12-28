@@ -141,6 +141,8 @@ The tools have at most 10,000 characters, by the test `the_tools_are_short`.
 
 **4.5, on the merge with `68fae413`.** Contract, core and team: 49 programs, 1,747 passed, 0 failed, 570 ignored. The tests of `following`, `handing_in` and `placing` over a vault passed too: 72, 17 and 20. Clippy with all targets of the three: nothing.
 
+**On the seventh join, `f6347c7c`.** Contract, core and team: 49 programs, 1,747 passed, 0 failed, 570 ignored. Clippy with all targets of the three and `cargo xtask check`: nothing.
+
 ## Breaks on purpose
 
 Each of 26 changes to `crates/core/src/steps*` was made alone in a copy, and at least one test failed:
@@ -183,3 +185,12 @@ Three were not caught at first: code left out in silence, a name in the words of
 - The tests of `web/`: `tsc` and `vitest` are not in this worktree. `Today` got the list `mine` in `web/client/shapes.ts` and its sample
 - Whether agents still pick the right tool with the new words. That is a paid trial
 - Refusing to read steps while nobody can say where links lead: no test brings the server into that state
+
+### In the eighth join, 2026-12-28
+
+On a9760a54, which holds work that follows a page, the manual, what a policy says, the map without held mandates and the mends of mandates: `cargo xtask verify`: passed, 3,436 tests, 0 failed. All walks on a release build: 153 passed, 2 failed.
+
+- `a_policy_says_which_version_holds`: the test looked for `v=1` in the text of the page instead of in its address. The page was right.
+- `what_others_wrote_does_nothing`: stood still once for three minutes while other programs were at work, and passed 7 times in a row by itself. Why it stood still is not known.
+
+With the test mended, all walks again: 155 passed, 0 failed, in 186 s.

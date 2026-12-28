@@ -53,20 +53,15 @@ impl Name {
         match self {
             Self::Find => "Search the facts. Start here. Without words it lists them all.",
             Self::Get => "Read facts in full by key, with why any needs attention.",
-            Self::Explain => {
-                "Show every source below a fact with its evidence, the version used and the one now, and what rests on it."
-            }
-            Self::History => "Show what each version of a fact changed, newest first.",
+            Self::Explain => "Each source below a fact, its evidence, and what rests on it.",
+            Self::History => "What each version of a fact changed, newest first.",
             Self::Check => {
-                "List the facts that need attention and why: stale because a source moved, due, disputed, or \
-                 no support. Those under `proposed` wait for a person: leave them."
+                "The facts that need attention, and why. Those under `proposed` wait for a person: leave them."
             }
             Self::Write => {
                 "Add or change facts, all or nothing. To change one, give the version you `saw` and only what changes. Then `check` what became stale, and repair that."
             }
-            Self::Manual => {
-                "How each tool and job works, with examples. Without `topic` it lists them."
-            }
+            Self::Manual => "How each tool and job works, with examples. Without `topic` it lists them.",
         }
     }
 

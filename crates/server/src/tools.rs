@@ -253,8 +253,7 @@ struct PushInput {
     /// Tips you used
     #[serde(default)]
     used: Vec<String>,
-    /// Tips for next time: {"key": "sales/tips/ask", "title", "when", "do", "why", "ends_if"}. `saw`
-    /// changes one
+    /// Tips for next time: key such as sales/tips/ask, title, when, do, why, ends_if. `saw` changes one
     #[serde(default)]
     learned: Vec<Map<String, Value>>,
     /// Keys to give that need no change, each with why
@@ -262,7 +261,7 @@ struct PushInput {
     stays: BTreeMap<Key, String>,
     #[serde(default)]
     done: bool,
-    /// Words only you try: page, saw, edits [{old, new}], why, in a folder path
+    /// Other words for a page, which only you try: see `manual`
     #[serde(default)]
     #[schemars(with = "Option<Map<String, Value>>")]
     suggest: Option<Value>,

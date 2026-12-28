@@ -106,8 +106,7 @@ Now let your agent do this work: [Teach your agent](docs/start.md#teach-your-age
 
 ## What it does not do yet
 
-- **You cannot edit the text of a page in the browser.** An agent does it, or you change the file in [a folder that is in step](docs/folder.md).
-- **Excel, Word, PowerPoint and PDF files are only stored and downloaded.**
+- **You cannot upload a file in the browser.** The command line or [a folder that is in step](docs/folder.md) brings it in. Excel, Word, PowerPoint and PDF files are only stored and downloaded.
 - **No real agent has gone the whole way** from the first command to the journal.
 - **Nobody has used it on Linux or Windows,** or run the server in a container or behind a real TLS proxy.
 - **Without a server there are no accounts.** Anyone who can read the store can read every fact in it, and a name is only what the writer says.

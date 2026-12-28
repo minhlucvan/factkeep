@@ -2406,7 +2406,7 @@
           },
           "saw": {
             "$ref": "#/components/schemas/Version",
-            "description": "Its newest version, as whoever changes it read it."
+            "description": "The version that stands, as whoever changes it read it: the one that waits, or else the approved one."
           },
           "title": {
             "description": "What people call it. The address stays.",
@@ -9641,7 +9641,7 @@
                 "type": "null"
               }
             ],
-            "description": "The words of a person from which its newest version was made."
+            "description": "The words of a person from which it was made."
           },
           "corrected": {
             "description": "How many of its last changes people corrected.",
@@ -9716,7 +9716,7 @@
                 "type": "null"
               }
             ],
-            "description": "The version of the plugin that brought its newest version."
+            "description": "The version of the plugin that brought it."
           },
           "problem": {
             "description": "Why nobody can read it.",
@@ -9742,6 +9742,17 @@
             "minimum": 0,
             "type": "integer"
           },
+          "suggested_asked": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AskedFor"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The words of a person from which the version that waits was made."
+          },
           "suggested_at": {
             "anyOf": [
               {
@@ -9759,6 +9770,17 @@
               "string",
               "null"
             ]
+          },
+          "suggested_plugin": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Dependency"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The version of the plugin that brought the version that waits."
           },
           "title": {
             "default": "",
@@ -9790,7 +9812,7 @@
             "type": "array"
           },
           "written_by": {
-            "description": "Who wrote its newest version, approved or not.",
+            "description": "Who wrote the approved version, or else the newest one. `asked` and `plugin` are of the same version.",
             "type": [
               "string",
               "null"
@@ -9909,7 +9931,7 @@
                 "type": "null"
               }
             ],
-            "description": "The words of a person from which its newest version was made."
+            "description": "The words of a person from which it was made."
           },
           "called": {
             "additionalProperties": false,
@@ -10068,7 +10090,7 @@
                 "type": "null"
               }
             ],
-            "description": "The version of the plugin that brought its newest version."
+            "description": "The version of the plugin that brought it."
           },
           "policies": {
             "description": "The policies that hold where it works. Whether they fit, nobody says here.",
@@ -10114,6 +10136,17 @@
             "minimum": 0,
             "type": "integer"
           },
+          "suggested_asked": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AskedFor"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The words of a person from which the version that waits was made."
+          },
           "suggested_at": {
             "anyOf": [
               {
@@ -10131,6 +10164,17 @@
               "string",
               "null"
             ]
+          },
+          "suggested_plugin": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Dependency"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The version of the plugin that brought the version that waits."
           },
           "title": {
             "default": "",
@@ -10162,7 +10206,7 @@
             "type": "array"
           },
           "written_by": {
-            "description": "Who wrote its newest version, approved or not.",
+            "description": "Who wrote the approved version, or else the newest one. `asked` and `plugin` are of the same version.",
             "type": [
               "string",
               "null"
@@ -28164,13 +28208,14 @@
                 }
               }
             },
-            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `not_ready`, `place_taken`, `taken`.",
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `name_taken`, `not_ready`, `place_taken`, `taken`.",
             "x-codes": [
               "conflict",
               "exists",
               "locked",
               "lost",
               "moved",
+              "name_taken",
               "not_ready",
               "place_taken",
               "taken"
@@ -28341,13 +28386,14 @@
                 }
               }
             },
-            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `not_ready`, `place_taken`, `taken`.",
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `name_taken`, `not_ready`, `place_taken`, `taken`.",
             "x-codes": [
               "conflict",
               "exists",
               "locked",
               "lost",
               "moved",
+              "name_taken",
               "not_ready",
               "place_taken",
               "taken"
@@ -28518,13 +28564,14 @@
                 }
               }
             },
-            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `not_ready`, `place_taken`, `taken`.",
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `name_taken`, `not_ready`, `place_taken`, `taken`.",
             "x-codes": [
               "conflict",
               "exists",
               "locked",
               "lost",
               "moved",
+              "name_taken",
               "not_ready",
               "place_taken",
               "taken"
@@ -28695,13 +28742,14 @@
                 }
               }
             },
-            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `not_ready`, `place_taken`, `taken`.",
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `name_taken`, `not_ready`, `place_taken`, `taken`.",
             "x-codes": [
               "conflict",
               "exists",
               "locked",
               "lost",
               "moved",
+              "name_taken",
               "not_ready",
               "place_taken",
               "taken"
@@ -28872,13 +28920,14 @@
                 }
               }
             },
-            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `not_ready`, `place_taken`, `taken`.",
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `name_taken`, `not_ready`, `place_taken`, `taken`.",
             "x-codes": [
               "conflict",
               "exists",
               "locked",
               "lost",
               "moved",
+              "name_taken",
               "not_ready",
               "place_taken",
               "taken"
@@ -29049,13 +29098,14 @@
                 }
               }
             },
-            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `not_ready`, `place_taken`, `taken`.",
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `name_taken`, `not_ready`, `place_taken`, `taken`.",
             "x-codes": [
               "conflict",
               "exists",
               "locked",
               "lost",
               "moved",
+              "name_taken",
               "not_ready",
               "place_taken",
               "taken"
@@ -29897,13 +29947,14 @@
                 }
               }
             },
-            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `not_ready`, `place_taken`, `taken`.",
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `name_taken`, `not_ready`, `place_taken`, `taken`.",
             "x-codes": [
               "conflict",
               "exists",
               "locked",
               "lost",
               "moved",
+              "name_taken",
               "not_ready",
               "place_taken",
               "taken"

@@ -294,7 +294,7 @@ fn nobody_approves_steps_from_the_command_line_without_the_right() {
     let office = Office::new();
     office.done(&office.ben, "steps.read", &json!({"key": PAGE}));
     let id = office.read(&format!("page?key={PAGE}"))["id"].as_str().unwrap().to_owned();
-    let steps = format!("sys/steps/{id}");
+    let steps = format!("sys/steps/{}", id.to_lowercase());
     for key in [&office.ben, &office.builder] {
         let someone = Someone::logged_in(&office.server, key).with("FACTKEEP_KEY", key);
         let refused = someone.refused_in(&someone.work, &["approve", &steps, "--saw", "1"]);

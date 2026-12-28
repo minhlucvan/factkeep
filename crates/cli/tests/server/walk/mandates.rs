@@ -493,14 +493,82 @@ fn a_change_over_a_newer_version_is_not_saved() {
     shop.shows("1 change not saved");
     shop.write("mandates/tea-prices", Some(1), &terms(&json!({"per_day": 5})));
     shop.shows("A newer version waits for a yes.");
-    shop.press("Save");
-    shop.shows("changed");
+    shop.shows("Someone changed this mandate meanwhile. What you typed is still here and not saved.");
+    assert_eq!(shop.tab.run(&has_button("Save")), false, "first they look at the newer one");
     let got = shop.tab.post("/v1/store/get", &json!({"keys": ["mandates/tea-prices"]}));
     assert_eq!(got["records"][0]["version"], json!(2), "nothing is written over the newer one");
     // What was typed is still there, to copy it.
     shop.tab.until("document.querySelector('.own-words')?.value.includes('And the shop is small.')");
     shop.press("Leave it");
     shop.tab.until("!document.querySelector('.own-words')");
+    shop.tab.ends_clean();
+}
+
+/// Whether a button with this name is there.
+fn has_button(name: &str) -> String {
+    format!("[...document.querySelectorAll('button')].some((it) => it.textContent === {})", json!(name))
+}
+
+/// Scenario: trust-page: Both changed the same limit
+/// Scenario: trust-page: Somebody decided in between
+#[test]
+#[ignore = "it needs a browser"]
+fn what_was_typed_stays_whatever_comes_meanwhile() {
+    let mut shop = Prices::new();
+    let place = "mandates/tea-prices";
+    let says = |shop: &Prices| {
+        let story = shop.tab.post("/v1/store/get", &json!({"keys": [place]}));
+        story["records"][0]["version"].clone()
+    };
+    let put = |shop: &mut Prices, line: &str, value: &str| {
+        shop.tab.run(&format!("{}.click()", line_of(line)));
+        shop.tab.until("document.activeElement.classList.contains('writing')");
+        shop.tab.run("document.activeElement.select()");
+        shop.tab.browser.write(value);
+    };
+    shop.write(place, Some(1), &terms(&json!({"per_day": 60})));
+    shop.tab.go(TEA_PRICES, IS_TOLD);
+    shop.shows("A newer version waits for a yes.");
+    shop.press("Change the words");
+    shop.tab.until("document.activeElement.classList.contains('own-words')");
+    shop.tab.browser.write(" And the shop is small.");
+    // A newer one comes while the box is still open. It is shown when the box closes, and not before.
+    put(&mut shop, "Changes a day", "50");
+    shop.write(place, Some(2), &terms(&json!({"per_day": 70})));
+    std::thread::sleep(std::time::Duration::from_secs(1));
+    assert_eq!(shop.tab.run("document.activeElement.value"), "50", "the box stays");
+    shop.tab.browser.key("Enter");
+    shop.shows("at most 70. You typed at most 50, not saved");
+    let words = "document.querySelector('.own-words')?.value.includes('And the shop is small.')";
+    assert_eq!(shop.tab.run(words), true);
+    assert_eq!(shop.tab.run(&has_button("Save")), false, "first they look at the newer one");
+    shop.press("Go on with my changes");
+    shop.shows("at most 50, not saved");
+    shop.shows("2 changes not saved");
+
+    // Somebody says yes to exactly what they see.
+    shop.yes(place, 3);
+    shop.tab.until("!document.querySelector('[aria-label=\"Waits for a yes\"]')");
+    shop.shows("at most 50, not saved");
+    assert_eq!(shop.tab.run(words), true);
+    shop.press("Save");
+    shop.shows("A newer version waits for a yes. Until then the one below holds.");
+    shop.shows("at most 50, was at most 70");
+    assert_eq!(says(&shop), json!(4));
+
+    // Somebody says no. The approved one stands again, and nothing of the refused one comes back.
+    put(&mut shop, "For you to check", "9");
+    shop.tab.browser.key("Enter");
+    shop.shows("9 of 100, if you like, not saved");
+    shop.tab.post("/v1/team/review", &json!({"key": place, "saw": 4, "act": "refuse", "text": "So."}));
+    shop.shows("A person said no to the version that you had.");
+    shop.shows("You typed 9 of 100, if you like, not saved");
+    shop.press("Go on with my changes");
+    shop.press("Save");
+    shop.shows("A newer version waits for a yes. Until then the one below holds.");
+    shop.shows("9 of 100, if you like, was 20 of 100, if you like");
+    assert_eq!(says(&shop), json!(5));
+    assert_eq!(shop.tab.run("document.body.innerText.includes('was at most 70')"), false, "it is 70 again");
     shop.tab.ends_clean();
 }
 

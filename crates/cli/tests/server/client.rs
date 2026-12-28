@@ -242,7 +242,8 @@ impl Server {
         headers.extend(run.map(|run| ("X-Factkeep-Instance", run)));
         let answer = self.ask("POST", "/mcp", &headers, call.to_string().as_bytes()).json();
         let Some(text) = answer["result"]["content"][0]["text"].as_str() else { return Err(answer) };
-        let said = serde_json::from_str(text).unwrap();
+        // The manual answers in Markdown.
+        let said = serde_json::from_str(text).unwrap_or_else(|_| json!(text));
         if answer["result"]["isError"] == true { Err(said) } else { Ok(said) }
     }
 

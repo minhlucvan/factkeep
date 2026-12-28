@@ -246,7 +246,7 @@ fn both_generations_of_clients_are_served() {
     let found = new.ask("server/discover", &json!({"_meta": meta}));
     assert!(found["result"]["instructions"].as_str().unwrap().contains("stored data"), "{found}");
     let listed = new.ask("tools/list", &json!({"_meta": meta}));
-    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 6);
+    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 7);
     let called = new.ask("tools/call", &json!({"name": "find", "arguments": {}, "_meta": meta}));
     assert!(!read(&called).refused);
 }

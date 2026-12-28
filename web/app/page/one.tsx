@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
-import type { Called, ChangedCollection, Column, Commit, Face, Held, Kind, Page as PageShown, PageAt, PlaceIn, Reviewed } from "../../client/shapes.ts";
+import type { Called, ChangedCollection, Column, Commit, Face, Held, Kind, Page as PageShown, PageAt, PlaceIn, Policy, Reviewed } from "../../client/shapes.ts";
 import type { Space } from "../../client/space.ts";
 import { Refusal } from "../../client/wire.ts";
 import { Below, hasWords, isBare, LinkedContext, linkedIn, LivesIn, OUTSIDE, partsOf, Text, whereTo, type Rows } from "../folder/index.tsx";
@@ -8,7 +8,7 @@ import { addressOf, Adds, Page, PageMenu, type KindOfProperty, type PageLook, St
 import { toPage } from "../heights.ts";
 import { lookOf } from "../looks.ts";
 import { usePlace } from "../place.ts";
-import { belowOf, besidesOf, calledOf, folderAddress, pageOf, placesIn, reviewOf, rowsOf, TODAY, touchedBy, versionsOf } from "../questions.ts";
+import { belowOf, besidesOf, calledOf, folderAddress, pageOf, placesIn, reviewOf, rowsOf, TODAY, touchedBy, TRUST, versionsOf } from "../questions.ts";
 import { goesToo } from "../trash/index.tsx";
 import { copyName, forPrograms } from "../programs.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
@@ -21,6 +21,7 @@ import { Title } from "../../design/title.tsx";
 import { coverOf } from "./cover.ts";
 import { useCover } from "./cover-menu.tsx";
 import { frameChange, lookIn } from "./frame.ts";
+import { AllHere, InTheTrash, isPolicy, usePolicy, WasThen } from "./holding.tsx";
 import { IconMenu } from "./icon-menu.tsx";
 import { lookNow } from "./icon.ts";
 import { coversOf, sourcesOf } from "./covers.ts";
@@ -145,6 +146,7 @@ function Written({ page, title, look: lookOfPage, way, query, isNew = false, wai
   const { say, tell } = telling;
   const { key, version, newest, trashed } = page;
   const isOld = version !== newest;
+  const policy = usePolicy(key);
   // A text is a column that is easy to read, and a table needs the room.
   const { value: below } = useAnswer<Rows>(belowOf(key));
   const { frame } = page;
@@ -153,7 +155,7 @@ function Written({ page, title, look: lookOfPage, way, query, isNew = false, wai
   const writes = mayWrite && !frame.locked;
   const { part: editor, why: whyNoEditor } = useEditor(writes);
   const { writing, left, why: whyNoText } = useWriting(space, page, writes, editor);
-  const touched = [pageOf(key), versionsOf(key), besidesOf(key), belowOf(key), placesIn(way.length ? (parents(key).at(-1) ?? "") : "")];
+  const touched = [...(isPolicy(key) ? [TRUST, TODAY] : []), pageOf(key), versionsOf(key), besidesOf(key), belowOf(key), placesIn(way.length ? (parents(key).at(-1) ?? "") : "")];
 
   /** Does one thing, once, and says if it did not work. */
   const isBusy = useRef(false);
@@ -276,8 +278,8 @@ function Written({ page, title, look: lookOfPage, way, query, isNew = false, wai
       {trashed && (
         <Banner>
           <p>
-            This page is in the trash. <b>{nameOf(page.by.agent ?? page.by.person ?? "someone")}</b>
-            {page.by.agent && " (agent)"} put it there, <When at={page.at} />. It is in no list, and its versions are all here.
+            <InTheTrash policy={policy} /> <b>{nameOf(page.by.agent ?? page.by.person ?? "someone")}</b>
+            {page.by.agent && " (agent)"} put it there, <When at={page.at} />. <AllHere policy={policy} />
           </p>
           {page.writes && (
             <Press kind="solid" onClick={() => void does("/api/page/back", { key, saw: newest }, touchedBy(key))}>
@@ -289,7 +291,7 @@ function Written({ page, title, look: lookOfPage, way, query, isNew = false, wai
       {isOld && (
         <Banner>
           <p>
-            <b>{nameOf(page.by.agent ?? page.by.person ?? "someone")}</b> {version === 1 ? "made" : "changed"} the page, <When at={page.at} />. This is how the page was then.
+            <b>{nameOf(page.by.agent ?? page.by.person ?? "someone")}</b> {version === 1 ? "made" : "changed"} the page, <When at={page.at} />. <WasThen policy={policy} version={version} />
           </p>
           {page.writes && !trashed && (
             <Press kind="solid" onClick={() => void bringBack()}>
@@ -299,7 +301,7 @@ function Written({ page, title, look: lookOfPage, way, query, isNew = false, wai
           <Press onClick={() => go(folderAddress(key))}>Back to now</Press>
         </Banner>
       )}
-      <Judged page={page} isBehind={waits !== undefined} writing={writing} isPlain={isOld || isNew} touched={touched} does={does}>
+      <Judged page={page} policy={policy} isBehind={waits !== undefined} writing={writing} isPlain={isOld || isNew} touched={touched} does={does}>
         <WithProperties page={frame.locked ? { ...page, writes: false } : page} adding={adding} onAdding={setAdding} touched={touched} does={does} />
         {left && editor && !isOld && <editor.Left writing={left} />}
         {writing && editor ? (
@@ -411,10 +413,10 @@ function WithProperties({ page, adding, onAdding, touched, does }: { page: PageS
 const mandatesOf = ({ accepted }: PageShown, review: Reviewed | undefined): string[] => [...new Set([accepted?.mandate, review?.ruling?.mandate, ...(review?.ruling?.also ?? []).map(({ mandate }) => mandate)].flatMap((one) => one?.key ?? []))];
 
 type About = { key: string; version: number; shown: string } | undefined;
-type JudgedOwn = { page: PageShown; isBehind: boolean; writing: Writing | undefined; isPlain: boolean; touched: readonly string[]; does: Does; children: React.ReactNode };
+type JudgedOwn = { page: PageShown; policy: Policy | undefined; isBehind: boolean; writing: Writing | undefined; isPlain: boolean; touched: readonly string[]; does: Does; children: React.ReactNode };
 
 /** What stands above and below the text for whoever has to know whether it is right. */
-function Judged({ page, isBehind, writing, isPlain, touched, does, children }: JudgedOwn) {
+function Judged({ page, policy, isBehind, writing, isPlain, touched, does, children }: JudgedOwn) {
   const space = useSpace();
   const { tell, say } = useTelling();
   const { key, version, approved } = page;
@@ -473,7 +475,7 @@ function Judged({ page, isBehind, writing, isPlain, touched, does, children }: J
   return (
     <>
       {/* The text stays at its place in here, whatever comes and goes beside it. Else the cursor would be lost. */}
-      <Above page={page} review={review} me={me} called={called?.names} covers={covers} isCurrent={!isBehind && isSaved} isSeen={hasSeen(page, seen, me)} onSeen={onSeen} onGo={go} onStill={() => void does("/api/page/still", { key, saw: version, moved: page.moved })} onRefuse={() => { begin({ what: "no" }); go(); }} />
+      <Above page={page} review={review} me={me} policy={policy} called={called?.names} covers={covers} isCurrent={!isBehind && isSaved} isSeen={hasSeen(page, seen, me)} onSeen={onSeen} onGo={go} onStill={() => void does("/api/page/still", { key, saw: version, moved: page.moved })} onRefuse={() => { begin({ what: "no" }); go(); }} />
       {children}
       {!isPlain && <Yes
         pageKey={key}

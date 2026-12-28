@@ -3,7 +3,9 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use factkeep_contract::{Dependency, Key, Record, Ruling, State, StoppedBy, Timestamp, Version};
+use factkeep_contract::{
+    Artifact, Dependency, Key, Record, Ruling, State, Status, StoppedBy, Timestamp, Version,
+};
 use factkeep_core::accepts_at;
 
 use super::following::Signer;
@@ -83,6 +85,16 @@ impl Index {
     /// Every address at which something stands.
     pub fn keys(&self) -> impl Iterator<Item = &Key> {
         self.versions.keys()
+    }
+
+    /// Whether this newest version of a mandate waits for a yes, beside the approved one. After a no it does not.
+    pub fn mandate_waits(&self, approved: Option<Version>, newest: &Record) -> bool {
+        let decision = self.decided.get(&newest.key);
+        let is_refused = decision.is_some_and(|one| one.about == Some(newest.version) && !one.approves);
+        Some(newest.version) > approved
+            && !is_refused
+            && !matches!(newest.fact.status, Status::Wrong | Status::Superseded)
+            && !Artifact::is_trashed(&newest.fact)
     }
 
     /// What a person calls it.

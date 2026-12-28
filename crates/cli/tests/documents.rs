@@ -103,7 +103,7 @@ cd ..
         "it needs a server at that name. agent-team.md runs it without the address",
     ),
     (
-        "factkeep get https://facts.example.com/w/reports/may\n",
+        "factkeep get https://facts.example.com/pages/reports/may\n",
         "it needs a server at that name. agent-team.md runs it with the address of its own server",
     ),
     (

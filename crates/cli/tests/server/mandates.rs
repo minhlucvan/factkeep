@@ -604,6 +604,61 @@ fn the_map_names_mandates_without_limits() {
     assert_eq!((&map["mandates"], &map["more_mandates"]), (&json!([]), &json!(0)));
 }
 
+/// The last day of one is in `crates/server/src/map.rs`, because nobody can give one that is over.
+///
+/// Scenario: trust-page: One stands inside another that is paused
+/// Scenario: trust-page: Nobody can read one of them
+#[test]
+fn the_map_leaves_out_what_another_mandate_holds() {
+    const FEW: &str = "mandates/tea-prices/few";
+    const WIDE: &str = "mandates/tea-prices/wide";
+    let mut shop = Shop::with(&json!({}));
+    // The map is only drawn of a place that has pages.
+    shop.approve("shop/market", &page("The market", "What we buy."));
+    // This one reaches further than the one around it, and works where both do.
+    let mut wide = terms(&json!({"per_day": 7}));
+    wide["covers"]["scope"] = json!("shop");
+    for (key, terms) in [(FEW, terms(&json!({"per_day": 1}))), (WIDE, wide)] {
+        shop.hand_in(key, &terms);
+        shop.judge(key, 1, "approve");
+    }
+    let named = |shop: &Shop| {
+        let map = shop.read(&shop.writer, "/v1/map?in=shop/market");
+        assert_eq!(map["more_mandates"], 0, "{map}");
+        let all = map["mandates"].as_array().unwrap().iter();
+        let mut all: Vec<String> = all.map(|one| one["key"].as_str().unwrap().to_owned()).collect();
+        all.sort();
+        all
+    };
+    assert_eq!(named(&shop), [PLACE, FEW, WIDE]);
+    shop.server.post(&shop.ana, "/v1/do/mandate.pause", &json!({"mandate": PLACE})).is(200);
+    assert_eq!(named(&shop), [""; 0], "those inside it accept nothing either");
+    shop.server.post(&shop.ana, "/v1/do/mandate.resume", &json!({"mandate": PLACE})).is(200);
+    assert_eq!(named(&shop), [PLACE, FEW, WIDE]);
+    // An inner one that is paused holds only what it covers itself.
+    shop.server.post(&shop.ana, "/v1/do/mandate.pause", &json!({"mandate": FEW})).is(200);
+    assert_eq!(named(&shop), [PLACE, WIDE]);
+    shop.server.post(&shop.ana, "/v1/do/mandate.resume", &json!({"mandate": FEW})).is(200);
+
+    let kept = |shop: &Shop, key: &str| {
+        let files = shop.record(key)["fact"]["value"]["_artifact"]["body"]["folder"].clone();
+        let sha = files["mandate.toml"]["sha256"].as_str().unwrap().to_owned();
+        shop.folder.path.join("workspaces/acme/files").join(&sha[..2]).join(sha)
+    };
+    // Nobody can tell what one without its file is about. Inside, it holds the one around it too.
+    for key in [PLACE, FEW] {
+        let file = kept(&shop, key);
+        let bytes = std::fs::read(&file).unwrap();
+        for (is_there, wanted) in [(false, vec![]), (true, vec![PLACE, FEW, WIDE])] {
+            shop.server.stop();
+            assert_eq!(shop.server.ended(), Some(0));
+            if is_there { std::fs::write(&file, &bytes) } else { std::fs::remove_file(&file) }.unwrap();
+            shop.server = shop.folder.serve();
+            assert_eq!(named(&shop), wanted, "{key}, its file is there: {is_there}");
+        }
+    }
+}
+
 /// Scenario: trust-page: One of them goes on
 #[test]
 fn one_goes_on_after_all_were_paused() {

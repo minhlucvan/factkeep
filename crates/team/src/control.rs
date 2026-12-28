@@ -222,24 +222,28 @@ impl<S: Store> Team<S> {
             None => (None, Some("it cannot be read".into())),
         };
         let approved = given.map(|given| given.version);
-        let is_open = |record: &&Record| {
-            Some(record.version) > approved
-                && !matches!(record.fact.status, Status::Wrong | Status::Superseded)
-                && !Artifact::is_trashed(&record.fact)
-        };
-        let suggested = newest.filter(is_open);
+        let suggested = newest.filter(|record| self.index().mandate_waits(approved, record));
+        // Where it came from is told of one version, also if a newer one waits or was refused.
+        let stands = given.map_or(newest, |given| given.record.as_ref());
         let writer = |one: &Record| one.by.agent.clone().or_else(|| one.by.person.clone());
-        let asked = match newest {
+        let asked = match stands {
             Some(record) => self.words_for(record).await?,
+            None => None,
+        };
+        let suggested_asked = match suggested {
+            Some(record) if approved.is_some() => self.words_for(record).await?,
+            Some(_) => asked.clone(),
             None => None,
         };
         let mut line = MandateLine {
             asked,
-            plugin: newest.and_then(plugin_of).cloned(),
+            plugin: stands.and_then(plugin_of).cloned(),
             given_at: given.filter(|given| !given.by.is_empty()).map(|given| given.since),
-            written_by: newest.and_then(writer),
+            written_by: stands.and_then(writer),
             suggested_by: suggested.and_then(writer),
             suggested_at: suggested.map(|one| one.recorded_at),
+            suggested_asked,
+            suggested_plugin: suggested.and_then(plugin_of).cloned(),
             title: given
                 .map(|given| given.title.clone())
                 .or_else(|| newest.map(|record| title_in(&key, &record.fact.value)))

@@ -429,7 +429,9 @@ fn a_person_decides_on_the_page() {
     let page = |path: &str| format!("{}{path}", address(&server));
     let pages = [page("/w/reports/may"), page("/w/price/may"), page(&task.replacen("sys/tasks/", "/t/", 1))];
     let words = text(&person.run(&["inbox"]));
-    for page in &pages {
+    // A text is read where one writes it. A refusal below knows only the key, so it names the page that shows anything.
+    let waits = [page("/pages/reports/may"), pages[1].clone(), pages[2].clone()];
+    for page in &waits {
         assert!(words.contains(page), "{page}: {words}");
         assert!(words.find(page) < words.find("ready"), "what waits comes first: {words}");
         server

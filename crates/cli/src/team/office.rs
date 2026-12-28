@@ -101,6 +101,15 @@ pub fn page(app: &str, key: &Key) -> String {
     }
 }
 
+/// The page of a text, where a person reads and writes it. Only a page of text stands there: at the place of a plain
+/// fact the app shows an empty page, and a handbook gets its yes where its tools and its rights stand too.
+pub fn text_page(app: &str, key: &Key) -> String {
+    match key.as_str() {
+        name if name.starts_with("sys/") || name.starts_with("agents/") => page(app, key),
+        name => format!("{app}pages/{name}"),
+    }
+}
+
 /// The page of any key. Of what the program keeps for itself, only tasks, their drafts and the rules of folders have one.
 pub fn page_of(app: &str, key: &Key) -> Option<String> {
     let has_page = !key.as_str().starts_with("sys/")
@@ -637,11 +646,10 @@ impl Office {
     }
 
     /// The page of an artifact, if this is on a server.
-    pub fn page(&self, key: &Key) -> Option<String> {
-        match &self.side {
-            Side::Here { .. } => None,
-            Side::There(client) => page_of(&format!("{}/", client.address()), key),
-        }
+    pub fn page(&self, key: &Key, is_text: bool) -> Option<String> {
+        let Side::There(client) = &self.side else { return None };
+        let app = format!("{}/", client.address());
+        if is_text { Some(text_page(&app, key)) } else { page_of(&app, key) }
     }
 
     /// Refuses who may not approve, before anything is sent or written.

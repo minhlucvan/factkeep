@@ -200,7 +200,7 @@ pub enum Command {
     },
     /// Show facts, with why any of them needs attention
     #[command(
-        after_help = "Examples:\n  factkeep get team/spend outside/\n  factkeep get https://facts.example.com/w/reports/may"
+        after_help = "Examples:\n  factkeep get team/spend outside/\n  factkeep get https://facts.example.com/pages/reports/may"
     )]
     Get {
         /// A key, or with a slash at the end everything below it. Without a key, every fact. Or one address of a page

@@ -4,8 +4,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_app::{Change, Fields, Source};
 use factkeep_contract::{
-    Artifact, Body, Dependency, Drafted, Evidence, Expected, Fact, Key, Kind, Mandate, Recipe, Record,
-    Stands, State, Status, Store, StoreError, Suggestion, Task, Tip, Version, Write, mark,
+    Artifact, Body, Bundle, Dependency, Drafted, Evidence, Expected, Fact, Key, Kind, Mandate, Recipe,
+    Record, Stands, State, Status, Store, StoreError, Suggestion, Task, Tip, Version, Write, mark,
 };
 use factkeep_core::looks_like_a_key;
 use serde_json::Value;
@@ -45,7 +45,7 @@ impl<S: Store> Team<S> {
                 // What moved may be how this agent stands.
                 self.may_work(who, "pushing").await?;
             }
-            if let Some(mut pushed) = self.try_push(who, push, &facts).await? {
+            if let Some(mut pushed) = self.try_push(who, push, &facts, &[]).await? {
                 // The edited pages come after the whole ones.
                 let pages = pushed.written.iter().skip(push.artifacts.len() - changes.len());
                 pushed.edited = pages
@@ -56,6 +56,19 @@ impl<S: Store> Team<S> {
             }
         }
         Err(Error::Busy)
+    }
+
+    /// The same, tried once, and only as long as these stand where they are too. `None` means that something moved, so
+    /// whoever made the push out of them looks again.
+    pub(crate) async fn push_beside(
+        &self,
+        who: &Who,
+        push: &Push,
+        unmoved: &[Expected],
+    ) -> Result<Option<Pushed>, Error> {
+        self.may_work(who, "pushing").await?;
+        let push = &self.led_on(push).await?;
+        self.try_push(who, push, &self.check(who, push)?, unmoved).await
     }
 
     /// The same push with each page of its task at the address of now.
@@ -219,7 +232,13 @@ impl<S: Store> Team<S> {
     }
 
     /// `None` means that something moved while this was planned.
-    async fn try_push(&self, who: &Who, push: &Push, facts: &[Change]) -> Result<Option<Pushed>, Error> {
+    async fn try_push(
+        &self,
+        who: &Who,
+        push: &Push,
+        facts: &[Change],
+        unmoved: &[Expected],
+    ) -> Result<Option<Pushed>, Error> {
         let mut holding = match &push.held {
             Some(held) => Some(self.held(who, held).await?),
             None => None,
@@ -399,6 +418,7 @@ impl<S: Store> Team<S> {
         }
         // Whether it may write, and whether its new pages are drafts, depends on this.
         expected.extend(still);
+        expected.extend_from_slice(unmoved);
         let framed = self.only_people_frame(who, &writes).await?;
         expected.extend(
             framed
@@ -497,7 +517,12 @@ fn change(
             };
             sources(&holding.task.inputs, own)
         }
-        None => before.map(|record| record.fact.rests_on.clone()).unwrap_or_default(),
+        None => {
+            let mut links = before.map(|record| record.fact.rests_on.clone()).unwrap_or_default();
+            // The plugin brought the version before, and not this one.
+            links.retain(|link| !(Mandate::is_place(&made.key) && Bundle::is_place(&link.key)));
+            links
+        }
     };
     let task = holding.map(|holding| Evidence { source: holding.key.to_string(), quote: None });
     let kind = if is_agent(who) || !rests_on.is_empty() { Kind::Derived } else { Kind::Asserted };
