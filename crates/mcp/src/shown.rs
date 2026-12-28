@@ -229,13 +229,17 @@ struct Approval {
     by: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     why: Option<String>,
+    /// What it means, where `act` alone could pass for an approval.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    means: Option<String>,
     /// Always said, because a reader cannot know what a missing word would mean.
     proved: bool,
 }
 
 impl Approval {
     fn of(Decision { act, by, why }: Decision, proved: bool) -> Option<Self> {
-        (act == Act::Approve).then_some(Self { act, by, why, proved })
+        let means = (act == Act::LetOn).then(|| Act::let_on(by.as_deref()));
+        act.goes_on().then_some(Self { act, by, why, means, proved })
     }
 }
 

@@ -59,6 +59,8 @@ over_both! {
     a_yes_to_a_result_does_not_pass_the_signature
     a_yes_goes_on_where_no_signature_comes
     a_yes_to_a_step_on_trial_puts_nothing_anywhere
+    a_draft_that_was_let_on_is_not_approved
+    nobody_writes_such_an_approval_themself
     a_refused_yes_names_no_work_that_one_may_not_read
     a_person_chooses_the_place_of_a_result
     what_stands_there_is_not_replaced
@@ -1168,6 +1170,62 @@ fn a_yes_to_a_step_on_trial_puts_nothing_anywhere<S: Store>(world: World<S>) {
     assert_eq!(office.stages(&work)[..2], [StepIs::Passed, StepIs::Ready], "the next step begins");
     let own = office.story(&work).steps[0].made[0].what.clone();
     assert_eq!(own, gave[0], "it is still a draft that Ana signs");
+}
+
+/// Scenario: page-runs: The next agent gets a draft that is not signed
+/// Scenario: page-runs: Ana signs what she let on
+fn a_draft_that_was_let_on_is_not_approved<S: Store>(world: World<S>) {
+    let office = Office::ready(world);
+    office.member("builder", Stands::Trial { results: 3 });
+    let work = office.start("Release 14");
+    let draft = office.hand_in("builder", &[("release/all", "Everything")]).remove(0);
+    office.judge(&ana(), &draft, Act::Approve, None, false).unwrap();
+    let said = |who: &Who| {
+        let record = office.world.get(draft.key.as_str()).unwrap();
+        let said = block_on(office.world.team.decisions(who, &[record])).unwrap().remove(0).unwrap();
+        (said.act, said.by.unwrap())
+    };
+
+    let checker = agent("checker");
+    let claimed = office.world.claim(&checker).unwrap();
+    assert!(claimed.task.inputs.iter().any(|input| input.key == draft.key), "the next step reads it");
+    assert_eq!(said(&checker), (Act::LetOn, "people/ana".into()));
+    // Whoever reads the decision itself sees the same.
+    let stored = office.world.get(Review::decision_key(&draft.key).as_str()).unwrap();
+    assert_eq!(Review::read(&stored.fact).unwrap().unwrap().act, Act::LetOn);
+    // Another yes is no new one, and it does not make an approval of it.
+    office.judge(&ana(), &draft, Act::Approve, None, false).unwrap();
+    assert_eq!(said(&checker).0, Act::LetOn);
+
+    let push =
+        Push { artifacts: vec![made("release/tried", None, "It works")], ..common::done(&claimed.held) };
+    office.world.push(&checker, &push).unwrap();
+    let news = office.hand_in("builder", &[("handbook/fourteen", "Milk costs 1.20")]).remove(0);
+    office.judge(&ana(), &news, Act::Approve, None, false).unwrap();
+    office.sign(&ana(), &work, "step-4").unwrap();
+    assert_eq!(said(&checker), (Act::Approve, "people/ana".into()), "now it is signed");
+}
+
+/// Scenario: page-runs: Someone writes the approval themself
+fn nobody_writes_such_an_approval_themself<S: Store>(world: World<S>) {
+    let office = Office::ready(world);
+    office.member("builder", Stands::Trial { results: 3 });
+    office.start("Release 14");
+    let draft = office.hand_in("builder", &[("release/all", "Everything")]).remove(0);
+    let last = office.world.last();
+    let page = Dependency::new(key("release"), Version(1));
+    for (act, of) in [(Act::Approve, &draft), (Act::LetOn, &draft), (Act::LetOn, &page)] {
+        let said = Review { act, at: None, by: "people/ana".into(), seal: None };
+        let mut fact = Fact::new(said.to_value(), Kind::Asserted, Status::Supported);
+        fact.rests_on = vec![of.clone()];
+        let writes = vec![Write::new(Review::decision_key(&of.key), fact)];
+        let by = Author { person: Some("people/ana".into()), ..Author::default() };
+        let error = block_on(office.world.team.write_sealed(&ana(), writes, vec![], by)).unwrap_err();
+        assert!(error.to_string().contains("say yes with"), "{act:?}: {error}");
+    }
+    let error = office.judge(&ana(), &draft, Act::LetOn, None, false).unwrap_err().to_string();
+    assert!(error.contains("say `approve`"), "{error}");
+    assert_eq!(office.world.last(), last, "nothing was written");
 }
 
 /// Scenario: page-runs: Someone else signs

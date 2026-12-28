@@ -572,9 +572,13 @@ fn decided(
         ))
         .into());
     };
-    let word = if act == Act::Approve { "approved" } else { "refused" };
     let judge = Judge { key: key.clone(), saw, act, text, at: None, unmoved: Vec::new(), place, leave };
     let decision = office.review(&judge).map_err(|refusal| office.not_decided(refusal, &key))?;
+    let word = match act {
+        _ if decision.let_on => Act::let_on(Some("you")),
+        Act::Approve => "approved".to_owned(),
+        _ => "refused".to_owned(),
+    };
     let shown = format!("{key}  version {}  {word}\n{}", saw.0, playbooks::after_a_decision(&decision));
     Ok(Said::new(shown, json!({"key": key, "version": saw, "decision": decision})))
 }

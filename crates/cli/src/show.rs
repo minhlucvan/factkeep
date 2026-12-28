@@ -80,7 +80,11 @@ fn decision(word: &str, by: Option<&str>, why: Option<&str>) -> String {
 /// A refusal is already among the reasons.
 fn approval(fact: &Seen) -> Option<String> {
     let Decision { act, by, why } = fact.decision.as_ref()?;
-    (*act == Act::Approve).then(|| decision("approved", by.as_deref(), why.as_deref()))
+    match act {
+        Act::Approve => Some(decision("approved", by.as_deref(), why.as_deref())),
+        Act::LetOn => Some(Act::let_on(by.as_deref().map(short).as_deref())),
+        Act::Refuse | Act::Comment => None,
+    }
 }
 
 /// What a mandate said, in the words that tell it apart from an approval.

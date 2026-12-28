@@ -712,6 +712,10 @@ app-design compared the screens with the design at e631409f and named 16 points 
 
 **Not run:** no walk and no build of the server. The walks `holding`, `writing`, `mandates`, `reading` and `frame` were changed to the new places and not even compiled, because no session may start a large build now. Four things wait for the server: see 2.8a in `tasks.md`.
 
+**Quiet labels, 28 December.** In the soft grey of the design they had 3.6 to 4.6 to 1 on their grounds, and 4.5 is the least. Each takes as little of the ink as brings it there. `web/design/label.test.ts` works it out from the two styles. It came together with the rule and was not red before. Measured in the browser of the app on a sample page with both styles: 16 of 16 labels between 4.50 and 4.59.
+
+**Room in the first load, 28 December.** It stood at 199,990 of 200,000 bytes. The page of the journal comes with the later part now, as tips and logins do, and that makes 199,154. 585 web tests and the types pass, and no walk ran on it.
+
 ## Not run
 
 - **All of it ran on one commit,** e362b32, after the merge of 8251294. `cargo xtask verify`: "verify passed", 2090 passed, 0 failed, 375 ignored, specs "36 passed, 0 failed". Then the walks: the 30 older ones and the 6 of the parts, 36 passed, 0 failed; the 10 of the trial, 10 passed, 0 failed. The tests that write pictures or wait for a person do nothing there unless they are asked to.

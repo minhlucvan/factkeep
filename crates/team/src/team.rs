@@ -496,7 +496,7 @@ impl<S: Store> Team<S> {
             let [versions, decisions] = histories.as_slice() else { continue };
             let Some(record) = versions.iter().find(|record| record.version == draft) else { continue };
             let stand = standing(record, versions, decisions, by_a_person).standing;
-            let decided = matches!(stand, Standing::Approved | Standing::Refused);
+            let decided = matches!(stand, Standing::Approved | Standing::LetOn | Standing::Refused);
             self.index().looked_up(key, draft, decision, decided);
         }
         Ok(())

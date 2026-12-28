@@ -288,7 +288,7 @@ function Written({ page, title, look: lookOfPage, way, query, isNew = false, ofW
   return (
     <Page look={look} title={title} way={way} tools={tools} heading={heading} tile={face && <IconMenu {...face} shown={look} />} cover={cover} adds={adds || undefined} isWide={isWide} font={frame.font} isSmall={frame.small}>
       <LivesIn page={page} />
-      <Strip page={page} of={ofWork} evidence={judged.review?.evidence} />
+      <Strip page={page} of={ofWork} review={judged.review} />
       <Way key={`way of ${key}`} page={key} title={title} said={steps} onRead={() => void makeSteps()} />
       <div role="status">
         {waits && (

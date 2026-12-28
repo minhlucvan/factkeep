@@ -143,6 +143,8 @@ pub enum Stood {
     Accepted,
     /// A person approved it.
     Approved,
+    /// A person let work go on with it, and it is not signed yet.
+    LetOn,
     /// A person refused it.
     Refused,
 }

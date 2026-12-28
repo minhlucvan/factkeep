@@ -78,6 +78,21 @@ A step SHALL be ready when all before it are done. An agent SHALL get the whole 
 - **WHEN** an agent on trial hands in a step
 - **THEN** the next step waits for the yes of a person
 
+### Requirement: Let on is not approved
+A yes to a result whose work a person has yet to sign SHALL let the work go on, and MUST NOT count as an approval. Wherever a decision is handed out, to a program or in words, it SHALL be an act of its own, `let_on`, which says that a person let the work go on and that it is not signed yet. The signature SHALL make it an approval. Nobody SHALL write a decision for such a result that says it is approved, or say `let_on` by hand.
+
+#### Scenario: The next agent gets a draft that is not signed
+- **WHEN** Ana says yes to what an agent on trial handed in, and the next agent claims its step
+- **THEN** the claim says that Ana let the work go on with it and that it is not signed yet, and its act is not `approve`
+
+#### Scenario: Ana signs what she let on
+- **WHEN** Ana signs the work after that
+- **THEN** the same result is approved by Ana
+
+#### Scenario: Someone writes the approval themself
+- **WHEN** a program of Ana writes `approve` for that result, or `let_on` for any page
+- **THEN** nothing is written, and the answer says how to say yes
+
 ### Requirement: Only a person signs, and only what they saw
 A step that is a yes SHALL be ended only by the person it names, who MUST have the right to approve. Signing SHALL name each result with its version. If a result is newer or is not named, nothing SHALL be written. A yes SHALL be about all results that were made since the last yes that a person gave, and one that was skipped or dropped is none. A new page that came with sending work back is no result, and a yes MUST NOT approve it.
 

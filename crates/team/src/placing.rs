@@ -41,6 +41,8 @@ impl To<'_> {
 pub(crate) struct Placed {
     pub writes: Vec<Write>,
     pub expected: Vec<Expected>,
+    /// The yes only lets the work go on, because a person has yet to sign it.
+    pub is_let_on: bool,
     /// The page.
     pub stands: Option<Dependency>,
     /// The mandates that this hands in, if the page is a plugin.
@@ -183,26 +185,27 @@ impl<S: Store> Team<S> {
 
     /// Refuses a decision about a draft whose work a person has yet to sign: they see all results at once, and what is
     /// approved before counts for whoever goes by that. Only a step that waits for a yes itself, as that of an agent on trial
-    /// does, gets it, and that puts the draft nowhere. Gives what must not have moved so that this holds.
+    /// does, gets it, and that puts the draft nowhere and approves nothing. Gives what must not have moved so that this holds,
+    /// or `None` if the decision only lets the work go on.
     pub(crate) async fn before_the_signature(
         &self,
         who: &Who,
         draft: &Dependency,
         puts_it_somewhere: bool,
-    ) -> Result<Vec<Expected>, Error> {
+    ) -> Result<Option<Vec<Expected>>, Error> {
         let missing = || Error::NotFound(draft.key.clone());
         let of = Drafted::task(&draft.key).ok_or_else(missing)?;
         let (_, task) = self.read_task(&of).await?;
-        let Some(step) = &task.step else { return Ok(Vec::new()) };
+        let Some(step) = &task.step else { return Ok(Some(Vec::new())) };
         // Sending work back opens a signature again, and that writes the run.
         let (version, _) = self.read_run(&step.run).await?;
         self.refresh().await?;
         let signer = self.index().signer(&of);
         let Some(Signer::Later(yes)) = signer else {
-            return Ok(vec![Expected { key: step.run.clone(), version: Some(version) }]);
+            return Ok(Some(vec![Expected { key: step.run.clone(), version: Some(version) }]));
         };
         if !puts_it_somewhere && waits_for(&task).contains(draft) {
-            return Ok(Vec::new());
+            return Ok(None);
         }
         let signer = self.read_task(&yes).await?.1.agent.as_ref().map(name_in_words);
         let index = self.index();
@@ -223,7 +226,9 @@ impl<S: Store> Team<S> {
         let missing = || Error::NotFound(draft.key.clone());
         let of = Drafted::task(&draft.key).ok_or_else(missing)?;
         self.is_open(&draft.key).await?;
-        let mut signed = self.before_the_signature(who, draft, to.is_a_place()).await?;
+        let signed = self.before_the_signature(who, draft, to.is_a_place()).await?;
+        let is_let_on = signed.is_none();
+        let mut signed = signed.unwrap_or_default();
         let (version, mut task) = self.read_task(&of).await?;
         let known = task.drafts.iter().find(|one| one.key == draft.key).ok_or_else(missing)?;
         if task.state != State::Done || !task.outputs.contains(draft) {
@@ -233,6 +238,9 @@ impl<S: Store> Team<S> {
             )));
         };
         signed.push(Expected { key: of.clone(), version: Some(version) });
+        if is_let_on {
+            return Ok(Placed { expected: signed, is_let_on, ..Placed::default() });
+        }
         let place = match to {
             To::Nowhere => return Ok(Placed { expected: signed, ..Placed::default() }),
             To::At(place) => place.clone(),
@@ -294,7 +302,7 @@ impl<S: Store> Team<S> {
         }
         writes.extend(brought.writes);
         expected.extend(brought.expected);
-        Ok(Placed { writes, expected, stands: Some(stands), mandates: brought.mandates })
+        Ok(Placed { writes, expected, is_let_on: false, stands: Some(stands), mandates: brought.mandates })
     }
 
     /// The yes of this person to exactly this version, which must still be the newest, with what it hands in.
@@ -318,12 +326,18 @@ impl<S: Store> Team<S> {
         let mut all = Placed::default();
         for Write { key, fact, .. } in writes.iter().filter(|write| write.from.is_none()) {
             let said = Review::read(fact).and_then(Result::ok);
+            if said.as_ref().is_some_and(|said| said.act == Act::LetOn) {
+                return Err(Error::Invalid(LET_ON_BY_HAND.into()));
+            }
             let draft = Review::decides(key).filter(|of| Drafted::task(of).is_some());
             let Some(of) = draft.filter(|_| said.is_some_and(|said| said.act == Act::Approve)) else {
                 continue;
             };
             let Some(about) = self.index().names.about(&of, &fact.rests_on) else { continue };
             let placed = self.placed(who, &about, To::Suggested).await?;
+            if placed.is_let_on {
+                return Err(Error::Invalid(LET_ON_BY_HAND.into()));
+            }
             if placed.writes.iter().any(|new| all.writes.iter().chain(writes).any(|one| one.key == new.key)) {
                 return Err(Error::Invalid(
                     "two drafts of one task, or two for one place, cannot get a yes in one commit: approve them one by \
@@ -337,6 +351,10 @@ impl<S: Store> Team<S> {
         Ok(all)
     }
 }
+
+/// Why nobody writes such a decision as a fact: it would say that a result is approved, or that a page is no result.
+const LET_ON_BY_HAND: &str = "a yes to a result whose work is not signed yet only lets that work go on, and Factkeep writes \
+                              that itself: say yes with `factkeep team approve`, or on its page";
 
 fn approved(who: &Who, about: Dependency) -> Fact {
     let said = Review { act: Act::Approve, at: None, by: who.name.to_string(), seal: None };

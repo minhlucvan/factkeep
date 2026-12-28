@@ -171,6 +171,11 @@
             "const": "refuse",
             "description": "Asks for a better version.",
             "type": "string"
+          },
+          {
+            "const": "let_on",
+            "description": "Lets the work that made this version go on with it. A person has yet to sign that work, so this is no approval.",
+            "type": "string"
           }
         ]
       },
@@ -8249,6 +8254,11 @@
           {
             "const": "approved",
             "description": "It may answer.",
+            "type": "string"
+          },
+          {
+            "const": "let_on",
+            "description": "A person let work go on with it, and it is not signed yet. Nobody approved it.",
             "type": "string"
           },
           {
@@ -17195,6 +17205,11 @@
           {
             "const": "approved",
             "description": "A person approved it.",
+            "type": "string"
+          },
+          {
+            "const": "let_on",
+            "description": "A person let work go on with it, and it is not signed yet.",
             "type": "string"
           },
           {

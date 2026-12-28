@@ -38,10 +38,10 @@ export const placedBy = (run: RunStory | undefined, key: string): Pick<OfWork, "
 };
 
 /** The one line below the title: which work made the page, and who said yes to it as it stands. */
-export function Strip({ page, of, evidence }: { page: Page; of: OfWork | undefined; evidence: Reviewed["evidence"] | undefined }) {
-  const draft = of ? undefined : draftIn(evidence);
+export function Strip({ page, of, review }: { page: Page; of: OfWork | undefined; review: Reviewed | undefined }) {
+  const draft = of ? undefined : draftIn(review?.evidence);
   const { value: run } = useAnswer<RunStory>(draft === undefined ? null : runOf(runWith(draft)!));
-  if (of) return <MadeFor result={of} />;
+  if (of) return <MadeFor result={of} letOn={review?.version === page.version && review.decision?.act === "let_on" ? (review.decision.by ?? null) : undefined} />;
   const made = placedBy(run, page.key);
   const { approved } = page;
   if (!made && !isApproved(page)) return null;
@@ -69,8 +69,9 @@ export function Strip({ page, of, evidence }: { page: Page; of: OfWork | undefin
 /** Whether a person approved the page exactly as it stands there. */
 const isApproved = (page: Page): boolean => standsNow(page, undefined) === "approved";
 
-/** The line below the title of a result: who made it, for which work, and what a yes does with it. */
-function MadeFor({ result: { by, work, goes, asks } }: { result: OfWork }) {
+/** The line below the title of a result: who made it, for which work, and what a yes does with it. `letOn` is who let the
+ * work go on with it before the signature. Nobody approved it by that, so the word does not stand here. */
+export function MadeFor({ result: { by, work, goes, asks }, letOn }: { result: OfWork; letOn?: string | null | undefined }) {
   // The names of pages are asked for by what lies in them.
   const nameOfPage = useNames([goes ? `${goes}/x` : undefined]);
   const isDraft = goes !== null;
@@ -94,6 +95,12 @@ function MadeFor({ result: { by, work, goes, asks } }: { result: OfWork }) {
             <>
               {" "}
               Goes to <bdi>{nameOfPage(goes)}</bdi> {after}.
+            </>
+          )}
+          {letOn !== undefined && (
+            <>
+              {" "}
+              <bdi>{letOn === null ? "A person" : nameOf(letOn)}</bdi> let the work go on with this, and it is not signed yet.
             </>
           )}
         </span>

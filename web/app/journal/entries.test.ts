@@ -18,6 +18,8 @@ test("each act is a sentence", () => {
     [{ pages: [...one, page("reports/june")] }, "writer wrote 2 pages"],
     [{ pages: [...one, page("reports/june")], trashed: true }, "writer moved 2 pages to the trash"],
     [{ pages: one, judged: "approved" }, "writer approved May"],
+    // Scenario: page-runs: The next agent gets a draft that is not signed
+    [{ pages: one, judged: "let_on" }, "writer let the work go on with May, which is not signed yet"],
     [{ pages: one, judged: "refused", words: "June is missing" }, "writer refused May"],
     [{ pages: one, words: "Too long" }, "writer said about May"],
     [{ pages: one, task: "sys/tasks/a" }, "writer finished May"],

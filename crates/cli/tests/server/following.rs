@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use crate::actions::act;
 use crate::app::Browser;
 use crate::client::{Answer, Folder, Server, commit};
-use crate::commands::Someone;
+use crate::commands::{Someone, text};
 use crate::reads::look;
 
 const PAGE: &str = "handbook/release";
@@ -350,6 +350,34 @@ fn no_door_lets_a_yes_pass_the_signature() {
     }
     assert_eq!(office.run(&run), before, "nothing was written");
     office.done(&office.ana, "run.sign", &office.signature(&run));
+}
+
+/// Scenario: page-runs: The next agent gets a draft that is not signed
+/// Scenario: page-runs: Ana signs what she let on
+#[test]
+fn every_door_says_that_a_draft_is_not_signed_yet() {
+    let office = Office::ready();
+    let trial = json!({"agent": "agents/builder", "stands": {"trial": {"results": 3}}});
+    office.server.post(&office.ana, "/v1/team/member", &trial).is(200);
+    let run = office.start("Release 14");
+    office.hand_in(&office.builder, Some("release/all"));
+    let draft = office.run(&run)["steps"][0]["made"][0]["what"]["key"].as_str().unwrap().to_owned();
+    let ana = Someone::logged_in(&office.server, &office.ana).with("FACTKEEP_KEY", &office.ana);
+    let done = text(&ana.run(&["approve", &draft, "--saw", "1", "--leave"]));
+    let words = "let the work go on with this, and it is not signed yet";
+    assert!(done.contains(words) && !done.contains("approved"), "{done}");
+
+    let claimed = office.tool(&office.checker, "claim", &json!({}));
+    let input = claimed["inputs"].as_array().unwrap().iter().find(|input| input["key"] == *draft).unwrap();
+    let read = office.tool(&office.checker, "read", &json!({"key": draft}));
+    for said in [&input["decision"], &read["decision"]] {
+        assert_eq!(said["act"], "let_on", "{said}");
+        assert_eq!(said["means"], format!("people/ana {words}"));
+    }
+    let shown = text(&ana.run(&["get", &draft]));
+    assert!(shown.contains(words) && !shown.contains("approved"), "{shown}");
+    let shown = ana.json(&["get", &draft]);
+    assert!(!shown.to_string().contains("\"approve\""), "{shown}");
 }
 
 /// Scenario: page-runs: A person chooses the place

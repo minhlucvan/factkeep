@@ -998,6 +998,8 @@ pub struct PluginVersion {
 pub enum Judged {
     /// It may answer.
     Approved,
+    /// A person let work go on with it, and it is not signed yet. Nobody approved it.
+    LetOn,
     /// It may not.
     Refused,
     /// Nothing yet.

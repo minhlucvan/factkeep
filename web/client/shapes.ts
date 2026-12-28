@@ -79,7 +79,7 @@ export type ChangedField = { name: string; was: Held; now: Held; by: Author; at:
 /** The yes that counts for a page, and what is not as it was then. `look` says that a person should look again, `own` that
  * only whoever asks changed it, and `agents_get` which version agents work by. */
 export type ApprovedPage = { version: number; by: string | null; at: string; words: boolean; fields: { name: string; was: Held; now: Held }[]; look: boolean; own: boolean; agents_get: number };
-export type Standing = "waiting" | "approved" | "accepted" | "refused";
+export type Standing = "waiting" | "approved" | "let_on" | "accepted" | "refused";
 /** What a mandate said about a version that no person decided on: it accepted it, or it left it to a person, and why. No
  * agent and no person approved it. */
 export type Ruled = {
@@ -181,7 +181,7 @@ export type Reviewed = Comparison & {
   standing: Standing;
   /** The version that counts as long as this one waits. */
   before: number | null;
-  decision: { act: "approve" | "refuse" | null; version: number | null; by: string | null; recorded_at: string; words: string } | null;
+  decision: { act: "approve" | "let_on" | "refuse" | null; version: number | null; by: string | null; recorded_at: string; words: string } | null;
   ruling?: Ruled;
   /** Something under it cannot be read, so nobody can say how it stands. */
   unchecked: boolean;
@@ -364,7 +364,7 @@ export type Spaces = { spaces: { address: string; name: string; you: string; rol
 export type SpaceMade = { address: string; name: string; you: string; secret: string };
 
 /** The exact version of a page or a fact. */
-export type PageAt = { key: string; version: number };
+export type PageAt = { id?: string; key: string; version: number };
 /** What a page says of its own sign. Only a page that says something is named. */
 export type Look = Pick<Face, "icon" | "color"> & { table?: boolean };
 /** What people call the pages that a line is about, and their signs, by key. */
@@ -572,7 +572,7 @@ export type WaitsForMe = WorkAt & { run: string; is_yes?: boolean; why?: string;
 export type Today = { stopped?: Few<NeedsYes>; mandates?: MandateDay[]; sample?: Sampled[]; yes?: Few<NeedsYes>; own?: Few<NeedsYes>; mine?: Few<WaitsForMe>; questions?: Few<AgentAsks>; news?: Few<NewsLine>; upto: Commit; complete: boolean; unreadable?: { key: string; problem: string }[] };
 
 /** One act. `folder` is the one outside that brought all of its pages. */
-export type JournalEntry = Named & { at: string; by: string; act: "did" | "learned" | "not_sure"; title: string; words?: string; pages?: PageAt[]; folder?: string | null; task?: string | null; under?: string | null; judged?: "approved" | "refused" | "waiting" | null; trashed?: boolean; changed?: ChangedPage };
+export type JournalEntry = Named & { at: string; by: string; act: "did" | "learned" | "not_sure"; title: string; words?: string; pages?: PageAt[]; folder?: string | null; task?: string | null; under?: string | null; judged?: "approved" | "let_on" | "refused" | "waiting" | null; trashed?: boolean; changed?: ChangedPage };
 
 /** `/v1/journal`: a part of it, the newest first. */
 export type Journal = { entries: JournalEntry[]; upto: Commit; complete: boolean; next?: string | null; unreadable?: { key: string; problem: string }[] };
