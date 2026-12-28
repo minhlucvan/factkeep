@@ -60,7 +60,12 @@ A step of work that waits for this person SHALL stand under "Needs your yes" on 
 #### Scenario: A step of work made a draft
 - **GIVEN** a task that is a step of work, with a draft that nobody put anywhere yet
 - **WHEN** a person opens the page of the task
-- **THEN** it says that the steps or a person decide where it goes, and not the place that its agent wished for
+- **THEN** it says that the steps or a person decide where it goes, and not the place that its agent wished for. If the work was stopped, it says that the draft stays with it
+
+#### Scenario: A page with a new text and new steps
+- **GIVEN** a page whose text changed after a yes, and whose new steps wait for one
+- **WHEN** a person who may approve opens Today
+- **THEN** the page has one row, with a line for each
 
 ### Requirement: Work that follows a page starts where a person thinks of it
 If work can follow a page, a person who may write SHALL be able to start it from "New page" at the side, from the box to find, and in the list of that kind of work, with one line that says what it is about. After that the page of the new work SHALL open. A refusal MUST NOT lose the line.
@@ -72,11 +77,26 @@ If work can follow a page, a person who may write SHALL be able to start it from
 
 #### Scenario: Work starts from the box to find
 - **WHEN** Ana types "release 15" there, and the title of a page that work can follow has the word "release"
-- **THEN** "Start “release 15”" stands first with "It follows How we release", and Enter starts it
+- **THEN** "Start “release 15”" stands first with "It follows How we release". Enter in the box only goes to it, also while the key is held down, and a second Enter starts it
 
 #### Scenario: Work starts in the list of its kind
 - **WHEN** Ana presses "New" in the list of this work
 - **THEN** the same line asks what it is, and the new work lies in that list
+
+### Requirement: A new page opens at once
+"New page" SHALL offer what the design has: an empty page, work that follows a page, a collection, a place for files, and three templates. Each but the work SHALL open its page with one press, without a question before it. A page without a title is called "Untitled", and the box for its title is empty. The owner said on 28 December 2026 that the design counts until the next version.
+
+#### Scenario: An empty page opens at once
+- **WHEN** Ana presses "New page" and "Empty page", and types "Coffee list"
+- **THEN** the page is open after the second press, nobody asked for a name, and what she types is its title
+
+#### Scenario: The menu for a new page
+- **WHEN** Ana presses "New page" while she reads the shop
+- **THEN** "New in Shop" has "Empty page", "Start work", "Collection" and "Drive", and "From a template" has "Decision", "How we do it" and "Meeting notes". "Start work" is not there if no page has steps with a yes
+
+#### Scenario: The box to find makes a page
+- **WHEN** Ana types words there that no page has
+- **THEN** "New page" with these words stands below what was found. Enter in the box makes no page before a second Enter
 
 ### Requirement: The list of work says how it stands
 The page that lists work SHALL show it as a list and as a board, with "Status" and "Started by", which come from the steps. The board MUST NOT let a person move a card, because only the steps move work.
@@ -85,6 +105,11 @@ The page that lists work SHALL show it as a list and as a board, with "Status" a
 - **GIVEN** three works at a step of an agent
 - **WHEN** Ana opens their list, and then "Board"
 - **THEN** each says "Running" and who started it, and the board has the columns "Running", "Waits for a person", "Done" and "Stopped"
+
+#### Scenario: A list of work has other pages too
+- **GIVEN** a page below which other pages lie, and work that somebody started there
+- **WHEN** Ana opens it
+- **THEN** the work stands in its list, and all that is no work stands below it under "Other pages"
 
 #### Scenario: An agent is at a step
 - **GIVEN** work at the first of two steps, which is a step of the writer, and led by the planner
@@ -99,6 +124,10 @@ A place that a person chooses for a result SHALL be a choice only while the yes 
 - **WHEN** a person who may approve opens the page of the work
 - **THEN** "Put it somewhere" stands beside the result, and not "Where does it go after the yes?". Whoever may only write sees "Stays with this work"
 
+#### Scenario: A place deep down is there at once
+- **WHEN** a person presses the place of a result
+- **THEN** the pages stand there without typing, also those deeper down, each with the name of its first place. Lists of work, work itself, people, agents, days and skills are not among them, also not after typing
+
 ### Requirement: A result has the right name or none
 The name beside a result SHALL be that of whoever ended the step that made it. If nobody can tell who made it, there MUST NOT be a name.
 
@@ -106,6 +135,11 @@ The name beside a result SHALL be that of whoever ended the step that made it. I
 - **GIVEN** a step that Zoe ended first and the builder ended again
 - **WHEN** a person looks at what it made
 - **THEN** the builder stands beside it. A result of a part of the step has no name
+
+#### Scenario: An opened result says to which work it belongs
+- **GIVEN** a draft that the writer made for "Release 13", and that goes to "News"
+- **WHEN** a person opens it
+- **THEN** the way at the top leads to the work and not to where drafts are kept, and the line below the title says who made it, for which work, and that it goes to "News" after the yes
 
 ### Requirement: The first computer comes in where the steps are
 The first step of a new space SHALL take the code that a computer shows, say which computer asks, and let it in or refuse it. The page MUST NOT show a code that waits, and typing a code alone MUST NOT let anyone in.

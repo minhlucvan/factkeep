@@ -101,7 +101,8 @@ export function happened(steps: readonly TaskStep[], me: string): Happened[] {
 }
 
 /** Where a yes puts this draft. For one of a step the place is only a wish of its agent. */
-export function whereTo({ place, stays, chosen }: NonNullable<Task["drafts"]>[number]): string {
+export function whereTo({ place, stays, chosen }: NonNullable<Task["drafts"]>[number], isStopped = false): string {
+  if (isStopped) return "It stays with this work, which was stopped";
   if (chosen) return chosen.place ? `It goes to ${wayName(chosen.place)}` : "It stays with this work";
   return stays ? "The steps or a person decide where it goes" : `It goes to ${wayName(place)}`;
 }

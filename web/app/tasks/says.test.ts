@@ -103,4 +103,6 @@ test("where a draft goes is what its agent wished only if nobody else decides it
   expect(whereTo(ofStep)).toBe("The steps or a person decide where it goes");
   expect(whereTo({ ...ofStep, chosen: { place: "news/may", by: ME } })).toBe("It goes to News / May");
   expect(whereTo({ ...ofStep, chosen: { by: ME } })).toBe("It stays with this work");
+  // After a stop nothing goes anywhere by itself, whatever was chosen before.
+  for (const one of [ofStep, { ...ofStep, chosen: { place: "news/may", by: ME } }]) expect(whereTo(one, true)).toBe("It stays with this work, which was stopped");
 });

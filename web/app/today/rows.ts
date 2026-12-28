@@ -51,15 +51,45 @@ export function mineRow({ run, page, title, doing, why: reason, at }: WaitsForMe
 /** The steps that were read from a page are kept below its id, and a person reads them on the page itself. */
 export const pageOfSteps = ({ kind, key }: NeedsYes): string | undefined => (kind === "steps" ? pageRead(key) : undefined);
 
+/** What needs a yes, where the text of a page waits beside its steps. */
+export type Both = NeedsYes & { text?: NeedsYes };
+/** The same with each page once: its steps and its text are two lines of one row, which stands where the first of them was.
+ * `pageOf` says where the page with this id stands, if that is known. */
+export function oncePerPage(few: Few<NeedsYes | WaitsForMe>, pageOf: (id: string) => string | undefined): Few<Both | WaitsForMe> {
+  const isYes = (one: NeedsYes | WaitsForMe): one is NeedsYes => !("run" in one);
+  const all = few.list.filter(isYes);
+  const textOf = (one: NeedsYes) => {
+    const id = pageOfSteps(one);
+    const page = id === undefined ? undefined : pageOf(id);
+    return page === undefined ? undefined : all.find(({ kind, key }) => kind === "page" && key === page);
+  };
+  const stepsOf = new Map(
+    all.flatMap((one) => {
+      const text = textOf(one);
+      return text ? [[text, { ...one, text }] as const] : [];
+    }),
+  );
+  const done = new Set<string>();
+  const list = few.list.flatMap((one): (Both | WaitsForMe)[] => {
+    if (!isYes(one)) return [one];
+    const both = stepsOf.get(one) ?? [...stepsOf.values()].find(({ key }) => key === one.key);
+    if (!both) return [one];
+    if (done.has(both.key)) return [];
+    done.add(both.key);
+    return [both];
+  });
+  return { ...few, list, total: few.total - (few.list.length - list.length) };
+}
+
 /** What waits for the yes of this person, and why. `page` is the one that the steps are from. */
-export function yesRow(one: NeedsYes, me: string, page?: string): DayRow {
+export function yesRow(one: Both, me: string, page?: string): DayRow {
   return {
     id: one.key,
     look: looks(one.place ?? page ?? one.key, one.looks),
     name: called(one.key, one.title),
     // Where steps are kept is no page to read.
     to: pageOfSteps(one) === undefined ? addressOf(one.key) : page && pageAddress(page),
-    says: [why(one, whoDid(one.by, me)), one.place ? `It goes to ${[...parents(one.place), one.place].map((key) => placeName(key)).join(" / ")}` : ""].filter(Boolean),
+    says: [why(one, whoDid(one.by, me)), one.place ? `It goes to ${[...parents(one.place), one.place].map((key) => placeName(key)).join(" / ")}` : "", one.text ? why(one.text, whoDid(one.text.by, me)) : ""].filter(Boolean),
     by: null,
     at: one.at,
     isTimeless: true,

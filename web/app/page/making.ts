@@ -1,6 +1,9 @@
-import type { Doc, PageSaved } from "../../client/shapes.ts";
+import type { ChangedCollection, Doc, PageSaved } from "../../client/shapes.ts";
 import type { Space } from "../../client/space.ts";
 import { Refusal } from "../../client/wire.ts";
+import type { SignName } from "../../design/signs.tsx";
+import { UNTITLED } from "../../design/title.tsx";
+import { belowOf } from "../questions.ts";
 import { nameFrom } from "../words.ts";
 import { asLine, lineOf, withTitle } from "./editor/title.ts";
 
@@ -9,6 +12,57 @@ const TRIES = 20;
 
 /** Makes an empty page with this title below another one, or at the top. */
 export const makePage = (space: Pick<Space, "act">, title: string, below: string, touches: readonly string[] = []): Promise<{ key: string; title: string }> => make(space, title, (below && `${below}/`) + nameFrom(title), [], touches);
+
+const text = (words: string): Doc[] => (words ? [{ type: "text", text: words }] : []);
+const paragraph = (words = ""): Doc => ({ type: "paragraph", content: text(words) });
+const heading = (words: string): Doc => ({ type: "heading", attrs: { level: 3 }, content: text(words) });
+const list = (type: "bulletList" | "orderedList"): Doc => ({ type, content: [{ type: "listItem", content: [paragraph()] }] });
+/** What stands above the text and is no part of it: the sign, its colour and the first properties. */
+const front = (all: Record<string, string>): Doc => ({ type: "front", attrs: { text: ["---", ...Object.entries(all).map(([name, value]) => `${name}: ${value}`), "---"].join("\n") } });
+
+type Kind = { name: string; says?: string; sign: SignName; title?: string; parts: (day: string) => Doc[]; views?: { name: string; layout: "table" | "gallery" }[] };
+
+/** What a new page can begin as, in the order of the design. */
+export const KINDS = {
+  page: { name: "Empty page", sign: "doc", parts: () => [] },
+  collection: { name: "Collection", says: "Pages with properties, as table, board, calendar…", sign: "table", parts: () => [front({ icon: "sheet", color: "teal" })], views: [{ name: "Table", layout: "table" }] },
+  drive: { name: "Drive", says: "A place for files", sign: "folder", title: "Files", parts: () => [front({ icon: "folder" })], views: [{ name: "Previews", layout: "gallery" }, { name: "List", layout: "table" }] },
+  decision: { name: "Decision", sign: "bulb", parts: () => [front({ icon: "bulb", color: "yellow" }), ...["What we decided", "Why", "What would change our mind"].map(heading)] },
+  how: {
+    name: "How we do it",
+    sign: "book",
+    parts: () => [front({ icon: "book", color: "blue" }), { type: "callout", attrs: { word: "note|blue", tone: "blue", fold: null, next: "wrap" }, content: [paragraph("When you need this")] }, heading("Steps"), list("orderedList"), heading("What often goes wrong")],
+  },
+  meeting: { name: "Meeting notes", sign: "people", parts: (day) => [front({ icon: "people", color: "teal", Date: day }), heading("What we talked about"), list("bulletList"), heading("What we decided")] },
+} as const satisfies Record<string, Kind>;
+export type KindOfPage = keyof typeof KINDS;
+
+/** The page that was made here a moment ago. Whoever comes to it writes its title first. */
+let begun: string | undefined;
+export function wasBegun(key: string): boolean {
+  if (begun !== key) return false;
+  begun = undefined;
+  return true;
+}
+
+/** Makes a page of this kind at once. It has no title yet, so nothing in its address says one. `why` is what did not work
+ * although the page is there. */
+export async function beginPage(space: Pick<Space, "act">, kind: KindOfPage, below: string, now = new Date()): Promise<{ key: string; why?: unknown }> {
+  const { title = UNTITLED, parts, views }: Kind = KINDS[kind];
+  const name = title === UNTITLED ? `untitled-${letters(6)}` : nameFrom(title);
+  // The day where this person is. This language writes it as the pages do.
+  const left = parts(now.toLocaleDateString("sv")).map((node) => ({ node }));
+  const { key } = await make(space, title, (below && `${below}/`) + name, left);
+  begun = key;
+  try {
+    if (views) await space.act<ChangedCollection>("/v1/do/collection.change", { in: key, what: { views: views.map((one) => ({ id: "", ...one })) } }, [belowOf(key)]);
+  } catch (why) {
+    return { key, why };
+  }
+  return { key };
+}
+
+const letters = (many: number): string => [...crypto.getRandomValues(new Uint8Array(many))].map((byte) => (byte % 36).toString(36)).join("");
 
 /** The same without the marks of values. The copy has none of the sources, so it says what one sees. */
 const seen = (part: Doc): Doc => ({

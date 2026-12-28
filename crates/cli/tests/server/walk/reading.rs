@@ -197,7 +197,7 @@ fn a_question_is_found_and_asked_from_anywhere() {
     assert!(tab.run("document.activeElement.innerText").as_str().unwrap().contains("Is the milk fresh?"));
     tab.browser.press(&["Mod+k"]);
     tab.browser.write("milk?");
-    tab.until("[...document.querySelectorAll('.finder button')].some((it) => it.innerText.includes('Ask this under the open page'))");
+    tab.until("[...document.querySelectorAll('.finder button')].some((it) => it.innerText.includes('on this page'))");
     tab.browser.press(&["ArrowUp", "Enter"]);
     tab.until("!document.querySelector('.finder') && document.activeElement.id === 'ask-here'");
     assert_eq!(tab.run("document.activeElement.value"), "milk?");
@@ -207,7 +207,7 @@ fn a_question_is_found_and_asked_from_anywhere() {
     tab.browser.press(&["Mod+k"]);
     tab.browser.write("milk?");
     tab.until("document.querySelector('.finder [role=status]').textContent !== ''");
-    assert_eq!(tab.run("document.querySelector('.finder').innerText.includes('Ask this')"), false);
+    assert_eq!(tab.run("document.querySelector('.finder').innerText.includes('on this page')"), false);
     tab.ends_clean();
 }
 

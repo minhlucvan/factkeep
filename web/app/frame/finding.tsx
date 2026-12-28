@@ -1,10 +1,11 @@
 import { createContext, useContext, useEffect, useRef, useState, type MouseEvent } from "react";
 
-import type { Followable, FollowableList, Found } from "../../client/shapes.ts";
+import type { FollowableList, Found } from "../../client/shapes.ts";
+import type { Space } from "../../client/space.ts";
 import { Finder } from "../../design/finder.tsx";
 import { Sign } from "../../design/signs.tsx";
 import { useAskable } from "../asking.ts";
-import { FOLLOWABLE, foundBy } from "../questions.ts";
+import { FOLLOWABLE, foundBy, placeIn } from "../questions.ts";
 import { start as startWork, startsFor } from "../starting.tsx";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { many, whyOf } from "../words.ts";
@@ -14,12 +15,15 @@ import { FoundLines } from "./found-lines.tsx";
 export const FinderContext = createContext<(words?: string) => void>(() => undefined);
 export const useFinder = () => useContext(FinderContext);
 
+/** Makes a page with this title, where one lies for whoever reads `here`, and gives its address. */
+export type Makes = (space: Pick<Space, "act">, here: string | null, title: string) => Promise<string>;
+
 /** So many are shown while someone types. All of them have a page of their own. */
 const MOST = 7;
 /** Nobody waits for the answer to half a word. */
 const PAUSE = 150;
 
-export function Finding({ start, isOpen, onOpen }: { start: string; isOpen: boolean; onOpen: (isOpen: boolean) => void }) {
+export function Finding({ start, isOpen, onOpen, makes }: { makes: Makes; start: string; isOpen: boolean; onOpen: (isOpen: boolean) => void }) {
   const [words, setWords] = useState(start);
   const [asked, setAsked] = useState(start.trim());
   useEffect(() => {
@@ -32,20 +36,21 @@ export function Finding({ start, isOpen, onOpen }: { start: string; isOpen: bool
   if (value && last?.found !== value) setLast({ asked, found: value });
   const space = useSpace();
   const { tell } = useTelling();
-  const { go, link } = useGoing();
+  const { place, go, link } = useGoing();
   const { value: ways } = useAnswer<FollowableList>(isOpen && space.me.role !== "read" ? FOLLOWABLE : null);
-  const isStarting = useRef(false);
-  const begin = async ({ page: { key } }: Followable) => {
-    if (isStarting.current) return;
-    isStarting.current = true;
+  const isMaking = useRef(false);
+  /** Makes something once, and goes to it. */
+  const begin = async (make: () => Promise<string>) => {
+    if (isMaking.current) return;
+    isMaking.current = true;
     try {
-      const to = await startWork(space, key, words.trim());
+      const to = await make();
       onOpen(false);
       go(to);
     } catch (error) {
       tell(whyOf(error));
     }
-    isStarting.current = false;
+    isMaking.current = false;
   };
   const page = useAskable();
   const ask = () => {
@@ -66,7 +71,7 @@ export function Finding({ start, isOpen, onOpen }: { start: string; isOpen: bool
       ) : (
         <>
           {startsFor(ways?.pages ?? [], words).map((one) => (
-            <button key={one.page.key} type="button" onClick={() => void begin(one)}>
+            <button key={one.page.key} type="button" data-careful="" onClick={() => void begin(() => startWork(space, one.page.key, words.trim()))}>
               <Sign name="list" />
               <span>
                 {`Start “${words.trim()}”`}
@@ -84,10 +89,19 @@ export function Finding({ start, isOpen, onOpen }: { start: string; isOpen: bool
               {shown.total > MOST ? `Show all ${shown.total.toLocaleString("en-GB")}` : "Show this list as a page"}
             </a>
           )}
+          {space.me.role !== "read" && words.trim() && (
+            <button type="button" data-careful="" onClick={() => void begin(() => makes(space, placeIn(place.path, place.query), words.trim()))}>
+              <Sign name="plus" />
+              {`New page “${words.trim()}”`}
+            </button>
+          )}
           {page && words.trim() ? (
             <button type="button" onClick={ask}>
               <Sign name="ask" />
-              Ask this under the open page
+              <span>
+                {`Ask “${words.trim()}” on this page`}
+                <small>An agent answers in the page</small>
+              </span>
             </button>
           ) : (
             <p className="soft">To ask something, open the page that it is about. The box for questions stands below its text.</p>

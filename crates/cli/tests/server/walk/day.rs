@@ -124,6 +124,10 @@ fn picture(tab: &mut Tab, name: &str) {
 /// Scenario: web-pages: Work starts from the side
 /// Scenario: web-pages: Work starts from the box to find
 /// Scenario: web-pages: Work starts in the list of its kind
+/// Scenario: web-pages: A list of work has other pages too
+/// Scenario: web-pages: An empty page opens at once
+/// Scenario: web-pages: The menu for a new page
+/// Scenario: web-pages: The box to find makes a page
 /// Scenario: web-pages: The list says how work stands
 /// Scenario: web-pages: An agent is at a step
 /// Ana starts three times, at the side, in the box to find and in the list, and looks at what goes on.
@@ -179,16 +183,54 @@ fn work_that_follows_a_page_starts_from_three_places() {
     let list = list.as_str().unwrap().to_owned();
     assert!(!list.is_empty());
 
-    // An empty page is called by its name, and its box goes too.
+    // An empty page is there at once, and what one types is its title.
     tab.run(&format!("{opens}.click()"));
     tab.until(&format!("({menu}).includes('Empty page')"));
     tab.run(&press("Empty page"));
-    tab.until("document.activeElement.placeholder === 'A name'");
+    let is_in_title = "document.activeElement.id === 'title' && !document.querySelector('.menu')";
+    tab.until(is_in_title);
+    assert_eq!(tab.run("document.activeElement.value"), "", "nobody gave it a title yet");
+    picture(&mut tab, "empty");
     tab.browser.write("Coffee list");
-    tab.browser.press(&["Enter"]);
-    tab.until(&format!("{} && !document.querySelector('.menu')", at("Coffee list")));
+    tab.until(&at("Coffee list"));
+    let made = tab.run("location.pathname");
+    tab.until("!document.querySelector('.finder') && document.querySelector('#tree').innerText.includes('Coffee list')");
+    tab.go("/pages/shop", &at("Shop"));
+    tab.go(made.as_str().unwrap(), &at("Coffee list"));
 
-    // In the box to find, where it stands first, so Enter starts it.
+    // The others begin with something in them.
+    for (name, wanted) in [
+        ("Decision", "What would change our mind"),
+        ("How we do it", "What often goes wrong"),
+        ("Meeting notes", "What we talked about"),
+    ] {
+        tab.go("/pages/shop", &format!("{opens} && {}", at("Shop")));
+        tab.run(&format!("{opens}.click()"));
+        tab.until(&format!("({menu}).includes('From a template')"));
+        picture(&mut tab, "menu");
+        tab.run(&press(name));
+        tab.until(&format!(
+            "{is_in_title} && document.querySelector('#doc')?.innerText.includes('{wanted}')"
+        ));
+        picture(&mut tab, name);
+    }
+    assert_eq!(
+        tab.run("document.querySelector('#main').innerText.includes('Date')"),
+        true,
+        "a meeting has its day"
+    );
+    for (name, views) in [("Collection", json!(["Table"])), ("Drive", json!(["Previews", "List"]))] {
+        tab.go("/pages/shop", &format!("{opens} && {}", at("Shop")));
+        tab.run(&format!("{opens}.click()"));
+        tab.until(&format!("({menu}).includes('{name}')"));
+        tab.run(&press(name));
+        tab.until(&format!("{is_in_title} && document.querySelector('.vbar nav')"));
+        let shown = "[...document.querySelectorAll('.vbar nav bdi')].map((it) => it.innerText)";
+        assert_eq!(tab.run(shown), views, "{name}");
+        picture(&mut tab, name);
+    }
+
+    // In the box to find, where it stands first. Enter there goes to it, and only the next one starts it.
     tab.browser.press(&["Mod+k"]);
     tab.browser.write("release 15");
     let first = "document.querySelector('.finder .inside > button:first-child')?.innerText ?? ''";
@@ -197,11 +239,21 @@ fn work_that_follows_a_page_starts_from_three_places() {
     assert!(says.as_str().unwrap().contains("It follows How we release"), "{says}");
     picture(&mut tab, "finder");
     tab.browser.press(&["Enter"]);
+    tab.until("document.activeElement.innerText.startsWith('Start “release 15”')");
+    tab.run("new Promise((done) => setTimeout(done, 300))");
+    assert_eq!(tab.run("Boolean(document.querySelector('.finder'))"), true, "one Enter starts nothing");
+    tab.browser.press(&["Enter"]);
     tab.until(&at("release 15"));
 
+    // Words that no page has make a page, also with the second Enter only.
+    tab.browser.press(&["Mod+k"]);
+    tab.browser.write("Oat biscuits");
+    tab.until(&format!("({first}).includes('New page “Oat biscuits”')"));
+    tab.browser.press(&["Enter", "Enter"]);
+    tab.until(&at("Oat biscuits"));
+
     // In the list of its kind.
-    let rows =
-        "[...document.querySelectorAll('.coll .lst > li')].map((it) => it.innerText.replaceAll('\\n', ' '))";
+    let rows = "[...document.querySelectorAll('.coll > .lst > li')].map((it) => it.innerText.replaceAll('\\n', ' '))";
     tab.go(&format!("/pages/{list}"), &format!("({rows}).length === 2"));
     let all = tab.run(rows);
     for one in all.as_array().unwrap() {
@@ -213,6 +265,14 @@ fn work_that_follows_a_page_starts_from_three_places() {
     tab.browser.write("Release 16");
     tab.browser.press(&["Enter"]);
     tab.until(&at("Release 16"));
+
+    // What is no work is still found there.
+    let words = json!({"key": format!("{list}/house"), "title": "The house", "text": "Old and warm."});
+    tab.post_as(&ben, "/v1/do/page.save", &words);
+    let others = "[...document.querySelectorAll('.coll section[aria-label^=\"Other pages\"] a')].map((it) => it.innerText)";
+    tab.go(&format!("/pages/{list}"), &format!("({others}).length === 1"));
+    assert_eq!(tab.run(others), json!(["The house"]));
+    picture(&mut tab, "others");
 
     // The board has all four columns, and shows the same on a phone.
     let board = "[...document.querySelectorAll('.bcol')].map((it) => [it.querySelector('h3').textContent, it.querySelectorAll('.card').length].join(' '))";

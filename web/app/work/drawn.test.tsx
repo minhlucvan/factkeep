@@ -208,6 +208,13 @@ test("after its yes a result that stayed is put somewhere at once, and only by w
   expect(wordsOf(work(run, "work"))).toContain("Stays with this work");
 });
 
+test("a result that goes to the top of the space does not go to itself", () => {
+  const run = story();
+  run.sign = [{ ...draft, place: "fourteen" }];
+  expect(buttons(work(run))).toContain("Goes to the top of the space");
+  expect(work(run)).toContain("tone-grey");
+});
+
 test("nobody is offered a place before it is known whether a yes comes", () => {
   const run = story({ sign: [] });
   run.work!.who = "people/ben";
