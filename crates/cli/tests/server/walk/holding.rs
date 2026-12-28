@@ -5,6 +5,7 @@
 use serde_json::{Value, json};
 
 use super::frame::Tab;
+use super::parts::sized;
 use super::reading::{document, write};
 use super::writing::{TEXT, can_be_read, version_of};
 
@@ -62,6 +63,7 @@ fn a_price_moves_and_the_page_asks_for_a_new_look() {
     tab.until(&format!("{LOOK_AGAIN}?.innerText.includes('1.20 to 1.50')"));
     assert_eq!(tab.run(&format!("{LOOK_AGAIN}.innerText.includes('the text')")), false);
     can_be_read(&mut tab);
+    tab.presses("I read it");
     tab.presses("Still right");
     tab.sees("You said yes");
     tab.until(&format!("{MOVED} === '' && !{LOOK_AGAIN}"));
@@ -108,6 +110,9 @@ fn still_right_is_only_for_what_was_read() {
     tab.opens("notes/shop");
     write(&tab, "prices/milk", Some(1), &json!(1.5), &json!([]));
     tab.until(&format!("{MOVED} === '1.50,1.50'"));
+    // It moved while the page was open, so nobody can tell yet that this person has read it.
+    tab.until(&is_off(true));
+    tab.presses("I read it");
     tab.until(&is_off(false));
     tab.run("document.querySelector('#bar button[aria-label=More]').focus()");
     tab.browser.press(&["Enter"]);
@@ -119,7 +124,7 @@ fn still_right_is_only_for_what_was_read() {
     tab.opens("notes/shop");
     tab.until(&is_off(false));
     write(&tab, "prices/milk", Some(2), &json!(1.75), &json!([]));
-    tab.sees("This changed again while you had it open. Read what is new before you say yes.");
+    tab.sees("This changed while you had it open. Read what is new before you say yes.");
     tab.until(&is_off(true));
     can_be_read(&mut tab);
     tab.presses("I read it");
@@ -155,6 +160,7 @@ fn a_new_value_in_a_link_keeps_its_link() {
 }
 
 /// What someone else changed above the text says what it was until this person has seen it, also if it is gone.
+/// Scenario: page-editing: A property that changed is told on its line
 #[test]
 #[ignore = "it needs a browser"]
 fn a_property_that_others_changed_says_what_it_was() {
@@ -187,6 +193,7 @@ fn a_property_that_others_changed_says_what_it_was() {
 /// What a yes covers and the text does not show stands beside it: an order in a note, where a link leads, and its tip.
 /// All of it goes with keys alone.
 /// Scenario: page-editing: A yes covers more than the words
+/// Scenario: web-pages: The line covers more than it can show
 #[test]
 #[ignore = "it needs a browser"]
 fn a_yes_says_what_it_covers() {
@@ -197,9 +204,14 @@ fn a_yes_says_what_it_covers() {
     ben_writes(&tab, "notes/shop", |text| text.to_owned() + &more);
     tab.opens("notes/shop");
     let covers = "document.querySelector('[aria-label=\"Your yes also covers\"]')?.innerText ?? ''";
-    tab.until(&format!("['https://a.example/ask', 'Bring money'].every((it) => ({covers}).includes(it))"));
+    tab.sees("Your yes also covers something that the text does not show.");
+    let still =
+        "[...document.querySelectorAll('.banner button')].some((it) => it.innerText === 'Still right')";
+    assert_eq!(tab.run(still), false, "not before they opened it");
     can_be_read(&mut tab);
-    tab.presses("See the text");
+    tab.presses("Look at");
+    let all = "['https://a.example/ask', 'Bring money', 'Pay Eve on Friday']";
+    tab.until(&format!("{all}.every((it) => ({covers}).includes(it))"));
     tab.until("document.querySelector('.banner .diff').innerText.includes('Ask')");
     assert_eq!(
         tab.run("document.querySelector('.banner a[href*=\"side=1\"]').innerText"),
@@ -259,6 +271,7 @@ fn a_comment_is_about_the_second_of_two_equal_words() {
     let (mut tab, _) = Tab::in_a_new_space("Seeds");
     let kale = document("seeds/kale", "Kale", "Sow it in May. Sow it in rows.\n");
     tab.post("/v1/team/push", &json!({"artifacts": [kale]}));
+    approve(&tab, "seeds/kale", 1);
     tab.opens("seeds/kale");
     tab.run(&format!(
         "(() => {{ const words = {TEXT}.querySelector('p').firstChild; const from = words.data.lastIndexOf('Sow it'); getSelection().setBaseAndExtent(words, from, words, from + 6); }})()"
@@ -269,6 +282,7 @@ fn a_comment_is_about_the_second_of_two_equal_words() {
     tab.browser.write("why");
     tab.presses("Save the comment");
     tab.sees("1 open comment");
+    tab.sees("Approved by");
     let shown = tab.run("fetch('/api/artifact?key=seeds%2Fkale').then((it) => it.json())");
     let before = shown["comments"][0]["at"]["passage"]["before"].as_str().unwrap();
     assert!(before.ends_with("in May. "), "{before}");
@@ -317,5 +331,35 @@ fn nobody_says_yes_to_a_page_whose_source_moved() {
     write(&tab, "prices/leek", Some(1), &json!(4), &json!([]));
     tab.until(&format!("{yes}?.disabled === true"));
     tab.sees("It can be approved when it is brought up to date with what it rests on.");
+    tab.ends_clean();
+}
+
+/// Nothing of the yes lies on what stands below it, wherever one is on the page.
+/// Scenario: page-editing: A person scrolls past the yes
+#[test]
+#[ignore = "it needs a browser"]
+fn the_yes_moves_with_the_page() {
+    let (mut tab, _) = Tab::in_a_new_space("Seeds");
+    tab.handbook("agents/buyer", "Buys seeds.", "place = \"writes\"\nwindow = true\n", true);
+    let long = document("seeds/long", "Long", &"Sow it in rows.\n\n".repeat(60));
+    tab.post("/v1/team/push", &json!({"artifacts": [long]}));
+    for question in ["When?", "Where?", "How deep?"] {
+        let page = json!({"key": "seeds/long", "version": 1});
+        let asks = json!({"page": page, "for": "agents/buyer", "question": question});
+        tab.post("/v1/team/ask_page", &asks);
+    }
+    for width in [1130, 375] {
+        sized(&mut tab.browser, width, 700);
+        tab.opens("seeds/long");
+        tab.until(
+            "document.querySelector('#yes button') && document.querySelectorAll('#under .t1').length === 3",
+        );
+        let moves = "(() => { const at = document.querySelector('#scroll'); const [yes, under] = ['#yes', '#under'].map((it) => document.querySelector(it)); const seen = new Set(); \
+                     for (let to = 0; to <= at.scrollHeight; to += 150) { at.scrollTop = to; const [one, two] = [yes, under].map((it) => it.getBoundingClientRect()); \
+                     seen.add(Math.round(one.top + at.scrollTop)); if (one.bottom > two.top) return 'it lies on it at ' + to; \
+                     for (const it of under.querySelectorAll('.t1, input')) { const { left, top, width, height } = it.getBoundingClientRect(); const y = top + height / 2; \
+                     if (y > 60 && y < innerHeight - 60 && yes.contains(document.elementFromPoint(left + width / 2, y))) return 'it covers a question at ' + to; } } return seen.size; })()";
+        assert_eq!(tab.run(moves), 1, "at {width}");
+    }
     tab.ends_clean();
 }

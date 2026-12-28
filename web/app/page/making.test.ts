@@ -36,7 +36,7 @@ test("a copy has the same words under another name, and stands beside the page",
   const parts = [{ type: "front", attrs: { text: "price: 2" } }, { type: "paragraph", content: [{ type: "text", text: "Mild\u200B" }] }];
   const { act, space: one } = space(["teas/zhu-copy"]);
   Object.assign(one, { asStored: async () => ({ title: "Zhu", doc: { type: "doc", content: parts } }) });
-  expect(await copyPage(one, "teas/zhu")).toEqual({ key: "teas/zhu-copy-2", title: "Zhu copy" });
+  expect(await copyPage(one, "teas/zhu")).toEqual({ key: "teas/zhu-copy-2", title: "Zhu copy", isLost: false });
   expect(act.mock.lastCall?.[1]).toMatchObject({ left: parts.map((node) => ({ node })) });
   const heading = (text: string) => ({ type: "heading", attrs: { level: 1 }, content: [{ type: "text", text }] });
   Object.assign(one, { asStored: async () => ({ title: "Zhu", doc: { type: "doc", content: [heading("Zhu"), heading("Other")] } }) });
@@ -51,7 +51,10 @@ test("a copy has a value as one sees it, because it takes no source with it", as
   const bold = { type: "bold" };
   const price = (marks: object[]) => ({ type: "bulletList", content: [{ type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: "1.50", marks }] }] }] });
   Object.assign(one, { asStored: async () => ({ title: "Zhu", doc: { type: "doc", content: [price([bold, { type: "value", attrs: { cite: 0, shown: "1.50", stored: "1.20" } }])] } }) });
-  await copyPage(one, "teas/zhu");
+  expect((await copyPage(one, "teas/zhu")).isLost).toBe(false);
   expect(act.mock.lastCall?.[1]).toMatchObject({ left: [{ node: price([bold]) }] });
   expect(JSON.stringify(act.mock.lastCall)).not.toContain("1.20");
+  // Nobody can tell it any more.
+  Object.assign(one, { asStored: async () => ({ title: "Zhu", doc: { type: "doc", content: [price([{ type: "value", attrs: { cite: 0, shown: "1.50", stored: "1.50" } }])] } }) });
+  expect((await copyPage(one, "teas/zhu")).isLost).toBe(true);
 });

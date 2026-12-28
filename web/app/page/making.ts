@@ -25,15 +25,19 @@ const seen = (part: Doc): Doc => ({
   ...(part.content && { content: part.content.map(seen) }),
 });
 
+/** Whether a value is in it that nobody can tell any more. */
+const isLost = ({ marks, content }: Doc): boolean => (marks ?? []).some(({ type, attrs }) => type === "value" && attrs?.["shown"] === attrs?.["stored"]) || (content ?? []).some(isLost);
+
 /** Makes another page beside this one, with the same words. */
-export async function copyPage(space: Space, key: string): Promise<{ key: string; title: string }> {
+export async function copyPage(space: Space, key: string): Promise<{ key: string; title: string; isLost: boolean }> {
   // As it is stored, letter by letter.
   const { title, doc } = await space.asStored(key);
   if (!doc) throw new Error("this page cannot be copied, because its text cannot be read as parts");
   const name = `${title} copy`;
   // A heading that only repeats the title follows it.
   const parts = (withTitle(doc, title).content ?? []).map((part) => (part.type === "titleLine" ? lineOf(asLine(part), name) : seen(part as Doc)));
-  return make(space, name, `${key}-copy`, parts.map((part) => ({ node: part as Doc })));
+  const made = await make(space, name, `${key}-copy`, parts.map((part) => ({ node: part as Doc })));
+  return { ...made, isLost: isLost(doc) };
 }
 
 /** Nobody's page is ever replaced: if the name is taken, the next free one is used. */

@@ -10,7 +10,7 @@ import { useAnswer, useSpace, useTelling, useWords } from "../using.tsx";
 import { isAgent, many, nameOf, placeName, whyOf } from "../words.ts";
 import { joined, offer } from "../asking.ts";
 import { Press } from "./above.tsx";
-import { answerers, named, underOf, waitsFor } from "./asked.ts";
+import { answerers, mayPut, named, underOf, waitsFor, workFrom } from "./asked.ts";
 import { To, When } from "./parts.tsx";
 
 type Question = UnderShown["questions"][number];
@@ -173,7 +173,7 @@ function One({ one, page, newest, agents, names, asks, does }: OneOwn) {
       )}
       {asks && (
         <div className="acts">
-          {answer && one.kept === null && <Press onClick={() => void does("/api/page/keep", { key: page.key, page: page.version, ...is }, "The answer stands at the end of the page.")}>Put it in the page</Press>}
+          {mayPut(page.frame, one) && <Press onClick={() => void does("/api/page/keep", { key: page.key, page: page.version, ...is }, "The answer stands at the end of the page.")}>Put it in the page</Press>}
           {answer && <Press aria-expanded={isGiven} onClick={() => setGiven(!isGiven)}>Make it work for someone</Press>}
           <button type="button" className="more" onClick={() => void does("/v1/team/close", is, "Folded away. It stays in the history.")}>
             Done
@@ -230,12 +230,12 @@ function Give({ one, agents, does, onDone }: { one: Question; agents: Agents; do
   useEffect(() => box.current?.focus(), []);
   const give = async (event: FormEvent) => {
     event.preventDefault();
-    const title = goal.trim().split("\n")[0]?.slice(0, 200);
-    if (!title) {
+    const work = workFrom(one, to, goal);
+    if (!work) {
       box.current?.focus();
       return tell("Say what to do, so that it is clear when it is done.");
     }
-    if (!(await does("/v1/team/make_work", { question: one.question, saw: one.version, for: to, title, goal: goal.trim() }, `${nameOf(to)} gets the work.`))) return;
+    if (!(await does("/v1/team/make_work", work, `${nameOf(to)} gets the work.`))) return;
     setGoal("");
     onDone();
   };

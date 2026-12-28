@@ -3,8 +3,8 @@ import { Plugin, PluginKey, TextSelection, type Command, type EditorState, type 
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 
 /** Each part that opens by its place, and whether it is open. This is only how one person looks at the page. */
-type Seen = ReadonlyMap<number, boolean>;
-const SEEN = new PluginKey<Seen>("opened");
+type Known = { all: ReadonlyMap<number, boolean>; isAll: boolean };
+const SEEN = new PluginKey<Known>("opened");
 
 type Told = { at: number; isOpen: boolean };
 /** Says which parts are open from now on, by their places after this change. */
@@ -26,37 +26,42 @@ function show(all: Map<number, boolean>, $at: ResolvedPos): void {
   for (let depth = $at.depth; depth > 0; depth--) if ($at.node(depth).type.name === "toggle" && $at.index(depth) > 0) all.set($at.before(depth), true);
 }
 
-/** Keeps which parts are open. With `opensAll` they are all open at first: nobody may be asked about words that they do not
- * see. The cursor is never in something that is hidden. */
-export const opened = (opensAll: () => boolean): Plugin<Seen> =>
-  new Plugin<Seen>({
+/** Keeps which parts are open. With `opensAll` they are all open at first, and also when it begins to hold while the page is
+ * open: nobody may be asked about words that they do not see. The cursor is never in something that is hidden. */
+export const opened = (opensAll: () => boolean): Plugin<Known> =>
+  new Plugin<Known>({
     key: SEEN,
     state: {
-      init: (_, { doc }) => look(doc, (_, part) => opensAll() || byItself(part)),
+      init(_, { doc }) {
+        const isAll = opensAll();
+        return { isAll, all: look(doc, (_, part) => isAll || byItself(part)) };
+      },
       apply(tr, was, _, now) {
+        const isAll = opensAll();
+        const begins = isAll && !was.isAll;
         const said = tr.getMeta(SEEN) as readonly Told[] | undefined;
-        if (!said && !tr.docChanged && !tr.selectionSet) return was;
+        if (!said && !tr.docChanged && !tr.selectionSet && !begins) return was.isAll === isAll ? was : { ...was, isAll };
         const kept = new Map<number, boolean>();
-        for (const [at, isOpen] of was) {
+        for (const [at, isOpen] of was.all) {
           const { pos, deletedAfter } = tr.mapping.mapResult(at, 1);
-          if (!deletedAfter) kept.set(pos, isOpen);
+          if (!deletedAfter) kept.set(pos, isOpen || begins);
         }
-        const all = tr.docChanged ? look(tr.doc, (at, part) => kept.get(at) ?? (opensAll() || byItself(part))) : kept;
+        const all = tr.docChanged ? look(tr.doc, (at, part) => kept.get(at) ?? (isAll || byItself(part))) : kept;
         for (const { at, isOpen } of said ?? []) all.set(at, isOpen);
         show(all, now.selection.$from);
         show(all, now.selection.$to);
-        return all;
+        return { isAll, all };
       },
     },
     props: {
       decorations(state) {
-        const open = [...(SEEN.getState(state) ?? [])].filter(([, isOpen]) => isOpen);
+        const open = [...(SEEN.getState(state)?.all ?? [])].filter(([, isOpen]) => isOpen);
         return DecorationSet.create(state.doc, open.map(([at]) => Decoration.node(at, at + state.doc.nodeAt(at)!.nodeSize, { class: "is-open" }, { isOpen: true })));
       },
     },
   });
 
-export const isOpenAt = (state: EditorState, at: number): boolean => SEEN.getState(state)?.get(at) ?? false;
+export const isOpenAt = (state: EditorState, at: number): boolean => SEEN.getState(state)?.all.get(at) ?? false;
 
 /** Opens the part at this place, or closes it. With `writes` an empty one gets a line to write in. No page changes by that:
  * the server keeps no empty line. */

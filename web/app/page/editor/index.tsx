@@ -176,7 +176,7 @@ export function PageText({ writing, writes, say, onMake, onOpen, onAsk, opensAll
             <Asking editor={editor} first={first} onMake={onMake} say={say} />
             <Bubble editor={editor} onAsk={onAsk} />
             {asked && <Leading asked={asked} onGo={onGo} onClose={() => { setAsked(undefined); editor.view.focus(); }} />}
-            <Grip editor={editor} opens={opens} onOpened={() => setOpens(undefined)} />
+            <Grip editor={editor} opens={opens} onOpened={() => setOpens(undefined)} say={say} />
           </>,
           document.body,
         )}

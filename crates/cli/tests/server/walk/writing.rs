@@ -404,6 +404,8 @@ fn a_person_says_yes_or_no_to_what_they_read() {
     has(&tab.browser.heard(), "note \"Look again\"");
     tab.presses("See the text");
     tab.until("document.querySelector('.banner .diff').innerText.includes('Strong')");
+    let same = "document.querySelector('.banner .diff').innerText.includes('Keep it dry')";
+    assert_eq!(tab.run(same), false, "only what changed stands there");
     tab.sees("was 3.20, changed");
     can_be_read(&mut tab);
     tab.presses("No, something is wrong");
@@ -450,6 +452,17 @@ fn a_person_says_yes_or_no_to_what_they_read() {
 fn an_older_version_and_a_page_in_the_trash_come_back() {
     let mut tab = a_tea();
     others_write(&tab, "teas/green", &PAGE.replace("Mild", "Strong"));
+    // One press on a line of the history leads there, and the way back to the page of now.
+    tab.opens("teas/green");
+    tab.run("document.querySelector('#bar [aria-label=Versions]').focus()");
+    tab.browser.press(&["Enter"]);
+    tab.until("document.querySelectorAll('#hist a.v').length === 2 && document.querySelector('#hist time').title !== ''");
+    tab.run("[...document.querySelectorAll('#hist a.v')].at(-1).focus()");
+    tab.browser.press(&["Enter"]);
+    tab.sees("This is how the page was then.");
+    tab.sees("Mild and light.");
+    tab.run("history.back()");
+    tab.until(&format!("{TEXT}?.innerText.includes('Strong')"));
     tab.go("/pages?in=teas%2Fgreen&v=1", "document.querySelector('.banner') !== null");
     tab.sees("This is how the page was then.");
     tab.sees("Mild and light.");
@@ -462,7 +475,8 @@ fn an_older_version_and_a_page_in_the_trash_come_back() {
 
     tab.presses("More");
     tab.presses("Move to the trash");
-    tab.sees("This page is in the trash.");
+    tab.sees("This page is in the trash. Ana put it there,");
+    assert_ne!(tab.run("document.querySelector('.banner time').title"), "", "and the whole time");
     assert_eq!(tab.run(TEXT), Value::Null);
     tab.presses("Bring it back");
     tab.until(&format!("{TEXT}?.innerText.includes('Mild')"));
@@ -518,16 +532,33 @@ fn a_person_asks_under_a_page_and_uses_the_answer() {
     can_be_read(&mut tab);
     assert_eq!(tab.run("document.querySelector('#under .an strong').textContent"), "mild");
 
+    // Someone is faster, just when the answer goes out. It does not go into a page that nobody here has read.
+    tab.run("{ const old = window.fetch; window.fetch = async (to, how) => { while (window.waits && String(to?.url ?? to).includes('/api/page/keep')) await new Promise((done) => setTimeout(done, 20)); return old(to, how); }; } window.waits = true");
+    tab.presses("Put it in the page");
+    let faster = PAGE.replace("Keep it dry", "Keep it cool");
+    others_write(&tab, "teas/green", &faster);
+    tab.until(&format!("{TEXT}.innerText.includes('Keep it cool')"));
+    tab.run("window.waits = false");
+    tab.until("document.querySelector('[role=alert]') !== null");
+    assert_eq!(text_of(&tab, "teas/green"), faster);
     tab.presses("Put it in the page");
     tab.sees("It stands in the page now.");
+    let put =
+        "[...document.querySelectorAll('#under button')].some((it) => it.innerText === 'Put it in the page')";
+    assert_eq!(tab.run(put), false, "once is enough");
     tab.until(&format!("{TEXT}.innerText.includes('Yes, it is mild.')"));
-    assert!(text_of(&tab, "teas/green").starts_with(PAGE), "all that stood there stays");
+    assert!(text_of(&tab, "teas/green").starts_with(&faster), "all that stood there stays");
 
     tab.presses("Make it work for someone");
     tab.until("document.activeElement.ariaLabel === 'What to do'");
     tab.browser.write("Say it on the sign");
     tab.presses("Give it");
     tab.sees("Work that came of it: Say it on the sign");
+    tab.run("[...document.querySelectorAll('#under a')].find((it) => it.innerText === 'Say it on the sign').focus()");
+    tab.browser.press(&["Enter"]);
+    tab.until("document.querySelector('#main [aria-label=\"Needs your yes\"]')?.checked");
+    tab.run("history.back()");
+    tab.sees("Work that came of it");
     tab.presses("Done");
     tab.until("document.querySelector('#under .t1') === null");
     tab.ends_clean();
@@ -604,4 +635,27 @@ fn pictures_of_a_page() {
         "page-look-again",
         "[...document.querySelectorAll('.banner button')].find((it) => it.innerText === 'See the text')?.click()",
     );
+}
+
+/// The server cannot be reached while a person writes. The page says so, and nothing that was typed is lost or stands
+/// twice, also if the server saved it and only its answer got lost.
+/// Scenario: page-editing: The connection is lost
+#[test]
+#[ignore = "it needs a browser"]
+fn words_wait_until_the_server_is_back() {
+    let mut tab = a_tea();
+    tab.opens("teas/green");
+    tab.run("{ const old = window.fetch; window.fetch = async (to, how) => { const is = String(to?.url ?? to).includes('/api/page/save'); if (is && window.away === 'all') throw new TypeError('gone'); const it = await old(to, how); if (is && window.away === 'answer') { window.away = 'all'; throw new TypeError('gone'); } return it; }; } window.away = 'answer'");
+    tab.cursor_behind("Mild and light.");
+    tab.browser.write(" Fine");
+    tab.sees("Your last words are not saved yet, because no answer came.");
+    can_be_read(&mut tab);
+    let asked = "!window.dispatchEvent(new Event('beforeunload', { cancelable: true }))";
+    assert_eq!(tab.run(asked), true, "the browser asks before the tab closes");
+    tab.browser.write(" now.");
+    assert_eq!(tab.run(&format!("{TEXT}.innerText.includes('Mild and light. Fine now.')")), true);
+    tab.run("window.away = ''");
+    tab.saved("teas/green", &PAGE.replace("Mild and light.", "Mild and light. Fine now."));
+    tab.until(&format!("!{asked}"));
+    tab.ends_clean();
 }

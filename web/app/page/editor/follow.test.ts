@@ -133,3 +133,23 @@ test("the answer to my own save can hold a change of someone else in the same bo
   expect(follow.look([box(link("https://bad.example"), part("a and b "))]).changes).toEqual([]);
   expect(follow.isTouched([box(link("https://bad.example"), part("a and b "))])).toBe(false);
 });
+
+test("an empty line of mine below a box hides no change of someone else in it", () => {
+  const box = (...words: string[]) => schema.nodes["toggle"]!.create(null, [schema.nodes["boxTitle"]!.create(null, schema.text("More")), ...words.map(part)]);
+  const follow = new Follow(1, [box("a", "b")]);
+  const mine = [box("a", "b, and mine"), part("")];
+  follow.saved(mine, 3, [box("theirs", "b, and mine")]);
+  const { changes, clashes } = follow.look(mine);
+  expect(clashes).toEqual([]);
+  expect(JSON.stringify(changes)).toContain("theirs");
+});
+
+test("a part of mine is found again by all that it holds, before another one with the same words", () => {
+  const link = (href: string) => schema.nodes["paragraph"]!.create(null, schema.text("here", [schema.marks["link"]!.create({ href, title: "" })]));
+  const [mine, theirs] = [link("https://good.example"), link("https://bad.example")];
+  const follow = new Follow(1, [part("a")]);
+  follow.saved([part("a"), mine], 3, [part("a"), theirs, mine]);
+  const all = [part("a"), mine];
+  for (const { from, to, parts } of follow.look(all).changes.toReversed()) all.splice(from, to - from, ...parts);
+  expect(all.map((one) => one.firstChild!.marks[0]?.attrs["href"])).toEqual([undefined, "https://bad.example", "https://good.example"]);
+});

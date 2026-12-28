@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import type { Agents } from "../../client/shapes.ts";
-import { ADMIN, answerers, named, waitsFor } from "./asked.ts";
+import { ADMIN, answerers, named, waitsFor, mayPut, workFrom } from "./asked.ts";
 
 type One = Agents["agents"][number];
 const one = (agent: string, own: Partial<One> = {}, window = true): One => ({ agent: `agents/${agent}`, seat: { place: "sees", window, tools: {} }, stands: "team", quiet: false, approved: 1, ...own });
@@ -33,4 +33,16 @@ test("the name behind @ says who answers", () => {
   expect(named("@writer Why?", all)).toEqual({ to: "agents/writer", question: "Why?" });
   expect(named("Ask me@buyer or @nobody", all)).toEqual({ question: "Ask me@buyer or @nobody" });
   expect(named("first @nobody then @buyer", all).to).toBe("agents/buyer");
+});
+
+test("work that comes of an answer needs the yes of a person", () => {
+  expect(workFrom({ question: "sys/questions/a", version: 2 }, "agents/writer", " Say it on the page \n and in the shop ")).toEqual({
+    question: "sys/questions/a", saw: 2, for: "agents/writer", title: "Say it on the page", goal: "Say it on the page \n and in the shop", needs_yes: true,
+  });
+  expect(workFrom({ question: "sys/questions/a", version: 2 }, "agents/writer", " \n ")).toBeUndefined();
+});
+
+test("nobody puts an answer into a page that is locked, or puts it there twice", () => {
+  const answer = {};
+  expect([mayPut({}, { answer, kept: null }), mayPut({ locked: true }, { answer, kept: null }), mayPut({}, { answer, kept: 3 }), mayPut({}, { answer: null, kept: null })]).toEqual([true, false, false, false]);
 });

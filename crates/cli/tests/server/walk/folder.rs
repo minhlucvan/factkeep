@@ -206,6 +206,8 @@ fn a_folder_is_a_table_and_a_value_changes_where_it_stands() {
     tab.ends_clean();
 }
 
+/// Scenario: page-editing: A view is changed
+/// Scenario: page-editing: A link brings a changed view
 #[test]
 #[ignore = "it needs a browser"]
 fn a_view_is_changed_for_oneself_and_then_for_everybody() {

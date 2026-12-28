@@ -521,6 +521,7 @@ fn eight_pages_are_open_at_once() {
 }
 
 /// All of the side moves together, and what has the keyboard is always in sight and covered by nothing.
+/// Scenario: page-editing: Someone looks for a page far down at the side
 #[test]
 #[ignore = "it needs a browser"]
 fn the_keyboard_is_never_out_of_sight_at_the_side() {
@@ -791,6 +792,8 @@ fn people_put_the_pages_at_the_side_in_order() {
 }
 
 /// Scenario: web-pages: The page that is read stands far down
+/// Scenario: page-editing: Two places would be called the same
+/// Scenario: page-editing: A folder with many pages is open
 #[test]
 #[ignore = "it needs a browser"]
 fn the_side_shows_where_one_is() {
@@ -878,6 +881,7 @@ fn the_side_shows_where_one_is() {
 }
 
 /// A page has the same sign at the side and above its title. What is no sign is not shown as one, and runs nothing.
+/// Scenario: page-editing: A page has a face
 #[test]
 #[ignore = "it needs a browser"]
 fn the_side_has_the_sign_of_each_page() {
@@ -1262,6 +1266,13 @@ fn the_bar_keeps_a_page_at_hand_and_shows_its_versions() {
     tab.run(&format!("{star}.focus()"));
     tab.browser.press(&["Enter"]);
     tab.until(&format!("{star}.ariaPressed === 'true' && {KEPT}?.textContent.includes('Tea')"));
+    // It is still there on another page, and after the way back.
+    tab.go(
+        "/people",
+        &format!("document.querySelector('#main .lst') && {KEPT}?.textContent.includes('Tea')"),
+    );
+    tab.go("/pages/tea", &format!("document.querySelector('#doc') && {star}?.ariaPressed === 'true' && {star}.ariaDisabled !== 'true'"));
+    tab.run(&format!("{star}.focus()"));
     tab.browser.press(&["Enter"]);
     tab.until(&format!("{star}.ariaPressed === 'false' && !{KEPT}?.textContent.includes('Tea')"));
     let clock = "document.querySelector('#bar [aria-label=Versions]')";
@@ -1279,6 +1290,7 @@ fn the_bar_keeps_a_page_at_hand_and_shows_its_versions() {
 }
 
 /// The menu of a row at the side has what one can do with that page, wherever one is.
+/// Scenario: page-editing: A page goes to the trash from the side
 #[test]
 #[ignore = "it needs a browser"]
 fn a_page_goes_to_the_trash_from_the_side_and_comes_back() {
@@ -1345,6 +1357,45 @@ fn the_trash_says_how_much_is_in_it_and_gives_it_back() {
     );
     tab.until(&format!("{button}.textContent === 'Trash (1)'"));
     tab.until("document.querySelector('#side [aria-label=\"More for Tea\"]')");
+
+    // Tags of others are only words there.
+    tab.page("odd", "<img src=x onerror=broken.push(1)>", "leaf");
+    tab.post("/v1/do/page.trash", &json!({"key": "odd", "saw": 1}));
+    tab.until(&format!("{button}.textContent === 'Trash (2)'"));
+    opens(&mut tab, "<img src=x onerror=broken.push(1)>");
+    assert_eq!(tab.run("document.querySelectorAll('[role=menu] img').length"), 0);
+    tab.ends_clean();
+}
+
+/// Who only reads sees what is in the trash and brings nothing back, and on a phone nothing of it is cut off.
+#[test]
+#[ignore = "it needs a browser"]
+fn the_trash_on_a_phone_and_for_who_only_reads() {
+    let (mut tab, address) = Tab::in_a_new_space("Shop");
+    tab.page("tea", "A tea with a name that is far too long for the small window of a phone", "leaf");
+    tab.post("/v1/do/page.trash", &json!({"key": "tea", "saw": 1}));
+    let reader = tab.door.folder().key(&address, "people/cy", "read").1;
+    tab.door.sign_in_with(&reader);
+    let button = "document.querySelector('#side .last')";
+    tab.go("/today", &format!("{button}?.textContent === 'Trash (1)'"));
+    tab.run(&format!("{button}.focus()"));
+    tab.browser.press(&["Enter"]);
+    tab.until("document.querySelector('[role=menu]')?.innerText.includes('A tea with a name')");
+    assert_eq!(
+        tab.run("document.querySelector('[role=menu]').innerText.includes('Click to bring back')"),
+        false
+    );
+    tab.browser.press(&["Escape"]);
+
+    sized(&mut tab.browser, 375, 700);
+    tab.go("/today", "document.querySelector('#bar button')");
+    tab.run("document.querySelector('#bar button').click()");
+    tab.until(&format!("{button}?.getBoundingClientRect().left >= 0"));
+    tab.run(&format!("{button}.focus()"));
+    tab.browser.press(&["Enter"]);
+    tab.until("document.querySelector('[role=menu]')?.innerText.includes('A tea with a name')");
+    let cut = "(({ left, right }) => left < 0 || right > innerWidth)(document.querySelector('[role=menu]').getBoundingClientRect()) || document.documentElement.scrollWidth > innerWidth";
+    assert_eq!(tab.run(cut), false, "nothing is cut off");
     tab.ends_clean();
 }
 

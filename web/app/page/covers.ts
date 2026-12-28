@@ -1,5 +1,6 @@
 import { isColor } from "../../design/tile.tsx";
 import type { Doc, Reviewed } from "../../client/shapes.ts";
+import { isNote } from "../../client/plain.ts";
 import { isKey } from "../questions.ts";
 import { nameOf } from "../words.ts";
 
@@ -27,10 +28,11 @@ export function coversOf(review: Review, doc: Doc | undefined, links: Readonly<R
   };
   const { terms, evidence, sources } = review;
   const all: Covered[] = [];
-  const { led, titles, code, words, closed } = unseenIn(doc);
+  const { led, titles, code, words, closed, notes } = unseenIn(doc);
   const outside = [...led].filter(([to]) => !Object.hasOwn(links, to));
   if (outside.length) all.push({ says: "Links that lead to", names: outside.map(([name, words]) => named(name, start(words.trim()))) });
   if (titles.size) all.push({ says: "Words that show only when the mouse rests on a link:", names: [...titles].map((name) => ({ name })) });
+  if (notes.length) all.push({ says: "Notes that only agents read:", names: notes.map((name) => ({ name })) });
   if (code.size) all.push({ says: "Words beside its code:", names: [...code].map((name) => ({ name })) });
   if (words.size) all.push({ says: "Words that only the source of a box has:", names: [...words].map((name) => ({ name })) });
   if (closed.length) all.push({ says: closed.length === 1 ? "A part that is closed, and has more words in it:" : "Parts that are closed, and have more words in them:", names: closed.map((name) => ({ name })) });
@@ -64,10 +66,10 @@ const KINDS = "note info todo abstract summary tldr tip hint important success c
 
 const saidIn = (node: Doc | undefined): string => node?.text ?? (node?.content ?? []).map(saidIn).join("");
 
-/** Where links lead, their titles, names beside code, the words of boxes, and the titles of closed parts. */
+/** Where links lead, their titles, notes for agents, names beside code, the words of boxes, and the titles of closed parts. */
 function unseenIn(doc: Doc | undefined) {
   const [led, titles, code] = [new Map<string, string>(), new Set<string>(), new Set<string>()];
-  const [boxes, closed] = [new Set<string>(), [] as string[]];
+  const [boxes, closed, notes] = [new Set<string>(), [] as string[], [] as string[]];
   const walk = ({ type, text, attrs, marks, content }: Doc): void => {
     const words = text ?? String(attrs?.["text"] ?? "");
     for (const { type, attrs } of marks ?? []) {
@@ -76,6 +78,7 @@ function unseenIn(doc: Doc | undefined) {
       if (href.trim() !== words.trim()) led.set(href, (led.get(href) ?? "") + words);
       if (attrs?.["title"]) titles.add(String(attrs["title"]));
     }
+    if ((type === "asIs" || type === "asIsWords") && isNote(words)) notes.push(words.replace(/<!--|-->/g, " ").replace(/\s+/g, " ").trim() || "an empty one");
     const language = type === "codeBlock" ? String(attrs?.["language"] ?? "") : "";
     // The name of a language says nothing to a person, and anything else does.
     if (language && !/^[a-z]{1,12}$/.test(language)) code.add(language);
@@ -86,5 +89,5 @@ function unseenIn(doc: Doc | undefined) {
     content?.forEach(walk);
   };
   if (doc) walk(doc);
-  return { led, titles, code, words: boxes, closed };
+  return { led, titles, code, words: boxes, closed, notes };
 }

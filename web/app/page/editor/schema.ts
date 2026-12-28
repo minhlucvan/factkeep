@@ -1,6 +1,7 @@
 import { getSchema, Mark, Node, type AnyExtension } from "@tiptap/core";
 import { Fragment, type Node as Part, type Schema } from "@tiptap/pm/model";
 
+import { plain } from "../../../client/plain.ts";
 import { calledBox } from "../../words.ts";
 import type { Boxed } from "./boxes.ts";
 
@@ -20,7 +21,8 @@ const asWritten = (name: string, tag: string, more: object = {}) =>
     atom: true,
     addAttributes: attrs({ text: "" }),
     renderText: ({ node }) => String(node.attrs["text"]),
-    renderHTML: ({ node }: Own) => [tag, { class: "as-is" }, String(node.attrs["text"])],
+    // Some signs have no shape, or turn what stands behind them around. The page keeps them, and a person sees a mark.
+    renderHTML: ({ node }: Own) => [tag, { class: "as-is" }, plain(String(node.attrs["text"]))],
     ...more,
   });
 
@@ -90,7 +92,7 @@ export const PARTS: AnyExtension[] = [
     selectable: false,
     addAttributes: attrs({ text: "" }),
     renderText: ({ node }) => calledIn(String(node.attrs["text"])),
-    renderHTML: ({ node }: Own) => ["span", { class: "men", "data-type": "mention" }, calledIn(String(node.attrs["text"]))],
+    renderHTML: ({ node }: Own) => ["span", { class: "men", "data-type": "mention" }, plain(calledIn(String(node.attrs["text"])))],
   }),
   mark("bold", "strong"),
   mark("italic", "em"),
@@ -117,6 +119,15 @@ export const schema: Schema = getSchema(PARTS);
  * server would write the old words, which nobody saw. */
 export const seenIn = (parts: Fragment): Fragment =>
   Fragment.from(parts.content.map((part) => (part.isText ? part.mark(part.marks.filter(({ type }) => type.name !== "value")) : part.copy(seenIn(part.content)))));
+
+/** Whether a value is among these that nobody can tell any more. The server shows it as it is stored. */
+export function isLostIn(parts: Fragment): boolean {
+  let isLost = false;
+  parts.descendants(({ marks }) => {
+    isLost ||= marks.some(({ type, attrs }) => type.name === "value" && attrs["shown"] === attrs["stored"]);
+  });
+  return isLost;
+}
 
 /** What stands before the text and is not shown in it: the properties, and the title. */
 export const isUnseen = ({ type }: Part): boolean => type.name === "front" || type.name === "titleLine";

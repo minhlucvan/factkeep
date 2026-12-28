@@ -27,7 +27,7 @@ import type { Writing } from "./editor/index.tsx";
 import { copyPage, makePage } from "./making.ts";
 import { storedAddress, When } from "./parts.tsx";
 import { olderIn, Properties, rowsIn, withNew } from "./properties.tsx";
-import { isRead, mayApprove, passageOf } from "./says.ts";
+import { hasSeen, isRead, mayApprove, passageOf, seenOf } from "./says.ts";
 import { useStill } from "./still.ts";
 import { Title } from "./title.tsx";
 import { Under } from "./under.tsx";
@@ -180,6 +180,7 @@ function Written({ page, title, look: lookOfPage, way, query, isNew = false, wai
     try {
       const made = await copyPage(space, key);
       go(folderAddress(made.key));
+      if (made.isLost) say({ says: "Nobody can tell what some of its words say now. The copy has them as they were written." });
     } catch (error) {
       tell(whyOf(error));
     }
@@ -268,7 +269,10 @@ function Written({ page, title, look: lookOfPage, way, query, isNew = false, wai
       </div>
       {trashed && (
         <Banner>
-          <p>This page is in the trash. It is in no list, and its versions are all here.</p>
+          <p>
+            This page is in the trash. <b>{nameOf(page.by.agent ?? page.by.person ?? "someone")}</b>
+            {page.by.agent && " (agent)"} put it there, <When at={page.at} />. It is in no list, and its versions are all here.
+          </p>
           {page.writes && (
             <Press kind="solid" onClick={() => void does("/api/page/back", { key, saw: newest }, touchedBy(key))}>
               Bring it back
@@ -397,6 +401,7 @@ function WithProperties({ page, adding, onAdding, touched, does }: { page: PageS
   );
 }
 
+type About = { key: string; version: number; shown: string } | undefined;
 type JudgedOwn = { page: PageShown; isBehind: boolean; writing: Writing | undefined; isPlain: boolean; touched: readonly string[]; does: Does; children: React.ReactNode };
 
 /** What stands above and below the text for whoever has to know whether it is right. */
@@ -412,11 +417,15 @@ function Judged({ page, isBehind, writing, isPlain, touched, does, children }: J
   const { value: found, why } = useAnswer<Reviewed>(question);
   // An answer about another version says nothing of this one.
   const review = !isPlain && found?.version === version ? found : undefined;
-  /** The version that this person had in front of them when they read the page. */
-  const [read, setRead] = useState(version);
+  /** What this person had in front of them when they read the page. */
+  const [seen, setSeen] = useState(() => seenOf(page));
+  const { version: read } = seen;
   const hasRead = isRead(page, read, me);
+  const onSeen = () => setSeen(seenOf(page));
   const { value: news } = useAnswer<Reviewed>(!hasRead && !isPlain ? reviewOf(key, version, read) : null);
   const [writes, setWrites] = useState<Writes>();
+  /** A no or a comment is about the version that stood there when the person began with it. */
+  const aim = useRef<About>(undefined);
   const part = useRef<HTMLElement>(null);
   const chosen = useChosen();
   const { value: called } = useAnswer<Called>(calledOf(review ? sourcesOf(review) : []));
@@ -441,10 +450,22 @@ function Judged({ page, isBehind, writing, isPlain, touched, does, children }: J
     }
   };
   const about = review && { key, version: review.version, shown: review.shown };
+  const begin = (writes: Writes) => {
+    setWrites(writes);
+    aim.current = writes && about;
+  };
+  const send = async (path: string, more: object, says: string): Promise<boolean> => {
+    const to = aim.current ?? about;
+    if (!to) return false;
+    const isDone = await act(path, { ...to, ...more }, says);
+    // The server said that something came meanwhile. Whoever sends it again after that means what stands there now.
+    if (!isDone) aim.current = undefined;
+    return isDone;
+  };
   return (
     <>
       {/* The text stays at its place in here, whatever comes and goes beside it. Else the cursor would be lost. */}
-      <Above page={page} review={review} me={me} covers={covers} isCurrent={!isBehind && isSaved} onGo={go} onStill={() => void does("/api/page/still", { key, saw: version, moved: page.moved })} onRefuse={() => { setWrites({ what: "no" }); go(); }} />
+      <Above page={page} review={review} me={me} covers={covers} isCurrent={!isBehind && isSaved} isSeen={hasSeen(page, seen, me)} onSeen={onSeen} onGo={go} onStill={() => void does("/api/page/still", { key, saw: version, moved: page.moved })} onRefuse={() => { begin({ what: "no" }); go(); }} />
       {children}
       {!isPlain && <Yes
         pageKey={key}
@@ -456,16 +477,16 @@ function Judged({ page, isBehind, writing, isPlain, touched, does, children }: J
         isAbove={approved?.look === true}
         isReady={!isBehind && !!review && isSaved && mayApprove({ ...page, may_approve: decides }, review, writing?.version ?? version, hasRead)}
         news={hasRead ? undefined : news?.version === version && news.since === read ? news : "comes"}
-        onRead={() => setRead(version)}
+        onRead={onSeen}
         covers={covers}
         writes={writes}
-        onWrites={setWrites}
+        onWrites={begin}
         chosen={() => {
           const words = chosen();
           return words && { quote: words.quote, at: passageOf(review?.blocks ?? [], words.quote, words.before) };
         }}
-        onDecide={(what, words) => (about ? act("/api/decide", { ...about, act: what, words }, what === "approve" ? "You said yes." : "You said no.") : Promise.resolve(false))}
-        onComment={(at: PlaceIn | undefined, words) => (about ? act("/api/comment", { ...about, at: at ?? null, words }, "Your comment is saved.") : Promise.resolve(false))}
+        onDecide={(what, words) => send("/api/decide", { act: what, words }, what === "approve" ? "You said yes." : "You said no.")}
+        onComment={(at: PlaceIn | undefined, words) => send("/api/comment", { at: at ?? null, words }, "Your comment is saved.")}
         onSettle={(comment) => act("/api/settle", { key: comment }, "The comment is settled.")}
         isTrashed={page.trashed}
         part={part}

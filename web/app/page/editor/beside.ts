@@ -13,7 +13,7 @@ const KINDS: Record<string, string> = { blockquote: "A quotation", codeBlock: "C
 /** Everything about these parts that their words alone do not say, each in one line, in the order of the text. */
 function aboutAll(parts: readonly Part[]): string[] {
   const all: string[] = [];
-  const see = (node: Part) => {
+  const see = (node: Part, isTop: boolean) => {
     const { type, attrs } = node;
     const said = `“${plain(node.text ?? wordsOf(node)).replace(/\s+/g, " ").trim()}”`;
     if (type.name === "heading") all.push(`${said} is a heading of level ${attrs["level"]}`);
@@ -21,14 +21,14 @@ function aboutAll(parts: readonly Part[]): string[] {
     else if (type.name === "tableRow") all.push(`A row: ${node.children.map((cell) => plain(wordsOf(cell)) || "empty").join(" | ")}`);
     else if (type.name === "callout" || type.name === "toggle") all.push(`${said} is in a box: ${attrs["word"] ? plain(String(attrs["word"])) : calledBox("note")}${attrs["fold"] ? `, ${attrs["fold"]}` : ""}`);
     else if (type.name === "orderedList") all.push(`A list with numbers, from ${attrs["start"]}`);
-    else if (KINDS[type.name]) all.push(`${KINDS[type.name]}${attrs["language"] ? ` in ${plain(String(attrs["language"]))}` : ""}: ${said}`);
+    else if (KINDS[type.name] && (isTop || type.name !== "paragraph")) all.push(`${KINDS[type.name]}${attrs["language"] ? ` in ${plain(String(attrs["language"]))}` : ""}: ${said}`);
     for (const { type, attrs } of node.marks) {
       if (type.name === "link") all.push(`${said} leads to ${plain(String(attrs["href"]))}${attrs["title"] ? `, with the words ${plain(String(attrs["title"]))}` : ""}`);
       else if (LOOKS[type.name]) all.push(`${LOOKS[type.name]}: ${said}`);
     }
-    node.forEach(see);
+    node.forEach((one) => see(one, false));
   };
-  parts.forEach(see);
+  for (const part of parts) see(part, true);
   return all;
 }
 

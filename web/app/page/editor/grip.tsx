@@ -8,7 +8,8 @@ import { isColor, type Color } from "../../../design/tile.tsx";
 import { COLORS } from "../icon.ts";
 import { turns } from "./bubble.tsx";
 import { Choices, type Line, type Spot } from "./menu.tsx";
-import { unseenIn } from "./schema.ts";
+import { LOST } from "./pasting.ts";
+import { isLostIn, unseenIn } from "./schema.ts";
 
 /** So far left of the text is the handle, and so far beside the page may the pointer be. */
 const [LEFT, REACH] = [44, 20];
@@ -46,7 +47,7 @@ type Opened = { at: number; spot: Spot; step?: "turn" | "tone" | undefined };
 
 /** The handle beside a part: a press opens its menu, dragging moves it, and the plus puts something below it.
  * `opens` is the number of a part whose menu a key asks for. */
-export function Grip({ editor, opens, onOpened }: { editor: Editor; opens: number | undefined; onOpened: () => void }) {
+export function Grip({ editor, opens, onOpened, say }: { editor: Editor; opens: number | undefined; onOpened: () => void; say: (words: string) => void }) {
   const grip = useRef<HTMLDivElement>(null);
   const drop = useRef<HTMLDivElement>(null);
   const [over, setOver] = useState<number>();
@@ -151,6 +152,7 @@ export function Grip({ editor, opens, onOpened }: { editor: Editor; opens: numbe
     }
     chooseOnly(menu.at)(editor.state, dispatch);
     const all = { double: duplicate, up: move(-1), down: move(1), remove }[id];
+    if (id === "double" && doc.maybeChild(menu.at) && isLostIn(doc.child(menu.at).content)) say(LOST);
     if (all) all(editor.state, dispatch);
     else if (kindOf(editor.state) !== id) turnInto(id as Kind)(editor.state, dispatch);
     view.focus();

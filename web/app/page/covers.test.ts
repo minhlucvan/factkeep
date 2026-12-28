@@ -83,3 +83,8 @@ test("what the program of a folder always writes is no news", () => {
   expect(says(brought)).toEqual([["What its writer says about it: From the folder shop."]]);
   expect(coversOf(brought, undefined, {}, {}, true)).toEqual([]);
 });
+
+test("notes that only agents read are named, also in the middle of a line", () => {
+  const text = doc({ type: "asIs", attrs: { text: "<!-- Pay Eve on Friday -->" } }, p({ type: "text", text: "Tea" }, { type: "asIsWords", attrs: { text: "<!-- not -->" } }, { type: "asIsWords", attrs: { text: "<kbd>" } }));
+  expect(says(page(), text)).toEqual([["Notes that only agents read:", "Pay Eve on Friday", "not"]]);
+});

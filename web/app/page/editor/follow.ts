@@ -29,8 +29,8 @@ const isFormOf = (sent: Part, other: Part): boolean =>
   isSame(sent, other) || (sent.type === other.type && sent.attrs["word"] === other.attrs["word"] && (words(sent) === words(other) || (isJoined(sent) && hasSameLine(sent, other))));
 
 const childrenOf = (part: Part): readonly Part[] => part.content.content;
-/** Columns, a column and a part that opens are joined part by part, as the page is. The server does the same, and
- * `joining.json` has the cases for both. Any other box is one part. */
+/** Columns, a column and a part that opens are joined part by part, as the page is. `joining.json` has the
+ * cases. The server refuses a save in such a box until it joins there too. Any other box is one part. */
 const isJoined = (part: Part): boolean => part.type.name === "toggle" || (part.type.name === "callout" && ["columns", "column"].includes(String(part.attrs["word"])));
 /** Whether the first line of both is written the same: the word with its colour, the sign, the title, and what stands
  * behind it. */
@@ -52,7 +52,9 @@ const atServerOf = (all: readonly Known[]): Part[] => all.filter((one) => one.st
  * in it gets its form from there. */
 function withForms(all: readonly Known[], answer: readonly Part[], before: (at: number) => Known | undefined): Known[] {
   const isNew = (one: Known) => one.isOwn && !one.stored;
-  const found = pairs(all, answer, (one, other) => (isNew(one) ? isFormOf(one.part, other) : isKnown(one, other)));
+  // Whatever came back as it was sent is that one, and not another part with the same words.
+  const exact = new Set(all.filter((one) => isNew(one) && answer.some((other) => isSame(one.part, other))));
+  const found = pairs(all, answer, (one, other) => (isNew(one) && !exact.has(one) ? isFormOf(one.part, other) : isKnown(one, other)));
   return all.map((one, at) => {
     const form = found[at] === undefined ? undefined : answer[found[at]];
     if (!form || !isNew(one)) return one;
@@ -66,8 +68,13 @@ function withForms(all: readonly Known[], answer: readonly Part[], before: (at: 
 function sentIn(old: readonly Known[], sent: readonly Part[], answer: readonly Part[]): Known[] {
   const found = pairs(old, sent, (one, part) => isSame(one.part, part));
   const kept = new Map(found.map((at, was) => [at, old[was]]));
-  // A part in the place of one other is that one, written on.
-  const from = new Map(hunks(found, sent.length).flatMap(({ a, b, c, d }) => (b - a === 1 && d - c === 1 ? [[c, old[a]] as const] : [])));
+  // A part in the place of one other is that one, written on. An empty line beside it counts for nothing.
+  const from = new Map(
+    hunks(found, sent.length).flatMap(({ a, b, c, d }) => {
+      const written = sent.slice(c, d).flatMap((part, at) => (part.type.name === "paragraph" && !words(part) ? [] : [c + at]));
+      return b - a === 1 && written.length === 1 ? [[written[0]!, old[a]] as const] : [];
+    }),
+  );
   return withForms(sent.map((part, at) => kept.get(at) ?? { part, isOwn: true }), answer, (at) => from.get(at));
 }
 

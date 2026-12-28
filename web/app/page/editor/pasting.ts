@@ -2,12 +2,13 @@ import { Fragment, Slice } from "@tiptap/pm/model";
 import { Plugin, Selection, type EditorState, type Transaction } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 
+import { isOurCopy, wasCopied } from "../../../client/copied.ts";
 import { around } from "./acts.ts";
 import { cellsOf } from "./cells.ts";
 import { textOnly } from "./keys.ts";
-import { isUnseen, schema, seenIn, wordsOf } from "./schema.ts";
+import { isLostIn, isUnseen, schema, seenIn, wordsOf } from "./schema.ts";
 
-/** Our own form on the clipboard. Only a page of ours writes it. */
+/** Our own form on the clipboard. Any other site can write it too. */
 const OURS = "application/x-factkeep-parts";
 
 /** What goes to another place, also in the same page. The properties and the title of one page are not those of another. */
@@ -17,12 +18,17 @@ function loose(slice: Slice): Slice {
   return new Slice(Fragment.from(seen), seen.length === parts.length ? slice.openStart : 0, slice.openEnd);
 }
 
+/** What a person reads who copies such a value. */
+export const LOST = "Nobody can tell what some of these words say now. The copy has them as they were written.";
+
 type Given = Pick<DataTransfer, "getData" | "types">;
 
 /** What was chosen, for a page of ours and for everyone else. */
 export function copied(state: EditorState): Record<string, string> {
   const slice = loose(state.selection.content());
-  return { "text/plain": slice.content.content.map(wordsOf).join("\n\n"), [OURS]: JSON.stringify(slice.toJSON()) };
+  const ours = JSON.stringify(slice.toJSON());
+  wasCopied(ours);
+  return { "text/plain": slice.content.content.map(wordsOf).join("\n\n"), [OURS]: ours };
 }
 
 /** What the text becomes. Words of others stay words: no HTML of the clipboard is ever read. `isWhole` says that no form was
@@ -32,8 +38,9 @@ export function pasted(state: EditorState, data: Given): { tr: Transaction; isWh
   const inText = textOnly(state);
   if (inText && state.selection.from === 0) tr.setSelection(inText);
   const isCode = state.selection.$from.parent.type.spec.code === true;
+  // From anywhere else only the words come in: a note for agents could be among the parts, and nobody would see it.
   const ours = isCode ? "" : data.getData(OURS);
-  if (ours) {
+  if (isOurCopy(ours)) {
     try {
       const slice = loose(Slice.fromJSON(schema, JSON.parse(ours)));
       slice.content.forEach((part) => part.check());
@@ -44,7 +51,7 @@ export function pasted(state: EditorState, data: Given): { tr: Transaction; isWh
   }
   const words = data.getData("text/plain").replace(/\r\n?/g, "\n");
   if (!words) return undefined;
-  const isWhole = !data.types.includes("text/html");
+  const isWhole = !data.types.includes("text/html") && !ours;
   if (isCode) return { tr: tr.insertText(words), isWhole: true };
   const paragraph = schema.nodes["paragraph"]!;
   const cells = around(state.selection.$from, "table") ? undefined : cellsOf(words);
@@ -70,6 +77,7 @@ export const pasting = (say: (words: string) => void): Plugin => {
     const { empty } = view.state.selection;
     if (empty || !event.clipboardData) return false;
     event.preventDefault();
+    if (isLostIn(view.state.selection.content().content)) say(LOST);
     for (const [type, words] of Object.entries(copied(view.state))) event.clipboardData.setData(type, words);
     if (event.type === "cut" && view.editable) {
       const { tr, selection } = view.state;

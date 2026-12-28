@@ -35,3 +35,14 @@ export function named(words: string, agents: readonly One[]): { to?: string; que
   }
   return { question: words.trim() };
 }
+
+/** Someone does what an answer says. The first line is the name of the work. What a person gives in the app always needs
+ * the yes of a person. Nothing comes back if nobody said what to do. */
+export function workFrom({ question, version }: Pick<Under["questions"][number], "question" | "version">, to: string, words: string) {
+  const goal = words.trim();
+  const title = goal.split("\n")[0]!.trim().slice(0, 200);
+  return title ? { question, saw: version, for: to, title, goal, needs_yes: true as const } : undefined;
+}
+
+/** Whether an answer can go into the page. The server refuses nothing for a lock and leaves it to the app. */
+export const mayPut = (frame: { locked?: true }, { answer, kept }: { answer?: unknown; kept: unknown }): boolean => !!answer && kept === null && !frame.locked;

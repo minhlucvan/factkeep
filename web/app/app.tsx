@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useReducer, useState, type MouseEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 
+import { hearCopies } from "../client/copied.ts";
 import { thisTab } from "../client/news.ts";
 import { Space } from "../client/space.ts";
 import { Away, Refusal, Wire } from "../client/wire.ts";
@@ -110,6 +111,7 @@ function Inside({ space }: { space: Space }) {
   const going = useWays(() => setNews(""));
 
   useEffect(() => asksToLeave(space), [space]);
+  useEffect(() => hearCopies(), []);
 
   const { state } = space.access;
   if (state.is === "covered") {

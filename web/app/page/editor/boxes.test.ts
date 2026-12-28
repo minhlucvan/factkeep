@@ -179,3 +179,17 @@ test("links in a title are links, and go back as words", () => {
 test("the whole box goes with the handle", () => {
   expect(shape(done(at(open([toggle("open", title("One"), p("a")), p("b")]), "One"), remove))).toBe("b");
 });
+
+test("closed parts open when a yes becomes wanted while the page is open, and can be closed again", () => {
+  let isWanted = false;
+  const inside = [{ type: "paragraph", content: [{ type: "text", text: "Pay Eve" }] }];
+  const content = [{ type: "toggle", content: [{ type: "boxTitle", content: [{ type: "text", text: "More" }] }, ...inside] }] as Json[];
+  let state = EditorState.create({ doc: schema.nodeFromJSON({ type: "doc", content }), plugins: [opened(() => isWanted)] });
+  expect(isOpenAt(state, 0)).toBe(false);
+  isWanted = true;
+  state = state.apply(state.tr);
+  expect(isOpenAt(state, 0)).toBe(true);
+  flip(0)(state, (tr) => (state = state.apply(tr)));
+  state = state.apply(state.tr);
+  expect(isOpenAt(state, 0)).toBe(false);
+});
