@@ -10,10 +10,11 @@ use factkeep_contract::{
     Version, Wanted,
 };
 use factkeep_mcp::{Writes, nested, takes};
+use factkeep_review::OnlyPeople;
 use factkeep_team::shapes::{
-    Ask, Assign, Assigned, BeginTry, ClaimAsk, Claimed, GiveUp, Given, Held, Inbox, Line, LockedPage, Made,
-    NameResult, NewTask, PlaybookLine, PlaybooksAsk, Push, Query, Reply, Role, RunsAsk, Skip, Start, Stop,
-    Trying, Who,
+    Ask, Assign, Assigned, BeginTry, ClaimAsk, Claimed, Follow, Followable, GiveUp, Given, Held, Inbox, Line,
+    LockedPage, Made, NameResult, NewTask, PageSteps, PlaybookLine, PlaybooksAsk, Push, Query, Reply, Role,
+    RunsAsk, SendBack, Skip, Start, Stop, Trying, Who,
 };
 use pollster::block_on;
 use rmcp::model::{JsonObject, Tool, ToolAnnotations};
@@ -166,8 +167,8 @@ fn tool(name: &'static str, role: Role) -> Tool {
         ),
         "playbook" => ("Approved ways to do work step by step, and their runs.", playbook_for(role)),
         _ => (
-            "For a task you hold: `renew` for more time, `ask` a person what you cannot decide, `give_up`, \
-             or `reply` to a question on a page. The last three end your claim.",
+            "For a task you hold: `renew` it, `ask` a person what you cannot decide, `give_up`, `reply` to a question \
+             on a page, or `send_back` the work to an earlier `step`. All but `renew` end your claim.",
             takes::<HoldInput>(),
         ),
     };
@@ -362,6 +363,7 @@ enum Do {
     Ask,
     GiveUp,
     Reply,
+    SendBack,
 }
 
 #[derive(Deserialize, JsonSchema)]
@@ -373,7 +375,7 @@ struct HoldInput {
     held: Value,
     #[serde(rename = "do")]
     what: Do,
-    /// The question, what is done and left, or your answer
+    /// The question, what is done and left, your answer, or why
     #[serde(default)]
     text: String,
     /// For `reply`: each page it rests on, as key@3
@@ -381,6 +383,8 @@ struct HoldInput {
     rests_on: Vec<String>,
     /// For `renew`
     minutes: Option<u32>,
+    #[serde(default)]
+    step: String,
 }
 
 #[derive(Clone, Copy, Deserialize, JsonSchema)]
@@ -398,7 +402,7 @@ enum DoRun {
 struct PlaybookInput {
     #[serde(rename = "do")]
     what: DoRun,
-    /// To `start` its name, to `show` a key or a run
+    /// To `start` its name or page, to `show` a key or a run
     key: Option<Key>,
     scope: Option<Key>,
     /// A key for each kind it names
@@ -518,7 +522,13 @@ pub(crate) async fn call(
                 }
                 shown
             }
-            "playbook" => playbook(space, who, input(given)?)?,
+            "playbook" => {
+                let given: PlaybookInput = input(given)?;
+                if matches!(given.what, DoRun::Stop) {
+                    caller.by_hand(OnlyPeople::StopRun)?;
+                }
+                playbook(space, who, given)?
+            }
             "assign" => {
                 let AssignInput { tasks, held } = input(given)?;
                 few_tasks(tasks.len())?;
@@ -541,7 +551,7 @@ pub(crate) async fn call(
                 shown
             }
             _ => {
-                let HoldInput { held, what, text, rests_on, minutes } = input(given)?;
+                let HoldInput { held, what, text, rests_on, minutes, step } = input(given)?;
                 let (held, who) = open_held(caller, held)?;
                 let who = &who;
                 match what {
@@ -556,6 +566,12 @@ pub(crate) async fn call(
                     Do::GiveUp => {
                         block_on(space.team.give_up(who, &GiveUp { held, note: text, drop: false }))?;
                         json!({"note": "another can claim it now. You no longer hold the task"})
+                    }
+                    Do::SendBack => {
+                        let run = run_held(space, who, &held)?;
+                        let ask = SendBack { run, to: step, why: text, held: Some(held) };
+                        block_on(space.team.send_back(who, &ask))?;
+                        json!({"note": "the earlier step is open again. You no longer hold the task"})
                     }
                     Do::Reply => {
                         let rests_on = rests_on.iter().map(|text| {
@@ -588,26 +604,58 @@ fn playbook(space: &Workspace, who: &Who, given: PlaybookInput) -> Result<Value,
     if matches!(what, DoRun::List) {
         let found = block_on(team.playbooks(who, &PlaybooksAsk { scope: scope.clone() }))?.playbooks;
         let playbooks: Vec<Value> = found.iter().map(playbook_shown).collect();
-        let mut runs = block_on(team.runs(who, &RunsAsk { scope, going: true }))?.runs;
+        let mut pages = block_on(team.followable(who, scope.as_ref()))?;
+        let mut runs = block_on(team.runs(who, &RunsAsk { scope, going: true, of: None }))?.runs;
         let more = runs.len().saturating_sub(RUNS);
         runs.truncate(RUNS);
         let mut shown = json!({"playbooks": playbooks, "runs": runs});
         if more > 0 {
             shown["more_runs"] = json!(more);
         }
+        if !pages.is_empty() {
+            let more = pages.len().saturating_sub(RUNS);
+            pages.truncate(RUNS);
+            // The words of the tools have no room for this, so each line says itself how it is started.
+            let start = |key: &Key| json!({"do": "start", "key": key, "why": "one line, such as Release 14"});
+            let line = |one: &Followable| json!({"title": one.title, "steps": one.steps, "to_start": start(&one.page.key)});
+            shown["pages"] = pages.iter().map(line).collect();
+            if more > 0 {
+                shown["more_pages"] = json!(more);
+            }
+        }
         return Ok(shown);
     }
     let key = key.ok_or_else(|| Refused::invalid("`key` is missing: take one that `list` gives"))?;
     Ok(match what {
-        DoRun::Start => {
-            let scope =
-                scope.ok_or_else(|| Refused::invalid("`scope` is missing: say where the work belongs"))?;
-            json!(block_on(team.start(who, &Start { playbook: key, scope, works_on, why }))?)
-        }
+        DoRun::Start => match scope {
+            Some(scope) => json!(block_on(team.start(who, &Start { playbook: key, scope, works_on, why }))?),
+            // Where the work of a page belongs is known from the page.
+            None if steps_of(space, who, &key).is_some() => {
+                json!(block_on(team.follow(who, &Follow { key, line: why, list: None }))?)
+            }
+            None => return Err(Refused::invalid("`scope` is missing: say where the work belongs")),
+        },
         DoRun::Skip => json!(block_on(team.skip(who, &Skip { run: key, step, why }))?),
         DoRun::Stop => json!(block_on(team.stop(who, &Stop { run: key, why }))?),
         _ if is_within(key.as_str(), Run::SCOPE) => json!(block_on(team.run(who, &key))?),
-        _ => json!(block_on(team.playbook(who, &key))?),
+        _ => match steps_of(space, who, &key) {
+            Some(steps) => json!(steps),
+            None => json!(block_on(team.playbook(who, &key))?),
+        },
+    })
+}
+
+/// The steps of a page, if someone read any.
+fn steps_of(space: &Workspace, who: &Who, page: &Key) -> Option<PageSteps> {
+    let steps = block_on(space.team.steps(who, page)).ok()?;
+    (steps.approved.is_some() || steps.waits.is_some()).then_some(steps)
+}
+
+/// The run whose step this claim is.
+fn run_held(space: &Workspace, who: &Who, held: &Held) -> Result<Key, Refused> {
+    let step = block_on(space.team.task(who, &held.task))?.line.line.step;
+    step.map(|step| step.run).ok_or_else(|| {
+        Refused::invalid(format!("`{}` is no step of work, so there is no earlier one", held.task))
     })
 }
 

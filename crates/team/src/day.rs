@@ -36,6 +36,7 @@ impl<S: Store> Team<S> {
         let mut today = self.whole_day(who, seen).await?;
         today.own.truncate(SHOWN);
         today.yes.truncate(SHOWN);
+        today.mine.truncate(SHOWN);
         today.stopped.truncate(SHOWN);
         today.sample.truncate(SHOWN);
         today.questions.truncate(SHOWN);
@@ -79,7 +80,9 @@ impl<S: Store> Team<S> {
         for all in [&mut own, &mut yes, &mut stopped] {
             all.sort_by(|one, other| (one.at, &one.what).cmp(&(other.at, &other.what)));
         }
-        let questions = index.questions(now).filter_map(|key| Some(index.line(key, now)?.line));
+        let (mine, told) = index.waits_for(&who.name, now);
+        let questions = index.questions(now).filter(|key| !told.contains(*key));
+        let questions = questions.filter_map(|key| Some(index.line(key, now)?.line));
         let questions: Vec<_> = questions.collect();
         let (yes_total, own_total, news_total) = (yes.len(), own.len(), news.len());
         let questions_total = questions.len();
@@ -93,6 +96,8 @@ impl<S: Store> Team<S> {
             sample,
             own,
             own_total,
+            mine_total: mine.len(),
+            mine,
             questions,
             questions_total,
             news,

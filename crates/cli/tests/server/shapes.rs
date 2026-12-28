@@ -48,7 +48,8 @@ fn answers(server: &Server, key: &str) -> Value {
     let page =
         json!({"key": "teas/zhu", "artifact": {"_artifact": {"title": "Zhu", "body": {"markdown": text}}}});
     let news = |from: Option<&Value>| {
-        let given = from.map_or_else(|| json!({}), |from| json!({"from": from}));
+        // The index can be behind what was just saved, and then the news come later. So this waits for them.
+        let given = from.map_or_else(|| json!({}), |from| json!({"from": from, "wait": 10}));
         ask("POST", "/v1/ask/news", &given).is(200).json()
     };
     let begun = news(None);

@@ -30,6 +30,7 @@ mod shape;
 mod sources;
 mod spread;
 mod staleness;
+mod steps;
 mod surface;
 mod tasks;
 #[cfg(test)]
@@ -80,7 +81,7 @@ pub use passages::{Passage, passages};
 pub use past::{public_by, versions_public_by};
 pub use plain::{cell, markdown, plain, visible, visible_json};
 pub use playbooks::playbook_problem;
-pub use power::{Power, came_to_power, has_power, needs_yes, power_of, yes_counts};
+pub use power::{Power, above_power, came_to_power, has_power, needs_yes, power_of, yes_counts};
 pub use readings::{Aspect, Compared, Differs, MOST_NEW, New, Reading, since_a_yes};
 pub use renewed::{NewValue, Renewed, renewed};
 pub use review::{Finding, Reason, review};
@@ -92,6 +93,10 @@ pub use scopes::{HOW_WE_WORK, applied, outside, pages};
 pub use shape::{Misfit, misfits, shape_problem};
 pub use sources::{Newest, Sources};
 pub use staleness::stale;
+pub use steps::{
+    LinkedPage, Someone, StepsRead, Unsure, WorkStage, counted_at, nobody_signs, opened_again, read_steps,
+    same_words, work_stage,
+};
 pub use surface::{Rendered, Surface, render};
 pub use tasks::{
     Brake, LONGEST_CLAIM, MOST_ASKED, MOST_DEPTH, MOST_TRIES, Turn, brake, circle, holds, inputs, turn,

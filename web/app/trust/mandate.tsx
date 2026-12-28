@@ -15,7 +15,7 @@ import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { dayWords, daysAgo, large, lastPart, mandateName, nameOf, placeName, whyOf, wholeTime } from "../words.ts";
 import { Part } from "./part.tsx";
 import { BACK, Wish } from "./saying.tsx";
-import { changesInWords, checkName, dayFrom, daysToPick, dayTyped, givenBy, howItWent, pausedBy, resultOf, undoAsk, whatMoved, type Since } from "./telling.ts";
+import { changesInWords, checkName, dayFrom, daysToPick, dayTyped, exampleDay, givenBy, howItWent, pausedBy, resultOf, undoAsk, whatMoved, type Since } from "./telling.ts";
 import "./trust.css";
 
 /** So many days a try looks back. */
@@ -418,13 +418,13 @@ function TakeBack({ one, onClose }: { one: MandateStory; onClose: () => void }) 
       </h3>
       <OneLine
         name="Since which day?"
-        hint="Such as 2026-12-21"
+        hint={`Such as ${exampleDay(Date.now())}`}
         at={() => button.current}
         isOpen={isTyping}
         onClose={() => setTyping(false)}
         onSend={(words) => {
           const day = dayTyped(words, Date.now());
-          if (!day) return Promise.reject(new Error("Write a day that is not to come, such as 2026-12-21."));
+          if (!day) return Promise.reject(new Error(`Write a day that is not to come, such as ${exampleDay(Date.now())}.`));
           setFrom(day);
           setTyping(false);
           return Promise.resolve();

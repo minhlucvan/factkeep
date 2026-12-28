@@ -16,6 +16,7 @@ use serde_json::Value;
 use crate::files::Hash;
 
 mod collections;
+mod following;
 mod mandates;
 mod pages;
 mod playbooks;
@@ -24,6 +25,11 @@ mod suggestions;
 
 pub use collections::{
     ChangeCollection, ChangedCollection, CollectionChange, FrameChange, LockedPage, PropertyFit,
+};
+pub use following::{
+    Around, DecideSteps, Follow, Followable, FollowableAsk, FollowableList, Followed, GiveStep, Happened,
+    PageSteps, PlaceResult, ReadFrom, ReadSteps, RunEvent, SendBack, Sign, Signed, StepDone, StepsAt, ToSign,
+    UnsureStep, WaitsForMe, WorkAt, WorkIs,
 };
 pub use mandates::{
     AcceptedAsk, AcceptedFact, AcceptedList, AskForMandate, AskedFor, AskedForMandate, Changing, KeptBack,

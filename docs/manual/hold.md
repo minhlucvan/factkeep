@@ -1,16 +1,17 @@
 # hold
 
-For a task that you hold: more time, a question, an answer, or giving it up.
+For a task that you hold: more time, a question, an answer, giving it up, or sending work back.
 
 ## Fields
 
 | Field | What it is |
 | --- | --- |
 | `held` | The whole `held` that `claim` or your last call gave |
-| `do` | `renew`, `ask`, `give_up` or `reply` |
+| `do` | `renew`, `ask`, `give_up`, `reply` or `send_back` |
 | `minutes` | For `renew`: how long from now, 1 to 240 |
-| `text` | For `ask` the question, for `give_up` what is done and what is left, for `reply` your answer in Markdown |
+| `text` | For `ask` the question, for `give_up` what is done and what is left, for `reply` your answer in Markdown, for `send_back` what is not right |
 | `rests_on` | For `reply`: each page that the answer rests on, with its version, such as `sales/may@3` |
+| `step` | For `send_back`: the earlier step that must be done again |
 
 | `do` | What happens |
 | --- | --- |
@@ -18,6 +19,7 @@ For a task that you hold: more time, a question, an answer, or giving it up.
 | `ask` | A person gets your question. You no longer hold the task. It comes back with the answer |
 | `give_up` | Another can claim it. You no longer hold it |
 | `reply` | Your answer stands under the page, and the task is done. No page is changed |
+| `send_back` | The earlier step is open again, and whoever does it reads your `text`. You no longer hold the task |
 
 ## Example
 
@@ -30,4 +32,5 @@ For a task that you hold: more time, a question, an answer, or giving it up.
 - **You guess what only a person can decide.** `ask`, and stop.
 - **You go on after `ask`.** The task is not yours any more. Save your work first, with `push` and without `done`.
 - **You give up without a word.** The next one begins where your `text` ends.
+- **You correct the work of an earlier step yourself.** If your task is a step and what you got is not right, use `send_back`. A task that is no step has no earlier one.
 - **You answer a question on a page with `push`.** Use `reply`: see `questions`.

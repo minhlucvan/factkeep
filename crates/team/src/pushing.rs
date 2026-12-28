@@ -13,6 +13,7 @@ use serde_json::Value;
 use crate::artifact::{Laid, lay};
 use crate::asking::{count, is_agent, too_long};
 use crate::claiming::{Holding, sources};
+use crate::following::not_by_hand;
 use crate::index::is_below;
 use crate::names::{FOLDER, path_of};
 use crate::placing::is_draft;
@@ -147,6 +148,9 @@ impl<S: Store> Team<S> {
         too_long(&push.note, "the note")?;
         let mut keys = BTreeSet::new();
         for key in push.artifacts.iter().map(|made| &made.key).chain(facts.iter().map(|change| &change.key)) {
+            if let Some(problem) = not_by_hand(key) {
+                return wrong(problem);
+            }
             if is_ours(key) && !(is_draft(key) && push.artifacts.iter().any(|made| made.key == *key)) {
                 if is_below(key, Suggestion::SCOPE) {
                     return wrong(only_through(key));
@@ -240,10 +244,15 @@ impl<S: Store> Team<S> {
         let seen: BTreeMap<&Key, Option<Version>> =
             seen.chain(facts.iter().map(|change| (&change.key, change.saw))).collect();
         // A draft is held to the place where it should stand.
+        let by_words =
+            holding.as_ref().and_then(|holding| self.index().is_signed_later(&holding.key)).is_some();
         let named: Vec<Key> = asked_for
             .artifacts
             .iter()
-            .map(|made| &made.key)
+            .zip(&push.artifacts)
+            // Unless its agent has no say in the place, and only gave it a name.
+            .filter(|(asked, made)| !by_words || asked.key == made.key)
+            .map(|(asked, _)| &asked.key)
             .filter(|key| !is_draft(key))
             .chain(facts.iter().map(|change| &change.key))
             .cloned()

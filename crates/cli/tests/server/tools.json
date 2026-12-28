@@ -313,7 +313,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "For a task you hold: `renew` for more time, `ask` a person what you cannot decide, `give_up`, or `reply` to a question on a page. The last three end your claim.",
+      "description": "For a task you hold: `renew` it, `ask` a person what you cannot decide, `give_up`, `reply` to a question on a page, or `send_back` the work to an earlier `step`. All but `renew` end your claim.",
       "inputSchema": {
         "properties": {
           "do": {
@@ -321,7 +321,8 @@
               "renew",
               "ask",
               "give_up",
-              "reply"
+              "reply",
+              "send_back"
             ]
           },
           "held": {
@@ -339,8 +340,11 @@
             },
             "type": "array"
           },
+          "step": {
+            "type": "string"
+          },
           "text": {
-            "description": "The question, what is done and left, or your answer",
+            "description": "The question, what is done and left, your answer, or why",
             "type": "string"
           }
         },
@@ -388,7 +392,7 @@
             ]
           },
           "key": {
-            "description": "To `start` its name, to `show` a key or a run",
+            "description": "To `start` its name or page, to `show` a key or a run",
             "type": "string"
           },
           "scope": {
@@ -664,7 +668,7 @@
           ]
         },
         "key": {
-          "description": "To `start` its name, to `show` a key or a run",
+          "description": "To `start` its name or page, to `show` a key or a run",
           "type": "string"
         },
         "scope": {

@@ -2,12 +2,12 @@
 
 ## Sizes
 
-`tools/list` in characters, worked out from the stored list of the sixth join (30b5d846) and the approved words for work that follows a page. To be measured again from a running server.
+`tools/list` in characters, from the stored list on the branch with work that follows a page (15134976), where the test of the server compares it. `manual` and the table are counted with a script. To be measured again from a running server.
 
 | | A person | An agent that works | One that only reads |
 | --- | --- | --- | --- |
 | The join | 9,910 | 9,871 | 2,704 |
-| With the words of `follow-a-page` | 9,993 | 9,954 | 2,704 |
+| With work that follows a page | 9,993 | 9,954 | 2,704 |
 | With `manual`, which takes 240 | 10,233 | 10,194 | 2,944 |
 | After the table below | 9,937 | 9,898 | 2,926 |
 

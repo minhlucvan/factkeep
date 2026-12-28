@@ -174,9 +174,10 @@ Tests  217 passed (217)
 
 The walks are in `crates/cli/tests/server/walk/mandates.rs`: pause all and let one go on, take back in two steps with a change in between, the way of a price, a sentence until the yes, and each word on a wide screen and a phone, in light and dark, also with letters of twice the size.
 
-Under a high load `the_shapes_that_the_browser_knows_are_those_of_real_answers` failed once in its part `news`, where the server said `again`. It passed twice right after. This change does not touch that part.
+Under a high load `the_shapes_that_the_browser_knows_are_those_of_real_answers` failed once in its part `news`: the event `changed` was missing, and the mark still stood at 0. The server waits at most 2 seconds for its index and then answers without the news, which come with the next question. The test asked once and took no later news. With the news held back by half a second it failed in the same way, and with `wait`, as a listener asks, it passed. So the test waits now, and the server is as it was.
 
-EVERYTHING
+Everything runs with the join of the main line, and its output stands there. On this branch alone `cargo xtask verify` did not run to its end.
+
 ## Not run
 
 - The walks after `1d9ee91`. Since then only tests changed.
@@ -184,3 +185,9 @@ EVERYTHING
 - The walls of this part, 2.7: a mandate for a closed space, and who sees a mandate sees all of it. They wait like 1.5.
 - The trial with a real agent, 3.3. Programs stood in for the agent.
 - A look by a person, 5.1. Pictures of each screen were laid beside the drawing.
+
+## With the join of the main line, 28 December 2026
+
+`cargo xtask verify` on a1fc79a9: 3,069 passed, 0 failed, 572 ignored, "verify passed".
+
+All walks on a release build of the same commit: 108 passed, 1 failed. The one is `the_page_goes_on_after_the_server_was_away`: the page had the new content, and the bar still said that the server does not answer. It passed six times alone. This change does not touch that code. The bar waits for the next try of the news, also when another answer has come already, and that is mended apart from this change.

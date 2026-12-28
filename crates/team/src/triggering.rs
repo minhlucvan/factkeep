@@ -262,7 +262,7 @@ impl<S: Store> Team<S> {
                 // The same holds for all that came after it.
                 break;
             }
-            let from = From::Event(origin);
+            let from = From::Event(origin.map(Box::new));
             let making = self
                 .question(who, approved, &trigger.ask, trigger.question.trim(), Some(&event), from)
                 .await?;

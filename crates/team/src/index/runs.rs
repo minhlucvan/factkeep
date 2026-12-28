@@ -176,7 +176,7 @@ impl Index {
     }
 
     /// The task of each step of a run, in the order of the playbook.
-    fn main_steps<'a>(&'a self, run: &'a Run) -> Vec<(&'a str, &'a Key, &'a Entry)> {
+    pub(super) fn main_steps<'a>(&'a self, run: &'a Run) -> Vec<(&'a str, &'a Key, &'a Entry)> {
         let steps = run.tasks.iter().filter_map(|(name, key)| {
             let (key, entry) = self.tasks.get_key_value(key)?;
             Some((name.as_str(), key, entry))
@@ -186,7 +186,7 @@ impl Index {
         steps
     }
 
-    fn stage(&self, turn: &Turn, entry: &Entry) -> StepStage {
+    pub(super) fn stage(&self, turn: &Turn, entry: &Entry) -> StepStage {
         step_stage(turn, &entry.state, self.is_skipped(entry), !self.waits_for_yes(entry).is_empty())
     }
 
@@ -221,6 +221,7 @@ impl Index {
             started_by: run.started_by.clone(),
             started_at: run.started_at,
             decide: decide.into_iter().collect(),
+            work: self.work_at(run, stage, now),
         })
     }
 
@@ -241,10 +242,14 @@ impl Index {
             }
             let names: BTreeSet<&String> = entry.held_by.iter().map(|holder| &holder.by).collect();
             let promised = entry.step.as_ref();
-            let is_promised = |one: &&Dependency| promised.is_some_and(|step| step.gives.contains(&one.key));
+            let is_promised = |one: &&Dependency| {
+                run.page.is_some() || promised.is_some_and(|step| step.gives.contains(&one.key))
+            };
             StepLine {
                 name: name.to_owned(),
                 title: entry.title.clone(),
+                says: None,
+                made: if run.page.is_some() { self.made(key, entry) } else { Vec::new() },
                 task: key.clone(),
                 stage,
                 agent: entry.agent.clone(),
@@ -264,7 +269,9 @@ impl Index {
             works_on: run.works_on.clone(),
             why: run.why.clone(),
             steps: self.main_steps(run).into_iter().map(step).collect(),
+            sign: self.to_sign(run, now),
             stopped: run.stopped.clone(),
+            happened: Vec::new(),
         })
     }
 

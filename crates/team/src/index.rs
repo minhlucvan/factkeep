@@ -27,6 +27,7 @@ use crate::shapes::{BoardLine, Line, Stage, StepAt, Who};
 use crate::steps::{noes, with_noes};
 
 mod day;
+mod following;
 mod mandates;
 pub(crate) mod names;
 mod runs;
@@ -659,6 +660,12 @@ impl Index {
             Turn::Ready | Turn::Blocked(_) if let Some(why) = self.broken(entry) => Turn::Person(why),
             Turn::Blocked(_) if let Some(why) = self.stuck(entry) => Turn::Person(why),
             Turn::Person(why) => Turn::Person(with_noes(why, entry.noes)),
+            Turn::Ready
+                if let Some(why) =
+                    entry.step.as_ref().and_then(|step| self.for_nobody(step, entry.agent.as_ref())) =>
+            {
+                Turn::Person(why)
+            }
             turn => turn,
         }
     }
@@ -704,6 +711,7 @@ impl Index {
             // Only a runner takes a question to a script, and it names the task.
             (entry.question.is_none() || entry.agent.is_some())
                 && (place == Sees::Writes || entry.is_under)
+                && !entry.step.as_ref().is_some_and(|step| step.is_yes)
                 && entry.agent.as_ref().is_none_or(|agent| *agent == who.name)
                 && self.turn(key, entry, now) == Turn::Ready
                 && !self.barred(entry).contains_key(who.name.as_str())

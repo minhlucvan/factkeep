@@ -121,6 +121,14 @@ impl<S: Store> Team<S> {
         if let Some(other) = task.agent.as_ref().filter(|agent| **agent != who.name) {
             return Err(not_ready(format!("it is for `{other}`: claim another one")));
         }
+        if let Some(step) = task.step.as_ref().filter(|_| self.is_free(&task)) {
+            if step.is_yes {
+                return Err(not_ready("it is the yes of a person, who signs it: claim another one".into()));
+            }
+            if let Some(why) = self.index().for_nobody(step, task.agent.as_ref()) {
+                return Err(not_ready(format!("{why}. Claim another one")));
+            }
+        }
         let (mut standing, mut instructions) = (None, None);
         match &task.question {
             Some(question) if !runner && task.agent.is_none() => {
@@ -149,8 +157,12 @@ impl<S: Store> Team<S> {
         if let Some(step) = task.step.as_ref().filter(|step| !step.part && self.is_free(&task)) {
             task.inputs = wanted_by(step);
         }
-        // Whoever takes it after a no changes what was refused, so they must have it.
-        let refused: Vec<Key> = refused(&task).map(|one| one.key.clone()).collect();
+        // Whoever takes it after a no changes what was refused, so they must have it. A step that is done again keeps what
+        // it gave.
+        let mut refused: Vec<Key> = refused(&task).map(|one| one.key.clone()).collect();
+        if self.index().is_signed_later(key).is_some() {
+            refused.extend(task.outputs.iter().map(|one| one.key.clone()));
+        }
         for key in refused {
             if self.is_free(&task) && !task.inputs.iter().any(|input| input.key == key) {
                 task.inputs.push(Input { key, version: None, newest: false });
@@ -256,7 +268,8 @@ impl<S: Store> Team<S> {
         let mut given = first.given;
         if let Some(step) = &task.step {
             // What it changes, it changes in the newest version, or it would undo the work of others.
-            given.retain(|one| !step.gives.contains(&one.key));
+            let own = |key: &Key| step.gives.contains(key) || task.outputs.iter().any(|one| one.key == *key);
+            given.retain(|one| !own(&one.key));
         }
         let newest = known.values().map(|record| (record.key.clone(), record.version)).collect();
         task.inputs = inputs(&task.inputs, &given, &newest);
@@ -294,6 +307,10 @@ impl<S: Store> Team<S> {
             on_trial: self.is_on_trial(who),
             trying: self.trying(who).filter(|_| !runner),
         }))
+    }
+
+    fn for_nobody(&self, task: &Task) -> Option<String> {
+        self.index().for_nobody(task.step.as_ref()?, task.agent.as_ref())
     }
 
     fn is_free(&self, task: &Task) -> bool {
@@ -456,6 +473,9 @@ impl<S: Store> Team<S> {
                     let why = way_out(&first.stuck, task.outputs.is_empty()).unwrap_or_default();
                     return Err(Error::Invalid(format!("an answer does not help here: {why}")));
                 }
+                _ if let Some(why) = self.for_nobody(&task) => {
+                    return Err(Error::Invalid(format!("an answer does not help here: {why}")));
+                }
                 _ => {
                     return Err(Error::Invalid(format!(
                         "`{}` does not wait for a person: you can only drop it",
@@ -609,7 +629,7 @@ fn remember(task: &mut Task, now: Timestamp) {
     task.held_by.push(Holder { by: by.clone(), instance: instance.clone(), at: now });
 }
 
-fn holder(claim: &Claim) -> String {
+pub(crate) fn holder(claim: &Claim) -> String {
     format!("{} ({})", claim.by, claim.instance)
 }
 

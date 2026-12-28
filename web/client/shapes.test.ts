@@ -137,6 +137,7 @@ const samples = /* samples */ {
   "made": { "address": "52963337affb55cd", "name": "Two", "secret": "fk_1", "you": "people/ana" },
   "day": {
     "complete": true,
+    "mine": { "complete": true, "list": [], "total": 0 },
     "news": {
       "complete": true,
       "list": [
