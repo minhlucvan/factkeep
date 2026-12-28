@@ -67,7 +67,7 @@ function Tools({ line, title }: { line: Line; title: string }) {
   const can: Record<string, MenuItem & { does?: () => void }> = {
     work: { id: "work", name: "Give work", says: `To ${nameOf(line.agent)}`, sign: "people", isLeading: true, does: () => setGiving(true) },
     trial: { id: "trial", name: "Put it on trial", says: "Its next five results wait for a yes", sign: "clock", does: () => place(ON_TRIAL) },
-    out: { id: "out", name: "Let it go", says: "It gets no work. All that it wrote stays", sign: "close", does: () => place("out") },
+    out: { id: "out", name: "Let it go", says: "It gets no work and reads nothing here. All that it wrote stays", sign: "close", does: () => place("out") },
     back: { id: "back", name: "Take it back into the team", sign: "tick", does: () => place("team") },
   };
   const isOut = line.stands === "out";
@@ -231,7 +231,7 @@ function usePlacing({ agent }: Line, title: string): { isSending: boolean; place
   const { go } = useGoing();
   const [isSending, setSending] = useState(false);
   const old = [AGENTS, AT_WORK, TODAY];
-  const words = (stands: Stands): string => (stands === "out" ? `${title} is not in the team, and gets no work.` : stands === "team" ? `${title} is in the team. Its results need no yes of their own.` : `${title} is on trial. Its next ${stands.trial.results} results wait for a yes.`);
+  const words = (stands: Stands): string => (stands === "out" ? `${title} is not in the team. It gets no work and reads nothing here.` : stands === "team" ? `${title} is in the team. Its results need no yes of their own.` : `${title} is on trial. Its next ${stands.trial.results} results wait for a yes.`);
   /** Someone may have decided otherwise before the way back is pressed, and then nothing is undone. */
   const back = async (done: number | undefined, wasOut: boolean) => {
     const meanwhile = () => {

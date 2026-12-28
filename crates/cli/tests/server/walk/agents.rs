@@ -314,16 +314,23 @@ fn a_person_puts_an_agent_on_trial_and_lets_it_go() {
     assert_eq!(stands(&tab), json!("team"));
     tab.until(&format!("{TOAST}?.startsWith('writer is in the team.')"));
 
-    // Letting it go counts at once, and "Undo" takes it back.
+    // Letting it go counts at once, and "Undo" takes it back. Until then it reads nothing here.
+    let reads = |tab: &Tab| {
+        let server = tab.door.server();
+        server.as_ref().unwrap().post(&writer, "/v1/team/agents", &json!({}))
+    };
+    reads(&tab).is(200);
     from_the_menu(&mut tab, "Let it go");
     tab.until("location.pathname.endsWith('/people') && document.querySelector('.toast button')");
     assert_eq!(stands(&tab), json!("out"));
+    reads(&tab).refused(403, "out");
     assert_eq!(tab.run("document.activeElement.id"), "scroll");
     tab.run("document.querySelector('.toast button').focus()");
     tab.browser.press(&["Enter"]);
     tab.until(&there("writer"));
     tab.until(&format!("{TOAST}?.startsWith('writer is in the team.')"));
     assert_eq!(stands(&tab), json!("team"));
+    reads(&tab).is(200);
 
     from_the_menu(&mut tab, "Let it go");
     tab.until("location.pathname.endsWith('/people') && document.querySelector('.toast button')");

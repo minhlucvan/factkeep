@@ -20,7 +20,7 @@ const kept = (isSaved: boolean) => {
 const ana = { workspace: "tea", title: "Tea", name: "people/ana", role: "manage" } as Me;
 
 /** A tab, and a server with an open line, on which it says what is `written`. */
-function tab(now = { upto: 3, who: "people/ana" as string | null, left: false, away: undefined as "all" | "news" | "proxy" | undefined }) {
+function tab(now = { upto: 3, who: "people/ana" as string | null, left: false, out: false, away: undefined as "all" | "news" | "proxy" | undefined }) {
   const asked: string[] = [];
   const lines = new Set<(event: NewsEvent) => void>();
   const ends = new Set<() => void>();
@@ -32,6 +32,7 @@ function tab(now = { upto: 3, who: "people/ana" as string | null, left: false, a
     // Something before the server speaks in its place.
     if (now.away === "proxy") return say(502, { message: "bad gateway" });
     if (now.left) return say(404, { code: "no_space", message: "you are not in it" });
+    if (now.out) return say(403, { code: "out", message: "you are not in the team" });
     if (!now.who) return say(401, { code: "no_key", message: "your key has ended" });
     if (String(path).startsWith("/s/tea/api/activity")) return say(200, { changed: [], since: 0, total: 0, upto: now.upto });
     if (path === "/s/tea/v1/me") return say(200, { ...ana, name: now.who });
@@ -316,4 +317,11 @@ test("whoever signs in again after the server was away does not read that it sti
   comesIntoSight();
   await vi.waitFor(() => expect(space.access.state).toEqual({ is: "here" }));
   expect(space.isAway).toBe(false);
+});
+
+test("that someone is not in the team is a plain no, and ends neither the login nor the space", async () => {
+  const { now, space } = tab();
+  now.out = true;
+  await expect(space.act("/v1/x", {}, [])).rejects.toThrow("not in the team");
+  expect(space.access.state).toEqual({ is: "here" });
 });
