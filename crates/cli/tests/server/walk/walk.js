@@ -2471,7 +2471,7 @@ async function journey(step) {
     is("only the agents wait now", (await today("Needs your yes")).length === 3);
     await load(`${space}/pages`);
     await lookedFor("a bit salty");
-    (await until("the page", () => inOrder("a", finding()).find((it) => it.textContent === "Black Krim"))).click();
+    (await until("the page", () => inOrder("a", finding()).find((it) => it.querySelector("bdi")?.textContent === "Black Krim"))).click();
     await until("its text", () => property("Stock g")?.textContent.trim() === "340");
     await until("whether it has a yes", () => one("#yes"));
     is(`what its program always writes is no news: ${text("#yes")}`, !text().includes("From the folder"));

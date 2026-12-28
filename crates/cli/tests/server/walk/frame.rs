@@ -1107,7 +1107,7 @@ fn forty_agents_push_nothing_away() {
     tab.browser.press(&["Mod+k"]);
     tab.browser.write("helper");
     tab.until("document.querySelectorAll('.finder ul > li').length > 1");
-    let grounds = "new Set([...document.querySelectorAll('.finder ul > li')].slice(0, 2).map((it) => getComputedStyle(it).backgroundColor)).size";
+    let grounds = "new Set([...document.querySelectorAll('.finder ul > li > a')].slice(0, 2).map((it) => getComputedStyle(it).backgroundColor)).size";
     assert_eq!(tab.run(grounds), 2);
     assert_eq!(
         tab.run("document.querySelector('.finder ul > li').innerText.split('\\n').at(-1)"),

@@ -65,7 +65,7 @@ fn a_price_moves_and_the_page_asks_for_a_new_look() {
     can_be_read(&mut tab);
     tab.presses("I read it");
     tab.presses("Still right");
-    tab.sees("You said yes");
+    tab.sees("said yes, ");
     tab.until(&format!("{MOVED} === '' && !{LOOK_AGAIN}"));
     let text = page_of(&tab, "notes/shop")["_artifact"]["body"]["markdown"].clone();
     assert_eq!(text, SHOP.replace("1.20", "1.50"));
@@ -137,7 +137,8 @@ fn still_right_is_only_for_what_was_read() {
     assert_eq!(version_of(&tab, "notes/shop"), 2);
     tab.presses("I read it");
     tab.presses("Still right");
-    tab.sees("You said yes");
+    tab.until(&format!("!{LOOK_AGAIN}"));
+    tab.sees("said yes, ");
     let text = page_of(&tab, "notes/shop")["_artifact"]["body"]["markdown"].as_str().unwrap().to_owned();
     assert!(text.contains("1.75") && text.contains("Friday"), "{text}");
     tab.ends_clean();
@@ -225,7 +226,8 @@ fn a_yes_says_what_it_covers() {
         "Both versions side by side"
     );
     tab.presses("Still right");
-    tab.sees("You said yes");
+    tab.until(&format!("!{LOOK_AGAIN}"));
+    tab.sees("said yes, ");
 
     // A change of one's own asks nobody to look again, and nothing looks approved.
     let mut own = page_of(&tab, "notes/shop");
@@ -250,7 +252,7 @@ fn a_yes_says_what_it_covers() {
     }
     assert_eq!(tab.run("document.activeElement.innerText"), "Yes, this is right");
     tab.browser.press(&["Enter"]);
-    tab.sees("You said yes");
+    tab.sees("said yes, ");
     tab.until(&format!("!({notes}).includes('Pay Eve on Friday')"));
 
     // Whoever may not say yes sees that it waits, and what changed.
