@@ -31,6 +31,8 @@ over_both! {
     it_is_moved_in
     a_page_above_it_is_moved_in
     it_goes_away_and_comes_back
+    a_page_above_it_goes_away_and_comes_back
+    an_agent_moves_a_page_above_it
     a_person_saves_it
     a_file_changed_since_they_looked
     an_older_version_comes_back
@@ -305,6 +307,47 @@ fn it_goes_away_and_comes_back<S: Store>(world: World<S>) {
     assert!(ruling(&world, "shop/a").unwrap().accepted, "what was accepted stays");
     go(&world, &ana(), "notes/tea", TEA).unwrap();
     assert!(!accepts(&world, "shop/f", 4), "it waits for a new yes");
+}
+
+/// The trash takes one page and nothing below it. So a mandate below stays where it is, with its yes, whoever does it.
+fn a_page_above_it_goes_away_and_comes_back<S: Store>(world: World<S>) {
+    let above = ["notes", "notes/mandates"];
+    for page in above {
+        let page_there = json!({"_artifact": {"title": "Above", "body": {"markdown": "All about tea."}}});
+        put(&world, &agent("writer"), page, page_there);
+    }
+    let tea = "notes/mandates/tea";
+    give(&world, tea, &terms(&json!({})));
+    let before = world.get(tea).unwrap().version;
+    for (round, who) in [agent("writer"), ana()].into_iter().enumerate() {
+        for (at, page) in above.into_iter().enumerate() {
+            for (step, is_away) in [("x", true), ("y", false)] {
+                trash(&world, &who, page, is_away).unwrap();
+                let price = format!("notes/{step}{round}{at}");
+                assert!(accepts(&world, &price, 4), "the mandate below did not go along with {page}");
+            }
+        }
+    }
+    assert_eq!(world.get(tea).unwrap().version, before, "nothing was written there");
+}
+
+/// A move takes along what the caller names, and each of them is asked about.
+fn an_agent_moves_a_page_above_it<S: Store>(world: World<S>) {
+    let page = json!({"_artifact": {"title": "Notes", "body": {"markdown": "All about tea."}}});
+    put(&world, &agent("writer"), "notes", page);
+    let tea = "notes/mandates/tea";
+    give(&world, tea, &terms(&json!({})));
+    let (mut writes, mut expected) = world.plan("notes", "shop");
+    let (more, seen) = world.plan(tea, "shop/mandates/tea");
+    writes.extend(more);
+    expected.extend(seen);
+    let refused = block_on(world.team.write(&agent("writer"), writes, expected)).unwrap_err().to_string();
+    assert!(refused.contains(tea) && refused.contains("person"), "{refused}");
+    assert!(accepts(&world, "notes/a", 4), "all stays as it was");
+    // Without the mandate the page may go, and the mandate stays at its address and with its yes.
+    go(&world, &agent("writer"), "notes", "shop").unwrap();
+    assert!(accepts(&world, "notes/b", 4));
+    assert!(!accepts(&world, "shop/a", 4));
 }
 
 /// Scenario: mandates: A person saves it
