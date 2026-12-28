@@ -193,7 +193,8 @@ fn it_is_not_there_for_anybody_else() {
         let reads = ["page", "page/versions", "page/made", "page/content", "page/file", "page/questions"]
             .map(|read| {
                 let rest = if read == "page/file" { "&path=AGENTS.md" } else { "" };
-                let answer = look(&server, &who.1, &format!("{read}?key={ANA}{rest}"));
+                let name = if read == "page/questions" { "page" } else { "key" };
+                let answer = look(&server, &who.1, &format!("{read}?{name}={ANA}{rest}"));
                 assert!(answer.json()["code"].is_string(), "{read}: {}", answer.text());
                 (read, answer.json())
             });
@@ -223,8 +224,16 @@ fn it_is_not_there_for_anybody_else() {
     // Its id tells no more than its address.
     let id = first["id"].as_str().unwrap();
     for who in &others {
-        let told = look(&server, &who.1, &format!("page?id={id}"));
-        assert!(told.json()["code"].is_string() && !told.text().contains("people/ana"), "{}", told.text());
+        let address = format!("sys/ids/{}", id.to_lowercase());
+        let told = [
+            look(&server, &who.1, &format!("page?id={id}")),
+            look(&server, &who.1, &format!("page/questions?page={address}")),
+            server.with(&who.1, "GET", &format!("/api/page?key={address}"), b""),
+        ];
+        for told in told {
+            let is_silent = told.json()["code"].is_string() && !told.text().contains("people/ana");
+            assert!(is_silent, "{}", told.text());
+        }
     }
     assert_eq!(ana.open(ANA).is(200).json()["version"], 1);
     // Ana can do what this page is for, and no more.

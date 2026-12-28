@@ -48,6 +48,7 @@ The owner approved the design and asked for it by the next release on 26 Decembe
   - The list and `upto` in the round. Files: `crates/sync/src/round.rs`. `cargo test -p factkeep-sync`
   - The action, the line for each folder, and `round` on a page. Files: `crates/team/src/folders.rs`, `crates/team/src/shapes/spaces.rs`, `crates/server/src/{keys,editor}.rs`, new `crates/server/src/in_step.rs`, `crates/server/src/api/table.rs`, `docs/openapi.json`, `crates/cli/tests/server/folders.rs`. `cargo test -p factkeep --test server folders::`
   - The program tells it. File: `crates/cli/src/folder.rs`
+- [ ] 4.7 "Undo" in the app, once and right after a decision about an agent, as in `design.md`. By the session of the app. Test: the message after an undo has no "Undo", and neither has a line that was only opened
 
 ## 5. The whole journey
 

@@ -457,6 +457,10 @@ pub(crate) fn history(caller: &Caller, key: &Key) -> Result<Vec<Record>, Refused
         caller.store().read_history(std::slice::from_ref(key), At::Latest)?.pop().unwrap_or_default();
     if let Some(newest) = history.last_mut() {
         newest.key = newest.now().clone();
+        // It can be asked for by what it is, too.
+        if is_today(&newest.key) && !own_today(caller, &newest.key) {
+            return Ok(Vec::new());
+        }
     }
     Ok(history)
 }
