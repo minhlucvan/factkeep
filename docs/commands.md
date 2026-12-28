@@ -554,7 +554,7 @@ tea-prices/
   README.md      why, in words. It decides nothing
 ```
 
-```toml
+```text
 covers = { scope = "shop/market", from = ["agents/reader"] }
 until = 2026-06-30
 
