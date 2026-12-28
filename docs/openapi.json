@@ -7218,6 +7218,102 @@
           }
         ]
       },
+      "FoundDraft": {
+        "description": "A result of work that has the words.",
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "by": {
+            "$ref": "#/components/schemas/Author",
+            "description": "Who wrote this version."
+          },
+          "checked": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckedBy"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The approval that counts, if there is one."
+          },
+          "color": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Color"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The colour behind the sign."
+          },
+          "cover": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Cover"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The picture above the page."
+          },
+          "icon": {
+            "description": "The sign that somebody chose for it: a name from the list of the app, or an emoji.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "$ref": "#/components/schemas/FactId",
+            "description": "What the page is, wherever it stands."
+          },
+          "key": {
+            "$ref": "#/components/schemas/Key"
+          },
+          "line": {
+            "description": "The line of its text that has the most of the words, cut if it is long.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "opens": {
+            "description": "Whether it is a text.",
+            "type": "boolean"
+          },
+          "table": {
+            "description": "Whether it is a table.",
+            "type": "boolean"
+          },
+          "title": {
+            "type": "string"
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version"
+          },
+          "work": {
+            "$ref": "#/components/schemas/OfWork",
+            "description": "The work that it stands with."
+          }
+        },
+        "required": [
+          "key",
+          "id",
+          "version",
+          "by",
+          "at",
+          "title",
+          "opens",
+          "line",
+          "work"
+        ],
+        "type": "object"
+      },
       "FoundPage": {
         "description": "A page that has the words.",
         "properties": {
@@ -7319,6 +7415,13 @@
           "complete": {
             "description": "Whether all of it is there, up to its end. If not, ask on with `next`, or look at `unreadable`.",
             "type": "boolean"
+          },
+          "drafts": {
+            "description": "Results that have the words and stand only with their work, because nobody has put them anywhere. They are no\npages, so `total` does not count them. First those with all words in the title, then those of the newest work, and\nat most 20. Of the text, only that of the newest 100 is looked at. Only the first part has them.",
+            "items": {
+              "$ref": "#/components/schemas/FoundDraft"
+            },
+            "type": "array"
           },
           "found": {
             "items": {
@@ -11424,6 +11527,24 @@
         "required": [
           "events",
           "mark"
+        ],
+        "type": "object"
+      },
+      "OfWork": {
+        "description": "The work that a result belongs to.",
+        "properties": {
+          "page": {
+            "$ref": "#/components/schemas/PageAt",
+            "description": "The own page of the work."
+          },
+          "title": {
+            "description": "What people call it, such as \"Release 14\".",
+            "type": "string"
+          }
+        },
+        "required": [
+          "page",
+          "title"
         ],
         "type": "object"
       },
@@ -20485,6 +20606,13 @@
       "WaitsForMe": {
         "description": "Work that waits for this person: it is at a step of theirs, or at one for nobody in work that they started.",
         "properties": {
+          "about": {
+            "description": "The first sentence of its text, if it has one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "at": {
             "$ref": "#/components/schemas/Timestamp",
             "description": "Since when."
@@ -20920,6 +21048,13 @@
       "WorkAt": {
         "description": "Work that follows a page, as its line in the list says it.",
         "properties": {
+          "about": {
+            "description": "The first sentence of its text, if it has one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "doing": {
             "description": "That step in a few words.",
             "type": [
