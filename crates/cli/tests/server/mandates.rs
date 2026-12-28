@@ -925,3 +925,27 @@ fn a_mandate_stops_when_who_gave_it_may_no_longer_approve() {
     shop.write(&shop.writer, TEA, &json!(7));
     assert!(shop.is_accepted(TEA));
 }
+
+/// Scenario: server: A server is updated
+#[test]
+fn a_mandate_goes_on_when_the_file_of_keys_is_updated() {
+    let mut shop = Shop::with(&json!({}));
+    shop.server.stop();
+    assert_eq!(shop.server.ended(), Some(0));
+    let path = shop.folder.path.join("keys.db");
+    let format = |keys: &rusqlite::Connection| {
+        keys.pragma_query_value(None, "user_version", |row| row.get::<_, i64>(0)).unwrap()
+    };
+    {
+        // What the version before kept: the same tables without what format 10 added.
+        let keys = rusqlite::Connection::open(&path).unwrap();
+        assert_eq!(format(&keys), 10);
+        keys.execute_batch("ALTER TABLE keys DROP COLUMN raised_at; PRAGMA user_version = 9;").unwrap();
+    }
+    shop.server = shop.folder.serve();
+    assert_eq!(format(&rusqlite::Connection::open(&path).unwrap()), 10);
+    // Both keys work still, and nobody has to say yes again.
+    shop.write(&shop.writer, TEA, &json!(4));
+    assert!(shop.is_accepted(TEA));
+    assert_eq!(shop.read(&shop.ana, "/v1/mandates")["mandates"][0].get("without_giver"), None);
+}

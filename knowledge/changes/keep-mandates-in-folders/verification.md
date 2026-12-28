@@ -319,4 +319,4 @@ who_gave_the_inner_one_may_no_longer_approve
 nobody_can_tell_who_may_approve
 ```
 
-With the code: contract, core, team and app 1,950 passed, 0 failed; web 586 passed; `cargo test -p factkeep-server --lib keys` 7 passed; `cargo test -p factkeep --test server mandates` 22 passed, 17 ignored. The first run of the last one had 1 failure: the new test asked for the map of a place without a page, which is a mistake in the test. The other tests of the server and the command line, the tests in a vault, the walks and `cargo xtask verify` did not run.
+With the code: contract, core, team and app 1,950 passed, 0 failed; web 586 passed; `cargo test -p factkeep-server --lib keys` 7 passed; `cargo test -p factkeep --test server mandates` 23 passed, 17 ignored. One of them takes the new column away from a file of keys, marks it as format 9, and starts the server on it: the mandate goes on. The first run of the last one had 1 failure: the new test asked for the map of a place without a page, which is a mistake in the test. The other tests of the server and the command line, the tests in a vault, the walks and `cargo xtask verify` did not run.
