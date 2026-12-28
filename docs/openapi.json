@@ -1519,7 +1519,7 @@
           "edits": {
             "description": "What changes, one after the other. Each of the old words stands there once.",
             "items": {
-              "$ref": "#/components/schemas/TriedAsked"
+              "$ref": "#/components/schemas/TriedEdit"
             },
             "type": "array"
           },
@@ -10751,7 +10751,7 @@
           "edits": {
             "description": "The words of the page, and those to try.",
             "items": {
-              "$ref": "#/components/schemas/Tried2"
+              "$ref": "#/components/schemas/TriedEdit"
             },
             "type": "array"
           },
@@ -17634,26 +17634,7 @@
         ],
         "type": "object"
       },
-      "Tried2": {
-        "additionalProperties": false,
-        "description": "Old words, and the ones that an agent tries in their place.",
-        "properties": {
-          "new": {
-            "description": "The words to try. None takes the old ones away.",
-            "type": "string"
-          },
-          "old": {
-            "description": "The words as they stand on the page.",
-            "type": "string"
-          }
-        },
-        "required": [
-          "old",
-          "new"
-        ],
-        "type": "object"
-      },
-      "TriedAsked": {
+      "TriedEdit": {
         "additionalProperties": false,
         "description": "Old words, and the ones that an agent tries in their place.",
         "properties": {
