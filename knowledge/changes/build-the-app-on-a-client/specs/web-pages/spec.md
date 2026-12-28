@@ -210,6 +210,14 @@ A page that has text SHALL have the width of a text, also if other pages lie bel
 - **WHEN** a person chooses "Write above the list" in the menu of a list without words
 - **THEN** a place for them opens above the list, with the keyboard in it
 
+### Requirement: A label in a line is quiet, and can be read
+A label in a line of a list or on a card SHALL be as quiet as the words around it, and its contrast with its ground MUST be at least 4.5 to 1, in the light and in the dark. In a table and above a column of a board it SHALL have the colour of the text.
+
+#### Scenario: A label in a list is as quiet as the words around it
+- **GIVEN** labels in each of the eight colours, in a list, in the light and in the dark
+- **WHEN** their letters are compared with their grounds
+- **THEN** each has at least 4.5 to 1, and none is darker than that needs
+
 ### Requirement: A place of the first level is read as a space
 A page of the first level with other pages in it, for which nobody made a view and whose pages have no values of their own, SHALL show below its words how the work in it runs, the pages directly in it, and what was done in it. Only what lies in this place counts for all three. The table of all its pages, with its filters and views, MUST stay one press away.
 
