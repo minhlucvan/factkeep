@@ -590,6 +590,7 @@ fn the_new_app_has_its_addresses_and_its_files_are_kept() {
         ("/tips", true),
         ("/trust", true),
         ("/trust/tea-prices", true),
+        ("/trust/shop/mandates/tea-prices", true),
         ("/plugins", false),
         ("/trash", false),
         ("/pages/teas", false),

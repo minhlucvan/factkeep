@@ -258,7 +258,8 @@ fn is_page(path: &str) -> bool {
     ) || named("/t/")
         || named("/w/")
         || named("/pages/")
-        || path.strip_prefix("/trust/").is_some_and(|name| !name.contains('/') && named("/trust/"))
+        // `/trust/shop/mandates/tea-prices` is one that a page has for itself.
+        || named("/trust/")
         || path.strip_prefix("/agents/").is_some_and(|name| !name.contains('/') && named("/agents/"))
 }
 

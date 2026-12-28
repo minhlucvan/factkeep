@@ -38,7 +38,7 @@ impl<S: Store> Team<S> {
             edited = self.edited(who, push).await?;
             (&edited.0, edited.1)
         };
-        let facts = self.check(push)?;
+        let facts = self.check(who, push)?;
         for round in 0..ROUNDS {
             if round > 0 {
                 // What moved may be how this agent stands.
@@ -110,7 +110,7 @@ impl<S: Store> Team<S> {
     }
 
     /// Checks what can be checked without the store, and reads the facts.
-    fn check(&self, push: &Push) -> Result<Vec<Change>, Error> {
+    fn check(&self, who: &Who, push: &Push) -> Result<Vec<Change>, Error> {
         let wrong = |what: String| Err(Error::Invalid(what));
         if !push.stays.is_empty() && !push.done {
             return wrong(
@@ -179,9 +179,7 @@ impl<S: Store> Team<S> {
             self.files(key, artifact).map_err(|problem| {
                 Error::Invalid(format!("`{key}`: {problem}: send the file first, then push again"))
             })?;
-            self.is_bundle(key, artifact)?;
-            self.is_playbook(key, artifact)?;
-            self.is_handbook(key, artifact)?;
+            self.fits_its_place(who, key, artifact)?;
         }
         for change in &facts {
             if let Some(name) = change.set.value.as_ref().and_then(marked) {

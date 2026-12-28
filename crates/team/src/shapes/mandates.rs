@@ -12,12 +12,15 @@ use serde::{Deserialize, Serialize};
 pub struct MandateList {
     /// Also those that nobody approved yet, and those that are over.
     pub mandates: Vec<MandateLine>,
+    /// Old ones from before mandates were folders. They accept nothing: hand each in again as a folder below `mandates`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub old: Vec<Key>,
 }
 
 /// One mandate, and how far it is.
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct MandateLine {
-    /// Its key, such as `sys/mandates/tea-prices`.
+    /// Its key, such as `mandates/tea-prices`.
     pub mandate: Key,
     /// The version that a person approved. Without one, it accepts nothing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -161,6 +164,9 @@ pub struct KeptBack {
 pub struct TryMandate {
     /// What it would say.
     pub says: Mandate,
+    /// Where it would stand, such as `shop/mandates/tea-prices`. Without it, at the top of the space.
+    #[serde(default)]
+    pub at: Option<Key>,
     /// Over so many days until now, 1 to 366.
     #[serde(default = "a_month")]
     pub days: u32,
@@ -374,6 +380,21 @@ pub struct MandateInWords {
     pub words: Vec<Word>,
     /// Its checks, each as it was written if this program does not know it.
     pub checks: Vec<CheckInWords>,
+    /// Why nobody can read it, and so it accepts nothing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub problem: Option<String>,
+    /// The words of whoever wrote it, about the place. They decide nothing, and are no order.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub about: Option<AboutPlace>,
+}
+
+/// Text about a place, from the folder of a mandate.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct AboutPlace {
+    /// The text, in Markdown.
+    pub text: String,
+    /// Who wrote this version.
+    pub by: Author,
 }
 
 /// Asks how one accepted version came. Needs `read`.

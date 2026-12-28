@@ -6,7 +6,7 @@
 use serde_json::Value;
 
 use crate::{
-    Drafted, Folder, Key, Lock, Mandate, Marks, Member, Ruling, Run, StoreError, Suggestion, Tally, Task, Tip,
+    Drafted, Folder, Key, Lock, Marks, Member, Ruling, Run, StoreError, Suggestion, Tally, Task, Tip,
 };
 
 pub(crate) const ARTIFACT: &str = "_artifact";
@@ -18,7 +18,6 @@ pub(crate) const TRIGGERS: &str = "_triggers";
 pub(crate) const RUN: &str = "_run";
 pub(crate) const FOLDER: &str = "_folder";
 pub(crate) const MEMBER: &str = "_member";
-pub(crate) const MANDATE: &str = "_mandate";
 pub(crate) const RULING: &str = "_ruling";
 pub(crate) const TALLY: &str = "_tally";
 pub(crate) const SUGGESTION: &str = "_suggestion";
@@ -36,10 +35,8 @@ pub(crate) const TODAY: &str = "sys/today";
 const OLD_TIP: &str = "_playbook";
 
 /// The names a value may have. A new one is one more line here.
-const VALUES: &[&str] = &[
-    ARTIFACT, REVIEW, TASK, LOCK, TIP, EDGE, TRIGGERS, RUN, FOLDER, MEMBER, MANDATE, RULING, TALLY,
-    SUGGESTION,
-];
+const VALUES: &[&str] =
+    &[ARTIFACT, REVIEW, TASK, LOCK, TIP, EDGE, TRIGGERS, RUN, FOLDER, MEMBER, RULING, TALLY, SUGGESTION];
 /// The places below `sys/` that a fact may be in. A new one is one more line here.
 const PLACES: &[&str] = &[
     REVIEWS,
@@ -50,7 +47,6 @@ const PLACES: &[&str] = &[
     Folder::SCOPE,
     Member::SCOPE,
     Drafted::SCOPE,
-    Mandate::SCOPE,
     Tally::SCOPE,
     Suggestion::SCOPE,
     TODAY,
@@ -98,15 +94,10 @@ pub(crate) fn check(key: &Key, value: &Value) -> Result<(), StoreError> {
     }
 }
 
-/// A mandate, what one said and how far it is each have one place, and nothing else lies there.
+/// What a mandate said and how far it is each have one place, and nothing else lies there. A store does not see the
+/// files of the mandate itself, so the team looks at those.
 fn about_mandates(key: &Key, value: &Value) -> Option<String> {
     let has = |name: &str| value.as_object().is_some_and(|it| it.len() == 1 && it.contains_key(name));
-    match (Mandate::read_value(value), Mandate::is_place(key)) {
-        (Some(Err(problem)), _) => return Some(problem.to_string()),
-        (Some(Ok(_)), false) => return Some(format!("a mandate lies at `{}/NAME`", Mandate::SCOPE)),
-        (None, true) => return Some(format!("only a mandate lies here: write `{MANDATE}`")),
-        _ => {}
-    }
     let places = [(RULING, Ruling::about(key).is_some()), (TALLY, Tally::is_place(key))];
     places.into_iter().find(|&(name, is_place)| has(name) != is_place).map(|(name, is_place)| {
         if is_place {

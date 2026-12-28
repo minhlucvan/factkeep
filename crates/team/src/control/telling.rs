@@ -1,29 +1,29 @@
 //! What a person sees of one mandate, and how they ask for one in their own words.
 
 use factkeep_contract::{
-    CheckInWords, Dependency, Fact, Key, Mandate, Record, Store, Task, Timestamp, Version, Word,
+    Author, CheckInWords, Dependency, Key, Record, Store, Task, Timestamp, Version, Word,
 };
 use factkeep_core::{check_told, ruling_on, told};
 
 use super::a_mandate;
 use crate::Error;
+use crate::mandates::{MandateFiles, Unread};
 use crate::shapes::{
-    AskForMandate, AskedFor, AskedForMandate, Assign, Changing, MandateAsk, MandateInWords, MandateStory,
-    Moved, NewTask, Role, Way, WayAsk, Who,
+    AboutPlace, AskForMandate, AskedFor, AskedForMandate, Assign, Changing, MandateAsk, MandateInWords,
+    MandateStory, Moved, NewTask, Role, Way, WayAsk, Who,
 };
-use crate::team::Team;
+use crate::team::{Team, role};
 
 /// What stands below the words of a person in the task for an agent. The words above it are theirs.
 const HOW: &str = "\n\n---\n\n\
 Make a mandate of these words of a person. Cover nothing that they did not say, and take the closest checks. \
-`factkeep mandate suggest --help` says how one is written. Try it with `factkeep mandate try FILE`. \
-If it does what they said, hand it in with `factkeep mandate suggest FILE`, and then finish this task. Only a person says yes to it.";
-/// The same for one that is there already, before its key and after it. The key stands in the words because what is below
-/// `sys/` can be no scope and no input of a task.
+`factkeep mandate suggest --help` says how one is written. Try it with `factkeep mandate try FOLDER`. \
+If it does what they said, hand it in with `factkeep mandate suggest FOLDER`, and then finish this task. Only a person says yes to it.";
+/// The same for one that is there already, before its key and after it.
 const CHANGE: [&str; 2] = [
     "\n\n---\n\nA person wants the mandate `",
-    "` different, as these words say. Change only that. Try it with `factkeep mandate try FILE`, hand in its next version \
-with `factkeep mandate suggest FILE`, and then finish this task. Only a person says yes to it.",
+    "` different, as these words say. Change only that. Try it with `factkeep mandate try FOLDER`, hand in its next version \
+with `factkeep mandate suggest FOLDER`, and then finish this task. Only a person says yes to it.",
 ];
 /// The name that such a task gets.
 const WISH: &str = "mandate";
@@ -46,14 +46,18 @@ fn words_in(goal: &str) -> Option<(&str, Option<Key>)> {
     Some((words, Some(Key::parse(key).ok()?)))
 }
 
-fn in_words(version: Version, fact: &Fact) -> MandateInWords {
-    let says = Mandate::read(fact).and_then(Result::ok);
+fn in_words(version: Version, by: &Author, read: Result<MandateFiles, Unread>) -> MandateInWords {
+    let (says, checks, text, problem) = match read {
+        Ok(MandateFiles { mandate, checks, words }) => (Some(mandate), checks, words, None),
+        Err(Unread { why, checks, words, .. }) => (None, checks, words, Some(why)),
+    };
     let words = says.as_ref().map_or_else(
         || vec![Word::Text("Nobody can read this mandate here, so it accepts nothing.".into())],
         told,
     );
-    let checks: Vec<CheckInWords> = Mandate::checks_as_written(fact).iter().map(check_told).collect();
-    MandateInWords { version, says, words, checks }
+    let checks: Vec<CheckInWords> = checks.iter().map(check_told).collect();
+    let about = (!text.trim().is_empty()).then(|| AboutPlace { text, by: by.clone() });
+    MandateInWords { version, says, words, checks, problem, about }
 }
 
 impl<S: Store> Team<S> {
@@ -66,9 +70,15 @@ impl<S: Store> Team<S> {
         let versions = self.history(std::slice::from_ref(key)).await?.pop().unwrap_or_default();
         let told_at = |version: Option<Version>| {
             let record: &Record = versions.iter().find(|record| Some(record.version) == version)?;
-            Some(in_words(record.version, &record.fact))
+            Some(in_words(record.version, &record.by, self.mandate_in(key, &record.fact.value)?))
         };
-        let (now, next) = (told_at(line.approved), told_at(line.waits));
+        let (now, mut next) = (told_at(line.approved), told_at(line.waits));
+        // The words that wait are for who decides. Nobody works by words that no person approved.
+        if role(who) < Role::Approve
+            && let Some(next) = &mut next
+        {
+            next.about = None;
+        }
         let written_at = versions.last().map(|newest| newest.recorded_at);
         let (sample, looked) = {
             let start = Timestamp::from_millis(0).map_err(|_| Error::Busy)?;
@@ -193,21 +203,35 @@ impl<S: Store> Team<S> {
 
 #[cfg(test)]
 mod tests {
-    use factkeep_contract::{Fact, Kind, Status, Version, Word};
-    use serde_json::json;
+    use std::collections::BTreeMap;
 
-    /// No store of today takes such a mandate. One that a newer server keeps can hold it.
+    use factkeep_contract::{Author, FileRef, Key, Version, Word};
+
+    use crate::mandates::read_mandate;
+
+    /// No program of today takes such a mandate. One that a newer server keeps can hold it.
     ///
     /// Scenario: trust-page: A check that the page does not know
     #[test]
     fn a_check_of_tomorrow_is_not_left_out() {
-        let checks = json!([{"rule": "moves-at-most", "percent": 20}, {"rule": "smells-good", "of": "tea"}]);
-        let terms = json!({"covers": {"from": ["agents"]}, "until": "2026-06-30", "check": checks});
-        let fact = Fact::new(json!({"_mandate": terms}), Kind::Asserted, Status::Proposed);
-        let told = super::in_words(Version(1), &fact);
+        let toml = r#"
+            until = 2026-06-30
+            covers = { from = ["agents"] }
+            [[check]]
+            rule = "moves-at-most"
+            percent = 20
+            [[check]]
+            rule = "smells-good"
+            of = "tea"
+        "#;
+        let file = FileRef { sha256: "a".into(), size: 1 };
+        let files = BTreeMap::from([("mandate.toml".to_owned(), file)]);
+        let read = read_mandate(&Key::parse("mandates/tea").unwrap(), &files, |_| Ok(toml.into()));
+        let told = super::in_words(Version(1), &Author::default(), read);
         assert_eq!((told.says.is_none(), told.checks.len()), (true, 2));
         assert_eq!((told.checks[0].name.as_deref(), &told.checks[1].name), (Some("Moves little"), &None));
         let Word::Text(says) = &told.checks[1].says[0] else { panic!("{told:?}") };
         assert!(says.contains("smells-good"), "{says}");
+        assert!(told.problem.unwrap().contains("smells-good"));
     }
 }

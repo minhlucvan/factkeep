@@ -7,8 +7,8 @@ use factkeep_contract::{
     Ruling, Says, Status, Stopped, StoppedBy, Value, Version,
 };
 
-use crate::artifact::{Approval, about, approval, by_a_person, verdicts};
-use crate::power::has_power;
+use crate::artifact::{Approval, about, approval, artifacts, by_a_person, verdicts};
+use crate::power::{has_power, yes_counts};
 
 mod amounts;
 pub(crate) mod words;
@@ -99,6 +99,69 @@ pub fn in_words(mandate: &Mandate) -> String {
         "Up to {per_day} {changes} a day from {from} {place} {count} at once{checks}, and nobody looks at {them} \
          before.{over}{quotes}{steps}{closed}"
     )
+}
+
+/// What is wrong with these files of a mandate, if so.
+#[must_use]
+pub fn mandate_files_problem<'a>(names: impl IntoIterator<Item = &'a str>) -> Option<String> {
+    let (file, words) = (Mandate::FILE, Mandate::WORDS);
+    let mut has_file = false;
+    for name in names {
+        match name {
+            _ if name == file => has_file = true,
+            _ if name == words => {}
+            _ if name.starts_with("scripts/") => {
+                return Some(format!(
+                    "it has `{name}`, and this version of Factkeep runs no scripts of a mandate: take the folder \
+                     `scripts` out, and use the checks in `{file}`"
+                ));
+            }
+            _ => {
+                return Some(format!(
+                    "it has `{name}`, and a mandate holds only `{file}` and `{words}`: put its words into `{words}`"
+                ));
+            }
+        }
+    }
+    (!has_file).then(|| format!("it has no `{file}`: add one, because only that says what it covers"))
+}
+
+/// Why this cannot be a mandate at `key`, if so.
+#[must_use]
+pub fn mandate_problem(key: &Key, mandate: &Mandate) -> Option<String> {
+    if let Some(problem) = mandate.problem() {
+        return Some(problem);
+    }
+    let levels = Mandate::around(key).count() + 1;
+    if levels > Mandate::DEEPEST {
+        return Some(format!(
+            "it would stand {levels} deep, and {} is the most: hand it in further out",
+            Mandate::DEEPEST
+        ));
+    }
+    let scope = mandate.covers.scope.as_ref()?;
+    if let Some(home) = Mandate::home(key).filter(|home| !scope.is_within(home)) {
+        return Some(format!(
+            "`scope` is `{scope}`, and a mandate at `{key}` works only below `{home}`: hand it in at `{}/{}`",
+            Mandate::FOLDER,
+            Mandate::name(key)
+        ));
+    }
+    is_only_for_people(scope).then(|| {
+        format!("`scope` is `{scope}`, and that place always needs a person, so nothing there can count by a mandate: name another one")
+    })
+}
+
+/// Whether all that is below this place always needs a person.
+fn is_only_for_people(scope: &Key) -> bool {
+    Key::parse(&format!("{scope}/one")).is_ok_and(|one| needs_a_person_always(&one))
+}
+
+/// The mandate as it works at `key`: without a scope, it covers the place that holds its `mandates`.
+#[must_use]
+pub fn works_at(key: &Key, mut mandate: Mandate) -> Mandate {
+    mandate.covers.scope = mandate.covers.scope.or_else(|| Mandate::home(key));
+    mandate
 }
 
 /// Whether nothing at this key can ever count by a mandate, because it gives power or belongs to Factkeep.
@@ -429,18 +492,33 @@ fn said_by(fact: &Fact, names: &[Key]) -> (Says, String) {
     }
 }
 
-/// The version of a mandate that counts, and who gave it: the newest that a person approved and that nobody took back.
+/// The version of a mandate that counts, and the decision that says so: the newest that a person approved where it stands
+/// now, and that nobody took back. What it says is in its files, and those the caller reads.
+///
+/// In the trash it does not count. What came before that does not count again either, so whoever brings it back asks for a
+/// new yes.
 #[must_use]
 pub fn mandate_that_counts<'a>(
     versions: &'a [Record],
     decisions: &'a [Record],
-) -> Option<(&'a Record, Mandate, &'a Record)> {
-    let Approval::Version(version) = approval(versions, decisions, by_a_person) else { return None };
+) -> Option<(&'a Record, &'a Record)> {
+    let newest = versions.last()?;
+    if !Mandate::is_place(newest.now()) || newest.trashed {
+        return None;
+    }
+    let trashed = versions.iter().rfind(|record| Artifact::is_trashed(&record.fact));
+    let of = artifacts(versions);
+    let Approval::Version(version) = approval(&of, decisions, by_a_person) else { return None };
     let record = versions.iter().find(|record| record.version == version)?;
-    let mandate = Mandate::read(&record.fact)?.ok()?;
-    let (_, commit) = verdicts(versions, decisions, by_a_person).remove(&version)?;
+    if trashed.is_some_and(|trashed| record.version <= trashed.version) {
+        return None;
+    }
+    let (_, commit) = verdicts(&of, decisions, by_a_person).remove(&version)?;
     let decision = decisions.iter().find(|decision| decision.commit == commit)?;
-    Some((record, mandate, decision))
+    let is_here = newest.since.is_empty()
+        || yes_counts(newest.now(), &newest.since, versions[0].commit, decision.commit);
+    // Who says yes in the commit that writes it was shown nothing.
+    (is_here && decision.commit > record.commit).then_some((record, decision))
 }
 
 /// Whether people corrected or took back this version: they refused it, or the next version is one of a person with

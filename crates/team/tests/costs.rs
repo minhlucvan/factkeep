@@ -4,6 +4,7 @@
 
 mod common;
 
+use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
@@ -13,6 +14,7 @@ use factkeep_contract::{
     StoreError, Write,
 };
 use factkeep_store_memory::MemoryStore;
+use factkeep_team::Team;
 use serde_json::json;
 
 /// A store that counts how often it is asked.
@@ -55,8 +57,8 @@ fn give(world: &World<Counted>, count: usize, place: &str) {
     for n in 0..count {
         let terms = json!({"covers": {"scope": place, "from": ["agents"]}, "until": "2026-06-30",
             "per_day": 10_000, "sample": 0});
-        let at = format!("sys/mandates/m{n}");
-        write(world, &at, json!({"_mandate": terms}));
+        let at = format!("mandates/m{n}");
+        write(world, &at, common::mandate(&terms));
         world.judge(&at, 1, Act::Approve);
     }
 }
@@ -85,4 +87,27 @@ fn a_thousand_saves() {
             asked as f64 / SAVES as f64
         );
     }
+}
+
+/// Scenario: mandates: A save does not read the files
+#[test]
+fn a_save_does_not_read_the_files() {
+    let costs = |count: usize| {
+        let mut world = world();
+        let read = Arc::new(AtomicUsize::new(0));
+        let counts = Arc::clone(&read);
+        let team = Team::new(Arc::clone(&world.store), Arc::clone(&world.clock));
+        world.team = team.with_reader(move |sha256| {
+            counts.fetch_add(1, Ordering::SeqCst);
+            common::kept(sha256)
+        });
+        give(&world, count, "shop");
+        write(&world, "shop/tea/first", json!(4));
+        let before = (read.load(Ordering::SeqCst), world.store.asked.load(Ordering::SeqCst));
+        assert!(before.0 >= count, "each was read once: {}", before.0);
+        (0..100).for_each(|n| write(&world, &format!("shop/tea/{n}"), json!(4)));
+        assert_eq!(read.load(Ordering::SeqCst), before.0, "no file was read");
+        world.store.asked.load(Ordering::SeqCst) - before.1
+    };
+    assert_eq!(costs(100), costs(1), "100 mandates cost as many calls as one");
 }

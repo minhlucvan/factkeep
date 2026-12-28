@@ -403,7 +403,7 @@ fn ruling(accepted: bool) -> Fact {
     };
     let why = said.why.clone();
     Ruling {
-        mandate: link("sys/mandates/tea"),
+        mandate: link("mandates/tea"),
         given_by: "people/ana".into(),
         accepted,
         stopped: (!accepted).then_some(Stopped { by: StoppedBy::Check, why }),
@@ -421,8 +421,8 @@ fn an_acceptance_is_seen_from_its_date_on() {
     let world = World::new();
     let place = Ruling::key(&key("team/may"));
     world.on("04-01").add("team/may", json!({"value": 1, "kind": "asserted", "status": "proposed"}));
-    let terms = json!({"_mandate": {"covers": {"from": ["agents"]}, "until": "2026-06-30"}});
-    world.add("sys/mandates/tea", json!({"value": terms, "kind": "asserted", "status": "proposed"}));
+    let terms = json!({"_artifact": {"title": "Tea", "body": {"folder": {"mandate.toml": {"sha256": "0".repeat(64), "size": 9}}}}});
+    world.add("mandates/tea", json!({"value": terms, "kind": "asserted", "status": "proposed"}));
     world.on("05-01").put(place.as_str(), ruling(true));
     for facts in [world.as_of("04-15"), world.public_by("04-15")] {
         let one = get(&facts, "team/may").unwrap();
@@ -431,14 +431,16 @@ fn an_acceptance_is_seen_from_its_date_on() {
     for facts in [world.as_of("05-15"), world.public_by("05-15"), world.facts.at(View::Latest).unwrap()] {
         let one = get(&facts, "team/may").unwrap();
         let under = one.accepted.clone().unwrap();
-        assert_eq!((under.mandate.as_str(), &*under.given_by), ("sys/mandates/tea", "people/ana"));
+        assert_eq!((under.mandate.as_str(), &*under.given_by), ("mandates/tea", "people/ana"));
         assert_eq!(
             (&one.decision, &one.held, &*one.reasons),
             (&None, &None, &[][..]),
             "no person approved it"
         );
         assert_eq!(one.record.fact.status, Status::Proposed);
-        assert_eq!(block_on(facts.find(&Search::default(), 10)).unwrap().facts, [one]);
+        // The mandate is a page, and stands in the same list.
+        let search = Search { scope: Some(key("team")), ..Search::default() };
+        assert_eq!(block_on(facts.find(&search, 10)).unwrap().facts, [one]);
         assert!(block_on(facts.review(Some(&key("team")))).unwrap().is_empty());
     }
     world.set("team/may", 1, json!({"value": 2}));
@@ -450,8 +452,8 @@ fn an_acceptance_is_seen_from_its_date_on() {
 fn an_acceptance_ends_on_the_day_of_the_move() {
     let world = World::new();
     world.on("04-01").add("team/may", json!({"value": 1, "kind": "asserted", "status": "proposed"}));
-    let terms = json!({"_mandate": {"covers": {"from": ["agents"]}, "until": "2026-06-30"}});
-    world.add("sys/mandates/tea", json!({"value": terms, "kind": "asserted", "status": "proposed"}));
+    let terms = json!({"_artifact": {"title": "Tea", "body": {"folder": {"mandate.toml": {"sha256": "0".repeat(64), "size": 9}}}}});
+    world.add("mandates/tea", json!({"value": terms, "kind": "asserted", "status": "proposed"}));
     world.put(Ruling::key(&key("team/may")).as_str(), ruling(true));
     let moved = world.on("05-01").go("team/may", "handbook/may");
     assert_eq!(moved.needs_yes, [key("handbook/may")]);

@@ -17,7 +17,7 @@ fn a_market() -> Tab {
     let (tab, address) = a_shop();
     let writer = tab.door.folder().key(&address, "agents/writer", "work").1;
     let give = |name: &str, checks: Value| {
-        let key = format!("sys/mandates/{name}");
+        let key = format!("mandates/{name}");
         let terms = json!({
             "covers": {"scope": "shop/market", "from": ["agents"]},
             "until": in_a_month(), "sample": 100, "check": checks,
@@ -25,7 +25,7 @@ fn a_market() -> Tab {
         {
             let server = tab.door.server();
             let server = server.as_ref().unwrap();
-            server.write(&writer, &key, &json!({"_mandate": terms}), "proposed").is(200);
+            server.write(&writer, &key, &server.mandate(&writer, &terms), "proposed").is(200);
         }
         tab.post("/v1/team/review", &json!({"key": key, "saw": 1, "act": "approve"}));
     };
@@ -108,7 +108,7 @@ fn terms(more: &Value) -> Value {
     for (name, value) in more.as_object().unwrap() {
         terms[name] = value.clone();
     }
-    json!({"_mandate": terms})
+    terms
 }
 
 impl Prices {
@@ -121,14 +121,14 @@ impl Prices {
         shop.tab
             .post("/v1/team/push", &json!({"artifacts": [{"key": "policies/buying", "artifact": policy}]}));
         shop.yes("policies/buying", 1);
-        shop.write("sys/mandates/tea-prices", None, &terms(&json!({"sample": 100})));
+        shop.write("mandates/tea-prices", None, &terms(&json!({"sample": 100})));
         shop.write(
-            "sys/mandates/new-pages",
+            "mandates/new-pages",
             None,
             &terms(&json!({"covers": {"scope": "website", "from": ["agents"]}})),
         );
-        shop.yes("sys/mandates/tea-prices", 1);
-        shop.yes("sys/mandates/new-pages", 1);
+        shop.yes("mandates/tea-prices", 1);
+        shop.yes("mandates/new-pages", 1);
         for tea in ["green", "black", "white"] {
             let key = format!("shop/prices/{tea}");
             shop.write(&key, None, &json!(4.0));
@@ -140,6 +140,10 @@ impl Prices {
     }
 
     fn write(&self, key: &str, saw: Option<u64>, value: &Value) {
+        if key.starts_with("mandates/") && value.get("covers").is_some() {
+            let folder = self.tab.door.server().as_ref().unwrap().mandate(&self.writer, value);
+            return self.write(key, saw, &folder);
+        }
         let mut one = commit(key, value, "proposed");
         one["expected"][0]["version"] = json!(saw);
         one["writes"][0]["fact"]["evidence"] =
@@ -283,7 +287,7 @@ fn a_sentence_becomes_a_mandate_after_a_yes() {
     let task = json!(format!("sys/tasks/{}", task.as_str().unwrap()));
     shop.tab.post_as(&shop.writer, "/v1/team/claim", &json!({"task": task}));
     let cups = terms(&json!({"covers": {"scope": "shop/cups", "from": ["agents"]}}));
-    shop.write("sys/mandates/cup-prices", None, &cups);
+    shop.write("mandates/cup-prices", None, &cups);
 
     shop.tab.go("/trust", "document.querySelector('[aria-label=\"Waits for you\"] li')");
     shop.shows("Writer made this mandate from your sentence");
@@ -303,7 +307,7 @@ fn a_sentence_becomes_a_mandate_after_a_yes() {
     shop.tab.until(&format!("{yes}.disabled"));
     // The new version is there, so one may say yes to it.
     let cups = terms(&json!({"covers": {"scope": "shop/cups", "from": ["agents"]}, "per_day": 5}));
-    shop.write("sys/mandates/cup-prices", Some(1), &cups);
+    shop.write("mandates/cup-prices", Some(1), &cups);
     shop.tab.until(&format!("{yes} && !{yes}.disabled"));
     shop.tab.run(&format!("{yes}.click()"));
     shop.tab.until("location.pathname === '/trust'");
@@ -348,7 +352,7 @@ fn the_page_of_a_mandate_can_be_read() {
 fn pictures_of_policies_and_mandates() {
     let Ok(folder) = std::env::var("FACTKEEP_PICTURES") else { return };
     let mut shop = Prices::new();
-    shop.write("sys/mandates/cup-prices", None, &terms(&json!({})));
+    shop.write("mandates/cup-prices", None, &terms(&json!({})));
     let list = "document.querySelector('.trust a.button')";
     let back = "[...document.querySelectorAll('button')].find((it) => it.textContent.startsWith('Take back')).click()";
     for (look, width, scheme) in [("wide", 1130, "light"), ("dark", 1130, "dark"), ("phone", 375, "light")] {

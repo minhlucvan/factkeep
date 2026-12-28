@@ -646,9 +646,9 @@ fn a_decision_and_a_mandate_never_cross() {
         block_on(world.team.write(&agent("writer"), vec![Write::new(key(name), fact)], expected)).unwrap();
     };
     let terms = |checks: serde_json::Value| {
-        json!({"_mandate": {
+        common::mandate(&json!({
             "covers": {"scope": "shop/market", "from": ["agents"]}, "until": "2026-03-20", "check": checks,
-        }})
+        }))
     };
     let agrees = json!([{"rule": "agrees-with", "scope": "shop/supplier", "percent": 2}]);
     let cases = [
@@ -660,8 +660,8 @@ fn a_decision_and_a_mandate_never_cross() {
     for (about, act, checks) in cases {
         at_every_call(
             |world| {
-                write(world, "sys/mandates/tea", terms(checks.clone()));
-                world.judge("sys/mandates/tea", 1, Judged::Approve);
+                write(world, "mandates/tea", terms(checks.clone()));
+                world.judge("mandates/tea", 1, Judged::Approve);
                 let fact = Fact::new(json!(4), Kind::Asserted, Status::Proposed);
                 let of_another = vec![Expected { key: key("shop/supplier/tea"), version: None }];
                 let supplier = vec![Write::new(key("shop/supplier/tea"), fact)];

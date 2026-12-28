@@ -4,15 +4,15 @@ For 0.1, by the word of the owner on 28 December 2026. Start from the newest mai
 
 ## 1. The folder
 
-- [ ] 1.1 Contract: the place `mandates/`, the shape of `mandate.toml`, the allowed files. `sys/mandates` and `_mandate` go. `cargo test -p factkeep-contract`
-- [ ] 1.2 A failing test for each scenario of the first two requirements, with the red run in `verification.md`
-- [ ] 1.3 Core: `mandates` is a place with power, with its words for the list of fixed rules. `cargo test -p factkeep-core`
-- [ ] 1.4 Team: read the file once for each approved version, check it when it is handed in, keep counts and pause by the id of the page. `cargo test -p factkeep-team`
+- [x] 1.1 Contract: the place `mandates/`, the shape of `mandate.toml`, the allowed files. `sys/mandates` and `_mandate` go. `cargo test -p factkeep-contract`
+- [x] 1.2 A failing test for each scenario of the first two requirements, with the red run in `verification.md`
+- [x] 1.3 Core: `mandates` is a place with power, with its words for the list of fixed rules. `cargo test -p factkeep-core`
+- [x] 1.4 Team: read the file once for each approved version, check it when it is handed in, keep counts and pause by the id of the page. `cargo test -p factkeep-team`
 - [ ] 1.5 Commands: `mandate suggest FOLDER` and `mandate try FOLDER`. The help names every property, which are needed, and that `agents` means all of them. `cargo test -p factkeep`
-- [ ] 1.6 A place that always needs a person is refused as scope, and so is never told as "counts at once". Found in the trial with the handbook
+- [x] 1.6 A place that always needs a person is refused as scope, and so is never told as "counts at once". Found in the trial with the handbook
 - [ ] 1.7 Each way in from the table in the [design](design.md), with one attack for each. `cargo test -p factkeep-team -p factkeep`
-- [ ] 1.8 Old ones at `sys/mandates` count no more, and the list says so. `cargo test -p factkeep-team`
-- [ ] 1.9 Measure 1,000 saves with 100 approved mandates and with none, before and after this change: time, calls of the store, files read. The numbers go into `verification.md`
+- [x] 1.8 Old ones at `sys/mandates` count no more, and the list says so. `cargo test -p factkeep-team`
+- [x] 1.9 Measure 1,000 saves with 100 approved mandates and with none, before and after this change: time, calls of the store, files read. The numbers go into `verification.md`
 - [ ] 1.10 `factkeep approve` without `--saw` shows the whole mandate, and `artifact put --approve` is refused for one. `cargo test -p factkeep`
 
 ## 2. Nesting

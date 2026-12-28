@@ -147,7 +147,7 @@ impl Index {
             None
         } else if Folder::is_place(key) {
             Some(Wants::Folder)
-        } else if self.suggested.contains(key) {
+        } else if self.suggested.get(key).is_some_and(|is_folder| *is_folder) {
             Some(Wants::Mandate)
         } else if !draft.artifact {
             None

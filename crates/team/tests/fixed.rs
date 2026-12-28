@@ -85,7 +85,7 @@ fn tries<S: Store>(world: &World<S>, act: OnlyPeople) -> Option<Result<(), Error
         }
         OnlyPeople::GiveMandate => {
             let judge = Judge {
-                key: key("sys/mandates/tea"),
+                key: key("mandates/tea"),
                 saw: Version(1),
                 act: Act::Approve,
                 text: String::new(),
@@ -96,16 +96,23 @@ fn tries<S: Store>(world: &World<S>, act: OnlyPeople) -> Option<Result<(), Error
             };
             block_on(team.review(me, &judge)).map(drop)
         }
+        OnlyPeople::TrashMandate => {
+            let terms = json!({"covers": {"from": ["agents"]}, "until": "2026-06-30"});
+            let mut folder = common::mandate(&terms);
+            folder["_artifact"]["trashed"] = json!(true);
+            let write = Write::new(key("mandates/tea"), Fact::new(folder, Kind::Asserted, Status::Proposed));
+            block_on(team.write(me, vec![write], Vec::new())).map(drop)
+        }
         OnlyPeople::PauseMandate => {
             block_on(team.pause_mandates(me, &PauseMandate { mandate: None, why })).map(drop)
         }
         OnlyPeople::ResumeMandate => {
-            block_on(team.resume_mandate(me, &ResumeMandate { mandate: key("sys/mandates/tea") })).map(drop)
+            block_on(team.resume_mandate(me, &ResumeMandate { mandate: key("mandates/tea") })).map(drop)
         }
         OnlyPeople::UndoMandate => {
             let about = Dependency::new(key("yes"), Version(1));
             let ask = UndoMandate {
-                mandate: key("sys/mandates/tea"),
+                mandate: key("mandates/tea"),
                 since: None,
                 only: Some(about),
                 why,
@@ -150,6 +157,7 @@ fn an_agent_moves_nothing_that_agents_work_by<S: Store>(world: World<S>) {
             Power::Types => "types/a",
             Power::Agents => "agents/seller/notes",
             Power::Plugins => "shop/plugins/a",
+            Power::Mandates => "shop/mandates/a",
             // No page can stand there, so nobody can move one there either.
             Power::Rules => continue,
         };

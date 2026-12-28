@@ -41,7 +41,12 @@ export function placeName(key: string, written?: string | null): string {
 
 /** A mandate has no title of its own, only a name, and stands beside the policies. */
 export const mandateName = (key: string): string => placeName(lastPart(key));
-export const mandateAddress = (key: string): string => `/trust/${lastPart(key)}`;
+/** Whether a mandate stands there: at the top of the space, or with the pages that it is about. */
+export const isMandate = (key: string): boolean => /^(?!sys\/)(.+\/)?mandates\/./.test(key);
+/** `/trust/tea-prices`, or `/trust/shop/mandates/tea-prices` for one that a page has for itself. */
+export const mandateAddress = (key: string): string => `/trust/${key.replace(/^mandates\//, "")}`;
+/** The mandate at such an address. */
+export const mandateAt = (name: string): string => (isMandate(name) ? name : `mandates/${name}`);
 
 /** The whole way to a place, for where two of them end the same. */
 export const wayName = (key: string): string => [...parents(key), key].map((one) => placeName(one)).join(" / ");

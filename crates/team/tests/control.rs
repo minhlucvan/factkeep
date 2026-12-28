@@ -40,7 +40,7 @@ fn terms(more: &Value) -> Value {
     for (name, value) in more.as_object().unwrap() {
         terms[name] = value.clone();
     }
-    json!({"_mandate": terms})
+    common::mandate(&terms)
 }
 
 fn proposed(value: impl Into<Value>) -> Fact {
@@ -58,7 +58,7 @@ fn write<S: Store>(world: &World<S>, who: &Who, name: &str, value: impl Into<Val
 }
 
 fn give<S: Store>(world: &World<S>, name: &str, more: &Value) {
-    let place = format!("sys/mandates/{name}");
+    let place = format!("mandates/{name}");
     let version = write(world, &agent("writer"), &place, terms(more));
     world.judge(&place, version.0, Act::Approve);
 }
@@ -79,7 +79,7 @@ fn versions<S: Store>(world: &World<S>, name: &str) -> Vec<Record> {
 
 fn undo<S: Store>(world: &World<S>, since: Timestamp, yes: bool) -> Undone {
     let ask = UndoMandate {
-        mandate: key("sys/mandates/tea"),
+        mandate: key("mandates/tea"),
         since: Some(since),
         only: None,
         why: "the list was from last year".into(),
@@ -173,13 +173,13 @@ fn one_version_is_taken_back<S: Store>(world: World<S>) {
         yes,
         saw: None,
     };
-    let one = ask("sys/mandates/all", at("shop/staff/a", 1), true);
+    let one = ask("mandates/all", at("shop/staff/a", 1), true);
     let done = block_on(world.team.undo(&ana(), &one)).unwrap();
     assert_eq!((done.done, done.back[0].now), (true, Some(Version(2))));
     assert_eq!(world.get("shop/staff/a").unwrap().fact.status, Status::Wrong);
     assert!(is_accepted(&world, "shop/staff/b"));
     // One that it did not accept, and one asked for by an agent.
-    let other = ask("sys/mandates/all", at("shop/market/salt", 1), true);
+    let other = ask("mandates/all", at("shop/market/salt", 1), true);
     assert!(block_on(world.team.undo(&ana(), &other)).unwrap_err().to_string().contains("did not accept"));
     assert!(block_on(world.team.undo(&agent("writer"), &one)).is_err());
 }
@@ -262,8 +262,9 @@ fn all_mandates_stop<S: Store>(world: World<S>) {
         assert!(list.mandates.iter().all(|one| one.paused.is_some()));
         writers.into_iter().for_each(|writer| writer.join().unwrap());
     });
-    let paused_at = world.get("sys/tallies/tea").map(|_| ()).and_then(|()| {
-        let all = versions(&world, "sys/tallies/tea");
+    let tally = world.tally_of("tea");
+    let paused_at = world.get(&tally).map(|_| ()).and_then(|()| {
+        let all = versions(&world, &tally);
         all.into_iter()
             .find(|one| factkeep_contract::Tally::read(&one.fact).unwrap().paused.is_some())
             .map(|one| one.commit)
@@ -285,13 +286,13 @@ fn a_person_goes_on<S: Store>(world: World<S>) {
     give(&world, "tea", &json!({"corrections": {"allowed": 0, "of_last": 10}}));
     write(&world, &agent("writer"), "shop/market/a", 4);
     write(&world, &ana(), "shop/market/a", 5);
-    let resume = ResumeMandate { mandate: key("sys/mandates/tea") };
+    let resume = ResumeMandate { mandate: key("mandates/tea") };
     assert!(block_on(world.team.resume_mandate(&agent("writer"), &resume)).is_err());
     let list = block_on(world.team.resume_mandate(&ana(), &resume)).unwrap();
     assert_eq!(list.mandates[0].paused, None);
     write(&world, &agent("writer"), "shop/market/b", 4);
     assert!(is_accepted(&world, "shop/market/b"), "the same correction does not stop it twice");
-    let nothing = ResumeMandate { mandate: key("sys/mandates/none") };
+    let nothing = ResumeMandate { mandate: key("mandates/none") };
     let refused = block_on(world.team.resume_mandate(&ana(), &nothing)).unwrap_err().to_string();
     assert!(refused.contains("no person approved a mandate"), "{refused}");
 }
@@ -302,8 +303,8 @@ fn the_list_counts<S: Store>(world: World<S>) {
         write(&world, &agent("writer"), &format!("shop/market/{name}"), value);
     }
     write(&world, &ana(), "shop/market/a", 5);
-    write(&world, &agent("writer"), "sys/mandates/tea", terms(&json!({"per_day": 5})));
-    write(&world, &agent("writer"), "sys/mandates/new", terms(&json!({})));
+    write(&world, &agent("writer"), "mandates/tea", terms(&json!({"per_day": 5})));
+    write(&world, &agent("writer"), "mandates/new", terms(&json!({})));
     let list = block_on(world.team.mandates(&agent("writer"))).unwrap().mandates;
     let [new, tea] = list.as_slice() else { panic!("{list:?}") };
     assert_eq!((new.approved, new.waits, new.accepted), (None, Some(Version(1)), 0));
@@ -311,7 +312,7 @@ fn the_list_counts<S: Store>(world: World<S>) {
     assert_eq!(tea.given_by.as_deref(), Some("people/ana"));
     assert_eq!((tea.today, tea.accepted, tea.stopped), (2, 2, 1));
     assert_eq!((tea.corrected, tea.of_last, tea.over), (1, 2, false));
-    let ask = AcceptedAsk { mandate: key("sys/mandates/tea"), since: None };
+    let ask = AcceptedAsk { mandate: key("mandates/tea"), since: None };
     let accepted = block_on(world.team.accepted(&agent("writer"), &ask)).unwrap();
     assert_eq!((accepted.total, &accepted.accepted[0].what), (1, &at("shop/market/b", 1)));
 }
@@ -334,7 +335,7 @@ fn a_normal_day<S: Store>(world: World<S>) {
         assert_eq!(one.why.as_deref(), Some("`9` is none of `4`"));
     }
     let [line] = day.mandates.as_slice() else { panic!("{:?}", day.mandates) };
-    assert_eq!((line.mandate.as_str(), line.accepted, line.waits), ("sys/mandates/tea", 200, 1));
+    assert_eq!((line.mandate.as_str(), line.accepted, line.waits), ("mandates/tea", 200, 1));
     assert_eq!(line.until.as_deref(), Some("2026-03-10"), "its last day is near");
     assert_eq!((day.sample_total, day.sample.len(), line.sample, line.looked), (200, 50, 200, 0));
     // Who may not say yes is not asked for one.
@@ -342,7 +343,7 @@ fn a_normal_day<S: Store>(world: World<S>) {
     let theirs = block_on(world.team.today(&reader, &SeenBy::default())).unwrap();
     assert_eq!((theirs.stopped_total, theirs.sample_total, theirs.mandates.len()), (0, 0, 1));
     // A mandate itself needs a yes.
-    write(&world, &agent("writer"), "sys/mandates/salt", terms(&json!({})));
+    write(&world, &agent("writer"), "mandates/salt", terms(&json!({})));
     let day = today(&world);
     assert_eq!((day.yes_total, day.yes[0].kind), (1, Wants::Mandate));
 }
@@ -363,7 +364,7 @@ fn one_of_the_sample_is_wrong<S: Store>(world: World<S>) {
     assert_eq!(list[0].accepted, 1000);
     let counted = list[0].corrected;
     // Only the last 50 count, so one from before is no correction any more.
-    let is_late = world.get("sys/tallies/tea").map(|tally| {
+    let is_late = world.get(&world.tally_of("tea")).map(|tally| {
         let last = factkeep_contract::Tally::read(&tally.fact).unwrap().last;
         last.contains(first)
     });
@@ -390,7 +391,7 @@ fn a_try_on_the_past<S: Store>(world: World<S>) {
     });
     let says: Mandate = serde_json::from_value(says).unwrap();
     let before = world.last();
-    let ask = |days| TryMandate { says: says.clone(), days };
+    let ask = |days| TryMandate { says: says.clone(), at: None, days };
     let tried = block_on(world.team.try_mandate(&agent("writer"), &ask(30))).unwrap();
     assert_eq!((tried.accepted, tried.changes, tried.decided), (45, 50, 50));
     assert_eq!((tried.mistakes_total, &tried.mistakes[0].what), (1, &at("shop/market/20", 1)));
@@ -405,7 +406,7 @@ fn a_try_on_the_past<S: Store>(world: World<S>) {
 /// Takes back all since then, as whoever saw this answer.
 fn undo_as_seen<S: Store>(world: &World<S>, since: Timestamp, seen: &Undone) -> Undone {
     let ask = UndoMandate {
-        mandate: key("sys/mandates/tea"),
+        mandate: key("mandates/tea"),
         since: Some(since),
         only: None,
         why: String::new(),
@@ -503,7 +504,7 @@ fn what_one_mandate_left<S: Store>(world: World<S>) {
     // The closer one lets it through. Both have to, so it waits because of the other one alone.
     write(&world, &agent("writer"), "shop/market/near/one", 5);
     let left = |name: &str| {
-        let ask = LeftAsk { mandate: key(&format!("sys/mandates/{name}")) };
+        let ask = LeftAsk { mandate: key(&format!("mandates/{name}")) };
         let said = block_on(world.team.left(&ana(), &ask)).unwrap();
         assert_eq!(said.total, said.left.len());
         let one = |one: &LeftFact| (one.what.key.to_string(), one.stopped.why.clone());

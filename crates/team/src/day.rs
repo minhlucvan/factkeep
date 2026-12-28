@@ -131,7 +131,7 @@ impl<S: Store> Team<S> {
                 accepted,
                 waits,
                 paused,
-                until: ends_soon.then(|| one.mandate.until.clone()),
+                until: one.mandate().filter(|_| ends_soon).map(|mandate| mandate.until.clone()),
                 sample: own.clone().count(),
                 looked: own.filter(|(_, looked)| *looked).count(),
             });

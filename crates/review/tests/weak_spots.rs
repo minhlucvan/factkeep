@@ -385,6 +385,7 @@ fn a_seal_key_that_others_could_plant_is_refused() {
             utc_offset: 0,
             seal_key: path.into(),
             files: None,
+            mandate: |_, _| Err(String::new()),
         };
         factkeep_review::start(Arc::new(MemoryStore::new(clock())), options)
             .err()
@@ -717,6 +718,7 @@ fn a_name_that_no_store_takes_is_refused_at_the_start() {
             utc_offset: 0,
             seal_key: folder.path().join("seal"),
             files: None,
+            mandate: |_, _| Err(String::new()),
         };
         let problem = factkeep_review::start(Arc::new(MemoryStore::new(clock())), options).err();
         assert!(problem.is_some_and(|problem| problem.to_string().contains("one line")), "{by:?}");

@@ -7,8 +7,8 @@
 use std::collections::BTreeSet;
 
 use factkeep_contract::{
-    Act, At, Dependency, Drafted, Evidence, Expected, Fact, Key, Kind, Review, State, Status, Store, Task,
-    Write, mark,
+    Act, At, Dependency, Drafted, Evidence, Expected, Fact, Key, Kind, Mandate, Review, State, Status, Store,
+    Task, Write, mark,
 };
 use serde_json::Value;
 
@@ -167,9 +167,7 @@ impl<S: Store> Team<S> {
         let record = drafts.iter().find(|record| record.version == draft.version).ok_or_else(missing)?;
         let mut fact = record.fact.clone();
         self.files(&place, &fact.value).map_err(|problem| Error::Invalid(format!("`{place}`: {problem}")))?;
-        self.is_bundle(&place, &fact.value)?;
-        self.is_playbook(&place, &fact.value)?;
-        self.is_handbook(&place, &fact.value)?;
+        self.fits_its_place(who, &place, &fact.value)?;
         let maker = record.by.agent.clone().or_else(|| record.by.person.clone());
         let sources = maker.into_iter().chain([format!("{}@{}", draft.key, draft.version.0)]);
         fact.evidence.extend(sources.map(|source| Evidence { source, quote: None }));
@@ -188,7 +186,11 @@ impl<S: Store> Team<S> {
             Expected { key: place.clone(), version: None },
             Expected { key: decision.clone(), version: last },
         ]);
-        let writes = vec![Write::new(place, fact), Write::new(decision, yes), Write::new(of, task.fact())];
+        let mut writes = vec![Write::new(place.clone(), fact), Write::new(of, task.fact())];
+        // A mandate waits there for a yes of its own, after somebody saw what it means at that place.
+        if !Mandate::is_place(&place) {
+            writes.insert(1, Write::new(decision, yes));
+        }
         Ok(Placed { writes, expected, stands: Some(stands) })
     }
 

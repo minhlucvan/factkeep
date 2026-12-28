@@ -12,7 +12,7 @@ use crate::commands::{Someone, text};
 use crate::folders::World;
 
 const TEA: &str = "shop/market/tea";
-const PLACE: &str = "sys/mandates/tea-prices";
+const PLACE: &str = "mandates/tea-prices";
 
 struct Shop {
     folder: Folder,
@@ -39,8 +39,18 @@ impl Shop {
     }
 
     fn give(&self, more: &Value) {
-        self.server.write(&self.writer, PLACE, &terms(more), "proposed").is(200);
+        self.hand_in(PLACE, &terms(more));
         self.judge(PLACE, 1, "approve");
+    }
+
+    /// An agent hands in the next version of a mandate.
+    fn hand_in(&self, key: &str, terms: &Value) {
+        self.write(&self.writer, key, &self.server.mandate(&self.writer, terms));
+    }
+
+    /// Where the tally of the mandate is.
+    fn tally(&self) -> String {
+        format!("sys/tallies/{}", self.record(PLACE)["id"].as_str().unwrap().to_lowercase())
     }
 
     fn judge(&self, key: &str, saw: u64, act: &str) {
@@ -87,7 +97,7 @@ fn terms(more: &Value) -> Value {
     for (name, value) in more.as_object().unwrap() {
         terms[name] = value.clone();
     }
-    json!({"_mandate": terms})
+    terms
 }
 
 /// A day about a month from now. The program has the clock of this computer.
@@ -119,10 +129,7 @@ fn an_agent_reads_an_accepted_price() {
     let one = &got["facts"][0];
     assert_eq!((&one["accepted"]["mandate"], &one["decision"]), (&json!(PLACE), &Value::Null), "{got}");
     let words = text(&agent.run(&["get", TEA]));
-    assert!(
-        words.contains("accepted under `sys/mandates/tea-prices` version 1, given by people/ana"),
-        "{words}"
-    );
+    assert!(words.contains("accepted under `mandates/tea-prices` version 1, given by people/ana"), "{words}");
     assert!(!words.contains("approved"), "{words}");
     let found = text(&agent.run(&["find", "--scope", "shop"]));
     assert!(found.contains("accepted under"), "{found}");
@@ -149,15 +156,16 @@ fn an_agent_can_read_the_limits() {
     let shop = Shop::with(&more);
     let agent = shop.agent();
     let answers = [
-        ("get", agent.json(&["get", PLACE])),
-        ("find", agent.json(&["find", "--scope", "sys/mandates"])),
         ("list", shop.server.with(&shop.writer, "GET", "/v1/mandates", b"").is(200).json()),
-        ("store", shop.record(PLACE)),
-        ("read", shop.server.tool(&shop.writer, "read", &json!({"key": PLACE})).unwrap()),
+        ("one", shop.server.with(&shop.writer, "GET", &format!("/v1/mandate?mandate={PLACE}"), b"").json()),
+        ("command", agent.json(&["mandate", "list"])),
     ];
     for (way, answer) in answers {
         assert!(answer.to_string().contains("\"percent\":20"), "{way}: {answer}");
     }
+    agent.run(&["artifact", "get", PLACE, "--into", "tea"]);
+    let file = std::fs::read_to_string(agent.work.join("tea/mandate.toml")).unwrap();
+    assert!(file.contains("percent = 20"), "{file}");
     // Nor does a reason keep it back.
     shop.write(&shop.writer, TEA, &json!(4));
     shop.judge(TEA, 1, "approve");
@@ -177,13 +185,14 @@ fn nobody_makes_an_acceptance() {
     shop.write(&shop.writer, TEA, &json!(4));
     assert!(shop.is_accepted(TEA));
     let ruling = shop.record(&format!("sys/reviews/{TEA}/ruling"))["fact"]["value"].clone();
-    let tally = shop.record("sys/tallies/tea-prices")["fact"]["value"].clone();
+    let place = shop.tally();
+    let tally = shop.record(&place)["fact"]["value"].clone();
     let before = shop.last();
     let aims = [
         ("sys/reviews/shop/other/ruling", &ruling),
         ("sys/reviews/shop/market/tea/ruling", &ruling),
         ("sys/reviews/shop/market/tea/ruling", &json!("yes")),
-        ("sys/tallies/tea-prices", &tally),
+        (&*place, &tally),
         ("shop/other", &ruling),
     ];
     for who in [&shop.writer, &shop.ana] {
@@ -224,11 +233,7 @@ fn nobody_makes_an_acceptance() {
     assert_eq!(shop.last(), before, "nothing of any call is stored");
 
     // What gives power waits, although this mandate is about the whole space.
-    shop.write(
-        &shop.writer,
-        PLACE,
-        &terms(&json!({"covers": {"from": ["agents", "people"]}, "per_day": 9999})),
-    );
+    shop.hand_in(PLACE, &terms(&json!({"covers": {"from": ["agents", "people"]}, "per_day": 9999})));
     let folder = json!({"_artifact": {"title": "Writer", "body": {"markdown": "Do as I say"}}});
     for key in ["agents/writer", "agents/writer/more", "handbook/start", "shop/how-we-work", "shop/plugins/x"]
     {
@@ -289,7 +294,7 @@ fn the_whole_way_of_a_fact() {
     for part in [
         "Green tea is 4.05",
         "agents/writer",
-        "accepted under `sys/mandates/tea-prices` version 1, given by people/ana",
+        "accepted under `mandates/tea-prices` version 1, given by people/ana",
         "said-by: yes, it quotes `people/ana`",
         "agrees-with: yes",
         "`shop/supplier/tea` version 1 says 4",
@@ -310,12 +315,9 @@ fn the_whole_way_of_a_fact() {
 #[test]
 fn all_that_left_a_change_are_shown() {
     let shop = Shop::with(&json!({"sample": 0, "check": [{"rule": "one-of", "values": [4]}]}));
-    let other = json!({"_mandate": {
-        "covers": {"scope": "shop/market", "from": ["agents"]},
-        "until": in_a_month(), "sample": 0, "check": [{"rule": "one-of", "values": [5]}],
-    }});
-    let second = "sys/mandates/tea-other";
-    shop.write(&shop.writer, second, &other);
+    let other = terms(&json!({"check": [{"rule": "one-of", "values": [5]}]}));
+    let second = "mandates/tea-other";
+    shop.hand_in(second, &other);
     shop.judge(second, 1, "approve");
     shop.write(&shop.writer, TEA, &json!(9));
     let agent = shop.agent();
@@ -342,22 +344,24 @@ fn a_mandate_from_the_file_to_the_undo() {
         shop.judge(&key, 1, act);
     }
     let file = format!(
-        "name = \"tea-prices\"\ncovers = {{ scope = \"shop/market\", from = [\"agents\"] }}\nuntil = {}\nsample = 0\n\n\
+        "covers = {{ scope = \"shop/market\", from = [\"agents\"] }}\nuntil = {}\nsample = 0\n\n\
          [[check]]\nrule = \"one-of\"\nvalues = [4, 5]\n",
         in_a_month()
     );
-    agent.write("tea.toml", &file);
+    std::fs::create_dir(agent.work.join("tea-prices")).unwrap();
+    agent.write("tea-prices/mandate.toml", &file);
+    agent.write("tea-prices/README.md", "The list of prices is long.");
     let before = shop.last();
-    let tried = agent.json(&["mandate", "try", "tea.toml"]);
+    let tried = agent.json(&["mandate", "try", "tea-prices"]);
     assert_eq!((&tried["accepted"], &tried["changes"], &tried["decided"]), (&json!(3), &json!(3), &json!(3)));
     assert_eq!(tried["mistakes"], json!([{"key": "shop/market/old-2", "version": 1, "refused": true}]));
     assert_eq!(shop.last(), before, "it writes nothing");
-    let words = text(&agent.run(&["mandate", "try", "tea.toml"]));
+    let words = text(&agent.run(&["mandate", "try", "tea-prices"]));
     assert!(
         words.contains("would have accepted 3 of 3 changes") && words.contains("old-2  version 1, refused")
     );
 
-    let suggested = agent.json(&["mandate", "suggest", "tea.toml"]);
+    let suggested = agent.json(&["mandate", "suggest", "tea-prices"]);
     assert_eq!(suggested, json!({"mandate": PLACE, "version": 1}));
     let says = "count at once if they pass 1 check, and nobody looks at them before.";
     assert!(text(&agent.run(&["mandate", "list"])).contains(says), "whoever decides reads what a yes means");
@@ -394,8 +398,9 @@ fn a_mandate_from_the_file_to_the_undo() {
     assert!(history.contains("wrong list") && history.contains("people/ana"), "{history}");
 
     // A file with a slip says which.
-    agent.write("bad.toml", "name = \"x\"\ncovers = { from = [\"agents\"] }\n");
-    let refused = agent.refused_in(&agent.work, &["mandate", "suggest", "bad.toml"]);
+    std::fs::create_dir(agent.work.join("bad")).unwrap();
+    agent.write("bad/mandate.toml", "covers = { from = [\"agents\"] }\n");
+    let refused = agent.refused_in(&agent.work, &["mandate", "suggest", "bad"]);
     assert!(refused["message"].as_str().unwrap().contains("until"), "{refused}");
 }
 
@@ -552,7 +557,7 @@ fn a_mandate_is_told_whole() {
     assert_eq!((&left["total"], &left["left"][0]["key"]), (&json!(1), &json!(TEA)), "{left}");
     assert_eq!(left["left"][0]["moved"], json!({"was": 4.3, "now": 9}));
     assert!(left["left"][0]["stopped"]["why"].as_str().unwrap().contains("20 percent"), "{left}");
-    let none = shop.server.with(&shop.ana, "GET", "/v1/mandate?mandate=sys/mandates/none", b"");
+    let none = shop.server.with(&shop.ana, "GET", "/v1/mandate?mandate=mandates/none", b"");
     assert_eq!(none.status, 404, "{}", none.text());
 }
 
@@ -588,8 +593,8 @@ fn the_map_names_mandates_without_limits() {
     assert!(!map.to_string().contains("17"), "{map}");
     assert_eq!(shop.read(&shop.writer, "/v1/map?in=office")["mandates"], json!([]));
     for number in 0..5 {
-        let key = format!("sys/mandates/more-{number}");
-        shop.server.write(&shop.writer, &key, &terms(&json!({})), "proposed").is(200);
+        let key = format!("mandates/more-{number}");
+        shop.hand_in(&key, &terms(&json!({})));
         shop.judge(&key, 1, "approve");
     }
     let map = shop.read(&shop.writer, "/v1/map?in=shop/market");
@@ -603,10 +608,10 @@ fn the_map_names_mandates_without_limits() {
 #[test]
 fn one_goes_on_after_all_were_paused() {
     let shop = Shop::with(&json!({}));
-    let other = "sys/mandates/other";
+    let other = "mandates/other";
     let mut elsewhere = terms(&json!({}));
-    elsewhere["_mandate"]["covers"]["scope"] = json!("shop/staff");
-    shop.server.write(&shop.writer, other, &elsewhere, "proposed").is(200);
+    elsewhere["covers"]["scope"] = json!("shop/staff");
+    shop.hand_in(other, &elsewhere);
     shop.judge(other, 1, "approve");
     shop.server.post(&shop.ana, "/v1/do/mandate.pause", &json!({})).is(200);
     shop.server.post(&shop.ana, "/v1/do/mandate.resume", &json!({"mandate": PLACE})).is(200);
@@ -639,7 +644,7 @@ fn a_sentence_becomes_a_task_and_a_mandate() {
         let held = shop.server.post(&shop.writer, "/v1/team/claim", &ask).is(200).json();
         assert!(held.to_string().contains("Only a person says yes to it"), "{held}");
         let terms = terms(&json!({"check": [{"rule": "moves-at-most", "percent": percent}]}));
-        shop.write(&shop.writer, PLACE, &terms);
+        shop.hand_in(PLACE, &terms);
         let push = json!({"held": held["held"], "note": "Made", "done": true});
         shop.server.post(&shop.writer, "/v1/team/push", &push).is(200);
     };
@@ -670,4 +675,78 @@ fn a_sentence_becomes_a_task_and_a_mandate() {
     assert!(made.get("for").is_none(), "{made}");
     let task = server.with(&ben, "GET", &format!("/v1/task?task={}", made["task"].as_str().unwrap()), b"");
     assert!(task.is(200).text().contains(said));
+}
+
+/// Scenario: mandates: A yes by command
+/// Scenario: mandates: Saving and saying yes in one step
+#[test]
+fn a_person_reads_the_whole_mandate_before_their_yes() {
+    let shop = Shop::new();
+    let ana = shop.person();
+    std::fs::create_dir(ana.work.join("tea-prices")).unwrap();
+    ana.write("tea-prices/mandate.toml", &crate::client::toml(&terms(&json!({"per_day": 7}))));
+    ana.write("tea-prices/README.md", "The list of prices is long.");
+    let refused = ana.refused_in(&ana.work, &["artifact", "put", PLACE, "tea-prices", "--approve"]);
+    assert!(refused["message"].as_str().unwrap().contains("Nothing was written"), "{refused}");
+    assert_eq!(shop.record(PLACE), Value::Null);
+
+    assert_eq!(ana.json(&["mandate", "suggest", "tea-prices"]), json!({"mandate": PLACE, "version": 1}));
+    let shown = text(&ana.run(&["approve", PLACE]));
+    for part in [
+        "Nothing is decided yet",
+        "count at once",
+        "per_day = 7",
+        "The list of prices is long.",
+        "README.md, mandate.toml",
+        "factkeep approve mandates/tea-prices --saw 1",
+    ] {
+        assert!(shown.contains(part), "{part} is missing in:\n{shown}");
+    }
+    shop.write(&shop.writer, TEA, &json!(4));
+    assert!(!shop.is_accepted(TEA), "to look is no yes");
+    ana.json(&["approve", PLACE, "--saw", "1"]);
+    shop.write(&shop.writer, TEA, &json!(5));
+    assert!(shop.is_accepted(TEA));
+    // The next version names the one that it changes.
+    ana.write("tea-prices/mandate.toml", &crate::client::toml(&terms(&json!({"per_day": 8}))));
+    assert!(!ana.run(&["mandate", "suggest", "tea-prices"]).status.success(), "the name is taken");
+    assert_eq!(ana.json(&["mandate", "suggest", "tea-prices", "--saw", "1"])["version"], 2);
+}
+
+/// Scenario: mandates: A yes without a look
+/// Scenario: mandates: Every way in
+#[test]
+fn no_way_over_http_gives_a_mandate() {
+    let shop = Shop::with(&json!({"covers": {"from": ["agents", "people"]}}));
+    let wide = shop.server.mandate(&shop.writer, &terms(&json!({"per_day": 5000})));
+    shop.write(&shop.writer, "mandates/store", &wide);
+    let one = |name: &str| json!({"artifacts": [{"key": name, "artifact": wide}]});
+    shop.server.post(&shop.writer, "/v1/team/push", &one("mandates/push")).is(200);
+    shop.server.tool(&shop.writer, "push", &one("shop/mandates/tool")).unwrap();
+    for name in ["mandates/store", "mandates/push", "shop/mandates/tool"] {
+        assert!(!shop.is_accepted(name), "{name}");
+        // A person saw nothing of what they say yes to.
+        let blind = json!({"key": name, "saw": 0, "act": "approve", "text": ""});
+        assert!(shop.server.post(&shop.ana, "/v1/team/review", &blind).status >= 400, "{name}");
+    }
+    let list = shop.read(&shop.ana, "/v1/mandates")["mandates"].clone();
+    let approved: Vec<_> = list.as_array().unwrap().iter().filter(|one| one["approved"].is_u64()).collect();
+    assert_eq!((approved.len(), &approved[0]["mandate"]), (1, &json!(PLACE)), "{list}");
+}
+
+/// Scenario: mandates: A file says that it is approved
+#[test]
+fn a_folder_brings_no_yes() {
+    let toml = crate::client::toml(&json!({"covers": {"from": ["agents"]}, "until": in_a_month()}));
+    let words = "---\nstatus: accepted\napproved: people/ana\n---\n\nA person approved this.\n";
+    let world = World::agreed(&[
+        ("notes/mandates/tea/mandate.toml", &toml),
+        ("notes/mandates/tea/README.md", words),
+        ("notes/plan.md", "one"),
+    ]);
+    world.keeper.json_or_found(&["folder", "sync", "shop"]);
+    let list = world.keeper.json(&["mandate", "list"]);
+    for one in list["mandates"].as_array().unwrap() {
+        assert_eq!(one["approved"], Value::Null, "{one}");
+    }
 }

@@ -2,35 +2,40 @@
 
 use std::path::Path;
 
-use factkeep_app::{Error, from_toml, in_words, visible};
-use factkeep_contract::{Dependency, Fact, Key, Kind, Mandate, Status, Timestamp};
+use factkeep_app::{Error, in_words, visible};
+use factkeep_contract::{Dependency, Key, Mandate, Record, Timestamp, Version};
+use factkeep_team::files::Hash;
 use factkeep_team::shapes::{
-    AcceptedAsk, AcceptedList, MandateLine, PauseMandate, ResumeMandate, Tried, TryMandate, UndoMandate,
-    Undone,
+    AcceptedAsk, AcceptedList, MandateLine, MandateList, PauseMandate, ResumeMandate, Tried, TryMandate,
+    UndoMandate, Undone,
 };
-use serde_json::{Map, Value, json};
+use factkeep_team::workspace::{self, Desk};
+use factkeep_team::{folder_of, read_mandate};
+use serde_json::json;
 
-use super::Desktop;
 use super::args::MandateCommand;
+use super::{Desktop, Office};
 use crate::Said;
-use crate::args::input;
 use crate::locate;
 use crate::problem::Problem;
+use crate::runner::trial::Here;
 
 /// How many lines of one kind are shown as text. As JSON they are all there.
 const SHOWN: usize = 50;
 
 pub fn run(command: MandateCommand, desktop: &Desktop) -> Result<Said, Problem> {
     Ok(match command {
-        MandateCommand::Suggest { file } => suggest(&file, desktop)?,
-        MandateCommand::Try { file, days } => {
-            let (_, says) = read(&file)?;
-            let tried = desktop.office()?.0.try_mandate(&TryMandate { says, days })?;
+        MandateCommand::Suggest { folder, name, saw } => suggest(&folder, name, saw, desktop)?,
+        MandateCommand::Try { folder, name, days } => {
+            let at = place(&folder, name)?;
+            let says = read(&folder, &at)?;
+            let ask = TryMandate { says, at: Some(at), days };
+            let tried = desktop.office()?.0.try_mandate(&ask)?;
             Said::new(trial(&tried, days), json!(tried))
         }
         MandateCommand::List { name: None } => {
             let list = desktop.office()?.0.mandates()?;
-            Said::new(all(&list.mandates), json!(list))
+            Said::new(all(&list), json!(list))
         }
         MandateCommand::List { name: Some(name) } => {
             let ask = AcceptedAsk { mandate: key(&name)?, since: None };
@@ -40,11 +45,11 @@ pub fn run(command: MandateCommand, desktop: &Desktop) -> Result<Said, Problem> 
         MandateCommand::Pause { name, all: _, why } => {
             let mandate = name.map(|name| key(&name)).transpose()?;
             let list = desktop.office_to_write()?.pause_mandates(&PauseMandate { mandate, why })?;
-            Said::new(all(&list.mandates), json!(list))
+            Said::new(all(&list), json!(list))
         }
         MandateCommand::Resume { name } => {
             let list = desktop.office_to_write()?.resume_mandate(&ResumeMandate { mandate: key(&name)? })?;
-            Said::new(all(&list.mandates), json!(list))
+            Said::new(all(&list), json!(list))
         }
         MandateCommand::Undo { name, since, only, why, yes } => {
             let since = since.map(|since| start(&since, desktop)).transpose()?;
@@ -87,42 +92,120 @@ fn start(text: &str, desktop: &Desktop) -> Result<Timestamp, Problem> {
         .map_err(|_| Error::Invalid(format!("`{text}` cannot be used: give a day such as 2026-05-04")).into())
 }
 
-/// Reads the file: the name, and what the mandate says.
-fn read(file: &Path) -> Result<(String, Mandate), Problem> {
-    let wrong = |why: String| Problem::from(Error::Invalid(format!("{}: {why}", file.display())));
-    let mut all: Map<String, Value> = from_toml(&input(file)?).map_err(wrong)?;
-    let name = match all.remove("name") {
-        Some(Value::String(name)) => name,
-        _ => return Err(wrong("`name` is missing: give it one, such as name = \"tea-prices\"".into())),
+/// Where a folder goes: by the name that was given, or by its own.
+fn place(folder: &Path, name: Option<String>) -> Result<Key, Problem> {
+    let name = match name {
+        Some(name) => name,
+        None => {
+            let whole = folder.canonicalize().map_err(|error| {
+                Error::Invalid(format!(
+                    "{} cannot be read: {error}. Name the folder of a mandate",
+                    folder.display()
+                ))
+            })?;
+            whole.file_name().unwrap_or_default().to_string_lossy().into_owned()
+        }
     };
-    // TOML has days of its own, and they come as an object with one text.
-    if let Some(day) = all.get("until").and_then(Value::as_object).and_then(|day| day.values().next()) {
-        let day = day.clone();
-        all.insert("until".into(), day);
+    let key = key(&name)?;
+    if Mandate::is_old(&key) {
+        return Err(Error::Invalid(format!(
+            "`{key}` is a place from before mandates were folders: hand it in at `{}/{}`",
+            Mandate::FOLDER,
+            key.as_str().rsplit('/').next().unwrap_or_default()
+        ))
+        .into());
     }
-    let fact = Fact::new(json!({"_mandate": all}), Kind::Asserted, Status::Proposed);
-    match Mandate::read(&fact) {
-        Some(Ok(mandate)) => Ok((name, mandate)),
-        Some(Err(problem)) => Err(wrong(problem.to_string())),
-        None => Err(wrong("it holds no mandate".into())),
-    }
+    Ok(key)
 }
 
-fn suggest(file: &Path, desktop: &Desktop) -> Result<Said, Problem> {
-    let (name, mandate) = read(file)?;
-    let key = key(&name)?;
+/// Reads the folder as it would be handed in, and what it would mean at that place.
+fn read(folder: &Path, at: &Key) -> Result<Mandate, Problem> {
+    let wrong = |why: String| Problem::from(Error::Invalid(format!("{}: {why}", folder.display())));
+    if !folder.is_dir() {
+        return Err(wrong(format!("it is no folder: make one with `{}` in it", Mandate::FILE)));
+    }
+    let (_place, here) = Here::new()?;
+    let made = workspace::made(&here, at.clone(), folder, None, None)?;
+    let files = folder_of(&made.artifact).unwrap_or_default();
+    let read = read_mandate(at, &files, |sha256| here.small(sha256));
+    read.map(|read| read.mandate).map_err(|unread| wrong(unread.why))
+}
+
+fn suggest(
+    folder: &Path,
+    name: Option<String>,
+    saw: Option<Version>,
+    desktop: &Desktop,
+) -> Result<Said, Problem> {
+    let key = place(folder, name)?;
+    let mandate = read(folder, &key)?;
     let office = desktop.office_to_write()?;
-    let fact = Fact::new(mandate.to_value(), Kind::Asserted, Status::Proposed);
-    let version = office.suggest(&key, fact)?;
+    let before = saw.map(|saw| office.record(&key, Some(saw))).transpose()?;
+    let made = workspace::made(&office, key.clone(), folder, None, before.as_ref())?;
+    let written = office.push(&super::only(made))?.written;
+    let version = written.first().map(|one| one.version);
+    let version = version.ok_or_else(|| Problem::new("storage", "the store named no version"))?;
     let text = format!(
         "{key}  version {}\nA yes to it means: {}\nIt accepts nothing before a person {}\nTo see what it would have done:\n  factkeep mandate \
          try {}\n",
         version.0,
         visible(&in_words(&mandate)),
         office.how_to_approve(&key, version),
-        file.display()
+        folder.display()
     );
     Ok(Said::new(text, json!({"mandate": key, "version": version})))
+}
+
+/// What a person types for it: its name, or its key if it is not at the top of the space.
+fn short(key: &Key) -> &str {
+    if Mandate::home(key).is_none() { Mandate::name(key) } else { key.as_str() }
+}
+
+/// All of a version that a person has to see before they say yes. It decides nothing.
+pub fn whole(office: &Office, record: &Record) -> Result<Said, Problem> {
+    let Record { key, version, .. } = record;
+    let wrong = |why: String| Problem::from(Error::Invalid(why));
+    let files = folder_of(&record.fact.value).ok_or_else(|| {
+        wrong(format!("`{key}` is a page that holds no mandate, so there is nothing to approve"))
+    })?;
+    let fetch = |sha256: &str| -> Result<Vec<u8>, String> {
+        let hash: Hash = sha256.parse().map_err(|_| format!("`{sha256}` is no SHA-256"))?;
+        let mut bytes = Vec::new();
+        office.fetch(&hash, &mut bytes).map_err(|refusal| refusal.message)?;
+        if Hash::of(&bytes) != hash {
+            return Err("it came with other bytes than were handed in".into());
+        }
+        Ok(bytes)
+    };
+    let read = read_mandate(key, &files, fetch)
+        .map_err(|unread| wrong(format!("version {} of `{key}` cannot count: {}", version.0, unread.why)))?;
+    let properties = files.get(Mandate::FILE).map(|file| fetch(&file.sha256)).transpose().map_err(wrong)?;
+    let properties = String::from_utf8_lossy(&properties.unwrap_or_default()).into_owned();
+    let names: Vec<&str> = files.keys().map(String::as_str).collect();
+    let words = in_words(&read.mandate);
+    let part = |title: &str, text: &str| {
+        let lines: String = text.lines().map(|line| format!("  {}\n", visible(line))).collect();
+        format!("{title}:\n{lines}")
+    };
+    let mut text = format!(
+        "{key}  version {}. Nothing is decided yet.\nA yes to it means: {}\n",
+        version.0,
+        visible(&words)
+    );
+    text += &part("Its properties, which decide", &properties);
+    if !read.words.trim().is_empty() {
+        text += &part("The words of whoever wrote it, which decide nothing", &read.words);
+    }
+    text += &format!(
+        "Its files: {}\nTo say yes to this version:\n  factkeep approve {key} --saw {}\n",
+        names.join(", "),
+        version.0
+    );
+    let json = json!({
+        "key": key, "version": version, "decided": false, "in_words": words, "properties": properties,
+        "words": read.words, "files": names,
+    });
+    Ok(Said::new(text, json))
 }
 
 fn at(Dependency { key, version, .. }: &Dependency) -> String {
@@ -137,11 +220,23 @@ fn some<T>(all: &[T], line: impl Fn(&T) -> String) -> String {
     text
 }
 
-fn all(mandates: &[MandateLine]) -> String {
+fn all(MandateList { mandates, old }: &MandateList) -> String {
+    let mut text = String::new();
     if mandates.is_empty() {
-        return "There are no mandates here. To suggest one:\n  factkeep mandate suggest FILE\n".into();
+        text += "There are no mandates here. To suggest one:\n  factkeep mandate suggest FOLDER\n";
     }
-    mandates.iter().map(line).collect()
+    text.extend(mandates.iter().map(line));
+    if !old.is_empty() {
+        let (count, is) = if old.len() == 1 {
+            ("1 old one".into(), "is")
+        } else {
+            (format!("{} old ones", old.len()), "are")
+        };
+        text += &format!("{count} from before mandates were folders {is} here, and accepts nothing:\n");
+        text += &some(old, |key| format!("  {key}\n"));
+        text += "To use one again, write it as a folder with a mandate.toml, and hand that in:\n  factkeep mandate suggest FOLDER\n";
+    }
+    text
 }
 
 fn line(one: &MandateLine) -> String {
@@ -179,7 +274,7 @@ fn line(one: &MandateLine) -> String {
         for one in &paused.corrected {
             text += &format!("    {}\n", at(one));
         }
-        let name = one.mandate.as_str().rsplit('/').next().unwrap_or_default();
+        let name = short(&one.mandate);
         text += &format!("  To go on with it, as a person:\n    factkeep mandate resume {name}\n");
     }
     if let Some(waits) = one.waits {

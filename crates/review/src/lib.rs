@@ -31,7 +31,7 @@ use factkeep_contract::{Author, MAX_NAME, Store};
 pub use act::Checked;
 pub use api::{Answer, Asked, Saved, field};
 pub use built::{built, built_page};
-pub use desk::{Desk, Refusal, Room};
+pub use desk::{Desk, ReadMandate, Refusal, Room};
 pub use editor::{from_editor, to_editor};
 pub use factkeep_core::{
     Approval, Clash, Field, FieldValue, FixedRule, Gone, Group, HOW_WE_WORK, Holds, Kind, Leads, Link, Names,
@@ -65,6 +65,8 @@ pub struct Options {
     pub seal_key: PathBuf,
     /// The folder of large files, each named by its SHA-256, if there is one.
     pub files: Option<PathBuf>,
+    /// Reads a mandate, so that a person sees what a yes to it means.
+    pub mandate: ReadMandate,
 }
 
 /// Why the app did not start.
@@ -117,7 +119,7 @@ impl Drop for App {
 
 /// Starts the app on this computer only, and returns at once.
 pub fn start<S: Store + 'static>(store: Arc<S>, options: Options) -> Result<App, StartError> {
-    let Options { port, by, store: name, utc_offset, seal_key, files } = options;
+    let Options { port, by, store: name, utc_offset, seal_key, files, mandate } = options;
     if !Author::fits(&by) {
         return Err(StartError::Name(by));
     }
@@ -128,7 +130,7 @@ pub fn start<S: Store + 'static>(store: Arc<S>, options: Options) -> Result<App,
     let address = listener.address().map_err(listen)?.to_string();
     let link = format!("http://{address}/#open={secret}");
     let (listener, door) = (Arc::new(listener), Door { address, secret });
-    let room = Room::new(Trust::Seal(seal), utc_offset, Files::folder(files));
+    let room = Room::new(Trust::Seal(seal), utc_offset, Files::folder(files), mandate);
     let desk = Desk::new(store, by, Arc::new(room));
     let serving = Arc::clone(&listener);
     let thread = std::thread::spawn(move || server::serve(&serving, &door, &desk));

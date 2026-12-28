@@ -7,14 +7,16 @@ use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use factkeep_contract::{
-    Act, At, Dependency, Key, Meant, Page, Record, Review, Ruling, Status, Store, StoreError, Timestamp,
-    Unreadable, Version, is_kept,
+    Act, Artifact, At, Body, Dependency, Key, Mandate, Meant, Page, Record, Review, Ruling, Status, Store,
+    StoreError, Timestamp, Unreadable, Version, is_kept,
 };
 use factkeep_core::{
-    Finding, Past, Reason, Sources, Stand, Standing, about, accepted_by, review, ruling_on, standing,
+    Finding, Past, Reason, Sources, Stand, Standing, about, accepted_by, mandate_files_problem, review,
+    ruling_on, standing,
 };
 
 use crate::files::Files;
+use crate::folder::alone;
 use crate::seal::{Trust, digest, secret};
 
 /// A request that cannot be answered, in words for the person.
@@ -43,24 +45,42 @@ impl From<StoreError> for Refusal {
     }
 }
 
+/// Reads the text of a `mandate.toml` that stands at this key. The app does not know its format.
+pub type ReadMandate = fn(&Key, &str) -> Result<Mandate, String>;
+
 /// What everyone who looks at one store shares.
 pub struct Room {
     pub(crate) trust: Trust,
     /// In minutes. The page shows every date in it, so that a day is the same day everywhere.
     pub(crate) utc_offset: i32,
     pub(crate) files: Files,
+    mandate: ReadMandate,
     tickets: Mutex<VecDeque<(String, Framed)>>,
 }
 
 impl Room {
-    pub(crate) fn new(trust: Trust, utc_offset: i32, files: Files) -> Self {
-        Self { trust, utc_offset, files, tickets: Mutex::default() }
+    pub(crate) fn new(trust: Trust, utc_offset: i32, files: Files, mandate: ReadMandate) -> Self {
+        Self { trust, utc_offset, files, mandate, tickets: Mutex::default() }
     }
 
     /// A room for a store where the author of a commit is proved: only a person can write below `sys/reviews`, under
     /// their own name, and a stored version never changes. Anywhere else, an agent could approve its own work.
-    pub fn with_proved_authors(files: Files) -> Self {
-        Self::new(Trust::Author, 0, files)
+    pub fn with_proved_authors(files: Files, mandate: ReadMandate) -> Self {
+        Self::new(Trust::Author, 0, files, mandate)
+    }
+
+    /// The mandate that a version holds. Nothing if it is none, or if nobody can read it, and then it accepts nothing.
+    pub(crate) fn mandate(&self, record: &Record) -> Option<Mandate> {
+        if !Mandate::is_place(&record.key) {
+            return None;
+        }
+        let Body::Folder(files) = Artifact::read(&record.fact)?.ok()?.body else { return None };
+        if mandate_files_problem(files.keys().map(String::as_str)).is_some() {
+            return None;
+        }
+        let file = alone(record, Mandate::FILE).ok()?;
+        let text = String::from_utf8(self.files.read(&file).ok()?).ok()?;
+        (self.mandate)(&record.key, &text).ok()
     }
 }
 

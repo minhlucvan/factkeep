@@ -210,16 +210,16 @@ fn of_mandates() -> Value {
         let said = json!({"key": key, "saw": saw, "act": act, "text": "So."});
         server.post(&ana, "/v1/team/review", &said).is(200);
     };
-    let place = "sys/mandates/tea-prices";
+    let place = "mandates/tea-prices";
     let policy = json!({"_artifact": {"title": "Buying", "body": {"markdown": "---\nholds_for: stock\n---\n\nTwo offers."}}});
     server
         .post(&ana, "/v1/team/push", &json!({"artifacts": [{"key": "policies/buying", "artifact": policy}]}))
         .is(200);
     judge("policies/buying", 1, "approve");
     let terms = |percent: u64| {
-        json!({"_mandate": {
+        server.mandate(&writer, &json!({
             "covers": {"scope": "shop/market", "from": ["agents"]}, "until": in_a_month(), "over_people": true,
-            "check": [{"rule": "moves-at-most", "percent": percent}], "per_day": 20, "sample": 100}})
+            "check": [{"rule": "moves-at-most", "percent": percent}], "per_day": 20, "sample": 100}))
     };
     write(place, None, &terms(20));
     judge(place, 1, "approve");

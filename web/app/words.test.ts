@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import { lookOf } from "./looks.ts";
-import { ago, daysAgo, namesIn, nameOf, parents, placeName, sentence } from "./words.ts";
+import { ago, daysAgo, isMandate, mandateAddress, mandateAt, namesIn, nameOf, parents, placeName, sentence } from "./words.ts";
 
 test("names for programs become names for people, and two never look the same", () => {
   expect(["agents/stock-watcher", "people/anna-lee", "people/a/b", "people/you", "people/x--y"].map(nameOf)).toEqual(["stock-watcher", "Anna lee", "A / B", "people/you", "X--y"]);
@@ -40,4 +40,16 @@ test("a page keeps its look, and only a sign is a sign", () => {
   for (const none of ["A", "<img src=x>", "constructor", ""]) expect(lookOf("teas/zhu", { icon: none })).toEqual(lookOf("teas/zhu", {}));
   expect([lookOf("teas", null).sign, lookOf("teas/a", { table: true }).sign, lookOf("teas/a", { icon: "day" }).sign]).toEqual(["folder", "sheet", "sun"]);
   expect([lookOf("handbook", null), lookOf("agents/writer", {}).sign, lookOf("constructor", {}).sign]).toEqual([{ sign: "book", tone: "blue" }, "agent", "doc"]);
+});
+
+test("a mandate has an address of its own, also with the pages that it is about", () => {
+  for (const [key, address] of [
+    ["mandates/tea-prices", "/trust/tea-prices"],
+    ["mandates/prices/tea", "/trust/prices/tea"],
+    ["shop/mandates/tea-prices", "/trust/shop/mandates/tea-prices"],
+  ] as const) {
+    expect(mandateAddress(key)).toBe(address);
+    expect(mandateAt(address.slice("/trust/".length))).toBe(key);
+  }
+  expect(["mandates", "sys/mandates/tea", "shop/tea", "mandates-old/a"].filter(isMandate)).toEqual([]);
 });

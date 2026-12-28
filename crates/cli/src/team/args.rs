@@ -112,7 +112,7 @@ TASK.md in the folder says what to do. If no task is ready, no folder is made.")
     Approve {
         #[arg(value_parser = Key::parse)]
         key: Key,
-        /// The version that you read. Without it, nothing is decided and the newest one is named
+        /// The version that you read. Without it, nothing is decided and the newest one is named. A mandate is shown whole
         #[arg(long, value_name = "VERSION", value_parser = version)]
         saw: Option<Version>,
         /// Where the draft of a task goes. Without it, where the agent suggested
@@ -263,27 +263,55 @@ Examples:
 
 #[derive(Debug, Subcommand)]
 pub enum MandateCommand {
-    /// Hand in a mandate from a file. It accepts nothing before a person approves it
+    /// Hand in a mandate from a folder. It accepts nothing before a person approves it
     #[command(after_help = "\
-Example: factkeep mandate suggest tea-prices.toml
-Example of the file:
-  name = \"tea-prices\"
+Examples:
+  factkeep mandate suggest tea-prices
+  factkeep mandate suggest tea-prices --saw 1
+  factkeep mandate suggest invoices --as money/mandates/invoices
+The folder holds mandate.toml, which decides, and README.md, which says why in words and decides nothing.
+Example of mandate.toml:
   covers = { scope = \"shop/market\", from = [\"agents/reader\"] }
   until = 2026-06-30
 
   [[check]]
   rule = \"moves-at-most\"
   percent = 20
-Rules: moves-at-most, one-of, agrees-with, said-by, new-only. Without a check, all that it covers passes.")]
+Needed:
+  covers.from  whose changes: agents, people or sources by name. `agents` means all agents
+  until        its last day, at most a year away
+Not needed:
+  covers.scope only what is below this place. Without it, all below the place that holds its `mandates`
+  per_day      so many changes on one day, 100 without it
+  corrections  { allowed = 2, of_last = 50 }: more corrections by people stop it
+  sample       of a hundred changes, so many are shown to a person afterwards, 5 without it
+  over_people  true also takes over new versions of what people wrote or approved
+  check        what each change must pass. Without one, all that it covers passes
+Rules of a check:
+  moves-at-most  percent
+  one-of         values
+  agrees-with    scope, percent, and first if one of them counts when they differ
+  said-by        names, such as people
+  new-only       it replaces nothing
+The handbook, playbooks, tips, agents, plugins and mandates always need a person, so no mandate covers them.")]
     Suggest {
-        /// The file, or - for standard input
-        file: PathBuf,
+        /// The folder. Its name is the name of the mandate
+        folder: PathBuf,
+        /// Another name, such as prices/tea, or the whole key, such as money/mandates/invoices
+        #[arg(long = "as", value_name = "NAME")]
+        name: Option<String>,
+        /// The version that you changed. Without it, the mandate is new
+        #[arg(long, value_name = "VERSION", value_parser = version)]
+        saw: Option<Version>,
     },
     /// Say what a mandate would have done, and which of that a person refused or corrected. It writes nothing
-    #[command(after_help = "Example: factkeep mandate try tea-prices.toml")]
+    #[command(after_help = "Example: factkeep mandate try tea-prices")]
     Try {
-        /// The file, or - for standard input
-        file: PathBuf,
+        /// The folder with its mandate.toml
+        folder: PathBuf,
+        /// Where it would stand, as for `suggest`
+        #[arg(long = "as", value_name = "NAME")]
+        name: Option<String>,
         /// Over so many days until now, 1 to 366
         #[arg(long, default_value_t = 30)]
         days: u32,

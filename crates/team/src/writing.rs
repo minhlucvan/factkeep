@@ -4,8 +4,8 @@ use std::collections::BTreeSet;
 
 use factkeep_app::Grip;
 use factkeep_contract::{
-    Act, Artifact, Author, Committed, Edge, Expected, Folder, Frame, Key, Lock, Mandate, Review, Status,
-    Store, StoreError, Tip, Write, belongs_to_tasks, is_today, is_views, mark, views_of,
+    Act, Artifact, Author, Committed, Edge, Expected, Folder, Frame, Key, Lock, Review, Status, Store,
+    StoreError, Tip, Value, Write, belongs_to_tasks, is_today, is_views, mark, views_of,
 };
 use factkeep_core::{OnlyPeople, no_key_in_a_recipe};
 
@@ -13,7 +13,7 @@ use crate::Error;
 use crate::asking::is_agent;
 use crate::claiming::Holding;
 use crate::index::is_below;
-use crate::mandates::{no_ruling, too_far};
+use crate::mandates::no_ruling;
 use crate::shapes::{LockedPage, Role, Who};
 use crate::suggesting::only_through;
 use crate::team::{ROUNDS, Team, author, role};
@@ -233,9 +233,6 @@ impl<S: Store> Team<S> {
                 return self.may(who, Role::Approve, OnlyPeople::WriteDecided.words());
             }
         }
-        if let Some(Ok(mandate)) = Mandate::read(fact) {
-            return too_far(&mandate, self.now());
-        }
         if Tip::read(fact).is_some() || Folder::read(fact).is_some() {
             // Every store refuses one that is not whole.
             return Ok(());
@@ -245,9 +242,7 @@ impl<S: Store> Team<S> {
                 self.files(key, &fact.value).map_err(|problem| {
                     Error::Invalid(format!("`{key}`: {problem}: send the file first, then write again"))
                 })?;
-                self.is_bundle(key, &fact.value)?;
-                self.is_playbook(key, &fact.value)?;
-                self.is_handbook(key, &fact.value)
+                self.fits_its_place(who, key, &fact.value)
             }
             Some(Err(problem)) => invalid(format!("`{key}`: {problem}")),
             None => match mark(&fact.value).filter(|_| !Review::is_review_key(key)) {
@@ -257,6 +252,15 @@ impl<S: Store> Team<S> {
                 None => Ok(()),
             },
         }
+    }
+
+    /// Refuses a folder that lies at a place with a meaning and does not hold what belongs there, before it is written.
+    pub(crate) fn fits_its_place(&self, who: &Who, key: &Key, value: &Value) -> Result<(), Error> {
+        self.is_bundle(key, value)?;
+        self.is_playbook(key, value)?;
+        self.is_handbook(key, value)?;
+        self.may_trash(who, key, value)?;
+        self.is_mandate(key, value)
     }
 
     /// Refuses if an agent holds tasks with a scope, and one of these keys is outside: outside the task that it names,

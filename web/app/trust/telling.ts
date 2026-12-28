@@ -82,6 +82,9 @@ export function daysToPick(givenAt: string | undefined, now: number): Since[] {
   return first === undefined ? days : [...days, since(first, now, isSameDay(first, now) ? "" : ", its first day")];
 }
 
+/** A day to show how one is typed: a week ago. */
+export const exampleDay = (now: number): string => new Date(now - 7 * 86_400_000).toISOString().slice(0, 10);
+
 /** A day that somebody typed, such as `2026-12-21`. `undefined` if it is none, or still to come. */
 export function dayTyped(words: string, now: number): Since | undefined {
   const parts = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(words.trim())?.slice(1).map(Number);

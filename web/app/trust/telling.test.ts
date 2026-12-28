@@ -5,7 +5,7 @@ import { checkName, dayTyped, daysToPick, didSoFar, givenBy, howItWent, inWords,
 
 const at = (day: number, hour = 10) => new Date(2026, 5, day, hour).getTime();
 const NOW = at(20);
-const line = (own: Partial<MandateLine>): MandateLine => ({ mandate: "sys/mandates/tea-prices", approved: 1, over: false, today: 0, accepted: 0, stopped: 0, corrected: 0, of_last: 0, says: { until: "2026-06-30", covers: {} }, ...own });
+const line = (own: Partial<MandateLine>): MandateLine => ({ mandate: "mandates/tea-prices", approved: 1, over: false, today: 0, accepted: 0, stopped: 0, corrected: 0, of_last: 0, says: { until: "2026-06-30", covers: {} }, ...own });
 
 test("a list tells what one did and until when", () => {
   expect(didSoFar(line({ accepted: 1064, stopped: 6 }))).toBe("1,064 accepted, 6 left to you");
@@ -49,8 +49,8 @@ test("one can pick the first day, and none before it", () => {
 
 test("the second press takes back what stood on the screen", () => {
   const from = daysToPick(undefined, NOW)[0]!;
-  expect(undoAsk("sys/mandates/x", from)).toEqual({ mandate: "sys/mandates/x", since: from.at });
-  expect(undoAsk("sys/mandates/x", from, 7)).toEqual({ mandate: "sys/mandates/x", since: from.at, yes: true, saw: 7 });
+  expect(undoAsk("mandates/x", from)).toEqual({ mandate: "mandates/x", since: from.at });
+  expect(undoAsk("mandates/x", from, 7)).toEqual({ mandate: "mandates/x", since: from.at, yes: true, saw: 7 });
   const one = { key: "shop/tea", version: 2 };
   const said = { commit: 8, done: true, back: [one], kept: [], rests: [], upto: 7 };
   expect(resultOf({ ...said, later: [one] })).toEqual({ is: "done", back: 1, later: 1 });
@@ -59,7 +59,7 @@ test("the second press takes back what stood on the screen", () => {
 });
 
 test("the end of a trail names who gave the mandate", () => {
-  const way = { key: "shop/tea", version: 2, sources: [], by: {}, at: "", checks: [], mandate: { key: "sys/mandates/x", version: 1 }, given_by: "people/ana" };
+  const way = { key: "shop/tea", version: 2, sources: [], by: {}, at: "", checks: [], mandate: { key: "mandates/x", version: 1 }, given_by: "people/ana" };
   expect(givenBy({ ...way, given_at: new Date(at(20, 8)).toISOString() }, NOW)).toBe("Ana gave the mandate today");
   expect(givenBy({ ...way, given_at: new Date(at(1)).toISOString() }, NOW)).toBe("Ana gave the mandate on 1 June");
   expect(givenBy(way, NOW)).toBe("Ana gave the mandate");

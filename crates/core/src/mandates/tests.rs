@@ -35,7 +35,7 @@ const TEA: &str = "shop/market/tea";
 fn ruling(about: u64, accepted: bool, again: Option<u64>) -> Record {
     let link = |name: &str, version| Dependency::new(key(name), Version(version));
     let ruling = Ruling {
-        mandate: link("sys/mandates/tea", 1),
+        mandate: link("mandates/tea", 1),
         given_by: "people/ana".into(),
         accepted,
         stopped: None,
@@ -98,6 +98,8 @@ fn a_mandate_covers_its_scope_and_its_writers() {
 fn what_gives_power_is_covered_by_nothing() {
     for place in [
         "sys/mandates/tea",
+        "mandates/tea",
+        "shop/mandates/prices/tea",
         "sys/folders/desk",
         "sys/sources/tea-news",
         "shop/plugins/feeds",
@@ -379,22 +381,92 @@ fn a_correction_stays_one() {
     assert!(!stops(2, corrections) && stops(3, corrections));
 }
 
+/// The page of a mandate in one of its versions. What it says is in its file, and nobody asks for that here.
+fn page(name: &str, version: u64, trashed: bool) -> Record {
+    let folder = json!({"mandate.toml": {"sha256": "0".repeat(64), "size": version}});
+    let mut artifact = json!({"title": "Tea", "body": {"folder": folder}});
+    if trashed {
+        artifact["trashed"] = json!(true);
+    }
+    price(name, version, json!({"_artifact": artifact}), agent("agents/market"))
+}
+
+fn yes(name: &str, about: u64) -> Record {
+    let commit = factkeep_contract::CommitId(about + 1);
+    let mut yes = Record { key: Review::decision_key(&key(name)), commit, ..ana(about, Act::Approve, about) };
+    yes.fact.rests_on[0].key = key(name);
+    yes
+}
+
 #[test]
 fn the_approved_version_counts() {
-    let suggestion = |version, per_day: u32| {
-        let mut wider = mandate(&json!([]));
-        wider.per_day = per_day;
-        price("sys/mandates/tea", version, wider.to_value(), agent("agents/market"))
-    };
-    let versions = [suggestion(1, 10), suggestion(2, 1000)];
+    const AT: &str = "mandates/tea";
+    let versions = [page(AT, 1, false), page(AT, 2, false)];
     assert!(mandate_that_counts(&versions, &[]).is_none());
-    let yes = Record { key: Review::decision_key(&key("sys/mandates/tea")), ..ana(1, Act::Approve, 1) };
-    let mut yes = yes;
-    yes.fact.rests_on[0].key = key("sys/mandates/tea");
-    let decisions = [yes];
-    let (record, counts, by) = mandate_that_counts(&versions, &decisions).unwrap();
-    assert_eq!((record.version, counts.per_day), (Version(1), 10));
-    assert_eq!(by.by.person.as_deref(), Some("people/ana"));
+    let at_once = Record { commit: factkeep_contract::CommitId(1), ..yes(AT, 1) };
+    assert!(mandate_that_counts(&versions, &[at_once]).is_none(), "nobody was shown it before");
+    let decisions = [yes(AT, 1)];
+    let (record, by) = mandate_that_counts(&versions, &decisions).unwrap();
+    assert_eq!((record.version, by.by.person.as_deref()), (Version(1), Some("people/ana")));
+}
+
+/// Scenario: mandates: It goes away and comes back
+#[test]
+fn a_mandate_from_the_trash_asks_again() {
+    const AT: &str = "mandates/tea";
+    let all = [page(AT, 1, false), page(AT, 2, true), page(AT, 3, false)];
+    let first = [yes(AT, 1)];
+    assert!(mandate_that_counts(&all[..1], &first).is_some());
+    assert!(mandate_that_counts(&all[..2], &first).is_none(), "it is in the trash");
+    assert!(mandate_that_counts(&all, &first).is_none(), "the yes from before does not come back");
+    assert!(mandate_that_counts(&all, &[yes(AT, 1), yes(AT, 3)]).is_some());
+}
+
+/// Scenario: mandates: It is moved in
+#[test]
+fn a_yes_from_another_place_makes_no_mandate() {
+    let mut versions = [moved(1, page("mandates/tea", 1, false), &[("notes/tea", 1, 7)])];
+    assert!(mandate_that_counts(&versions, &[yes("notes/tea", 1)]).is_none());
+    let later = Record { commit: factkeep_contract::CommitId(8), ..yes("mandates/tea", 1) };
+    assert!(mandate_that_counts(&versions, &[yes("notes/tea", 1), later.clone()]).is_some());
+    versions = [moved(1, page("notes/tea", 1, false), &[("mandates/tea", 1, 9)])];
+    assert!(mandate_that_counts(&versions, &[later]).is_none(), "it left");
+}
+
+#[test]
+fn a_mandate_holds_two_files() {
+    let problem = |names: &[&str]| mandate_files_problem(names.iter().copied());
+    assert_eq!(problem(&["README.md", "mandate.toml"]), None);
+    assert_eq!(problem(&["mandate.toml"]), None);
+    for (names, says) in [
+        (&["README.md"][..], "no `mandate.toml`"),
+        (&["mandate.toml", "scripts/check.js"][..], "runs no scripts"),
+        (&["mandate.toml", "notes.md"][..], "holds only `mandate.toml` and `README.md`"),
+    ] {
+        assert!(problem(names).unwrap().contains(says), "{names:?}");
+    }
+}
+
+#[test]
+fn a_mandate_works_where_it_stands() {
+    let at = |place: &str, scope: Option<&str>| {
+        let mut one = mandate(&json!([]));
+        one.covers.scope = scope.map(key);
+        (mandate_problem(&key(place), &one), works_at(&key(place), one).covers.scope)
+    };
+    assert_eq!(at("mandates/all", None), (None, None));
+    assert_eq!(at("money/mandates/all", None), (None, Some(key("money"))));
+    assert_eq!(at("money/mandates/eu", Some("money/eu")), (None, Some(key("money/eu"))));
+    for (place, scope, says) in [
+        ("money/mandates/prices", "shop/market", "hand it in at `mandates/prices`"),
+        ("mandates/rules", "handbook", "always needs a person"),
+        ("mandates/rules", "handbook/prices", "always needs a person"),
+        ("mandates/rules", "agents", "always needs a person"),
+        ("mandates/rules", "shop/mandates", "always needs a person"),
+        ("mandates/rules", "sys/tasks", "belongs to Factkeep"),
+    ] {
+        assert!(at(place, Some(scope)).0.unwrap().contains(says), "{place} for {scope}");
+    }
 }
 
 /// Scenario: mandates: What a yes would mean

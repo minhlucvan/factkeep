@@ -38,13 +38,19 @@ impl Index {
 
     /// The mandates that anybody suggested.
     pub fn mandates_suggested(&self) -> impl Iterator<Item = &Key> {
-        self.suggested.iter()
+        self.suggested.keys()
     }
 
     /// The mandates about which something changed since they were read.
     pub fn mandates_to_read(&self) -> Vec<(Key, Seen)> {
         let all = self.mandates_suggested().map(|key| (key.clone(), self.seen(key)));
-        all.filter(|(key, seen)| self.mandates.get(key).is_none_or(|(then, _)| then != seen)).collect()
+        let is_lost = |given: &Given| given.says.as_ref().is_err_and(|unread| unread.is_lost);
+        all.filter(|(key, seen)| {
+            self.mandates
+                .get(key)
+                .is_none_or(|(then, given)| then != seen || given.as_deref().is_some_and(is_lost))
+        })
+        .collect()
     }
 
     pub fn learn_mandate(&mut self, key: Key, seen: Seen, given: Option<Arc<Given>>) {
@@ -105,7 +111,8 @@ impl Index {
 
     pub fn accepted_under(&self, mandate: &Key, since: Option<Timestamp>) -> Vec<AcceptedFact> {
         let is_one = |ruled: &Ruled| {
-            ruled.ruling.mandate.key == *mandate && since.is_none_or(|since| ruled.at >= since)
+            self.names.link(&ruled.ruling.mandate).key == *mandate
+                && since.is_none_or(|since| ruled.at >= since)
         };
         let found = self.accepted_now().filter(|(.., ruled)| is_one(ruled));
         found
@@ -188,7 +195,7 @@ impl Index {
             let Ruling { mandate, also, .. } = &ruled.ruling;
             let others = also.iter().filter(|other| is_held(other.stopped.by)).map(|other| &other.mandate);
             for mandate in std::iter::once(mandate).chain(others) {
-                *counts.entry(mandate.key.clone()).or_default() += 1;
+                *counts.entry(self.names.link(mandate).key).or_default() += 1;
             }
         }
         counts
@@ -230,7 +237,7 @@ impl Index {
                 what: Dependency::new(key.clone(), about),
                 title: self.title_or_name(key),
                 at: ruled.at,
-                mandate: ruled.ruling.mandate.key.clone(),
+                mandate: self.names.link(&ruled.ruling.mandate).key,
             };
             Some((sampled, is_decided || self.newest(key) != Some(about)))
         };

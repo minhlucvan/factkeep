@@ -12,10 +12,10 @@ import { pageAddress, taskAddress } from "../journal/index.tsx";
 import { LOOKS, lookOf } from "../looks.ts";
 import { acceptedBy, calledOf, leftBy, MANDATES, mandateOf, TODAY, triedOf } from "../questions.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
-import { dayWords, daysAgo, large, lastPart, mandateName, nameOf, placeName, whyOf, wholeTime } from "../words.ts";
+import { dayWords, daysAgo, large, lastPart, mandateAt, mandateName, nameOf, placeName, whyOf, wholeTime } from "../words.ts";
 import { Part } from "./part.tsx";
 import { BACK, Wish } from "./saying.tsx";
-import { changesInWords, checkName, dayFrom, daysToPick, dayTyped, givenBy, howItWent, pausedBy, resultOf, undoAsk, whatMoved, type Since } from "./telling.ts";
+import { changesInWords, checkName, dayFrom, daysToPick, dayTyped, exampleDay, givenBy, howItWent, pausedBy, resultOf, type Since, undoAsk, whatMoved } from "./telling.ts";
 import "./trust.css";
 
 /** So many days a try looks back. */
@@ -27,7 +27,7 @@ const NAMED = 5;
 
 /** One mandate: what it says, how it went, and how a person stops it. `/trust/tea-prices` */
 export function Mandate({ name }: { name: string }) {
-  const key = `sys/mandates/${name}`;
+  const key = mandateAt(name);
   const { value, why } = useAnswer<MandateStory>(mandateOf(key));
   const isGone = why instanceof Refusal && why.status === 404;
   return (
@@ -418,13 +418,13 @@ function TakeBack({ one, onClose }: { one: MandateStory; onClose: () => void }) 
       </h3>
       <OneLine
         name="Since which day?"
-        hint="Such as 2026-12-21"
+        hint={`Such as ${exampleDay(Date.now())}`}
         at={() => button.current}
         isOpen={isTyping}
         onClose={() => setTyping(false)}
         onSend={(words) => {
           const day = dayTyped(words, Date.now());
-          if (!day) return Promise.reject(new Error("Write a day that is not to come, such as 2026-12-21."));
+          if (!day) return Promise.reject(new Error(`Write a day that is not to come, such as ${exampleDay(Date.now())}.`));
           setFrom(day);
           setTyping(false);
           return Promise.resolve();

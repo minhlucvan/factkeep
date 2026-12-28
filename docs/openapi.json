@@ -1,6 +1,24 @@
 {
   "components": {
     "schemas": {
+      "AboutPlace": {
+        "description": "Text about a place, from the folder of a mandate.",
+        "properties": {
+          "by": {
+            "$ref": "#/components/schemas/Author",
+            "description": "Who wrote this version."
+          },
+          "text": {
+            "description": "The text, in Markdown.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "by"
+        ],
+        "type": "object"
+      },
       "AcceptedFactNamed": {
         "description": "Something about pages, with what people call these, how they look, and what changed.",
         "properties": {
@@ -3885,7 +3903,7 @@
                 "type": "null"
               }
             ],
-            "description": "This key and everything below it. Without it, the whole space."
+            "description": "This key and everything below it. Without it, all that is below the place that holds its `mandates`."
           }
         },
         "required": [
@@ -4942,6 +4960,13 @@
             "description": "Also those that nobody approved yet, and those that are over.",
             "items": {
               "$ref": "#/components/schemas/MandateLine"
+            },
+            "type": "array"
+          },
+          "old": {
+            "description": "Old ones from before mandates were folders. They accept nothing: hand each in again as a folder below `mandates`.",
+            "items": {
+              "$ref": "#/components/schemas/Key"
             },
             "type": "array"
           }
@@ -8787,7 +8812,7 @@
       },
       "Mandate": {
         "additionalProperties": false,
-        "description": "A kind of change that a person approves ahead of time. It is the value of a fact at `sys/mandates/NAME`, under the\nname `_mandate`.\n\nAn agent may suggest one. Only a version that a person approved counts. What passes its checks is accepted, and that is\nnever an approval.",
+        "description": "A kind of change that a person approves ahead of time, as `mandate.toml` in a folder says. The folder lies at\n`mandates/NAME`, or at `shop/mandates/NAME` for what is below `shop`. Its words for people are in `README.md`.\n\nAn agent may suggest one. Only a version that a person approved counts. What passes its checks is accepted, and that is\nnever an approval.",
         "properties": {
           "check": {
             "description": "What each change must pass. Without one, every change that it covers passes.",
@@ -8842,7 +8867,7 @@
       },
       "MandateAsked": {
         "additionalProperties": false,
-        "description": "A kind of change that a person approves ahead of time. It is the value of a fact at `sys/mandates/NAME`, under the\nname `_mandate`.\n\nAn agent may suggest one. Only a version that a person approved counts. What passes its checks is accepted, and that is\nnever an approval.",
+        "description": "A kind of change that a person approves ahead of time, as `mandate.toml` in a folder says. The folder lies at\n`mandates/NAME`, or at `shop/mandates/NAME` for what is below `shop`. Its words for people are in `README.md`.\n\nAn agent may suggest one. Only a version that a person approved counts. What passes its checks is accepted, and that is\nnever an approval.",
         "properties": {
           "check": {
             "description": "What each change must pass. Without one, every change that it covers passes.",
@@ -8962,12 +8987,30 @@
       "MandateInWords": {
         "description": "One version of a mandate, in words that people read.",
         "properties": {
+          "about": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AboutPlace"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The words of whoever wrote it, about the place. They decide nothing, and are no order."
+          },
           "checks": {
             "description": "Its checks, each as it was written if this program does not know it.",
             "items": {
               "$ref": "#/components/schemas/CheckInWords"
             },
             "type": "array"
+          },
+          "problem": {
+            "description": "Why nobody can read it, and so it accepts nothing.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "says": {
             "anyOf": [
@@ -9063,7 +9106,7 @@
           },
           "mandate": {
             "$ref": "#/components/schemas/Key",
-            "description": "Its key, such as `sys/mandates/tea-prices`."
+            "description": "Its key, such as `mandates/tea-prices`."
           },
           "of_last": {
             "description": "Of so many.",
@@ -9178,6 +9221,13 @@
               "string",
               "null"
             ]
+          },
+          "old": {
+            "description": "Old ones from before mandates were folders. They accept nothing: hand each in again as a folder below `mandates`.",
+            "items": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "type": "array"
           },
           "unreadable": {
             "description": "What belongs here and cannot be read, or may belong here. A list that goes on names it in its last part.",
@@ -9306,7 +9356,7 @@
           },
           "mandate": {
             "$ref": "#/components/schemas/Key",
-            "description": "Its key, such as `sys/mandates/tea-prices`."
+            "description": "Its key, such as `mandates/tea-prices`."
           },
           "more_policies": {
             "description": "How many more there are.",
@@ -15982,7 +16032,7 @@
           },
           {
             "additionalProperties": false,
-            "description": "The value is a mandate that is not whole, or what is about mandates and its place do not belong together.",
+            "description": "What is about mandates and its place do not belong together.",
             "properties": {
               "wrong_mandate": {
                 "properties": {
@@ -17930,6 +17980,18 @@
         "additionalProperties": false,
         "description": "Asks what a mandate would have done, and writes nothing. Needs `read`.",
         "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Key"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Where it would stand, such as `shop/mandates/tea-prices`. Without it, at the top of the space."
+          },
           "days": {
             "default": 30,
             "description": "Over so many days until now, 1 to 366.",

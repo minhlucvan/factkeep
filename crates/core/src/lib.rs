@@ -71,7 +71,8 @@ pub use holds::{Days, Holds, Stands, days, first_sentence, for_whom, holds_now, 
 pub use mandates::words::{check_told, covers_in_words, in_one_line, told};
 pub use mandates::{
     Against, Offered, Past, accepted_by, accepts_at, checked, compares_with, covers, in_words, is_corrected,
-    kept_by_a_person, mandate_that_counts, needs_a_person_always, ruling_on, stops, waits_for_a_yes,
+    kept_by_a_person, mandate_files_problem, mandate_problem, mandate_that_counts, needs_a_person_always,
+    ruling_on, stops, waits_for_a_yes, works_at,
 };
 pub use nearest::{near, nearest};
 pub use numbers::Judged;

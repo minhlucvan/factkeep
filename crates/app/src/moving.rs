@@ -26,7 +26,7 @@ impl<S: Store> Facts<S> {
                 "`{from}` is the rule of a folder, and the pages of the folder name it: leave it where it is"
             )));
         }
-        if Mandate::is_place(from) || from.as_str() == Mandate::SCOPE {
+        if Mandate::is_old(from) || from.as_str() == Mandate::OLD {
             return Err(Error::Invalid(format!(
                 "`{from}` belongs to the mandates, and all that one accepted names it: leave it where it is"
             )));

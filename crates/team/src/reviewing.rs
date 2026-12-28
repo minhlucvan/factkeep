@@ -14,7 +14,6 @@ use factkeep_core::{
 
 use crate::asking::too_long;
 use crate::index::{by_a_person, is_below};
-use crate::mandates::too_far;
 use crate::placing::{self, Placed, is_draft};
 use crate::shapes::{Decided, Doubt, Judge, Origin, Role, StepAt, Who};
 use crate::steps::No;
@@ -50,7 +49,7 @@ impl<S: Store> Team<S> {
         if text.is_empty() && at.is_some() {
             return Err(Error::Invalid("there is a place without a text: say what you mean there".into()));
         }
-        if is_kept(key) && !Folder::is_place(key) && !Mandate::is_place(key) && !is_draft(key) {
+        if is_kept(key) && !Folder::is_place(key) && !is_draft(key) {
             return Err(Error::Invalid(format!(
                 "`{key}` belongs to the team itself: name a fact or an artifact"
             )));
@@ -74,8 +73,15 @@ impl<S: Store> Team<S> {
             let record = versions.iter().find(|record| record.version == *saw).ok_or_else(|| {
                 Error::Invalid(format!("`{key}` has no version {}: name the version you read", saw.0))
             })?;
-            if let (Act::Approve, Some(Ok(mandate))) = (act, Mandate::read(&record.fact)) {
-                too_far(&mandate, self.now())?;
+            let mut still = Vec::new();
+            if *act == Act::Approve && Mandate::is_place(key) {
+                self.is_mandate(key, &record.fact.value)?;
+                // Whoever says yes ahead of time has seen the newest one.
+                if newest.version != *saw {
+                    let moved = Moved { key: key.clone(), saw: Some(*saw), now: Some(newest.version) };
+                    return Err(Error::Conflict(vec![moved]));
+                }
+                still.push(Expected { key: key.clone(), version: Some(*saw) });
             }
             let say = |act, at, status, text: &str| {
                 let value = Review { act, at, by: who.name.to_string(), seal: None }.to_value();
@@ -85,6 +91,7 @@ impl<S: Store> Team<S> {
                 fact
             };
             let (mut writes, mut expected, mut said) = (Vec::new(), self.still(unmoved).await?, None);
+            expected.extend(still);
             if *act == Act::Refuse && text.is_empty() {
                 let (comment, words) = self.open_comment(who, key, *saw).await?.ok_or_else(|| {
                     Error::Invalid(

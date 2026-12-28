@@ -561,7 +561,7 @@ const samples = /* samples */ {
         "given_at": "2026-02-06T09:00:00Z",
         "given_by": "people/ana",
         "in_words": "Up to 20 changes a day from all agents below shop/market count at once if they pass 1 check, and nobody looks at them before. That includes new versions of what people wrote or approved. Small steps can add up where no person and no other check ever settled a value.",
-        "mandate": "sys/mandates/tea-prices",
+        "mandate": "mandates/tea-prices",
         "of_last": 3,
         "over": false,
         "paused": { "at": "2026-02-06T09:00:00Z", "by": "people/ana", "why": "people/ana stopped it" },
@@ -599,7 +599,7 @@ const samples = /* samples */ {
     "given_by": "people/ana",
     "in_words": "Up to 20 changes a day from all agents below shop/market count at once if they pass 1 check, and nobody looks at them before. That includes new versions of what people wrote or approved. Small steps can add up where no person and no other check ever settled a value.",
     "looked": 1,
-    "mandate": "sys/mandates/tea-prices",
+    "mandate": "mandates/tea-prices",
     "more_policies": 0,
     "next": {
       "checks": [
@@ -743,7 +743,7 @@ const samples = /* samples */ {
     "given_at": "2026-02-06T09:00:00Z",
     "given_by": "people/ana",
     "key": "shop/market/zhu",
-    "mandate": { "key": "sys/mandates/tea-prices", "version": 1 },
+    "mandate": { "key": "mandates/tea-prices", "version": 1 },
     "sources": [{ "quote": "Now 4.1.", "source": "mail/harbour" }],
     "version": 2
   },

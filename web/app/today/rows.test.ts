@@ -27,9 +27,9 @@ test("what needs a yes says who did what, and where a yes puts it", () => {
 test("what a mandate did and left says so", () => {
   const stopped: NeedsYes = { kind: "stopped", key: "shop/market/tea", version: 3, title: "tea", by: "agents/reader", at, why: "it moved by 40 percent, and 20 percent is the limit" };
   expect(yesRow(stopped, ME).says).toEqual(["reader changed it, and it waits: it moved by 40 percent, and 20 percent is the limit"]);
-  const mandate = yesRow({ kind: "mandate", key: "sys/mandates/tea-prices", version: 1, title: "tea-prices", by: "agents/admin", at }, ME);
+  const mandate = yesRow({ kind: "mandate", key: "mandates/tea-prices", version: 1, title: "tea-prices", by: "agents/admin", at }, ME);
   expect([mandate.name, ...mandate.says, mandate.to]).toEqual(["Tea prices", "admin suggested what to approve ahead of time", "/trust/tea-prices"]);
-  const day = { mandate: "sys/mandates/tea-prices", day: "2026-02-06", accepted: 1_204, waits: 0, sample: 5, looked: 1 };
+  const day = { mandate: "mandates/tea-prices", day: "2026-02-06", accepted: 1_204, waits: 0, sample: 5, looked: 1 };
   expect(mandateSays(day)).toEqual(["1,204 changes accepted, and approved by nobody"]);
   expect(mandateSays({ ...day, accepted: 1, waits: 2, paused: { by: ME, at, why: "I look first" }, until: "2026-02-20" })).toEqual(["1 change accepted, and approved by nobody", "2 changes wait for you", "It is paused: I look first", "Its last day is 2026-02-20"]);
   expect(sampleRow({ key: "shop/market/tea", version: 2, title: "tea", at, mandate: day.mandate })).toMatchObject({ says: ["Accepted under Tea prices"], to: "/pages/shop/market/tea" });

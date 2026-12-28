@@ -328,7 +328,7 @@ pub enum StoreError {
         /// What is wrong, and what to do.
         problem: String,
     },
-    /// The value is a mandate that is not whole, or what is about mandates and its place do not belong together.
+    /// What is about mandates and its place do not belong together.
     #[error("`{key}`: {problem}")]
     WrongMandate {
         /// The fact.
