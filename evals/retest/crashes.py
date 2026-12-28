@@ -176,6 +176,36 @@ def watch(found, program, kills=40):
         found.note(f"{kills} kills, {made} new files, {len(here)} files and {len(there)} pages changed. Files left behind after the last round: {len(left)}")
 
 
+def burst(found, program, kills=40):
+    """Many new files at once, and a kill while they go in. A kill counts if some of them were there and some were not."""
+    dice = random.Random(44)
+    with Team(program) as team:
+        keeper = team.cli(team.agent, "keeper")
+        company = keeper.home / "company"
+        (company / "notes").mkdir(parents=True)
+        (company / "notes/start.md").write_text("start\n")
+        assert keeper.run("folder", "suggest", "shop", company, "--part", "notes=notes").returncode == 0
+        team.decide(team.ana, "sys/folders/shop", 1)
+        keeper.run("folder", "sync", "shop", company)
+        half, many = 0, 1500
+        for turn in range(kills):
+            for at in range(many):
+                (company / f"notes/t{turn}-{at}.md").write_text(f"text {turn} {at}\n" * 10)
+            one = keeper.begin("folder", "sync", "shop", "--watch")
+            time.sleep(dice.uniform(0.05, 0.5))
+            one.send_signal(signal.SIGKILL)
+            one.wait()
+            there = sum(row[0].startswith(f"notes/t{turn}-") for row in team.rows("acme"))
+            half += 0 < there < many
+        last = keeper.run("folder", "sync", "shop")
+        found.expect(last.returncode == 0, f"after the kills it is not in step: {last.stdout[-300:]}{last.stderr[-200:]}")
+        count = Counter(row[0] for row in team.rows("acme") if row[0].startswith("notes/t"))
+        found.expect(len(count) == kills * many, f"{kills * many - len(count)} files are not in the space")
+        found.expect(set(count.values()) == {1}, f"{sum(n > 1 for n in count.values())} files came in more than once")
+        found.expect(sum(1 for _ in (company / "notes").glob("*.md")) == kills * many + 1, "files are gone from the folder")
+        found.note(f"{kills} kills, {kills * many} files. {half} kills came in the middle, with some files there and some not")
+
+
 def store(found, program, kills=60):
     """The command line without a server is killed in the middle of a write."""
     dice = random.Random(43)
@@ -261,8 +291,11 @@ def full(found, program, place):
         for at in range(20_000):
             free = shutil.disk_usage(place).free
             if free > 6e6:  # Most of it goes at once, and the rest by the server itself.
-                with ballast.open("ab") as file:
-                    file.write(b"x" * int(free - 4e6))
+                try:
+                    with ballast.open("ab") as file:
+                        file.write(b"x" * int(free - 4e6))
+                except OSError:  # The disk says more is free than there is.
+                    pass
             try:
                 team.save(team.agent, f"fill/f{at}", "Fill", "words " * 3000)
                 sure.append(f"fill/f{at}")
@@ -273,6 +306,8 @@ def full(found, program, place):
         found.note(f"{len(sure)} pages were written, then it said: {str(said)[:300]}")
         found.expect(isinstance(said, Refused) and said.status >= 500, "a full disk is not told as a fault of the server")
         found.expect(any(word in str(said).lower() for word in ("disk", "space", "full")), "the answer does not say that the disk is full")
+        told = [line for line in (team.home / "server.log").read_text().splitlines() if any(word in line.lower() for word in ("disk", "space left", "full"))]
+        found.note(f"the log of the server says: {told[-1][:300] if told else 'nothing about the disk'}")
         found.expect(team.process.poll() is None, "the server ended")
         try:
             found.expect(bool(team.record(team.ana, "notes/before")), "nothing can be read while the disk is full")
@@ -301,15 +336,52 @@ def full(found, program, place):
         found.expect(good, f"with room again nothing can be written within 30 s: {said}")
         whole(found, team.folder / "workspaces/acme/facts.db", "after the full disk")
         team.stop()
+        shutil.rmtree(team.folder)
 
 
-PARTS = {"server": server, "watch": watch, "store": store}
+def full_store(found, program, place):
+    """The command line without a server on a disk that fills up."""
+    for kind, address in (("SQLite", "sqlite://facts.db"), ("a vault", "vault://./notes")):
+        work = Path(place).resolve() / kind.replace(" ", "-")
+        work.mkdir()
+        env = {"PATH": os.environ["PATH"], "HOME": str(temporary("home")), "GIT_CONFIG_GLOBAL": "/dev/null"}
+        run = lambda *args: subprocess.run([program, *map(str, args)], cwd=work, env=env, capture_output=True, text=True, timeout=60)
+        git = lambda *args: subprocess.run(["git", *args], cwd=work, env=env, capture_output=True, text=True)
+        if "vault" in address:
+            git("init", "-q", "-b", "main"), git("config", "user.name", "Keeper"), git("config", "user.email", "keeper@example.com")
+        assert run("init", "--store", address).returncode == 0
+        git("add", "-A"), git("commit", "-qm", "Settings")
+        ballast, sure = work.parent / "ballast", []
+        ballast.write_bytes(b"x" * 35_000_000)  # Taken away later, so that there is room for certain.
+        for at in range(3000):
+            done = run("add", f"fill/f{at}", "--kind", "asserted", "--value", "word " * 4000)
+            if done.returncode:
+                break
+            sure.append(f"fill/f{at}")
+        found.note(f"{kind}: {len(sure)} facts, then: {done.stderr.strip()[:300]}")
+        found.expect(done.returncode and "panicked" not in done.stderr and any(word in done.stderr.lower() for word in ("disk", "space", "full")), f"{kind}: the message does not say that the disk is full")
+        ballast.unlink()
+        begun = time.monotonic()  # The disk itself can need a moment to give the room back.
+        while (after := run("add", "note/after", "--kind", "asserted", "--value", 1)).returncode and time.monotonic() - begun < 30:
+            time.sleep(0.5)
+        found.note(f"{kind}: {time.monotonic() - begun:.1f} s after {shutil.disk_usage(place).free / 1e6:.0f} MB were free, a write {'failed still' if after.returncode else 'was taken'}")
+        found.expect(after.returncode == 0, f"{kind}: with room again nothing can be written: {after.stderr.strip()[:300]}")
+        there = {one["key"] for one in json.loads(run("find", "--scope", "fill", "--limit", 5000, "--json").stdout)["facts"]}
+        found.expect(set(sure) <= there, f"{kind}: {len(set(sure) - there)} confirmed facts are lost")
+        if "vault" in address:
+            dirty = git("status", "--porcelain").stdout
+            found.expect(not dirty.strip(), f"{kind}: files are left without a commit: {dirty[:200]}")
+        shutil.rmtree(work)
+
+
+PARTS = {"server": server, "watch": watch, "burst": burst, "store": store}
 
 
 def main(program, word="", more=None):
     program, found = str(Path(program).resolve()), Findings()
     if word == "full":
-        found.part("full", full, program, more)
+        found.part("full, a server", full, program, more)
+        found.part("full, a store", full_store, program, more)
     else:
         for name, work in PARTS.items():
             if word in ("", name):
