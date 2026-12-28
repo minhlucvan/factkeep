@@ -24,7 +24,9 @@ const WAY: &str = "(document.querySelector('#way')?.innerText ?? '').replace(/\\
 /// The buttons there that are no step.
 const ACTS: &str =
     "[...document.querySelectorAll('#way button:not(.stp)')].map((it) => it.ariaLabel ?? it.innerText)";
-const HERE: &str = "document.activeElement.ariaLabel ?? document.activeElement.innerText";
+const HERE: &str = "(document.activeElement.ariaLabel ?? document.activeElement.innerText)";
+
+const PRESSED: &str = "[...document.querySelectorAll('.stp')].map((it) => it.ariaPressed)";
 
 struct Shop {
     tab: Tab,
@@ -113,7 +115,7 @@ fn a_page_becomes_steps_and_work_follows_them() {
     let heard = shop.tab.browser.heard();
     for wanted in [
         "group \"Steps of How we release\"",
-        "button \"1. Puts everything together Maker: builder\" pressed=false",
+        "button \"1. Puts everything together Maker: builder\"",
         "button \"Yes, work like this\"",
         "button \"Read again\"",
         "button \"No\" hasPopup=\"dialog\" expanded=false",
@@ -122,12 +124,14 @@ fn a_page_becomes_steps_and_work_follows_them() {
     }
     // A step says the sentence that it came from, and where its links lead.
     shop.tab.run("document.querySelectorAll('.stp')[1].focus()");
+    assert_eq!(shop.tab.run(PRESSED), json!(["false", "false", "false", "false"]));
     shop.tab.browser.press(&["Enter"]);
     shop.way_says("In the text: “The tester tries it, and goes through What we check.” With What we check");
     assert_eq!(
         shop.tab.run("document.querySelector('#way a.nm').getAttribute('href').endsWith('what-we-check')"),
         true
     );
+    assert_eq!(shop.tab.run(PRESSED), json!(["false", "true", "false", "false"]));
     can_be_read(&mut shop.tab);
     shop.tab.presses("Yes, work like this");
     shop.way_says("How it runs");
@@ -180,7 +184,7 @@ fn a_page_becomes_steps_and_work_follows_them() {
     shop.way_says("Milk costs 1.50");
     let again = shop.tool(&shop.builder, "claim", &json!({}));
     assert!(again.to_string().contains("Milk costs 1.50"), "{again}");
-    let page = json!({"key": "release/news-14", "title": "What is new in 14", "markdown": "Milk costs 1.50"});
+    let page = json!({"key": "release/news-14", "saw": 1, "title": "What is new in 14", "markdown": "Milk costs 1.50"});
     let push = json!({"held": again["held"], "documents": [page], "note": "x", "done": true});
     shop.tool(&shop.builder, "push", &push);
     shop.way_says("Your yes is needed.");
@@ -189,7 +193,8 @@ fn a_page_becomes_steps_and_work_follows_them() {
     shop.tab.presses("All of it: Stays with this work");
     shop.tab.until("document.activeElement.matches('input')");
     shop.tab.browser.write("What we");
-    shop.tab.until("document.querySelectorAll('.menu button').length === 1");
+    // It takes the first one that is found, and the words can be in others too.
+    shop.tab.until("document.querySelector('.menu button').innerText.startsWith('What we check')");
     shop.tab.browser.press(&["Enter"]);
     shop.tab.until(&format!("{HERE} === 'All of it: Goes to What we check'"));
 
@@ -242,7 +247,8 @@ fn steps_get_a_no_and_a_changed_text_says_so() {
 fn the_space_says_how_the_work_runs() {
     let mut shop = Shop::new();
     let panel = "document.querySelector('[aria-labelledby=ways]')?.innerText ?? ''";
-    shop.tab.go("/pages", &format!("({panel}).includes('No way of working yet.')"));
+    shop.tab.go("/pages", "document.querySelector('.pages-here')?.innerText === 'Pages'");
+    assert_eq!(shop.tab.run(panel), "", "without a way of working nothing is said of one");
     shop.tab.post("/v1/do/steps.read", &json!({"key": PAGE}));
     shop.tab.post("/v1/do/steps.decide", &json!({"key": PAGE, "saw": 1, "what": "approve"}));
     shop.tab.until(&format!("({panel}).includes('How we release')"));

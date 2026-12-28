@@ -5,9 +5,10 @@ import { whyOf } from "../words.ts";
 import { PageLink, WorkMap } from "./map.tsx";
 import { Start } from "./start.tsx";
 
-/** The pages of a space that work follows, each with its map. */
+/** The pages of a space that work follows, each with its map. As in the design, a space without any says nothing of it. */
 export function HowTheWorkRuns() {
   const { value, why } = useAnswer<FollowableList>(FOLLOWABLE);
+  if (value && !value.pages.length) return null;
   if (!value) return why === undefined ? null : <p role="alert">{whyOf(why)}</p>;
   return (
     <section aria-labelledby="ways">
@@ -18,7 +19,6 @@ export function HowTheWorkRuns() {
         {value.pages.map((one) => (
           <OneWay key={one.page.key} one={one} />
         ))}
-        {!value.pages.length && <p className="soft">No way of working yet. Write how you do it on a page, and choose “Make steps out of it” in its menu.</p>}
       </div>
     </section>
   );

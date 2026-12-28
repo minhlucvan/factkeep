@@ -2,11 +2,12 @@ import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 
-import type { PageStep, PageSteps, Role, RunStory, StepsRead } from "../../client/shapes.ts";
+import type { Followable, FollowableList, PageStep, PageSteps, Role, RunStory, StepsRead } from "../../client/shapes.ts";
 import type { Space } from "../../client/space.ts";
-import { keptSteps, runOf, runsOf, stepsWith, triedSteps } from "../questions.ts";
+import { FOLLOWABLE, keptSteps, runOf, runsOf, stepsWith, triedSteps } from "../questions.ts";
 import { type Going, GoingContext, SpaceContext, type Telling, TellingContext } from "../using.tsx";
 import { Way } from "./steps.tsx";
+import { HowTheWorkRuns } from "./ways.tsx";
 
 const PAGE = "handbook/release";
 const RUN = "sys/runs/x";
@@ -176,4 +177,12 @@ test("after the last step a result that stayed can still go somewhere, with a ye
   expect(buttons(work(done, "work"))).toEqual([]);
   done.steps[0]!.made = [{ what: { key: "news/fourteen", version: 1 }, title: "Fourteen", is_draft: false }];
   expect(wordsOf(work(done))).toContain("In News");
+});
+
+test("a space says how its work runs only if there is a way of working", () => {
+  const list = (pages: Followable[]): FollowableList => ({ pages, complete: true, upto: 1 });
+  expect(drawn(<HowTheWorkRuns />, { [FOLLOWABLE]: list([]) })).toBe("");
+  const html = drawn(<HowTheWorkRuns />, { [FOLLOWABLE]: list([{ page, title: "How we release", steps: 2, going: 0 }]) });
+  expect(wordsOf(html)).toContain("How the work runs");
+  expect(html).toContain('aria-label="Start How we release"');
 });
