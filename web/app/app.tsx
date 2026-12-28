@@ -15,7 +15,6 @@ import { toPage, useHeights } from "./heights.ts";
 import { asksToLeave } from "./leaving.ts";
 import { newAddress, placeIn } from "./questions.ts";
 import { SpacePage } from "./space/index.tsx";
-import { OneTask, Tasks } from "./tasks/index.tsx";
 import { Today } from "./today/index.tsx";
 import { GoingContext, SpaceContext, TellingContext, type Going, type How, type Place, type Telling } from "./using.tsx";
 import { nameOf, whyOf } from "./words.ts";
@@ -23,7 +22,7 @@ import { nameOf, whyOf } from "./words.ts";
 const AGENTS = new Part(() => import("./agents/index.tsx"));
 const REST = new Part(() => import("./rest/index.tsx"));
 /** The part that an address needs. The app waits for it before it draws anything, so the way back finds its height. */
-const partOf = ({ path, query }: Place) => (path.startsWith("/agents/") ? AGENTS : (path === "/pages" && query.has("find")) || path.startsWith("/trust/") || ["/journal", "/tips", "/activity", "/agents", "/trust"].includes(path) ? REST : undefined);
+const partOf = ({ path, query }: Place) => (path.startsWith("/agents/") ? AGENTS : (path === "/pages" && query.has("find")) || path.startsWith("/trust/") || path.startsWith("/t/") || ["/tasks", "/new", "/journal", "/tips", "/activity", "/agents", "/trust"].includes(path) ? REST : undefined);
 
 /** What this app draws. The server has the same list, and sends an address that is not in it to the pages of today. */
 function drawn({ path, query }: Place): ReactNode {
@@ -40,8 +39,8 @@ function drawn({ path, query }: Place): ReactNode {
   if (path === "/activity") return <Later part={REST}>{({ Activity }) => <Activity />}</Later>;
   if (path === "/agents") return <Later part={REST}>{({ Logins }) => <Logins />}</Later>;
   // A task has no page before it is made. An address of before still leads to where one makes it.
-  if (path === "/tasks" || path === "/new") return <Tasks query={path === "/new" ? new URLSearchParams() : query} />;
-  if (path.startsWith("/t/")) return <OneTask key={path} name={`sys/tasks/${path.slice("/t/".length)}`} />;
+  if (path === "/tasks" || path === "/new") return <Later part={REST}>{({ Tasks }) => <Tasks query={path === "/new" ? new URLSearchParams() : query} />}</Later>;
+  if (path.startsWith("/t/")) return <Later part={REST}>{({ OneTask }) => <OneTask key={path} name={`sys/tasks/${path.slice("/t/".length)}`} />}</Later>;
   if (path.startsWith("/agents/")) return <Later part={AGENTS}>{({ Agent }) => <Agent name={path.slice(1)} />}</Later>;
   return null;
 }

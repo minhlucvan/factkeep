@@ -190,7 +190,7 @@ impl Prices {
     }
 
     fn write(&self, key: &str, saw: Option<u64>, value: &Value) {
-        if key.starts_with("mandates/") && value.get("covers").is_some() {
+        if key.contains("mandates/") && value.get("covers").is_some() {
             let mut folder = self.tab.door.server().as_ref().unwrap().mandate(&self.writer, value);
             folder["_artifact"]["title"] = json!(title(key));
             return self.write(key, saw, &folder);
@@ -624,8 +624,20 @@ fn each_way_to_a_mandate_leads_to_its_page() {
         shop.tab.run(&format!("{link}.click()"));
         shop.tab.until(IS_TOLD);
     }
-    // The list at the side, where its place is open.
-    shop.tab.go("/pages", "document.querySelector('#side a[href$=\"/trust/tea-prices\"]')");
+    // The list at the side has those that a space has for itself. Those for everybody stand under "Policies and mandates".
+    shop.write(
+        "shop/mandates/green",
+        None,
+        &terms(&json!({"covers": {"scope": "shop/prices/green", "from": ["agents"]}})),
+    );
+    let turn = "document.querySelector('#side button[aria-label=\"Pages in Mandates\"]')";
+    shop.tab.go("/pages/shop/mandates", turn);
+    assert_eq!(shop.tab.run("document.querySelector('#side a[href$=\"/pages/mandates\"]')"), Value::Null);
+    shop.tab.run(&format!("{turn}.click()"));
+    let beside = "document.querySelector('#side a[href$=\"/trust/shop/mandates/green\"]')";
+    shop.tab.until(beside);
+    shop.tab.run(&format!("{beside}.click()"));
+    shop.tab.until("location.pathname.endsWith('/trust/shop/mandates/green') && document.querySelector('h1')?.textContent === 'Green'");
     shop.tab.ends_clean();
 }
 
