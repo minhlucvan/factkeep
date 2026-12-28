@@ -429,6 +429,7 @@ fn a_name_that_no_tool_has_is_refused_with_the_nearest() {
         ("history", "befroe", "before"),
         ("check", "scoep", "scope"),
         ("write", "chagnes", "changes"),
+        ("manual", "tpoic", "topic"),
     ];
     let mut all = names(&server, &agent);
     all.sort();

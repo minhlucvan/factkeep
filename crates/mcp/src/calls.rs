@@ -70,7 +70,7 @@ pub(crate) struct Find {
     #[serde(default, deserialize_with = "scope")]
     #[schemars(with = "Option<Key>")]
     scope: Option<Key>,
-    /// Only by writers whose name has this in it: not proof
+    /// Part of the writer's name: not proof
     by: Option<String>,
     /// Else 20
     limit: Option<usize>,
@@ -145,18 +145,18 @@ struct Flat {
     /// observed: read from a live system. extracted: quoted from a document. derived: worked out from other facts.
     /// asserted: a person told you
     kind: Option<Kind>,
-    /// Your claim, not a person's approval. Leave it out, unless you were told to or the fact is wrong
+    /// Your claim, not a person's approval. Leave it out, unless told to or the fact is wrong
     status: Option<Status>,
     /// The keys it was worked out from, at their version now, or key@3. Give it again with a new value
     rests_on: Option<Vec<String>>,
     /// Where it was read, with the exact words. Give it again with a new value
     evidence: Option<Vec<Read>>,
     valid: Option<Valid>,
-    /// When anyone could have known it, such as 2026-12-25, if the source says so: never guess
+    /// When it became public, such as 2026-12-25, if the source says so: never guess
     public_at: Option<String>,
     /// When to look again
     due: Option<String>,
-    /// How it was made, such as {"how": "formula", "words": "spend / days"}. Never put a login in
+    /// How it was made. Never put a login in
     #[schemars(with = "Option<Value>")]
     made: Option<Recipe>,
 }

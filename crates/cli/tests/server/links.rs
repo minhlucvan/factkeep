@@ -252,5 +252,5 @@ fn the_texts_and_the_help_name_the_command() {
         assert!(words.contains("factkeep get ADDRESS"), "{words}");
     }
     let help = run(&["get", "--help"]);
-    assert!(text(&help).contains("/w/"), "{}{}", text(&help), err(&help));
+    assert!(text(&help).contains("/pages/"), "{}{}", text(&help), err(&help));
 }

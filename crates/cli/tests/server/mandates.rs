@@ -613,6 +613,8 @@ fn the_map_leaves_out_what_another_mandate_holds() {
     const FEW: &str = "mandates/tea-prices/few";
     const WIDE: &str = "mandates/tea-prices/wide";
     let mut shop = Shop::with(&json!({}));
+    // The map is only drawn of a place that has pages.
+    shop.approve("shop/market", &page("The market", "What we buy."));
     // This one reaches further than the one around it, and works where both do.
     let mut wide = terms(&json!({"per_day": 7}));
     wide["covers"]["scope"] = json!("shop");

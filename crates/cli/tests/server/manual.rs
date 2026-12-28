@@ -32,7 +32,7 @@ fn the_manual_fits_the_key_and_nothing_stored_changes_it() {
     let ana = folder.key("acme", "people/ana", "approve").1;
     let server = folder.serve();
     let all = topics(&look(&server, &agent, ""));
-    assert_eq!(all.len(), 20, "{all:?}");
+    assert_eq!(all.len(), 21, "{all:?}");
     let theirs = topics(&look(&server, &guest, ""));
     assert!(
         !theirs.iter().any(|topic| ["push", "write", "claim", "task"].contains(&topic.as_str())),
@@ -117,13 +117,16 @@ fn a_wrong_form_names_the_topic() {
 
 const PLAYBOOK: &str = r#"title = "Win a customer"
 when = "Someone asks for an offer"
+owner = "people/ana"
 
 [works_on]
 notes = "What we know about the customer"
 offer = "The offer"
 
-[steps.offer]
-goal = "Write the offer"
+[[steps]]
+name = "offer"
+title = "Write the offer"
+done_when = "The offer answers each need"
 gives = ["offer"]
 "#;
 
@@ -154,9 +157,11 @@ fn each_example_is_taken() {
     assert!(examples.len() > 20, "{}", examples.len());
     let folder = Folder::new();
     let agent = folder.key("acme", "agents/writer", "work").1;
+    // Whoever holds a task writes only where it belongs, so another one tries what needs no task.
+    let free = folder.key("acme", "agents/reader", "work").1;
     let ana = folder.key("acme", "people/ana", "approve").1;
     let server = folder.serve();
-    let person = Someone::logged_in(&server, &ana);
+    let person = Someone::logged_in(&server, &ana).with("FACTKEEP_KEY", &ana);
     let book = person.work.join("win");
     fs::create_dir_all(&book).unwrap();
     fs::write(book.join("playbook.toml"), PLAYBOOK).unwrap();
@@ -173,6 +178,7 @@ fn each_example_is_taken() {
         server.tool(&ana, "write", &json!({"changes": [change]})).unwrap();
     }
     for (number, (topic, tool, mut given)) in examples.into_iter().enumerate() {
+        let who = if tool == "claim" || given.get("held").is_some() { &agent } else { &free };
         if given.get("held").is_some() {
             let held = if given["do"] == "reply" {
                 questioned(&server, &ana, &agent)
@@ -185,7 +191,7 @@ fn each_example_is_taken() {
         if let Some(fact) = given.pointer_mut("/facts/0") {
             fact["saw"] = json!(3);
         }
-        let done = server.tool(&agent, &tool, &given);
+        let done = server.tool(who, &tool, &given);
         assert!(done.is_ok(), "{topic}, `{tool}`: {done:?}\n{given:#}");
     }
 }
