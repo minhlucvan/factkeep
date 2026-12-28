@@ -864,6 +864,16 @@ fn the_side_shows_where_one_is() {
     assert_eq!(tab.run(&is_open), true, "still open");
     tab.run(&format!("{tools}.click()"));
     tab.until(&format!("{tools}.ariaExpanded === 'false'"));
+
+    // A place that opened on the way to a page stays open behind the reader too, as in the design.
+    let turn = "document.querySelector('#side [aria-label=\"Pages in Plants\"]')";
+    tab.run(&format!("{turn}.click()"));
+    tab.until(&format!("{turn}.ariaExpanded === 'false' && {plants}.length === 0"));
+    tab.run("history.back()");
+    tab.until(&format!("document.title.startsWith('Plant 10') && {plants}.length === 8"));
+    tab.run("[...document.querySelectorAll('#side a')].find((it) => it.textContent.trim() === 'People and agents').click()");
+    tab.until("document.title.startsWith('People and agents')");
+    assert_eq!(tab.run(&format!("{turn}.ariaExpanded === 'true' && {plants}.length === 8")), true);
     tab.ends_clean();
 }
 

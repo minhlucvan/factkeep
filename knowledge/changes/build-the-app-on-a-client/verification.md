@@ -616,6 +616,8 @@ A press on the scroll bar itself lets go too. Tried with real presses on a small
 
 **"Undo" after a decision about an agent** (after 537856c8): it stood already only in the message right after the decision, and not after an undo. New is that the server's own refusal, when somebody decided meanwhile, reads "Nothing was undone." too. Types and 405 web tests pass. The walks `a_person_puts_an_agent_on_trial_and_lets_it_go` and `undo_changes_nothing_that_someone_else_decided` hold it, and with these changes they were not compiled and not run.
 
+**A place stays open behind the reader** (after 305039e2): the word of the lead on 28 December, because the design does it. The old app closed it. The app did it already, so only the scenario and a step in `the_side_shows_where_one_is` are new, and that step was not compiled and not run. One difference to the design stays: after the page is loaded again, only the way to the page that is read is open, and the first places if they are few. The browser keeps no names of pages (`web/client/kept.ts`).
+
 ## Not run
 
 - **All of it ran on one commit,** e362b32, after the merge of 8251294. `cargo xtask verify`: "verify passed", 2090 passed, 0 failed, 375 ignored, specs "36 passed, 0 failed". Then the walks: the 30 older ones and the 6 of the parts, 36 passed, 0 failed; the 10 of the trial, 10 passed, 0 failed. The tests that write pictures or wait for a person do nothing there unless they are asked to.
