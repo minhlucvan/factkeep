@@ -27,6 +27,9 @@ test("what needs a yes says who did what, and where a yes puts it", () => {
 test("what a mandate did and left says so", () => {
   const stopped: NeedsYes = { kind: "stopped", key: "shop/market/tea", version: 3, title: "tea", by: "agents/reader", at, why: "it moved by 40 percent, and 20 percent is the limit" };
   expect(yesRow(stopped, ME).says).toEqual(["reader changed it, and it waits: it moved by 40 percent, and 20 percent is the limit"]);
+  // What has no title of its own is called as at the side.
+  expect(yesRow({ ...stopped, key: "shop/market/blue-lake", title: "blue-lake" }, ME).name).toBe("Blue lake");
+  expect(yesRow({ ...stopped, title: "eBooks" }, ME).name, "what a person wrote stays").toBe("eBooks");
   const mandate = yesRow({ kind: "mandate", key: "mandates/tea-prices", version: 1, title: "tea-prices", by: "agents/admin", at }, ME);
   expect([mandate.name, ...mandate.says, mandate.to]).toEqual(["Tea prices", "admin asks to do something without asking you", "/trust/tea-prices"]);
   expect(yesRow({ kind: "mandate", key: "mandates/tea-prices", version: 1, title: "Prices from Harbour Roast", by: "agents/admin", at }, ME).name).toBe("Prices from Harbour Roast");

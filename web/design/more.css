@@ -142,6 +142,12 @@ a.nav {
   outline: 2px solid var(--act);
   outline-offset: 1px;
 }
+/* A long reason stands beside the name, and not below the sign. Rows with a time are as in the design. */
+@media (min-width: 801px) {
+  .news :where(section, .mandate) > ul > li:not(:has(> .r)) > .x {
+    flex: 1 1 200px;
+  }
+}
 
 /* A line that opens has an arrow, which turns. */
 .opens > summary {
