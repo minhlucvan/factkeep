@@ -93,7 +93,7 @@ A pure rule in `core`. It gets the Markdown of the page, that of the pages it li
 
 - **A part** that a step split off belongs to the yes of that step, and its new pages go where the words of the step say. It counts once it is done. One that ends after the yes stays with the work, and nobody signed it.
 - **A place with power,** such as a page of the handbook, gets nothing by itself. If no yes comes after the step, the result stays with the work. The reading says so, and the person reads it again before the yes to the steps.
-- **A choice of a place** counts only while the yes is open, so it is written only if neither the yes nor the run moved.
+- **A choice of a place** counts only while the yes is open, so it is written only if the yes did not move. A skip and a stop move it too.
 - **Work with a dropped step** goes on once a person lets it, and ends as work with a skipped step does. Nobody signs before all other steps are over.
 - **Sent back,** the parts of a step stay as they are. A wrong page of a part is left out of the yes by putting it in the trash.
 

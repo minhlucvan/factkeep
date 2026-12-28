@@ -1243,3 +1243,25 @@ fn a_person_chooses_a_place_while_ana_signs() {
         },
     );
 }
+
+#[test]
+fn a_person_chooses_a_place_while_the_yes_is_skipped() {
+    at_every_call(
+        waits_for_ana,
+        |team, (work, gave)| {
+            let place = Some(key("archive/fourteen"));
+            let ask =
+                PlaceResult { run: work.run.clone(), result: gave.key.clone(), saw: gave.version, place };
+            drop(block_on(team.place_result(&who("people/ben", Role::Work, "page"), &ask)));
+        },
+        |world, (work, _)| {
+            let ask = Skip { run: work.run.clone(), step: "step-2".into(), why: "Not now".into() };
+            block_on(world.team.skip(&common::ana(), &ask)).unwrap();
+        },
+        |world, (work, _)| {
+            let maker = world.get(work.tasks["step-1"].as_str()).unwrap();
+            let yes = world.get(work.tasks["step-2"].as_str()).unwrap();
+            assert!(maker.commit < yes.commit, "a choice was written that nobody follows");
+        },
+    );
+}

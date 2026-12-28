@@ -94,7 +94,7 @@ impl<S: Store> Team<S> {
         }
         for _ in 0..ROUNDS {
             self.refresh().await?;
-            let (run_at, run) = self.read_run(&ask.run).await?;
+            let (_, run) = self.read_run(&ask.run).await?;
             let is_its = |of: &Key| run.page.is_some() && self.index().tasks_of(&ask.run, None).contains(of);
             let Some(of) = Drafted::task(&ask.result).filter(is_its) else {
                 return Err(Error::Invalid(format!("`{}` is no draft of this work", ask.result)));
@@ -126,8 +126,8 @@ impl<S: Store> Team<S> {
             if let Some(draft) = task.drafts.iter_mut().find(|draft| draft.key == ask.result) {
                 draft.chosen = Some(Chosen { place: ask.place.clone(), by: who.name.to_string() });
             }
-            // After the signature nobody would follow this choice.
-            let expected = [(of.clone(), version), (yes, yes_at), (ask.run.clone(), run_at)];
+            // After the signature nobody would follow this choice. A skip and a stop end the task of the yes too.
+            let expected = [(of.clone(), version), (yes, yes_at)];
             let expected = expected.map(|(key, version)| Expected { key, version: Some(version) }).into();
             if self.commit(who, vec![Write::new(of, task.fact())], expected).await?.is_some() {
                 return self.story(&ask.run).await;

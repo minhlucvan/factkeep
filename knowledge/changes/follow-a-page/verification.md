@@ -130,7 +130,7 @@ The server was killed 8 times within each of a start, a signature and a return. 
 
 The tools have at most 10,000 characters, by the test `the_tools_are_short`.
 
-**4.4, the mends after a second reader.** Contract, core and team: 45 programs, 1,615 passed, 0 failed, 512 ignored. Clippy with all targets of the three: nothing. GREENMORE
+**4.4, the mends after a second reader.** Contract, core and team: 45 programs, 1,617 passed, 0 failed, 513 ignored. The 69 tests of `following` over a vault passed too. After that only a check without use was taken out of `place_result` and a test added to `between`: `following` and `between` ran again, all passed. Clippy with all targets of the three: nothing.
 
 ## Breaks on purpose
 
@@ -160,7 +160,11 @@ Three were not caught at first: code left out in silence, a name in the words of
 
 **4.1 to 4.3 and the login of a computer:** 15 changes to the server, each alone. 14 failed a test at once: no people, no links, an old address for reading, deciding and starting, nothing that waits for me, the same part again, a start, a list and a show of a page over MCP, a return without its claim, and the refusal of a computer's login left out at each of its three places. The 15th, a day that says it is complete while more waits for me, failed one after the test was made sharper.
 
+**4.4:** 9 changes to the mends, each alone. Seven failed a test. One only offered the step of a person, and the claim refuses it all the same. The last one took out the check that the run did not move while someone chooses a place. It had no use, because a skip and a stop move the yes too, so it is gone, and a test holds the skip.
+
 ## Not run
+
+- The server part of 4.4 and its tests in `crates/cli/tests/server/following.rs`: written, and neither compiled nor run
 
 - 3.8, the wall: the base has the rule of who reads a page, but the list of what each place below `sys/` is about is only on `keep-one-tree`, and the team does not ask the walls yet
 - The tests over a vault on the bases e726e20 and 91aa062
