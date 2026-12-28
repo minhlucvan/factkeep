@@ -4,7 +4,9 @@ What changed for people who use Factkeep. The format is [Keep a Changelog](https
 
 ## [Unreleased]
 
-The first release, 0.1.0.
+## [0.1.0] - 2026-12-28
+
+The first release.
 
 ### Added
 
