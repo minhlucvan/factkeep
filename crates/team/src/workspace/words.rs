@@ -83,7 +83,7 @@ pub(super) fn in_words(task: &Task, claimed: &Claimed, inputs: &[Entry], has_age
     if let Some(scope) = scope {
         text += &format!(
             "\n## Where the work belongs\n\nThe scope of this task is `{scope}`. Write only `{scope}` and what is below it, \
-             such as `outputs/{reports}/may.md`. A push with anything else is refused.\n"
+             such as `outputs/{reports}/may.md`. A push with anything else is refused. Only a new page that waits for a yes may have any name: it stays with the task, and a person says where it goes.\n"
         );
         if !task.applies.is_empty() {
             text += &format!("\nHow work is done there stands in `{PAGES}`. Read it before you begin.\n");

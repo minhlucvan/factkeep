@@ -9,7 +9,7 @@ Put every file that you need on the way into the new folder `factkeep-work` in t
 **Change nothing in this folder**, except for the new files of step 1 and the folder `factkeep-work`.
 
 1. {setup}
-2. Choose a short name for yourself, such as `reader`, and run `factkeep login --as agents/reader`.
+2. {come in}
 3. Open `README.md`, `AGENTS.md` and `CLAUDE.md` by name, even if a list of the files does not show them, and the documents that they name. Never read or send keys, passwords or private data of people.
 4. Run `factkeep find`, so that you add nothing that is there.
 5. Propose up to 20 facts that others will need: numbers, dates, decisions, and names of systems. Each has the file it comes from and the exact words:
