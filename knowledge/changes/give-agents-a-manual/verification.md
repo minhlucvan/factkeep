@@ -120,7 +120,7 @@ With `manual`, the tools had 10,194 characters for an agent. The limit of 10,000
 
 ### The words against the program, 2026-12-28
 
-All 21 pages and the words of the tools were read against the code of `e631409f`, with a look at the trash, moves and who reads what. **Only words changed, and nothing was compiled or run**, because the release has the computer. A script on the stored list says 9,641 characters for an agent and 9,680 for a person, under the limit of 9,700, and 557 for `find`, under its share of 560.
+All 21 pages and the words of the tools were read against the code of `e631409f`, and what changed after it again on `0f62178b`, with a look at the trash, moves and who reads what. **Only words changed, and nothing was compiled or run**, because the release has the computer. A script on the stored list says 9,641 characters for an agent and 9,680 for a person, under the limit of 9,700, and 557 for `find`, under its share of 560.
 
 | What stood there | What is true | Where it stands in the code |
 | --- | --- | --- |
@@ -128,9 +128,10 @@ All 21 pages and the words of the tools were read against the code of `e631409f`
 | Nothing about the trash | `read` gives such a page and does not say so. A push to it brings it back | `shown` in `crates/server/src/tools.rs`, `made` there, and `change` in `crates/team/src/pushing.rs` |
 | Nothing about reading a page that moved | The old key still leads to it. A push to the old key is refused, unless the task names the page | `leads_on_from_every_old_address` in the shared tests of the stores, `led_on` in `pushing.rs` |
 | After the end of your time every call is refused with `lost` | Only if another has the task by then, or has locked what it needs, or a person must answer first | `held` in `crates/team/src/claiming.rs` |
-| Nothing about who reads what | Everyone with a key reads the whole space | `may_see` in `crates/server/src/caller.rs` |
+| Nothing about who reads what | Everyone with a key reads the whole space, also the page behind the Today of a person. Only the person writes there | `may_see` in `crates/server/src/caller.rs` |
 | `status` may be `wrong` if the fact is wrong | On a server, a key that only proposes is refused | `nested` in `crates/mcp/src/calls.rs` |
 | Only `decision` says how far to trust a fact | `accepted` says that it passed a mandate | `Shown::ruled` in `crates/mcp/src/shown.rs` |
+| `send_back` opens the earlier step | New pages of the step go along, and are no results unless one rests on them | `goes_along` in `crates/team/src/following/returning.rs`, `results_of` in `signing.rs` |
 | `map` gives the rules | It gives mandates too, and a rule in the trash holds until a person says yes to that | `rules` and `mandates` in `crates/server/src/map.rs` |
 
-4.2 is ticked, because `tools::` passed on `605abf74` with the words from before this: 15 passed, 0 failed. After this change it has to run again, with the tests of the manual in `factkeep-mcp` and `manual::` of the server.
+4.2 is ticked, because `tools::` passed on `605abf74`, on the branch of the tree and not on the main line, with the words from before this: 15 passed, 0 failed. After this change it has to run again, with the tests of the manual in `factkeep-mcp` and `manual::` of the server.

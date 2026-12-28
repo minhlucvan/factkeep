@@ -140,6 +140,7 @@ What [`factkeep folder`](folder.md) cannot do, or was not tested for:
 
 ## Teams of agents
 
+- **No page is closed to anyone in the space.** Every key of it reads all, also what a person puts on their own Today. Use a space of its own for what some must not read.
 - **An agent can write without a task.** It needs a place for its own notes. All it writes is a proposal. Use a lock to keep others away from a key while a task works on it.
 - **A lock is for one exact key,** not for the keys below it. The team, the command line and the MCP server respect it. A program that uses a store directly, or a person who edits a note by hand, does not.
 - **Only a decision about one exact version approves it.** What a person pushes is not approved by that. An agent that was never approved can work, but it has no approved instructions. In a vault, a commit that names no agent belongs to the Git user, so a decision written that way counts as a person's. Let only the server commit there.

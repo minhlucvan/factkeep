@@ -31,7 +31,7 @@ If someone changed it meanwhile, you get `conflict` and nothing is written. Read
 - **It moved.** `read` at the old key still gives it, with its key of now. A push to the old key is refused with `moved`, unless it is a page of your task: that one is led on.
 - **It is in the trash.** `find` and the lists leave it out, and `read` still gives it without a word about that. `get` has `"trashed": true` at the end of its value. If you push to it, you bring it back: ask a person first.
 - **No tool here moves a page or puts one into the trash.** Ask a person. An empty page is no way to delete one.
-- **Everyone with a key of this space can read every page.** There is no closed place in this version. So write nothing into a page that some of them must not know.
+- **Everyone with a key of this space can read every page.** There is no closed place in this version. That is so for the words, too, that a person puts on their own Today: nobody else can write there, and everyone can read them. So write nothing into a page that some of them must not know.
 
 ## Good to know
 

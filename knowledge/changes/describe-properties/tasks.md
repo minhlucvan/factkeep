@@ -144,5 +144,5 @@ New with the types. The lead said yes to 5, 6 and 7 on 27 December:
 
 By the word of the lead, after the join that brings `map`. The limit of 10,000 characters stays, and `the_tools_are_short` holds it.
 
-- [ ] 18.1 One table: how many characters each tool has now, how many it may have, and what is free. With room for a start from a page in `playbook` and for `send_back` in `hold`. If it does not fit, first shorten what a schema says twice. Ask the lead before a tool loses a sentence. File: `verification.md`
-- [ ] 18.2 The words after that table. Meaning goes before room: `hold` says again that `give_up` is for another to try. Look again at all that `map` shortened. A test names the tool that is over its share. Files: `crates/server/src/tools.rs`, `crates/cli/tests/server/tools.rs`. `cargo test -p factkeep --test server tools::`
+- [x] 18.1 One table: how many characters each tool has now, how many it may have, and what is free. With room for a start from a page in `playbook` and for `send_back` in `hold`. If it does not fit, first shorten what a schema says twice. Ask the lead before a tool loses a sentence. File: `verification.md`
+- [x] 18.2 The words after that table. Meaning goes before room: `hold` says again that `give_up` is for another to try. Look again at all that `map` shortened. A test names the tool that is over its share. Files: `crates/server/src/tools.rs`, `crates/cli/tests/server/tools.rs`. `cargo test -p factkeep --test server tools::`
