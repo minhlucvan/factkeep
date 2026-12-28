@@ -266,7 +266,7 @@ async function together(step) {
     is("where", text(".space > summary") === "acme" && text("#top .crumbs") === "Board");
     one(".space > summary").click();
     is("name", text(".space .me").includes("Ana in acme") && named("Sign out").checkVisibility());
-    is("pages", ["Start", "Board", "Artifacts", "Agents", "Tips", "Plugins", "Activity"].every((name) => named(name).checkVisibility()));
+    is("pages", ["Start", "Board", "Artifacts", "Logins and keys", "Tips", "Plugins", "Activity"].every((name) => named(name).checkVisibility()));
     one(".space > summary").click();
     is("this page", named("Board").getAttribute("aria-current") === "page");
   });
