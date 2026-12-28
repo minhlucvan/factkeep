@@ -227,3 +227,44 @@ The first run of the server and the command line had 7 red tests, and the first 
 Five faults were put into the page on purpose, in one build. Each turned the walk red that was meant for it, at the place that was foreseen.
 
 Known, and not in this join: what is typed on a version that waits is lost if a newer one comes or someone decides meanwhile.
+
+## What was typed, and one origin
+
+### Red first
+
+`cargo test -p factkeep-team --test handing_in`, with the two new fields in place and empty:
+
+```text
+test a_change_goes_on_from_what_stands::memory ... FAILED
+test a_change_goes_on_from_what_stands::sqlite ... FAILED
+test where_one_came_from_is_told_of_one_version::memory ... FAILED
+test where_one_came_from_is_told_of_one_version::sqlite ... FAILED
+thread 'a_change_goes_on_from_what_stands::memory' panicked at crates/team/tests/handing_in.rs:382:34:
+called `Result::unwrap_err()` on an `Ok` value: Dependency { key: Key("shop/mandates/tea-prices"), version: Version(3), id: None }
+test result: FAILED. 32 passed; 4 failed; 18 ignored; 0 measured; 0 filtered out
+```
+
+`vitest run app/trust/draft.test.ts`, with functions that do not look at the version that stands there:
+
+```text
+FAIL  app/trust/draft.test.ts > a newer version comes while somebody types on one that waits
+FAIL  app/trust/draft.test.ts > a yes or a no comes while somebody types
+FAIL  app/trust/draft.test.ts > a limit of a check goes on only at the same check
+FAIL  app/trust/draft.test.ts > what stands there anyway is no change
+Tests  4 failed (4)
+```
+
+### What it found beside the two points
+
+| Found | Mended in |
+| --- | --- |
+| After a no to version 2, a change on the page was made of version 2, so what a person refused came back | `mandates/changing.rs` |
+| A refused version was still told as one that waits, and the page asked for a yes to it | `index/mandates.rs`, `mandate_waits` |
+| A version that a person changed still said that the plugin brought it, so the next yes to the plugin handed its own in over that | `pushing.rs` |
+| Who may not read the words that wait was told that there are none, and could write others over them | `trust/terms.tsx` |
+
+`the_plugin_gets_a_new_version` asked for the plugin of the version that waits in `plugin`. It now asks for the approved one there, and for the waiting one in `suggested_plugin`. The walk `a_change_over_a_newer_version_is_not_saved` pressed "Save" and waited for the refusal. That button is not there any more until the person goes on, so the walk asks for that. The refusal itself is held in `a_change_in_place_that_cannot_be`.
+
+The tests of the drawn page in `drawn.test.tsx` came after the code and have no red run. The walk `what_was_typed_stays_whatever_comes_meanwhile` did not run.
+
+`cargo test -p factkeep-contract -p factkeep-core -p factkeep-team -p factkeep-app`: 1,693 passed, 0 failed. `vitest run`: 482 passed. `tsc`, clippy on the whole workspace, `cargo check -p factkeep --tests` and `cargo xtask check` found nothing. `cargo test -p factkeep` and the walks did not run.

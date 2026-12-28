@@ -15,7 +15,7 @@ const MOST_SAMPLE = 100;
 const ALL_AGENTS = "agents";
 
 const coversOf = ({ covers }: MandateSays): Covers => covers as Covers;
-const isMoves = (check: unknown): check is Moves => (check as Partial<Moves> | null)?.rule === "moves-at-most";
+export const isMoves = (check: unknown): check is Moves => (check as Partial<Moves> | null)?.rule === "moves-at-most";
 const whoWords = (name: string): string => (name === ALL_AGENTS ? "all agents" : nameOf(name));
 
 /** The properties, the ones that say what may happen first. `called` has the names of places. */

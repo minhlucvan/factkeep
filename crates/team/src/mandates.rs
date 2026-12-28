@@ -48,6 +48,8 @@ pub(crate) struct Given {
     pub title: String,
     /// What its files say.
     pub says: Result<MandateFiles, Unread>,
+    /// That version itself, unless nobody can read it.
+    pub record: Option<Record>,
     /// Who approved it, and when.
     pub by: String,
     pub since: Timestamp,
@@ -73,7 +75,8 @@ impl Given {
     /// One that nobody can read, so nobody can tell what it would hold.
     fn unread(key: &Key, id: Option<FactId>, version: Version, since: Timestamp, why: &str) -> Self {
         let says = Err(Unread { why: why.into(), checks: Vec::new(), words: String::new(), is_lost: true });
-        Self { key: key.clone(), id, version, title: name_in_words(key), says, by: String::new(), since }
+        let (title, by) = (name_in_words(key), String::new());
+        Self { key: key.clone(), id, version, title, says, record: None, by, since }
     }
 
     fn tally(&self) -> Option<Key> {
@@ -581,6 +584,7 @@ impl<S: Store> Team<S> {
             version: record.version,
             title: title_in(key, &record.fact.value),
             says,
+            record: Some(record.clone()),
             by: decision.by.person.clone().unwrap_or_default(),
             since: decision.recorded_at,
         }))
