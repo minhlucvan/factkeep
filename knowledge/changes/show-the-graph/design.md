@@ -10,18 +10,19 @@ The index of a space holds what each fact rests on, with its source and whether 
 
 | Field | What |
 | --- | --- |
-| `things[]` | `key`, `id`, `version`, `title`, `kind`, `place`, `icon`, `standing`, `value`, `waits_value` |
-| `lines[]` | `from`, `to`: places in `things`. `kind`: `rests`, `links`, `made`, `approved` |
+| `things[]` | `key`, `id`, `version`, `title`, `kind`, `place`, `icon`, `standing`, `out_of_date`, `value`, `waits_value` |
+| `lines[]` | `from`, `to`: places in `things`. `kind`: `rests`, `links`, `made`, `approved`. `behind` |
 | `total`, `complete`, `upto` | As in other lists |
 
 What is different from the first sketch, and why:
 
 1. **`version` is new.** A yes goes to the version that the person saw, so the page needs it.
-2. **`standing` has a fifth word, `refused`.** Without it, a page that a person refused would stand there as "Nobody looked yet". Tasks and people have no standing.
+2. **`out_of_date` is a flag of its own,** because a page can be approved and out of date. `standing` is `approved`, `nobody`, `waits` or `refused`. Without the last one, a page that a person refused would stand there as "Nobody looked yet". Tasks and people have no standing.
 3. **Above the most there are no things at all,** and not the first ones. The view "Not connected" would else show pages whose lines were cut.
 4. **`in` also gives what the things there are tied to elsewhere.** A supplier in another place is why someone asks. `place` tells them apart. `total` counts all things of the answer, or, if none are given, those in the place.
 5. **Only tasks that wrote the newest version of something in the answer.** A space can have 100,000 finished tasks, and most would stand there alone.
-6. **`id` is missing** for a person without a page, and `value` for all but values. If a value waits, `value` is the approved one, or nothing if there was none, and `waits_value` the new one.
+6. **`id` is missing** for a person without a page, and `value` for all but values. If a value waits, `value` is the approved one, or nothing if there was none, and `waits_value` the new one. Both are words, shortened as `/api/artifact` does it.
+7. **`behind` is new.** A line of kind `rests` has it if it holds an older version than the newest, or one of something that is gone. So the page tells whether a thing is out of date itself or because of something below it, and draws exactly these lines red.
 
 `made` leads from a thing to whoever wrote its newest version, and to the task in which they did. From a task it leads to whoever worked on it last. Who asked for the task has no line.
 
@@ -30,6 +31,8 @@ What is different from the first sketch, and why:
 **Links are resolved when someone asks.** A link means another page as soon as pages come, move or change their title, so a table of ends would have to be put right with each of these. The words under which each link is looked for are already in the index, and the pages that have them in memory. `Known::leads` is the same rule that a page uses, so the graph cannot say something else. If 5,000 pages with 20,000 lines take longer than 200 ms, this decision is looked at again.
 
 **Out of date is worked out here through all levels.** The lists mark a page only if something directly below it moved. The graph follows `rests` upward with the rule that `staleness` already has. So the graph can mark a page that a list does not. Making the lists the same is a change of its own.
+
+*A known difference.* `staleness` promises that it travels through any number of steps. No spec says that the lists, the map or the trust page stop at the first one. Only the descriptions in `docs/openapi.json` say "something that it rests on has changed". So it is a gap and not a promise. This change leaves it as it is.
 
 **One moment for pages and lines, a second one for tasks and decisions.** The index answers for one commit. The team can be a little further. What only one of them knows is left out, so no line leads to nothing.
 

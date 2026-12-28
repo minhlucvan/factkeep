@@ -24,17 +24,22 @@ The graph SHALL give each page, value and mandate of a space or place, and the t
 - **THEN** it has what stands there, and what these are tied to elsewhere, but no lines between things that stand elsewhere
 
 ### Requirement: Each thing says how it stands
-A page, value, agent or mandate SHALL say one of these, the first that is true: it waits for a person, something below it has another version now, a person refused it, it is approved, nobody looked at it. Out of date MUST go through all levels.
+A page, value, agent or mandate SHALL say whether its newest version waits for a person, was refused, is approved, or was looked at by nobody. Apart from that it SHALL say whether it is out of date, through all levels, and a line SHALL say whether it holds an older version than the newest.
 
 #### Scenario: A value waits for a yes
 - **GIVEN** `order` rests on `plan`, `plan` on an approved value, and an agent writes another value that no mandate accepts
 - **WHEN** someone asks for the graph before anyone decides
-- **THEN** the value waits and gives both numbers, and `plan` and `order` are out of date
+- **THEN** the value waits and gives both numbers, and `plan` and `order` are out of date, and only the line from `plan` to the value is behind
 
 #### Scenario: Someone decides about it
 - **GIVEN** the graph with a value that waits
 - **WHEN** a person says yes
 - **THEN** the value is approved with a line to that person, and `plan` and `order` are out of date as before
+
+#### Scenario: Something approved is out of date
+- **GIVEN** an approved page that rests on a value
+- **WHEN** the value gets a new version
+- **THEN** the page is approved and out of date
 
 #### Scenario: A mandate says yes
 - **WHEN** a mandate accepts a value

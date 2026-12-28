@@ -9,7 +9,7 @@ No address of the server gives the lines of a whole space today. The app would h
 ## What Changes
 
 - **One address, `GET /v1/graph`,** gives the pages, values, tasks, agents, people and mandates of a space or of one place, and the lines between them: rests on, links to, made by, approved by.
-- **Each thing says how it stands:** approved, nobody looked yet, a person said no, waits for a person, or out of date. Out of date goes through all levels.
+- **Each thing says how it stands:** approved, nobody looked yet, a person said no, or waits for a person. Apart from that, it says whether it is out of date, through all levels.
 - **A page "Graph" in the app** draws it as a map and as the trace of one thing.
 - **It says when it is too much.** Above a fixed number of things it gives none, says how many there are, and a person chooses a place.
 
