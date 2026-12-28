@@ -42,7 +42,7 @@ It is one program, with a command line, a server with a web app, and tools for a
 
 **Why we lost:** in the first test, the agents with the server counted long lists wrong. In the second, they gave fewer wrong answers, but many right ones had the wrong form or the wrong name and did not count. The reports name all reasons, and the faults of the tests. Every kinder count that we tried still puts the folder ahead. In the second test, lists also changed while the agents worked. That is what Factkeep is made for, and the folder was ahead there too.
 
-The server itself lost no work in 24,279 tasks while programs were killed on purpose, and 604 attacks on the rights of keys found no hole. Both ran on 26 December 2026 with [build b32da95](evals/swarm/RESULTS.md), before the new web app was in it.
+The server itself lost no work in 24,279 tasks while programs were killed on purpose. In 1,632 attacks from one space on another, nothing was shown and nothing was changed. An attack counts only if the same request works for someone who may send it. [Both ran on 28 December 2026](evals/retest/README.md), with scripts in the place of agents.
 
 ## Get the program
 
