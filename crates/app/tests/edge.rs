@@ -730,6 +730,47 @@ fn one_edge_is_a_copy_of_one_ledger() {
     refused(place.copy(&different), &place, 6, &["commit 8", "backup"]);
 }
 
+/// A copy that was killed left its files, and something else uses Git when the next one comes. The files are its own, and
+/// no foreign commit.
+///
+/// Scenario: edge-stores: The copy is stopped halfway
+#[cfg(unix)]
+#[test]
+fn a_killed_copy_waits_for_git_and_goes_on() {
+    use std::os::unix::fs::PermissionsExt;
+    let (ledger, place) = (shop(), Place::new());
+    let above = place.root.parent().unwrap();
+    // The folder as it is in the middle of the third commit is what a kill leaves.
+    let (left, count) = (above.join("left"), above.join("count"));
+    let hook = place.root.join(".git/hooks/pre-commit");
+    std::fs::create_dir_all(hook.parent().unwrap()).unwrap();
+    let script = format!(
+        "#!/bin/sh\necho x >> '{count}'\n[ $(wc -l < '{count}') -eq 3 ] && cp -R '{root}' '{left}'\nexit 0\n",
+        count = count.display(),
+        root = place.root.display(),
+        left = left.display()
+    );
+    std::fs::write(&hook, script).unwrap();
+    std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).unwrap();
+    place.copy(&ledger).unwrap();
+    let all = place.commits();
+
+    let killed = Place { root: left, _temp: tempfile::tempdir().unwrap() };
+    std::fs::remove_file(killed.root.join(".git/hooks/pre-commit")).unwrap();
+    assert_eq!(killed.commits(), 2);
+    let lock = killed.root.join(".git/index.lock");
+    std::fs::write(&lock, "").unwrap();
+    std::thread::scope(|scope| {
+        scope.spawn(|| {
+            std::thread::sleep(std::time::Duration::from_millis(300));
+            std::fs::remove_file(&lock).unwrap();
+        });
+        assert_eq!(killed.copy(&ledger).unwrap().commits, all - 2);
+    });
+    assert_eq!(killed.commits(), all);
+    assert_same(&ledger, &killed);
+}
+
 /// Scenario: edge-stores: Someone writes at the edge
 #[test]
 fn a_foreign_commit_stops_the_copy() {

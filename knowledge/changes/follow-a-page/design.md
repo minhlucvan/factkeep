@@ -103,6 +103,8 @@ A pure rule in `core`. It gets the Markdown of the page, that of the pages it li
 
 **Facts** that a step hands in keep their own yes. Signing is about pages.
 
+**With mandates.** A yes that a person still gives goes before a mandate: what a step or its part makes until then counts by no mandate, and no mandate is a signature. Without a yes to come, a proposal of the work is like any other, and a mandate may accept it. A mandate that a step makes is no draft and no result to sign, because its yes needs a look at what it means at its place. A yes to a plugin hands in what it carries, wherever that yes comes from: a page, a draft or a signature.
+
 ## 5. Reads and actions
 
 | | |

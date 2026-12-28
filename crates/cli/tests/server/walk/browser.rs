@@ -40,6 +40,8 @@ pub struct Browser {
     door: String,
     line: TcpStream,
     asked: u64,
+    /// So often the browser asked whether to leave, if the test wants that. Nobody else would ever answer it.
+    leaves: Option<u32>,
 }
 
 fn program() -> PathBuf {
@@ -103,14 +105,14 @@ impl Browser {
             assert!(Instant::now() < end, "{} opened no page", program.display());
             thread::sleep(Duration::from_millis(50));
         };
-        Self { _program: Some((child, profile)), door, line, asked: 0 }.at_address(address)
+        Self { _program: Some((child, profile)), door, line, asked: 0, leaves: None }.at_address(address)
     }
 
     /// One more tab of the same browser, which has the same cookies, locks and channels.
     pub fn beside(&self, address: &str) -> Self {
         let made = asks(&self.door, "PUT", "/json/new?about:blank").expect("the browser opens a tab");
         let line = speaks(&self.door, &made).expect("the new tab listens");
-        Self { _program: None, door: self.door.clone(), line, asked: 0 }.at_address(address)
+        Self { _program: None, door: self.door.clone(), line, asked: 0, leaves: None }.at_address(address)
     }
 
     fn at_address(mut self, address: &str) -> Self {
@@ -123,6 +125,7 @@ impl Browser {
     /// Presses a key as a person does. A script in a page cannot: the browser ignores its Tab.
     pub fn key(&mut self, key: &str) {
         let (key, held) = key.strip_prefix("Mod+").map_or((key, 0), |name| (name, MOD));
+        let (key, held) = key.strip_prefix("Alt+").map_or((key, held), |name| (name, held | 1));
         let (name, back) = key.strip_prefix("Shift+").map_or((key, held), |name| (name, held | 8));
         // On a Mac the system turns these keys into orders, and a browser without a window hears none.
         let order = match name {
@@ -131,6 +134,7 @@ impl Browser {
             "ArrowLeft" => "moveLeft",
             "ArrowRight" => "moveRight",
             "Backspace" => "deleteBackward",
+            "a" if held == MOD => "selectAll",
             _ => "",
         };
         let (code, text) = match name {
@@ -218,6 +222,13 @@ impl Browser {
         self.ask(method, given).unwrap_or_else(|error| panic!("{method}: {error}"))
     }
 
+    /// Goes there like a person whose words are not saved: the browser asks first, and they leave all the same.
+    pub fn leaves(&mut self, address: &str) {
+        self.leaves = Some(0);
+        self.call("Page.navigate", &json!({"url": address}));
+        assert_eq!(self.leaves.take(), Some(1), "the browser asks once before it leaves");
+    }
+
     /// The address where the browser is. None while one page goes and the next one comes.
     pub fn address(&mut self) -> Option<String> {
         let past = self.ask("Page.getNavigationHistory", &json!({})).ok()?;
@@ -234,6 +245,13 @@ impl Browser {
             if said["id"] == self.asked {
                 let error = said["error"].take();
                 return if error.is_null() { Ok(said["result"].take()) } else { Err(error) };
+            }
+            if said["method"] == "Page.javascriptDialogOpening" {
+                let count = self.leaves.as_mut().expect("the browser asks something, and nobody answers");
+                *count += 1;
+                let yes =
+                    json!({"id": 0, "method": "Page.handleJavaScriptDialog", "params": {"accept": true}});
+                self.line.write_all(&frame(yes.to_string().as_bytes())).unwrap();
             }
         }
     }

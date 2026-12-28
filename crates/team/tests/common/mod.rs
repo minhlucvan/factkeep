@@ -1,8 +1,9 @@
 #![allow(dead_code, reason = "each test file uses a part of this")]
 #![allow(clippy::unwrap_used, reason = "a failure should stop the test")]
 
-use std::sync::Arc;
+use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicI64, Ordering};
+use std::sync::{Arc, Mutex};
 
 pub use factkeep_conformance::block_on;
 use factkeep_contract::{
@@ -11,6 +12,7 @@ use factkeep_contract::{
 };
 use factkeep_store_memory::MemoryStore;
 use factkeep_store_sqlite::SqliteStore;
+use factkeep_team::files::Hash;
 use factkeep_team::shapes::{Assign, ClaimAsk, Claimed, Held, Judge, Made, NewTask, Push, Pushed, Role, Who};
 use factkeep_team::{Error, Team};
 use serde_json::json;
@@ -28,7 +30,48 @@ pub fn over<S: Store>(open: impl FnOnce(Clock) -> S) -> World<S> {
     let read = Arc::clone(&time);
     let clock: Clock = Arc::new(move || Timestamp::from_millis(read.load(Ordering::SeqCst)).unwrap());
     let store = Arc::new(open(Arc::clone(&clock)));
-    World { team: Team::new(Arc::clone(&store), Arc::clone(&clock)), store, clock, time }
+    World { team: Team::new(Arc::clone(&store), Arc::clone(&clock)).with_reader(kept), store, clock, time }
+}
+
+/// The small files of all tests, by their SHA-256.
+static KEPT: Mutex<BTreeMap<String, Vec<u8>>> = Mutex::new(BTreeMap::new());
+
+pub fn kept(sha256: &str) -> Result<Vec<u8>, String> {
+    KEPT.lock().unwrap().get(sha256).cloned().ok_or_else(|| format!("the file {sha256} is not here"))
+}
+
+/// The page that holds these files.
+pub fn folder(title: &str, files: &[(&str, &str)]) -> serde_json::Value {
+    let keep = |(path, text): &(&str, &str)| {
+        let sha256 = Hash::of(text.as_bytes()).to_string();
+        KEPT.lock().unwrap().insert(sha256.clone(), text.as_bytes().to_vec());
+        ((*path).to_owned(), json!({"sha256": sha256, "size": text.len()}))
+    };
+    let files: serde_json::Map<_, _> = files.iter().map(keep).collect();
+    json!({"_artifact": {"title": title, "body": {"folder": files}}})
+}
+
+/// The folder of a mandate that says this.
+pub fn mandate(terms: &serde_json::Value) -> serde_json::Value {
+    folder("A mandate", &[("mandate.toml", &toml(terms)), ("README.md", "Because the list is long.")])
+}
+
+/// The same terms as a `mandate.toml`.
+pub fn toml(terms: &serde_json::Value) -> String {
+    fn inline(value: &serde_json::Value) -> String {
+        match value {
+            serde_json::Value::Object(all) => {
+                let all: Vec<_> = all.iter().map(|(name, one)| format!("{name} = {}", inline(one))).collect();
+                format!("{{ {} }}", all.join(", "))
+            }
+            serde_json::Value::Array(all) => {
+                format!("[{}]", all.iter().map(inline).collect::<Vec<_>>().join(", "))
+            }
+            one => one.to_string(),
+        }
+    }
+    let all = terms.as_object().unwrap().iter();
+    all.map(|(name, one)| format!("{name} = {}\n", inline(one))).collect()
 }
 
 pub fn in_memory() -> World<MemoryStore> {
@@ -196,6 +239,12 @@ impl<S: Store> World<S> {
 
     pub fn get(&self, name: &str) -> Option<Record> {
         block_on(self.store.get_many(&[key(name)], At::Latest)).unwrap().remove(0)
+    }
+
+    /// Where the tally of a mandate is.
+    pub fn tally_of(&self, name: &str) -> String {
+        let id = self.get(&format!("mandates/{name}")).unwrap().id.unwrap();
+        factkeep_contract::Tally::key(&id).to_string()
     }
 
     /// Writes a fact past the team, as another program would.

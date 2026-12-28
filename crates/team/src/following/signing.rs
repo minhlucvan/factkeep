@@ -6,8 +6,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::{
-    Act, Artifact, Chosen, Dependency, Drafted, Expected, Key, Record, Run, State, Store, Task, Version,
-    Write,
+    Act, Artifact, Chosen, Dependency, Drafted, Expected, Key, Mandate, Record, Run, State, Store, Task,
+    Version, Write,
 };
 use factkeep_core::{OnlyPeople, Signs, is_left_out, signed_at, step_is_over};
 
@@ -49,9 +49,9 @@ impl<S: Store> Team<S> {
             for (at, record) in &results {
                 let place = named.get(at).and_then(|one| one.place.as_ref());
                 let maker = makers.iter_mut().find(|(_, one)| open_draft(one, at).is_some());
-                let (write, unmoved) = self.yes_to(who, record).await?;
-                writes.push(write);
-                unmoved_too(unmoved);
+                let yes = self.yes_to(who, record).await?;
+                writes.extend(yes.writes);
+                unmoved_too(yes.expected);
                 let Some(place) = place else { continue };
                 let Some((maker, made)) = maker else {
                     return Err(Error::Invalid(format!(
@@ -63,9 +63,9 @@ impl<S: Store> Team<S> {
                         "two results cannot both go to `{place}`: choose another place for one of them"
                     )));
                 }
-                let (put, unmoved) = self.put_at(who, record, place, page.as_ref()).await?;
-                writes.extend(put);
-                unmoved_too(unmoved);
+                let put = self.put_at(who, record, place, page.as_ref()).await?;
+                writes.extend(put.writes);
+                unmoved_too(put.expected);
                 stand(made, &Dependency::new(at.clone(), record.version), place);
                 placed.insert(maker.clone());
             }
@@ -193,12 +193,14 @@ impl<S: Store> Team<S> {
     }
 
     /// The pages that these tasks gave, each at its newest version. A fact keeps its own yes, and what is in the trash is no
-    /// result.
+    /// result. A mandate needs a yes of its own, after somebody saw what it means where it stands.
     async fn results_of(&self, makers: &BTreeMap<Key, Task>) -> Result<BTreeMap<Key, Record>, Error> {
         let keys = makers.values().flat_map(|task| &task.outputs).map(|output| output.key.clone());
         let mut found = self.newest(keys.collect()).await?;
-        found.retain(|_, record| {
-            Artifact::read(&record.fact).is_some() && !Artifact::is_trashed(&record.fact)
+        found.retain(|key, record| {
+            !Mandate::is_place(key)
+                && Artifact::read(&record.fact).is_some()
+                && !Artifact::is_trashed(&record.fact)
         });
         Ok(found)
     }

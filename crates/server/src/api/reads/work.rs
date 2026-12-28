@@ -6,10 +6,12 @@ use std::sync::Arc;
 use axum::Extension;
 use axum::extract::{RawQuery, Request, State};
 use factkeep_contract::{Key, Word};
+use factkeep_review::{BlockShown, words_shown};
 use factkeep_team::shapes::{
     AcceptedAsk, AcceptedFact, AcceptedList, Beginning, Doubt, Inbox, LeftAsk, LeftFact, LeftList, Line,
-    MandateAsk, MandateList, MandateStory, PlaybookLine, PlaybookList, PlaybooksAsk, PluginList, Queried,
-    RunList, RunStory, RunsAsk, Story, TipList, TipsAsk, ToolList, Tried, TryMandate, Way, WayAsk,
+    MandateAsk, MandateInWords, MandateList, MandateStory, PlaybookLine, PlaybookList, PlaybooksAsk,
+    PluginList, Queried, RunList, RunStory, RunsAsk, Story, TipList, TipsAsk, ToolList, Tried, TryMandate,
+    Way, WayAsk,
 };
 use pollster::block_on;
 use schemars::JsonSchema;
@@ -23,7 +25,7 @@ use crate::api::reads::{look, on};
 use crate::api::unknown;
 use crate::app::{Arrow, beside, desk};
 use crate::caller::Caller;
-use crate::listing::called;
+use crate::listing::{PageLook, called, looks};
 use crate::map::{RuleOnMap, rules_for};
 use crate::routes::{Answered, InboxAsk, Json, Nothing, PlaybookAsk, QueriedAsk, RunAsk, TaskAsk};
 use crate::routes::{inbox_of, queried_after};
@@ -139,8 +141,15 @@ pub(crate) struct MandateRead {
     story: MandateStory,
     /// What people call the places and pages in its words, by key.
     called: BTreeMap<Key, String>,
+    /// The words of the approved version and of the one that waits, as blocks to read.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    now_words: Option<Vec<BlockShown>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    next_words: Option<Vec<BlockShown>>,
     /// The policies that hold where it works. Whether they fit, nobody says here.
     policies: Vec<RuleOnMap>,
+    /// The signs of these policies. One that is not named here has the plain sign.
+    looks: BTreeMap<Key, PageLook>,
     /// How many more there are.
     more_policies: usize,
     /// What a yes to the version that waits has to give as `shown`, so that nobody approves what they did not see.
@@ -155,6 +164,8 @@ pub(crate) async fn mandate(
 ) -> Answered<MandateRead> {
     on(server, &caller, query, |server, caller, ask: &MandateAsk| {
         let story = block_on(caller.workspace.team.mandate(&caller.who, ask))?;
+        let read = |one: &Option<MandateInWords>| words_shown(&one.as_ref()?.about.as_ref()?.text);
+        let (now_words, next_words) = (read(&story.now), read(&story.next));
         let both = [&story.now, &story.next].into_iter().flatten();
         let words =
             both.flat_map(|one| one.words.iter().chain(one.checks.iter().flat_map(|check| &check.says)));
@@ -167,6 +178,7 @@ pub(crate) async fn mandate(
         let is_policy = |key: &Key| key.as_str().starts_with(POLICIES);
         let now = server.clock()();
         let (policies, more_policies) = rules_for(caller, scope.as_ref(), now, is_policy)?;
+        let looks = looks(caller, &policies.iter().map(|one| one.key.clone()).collect())?;
         let shown = match &story.next {
             Some(next) => {
                 let desk = desk(caller);
@@ -174,7 +186,7 @@ pub(crate) async fn mandate(
             }
             None => None,
         };
-        Ok(MandateRead { story, called, policies, more_policies, shown })
+        Ok(MandateRead { story, called, now_words, next_words, policies, looks, more_policies, shown })
     })
     .await
 }
@@ -204,13 +216,26 @@ pub(crate) async fn way(State(server): Here, Extension(caller): Asker, query: Ra
     look(&server, &caller, query, |space, who, ask: WayAsk| block_on(space.team.way(who, &ask))).await
 }
 
+/// What a mandate would have done, with the signs of the pages about which it would have been wrong.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct TriedRead {
+    #[serde(flatten)]
+    tried: Tried,
+    /// One that is not named here has the plain sign.
+    looks: BTreeMap<Key, PageLook>,
+}
+
 pub(crate) async fn try_mandate(
     State(server): Here,
     Extension(caller): Asker,
     request: Request,
-) -> Answered<Tried> {
+) -> Answered<TriedRead> {
     let ask: TryMandate = unknown::content(request.into_body()).await?;
-    let work = move |caller: &Caller| Ok(block_on(caller.workspace.team.try_mandate(&caller.who, &ask))?);
+    let work = move |caller: &Caller| {
+        let tried = block_on(caller.workspace.team.try_mandate(&caller.who, &ask))?;
+        let looks = looks(caller, &tried.mistakes.iter().map(|one| one.what.key.clone()).collect())?;
+        Ok(TriedRead { tried, looks })
+    };
     // It reads the history of every fact, so that of a program stands in the line of the searches.
     Ok(Json(caller.read_all(&server, work).await?))
 }

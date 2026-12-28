@@ -104,6 +104,8 @@ listed! {
         Sign,
         /// The yes to a mandate, after which changes count without one.
         GiveMandate,
+        /// Taking a mandate away. One around it, or one inside it, can allow more without it.
+        TrashMandate,
         /// Stopping a mandate.
         PauseMandate,
         /// Letting a mandate go on after it was stopped.
@@ -138,6 +140,7 @@ impl OnlyPeople {
             Self::PlaceResult => "choosing the place of a result",
             Self::Sign => "signing the results of work",
             Self::GiveMandate => "letting changes count ahead of time, by a yes to a mandate",
+            Self::TrashMandate => "putting a mandate into the trash",
             Self::PauseMandate => "pausing a mandate",
             Self::ResumeMandate => "going on with a mandate",
             Self::UndoMandate => "taking back what a mandate accepted",
@@ -153,6 +156,7 @@ impl OnlyPeople {
             | Self::GiveKeys
             | Self::MakeSpace
             | Self::GiveMandate
+            | Self::TrashMandate
             | Self::PauseMandate
             | Self::ResumeMandate => About::Rights,
             Self::Decide
@@ -190,6 +194,7 @@ impl OnlyPeople {
             | Self::SkipStep
             | Self::Sign
             | Self::GiveMandate
+            | Self::TrashMandate
             | Self::PauseMandate
             | Self::ResumeMandate
             | Self::UndoMandate => Person::Approves,

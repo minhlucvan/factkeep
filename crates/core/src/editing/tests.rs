@@ -713,4 +713,7 @@ fn each_colour_has_a_word() {
     let words = ["quote", "danger", "warning", "question", "success", "tip", "note", "example"];
     assert_eq!(words.map(tone), factkeep_contract::Color::ALL);
     assert_eq!((tone("TIP|left"), tone("my-own")), (tone("tip"), tone("note")));
+    let pink = tone("example");
+    assert_eq!((tone("note|pink"), tone("tip|left| pink")), (pink, pink));
+    assert_eq!((tone("pink"), tone("note|Pink")), (tone("note"), tone("note")));
 }

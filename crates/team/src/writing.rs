@@ -4,8 +4,8 @@ use std::collections::BTreeSet;
 
 use factkeep_app::Grip;
 use factkeep_contract::{
-    Act, Artifact, Author, Committed, Edge, Expected, Folder, Frame, Key, Lock, Mandate, Review, Status,
-    Store, StoreError, Tip, Write, belongs_to_tasks, is_today, is_views, mark, views_of,
+    Act, Artifact, Author, Committed, Dependency, Edge, Expected, Folder, Frame, Key, Lock, Mandate, Review,
+    Status, Store, StoreError, Tip, Value, Write, belongs_to_tasks, is_today, is_views, mark, views_of,
 };
 use factkeep_core::{OnlyPeople, no_key_in_a_recipe};
 
@@ -14,7 +14,7 @@ use crate::asking::is_agent;
 use crate::claiming::Holding;
 use crate::following::not_by_hand;
 use crate::index::is_below;
-use crate::mandates::{no_ruling, too_far};
+use crate::mandates::no_ruling;
 use crate::shapes::{LockedPage, Role, Who};
 use crate::suggesting::only_through;
 use crate::team::{ROUNDS, Team, author, role};
@@ -58,6 +58,7 @@ impl<S: Store> Team<S> {
                 self.may_write(who, write, moves.same.contains(&write.key))?;
             }
             let framed = self.only_people_frame(who, &writes).await?;
+            all.extend(self.free_names(&writes, &expected).await?);
             // What goes along with a page is in no scope of its own, and its page is.
             let is_along = |write: &&Write| write.from.is_some() && !moves.places.contains(&write.key);
             let keys = writes.iter().filter(|write| !is_along(write)).map(|write| write.key.clone());
@@ -127,9 +128,11 @@ impl<S: Store> Team<S> {
         all.extend(unmoved.into_iter().filter(|new| !known(&new.key)));
         let placed = self.placed_by(who, writes).await?;
         all.extend(placed.expected.into_iter().filter(|new| !known(&new.key)));
+        let brought = self.handed_in_by(writes).await?;
+        all.extend(brought.expected.into_iter().filter(|new| !known(&new.key)));
         let accepting = self.by_mandates(who, writes, by).await?;
         all.extend(accepting.expected.into_iter().filter(|new| !known(&new.key)));
-        let more = opened.into_iter().chain(placed.writes).chain(accepting.writes);
+        let more = opened.into_iter().chain(placed.writes).chain(brought.writes).chain(accepting.writes);
         let both: Vec<Write> = writes.iter().cloned().chain(more).collect();
         // The caller speaks for itself. The rest is how the team sees it.
         let own = all.split_off(expected.len());
@@ -168,6 +171,27 @@ impl<S: Store> Team<S> {
             unmoved.extend(no.expected.into_iter().map(|(key, version)| Expected { key, version }));
         }
         Ok((opened, unmoved))
+    }
+
+    /// Refuses a mandate whose name another one has, unless its author names the version that they saw. Gives what the
+    /// commit must expect, so that nobody takes the name in between.
+    async fn free_names(&self, writes: &[Write], expected: &[Expected]) -> Result<Vec<Expected>, Error> {
+        let saw = |key: &Key| expected.iter().find(|one| one.key == *key).map(|one| one.version);
+        let is_new = |write: &&Write| {
+            write.from.is_none()
+                && !write.anew
+                && Mandate::is_place(&write.key)
+                && saw(&write.key).flatten().is_none()
+        };
+        let names: BTreeSet<Key> = writes.iter().filter(is_new).map(|write| write.key.clone()).collect();
+        if names.is_empty() {
+            return Ok(Vec::new());
+        }
+        if let Some((key, there)) = self.newest(names.clone()).await?.pop_first() {
+            return Err(Error::NameTaken(Dependency::new(key, there.version)));
+        }
+        let unnamed = names.into_iter().filter(|key| saw(key).is_none());
+        Ok(unnamed.map(|key| Expected { key, version: None }).collect())
     }
 
     /// How a page is shown is for people. An agent that writes the views of one leaves that as it was. Gives what the commit
@@ -237,9 +261,6 @@ impl<S: Store> Team<S> {
                 return self.may(who, Role::Approve, OnlyPeople::WriteDecided.words());
             }
         }
-        if let Some(Ok(mandate)) = Mandate::read(fact) {
-            return too_far(&mandate, self.now());
-        }
         if Tip::read(fact).is_some() || Folder::read(fact).is_some() {
             // Every store refuses one that is not whole.
             return Ok(());
@@ -249,9 +270,7 @@ impl<S: Store> Team<S> {
                 self.files(key, &fact.value).map_err(|problem| {
                     Error::Invalid(format!("`{key}`: {problem}: send the file first, then write again"))
                 })?;
-                self.is_bundle(key, &fact.value)?;
-                self.is_playbook(key, &fact.value)?;
-                self.is_handbook(key, &fact.value)
+                self.fits_its_place(who, key, &fact.value)
             }
             Some(Err(problem)) => invalid(format!("`{key}`: {problem}")),
             None => match mark(&fact.value).filter(|_| !Review::is_review_key(key)) {
@@ -261,6 +280,15 @@ impl<S: Store> Team<S> {
                 None => Ok(()),
             },
         }
+    }
+
+    /// Refuses a folder that lies at a place with a meaning and does not hold what belongs there, before it is written.
+    pub(crate) fn fits_its_place(&self, who: &Who, key: &Key, value: &Value) -> Result<(), Error> {
+        self.is_bundle(key, value)?;
+        self.is_playbook(key, value)?;
+        self.is_handbook(key, value)?;
+        self.may_trash(who, key, value)?;
+        self.is_mandate(key, value)
     }
 
     /// Refuses if an agent holds tasks with a scope, and one of these keys is outside: outside the task that it names,

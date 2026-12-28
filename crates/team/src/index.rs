@@ -23,6 +23,7 @@ use crate::day::came_from;
 use crate::mandates::Given;
 use crate::members::{Handbook, agents_in};
 use crate::placing::is_draft;
+use crate::querying::folder_of;
 use crate::shapes::{BoardLine, Line, Stage, StepAt, Who};
 use crate::steps::{noes, with_noes};
 
@@ -217,8 +218,8 @@ pub(crate) struct Index {
     books: BTreeSet<Key>,
     /// The same for bundles of tools.
     bundles: BTreeSet<Key>,
-    /// What lies where mandates are.
-    suggested: BTreeSet<Key>,
+    /// What lies where mandates are, and whether its newest version is a folder. Else it only groups others.
+    suggested: BTreeMap<Key, bool>,
     /// The tasks that used a tip, in any version.
     uses: HashMap<Key, BTreeSet<Key>>,
     /// What was read about a tip, or about a result of a task that used one, when it and its newest decision had
@@ -356,6 +357,7 @@ impl Index {
         for places in [&mut self.books, &mut self.bundles, &mut self.playbooks] {
             places.remove(key);
         }
+        self.suggested.remove(key);
         if let Some(came) = self.came.remove(key) {
             self.came.insert(now.clone(), came);
         }
@@ -367,6 +369,7 @@ impl Index {
         self.read.remove(key);
         self.approved.remove(key);
         self.handbooks.remove(key);
+        self.mandates.remove(key);
     }
 
     /// The task with each page where it stands now, given the commit that wrote this version of it.
@@ -589,7 +592,7 @@ impl Index {
             self.bundles.insert(key.clone());
         }
         if Mandate::is_place(&key) {
-            self.suggested.insert(key.clone());
+            self.suggested.insert(key.clone(), folder_of(&fact.value).is_some());
         }
         if Playbook::is_place(&key) {
             self.playbooks.insert(key.clone());

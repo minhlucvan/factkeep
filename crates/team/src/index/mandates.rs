@@ -6,6 +6,7 @@ use std::sync::Arc;
 use factkeep_contract::{Dependency, Key, Record, Ruling, State, StoppedBy, Timestamp, Version};
 use factkeep_core::accepts_at;
 
+use super::following::Signer;
 use super::{Index, Ruled, Seen, chain};
 use crate::mandates::Given;
 use crate::shapes::{AcceptedFact, LeftFact, NeedsYes, Sampled, Wants};
@@ -38,13 +39,19 @@ impl Index {
 
     /// The mandates that anybody suggested.
     pub fn mandates_suggested(&self) -> impl Iterator<Item = &Key> {
-        self.suggested.iter()
+        self.suggested.keys()
     }
 
     /// The mandates about which something changed since they were read.
     pub fn mandates_to_read(&self) -> Vec<(Key, Seen)> {
         let all = self.mandates_suggested().map(|key| (key.clone(), self.seen(key)));
-        all.filter(|(key, seen)| self.mandates.get(key).is_none_or(|(then, _)| then != seen)).collect()
+        let is_lost = |given: &Given| given.says.as_ref().is_err_and(|unread| unread.is_lost);
+        all.filter(|(key, seen)| {
+            self.mandates
+                .get(key)
+                .is_none_or(|(then, given)| then != seen || given.as_deref().is_some_and(is_lost))
+        })
+        .collect()
     }
 
     pub fn learn_mandate(&mut self, key: Key, seen: Seen, given: Option<Arc<Given>>) {
@@ -85,12 +92,16 @@ impl Index {
 
     /// The facts about which this mandate can have said something, in order. Only the newest answers are known here.
     pub fn ever_ruled(&self, mandate: &Key) -> Vec<Key> {
-        let can_be =
-            |ruled: &Ruled| ruled.version.0 > 1 || self.names.link(&ruled.ruling.mandate).key == *mandate;
+        let can_be = |ruled: &Ruled| ruled.version.0 > 1 || self.is_under(&ruled.ruling, mandate);
         let mut keys: Vec<Key> =
             self.ruled.iter().filter(|(_, ruled)| can_be(ruled)).map(|(key, _)| key.clone()).collect();
         keys.sort();
         keys
+    }
+
+    /// Whether this mandate accepted it, alone or together with others.
+    fn is_under(&self, ruling: &Ruling, mandate: &Key) -> bool {
+        ruling.accepting().any(|one| self.names.link(one).key == *mandate)
     }
 
     /// The accepted versions that stand there, each with its answer. One that a person refused since is none.
@@ -105,7 +116,7 @@ impl Index {
 
     pub fn accepted_under(&self, mandate: &Key, since: Option<Timestamp>) -> Vec<AcceptedFact> {
         let is_one = |ruled: &Ruled| {
-            ruled.ruling.mandate.key == *mandate && since.is_none_or(|since| ruled.at >= since)
+            self.is_under(&ruled.ruling, mandate) && since.is_none_or(|since| ruled.at >= since)
         };
         let found = self.accepted_now().filter(|(.., ruled)| is_one(ruled));
         found
@@ -146,6 +157,10 @@ impl Index {
 
     fn wants_a_yes(&self, task: &Key) -> bool {
         let Some(entry) = self.tasks.get(task) else { return false };
+        if matches!(self.signer(task), Some(Signer::Later(_))) {
+            // In work that follows a page, the yes is a step of its own.
+            return true;
+        }
         let asks = entry.needs_yes || entry.step.as_ref().is_some_and(|step| step.needs_yes);
         asks && match entry.state {
             State::Dropped(_) => false,
@@ -176,11 +191,12 @@ impl Index {
         stopped.filter_map(one).collect()
     }
 
-    /// How many wait only because a mandate had no room, was paused or was over.
+    /// How many wait only because a mandate had no room, was paused or was over, or because another one was in the way.
     pub fn held_back(&self) -> BTreeMap<Key, usize> {
         let mut counts = BTreeMap::new();
         for (_, ruled, by) in self.held_changes() {
-            let is_held = |by| matches!(by, StoppedBy::Day | StoppedBy::Pause | StoppedBy::End);
+            let is_held =
+                |by| matches!(by, StoppedBy::Day | StoppedBy::Pause | StoppedBy::End | StoppedBy::Nested);
             if !is_held(by) {
                 continue;
             }
@@ -188,7 +204,7 @@ impl Index {
             let Ruling { mandate, also, .. } = &ruled.ruling;
             let others = also.iter().filter(|other| is_held(other.stopped.by)).map(|other| &other.mandate);
             for mandate in std::iter::once(mandate).chain(others) {
-                *counts.entry(mandate.key.clone()).or_default() += 1;
+                *counts.entry(self.names.link(mandate).key).or_default() += 1;
             }
         }
         counts
@@ -221,8 +237,9 @@ impl Index {
         })
     }
 
-    /// The sample of what was accepted after this moment, each with whether someone looked at it since.
-    pub fn sample(&self, after: Timestamp) -> Vec<(Sampled, bool)> {
+    /// The sample of what was accepted after this moment, each with whether someone looked at it since, and with the others
+    /// that accepted it too.
+    pub fn sample(&self, after: Timestamp) -> Vec<(Sampled, bool, Vec<Key>)> {
         let one = |(key, ruled): (&Key, &Ruled)| {
             let about = ruled.about.filter(|_| ruled.ruling.sample && accepts_at(&ruled.ruling, key))?;
             let is_decided = self.decided.get(key).is_some_and(|decision| decision.about == Some(about));
@@ -230,9 +247,11 @@ impl Index {
                 what: Dependency::new(key.clone(), about),
                 title: self.title_or_name(key),
                 at: ruled.at,
-                mandate: ruled.ruling.mandate.key.clone(),
+                mandate: self.names.link(&ruled.ruling.mandate).key,
+                under: String::new(),
             };
-            Some((sampled, is_decided || self.newest(key) != Some(about)))
+            let around = ruled.ruling.around.iter().map(|one| self.names.link(one).key).collect();
+            Some((sampled, is_decided || self.newest(key) != Some(about), around))
         };
         self.ruled.iter().filter(|(_, ruled)| ruled.at > after).filter_map(one).collect()
     }

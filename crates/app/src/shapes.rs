@@ -113,6 +113,9 @@ pub struct UnderMandate {
     pub mandate: Key,
     /// Its version, which a person had approved.
     pub version: Version,
+    /// The others around it that said yes too.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub around: Vec<Dependency>,
     /// Who approved it, as far as the writer said. A server proves it.
     pub given_by: String,
     /// Why the version waits. Nothing if it is accepted.
@@ -130,9 +133,18 @@ pub struct UnderMandate {
 }
 
 impl From<Ruling> for UnderMandate {
-    fn from(Ruling { mandate, given_by, stopped, checks, again, also, .. }: Ruling) -> Self {
+    fn from(Ruling { mandate, around, given_by, stopped, checks, again, also, .. }: Ruling) -> Self {
         let Dependency { key, version, .. } = mandate;
-        Self { mandate: key, version, given_by, why: stopped.map(|stopped| stopped.why), checks, again, also }
+        Self {
+            mandate: key,
+            version,
+            around,
+            given_by,
+            why: stopped.map(|stopped| stopped.why),
+            checks,
+            again,
+            also,
+        }
     }
 }
 

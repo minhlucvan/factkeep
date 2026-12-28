@@ -346,4 +346,7 @@ pub struct Decided {
     /// Where this yes put a draft.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stands: Option<Dependency>,
+    /// The mandates that this yes to a plugin handed in. Each waits for a yes of its own.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub mandates: Vec<Dependency>,
 }

@@ -21,6 +21,7 @@ use std::collections::BTreeMap;
 use std::fs::File;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use factkeep_contract::{
     At, Author, Clock, Commit, CommitId, Committed, Key, Page, Record, Store, StoreError, Timestamp,
@@ -105,8 +106,13 @@ impl VaultStore {
             Self { git: Git::open(&root)?, root, clock, known: Mutex::default(), edits: Mutex::default() };
         // A hook of our own commit reads while that commit is still being made.
         if journal::is_there(&store.git) && !files::inside_own_commit(&store.git) {
-            // Whoever may only read here can still read, and a write says what is wrong.
-            store.lock().ok();
+            // Whoever may only read here can still read, and a write says what is wrong. But while Git is busy, what is
+            // left would look like the work of someone else.
+            if let Ok(lock) = files::lock(&store.git)
+                && let Ok(Some(reason)) = store.take_back(&lock)
+            {
+                return Err(store::busy(&reason));
+            }
         }
         store.recorded()?;
         Ok(store)
@@ -134,8 +140,22 @@ impl VaultStore {
     /// Keeps every other program out, and takes back what a killed one left.
     fn lock(&self) -> Result<File, StoreError> {
         let lock = files::lock(&self.git)?;
-        journal::take_back(&self.root, &self.git)?;
-        Ok(lock)
+        match self.take_back(&lock)? {
+            Some(reason) => Err(store::busy(&reason)),
+            None => Ok(lock),
+        }
+    }
+
+    /// Waits a moment if someone else uses Git. If they still do then, it says what Git said.
+    fn take_back(&self, lock: &File) -> Result<Option<String>, StoreError> {
+        let started = Instant::now();
+        loop {
+            let reason = journal::take_back(&self.root, &self.git, lock)?;
+            if reason.is_none() || started.elapsed() >= store::PATIENCE {
+                return Ok(reason);
+            }
+            std::thread::sleep(Duration::from_millis(25));
+        }
     }
 
     /// The history up to Git's last commit.

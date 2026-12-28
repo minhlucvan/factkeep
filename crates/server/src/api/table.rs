@@ -16,15 +16,15 @@ use factkeep_contract::{Changed, Committed, Dependency};
 use factkeep_review::{FileShown, OnlyPeople};
 use factkeep_team::shapes::{
     AcceptedAsk, AgentLine, Answer, Ask, AskForMandate, AskPage, AskedForMandate, AskedPage, Assign,
-    Assigned, BeginTry, Beginning, ChangeCollection, ChangedCollection, ClaimAsk, CloseQuestion, CommentPage,
-    CommentedPage, ConfirmedPage, DecidePage, DecideSteps, DecidedPage, FolderRound, Follow, FollowableAsk,
-    FollowableList, Followed, Framed, GiveStep, GiveUp, Inbox, KeepAnswer, KeepAtHand, LeftAsk, Line,
-    MakeWork, MandateAsk, MandateList, NameResult, PageAt, PageSteps, PauseMandate, PlaceResult,
-    PlaybookLine, PlaybookList, PlaybooksAsk, PluginList, Push, Pushed, Queried, Query, ReadFrom, ReadSteps,
-    Reply, ResumeMandate, Role, RunLine, RunList, RunStory, RunsAsk, SavePage, SavedPage, SeenAsk, SendBack,
-    SetLook, SetMember, SetProperty, SettleComment, ShowPage, Sign, Skip, Start, Started, StepDone,
-    StillRight, Stop, TipsAsk, ToolList, Tried, TriggerAsk, Triggered, TryMandate, TurnPage, Under,
-    UndoMandate, Undone, Way, WayAsk, WithdrawTry,
+    Assigned, BeginTry, Beginning, ChangeCollection, ChangeMandate, ChangedCollection, ChangedMandate,
+    ClaimAsk, CloseQuestion, CommentPage, CommentedPage, ConfirmedPage, DecidePage, DecideSteps, DecidedPage,
+    FolderRound, Follow, FollowableAsk, FollowableList, Followed, Framed, GiveStep, GiveUp, Inbox,
+    KeepAnswer, KeepAtHand, LeftAsk, Line, MakeWork, MandateAsk, MandateList, NameResult, PageAt, PageSteps,
+    PauseMandate, PlaceResult, PlaybookLine, PlaybookList, PlaybooksAsk, PluginList, Push, Pushed, Queried,
+    Query, ReadFrom, ReadSteps, Reply, ResumeMandate, Role, RunLine, RunList, RunStory, RunsAsk, SavePage,
+    SavedPage, SeenAsk, SendBack, SetLook, SetMember, SetProperty, SettleComment, ShowPage, Sign, Skip,
+    Start, Started, StepDone, StillRight, Stop, TipsAsk, ToolList, TriggerAsk, Triggered, TryMandate,
+    TurnPage, Under, UndoMandate, Undone, Way, WayAsk, WithdrawTry,
 };
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 
@@ -33,7 +33,7 @@ use crate::api::actions::{self, Did, collections, following, work};
 use crate::api::lists::Part;
 use crate::api::reads::news::{self, NewsAsk, NewsTold};
 use crate::api::reads::suggestions::{self, SuggestionAsk, SuggestionList, SuggestionShown, SuggestionsAsk};
-use crate::api::reads::work::{AcceptedRead, LeftRead, MandateRead};
+use crate::api::reads::work::{AcceptedRead, LeftRead, MandateRead, TriedRead};
 use crate::api::reads::{
     following as read_following, lists as read_lists, pages, people as read_people, work as read_work,
 };
@@ -336,7 +336,13 @@ pub(crate) const ROUTES: &[Route] = &[
         needs: Needs::Role(Role::Work),
         takes: json::<Commit>(),
         gives: json::<Committed>(),
-        refuses: &[(400, "unreadable"), (404, "unknown_commit"), (409, "conflict"), (409, "moved")],
+        refuses: &[
+            (400, "unreadable"),
+            (404, "unknown_commit"),
+            (409, "conflict"),
+            (409, "moved"),
+            (409, "name_taken"),
+        ],
         ..Route::new(
             "POST",
             "/v1/store/commit",
@@ -517,7 +523,7 @@ pub(crate) const ROUTES: &[Route] = &[
     },
     Route {
         takes: json::<TryMandate>(),
-        gives: json::<Tried>(),
+        gives: json::<TriedRead>(),
         ..Route::new(
             "POST",
             "/v1/ask/mandate",
@@ -1037,6 +1043,17 @@ pub(crate) const ROUTES: &[Route] = &[
         )
     },
     Route {
+        takes: json::<ChangeMandate>(),
+        gives: json::<Did<ChangedMandate>>(),
+        refuses: ACTION,
+        ..Route::action(
+            "/v1/do/mandate.change",
+            "mandate_change",
+            "Changes properties or the words of a mandate. The new version waits for its yes, and the approved one goes on.",
+            || post(actions::work::change_mandate),
+        )
+    },
+    Route {
         needs: Needs::Role(Role::Approve),
         rule: Some(OnlyPeople::PauseMandate),
         takes: json::<PauseMandate>(),
@@ -1484,6 +1501,7 @@ const ACTION: &[Refusal] = &[
     (409, "lost"),
     (409, "moved"),
     (409, "not_ready"),
+    (409, "name_taken"),
     (409, "place_taken"),
     (409, "taken"),
 ];
@@ -1548,6 +1566,7 @@ const PAGE: &[Refusal] = &[
     (409, "locked"),
     (409, "moved"),
     (409, "not_right"),
+    (409, "name_taken"),
     (409, "place_taken"),
     (409, "taken"),
     (409, "trashed"),

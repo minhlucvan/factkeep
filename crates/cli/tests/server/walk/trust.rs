@@ -56,7 +56,7 @@ fn policies_are_narrowed_sorted_and_begun() {
     let side = "[...document.querySelectorAll('#side a')].filter((it) => it.textContent === 'Policies and mandates').map((it) => [it.getAttribute('href'), it.getAttribute('aria-current')])";
     assert_eq!(tab.run(side), json!([["/trust", "page"]]));
     let rest = "[...document.querySelectorAll('#main a')].find((it) => it.textContent === '1 more page in policies').getAttribute('href')";
-    assert_eq!(tab.run(rest), "/pages?in=policies");
+    assert_eq!(tab.run(rest), "/pages/policies");
 
     tab.run("document.querySelector('#scroll').focus()");
     tab.tab_to("Filter");

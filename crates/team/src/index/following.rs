@@ -3,7 +3,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::{
-    Dependency, Drafted, FactId, Key, MAX_KEY, PageStep, Run, Stands, State, StepOf, Steps, Timestamp,
+    Dependency, Drafted, FactId, Key, MAX_KEY, Mandate, PageStep, Run, Stands, State, StepOf, Steps,
+    Timestamp,
 };
 use factkeep_core::{
     RunStage, Signs, StepStage, Turn, has_power, is_left_out, nobody_signs, signed_at, step_is_over,
@@ -120,6 +121,9 @@ impl Index {
         let made = |output: &Dependency| {
             let page = self.pages.get(&output.key).filter(|page| !page.trashed)?;
             let draft = entry.drafts.iter().find(|draft| draft.key == output.key);
+            // It waits where its agent put it, for whoever sees there what it means.
+            let own = Mandate::is_place(&output.key)
+                .then(|| "a mandate needs a yes of its own, at the place where it stands".to_owned());
             let (place, why) = draft
                 .zip(entry.step.as_ref())
                 .map_or((None, None), |(draft, step)| self.goes_to(step, draft, &signer));
@@ -129,7 +133,7 @@ impl Index {
                 is_draft: draft.is_some(),
                 place: place.filter(|_| matches!(signer, Signer::Later(_))),
                 chosen_by: draft.and_then(|draft| Some(draft.chosen.as_ref()?.by.clone())),
-                why,
+                why: why.or(own),
             })
         };
         entry.outputs.iter().filter_map(made).collect()
@@ -166,7 +170,7 @@ impl Index {
             self.made(task, entry).into_iter().chain(parts)
         });
         let (mut all, mut order) = (BTreeMap::new(), Vec::new());
-        for one in made {
+        for one in made.filter(|one| !Mandate::is_place(&one.what.key)) {
             let key = one.what.key.clone();
             if all.insert(key.clone(), one).is_none() {
                 order.push(key);

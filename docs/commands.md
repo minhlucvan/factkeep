@@ -454,7 +454,7 @@ Agents and people give each other tasks. A **task** has a goal and inputs. One a
 | `factkeep give-up` | Gives the task back with a note. With `--drop`, nobody shall do it |
 | `factkeep reply` | Answers a question about a page with the words in a Markdown file. `--rests-on` names each page it rests on, with its version. It changes no page |
 | `factkeep answer` | Answers a task that waits. `--saw` is the version that you read. Only for a person |
-| `factkeep approve` | Approves one version of a fact or an artifact: the one that you name with `--saw`. Without `--saw`, the message names the newest. It makes no new version. The draft of a task goes to the place that its agent suggested, to another one with `--place`, or nowhere with `--leave`. Only for a person |
+| `factkeep approve` | Approves one version of a fact or an artifact: the one that you name with `--saw`. Without `--saw`, the message names the newest, and a mandate is shown whole. It makes no new version. The draft of a task goes to the place that its agent suggested, to another one with `--place`, or nowhere with `--leave`. Only for a person |
 | `factkeep refuse` | Refuses one version and says why, or takes an approval back. Only for a person |
 | `factkeep assign` | Gives tasks to others |
 | `factkeep outbox` | Shows the tasks that you asked for, and what of your work waits for approval. A task that waits for others is `blocked` |
@@ -467,7 +467,7 @@ Agents and people give each other tasks. A **task** has a goal and inputs. One a
 | `factkeep plugin test` | `factkeep plugin` has this one command. It tries the tools in a folder before you hand it in. **It runs the scripts of the folder at once, on this computer and with your rights, and nobody has approved them.** It opens no store and gives them no key. See [the example](../kits/shop-plugin/README.md) |
 | `factkeep agent pull` | `factkeep agent` has this one command. It makes a folder with the newest version of an agent that a person approved |
 | `factkeep artifact get` | `factkeep artifact` has three commands. This one makes a file or folder from an artifact, or from one version such as `reports/weekly@2` |
-| `factkeep artifact put` | Writes a file or folder as an artifact. `--saw` is the version that you changed, and `--title` its name for people. With `--approve`, a person also approves it at once |
+| `factkeep artifact put` | Writes a file or folder as an artifact. `--saw` is the version that you changed, and `--title` its name for people. With `--approve`, a person also approves it at once, but never a mandate |
 | `factkeep artifact edit` | Changes [a few words](#artifact-edit) of a page or a table, without sending all of it |
 
 ### artifact edit
@@ -539,18 +539,45 @@ A **mandate** says which changes count at once: where, from whom, after which ch
 
 | Command | What it does |
 | --- | --- |
-| `factkeep mandate suggest` | Hands in a mandate from a file. It accepts nothing before a person approves it |
-| `factkeep mandate try` | Says what the mandate in a file would have done with the changes of the last 30 days, or as many as `--days` says, and which of these a person refused or corrected. It writes nothing |
+| `factkeep mandate suggest` | Hands in a mandate from a folder. It accepts nothing before a person approves it. `--saw` is the version that you changed, and `--as` gives another name or place |
+| `factkeep mandate try` | Says what the mandate in a folder would have done with the changes of the last 30 days, or as many as `--days` says, and which of these a person refused or corrected. It writes nothing |
 | `factkeep mandate list` | Shows each mandate: who gave it, what it accepted, and how often people corrected it. With a name, the facts that it accepted and that still stand |
 | `factkeep mandate pause` | Stops one, or all with `--all`. Every change waits for a person again. Only for a person who may approve |
 | `factkeep mandate resume` | Goes on with one that was stopped. Only for a person who may approve |
 | `factkeep mandate undo` | Takes back what one accepted from a day on with `--since DATE`, or one version with `--only KEY@VERSION`. It shows what it would do, and does it with `--yes`: all of it, or nothing. Only for a person who may approve |
+
+A mandate is a page with two files, at `mandates/NAME`:
+
+```text
+tea-prices/
+  mandate.toml   what it covers and checks. Only this decides
+  README.md      why, in words. It decides nothing
+```
+
+```toml
+covers = { scope = "shop/market", from = ["agents/reader"] }
+until = 2026-06-30
+
+[[check]]
+rule = "moves-at-most"
+percent = 20
+```
+
+`factkeep mandate suggest --help` names every property and which are needed. A page can have mandates of its own, at `shop/mandates/NAME`. Such a one works only below `shop`.
 
 - **One sentence says what a yes means,** for example "Up to 100 changes a day from all agents below shop/market count at once, and nobody looks at them before." It stands in `suggest`, `try` and `list`, and on the page where a person decides.
 - **Small steps do not add up.** `moves-at-most` measures from the last value that counts, and also from the last one that a person approved or wrote, or that a mandate without this rule accepted. So a price that drifts further than the limit waits once, and a yes sets the new start. Where there is no such value, only the step counts, and small steps can add up.
 - **`said-by` trusts the writer.** The agent itself gives the quote, and nobody compares it with the source.
 - **`agrees-with` needs two sources, not a person.** It also takes a value that nobody approved, and its reason then says so. Two agents of one person count as two sources.
 - **A doubt goes to a person.** If a check says no or is not sure, the change waits, with the reason.
+- **One mandate can stand inside another,** such as `mandates/prices/tea` in `mandates/prices`, at most 4 deep. The inner one is only stricter: a change counts only if each approved one that covers it says yes, the inner and those around it. If one of them is paused, is over or cannot be read, the change waits. Only one that nobody approved is passed over.
+- **If an inner one goes,** the one around it decides alone. `factkeep refuse mandates/prices/tea WHY` without `--saw` says so and decides nothing.
+- **A name is taken** also by one that still waits. The refusal has the code `name_taken`, and names that mandate and its version in `taken`. Take another name, or hand in a new version with `--saw`.
+- **In the folder of a task,** `factkeep mandate suggest` makes the mandate the result of that task. It then shows the words from which it was made.
+- **A plugin can bring mandates,** each in its folder at `mandates/NAME`. The yes to the plugin hands them in beside it, such as at `shop/mandates/NAME`, and each waits for a yes of its own. A new version of the plugin hands in new versions of those that changed, and the approved ones go on. They also stay if the plugin goes.
+- **Who says yes sees all of it.** `factkeep approve mandates/NAME` prints the sentence, the properties, the words and the files, and decides nothing. With `--saw` it is a yes, and only to the newest version. If the mandate moves or comes back from the trash, it needs a new yes.
+- **If its file is missing or cannot be read,** the mandate accepts nothing, and `factkeep mandate list` says why.
+- **Old ones at `sys/mandates`** accept nothing. `factkeep mandate list` names them, so that you can hand them in again as folders.
 - **What gives power always needs a person:** mandates, the rules of folders and collections, plugins, playbooks, agents, the handbook, and `how-we-work`. So does what a step or a task gives, as long as it or a later one in the same work still asks for a yes.
 - **If an accepted page moves to such a place,** for example into the handbook, it waits for a person there, and `mv` says so. If it moves out again, it counts as before.
 - **What a person wrote or approved** waits for a person too, unless the mandate says `over_people = true`.

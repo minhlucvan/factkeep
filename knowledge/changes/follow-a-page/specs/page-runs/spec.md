@@ -154,6 +154,22 @@ While a yes is still to come, a new page of a step SHALL be a draft of the work.
 - **WHEN** a result goes there, and its author said nothing of both
 - **THEN** it says "Document" and links to the page of the work, and a list without these properties changes no word of it
 
+### Requirement: A yes to come goes before a mandate
+What a step or its part makes while a person still signs it later MUST NOT count by a mandate. A mandate that a step makes SHALL wait where its agent put it, for a yes of its own. A signature SHALL hand in what a plugin carries.
+
+#### Scenario: A mandate covers the place
+- **GIVEN** an approved mandate for what agents write below News, and a yes that is still to come
+- **WHEN** a step, or a part of one, hands in a new page for News and a new version of a page there
+- **THEN** the mandate accepts neither, the new page is a draft, and Ana signs both
+
+#### Scenario: An agent hands in a mandate
+- **WHEN** a step hands in a page below `mandates`, or a person puts a draft there before the yes, and Ana signs
+- **THEN** each stands there without a yes, the run says so for the first one, and the signature does not name it
+
+#### Scenario: A plugin is signed
+- **WHEN** Ana signs a plugin that carries a mandate, as a draft or as a new version of one
+- **THEN** the mandate is handed in with the same commit and waits, as after any yes to a plugin
+
 ### Requirement: Work is sent back with a sentence
 The person or the agent whose step it is SHALL be able to send the work back to an earlier step with a reason. That step and all after it up to now SHALL be open again in one commit. Nothing that was made MUST be lost.
 

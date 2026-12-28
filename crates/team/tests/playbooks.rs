@@ -176,7 +176,7 @@ fn with_files<S: Store>(world: &World<S>, files: &Files) -> Team<S> {
     let (seen, read) = (files.clone(), files.clone());
     Team::new(Arc::clone(&world.store), Arc::clone(&world.clock))
         .with_files(move |_, value| seen.check(value))
-        .with_reader(move |sha256| read.small(sha256))
+        .with_reader(move |sha256| read.small(sha256).or_else(|_| common::kept(sha256)))
 }
 
 fn office<S: Store>(world: World<S>) -> Office<S> {
@@ -746,9 +746,9 @@ fn nobody_goes_on_without_a_yes<S: Store>(world: World<S>) {
 /// Scenario: mandates: A step asks for a yes
 /// Scenario: mandates: The yes comes later in the work
 fn no_mandate_says_yes_for_a_person<S: Store>(world: World<S>) {
-    let mandate = json!({"_mandate": {"covers": {"from": ["agents"]}, "until": "2026-06-30"}});
+    let mandate = common::mandate(&json!({"covers": {"from": ["agents"]}, "until": "2026-06-30"}));
     let fact = Fact::new(mandate, Kind::Asserted, Status::Proposed);
-    let place = "sys/mandates/all";
+    let place = "mandates/all";
     let expected = vec![Expected { key: key(place), version: None }];
     block_on(world.team.write(&writer(), vec![Write::new(key(place), fact)], expected)).unwrap();
     world.judge(place, 1, Act::Approve);

@@ -208,6 +208,20 @@ impl Server {
         self.post(key, "/v1/store/commit", &commit(fact, value, status))
     }
 
+    /// The page of a mandate that says this. Its files are on the server after this.
+    pub fn mandate(&self, key: &str, terms: &Value) -> Value {
+        let texts = [("mandate.toml", toml(terms)), ("README.md", "Because the list is long.".into())];
+        let files: serde_json::Map<_, _> = texts
+            .iter()
+            .map(|(name, text)| {
+                let sha = factkeep_team::files::Hash::of(text.as_bytes()).to_string();
+                self.with(key, "PUT", &format!("/v1/files/{sha}"), text.as_bytes());
+                ((*name).to_owned(), json!({"sha256": sha, "size": text.len()}))
+            })
+            .collect();
+        json!({"_artifact": {"title": "A mandate", "body": {"folder": files}}})
+    }
+
     /// Speaks to `/mcp` as today's clients do.
     pub fn rpc(&self, key: &str, method: &str, params: &Value) -> Answer {
         let call = json!({"jsonrpc": "2.0", "id": 1, "method": method, "params": params});
@@ -264,6 +278,22 @@ impl Server {
         }
         panic!("the server did not end");
     }
+}
+
+/// The terms of a mandate as its `mandate.toml`.
+pub fn toml(terms: &Value) -> String {
+    fn inline(value: &Value) -> String {
+        match value {
+            Value::Object(all) => {
+                let all: Vec<_> = all.iter().map(|(name, one)| format!("{name} = {}", inline(one))).collect();
+                format!("{{ {} }}", all.join(", "))
+            }
+            Value::Array(all) => format!("[{}]", all.iter().map(inline).collect::<Vec<_>>().join(", ")),
+            one => one.to_string(),
+        }
+    }
+    let all = terms.as_object().unwrap().iter();
+    all.map(|(name, one)| format!("{name} = {}\n", inline(one))).collect()
 }
 
 pub fn mcp_headers(key: &str) -> [(&str, &str); 4] {

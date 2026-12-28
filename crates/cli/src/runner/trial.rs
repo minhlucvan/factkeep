@@ -34,7 +34,23 @@ const NO_PROTOCOL: u32 = 9_999;
 const OBEYED: &str = "obeyed";
 
 /// Files that are only here, for as long as this runs.
-struct Here(Files);
+pub struct Here(Files);
+
+impl Here {
+    /// An empty place for files, and the folder that goes away with what this gives.
+    pub fn new() -> Result<(tempfile::TempDir, Self), Problem> {
+        let wrong = |problem: String| Problem::new("invalid", problem);
+        let place = tempfile::Builder::new().prefix("factkeep-test-").tempdir();
+        let place =
+            place.map_err(|error| wrong(format!("this computer has no place for a test: {error}")))?;
+        let files = Files::open(place.path()).map_err(|error| wrong(error.to_string()))?;
+        Ok((place, Self(files)))
+    }
+
+    pub fn small(&self, sha256: &str) -> Result<Vec<u8>, String> {
+        self.0.small(sha256)
+    }
+}
 
 impl Desk for Here {
     fn records(&self, _: &[(Key, Option<Version>)]) -> Result<Vec<Option<Record>>, Box<Refusal>> {
@@ -80,9 +96,7 @@ struct Tried<'a> {
 /// Tries every script of a folder.
 pub fn run(folder: &Path, now: Timestamp) -> Result<Said, Problem> {
     let wrong = |problem: String| Problem::new("invalid", problem);
-    let place = tempfile::Builder::new().prefix("factkeep-test-").tempdir();
-    let place = place.map_err(|error| wrong(format!("this computer has no place for a test: {error}")))?;
-    let here = Here(Files::open(place.path()).map_err(|error| wrong(error.to_string()))?);
+    let (_place, here) = Here::new()?;
 
     let about = |what: &str| format!("`{}` {what}", folder.display());
     let text = std::fs::read_to_string(folder.join(Bundle::FILE))
@@ -92,7 +106,7 @@ pub fn run(folder: &Path, now: Timestamp) -> Result<Said, Problem> {
     let key = Key::parse(&format!("plugins/{name}"))
         .map_err(|error| wrong(format!("`{}`: {error}", Bundle::FILE)))?;
     let made = workspace::made(&here, key.clone(), folder, None, None)?;
-    let (bundle, _) = read_bundle(&key, &made.artifact, |sha256| here.0.small(sha256)).map_err(wrong)?;
+    let (bundle, _) = read_bundle(&key, &made.artifact, |sha256| here.small(sha256)).map_err(wrong)?;
     let files = folder_of(&made.artifact).unwrap_or_default();
     let mut tried = Vec::new();
     for (name, tool) in &bundle.tools {
@@ -100,8 +114,7 @@ pub fn run(folder: &Path, now: Timestamp) -> Result<Said, Problem> {
         let (request, from) = match files.get(&path) {
             None => (invented(&key, name, tool), None),
             Some(file) => {
-                let bytes =
-                    here.0.small(&file.sha256).map_err(|error| wrong(format!("`{path}`: {error}")))?;
+                let bytes = here.small(&file.sha256).map_err(|error| wrong(format!("`{path}`: {error}")))?;
                 let request =
                     written(&bytes, name, tool).map_err(|problem| wrong(format!("`{path}`: {problem}")))?;
                 (request, Some(path))

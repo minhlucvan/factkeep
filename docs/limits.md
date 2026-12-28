@@ -27,7 +27,7 @@ Some names are kept for Factkeep, so that a later version can use them without c
 - **A value that is an object with one single name starting with `_`**, such as `{"_artifact": ...}`. An object with more names, or such a name deeper in a value, is yours.
 - **The key `sys` and every key below it**, such as `sys/reviews/...`, where the review app keeps comments and decisions.
 
-This version knows `_artifact`, `_tip`, `_review`, `_task`, `_lock`, `_edge`, `_triggers`, `_run`, `_folder`, `_member`, `_mandate`, `_ruling`, `_tally`, `sys/reviews/`, `sys/tasks/`, `sys/drafts/`, `sys/locks/`, `sys/triggers/`, `sys/runs/`, `sys/folders/`, `sys/agents/`, `sys/mandates/`, `sys/tallies/`, `sys/today/` and `sys/edge`. It refuses to write any other, also with `--dry-run`, and says what to do instead. Tasks, locks, runs, members and how far the triggers are change only through a team, not as plain facts. `factkeep mv` moves nothing into or out of `sys`.
+This version knows `_artifact`, `_tip`, `_review`, `_task`, `_lock`, `_edge`, `_triggers`, `_run`, `_folder`, `_member`, `_ruling`, `_tally`, `sys/reviews/`, `sys/tasks/`, `sys/drafts/`, `sys/locks/`, `sys/triggers/`, `sys/runs/`, `sys/folders/`, `sys/agents/`, `sys/tallies/`, `sys/today/` and `sys/edge`. It refuses to write any other, also with `--dry-run`, and says what to do instead. Tasks, locks, runs, members and how far the triggers are change only through a team, not as plain facts. `factkeep mv` moves nothing into or out of `sys`.
 
 `find`, `check`, `due` and `get` without a key leave out what is in those places. Name one to see it: `factkeep find --scope sys/reviews`.
 
@@ -57,7 +57,7 @@ The names of fields and settings can still change before 1.0. The [changelog](..
 - Git needs `user.name` and `user.email`. On some computers Git guesses them from your computer's name, and then the commits have a strange author.
 - `--dry-run` does not look at the state of the notes in Git. It can say that a change would be written when the real one is refused.
 - Factkeep writes one Git commit for each change. Your Git hooks run each time and can refuse it.
-- While Factkeep commits, it holds Git's own lock, also while your hooks run. If it is killed then, Git says that `index.lock` exists, until the next command of Factkeep removes that lock.
+- While Factkeep commits, it holds Git's own lock, also while your hooks run. If it is killed then, Git says that `index.lock` exists, until the next command of Factkeep removes that lock. That command waits up to three seconds if something else uses Git there. After that it is refused and changes no file: try again.
 - A note with changes that are not committed cannot be written, and no new fact can rest on it.
 - Nothing can be written during a merge or a rebase, or when no branch is checked out. Reading still works.
 - **Version numbers can shift.** Factkeep counts versions from the history in Git, and reads old notes with the settings of today. If you rewrite the history, for example with a squash or a rebase, or change `factkeep.toml`, `price/hosting@2` can become another version than before. Then a fact can point to the wrong version of its source.

@@ -558,7 +558,8 @@ run = ["python3", "lines.py"]
 
 /// The same team with two files: `aa…` is the playbook, and `bb…` the bundle.
 fn with_files<S: Store>(store: &Arc<S>, world: &World<MemoryStore>) -> Team<S> {
-    let read = |sha256: &str| Ok(if sha256.starts_with('a') { BOOK } else { SALES }.as_bytes().to_vec());
+    let book = |sha256: &str| if sha256.starts_with('a') { BOOK } else { SALES }.as_bytes().to_vec();
+    let read = move |sha256: &str| common::kept(sha256).or_else(|_| Ok(book(sha256)));
     Team::new(Arc::clone(store), Arc::clone(&world.clock)).with_reader(read)
 }
 
@@ -647,9 +648,9 @@ fn a_decision_and_a_mandate_never_cross() {
         block_on(world.team.write(&agent("writer"), vec![Write::new(key(name), fact)], expected)).unwrap();
     };
     let terms = |checks: serde_json::Value| {
-        json!({"_mandate": {
+        common::mandate(&json!({
             "covers": {"scope": "shop/market", "from": ["agents"]}, "until": "2026-03-20", "check": checks,
-        }})
+        }))
     };
     let agrees = json!([{"rule": "agrees-with", "scope": "shop/supplier", "percent": 2}]);
     let cases = [
@@ -661,8 +662,8 @@ fn a_decision_and_a_mandate_never_cross() {
     for (about, act, checks) in cases {
         at_every_call(
             |world| {
-                write(world, "sys/mandates/tea", terms(checks.clone()));
-                world.judge("sys/mandates/tea", 1, Judged::Approve);
+                write(world, "mandates/tea", terms(checks.clone()));
+                world.judge("mandates/tea", 1, Judged::Approve);
                 let fact = Fact::new(json!(4), Kind::Asserted, Status::Proposed);
                 let of_another = vec![Expected { key: key("shop/supplier/tea"), version: None }];
                 let supplier = vec![Write::new(key("shop/supplier/tea"), fact)];
@@ -681,6 +682,11 @@ fn a_decision_and_a_mandate_never_cross() {
             },
             |world, ()| {
                 let ruling = world.get(&format!("sys/reviews/{TEA}/ruling")).unwrap();
+                assert_eq!(
+                    ruling.fact.rests_on[0].version,
+                    Version(2),
+                    "a mandate was asked about the new one"
+                );
                 let decided = world.get(&format!("sys/reviews/{about}/decision"));
                 let is_before = decided.is_some_and(|decided| decided.commit < ruling.commit);
                 let accepted = Ruling::read(&ruling.fact).unwrap().accepted;
@@ -688,6 +694,40 @@ fn a_decision_and_a_mandate_never_cross() {
             },
         );
     }
+}
+
+/// A person says yes to an inner mandate while an agent writes what it would hold. Whoever comes first, the outer one does
+/// not decide alone after that yes.
+#[test]
+fn a_yes_to_an_inner_mandate_is_not_missed() {
+    let write = |world: &World<MemoryStore>, name: &str, terms: &serde_json::Value| {
+        let fact = Fact::new(common::mandate(terms), Kind::Asserted, Status::Proposed);
+        let expected = vec![Expected { key: key(name), version: None }];
+        block_on(world.team.write(&agent("writer"), vec![Write::new(key(name), fact)], expected)).unwrap();
+    };
+    at_every_call(
+        |world| {
+            let covers = json!({"scope": "shop", "from": ["agents"]});
+            write(world, "mandates/all", &json!({"covers": covers, "until": "2026-03-20"}));
+            world.judge("mandates/all", 1, Judged::Approve);
+            let only_five = json!([{"rule": "one-of", "values": [5]}]);
+            let inner = json!({"covers": covers, "until": "2026-03-20", "check": only_five});
+            write(world, "mandates/all/tea", &inner);
+        },
+        |team, ()| {
+            let fact = Fact::new(json!(4), Kind::Asserted, Status::Proposed);
+            let expected = vec![Expected { key: key("shop/tea"), version: None }];
+            block_on(team.write(&agent("writer"), vec![Write::new(key("shop/tea"), fact)], expected))
+                .unwrap();
+        },
+        |world, ()| world.judge("mandates/all/tea", 1, Judged::Approve),
+        |world, ()| {
+            let ruling = world.get("sys/reviews/shop/tea/ruling").unwrap();
+            let yes = world.get("sys/reviews/mandates/all/tea/decision").unwrap();
+            let accepted = Ruling::read(&ruling.fact).unwrap().accepted;
+            assert_eq!(accepted, ruling.commit < yes.commit, "{:?}", ruling.fact.value);
+        },
+    );
 }
 
 /// Scenario: runs: The no comes late

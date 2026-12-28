@@ -29,6 +29,29 @@ impl Person<'_> {
     }
 }
 
+/// A page keeps the sign and the colour that somebody chose for it, so that people know it there too.
+#[test]
+fn a_page_in_the_trash_has_its_own_sign() {
+    let folder = Folder::new();
+    let key = folder.key("acme", "people/ana", "work").1;
+    let server = folder.serve();
+    let looks = json!({"markdown": "---\nicon: leaf\ncolor: green\n---\n\nTea\n"});
+    for (name, body) in [("teas/plain", &json!({"markdown": "Tea"})), ("teas/green", &looks)] {
+        for (saw, trashed) in [(None, false), (Some(1), true)] {
+            let page = json!({"title": "Tea", "body": body, "trashed": trashed});
+            let made = json!({"artifacts": [{"key": name, "saw": saw, "artifact": {"_artifact": page}}]});
+            server.post(&key, "/v1/team/push", &made).is(200);
+        }
+    }
+    let cookie = sign_in(&server, &key);
+    for path in ["/v1/trash", "/api/trash"] {
+        let told = server.ask("GET", path, &[("Cookie", &cookie)], b"").is(200).json();
+        let looks = |at: usize| ["icon", "color"].map(|word| told["pages"][at][word].clone());
+        assert_eq!(looks(0), [json!("leaf"), json!("green")], "{path}");
+        assert_eq!(looks(1), [Value::Null, Value::Null], "{path}");
+    }
+}
+
 /// Scenario: page-editing: Someone looks for what is in the trash
 #[test]
 fn the_trash_lists_what_is_in_it() {

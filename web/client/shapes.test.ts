@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import type { Accepted, AcceptedWay, Agents, Assigned, AtWork, Beginning, Called, ChangedCollection, Computer, Favourites, FieldRefused, FieldSet, Found, Head, Journal, Keys, LeftOver, Logins, MadeKey, MandateAsked, MandateList, MandateStory, Me, Members, NewsTold, Page, Places, RoleSet, Rows, SpaceMade, Spaces, StartText, TaskLine, Tasks, TaskStory, TextFile, Tips, Today, Tried, Trust, Undone, Versions } from "./shapes.ts";
+import type { Accepted, AcceptedWay, Agents, Assigned, AtWork, Beginning, Called, ChangedCollection, Computer, Favourites, FieldRefused, FieldSet, Found, Head, Journal, Keys, LeftOver, Logins, MadeKey, MandateAsked, MandateChanged, MandateList, MandateStory, Me, Members, NewsTold, Page, PageSaved, Places, Reviewed, RoleSet, Rows, SpaceMade, Spaces, StartText, TaskLine, Tasks, TaskStory, TextFile, Tips, Today, Trash, Tried, Trust, Undone, Versions } from "./shapes.ts";
 
 // A Rust test reads the part between the two marks as JSON, and compares each with a real answer. TypeScript compares
 // them with the types. So neither can change alone. `fr\u006fm` is written so that `cargo xtask check` does not take it
@@ -46,6 +46,66 @@ const samples = /* samples */ {
     ],
     "standing": "waiting", "waits": false, "may_approve": true, "fields": [], "values": [], "moved": [], "rests_on": [],
     "upto": 1
+  },
+  "reviewed": {
+    "before": null,
+    "blocks": [{"marks": [], "n": 0, "problem": null, "shape": "code", "text": "kind: green\nseen: [ana, ben]\nraw: {a: 1}\nleft:"}, {"level": 1, "marks": [], "n": 1, "shape": "heading", "text": "Zhu"}],
+    "by": "people/ana",
+    "cannot_read": [],
+    "cannot_read_total": 0,
+    "cites": [],
+    "cites_hidden": 0,
+    "comments": [],
+    "comments_hidden": 0,
+    "decision": null,
+    "due": null,
+    "evidence": [],
+    "gone": false,
+    "ignored": 0,
+    "key": "teas/zhu",
+    "kind": "document",
+    "latest": 1,
+    "left_out": [],
+    "mark": "1008c234",
+    "moved": [],
+    "problems": [],
+    "recorded_at": "2026-02-06T09:00:00Z",
+    "shown": "85fc1e58",
+    "since": null,
+    "sources": {},
+    "sources_total": 0,
+    "standing": "waiting",
+    "terms": {"due": null, "kind": "asserted", "public_at": null, "status": "supported", "valid": null},
+    "text": "",
+    "title": "Zhu",
+    "title_cut": false,
+    "unchecked": false,
+    "utc_offset": 0,
+    "version": 1,
+    "versions": [{"act": null, "act_by": null, "recorded_at": "2026-02-06T09:00:00Z", "version": 1, "wrote": [["session", "run-1"], ["person", "people/ana"]]}],
+    "weak": []
+  },
+  "saved": {
+    "key": "teas/zhu", "version": 1, "newest": 1, "title": "Zhu", "at": "2026-02-06T09:00:00Z",
+    "by": { "person": "people/ana", "session": "run-1" },
+    "writes": true, "from_file": null, "frame": { "font": "serif", "locked": true }, "look": {}, "links": {}, "written": false, "joined": false,
+    "locked": { "key": "teas/zhu", "at": "2026-02-06T09:00:00Z", "by": { "person": "people/ana", "session": "run-1" } },
+    "properties": {
+      "beside": [],
+      "list": [
+        { "name": "kind", "held": "green" },
+        { "name": "seen", "held": ["ana", "ben"], "choice": true },
+        { "name": "raw", "held": { "as_is": "{a: 1}" } },
+        { "name": "left", "held": null }
+      ]
+    },
+    "doc": {
+      "type": "doc",
+      "content": [
+        { "type": "front", "attrs": { "text": "kind: green" } },
+        { "type": "heading", "attrs": { "level": 1 }, "content": [{ "type": "text", "text": "Zhu" }] }
+      ]
+    }
   },
   "field": {
     "key": "teas/zhu", "version": 2,
@@ -123,8 +183,8 @@ const samples = /* samples */ {
     "total": 1
   },
   "versions": {
-    "id": "F1-1-V3H4", "key": "teas/zhu", "upto": 1, "complete": true,
-    "versions": [{ "version": 1, "from": 1, "by": { "person": "people/ana", "session": "run-1" }, "at": "2026-02-06T09:00:00Z" }]
+    "id": "F1-2-V3H4", "key": "teas/zhu", "upto": 1, "complete": true,
+    "versions": [{ "version": 1, "fr\u006fm": 1, "by": { "person": "people/ana", "session": "run-1" }, "at": "2026-02-06T09:00:00Z" }]
   },
   "favourites": {
     "favourites": [
@@ -132,6 +192,13 @@ const samples = /* samples */ {
         "id": "F1-2-V3H4", "title": "Zhu", "opens": true, "icon": "leaf", "version": 1, "at": "2026-02-06T09:00:00Z",
         "by": { "person": "people/ana", "session": "run-1" } } }
     ]
+  },
+  "trash": {
+    "pages": [
+      { "id": "F1-2-V3H4", "key": "teas/pu", "version": 2, "title": "Pu", "opens": true, "icon": "leaf", "color": "green", "file": null, "at": "2026-02-06T09:00:00Z",
+        "by": { "person": "people/ana", "session": "run-1" } }
+    ],
+    "total": 1, "complete": true, "upto": 1
   },
   "spaces": { "spaces": [{ "address": "acme", "name": "Acme", "role": "manage", "you": "people/ana" }] },
   "made": { "address": "52963337affb55cd", "name": "Two", "secret": "fk_1", "you": "people/ana" },
@@ -561,8 +628,8 @@ const samples = /* samples */ {
         "corrected": 1,
         "given_at": "2026-02-06T09:00:00Z",
         "given_by": "people/ana",
-        "in_words": "Up to 20 changes a day from all agents below shop/market count at once if they pass 1 check, and nobody looks at them before. That includes new versions of what people wrote or approved. Small steps can add up where no person and no other check ever settled a value.",
-        "mandate": "sys/mandates/tea-prices",
+        "in_words": "Up to 20 changes a day from all agents below shop/market count at once if they pass 1 check, and nobody looks at them before. That includes new versions of what people wrote or approved. Many small changes can add up to a big one if nobody has ever approved the value.",
+        "mandate": "mandates/tea-prices",
         "of_last": 3,
         "over": false,
         "paused": { "at": "2026-02-06T09:00:00Z", "by": "people/ana", "why": "people/ana stopped it" },
@@ -578,6 +645,7 @@ const samples = /* samples */ {
         "stopped": 4,
         "suggested_at": "2026-02-06T09:00:00Z",
         "suggested_by": "agents/writer",
+        "title": "A mandate",
         "today": 3,
         "waits": 2
       }
@@ -598,15 +666,18 @@ const samples = /* samples */ {
     "corrected": 1,
     "given_at": "2026-02-06T09:00:00Z",
     "given_by": "people/ana",
-    "in_words": "Up to 20 changes a day from all agents below shop/market count at once if they pass 1 check, and nobody looks at them before. That includes new versions of what people wrote or approved. Small steps can add up where no person and no other check ever settled a value.",
+    "in_words": "Up to 20 changes a day from all agents below shop/market count at once if they pass 1 check, and nobody looks at them before. That includes new versions of what people wrote or approved. Many small changes can add up to a big one if nobody has ever approved the value.",
     "looked": 1,
-    "mandate": "sys/mandates/tea-prices",
+    "mandate": "mandates/tea-prices",
+    "title": "A mandate",
     "more_policies": 0,
+    "looks": { },
     "next": {
+      "about": { "by": { "agent": "agents/writer" }, "text": "Because the list is long." },
       "checks": [
         {
-          "but": "Small steps can add up where no person and no other check ever settled a value.",
-          "name": "Moves little",
+          "but": "Many small changes can add up to a big one if nobody has ever approved the value.",
+          "name": "Changes only a little",
           "says": [{ "text": "By at most 10 percent, up or down" }]
         }
       ],
@@ -619,6 +690,7 @@ const samples = /* samples */ {
         "sample": 100,
         "until": "2026-06-30"
       },
+      "title": "A mandate",
       "version": 2,
       "words": [
         { "text": "Changes fr\u006fm " },
@@ -631,11 +703,13 @@ const samples = /* samples */ {
         { "text": " That includes new versions of what people wrote or approved." }
       ]
     },
+    "next_words": [{ "marks": [], "n": 0, "shape": "paragraph", "text": "Because the list is long." }],
     "now": {
+      "about": { "by": { "agent": "agents/writer" }, "text": "Because the list is long." },
       "checks": [
         {
-          "but": "Small steps can add up where no person and no other check ever settled a value.",
-          "name": "Moves little",
+          "but": "Many small changes can add up to a big one if nobody has ever approved the value.",
+          "name": "Changes only a little",
           "says": [{ "text": "By at most 20 percent, up or down" }]
         }
       ],
@@ -648,6 +722,7 @@ const samples = /* samples */ {
         "sample": 100,
         "until": "2026-06-30"
       },
+      "title": "A mandate",
       "version": 1,
       "words": [
         { "text": "Changes fr\u006fm " },
@@ -660,6 +735,7 @@ const samples = /* samples */ {
         { "text": " That includes new versions of what people wrote or approved." }
       ]
     },
+    "now_words": [{ "marks": [], "n": 0, "shape": "paragraph", "text": "Because the list is long." }],
     "of_last": 3,
     "over": false,
     "paused": { "at": "2026-02-06T09:00:00Z", "by": "people/ana", "why": "people/ana stopped it" },
@@ -744,7 +820,7 @@ const samples = /* samples */ {
     "given_at": "2026-02-06T09:00:00Z",
     "given_by": "people/ana",
     "key": "shop/market/zhu",
-    "mandate": { "key": "sys/mandates/tea-prices", "version": 1 },
+    "mandate": { "key": "mandates/tea-prices", "version": 1 },
     "sources": [{ "quote": "Now 4.1.", "source": "mail/harbour" }],
     "version": 2
   },
@@ -752,7 +828,8 @@ const samples = /* samples */ {
     "accepted": 3,
     "changes": 7,
     "decided": 4,
-    "in_words": "Up to 20 changes a day from all agents below shop/market count at once if they pass 1 check, and nobody looks at them before. That includes new versions of what people wrote or approved. Small steps can add up where no person and no other check ever settled a value.",
+    "in_words": "Up to 20 changes a day from all agents below shop/market count at once if they pass 1 check, and nobody looks at them before. That includes new versions of what people wrote or approved. Many small changes can add up to a big one if nobody has ever approved the value.",
+    "looks": { },
     "mistakes": [{ "key": "shop/market/mao", "refused": true, "version": 2 }],
     "mistakes_total": 1,
     "stopped": [
@@ -789,12 +866,14 @@ const samples = /* samples */ {
     "rests": [{ "key": "shop/offer", "version": 1 }],
     "upto": 19
   },
-  "mandate_asked": { "commit": 19, "for": "agents/writer", "task": "sys/tasks/2026-02-06-6ed03d6a9fd0/mandate" }
+  "mandate_asked": { "commit": 19, "for": "agents/writer", "task": "sys/tasks/2026-02-06-6ed03d6a9fd0/mandate" },
+  "mandate_changed": { "commit": 21, "mandate": "mandates/tea-prices", "version": 3 }
 } /* end */ satisfies {
   news: NewsTold;
   head: Head;
   me: Me;
   page: Page;
+  saved: PageSaved;
   field: FieldSet;
   refused: FieldRefused;
   members: Members;
@@ -810,7 +889,9 @@ const samples = /* samples */ {
   places: Places;
   found: Found;
   versions: Versions;
+  reviewed: Reviewed;
   favourites: Favourites;
+  trash: Trash;
   spaces: Spaces;
   made: SpaceMade;
   journal: Journal;
@@ -838,6 +919,7 @@ const samples = /* samples */ {
   tried: Tried;
   undone: Undone;
   mandate_asked: MandateAsked;
+  mandate_changed: MandateChanged;
 };
 
 test("the samples are JSON, as the server would send them", () => {

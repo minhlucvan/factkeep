@@ -32,10 +32,10 @@ pub use following::{
     UnsureStep, WaitsForMe, WorkAt, WorkIs,
 };
 pub use mandates::{
-    AcceptedAsk, AcceptedFact, AcceptedList, AskForMandate, AskedFor, AskedForMandate, Changing, KeptBack,
-    LeftAsk, LeftFact, LeftList, MandateAsk, MandateDay, MandateInWords, MandateLine, MandateList,
-    MandateStory, Moved, PauseMandate, ResumeMandate, Sampled, TakenBack, Tried, TryMandate, UndoMandate,
-    Undone, Way, WayAsk, WouldAccept, WouldStop,
+    AboutPlace, AcceptedAsk, AcceptedFact, AcceptedList, AskForMandate, AskedFor, AskedForMandate,
+    ChangeMandate, ChangedMandate, Changing, KeptBack, LeftAsk, LeftFact, LeftList, MandateAsk, MandateDay,
+    MandateInWords, MandateLine, MandateList, MandateStory, Moved, PauseMandate, ResumeMandate, Sampled,
+    TakenBack, Tried, TryMandate, UndoMandate, Undone, Way, WayAsk, WouldAccept, WouldStop,
 };
 pub use pages::{
     CommentPage, CommentedPage, ConfirmedPage, DecidePage, DecidedPage, Framed, KeepAnswer, KeepAtHand,

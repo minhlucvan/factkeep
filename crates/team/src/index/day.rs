@@ -159,7 +159,7 @@ impl Index {
             Some(Wants::Folder)
         } else if Steps::page(key).is_some() {
             self.page_of_steps(key).filter(|page| !page.trashed).map(|_| Wants::Steps)
-        } else if self.suggested.contains(key) {
+        } else if self.suggested.get(key).is_some_and(|is_folder| *is_folder) {
             Some(Wants::Mandate)
         } else if !draft.artifact {
             None

@@ -1,3 +1,4 @@
+import { Watchers } from "./watchers.ts";
 import { afterEach, expect, test, vi } from "vitest";
 
 import type { Tab } from "./news.ts";
@@ -12,16 +13,24 @@ afterEach(() => {
   for (const one of open.splice(0)) one.close();
 });
 
+const kept = (isSaved: boolean) => {
+  const watchers = new Watchers();
+  return { isSaved, now: vi.fn(), forget: vi.fn(), watch: (tell: () => void) => watchers.add("", tell), tell: () => watchers.tell("") };
+};
 const ana = { workspace: "tea", title: "Tea", name: "people/ana", role: "manage" } as Me;
 
 /** A tab, and a server with an open line, on which it says what is `written`. */
-function tab(now = { upto: 3, who: "people/ana" as string | null, left: false }) {
+function tab(now = { upto: 3, who: "people/ana" as string | null, left: false, away: undefined as "all" | "news" | "proxy" | undefined }) {
   const asked: string[] = [];
   const lines = new Set<(event: NewsEvent) => void>();
+  const ends = new Set<() => void>();
   const sight: (() => void)[] = [];
   const say = (status: number, said: unknown) => new Response(JSON.stringify(said), { status });
   const wire = new Wire("", async (path, how) => {
     asked.push(String(path));
+    if (now.away === "all" || (now.away && path === "/v1/news")) throw new TypeError("no line");
+    // Something before the server speaks in its place.
+    if (now.away === "proxy") return say(502, { message: "bad gateway" });
     if (now.left) return say(404, { code: "no_space", message: "you are not in it" });
     if (!now.who) return say(401, { code: "no_key", message: "your key has ended" });
     if (String(path).startsWith("/s/tea/api/activity")) return say(200, { changed: [], since: 0, total: 0, upto: now.upto });
@@ -33,8 +42,15 @@ function tab(now = { upto: 3, who: "people/ana" as string | null, left: false })
         const tell = (event: NewsEvent) => told.enqueue(new TextEncoder().encode(`event: ${event.event}\nid: ${now.upto}\ndata: ${JSON.stringify(event)}\n\n`));
         tell({ event: "hello", spaces: [{ space: "tea", role: ana.role, upto: now.upto }] });
         lines.add(tell);
+        const end = () => {
+          lines.delete(tell);
+          ends.delete(end);
+          told.error(new Error("broken"));
+        };
+        ends.add(end);
         how?.signal?.addEventListener("abort", () => {
           lines.delete(tell);
+          ends.delete(end);
           told.error(new Error("stopped"));
         });
       },
@@ -63,11 +79,17 @@ function tab(now = { upto: 3, who: "people/ana" as string | null, left: false })
   const tells = (event: NewsEvent) => {
     for (const tell of lines) tell(event);
   };
+  /** Every line breaks, and no new one comes. */
+  const goesAway = async (how: "all" | "news" | "proxy" = "all") => {
+    now.away = how;
+    for (const end of [...ends]) end();
+    await vi.waitFor(() => expect(space.isAway).toBe(true), 3_000);
+  };
   const turns = (isSeen: boolean) => {
     look.isSeen = isSeen;
     for (const tell of [...sight]) tell();
   };
-  return { asked, now, space, tells, written, comesIntoSight: () => turns(true), leavesSight: () => turns(false) };
+  return { asked, goesAway, now, space, tells, written, comesIntoSight: () => turns(true), leavesSight: () => turns(false) };
 }
 
 const seen = (space: Space, question: string) => {
@@ -208,6 +230,27 @@ test("whoever is taken out of the space sees nothing of it", async () => {
   expect(list().answer).toBeUndefined();
 });
 
+test("what is saved piece by piece counts while it is not saved, and is forgotten with the space", async () => {
+  const { now, space } = tab();
+  const [saved, open] = [kept(true), kept(false)];
+  const heard: string[] = [];
+  space.watchSaved(() => heard.push(space.saved));
+  space.keep("p-1", saved);
+  space.keep("p-2", open);
+  expect(space.saved, "nobody reads “Saved” while a text waits").toBe("not all");
+  open.isSaved = true;
+  open.tell();
+  expect(heard).toEqual(["all"]);
+  open.isSaved = false;
+  expect(space.unsaved).toBe(1);
+  expect(await space.access.unsaved()).toBe(1);
+  now.left = true;
+  await expect(space.act("/v1/x", {}, [])).rejects.toThrow();
+  expect(space.access.state).toEqual({ is: "left", why: "no longer in", lost: 1 });
+  expect([saved.forget, open.forget].map(({ mock }) => mock.calls.length)).toEqual([1, 1]);
+  expect(space.unsaved).toBe(0);
+});
+
 test("whoever looks hears when all of their changes are on the server", async () => {
   const { space, now } = tab();
   const heard: string[] = [];
@@ -226,4 +269,51 @@ test("whoever looks hears when all of their changes are on the server", async ()
   end();
   space.words.type("tea", "answer", "More");
   expect(heard).toHaveLength(6);
+});
+
+test("that someone looked at a page is told by the way: nothing waits for it, and nothing says that it failed", async () => {
+  const { space, asked, now } = tab();
+  const heard: string[] = [];
+  space.watchSaved(() => heard.push(space.saved));
+  await space.looked("teas/green", 3, []);
+  expect(asked).toContain("/s/tea/v1/do/page.seen");
+  expect(heard).toEqual([]);
+  now.left = true;
+  await space.looked("teas/green", 3, []);
+  expect(heard).not.toContain("on its way");
+});
+
+test("no answer is drawn beside the word that the server is away", async () => {
+  const { goesAway, space } = tab();
+  const list = seen(space, "/api/pages");
+  await vi.waitFor(() => expect(list().state).toBe("fresh"));
+  await goesAway("news");
+  const drawn: boolean[] = [];
+  space.answers.watch("/api/other", () => void drawn.push(space.isAway));
+  await vi.waitFor(() => expect(drawn).toEqual([false]));
+});
+
+test("a no of the server is an answer, and silence or a word from something before it is none", async () => {
+  const { goesAway, now, space } = tab();
+  await goesAway();
+  await expect(space.act("/v1/x", {}, [])).rejects.toThrow("does not answer");
+  expect(space.isAway).toBe(true);
+  now.away = "proxy";
+  await expect(space.act("/v1/x", {}, [])).rejects.toThrow("bad gateway");
+  expect(space.isAway).toBe(true);
+  now.away = "news";
+  now.left = true;
+  await expect(space.act("/v1/x", {}, [])).rejects.toThrow("not in it");
+  expect(space.isAway).toBe(false);
+});
+
+test("whoever signs in again after the server was away does not read that it still is", async () => {
+  const { goesAway, now, space, comesIntoSight } = tab();
+  await goesAway();
+  // Another tab said so.
+  space.access.loginEnded();
+  now.away = undefined;
+  comesIntoSight();
+  await vi.waitFor(() => expect(space.access.state).toEqual({ is: "here" }));
+  expect(space.isAway).toBe(false);
 });
