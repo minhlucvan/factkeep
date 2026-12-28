@@ -100,9 +100,14 @@ fn killed_in(hook: &str) -> (Repo, Snapshot) {
 #[test]
 fn a_commit_that_was_not_made_is_taken_back() {
     let (repo, before) = killed_in(&format!("{KILL}\nexit 1"));
+    // As if it had been killed while it tried whether the disk has room.
+    let journal: serde_json::Value = serde_json::from_str(&repo.text(".git/factkeep-writing.json")).unwrap();
+    let tried = repo.dir.path().join(format!(".git/.factkeep-{}-7.tmp", journal["process"]));
+    std::fs::write(&tried, "0").unwrap();
     let store = repo.open();
     repo.hook("pre-commit", "");
     assert_eq!(repo.snapshot(), before);
+    assert!(!tried.exists());
     assert!(!repo.dir.path().join(".git/index.lock").exists());
     let done = write(&store, &[("spend", number(2), Some(1)), ("deep/fresh", number(2), None)]).unwrap();
     assert_eq!(done.versions, [Version(2), Version(1)]);

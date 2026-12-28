@@ -1051,7 +1051,7 @@ The message can change between releases. The code does not. `current` is there w
 | `project` | `.factkeep.toml` is missing, wrong or already there | Read the message |
 | `not_a_vault` | `build` was used, but there are no notes and no files to make | Use a vault, or name a `[[surface]]` |
 | `forbidden` | Your key does not allow this. Only a [server](server.md) says so | Ask for another key, or leave the status out so that a person can accept it |
-| `storage` | The store or Git refused | Read the message. It can be a full disk, but also a note with changes that are not committed |
+| `storage` | The store or Git refused | Read the message. It says so if the disk is full. It can also be a note with changes that are not committed |
 | `no_key` | There is no key for this server, or it is wrong or has ended | Run `factkeep login`, or ask for a new key |
 | `no_agent` | You are an agent and have not logged in, or a person or another agent runs `folder sync` than the one that the rule names. Nothing was done | Run the line in the message: `factkeep login --as agents/NAME` |
 | `not_confirmed` | A first copy needs a yes. Nothing was copied | Read what would be copied and who can read it, then add `--yes` |

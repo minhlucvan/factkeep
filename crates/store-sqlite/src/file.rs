@@ -103,6 +103,9 @@ pub(crate) fn backend(error: rusqlite::Error) -> StoreError {
         Some(ErrorCode::DatabaseCorrupt | ErrorCode::NotADatabase) => {
             "the file is damaged: restore it from a backup"
         }
+        Some(ErrorCode::SystemIoFailure) => {
+            "look whether the disk is full and make room, then read the facts again before you repeat a commit"
+        }
         _ => "check the disk and the file, then read the facts again before you repeat a commit",
     };
     StoreError::Backend(format!("{error}: {advice}"))
@@ -166,6 +169,21 @@ fn use_log(connection: &Connection, patience: Duration) -> Result<(), StoreError
                 std::thread::sleep(Duration::from_millis(2));
             }
             Err(error) => return Err(backend(error)),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Whoever opens a file on a full disk hears no more than this from SQLite, because it cannot make its files beside it.
+    #[test]
+    fn an_error_of_the_disk_says_to_look_for_room() {
+        for code in [rusqlite::ffi::SQLITE_IOERR_SHMSIZE, rusqlite::ffi::SQLITE_FULL] {
+            let error = rusqlite::Error::SqliteFailure(rusqlite::ffi::Error::new(code), None);
+            let said = backend(error).to_string();
+            assert!(said.contains("disk is full"), "{said}");
         }
     }
 }

@@ -16,6 +16,14 @@ use crate::index::Behind;
 /// What a caller hears when this computer is at fault. The log has the rest.
 const OUR_FAULT: &str = "the server could not do this: try again, and if it lasts, tell the person who runs it to look at its log";
 
+/// The same if the disk is full. The person who runs the server can mend that, and nobody needs the log for it.
+const NO_ROOM: &str = "the disk of this server is full, so this was not written. What was saved before is safe. Tell the person who runs it to make room: then it goes on by itself, and you can try again";
+
+/// What a full disk is called by SQLite, by the system and by [`NO_ROOM`]. The fault comes here as words from many
+/// places, and SQLite and the system have only these.
+const FULL: [&str; 3] =
+    ["database or disk is full", "No space left on device", "the disk of this server is full"];
+
 /// A refusal on its way to the caller.
 #[derive(Debug)]
 pub struct Refused {
@@ -101,7 +109,8 @@ impl Refused {
     /// Something here is broken. The caller cannot repair it, and must not learn how this computer looks inside.
     pub(crate) fn broken(why: &str) -> Self {
         eprintln!("factkeep: {why}");
-        Self::new(StatusCode::INTERNAL_SERVER_ERROR, "storage", OUR_FAULT)
+        let is_full = FULL.iter().any(|words| why.contains(words));
+        Self::new(StatusCode::INTERNAL_SERVER_ERROR, "storage", if is_full { NO_ROOM } else { OUR_FAULT })
     }
 
     fn reported(code: &str, body: impl Serialize) -> Self {
@@ -211,12 +220,12 @@ impl From<StoreError> for Refused {
             return Self { status: StatusCode::NOT_FOUND, body: json!(refusal), seeks: None };
         }
         let report = factkeep_app::Error::from(error.clone()).report();
-        let store = match error {
-            StoreError::Backend(_) => StoreError::Backend(OUR_FAULT.into()),
-            other => other,
-        };
         let mut refused = Self::reported(report.code, &report);
         let message = refused.body["message"].as_str().unwrap_or_default().to_owned();
+        let store = match error {
+            StoreError::Backend(_) => StoreError::Backend(message.clone()),
+            other => other,
+        };
         refused.body = json!(Refusal {
             code: report.code.into(),
             message,
@@ -241,5 +250,59 @@ impl IntoResponse for Refused {
             headers.insert(RETRY_AFTER, HeaderValue::from_static("1"));
         }
         response
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, reason = "these are tests: a failure should stop them")]
+mod tests {
+    use super::*;
+
+    /// What SQLite says when a file cannot grow, made with a limit instead of a full disk.
+    fn no_room() -> rusqlite::Error {
+        let file = rusqlite::Connection::open_in_memory().unwrap();
+        file.execute_batch("CREATE TABLE a (b); PRAGMA max_page_count = 2").unwrap();
+        file.execute("INSERT INTO a VALUES (zeroblob(100000))", []).unwrap_err()
+    }
+
+    #[test]
+    fn a_full_disk_is_named_and_nothing_else_of_this_computer() {
+        let error = no_room();
+        assert_eq!(error.sqlite_error_code(), Some(rusqlite::ErrorCode::DiskFull));
+        let of_the_store = format!("`/srv/team/facts.db`: {error}: free some disk space, then try again");
+        let of_the_keys = crate::keys::failed(error);
+        let mut all: Vec<Refused> = vec![StoreError::Backend(of_the_store).into(), of_the_keys.into()];
+        if cfg!(unix) {
+            all.push(FilesError::Writing(std::io::Error::from_raw_os_error(28)).into());
+        }
+        // A tool of an agent gets a refusal that was made here already.
+        all.push(Refused::broken(all[0].body["message"].as_str().unwrap()));
+        for refused in all {
+            let said = refused.json();
+            assert_eq!((refused.status, refused.is("storage")), (StatusCode::INTERNAL_SERVER_ERROR, true));
+            for word in ["disk of this server is full", "was not written", "make room", "goes on by itself"] {
+                assert!(said.contains(word), "{word}: {said}");
+            }
+            for inside in ["/srv", "facts.db", "database", "os error", "look at its log"] {
+                assert!(!said.contains(inside), "{inside}: {said}");
+            }
+        }
+    }
+
+    /// A server that starts on a full disk hears this from SQLite, because it cannot make its files beside the store.
+    #[test]
+    fn a_start_on_a_full_disk_says_where_to_look() {
+        let code = |code| rusqlite::Error::SqliteFailure(rusqlite::ffi::Error::new(code), None);
+        for error in [code(rusqlite::ffi::SQLITE_FULL), code(rusqlite::ffi::SQLITE_IOERR_SHMSIZE)] {
+            let said = crate::keys::failed(error).to_string();
+            assert!(said.contains("look whether its disk is full"), "{said}");
+        }
+    }
+
+    #[test]
+    fn any_other_fault_does_not_blame_the_disk() {
+        let refused = Refused::from(StoreError::Backend("the file is damaged: restore it".into()));
+        assert_eq!(refused.body["message"], OUR_FAULT);
+        assert_eq!(refused.body["store"]["backend"], OUR_FAULT);
     }
 }
