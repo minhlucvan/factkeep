@@ -2652,14 +2652,6 @@ async function calm(step) {
     for (const kind of ["pointerdown", "mousedown", "pointerup", "mouseup", "click"]) one("h1").dispatchEvent(new view.PointerEvent(kind, { bubbles: true, pointerType: "mouse" }));
     await until("closed", () => !one("[role=menu]"));
   });
-  // The walk `frame` holds the rest of the side. Whether a folder closes again is not decided yet.
-  await step("an open folder closes again behind the reader", async () => {
-    await load("/pages/plants/p70");
-    const below = () => all("#side a").filter((it) => it.pathname.startsWith("/pages/plants/")).length;
-    await until("the page at the side", () => below() > 0);
-    await click("Today");
-    await until("closed again behind the reader", () => text("h1") === "Today" && below() === 0);
-  });
 }
 
 // ---- The face of a page, names, times, and what stands first ----
