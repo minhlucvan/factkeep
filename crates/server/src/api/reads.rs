@@ -15,6 +15,7 @@ use crate::workspace::Workspace;
 
 pub(crate) mod asked;
 pub(crate) mod changed;
+pub(crate) mod following;
 pub(crate) mod lists;
 pub(crate) mod named;
 pub(crate) mod news;

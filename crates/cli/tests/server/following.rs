@@ -1,0 +1,389 @@
+//! Work that follows a page, as the app and an agent meet it.
+
+use std::net::TcpStream;
+use std::thread;
+use std::time::{Duration, Instant};
+
+use serde_json::{Value, json};
+
+use crate::actions::act;
+use crate::client::{Answer, Folder, Server};
+use crate::reads::look;
+
+const PAGE: &str = "handbook/release";
+const CHECKS: &str = "handbook/what-we-check";
+const TEXT: &str = "\
+We do it when enough is ready.
+
+- Maker: builder
+- Tester: checker
+- Owner: Ana
+
+1. The maker puts everything together.
+2. The tester tries it, and goes through [What we check](what-we-check.md).
+3. The maker writes what is new, and puts it into [News](../news.md).
+4. The owner reads all of it and signs it.
+";
+
+struct Office {
+    folder: Folder,
+    server: Server,
+    ana: String,
+    /// Writes, and may not say yes.
+    ben: String,
+    builder: String,
+    checker: String,
+}
+
+impl Office {
+    fn new() -> Self {
+        let folder = Folder::new();
+        let key = |name: &str, role: &str| folder.key("acme", name, role).1;
+        let (ana, ben) = (key("people/ana", "approve"), key("people/ben", "work"));
+        let (builder, checker) = (key("agents/builder", "work"), key("agents/checker", "work"));
+        let server = folder.serve();
+        let office = Self { folder, server, ana, ben, builder, checker };
+        for agent in ["agents/builder", "agents/checker"] {
+            office.done(&office.ana, "member.place", &json!({"name": agent, "stands": "team"}));
+        }
+        for (page, title, text) in [
+            (CHECKS, "What we check", "- The prices are right."),
+            ("news", "News", "What is new."),
+            (PAGE, "How we release", TEXT),
+        ] {
+            office.done(&office.ben, "page.save", &json!({"key": page, "title": title, "text": text}));
+        }
+        office
+    }
+
+    /// The same, and Ana said yes to the steps.
+    fn ready() -> Self {
+        let office = Self::new();
+        office.done(&office.ben, "steps.read", &json!({"key": PAGE}));
+        office.done(&office.ana, "steps.decide", &json!({"key": PAGE, "saw": 1, "what": "approve"}));
+        office
+    }
+
+    #[track_caller]
+    fn done(&self, key: &str, action: &str, ask: &Value) -> Value {
+        act(&self.server, key, action, ask).is(200).json()
+    }
+
+    #[track_caller]
+    fn read(&self, what: &str) -> Value {
+        look(&self.server, &self.ben, what).is(200).json()
+    }
+
+    fn start(&self, line: &str) -> Value {
+        self.done(&self.ben, "run.follow", &json!({"key": PAGE, "line": line}))["run"].clone()
+    }
+
+    fn run(&self, run: &Value) -> Value {
+        self.read(&format!("run?run={}", run.as_str().unwrap()))
+    }
+
+    #[track_caller]
+    fn tool(&self, key: &str, name: &str, given: &Value) -> Value {
+        self.server.tool(key, name, given).unwrap()
+    }
+
+    /// The agent takes its step and hands in one page, or none.
+    fn hand_in(&self, key: &str, page: Option<&str>) {
+        let held = self.tool(key, "claim", &json!({}))["held"].clone();
+        let pages: Vec<Value> =
+            page.iter().map(|page| json!({"key": page, "title": "T", "markdown": "Words"})).collect();
+        self.tool(key, "push", &json!({"held": held, "documents": pages, "note": "x", "done": true}));
+    }
+
+    /// Work whose steps before the yes are done.
+    fn at_the_yes(&self, line: &str) -> Value {
+        let run = self.start(line);
+        self.hand_in(&self.builder, Some("release/all"));
+        self.hand_in(&self.checker, None);
+        self.hand_in(&self.builder, Some("release/news"));
+        run
+    }
+
+    /// The signature for exactly what the run shows.
+    fn signature(&self, run: &Value) -> Value {
+        let shown = self.run(run);
+        let one = |one: &Value| json!({"key": one["what"]["key"], "saw": one["what"]["version"], "place": one["place"]});
+        let results: Vec<Value> = shown["sign"].as_array().unwrap().iter().map(one).collect();
+        json!({"run": run, "step": "step-4", "results": results})
+    }
+}
+
+/// Scenario: page-runs: Release 14 begins
+/// Scenario: page-runs: Ana signs
+#[test]
+fn release_14_goes_from_the_words_to_the_signature() {
+    let office = Office::new();
+    let tried = office.done(&office.ben, "steps.read", &json!({"key": PAGE, "try": true}));
+    assert!(tried.get("version").is_none(), "{tried}");
+    let read = office.done(&office.ben, "steps.read", &json!({"key": PAGE}));
+    assert_eq!((&read["version"], &read["unsure"]), (&json!(1), &json!([])), "{read}");
+    let who: Vec<&Value> =
+        read["steps"]["steps"].as_array().unwrap().iter().map(|step| &step["who"]).collect();
+    assert_eq!(who, ["agents/builder", "agents/checker", "agents/builder", "people/ana"]);
+    // The server says where each link leads, and the team takes it from there.
+    let id = |page: &str| office.read(&format!("page?key={page}"))["id"].clone();
+    assert_eq!(read["steps"]["steps"][1]["uses"], id(CHECKS));
+    assert_eq!(read["steps"]["steps"][2]["to"], id("news"));
+
+    let shown = office.read(&format!("page/steps?key={PAGE}"));
+    assert!(shown.get("approved").is_none() && shown["waits"]["version"] == 1, "{shown}");
+    let early = act(&office.server, &office.ben, "run.follow", &json!({"key": PAGE, "line": "Release 14"}));
+    early.refused(400, "invalid");
+    office.done(&office.ana, "steps.decide", &json!({"key": PAGE, "saw": 1, "what": "approve"}));
+    let by_id = format!("page/steps?id={}", id(PAGE).as_str().unwrap());
+    assert_eq!(office.read(&by_id)["approved"]["version"], 1);
+    let all = office.read("steps");
+    assert_eq!((&all["pages"][0]["title"], &all["complete"]), (&json!("How we release"), &json!(true)));
+    assert_eq!(office.read("steps?scope=news")["pages"], json!([]));
+
+    let run = office.at_the_yes("Release 14");
+    let line = office.read(&format!("runs?of={PAGE}"))["runs"][0].clone();
+    assert_eq!((&line["run"], &line["work"]["title"]), (&run, &json!("Release 14")), "{line}");
+    let day = look(&office.server, &office.ana, "today").is(200).json();
+    assert_eq!((&day["mine"]["list"][0]["run"], &day["mine"]["list"][0]["is_yes"]), (&run, &json!(true)));
+
+    let signature = office.signature(&run);
+    assert_eq!(signature["results"].as_array().unwrap().len(), 2, "{signature}");
+    let mut less = signature.clone();
+    less["results"].as_array_mut().unwrap().pop();
+    act(&office.server, &office.ana, "run.sign", &less).refused(400, "invalid");
+    let signed = office.done(&office.ana, "run.sign", &signature);
+    assert_eq!(signed["work"]["stage"], "done", "{signed}");
+    let place = signature["results"][1]["place"].as_str().unwrap();
+    assert!(place.starts_with("news/"), "{place}");
+    office.read(&format!("page?key={place}"));
+}
+
+/// Scenario: page-steps: Someone who may not approve
+/// Scenario: page-runs: Someone else signs
+///
+/// A key can say that an agent may approve. The rules hold all the same, in the words of the list that people read.
+#[test]
+fn an_agent_does_nothing_that_is_kept_for_people() {
+    let office = Office::ready();
+    let boss = office.folder.key("acme", "agents/checker", "approve").1;
+    let run = office.at_the_yes("Release 14");
+    let rules = office.read("trust").to_string();
+    let result = office.signature(&run)["results"][0].clone();
+    for (action, ask, words) in [
+        (
+            "steps.decide",
+            json!({"key": PAGE, "saw": 1, "what": "approve"}),
+            "approving or refusing a version",
+        ),
+        ("run.give", json!({"run": run, "step": "step-4", "to": "agents/checker"}), "saying who does a step"),
+        ("run.done", json!({"run": run, "step": "step-4"}), "saying that a step is done"),
+        ("run.sign", office.signature(&run), "signing the results of work"),
+        (
+            "run.place",
+            json!({"run": run, "result": result["key"], "saw": result["saw"]}),
+            "choosing the place of a result",
+        ),
+        ("run.stop", json!({"run": run, "why": "x"}), "stopping a run"),
+    ] {
+        assert!(rules.contains(words), "{words} is not in the list: {rules}");
+        for key in [&boss, &office.builder] {
+            let refused = act(&office.server, key, action, &ask);
+            assert_eq!(refused.status, 403, "{action}: {}", refused.text());
+            assert!(refused.text().contains(words), "{action} is refused in other words: {}", refused.text());
+        }
+    }
+    assert_eq!(office.run(&run)["work"]["stage"], "waits");
+}
+
+/// Scenario: page-runs: It is stopped
+/// Scenario: page-runs: A person chooses the place
+#[test]
+fn whoever_may_only_write_goes_on_with_work_and_signs_nothing() {
+    let office = Office::ready();
+    let run = office.at_the_yes("Release 14");
+    let signature = office.signature(&run);
+    act(&office.server, &office.ben, "run.sign", &signature).refused(403, "forbidden");
+    let one = &signature["results"][0];
+    let place = json!({"run": run, "result": one["key"], "saw": one["saw"], "place": "news/all"});
+    office.done(&office.ben, "run.place", &place);
+    assert_eq!(office.signature(&run)["results"][0]["place"], "news/all");
+    // It is another place than the one that this signature names.
+    act(&office.server, &office.ana, "run.sign", &signature).refused(400, "invalid");
+    let stopped = office.done(&office.ben, "run.stop", &json!({"run": run, "why": "We wait for the tea"}));
+    assert_eq!(stopped["work"]["stage"], "stopped", "{stopped}");
+}
+
+/// Scenario: page-runs: The checker finds a mistake
+///
+/// Over MCP, with nothing but what the tools say.
+#[test]
+fn an_agent_with_only_tools_starts_work_and_sends_it_back() {
+    let office = Office::ready();
+    let list = office.tool(&office.checker, "playbook", &json!({"do": "list"}));
+    let mut start = list["pages"][0]["to_start"].clone();
+    assert_eq!(start["key"], PAGE, "{list}");
+    let shown = office.tool(&office.checker, "playbook", &json!({"do": "show", "key": PAGE}));
+    assert_eq!(shown["approved"]["version"], 1, "{shown}");
+    start["why"] = json!("Release 14");
+    let run = office.tool(&office.checker, "playbook", &start)["run"].clone();
+    let refused = office.server.tool(&office.checker, "playbook", &json!({"do": "start", "key": "win"}));
+    assert!(refused.unwrap_err()["message"].as_str().unwrap().contains("`scope` is missing"));
+
+    office.hand_in(&office.builder, Some("release/all"));
+    let held = office.tool(&office.checker, "claim", &json!({}))["held"].clone();
+    let back = |step: &str| json!({"held": held, "do": "send_back", "step": step, "text": "Milk is wrong"});
+    let refused = office.server.tool(&office.checker, "hold", &back("step-9")).unwrap_err();
+    assert!(refused["message"].as_str().unwrap().contains("`step-1` ("), "{refused}");
+    office.tool(&office.checker, "hold", &back("step-1"));
+    let again = office.tool(&office.builder, "claim", &json!({}));
+    assert!(again.to_string().contains("Milk is wrong"), "{again}");
+    let happened = office.run(&run)["happened"].clone();
+    assert!(happened.as_array().unwrap().iter().any(|one| one["what"] == "sent_back"), "{happened}");
+}
+
+/// Scenario: page-steps: Someone uses the key of another space
+#[test]
+fn another_space_gets_nothing_of_it() {
+    let office = Office::ready();
+    let run = office.start("Release 14");
+    let run = run.as_str().unwrap();
+    let other = office.folder.key("other", "people/eve", "manage").1;
+    for what in [format!("page/steps?key={PAGE}"), format!("run?run={run}")] {
+        assert_eq!(look(&office.server, &other, &what).status, 404, "{what}");
+    }
+    let (steps, runs) = (look(&office.server, &other, "steps"), look(&office.server, &other, "runs"));
+    assert_eq!((&steps.is(200).json()["pages"], &runs.is(200).json()["runs"]), (&json!([]), &json!([])));
+    for (action, ask) in [
+        ("steps.read", json!({"key": PAGE})),
+        ("steps.decide", json!({"key": PAGE, "saw": 1, "what": "refuse", "text": "x"})),
+        ("run.follow", json!({"key": PAGE, "line": "Release 15"})),
+        ("run.give", json!({"run": run, "step": "step-1", "to": "people/eve"})),
+        ("run.done", json!({"run": run, "step": "step-1"})),
+        ("run.sign", json!({"run": run, "step": "step-4", "results": []})),
+        ("run.send_back", json!({"run": run, "to": "step-1", "why": "x"})),
+        ("run.place", json!({"run": run, "result": "release/all", "saw": 1})),
+        ("run.stop", json!({"run": run, "why": "x"})),
+    ] {
+        assert_eq!(act(&office.server, &other, action, &ask).status, 404, "{action}");
+    }
+    let mine = office.run(&json!(run));
+    assert_eq!(mine["work"]["stage"], "running", "{mine}");
+}
+
+/// Kills the server at eight moments of the same action. Gives how often all of it was there, and how often nothing.
+fn killed(mut office: Office, action: &str, prepare: impl Fn(&Office, u32) -> (Value, Value)) {
+    const ROUNDS: u32 = 8;
+    let (mut whole, mut nothing, mut takes) = (0, 0, Duration::ZERO);
+    let key = if action == "run.follow" { office.ben.clone() } else { office.ana.clone() };
+    for round in 0..=ROUNDS {
+        let (run, ask) = prepare(&office, round);
+        let (address, key, ask) = (office.server.address.clone(), key.clone(), ask.to_string());
+        let path = format!("/v1/do/{action}");
+        let began = Instant::now();
+        let sent = thread::spawn(move || {
+            let mut stream = TcpStream::connect(address).unwrap();
+            let head = format!(
+                "POST {path} HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer {key}\r\nContent-Type: application/json\r\n\
+                 Content-Length: {}\r\nConnection: close\r\n\r\n{ask}",
+                ask.len()
+            );
+            std::io::Write::write_all(&mut stream, head.as_bytes()).unwrap();
+            Answer::read(stream, false).map(|answer| answer.status)
+        });
+        let mut answered = None;
+        if round == 0 {
+            // The first one is not disturbed, and says how long it takes.
+            assert_eq!(sent.join().unwrap(), Some(200));
+            takes = began.elapsed();
+        } else {
+            thread::sleep(takes * (round - 1) / ROUNDS);
+            office.server.child.kill().unwrap();
+            office.server.child.wait().unwrap();
+            answered = sent.join().unwrap();
+            office.server = office.folder.serve();
+        }
+        let is_done = is_whole(&office, action, &run, round);
+        assert!(
+            is_done || answered.is_none_or(|status| status != 200),
+            "round {round} was answered, and is lost"
+        );
+        *(if is_done { &mut whole } else { &mut nothing }) += 1;
+    }
+    println!("{action} killed {ROUNDS} times within {takes:?}: {whole} whole, {nothing} nothing");
+    assert!(nothing > 0, "no kill came before the end");
+}
+
+/// Whether all of the action is there. If it is neither all of it nor nothing, this stops.
+fn is_whole(office: &Office, action: &str, run: &Value, round: u32) -> bool {
+    match action {
+        "run.follow" => {
+            let title = format!("Release {round}");
+            let runs = office.read(&format!("runs?of={PAGE}"))["runs"].clone();
+            let mine: Vec<&Value> = runs
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|one| one["work"]["title"] == title.as_str())
+                .collect();
+            let Some(one) = mine.first() else {
+                let found = office.read("tasks");
+                assert!(!found.to_string().contains(&title), "a task without its run: {found}");
+                return false;
+            };
+            let story = office.run(&one["run"]);
+            assert_eq!(story["steps"].as_array().unwrap().len(), 4, "{story}");
+            office.read(&format!("page?key={}", one["work"]["page"]["key"].as_str().unwrap()));
+            true
+        }
+        "run.sign" => {
+            let story = office.run(run);
+            let is_done = story["work"]["stage"] == "done";
+            // Each page is at its place, or none is, and the yes of the step stands or falls with them.
+            for made in story["steps"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .flat_map(|step| step["made"].as_array().cloned().unwrap_or_default())
+            {
+                let Some(place) = made["place"].as_str() else { continue };
+                let there = look(&office.server, &office.ben, &format!("page?key={place}")).status == 200;
+                assert_eq!(there, is_done, "{place}: {story}");
+            }
+            is_done
+        }
+        _ => {
+            let story = office.run(run);
+            let is_open = story["steps"][0]["stage"] == "ready";
+            let is_told = story["happened"].as_array().unwrap().iter().any(|one| one["what"] == "sent_back");
+            assert_eq!(is_open, is_told, "{story}");
+            is_open
+        }
+    }
+}
+
+/// Scenario: page-runs: The program stops in between
+#[test]
+fn a_kill_leaves_all_of_a_start_or_nothing() {
+    killed(Office::ready(), "run.follow", |_, round| {
+        (json!(null), json!({"key": PAGE, "line": format!("Release {round}")}))
+    });
+}
+
+/// Scenario: page-runs: The program stops in between
+#[test]
+fn a_kill_leaves_all_of_a_signature_or_nothing() {
+    killed(Office::ready(), "run.sign", |office, round| {
+        let run = office.at_the_yes(&format!("Release {round}"));
+        (run.clone(), office.signature(&run))
+    });
+}
+
+/// Scenario: page-runs: The program stops in between
+#[test]
+fn a_kill_leaves_all_of_a_return_or_nothing() {
+    killed(Office::ready(), "run.send_back", |office, round| {
+        let run = office.at_the_yes(&format!("Release {round}"));
+        (run.clone(), json!({"run": run, "to": "step-1", "why": "Milk is wrong"}))
+    });
+}

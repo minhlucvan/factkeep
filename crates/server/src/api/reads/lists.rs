@@ -9,7 +9,7 @@ use axum::extract::{RawQuery, Request, State};
 use factkeep_contract::{CommitId, Key, Lock, Marks, Run, Task, Timestamp, Unreadable};
 use factkeep_team::shapes::{
     BoardAsk, BoardLine, ChangedFact, JournalAsk, JournalEntry, Line, MandateDay, NeedsYes, News, Sampled,
-    Stage, Under,
+    Stage, Under, WaitsForMe,
 };
 use pollster::block_on;
 use schemars::JsonSchema;
@@ -412,6 +412,10 @@ pub(crate) struct TodayRead {
     /// nothing, and are not among the others.
     #[serde(skip_serializing_if = "Option::is_none")]
     own: Option<Few<Named<NeedsYes>>>,
+    /// The work that waits for this person, the oldest first: a step of theirs, or one for nobody in work that they
+    /// started.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    mine: Option<Few<WaitsForMe>>,
     /// What agents ask, the oldest first.
     #[serde(skip_serializing_if = "Option::is_none")]
     questions: Option<Few<Line>>,
@@ -442,6 +446,7 @@ enum LastOfDay {
     Stopped(Timestamp, Key),
     Yes(Timestamp, Key),
     Own(Timestamp, Key),
+    Mine(Timestamp, Key),
     Questions(Key),
     News(Timestamp, Key),
 }
@@ -465,6 +470,7 @@ pub(crate) async fn today(
             sample: Vec::new(),
             yes: None,
             own: None,
+            mine: None,
             questions: None,
             news: None,
         };
@@ -496,6 +502,14 @@ pub(crate) async fn today(
             };
             let place = |one: &NeedsYes| LastOfDay::Own(one.at, one.what.key.clone());
             read.own = Some(first(&question, day.own, most, is_later, place)?.named(caller, needs_yes)?);
+        }
+        if is_first || matches!(last, Some(LastOfDay::Mine(..))) {
+            let is_later = |one: &WaitsForMe| match &last {
+                Some(LastOfDay::Mine(at, key)) => (one.at, &one.run) > (*at, key),
+                _ => true,
+            };
+            let place = |one: &WaitsForMe| LastOfDay::Mine(one.at, one.run.clone());
+            read.mine = Some(first(&question, day.mine, most, is_later, place)?);
         }
         if is_first || matches!(last, Some(LastOfDay::Questions(..))) {
             let is_later = |one: &Line| match &last {
@@ -533,6 +547,7 @@ pub(crate) async fn today(
         let is_whole = [
             read.yes.as_ref().is_none_or(|one| one.complete),
             read.own.as_ref().is_none_or(|one| one.complete),
+            read.mine.as_ref().is_none_or(|one| one.complete),
             read.questions.as_ref().is_none_or(|one| one.complete),
             read.news.as_ref().is_none_or(|one| one.complete),
         ];

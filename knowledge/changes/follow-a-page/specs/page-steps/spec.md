@@ -85,6 +85,10 @@ Reading steps SHALL need the right to write, and SHALL make a proposal at most. 
 - **WHEN** a person approves the page
 - **THEN** the steps still wait
 
+#### Scenario: Someone uses the key of another space
+- **WHEN** someone with a key of another space asks for the steps, the work or its page, or tries to change one of them
+- **THEN** nothing is found, nothing is changed, and the lists have nothing of it
+
 ### Requirement: A changed text says that the steps are older
 If the words of the page, or of a page that its steps were read from or use, are not those of the last decision, the page SHALL say that its steps are older. New work MUST follow the approved steps until a person approves others.
 

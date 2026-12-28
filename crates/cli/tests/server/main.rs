@@ -19,6 +19,7 @@ mod edges;
 mod editing;
 mod files;
 mod folders;
+mod following;
 mod holds;
 mod hooks;
 mod index;

@@ -147,26 +147,15 @@ What happened is read from the versions of the tasks, at most 20 of them, and fr
 | `playbook` | `start` takes the key of a page too, with the line in `why` and no `scope` | `list` shows such pages with the call that starts each one |
 | `hold` | `send_back`, with `step` and the reason in `text` | A wrong step is refused. The refusal names the step that the work is at, and is to name the earlier ones too, which it does not yet |
 
-The words were counted in `tools.json` of the suggestions, `44553fbc`, as the test counts them, for a person's key, whose list is the longest:
-
-| | Characters |
-| --- | --- |
-| Before | 9,979 |
-| With both | 10,062 |
-| With shorter words in `hold` | 10,029 |
-| With those of the suggestions too | 9,934 |
-
-So the shorter words of the suggestions come first, as a commit of their own. If the mandates add words, it is counted again. The change here is only in `hold` and `playbook`:
+The words were counted in `tools.json` of the suggestions, `971ab2c8`, as the test counts them, for a person's key, whose list is the longest: 9,910 characters before, and 9,993 with both. No field loses its words. 7 characters are left, so the shorter words of the suggestions have to be in the base first.
 
 | Where | New words |
 | --- | --- |
 | `hold` | For a task you hold: `renew` it, `ask` a person what you cannot decide, `give_up`, `reply` to a question on a page, or `send_back` the work to an earlier `step`. All but `renew` end your claim. |
 | `text` of `hold` | The question, what is done and left, your answer, or why |
-| `rests_on` of `hold` | For `reply`: what it rests on, as key@3 |
-| `minutes` of `hold` | None. `claim` says what it is |
 | `key` of `playbook` | To `start` its name or page, to `show` a key or a run |
 
-The session of the suggestions shortens `scope` of `check`, the example in `facts` of `push`, `learned` of `push` and `name` of `assign`.
+Only "for more time" beside `renew` goes. The field `minutes` still says what it is for.
 
 No test in this repository shows that agents still choose the right tool after such a change: `the_tools_are_short` counts, and `evals/find` measures the search without a model. A trial with agents costs money and is the lead's to start.
 
