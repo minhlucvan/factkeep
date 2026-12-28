@@ -45,6 +45,15 @@ test("an @ at the beginning of a word asks who answers, and goes when somebody i
   expect([withoutAt("Is it @ dear?", 6), withoutAt("@wri", 0), withoutAt("Is it @", 6), withoutAt("Is it dear?", 6)]).toEqual(["Is it dear?", "", "Is it ", "Is it dear?"]);
 });
 
+test("admin that said nothing for three minutes may be closed, and the question says so", () => {
+  const now = Date.parse("2026-02-06T09:30:00Z");
+  const waits = (heard_at: string) => waitsFor({ stage: "ready", for: "agents/helper", quiet: true }, agents(one("helper", {}, false), one("admin", { heard_at })), now);
+  // A command that waits asks at least every 100 seconds, and the server writes that down once a minute.
+  expect(waits("2026-02-06T09:27:20Z")).toEqual({ is: "by admin" });
+  expect(waits("2026-02-06T09:28:15Z")).toEqual({ is: "by admin" });
+  expect(waits("2026-02-06T09:18:00Z")).toEqual({ is: "start", start: ADMIN, heard: "2026-02-06T09:18:00Z" });
+});
+
 test("the name behind @ says who answers", () => {
   const all = [one("writer"), one("buyer")];
   expect(named("Is it @Buyer still dear?", all)).toEqual({ to: "agents/buyer", question: "Is it still dear?" });

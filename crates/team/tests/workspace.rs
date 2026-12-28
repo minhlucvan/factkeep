@@ -928,7 +928,9 @@ fn an_agent_reads_its_scope() {
     let (workspace, pulled) = Workspace::pull(&office, place.path(), &claimed, &from()).unwrap();
     assert!(pulled.brought.contains(&"how-we-work.md".to_owned()), "{pulled:?}");
     let task = read(place.path(), "TASK.md");
-    for part in ["`prices`", "how-we-work.md", "outputs/prices/", "\"scope\"", "next.json"] {
+    // A new page that waits for a yes is a draft of the task, whatever its name, so the server refuses none of these.
+    let kept = "Only a new page that waits for a yes may have any name: it stays with the task";
+    for part in ["`prices`", "how-we-work.md", "outputs/prices/", "\"scope\"", "next.json", kept] {
         assert!(task.contains(part), "{part} is not in {task}");
     }
     assert!(!task.contains("Prices are in EUR"), "{task}");

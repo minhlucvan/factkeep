@@ -32,6 +32,11 @@ Steps SHALL be read from a page by a fixed rule, and each step MUST name the who
 - **WHEN** a sentence names nobody, a name that two members have, or someone who has left
 - **THEN** the step is for nobody, and the answer says why
 
+#### Scenario: A person with two names
+- **GIVEN** the person Ana Berg
+- **WHEN** a sentence or a role names "Ana Berg", or "Ana" and nobody else has that name
+- **THEN** the step is for that person, and with a second Ana the first name alone is for nobody, and the answer names both
+
 #### Scenario: An agent should sign
 - **WHEN** the sentence says that an agent approves something
 - **THEN** it is an ordinary step and no yes, and the answer says that only a person gives one

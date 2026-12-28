@@ -10,7 +10,7 @@ The person asked for this, in their own words:
 
 {words}
 
-1. Choose a short name for yourself, such as `helper`, and run `factkeep login --as agents/helper`.
+1. {come in}
 2. Make the task. Its goal has the words of the person, and what done looks like. NAME has only a-z, 0-9 and `-`:
 
    ```json

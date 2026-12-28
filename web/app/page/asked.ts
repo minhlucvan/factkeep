@@ -1,6 +1,6 @@
 import { Refusal } from "../../client/wire.ts";
 import type { Agents, AtWork, Under } from "../../client/shapes.ts";
-import { whoCanCome } from "../coming.ts";
+import { isSilent, whoCanCome } from "../coming.ts";
 
 /** The one that starts all agents that have no window of their own. */
 export const ADMIN = "agents/admin";
@@ -20,13 +20,18 @@ export function answerers(agents: Agents, pages: AtWork["agents"]): One[] {
   return whoCanCome(agents.agents, pages).sort((one, other) => far(one) - far(other));
 }
 
-/** What a question waits for. `start` names the agent that a person has to start. */
-export type Waits = { is: "read" | "dropped" | "soon" | "by admin" } | { is: "start"; start: string };
-export function waitsFor(one: Pick<Under["questions"][number], "stage" | "for" | "quiet">, agents: Agents): Waits {
+/** What a question waits for. `start` names the agent that a person has to start, and `heard` when it was last there, if
+ * nobody can know whether it still is. */
+export type Waits = { is: "read" | "dropped" | "soon" | "by admin" } | { is: "start"; start: string; heard?: string };
+export function waitsFor(one: Pick<Under["questions"][number], "stage" | "for" | "quiet">, agents: Agents, now: number = Date.now()): Waits {
   if (one.stage === "claimed") return { is: "read" };
   if (one.stage === "dropped") return { is: "dropped" };
   const byAdmin = isStarted(agents.agents.find(({ agent }) => agent === one.for));
-  if (byAdmin) return isHere(agents, ADMIN) ? { is: "by admin" } : { is: "start", start: ADMIN };
+  if (byAdmin) {
+    if (!isHere(agents, ADMIN)) return { is: "start", start: ADMIN };
+    const heard = agents.agents.find(({ agent }) => agent === ADMIN)?.heard_at;
+    return heard && isSilent(heard, now) ? { is: "start", start: ADMIN, heard } : { is: "by admin" };
+  }
   return one.quiet ? { is: "start", start: one.for } : { is: "soon" };
 }
 
