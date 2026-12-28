@@ -1,0 +1,193 @@
+
+wall
+         no body is written for /api/join
+         no body is written for /api/join/allow
+         no body is written for /api/join/refuse
+         no body is written for /api/logins/end
+  note   control: 304 of 462 requests do something for the one who may. Only these count
+         not counted: GET /v1/accepted: answered, and showed nothing hidden
+         not counted: GET /s/beta/v1/accepted: answered, and showed nothing hidden
+         not counted: POST /v1/ask/mandate: 400 {"code": "invalid", "message": "`mandates/new`: `until` is `x`: give its last day, such as \"2026-06-30\""
+         not counted: POST /s/beta/v1/ask/mandate: 400 {"code": "invalid", "message": "`mandates/new`: `until` is `x`: give its last day, such as \"2026-06-30\""
+         not counted: POST /v1/ask/names: answered, and showed nothing hidden
+         not counted: POST /s/beta/v1/ask/names: answered, and showed nothing hidden
+         not counted: POST /v1/ask/news: answered, and showed nothing hidden
+         not counted: POST /s/beta/v1/ask/news: answered, and showed nothing hidden
+         not counted: GET /v1/beginning: answered, and showed nothing hidden
+         not counted: GET /s/beta/v1/beginning: answered, and showed nothing hidden
+         not counted: POST /v1/do/collection.change: 400 {"code": "invalid", "message": "the request is not right: `secret/quagmire` is not the id of a fact: use o
+         not counted: POST /s/beta/v1/do/collection.change: 400 {"code": "invalid", "message": "the request is not right: `secret/quagmire` is not the id of a fact: use o
+         not counted: POST /v1/do/favourite.keep: 403 {"code": "forbidden", "message": "favourites are for a person alone: sign in to the page with your own key
+         not counted: POST /s/beta/v1/do/favourite.keep: 403 {"code": "forbidden", "message": "favourites are for a person alone: sign in to the page with your own key
+         not counted: POST /v1/do/folder.round: 404 {"code": "not_found", "message": "there is no folder `secret/quagmire` that you keep in step by this versi
+         not counted: POST /s/beta/v1/do/folder.round: 404 {"code": "not_found", "message": "there is no folder `secret/quagmire` that you keep in step by this versi
+         not counted: POST /v1/do/join.allow: 403 {"code": "forbidden", "message": "letting a computer in needs a person with their own key, for themselves:
+         not counted: POST /s/beta/v1/do/join.allow: 403 {"code": "forbidden", "message": "letting a computer in needs a person with their own key, for themselves:
+         not counted: POST /v1/do/join.look: 403 {"code": "forbidden", "message": "letting a computer in needs a person with their own key, for themselves:
+         not counted: POST /s/beta/v1/do/join.look: 403 {"code": "forbidden", "message": "letting a computer in needs a person with their own key, for themselves:
+         not counted: POST /v1/do/join.refuse: 403 {"code": "forbidden", "message": "letting a computer in needs a person with their own key, for themselves:
+         not counted: POST /s/beta/v1/do/join.refuse: 403 {"code": "forbidden", "message": "letting a computer in needs a person with their own key, for themselves:
+         not counted: POST /v1/do/key.end: 403 {"code": "forbidden", "message": "your key may only work, and this needs manage: ask for a key that may ma
+         not counted: POST /s/beta/v1/do/key.end: 403 {"code": "forbidden", "message": "your key may only work, and this needs manage: ask for a key that may ma
+         not counted: POST /v1/do/login.agent: 403 {"code": "forbidden", "message": "an agent cannot log in as another agent: that needs the login of a perso
+         not counted: POST /s/beta/v1/do/login.agent: 403 {"code": "forbidden", "message": "an agent cannot log in as another agent: that needs the login of a perso
+         not counted: POST /v1/do/login.end: 403 {"code": "forbidden", "message": "only a person's own key shows and ends their logins: sign in to the page
+         not counted: POST /s/beta/v1/do/login.end: 403 {"code": "forbidden", "message": "only a person's own key shows and ends their logins: sign in to the page
+         not counted: POST /v1/do/mandate.change: 409 {"code": "conflict", "message": "`mandates/hidden` is at 1, not 2: nothing was written. Read the newest ve
+         not counted: POST /s/beta/v1/do/mandate.change: 409 {"code": "conflict", "message": "`mandates/hidden` is at 1, not 2: nothing was written. Read the newest ve
+         not counted: POST /v1/do/mandate.undo: 403 {"code": "forbidden", "message": "taking back what a mandate accepted needs a person who may approve: your
+         not counted: POST /s/beta/v1/do/mandate.undo: 403 {"code": "forbidden", "message": "taking back what a mandate accepted needs a person who may approve: your
+         not counted: POST /v1/do/member.place: 403 {"code": "forbidden", "message": "deciding who is in the team needs a person who may approve: your key may
+         not counted: POST /s/beta/v1/do/member.place: 403 {"code": "forbidden", "message": "deciding who is in the team needs a person who may approve: your key may
+         not counted: POST /v1/do/member.role: 403 {"code": "forbidden", "message": "making a key for someone, or saying what a person may do needs a person 
+         not counted: POST /s/beta/v1/do/member.role: 403 {"code": "forbidden", "message": "making a key for someone, or saying what a person may do needs a person 
+         not counted: POST /v1/do/page.restore: 400 {"code": "invalid", "message": "`secret/quagmire` is not in the trash"}
+         not counted: POST /s/beta/v1/do/page.restore: 400 {"code": "invalid", "message": "`secret/quagmire` is not in the trash"}
+         not counted: POST /v1/do/page.save: 400 {"code": "invalid", "message": "say once what stands on the page: give `text`, `parts` or `edits`"}
+         not counted: POST /s/beta/v1/do/page.save: 400 {"code": "invalid", "message": "say once what stands on the page: give `text`, `parts` or `edits`"}
+         not counted: POST /v1/do/page.settle: 403 {"code": "forbidden", "message": "settling a comment needs a person who may approve: your key may only wor
+         not counted: POST /s/beta/v1/do/page.settle: 403 {"code": "forbidden", "message": "settling a comment needs a person who may approve: your key may only wor
+         not counted: POST /v1/do/page.show: 400 {"code": "invalid", "message": "this is not a page"}
+         not counted: POST /s/beta/v1/do/page.show: 400 {"code": "invalid", "message": "this is not a page"}
+         not counted: POST /v1/do/page.still_right: 403 {"code": "forbidden", "message": "approving or refusing a version needs a person who may approve: your key
+         not counted: POST /s/beta/v1/do/page.still_right: 403 {"code": "forbidden", "message": "approving or refusing a version needs a person who may approve: your key
+         not counted: POST /v1/do/question.ask: 400 {"code": "invalid", "message": "the request is not right: invalid type: string \"secret/quagmire\", expect
+         not counted: POST /s/beta/v1/do/question.ask: 400 {"code": "invalid", "message": "the request is not right: invalid type: string \"secret/quagmire\", expect
+         not counted: POST /v1/do/question.close: 400 {"code": "invalid", "message": "only a person closes a question, and `agents/digger` is an agent"}
+         not counted: POST /s/beta/v1/do/question.close: 400 {"code": "invalid", "message": "only a person closes a question, and `agents/digger` is an agent"}
+         not counted: POST /v1/do/question.keep: 400 {"code": "invalid", "message": "the request is not right: invalid type: string \"secret/quagmire\", expect
+         not counted: POST /s/beta/v1/do/question.keep: 400 {"code": "invalid", "message": "the request is not right: invalid type: string \"secret/quagmire\", expect
+         not counted: POST /v1/do/question.make_work: 400 {"code": "invalid", "message": "only a person makes work of an answer, and `agents/digger` is an agent"}
+         not counted: POST /s/beta/v1/do/question.make_work: 400 {"code": "invalid", "message": "only a person makes work of an answer, and `agents/digger` is an agent"}
+         not counted: POST /v1/do/question.reply: 400 {"code": "invalid", "message": "`sys/tasks/2026-12-28-941da12ddd83/job` is no question under a page: give 
+         not counted: POST /s/beta/v1/do/question.reply: 400 {"code": "invalid", "message": "`sys/tasks/2026-12-28-941da12ddd83/job` is no question under a page: give 
+         not counted: POST /v1/do/run.done: 403 {"code": "forbidden", "message": "saying that a step is done needs a person who may write: you are an agen
+         not counted: POST /s/beta/v1/do/run.done: 403 {"code": "forbidden", "message": "saying that a step is done needs a person who may write: you are an agen
+         not counted: POST /v1/do/run.follow: 400 {"code": "invalid", "message": "nobody has read the steps of `secret/quagmire` yet: read them, and ask a p
+         not counted: POST /s/beta/v1/do/run.follow: 400 {"code": "invalid", "message": "nobody has read the steps of `secret/quagmire` yet: read them, and ask a p
+         not counted: POST /v1/do/run.give: 403 {"code": "forbidden", "message": "saying who does a step needs a person who may write: you are an agent, s
+         not counted: POST /s/beta/v1/do/run.give: 403 {"code": "forbidden", "message": "saying who does a step needs a person who may write: you are an agent, s
+         not counted: POST /v1/do/run.place: 403 {"code": "forbidden", "message": "choosing the place of a result needs a person who may write: you are an 
+         not counted: POST /s/beta/v1/do/run.place: 403 {"code": "forbidden", "message": "choosing the place of a result needs a person who may write: you are an 
+         not counted: POST /v1/do/run.send_back: 404 {"code": "not_found", "message": "there is nothing at `secret/quagmire`: check the key"}
+         not counted: POST /s/beta/v1/do/run.send_back: 404 {"code": "not_found", "message": "there is nothing at `secret/quagmire`: check the key"}
+         not counted: POST /v1/do/run.sign: 403 {"code": "forbidden", "message": "signing the results of work needs a person who may approve: your key may
+         not counted: POST /s/beta/v1/do/run.sign: 403 {"code": "forbidden", "message": "signing the results of work needs a person who may approve: your key may
+         not counted: POST /v1/do/run.skip: 403 {"code": "forbidden", "message": "skipping a step needs a person who may approve: your key may only work, 
+         not counted: POST /s/beta/v1/do/run.skip: 403 {"code": "forbidden", "message": "skipping a step needs a person who may approve: your key may only work, 
+         not counted: POST /v1/do/run.start: 400 {"code": "invalid", "message": "`secret/quagmire` is a key: give only the name of the playbook, `quagmire`
+         not counted: POST /s/beta/v1/do/run.start: 400 {"code": "invalid", "message": "`secret/quagmire` is a key: give only the name of the playbook, `quagmire`
+         not counted: POST /v1/do/run.stop: 403 {"code": "forbidden", "message": "stopping a run needs a person who may write: you are an agent, so ask a 
+         not counted: POST /s/beta/v1/do/run.stop: 403 {"code": "forbidden", "message": "stopping a run needs a person who may write: you are an agent, so ask a 
+         not counted: POST /v1/do/steps.decide: 403 {"code": "forbidden", "message": "approving or refusing a version needs a person who may approve: your key
+         not counted: POST /s/beta/v1/do/steps.decide: 403 {"code": "forbidden", "message": "approving or refusing a version needs a person who may approve: your key
+         not counted: POST /v1/do/suggestion.begin: 400 {"code": "invalid", "message": "the old words and the new ones are the same: say what changes"}
+         not counted: POST /s/beta/v1/do/suggestion.begin: 400 {"code": "invalid", "message": "the old words and the new ones are the same: say what changes"}
+         not counted: POST /v1/do/suggestion.decide: 403 {"code": "forbidden", "message": "deciding what an agent tries needs a person who may approve: your key ma
+         not counted: POST /s/beta/v1/do/suggestion.decide: 403 {"code": "forbidden", "message": "deciding what an agent tries needs a person who may approve: your key ma
+         not counted: POST /v1/do/suggestion.tried: 404 {"code": "not_found", "message": "there is nothing at `secret/quagmire`: check the key"}
+         not counted: POST /s/beta/v1/do/suggestion.tried: 404 {"code": "not_found", "message": "there is nothing at `secret/quagmire`: check the key"}
+         not counted: POST /v1/do/suggestion.withdraw: 404 {"code": "not_found", "message": "there is nothing at `secret/quagmire`: check the key"}
+         not counted: POST /s/beta/v1/do/suggestion.withdraw: 404 {"code": "not_found", "message": "there is nothing at `secret/quagmire`: check the key"}
+         not counted: POST /v1/do/task.answer: 403 {"code": "forbidden", "message": "answering for a task needs a person who may approve: your key may only w
+         not counted: POST /s/beta/v1/do/task.answer: 403 {"code": "forbidden", "message": "answering for a task needs a person who may approve: your key may only w
+         not counted: POST /v1/do/task.assign: 400 {"code": "invalid", "message": "you work on `sys/tasks/2026-12-28-941da12ddd83/job`: name that claim when 
+         not counted: POST /s/beta/v1/do/task.assign: 400 {"code": "invalid", "message": "you work on `sys/tasks/2026-12-28-941da12ddd83/job`: name that claim when 
+         not counted: POST /v1/do/task.hand_in: 400 {"code": "invalid", "message": "the push is empty: give artifacts, facts or tasks, or say that the task is
+         not counted: POST /s/beta/v1/do/task.hand_in: 400 {"code": "invalid", "message": "the push is empty: give artifacts, facts or tasks, or say that the task is
+         not counted: POST /v1/do/tool.ask: 404 {"code": "unknown_name", "kind": "tool", "message": "there is no tool `secret/quagmire`, and nothing here 
+         not counted: POST /s/beta/v1/do/tool.ask: 404 {"code": "unknown_name", "kind": "tool", "message": "there is no tool `secret/quagmire`, and nothing here 
+         not counted: POST /v1/do/tool.trigger: answered, and showed nothing hidden
+         not counted: POST /s/beta/v1/do/tool.trigger: answered, and showed nothing hidden
+         not counted: GET /v1/favourites: 403 {"code": "forbidden", "message": "favourites are for a person alone: sign in to the page with your own key
+         not counted: GET /s/beta/v1/favourites: 403 {"code": "forbidden", "message": "favourites are for a person alone: sign in to the page with your own key
+         not counted: GET /v1/left: answered, and showed nothing hidden
+         not counted: GET /s/beta/v1/left: answered, and showed nothing hidden
+         not counted: GET /v1/logins: 403 {"code": "forbidden", "message": "only a person's own key shows and ends their logins: sign in to the page
+         not counted: GET /s/beta/v1/logins: 403 {"code": "forbidden", "message": "only a person's own key shows and ends their logins: sign in to the page
+         not counted: GET /v1/page/content: 400 {"code": "invalid", "message": "this artifact is not a folder, so it has no files"}
+         not counted: GET /s/beta/v1/page/content: 400 {"code": "invalid", "message": "this artifact is not a folder, so it has no files"}
+         not counted: GET /v1/page/file: 400 {"code": "invalid", "message": "this artifact is not a folder, so it has no files"}
+         not counted: GET /s/beta/v1/page/file: 400 {"code": "invalid", "message": "this artifact is not a folder, so it has no files"}
+         not counted: GET /v1/playbook: 404 {"code": "not_found", "message": "there is nothing at `secret/quagmire`: check the key"}
+         not counted: GET /s/beta/v1/playbook: 404 {"code": "not_found", "message": "there is nothing at `secret/quagmire`: check the key"}
+         not counted: GET /v1/playbooks: answered, and showed nothing hidden
+         not counted: GET /s/beta/v1/playbooks: answered, and showed nothing hidden
+         not counted: GET /v1/plugins: answered, and showed nothing hidden
+         not counted: GET /s/beta/v1/plugins: answered, and showed nothing hidden
+         not counted: GET /v1/run: 404 {"code": "not_found", "message": "there is nothing at `secret/quagmire`: check the key"}
+         not counted: GET /s/beta/v1/run: 404 {"code": "not_found", "message": "there is nothing at `secret/quagmire`: check the key"}
+         not counted: GET /v1/runs: answered, and showed nothing hidden
+         not counted: GET /s/beta/v1/runs: answered, and showed nothing hidden
+         not counted: GET /v1/start-text: answered, and showed nothing hidden
+         not counted: GET /s/beta/v1/start-text: answered, and showed nothing hidden
+         not counted: GET /v1/steps: answered, and showed nothing hidden
+         not counted: GET /s/beta/v1/steps: answered, and showed nothing hidden
+         not counted: POST /v1/store/commit: 400 {"code": "invalid", "message": "the request is not right: unknown variant `x`, expected one of `observed`,
+         not counted: POST /s/beta/v1/store/commit: 400 {"code": "invalid", "message": "the request is not right: unknown variant `x`, expected one of `observed`,
+         not counted: POST /v1/store/scan: 400 {"code": "invalid", "message": "the request is not right: invalid type: string \"secret/quagmire\", expect
+         not counted: POST /s/beta/v1/store/scan: 400 {"code": "invalid", "message": "the request is not right: invalid type: string \"secret/quagmire\", expect
+         not counted: GET /v1/suggestion: 404 {"code": "not_found", "message": "there is nothing at `secret/quagmire`: check the key"}
+         not counted: GET /s/beta/v1/suggestion: 404 {"code": "not_found", "message": "there is nothing at `secret/quagmire`: check the key"}
+         not counted: GET /v1/tips: answered, and showed nothing hidden
+         not counted: GET /s/beta/v1/tips: answered, and showed nothing hidden
+         not counted: GET /v1/tool-answer: 400 {"code": "invalid", "message": "`sys/tasks/2026-12-28-941da12ddd83/job` asks no tool: look at it with `tas
+         not counted: GET /s/beta/v1/tool-answer: 400 {"code": "invalid", "message": "`sys/tasks/2026-12-28-941da12ddd83/job` asks no tool: look at it with `tas
+         not counted: GET /v1/tools: answered, and showed nothing hidden
+         not counted: GET /s/beta/v1/tools: answered, and showed nothing hidden
+         not counted: GET /v1/way: 404 {"code": "not_found", "message": "there is nothing at `secret/quagmire`: check the key"}
+         not counted: GET /s/beta/v1/way: 404 {"code": "not_found", "message": "there is nothing at `secret/quagmire`: check the key"}
+         not counted: GET /v1/ways: answered, and showed nothing hidden
+         not counted: GET /s/beta/v1/ways: answered, and showed nothing hidden
+         not counted: POST /v1/do/mandate.undo: 403 {"code": "forbidden", "message": "taking back what a mandate accepted needs a person who may approve: your
+         not counted: POST /s/beta/v1/do/mandate.undo: 403 {"code": "forbidden", "message": "taking back what a mandate accepted needs a person who may approve: your
+         not counted: POST /v1/do/suggestion.begin: 400 {"code": "invalid", "message": "you try something on this page already, as `sys/suggestions/f1-v5n2mp6vqj/
+         not counted: POST /s/beta/v1/do/suggestion.begin: 400 {"code": "invalid", "message": "you try something on this page already, as `sys/suggestions/f1-v5n2mp6vqj/
+         not counted: POST /v1/do/collection.change: 404 {"code": "unknown_name", "kind": "property", "message": "there is no property `kind`, and nothing here has
+         not counted: POST /s/beta/v1/do/collection.change: 404 {"code": "unknown_name", "kind": "property", "message": "there is no property `kind`, and nothing here has
+         not counted: POST /v1/store/commit: 403 {"code": "forbidden", "message": "this is not allowed: moving what a person approved needs a person who ma
+         not counted: POST /s/beta/v1/store/commit: 403 {"code": "forbidden", "message": "this is not allowed: moving what a person approved needs a person who ma
+         not counted: GET /api/doubts: answered, and showed nothing hidden
+         not counted: GET /s/beta/api/doubts: answered, and showed nothing hidden
+         not counted: GET /api/favourites: 403 {"code": "forbidden", "message": "favourites are for a person alone: sign in to the page with your own key
+         not counted: GET /s/beta/api/favourites: 403 {"code": "forbidden", "message": "favourites are for a person alone: sign in to the page with your own key
+         not counted: GET /api/logins: 403 {"code": "forbidden", "message": "only a person's own key shows and ends their logins: sign in to the page
+         not counted: GET /s/beta/api/logins: 403 {"code": "forbidden", "message": "only a person's own key shows and ends their logins: sign in to the page
+         not counted: GET /api/made: answered, and showed nothing hidden
+         not counted: GET /s/beta/api/made: answered, and showed nothing hidden
+         not counted: GET /api/plugins: answered, and showed nothing hidden
+         not counted: GET /s/beta/api/plugins: answered, and showed nothing hidden
+         not counted: GET /api/start: answered, and showed nothing hidden
+         not counted: GET /s/beta/api/start: answered, and showed nothing hidden
+         not counted: GET /api/tips: answered, and showed nothing hidden
+         not counted: GET /s/beta/api/tips: answered, and showed nothing hidden
+         not counted: the tool write: 400 {"code": "invalid", "message": "`secret/quagmire` is a document, and this value would make it a plain fact
+         not counted: factkeep artifact get secret/quagmire --into out: answered, and showed nothing hidden
+  note   COUNTED: 1216 attacks across spaces, 304 requests by four roles
+  note   104 requests for a hidden page were compared with the same for a page that is nowhere
+  2540 held, 0 did not, 14 s
+
+rights
+  note   control: 22 of 22 requests do something for the one who may. Only these count
+  note   control: 7 of 7 requests do something for the one who may. Only these count
+  note   COUNTED: 73 attempts to do more than a role may
+  139 held, 0 did not, 2 s
+
+ended
+  note   an ended key was refused after 0.00 s
+  11 held, 0 did not, 2 s
+
+giver
+  note   a lower role: 414 changes before, 1642 after. None of the later ones was accepted
+  note   an ended key: 1550 changes before, 876 after. None of the later ones was accepted
+  8 held, 0 did not, 12 s
+
+steps
+  note   an agent may not move the fact: 403
+  note   an agent may not put the fact in the trash: 404
+  19 held, 0 did not, 2 s
+
+went back
+  37 held, 0 did not, 17 s
+
+2754 held, 0 did not

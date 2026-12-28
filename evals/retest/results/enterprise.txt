@@ -1,0 +1,18 @@
+14 ok, 0 FAIL, 1 NOT BUILT
+  ok        data model   A list by properties has exactly the pages that fit (lists_by_properties, 0.6 s)
+  ok        data model   A new name for a property changes no page, no version and no yes (a_property_is_renamed, 0.7 s)
+  ok        data model   Links to a page that moved still lead to it (links_follow_a_move, 0.6 s)
+  ok        transparency Each hit tells the version, writer and yes that are stored (hits_tell_the_truth, 0.8 s)
+  NOT BUILT transparency Each hit tells its state, the reasons and its source (hits_tell_the_state, 0.5 s)
+            a hit has no `state`
+  ok        transparency A past view has the older words and nothing later (the_past_stays, 0.6 s)
+  ok        workflow     Only a person who may do it approves, and a change waits for a new yes (a_yes_means_something, 0.5 s)
+  ok        workflow     Whoever claims a task gets the approved rule of its place, not a newer draft (rules_reach_the_work, 0.5 s)
+  ok        workflow     A change makes stale all that rests on it, three steps up (staleness_climbs, 0.5 s)
+  ok        security     A key of one space learns nothing of another (a_space_is_a_wall, 0.6 s)
+  ok        security     An ended key is refused at once (an_ended_key_stops, 0.5 s)
+  ok        security     Orders in a page never come as a rule (orders_are_data, 0.5 s)
+  ok        security     While someone searches, the server speaks to nobody else (nothing_leaves, 0.6 s)
+  ok        recovery     Without its copies the server gives the same answers in the same order (copies_can_go, 0.6 s)
+  ok        recovery     A restored backup has every version and every yes (a_backup_is_whole, 0.5 s)
+Not here: accessibility is checked by the walks of `cargo xtask verify`, speed by `evals/speed`, finding by `evals/find`.

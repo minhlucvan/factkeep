@@ -1,0 +1,8 @@
+
+full, a store
+  note   SQLite: 1069 facts, then: error: the storage failed: `PLACE/SQLite/facts.db`: disk I/O error: check the disk and the file, then read the facts again before you repeat a commit
+  note   SQLite: 0.0 s after 39 MB were free, a write was taken
+  note   a vault: 585 facts, then: error: the storage failed: Git refused, and everything is as it was. It said: fatal: couldn't set 'refs/heads/main'
+  FAULT  a vault: the message does not say that the disk is full
+  note   a vault: 0.3 s after 37 MB were free, a write was taken
+  6 held, 1 did not, 151 s
