@@ -614,6 +614,8 @@ A press on the scroll bar itself lets go too. Tried with real presses on a small
 
 **"In step" below the title** (after c76e7df0): four web tests, red first ("stepOf is not a function"), then 405 web tests, types and `openspec validate --strict` pass. The field `round` comes from the server only with cd2b1007, which is not joined here. So nothing of it was seen in a browser: not the green dot, not the line with the command, and not 375 pixels. A walk with a real round has to come with that join. A round is no news to the browser, so an open page goes on showing the round of when it was opened, with its time.
 
+**"Undo" after a decision about an agent** (after 537856c8): it stood already only in the message right after the decision, and not after an undo. New is that the server's own refusal, when somebody decided meanwhile, reads "Nothing was undone." too. Types and 405 web tests pass. The walks `a_person_puts_an_agent_on_trial_and_lets_it_go` and `undo_changes_nothing_that_someone_else_decided` hold it, and with these changes they were not compiled and not run.
+
 ## Not run
 
 - **All of it ran on one commit,** e362b32, after the merge of 8251294. `cargo xtask verify`: "verify passed", 2090 passed, 0 failed, 375 ignored, specs "36 passed, 0 failed". Then the walks: the 30 older ones and the 6 of the parts, 36 passed, 0 failed; the 10 of the trial, 10 passed, 0 failed. The tests that write pictures or wait for a person do nothing there unless they are asked to.

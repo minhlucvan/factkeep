@@ -297,6 +297,9 @@ fn a_person_puts_an_agent_on_trial_and_lets_it_go() {
     tab.browser.press(&["Enter"]);
     tab.until("document.querySelector('#try').innerText.includes('1 of 1 good')");
     assert_eq!(stands(&tab), json!({"trial": {"results": 1}}));
+    // An undo has none of its own, because it would bring the first decision back.
+    tab.until(&format!("{TOAST}?.startsWith('writer is on trial. Its next 1 result')"));
+    assert_eq!(tab.run("document.querySelector('.toast button')"), Value::Null);
     tab.run("document.querySelector('#scroll').focus()");
     tab.tab_to("Read five more");
     tab.browser.press(&["Enter"]);
@@ -328,6 +331,8 @@ fn a_person_puts_an_agent_on_trial_and_lets_it_go() {
     let words = tab.run(WORDS).as_str().unwrap().to_owned();
     assert!(!words.contains("Give it work") && !words.contains("Start it"), "{words}");
     assert!(words.contains("Still holds") && !words.contains("Works on now"), "{words}");
+    // Whoever only opens the page did not decide just now.
+    assert_eq!(tab.run("document.querySelector('.toast button')"), Value::Null);
     from_the_menu(&mut tab, "Take it back");
     tab.until(&format!("{WORDS}.includes('Give it work')"));
     assert_eq!(stands(&tab), json!("team"));
@@ -339,8 +344,21 @@ fn a_person_puts_an_agent_on_trial_and_lets_it_go() {
 #[ignore = "it needs a browser"]
 fn undo_changes_nothing_that_someone_else_decided() {
     let (mut tab, _) = a_team();
+    // With a decision before it, the server itself says no. Without one, the app looks first.
+    for is_first in [true, false] {
+        else_was_faster(&mut tab, is_first);
+    }
+    tab.ends_clean();
+}
+
+#[track_caller]
+fn else_was_faster(tab: &mut Tab, is_first: bool) {
+    let all = tab.post("/v1/team/agents", &json!({}));
+    let writer =
+        all["agents"].as_array().unwrap().iter().find(|one| one["agent"] == "agents/writer").unwrap();
+    assert_eq!(writer.get("decided").is_none(), is_first);
     tab.go("/agents/writer", &there("writer"));
-    from_the_menu(&mut tab, "Let it go");
+    from_the_menu(tab, "Let it go");
     tab.until("location.pathname.endsWith('/people') && document.querySelector('.toast button')");
     let trial = json!({"agent": "agents/writer", "stands": {"trial": {"results": 3}}});
     tab.post("/v1/do/member.place", &trial);
@@ -353,7 +371,6 @@ fn undo_changes_nothing_that_someone_else_decided() {
         all["agents"].as_array().unwrap().iter().find(|one| one["agent"] == "agents/writer").unwrap();
     assert_eq!(writer["stands"], trial["stands"]);
     assert_eq!(tab.run("location.pathname.endsWith('/people')"), true);
-    tab.ends_clean();
 }
 
 /// Whoever only reads sees all of it and changes nothing. One that is quiet says how to start it again.
