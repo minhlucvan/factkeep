@@ -63,6 +63,11 @@ All tabs of one browser SHALL share one open line for news where the browser all
 - **WHEN** something between browser and server passes nothing on until the line closes
 - **THEN** the app notices within 20 seconds, asks in the other way, and shows what changed meanwhile
 
+#### Scenario: Any answer says that the server is back
+- **GIVEN** a page that says that the server does not answer, and that waits before it asks for the news again
+- **WHEN** the server answers something else, such as a list, also with a no
+- **THEN** that sentence is gone before the answer is drawn, and the news are asked for once and at once. If they fail, the sentence is back, and the app waits as long as before. An answer of something before the server, or of a server that is too busy, changes nothing
+
 ### Requirement: Lost access empties the app
 When a person signs out, or may no longer see a space, the app SHALL forget all that it knows of that space, in every tab. It SHALL say how many changes were not saved. Before a person signs out by themself with such changes, it SHALL ask.
 

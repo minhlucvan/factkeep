@@ -1,8 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::{
-    At, Dependency, Drafted, Expected, Fact, FactId, Key, Meant, Period, Recipe, Record, Status, Store,
-    StoreError, Version, Write, belongs_to_tasks,
+    At, Dependency, Drafted, Expected, Fact, FactId, Key, Meant, Period, Recipe, Record, Ruling, Status,
+    Store, StoreError, Version, Write, belongs_to_tasks,
 };
 
 use factkeep_core::no_key_in_a_recipe;
@@ -227,6 +227,12 @@ fn allowed(writes: &[Write], of_a_team: impl Fn(&Key) -> bool) -> Result<(), Err
         if let Some(key) = from.iter().chain([key]).find(|key| of_a_team(key)) {
             return Err(Error::Invalid(format!(
                 "`{key}` belongs to the tasks of a team, and changes only when someone claims, pushes or answers"
+            )));
+        }
+        if from.is_none() && Ruling::about(key).is_some() {
+            return Err(Error::Invalid(format!(
+                "`{key}` says what a mandate said, and only the ledger writes that: write the fact itself, and a \
+                 mandate that covers it answers, or a person approves it"
             )));
         }
     }

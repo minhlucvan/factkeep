@@ -519,11 +519,21 @@ impl Collection {
 }
 
 impl SavedView {
+    /// Does this with everything that the view asks, however deep it stands in its condition.
+    ///
+    /// Here, and only here, stands what a view compares with. If its property leads to other pages, the `value` names one,
+    /// in the words in which a page would name it.
+    pub fn each_ask(&mut self, mut change: impl FnMut(&mut Ask)) {
+        if let Some(only) = &mut self.only {
+            only.each_ask(&mut change);
+        }
+    }
+
     /// Does this with the id of each property that the view names.
     fn each_property(&mut self, change: &mut impl FnMut(&mut String)) {
         self.by.iter_mut().for_each(&mut *change);
         if let Some(only) = &mut self.only {
-            only.each_property(change);
+            only.each_ask(&mut |ask| change(&mut ask.property));
         }
         self.sort.iter_mut().filter_map(|one| one.property.as_mut()).for_each(&mut *change);
         self.hide.iter_mut().chain(&mut self.order).for_each(change);
@@ -540,13 +550,11 @@ struct Size {
 }
 
 impl Condition {
-    fn each_property(&mut self, change: &mut impl FnMut(&mut String)) {
+    fn each_ask(&mut self, change: &mut impl FnMut(&mut Ask)) {
         match self {
-            Self::All(inner) | Self::Any(inner) => {
-                inner.iter_mut().for_each(|one| one.each_property(change));
-            }
-            Self::Not(inner) => inner.each_property(change),
-            Self::One(ask) => change(&mut ask.property),
+            Self::All(inner) | Self::Any(inner) => inner.iter_mut().for_each(|one| one.each_ask(change)),
+            Self::Not(inner) => inner.each_ask(change),
+            Self::One(ask) => change(ask),
         }
     }
 

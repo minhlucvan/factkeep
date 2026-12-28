@@ -5,7 +5,9 @@
 
 use serde_json::Value;
 
-use crate::{Drafted, Folder, Key, Lock, Marks, Member, Run, StoreError, Task, Tip};
+use crate::{
+    Drafted, Folder, Key, Lock, Marks, Member, Ruling, Run, StoreError, Suggestion, Tally, Task, Tip,
+};
 
 pub(crate) const ARTIFACT: &str = "_artifact";
 pub(crate) const REVIEW: &str = "_review";
@@ -16,6 +18,9 @@ pub(crate) const TRIGGERS: &str = "_triggers";
 pub(crate) const RUN: &str = "_run";
 pub(crate) const FOLDER: &str = "_folder";
 pub(crate) const MEMBER: &str = "_member";
+pub(crate) const RULING: &str = "_ruling";
+pub(crate) const TALLY: &str = "_tally";
+pub(crate) const SUGGESTION: &str = "_suggestion";
 pub(crate) const EDGE: &str = "_edge";
 /// The place of every review.
 pub(crate) const REVIEWS: &str = "sys/reviews";
@@ -30,7 +35,8 @@ pub(crate) const TODAY: &str = "sys/today";
 const OLD_TIP: &str = "_playbook";
 
 /// The names a value may have. A new one is one more line here.
-const VALUES: &[&str] = &[ARTIFACT, REVIEW, TASK, LOCK, TIP, EDGE, TRIGGERS, RUN, FOLDER, MEMBER];
+const VALUES: &[&str] =
+    &[ARTIFACT, REVIEW, TASK, LOCK, TIP, EDGE, TRIGGERS, RUN, FOLDER, MEMBER, RULING, TALLY, SUGGESTION];
 /// The places below `sys/` that a fact may be in. A new one is one more line here.
 const PLACES: &[&str] = &[
     REVIEWS,
@@ -41,6 +47,8 @@ const PLACES: &[&str] = &[
     Folder::SCOPE,
     Member::SCOPE,
     Drafted::SCOPE,
+    Tally::SCOPE,
+    Suggestion::SCOPE,
     TODAY,
 ];
 
@@ -68,6 +76,9 @@ pub(crate) fn check(key: &Key, value: &Value) -> Result<(), StoreError> {
     if let Some(problem) = problem {
         return Err(StoreError::WrongFolder { key: key.clone(), problem });
     }
+    if let Some(problem) = about_mandates(key, value) {
+        return Err(StoreError::WrongMandate { key: key.clone(), problem });
+    }
     let fields = value.as_object().filter(|fields| fields.len() == 1);
     match fields.and_then(|fields| fields.keys().next()) {
         Some(name) if name == OLD_TIP => Err(StoreError::WrongTip {
@@ -83,22 +94,53 @@ pub(crate) fn check(key: &Key, value: &Value) -> Result<(), StoreError> {
     }
 }
 
+/// What a mandate said and how far it is each have one place, and nothing else lies there. A store does not see the
+/// files of the mandate itself, so the team looks at those.
+fn about_mandates(key: &Key, value: &Value) -> Option<String> {
+    let has = |name: &str| value.as_object().is_some_and(|it| it.len() == 1 && it.contains_key(name));
+    let places = [(RULING, Ruling::about(key).is_some()), (TALLY, Tally::is_place(key))];
+    places.into_iter().find(|&(name, is_place)| has(name) != is_place).map(|(name, is_place)| {
+        if is_place {
+            format!("only `{name}` lies here, and only the ledger writes it: use another key")
+        } else {
+            format!("`{name}` has a place of its own, and only the ledger writes it: use another value")
+        }
+    })
+}
+
 /// Whether a key is in a place where Factkeep keeps something, such as a review or a task. Other facts below `sys`
 /// can only be those that someone had before.
 pub fn is_kept(key: &Key) -> bool {
     key.as_str() == EDGE_KEY || PLACES.iter().any(|place| key.is_within(&Key::known((*place).into())))
 }
 
-/// Whether a key belongs to a task, a lock, a run, a member, a draft, the triggers of a bundle or the Today of a person. Only a team changes those, because each change has rules of its own.
+/// Whether a key belongs to a task, a lock, a run, a member, a draft, a suggestion, the triggers of a bundle, the tally of a mandate or
+/// the Today of a person. Only a team changes those, because each change has rules of its own.
 pub fn belongs_to_tasks(key: &Key) -> bool {
-    [Task::SCOPE, Lock::SCOPE, Marks::SCOPE, Run::SCOPE, Member::SCOPE, Drafted::SCOPE, TODAY]
-        .iter()
-        .any(|place| key.is_within(&Key::known((*place).into())))
+    [
+        Task::SCOPE,
+        Lock::SCOPE,
+        Marks::SCOPE,
+        Run::SCOPE,
+        Member::SCOPE,
+        Drafted::SCOPE,
+        Suggestion::SCOPE,
+        Tally::SCOPE,
+        TODAY,
+    ]
+    .iter()
+    .any(|place| key.is_within(&Key::known((*place).into())))
 }
 
 /// Whether a key is the page behind the Today of a person, or stands beside it.
 pub fn is_today(key: &Key) -> bool {
     key.is_within(&Key::known(TODAY.into()))
+}
+
+/// Where the page behind the Today of this person is, by the name on their key. An agent has none.
+pub fn today_of(person: &Key) -> Option<Key> {
+    let is_agent = person.is_within(&Key::known("agents".into()));
+    (!is_agent).then(|| Key::known(format!("{TODAY}/{person}")))
 }
 
 /// The name of ours that an object holds, also beside other names. A store takes such an object as plain data, but

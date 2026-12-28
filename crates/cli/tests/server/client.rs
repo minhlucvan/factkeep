@@ -162,15 +162,8 @@ impl Server {
         headers: &[(&str, &str)],
         body: &[u8],
     ) -> Answer {
-        let end = Instant::now() + patience;
-        loop {
-            let answer = self.once(method, path, headers, body);
-            if method != "GET" || !answer.is_behind() {
-                return answer;
-            }
-            assert!(Instant::now() < end, "GET {path} was behind for {patience:?}: {}", answer.text());
-            thread::sleep(Duration::from_millis(50));
-        }
+        let ask = || self.once(method, path, headers, body);
+        if method == "GET" { until_ready(patience, &format!("GET {path}"), ask) } else { ask() }
     }
 
     /// Sends one request over a connection of its own, and gives whatever comes. For a test that wants to see a list
@@ -213,6 +206,20 @@ impl Server {
     /// Writes one new fact and gives the answer.
     pub fn write(&self, key: &str, fact: &str, value: &Value, status: &str) -> Answer {
         self.post(key, "/v1/store/commit", &commit(fact, value, status))
+    }
+
+    /// The page of a mandate that says this. Its files are on the server after this.
+    pub fn mandate(&self, key: &str, terms: &Value) -> Value {
+        let texts = [("mandate.toml", toml(terms)), ("README.md", "Because the list is long.".into())];
+        let files: serde_json::Map<_, _> = texts
+            .iter()
+            .map(|(name, text)| {
+                let sha = factkeep_team::files::Hash::of(text.as_bytes()).to_string();
+                self.with(key, "PUT", &format!("/v1/files/{sha}"), text.as_bytes());
+                ((*name).to_owned(), json!({"sha256": sha, "size": text.len()}))
+            })
+            .collect();
+        json!({"_artifact": {"title": "A mandate", "body": {"folder": files}}})
     }
 
     /// Speaks to `/mcp` as today's clients do.
@@ -273,6 +280,22 @@ impl Server {
     }
 }
 
+/// The terms of a mandate as its `mandate.toml`.
+pub fn toml(terms: &Value) -> String {
+    fn inline(value: &Value) -> String {
+        match value {
+            Value::Object(all) => {
+                let all: Vec<_> = all.iter().map(|(name, one)| format!("{name} = {}", inline(one))).collect();
+                format!("{{ {} }}", all.join(", "))
+            }
+            Value::Array(all) => format!("[{}]", all.iter().map(inline).collect::<Vec<_>>().join(", ")),
+            one => one.to_string(),
+        }
+    }
+    let all = terms.as_object().unwrap().iter();
+    all.map(|(name, one)| format!("{name} = {}\n", inline(one))).collect()
+}
+
 pub fn mcp_headers(key: &str) -> [(&str, &str); 4] {
     [
         ("Authorization", key),
@@ -294,6 +317,19 @@ pub struct Answer {
     pub status: u16,
     pub head: String,
     pub body: Vec<u8>,
+}
+
+/// Asks again while a list is behind. Only for what reads, because it can be asked twice.
+pub fn until_ready(patience: Duration, what: &str, ask: impl Fn() -> Answer) -> Answer {
+    let end = Instant::now() + patience;
+    loop {
+        let answer = ask();
+        if !answer.is_behind() {
+            return answer;
+        }
+        assert!(Instant::now() < end, "{what} was behind for {patience:?}: {}", answer.text());
+        thread::sleep(Duration::from_millis(50));
+    }
 }
 
 impl Answer {

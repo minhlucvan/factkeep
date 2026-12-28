@@ -3,6 +3,7 @@
 //! This crate is the contract. Other crates and documents point here and never restate it.
 //! It performs no input or output.
 
+mod access;
 mod address;
 mod artifact;
 mod author;
@@ -14,6 +15,7 @@ mod face;
 mod fact;
 mod folder;
 mod key;
+mod mandate;
 mod member;
 pub mod moves;
 mod path;
@@ -25,6 +27,7 @@ mod rules;
 mod run;
 mod shared;
 mod store;
+mod suggestion;
 mod task;
 mod time;
 mod tip;
@@ -32,6 +35,7 @@ pub mod tree;
 mod types;
 pub mod wire;
 
+pub use access::{Access, Level, WrongAccess};
 pub use address::{Address, Before, FactId, InvalidId, Meant};
 pub use artifact::{
     Act, Artifact, Body, Bytes, Cite, File, FileRef, InvalidShape, Place, Review, Table, document_type,
@@ -50,12 +54,16 @@ pub use face::{Color, Cover, Face};
 pub use fact::{Dependency, Evidence, Fact, Kind, Period, Record, Status, Version};
 pub use folder::{Folder, FromFile, HeldBack, HeldFor, LeftOut, Part};
 pub use key::{InvalidKey, Key};
+pub use mandate::{
+    AlsoLeft, AskJudge, AskTool, Check, CheckInWords, Checked, Corrections, Covers, Mandate, Pause, Rule,
+    Ruling, Says, Stopped, StoppedBy, Tally, Word,
+};
 pub use member::{Leave, Member, Seat, Sees, Stands};
 pub use path::problem as path_problem;
 pub use playbook::{Playbook, PlaybookStep};
 pub use property::{Choice, Means, Property};
 pub use recipe::{How, MAX_RECIPE, Ran, Recipe, Script};
-pub use reserved::{belongs_to_tasks, check_move, is_kept, is_today, mark};
+pub use reserved::{belongs_to_tasks, check_move, is_kept, is_today, mark, today_of};
 pub use rules::{Needed, Rules, is_rules, place_of_rules, rules_of};
 pub use run::{Run, Said, Stays, StepOf};
 /// The type of [`Fact::value`], for crates that need no other part of `serde_json`.
@@ -64,6 +72,7 @@ pub use store::{
     At, Changed, Commit, CommitId, Committed, Expected, MAX_KEY, MAX_NESTING, MAX_PART, Page, Store,
     StoreError, Unreadable, Which, Write, all_or_unreadable,
 };
+pub use suggestion::{SaidOfTry, Suggestion, Tried, TryAct, TryState, Wrote};
 pub use task::{
     Applied, Claim, Closed, Drafted, Holder, Input, Lock, PageAnswer, PageQuestion, State, Task, Tips, Wanted,
 };

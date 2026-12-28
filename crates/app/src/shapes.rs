@@ -5,8 +5,8 @@ use std::marker::PhantomData;
 use std::str::FromStr;
 
 use factkeep_contract::{
-    Act, CommitId, Dependency, Edge, Evidence, Fact, InvalidKey, Key, Kind, Period, Recipe, Record, Status,
-    Timestamp, Version,
+    Act, AlsoLeft, Checked, CommitId, Dependency, Edge, Evidence, Fact, InvalidKey, Key, Kind, Period,
+    Recipe, Record, Ruling, Status, Timestamp, Version,
 };
 use factkeep_store_vault::Problem;
 use serde::de::value::{MapAccessDeserializer, StrDeserializer};
@@ -98,6 +98,54 @@ pub struct Seen {
     /// What someone decided about this version.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub decision: Option<Decision>,
+    /// The mandate that accepted this version. That is no approval of a person.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub accepted: Option<UnderMandate>,
+    /// The mandate that covers this version and did not accept it, so it waits for a person.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub held: Option<UnderMandate>,
+}
+
+/// What a mandate said about one version.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct UnderMandate {
+    /// The mandate.
+    pub mandate: Key,
+    /// Its version, which a person had approved.
+    pub version: Version,
+    /// The others around it that said yes too.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub around: Vec<Dependency>,
+    /// Who approved it, as far as the writer said. A server proves it.
+    pub given_by: String,
+    /// Why the version waits. Nothing if it is accepted.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub why: Option<String>,
+    /// Each check with its answer, in order.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub checks: Vec<Checked>,
+    /// The version that stands here again, because a person took back what came after it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub again: Option<Version>,
+    /// The other mandates that left it to a person too, each with its own reason.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub also: Vec<AlsoLeft>,
+}
+
+impl From<Ruling> for UnderMandate {
+    fn from(Ruling { mandate, around, given_by, stopped, checks, again, also, .. }: Ruling) -> Self {
+        let Dependency { key, version, .. } = mandate;
+        Self {
+            mandate: key,
+            version,
+            around,
+            given_by,
+            why: stopped.map(|stopped| stopped.why),
+            checks,
+            again,
+            also,
+        }
+    }
 }
 
 /// An approval or a refusal of one version.

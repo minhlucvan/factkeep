@@ -8,7 +8,7 @@ use std::sync::{Arc, PoisonError, RwLock, RwLockReadGuard};
 use factkeep_app::Error;
 use factkeep_contract::{
     At, Changed, Clock, Commit, CommitId, Committed, Folder, Key, Lock, Page, Record, Review, Store,
-    StoreError,
+    StoreError, Suggestion,
 };
 use factkeep_review::Room;
 use factkeep_store_sqlite::SqliteStore;
@@ -23,6 +23,7 @@ use tokio::sync::watch;
 use crate::files::parts;
 use crate::folder::{FACTS, FILES, make_private};
 use crate::index::{Bell, Follower};
+use crate::keys::Keys;
 use crate::load::{Line, Turns};
 use crate::news::ring::Feed;
 use crate::refused::Refused;
@@ -53,7 +54,8 @@ pub(crate) struct Workspace {
 
 impl Workspace {
     /// Opens the one in this folder. `place` is where its pages and files are on the server.
-    pub(crate) fn open(path: &Path, place: &str, clock: &Clock) -> Result<Self, Error> {
+    /// `keys` say who looks after an agent.
+    pub(crate) fn open(path: &Path, place: &str, clock: &Clock, keys: &Arc<Keys>) -> Result<Self, Error> {
         let store = SqliteStore::open(&path.join(FACTS), clock.clone())?;
         // Nothing is after this commit, so the answer has no facts.
         let CommitId(last) = block_on(store.changed(CommitId(u64::MAX), 1)).map_err(Error::from)?.last;
@@ -72,9 +74,24 @@ impl Workspace {
         let files = Arc::new(files);
         let kept = Arc::clone(&files);
         let small = Arc::clone(&files);
+        let made = Arc::clone(&files);
+        let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        let (keys, space) = (Arc::clone(keys), name.clone());
         let team = Team::new(Arc::clone(&store), clock.clone())
             .with_files(move |_, value| all_here(&kept, value))
             .with_reader(move |sha256| small.small(sha256))
+            .with_keeper(move |mut bytes| {
+                let size = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
+                made.put(&mut bytes, None, size).map(|_| ()).map_err(|error| error.to_string())
+            })
+            .with_carers(move |agent| {
+                keys.carer(&space, agent).map_err(|error| {
+                    eprintln!(
+                        "factkeep: workspace {space}: who looks after an agent cannot be read: {error}"
+                    );
+                    "who looks after this agent cannot be read now".into()
+                })
+            })
             .with_pages();
         let kept = Arc::clone(&files);
         let read = Box::new(move |sha: &str, size: u64| {
@@ -92,8 +109,10 @@ impl Workspace {
         });
         // Only the team writes below `sys/`, and the name of the key goes on each commit: see `Guarded`.
         let files_at = format!("{place}/v1/files/");
-        let room = Arc::new(Room::with_proved_authors(factkeep_review::Files::kept(read, files_at)));
-        let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        let room = Arc::new(Room::with_proved_authors(
+            factkeep_review::Files::kept(read, files_at),
+            factkeep_team::mandate_from,
+        ));
         let say = move |what: &str| eprintln!("factkeep: workspace {name}: {what}");
         let index = Follower::start(bell, path.to_owned(), Arc::clone(&store), say)
             .map_err(|error| Error::Address(format!("the index of a space cannot start: {error}")))?;
@@ -266,8 +285,8 @@ impl Guarded {
     }
 
     /// The team checks the role, the files and the locks. Here everything of ours is closed, for every role. Only the rule
-    /// of a folder can be suggested like any fact: the store takes nothing else there, and it counts for nobody before a
-    /// person approved it.
+    /// of a folder can be suggested like any fact: the store takes nothing else there, and it counts for nobody before a person
+    /// approved it.
     fn check(&self, key: &Key) -> Result<(), StoreError> {
         if is_within(key.as_str(), "sys") && !Folder::is_place(key) {
             return Err(StoreError::NotAllowed(not_yours(key.as_str())));
@@ -282,6 +301,12 @@ pub(crate) fn is_within(key: &str, place: &str) -> bool {
 
 /// What to do instead of writing below `sys`.
 pub(crate) fn not_yours(key: &str) -> String {
+    if is_within(key, Suggestion::SCOPE) {
+        return format!(
+            "`{key}` holds what an agent tries: suggest other words with `factkeep suggestion begin`, and a person \
+             decides about them with `factkeep suggestion yes`"
+        );
+    }
     format!(
         "`{key}` belongs to Factkeep: use the calls for tasks, such as claim and push, and the page of the server \
          for reviews"
@@ -367,7 +392,8 @@ mod tests {
         let folder = std::env::temp_dir().join(name);
         std::fs::create_dir(&folder).unwrap();
         let clock: Clock = Arc::new(|| Timestamp::from_millis(0).unwrap());
-        let space = Workspace::open(&folder, "", &clock).unwrap();
+        let keys = Arc::new(Keys::open(&folder.join("keys.db"), clock.clone()).unwrap());
+        let space = Workspace::open(&folder, "", &clock, &keys).unwrap();
         let write = Write::new(Key::parse("a").unwrap(), Fact::new(1, Kind::Asserted, Status::Proposed));
         let refused = block_on(space.store.commit(vec![write], Vec::new(), Author::default()));
         assert!(matches!(refused, Err(StoreError::NotAllowed(_))), "{refused:?}");

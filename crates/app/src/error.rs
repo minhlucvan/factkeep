@@ -189,6 +189,7 @@ impl Error {
                 | StoreError::ReservedValue { .. }
                 | StoreError::WrongTip { .. }
                 | StoreError::WrongFolder { .. }
+                | StoreError::WrongMandate { .. }
                 | StoreError::ReservedKey(_)
                 | StoreError::ReservedMove { .. }
                 | StoreError::WrongMove { .. }

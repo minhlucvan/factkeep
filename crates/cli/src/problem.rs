@@ -1,7 +1,7 @@
 //! Why a command did not do what was asked, from wherever it comes.
 
-use factkeep_contract::Record;
 use factkeep_contract::wire::Refusal;
+use factkeep_contract::{Dependency, Record};
 use factkeep_team::workspace::{Aside, Stopped};
 use serde::Serialize;
 
@@ -18,11 +18,14 @@ pub struct Problem {
     /// The versions of others that were put into the folder of a task.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub moved: Vec<Aside>,
+    /// The mandate that has the name already, and its version, if that is why.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub taken: Option<Box<Dependency>>,
 }
 
 impl Problem {
     pub fn new(code: &str, message: impl Into<String>) -> Self {
-        Self { code: code.into(), message: message.into(), current: None, moved: Vec::new() }
+        Self { code: code.into(), message: message.into(), current: None, moved: Vec::new(), taken: None }
     }
 }
 
@@ -35,7 +38,11 @@ impl From<factkeep_app::Error> for Problem {
 
 impl From<Box<Refusal>> for Problem {
     fn from(refusal: Box<Refusal>) -> Self {
-        Self { current: refusal.current.map(Box::new), ..Self::new(&refusal.code, refusal.message) }
+        Self {
+            current: refusal.current.map(Box::new),
+            taken: refusal.taken.map(Box::new),
+            ..Self::new(&refusal.code, refusal.message)
+        }
     }
 }
 

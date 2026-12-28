@@ -10,12 +10,13 @@ use serde_json::{Map, Value, json};
 use super::disk::Disk;
 use super::list::{Entry, Is, OnDisk, Sending};
 use super::pull::{fetch, is_in, lay_out};
+use super::single::mandate_title;
 use super::words::{LEARNED, STAYS};
 use super::{Aside, Desk, LARGEST, Stopped, Workspace};
 use crate::artifact::{can_be_readable, ending, heading, media, readable};
 use crate::files::Hash;
 use crate::names;
-use crate::shapes::{Held, Made, NewTask, Push};
+use crate::shapes::{Held, LockedPage, Made, NewTask, Push};
 
 /// The folder for what an agent keeps for itself. A push never looks into it.
 pub(super) const SCRATCH: &str = "scratch";
@@ -59,6 +60,9 @@ pub struct Sent {
     /// Those of them that are drafts, with the place that a yes gives them.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub drafts: Vec<Drafted>,
+    /// Those of them that a person locked in the app.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub locked: Vec<LockedPage>,
     /// The tasks that were made.
     pub tasks: Vec<Key>,
     /// Whether the task is finished.
@@ -159,6 +163,7 @@ impl Workspace {
         let mut sent = Sent {
             written: before.clone().unwrap_or_default(),
             drafts: Vec::new(),
+            locked: Vec::new(),
             tasks: Vec::new(),
             finished: self.list.finished,
         };
@@ -206,6 +211,7 @@ impl Workspace {
         self.list.know(&pushed.drafts);
         self.settle(sending, &pushed.written, pushed.held)?;
         sent.drafts = pushed.drafts;
+        sent.locked = pushed.locked;
         sent.written.extend(pushed.written);
         sent.tasks = pushed.tasks;
         sent.finished = done;
@@ -231,6 +237,7 @@ impl Workspace {
             message: why,
             current: None,
             store: None,
+            taken: None,
         })))
     }
 
@@ -553,7 +560,10 @@ impl Workspace {
             let body = body(&self.disk, found)?;
             let named = old.map(|old| old.title.clone()).filter(|title| !title.is_empty());
             let last = found.key.as_str().rsplit('/').next().unwrap_or_default().to_owned();
-            let title = named.or_else(|| heading(&body)).unwrap_or(last);
+            let title = named
+                .or_else(|| mandate_title(&self.disk, found, &body, None))
+                .or_else(|| heading(&body))
+                .unwrap_or(last);
             let cites = old.map(|old| old.cites.clone()).unwrap_or_default();
             let artifact = Artifact {
                 title: title.clone(),

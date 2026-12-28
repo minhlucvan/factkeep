@@ -9,27 +9,32 @@ use std::sync::Arc;
 use factkeep_app::Grip;
 use factkeep_contract::{
     Act, Address, Artifact, Author, Bundle, Changed, CommitId, Dependency, Drafted, FactId, Holder, Key,
-    Lock, Marks, Member, Playbook, Question, Record, Review, Run, Sees, State, Status, StepOf, Task,
-    Timestamp, Tip, Unreadable, Version, is_views,
+    Lock, Mandate, Marks, Member, Playbook, Question, Record, Review, Ruling, Run, Sees, State, StepOf,
+    Suggestion, Tally, Task, Timestamp, Tip, Unreadable, Version, is_today, is_views,
 };
 pub(crate) use factkeep_core::by_a_person;
 use factkeep_core::{
     Approval, MOST_DEPTH, Outcome, Turn, Verdicts, about, came_to_power, holds, needs_a_yes, outcome, pages,
-    turn, verdicts,
+    turn, verdicts, waits_for_a_yes,
 };
 
 use crate::asking::is_agent;
 use crate::day::came_from;
+use crate::mandates::Given;
 use crate::members::{Handbook, agents_in};
 use crate::placing::is_draft;
+use crate::querying::folder_of;
 use crate::shapes::{BoardLine, Line, Stage, StepAt, Who};
 use crate::steps::{noes, with_noes};
 
 mod day;
+mod mandates;
 pub(crate) mod names;
 mod runs;
+mod suggestions;
 
 use names::Names;
+pub(crate) use suggestions::TryAt;
 
 /// How many tasks a chain shows in each direction.
 const MOST_IN_CHAIN: usize = 500;
@@ -153,6 +158,15 @@ struct Draft {
     artifact: bool,
 }
 
+/// The newest answer of a mandate about a fact.
+struct Ruled {
+    version: Version,
+    /// The version of the fact that it is about.
+    about: Option<Version>,
+    at: Timestamp,
+    ruling: Ruling,
+}
+
 #[derive(Default)]
 pub(crate) struct Index {
     pub upto: CommitId,
@@ -183,6 +197,12 @@ pub(crate) struct Index {
     drafts_by_age: BTreeSet<(CommitId, Key)>,
     /// The newest decision about each fact. An older one can be about another version.
     decided: HashMap<Key, Decision>,
+    /// The newest answer of a mandate about each fact.
+    ruled: HashMap<Key, Ruled>,
+    /// What a person gave as a mandate, when it and its newest decision had these versions.
+    mandates: BTreeMap<Key, (Seen, Option<Arc<Given>>)>,
+    /// Whether people corrected a version, when the fact and its newest decision had these versions.
+    corrected: HashMap<Dependency, (Seen, bool)>,
     /// What the older decisions say about a draft, for the versions of the draft and of the decision at that time.
     looked_up: HashMap<Key, (Version, Version, bool)>,
     /// Whether only the person who approved a page changed it since, and wrote its newest version. For the versions of
@@ -196,6 +216,8 @@ pub(crate) struct Index {
     books: BTreeSet<Key>,
     /// The same for bundles of tools.
     bundles: BTreeSet<Key>,
+    /// What lies where mandates are, and whether its newest version is a folder. Else it only groups others.
+    suggested: BTreeMap<Key, bool>,
     /// The tasks that used a tip, in any version.
     uses: HashMap<Key, BTreeSet<Key>>,
     /// What was read about a tip, or about a result of a task that used one, when it and its newest decision had
@@ -218,6 +240,10 @@ pub(crate) struct Index {
     handbooks: HashMap<Key, (Seen, Handbook)>,
     /// Who keeps a folder outside in step, or did, when its rule and its newest decision had these versions.
     keepers: HashMap<Key, (Seen, BTreeSet<String>)>,
+    /// What agents try, each with the page as it was named.
+    tries: HashMap<Key, (Dependency, TryAt)>,
+    /// What lies there and is no whole suggestion, with what is wrong.
+    broken_tries: HashMap<Key, String>,
 }
 
 /// The newest version of a fact, and of the decision about it.
@@ -304,6 +330,12 @@ impl Index {
         if key == now {
             return;
         }
+        if let Some(of) = Ruling::about(key) {
+            if self.ruled.get(&of).is_some_and(|ruled| ruled.version <= *last) {
+                self.ruled.remove(&of);
+            }
+            return;
+        }
         if let Some(of) = Review::decides(key) {
             if self.decided.get(&of).is_some_and(|decision| decision.version <= *last) {
                 self.decided.remove(&of);
@@ -323,6 +355,7 @@ impl Index {
         for places in [&mut self.books, &mut self.bundles, &mut self.playbooks] {
             places.remove(key);
         }
+        self.suggested.remove(key);
         if let Some(came) = self.came.remove(key) {
             self.came.insert(now.clone(), came);
         }
@@ -334,6 +367,7 @@ impl Index {
         self.read.remove(key);
         self.approved.remove(key);
         self.handbooks.remove(key);
+        self.mandates.remove(key);
     }
 
     /// The task with each page where it stands now, given the commit that wrote this version of it.
@@ -369,7 +403,10 @@ impl Index {
                 self.locks.insert(record.key, lock);
             }
         } else if Review::is_review_key(&record.key) {
-            self.take_decision(&record);
+            match Ruling::about(&record.key) {
+                Some(of) => self.take_ruling(of, &record),
+                None => self.take_decision(&record),
+            }
         } else if is_below(&record.key, Run::SCOPE) {
             if let Some(run) = Run::read(&record.fact) {
                 self.runs.insert(record.key, self.names.run(run, record.commit));
@@ -379,7 +416,9 @@ impl Index {
             if let (Some(agent), Some(member)) = (agent, Member::read(&record.fact)) {
                 self.members.insert(agent, (record.version, member));
             }
-        } else if !is_below(&record.key, Marks::SCOPE) {
+        } else if is_below(&record.key, Suggestion::SCOPE) {
+            self.take_try(record);
+        } else if ![Marks::SCOPE, Tally::SCOPE].iter().any(|place| is_below(&record.key, place)) {
             self.take_fact(record);
         }
     }
@@ -389,6 +428,8 @@ impl Index {
         self.unreadable.remove(key);
         self.locks.remove(key);
         self.runs.remove(key);
+        self.tries.remove(key);
+        self.broken_tries.remove(key);
         if let Some(page) = self.pages.remove(key) {
             self.pages_by_age.remove(&(page.commit, key.clone()));
         }
@@ -538,11 +579,18 @@ impl Index {
     fn take_fact(&mut self, record: Record) {
         let Record { key, id, version, commit, recorded_at: at, fact, by, .. } = record;
         self.versions.insert(key.clone(), version);
+        // The Today of a person is for them alone: it waits for nobody, and it is news for nobody.
+        if is_today(&key) {
+            return;
+        }
         if Tip::is_place(&key) {
             self.books.insert(key.clone());
         }
         if Bundle::is_place(&key) {
             self.bundles.insert(key.clone());
+        }
+        if Mandate::is_place(&key) {
+            self.suggested.insert(key.clone(), folder_of(&fact.value).is_some());
         }
         if Playbook::is_place(&key) {
             self.playbooks.insert(key.clone());
@@ -570,8 +618,7 @@ impl Index {
             }
             self.pages.insert(key.clone(), page);
         }
-        // The status `supported` is no approval of an artifact, but it is all that a fact needs.
-        if fact.status == Status::Proposed || (artifact && fact.status == Status::Supported) {
+        if waits_for_a_yes(&fact) {
             self.drafts_by_age.insert((commit, key.clone()));
             self.drafts.insert(key, Draft { version, commit, at, by, artifact });
         }
@@ -831,8 +878,13 @@ impl Index {
         self.versions.get(key).copied()
     }
 
+    /// Whether a person decided about this draft, or a mandate accepted it.
+    ///
     /// `None` if the newest decision does not tell, because an older one can be about this draft.
     fn is_decided(&self, key: &Key, draft: &Draft) -> Option<bool> {
+        if self.is_accepted(key, draft.version) {
+            return Some(true);
+        }
         let Some(decision) = self.decided.get(key) else { return Some(false) };
         // Agents work by what stands here, and the yes is from before it came.
         let came = self.names.page(key).and_then(came_to_power);

@@ -7,10 +7,10 @@ use std::fmt::Write;
 use std::path::PathBuf;
 
 use factkeep_app::{
-    Built, Check, Decision, Explanation, Finding, Found, Moved, Problem, Read, Reason, Seen, Went, Written,
-    WrittenFact, visible, visible_json,
+    Built, Check, Decision, Explanation, Finding, Found, Moved, Problem, Read, Reason, Seen, UnderMandate,
+    Went, Written, WrittenFact, visible, visible_json,
 };
-use factkeep_contract::{Act, Edge, Fact, Key, Record};
+use factkeep_contract::{Act, Dependency, Edge, Fact, Key, Record, Says};
 use serde_json::{Value, json};
 
 use crate::Said;
@@ -83,6 +83,39 @@ fn approval(fact: &Seen) -> Option<String> {
     (*act == Act::Approve).then(|| decision("approved", by.as_deref(), why.as_deref()))
 }
 
+/// What a mandate said, in the words that tell it apart from an approval.
+fn under(fact: &Seen) -> Option<String> {
+    let given = |said: &UnderMandate| {
+        let around: String = said.around.iter().map(|one| format!(", inside `{}`", one.key)).collect();
+        format!("`{}` version {}{around}, given by {}", said.mandate, said.version.0, short(&said.given_by))
+    };
+    let accepted = fact.accepted.as_ref().map(|said| match said.again {
+        Some(version) => format!("accepted again as version {} was, under {}", version.0, given(said)),
+        None => format!("accepted under {}", given(said)),
+    });
+    accepted.or_else(|| {
+        let said = fact.held.as_ref()?;
+        let why = said.why.as_deref().map(|why| format!(": {}", visible(why))).unwrap_or_default();
+        let also = said.also.iter().map(|one| {
+            let Dependency { key, version, .. } = &one.mandate;
+            format!(", and under `{key}` version {}: {}", version.0, visible(&one.stopped.why))
+        });
+        Some(format!("waits for a person under {}{why}{}", given(said), also.collect::<String>()))
+    })
+}
+
+/// Each check of a mandate, one in a line.
+fn checks(text: &mut String, fact: &Seen) {
+    for said in fact.accepted.iter().chain(&fact.held).flat_map(|under| &under.checks) {
+        let answer = match said.says {
+            Says::Yes => "yes",
+            Says::No => "no",
+            Says::Unsure => "not sure",
+        };
+        part(text, "check", &format!("{}: {answer}, {}", said.check, said.why));
+    }
+}
+
 fn reasons(all: &[Reason]) -> String {
     all.iter().map(reason).collect::<Vec<_>>().join("; ")
 }
@@ -153,6 +186,8 @@ fn sources(text: &mut String, fact: &Fact) {
 fn seen(fact: &Seen) -> String {
     let mut text = record(&fact.record);
     part(&mut text, "decision", &approval(fact).unwrap_or_default());
+    part(&mut text, "mandate", &under(fact).unwrap_or_default());
+    checks(&mut text, fact);
     part(&mut text, "attention", &reasons(&fact.reasons));
     let not_here = fact.not_here.iter().map(|link| format!("{}@{}", link.key, link.version.0));
     part(&mut text, "not here", &not_here.collect::<Vec<_>>().join(", "));
@@ -188,7 +223,12 @@ pub fn found(found: &Found) -> String {
             format!("v{}", version.0),
             word(json!(content.status)),
             short(&plain(&content.value)),
-            approval(fact).into_iter().chain(fact.reasons.iter().map(reason)).collect::<Vec<_>>().join("; "),
+            approval(fact)
+                .into_iter()
+                .chain(under(fact))
+                .chain(fact.reasons.iter().map(reason))
+                .collect::<Vec<_>>()
+                .join("; "),
         ]
     };
     let mut text = table(&found.facts.iter().map(row).collect::<Vec<_>>());

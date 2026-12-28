@@ -250,8 +250,58 @@ The disk was nearly full, so this is put together from four runs on the same cod
 
 Five breaks: a cursor of an older order, the look as columns, an order over views that cannot be read, a colour that is data, and somebody who was faster. The colour that is data was not caught at first: the page in the test was refused for another reason. It has a case of its own now.
 
+### How a page is shown, and Today, 13.1 to 13.3 without the server
+
+```text
+$ cargo test -p factkeep-contract -p factkeep-app -p factkeep-team
+1027 passed, 0 failed, 363 ignored
+```
+
+19 breaks: 11 for the frame and the place of Today, 8 for the page behind it. One was not caught at first: a team refuses that place twice, so the line for a plain change of a fact had no test. It has one now. Each is caught.
+
+**No red run was kept for 13.1, 13.2 and the place of Today.** The breaks stand for it.
+
+For 13.3 there is one. It found a way in that was open: the sealed decisions of the app on a person's computer.
+
+```text
+$ cargo test -p factkeep-team --test todays
+thread 'nobody_else_writes_there_in_any_way::sqlite' panicked: people/ben: sealed
+test result: FAILED. 6 passed; 2 failed; 4 ignored
+```
+
+### How a page is shown, and Today, in the server
+
+The first run of the server found three ways in which others heard of a Today. All were in code from before, so the tests of the team did not see them. Each has a test now, which failed first:
+
+```text
+$ cargo test -p factkeep-team --test todays
+a_team_asks_nobody_about_it: left: artifacts: [sys/today/people/ana], and it is news for people/ben
+$ cargo test -p factkeep --test server todays::
+the_first_change_begins_it_and_no_list_shows_it: /v1/changes names sys/today/people/ana
+only_its_person_hears_that_it_changed: left: [(1, true), (1, true)], right: [(0, false), (0, false)]
+```
+
+- It waited for the yes of everyone who may approve, and was news in the Today of others
+- `/v1/changes` named its address, its person and the hour
+- The line that stays open told everyone where something changed. Now only its person hears that, because they may have it open in another window
+
+20 breaks in the server, the command line and the team. Three were not caught at first: others who ask the old address of a page, the question for a yes, and the words before the first change. Each has a line of its own in the test now, and is caught.
+
+```text
+$ cargo test -p factkeep -p factkeep-server -p factkeep-mcp -p factkeep-team -p factkeep-app -p factkeep-contract -p factkeep-core
+2248 passed, 0 failed, 504 ignored
+$ cargo test -p factkeep-team --test members --test todays --test frames -- --ignored (the new tests, on a vault)
+9 passed, 0 failed
+```
+
 ## Not run
 
+- **The page behind Today and the lock words in a browser:** the app does not use them yet. The walks were not run
+- **The wall for a Today.** On 28 December 2026 a test that is not kept asked the routes as another person and as an agent, by the address and by the id. The Today says nothing private before the wall stands. These still tell of it:
+  - Its text: `/v1/store/get`, `/v1/store/history`, `/v1/store/changed`, `/api/artifact`, `/api/content`, `/w/KEY`, and over MCP `get`, `history`, `explain`, `read`, and `find` with a `scope`
+  - That it is there, or its version or address: `/v1/store/scan`, `/v1/store/commit` by its refusal, `/v1/ask/names`, `/api/names`, `/api/pulse` and `/api/file` with a key, `/v1/team/review` by its id, and `check` over MCP
+  - Not asked: `/api/comment` and `/api/decide` with all that they need, the MCP tools that write, and the login of a computer
+- **Two doors that this found are closed:** `/api/page` gave the text to anybody who asked by the id, and `/v1/page/questions` said whether somebody's Today is there. The test had asked the second with a wrong field, so it was refused for that. It failed for both before they were closed: once as found, and once with the fix of `/api/page` taken out
 - Ties to other pages in the server, the app, MCP and the command line (12.4). Rights, views of the past, the trash and what is approved are decided there, and handed to the pure part
 - **The walks in a browser with 12.1 and 12.2,** and the tests of `web/`, because this folder has no packages for them. The editor with 11.3. In the editor of today the mark of a box is a piece that cannot be typed into, until 12.3
 

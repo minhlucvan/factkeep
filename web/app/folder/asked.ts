@@ -55,6 +55,13 @@ export function readView(query: URLSearchParams, views: readonly View[]): { view
   return { view: { ...read.view, id: saved.id }, saved, isChanged: read.isChanged };
 }
 
+/** Where a view stands that this person just changed. The first one of a folder gets its id only when it is kept, so until
+ * then its place says which one is meant. */
+export function whereIs({ id, at }: { id: string; at: number }, views: readonly View[]): number {
+  const found = views.findIndex((one) => one.id === id);
+  return found < 0 ? at : found;
+}
+
 export function freeName(name: string, taken: readonly string[]): string {
   const next = Array.from({ length: taken.length + 1 }, (_, at) => (at ? `${name} ${at + 1}` : name));
   return next.find((one) => !taken.includes(one)) ?? name;
@@ -75,16 +82,17 @@ export function countOf({ view, columns, groups, total, next }: Rows): number | 
 export const isOf = (id: string, { id: own, name }: Column): boolean => id === own || id === `field:${name}`;
 export const columnOf = (columns: readonly Column[], id: string | undefined): Column | undefined => (id === undefined ? undefined : columns.find((one) => isOf(id, one)));
 /** What people read above it. */
-export const calledIn = ({ called, name }: Column): string => (called === name ? nameInWords(name) : called);
+export const calledIn = ({ called, name, isExact }: Column & { isExact?: boolean }): string => (isExact ? name : called === name ? nameInWords(name) : called);
+/** Where two would look the same, both are called as they are written. */
+export function apart(columns: readonly Column[]): Column[] {
+  const words = columns.map((one) => calledIn(one).toLowerCase());
+  return columns.map((one, at) => (words.indexOf(words[at]!) !== words.lastIndexOf(words[at]!) ? { ...one, isExact: true } : one));
+}
 
-/** The name of a sign. The sign itself stands before the name of the page. A colour can be a real property, such as that
- * of a tulip, so it stays: only the server can tell the two apart. */
-const isSign = (name: string): boolean => name === "icon";
-/** Stands there only when somebody asks for it: a property that no page fills, and the name of a sign. */
-export const isQuiet = ({ name, empty }: Column): boolean => !!empty || isSign(name);
-export const whyQuiet = ({ name, empty }: Column): string | undefined => (empty ? "Empty on every page" : isSign(name) ? "The sign before the name" : undefined);
-/** Those by which someone filters, sorts or groups. The sign before a name is none of them. */
-export const asksAbout = (columns: readonly Column[]): readonly Column[] => columns.filter(({ name }) => !isSign(name));
+/** Stands there only when somebody asks for it: a property that no page fills. The server keeps the look of a page out of
+ * its properties, so a word that is called "icon" here is a property like any other. */
+export const isQuiet = ({ empty }: Column): boolean => !!empty;
+export const whyQuiet = (one: Column): string | undefined => (isQuiet(one) ? "Empty on every page" : undefined);
 
 /** Whether nothing lies in this page and nobody said how to show it. Then there is nothing to draw below its text. */
 export const isBare = ({ all, collection: { views = [], properties = [] }, problem, unreadable = [] }: Rows): boolean =>
@@ -209,7 +217,7 @@ export function withLayout({ ...view }: View, layout: Layout, columns: readonly 
 }
 export const withGroups = ({ by: _, ...view }: View, by: string | undefined): View => (by === undefined ? view : { ...view, by });
 /** What can make the groups of this view. */
-export const groupers = (layout: Layout, columns: readonly Column[]): readonly Column[] => asksAbout(columns).filter((one) => layout !== "calendar" || canBe(layout, one));
+export const groupers = (layout: Layout, columns: readonly Column[]): readonly Column[] => columns.filter((one) => layout !== "calendar" || canBe(layout, one));
 
 // ---- A month ----
 

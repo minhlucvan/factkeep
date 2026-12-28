@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import type { Column } from "../../client/shapes.ts";
 import type { View } from "../../views/view.ts";
 import { placeIn } from "../questions.ts";
-import { asksAbout, addressOf, countOf, columnsIn, freeName, groupers, inWords, isBare, monthOf, pillsOf, readView, said, sorted, tickWords, viewsOf, whyQuiet, withLayout, withPills, type Rows } from "./asked.ts";
+import { apart, calledIn, addressOf, countOf, columnsIn, freeName, groupers, inWords, isBare, monthOf, pillsOf, readView, said, sorted, tickWords, viewsOf, whereIs, whyQuiet, withLayout, withPills, type Rows } from "./asked.ts";
 
 const column = (name: string, kind: Column["kind"], own: Partial<Column> = {}): Column => ({ name, id: `p-${name}`, called: name, kind, ...own });
 const COLUMNS = [column("kind", "choice", { values: ["black", "green"], choices: [{ id: "c-1", word: "green" }] }), column("stock-left", "number"), column("tested", "date"), column("note", "words", { empty: true })];
@@ -17,10 +17,16 @@ test("a folder without a saved view has the one that the server shows", () => {
   expect(viewsOf(rows([BOARD, ALL]))).toEqual([BOARD, ALL]);
 });
 
+test("two properties that would look the same are called as they are written", () => {
+  const all = apart([column("stock_g", "number"), column("stock-g", "number"), column("stock_left", "number"), column("Kind", "words"), column("sort", "words", { called: "kind" })]);
+  expect(all.map(calledIn)).toEqual(["stock_g", "stock-g", "Stock left", "Kind", "sort"]);
+  expect(all.map(({ name }) => name)).toEqual(["stock_g", "stock-g", "stock_left", "Kind", "sort"]);
+});
+
 test("the address says which view, and what a person changed in it", () => {
   const views = [ALL, BOARD];
-  expect(addressOf("teas", views, ALL, ALL)).toBe("/pages?in=teas");
-  expect(addressOf("teas", views, BOARD, BOARD)).toBe("/pages?in=teas&view=v-2");
+  expect(addressOf("teas", views, ALL, ALL)).toBe("/pages/teas");
+  expect(addressOf("teas", views, BOARD, BOARD)).toBe("/pages/teas?view=v-2");
   const mine: View = { ...ALL, sort: [{ property: "p-tested", down: true }], only: { all: [{ property: "p-kind", test: "is", choice: "c-1" }] } };
   const address = new URL(addressOf("teas", views, ALL, mine), "http://a.b");
   expect(placeIn(address.pathname, address.searchParams)).toBe("teas");
@@ -31,9 +37,16 @@ test("the address says which view, and what a person changed in it", () => {
 test("an address from before names a view by its name, and one without an id too", () => {
   expect(readView(new URLSearchParams("view=By+kind"), [ALL, BOARD])).toEqual({ view: BOARD, saved: BOARD, isChanged: false });
   const old = { ...BOARD, id: "" };
-  expect(addressOf("teas", [ALL, old], old, old)).toBe("/pages?in=teas&view=By+kind");
+  expect(addressOf("teas", [ALL, old], old, old)).toBe("/pages/teas?view=By+kind");
   expect(readView(new URLSearchParams("view=By+kind"), [ALL, old])).toEqual({ view: old, saved: old, isChanged: false });
   expect(readView(new URLSearchParams("view=gone"), [ALL])).toHaveProperty("problem");
+});
+
+test("a view that was just changed is found, also when the server gives it its first id meanwhile", () => {
+  const changed = { id: "", at: 0 };
+  expect(whereIs(changed, [{ ...ALL, id: "" }])).toBe(0);
+  expect(whereIs(changed, [ALL, BOARD])).toBe(0);
+  expect(whereIs({ id: "v-2", at: 0 }, [ALL, BOARD])).toBe(1);
 });
 
 test("a folder stands at its own address too", () => {
@@ -45,8 +58,7 @@ test("the columns: hidden ones and empty ones are away, and the order of the vie
   const names = (view: Partial<View>, asked: string[] = []) => columnsIn(COLUMNS, { ...ALL, ...view }, new Set(asked)).map(({ name }) => name);
   expect(names({})).toEqual(["kind", "stock-left", "tested"]);
   expect(names({}, ["p-note"])).toEqual(["kind", "stock-left", "tested", "note"]);
-  expect(columnsIn([ICON], ALL, new Set())).toEqual([]);
-  expect(columnsIn([ICON], ALL, new Set(["p-icon"]))).toEqual([ICON]);
+  expect(columnsIn([ICON], ALL, new Set()), "the server sends it only when it is no sign").toEqual([ICON]);
   expect(names({ hide: ["p-kind", "field:tested"] })).toEqual(["stock-left"]);
   expect(names({ order: ["p-tested"] })).toEqual(["tested", "kind", "stock-left"]);
 });
@@ -139,11 +151,8 @@ test("a page with nothing below it shows no views, and an emptied one keeps thos
   expect(isBare(rows({ unreadable: [{ key: "a/b", problem: "x" }] }))).toBe(false);
 });
 
-test("nobody is asked to filter, sort or group by the sign before a name", () => {
-  expect(asksAbout([ICON, ...COLUMNS])).toEqual(COLUMNS);
-  expect(groupers("list", [ICON, ...COLUMNS])).toEqual(COLUMNS);
-  // One that is empty on every page can still be asked for.
-  expect(asksAbout(COLUMNS)).toContain(COLUMNS[3]);
+test("one that is empty on every page can still be asked for", () => {
+  expect(groupers("list", COLUMNS)).toContain(COLUMNS[3]);
 });
 
 test("a tick is said in words", () => {
@@ -152,8 +161,8 @@ test("a tick is said in words", () => {
   for (const value of ["false", null, undefined]) expect(tickWords(checked, value)).toBe("Not checked yet");
 });
 
-test("the colour of a tulip is a property like any other", () => {
+test("the icon and the colour of a tulip are properties like any other", () => {
   const all = ["icon", "color", "price"].map((name) => ({ name, id: `field:${name}`, called: name, kind: "words" as const }));
-  expect(asksAbout(all).map(({ name }) => name)).toEqual(["color", "price"]);
-  expect(all.map((one) => whyQuiet(one) === undefined)).toEqual([false, true, true]);
+  expect(groupers("list", all)).toEqual(all);
+  expect(all.map(whyQuiet)).toEqual([undefined, undefined, undefined]);
 });

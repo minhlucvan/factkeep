@@ -63,6 +63,53 @@ Two changes are joined only in a file that may be written from a page. For all o
 
 **Commands:** `factkeep folder look` counts and suggests, `suggest` hands in a rule, `sync` does one round, `sync --watch` goes on, and `status` says what is not in step. The page shows when the folder was last heard from.
 
+### How a page knows that it is in step
+
+Added on 28 December 2026, by the lead. The program is the only one that sees both sides, so it tells, and the server never guesses.
+
+**What is told,** after a round that ended, and never after a try: `POST /v1/do/folder.round` with the rule and its version, `upto` (the commit up to which the program had read the space), and `apart`: the addresses of the pages that are not the same as their file. No path, no reason and no file without a page is sent. The time is that of the server.
+
+**The server keeps ids, and no address.** It asks which page stood at each address at `upto`, and keeps its id. A page can move after the round without a new version. By address it would then say `same` though it was apart, and another page that comes to the address would get its word. An address that names nothing at `upto` is dropped without a word, with one exception: **a page that this round itself made** came after `upto`. If its first version stands at this address and came from this folder, its id is kept. Else it would say `same` while its file waits.
+
+- **`apart` is not the rest of the number `in_step`.** That number counts a file as the same if it was once, also if it is held back now. `apart` has every page whose file waits, is held back, moved during the round, or is only suggested.
+- **Up to 1,000 addresses.** With more, `cut` is said, and then no page of this folder says that it is in step.
+- **How often:** at once if something is other than before, else every five minutes.
+- **If telling fails, the round is still good.** The program says it once and goes on. An older server does not know the way, and the program asks it no more.
+
+**Who may tell:** only the login that the rule names which counts now. All others get one refusal, the same as for a folder that is not there.
+
+**Where it is kept:** one line for each folder, in the database of the server where it is also kept who was heard. It is no fact and no commit, so an idle folder writes nothing into the ledger. After a loss of it, the page says nothing until the next round.
+
+**What a page says,** beside `from_file` and only for the newest version: `round` with `at`, and `is`:
+
+| `is` | When |
+| --- | --- |
+| `same` | the round had read this version, or this version came from the folder, and the page is not in `apart` and stands where it stood |
+| `apart` | the page is in `apart`. What to do stands in `factkeep folder status NAME` |
+| `changed` | the page has a newer version, which the round had not read, or it moved after the round: its file still lies at the old place. This counts before `apart` |
+
+`silent` is said beside it if the round is more than an hour ago. The page then has no green dot, says since when, and gives the command that starts the program again. If there is no line, if it was cut, or if another version of the rule counts now, there is no `round` at all.
+
+**What a reader can learn:** only something about the page that they read. `apart` as a list, the number of pages and the name of the login are in no answer.
+
+**Limits:**
+
+- A round over more than about 100,000 files can rest for longer than an hour, and then the page calls the program silent for a while.
+- If somebody goes back to an old program, the page says "silent" until a new one runs, because nothing tells the two apart.
+- A file that changed on the computer since the last round is not known here. So the page always says when it was looked at.
+
+**Rejected: the time when the login was last heard.** Any window with this login counts there, and it says nothing about a file. **Rejected: a fact in the space.** Each round would be a commit.
+
+### "Undo" after a decision about an agent
+
+By the word of the lead, on 28 December 2026. The app draws it, and the server only gives it what it needs.
+
+- **Once, right after the decision:** in the message that says what was decided, for the person who decided, in this window. The app takes `decided` from the answer of that action and sends it as `undo`.
+- **Never from a list.** Every line of an agent has `decided`, and that is no reason to show the button.
+- **None after an undo.** The undo is itself the newest decision, so the server would take it back too, and the first decision would count again. The message after an undo has no button.
+- **If someone decided meanwhile,** the server refuses with `conflict`. The message says so, and nothing is undone.
+- **The first decision can be undone too.** The agent is then in the team, as it stands without any decision. So the app always sends `undo`, and never `stands` with what it saw before: that could replace the decision of someone who was faster.
+
 ## Pages
 
 The text that is stored stays the Markdown of the file, with its front matter. The editor shows it, and writes back **only the parts that a person changed**. Each part of the page remembers its lines. A part that the editor does not understand is shown as it is and is never touched. Test: every page of a large folder is opened and saved without a change, and not one byte differs.

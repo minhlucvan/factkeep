@@ -23,6 +23,10 @@ over_both! {
     one_that_is_out_does_nothing
     only_a_person_who_may_approve_decides
     the_handbook_says_what_it_is_for
+    an_undone_decision_leaves_the_count_where_it_was
+    the_first_decision_is_undone
+    a_decision_that_nobody_can_read_is_not_the_first
+    an_undo_that_does_not_fit_changes_nothing
 }
 
 const PAGE: &str = "notes/weekly";
@@ -102,7 +106,10 @@ fn line<S: Store>(world: &World<S>, name: &str) -> AgentLine {
 }
 
 fn set<S: Store>(world: &World<S>, name: &str, stands: Stands) {
-    block_on(world.team.set_member(&ana(), &SetMember { agent: key(name), stands })).unwrap();
+    block_on(
+        world.team.set_member(&ana(), &SetMember { agent: key(name), stands: Some(stands), undo: None }),
+    )
+    .unwrap();
 }
 
 /// Scenario: agent-onboarding: One that only sees writes
@@ -290,7 +297,7 @@ fn one_that_is_out_does_nothing<S: Store>(world: World<S>) {
 
 fn only_a_person_who_may_approve_decides<S: Store>(world: World<S>) {
     let set = |who: &Who, name: &str, stands| {
-        let ask = SetMember { agent: key(name), stands };
+        let ask = SetMember { agent: key(name), stands: Some(stands), undo: None };
         code(block_on(world.team.set_member(who, &ask)))
     };
     let bo = common::who("people/bo", factkeep_team::shapes::Role::Work, "page");
@@ -300,4 +307,117 @@ fn only_a_person_who_may_approve_decides<S: Store>(world: World<S>) {
     assert_eq!(set(&ana(), "agents/writer", Stands::Trial { results: 0 }), "invalid");
     let member = Write::new(key("sys/agents/writer"), Fact::new(json!(1), Kind::Asserted, Status::Supported));
     assert!(block_on(world.team.write(&ana(), vec![member], Vec::new())).is_err());
+}
+
+fn undo<S: Store>(world: &World<S>, who: &Who, version: u64) -> Result<AgentLine, Error> {
+    let ask = SetMember { agent: key("agents/writer"), stands: None, undo: Some(Version(version)) };
+    block_on(world.team.set_member(who, &ask))
+}
+
+/// Scenario: agent-onboarding: A decision about an agent is undone
+fn an_undone_decision_leaves_the_count_where_it_was<S: Store>(world: World<S>) {
+    let count = |good| Some(TrialCount { results: 5, good, sent_back: 0, decide: false });
+    let writer = || line(&world, "agents/writer");
+    set(&world, "agents/writer", ON_TRIAL);
+    for number in 0..3 {
+        world.later(1);
+        let name = format!("page-{number}");
+        let draft = world.task(&gives(&world, &name)).outputs.remove(0);
+        world.judge(draft.key.as_str(), 1, Act::Approve);
+    }
+    let bo = common::who("people/bo", factkeep_team::shapes::Role::Approve, "page");
+    for (stands, version) in [(Stands::Team, 2), (Stands::Out, 4)] {
+        world.later(1);
+        set(&world, "agents/writer", stands);
+        let now = writer();
+        assert_eq!((now.stands, now.decided, now.trial), (stands, Some(Version(version)), None));
+        world.later(1);
+        let back = undo(&world, &bo, version).unwrap();
+        assert_eq!((back.stands, back.decided, back.trial), (ON_TRIAL, Some(Version(version + 1)), count(3)));
+        assert_eq!(writer(), back);
+        let decision = world.get("sys/agents/writer").unwrap();
+        assert_eq!(decision.by.person.as_deref(), Some("people/bo"), "the version says who took it back");
+        assert_eq!(factkeep_contract::Member::read(&decision.fact).unwrap().by, "people/bo");
+    }
+    // The next good one counts on.
+    world.later(1);
+    let draft = world.task(&gives(&world, "next")).outputs.remove(0);
+    world.judge(draft.key.as_str(), 1, Act::Approve);
+    assert_eq!(writer().trial, count(4));
+    // An undo is a decision too, so it can be taken back.
+    assert_eq!(undo(&world, &ana(), 5).unwrap().stands, Stands::Out);
+    assert_eq!(undo(&world, &ana(), 6).unwrap().trial, count(4));
+    // On purpose, it begins anew. That can be undone as well.
+    world.later(1);
+    set(&world, "agents/writer", ON_TRIAL);
+    assert_eq!(writer().trial, count(0));
+    assert_eq!(undo(&world, &ana(), 8).unwrap().trial, count(4));
+}
+
+/// Scenario: agent-onboarding: The first decision about an agent is undone
+fn the_first_decision_is_undone<S: Store>(world: World<S>) {
+    let stands = || line(&world, "agents/writer").stands;
+    set(&world, "agents/writer", Stands::Out);
+    world.later(1);
+    let bo = common::who("people/bo", factkeep_team::shapes::Role::Approve, "page");
+    let back = undo(&world, &bo, 1).unwrap();
+    assert_eq!((back.stands, back.decided, back.trial), (Stands::Team, Some(Version(2)), None));
+    assert_eq!(line(&world, "agents/writer"), back);
+    let decision = world.get("sys/agents/writer").unwrap();
+    let kept = factkeep_contract::Member::read(&decision.fact).unwrap();
+    assert_eq!((kept.stands, kept.by.as_str()), (Stands::Team, "people/bo"));
+    assert_eq!(kept.at, decision.recorded_at, "it is a decision of this moment");
+    // It is one like every other, so it can be taken back too.
+    assert_eq!(undo(&world, &ana(), 2).unwrap().stands, Stands::Out);
+
+    // Someone else was faster: theirs stays.
+    let ask = |stands, undo| SetMember { agent: key("agents/reader"), stands, undo };
+    let set = |ask: &SetMember| block_on(world.team.set_member(&ana(), ask));
+    set(&ask(Some(ON_TRIAL), None)).unwrap();
+    set(&ask(Some(Stands::Out), None)).unwrap();
+    assert_eq!(code(set(&ask(None, Some(Version(1))))), "conflict");
+    assert_eq!(line(&world, "agents/reader").stands, Stands::Out);
+    assert_eq!(stands(), Stands::Out);
+}
+
+/// Scenario: agent-onboarding: The first decision about an agent is undone
+fn a_decision_that_nobody_can_read_is_not_the_first<S: Store>(world: World<S>) {
+    for stands in ["somewhere", "out"] {
+        let member = json!({"_member": {"stands": stands, "by": "people/ana", "at": "2026-01-05T09:00:00Z"}});
+        world.put("sys/agents/writer", Fact::new(member, Kind::Asserted, Status::Supported));
+    }
+    let no = undo(&world, &ana(), 2).unwrap_err();
+    assert_eq!(no.report().code, "invalid");
+    assert!(no.to_string().contains("cannot be read"), "{no}");
+    assert_eq!(line(&world, "agents/writer").stands, Stands::Out);
+}
+
+/// Scenario: agent-onboarding: An undo that does not fit
+fn an_undo_that_does_not_fit_changes_nothing<S: Store>(world: World<S>) {
+    assert_eq!(code(undo(&world, &ana(), 1)), "conflict", "nobody decided yet");
+    set(&world, "agents/writer", ON_TRIAL);
+    set(&world, "agents/writer", Stands::Team);
+    let before = (world.last(), line(&world, "agents/writer"));
+    for version in [0, 1, 3] {
+        assert_eq!(code(undo(&world, &ana(), version)), "conflict", "{version} is not the newest one");
+    }
+    let bo = common::who("people/bo", factkeep_team::shapes::Role::Work, "page");
+    // The key of this agent says more than an agent may.
+    let agent = common::who("agents/writer", factkeep_team::shapes::Role::Manage, "one");
+    for who in [&bo, &agent] {
+        assert_eq!(code(undo(&world, who, 2)), "forbidden");
+    }
+    for (stands, version) in [(None, None), (Some(Stands::Out), Some(Version(2)))] {
+        let ask = SetMember { agent: key("agents/writer"), stands, undo: version };
+        assert_eq!(code(block_on(world.team.set_member(&ana(), &ask))), "invalid");
+    }
+    // Nobody can send a number of good results, or a day.
+    for (word, value) in
+        [("good", json!(3)), ("at", json!("2020-01-01T00:00:00Z")), ("by", json!("people/bo"))]
+    {
+        let mut ask = json!({"agent": "agents/writer", "undo": 2});
+        ask[word] = value;
+        assert!(serde_json::from_value::<SetMember>(ask).is_err(), "{word}");
+    }
+    assert_eq!((world.last(), line(&world, "agents/writer")), before);
 }

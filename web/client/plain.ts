@@ -7,6 +7,12 @@ const TURNS =
 /** The same text with a mark in the place of each of these. */
 export const plain = (text: string): string => text.replace(TURNS, (found) => "\uFFFD".repeat(found.length));
 
+/** Where these are in a text that is not changed, because it goes back as it came. */
+export const hiddenIn = (text: string): { from: number; to: number }[] => [...text.matchAll(TURNS)].map(({ index, 0: found }) => ({ from: index, to: index + found.length }));
+
+/** Whether a text is an HTML comment and nothing more. Nobody sees one in another program, but every agent reads it. */
+export const isNote = (text: string): boolean => /^(\s*<!--(?:(?!-->)[^])*-->)+\s*$/.test(text);
+
 /** The same for every text in an answer. Whoever sends a value back takes the one that `Records` keeps, not this one. */
 export function plainly(value: unknown): unknown {
   if (typeof value === "string") return plain(value);

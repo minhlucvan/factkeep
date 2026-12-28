@@ -1,0 +1,44 @@
+{
+  "module": "box:facts",
+  "about": "Facts: making them from what was read, comparing them, and choosing among them.",
+  "functions": [
+    { "name": "fact", "takes": "(name: string, found: Found | Amount, more?: { text?: string }) => NewFact", "says": "A fact from what a function of `box:read` or `find` gave, with its quote. An amount becomes `{ number, unit }`.",
+      "example": "fact(\"price-1\", { value: 4, unit: \"EUR\", quote: \"4,00 EUR\", at: 14 })", "gives": { "name": "price-1", "value": { "number": 4, "unit": "EUR" }, "quote": "4,00 EUR", "at": 14 },
+      "cases": [
+        { "says": "without a unit, with words", "run": "fact(\"day\", { value: \"2026-04-03\", quote: \"3 April 2026\", at: 0 }, { text: \"first day\" })", "gives": { "name": "day", "value": "2026-04-03", "quote": "3 April 2026", "at": 0, "text": "first day" } },
+        { "says": "a name that is none", "run": "fact(\"Price 1\", { value: 4, quote: \"4\", at: 0 })", "error": ["\"Price 1\"", "a-z"] },
+        { "says": "without a quote", "run": "fact(\"price\", { value: 4 })", "error": ["quote", "box:read"] }
+      ] },
+    { "name": "differences", "takes": "(before: unknown, after: unknown) => { path: string, before: unknown, after: unknown }[]", "says": "What is different between two values, each with its path. What is missing on one side is `null` there.",
+      "example": "differences({ cups: 2 }, { cups: 3 })", "gives": [{ "path": "cups", "before": 2, "after": 3 }],
+      "cases": [
+        { "says": "the same, in another order", "run": "differences({ a: 1, b: [1] }, { b: [1], a: 1 })", "gives": [] },
+        { "says": "deep inside", "run": "differences({ a: [{ b: 1 }] }, { a: [{ b: 2 }] })", "gives": [{ "path": "a.0.b", "before": 1, "after": 2 }] },
+        { "says": "new", "run": "differences({}, { a: 1 })", "gives": [{ "path": "a", "before": null, "after": 1 }] },
+        { "says": "the whole value", "run": "differences(1, \"1\")", "gives": [{ "path": "", "before": 1, "after": "1" }] }
+      ] },
+    { "name": "newest", "takes": "<F extends { public?: string }>(facts: F[]) => F | null", "says": "The fact with the latest public date. It needs that date on each, and only one may be the latest.",
+      "example": "newest([{ key: \"a\", public: \"2026-04-01T00:00:00Z\" }, { key: \"b\", public: \"2026-05-01T00:00:00Z\" }])", "gives": { "key": "b", "public": "2026-05-01T00:00:00Z" },
+      "cases": [
+        { "says": "of nothing", "run": "newest([])", "gives": null },
+        { "says": "one has no date", "run": "newest([{ key: \"a\", public: \"2026-04-01T00:00:00Z\" }, { key: \"b\" }])", "error": ["\"b\"", "public"] },
+        { "says": "two are the latest", "run": "newest([{ key: \"a\", public: \"2026-04-01T00:00:00Z\" }, { key: \"b\", public: \"2026-04-01T00:00:00Z\" }])", "error": ["\"a\"", "\"b\"", "same"] },
+        { "says": "a part of a second counts", "run": "newest([{ key: \"a\", public: \"2026-04-01T00:00:00Z\" }, { key: \"b\", public: \"2026-04-01T00:00:00.500Z\" }]).key", "gives": "b" },
+        { "says": "a date that is none", "run": "newest([{ key: \"a\", public: \"soon\" }])", "error": ["\"a\"", "public"] }
+      ] },
+    { "name": "sound", "takes": "<F extends { stale?: boolean, status?: string }>(facts: F[]) => F[]", "says": "Only the facts that are supported and not stale.",
+      "example": "sound([{ key: \"a\", status: \"supported\", stale: false }, { key: \"b\", status: \"supported\", stale: true }])", "gives": [{ "key": "a", "status": "supported", "stale": false }],
+      "cases": [
+        { "says": "a proposal", "run": "sound([{ key: \"a\", status: \"proposed\", stale: false }])", "gives": [] },
+        { "says": "it was not told", "run": "sound([{ key: \"a\", status: \"supported\" }])", "error": ["\"a\"", "stale"] },
+        { "says": "of nothing", "run": "sound([])", "gives": [] }
+      ] },
+    { "name": "key", "takes": "(...parts: string[]) => string", "says": "A key from words: folded, with `-` between words and `/` between parts.",
+      "example": "key(\"shop\", \"Größe L\")", "gives": "shop/grosse-l",
+      "cases": [
+        { "says": "a part that is a key already", "run": "key(\"shop/tea\", \"Green Tea\")", "gives": "shop/tea/green-tea" },
+        { "says": "signs of another script", "run": "key(\"会議\")", "error": ["\"会議\"", "a-z"] },
+        { "says": "nothing", "run": "key()", "error": ["key", "part"] }
+      ] }
+  ]
+}

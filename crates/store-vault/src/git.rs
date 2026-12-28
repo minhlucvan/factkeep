@@ -139,6 +139,17 @@ impl Git {
 
     /// Runs a command whose output does not depend on the person's language, pager or settings.
     pub fn read(&self, args: &[&str], input: Option<&[u8]>) -> Result<Output, StoreError> {
+        run(self.plain(args), input)
+    }
+
+    /// The same for a command that changes something. Git holds the lock of the store, as in [`Git::add`].
+    fn change(&self, lock: &File, args: &[&str]) -> Result<Output, StoreError> {
+        let mut command = self.plain(args);
+        command.stdin(held(lock)?);
+        run(command, None)
+    }
+
+    fn plain(&self, args: &[&str]) -> Command {
         let mut command = self.command();
         command
             .args(["--no-pager", "--literal-pathspecs", "-c", "core.quotepath=false"])
@@ -151,17 +162,12 @@ impl Git {
             .env("GIT_NO_REPLACE_OBJECTS", "1")
             // Reading never opens a connection, not even in a copy that fetches old content when asked.
             .env("GIT_NO_LAZY_FETCH", "1");
-        run(command, input)
+        command
     }
 
     /// Like `read`, but a failure is an error.
     pub fn output(&self, args: &[&str], input: Option<&[u8]>) -> Result<Vec<u8>, StoreError> {
-        let output = self.read(args, input)?;
-        if output.status.success() {
-            Ok(output.stdout)
-        } else {
-            Err(failed(format!("`git {}` failed: {}", args.first().unwrap_or(&""), stderr(&output))))
-        }
+        succeeded(args, self.read(args, input)?)
     }
 
     fn answer(&self, args: &[&str]) -> Result<String, StoreError> {
@@ -431,18 +437,28 @@ impl Git {
         Ok(staged)
     }
 
-    /// Lets the index hold these files as the last commit has them. The files on disk stay.
-    pub fn unstage(&self, paths: &[&str]) -> Result<(), StoreError> {
+    /// Lets the index hold these files as the last commit has them. The files on disk stay. Says what Git said if someone
+    /// else holds the index.
+    pub fn unstage(&self, lock: &File, paths: &[&str]) -> Result<Option<String>, StoreError> {
         for paths in paths.chunks(PART) {
-            self.output(&[&["reset", "--quiet", "--"], paths].concat(), None)?;
+            let args = [&["reset", "--quiet", "--"], paths].concat();
+            let output = self.change(lock, &args)?;
+            let reason = stderr(&output);
+            // Where one may only read, Git names this file too, and says "Permission denied".
+            let is_held = reason.contains("index.lock") && reason.contains("File exists");
+            if !output.status.success() && is_held {
+                return Ok(Some(reason));
+            }
+            succeeded(&args, output)?;
         }
-        Ok(())
+        Ok(None)
     }
 
     /// Writes files on disk as the index has them, without running a hook.
-    pub fn put_back(&self, paths: &[&str]) -> Result<(), StoreError> {
+    pub fn put_back(&self, lock: &File, paths: &[&str]) -> Result<(), StoreError> {
         for paths in paths.chunks(PART) {
-            self.output(&[&["checkout-index", "--force", "--quiet", "--"], paths].concat(), None)?;
+            let args = [&["checkout-index", "--force", "--quiet", "--"], paths].concat();
+            succeeded(&args, self.change(lock, &args)?)?;
         }
         Ok(())
     }
@@ -520,6 +536,14 @@ fn author<'a>(parts: impl Iterator<Item = &'a str>) -> Author {
 fn held(lock: &File) -> Result<Stdio, StoreError> {
     let copy = lock.try_clone();
     copy.map(Stdio::from).map_err(|error| failed(format!("the lock of the store cannot be shared: {error}")))
+}
+
+fn succeeded(args: &[&str], output: Output) -> Result<Vec<u8>, StoreError> {
+    if output.status.success() {
+        Ok(output.stdout)
+    } else {
+        Err(failed(format!("`git {}` failed: {}", args.first().unwrap_or(&""), stderr(&output))))
+    }
 }
 
 pub fn stderr(output: &Output) -> String {

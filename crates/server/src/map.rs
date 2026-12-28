@@ -7,16 +7,17 @@
 use std::cmp::Reverse;
 use std::collections::BTreeMap;
 
-use factkeep_contract::{Artifact, At, Body, CommitId, Key, Record, Review, Store, Timestamp, Version};
+use factkeep_contract::{Artifact, At, Body, Key, Mandate, Record, Store, Timestamp, Version};
 use factkeep_review::{
-    Field, FieldValue, HOW_WE_WORK, Holds, fields, first_sentence, holds_now, is_rule_for,
+    Field, FieldValue, HOW_WE_WORK, Holds, covers_in_words, fields, first_sentence, holds_now, in_one_line,
+    is_rule_for,
 };
+use factkeep_team::shapes::MandateLine;
 use pollster::block_on;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::caller::Caller;
-use crate::holds::yes;
 use crate::index::{Known, Line};
 use crate::listing::known;
 use crate::refused::Refused;
@@ -25,6 +26,8 @@ use crate::refused::Refused;
 const PLACES: usize = 40;
 /// How many rules it names.
 const RULES: usize = 20;
+/// How many mandates it names.
+const MANDATES: usize = 3;
 /// How many types it names.
 const TYPES: usize = 20;
 /// The longest title or word that it shows, in letters.
@@ -54,9 +57,21 @@ pub(crate) struct Map {
     rules: Vec<RuleOnMap>,
     /// How many more rules hold here.
     more_rules: usize,
+    /// The mandates by which changes here can count without a person, at most three. The nearest place comes first.
+    mandates: Vec<MandateOnMap>,
+    /// How many more there are.
+    more_mandates: usize,
     /// How to see what is left out, if something is.
     #[serde(skip_serializing_if = "Option::is_none")]
     how_to_see_more: Option<&'static str>,
+}
+
+/// A mandate that is given, not paused and not over. Its limits do not stand here.
+#[derive(JsonSchema, Serialize)]
+struct MandateOnMap {
+    key: Key,
+    /// Whose changes it is about, and where.
+    covers: String,
 }
 
 /// How much there is, and how far it can be trusted.
@@ -98,7 +113,7 @@ struct TypeOnMap {
 /// A rule that holds.
 #[derive(JsonSchema, Serialize)]
 pub(crate) struct RuleOnMap {
-    key: Key,
+    pub(crate) key: Key,
     /// The version that a person approved.
     version: Version,
     title: String,
@@ -127,8 +142,14 @@ impl Counts {
     }
 }
 
+/// Whether a person approved the newest version.
+fn is_approved(line: &Line) -> bool {
+    line.yes.as_ref().is_some_and(|yes| yes.version == line.version)
+}
+
+/// Whether someone still has to say something about the newest version, after a yes to an earlier one.
 fn newer_waits(line: &Line) -> bool {
-    line.yes.as_ref().is_some_and(|yes| yes.version != line.version)
+    line.yes.is_some() && !is_approved(line) && !line.is_refused
 }
 
 /// Draws the map as of now.
@@ -159,6 +180,7 @@ pub(crate) fn map(caller: &Caller, ask: &MapAsk, now: Timestamp) -> Result<Map, 
     let mut types: Vec<_> = types.into_iter().collect();
     types.sort_by_key(|(_, pages)| Reverse(*pages));
     let is_more = more_places > 0 || more_rules > 0;
+    let (mandates, more_mandates) = mandates(caller, place)?;
     Ok(Map {
         counts,
         places,
@@ -166,10 +188,40 @@ pub(crate) fn map(caller: &Caller, ask: &MapAsk, now: Timestamp) -> Result<Map, 
         types: types.into_iter().take(TYPES).map(|(name, pages)| TypeOnMap { name: short(name), pages }).collect(),
         rules,
         more_rules,
+        mandates,
+        more_mandates,
         how_to_see_more: is_more.then_some(
             "ask for the map of one place, or list all with `find` and a `scope`, or with `GET /v1/pages?in=PLACE`",
         ),
     })
+}
+
+/// The mandates about this place, about one above it or about one in it.
+fn mandates(caller: &Caller, place: Option<&Key>) -> Result<(Vec<MandateOnMap>, usize), Refused> {
+    let all = block_on(caller.workspace.team.mandates(&caller.who))?.mandates;
+    let counts = |line: &MandateLine| line.approved.is_some() && line.paused.is_none() && !line.over;
+    let mut found: Vec<_> = all
+        .into_iter()
+        .filter(counts)
+        .filter_map(|line| Some((line.mandate, line.says?)))
+        .filter(|(_, says)| match (&says.covers.scope, place) {
+            (Some(scope), Some(place)) => place.is_within(scope) || scope.is_within(place),
+            _ => true,
+        })
+        .collect();
+    let depth = |says: &Mandate| says.covers.scope.as_ref().map_or(0, |scope| scope.as_str().len());
+    // What is only about a part of the place comes after what is about all of it.
+    let is_part = |says: &Mandate| {
+        says.covers.scope.as_ref().is_some_and(|scope| place.is_none_or(|place| !place.is_within(scope)))
+    };
+    found.sort_by_key(|(_, says)| (is_part(says), Reverse(depth(says))));
+    let more = found.len().saturating_sub(MANDATES);
+    let first = found.into_iter().take(MANDATES);
+    let one = |(key, says): (Key, Mandate)| MandateOnMap {
+        key,
+        covers: short(&in_one_line(&covers_in_words(&says))),
+    };
+    Ok((first.map(one).collect(), more))
 }
 
 /// The first places, each with what its own page says.
@@ -187,7 +239,7 @@ fn places<'a>(
         // Only what a list shows says something here, and nothing that is in the trash.
         let line = known.pages.get(&key);
         let about = line.and(record).and_then(|record| first_sentence(&text_of(&record)));
-        let is_approved = line.is_some_and(|line| line.yes.is_some() && !newer_waits(line));
+        let is_approved = line.is_some_and(is_approved);
         PlaceOnMap {
             says_nothing: about.is_none(),
             about_is_open: about.is_some() && !is_approved,
@@ -222,16 +274,9 @@ fn rules(
     let store = &caller.workspace.store;
     // Whoever puts a rule into the trash only suggests that. It holds until a person says yes to it.
     let all = known.pages.iter().chain(&known.trash);
-    let mut approved = Vec::new();
-    for (key, line) in all.filter(|(key, _)| is_rule_for(key, place) && is_wanted(key)) {
-        let version = match &line.yes {
-            Some(yes) => Some(yes.version),
-            // The list forgets the yes to an earlier version when a person refuses the newest. The rule still holds.
-            None if line.version > Version(1) => yes_before(caller, key, known.upto)?,
-            None => None,
-        };
-        approved.extend(version.map(|version| (key, line, version)));
-    }
+    let rules = all.filter(|(key, _)| is_rule_for(key, place) && is_wanted(key));
+    let mut approved: Vec<_> =
+        rules.filter_map(|(key, line)| Some((key, line, line.yes.as_ref()?.version))).collect();
     // The nearest page about how work is done, up to that of the space, and then the handbook.
     let depth = |key: &Key| key.as_str().matches('/').count();
     let is_near = |key: &Key| key.as_str().rsplit('/').next() == Some(HOW_WE_WORK);
@@ -296,15 +341,6 @@ fn rules(
         rule.about = texts.get(&rule.key).and_then(|text| first_sentence(text));
     }
     Ok((holding, more))
-}
-
-/// The version that a person approved, though the newest one was refused.
-fn yes_before(caller: &Caller, key: &Key, upto: CommitId) -> Result<Option<Version>, Refused> {
-    let both = [key.clone(), Review::decision_key(key)];
-    let mut histories = block_on(caller.workspace.store.history(&both, At::Commit(upto)))?;
-    let decisions = histories.pop().unwrap_or_default();
-    let versions = histories.pop().unwrap_or_default();
-    Ok(yes(&versions, &decisions).0.map(|yes| yes.version))
 }
 
 /// The word that a page has as its type.

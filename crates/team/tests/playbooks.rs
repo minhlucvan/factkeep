@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use common::{World, agent, ana, at, block_on, done, key, made, new, nothing, who};
 use factkeep_contract::{
-    Act, Author, Dependency, Expected, Fact, Key, Kind, Recipe, Review, Stands, State, Status, Store,
+    Act, Author, Dependency, Expected, Fact, Key, Kind, Recipe, Review, Ruling, Stands, State, Status, Store,
     Version, Write,
 };
 use factkeep_team::files::Files;
@@ -43,6 +43,7 @@ over_both! {
     a_step_gives_what_it_promised
     a_step_says_why_nothing_changed
     nobody_goes_on_without_a_yes
+    no_mandate_says_yes_for_a_person
     a_yes_gives_exactly_that_version
     a_yes_to_a_newer_version_counts
     a_no_opens_the_step_again
@@ -175,7 +176,7 @@ fn with_files<S: Store>(world: &World<S>, files: &Files) -> Team<S> {
     let (seen, read) = (files.clone(), files.clone());
     Team::new(Arc::clone(&world.store), Arc::clone(&world.clock))
         .with_files(move |_, value| seen.check(value))
-        .with_reader(move |sha256| read.small(sha256))
+        .with_reader(move |sha256| read.small(sha256).or_else(|_| common::kept(sha256)))
 }
 
 fn office<S: Store>(world: World<S>) -> Office<S> {
@@ -330,7 +331,7 @@ fn is_not_ready<T: std::fmt::Debug>(claimed: Result<T, Error>, words: &str) {
 /// Scenario: page-questions: A step of a playbook gives a page
 fn a_step_gives_its_page_where_the_playbook_says<S: Store>(world: World<S>) {
     let office = selling(world);
-    let member = SetMember { agent: writer().name, stands: Stands::Trial { results: 5 } };
+    let member = SetMember { agent: writer().name, stands: Some(Stands::Trial { results: 5 }), undo: None };
     block_on(office.world.team.set_member(&ana(), &member)).unwrap();
     let run = office.offered();
     let page = office.world.get(OFFER).unwrap();
@@ -740,6 +741,30 @@ fn nobody_goes_on_without_a_yes<S: Store>(world: World<S>) {
     let after = common::after("plain", &[run.tasks["offer"].as_str()]);
     let plain = office.world.assign(vec![after]);
     is_not_ready(office.world.claim_named(&helper(), &plain[0]), "person");
+}
+
+/// Scenario: mandates: A step asks for a yes
+/// Scenario: mandates: The yes comes later in the work
+fn no_mandate_says_yes_for_a_person<S: Store>(world: World<S>) {
+    let mandate = common::mandate(&json!({"covers": {"from": ["agents"]}, "until": "2026-06-30"}));
+    let fact = Fact::new(mandate, Kind::Asserted, Status::Proposed);
+    let place = "mandates/all";
+    let expected = vec![Expected { key: key(place), version: None }];
+    block_on(world.team.write(&writer(), vec![Write::new(key(place), fact)], expected)).unwrap();
+    world.judge(place, 1, Act::Approve);
+    let office = selling(world);
+    let run = office.offered();
+    let ruling = |name: &str| office.world.get(Ruling::key(&key(name)).as_str());
+    assert_eq!(ruling(NOTES), None, "the yes for the offer comes later");
+    assert_eq!(ruling(OFFER), None);
+    is_not_ready(office.claim(&helper(), &run, "send"), "person");
+    office.judge(OFFER, 1, Act::Approve, "");
+    assert_eq!(office.step(&run, "send").stage, StepIs::Ready);
+    // After the yes nobody is asked any more in this run.
+    let sent = office.give(&helper(), &run, "send", NOTES, "They have it");
+    let ruled = ruling(NOTES).unwrap();
+    assert!(Ruling::read(&ruled.fact).unwrap().accepted);
+    assert_eq!(ruled.fact.rests_on[0].version, Version(sent));
 }
 
 /// Scenario: runs: A person says yes

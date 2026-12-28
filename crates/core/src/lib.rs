@@ -12,6 +12,7 @@ mod found;
 mod gates;
 mod hints;
 mod holds;
+mod mandates;
 mod nearest;
 mod numbers;
 mod order;
@@ -36,7 +37,9 @@ mod testing;
 mod ties;
 mod tips;
 mod triggers;
+mod trying;
 mod types;
+mod walls;
 
 pub use artifact::{
     Approval, Block, Chart, Found, Grid, Mark, Problem, Shape, Spot, Stand, Standing, Style, about, approval,
@@ -65,6 +68,12 @@ pub use found::{Fitting as Candidate, Hit, Sorted, Trust, joined_by_place, sorte
 pub use gates::{Unmet, description_for, rule_problem, rules_that_count, unmet};
 pub use hints::{Around, Hint, Hints, Led, MOST_HINTS, Why, hint_of_word, hints};
 pub use holds::{Days, Holds, Stands, days, first_sentence, for_whom, holds_now, is_rule_for};
+pub use mandates::words::{check_told, covers_in_words, in_one_line, told};
+pub use mandates::{
+    Against, Alone, Offered, Past, Together, Unfit, accepted_by, accepts_at, checked, compares_with, covers,
+    in_words, is_corrected, kept_by_a_person, mandate_files_problem, mandate_problem, mandate_that_counts,
+    needs_a_person_always, reaches_outside, ruling_on, stops, together, waits_for_a_yes, works_at,
+};
 pub use nearest::{near, nearest};
 pub use numbers::Judged;
 pub use order::{in_order, put_after};
@@ -96,7 +105,9 @@ pub use tips::{
     FADES_AFTER, Fitting, MOST_TIPS, Outcome, Verdicts, fades, outcome, tip_places, version_for, words,
 };
 pub use triggers::{MOST_FAILURES, MOST_PER_DAY, Stop, day_of, is_of_a_bundle, newest_day, stop};
+pub use trying::{NotNow, asks, asks_the_same, can, judged};
 pub use types::{
     Apart, Changes, Gives, Ground, Means, SaidBy, Type, TypeOf, apart, changes, gates_of, meant_then,
     properties_of_folder, properties_of_page, type_of,
 };
+pub use walls::{Moved, Readers, Rights, Sight, Wall, Walls};

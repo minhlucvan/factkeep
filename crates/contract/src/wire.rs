@@ -7,7 +7,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 pub use crate::store::Commit;
-use crate::{At, CommitId, Key, Page, Record, StoreError};
+use crate::{At, CommitId, Dependency, Key, Page, Record, StoreError};
 
 /// The number of the way in which programs and servers speak. It goes up when something goes away or means something else,
 /// when a request needs more, when a closed list of words gets a new one, and when something that a program gives back
@@ -89,6 +89,9 @@ pub struct Refusal {
     /// What the store said, if it was the store that refused.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub store: Option<StoreError>,
+    /// The mandate that has the name already, and its version, if that is why.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub taken: Option<Dependency>,
 }
 
 #[cfg(test)]
@@ -113,6 +116,7 @@ mod tests {
             StoreError::ReservedValue { key: key.clone(), name: "_new".into() },
             StoreError::WrongTip { key: key.clone(), problem: "`why` is empty".into() },
             StoreError::WrongFolder { key: key.clone(), problem: "it names no part".into() },
+            StoreError::WrongMandate { key: key.clone(), problem: "it has no last day".into() },
             StoreError::ReservedKey(key.clone()),
             StoreError::ReservedMove { from: key.clone(), to: key.clone() },
             StoreError::Moved { from: key.clone(), to: key.clone() },
@@ -138,6 +142,7 @@ mod tests {
                 | StoreError::ReservedValue { .. }
                 | StoreError::WrongTip { .. }
                 | StoreError::WrongFolder { .. }
+                | StoreError::WrongMandate { .. }
                 | StoreError::ReservedKey(_)
                 | StoreError::ReservedMove { .. }
                 | StoreError::Moved { .. }
@@ -153,8 +158,13 @@ mod tests {
                 | StoreError::NotRecorded(_)
                 | StoreError::Backend(_) => {}
             }
-            let refusal =
-                Refusal { code: "x".into(), message: "y".into(), current: None, store: Some(error.clone()) };
+            let refusal = Refusal {
+                code: "x".into(),
+                message: "y".into(),
+                current: None,
+                store: Some(error.clone()),
+                taken: None,
+            };
             let sent = serde_json::to_string(&refusal).unwrap();
             assert_eq!(serde_json::from_str::<Refusal>(&sent).unwrap().store, Some(error), "{sent}");
         }

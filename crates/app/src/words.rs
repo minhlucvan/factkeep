@@ -47,7 +47,8 @@ impl<'a> Looked<'a> {
             && self.by.as_ref().is_none_or(|asked| by.iter().any(|name| name.as_ref().contains(asked)))
             && (self.words.is_empty() || {
                 let says = says();
-                // No word has a space in it, so none can begin in the key and end in the text.
+                // No word has a space in it, so none can begin in the key and end in the text. A key is compared as it
+                // stands, because it can hold neither capitals nor accents.
                 self.words.iter().all(|word| key.as_str().contains(word) || says.as_ref().contains(word))
             })
     }
@@ -73,4 +74,18 @@ fn collect(value: &Value, all: &mut String) {
         plain => *all += &plain.to_string(),
     }
     all.push('\n');
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A search compares a key as it stands, and the words without capitals and accents.
+    #[test]
+    fn a_key_holds_only_what_a_search_leaves_as_it_is() {
+        let signs = (char::MIN..=char::MAX).filter(|sign| Key::parse(&format!("a{sign}a")).is_ok());
+        let signs: String = signs.collect();
+        assert!(signs.len() > 36);
+        assert_eq!(plain(&signs), signs);
+    }
 }

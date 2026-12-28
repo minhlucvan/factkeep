@@ -261,7 +261,6 @@ function place(path, query) {
   if (path === "/agents") return { ask: askAgents, draw: drawAgents, fresh: () => again() };
   if (path === "/tips") return { ask: () => ask(`/api/tips?${new URLSearchParams({ scope: query.get("scope") ?? "" })}`), draw: drawTips, fresh: () => again() };
   if (path === "/plugins") return { ask: () => ask("/api/plugins"), draw: drawPlugins, fresh: () => again() };
-  if (spacePages.inPages(path)) return spacePages.pagesPlace(path, query);
   if (path === "/people") return { ask: people.askPeople, draw: people.drawPeople, fresh: people.fresh };
   if (path === "/activity") return { ask: () => ask("/api/activity"), draw: drawActivity, fresh: freshActivity };
   return null;
@@ -365,8 +364,7 @@ async function watch() {
 }
 
 async function changed(found) {
-  // A page of the space reads the list at the side by itself.
-  if (!spacePages.inPages(pathHere())) spacePages.freshList(found).catch((error) => error.status || error.away ? null : console.error(error));
+  spacePages.freshList(found).catch((error) => error.status || error.away ? null : console.error(error));
   const place = host.place(pathHere(), new URLSearchParams(location.search));
   if (!place) {
     // An artifact, or their list. The text never changes under the reader, so this only offers the new one.

@@ -134,6 +134,21 @@ A person SHALL choose whether an agent is in the team at once or after five resu
 - **WHEN** a person sends a result back with a sentence
 - **THEN** the agent gets that sentence with its next claim, and it does not count as one of the good ones
 
+#### Scenario: A decision about an agent is undone
+- **GIVEN** an agent on trial with three good results of five, and a person who took it into the team or out of it
+- **WHEN** they undo exactly this decision
+- **THEN** it is on trial again with three of five, worked out from what is stored. A trial that begins anew on purpose still starts at zero
+
+#### Scenario: The first decision about an agent is undone
+- **GIVEN** an agent that nobody had decided about, and a person who put it on trial or took it out
+- **WHEN** they undo exactly this decision
+- **THEN** it is in the team, as it stands without any decision
+- **AND** if someone decided meanwhile, the undo is refused, and what they decided stays
+
+#### Scenario: An undo that does not fit
+- **WHEN** someone undoes a decision that is no longer the newest one, or sends a number of good results with it, or is an agent
+- **THEN** each is refused, and how the agent stands does not change
+
 ### Requirement: Tools are not promised
 The page of an agent SHALL say of its tools that they are an instruction and no lock, and whether a hook in its window reminds the agent of them.
 

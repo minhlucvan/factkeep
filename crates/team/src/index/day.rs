@@ -70,6 +70,7 @@ impl Index {
             place: None,
             folder: self.pages.get(key).and_then(|page| self.came_from(page)).cloned(),
             trashed: self.is_trashed(key),
+            why: None,
         })
     }
 
@@ -124,7 +125,13 @@ impl Index {
             place: entry.drafts.iter().find(|draft| draft.key == gave.key).map(|draft| draft.place.clone()),
             folder: None,
             trashed: page.is_some_and(|page| page.trashed),
+            why: None,
         })
+    }
+
+    /// What a person calls a page.
+    pub fn title(&self, key: &Key) -> Option<String> {
+        self.pages.get(key).map(|page| page.title.clone())
     }
 
     /// Whether the newest version of a page is in the trash.
@@ -140,6 +147,8 @@ impl Index {
             None
         } else if Folder::is_place(key) {
             Some(Wants::Folder)
+        } else if self.suggested.get(key).is_some_and(|is_folder| *is_folder) {
+            Some(Wants::Mandate)
         } else if !draft.artifact {
             None
         } else if is_an_agent(key) {

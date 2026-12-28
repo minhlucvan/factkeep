@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use axum::http::StatusCode;
 use factkeep_contract::{
-    Artifact, At, Author, Body, Face, Frame, FromFile, Key, Record, Timestamp, Version, views_of,
+    Artifact, At, Author, Body, Face, Frame, FromFile, Key, Record, Timestamp, Version, is_today, views_of,
 };
 use factkeep_review::{Clash, FieldValue, beside_fields, field, fields, from_editor, joined, to_editor};
 use factkeep_team::Error;
@@ -19,9 +19,11 @@ use crate::caller::Caller;
 use crate::collection::{PropertyValue, on_page};
 use crate::faces::Collections;
 use crate::holds::{self, Holds};
+use crate::in_step::{self, PageRound};
 use crate::listing::{LeadsTo, is_listed, leads};
 use crate::refused::Refused;
 use crate::routes::may_write;
+use crate::today::{begun, may_change, not_begun, own_today};
 
 /// How often to join anew if someone else saves in the same moment.
 pub(crate) const TRIES: usize = 20;
@@ -54,13 +56,21 @@ pub(crate) fn opened(
     let brought = holds::folders(caller, &history)?;
     let is_only = shown.from_file.as_ref().is_some_and(|from| record.fact.text == from.words());
     let trashed = is_trashed(at(&history, newest)?);
-    let holds = if shown.version == newest && !trashed {
+    // Nobody is asked for a yes to a Today.
+    let holds = if shown.version == newest && !trashed && !is_today(key) {
         holds::add(server, caller, &history, &brought, shown.doc.get_or_insert_default())?
     } else {
         None
     };
+    let round = match &shown.from_file {
+        Some(from) if shown.version == newest && !trashed => {
+            in_step::of(server, caller, record, from, brought.get(&newest) == Some(&from.folder))?
+        }
+        _ => None,
+    };
     Ok(Opened {
         shown,
+        round,
         trashed,
         history: told(&history, &brought),
         only_words_of_folder: is_only && brought.contains_key(&record.version),
@@ -88,6 +98,10 @@ pub(crate) struct Opened {
     trashed: bool,
     /// The versions, the newest first.
     history: Vec<VersionLine>,
+    /// Whether the newest version is the same as the file that it came from, by the last round of its folder that ended.
+    /// Nothing, if nobody told of one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    round: Option<PageRound>,
     /// Whether nobody but a program that keeps a folder said something about this version.
     only_words_of_folder: bool,
     /// What still holds. Only the newest version of a page that is not in the trash has it.
@@ -324,17 +338,23 @@ pub(crate) fn saved(
     now_there: &Now<'_>,
 ) -> Result<Saved, Refused> {
     may_write(&caller.who)?;
-    is_page(key)?;
+    may_change(caller, key)?;
     for _ in 0..TRIES {
         let history = history(caller, key)?;
         let newest = history.iter().max_by_key(|record| record.version);
+        let mut before = None;
         let (mut artifact, base) = match (saw, newest) {
-            (Some(saw), Some(newest)) => (page(newest)?.0, page(at(&history, saw)?)?.1),
+            (Some(saw), Some(newest)) => {
+                let (opened, text) = page(at(&history, saw)?)?;
+                before = Some(opened.title);
+                (page(newest)?.0, text)
+            }
             (Some(_), None) => return Err(gone(key)),
             (None, Some(_)) => {
                 let help = format!("there is already a page `{key}`: open it, or choose another name");
                 return Err(Refused::new(StatusCode::CONFLICT, "exists", help));
             }
+            (None, None) if is_today(key) => (begun(), String::new()),
             (None, None) => {
                 let title = key.to_string();
                 let body = Body::Markdown(String::new());
@@ -351,10 +371,21 @@ pub(crate) fn saved(
         let faster = now != saw;
         let text =
             if faster { joined(&base, &mine, &stored).map_err(|clashes| both(&clashes, now))? } else { mine };
-        let title = title.unwrap_or(&artifact.title).to_owned();
+        // Whoever gives back the title that they read wants no other one.
+        let title =
+            title.filter(|title| before.as_deref() != Some(*title)).unwrap_or(&artifact.title).to_owned();
+        if let Some(before) =
+            before.filter(|before| faster && *before != artifact.title && title != artifact.title)
+        {
+            // Whoever is slower is asked about a title as about any other part.
+            return Err(both(&[Clash { before, mine: title, theirs: artifact.title }], now));
+        }
         if let Some(newest) = newest.filter(|_| text == stored && title == artifact.title) {
             let (record, newest) = (newest.clone(), newest.version);
             return Ok(Saved { record, newest, written: false, joined: faster });
+        }
+        if newest.is_none() && is_today(key) && text.is_empty() && title == artifact.title {
+            return Err(not_begun());
         }
         (artifact.title, artifact.body) = (title, Body::Markdown(text));
         if let Some(written) = write(caller, key, now, &artifact)? {
@@ -385,6 +416,10 @@ pub(crate) fn write(
     saw: Option<Version>,
     artifact: &Artifact,
 ) -> Result<Option<Version>, Refused> {
+    if is_today(key) {
+        // The team takes the place from the name of whoever writes, so it is their own.
+        return Ok(block_on(caller.workspace.team.write_today(&caller.who, saw, artifact))?);
+    }
     let push = Push {
         held: None,
         used: Vec::new(),
@@ -426,11 +461,19 @@ pub(crate) fn gone(key: &Key) -> Refused {
     Refused::not_found(format!("there is no page `{key}`: look for its name in the list of pages"))
 }
 
+/// The versions of a page. The Today of somebody else has none, like a page that was never there.
 pub(crate) fn history(caller: &Caller, key: &Key) -> Result<Vec<Record>, Refused> {
+    if is_today(key) && !own_today(caller, key) {
+        return Ok(Vec::new());
+    }
     let mut history =
         caller.store().read_history(std::slice::from_ref(key), At::Latest)?.pop().unwrap_or_default();
     if let Some(newest) = history.last_mut() {
         newest.key = newest.now().clone();
+        // It can be asked for by what it is, too.
+        if is_today(&newest.key) && !own_today(caller, &newest.key) {
+            return Ok(Vec::new());
+        }
     }
     Ok(history)
 }

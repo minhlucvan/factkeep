@@ -13,7 +13,7 @@ export const large = (words: string): string => words.slice(0, 1).toUpperCase() 
 const part = (name: string): string => large(/--|-$/.test(name) ? name : name.replace(/(?<!\d)-|-(?!\d)/g, " "));
 
 /** The name of a property, as it stands in a file, in words. */
-export const nameInWords = part;
+export const nameInWords = (name: string): string => part(name.replace(/(?<=\p{L})_(?=[\p{L}\p{N}])|(?<=\p{N})_(?=\p{L})/gu, " "));
 
 export const isAgent = (name: string): boolean => name.startsWith(AGENTS);
 
@@ -38,6 +38,15 @@ export function placeName(key: string, written?: string | null): string {
   const [first = ""] = written.split(/\s/);
   return first === first.toLowerCase() ? large(written) : written;
 }
+
+/** What people call a mandate: its title, as somebody wrote it. Without one it has the words of its name. */
+export const mandateName = (key: string, title?: string): string => title || placeName(lastPart(key));
+/** Whether a mandate stands there: at the top of the space, or with the pages that it is about. */
+export const isMandate = (key: string): boolean => /^(?!sys\/)(.+\/)?mandates\/./.test(key);
+/** `/trust/tea-prices`, or `/trust/shop/mandates/tea-prices` for one that a page has for itself. */
+export const mandateAddress = (key: string): string => `/trust/${key.replace(/^mandates\//, "")}`;
+/** The mandate at such an address. */
+export const mandateAt = (name: string): string => (isMandate(name) ? name : `mandates/${name}`);
 
 /** The whole way to a place, for where two of them end the same. */
 export const wayName = (key: string): string => [...parents(key), key].map((one) => placeName(one)).join(" / ");
@@ -97,3 +106,9 @@ export function ago(at: number, now: number): string {
 export const CODE = /(?<!`)`(?!`)([^`\n]+)`(?!`)/;
 /** A title where only text can stand, such as the name of the window or a sentence. */
 export const plainTitle = (title: string): string => title.split(CODE).join("");
+
+/** What a screen reader says for a box, because its colour says it to nobody else. */
+export function calledBox(word: string): string {
+  const name = word.split("|")[0]!.trim().toLowerCase();
+  return name === "note" || !name ? "Note" : name[0]!.toUpperCase() + name.slice(1);
+}

@@ -768,6 +768,7 @@ mod tests {
             "import \"react\";",
             "export * from 'react';",
             "export { a } from\"react\";",
+            "export * as \"a\"from\"react\";",
             "const a = await import(\"react\");",
             "const a = await import(`react`);",
             "const a = await import(\n\"react\");",
@@ -792,6 +793,7 @@ mod tests {
             "// a draft from “Ana”",
             "import.meta.url;",
             "reimport(x);",
+            "const a = { \"from\": 1, \"to\": \"b\" };",
         ] {
             passes(direction, "web/client/a.ts", text);
         }

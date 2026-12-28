@@ -4,8 +4,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_app::{Change, Fields, Source};
 use factkeep_contract::{
-    Artifact, Body, Dependency, Drafted, Evidence, Expected, Fact, Key, Kind, Recipe, Record, Stands, State,
-    Status, Store, StoreError, Task, Tip, Version, Write, mark,
+    Artifact, Body, Dependency, Drafted, Evidence, Expected, Fact, Key, Kind, Mandate, Recipe, Record,
+    Stands, State, Status, Store, StoreError, Suggestion, Task, Tip, Version, Write, mark,
 };
 use factkeep_core::looks_like_a_key;
 use serde_json::Value;
@@ -13,10 +13,12 @@ use serde_json::Value;
 use crate::artifact::{Laid, lay};
 use crate::asking::{count, is_agent, too_long};
 use crate::claiming::{Holding, sources};
+use crate::index::is_below;
 use crate::names::{FOLDER, path_of};
 use crate::placing::is_draft;
 use crate::shapes::{Edited, Held, Made, Push, Pushed, Role, Who};
 use crate::steps::refused;
+use crate::suggesting::only_through;
 use crate::team::{ROUNDS, Team, is_ours};
 use crate::{Error, Moved};
 
@@ -36,7 +38,7 @@ impl<S: Store> Team<S> {
             edited = self.edited(who, push).await?;
             (&edited.0, edited.1)
         };
-        let facts = self.check(push)?;
+        let facts = self.check(who, push)?;
         for round in 0..ROUNDS {
             if round > 0 {
                 // What moved may be how this agent stands.
@@ -108,7 +110,7 @@ impl<S: Store> Team<S> {
     }
 
     /// Checks what can be checked without the store, and reads the facts.
-    fn check(&self, push: &Push) -> Result<Vec<Change>, Error> {
+    fn check(&self, who: &Who, push: &Push) -> Result<Vec<Change>, Error> {
         let wrong = |what: String| Err(Error::Invalid(what));
         if !push.stays.is_empty() && !push.done {
             return wrong(
@@ -146,6 +148,9 @@ impl<S: Store> Team<S> {
         let mut keys = BTreeSet::new();
         for key in push.artifacts.iter().map(|made| &made.key).chain(facts.iter().map(|change| &change.key)) {
             if is_ours(key) && !(is_draft(key) && push.artifacts.iter().any(|made| made.key == *key)) {
+                if is_below(key, Suggestion::SCOPE) {
+                    return wrong(only_through(key));
+                }
                 return wrong(format!(
                     "`{key}` is below `sys/`, which changes only through tasks: use another key"
                 ));
@@ -174,9 +179,7 @@ impl<S: Store> Team<S> {
             self.files(key, artifact).map_err(|problem| {
                 Error::Invalid(format!("`{key}`: {problem}: send the file first, then push again"))
             })?;
-            self.is_bundle(key, artifact)?;
-            self.is_playbook(key, artifact)?;
-            self.is_handbook(key, artifact)?;
+            self.fits_its_place(who, key, artifact)?;
         }
         for change in &facts {
             if let Some(name) = change.set.value.as_ref().and_then(marked) {
@@ -248,6 +251,11 @@ impl<S: Store> Team<S> {
         let mut moved = Vec::new();
         for (key, saw) in &seen {
             let now = known.get(key).map(|record| record.version);
+            if let (Some(there), None) = (now, saw)
+                && Mandate::is_place(key)
+            {
+                return Err(Error::NameTaken(Dependency::new((*key).clone(), there)));
+            }
             if now != *saw {
                 moved.push(Moved { key: (*key).clone(), saw: *saw, now });
             }

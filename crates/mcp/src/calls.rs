@@ -1,6 +1,8 @@
 //! Does what a tool was called for. Everything here may block.
 
-use factkeep_app::{AnyStore, Change, Error, Facts, Place, Problem, Reason, Search, Seen, View, nearest};
+use factkeep_app::{
+    AnyStore, Change, Error, Facts, Found, Place, Problem, Reason, Search, Seen, View, nearest,
+};
 use factkeep_contract::{
     Artifact, Author, Fact, Key, Kind, Recipe, Review, Status, Store, StoreError, Version,
 };
@@ -24,6 +26,9 @@ const VERSIONS: usize = 10;
 /// Finds what is wrong with the notes under the facts and with the files made from them, if there are any.
 pub(crate) type Problems = Box<dyn Fn() -> Result<Vec<Problem>, Error> + Send + Sync>;
 
+/// Finds facts faster than by reading all of them. Nothing if it cannot do so now.
+pub(crate) type Finder = Box<dyn Fn(&Search, usize) -> Option<Found> + Send + Sync>;
+
 /// What the caller may write.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Writes {
@@ -41,6 +46,8 @@ pub(crate) struct Calls<S = AnyStore> {
     pub view: View,
     pub writes: Writes,
     problems: Problems,
+    /// Who is asked first when an agent finds.
+    pub finder: Option<Finder>,
     utc_offset: i32,
     /// Whether the store lets nobody decide under a name that is not theirs.
     proved: bool,
@@ -53,14 +60,14 @@ pub(crate) struct Calls<S = AnyStore> {
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Find {
-    /// A fact must hold each, so give one or two. Case and accents do not matter
+    /// A fact must hold each, so give one or two
     #[serde(default)]
     words: String,
     /// Only this and all below, such as team
     #[serde(default, deserialize_with = "scope")]
     #[schemars(with = "Option<Key>")]
     scope: Option<Key>,
-    /// Only facts whose last writer gave a name with this in it: not proof
+    /// Only by writers whose name has this in it: not proof
     by: Option<String>,
     /// Else 20
     limit: Option<usize>,
@@ -94,7 +101,7 @@ pub(crate) struct History {
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Check {
-    /// Only this and all below, such as team
+    /// As in `find`
     #[serde(default, deserialize_with = "scope")]
     #[schemars(with = "Option<Key>")]
     scope: Option<Key>,
@@ -129,7 +136,7 @@ struct Flat {
     /// observed: read from a live system. extracted: quoted from a document. derived: worked out from other facts.
     /// asserted: a person told you
     kind: Option<Kind>,
-    /// Your claim, not a person's approval. Leave it out, unless you were told to set it or the fact is wrong
+    /// Your claim, not a person's approval. Leave it out, unless you were told to or the fact is wrong
     status: Option<Status>,
     /// The keys it was worked out from, at their version now, or key@3. Give it again with a new value
     rests_on: Option<Vec<String>>,
@@ -183,7 +190,7 @@ impl<S: Store> Calls<S> {
         problems: Problems,
     ) -> Self {
         let writes = if view == View::Latest { writes } else { Writes::Nothing };
-        Self { facts, view, writes, problems, utc_offset, proved, author }
+        Self { facts, view, writes, problems, finder: None, utc_offset, proved, author }
     }
 
     /// Answers with JSON, also when it refuses. The client is the name that the caller gave itself.
@@ -218,13 +225,18 @@ impl<S: Store> Calls<S> {
         if let Some(decision) = seen.decision {
             shown.decided(decision, self.proved);
         }
+        shown.ruled(seen.accepted, seen.held, self.proved);
         shown.recorded_at = shown.recorded_at.filter(|_| self.shows_recorded());
         shown
     }
 
     fn find(&self, Find { words, scope, by, limit, after }: Find) -> Result<String, Error> {
         let search = Search { words, scope, by, after, ..Search::default() };
-        let found = block_on(self.facts.find(&search, limit.unwrap_or(ROWS)))?;
+        let limit = limit.unwrap_or(ROWS);
+        let found = match self.finder.as_ref().and_then(|find| find(&search, limit)) {
+            Some(found) => found,
+            None => block_on(self.facts.find(&search, limit))?,
+        };
         let mut rows = fit(found.facts.into_iter().map(|seen| Shown::row(seen, self.proved)).collect());
         if search.by.is_none() {
             // Who wrote it is only worth its words when someone asks.

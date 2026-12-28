@@ -6,11 +6,12 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use axum::http::StatusCode;
+use factkeep_app::{Facts, Search};
 use factkeep_contract::{
     Artifact, At, Author, Body, Color, Cover, Face, FactId, Folder, Key, Part as FolderPart, Record,
     Store as _, Timestamp, Version, is_views,
 };
-use factkeep_review::{Leads, Names, field, in_order, links, page_key};
+use factkeep_review::{Leads, Names, field, fields, in_order, links, page_key};
 use pollster::block_on;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -18,15 +19,20 @@ use serde_json::{Value, json};
 
 use crate::api::lists::{Part, Question, cut, few};
 use crate::caller::Caller;
+use crate::collection::newest;
+use crate::editor::page;
 use crate::faces::Collections;
-use crate::index::{Asked, Found, Index, Known, Line, Rank, line_with};
+use crate::index::{Asked, Found, Index, Known, Line, Rank, found, line_with};
 use crate::kept;
 use crate::refused::Refused;
+use crate::workspace::{Guarded, is_within};
 
 /// How long a read waits for the index to have what was saved before it.
 const PATIENCE: Duration = Duration::from_secs(2);
 /// The same for a program that holds a place for searches. It waited already, in [`catch_up`], and others want the place.
 const HASTE: Duration = Duration::from_millis(500);
+/// The same where the facts themselves can answer too. Reading them all takes about as long as this in a large space.
+const BRIEFLY: Duration = Duration::from_millis(100);
 /// How many names one answer has.
 const MOST: usize = 200;
 /// How many pages one search shows.
@@ -82,6 +88,29 @@ pub(crate) struct AtHand {
 }
 
 impl AtHand {
+    /// The own Today of whoever asks. Without a `page`, nothing stands on it yet.
+    pub(crate) fn today(caller: &Caller, key: &Key) -> Result<Self, Refused> {
+        let Some(record) = newest(caller, key)? else {
+            return Ok(Self { key: key.clone(), page: None, written: None });
+        };
+        let (artifact, text) = page(&record)?;
+        let look = Collections::of(caller, key)?.apart(key, &fields(&text)).0;
+        let page = record.id.map(|id| PageLine {
+            id,
+            version: record.version,
+            by: record.by,
+            at: record.recorded_at,
+            title: artifact.title,
+            opens: true,
+            table: false,
+            icon: look.icon,
+            color: look.color,
+            cover: look.cover,
+            checked: None,
+        });
+        Ok(Self { key: key.clone(), page, written: None })
+    }
+
     /// By what a person keeps it: a page by what it is, and a folder by its address.
     pub(crate) fn name(&self) -> Key {
         kept::name(self.page.as_ref().map(|page| &page.id), &self.key)
@@ -132,7 +161,8 @@ pub(crate) fn is_listed(key: &Key) -> bool {
 impl Line {
     /// See [`Collections::line`] for its look.
     pub(crate) fn told(&self, look: Face) -> PageLine {
-        let checked = self.yes.as_ref().map(|yes| {
+        // After a no nobody is asked for a yes, so a list says nothing of one.
+        let checked = self.yes.as_ref().filter(|_| !self.is_refused).map(|yes| {
             let no_yes = yes.version != self.version;
             CheckedBy { by: yes.by.clone(), at: yes.at, look: no_yes || self.has_moved, no_yes }
         });
@@ -279,7 +309,11 @@ pub(crate) fn leads(
 pub(crate) fn called(caller: &Caller, keys: &BTreeSet<Key>) -> BTreeMap<Key, String> {
     let title = |known: &Known, key: &Key| Some((key.clone(), known.pages.get(key)?.title.clone()));
     let known = if_known(caller).filter(|_| !keys.is_empty());
-    known.map(|known| keys.iter().filter_map(|key| title(&known, key)).collect()).unwrap_or_default()
+    let mut called: BTreeMap<_, _> =
+        known.map(|known| keys.iter().filter_map(|key| title(&known, key)).collect()).unwrap_or_default();
+    // An approved mandate keeps its name until a person says yes to another one.
+    called.extend(block_on(caller.workspace.team.mandate_titles(keys)).unwrap_or_default());
+    called
 }
 
 /// The sign that stands before the name of a page.
@@ -298,7 +332,11 @@ pub(crate) struct PageLook {
 
 /// How each of these looks, if this space lists it and it does not look like any other page. The same holds as for names.
 pub(crate) fn looks(caller: &Caller, keys: &BTreeSet<Key>) -> Result<BTreeMap<Key, PageLook>, Refused> {
-    let Some(known) = if_known(caller).filter(|_| !keys.is_empty()) else { return Ok(BTreeMap::new()) };
+    // Whoever asks for none must not wait for the index.
+    if keys.is_empty() {
+        return Ok(BTreeMap::new());
+    }
+    let Some(known) = if_known(caller) else { return Ok(BTreeMap::new()) };
     let lines = || keys.iter().filter_map(|key| Some((key, known.pages.get(key)?)));
     let above = Collections::above(caller, lines())?;
     let look = |(key, line): (&Key, &Line)| {
@@ -550,6 +588,24 @@ fn find_after(
     });
     let found = found.collect();
     Ok((FoundPages { found, total, searched: Searched::new(&asked, complete) }, next, known))
+}
+
+/// What an agent finds over MCP. Nothing if the index cannot say it now, or if someone looks into what Factkeep keeps for
+/// itself: then the facts themselves say it, as they always can.
+pub(crate) fn find_facts(
+    caller: &Caller,
+    facts: &Facts<Guarded>,
+    search: &Search,
+    limit: usize,
+) -> Option<factkeep_app::Found> {
+    if limit == 0 || search.scope.as_ref().is_some_and(|scope| is_within(scope.as_str(), "sys")) {
+        return None;
+    }
+    let space = &caller.workspace;
+    let ask = |index: &Index| index.fitting(search, limit, |key| caller.may_see(key));
+    // The facts themselves can always answer, so nobody waits long for the index here, also no person.
+    let (known, fitting) = space.index.ask(space.store.last(), patience(caller).min(BRIEFLY), ask).ok()?;
+    found(facts, fitting, known.upto)
 }
 
 pub(crate) fn find(caller: &Caller, query: &str) -> Result<Value, Refused> {

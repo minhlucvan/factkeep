@@ -18,6 +18,7 @@ mod files;
 mod folder;
 mod heard;
 mod holds;
+mod in_step;
 mod index;
 mod join;
 mod kept;
@@ -43,6 +44,7 @@ mod sheet;
 mod space;
 mod start;
 mod texts;
+mod today;
 mod tools;
 mod trash;
 mod trust;
@@ -125,8 +127,13 @@ impl Server {
         if let Some(workspace) = &*place {
             return Ok(Arc::clone(workspace));
         }
-        let workspace =
-            Arc::new(Workspace::open(&self.folder.workspace(name), &space::place(name), self.clock())?);
+        let workspace = Workspace::open(
+            &self.folder.workspace(name),
+            &space::place(name),
+            self.clock(),
+            self.folder.keys(),
+        )?;
+        let workspace = Arc::new(workspace);
         kept::name_pages(self.folder.keys(), name, &*workspace.store)?;
         *place = Some(Arc::clone(&workspace));
         Ok(workspace)

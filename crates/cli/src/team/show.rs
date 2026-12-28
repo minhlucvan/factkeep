@@ -4,8 +4,8 @@ use std::path::Path;
 use factkeep_app::visible;
 use factkeep_contract::{Applied, Dependency, Drafted, State, Wanted};
 use factkeep_team::shapes::{
-    Assigned, Changed, Claimed, Count, Doubt, Edited, ForPerson, Given, Inbox, Line, Outbox, Queried, Reach,
-    TipLine, ToolLine, ToolList,
+    Assigned, Changed, Claimed, Count, Doubt, Edited, ForPerson, Given, Inbox, Line, LockedPage, Outbox,
+    Queried, Reach, TipLine, ToolLine, ToolList,
 };
 use factkeep_team::workspace::{Changes, Pulled, Sent, Stray};
 
@@ -295,6 +295,11 @@ pub fn drafts(all: &[Drafted]) -> String {
     all.iter().map(one).collect()
 }
 
+/// What an agent hears about the pages that a person locked, if it wrote one.
+pub fn locked(all: &[LockedPage]) -> String {
+    LockedPage::told(all).map(|told| format!("{}\n", visible(&told))).unwrap_or_default()
+}
+
 /// One line for each edit. Line breaks in the words are shown as `\n`.
 pub fn edited(all: &[Edited], dry_run: bool) -> String {
     let (gone, now) = if dry_run { ("would be gone", "would be") } else { ("is gone", "is now") };
@@ -306,8 +311,8 @@ pub fn edited(all: &[Edited], dry_run: bool) -> String {
 }
 
 pub fn sent(sent: &Sent) -> String {
-    let Sent { written: all, drafts, tasks, finished } = sent;
-    let mut text = written(all) + &self::drafts(drafts);
+    let Sent { written: all, drafts, locked, tasks, finished } = sent;
+    let mut text = written(all) + &self::drafts(drafts) + &self::locked(locked);
     for task in tasks {
         text += &format!("{task}  asked for\n");
     }

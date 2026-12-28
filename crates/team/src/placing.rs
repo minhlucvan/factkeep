@@ -7,10 +7,9 @@
 use std::collections::BTreeSet;
 
 use factkeep_contract::{
-    Act, At, Dependency, Drafted, Evidence, Expected, Fact, Key, Kind, Review, State, Status, Store, Task,
-    Write, mark,
+    Act, At, Dependency, Drafted, Evidence, Expected, Fact, Key, Kind, Mandate, Review, State, Status, Store,
+    Task, Write, mark,
 };
-use serde_json::Value;
 
 use crate::Error;
 use crate::claiming::Holding;
@@ -81,9 +80,9 @@ impl<S: Store> Team<S> {
             holding.filter(waits)
         {
             let answer = question.as_ref().map(|question| question.answer(task));
-            let pages = || push.artifacts.iter().filter(|made| is_page(&made.artifact));
+            let pages = || push.artifacts.iter().filter(|made| is_drafted(made));
             let there = self.newest(pages().map(|made| made.key.clone()).collect()).await?;
-            for made in push.artifacts.iter_mut().filter(|made| is_page(&made.artifact)) {
+            for made in push.artifacts.iter_mut().filter(|made| is_drafted(made)) {
                 let open = |draft: &&Drafted| draft.stands.is_none();
                 let old =
                     drafts.iter().filter(open).find(|draft| draft.key == made.key || draft.place == made.key);
@@ -167,9 +166,7 @@ impl<S: Store> Team<S> {
         let record = drafts.iter().find(|record| record.version == draft.version).ok_or_else(missing)?;
         let mut fact = record.fact.clone();
         self.files(&place, &fact.value).map_err(|problem| Error::Invalid(format!("`{place}`: {problem}")))?;
-        self.is_bundle(&place, &fact.value)?;
-        self.is_playbook(&place, &fact.value)?;
-        self.is_handbook(&place, &fact.value)?;
+        self.fits_its_place(who, &place, &fact.value)?;
         let maker = record.by.agent.clone().or_else(|| record.by.person.clone());
         let sources = maker.into_iter().chain([format!("{}@{}", draft.key, draft.version.0)]);
         fact.evidence.extend(sources.map(|source| Evidence { source, quote: None }));
@@ -188,7 +185,11 @@ impl<S: Store> Team<S> {
             Expected { key: place.clone(), version: None },
             Expected { key: decision.clone(), version: last },
         ]);
-        let writes = vec![Write::new(place, fact), Write::new(decision, yes), Write::new(of, task.fact())];
+        let mut writes = vec![Write::new(place.clone(), fact), Write::new(of, task.fact())];
+        // A mandate waits there for a yes of its own, after somebody saw what it means at that place.
+        if !Mandate::is_place(&place) {
+            writes.insert(1, Write::new(decision, yes));
+        }
         Ok(Placed { writes, expected, stands: Some(stands) })
     }
 
@@ -222,7 +223,7 @@ pub(crate) fn is_draft(key: &Key) -> bool {
     is_below(key, Drafted::SCOPE)
 }
 
-/// Whether this is a page, and not a tip.
-fn is_page(value: &Value) -> bool {
-    mark(value) == Some("_artifact")
+/// Whether this is a page, and not a tip. A mandate waits for a yes where it stands, so it is never a draft before.
+fn is_drafted(Made { key, artifact, .. }: &Made) -> bool {
+    mark(artifact) == Some("_artifact") && !Mandate::is_place(key)
 }

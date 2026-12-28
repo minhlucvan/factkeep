@@ -11,7 +11,7 @@ use factkeep_contract::{
 };
 use factkeep_core::{
     Approval, Block, Grid, Mark, Reason, Shape, Sources, Spot, Standing, Style, about, approval, artifacts,
-    blocks, find, left_out, problems, review, weight,
+    blocks, find, in_words, left_out, problems, review, weight,
 };
 use serde_json::json;
 
@@ -111,7 +111,7 @@ impl<S: Store> Desk<S> {
                 kind: kind(&record.fact),
                 version: record.version,
                 recorded_at: record.recorded_at,
-                standing: standing_name(stand.standing),
+                standing: self.stood(record, reviewed, stand.standing),
                 before: before(stand.standing),
                 needs_no_yes: is_only_kept(record, stand.standing),
                 ignored: stand.ignored,
@@ -126,9 +126,10 @@ impl<S: Store> Desk<S> {
         let artifacts: Vec<ArtifactLine> = artifacts.collect();
         // As the inbox of a team counts them.
         let waits = |record: &Record| {
-            let stand = reviewed.get(&record.key).map(|reviewed| self.stand(record, reviewed).standing);
-            record.fact.status == Status::Proposed
-                && !matches!(stand, Some(Standing::Approved | Standing::Refused))
+            let stood = reviewed
+                .get(&record.key)
+                .map(|reviewed| self.stood(record, reviewed, self.stand(record, reviewed).standing));
+            record.fact.status == Status::Proposed && matches!(stood, None | Some(Stood::Waiting))
         };
         let mut waiting: Vec<_> = facts.iter().filter(|record| waits(record)).collect();
         waiting.sort_by_key(|record| (record.commit, &record.key));
@@ -188,6 +189,18 @@ impl<S: Store> Desk<S> {
         found.await.map_err(|error: StoreError| Refusal::from(error).into())
     }
 
+    /// How a version stands, where a mandate can have accepted what no person decided on.
+    fn stood(&self, record: &Record, reviewed: &Reviewed, standing: Standing) -> Stood {
+        match standing {
+            Standing::Approved => Stood::Approved,
+            Standing::Refused => Stood::Refused,
+            Standing::Waiting(_) => match self.ruling(record, reviewed) {
+                Some(ruling) if ruling.accepted => Stood::Accepted,
+                _ => Stood::Waiting,
+            },
+        }
+    }
+
     fn standing(&self, key: &Key, reviewed: &Reviewed) -> Option<Standings> {
         let newest = reviewed.versions.last().filter(|record| Artifact::read(&record.fact).is_some())?;
         let stand = self.stand(newest, reviewed);
@@ -201,7 +214,7 @@ impl<S: Store> Desk<S> {
             title: title(&newest.fact),
             version: newest.version,
             recorded_at: newest.recorded_at,
-            standing: standing_name(stand.standing),
+            standing: self.stood(newest, reviewed, stand.standing),
             approved,
             taken_back: found == Approval::TakenBack,
         })
@@ -307,9 +320,11 @@ impl<S: Store> Desk<S> {
             terms: terms(&record.fact),
             shown: shown(record, &under),
             made,
-            standing: standing_name(stand.standing),
+            standing: self.stood(record, &reviewed, stand.standing),
             before: before(stand.standing),
             decision,
+            lets_through: self.room.mandate(record).map(|one| in_words(&one)),
+            ruling: self.ruling(record, &reviewed),
             ignored: stand.ignored,
             moved: ground.moved,
             weak: ground.weak,
@@ -711,6 +726,12 @@ pub fn shown_blocks(body: &Body) -> Option<Vec<Block>> {
     (weight(body) <= 4 * TOO_LARGE).then(|| blocks(body))
 }
 
+/// Some words in Markdown as they are shown, unless they are too large.
+pub fn words_shown(text: &str) -> Option<Vec<BlockShown>> {
+    let all = shown_blocks(&Body::Markdown(text.to_owned()))?;
+    Some(all.iter().enumerate().map(|(n, block)| block_shown(n, block)).collect())
+}
+
 /// An artifact that can be read and is not too large to show.
 fn small(record: &Record) -> Option<(Artifact, Vec<Block>)> {
     let artifact = read(&record.fact).ok().filter(|_| size(&record.fact.value) <= TOO_LARGE)?;
@@ -815,14 +836,6 @@ fn kind(fact: &Fact) -> Form {
             Body::File(_) => Form::File,
             Body::Folder(_) => Form::Folder,
         },
-    }
-}
-
-fn standing_name(standing: Standing) -> Stood {
-    match standing {
-        Standing::Waiting(_) => Stood::Waiting,
-        Standing::Approved => Stood::Approved,
-        Standing::Refused => Stood::Refused,
     }
 }
 

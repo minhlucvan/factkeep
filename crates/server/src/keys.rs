@@ -23,7 +23,7 @@ const PREFIX: &str = "fk_";
 /// Marks the file as ours: "Fkey" in ASCII.
 const APPLICATION: i64 = 0x466b_6579;
 /// What brings a file from one format to the next. A new file goes through all of them.
-const STEPS: [&str; 8] = [
+const STEPS: [&str; 9] = [
     "CREATE TABLE keys (
         id TEXT PRIMARY KEY, hash TEXT NOT NULL UNIQUE, workspace TEXT NOT NULL, name TEXT NOT NULL,
         role TEXT NOT NULL, made_at INTEGER NOT NULL, ends_at INTEGER, ended_at INTEGER
@@ -48,6 +48,11 @@ const STEPS: [&str; 8] = [
     // The spaces whose pages these two tables still name by address: see `kept`.
     "CREATE TABLE by_address (workspace TEXT PRIMARY KEY) STRICT, WITHOUT ROWID;
     INSERT INTO by_address SELECT workspace FROM seen UNION SELECT workspace FROM favourites",
+    // The last round of each folder outside that ended: see `in_step`. Without `apart`, there were too many to name.
+    "CREATE TABLE rounds (
+        workspace TEXT NOT NULL, folder TEXT NOT NULL, rule INTEGER NOT NULL, upto INTEGER NOT NULL,
+        told INTEGER NOT NULL, at INTEGER NOT NULL, apart TEXT, PRIMARY KEY (workspace, folder)
+    ) STRICT, WITHOUT ROWID",
 ];
 const FORMAT: i64 = STEPS.len() as i64;
 /// A key ends with the key that it came from, and that one with its own. It may never do more than they may. There are never more than two above.
@@ -222,6 +227,15 @@ impl Keys {
         self.insert(&self.lock(), workspace, name, role, days, None)
     }
 
+    /// Whether this name had a key here, also one that ended. Whoever gets another one also gets what is kept by name.
+    pub(crate) fn had_one(&self, workspace: &str, name: &Key) -> Result<bool, Error> {
+        let connection = self.lock();
+        let mut query = connection
+            .prepare_cached("SELECT 1 FROM keys WHERE workspace = ?1 AND name = ?2 AND parent IS NULL")
+            .map_err(failed)?;
+        query.exists([workspace, name.as_str()]).map_err(failed)
+    }
+
     /// Makes the login of a computer from the own key of a person, or nothing if that key has ended meanwhile.
     pub(crate) fn add_computer(
         &self,
@@ -371,6 +385,21 @@ impl Keys {
     /// Whose name this is. `None` if it never had a key, and `Some(None)` if all of its keys were made by hand.
     pub(crate) fn owner(&self, workspace: &str, name: &Key) -> Result<Option<Option<Key>>, Error> {
         owner(&self.lock(), workspace, name)
+    }
+
+    /// The person who looks after an agent, with the most that one of their own keys may do now. `None` if its keys were all
+    /// made by hand, or if that person has no good key any more.
+    pub(crate) fn carer(&self, workspace: &str, agent: &Key) -> Result<Option<(Key, Role)>, Error> {
+        let connection = self.lock();
+        let Some(person) = owner(&connection, workspace, agent)?.flatten() else { return Ok(None) };
+        let now = (self.clock)();
+        let mut query = connection
+            .prepare_cached(&format!("{LINES} WHERE k.workspace = ?1 AND k.name = ?2 AND k.parent IS NULL"))
+            .map_err(failed)?;
+        let lines = query.query_map([workspace, person.as_str()], line).map_err(failed)?;
+        let lines = lines.collect::<Result<Vec<_>, _>>().map_err(failed)?;
+        let role = lines.iter().filter(|line| line.is_good(now)).map(|line| line.role).max();
+        Ok(role.map(|role| (person, role)))
     }
 
     /// Says what a person may do from now on, with every key that they have here. What came from those keys follows.

@@ -358,3 +358,23 @@ fn what_nobody_chose_is_not_written() {
     assert_eq!(serde_json::to_value(&plain).unwrap(), json!({"format": 2}));
     assert!(Collection::from_data(json!({"format": 2, "page": {"font": "url(x)"}})).is_err());
 }
+
+#[test]
+fn everything_that_a_view_asks_is_found_and_can_be_replaced() {
+    let ask = |value: &str| json!({"property": "made-of", "test": "is", "value": value});
+    let only = |first: &str| json!({"all": [ask(first), {"any": [ask("[[elm]]"), {"not": {"all": [ask(first)]}}]}, {"not": ask("[[oak]]")}]});
+    let view = |first: &str| json!({"id": "a", "name": "All", "layout": "table", "only": only(first)});
+    let mut read: SavedView = serde_json::from_value(view("[[ash]]")).unwrap();
+    let mut found = Vec::new();
+    read.each_ask(|ask| {
+        found.push(ask.value.clone());
+        if ask.value == "[[ash]]" {
+            ask.value = "hidden".into();
+        }
+    });
+    assert_eq!(found, ["[[ash]]", "[[elm]]", "[[ash]]", "[[oak]]"]);
+    assert_eq!(read, serde_json::from_value(view("hidden")).unwrap());
+    let mut plain: SavedView =
+        serde_json::from_value(json!({"id": "a", "name": "All", "layout": "table"})).unwrap();
+    plain.each_ask(|_| panic!("it asks nothing"));
+}

@@ -177,6 +177,12 @@ impl Tree {
         self.items.get(item)?.shortcut.as_ref()
     }
 
+    /// The first commit after this one that changed where an item stands, or how it is called.
+    pub fn next_change(&self, item: &FactId, after: CommitId) -> Option<CommitId> {
+        let spots = &self.items.get(item)?.spots;
+        spots.get(spots.partition_point(|(commit, _)| *commit <= after)).map(|(commit, _)| *commit)
+    }
+
     /// The tree as it is. What stands somewhere now stands there after every commit that added no entry, too.
     pub fn now(&self) -> Then<'_> {
         self.at(CommitId(u64::MAX))

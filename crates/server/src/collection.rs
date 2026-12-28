@@ -20,7 +20,7 @@ use crate::api::lists::{Part, Question, few};
 use crate::api::unknown::{misread, unknown};
 use crate::caller::Caller;
 use crate::editor::Property as OnPage;
-use crate::editor::{TRIES, gone, is_page, page, stands, write};
+use crate::editor::{TRIES, stands, write};
 use crate::faces::Collections;
 use crate::index::Line;
 use crate::listing::{Having, PageLine, Searched, having, if_known, is_listed, look as look_at_pages};
@@ -30,6 +30,7 @@ use crate::properties::{
 };
 use crate::refused::Refused;
 use crate::routes::may_write;
+use crate::today::{may_change, not_begun, stands_now};
 
 /// How many pages one group has at first, and in each further part.
 const MOST_ROWS: usize = 50;
@@ -911,7 +912,7 @@ pub(crate) fn put_field(
     SetField { key, name, place, was, now }: &SetField,
 ) -> Result<Put, Refused> {
     may_write(&caller.who)?;
-    is_page(key)?;
+    may_change(caller, key)?;
     let wanted = match now {
         Value::Null => FieldValue::Nothing,
         Value::String(word) => FieldValue::One(word.clone()),
@@ -930,8 +931,7 @@ pub(crate) fn put_field(
     let undescribed = Property::by_word(name);
     let property = meant(&properties, name).unwrap_or(&undescribed);
     for _ in 0..TRIES {
-        let record = newest(caller, key)?.ok_or_else(|| gone(key))?;
-        let (mut artifact, text) = page(&record)?;
+        let (mut version, mut artifact, text) = stands_now(caller, key)?;
         stands(key, &artifact)?;
         let own = fields(&text);
         let used: Vec<&Field> = own.iter().filter(|field| property.has(&field.name)).collect();
@@ -941,7 +941,6 @@ pub(crate) fn put_field(
         let held = field.map_or(FieldValue::Nothing, |field| field.held.clone());
         let new =
             with_field(&text, word, &wanted).map_err(|problem| Refused::invalid(problem.to_string()))?;
-        let mut version = Some(record.version);
         let mut stored = &text;
         if held != wanted && by_now(property, &held) != wanted {
             let stands = json!(told(&by_now(property, &held)));
@@ -953,6 +952,8 @@ pub(crate) fn put_field(
             artifact.body = Body::Markdown(new.clone());
             version = write(caller, key, version, &artifact)?;
             stored = &new;
+        } else if version.is_none() {
+            return Err(not_begun());
         }
         if let Some(version) = version {
             let text = stored.clone();

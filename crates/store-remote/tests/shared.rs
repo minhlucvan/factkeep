@@ -23,7 +23,8 @@ mod small_server {
             Ok(answer) => ("200 OK".into(), serde_json::to_vec(&answer).unwrap()),
             Err(error) => {
                 let message = error.to_string();
-                let refusal = Refusal { code: "x".into(), message, current: None, store: Some(error) };
+                let refusal =
+                    Refusal { code: "x".into(), message, current: None, store: Some(error), taken: None };
                 ("409 Conflict".into(), serde_json::to_vec(&refusal).unwrap())
             }
         }

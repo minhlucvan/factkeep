@@ -165,7 +165,7 @@ fn a_policy_says_where_it_stands_between_its_days() {
 fn the_rules_that_the_server_holds_are_in_the_list() {
     let all = All::new();
     let rules = trust(&all.server, &all.ana)["rules"].to_string();
-    assert!(!rules.contains("mandate"), "{rules}");
+    assert!(rules.contains("letting changes count ahead of time, by a yes to a mandate"), "{rules}");
     let ask = |path: &str, body: Value| all.server.post(&all.scout, path, &body);
     for (path, body, words) in [
         (
@@ -185,6 +185,11 @@ fn the_rules_that_the_server_holds_are_in_the_list() {
         ),
         ("/v1/do/page.settle", json!({"key": "a", "comment": 1}), "settling a comment"),
         (
+            "/v1/do/suggestion.decide",
+            json!({"suggestion": "sys/suggestions/a/agents/scout/1", "saw": 1, "act": "yes"}),
+            "deciding what an agent tries",
+        ),
+        (
             "/v1/do/member.place",
             json!({"name": "agents/scout", "stands": "team"}),
             "deciding who is in the team",
@@ -192,6 +197,13 @@ fn the_rules_that_the_server_holds_are_in_the_list() {
         ("/v1/do/task.answer", json!({"task": "a"}), "answering for a task"),
         ("/v1/do/run.skip", json!({"run": "a"}), "skipping a step"),
         ("/v1/do/run.stop", json!({"run": "a"}), "stopping a run"),
+        ("/v1/do/mandate.pause", json!({}), "pausing a mandate"),
+        ("/v1/do/mandate.resume", json!({"mandate": "mandates/tea"}), "going on with a mandate"),
+        (
+            "/v1/do/mandate.undo",
+            json!({"mandate": "mandates/tea", "since": "2026-01-01"}),
+            "taking back what a mandate accepted",
+        ),
         ("/v1/spaces", json!({"name": "Mine"}), "making another space"),
         ("/v1/do/login.computer", json!({"computer": "laptop"}), "letting a computer in"),
     ] {

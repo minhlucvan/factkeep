@@ -1,18 +1,20 @@
 import { useEffect, useMemo, useReducer, useState, type MouseEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 
+import { hearCopies } from "../client/copied.ts";
 import { thisTab } from "../client/news.ts";
 import { Space } from "../client/space.ts";
 import { Away, Refusal, Wire } from "../client/wire.ts";
 import { Toast, type Said } from "../design/toast.tsx";
-import { Folder } from "./folder/index.tsx";
 import { Found } from "./found/index.tsx";
 import { Frame } from "./frame/index.tsx";
 import { Journal } from "./journal/index.tsx";
 import { Later, Part } from "./later.tsx";
+import { OnePage } from "./page/index.tsx";
 import { People } from "./people/index.tsx";
 import { toPage, useHeights } from "./heights.ts";
-import { placeIn } from "./questions.ts";
+import { asksToLeave } from "./leaving.ts";
+import { newAddress, placeIn } from "./questions.ts";
 import { SpacePage } from "./space/index.tsx";
 import { OneTask, Tasks } from "./tasks/index.tsx";
 import { Today } from "./today/index.tsx";
@@ -22,19 +24,20 @@ import { nameOf, whyOf } from "./words.ts";
 const AGENTS = new Part(() => import("./agents/index.tsx"));
 const REST = new Part(() => import("./rest/index.tsx"));
 /** The part that an address needs. The app waits for it before it draws anything, so the way back finds its height. */
-const partOf = (path: string) => (path.startsWith("/agents/") ? AGENTS : ["/tips", "/activity", "/agents", "/trust"].includes(path) ? REST : undefined);
+const partOf = (path: string) => (path.startsWith("/agents/") ? AGENTS : path.startsWith("/trust/") || ["/tips", "/activity", "/agents", "/trust"].includes(path) ? REST : undefined);
 
 /** What this app draws. The server has the same list, and sends an address that is not in it to the pages of today. */
 function drawn({ path, query }: Place): ReactNode {
   if (path === "/pages" && query.has("find")) return <Found words={query.get("find") ?? ""} />;
-  const folder = path === "/pages" || path.startsWith("/pages/") ? placeIn(path, query) : null;
-  if (folder) return <Folder key={folder} place={folder} query={query} />;
+  const folder = placeIn(path, query);
+  if (folder) return <OnePage key={folder} place={folder} query={query} />;
   if (path === "/pages") return <SpacePage />;
   if (path === "/people") return <People isTable={query.get("view") === "table"} />;
   if (path === "/today") return <Today />;
   if (path === "/journal") return <Journal by={query.get("by") || null} isByKind={query.get("view") === "kind"} />;
   if (path === "/tips") return <Later part={REST}>{({ Tips }) => <Tips scope={query.get("scope") ?? ""} />}</Later>;
   if (path === "/trust") return <Later part={REST}>{({ Trust }) => <Trust query={query} />}</Later>;
+  if (path.startsWith("/trust/")) return <Later part={REST}>{({ Mandate }) => <Mandate key={path} name={path.slice("/trust/".length)} />}</Later>;
   if (path === "/activity") return <Later part={REST}>{({ Activity }) => <Activity />}</Later>;
   if (path === "/agents") return <Later part={REST}>{({ Logins }) => <Logins />}</Later>;
   // A task has no page before it is made. An address of before still leads to where one makes it.
@@ -51,6 +54,9 @@ const isOurs = (path: string): boolean => ANSWERS.some((one) => (one.endsWith("/
 const PREFIX = /^\/s\/[^/]+/;
 function here(): Place {
   const before = PREFIX.exec(location.pathname)?.[0] ?? "";
+  const now = newAddress(location.pathname.slice(before.length), new URLSearchParams(location.search), location.hash);
+  // Whoever has a link of before gets the same page, and the way back does not stop there.
+  if (now) history.replaceState(history.state, "", before + now);
   return { before, path: location.pathname.slice(before.length) || "/", query: new URLSearchParams(location.search) };
 }
 
@@ -104,6 +110,9 @@ function Inside({ space }: { space: Space }) {
   const [news, setNews] = useState("");
   const telling = useMemo<Telling>(() => ({ say: setSaid, tell: setNews }), []);
   const going = useWays(() => setNews(""));
+
+  useEffect(() => asksToLeave(space), [space]);
+  useEffect(() => hearCopies(), []);
 
   const { state } = space.access;
   if (state.is === "covered") {
@@ -180,11 +189,14 @@ function useWays(onGo: () => void): Going {
         else history.pushState(heights.fresh(), "", address);
       }
       onGo();
+      const before = document.activeElement;
       // The page has to be there before the keyboard can go to it.
       flushSync(() => setPlace(here()));
       if (how !== "anew") return;
       heights.begin();
-      toPage();
+      // A page that is there to be written in takes the keyboard itself.
+      const now = document.activeElement;
+      if (now === before || !now?.matches("#scroll input")) toPage();
     };
     const link = (to: string, how?: How) => ({
       href: place.before + to,

@@ -1,8 +1,8 @@
-import type { AgentAsks, Look as Known, NeedsYes, NewsLine } from "../../client/shapes.ts";
+import type { AgentAsks, Look as Known, MandateChange, MandateDay, NeedsYes, NewsLine, Sampled } from "../../client/shapes.ts";
 import type { Look } from "../../design/tile.tsx";
-import { broughtBy, changedInLines, folderName, isFolder, pageAddress, taskAddress, whoDid } from "../journal/index.tsx";
-import { lookOf } from "../looks.ts";
-import { large, nameOf, parents, placeName } from "../words.ts";
+import { broughtBy, changedInLines, folderName, isFolder, pageAddress, taskAddress, whatMoved, whoDid } from "../journal/index.tsx";
+import { LOOKS, lookOf } from "../looks.ts";
+import { dayWords, isMandate, large, lastPart, mandateAddress, mandateName, many, nameOf, parents, placeName } from "../words.ts";
 
 /** One line of Today: what it is about, what happened, and who did it when. */
 export type DayRow = {
@@ -26,10 +26,10 @@ const QUESTION: Look = { sign: "pen", tone: "yellow" };
 const LONGEST = 400;
 
 const isHandbook = (key: string) => /^agents\/[^/]+$/.test(key);
-const looks = (key: string, known?: Record<string, Known>): Look => (isFolder(key) ? FOLDER : lookOf(key, known?.[key] ?? {}));
-const called = (key: string, title: string) => (isHandbook(key) ? nameOf(key) : isFolder(key) ? large(folderName(key)) : title);
-/** A handbook gets its yes where its tools and its rights stand too. */
-const addressOf = (key: string) => (key.startsWith("agents/") ? `/w/${key}` : pageAddress(key));
+const looks = (key: string, known?: Record<string, Known>): Look => (isFolder(key) ? FOLDER : isMandate(key) ? LOOKS.trust : lookOf(key, known?.[key] ?? {}));
+const called = (key: string, title: string) => (isHandbook(key) ? nameOf(key) : isFolder(key) ? large(folderName(key)) : isMandate(key) && title === lastPart(key) ? mandateName(key) : title);
+/** A handbook gets its yes where its tools and its rights stand too, and a mandate where all that it says stands. */
+const addressOf = (key: string) => (isMandate(key) ? mandateAddress(key) : key.startsWith("agents/") ? `/w/${key}` : pageAddress(key));
 
 /** What waits for the yes of this person, and why. */
 export function yesRow(one: NeedsYes, me: string): DayRow {
@@ -45,7 +45,28 @@ export function yesRow(one: NeedsYes, me: string): DayRow {
   };
 }
 
-function why({ kind, version, folder, trashed }: NeedsYes, who: string): string {
+/** What a mandate did, in words. */
+export function mandateSays({ accepted, waits, paused, until }: MandateDay): string[] {
+  return [
+    `${many(accepted, "change")} done without asking you`,
+    waits ? `${many(waits, "change")} ${waits === 1 ? "waits" : "wait"} for you` : "",
+    paused ? `It is paused: ${paused.why}` : "",
+    until ? `until ${dayWords(until)}` : "",
+  ].filter(Boolean);
+}
+
+/** One of the accepted changes to look at afterwards. */
+export function sampleRow({ key, version, title, at, mandate, under }: Sampled): DayRow {
+  return { id: `${key}@${version}`, look: lookOf(key, {}), name: called(key, title), to: `${addressOf(key)}`, says: [`Accepted under ${mandateName(mandate, under)}`], by: null, at };
+}
+
+/** One that a mandate accepted, below the name of that mandate: what is different in it. */
+export function acceptedRow({ key, version, title, at, looks: known, ...what }: MandateChange): DayRow {
+  return { id: `${key}@${version}`, look: looks(key, known), name: title === lastPart(key) ? placeName(title) : title, to: addressOf(key), says: whatMoved(what), by: null, at };
+}
+
+function why({ kind, version, folder, trashed, why: reason }: NeedsYes, who: string): string {
+  if (kind === "stopped") return `${who} changed it, and it waits: ${reason ?? "a mandate left it to you"}`;
   if (trashed) return folder ? `It went to the trash, as in ${folderName(folder)}` : `${who} moved it to the trash`;
   const isNew = version === 1;
   switch (kind) {
@@ -57,6 +78,8 @@ function why({ kind, version, folder, trashed }: NeedsYes, who: string): string 
       return isNew ? `${who} suggested what comes in` : `${who} changed what comes in`;
     case "playbook":
       return isNew ? `${who} wrote this playbook` : `${who} changed this playbook`;
+    case "mandate":
+      return isNew ? `${who} asks to do something without asking you` : `${who} changed what happens without asking you`;
     case "page":
       return folder ? `It changed in ${folderName(folder)}, after a yes` : `${who} changed it after a yes`;
   }

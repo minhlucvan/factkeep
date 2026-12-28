@@ -1,10 +1,12 @@
-import { createContext, type RefObject } from "react";
+import { createContext, useEffect, useRef, type RefObject } from "react";
 
 import type { Favourites } from "../../client/shapes.ts";
 import { Row } from "../../design/row.tsx";
 import { Sign } from "../../design/signs.tsx";
+import { hold } from "../heights.ts";
 import { LOOKS, lookOf } from "../looks.ts";
-import { FAVOURITES } from "../questions.ts";
+import { FAVOURITES, placeIn } from "../questions.ts";
+import { Trash } from "../trash/index.tsx";
 import { useAnswer, useGoing } from "../using.tsx";
 import { namesIn } from "../words.ts";
 import { Account } from "./account.tsx";
@@ -27,9 +29,18 @@ export function SideList({ onHide, onFind }: { onHide: () => void; onFind: () =>
     const { href, onOpen } = link(to);
     return { href, onOpen, isHere: place.path === to };
   };
-  const trash = link("/trash");
+  const side = useRef<HTMLElement>(null);
+  const tree = useRef<HTMLDivElement>(null);
+  const here = placeIn(place.path, place.query) ?? place.path;
+  // In a low window the page that is read can stand further down, and the lists above it come one after the other. What is
+  // in sight already does not move.
+  useEffect(() => {
+    const show = () => side.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "nearest" });
+    show();
+    return side.current ? hold(tree.current, show, side.current) : undefined;
+  }, [here]);
   return (
-    <nav id="side" aria-label="This space">
+    <nav ref={side} id="side" aria-label="This space">
       <div className="top">
         <Account />
         <button type="button" aria-label="Hide this list" title="Hide this list" onClick={onHide}>
@@ -41,7 +52,7 @@ export function SideList({ onHide, onFind }: { onHide: () => void; onFind: () =>
         Find or ask
       </button>
       <Row look={LOOKS.today} name="Today" {...row("/today")} />
-      <div id="tree">
+      <div ref={tree} id="tree">
         <Kept />
         <h2>Spaces</h2>
         <Places place="" depth={0} />
@@ -52,10 +63,7 @@ export function SideList({ onHide, onFind }: { onHide: () => void; onFind: () =>
       <Skills />
       <Row look={LOOKS.tasks} name="Tasks" {...row("/tasks")} />
       <Row look={LOOKS.journal} name="Journal" {...row("/journal")} />
-      <a className="nav last" href={trash.href} onClick={trash.onOpen}>
-        <Sign name="trash" />
-        Trash
-      </a>
+      <Trash />
     </nav>
   );
 }

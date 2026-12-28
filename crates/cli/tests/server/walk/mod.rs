@@ -13,13 +13,17 @@ mod day;
 mod door;
 mod folder;
 mod frame;
+mod holding;
 mod journey;
+mod mandates;
 mod news;
 mod parts;
+mod reading;
 mod stand_in;
 mod trial;
 mod trust;
 mod work;
+mod writing;
 
 use std::sync::mpsc;
 use std::time::Duration;
@@ -152,22 +156,6 @@ fn a_drawn_page_and_its_text_say_the_same() {
     walk("texts");
 }
 
-/// The list of pages, search, reading and history. The editor comes later.
-/// Scenario: page-editing: A page is moved to the trash by hand
-#[test]
-#[ignore = "it needs a browser"]
-fn a_person_finds_and_reads_pages() {
-    walk("pages");
-}
-
-/// Scenario: page-editing: An order in a comment
-/// Scenario: page-editing: A name leads to its page
-#[test]
-#[ignore = "it needs a browser"]
-fn a_link_leads_to_its_page() {
-    walk("links");
-}
-
 /// Scenario: team-day: Work is finished
 /// Scenario: team-day: Someone who cannot say yes
 /// Scenario: team-day: Someone reads a day
@@ -179,30 +167,7 @@ fn a_person_looks_at_their_day() {
     walk("today");
 }
 
-/// Scenario: page-questions: A person asks
-/// Scenario: page-questions: Nobody is there
-/// Scenario: page-questions: The page moved on
-/// Scenario: page-questions: It goes into the page
-/// Scenario: page-questions: It becomes work
-#[test]
-#[ignore = "it needs a browser"]
-fn a_person_asks_under_a_page() {
-    walk("questions");
-}
-
-/// Scenario: page-editing: A price moves below an approved page
-/// Scenario: page-editing: Still right
-#[test]
-#[ignore = "it needs a browser"]
-fn a_person_says_that_a_page_is_still_right() {
-    walk("holds");
-}
-
 /// Scenario: page-editing: An ordinary page waits
-/// Scenario: page-editing: A yes covers more than the words
-/// Scenario: page-editing: A person says no to a page
-/// Scenario: page-editing: A comment on some words
-/// Scenario: page-editing: Nothing waits
 /// Scenario: page-editing: A person changes what they approved
 #[test]
 #[ignore = "it needs a browser"]
@@ -232,20 +197,6 @@ fn a_person_looks_after_an_agent() {
 #[ignore = "it needs a browser"]
 fn a_person_looks_after_spaces() {
     walk("spaces");
-}
-
-/// The five views of a folder, its filter, order and groups, and one value at a time.
-#[test]
-#[ignore = "it needs a browser"]
-fn a_person_works_in_a_collection() {
-    walk("collection");
-}
-
-/// Scenario: page-editing: A large collection
-#[test]
-#[ignore = "it needs a browser"]
-fn a_collection_of_five_thousand_pages_is_quick() {
-    walk("many_pages");
 }
 
 /// Scenario: team-app: Many facts wait
@@ -291,9 +242,7 @@ fn every_page_looks_the_same() {
 }
 
 /// Scenario: page-editing: A person reads the properties of a page
-/// Scenario: page-editing: Two places would be called the same
 /// Scenario: page-editing: A person and an agent have the same name
-/// Scenario: page-editing: A folder with many pages is open
 /// Scenario: page-editing: A table is wider than the window
 #[test]
 #[ignore = "it needs a browser"]
@@ -301,11 +250,9 @@ fn names_and_lists_are_for_people() {
     walk("calm");
 }
 
-/// Scenario: page-editing: A page has a face
 /// Scenario: page-editing: A value repeats across a folder
 /// Scenario: page-editing: A property has a name for programs
 /// Scenario: page-editing: A person reads when something was done
-/// Scenario: page-editing: Someone looks for a page far down at the side
 /// Scenario: team-day: A person opens a task
 /// Scenario: team-day: A person opens the page of an agent
 #[test]

@@ -389,6 +389,7 @@ echo "Authorization: Bearer $FACTKEEP_KEY" | curl -H @- http://127.0.0.1:4600/v1
 | `POST /v1/team/ask_page`, `under`, `reply`, `keep`, `make_work`, `close` | [Questions under a page](#questions-under-a-page). The shapes are in `crates/team/src/shapes/spaces.rs` |
 | `POST /v1/team/agents`, `member` | [The place of an agent](#the-place-of-an-agent). The shapes are in the same file |
 | `POST /v1/team/today`, `seen`, `journal`, `beginning` | [Today and the journal](#today-and-the-journal). The shapes are in the same file |
+| `GET /v1/mandates`, `mandate`, `accepted`, `left`, `way`, `POST /v1/ask/mandate`, `POST /v1/do/mandate.pause`, `mandate.resume`, `mandate.undo`, `mandate.ask`, `mandate.change` | What was [approved ahead of time](mandates.md): all mandates, one in words, what it accepted and what it left to a person, and how one accepted version came. `mandate.ask` makes a task from `words`. `mandate.undo` takes `saw`, the `upto` of the answer that the person looked at: what was accepted later stays, and if something that would go back changed since, nothing is written. The shapes are in `crates/team/src/shapes/mandates.rs` |
 | `POST /mcp` | The tools, over MCP |
 
 **The number of the protocol** is 1. Each answer has it in the header `X-Factkeep-Protocol`, and a program sends the one it was made for. Without the header it is served like the newest. A new field in an answer does not change the number, so pass over fields that you do not know. In a request, an unknown field is refused.
@@ -490,11 +491,12 @@ The folder of an agent, such as `agents/reader`, can hold a file `agent.toml` be
 - **If a person takes back every approval,** the last place stays, so nobody gains by it.
 - **Nobody can enforce the tools from here.** The agent is told them.
 - **A file that nobody can read** is refused when it is handed in. If one gets in another way and is approved, that agent writes nothing until a better one is approved.
+- **A decision about an agent can be taken back.** The line of an agent names its newest decision in `decided`. Send that as `undo` instead of `stands`, and the agent stands as before it. A trial counts on from where it was. If someone decided meanwhile, nothing changes: 409 `conflict`. A new `stands` with a trial begins at zero. If it was the first decision, the agent is in the team again.
 
 | Route | Needs | Takes | Gives |
 | --- | --- | --- | --- |
-| `agents` | `read` | Nothing | Each agent with a folder, a login or work: `approved` and `waits`, two versions of its folder, `seat`, `stands`, `trial`, `heard_at` and `quiet` |
-| `member` | `approve` | `agent`, and `stands`: `"team"`, `{"trial": {"results": 5}}` or `"out"` | The line of that agent |
+| `agents` | `read` | Nothing | Each agent with a folder, a login or work: `approved` and `waits`, two versions of its folder, `seat`, `stands`, `decided`, `trial`, `heard_at` and `quiet` |
+| `member` | `approve` | `agent`, and `stands`: `"team"`, `{"trial": {"results": 5}}` or `"out"`. Or `undo`, the version in `decided` | The line of that agent |
 
 - **On trial,** each result waits for a yes, as [above](#a-result-that-needs-a-yes). `trial` counts the `good` ones and those that were `sent_back` since the person said so. A result is all that one task gave. When `decide` is true, a person chooses: into the team, as many again, or out. Until then the next results wait too. A new page in a task is a draft until the yes. Pages that it writes outside a task are proposals, and do not wait for a yes.
 - **Out** means that it gets no work and writes nothing. Its login still reads. End the login to stop that.
@@ -519,6 +521,18 @@ Both are worked out from versions, tasks and decisions. There are no messages, s
 ### The rule of a folder
 
 It is written with `/v1/store/commit` at `sys/folders/NAME`, as `proposed`, which is the only key below `sys` that this takes, and approved with `/v1/team/review` like anything else. It names in `kept_by` the login that keeps the folder in step, such as `agents/admin`. Only that login may say in `from_file` which file a page is, and only once a person approved the rule. A person who may approve can take `from_file` away.
+
+**Whether a page is the same as its file** only that login knows, so it tells after each round that ended: `/v1/do/folder.round` with `folder`, `rule` (the version that counts), `upto` (the commit that it had read) and `apart`, the addresses of up to 1,000 pages that are not the same. With more it leaves `apart` empty and says `cut`. Everyone else gets the same refusal as for a folder that is not there. What was told is no fact and makes no commit.
+
+The newest version of a page of text then has `round`, with `at`, when that was told, and `is`:
+
+| `is` | Meaning |
+| --- | --- |
+| `same` | The page and its file were the same when the round ended |
+| `apart` | They were not. `factkeep folder status NAME` says why, on the computer of the folder |
+| `changed` | The page changed or moved after the round |
+
+`silent` stands there too if that is more than an hour ago. There is no `round` if nobody told of one by the rule that counts now, if it was `cut`, or if the rule does not name this file any more.
 
 ## Limits
 

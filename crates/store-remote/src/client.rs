@@ -46,7 +46,7 @@ impl fmt::Debug for Client {
 }
 
 fn refusal(code: &str, message: String) -> Box<Refusal> {
-    Box::new(Refusal { code: code.into(), message, current: None, store: None })
+    Box::new(Refusal { code: code.into(), message, current: None, store: None, taken: None })
 }
 
 /// Checks an address, and says whether it is this computer.
