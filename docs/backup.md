@@ -94,7 +94,7 @@ git remote add origin ../hosting.git
 git push --quiet origin main
 ```
 
-To bring it back, clone it. **Do not use `--depth`:** a clone without the full history is refused.
+To bring it back, clone it. **Do not use `git clone --depth`:** a clone without the full history is refused.
 
 ```sh
 cd ..
