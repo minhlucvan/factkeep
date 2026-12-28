@@ -90,8 +90,9 @@ pub(crate) struct Known {
     pub(crate) pages: BTreeMap<Key, Line>,
     /// What is in the trash, and in no other list.
     pub(crate) trash: BTreeMap<Key, Line>,
-    /// Which pages can be called so. Most changes leave it as it is.
-    called: Arc<BTreeMap<String, BTreeSet<Key>>>,
+    /// Which pages can be called so, by key. Most changes leave it as it is. Nearly every name has one page, and a set takes
+    /// ten times the room for that.
+    called: Arc<BTreeMap<String, Vec<Key>>>,
     unreadable: BTreeMap<Key, String>,
 }
 
@@ -131,10 +132,15 @@ impl Known {
             return;
         }
         let names = line.called();
-        if names.iter().any(|name| self.called.get(name).is_none_or(|keys| !keys.contains(&key))) {
+        if names.iter().any(|name| self.called.get(name).is_none_or(|keys| keys.binary_search(&key).is_err()))
+        {
             let called = Arc::make_mut(&mut self.called);
             for name in names {
-                called.entry(name).or_default().insert(key.clone());
+                let keys = called.entry(name).or_default();
+                if let Err(at) = keys.binary_search(&key) {
+                    keys.reserve_exact(1);
+                    keys.insert(at, key.clone());
+                }
             }
         }
         self.pages.insert(key, line);
@@ -144,7 +150,7 @@ impl Known {
         let called = Arc::make_mut(&mut self.called);
         for name in before.called() {
             if let Some(keys) = called.get_mut(&name) {
-                keys.remove(key);
+                keys.retain(|other| other != key);
                 if keys.is_empty() {
                     called.remove(&name);
                 }

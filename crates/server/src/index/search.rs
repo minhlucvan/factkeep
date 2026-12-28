@@ -46,9 +46,7 @@ impl Index {
         }
         let moment = &self.connection;
         let (all, complete) = self.question(asked)?;
-        let total: i64 =
-            moment.query_row("SELECT count(*) FROM words WHERE words MATCH ?1", [&all], |row| row.get(0))?;
-        let mut query = moment.prepare(include_str!("search.sql"))?;
+        let mut query = moment.prepare_cached(include_str!("search.sql"))?;
         let from = after.map(|after| (after.where_it_is, after.is_open, &after.title, after.key.as_str()));
         let values = params![
             format!("{{title}} : ({all})"),
@@ -60,7 +58,15 @@ impl Index {
             from.map(|from| from.3),
             i64::try_from(most).unwrap_or(i64::MAX),
         ];
-        let hits = query.query_map(values, rank)?.collect::<rusqlite::Result<_>>()?;
+        let (mut hits, mut total) = (Vec::new(), None);
+        let mut rows = query.query(values)?;
+        while let Some(row) = rows.next()? {
+            total = Some(row.get::<_, i64>(4)?);
+            hits.push(rank(row)?);
+        }
+        // Each hit says how many there are. Only a part with none has to ask.
+        let count = "SELECT count(*) FROM words WHERE words MATCH ?1";
+        let total = total.map_or_else(|| moment.query_row(count, [&all], |row| row.get(0)), Ok)?;
         Ok(Found { hits, total: usize::try_from(total).unwrap_or_default(), complete })
     }
 

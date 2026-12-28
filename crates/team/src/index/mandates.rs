@@ -155,10 +155,10 @@ impl Index {
     /// Whether this task, one whose work asked for it, or one that comes after these, waits for a yes.
     fn leads_to_a_yes(&self, task: &Key) -> bool {
         let next = |task: &Key| {
-            let above = self.tasks.get(task).and_then(|entry| entry.parent.as_ref());
+            let above = self.entry(task).and_then(|entry| entry.parent.as_ref());
             let below = self.below.get(task).into_iter().flatten().map(|(.., below)| below);
             let comes_after =
-                |below: &&Key| self.tasks.get(*below).is_some_and(|entry| entry.after.contains(task));
+                |below: &&Key| self.entry(below).is_some_and(|entry| entry.after.contains(task));
             above.into_iter().chain(below.filter(comes_after)).collect()
         };
         let Some((task, _)) = self.tasks.get_key_value(task) else { return false };
@@ -168,7 +168,7 @@ impl Index {
     }
 
     fn wants_a_yes(&self, task: &Key) -> bool {
-        let Some(entry) = self.tasks.get(task) else { return false };
+        let Some(entry) = self.entry(task) else { return false };
         if matches!(self.signer(task), Some(Signer::Later(_))) {
             // In work that follows a page, the yes is a step of its own.
             return true;

@@ -48,7 +48,7 @@ impl Index {
 
     /// How a task counts for those that come after it.
     pub(super) fn counts_as(&self, key: &Key) -> Option<&State> {
-        let entry = self.tasks.get(key)?;
+        let entry = self.entry(key)?;
         Some(counts_as(&entry.state, self.is_skipped(entry), !self.waits_for_yes(entry).is_empty()))
     }
 
@@ -58,7 +58,7 @@ impl Index {
             State::Done => self.waits_for_yes(entry),
             State::Dropped(_) => Vec::new(),
             _ => {
-                let before = entry.after.iter().filter_map(|key| self.tasks.get(key));
+                let before = entry.after.iter().filter_map(|key| self.entry(key));
                 let all: BTreeSet<Dependency> = before.flat_map(|entry| self.waits_for_yes(entry)).collect();
                 all.into_iter().collect()
             }
@@ -78,14 +78,14 @@ impl Index {
         let tasks = self.steps_of(&step.run).filter(|(_, entry)| entry.question.is_none());
         barred(
             &step.not_by,
-            tasks.filter_map(|(_, entry)| Some((entry.step.as_ref()?, entry.held_by.as_slice()))),
+            tasks.filter_map(|(_, entry)| Some((entry.step.as_deref()?, entry.held_by.as_slice()))),
         )
     }
 
     /// Every task of a run, the oldest first.
     pub(super) fn steps_of(&self, run: &Key) -> impl Iterator<Item = (&Key, &Entry)> {
         let tasks = self.steps.get(run).into_iter().flatten();
-        tasks.filter_map(|(.., key)| Some((key, self.tasks.get(key)?)))
+        tasks.filter_map(|(.., key)| Some((key, self.entry(key)?)))
     }
 
     /// The tasks of some steps of a run, or of all if none is named.
@@ -100,7 +100,7 @@ impl Index {
     /// The artifacts on which a person's yes decides whether some step is ready.
     pub fn judged(&self) -> Vec<Key> {
         let needs = |key: &Key| {
-            let entry = self.tasks.get(key).filter(|entry| entry.state == State::Done);
+            let entry = self.entry(key).filter(|entry| entry.state == State::Done);
             entry.is_some_and(|entry| !entry.needs_a_yes().is_empty())
         };
         self.promised
@@ -115,7 +115,7 @@ impl Index {
         let mut count = TrialCount { results, ..TrialCount::default() };
         let worked = self.worked.get(agent.as_str()).into_iter().flatten();
         let tasks: BTreeSet<&Key> = worked.map(|(_, task, _)| task).collect();
-        for entry in tasks.into_iter().filter_map(|key| self.tasks.get(key)) {
+        for entry in tasks.into_iter().filter_map(|key| self.entry(key)) {
             let is_theirs = entry.held_by.last().is_some_and(|last| last.by == agent.as_str());
             if !is_theirs || entry.changed_at < since {
                 continue;
@@ -134,7 +134,7 @@ impl Index {
     /// The tasks that come right after this one.
     pub fn next_of(&self, key: &Key) -> Vec<Key> {
         let below = self.below.get(key).into_iter().flatten().map(|(.., next)| next);
-        let next = |next: &&Key| self.tasks.get(*next).is_some_and(|entry| entry.after.contains(key));
+        let next = |next: &&Key| self.entry(next).is_some_and(|entry| entry.after.contains(key));
         below.filter(next).cloned().collect()
     }
 
@@ -142,18 +142,18 @@ impl Index {
     /// they can end with it at any moment.
     pub fn concerned(&self, about: &Dependency) -> Vec<Key> {
         let concerned = |key: &&Key| {
-            let Some(entry) = self.tasks.get(*key) else { return false };
+            let Some(entry) = self.entry(key) else { return false };
             let stands = |step| stands_by(step, &entry.outputs).contains(about);
             matches!(entry.state, State::Claimed(_))
                 || entry.needs_a_yes().contains(about)
-                || entry.step.as_ref().is_some_and(stands)
+                || entry.step.as_deref().is_some_and(stands)
         };
         self.promised.get(&about.key).into_iter().flatten().filter(concerned).cloned().collect()
     }
 
     /// Every task of the runs that these tasks belong to.
     pub fn same_runs(&self, tasks: &[Key]) -> Vec<Key> {
-        let run = |key| Some(&self.tasks.get(key)?.step.as_ref()?.run);
+        let run = |key| Some(&self.entry(key)?.step.as_ref()?.run);
         let runs: BTreeSet<&Key> = tasks.iter().filter_map(run).collect();
         runs.into_iter().flat_map(|run| self.tasks_of(run, None)).collect()
     }
@@ -181,7 +181,7 @@ impl Index {
     pub(super) fn main_steps<'a>(&'a self, run: &'a Run) -> Vec<(&'a str, &'a Key, &'a Entry)> {
         let steps = run.tasks.iter().filter_map(|(name, key)| {
             let (key, entry) = self.tasks.get_key_value(key)?;
-            Some((name.as_str(), key, entry))
+            Some((name.as_str(), key, &**entry))
         });
         let mut steps: Vec<_> = steps.collect();
         steps.sort_by_key(|(.., entry)| entry.number);

@@ -108,7 +108,7 @@ impl Index {
             why = format!("{who}, and nothing came{rest}");
         }
         let follows_a_page = |step: &StepOf| self.runs.get(&step.run).is_some_and(|run| run.page.is_some());
-        if entry.step.as_ref().is_some_and(follows_a_page) { self.without_addresses(&why) } else { why }
+        if entry.step.as_deref().is_some_and(follows_a_page) { self.without_addresses(&why) } else { why }
     }
 
     /// The same sentence with what people call each page, task and agent in it, where its address stood as code.
@@ -127,7 +127,7 @@ impl Index {
         if is_an_agent(&key) || below_people(&key) {
             return last_part(plain).to_owned();
         }
-        let title = self.tasks.get(&key).map(|entry| &entry.title);
+        let title = self.entry(&key).map(|entry| &entry.title);
         let title = title.or_else(|| self.pages.get(&key).map(|page| &page.title));
         format!("“{}”", title.map_or(last_part(plain), String::as_str).replace('`', ""))
     }
@@ -150,7 +150,7 @@ impl Index {
     /// Who signs what this task makes. What a step split off belongs to the yes of that step. `None` means that it is no
     /// task of work that follows a page.
     pub fn signer(&self, task: &Key) -> Option<Signer> {
-        let step = self.tasks.get(task)?.step.as_ref()?;
+        let step = self.entry(task)?.step.as_ref()?;
         let run = self.runs.get(&step.run).filter(|run| run.page.is_some())?;
         if run.stopped.is_some() {
             return Some(Signer::Past);
@@ -223,7 +223,7 @@ impl Index {
             let (task, entry) = self.tasks.get_key_value(&Drafted::task(draft)?)?;
             let is_one = entry.step.as_ref().is_some_and(|step| step.run == *run)
                 && entry.drafts.iter().any(|one| one.key == *draft && one.went_back);
-            is_one.then_some((task, entry, Dependency::new(draft.clone(), self.newest(draft)?)))
+            is_one.then_some((task, &**entry, Dependency::new(draft.clone(), self.newest(draft)?)))
         };
         let mut found = BTreeMap::new();
         let mut left: Vec<&Key> = results.map(|one| &one.key).collect();
@@ -493,7 +493,7 @@ impl Index {
             };
             told.insert(task.clone());
             let Some(work) = self.work_at(run, RunIs::Going, now).filter(|_| is_mine) else { continue };
-            let before = entry.after.iter().filter_map(|key| Some(self.tasks.get(key)?.changed_at));
+            let before = entry.after.iter().filter_map(|key| Some(self.entry(key)?.changed_at));
             mine.push(WaitsForMe {
                 run: key.clone(),
                 work,
