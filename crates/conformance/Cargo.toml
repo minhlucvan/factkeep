@@ -13,4 +13,6 @@ workspace = true
 [dependencies]
 factkeep-contract.workspace = true
 pollster.workspace = true
+schemars.workspace = true
+serde.workspace = true
 serde_json.workspace = true

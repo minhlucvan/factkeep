@@ -3,15 +3,17 @@
 use std::collections::BTreeSet;
 
 use factkeep_contract::{
-    Act, Author, Dependency, Expected, Fact, Key, Kind, Place, Record, Review, Status, Store, StoreError,
+    Act, At, Author, Dependency, Expected, Fact, Key, Kind, Place, Record, Review, Status, Store, StoreError,
     Value, Version, Write,
 };
-use factkeep_core::{Standing, find};
+use factkeep_core::{Standing, about, find};
 use serde::Deserialize;
 use serde_json::json;
 
 use crate::api::{Answer, parse};
-use crate::desk::{Bad, Desk, Ground, Refusal, Reviewed, comment, shown, under, unmoved, whole};
+use crate::desk::{
+    Bad, Desk, Ground, Refusal, Reviewed, comment, commented, here, shown, under, unmoved, whole,
+};
 use crate::view::{at_version, read, shown_blocks};
 
 /// How often to try again when an agent wrote at the same moment.
@@ -84,8 +86,7 @@ impl<S: Store> Desk<S> {
     pub(crate) async fn say(&self, said: Said) -> Result<Value, Refusal> {
         words(&said.words)?;
         for _ in 0..TRIES {
-            let reviewed = self.one(&said.key, &mut Bad::new()).await?;
-            self.present(&said.key).await?;
+            let reviewed = self.open(&said.key, &mut Bad::new()).await?;
             let record = at_version(&reviewed.versions, said.version)?;
             self.as_shown(record, &said).await?;
             let write = self.comment_on(record, &said).await?;
@@ -114,23 +115,23 @@ impl<S: Store> Desk<S> {
             if spoken {
                 writes.push(self.comment_on(record, &said).await?);
             }
-            let key = Review::decision_key(&record.key);
+            let key = Review::decision_key(&said.key);
             let last = reviewed.decisions.last().map(|decision| decision.version);
-            let mut fact = about(record);
+            let mut fact = on(&said.key, record.version);
             fact.status = if act == Act::Refuse { Status::Disputed } else { Status::Supported };
             if act == Act::Refuse {
-                let scope = Review::scope(&record.key);
+                let scope = Review::scope(&said.key);
                 fact.text = format!("Refused. The open comments below `{scope}` say what is wrong.");
             }
             let review = Review { act, at: None, by: self.by.clone(), seal: None };
             let under = if act == Act::Approve { under.as_str() } else { "" };
-            self.room.trust.close(&key, next(last), &mut fact, review, record, under);
-            let still = |Dependency { key, version }| Expected { key, version: Some(version) };
+            self.room.trust.close(&key, next(last.or(reviewed.left)), &mut fact, review, record, under);
+            let still = |Dependency { key, version, .. }| Expected { key, version: Some(version) };
             let mut expected: Vec<_> = unmoved.into_iter().map(still).collect();
             expected
                 .extend(writes.iter().map(|comment| Expected { key: comment.key.clone(), version: None }));
             expected.push(Expected { key: key.clone(), version: last });
-            writes.push(Write { key, fact });
+            writes.push(Write { anew: last.is_none() && reviewed.left.is_some(), ..Write::new(key, fact) });
             match self.store.commit(writes, expected, self.person()).await {
                 // Something moved between reading and writing. Look again: the reason may be one the person must see.
                 Err(StoreError::Conflict { .. }) => {}
@@ -151,11 +152,10 @@ impl<S: Store> Desk<S> {
             words(&said.words)?;
         }
         let mut bad = Bad::new();
-        let reviewed = self.one(&said.key, &mut bad).await?;
-        self.present(&said.key).await?;
+        let reviewed = self.open(&said.key, &mut bad).await?;
         whole(bad)?;
         let record = at_version(&reviewed.versions, said.version)?.clone();
-        let newest = &reviewed.versions[reviewed.versions.len() - 1];
+        let newest = reviewed.newest();
         if newest.version != record.version {
             let newest = newest.version.0;
             return Err(Refusal::new(
@@ -171,10 +171,10 @@ impl<S: Store> Desk<S> {
         if !spoken && self.stand(&record, &reviewed).standing == asked {
             return Ok(None);
         }
-        if act == Act::Refuse && !spoken && !self.has_open_comment(&record, &reviewed).await? {
+        if act == Act::Refuse && !spoken && !self.has_open_comment(record.version, &reviewed).await? {
             return Err(Refusal::new(400, "say what is wrong, so that an agent can fix it"));
         }
-        let mut still = vec![Dependency { key: record.key.clone(), version: record.version }];
+        let mut still = vec![Dependency::new(said.key.clone(), record.version)];
         if act == Act::Approve {
             let mut bad = Bad::new();
             let underneath = self.underneath(std::slice::from_ref(&record), &mut bad).await?;
@@ -188,7 +188,7 @@ impl<S: Store> Desk<S> {
                 );
                 return Err(Refusal::new(409, problem));
             }
-            still.extend(unmoved(&underneath).filter(|source| source.key != record.key));
+            still.extend(unmoved(&underneath));
         }
         Ok(Some(Ready { record, reviewed, under, unmoved: still }))
     }
@@ -202,8 +202,7 @@ impl<S: Store> Desk<S> {
             }
             let said: Said = parse(body)?;
             words(&said.words)?;
-            let reviewed = self.one(&said.key, &mut Bad::new()).await?;
-            self.present(&said.key).await?;
+            let reviewed = self.open(&said.key, &mut Bad::new()).await?;
             self.as_shown(at_version(&reviewed.versions, said.version)?, &said).await?;
             Ok(Some(Checked::new(Act::Comment, said, Vec::new())))
         };
@@ -212,11 +211,7 @@ impl<S: Store> Desk<S> {
 
     pub(crate) async fn settle(&self, Settled { key }: Settled) -> Result<Value, Refusal> {
         for _ in 0..TRIES {
-            let history = self
-                .store
-                .history(std::slice::from_ref(&key), factkeep_contract::At::Latest)
-                .await?
-                .remove(0);
+            let history = self.store.history(std::slice::from_ref(&key), At::Latest).await?.remove(0);
             let not_a_comment = || Refusal::new(400, format!("`{key}` is not a comment"));
             if !Review::is_review_key(&key) {
                 return Err(not_a_comment());
@@ -227,25 +222,28 @@ impl<S: Store> Desk<S> {
             let review =
                 Review::read(&first.fact).and_then(Result::ok).filter(|review| review.act == Act::Comment);
             let review = review.ok_or_else(not_a_comment)?;
-            let source = first.fact.rests_on.iter().find(|source| comment(&source.key, &key).is_some());
-            let Dependency { key: of, version } = source.ok_or_else(not_a_comment)?;
-            let reviewed = self.one(of, &mut Bad::new()).await?;
+            let of = commented(&key).ok_or_else(not_a_comment)?;
+            if *last.now() != key {
+                return Err(moved(&key, last.now()));
+            }
+            let reviewed = self.one(&of, &mut Bad::new()).await?;
             // An agent can name a version that never was. Its comment must not stay open for ever.
-            let newest = &reviewed.versions[reviewed.versions.len() - 1];
-            let record = at_version(&reviewed.versions, *version).unwrap_or(newest);
+            let newest = reviewed.newest();
+            let version = about(first, newest).unwrap_or(newest.version);
+            let record = at_version(&reviewed.versions, version).unwrap_or(newest);
             let (mut fact, review) = if self.sealed(first, &reviewed.versions) {
                 // The words the person wrote, whatever an agent wrote on top of them.
                 (first.fact.clone(), review)
             } else {
                 // The seal says that the person wrote this, so none of an agent's words may be under it.
-                let mut fact = about(record);
+                let mut fact = on(&of, record.version);
                 fact.text = "Settled. The app did not write this comment.".into();
                 (fact, Review { act: Act::Comment, at: None, by: self.by.clone(), seal: None })
             };
             fact.status = Status::Superseded;
             self.room.trust.close(&key, next(Some(last.version)), &mut fact, review, record, "");
             let expected = vec![Expected { key: key.clone(), version: Some(last.version) }];
-            match self.store.commit(vec![Write { key: key.clone(), fact }], expected, self.person()).await {
+            match self.store.commit(vec![Write::new(key.clone(), fact)], expected, self.person()).await {
                 Err(StoreError::Conflict { .. }) => {}
                 done => return done.map(|_| json!({})).map_err(Refusal::from),
             }
@@ -253,10 +251,21 @@ impl<S: Store> Desk<S> {
         Err(busy())
     }
 
+    /// The page that a person has before them. Refuses if it is gone, or stands elsewhere now: another place can give it
+    /// another weight.
+    async fn open(&self, key: &Key, bad: &mut Bad) -> Result<Reviewed, Refusal> {
+        let reviewed = self.one(key, bad).await?;
+        if reviewed.now() != key {
+            return Err(moved(key, reviewed.now()));
+        }
+        self.present(key).await?;
+        Ok(reviewed)
+    }
+
     /// Refuses unless the record and what it rests on are what the person was shown. Returns the name of the latter.
     async fn as_shown(&self, record: &Record, said: &Said) -> Result<String, Refusal> {
-        let contents = self.contents(std::slice::from_ref(record), &mut Bad::new()).await?;
-        let under = under(record, &contents);
+        let sources = self.follow(&record.fact.rests_on, true, &mut Bad::new()).await?;
+        let under = under(record, &sources);
         if shown(record, &under) == said.shown {
             return Ok(under);
         }
@@ -276,23 +285,24 @@ impl<S: Store> Desk<S> {
                 ));
             }
         }
-        let taken = self.keys(Some(&Review::scope(&record.key))).await?;
-        let taken: BTreeSet<u64> = taken.iter().filter_map(|key| comment(&record.key, key)).collect();
+        let taken = self.keys(Some(&Review::scope(&said.key))).await?;
+        let taken: BTreeSet<u64> = taken.iter().filter_map(|key| comment(&said.key, key)).collect();
         // The first free number, not the one after the last: an agent could take the last there is.
         let free = (1..).find(|number| !taken.contains(number)).unwrap_or_default();
-        let key = Review::comment_key(&record.key, free);
-        let mut fact = about(record);
+        let key = Review::comment_key(&said.key, free);
+        let before = self.store.history(std::slice::from_ref(&key), At::Latest).await?.remove(0);
+        let (_, left) = here(&key, before);
+        let mut fact = on(&said.key, record.version);
         fact.text = said.words.trim().to_owned();
         let review = Review { act: Act::Comment, at: said.at.clone(), by: self.by.clone(), seal: None };
-        self.room.trust.close(&key, next(None), &mut fact, review, record, "");
-        Ok(Write { key, fact })
+        self.room.trust.close(&key, next(left), &mut fact, review, record, "");
+        Ok(Write { anew: left.is_some(), ..Write::new(key, fact) })
     }
 
-    async fn has_open_comment(&self, record: &Record, reviewed: &Reviewed) -> Result<bool, StoreError> {
-        Ok(self.comments(&record.key, &mut Bad::new()).await?.iter().any(|history| {
-            let on_this = history
-                .first()
-                .is_some_and(|first| Review::version_of(first, &record.key) == Some(record.version));
+    async fn has_open_comment(&self, version: Version, reviewed: &Reviewed) -> Result<bool, StoreError> {
+        Ok(self.comments(reviewed.now(), &mut Bad::new()).await?.iter().any(|history| {
+            let on_this =
+                history.first().is_some_and(|first| about(first, reviewed.newest()) == Some(version));
             on_this
                 && history.first().is_some_and(|first| self.sealed(first, &reviewed.versions))
                 && self.is_open(history, &reviewed.versions)
@@ -301,10 +311,17 @@ impl<S: Store> Desk<S> {
 }
 
 /// A fact that a person states about one exact version. It is open until its status says otherwise.
-fn about(record: &Record) -> Fact {
+fn on(key: &Key, version: Version) -> Fact {
     let mut fact = Fact::new(Value::Null, Kind::Asserted, Status::Proposed);
-    fact.rests_on = vec![Dependency { key: record.key.clone(), version: record.version }];
+    fact.rests_on = vec![Dependency::new(key.clone(), version)];
     fact
+}
+
+fn moved(from: &Key, to: &Key) -> Refusal {
+    let problem = format!(
+        "`{from}` moved to `{to}` while you were reading, so nothing was saved. Look at it there, then decide"
+    );
+    Refusal::new(409, problem)
 }
 
 fn next(last: Option<Version>) -> Version {

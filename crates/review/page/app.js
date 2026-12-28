@@ -16,14 +16,25 @@ const host = {
   offset: () => state.view.utc_offset,
   /** Finds another page than an artifact and the list of all: how to ask for it, and how to draw it. */
   place: () => null,
-  /** What stands in the header after the way home. */
-  nav: () => [],
+  /** Everything that stands in the header, if it is not the way home with a name. */
+  bar: null,
   /** What else has to be known before an artifact is drawn. It ends up in `state.also`. */
   also: async () => null,
   /** More cards beside an artifact. */
   cards: () => [],
   /** Something below the title of an artifact. */
   origin: () => null,
+  /** Another way to approve this artifact: `part` stands above the buttons, and `approve` does it. If it is `closed`,
+      there is nothing to decide. Without one, an approval is the same for every artifact. */
+  yes: () => null,
+  /** What stands in place of the value of a fact, if a person can read it better than as it is stored. */
+  words: () => null,
+  /** Draws an artifact in another way, and says whether it did. */
+  page: () => false,
+  /** What stands beside an artifact, or below it, in place of the usual cards. */
+  side: () => null,
+  /** What stands above the title of the list of all artifacts. */
+  above: () => null,
   /** Whether this evidence of an artifact is shown in another place. */
   shows: () => false,
   signedOut: () => {},
@@ -57,7 +68,7 @@ function h(tag, props, ...children) {
     if (value === undefined || value === null || value === false) continue;
     if (name === "class") element.className = value;
     else if (name.startsWith("on")) element.addEventListener(name.slice(2), value);
-    else element.setAttribute(name, value === true ? "" : value);
+    else element.setAttribute(name, value === true ? "" : name === "href" ? inside(value) : value);
   }
   add(element, children);
   return element;
@@ -74,11 +85,18 @@ function svg(tag, props, ...children) {
   const element = document.createElementNS("http://www.w3.org/2000/svg", tag);
   for (const [name, value] of Object.entries(props)) {
     if (name.startsWith("on")) element.addEventListener(name.slice(2), value);
-    else element.setAttribute(name, value);
+    else element.setAttribute(name, name === "href" ? inside(value) : value);
   }
   add(element, children);
   return element;
 }
+
+/** The space that this page is about, such as `/s/3fa9`. It is empty if the browser knows only one. */
+let SPACE = /^\/s\/[^/]+/.exec(location.pathname)?.[0] ?? "";
+/** The address of the page without its space. */
+const pathHere = () => location.pathname.slice(SPACE.length) || "/";
+/** The same address in the space of this page. One that names a space already stays as it is. */
+const inside = (path) => (path.startsWith("/") && !path.startsWith("/s/") ? SPACE + path : path);
 
 const button = (label, act, props) => h("button", { type: "button", class: "button", onclick: act, ...props }, label);
 const key = (name) => h("span", { class: "key" }, name);
@@ -100,7 +118,10 @@ function follow(event) {
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.button) return;
   event.preventDefault();
   // The `href` of a link in a drawing is an object, so this reads what was written.
-  history.pushState(null, "", event.currentTarget.getAttribute("href"));
+  // It can be older than the second space, and then it names none.
+  const to = inside(event.currentTarget.getAttribute("href"));
+  if (host.isElsewhere?.(to)) return location.assign(to);
+  history.pushState(null, "", to);
   open(true);
 }
 
@@ -111,14 +132,14 @@ async function ask(path, body, raw, secret = localStorage.getItem(SECRET) ?? "",
   if (body) headers["Content-Type"] = "application/json";
   let answer;
   try {
-    answer = await fetch(path, { method: body ? "POST" : "GET", headers, body: body && JSON.stringify(body), signal });
+    answer = await fetch(inside(path), { method: body ? "POST" : "GET", headers, body: body && JSON.stringify(body), signal });
   } catch {
     throw Object.assign(new Error(host.away), { away: true });
   }
   if (answer.ok) return raw ? answer.blob() : answer.json();
   if (answer.status === 401) host.signedOut();
-  const { problem, message } = await answer.json().catch(() => ({ problem: `the app answered ${answer.status}` }));
-  throw Object.assign(new Error(problem ?? message), { status: answer.status });
+  const more = await answer.json().catch(() => ({ problem: `the app answered ${answer.status}` }));
+  throw Object.assign(new Error(more.problem ?? more.message), { status: answer.status, more });
 }
 
 /** Runs what the person asked for, then shows the result or the reason it failed. */
@@ -177,9 +198,10 @@ function open(fresh, focus) {
 
 async function openNow(fresh, focus = () => fresh ? $("main") : null) {
   const turn = ++state.turn;
-  const name = location.pathname.startsWith("/w/") ? location.pathname.slice(3) : null;
+  const path = pathHere();
+  const name = path.startsWith("/w/") ? path.slice(3) : null;
   const asked = new URLSearchParams(location.search);
-  const place = host.place(location.pathname, asked);
+  const place = host.place(path, asked);
   if (fresh) Object.assign(state, { place: null, refusing: false, hideChanges: false });
   try {
     const query = new URLSearchParams({ key: name ?? "" });
@@ -210,10 +232,14 @@ async function openNow(fresh, focus = () => fresh ? $("main") : null) {
 
 const sentence = (text) => text.charAt(0).toUpperCase() + text.slice(1) + (/[.!?]$/.test(text) ? "" : ".");
 
-function header(name) {
+/** `parts` is for a host that has a bar of its own. */
+function header(name, parts) {
   document.title = name ? `${plain(name)} · Factkeep` : "Factkeep";
-  const home = h("a", { class: "home", href: "/", onclick: follow }, "Factkeep");
-  $("top").replaceChildren(home, ...host.nav(), name ? h("span", { class: "where" }, h("bdi", {}, name)) : "");
+  const pressed = $("top").contains(document.activeElement) ? document.activeElement.getAttribute("aria-label") : null;
+  $("top").replaceChildren();
+  add($("top"), host.bar ? host.bar(name, parts) : [h("a", { class: "home", href: "/", onclick: follow }, "Factkeep"), name && h("span", { class: "where" }, h("bdi", {}, name))]);
+  // The page is drawn again for each change, and the keyboard stays where it was.
+  if (pressed) [...$("top").querySelectorAll("[aria-label]")].find((it) => it.getAttribute("aria-label") === pressed)?.focus({ preventScroll: true });
 }
 
 /** Asks whether anything changed, and offers it. The text never changes under the reader. */
@@ -229,7 +255,7 @@ async function pulse() {
     state.mark = mark;
     news(of ? "Something about this artifact changed." : "There is something new.", "Show it", () => {
       const older = new URLSearchParams(location.search).has("v");
-      if (older) history.pushState(null, "", address(of));
+      if (older) history.pushState(null, "", inside(address(of)));
       open(false, () => $("main"));
     });
   } catch (error) {
@@ -243,12 +269,16 @@ async function pulse() {
 function drawHome(view) {
   header();
   view.artifacts.sort((one, two) => two.recorded_at.localeCompare(one.recorded_at));
-  const waits = (artifact) => !artifact.aside && artifact.standing === "waiting" && !artifact.moved.length;
+  const waits = (artifact) => !artifact.aside && artifact.standing === "waiting" && !artifact.moved.length && !artifact.needs_no_yes;
+  const kept = (artifact) => !artifact.aside && artifact.needs_no_yes && !artifact.moved.length;
   const good = (artifact) => !artifact.aside && artifact.standing === "approved" && !artifact.moved.length;
+  const passed = (artifact) => !artifact.aside && artifact.standing === "accepted" && !artifact.moved.length;
   const groups = [
     host.decides ? ["Waiting for you", view.artifacts.filter(waits), "Nothing waits for you."] : ["Waiting for a person", view.artifacts.filter(waits), "Nothing waits for a person."],
-    ["Waiting for an agent", view.artifacts.filter((artifact) => !artifact.aside && !waits(artifact) && !good(artifact)), null],
+    ["Waiting for an agent", view.artifacts.filter((artifact) => !artifact.aside && !waits(artifact) && !good(artifact) && !passed(artifact) && !kept(artifact)), null],
     ["Approved", view.artifacts.filter(good), null],
+    ["Accepted under a mandate, and approved by nobody", view.artifacts.filter((artifact) => passed(artifact) && !kept(artifact)), null],
+    ["From a folder, and no yes is needed", view.artifacts.filter(kept), null],
     ["Set aside by an agent", view.artifacts.filter((artifact) => artifact.aside), null],
   ];
   const lists = h("div");
@@ -276,7 +306,7 @@ function drawHome(view) {
     view.facts_total > view.facts.length && h("p", { class: "soft small" }, `The first ${view.facts.length} are shown.`));
   const empty = !view.artifacts.length && h("p", { class: "empty" },
     "No artifacts yet. When an agent makes a document, a table or a page, it appears here for you to review.");
-  $("main").replaceChildren(h("div", { class: "home-page" }, h("h1", { class: "unseen" }, "Artifacts"), cannotRead(view, "An artifact that waits for you may be missing here.") || "", wanted && facts || "", find || "", empty || lists, !wanted && facts || ""));
+  $("main").replaceChildren(h("div", { class: "home-page" }, host.above() ?? "", h("h1", { class: "unseen" }, "Artifacts"), cannotRead(view, "An artifact that waits for you may be missing here.") || "", wanted && facts || "", find || "", empty || lists, !wanted && facts || ""));
 }
 
 /** Facts that the store holds and cannot read, each with the fix. The words come from files, so they are only text. */
@@ -291,7 +321,7 @@ function cannotRead(view, so) {
 function artifactRow(artifact) {
   const stale = artifact.moved.length > 0;
   const [name, label] = artifact.unchecked ? ["moved", "Cannot be checked"] : stale ? ["moved", artifact.standing === "approved" ? "Approved, no longer holds" : "No longer holds"]
-    : { waiting: ["waiting", artifact.before ? "New version" : "New"], approved: ["approved", "Approved"], refused: ["refused", "Refused"] }[artifact.standing];
+    : { waiting: ["waiting", artifact.before ? "New version" : "New"], approved: ["approved", "Approved"], accepted: ["accepted", "Accepted under a mandate"], refused: ["refused", "Refused"] }[artifact.standing];
   return h("li", {}, h("a", { href: address(artifact.key), onclick: follow },
     h("bdi", { class: "name" }, artifact.title || artifact.key), h("span", { class: `state ${name}` }, label),
     h("span", { class: "about" }, key(artifact.key), h("span", {}, `${artifact.kind}, version ${artifact.version}`), when(artifact.recorded_at),
@@ -339,6 +369,7 @@ function grow(parent, items, make, part = 150) {
 // ---- An artifact ----
 
 function drawArtifact(view) {
+  if (host.page(view)) return;
   header(view.title ?? view.key);
   drawn = { blocks: new Map(), frame: null };
   const old = view.version !== view.latest;
@@ -354,7 +385,7 @@ function drawArtifact(view) {
     old && h("p", { class: "changes" }, h("span", {}, `You are reading an old version.`), go(view.key, null, `Open version ${view.latest}`)),
     changeBar(view, sheet),
     alsoChanged(view),
-    view.value !== undefined && h("p", { class: "value" }, view.value),
+    view.value !== undefined && (host.words(view) ?? h("p", { class: "value" }, view.value)),
     view.value_cut && h("p", { class: "alert" }, "This is only the beginning of the value. Read all of it under “Everything that is stored”."),
     view.kind === "fact" && view.evidence.length > 0 && evidence(view.evidence, Infinity),
   ]);
@@ -363,10 +394,11 @@ function drawArtifact(view) {
   sheet.append(h("p", { class: "unseen" }, "End of the artifact."));
   const side = h("aside", { "aria-label": "Review" });
   $("main").replaceChildren(h("div", { class: "artifact-page" }, sheet, side), dock(view));
+  openFirst(view);
   drawSide();
 }
 
-const KNOWN = { observed: "reading a live system", extracted: "quoting a document", derived: "working it out from other facts", asserted: "someone's word" };
+const KNOWN = { observed: "read from a live system", extracted: "copied from a document", derived: "worked out from other facts", asserted: "someone said so" };
 const during = ({ from, until }) => [from && ["from ", dated(from)], from && until && " ", until && ["until ", dated(until)]];
 
 /** What a fact says about itself besides its value. An approval covers all of it.
@@ -374,7 +406,7 @@ const during = ({ from, until }) => [from && ["from ", dated(from)], from && unt
     An artifact stays `proposed` after a person approved it, so beside the decision that word would only confuse. It
     stands under “Everything that is stored”. A word that warns is always here. */
 const termsOf = ({ kind: is, terms: { status, kind, valid, public_at, due } }) => h("dl", { class: "terms", "aria-label": "What it says about itself" }, [
-  (is === "fact" || !["proposed", "supported"].includes(status)) && ["Status", status], ["Known by", KNOWN[kind] ?? kind], valid && ["True", during(valid)],
+  (is === "fact" || !["proposed", "supported"].includes(status)) && ["Status", status], ["Where it comes from", KNOWN[kind] ?? kind], valid && ["True", during(valid)],
   public_at && ["Public since", dated(public_at)], due && ["Look again by", dated(due)],
 ].filter(Boolean).map(([name, value]) => h("div", {}, h("dt", {}, name), h("dd", {}, value))));
 
@@ -518,8 +550,19 @@ function whole(side, view) {
 
 // ---- Files of a folder ----
 
+/** The file that says what a folder is, by the names that agents and skills give it. */
+const FIRST = ["AGENTS.md", "SKILL.md", "README.md"];
+
+/** A folder is a list of names and hashes, and says nothing to a person. So its words are open from the start. */
+function openFirst(view) {
+  if (view.kind !== "folder" || !$("opened")) return;
+  const rows = view.blocks[0]?.rows ?? [];
+  const at = FIRST.map((name) => rows.findIndex(([path]) => path === name)).find((row) => row >= 0);
+  if (at !== undefined) openFile(rows[at][0], at, true);
+}
+
 /** Shows one file below the list. A comment is about the whole file, because a place inside it has no name yet. */
-async function openFile(path, row) {
+async function openFile(path, row, quiet) {
   const view = state.view;
   const place = $("opened");
   const query = new URLSearchParams({ key: view.key, version: view.version, path, ...(view.since === null ? {} : { since: view.since }) });
@@ -545,6 +588,8 @@ async function openFile(path, row) {
   place.replaceChildren(...head);
   if (found.problem) add(place, [h("p", { class: "alert bad" }, sentence(found.problem))]);
   else drawOpened(place, { ...view, path, source: found.source, title: path }, found);
+  // Nobody asked for this one, so the page stays where it is.
+  if (quiet) return;
   place.scrollIntoView({ block: "start" });
   place.focus({ preventScroll: true });
   say(`${plain(path)} is open.`);
@@ -778,7 +823,7 @@ function drawFrame(sheet, view) {
     if (!ours) left.hidden = false;
     ours = false;
   });
-  const aim = (address) => { ours = true; frame.src = address; };
+  const aim = (address) => { ours = true; frame.src = inside(address); };
   const load = () => drawn.frame = ask("/api/frame", { key: view.key, version: view.version, path: view.path })
     .then((answer) => { aim(answer.frame); return { frame, address: answer.frame, aim, again, empty: () => !left.hidden }; })
     .catch((error) => { frame.replaceWith(h("p", { class: "alert bad" }, sentence(error.message))); return null; });
@@ -959,7 +1004,7 @@ function drawSide() {
   const { view, place } = state;
   const side = document.querySelector("aside");
   if (!side || !view?.key) return;
-  side.replaceChildren(...[place && placeCard(view, place), decisionCard(view), ...host.cards(view), commentsCard(view), sourcesCard(view), versionsCard(view), help()].filter(Boolean));
+  side.replaceChildren(...(host.side(view, place) ?? [place && placeCard(view, place), decisionCard(view), ...host.cards(view), commentsCard(view), sourcesCard(view), versionsCard(view), help()]).filter(Boolean));
   hideDock();
 }
 
@@ -982,13 +1027,13 @@ async function decide(act_, box, at) {
   await open(false, () => side("Decision"));
 }
 
-const standingName = (standing) => ({ waiting: host.decides ? "Waiting for your decision" : "Waiting for a person's decision", approved: "Approved", refused: "Refused" })[standing];
+const standingName = (standing) => ({ waiting: host.decides ? "Waiting for your decision" : "Waiting for a person's decision", approved: "Approved", accepted: "Accepted under a mandate, and approved by nobody", refused: "Refused" })[standing];
 
 function warnings(view) {
   return [
     view.gone && h("p", { class: "alert bad" }, "This is no longer in the store. You are reading its last version."),
     cannotRead(view, view.unchecked ? "So nobody can say where this artifact stands." : "It may be a comment on this artifact."),
-    view.moved.length > 0 && !view.unchecked && h("p", { class: "alert" }, "This artifact no longer holds. ", many(view.moved.length, "source"), view.moved.length === 1 ? " moved or is gone: " : " moved or are gone: ", list(view.moved.map((name) => go(name)))),
+    view.moved.length > 0 && !view.unchecked && h("p", { class: "alert" }, "It no longer holds. ", many(view.moved.length, "source"), view.moved.length === 1 ? " moved or is gone: " : " moved or are gone: ", list(view.moved.map((name) => go(name)))),
     view.weak.length > 0 && h("p", { class: "alert" }, "It rests on a fact that is wrong or disputed: ", list(view.weak.map((name) => go(name)))),
     view.ignored > 0 && host.proved && h("p", { class: "alert bad" }, `${many(view.ignored, "decision was", "decisions were")} not made by a person, or not for what is stored now, and ${view.ignored === 1 ? "does" : "do"} not count.`),
     view.ignored > 0 && !host.proved && h("p", { class: "alert bad" }, `${many(view.ignored, "decision has", "decisions have")} no seal of yours for what is stored now, and ${view.ignored === 1 ? "does" : "do"} not count. Someone else wrote ${view.ignored === 1 ? "it" : "them"}, or changed this version or a source after you decided.`),
@@ -1004,6 +1049,16 @@ const claims = (wrote) => list(wrote.map(([what, name]) => h("span", {}, `${what
 const says = () => host.proved ? "By " : "Says it is by ";
 const list = (items) => items.flatMap((item, index) => (index ? [", ", item] : [item]));
 
+/** What a mandate said about this version. A source can bring the words, so they are only text. */
+function ruled({ ruling }) {
+  if (!ruling) return null;
+  const { mandate, given_by: by, stopped, checks = [], also = [] } = ruling;
+  return h("div", { class: "soft small" },
+    h("p", {}, stopped ? "It is covered by " : "Accepted under ", go(mandate.key, mandate.version), `, version ${mandate.version}, given by ${host.who(by)}`, stopped ? ", and waits all the same: " : ".", stopped && h("bdi", {}, stopped.why)),
+    checks.length > 0 && h("ul", { class: "list" }, checks.map((one) => h("li", {}, `${one.check}: ${one.says.replace("_", " ")}, `, h("bdi", {}, one.why)))),
+    also.map((one) => h("p", {}, "Left to a person by ", go(one.mandate.key, one.mandate.version), " too: ", h("bdi", {}, one.stopped.why))));
+}
+
 function decisionCard(view) {
   const old = view.version !== view.latest;
   const { decision, standing } = view;
@@ -1014,18 +1069,41 @@ function decisionCard(view) {
   add(card, [view.unchecked && !old ? h("p", { class: "state moved" }, "Cannot be checked") : h("p", { class: `state ${view.moved.length && standing === "approved" ? "moved" : standing}` }, old ? `Version ${view.version} of ${view.latest}` : view.moved.length && standing === "approved" ? "Approved, but it no longer holds" : standingName(standing)), about]);
   const alerts = warnings(view);
   if (alerts.length) card.append(h("div", { class: "alerts" }, alerts));
+  add(card, [view.lets_through && !old && h("p", { class: "alert" }, h("strong", {}, "A yes to it means: "), h("bdi", {}, view.lets_through)), ruled(view), howMade(view)]);
   if (old || view.unreadable || view.gone || !host.decides) return card;
+  const own = host.yes(view);
+  if (own?.closed) {
+    card.append(own.part);
+    return card;
+  }
   if (state.refusing) {
     const said = words("What is wrong?", "refusal");
     add(card, [said.box, h("div", { class: "row" }, button(`Refuse version ${view.version}`, () => decide("refuse", said), { class: "button main" }), button("Cancel", () => { state.refusing = false; drawSide(); }))]);
     return card;
   }
+  if (own) card.append(own.part);
   card.append(h("div", { class: "row" },
-    standing !== "approved" && button(`Approve version ${view.version}`, () => decide("approve"), { class: "button main", disabled: view.unchecked || view.moved.length > 0 }),
+    standing !== "approved" && button(`Approve version ${view.version}`, () => own ? own.approve() : decide("approve"), { class: "button main", disabled: view.unchecked || view.moved.length > 0 }),
     standing !== "refused" && button("Refuse", refuse)));
   if (view.unchecked) card.append(h("p", { class: "soft small" }, "It can be approved when everything under it can be read."));
   else if (view.moved.length && standing !== "approved") card.append(h("p", { class: "soft small" }, "It can be approved again when an agent has brought it up to date."));
   return card;
+}
+
+/** How a version was made, as its writer says. The text does not show that, so it stands beside the yes. All of it is
+    text, whatever it holds. `named` draws the script or the playbook. */
+function howMade({ made }, named = (name, version) => go(name, version)) {
+  if (!made) return null;
+  const { how, words: said, at, commit, file, by } = made;
+  const code = () => h("code", { class: "words" }, h("bdi", {}, said));
+  const which = by && [named(by.key, by.version), `, version ${by.version}`];
+  const told = {
+    formula: () => ["It was worked out: ", code()],
+    query: () => ["It answers a query", at ? [" that ran ", when(at)] : commit ? ` that saw this space up to its change ${commit}` : null, ": ", code()],
+    script: () => ["It was made by the script ", which ?? h("bdi", {}, file)],
+    step: () => ["It was made in the step “", h("bdi", {}, said), "” of the playbook ", which],
+  }[how];
+  return told && h("div", { class: "how-made small" }, h("p", {}, told()), by?.newer && h("p", { class: "alert" }, `There is a newer version of this ${how === "step" ? "playbook" : "script"}. The text still says what the older one made.`));
 }
 
 function refuse() {
@@ -1052,8 +1130,10 @@ function hideDock() {
 /** On a phone the decision stays in reach at the foot of the page. */
 function dock(view) {
   if (view.version !== view.latest || view.unreadable || view.gone || !host.decides) return "";
+  // What has to be chosen stands beside the buttons in the card, so these would only be in the way.
+  if (host.yes(view)) return "";
   const stale = view.unchecked || view.moved.length > 0;
-  return h("div", { class: "dock" }, h("span", { class: `state ${stale ? "moved" : view.standing}` }, view.unchecked ? "Cannot be checked" : stale ? "No longer holds" : { waiting: "Waiting", approved: "Approved", refused: "Refused" }[view.standing]),
+  return h("div", { class: "dock" }, h("span", { class: `state ${stale ? "moved" : view.standing}` }, view.unchecked ? "Cannot be checked" : stale ? "No longer holds" : { waiting: "Waiting", approved: "Approved", accepted: "Accepted", refused: "Refused" }[view.standing]),
     h("div", { class: "row" }, view.standing !== "refused" && button("Refuse", refuse),
       view.standing !== "approved" && button(`Approve version ${view.version}`, () => decide("approve"), { class: "button main", disabled: stale })));
 }
@@ -1093,7 +1173,7 @@ function sourceDetails(source) {
     ["wrong", "superseded", "disputed"].includes(source.status) && h("p", { class: "alert bad" }, `The source is marked ${source.status}.`),
     h("dl", {}, row("Source", go(source.key, newer ? source.version : null)), row("Value", h("bdi", {}, start(source.value, 400))),
       row("Version", `${source.version}${source.moved ? "" : ", which still holds"}`), row("Recorded", when(source.recorded_at)), source.wrote.length > 0 && row(host.proved ? "By" : "Says it is by", claims(source.wrote)),
-      row("Status", source.terms.status), row("Known by", KNOWN[source.terms.kind] ?? source.terms.kind), source.terms.valid && row("True", during(source.terms.valid)),
+      row("Status", source.terms.status), row("Where it comes from", KNOWN[source.terms.kind] ?? source.terms.kind), source.terms.valid && row("True", during(source.terms.valid)),
       source.terms.public_at && row("Public", dated(source.terms.public_at)), source.terms.due && row("Look again", "by ", dated(source.terms.due)),
       source.rests_on?.length > 0 && row("Rests on", list(source.rests_on.slice(0, 8).map((under) => go(under.key, under.version))), source.rests_on.length > 8 && ` and ${source.rests_on.length - 8} more`)),
     source.evidence?.length > 0 && evidence(source.evidence),

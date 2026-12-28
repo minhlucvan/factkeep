@@ -1,0 +1,11 @@
+.acts-done .w a {
+  padding-block: 3px;
+  color: inherit;
+  text-decoration: none;
+}
+.acts-done .w a:hover {
+  text-decoration: underline;
+}
+.acts-done .tag {
+  font-weight: 400;
+}

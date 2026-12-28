@@ -1,0 +1,11 @@
+{
+  "protocol": 1,
+  "tool": "months",
+  "question": "Which month sold best?",
+  "event": null,
+  "facts": [
+    { "key": "shop/orders/2026-04", "version": 1, "value": { "milk": 120, "tea": 80 }, "status": "supported" },
+    { "key": "shop/orders/2026-05", "version": 1, "value": { "milk": 140, "tea": 95 }, "status": "supported" }
+  ],
+  "inputs": []
+}

@@ -169,7 +169,7 @@ total    v1  proposed   920  proposed, so someone must accept or refuse it
 | File | Belongs to | Holds |
 | --- | --- | --- |
 | `.factkeep.toml` | The project: the folder where you work | `store`, and maybe `utc_offset` |
-| `factkeep.toml` | The vault: the folder with the notes | `utc_offset`, `[status]`, `[kind]`, `[fields]` |
+| `factkeep.toml` | The vault: the folder with the notes | `utc_offset`, `follow_renames_from`, `[status]`, `[kind]`, `[fields]` |
 
 Factkeep prints dates in UTC. That is why `2026-03-31` is shown as `2026-03-31T16:59:59.999Z`: it is the end of that day at `+07:00`.
 
@@ -297,7 +297,7 @@ One line changed. Your other fields, comments, line order and text stay as they 
 
 - A field that the note did not have is added at the end of the front matter.
 - A list on several lines becomes a list on one line, if that field changes.
-- `mv` writes a new note and leaves a short one in the old place. See below.
+- `mv` moves the note to another file. See [below](#move-a-fact).
 
 Factkeep does not write to a note with changes that are not in Git, so your edit is not lost. Your edit already counts as version 3, but the fact cannot be set until you commit it:
 
@@ -365,30 +365,34 @@ based_on: ["hosting@4","rent@1"]
 
 ## Move a fact
 
-`mv` gives a fact a new key. Facts that rest on it follow:
+`mv` gives a fact a new key. The note moves, and nothing else is written:
 
 ```sh
 factkeep mv rent costs/rent
-cat rent.md
+cat costs/rent.md
 ```
 
 ```text
-costs/rent  version 1  written
-rent        version 2  written
-total       version 3  written
+rent  costs/rent  version 1  moved
 ---
 type: price
-status: superseded
+status: confirmed
 amount: 900
 ---
-Moved to `costs/rent`.
+# Office rent
 ```
 
 Know this before you use it on your own notes:
 
-- **Links inside Markdown text are not rewritten.** `[[rent]]` in the text of a note still leads to the old note, which says where the fact went.
-- Your own fields, such as `type` and `owner`, stay in the old note. The new note gets only the fields of the fact.
-- It is refused while any note in the vault cannot be read.
+- **Links inside Markdown text are not rewritten.** `[[rent]]` in the text of a note leads nowhere in your editor then. Links between facts, such as `rests_on`, stay right.
+- The note keeps its own fields, such as `type` and `owner`.
+- It is refused if this note cannot be read. Mistakes in other notes do not matter.
+
+### Notes that you move by hand
+
+By default, a note that you rename in your editor is a new fact, and the old one is gone. The line `follow_renames_from = "2026-12-27"` in `factkeep.toml` changes that. From this day on, such a note stays the same fact.
+
+`factkeep init` writes the line only in a new vault. In a vault with a past it would be a choice for you: take the day of today, never one before. With an earlier day, version numbers in old links can mean another version. If one commit renames two notes with the same content, Factkeep cannot tell them apart, and `check` names them.
 
 ## Lists that fill themselves
 

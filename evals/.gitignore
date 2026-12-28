@@ -1,2 +1,4 @@
 results/
+!swarm/results/
+!speed/results/
 __pycache__/

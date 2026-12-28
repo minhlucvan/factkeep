@@ -6,8 +6,12 @@ mod places;
 mod standing;
 mod unshown;
 
+pub(crate) use blocks::parser;
 pub use blocks::{Block, Grid, Mark, Shape, Style, blocks};
 pub use chart::{Chart, number};
 pub use places::{Found, Problem, Spot, find, problems};
-pub use standing::{Approval, Stand, Standing, approval, standing};
+pub use standing::{
+    Approval, Stand, Standing, about, approval, artifacts, by_a_person, is_all_their_own, standing, verdicts,
+};
+pub(crate) use standing::{counts, kept};
 pub use unshown::{left_out, weight};

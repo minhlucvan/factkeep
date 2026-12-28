@@ -156,13 +156,13 @@ pub fn versions(store: &VaultStore, name: &str) -> Vec<(u64, u64)> {
 }
 
 pub fn names(store: &VaultStore, at: At) -> Vec<String> {
-    let page = Page { after: None, limit: usize::MAX };
+    let page = Page::first(usize::MAX);
     block_on(store.scan(None, page, at)).unwrap().into_iter().map(String::from).collect()
 }
 
 /// Writes facts, each with the version its author saw.
 pub fn write(store: &VaultStore, facts: &[(&str, Fact, Option<u64>)]) -> Result<Committed, StoreError> {
-    let writes = facts.iter().map(|(name, fact, _)| Write { key: key(name), fact: fact.clone() }).collect();
+    let writes = facts.iter().map(|(name, fact, _)| Write::new(key(name), fact.clone())).collect();
     let expected =
         facts.iter().map(|(name, _, seen)| Expected { key: key(name), version: seen.map(Version) }).collect();
     block_on(store.commit(writes, expected, Author::default()))

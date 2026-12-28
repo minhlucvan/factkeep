@@ -5,11 +5,12 @@ use std::path::Path;
 
 use factkeep_contract::StoreError;
 
-use crate::history::{Found, State};
+use crate::git::Git;
+use crate::history::{Found, Miss, State, Why};
 use crate::note::{Mistake, Source};
 use crate::{Latest, Problem, files, links, lists, names, note};
 
-pub fn problems(root: &Path, latest: &Latest) -> Result<Vec<Problem>, StoreError> {
+pub fn problems(root: &Path, git: &Git, latest: &Latest) -> Result<Vec<Problem>, StoreError> {
     let state = latest.state();
     let known = Files::on_disk(root);
     let mut found = Vec::new();
@@ -22,7 +23,9 @@ pub fn problems(root: &Path, latest: &Latest) -> Result<Vec<Problem>, StoreError
         if let Some(bytes) = files::read(&root.join(path))?
             && let Ok(source) = std::str::from_utf8(&bytes)
         {
-            mistakes.extend(broken_links(root, &known, path, source, &latest.history.config.fields.value));
+            // A link that the store can follow to where the note is now is no mistake.
+            let has = |link: &str| known.has(path, link) || state.moved_to(link, path).is_some();
+            mistakes.extend(broken_links(root, has, path, source, &latest.history.config.fields.value));
             mistakes.extend(lists::blocks(source).err());
         }
         mistakes.sort_by_key(|mistake| mistake.line);
@@ -33,7 +36,32 @@ pub fn problems(root: &Path, latest: &Latest) -> Result<Vec<Problem>, StoreError
             fix,
         }));
     }
+    for miss in state.open_misses() {
+        found.push(missed(git, miss)?);
+    }
     Ok(found)
+}
+
+/// Says why a commit moved nothing.
+fn missed(git: &Git, miss: &Miss) -> Result<Problem, StoreError> {
+    let name = git.name(miss.commit.0)?.unwrap_or_default();
+    let commit = format!("commit {}", name.get(..10).unwrap_or(&name));
+    let (problem, fix) = match &miss.why {
+        Why::Line(line) => (
+            format!("it says that a note moved, `{line}`, but its files do not show that, so nothing moved"),
+            "look at both notes. To move one, let Factkeep do it. An edit of one of them ends this message",
+        ),
+        Why::Same(gone, new) => (
+            format!(
+                "it renamed {} to {}, and nobody can tell for sure which note went where, so nothing moved",
+                gone.join(", "),
+                new.join(", ")
+            ),
+            "take the commit back with `git revert` and let Factkeep move each note to a name that is new, or edit \
+             the new notes: then they stay new facts, and this message ends",
+        ),
+    };
+    Ok(Problem { path: commit, line: None, problem, fix: fix.into() })
 }
 
 fn key_mistake(state: &State, path: &str, key: Option<&factkeep_contract::Key>) -> Option<Mistake> {
@@ -75,7 +103,13 @@ fn source_mistakes(state: &State, path: &str) -> Vec<Mistake> {
     sources.filter_map(mistake).collect()
 }
 
-fn broken_links(root: &Path, known: &Files, path: &str, source: &str, value: &str) -> Vec<Mistake> {
+fn broken_links(
+    root: &Path,
+    has: impl Fn(&str) -> bool,
+    path: &str,
+    source: &str,
+    value: &str,
+) -> Vec<Mistake> {
     let start = note::text_start(source);
     let (front, text) = source.split_at(start);
     let before = front.lines().count();
@@ -86,7 +120,7 @@ fn broken_links(root: &Path, known: &Files, path: &str, source: &str, value: &st
             problem: format!("the link `{link}` leads nowhere"),
             fix: "correct the name, or make the note".into(),
         };
-        found.extend(links::wikilinks(line).into_iter().filter(|link| !known.has(path, link)).map(nowhere));
+        found.extend(links::wikilinks(line).into_iter().filter(|link| !has(link)).map(nowhere));
         if with_files {
             let files = links::files(line);
             found.extend(

@@ -18,7 +18,7 @@ fn an_approval_names_all_that_must_not_move() {
     let store = Arc::new(MemoryStore::new(clock()));
     put(&*store, "spend/invoice", number(40, "mail/1"));
     let mut search = number(41, "mail/2");
-    search.rests_on = vec![Dependency { key: key("spend/invoice"), version: Version(1) }];
+    search.rests_on = vec![Dependency::new(key("spend/invoice"), Version(1))];
     put(&*store, "spend/search", search);
     put(&*store, "spend/other", number(1, "mail/3"));
     put(
@@ -27,7 +27,11 @@ fn an_approval_names_all_that_must_not_move() {
         artifact("July", Body::Markdown("41".into()), Vec::new(), &[("spend/search", 1)]),
     );
     let files = Files::kept(Box::new(|_, _| Ok(None)), "/files/");
-    let desk = Desk::new(store, "people/ana".into(), Arc::new(Room::with_proved_authors(files)));
+    let desk = Desk::new(
+        store,
+        "people/ana".into(),
+        Arc::new(Room::with_proved_authors(files, |_, _| Err(String::new()))),
+    );
     let seen = block(desk.answer(Asked {
         post: false,
         path: "/api/artifact",

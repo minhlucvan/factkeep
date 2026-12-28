@@ -1,15 +1,18 @@
 #![allow(dead_code, reason = "each test file uses a part of this")]
 #![allow(clippy::unwrap_used, reason = "a failure should stop the test")]
 
-use std::sync::Arc;
+use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicI64, Ordering};
+use std::sync::{Arc, Mutex};
 
 pub use factkeep_conformance::block_on;
 use factkeep_contract::{
-    Act, At, Clock, CommitId, Dependency, Fact, Key, Record, State, Store, Task, Timestamp, Version,
+    Act, At, Clock, CommitId, Dependency, Expected, Fact, Key, Page, Record, Review, State, Store, Task,
+    Timestamp, Version, Write, views_of,
 };
 use factkeep_store_memory::MemoryStore;
 use factkeep_store_sqlite::SqliteStore;
+use factkeep_team::files::Hash;
 use factkeep_team::shapes::{Assign, ClaimAsk, Claimed, Held, Judge, Made, NewTask, Push, Pushed, Role, Who};
 use factkeep_team::{Error, Team};
 use serde_json::json;
@@ -19,7 +22,7 @@ pub struct World<S> {
     pub team: Team<S>,
     pub store: Arc<S>,
     pub clock: Clock,
-    time: Arc<AtomicI64>,
+    pub time: Arc<AtomicI64>,
 }
 
 pub fn over<S: Store>(open: impl FnOnce(Clock) -> S) -> World<S> {
@@ -27,7 +30,48 @@ pub fn over<S: Store>(open: impl FnOnce(Clock) -> S) -> World<S> {
     let read = Arc::clone(&time);
     let clock: Clock = Arc::new(move || Timestamp::from_millis(read.load(Ordering::SeqCst)).unwrap());
     let store = Arc::new(open(Arc::clone(&clock)));
-    World { team: Team::new(Arc::clone(&store), Arc::clone(&clock)), store, clock, time }
+    World { team: Team::new(Arc::clone(&store), Arc::clone(&clock)).with_reader(kept), store, clock, time }
+}
+
+/// The small files of all tests, by their SHA-256.
+static KEPT: Mutex<BTreeMap<String, Vec<u8>>> = Mutex::new(BTreeMap::new());
+
+pub fn kept(sha256: &str) -> Result<Vec<u8>, String> {
+    KEPT.lock().unwrap().get(sha256).cloned().ok_or_else(|| format!("the file {sha256} is not here"))
+}
+
+/// The page that holds these files.
+pub fn folder(title: &str, files: &[(&str, &str)]) -> serde_json::Value {
+    let keep = |(path, text): &(&str, &str)| {
+        let sha256 = Hash::of(text.as_bytes()).to_string();
+        KEPT.lock().unwrap().insert(sha256.clone(), text.as_bytes().to_vec());
+        ((*path).to_owned(), json!({"sha256": sha256, "size": text.len()}))
+    };
+    let files: serde_json::Map<_, _> = files.iter().map(keep).collect();
+    json!({"_artifact": {"title": title, "body": {"folder": files}}})
+}
+
+/// The folder of a mandate that says this.
+pub fn mandate(terms: &serde_json::Value) -> serde_json::Value {
+    folder("A mandate", &[("mandate.toml", &toml(terms)), ("README.md", "Because the list is long.")])
+}
+
+/// The same terms as a `mandate.toml`.
+pub fn toml(terms: &serde_json::Value) -> String {
+    fn inline(value: &serde_json::Value) -> String {
+        match value {
+            serde_json::Value::Object(all) => {
+                let all: Vec<_> = all.iter().map(|(name, one)| format!("{name} = {}", inline(one))).collect();
+                format!("{{ {} }}", all.join(", "))
+            }
+            serde_json::Value::Array(all) => {
+                format!("[{}]", all.iter().map(inline).collect::<Vec<_>>().join(", "))
+            }
+            one => one.to_string(),
+        }
+    }
+    let all = terms.as_object().unwrap().iter();
+    all.map(|(name, one)| format!("{name} = {}\n", inline(one))).collect()
 }
 
 pub fn in_memory() -> World<MemoryStore> {
@@ -102,7 +146,11 @@ pub fn new(name: &str) -> NewTask {
         agent: None,
         after: Vec::new(),
         inputs: Vec::new(),
+        scope: None,
         locks: Vec::new(),
+        needs_tip: false,
+        needs_yes: false,
+        gives: Vec::new(),
         reason: None,
     }
 }
@@ -119,11 +167,15 @@ pub fn made(name: &str, saw: Option<u64>, text: &str) -> Made {
 pub fn nothing(held: Option<&Held>) -> Push {
     Push {
         held: held.cloned(),
+        used: Vec::new(),
         artifacts: Vec::new(),
+        edits: Vec::new(),
         facts: Vec::new(),
         done: false,
         note: String::new(),
+        stays: std::collections::BTreeMap::new(),
         next: Vec::new(),
+        dry_run: false,
     }
 }
 
@@ -132,7 +184,7 @@ pub fn done(held: &Held) -> Push {
 }
 
 pub fn at(name: &str, version: u64) -> Dependency {
-    Dependency { key: key(name), version: Version(version) }
+    Dependency::new(key(name), Version(version))
 }
 
 impl<S: Store> World<S> {
@@ -155,7 +207,7 @@ impl<S: Store> World<S> {
     }
 
     pub fn claim_named(&self, who: &Who, task: &Key) -> Result<Claimed, Error> {
-        let ask = ClaimAsk { task: Some(task.clone()), minutes: None };
+        let ask = ClaimAsk { task: Some(task.clone()), ..ClaimAsk::default() };
         block_on(self.team.claim(who, &ask)).map(|claimed| claimed.expect("a named claim gives a task"))
     }
 
@@ -166,8 +218,27 @@ impl<S: Store> World<S> {
     /// Says something about one version, as a person who may approve.
     pub fn judge(&self, name: &str, saw: u64, act: Act) {
         let text = if act == Act::Approve { String::new() } else { "Not yet".into() };
-        let judge = Judge { key: key(name), saw: Version(saw), act, text, at: None, unmoved: Vec::new() };
+        let judge = Judge {
+            key: key(name),
+            saw: Version(saw),
+            act,
+            text,
+            at: None,
+            unmoved: Vec::new(),
+            place: None,
+            leave: false,
+        };
         block_on(self.team.review(&ana(), &judge)).unwrap();
+    }
+
+    /// Gives this agent a folder with this place, such as `sees`, and a person approves it.
+    pub fn place_of(&self, name: &str, place: &str) {
+        let at = format!("agents/{name}");
+        let saw = self.get(&at).map(|record| record.version);
+        let files = [("AGENTS.md", "You work."), ("agent.toml", &*format!("place = \"{place}\"\n"))];
+        let made = Made { key: key(&at), saw, artifact: folder(name, &files) };
+        self.push(&agent("admin"), &Push { artifacts: vec![made], ..nothing(None) }).unwrap();
+        self.judge(&at, saw.map_or(1, |saw| saw.0 + 1), Act::Approve);
     }
 
     /// Claims a task and finishes it with nothing to show.
@@ -180,6 +251,12 @@ impl<S: Store> World<S> {
         block_on(self.store.get_many(&[key(name)], At::Latest)).unwrap().remove(0)
     }
 
+    /// Where the tally of a mandate is.
+    pub fn tally_of(&self, name: &str) -> String {
+        let id = self.get(&format!("mandates/{name}")).unwrap().id.unwrap();
+        factkeep_contract::Tally::key(&id).to_string()
+    }
+
     /// Writes a fact past the team, as another program would.
     pub fn put(&self, name: &str, fact: Fact) -> Version {
         self.put_as(factkeep_contract::Author::default(), name, fact)
@@ -187,8 +264,8 @@ impl<S: Store> World<S> {
 
     pub fn put_as(&self, by: factkeep_contract::Author, name: &str, fact: Fact) -> Version {
         let saw = self.get(name).map(|record| record.version);
-        let write = factkeep_contract::Write { key: key(name), fact };
-        let expected = factkeep_contract::Expected { key: key(name), version: saw };
+        let write = Write::new(key(name), fact);
+        let expected = Expected { key: key(name), version: saw };
         block_on(self.store.commit(vec![write], vec![expected], by)).unwrap().versions[0]
     }
 
@@ -202,6 +279,46 @@ impl<S: Store> World<S> {
     }
 
     /// The number of the last commit, to see whether anything was written.
+    /// What stands beside a page and belongs to it.
+    pub fn beside(&self, page: &str) -> Vec<(Key, String)> {
+        let scope = Review::scope(&key(page));
+        let all = Page::first(1_000);
+        let keys = block_on(self.store.scan(Some(&scope), all, At::Latest)).unwrap();
+        let own = keys.into_iter().filter_map(|key| {
+            let name = key.as_str().strip_prefix(scope.as_str())?.strip_prefix('/')?.to_owned();
+            (!name.contains('/')).then_some((key, name))
+        });
+        own.collect()
+    }
+
+    /// The writes of a move, as the app makes them.
+    pub fn plan(&self, from: &str, to: &str) -> (Vec<Write>, Vec<Expected>) {
+        let (mut writes, mut expected) = (Vec::new(), Vec::new());
+        let mut go = |from: &Key, to: Key| {
+            let Some(now) = self.get(from.as_str()) else { return };
+            expected.push(Expected { key: from.clone(), version: Some(now.version) });
+            expected.push(Expected { key: to.clone(), version: None });
+            writes.push(Write::new(to, now.fact).moved_from(from.clone()));
+        };
+        go(&key(from), key(to));
+        for (one, name) in self.beside(from) {
+            go(&one, key(&format!("{}/{name}", Review::scope(&key(to)))));
+        }
+        // Those of a page that left this address before are not its own.
+        let views = views_of(Some(&key(from)));
+        if self.get(views.as_str()).is_some_and(|now| now.key == views) {
+            go(&views, views_of(Some(&key(to))));
+        }
+        (writes, expected)
+    }
+
+    /// Moves a page with all that belongs to it, as a person.
+    pub fn move_page(&self, from: &str, to: &str) {
+        let (writes, expected) = self.plan(from, to);
+        block_on(self.team.write(&ana(), writes, expected)).unwrap();
+        assert_eq!(self.get(from).unwrap().key, key(to));
+    }
+
     pub fn last(&self) -> CommitId {
         block_on(self.store.commit(Vec::new(), Vec::new(), factkeep_contract::Author::default()))
             .unwrap()

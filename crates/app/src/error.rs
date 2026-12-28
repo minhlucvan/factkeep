@@ -1,5 +1,8 @@
-use factkeep_contract::{Key, Record, StoreError, Timestamp, Version};
+use factkeep_contract::tree::Refused;
+use factkeep_contract::{CommitId, Key, Record, StoreError, Timestamp, Version};
 use serde::Serialize;
+
+use crate::AnyStore;
 
 /// Why a question or a change was refused.
 #[derive(Clone, Debug, PartialEq, thiserror::Error)]
@@ -32,6 +35,14 @@ pub enum Error {
         /// When the lock ends.
         until: Timestamp,
     },
+    /// An agent holds tasks with a scope, and this lies in none of them. Nothing was written.
+    #[error("{}", outside(key, scopes))]
+    OutsideScope {
+        /// What lies outside.
+        key: Key,
+        /// The scopes of the tasks that the agent holds.
+        scopes: Vec<Key>,
+    },
     /// A change was asked of a past view.
     #[error("this is a view of the past, which is read-only: make the change without a past date")]
     PastView,
@@ -50,6 +61,24 @@ pub enum Error {
     /// The project file is missing, wrong or already there.
     #[error("{0}")]
     Project(String),
+    /// An edge cannot be filled like this.
+    #[error("{0}")]
+    Edge(String),
+    /// The server with the ledger gave no answer that can be used. The edge stays as it is.
+    #[error(
+        "{0}. Nothing more was copied, and what the edge has stays as it is: `factkeep check` there shows its date"
+    )]
+    Away(String),
+    /// An edge has a commit that the copy did not make.
+    #[error("{}", foreign(*commit, name.as_deref(), facts))]
+    Foreign {
+        /// Its number at the edge.
+        commit: CommitId,
+        /// What Git calls it.
+        name: Option<String>,
+        /// The facts it changed, as far as that can be seen.
+        facts: Vec<Key>,
+    },
     /// There are no notes and no surfaces to build.
     #[error(
         "there is nothing to build: this store has no notes with lists, and `.factkeep.toml` names no `[[surface]]` \
@@ -65,6 +94,47 @@ fn at(version: Option<Version>) -> String {
     version.map_or("missing".into(), |version| format!("at version {}", version.0))
 }
 
+fn outside(key: &Key, scopes: &[Key]) -> String {
+    let mut named: Vec<String> = Vec::new();
+    for scope in scopes.iter().map(|scope| format!("`{scope}`")) {
+        if !named.contains(&scope) {
+            named.push(scope);
+        }
+    }
+    let of = if named.len() == 1 { "the scope of the task" } else { "the scopes of the tasks" };
+    let place = key.as_str().rsplit_once('/').map_or(key.as_str(), |(place, _)| place);
+    format!(
+        "`{key}` is outside {}, {of} you hold: nothing was written. If it is needed, ask for a task with \
+         \"scope\": \"{place}\", and say in its goal what is needed there",
+        named.join(" and ")
+    )
+}
+
+fn foreign(commit: CommitId, name: Option<&str>, facts: &[Key]) -> String {
+    let what = named(facts).map(|facts| format!(", and changed {facts}")).unwrap_or_default();
+    let (which, keep) = match name {
+        Some(name) => (
+            format!("commit {}", name.chars().take(12).collect::<String>()),
+            format!("Keep it on a branch of its own with `git branch my-change {name}`. Then "),
+        ),
+        None => (format!("commit {}", commit.0), "Keep what you need of it. Then ".into()),
+    };
+    format!(
+        "someone else made {which} at this edge{what}. Nothing was copied, because a copy never overwrites anything, \
+         and the numbers of the versions would no longer be those of the server. {keep}begin a new edge in an empty \
+         place"
+    )
+}
+
+/// A few facts, for a message.
+pub(crate) fn named(facts: &[Key]) -> Option<String> {
+    const SHOWN: usize = 5;
+    let shown: Vec<_> = facts.iter().take(SHOWN).map(|key| format!("`{key}`")).collect();
+    let more = facts.len().saturating_sub(SHOWN);
+    let more = if more > 0 { format!(" and {more} more") } else { String::new() };
+    (!facts.is_empty()).then(|| shown.join(", ") + &more)
+}
+
 /// An error as data. This is the JSON a caller gets.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Report {
@@ -78,6 +148,17 @@ pub struct Report {
 }
 
 impl Error {
+    /// The same, with the name that a store in Git has for a foreign commit.
+    pub fn with_name_from(self, edge: &AnyStore) -> Self {
+        match (self, edge) {
+            (Self::Foreign { commit, name: None, facts }, AnyStore::Vault(vault)) => {
+                // Without its name the message still has its number.
+                Self::Foreign { commit, name: vault.commit_name(commit).ok().flatten(), facts }
+            }
+            (error, _) => error,
+        }
+    }
+
     /// The error as data.
     pub fn report(&self) -> Report {
         let current = match self {
@@ -93,7 +174,10 @@ impl Error {
             Self::NotFound(_) => "not_found",
             Self::Exists(_) => "exists",
             Self::Conflict { .. } | Self::Store(StoreError::Conflict { .. }) => "conflict",
+            Self::Store(StoreError::Moved { .. } | StoreError::Tree(Refused::Left { .. })) => "moved",
+            Self::Store(StoreError::Tree(Refused::MovedSince { .. })) => "conflict",
             Self::Locked { .. } => "locked",
+            Self::OutsideScope { .. } => "outside_scope",
             Self::PastView => "past_view",
             Self::FixedView => "fixed_view",
             Self::Busy => "busy",
@@ -103,15 +187,25 @@ impl Error {
                 | StoreError::DuplicateWrite(_)
                 | StoreError::TooDeep(_)
                 | StoreError::ReservedValue { .. }
+                | StoreError::WrongTip { .. }
+                | StoreError::WrongFolder { .. }
+                | StoreError::WrongMandate { .. }
                 | StoreError::ReservedKey(_)
                 | StoreError::ReservedMove { .. }
+                | StoreError::WrongMove { .. }
+                | StoreError::WrongRecipe { .. }
+                | StoreError::Tree(_)
                 | StoreError::WrongName(_)
-                | StoreError::LongKey { .. },
+                | StoreError::LongKey { .. }
+                | StoreError::LongPart { .. },
             ) => "invalid",
             Self::Store(StoreError::Unreadable(_)) => "unreadable",
             Self::Store(StoreError::NotAllowed(_)) => "forbidden",
             Self::Address(_) => "address",
             Self::Project(_) => "project",
+            Self::Edge(_) => "edge",
+            Self::Away(_) => "away",
+            Self::Foreign { .. } => "foreign_commit",
             Self::NotAVault => "not_a_vault",
             Self::Store(
                 StoreError::UnknownCommit(_) | StoreError::NotRecorded(_) | StoreError::Backend(_),

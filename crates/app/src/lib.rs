@@ -7,11 +7,16 @@ mod any_store;
 mod ask;
 mod author;
 mod change;
+mod edge;
 mod error;
 mod load;
 mod locks;
+mod moving;
 mod output;
 mod project;
+mod replay;
+mod scopes;
+mod settings;
 mod shapes;
 mod surfaces;
 mod words;
@@ -21,18 +26,24 @@ use std::sync::Arc;
 use factkeep_contract::{Author, Clock, Store, Timestamp};
 
 pub use any_store::{Address, AnyStore};
+pub use ask::is_shown;
 pub use author::author_from;
 pub use change::Prepared;
+pub use edge::{Ahead, Copied, Hand, Origin, copy, look};
 pub use error::{Error, Report};
+pub use factkeep_core::{in_words, near, nearest, plain};
 pub use factkeep_core::{visible, visible_json};
-pub use factkeep_store_vault::Problem;
+pub use factkeep_store_vault::{NotPushed, Problem, Pushed, VaultStore};
 pub use locks::unlocked;
-pub use project::{PROJECT_FILE, Project, first_moment, moment, system_clock};
+pub use project::{PROJECT_FILE, Project, first_moment, from_toml, moment, system_clock};
+pub use scopes::{Grip, in_scope, worker};
+pub use settings::with_settings;
 pub use shapes::{
     Built, Change, Check, Decision, Dependent, Explanation, Fields, Finding, Found, Moved, Place, Read,
-    Reason, Search, Seen, Source, SourceSeen, View, Written, WrittenFact,
+    Reason, Search, Seen, Source, SourceSeen, UnderMandate, View, Went, Written, WrittenFact,
 };
 pub use surfaces::Surfaces;
+pub use words::{Looked, searched, writers};
 
 /// The facts of one store, seen through one view.
 ///
@@ -43,18 +54,34 @@ pub struct Facts<S = AnyStore> {
     clock: Clock,
     view: View,
     by: Author,
+    /// The running copy that must stay in the scope of its tasks, if nobody else sees to that.
+    instance: Option<String>,
     surfaces: Option<Arc<Surfaces>>,
 }
 
 impl<S: Store> Facts<S> {
     /// The latest facts of a store. Give it the clock the store was opened with.
     pub fn new(store: S, clock: Clock) -> Self {
-        Self { store: Arc::new(store), clock, view: View::Latest, by: Author::default(), surfaces: None }
+        Self {
+            store: Arc::new(store),
+            clock,
+            view: View::Latest,
+            by: Author::default(),
+            instance: None,
+            surfaces: None,
+        }
     }
 
     /// The same facts, with this author named on every change made through them.
     pub fn by(self, author: Author) -> Self {
         Self { by: author, ..self }
+    }
+
+    /// The same facts. While this running copy of the author holds tasks with a scope, they change only there.
+    ///
+    /// A server sees to that itself. Use this for a store without one.
+    pub fn in_scope_of(self, instance: String) -> Self {
+        Self { instance: Some(instance), ..self }
     }
 
     /// The same facts, which also stand in these files after every change.
@@ -72,6 +99,7 @@ impl<S: Store> Facts<S> {
             clock: Arc::clone(&self.clock),
             view,
             by: self.by.clone(),
+            instance: self.instance.clone(),
             surfaces: self.surfaces.clone(),
         })
     }

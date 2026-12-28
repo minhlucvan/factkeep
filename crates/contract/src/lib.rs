@@ -3,30 +3,83 @@
 //! This crate is the contract. Other crates and documents point here and never restate it.
 //! It performs no input or output.
 
+mod access;
+mod address;
 mod artifact;
 mod author;
+mod bundle;
 mod changed;
+mod collection;
+mod edge;
+mod face;
 mod fact;
+mod folder;
 mod key;
+mod mandate;
+mod member;
+pub mod moves;
 mod path;
+mod playbook;
+mod property;
+mod recipe;
 mod reserved;
+mod rules;
+mod run;
 mod shared;
+mod steps;
 mod store;
+mod suggestion;
 mod task;
 mod time;
+mod tip;
+pub mod tree;
+mod types;
 pub mod wire;
 
-pub use artifact::{Act, Artifact, Body, Bytes, Cite, File, FileRef, InvalidShape, Place, Review, Table};
+pub use access::{Access, Level, WrongAccess};
+pub use address::{Address, Before, FactId, InvalidId, Meant};
+pub use artifact::{
+    Act, Artifact, Body, Bytes, Cite, File, FileRef, InvalidShape, Place, Review, Table, document_type,
+};
 pub use author::{Author, MAX_NAME};
+pub use bundle::{
+    AnswerFact, Bundle, Event, GivenAnswer, GivenFact, Mark, Marks, On, Question, Tool, ToolAnswer,
+    ToolRequest, Trigger,
+};
+pub use collection::{
+    Ask, Collection, Condition, FieldKind, Font, Frame, GivenType, Layout, Only, Order, SavedView, Sort,
+    Test, View, Views, is_beside, is_views, place_of_views, views_of,
+};
+pub use edge::Edge;
+pub use face::{Color, Cover, Face};
 pub use fact::{Dependency, Evidence, Fact, Kind, Period, Record, Status, Version};
+pub use folder::{Folder, FromFile, HeldBack, HeldFor, LeftOut, Part};
 pub use key::{InvalidKey, Key};
+pub use mandate::{
+    AlsoLeft, AskJudge, AskTool, Check, CheckInWords, Checked, Corrections, Covers, Mandate, Pause, Rule,
+    Ruling, Says, Stopped, StoppedBy, Tally, Word,
+};
+pub use member::{Leave, Member, Seat, Sees, Stands};
 pub use path::problem as path_problem;
-pub use reserved::{belongs_to_tasks, check_move, is_kept, mark};
+pub use playbook::{Playbook, PlaybookStep};
+pub use property::{Choice, Means, Property};
+pub use recipe::{How, MAX_RECIPE, Ran, Recipe, Script};
+pub use reserved::{belongs_to_tasks, check_move, is_kept, is_today, mark, today_of};
+pub use rules::{Needed, Rules, is_rules, place_of_rules, rules_of};
+pub use run::{Run, Said, SentBack, Stays, StepOf};
 /// The type of [`Fact::value`], for crates that need no other part of `serde_json`.
 pub use serde_json::Value;
+pub use steps::{PageRead, PageStep, Steps};
 pub use store::{
-    At, Changed, CommitId, Committed, Expected, MAX_KEY, MAX_NESTING, Page, Store, StoreError, Unreadable,
-    Write,
+    At, Changed, Commit, CommitId, Committed, Expected, MAX_KEY, MAX_NESTING, MAX_PART, Page, Store,
+    StoreError, Unreadable, Which, Write, all_or_unreadable,
 };
-pub use task::{Claim, Holder, Input, Lock, State, Task};
+pub use suggestion::{SaidOfTry, Suggestion, Tried, TryAct, TryState, Wrote};
+pub use task::{
+    Applied, Chosen, Claim, Closed, Drafted, Holder, Input, Lock, PageAnswer, PageQuestion, State, Task,
+    Tips, Wanted,
+};
 pub use time::{Clock, InvalidTime, Timestamp};
+pub use tip::Tip;
+pub use tree::{Change, Entry, Pointer, Spot, Still};
+pub use types::{TYPE_WORD, is_type, type_at, type_name};

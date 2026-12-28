@@ -1,0 +1,41 @@
+/* What the design does not have on Today. */
+.news .set-up {
+  margin-top: 14px;
+}
+.news .set-up a {
+  padding-block: 3px;
+  color: inherit;
+}
+.calm {
+  margin-top: 20px;
+}
+.mandate > summary {
+  padding-block: 5px;
+}
+/* It leads away from the list below it, so it is as quiet as "Show more". */
+.mandate > p {
+  margin: 0;
+  padding-inline-start: 20px;
+}
+.mandate > p > a {
+  padding-block: 3px;
+  color: var(--soft);
+}
+.own-changes {
+  margin-top: 14px;
+}
+.own-changes a {
+  padding-block: 3px;
+  color: inherit;
+}
+.own-changes ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.own-changes li {
+  padding-block: 2px;
+}
+.mandate > .more {
+  margin-inline-start: -8px;
+}

@@ -35,7 +35,8 @@ def work(name, do, rule, read, before):
     return str(number + (FAULT == "wrong"))
 
 
-def folder(agent, me):
+def folder_claim(agent, me):
+    """Takes one task by the guide of the folder: its name, all tasks, and how to change its state. Or None."""
     for _ in range(50):
         git("pull", "-q", "--rebase")
         text = Path("TASKS.md").read_text()
@@ -43,17 +44,23 @@ def folder(agent, me):
         now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
         free = [n for n, (w, a, s, _) in found.items() if w == agent and (s == "open" or "until" in s and s.split()[-1] < now) and all(found[x][2] == "done" for x in a.split(", ") if x != "nothing")]
         if not free:
-            return ""
+            return None
         name = free[hash(me) % len(free)]
         until = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() + 6 + SLOW))
         mark = lambda state: Path("TASKS.md").write_text(re.sub(rf"(## {name}\n\n.*\n.*\n\nstate:).*", rf"\1 {state}", Path("TASKS.md").read_text()))
         mark(f"claimed by {me} until {until}")
         git("commit", "-qam", f"claim {name}")
         if git("push", "-q").returncode == 0 or git("pull", "-q", "--rebase").returncode == 0 and git("push", "-q").returncode == 0:
-            break
+            return name, found, mark
         git("rebase", "--abort"), git("reset", "-q", "--hard", "origin/main")
-    else:
+    return None
+
+
+def folder(agent, me):
+    got = folder_claim(agent, me)
+    if not got:
         return ""
+    name, found, mark = got
     time.sleep(SLOW)
     at = git("log", "-1", "--format=%h", "--", f"agents/{agent}.md").stdout.strip()
     result = lambda n: (Path(f"results/{n}.md").read_text() if n in found and Path(f"results/{n}.md").exists() else "")

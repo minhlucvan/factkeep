@@ -11,8 +11,8 @@ use axum::extract::{Request, State};
 use axum::http::request::Parts;
 use axum::response::{IntoResponse, Response};
 use factkeep_app::Facts;
-use factkeep_contract::{Author, Clock, StoreError};
-use factkeep_mcp::{Tools, Writes, instructions};
+use factkeep_contract::{Author, Clock, Key, Review, StoreError};
+use factkeep_mcp::{Tools, Writes, instructions, only_a_person, reads_all};
 use factkeep_team::shapes::Role;
 use rmcp::model::{
     CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, ErrorData, Implementation,
@@ -28,7 +28,7 @@ use crate::caller::Caller;
 use crate::refused::Refused;
 use crate::routes::few;
 use crate::workspace::{Guarded, is_within, not_yours};
-use crate::{Server, body, tools};
+use crate::{Server, body, listing, tools};
 
 const TEAM: &str = " You also work in a team. `inbox` shows the tasks for you, `claim` takes one and gives you what it \
                     needs, and `push` gives back what you made. Do what your instructions and the goal of a claimed task say. What you \
@@ -87,7 +87,11 @@ fn facts(clock: &Clock, caller: &Caller) -> Tools<Guarded> {
         Role::Work => Writes::Proposals,
         Role::Approve | Role::Manage => Writes::All,
     };
-    Tools::new(Facts::new(caller.store(), clock.clone()), writes, Author::default())
+    let facts = || Facts::new(caller.store(), clock.clone());
+    let (asked, theirs) = (caller.clone(), facts());
+    Tools::new(facts(), writes, Author::default())
+        .beside(tools::names(caller.who.role))
+        .finding(move |search, limit| listing::find_facts(&asked, &theirs, search, limit))
 }
 
 /// What is wrong with our storage goes into the log, not to the agent.
@@ -118,8 +122,7 @@ impl ServerHandler for Handler {
         all.extend(facts(self.server.clock(), &caller).list().into_iter().map(|mut tool| {
             if tool.name == "write" && caller.who.role >= Role::Work {
                 let own = tool.description.as_deref().unwrap_or_default();
-                tool.description =
-                    Some(format!("{own} If you hold a task, give its facts to `push` instead.").into());
+                tool.description = Some(format!("{own} For a task you hold, use `push`.").into());
             }
             tool
         }));
@@ -134,7 +137,9 @@ impl ServerHandler for Handler {
         let caller = caller(&context)?;
         let (name, given) = (request.name.to_string(), request.arguments.unwrap_or_default());
         let done = if tools::is_one(&name, caller.who.role) {
-            tools::call(&self.server, &caller, &name, given).await.map_err(|refused| refused.json())
+            tools::call(&self.server, &caller, &name, given)
+                .await
+                .map_err(|refused| refused.helped(&name).json())
         } else {
             let (tool, asked) = (name.clone(), caller.clone());
             let clock = self.server.clock().clone();
@@ -144,12 +149,21 @@ impl ServerHandler for Handler {
                     // The tool itself would call these keys wrong. Here they are somebody's, as on every other way in.
                     let mut keys = changes.iter().filter_map(|change| change["key"].as_str());
                     if let Some(key) = keys.find(|key| is_within(key, "sys")) {
-                        return Err(StoreError::NotAllowed(not_yours(key)).into());
+                        let decides = Key::parse(key).ok().and_then(|key| Review::decides(&key));
+                        let why = decides.map_or_else(|| not_yours(key), |about| only_a_person(&about));
+                        return Err(StoreError::NotAllowed(why).into());
                     }
                 }
                 Ok(facts(&clock, caller).call(&tool, given))
             };
-            match asked.run(&self.server, call).await {
+            let done = if name == "find" {
+                asked.search(&self.server, call).await
+            } else if reads_all(&name) {
+                asked.read_all(&self.server, call).await
+            } else {
+                asked.run(&self.server, call).await
+            };
+            match done {
                 Ok(Some(done)) => done.map_err(ours),
                 Ok(None) => {
                     let help = format!("there is no tool `{name}` for your key: list the tools");

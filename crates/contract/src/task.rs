@@ -1,12 +1,13 @@
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use serde_json::{Value, json};
 
 use crate::reserved::{LOCK, TASK};
-use crate::{Dependency, Fact, Key, Kind, Status, Timestamp, Version};
+use crate::{Dependency, Fact, Key, Kind, Question, Status, StepOf, Timestamp, Version};
 
 /// Something to do, that one agent claims. It is the value of a fact below `sys/tasks/`, under the name `_task`.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Task {
     /// What a person calls it.
@@ -35,6 +36,40 @@ pub struct Task {
     /// The facts and artifacts to work from. A claim fixes each version.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub inputs: Vec<Input>,
+    /// Where its work belongs: this key and everything below it. Without one, anywhere.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scope: Option<Key>,
+    /// The pages that say how work is done there, from the workspace down. A claim fixes them. They are no inputs, so
+    /// a result does not rest on them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub applies: Vec<Applied>,
+    /// What it has to do with what agents learned.
+    #[serde(default, skip_serializing_if = "Tips::is_empty")]
+    pub tips: Tips,
+    /// The tool that it asks, if it is a question to one. Only a runner takes such a task.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub question: Option<Question>,
+    /// The step of a run that it is, or that it is a part of.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub step: Option<StepOf>,
+    /// The page that it is a question about, with the answer. Such a task gives words and changes no page.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub under: Option<PageQuestion>,
+    /// Whether a person must approve what it gave before it has passed. A step of a run says so in [`StepOf`].
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub needs_yes: bool,
+    /// The results that it must give, if whoever asked named them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub gives: Vec<Wanted>,
+    /// Which of them were written under the newest claim.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub given: Vec<Key>,
+    /// What it ended with before a no opened it again, if it is no step.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub earlier: Vec<Dependency>,
+    /// The pages that it made and that a person puts at their place with a yes.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub drafts: Vec<Drafted>,
     /// Why it is needed, if whoever asked said so. One reason makes one task.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
@@ -60,14 +95,123 @@ pub struct Task {
     pub note: String,
 }
 
+/// A result that a task must give.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Wanted {
+    /// Its key.
+    pub key: Key,
+    /// The form that it must have, in words, such as "one line, and in it only the number".
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub form: String,
+}
+
+impl Task {
+    /// The results that it must give and that nobody has written under the newest claim.
+    pub fn missing(&self) -> impl Iterator<Item = &Key> {
+        self.gives.iter().map(|wanted| &wanted.key).filter(|key| !self.given.contains(key))
+    }
+}
+
 /// So that a task that was asked for alone has no number.
 #[expect(clippy::trivially_copy_pass_by_ref, reason = "serde gives a reference")]
 fn is_first(number: &u32) -> bool {
     *number == 0
 }
 
+/// A question of a person under a page. The words of it are the goal of the task.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PageQuestion {
+    /// The page, at the version that the person read.
+    pub page: Dependency,
+    /// The answer, once there is one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub answer: Option<PageAnswer>,
+    /// Who closed it, so that it no longer stands under the page.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub closed: Option<Closed>,
+}
+
+/// What an agent answered.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PageAnswer {
+    /// The words, in Markdown.
+    pub text: String,
+    /// The pages that it rests on, at the versions that were read.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rests_on: Vec<Dependency>,
+    /// Who answered. On a server this comes from the key, never from the request.
+    pub by: String,
+    /// When.
+    pub at: Timestamp,
+}
+
+/// Who closed a question, and when.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Closed {
+    /// Who.
+    pub by: String,
+    /// When.
+    pub at: Timestamp,
+}
+
+/// A page that a task made and that needs a yes. Until then it stands only with the task, and is among no pages.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Drafted {
+    /// Where the draft is. Each time it is handed in, it gets one more version.
+    pub key: Key,
+    /// Where the agent wants it to stand.
+    pub place: Key,
+    /// Where a yes put it, and as which version.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stands: Option<Dependency>,
+    /// Whether its agent has no say in where it goes, because its task is a step of work that follows a page. Then `place`
+    /// is only what its agent called it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub stays: bool,
+    /// What a person said about where it goes, instead of what the approved words say.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chosen: Option<Chosen>,
+    /// Whether its agent sent the work back with it. Then it is no result until it is handed in again, or until a person
+    /// signs a result that rests on it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub went_back: bool,
+}
+
+/// Where a person wants a draft to go once it has a yes.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Chosen {
+    /// The place. Without one it stays with the work.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub place: Option<Key>,
+    /// Who chose it.
+    pub by: String,
+}
+
+impl Drafted {
+    /// Every draft is below this key, and then below the name of its task.
+    pub const SCOPE: &str = "sys/drafts";
+
+    /// The place of a draft of this task. The first one has the number 1.
+    pub fn key(task: &Key, number: usize) -> Key {
+        let task = task.as_str().strip_prefix(Task::SCOPE).unwrap_or(task.as_str());
+        Key::known(format!("{}/{}/{number}", Self::SCOPE, task.trim_start_matches('/')))
+    }
+
+    /// The task that a draft belongs to. `None` means that this is no place for one.
+    pub fn task(key: &Key) -> Option<Key> {
+        let (task, _) = key.as_str().strip_prefix(Self::SCOPE)?.strip_prefix('/')?.rsplit_once('/')?;
+        Some(Key::known(format!("{}/{task}", Task::SCOPE)))
+    }
+}
+
 /// Someone who held a task.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Holder {
     /// The name on the key, such as `agents/researcher`.
@@ -120,7 +264,7 @@ fn marked<T: serde::de::DeserializeOwned>(value: &Value, name: &str) -> Option<T
 }
 
 /// Something to work from.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Input {
     /// The fact or artifact.
@@ -133,8 +277,48 @@ pub struct Input {
     pub newest: bool,
 }
 
+/// A page or a tip that came with a task when it was claimed.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Applied {
+    /// Such as `prices/how-we-work` or `prices/tips/round-down`.
+    pub key: Key,
+    /// The version that came.
+    pub version: Version,
+    /// Whether a person had approved that version.
+    pub approved: bool,
+}
+
+/// The tips of a task. A push says which were used, and a claim which were given.
+#[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Tips {
+    /// Whether the task must not end without one that was used or newly written.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub needed: bool,
+    /// Those that the last claim gave.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub given: Vec<Applied>,
+    /// How many more would have fitted.
+    #[serde(skip_serializing_if = "is_first")]
+    pub more: u32,
+    /// Those that its work used.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub used: Vec<Dependency>,
+    /// Those that its work wrote. They are no outputs, so the next task does not get them, and nobody takes a decision
+    /// about one for a decision about the work.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub learned: Vec<Dependency>,
+}
+
+impl Tips {
+    fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
 /// Where a task stands.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum State {
     /// Nobody works on it.
@@ -150,7 +334,7 @@ pub enum State {
 }
 
 /// Who works on a task, and until when. The claim is known by the version of the task that it made.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Claim {
     /// The name on the key, such as `agents/researcher` or `people/ana`.
@@ -165,7 +349,7 @@ pub struct Claim {
 }
 
 /// Says that a task holds a key. It is the value of the fact `sys/locks/` and that key, under the name `_lock`.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Lock {
     /// The task that holds it, or `None` if it is free.

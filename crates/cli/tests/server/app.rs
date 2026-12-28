@@ -6,34 +6,39 @@ use serde_json::{Value, json};
 
 use crate::client::{Answer, Folder, HELLO, Server, commit};
 use crate::keys::origin;
-use crate::people::{HTML, get, sign_in};
+use crate::people::{HTML, sign_in};
 
-/// A browser that signed in with a key.
-struct Browser<'a> {
+/// A browser that signed in with a key, or a program that sends its key to the same addresses.
+pub struct Browser<'a> {
     server: &'a Server,
-    cookie: String,
+    sends: (&'static str, String),
 }
 
 impl<'a> Browser<'a> {
-    fn new(server: &'a Server, key: &str) -> Self {
-        Self { server, cookie: sign_in(server, key) }
+    pub fn new(server: &'a Server, key: &str) -> Self {
+        Self { server, sends: ("Cookie", sign_in(server, key)) }
+    }
+
+    /// What an agent can do here, since the page for signing in takes only the own key of a person.
+    fn without_a_cookie(server: &'a Server, key: &str) -> Self {
+        Self { server, sends: ("Authorization", format!("Bearer {key}")) }
     }
 
     fn get(&self, path: &str) -> Answer {
-        get(self.server, &self.cookie, path)
+        self.server.ask("GET", path, &[(self.sends.0, &self.sends.1), HTML], b"")
     }
 
     fn post(&self, path: &str, body: &Value) -> Answer {
-        let headers = [("Cookie", self.cookie.as_str()), origin(&self.server.address)[0]];
+        let headers = [(self.sends.0, self.sends.1.as_str()), origin(&self.server.address)[0]];
         let headers = [&headers[..], &[("Content-Type", "application/json")]].concat();
         self.server.ask("POST", path, &headers, body.to_string().as_bytes())
     }
 
-    fn artifact(&self, key: &str) -> Value {
+    pub fn artifact(&self, key: &str) -> Value {
         self.get(&format!("/api/artifact?key={key}")).is(200).json()
     }
 
-    fn decide(&self, view: &Value, act: &str, words: &str) -> Answer {
+    pub fn decide(&self, view: &Value, act: &str, words: &str) -> Answer {
         let body = json!({
             "key": view["key"], "version": view["version"], "shown": view["shown"], "act": act, "words": words,
         });
@@ -71,22 +76,45 @@ fn a_stranger_sees_nothing() {
     let frame = ana.post("/api/frame", &open);
     assert_eq!(frame.status, 400, "a document needs no frame: {}", frame.text());
 
-    for path in ["/", "/t/a", "/w/reports/secret", "/artifacts", "/agents", "/activity", "/new"] {
+    let pages = [
+        "/",
+        "/t/a",
+        "/w/reports/secret",
+        "/artifacts",
+        "/agents",
+        "/agents/x",
+        "/tips",
+        "/activity",
+        "/new",
+        "/tasks",
+        "/start",
+    ];
+    for path in pages {
         let page = ana.get(path).is(200);
-        assert!(page.text().contains("/team.js"), "{path}");
+        // The new app or the pages before it: whoever is in gets one of the two, and a stranger none.
+        let has_app = |text: &str| text.contains("/team.js") || text.contains("/built/");
+        assert!(has_app(&page.text()), "{path}");
         let policy = page.header("content-security-policy").unwrap();
         assert!(policy.starts_with("default-src 'none'") && !policy.contains("unsafe"), "{policy}");
         assert!(policy.contains("require-trusted-types-for 'script'"), "{policy}");
         let stranger = server.ask("GET", path, &[HTML], b"");
-        assert!(!stranger.text().contains("acme") && !stranger.text().contains("/team.js"), "{path}");
+        assert!(!stranger.text().contains("acme") && !has_app(&stranger.text()), "{path}");
     }
-    for path in
-        ["/api/home", "/api/agents", "/api/activity", "/api/keys", "/api/artifact?key=reports%2Fsecret"]
-    {
+    for path in [
+        "/api/home",
+        "/api/tips",
+        "/api/doubts",
+        "/api/agents",
+        "/api/activity",
+        "/api/keys",
+        "/api/artifact?key=reports%2Fsecret",
+    ] {
         // A script must hear why, and not be led to a page.
         server.ask("GET", path, &[], b"").refused(401, "no_key");
     }
-    for path in ["/w/", "/w//a", "/w/A", "/t/../w/a", "/agents/x"] {
+    for path in
+        ["/w/", "/w//a", "/w/A", "/t/../w/a", "/agents/", "/agents/x/y", "/agents/A", "/agents/../w/a"]
+    {
         assert_eq!(ana.get(path).status, 404, "{path}");
     }
     server.ask("POST", "/api/decide", &origin(&server.address), b"{}").refused(401, "no_key");
@@ -106,7 +134,7 @@ fn one_workspace_never_shows_in_another() {
     let view = bo.artifact("reports/hidden");
 
     let ana = Browser::new(&server, &person);
-    for path in ["/api/home", "/api/agents", "/api/activity", "/api/keys"] {
+    for path in ["/api/home", "/api/tips", "/api/doubts", "/api/agents", "/api/activity", "/api/keys"] {
         let seen = ana.get(path).is(200).text();
         assert!(
             !seen.contains("hidden") && !seen.contains(&boss.0) && !seen.contains("people/bo"),
@@ -295,8 +323,9 @@ fn only_who_may_approve_can() {
     let worker = folder.key("acme", "people/cy", "work").1;
     let server = folder.serve();
     push(&server, &agent, &[document("reports/a", None, "One")]);
-    for key in [&agent, &reader, &worker] {
-        let someone = Browser::new(&server, key);
+    let program = Browser::without_a_cookie(&server, &agent);
+    let people = [&reader, &worker].map(|key| (key, Browser::new(&server, key)));
+    for (key, someone) in [(&agent, program)].into_iter().chain(people) {
         let view = someone.artifact("reports/a");
         assert_eq!(someone.decide(&view, "approve", "").status, 403);
         assert_eq!(someone.decide(&view, "refuse", "No").status, 403);
@@ -533,6 +562,73 @@ fn the_page_holds_nothing_from_a_store_and_loads_nothing_from_elsewhere() {
             assert!(!text.contains(danger), "{path} has {danger}");
         }
     }
+}
+
+/// Two apps share the addresses, and each knows the list. The files of the new one come packed, and once.
+#[test]
+fn the_new_app_has_its_addresses_and_its_files_are_kept() {
+    let folder = Folder::new();
+    let person = folder.key("acme", "people/ana", "manage").1;
+    let server = folder.serve();
+    let cookie = sign_in(&server, &person);
+    let get = |path: &str, more: &[(&str, &str)]| {
+        server.ask("GET", path, &[&[("Cookie", &*cookie), HTML], more].concat(), b"").is(200)
+    };
+    let list = "<meta name=\"answers\" content=\"/activity /agents /agents/ /journal /new /pages /pages/ /people /t/ /tasks /tips /today /trust /trust/\">";
+    for (path, is_new) in [
+        ("/activity", true),
+        ("/agents", true),
+        ("/agents/x", true),
+        ("/journal", true),
+        ("/pages", true),
+        ("/people", true),
+        ("/today", true),
+        ("/new", true),
+        ("/tasks", true),
+        ("/t/2026-02-06-1a2b3c/north", true),
+        ("/", false),
+        ("/tips", true),
+        ("/trust", true),
+        ("/trust/tea-prices", true),
+        ("/trust/shop/mandates/tea-prices", true),
+        ("/plugins", false),
+        ("/trash", false),
+        ("/pages/teas", true),
+        ("/w/teas", false),
+    ] {
+        let page = get(path, &[]);
+        let text = page.text();
+        assert_eq!((text.contains("/built/"), text.contains("/team.js")), (is_new, !is_new), "{path}");
+        assert!(text.contains(list), "{path}: {text}");
+        assert!(!text.contains("acme") || !is_new, "{path}: the page itself says nothing of a space");
+        assert_eq!(page.header("cache-control"), Some("no-store"), "{path}");
+        assert!(page.header("content-security-policy").unwrap().contains("script-src 'self';"), "{path}");
+    }
+    let page = get("/people", &[]).text();
+    let files: Vec<_> = page.split('"').filter(|part| part.starts_with("/built/")).collect();
+    assert!(files.len() >= 2, "{page}");
+    for path in files {
+        let (plain, packed) = (get(path, &[]), get(path, &[("Accept-Encoding", "br, gzip;q=0.8")]));
+        assert_eq!(
+            (plain.header("content-encoding"), packed.header("content-encoding")),
+            (None, Some("gzip"))
+        );
+        assert!(packed.body.len() * 2 < plain.body.len(), "{path}");
+        for answer in [&plain, &packed] {
+            assert!(answer.header("cache-control").unwrap().contains("immutable"), "{path}");
+            assert_eq!(answer.header("vary"), Some("Accept-Encoding"), "{path}");
+        }
+        assert_eq!(get(path, &[("Accept-Encoding", "gzip;q=0")]).header("content-encoding"), None);
+        let text = plain.text();
+        for danger in ["://", "outerHTML", "insertAdjacentHTML", "document.write", "eval(", "new Function"] {
+            let ours = ["http://www.w3.org/", "https://react.dev/", "https://base-ui.com/"];
+            let foreign = text.split(danger).skip(1).count();
+            let known: usize = ours.iter().map(|one| text.matches(one).count()).sum();
+            assert_eq!(foreign, if danger == "://" { known } else { 0 }, "{path} has {danger}");
+        }
+    }
+    assert_eq!(server.ask("GET", "/built/no.js", &[("Cookie", &*cookie)], b"").status, 404);
+    assert!(!server.ask("GET", "/people", &[HTML], b"").text().contains("/built/"), "a stranger gets no app");
 }
 
 /// What is wrong inside the server is for its log, and not for a browser.

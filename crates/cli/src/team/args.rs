@@ -1,10 +1,10 @@
 use std::path::PathBuf;
 
 use clap::Subcommand;
-use factkeep_app::Source;
+use factkeep_app::{Place, Source};
 use factkeep_contract::{Key, Version};
 
-use crate::args::version;
+use crate::args::{Dry, version};
 
 /// What an agent does with its tasks. `push`, `renew`, `ask` and `give-up` work in the folder that `pull` made, or in
 /// one below it.
@@ -40,7 +40,7 @@ TASK.md in the folder says what to do. If no task is ready, no folder is made.")
         /// The folder to make. Without it, one with the name of the task
         #[arg(long, value_name = "FOLDER")]
         into: Option<PathBuf>,
-        /// For how long to claim it, 1 to 240. Without it, 30
+        /// For how long to claim it from now, 1 to 240. Without it, 30. In a folder that has the task, it corrects the time
         #[arg(long)]
         minutes: Option<u32>,
     },
@@ -83,6 +83,17 @@ TASK.md in the folder says what to do. If no task is ready, no folder is made.")
         #[command(flatten)]
         claim: ClaimArg,
     },
+    /// Answer a question about a page, which ends its task. It changes no page
+    #[command(after_help = "Example: factkeep reply scratch/answer.md --rests-on notes/weekly@3")]
+    Reply {
+        /// The answer in Markdown, or - for standard input
+        file: PathBuf,
+        /// A page that the answer rests on, with the version that you read. Give it once for each
+        #[arg(long, value_name = "KEY@VERSION")]
+        rests_on: Vec<Source>,
+        #[command(flatten)]
+        claim: ClaimArg,
+    },
     /// Answer the question of a task, which is then open again. Only for a person who may approve
     #[command(after_help = "Example: factkeep answer sys/tasks/2026-12-26-1f0c/price 'Without tax' --saw 3")]
     Answer {
@@ -101,9 +112,15 @@ TASK.md in the folder says what to do. If no task is ready, no folder is made.")
     Approve {
         #[arg(value_parser = Key::parse)]
         key: Key,
-        /// The version that you read. Without it, nothing is decided and the newest one is named
+        /// The version that you read. Without it, nothing is decided and the newest one is named. A mandate is shown whole
         #[arg(long, value_name = "VERSION", value_parser = version)]
         saw: Option<Version>,
+        /// Where the draft of a task goes. Without it, where the agent suggested
+        #[arg(long, value_name = "KEY", value_parser = Key::parse)]
+        place: Option<Key>,
+        /// Leave the draft with its task, so that it goes nowhere
+        #[arg(long, conflicts_with = "place")]
+        leave: bool,
     },
     /// Refuse one version of a fact or an artifact, or take an approval back. Only for a person who may approve
     #[command(after_help = "Example: factkeep refuse reports/weekly 'June is missing.' --saw 2")]
@@ -118,11 +135,11 @@ TASK.md in the folder says what to do. If no task is ready, no folder is made.")
     },
     /// Ask others for tasks, from JSON. All are made, or none
     #[command(after_help = "\
-Example of a file, where `sum` waits for both others:
+Example of a file, where `sum` waits for both others, and `june` may write only below `spend`:
   [{\"name\": \"may\", \"title\": \"Read May\", \"goal\": \"Write down the spend.\", \"for\": \"agents/reader\"},
-   {\"name\": \"june\", \"title\": \"Read June\", \"goal\": \"Write down the spend.\"},
+   {\"name\": \"june\", \"title\": \"Read June\", \"goal\": \"Write down the spend.\", \"scope\": \"spend\"},
    {\"name\": \"sum\", \"title\": \"Compare\", \"goal\": \"Say what changed.\", \"after\": [\"may\", \"june\"],
-    \"inputs\": [{\"key\": \"team/plan\"}]}]
+    \"inputs\": [{\"key\": \"team/plan\"}], \"gives\": [{\"key\": \"team/sum\", \"form\": \"one table\"}]}]
 Example: factkeep assign tasks.json")]
     Assign {
         /// The file, or - for standard input
@@ -133,6 +150,78 @@ Example: factkeep assign tasks.json")]
     /// Show the tasks that you asked for, and what of your work waits for approval
     #[command(after_help = "Example: factkeep outbox")]
     Outbox,
+    /// Show what agents learned: who gets each tip with a task, and how often it helped
+    #[command(after_help = "\
+Example: factkeep tips prices
+A person approves one with `approve`, and then every agent gets it. Until then only its writer does.")]
+    Tips {
+        /// Only those of this scope, and of all below it
+        scope: Option<Place>,
+    },
+    /// Work that comes again, step by step: see how it is done, start it, and see how far each run is
+    Playbook {
+        #[command(subcommand)]
+        command: PlaybookCommand,
+    },
+    /// Try other words beside a page, show what came of them, and decide whether they count for everybody
+    Suggestion {
+        #[command(subcommand)]
+        command: SuggestionCommand,
+    },
+    /// Approve a kind of change ahead of time: see each mandate, try one, stop it, and take back what it did
+    Mandate {
+        #[command(subcommand)]
+        command: MandateCommand,
+    },
+    /// Ask a tool that the team added, and wait for its answer. Without one, list them
+    #[command(after_help = "\
+Examples:
+  factkeep query
+  factkeep query shop/plugins/sales/lines 'Which line sold best in May?'
+  factkeep query sys/tasks/2026-12-26-1f0c/lines
+A runner answers: see `factkeep runner --help`. The answer is a proposal until a person approves it.")]
+    Query {
+        /// The key of the tool, or the task of an earlier question to look at it again
+        #[arg(value_parser = Key::parse)]
+        tool: Option<Key>,
+        /// The question
+        question: Option<String>,
+        /// Only ask, and give the task to look at later
+        #[arg(long, conflicts_with = "wait")]
+        no_wait: bool,
+        /// How long to wait for the answer. Without it, 100 seconds for a new question
+        #[arg(long, value_name = "SECONDS")]
+        wait: Option<u64>,
+        /// What happened, such as `change-41`. The same event asks a tool only once
+        #[arg(long, value_name = "NAME")]
+        event: Option<String>,
+    },
+    /// Answer the questions to the tools of the team, with their scripts, until Ctrl-C
+    #[command(
+        args_conflicts_with_subcommands = true,
+        after_help = "\
+Examples:
+  factkeep login --as agents/runner
+  factkeep runner allow shop/plugins/sales
+  FACTKEEP_AGENT=agents/runner factkeep runner
+A script runs with your rights on this computer. It runs only if a person approved its version and you allowed that
+version here. The settings of the scripts, such as a password, are in the file that `runner allow` names."
+    )]
+    Runner {
+        /// Answer what waits now, and end
+        #[arg(long)]
+        once: bool,
+        /// Another file with what may run here
+        #[arg(long, value_name = "FILE", global = true)]
+        settings: Option<PathBuf>,
+        #[command(subcommand)]
+        command: Option<RunnerCommand>,
+    },
+    /// Try a bundle of tools before you hand it in
+    Plugin {
+        #[command(subcommand)]
+        command: PluginCommand,
+    },
     /// Bring an agent, which is a folder of files
     Agent {
         #[command(subcommand)]
@@ -151,6 +240,333 @@ pub struct ClaimArg {
     /// The claim, if you are not in the folder of the task: its key and version, as `claim` shows them
     #[arg(long, value_name = "TASK@VERSION")]
     pub claim: Option<Source>,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum RunnerCommand {
+    /// Show what is in a bundle of tools, and let one version of it run on this computer. Only for a person
+    #[command(after_help = "\
+Examples:
+  factkeep runner allow shop/plugins/sales
+  factkeep runner allow shop/plugins/sales --saw 2")]
+    Allow {
+        #[arg(value_parser = Key::parse)]
+        bundle: Key,
+        /// The version that you read. Without it, nothing is allowed and what changed is shown
+        #[arg(long, value_name = "VERSION", value_parser = version)]
+        saw: Option<Version>,
+    },
+    /// Stands between the runner and a script
+    #[command(hide = true)]
+    Guard,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum MandateCommand {
+    /// Hand in a mandate from a folder. It accepts nothing before a person approves it
+    #[command(after_help = "\
+Examples:
+  factkeep mandate suggest tea-prices
+  factkeep mandate suggest tea-prices --saw 1
+  factkeep mandate suggest invoices --as money/mandates/invoices
+The folder holds mandate.toml, which decides, and README.md, which says why in words and decides nothing.
+The first heading of README.md is its title.
+Example of mandate.toml:
+  covers = { scope = \"shop/market\", from = [\"agents/reader\"] }
+  until = 2026-06-30
+
+  [[check]]
+  rule = \"moves-at-most\"
+  percent = 20
+Needed:
+  covers.from  whose changes: agents, people or sources by name. `agents` means all agents
+  until        its last day, at most a year away
+Not needed:
+  covers.scope only what is below this place. Without it, all below the place that holds its `mandates`
+  per_day      so many changes on one day, 100 without it
+  corrections  { allowed = 2, of_last = 50 }: more corrections by people stop it
+  sample       of a hundred changes, so many are shown to a person afterwards, 5 without it
+  over_people  true also takes over new versions of what people wrote or approved
+  check        what each change must pass. Without one, all that it covers passes
+Rules of a check:
+  moves-at-most  percent
+  one-of         values
+  agrees-with    scope, percent, and first if one of them counts when they differ
+  said-by        names, such as people
+  new-only       it replaces nothing
+The handbook, playbooks, tips, agents, plugins and mandates always need a person, so no mandate covers them.")]
+    Suggest {
+        /// The folder. Its name is the name of the mandate
+        folder: PathBuf,
+        /// Another name, such as prices/tea, or the whole key, such as money/mandates/invoices
+        #[arg(long = "as", value_name = "NAME")]
+        name: Option<String>,
+        /// The version that you changed. Without it, the mandate is new
+        #[arg(long, value_name = "VERSION", value_parser = version)]
+        saw: Option<Version>,
+    },
+    /// Say what a mandate would have done, and which of that a person refused or corrected. It writes nothing
+    #[command(after_help = "Example: factkeep mandate try tea-prices")]
+    Try {
+        /// The folder with its mandate.toml
+        folder: PathBuf,
+        /// Where it would stand, as for `suggest`
+        #[arg(long = "as", value_name = "NAME")]
+        name: Option<String>,
+        /// Over so many days until now, 1 to 366
+        #[arg(long, default_value_t = 30)]
+        days: u32,
+    },
+    /// Show each mandate and how far it is, or what one accepted
+    #[command(after_help = "\
+Examples:
+  factkeep mandate list
+  factkeep mandate list tea-prices")]
+    List {
+        /// The facts that this one accepted and that still stand
+        name: Option<String>,
+    },
+    /// Stop a mandate at once: every change waits for a person again. Only for a person who may approve
+    #[command(after_help = "\
+Examples:
+  factkeep mandate pause tea-prices --why 'The list is from last year'
+  factkeep mandate pause --all")]
+    Pause {
+        #[arg(required_unless_present = "all")]
+        name: Option<String>,
+        /// All mandates of the space
+        #[arg(long, conflicts_with = "name")]
+        all: bool,
+        /// Why, which everyone can read
+        #[arg(long, default_value = "", hide_default_value = true)]
+        why: String,
+    },
+    /// Go on with a mandate that was stopped. Only for a person who may approve
+    #[command(after_help = "Example: factkeep mandate resume tea-prices")]
+    Resume { name: String },
+    /// Take back what a mandate accepted, all of it or nothing. Without --yes it only shows it. Only for a person who may
+    /// approve
+    #[command(after_help = "\
+Examples:
+  factkeep mandate undo tea-prices --since 2026-05-04
+  factkeep mandate undo tea-prices --since 2026-05-04 --why 'The list is from last year' --yes
+  factkeep mandate undo tea-prices --only shop/market/green@2 --yes
+Each fact gets a new version with the value from before, or is marked as wrong if it had none. What someone changed
+since is named and stays as it is.")]
+    Undo {
+        name: String,
+        /// All that it accepted from this day or moment on
+        #[arg(long, value_name = "DATE", required_unless_present = "only", conflicts_with = "only")]
+        since: Option<String>,
+        /// Only this version
+        #[arg(long, value_name = "KEY@VERSION")]
+        only: Option<Source>,
+        /// Why, which stands with each new version
+        #[arg(long, default_value = "", hide_default_value = true)]
+        why: String,
+        /// Do it
+        #[arg(long)]
+        yes: bool,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum PlaybookCommand {
+    /// Show the playbooks, and the runs that go on
+    #[command(after_help = "Example: factkeep playbook list sales")]
+    List {
+        /// Only those of this scope, and of all below it
+        scope: Option<Place>,
+    },
+    /// Show one playbook with its steps, or one run and how far it is
+    #[command(after_help = "\
+Examples:
+  factkeep playbook show sales/playbooks/win
+  factkeep playbook show sys/runs/2026-12-26-1f0c")]
+    Show {
+        /// The key of the playbook or of the run
+        #[arg(value_parser = Key::parse)]
+        key: Key,
+    },
+    /// Start a playbook that a person approved. Each step becomes a task
+    #[command(after_help = "\
+Example: factkeep playbook start win --scope sales/blue-cafe --on notes=sales/blue-cafe/notes --on offer=sales/blue-cafe/offer
+The nearest playbook with this name is used: that of the scope, or of the next one above.")]
+    Start {
+        /// The name of the playbook, which is the last part of its key
+        #[arg(value_parser = Key::parse)]
+        name: Key,
+        /// Where the work belongs. Nobody writes anything outside
+        #[arg(long)]
+        scope: Place,
+        /// Which artifact each kind of the playbook is. It need not exist yet
+        #[arg(long, value_name = "KIND=KEY", value_parser = kind)]
+        on: Vec<(String, Key)>,
+        /// Why, such as a letter that came in. Agents get it as information, never as an order
+        #[arg(long, default_value = "", hide_default_value = true)]
+        why: String,
+    },
+    /// Skip a step: it gives nothing, and the next one can start. Only for a person who may approve
+    #[command(
+        after_help = "Example: factkeep playbook skip sys/runs/2026-12-26-1f0c research 'We know them'"
+    )]
+    Skip {
+        #[arg(value_parser = Key::parse)]
+        run: Key,
+        /// The name of the step
+        step: String,
+        /// The reason, which everyone can read
+        why: String,
+    },
+    /// Stop a run: nobody gets a task of it any more, and its results stay. Only for a person, who must be allowed to write
+    #[command(
+        after_help = "Example: factkeep playbook stop sys/runs/2026-12-26-1f0c 'They bought elsewhere'"
+    )]
+    Stop {
+        #[arg(value_parser = Key::parse)]
+        run: Key,
+        /// The reason, which everyone can read
+        why: String,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum SuggestionCommand {
+    /// Try other words for a page in your own work, while the page stays as it is. Only for an agent
+    #[command(after_help = "\
+Example: factkeep suggestion begin skills/offer --saw 3 --old 'Write one text.' --new 'Write two texts.' --why 'Ana often \
+asks for a second one.'
+You get these words with your next tasks. After three results, a person decides whether they count for everybody.")]
+    Begin {
+        #[arg(value_parser = Key::parse)]
+        page: Key,
+        /// The version you read. If there is a newer one, nothing is written
+        #[arg(long, value_name = "VERSION", value_parser = version)]
+        saw: Version,
+        /// The file, if the page is a folder, such as AGENTS.md. Only a file in Markdown can be tried
+        #[arg(long)]
+        path: Option<String>,
+        /// Words that stand there exactly once. Give --old and --new once for each edit
+        #[arg(long, value_name = "WORDS", allow_hyphen_values = true)]
+        old: Vec<String>,
+        /// What to try instead, or '' for nothing
+        #[arg(long, value_name = "WORDS", allow_hyphen_values = true)]
+        new: Vec<String>,
+        /// The edits as JSON: [{"old": "…", "new": "…"}], in a file or - for standard input
+        #[arg(long, value_name = "FILE")]
+        edits: Option<PathBuf>,
+        /// Why this is better, in a sentence
+        #[arg(long)]
+        why: String,
+    },
+    /// Name a page or a draft that came of the new words, for a person to judge. Only for the agent that tries them
+    #[command(after_help = "\
+Example: factkeep suggestion tried sys/suggestions/01kdh3/agents/writer/1 offers/blue-cafe@1")]
+    Tried {
+        #[arg(value_parser = Key::parse)]
+        suggestion: Key,
+        /// The page or the draft and its version, such as offers/blue-cafe@1
+        result: Source,
+    },
+    /// Take back what you try. It stays in the history. Only for the agent that tries it
+    #[command(after_help = "Example: factkeep suggestion withdraw sys/suggestions/01kdh3/agents/writer/1")]
+    Withdraw {
+        #[arg(value_parser = Key::parse)]
+        suggestion: Key,
+    },
+    /// Show what agents try, the one that changed last first
+    #[command(after_help = "Example: factkeep suggestion list skills/offer --by agents/writer --state open")]
+    List {
+        /// Only for this page
+        #[arg(value_parser = Key::parse)]
+        page: Option<Key>,
+        /// Only of this agent
+        #[arg(long, value_name = "AGENT", value_parser = Key::parse)]
+        by: Option<Key>,
+        /// Only those that stand like this
+        #[arg(long)]
+        state: Option<Stands>,
+    },
+    /// Show one with its words, its results and what can be decided now
+    #[command(after_help = "Example: factkeep suggestion show sys/suggestions/01kdh3/agents/writer/1")]
+    Show {
+        #[arg(value_parser = Key::parse)]
+        suggestion: Key,
+    },
+    /// The new words count for everybody. Only for the person who decides
+    #[command(after_help = "\
+Example: factkeep suggestion yes sys/suggestions/01kdh3/agents/writer/1 --shown 4f0c19d2a7b35e88")]
+    Yes {
+        #[command(flatten)]
+        what: Shown,
+    },
+    /// Ask for three more results before you decide. Only for the person who decides
+    #[command(after_help = "\
+Example: factkeep suggestion longer sys/suggestions/01kdh3/agents/writer/1 --shown 4f0c19d2a7b35e88")]
+    Longer {
+        #[command(flatten)]
+        what: Shown,
+    },
+    /// The page stays as it is, and nobody asks for the same again. Only for the person who decides
+    #[command(after_help = "\
+Example: factkeep suggestion no sys/suggestions/01kdh3/agents/writer/1 'Two are too much to read' --shown 4f0c19d2a7b35e88")]
+    No {
+        #[arg(value_parser = Key::parse)]
+        suggestion: Key,
+        /// The reason, which the agent gets with its next task
+        why: String,
+        /// What `factkeep suggestion show` said
+        #[arg(long, value_name = "WORD")]
+        shown: Option<String>,
+    },
+    /// Take a yes back, so that the old words stand again. Only for the person who decides
+    #[command(after_help = "\
+Example: factkeep suggestion take-back sys/suggestions/01kdh3/agents/writer/1 --back 4 --shown 4f0c19d2a7b35e88")]
+    TakeBack {
+        #[command(flatten)]
+        what: Shown,
+        /// The version of the page that comes back. Read it first
+        #[arg(long, value_name = "VERSION", value_parser = version)]
+        back: Option<Version>,
+    },
+}
+
+/// A suggestion as a person has read it.
+#[derive(Debug, clap::Args)]
+pub struct Shown {
+    #[arg(value_parser = Key::parse)]
+    pub suggestion: Key,
+    /// What `factkeep suggestion show` said, so that this holds only for what you read
+    #[arg(long, value_name = "WORD")]
+    pub shown: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, clap::ValueEnum)]
+pub enum Stands {
+    Open,
+    Yes,
+    No,
+    Withdrawn,
+}
+
+fn kind(text: &str) -> Result<(String, Key), String> {
+    let (kind, key) =
+        text.split_once('=').ok_or("write it as KIND=KEY, such as offer=sales/blue-cafe/offer")?;
+    Ok((kind.to_owned(), Key::parse(key).map_err(|error| error.to_string())?))
+}
+
+#[derive(Debug, Subcommand)]
+pub enum PluginCommand {
+    /// Run each script of a folder with invented requests, and say what a runner would refuse
+    #[command(after_help = "\
+Example: factkeep plugin test sales
+The code of the folder runs at once, on this computer and with your rights, and nobody has to approve it. Read a folder
+that is not yours first. No store is opened, and no script gets a key. For a request of your own, write what the tool
+would get into requests/TOOL.json in the folder. A setting that a tool names comes from your environment.")]
+    Test {
+        /// The folder with the plugin.toml
+        folder: PathBuf,
+    },
 }
 
 #[derive(Debug, Subcommand)]
@@ -193,5 +609,30 @@ pub enum ArtifactCommand {
         /// Approve it at once, such as an agent of your own. Only for a person who may approve
         #[arg(long)]
         approve: bool,
+    },
+    /// Change words of a page or a table without sending all of it. All edits are written, or none
+    #[command(
+        after_help = "Example: factkeep artifact edit reports/weekly --saw 2 --old '440 pots' --new '443 pots'"
+    )]
+    Edit {
+        #[arg(value_parser = Key::parse)]
+        key: Key,
+        /// The version you read. If there is a newer one, nothing is written
+        #[arg(long, value_name = "VERSION", value_parser = version)]
+        saw: Version,
+        /// Words that stand there exactly once. Give --old and --new once for each edit
+        #[arg(long, value_name = "WORDS", allow_hyphen_values = true)]
+        old: Vec<String>,
+        /// What stands there instead, or '' for nothing
+        #[arg(long, value_name = "WORDS", allow_hyphen_values = true)]
+        new: Vec<String>,
+        /// The edits as JSON: [{"old": "…", "new": "…"}], in a file or - for standard input
+        #[arg(long, value_name = "FILE")]
+        edits: Option<PathBuf>,
+        /// The task that you do this for, with the version of your claim
+        #[arg(long, value_name = "TASK@VERSION")]
+        claim: Option<Source>,
+        #[command(flatten)]
+        dry: Dry,
     },
 }

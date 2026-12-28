@@ -5,6 +5,7 @@ mod list;
 mod pull;
 mod push;
 mod single;
+mod words;
 
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};

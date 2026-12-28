@@ -1,9 +1,13 @@
 //! The shapes an agent reads. They are flat and short, use the names that `write` takes, and say what they cut.
 
+use std::borrow::Cow;
+
 use std::collections::{BTreeMap, BTreeSet};
 
-use factkeep_app::{Dependent, Finding, Problem, Reason, Report, Seen, SourceSeen};
-use factkeep_contract::{Author, Evidence, Fact, Key, Period, Record, Status, Timestamp, Version};
+use factkeep_app::{Decision, Dependent, Finding, Problem, Reason, Report, Seen, SourceSeen, UnderMandate};
+use factkeep_contract::{
+    Act, Author, Dependency, Evidence, Fact, Key, Period, Record, Status, Timestamp, Version,
+};
 use serde::Serialize;
 use serde_json::{Map, Value};
 
@@ -156,7 +160,7 @@ pub(crate) struct Refusal {
     #[serde(skip_serializing_if = "Option::is_none")]
     note: Option<&'static str>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    hint: Option<&'static str>,
+    hint: Option<Cow<'static, str>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     current: Option<Shown>,
 }
@@ -170,9 +174,17 @@ impl From<Report> for Refusal {
             code,
             message: short(message, FIELD),
             note: (current.is_some() || unreadable).then_some(WARNING),
-            hint: unreadable.then_some(REPAIR),
+            hint: unreadable.then_some(REPAIR.into()),
             current,
         }
+    }
+}
+
+impl Refusal {
+    /// Adds where to look the call up, unless there is already something to do.
+    pub fn helped(mut self, help: Option<String>) -> Self {
+        self.hint = self.hint.or(help.map(Into::into));
+        self
     }
 }
 
@@ -182,6 +194,15 @@ pub(crate) struct Shown {
     pub key: Key,
     pub version: Version,
     pub status: Status,
+    /// That a person approved this version. A refusal is under `attention`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    decision: Option<Approval>,
+    /// That a mandate accepted this version. No person looked at it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    accepted: Option<Under>,
+    /// That a mandate covers this version and left it to a person, and why.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    held: Option<Under>,
     #[serde(skip_serializing_if = "Option::is_none")]
     kind: Option<Value>,
     #[serde(flatten)]
@@ -193,9 +214,41 @@ pub(crate) struct Shown {
     pub by: Author,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     attention: Vec<Reason>,
+    /// The sources that this copy of one scope does not have.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub not_here: Vec<String>,
     /// How long each field is that is not shown whole.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     cut: BTreeMap<&'static str, usize>,
+}
+
+#[derive(Debug, Serialize)]
+struct Approval {
+    act: Act,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    by: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    why: Option<String>,
+    /// What it means, where `act` alone could pass for an approval.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    means: Option<String>,
+    /// Always said, because a reader cannot know what a missing word would mean.
+    proved: bool,
+}
+
+impl Approval {
+    fn of(Decision { act, by, why }: Decision, proved: bool) -> Option<Self> {
+        let means = (act == Act::LetOn).then(|| Act::let_on(by.as_deref()));
+        act.goes_on().then_some(Self { act, by, why, means, proved })
+    }
+}
+
+/// What a mandate said, with whether the name of who gave it is proved.
+#[derive(Debug, Serialize)]
+struct Under {
+    #[serde(flatten)]
+    said: UnderMandate,
+    proved: bool,
 }
 
 #[derive(Debug, Default, Serialize)]
@@ -248,17 +301,43 @@ impl Shown {
             key,
             version,
             status: fact.status,
+            decision: None,
+            accepted: None,
+            held: None,
             kind,
             content,
             recorded_at,
             by,
             attention,
+            not_here: Vec::new(),
             cut: cut.lengths,
         }
     }
 
-    /// One row of a list.
-    pub fn row(seen: Seen) -> Self {
+    /// Says who approved this version, and with which words.
+    pub fn decided(&mut self, decision: Decision, proved: bool) {
+        let mut cut = Cut { from: 0, limit: OLD, lengths: BTreeMap::new() };
+        let why = decision.why.map(|why| cut.text("why", why));
+        self.decision = Approval::of(Decision { why, ..decision }, proved);
+        if self.decision.is_some() {
+            self.cut.append(&mut cut.lengths);
+        }
+    }
+
+    /// Says what a mandate said about this version, apart from what a person decided.
+    pub fn ruled(&mut self, accepted: Option<UnderMandate>, held: Option<UnderMandate>, proved: bool) {
+        let under = |said: Option<UnderMandate>| said.map(|said| Under { said, proved });
+        (self.accepted, self.held) = (under(accepted), under(held));
+    }
+
+    /// One row of a list. It has no room for the words of an approval, or for each check of a mandate.
+    pub fn row(seen: Seen, proved: bool) -> Self {
+        let decision =
+            seen.decision.and_then(|decision| Approval::of(Decision { why: None, ..decision }, proved));
+        let brief = |under: Option<UnderMandate>| {
+            under.map(|said| Under { said: UnderMandate { checks: Vec::new(), ..said }, proved })
+        };
+        let (accepted, held) = (brief(seen.accepted), brief(seen.held));
         let Record { key, version, by, fact, .. } = seen.record;
         let mut cut = Cut { from: 0, limit: ROW, lengths: BTreeMap::new() };
         let (value, value_part) = cut.value(fact.value);
@@ -267,11 +346,15 @@ impl Shown {
             key,
             version,
             status: fact.status,
+            decision,
+            accepted,
+            held,
             kind: None,
             content,
             recorded_at: None,
             by,
             attention: unsaid(seen.reasons),
+            not_here: names_of(&seen.not_here),
             cut: cut.lengths,
         }
     }
@@ -286,11 +369,15 @@ impl Shown {
             key,
             version,
             status,
+            decision: None,
+            accepted: None,
+            held: None,
             kind: None,
             content,
             recorded_at: None,
             by: Author::default(),
             attention: brief(seen.reasons),
+            not_here: names_of(&seen.not_here),
             cut,
         }
     }
@@ -301,6 +388,11 @@ impl Shown {
             ["text", "value", "quote", "source"].iter().filter_map(|name| self.cut.get(name)).max()?;
         (from + FIELD < *longest).then_some(from + FIELD)
     }
+}
+
+/// Sources as `rests_on` names them.
+pub(crate) fn names_of(sources: &[Dependency]) -> Vec<String> {
+    sources.iter().map(|link| link_name(&link.key, link.version)).collect()
 }
 
 /// The reasons that the status beside them does not say already.
@@ -408,6 +500,9 @@ pub(crate) struct SourceShown {
     /// The version that was used cannot be found.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     lost: bool,
+    /// It lies outside the scope that this store is a copy of.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    not_here: bool,
     /// Its own sources are listed above.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     repeated: bool,
@@ -419,7 +514,7 @@ impl From<SourceSeen> for SourceShown {
     fn from(source: SourceSeen) -> Self {
         let mut cut = Cut { from: 0, limit: ROW, lengths: BTreeMap::new() };
         let unreadable = |reason: &Reason| matches!(reason, Reason::Unreadable { .. });
-        let lost = source.fact.is_none() && !source.reasons.iter().any(unreadable);
+        let lost = source.fact.is_none() && !source.not_here && !source.reasons.iter().any(unreadable);
         let content = source.fact.map(|Fact { value, evidence, .. }| {
             let (value, value_part) = cut.value(value);
             Content { value, value_part, evidence: cut.evidence(evidence), ..Content::default() }
@@ -432,6 +527,7 @@ impl From<SourceSeen> for SourceShown {
             content: content.unwrap_or_default(),
             attention: brief(source.reasons),
             lost,
+            not_here: source.not_here,
             repeated: source.repeated,
             cut: cut.lengths,
         }

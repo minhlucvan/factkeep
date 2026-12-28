@@ -22,8 +22,17 @@ factkeep-mcp.workspace = true
 factkeep-server.workspace = true
 factkeep-review.workspace = true
 factkeep-store-remote.workspace = true
+factkeep-sync.workspace = true
 factkeep-team.workspace = true
 pollster.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+rustix.workspace = true
+
+[dev-dependencies]
+factkeep-conformance.workspace = true
+factkeep-example.workspace = true
+rusqlite.workspace = true

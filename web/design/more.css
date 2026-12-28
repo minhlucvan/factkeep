@@ -1,0 +1,700 @@
+/* What the app needs beside the style of the design. That one is `app.css`, a copy of `knowledge-app-prototype/app.css`,
+ * and nobody changes it here. A rule stands in one of the two files, and never in both, with one exception: the design
+ * presses only buttons, and what leads to a page is a link here, so that it opens in another tab too. */
+
+:root {
+  --text: Inter, -apple-system, "Segoe UI", sans-serif;
+  --code: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --shadow: light-dark(#0003, #0008);
+}
+:root[data-look="light"] {
+  color-scheme: light;
+}
+:root[data-look="dark"] {
+  color-scheme: dark;
+}
+/* What React draws stands where the design has it: directly in the page. */
+#app {
+  display: contents;
+}
+:focus-visible {
+  outline: 2px solid var(--act);
+  outline-offset: 1px;
+}
+/* The design has both in one element, and the text of the editor has them in two. */
+.fact:has(> .new) {
+  box-shadow: 0 2px 0 light-dark(#b26a00, #f0b429);
+}
+/* A value and a link that one presses in a text, as the design has them there. */
+button:is(.fact, .men) {
+  font: inherit;
+  text-align: start;
+}
+/* A table that is wider than its page shows on its side that it goes on. The ground covers the shadow at the end. */
+:is(.tableWrapper, .page-table) {
+  background:
+    linear-gradient(to left, var(--bg) 14px, transparent) right / 40px 100% local no-repeat,
+    linear-gradient(to left, var(--shadow), transparent) right / 14px 100% scroll no-repeat;
+}
+/* The design gives all columns the same part of the page. With many of them each word would break, so the table gets more
+ * room than the page has, and moves by itself. */
+:is(.tableWrapper, .page-table) table:has(tr > :nth-child(8)) {
+  min-width: 56rem;
+}
+:is(.tableWrapper, .page-table) table:has(tr > :nth-child(12)) {
+  min-width: 96rem;
+}
+:is(.tableWrapper, .page-table) table:has(tr > :nth-child(20)) {
+  min-width: 180rem;
+}
+/* Words for a screen reader alone. */
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The design writes these into each element, and our safety rules refuse that. */
+.tone-grey { background: var(--grey); }
+.tone-red { background: var(--red); }
+.tone-orange { background: var(--orange); }
+.tone-yellow { background: var(--yellow); }
+.tone-green { background: var(--green); }
+.tone-teal { background: var(--teal); }
+.tone-blue { background: var(--blue); }
+.tone-pink { background: var(--pink); }
+.deep {
+  flex: none;
+  width: 14px;
+}
+.row .go.flat {
+  padding-inline-start: 6px;
+}
+/* A sign of a font that someone chose, such as an emoji. */
+.glyph {
+  font-size: 14px;
+  line-height: 1;
+}
+.pic {
+  font-size: 38px;
+  line-height: 1;
+}
+
+/* Links that look like the buttons of the design. */
+a:is(.go, .nav) {
+  border-radius: 6px;
+  color: inherit;
+  text-decoration: none;
+}
+a.nav {
+  color: var(--soft);
+}
+#bar .crumbs :is(a, [aria-current]) {
+  padding: 4px 6px;
+  overflow: hidden;
+  border-radius: 6px;
+  color: inherit;
+  text-decoration: none;
+  text-overflow: ellipsis;
+}
+#bar .crumbs a:hover {
+  background: var(--hover);
+}
+.news {
+  position: relative;
+}
+.tiptap .news :where(section, .mandate) > ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.news :where(section, .mandate) > ul > li {
+  display: flex;
+  position: relative;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  align-items: flex-start;
+  width: calc(100% + 16px);
+  margin-inline: -8px;
+  padding: 7px 8px;
+  border-radius: 6px;
+}
+.news :where(section, .mandate) > ul > li:hover {
+  background: var(--hover);
+}
+.news :where(section, .mandate) > ul b > a {
+  display: inline-block;
+  outline: 0;
+  color: inherit;
+  text-decoration: none;
+}
+/* All of the row can be pressed. Only its name does that, or of two links in a row the last one would lie over the other. */
+.news :where(section, .mandate) > ul b > a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 6px;
+}
+.news :where(section, .mandate) > ul b > a:focus-visible::after {
+  outline: 2px solid var(--act);
+  outline-offset: 1px;
+}
+/* A long reason stands beside the name, and not below the sign. Rows with a time are as in the design. */
+@media (min-width: 801px) {
+  .news :where(section, .mandate) > ul > li:not(:has(> .r)) > .x {
+    flex: 1 1 200px;
+  }
+}
+
+/* A line that opens has an arrow, which turns. */
+.opens > summary {
+  position: relative;
+  padding-block: 5px;
+  padding-inline-start: 20px;
+  cursor: pointer;
+  list-style: none;
+}
+.opens > summary::-webkit-details-marker {
+  display: none;
+}
+.opens > summary::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 4px;
+  top: 0.75em;
+  width: 7px;
+  height: 7px;
+  border: solid var(--soft);
+  border-width: 1.5px 1.5px 0 0;
+  rotate: 45deg;
+}
+.opens[open] > summary::before {
+  rotate: 135deg;
+}
+.trust .opens {
+  margin-top: 6px;
+}
+
+/* What can be pressed all over: a line of a list and a card. Its name is the link, and other things to press lie above. */
+.lst > li,
+.card {
+  position: relative;
+}
+.lst > li {
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+  width: 100%;
+  padding: 8px;
+  border-radius: 6px;
+}
+.lst > li:hover {
+  background: var(--hover);
+}
+.lst .t {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+:is(.lst, .card) b > a {
+  outline: 0;
+  color: inherit;
+  text-decoration: none;
+}
+:is(.lst, .card) b > a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 6px;
+}
+:is(.lst, .card) b > a:focus-visible::after {
+  outline: 2px solid var(--act);
+  outline-offset: -2px;
+}
+.lst .t :is(a, button):not(b > a) {
+  position: relative;
+}
+.tag {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--ink);
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+}
+/* In a line and on a card a label is as quiet as the words around it. In a table and above a column it is not. */
+:is(.lst .a .soft, .card div) .tag {
+  color: light-dark(color-mix(in srgb, var(--ink) var(--quiet-light), var(--soft)), color-mix(in srgb, var(--ink) var(--quiet-dark), var(--soft)));
+}
+/* The grey of the design is too weak on most of these grounds: down to 3.6 to 1, and 4.5 is the least. So each takes as
+ * little of the ink as brings it there, by the lead, 28 December 2026. `label.test.ts` counts it. */
+.tone-grey { --quiet-light: 1%; --quiet-dark: 6%; }
+.tone-red { --quiet-light: 7%; --quiet-dark: 13%; }
+.tone-orange { --quiet-light: 4%; --quiet-dark: 21%; }
+.tone-yellow { --quiet-light: 0%; --quiet-dark: 25%; }
+.tone-green { --quiet-light: 3%; --quiet-dark: 17%; }
+.tone-teal { --quiet-light: 4%; --quiet-dark: 19%; }
+.tone-blue { --quiet-light: 5%; --quiet-dark: 19%; }
+.tone-pink { --quiet-light: 7%; --quiet-dark: 10%; }
+
+/* A collection. The view that is shown opens a menu, and the others are links. */
+.vbar :is(nav, .acts) {
+  display: contents;
+}
+.vbar a {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-height: 36px;
+  padding: 6px 8px;
+  color: var(--soft);
+  text-decoration: none;
+}
+.vbar a:hover {
+  color: var(--ink);
+}
+.vbar .sp.new {
+  margin-inline-start: auto;
+}
+.vbar a.new {
+  min-height: 0;
+  padding: 4px 12px;
+  border-radius: 6px;
+  color: var(--on);
+}
+.vbar [aria-current] {
+  border-radius: 0;
+  box-shadow: 0 2px 0 var(--ink);
+  color: var(--ink);
+  font-weight: 600;
+}
+.fbar > p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.lfind input {
+  min-width: 0;
+}
+.lfind input::placeholder {
+  color: var(--soft);
+  opacity: 1;
+}
+/* What only a screen reader says lies in it too, and would make the page as wide as the table. */
+.tw2 {
+  position: relative;
+}
+/* The name of each page stays in sight while a wide table moves below it. */
+.grid2 tr > :first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  background: var(--bg);
+}
+.grid2 th > span {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  padding: 7px 9px;
+  color: var(--soft);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.grid2 a.nm {
+  min-height: 36px;
+  padding: 6px 9px;
+  color: inherit;
+  text-decoration: none;
+}
+.grid2 a.nm:hover {
+  background: var(--hover);
+}
+.grid2 td > span {
+  display: inline-flex;
+  align-items: center;
+  width: 100%;
+  min-height: 36px;
+  min-width: 88px;
+  padding: 6px 9px;
+}
+/* An empty box stands on its lower edge, and an empty button on that of its inside. */
+.grid2 td > span:empty {
+  vertical-align: -6px;
+}
+/* The table cuts what stands over its edge. */
+.grid2 :focus-visible {
+  outline-offset: -2px;
+}
+.tick input {
+  pointer-events: none;
+}
+.board ul {
+  min-height: 40px;
+}
+.card[draggable="true"] {
+  cursor: grab;
+}
+/* The design moves a card with the mouse alone. This is for the keyboard, and to find what else goes. */
+.card > .ib {
+  position: absolute;
+  inset: 7px 7px auto auto;
+  z-index: 1;
+  background: var(--bg);
+  opacity: 0;
+}
+.card:is(:hover, :focus-within) > .ib,
+.card > .ib[aria-expanded="true"] {
+  opacity: 1;
+}
+.gal .card > .g {
+  font-size: 38px;
+}
+.calh h2 {
+  flex: 1;
+  font: inherit;
+}
+.cal a {
+  display: block;
+  margin-top: 3px;
+  padding: 2px 6px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--blue);
+  color: var(--ink);
+  text-decoration: none;
+  text-overflow: ellipsis;
+}
+@media (max-width: 800px) {
+  .cal a {
+    padding: 2px;
+  }
+}
+
+/* A page that this person keeps at hand. */
+.ib[aria-pressed="true"] {
+  color: var(--act);
+}
+
+/* A menu. Something else finds its place, and a link looks like a button in it. */
+.above .menu {
+  position: static;
+  max-width: var(--available-width);
+  max-height: min(400px, var(--available-height));
+}
+.menu:focus-visible {
+  outline: 0;
+}
+.menu a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  padding: 6px 9px;
+  border-radius: 6px;
+  color: inherit;
+  text-decoration: none;
+}
+.menu [data-highlighted] {
+  background: var(--hover);
+  outline: 0;
+}
+.menu [data-disabled] {
+  opacity: 0.5;
+  cursor: default;
+}
+.menu :is(button, a) > span:not(.unseen, .glyph, .on) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.menu a small {
+  display: block;
+  color: var(--soft);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+/* In the light the design leaves this grey to the browser. In the dark that one is too weak to be read. */
+.menu input::placeholder {
+  color: light-dark(#757575, var(--soft));
+  opacity: 1;
+}
+.font-serif {
+  font-family: Georgia, serif;
+}
+.font-mono {
+  font-family: ui-monospace, monospace;
+}
+
+/* The versions of a page. */
+#hist a.v {
+  border-radius: 6px;
+  color: inherit;
+  text-decoration: none;
+}
+#hist > p {
+  padding: 10px;
+  font-size: 0.8125rem;
+}
+
+/* The side. Its name opens a menu. */
+body:not(:has(#side)) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.side {
+  display: contents;
+}
+#side {
+  overscroll-behavior: contain;
+}
+#side li {
+  position: relative;
+}
+/* The browser moves by whole pixels, so a row at the very edge would lose a part of one. */
+#side .go {
+  scroll-margin-block: 8px;
+}
+/* What to do about a page that is not in step. It stands on a line of its own. */
+.path > .next {
+  flex-basis: 100%;
+  overflow-wrap: anywhere;
+}
+/* The line of the design for a part of a text that is moved. */
+.drop-line {
+  position: absolute;
+  z-index: 4;
+  inset-inline: 0;
+  top: -1.5px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--act);
+  pointer-events: none;
+}
+.drop-line.after {
+  top: auto;
+  bottom: -1.5px;
+}
+#side ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#side .top .space {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: -3px -6px;
+  padding: 3px 6px;
+}
+#side .space:is(:hover, [aria-expanded="true"]) {
+  background: var(--hover);
+}
+#side .space > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#side .rest {
+  gap: 0;
+  padding-inline-start: 22px;
+}
+#side .empty {
+  padding: 4px 22px;
+}
+#side .last {
+  margin-top: 19px;
+}
+#side :focus-visible {
+  outline-offset: -2px;
+}
+@media (max-width: 800px) {
+  /* There is no room beside the page, so it lies above it. It is only drawn when someone asked for it. */
+  #side {
+    display: block;
+    position: fixed;
+    inset: 0 20% 0 0;
+    z-index: 25;
+    box-shadow: 0 0 0 100vmax #0007;
+  }
+  .side > .beside {
+    position: fixed;
+    inset: 0;
+    z-index: 24;
+  }
+}
+
+/* What a person has to know stands between the bar and the page, and takes no room as long as there is nothing. */
+#news {
+  position: absolute;
+}
+#news:not(:empty) {
+  position: static;
+  grid-row: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px 14px;
+  background: var(--yellow);
+  font-size: 0.90625rem;
+  overflow-wrap: anywhere;
+}
+#news > p {
+  flex: 1;
+  padding: 9px 18px;
+}
+main:has(> #news:not(:empty)) {
+  grid-template-rows: 46px auto minmax(0, 1fr);
+}
+#bar {
+  grid-row: 1;
+}
+#scroll {
+  grid-row: -2 / -1;
+  outline: 0;
+}
+/* In the design it is a box to write in, and its height is a whole number. A half pixel here would move all below it. */
+#title {
+  margin-bottom: calc(12px + round(down, 1lh, 1px) - 1lh);
+  overflow-wrap: anywhere;
+}
+/* The rule above knows one line only. Where the browser can round the height of all lines, it does. */
+@supports (height: calc-size(auto, round(size, 1px))) {
+  #title {
+    height: calc-size(auto, round(size, 1px));
+    margin-bottom: 12px;
+  }
+}
+/* In the design the editing library puts these into the page by itself. Here it may not, and without them a space at the end
+   of a line is lost while someone writes. */
+.tiptap {
+  position: relative;
+  overflow-wrap: break-word;
+  white-space: break-spaces;
+  font-variant-ligatures: none;
+}
+.tiptap [contenteditable="false"] {
+  white-space: normal;
+}
+.tiptap pre {
+  white-space: pre-wrap;
+}
+.menu [role="alert"] {
+  padding: 5px 9px;
+  max-width: 260px;
+  font-size: 0.875rem;
+}
+/* What someone else just changed. The colour goes away by itself. */
+.tiptap .came {
+  background: var(--yellow);
+  border-radius: 4px;
+}
+/* A theme of colours that the system sets takes away grounds, so what they say needs a line. */
+@media (forced-colors: active) {
+  :is(.glyph, .pic, .tag, .callout) {
+    border: 1px solid;
+  }
+  .row.on {
+    outline: 2px solid Highlight;
+  }
+  .vbar [aria-current] {
+    border-bottom: 2px solid;
+  }
+}
+/* All of a page goes on paper, and not only what is in sight. */
+@media print {
+  html,
+  body,
+  main {
+    display: block;
+    height: auto;
+    overflow: visible;
+  }
+  #side,
+  #bar {
+    display: none;
+  }
+}
+
+/* The editing library puts its first three rules into the page by itself, which our app does not let it. Without them a
+ * space at the end of a line is lost while someone writes. */
+.tiptap {
+  position: relative;
+  overflow-wrap: break-word;
+  white-space: break-spaces;
+  font-variant-ligatures: none;
+}
+.tiptap [contenteditable="false"] {
+  white-space: normal;
+}
+.tiptap pre {
+  white-space: pre-wrap;
+}
+/* Why what was typed into a menu cannot be taken. */
+.menu [role="alert"] {
+  margin: 4px 8px 6px;
+  color: var(--ink);
+  font-size: 13px;
+}
+/* In the dark theme the quiet letters are too faint on the yellow ground: 3.6 to 1, and 4.5 is the least. */
+:is(.banner, #news) :is(.soft, .more, .quiet, .compared-says, dt) {
+  color: light-dark(var(--soft), var(--ink));
+}
+/* The rest of the app has lists without signs. In a text they have those that a browser gives them. */
+.tiptap ul:not([data-type="taskList"]),
+.tiptap ol {
+  list-style: revert;
+}
+/* A list can have a box to tick between other lines. */
+.tiptap ul:not([data-type="taskList"]) > li[data-checked] {
+  display: flex;
+  gap: 9px;
+}
+
+/* What is inside a part that is closed. In the design the editing library hides it. On paper all of it is seen. */
+@media not print {
+  .tiptap [data-type="details"]:not(.is-open) > div > :not(summary) {
+    display: none;
+  }
+}
+/* The covers to choose from, as large as in the design. */
+.menu .picture {
+  display: block;
+  flex: none;
+  width: 225px;
+  height: 44px;
+  overflow: hidden;
+  border-radius: 6px;
+}
+
+/* A link in a line is as high as its letters. This makes it large enough for a finger, and moves nothing. */
+#doc :is(a, .men) {
+  padding-block: 3px;
+}
+/* All of a row on Today can be pressed already, and more would make the row higher. */
+#doc .news b > a {
+  padding-block: 0;
+}
+
+/* The name of a page has the colour of its text, as in the design. There it is no link, and so not blue. */
+:is(.tiptap, .page-text) a.men {
+  color: inherit;
+}
+
+/* The same for a box to tick. */
+.tiptap li[data-checked] > label {
+  align-self: start;
+  padding: 4px;
+  margin: -4px;
+}
+
+/* A value that leads somewhere has the colour of the others, and room for a finger. */
+.prop .value a {
+  display: inline-block;
+  padding: 5px 0;
+  overflow-wrap: anywhere;
+  color: inherit;
+  text-decoration: none;
+}
+.prop .value a:hover {
+  background: var(--hover);
+  border-radius: 4px;
+}

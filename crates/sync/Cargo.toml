@@ -1,0 +1,30 @@
+[package]
+name = "factkeep-sync"
+description = "Keeps a folder of a person and the pages of a space in step"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+base64.workspace = true
+factkeep-app.workspace = true
+factkeep-contract.workspace = true
+factkeep-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+rustix = { workspace = true, features = ["fs"] }
+
+[dev-dependencies]
+factkeep-example.workspace = true
+factkeep-store-memory.workspace = true
+pollster.workspace = true
+tempfile.workspace = true

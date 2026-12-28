@@ -7,7 +7,7 @@ use crate::keys::origin;
 pub fn sign_in(server: &Server, key: &str) -> String {
     let answer =
         server.ask("POST", "/sign-in", &origin(&server.address), format!("key={key}").as_bytes()).is(303);
-    assert_eq!(answer.header("location"), Some("/"));
+    assert_eq!(answer.header("location"), Some("/today"));
     let cookie = answer.header("set-cookie").unwrap();
     for part in ["HttpOnly", "SameSite=Strict", "Path=/"] {
         assert!(cookie.contains(part), "{cookie}");
@@ -48,6 +48,128 @@ fn a_person_signs_in_and_out() {
     let out = server.ask("POST", "/sign-out", &ours, b"").is(303);
     assert!(out.header("set-cookie").unwrap().contains("Max-Age=0"));
     get(&server, &cookie, "/v1/me").refused(401, "no_key");
+}
+
+/// The place in the form for signing in, as a browser reads it.
+fn wanted(page: &str) -> String {
+    let (_, rest) = page.split_once("name=\"to\" value=\"").unwrap_or_else(|| panic!("no place: {page}"));
+    let (value, _) = rest.split_once('"').unwrap();
+    value.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&amp;", "&")
+}
+
+/// Sends the form for signing in as a browser does.
+fn enter(server: &Server, to: &str, key: &str) -> Answer {
+    let to: String = to.bytes().map(|byte| format!("%{byte:02X}")).collect();
+    let form = format!("to={to}&key={key}");
+    server.ask("POST", "/sign-in", &origin(&server.address), form.as_bytes())
+}
+
+/// Scenario: first-steps: Someone follows a link before they sign in
+/// Scenario: team-day: A person signs in
+#[test]
+fn signing_in_leads_to_the_page_that_was_opened() {
+    let folder = Folder::new();
+    let key = folder.key("acme", "people/ana", "approve").1;
+    let agent = folder.key("acme", "agents/writer", "work").1;
+    let server = folder.serve();
+    let long = format!("/w/reports/energy?q={}", "x".repeat(5_000));
+    for (path, leads) in [
+        ("/", "/"),
+        ("/?state=ready", "/?state=ready"),
+        ("/plugins", "/plugins"),
+        ("/t/a", "/t/a"),
+        ("/w/reports/energy?v=2", "/w/reports/energy?v=2"),
+        ("/w/reports/energy?v=3&since=1&side=1", "/w/reports/energy?v=3&since=1&side=1"),
+        ("/artifacts?q=a%0D%0Ab+%22c%22%26d", "/artifacts?q=a%0D%0Ab+%22c%22%26d"),
+        ("/artifacts?to=//example.com", "/artifacts?to=//example.com"),
+        // The form has little room, so a query that does not fit is left out.
+        (&long, "/w/reports/energy"),
+    ] {
+        let page = server.ask("GET", path, &[HTML], b"").is(200).text();
+        assert!(page.contains("name=\"key\"") && !page.contains("acme"), "{path}: {page}");
+        assert_eq!(wanted(&page), leads);
+        let wrong = enter(&server, leads, "fk_0").is(401).text();
+        assert_eq!(wanted(&wrong), leads, "the next try leads there too");
+        let no_person = enter(&server, leads, &agent).is(403).text();
+        assert_eq!(wanted(&no_person), leads);
+        assert!(!wrong.contains("fk_0") && !no_person.contains(&agent));
+        let answer = enter(&server, leads, &key).is(303);
+        // Whoever asked for no page in particular begins with their day.
+        let there = if leads == "/" { "/today" } else { leads };
+        assert_eq!(answer.header("location"), Some(there));
+        assert!(!answer.head.contains(&key), "{}", answer.head);
+        let cookie = answer.header("set-cookie").unwrap().split(';').next().unwrap().to_owned();
+        // The pages before the new app name the person. That app asks who it is, and a stranger never gets it.
+        let page = get(&server, &cookie, leads).is(200).text();
+        assert!(page.contains("people/ana") || page.contains("/built/"), "{leads}");
+    }
+    let board = server.with(&agent, "GET", "/", b"").is(200).text();
+    assert!(board.starts_with("# The board"), "a program gets what it got: {board}");
+    let log = server.log.lock().unwrap().join("\n");
+    assert!(log.contains("/sign-in") && !log.contains("fk_") && !log.contains("energy"), "{log}");
+}
+
+/// What stands in an address cannot get out of the form.
+#[test]
+fn an_address_writes_nothing_into_the_page() {
+    let folder = Folder::new();
+    let server = folder.serve();
+    let path = "/artifacts?q=\"><script>alert(1)</script>&amp;";
+    // A browser encodes this in an address. A form can hold it as it is.
+    let page = enter(&server, path, "fk_0").is(401).text();
+    assert!(!page.contains("<script") && !page.contains("q=\""), "{page}");
+    assert_eq!(wanted(&page), path);
+}
+
+/// Scenario: first-steps: A form names a foreign place
+#[test]
+fn signing_in_leads_to_no_foreign_place() {
+    let folder = Folder::new();
+    let key = folder.key("acme", "people/ana", "approve").1;
+    let server = folder.serve();
+    for to in [
+        "https://example.com/w/a",
+        "http:/w/a",
+        "example.com",
+        "javascript:alert(1)",
+        "//example.com",
+        "//example.com/w/a",
+        "///example.com",
+        "/w//example.com",
+        "/\\example.com",
+        "\\\\example.com",
+        "/w/a\\b",
+        "/w/a?v=1\\",
+        "/\t/example.com",
+        "/w/a?v=1\r\nSet-Cookie: a=b",
+        "/w/a?v=1\nx",
+        "/w/a?v=\0",
+        "/w/a?v=\u{7f}",
+        "\n/w/a",
+        "/w/a?v=1 2",
+        "/w/a?v=\u{e9}",
+        "/w/../sign-out",
+        "/w/%2e%2e/a",
+        "/some/page",
+        "/sign-out",
+        "/v1/me",
+        "/team.js",
+        "start",
+        "",
+    ] {
+        let answer = enter(&server, to, &key).is(303);
+        assert_eq!(answer.header("location"), Some("/today"), "{to:?}");
+        assert!(
+            answer.head.matches("et-cookie").count() + answer.head.matches("et-Cookie").count() == 1,
+            "{to:?}"
+        );
+        // A wrong key keeps nothing of it either.
+        assert!(!enter(&server, to, "fk_0").is(401).text().contains("name=\"to\""), "{to:?}");
+    }
+    // Neither does an address that is no page. It leads to the Board, as before.
+    for path in ["/some/page", "/w//example.com", "/w/A"] {
+        assert_eq!(server.ask("GET", path, &[HTML], b"").is(303).header("location"), Some("/"), "{path}");
+    }
 }
 
 /// Scenario: server: Another page uses the cookie

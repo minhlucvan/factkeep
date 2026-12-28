@@ -31,7 +31,7 @@ pub fn put(store: &impl Store, name: &str, fact: Fact) -> Version {
     let version = seen[0].as_ref().map(|record| record.version);
     let expected = vec![Expected { key: key.clone(), version }];
     let done =
-        block_on(store.commit(vec![Write { key, fact }], expected, by())).unwrap_or_else(|e| panic!("{e}"));
+        block_on(store.commit(vec![Write::new(key, fact)], expected, by())).unwrap_or_else(|e| panic!("{e}"));
     done.versions[0]
 }
 
@@ -43,14 +43,14 @@ pub fn quoted(value: impl Into<Value>, source: &str, quote: &str, public: &str) 
 }
 
 pub fn artifact(title: &str, body: Body, cites: Vec<Cite>, rests_on: &[(&str, u64)]) -> Fact {
-    let value = Artifact { title: title.into(), body, cites }.to_value();
+    let value = Artifact { title: title.into(), body, cites, from_file: None, trashed: false }.to_value();
     let mut fact = Fact::new(value, Kind::Derived, Status::Proposed);
     fact.rests_on = under(rests_on);
     fact
 }
 
 fn under(rests_on: &[(&str, u64)]) -> Vec<Dependency> {
-    rests_on.iter().map(|&(name, version)| Dependency { key: key(name), version: Version(version) }).collect()
+    rests_on.iter().map(|&(name, version)| Dependency::new(key(name), Version(version))).collect()
 }
 
 pub fn cell(row: &str, column: &str, source: &str) -> Cite {

@@ -1,0 +1,12 @@
+.right {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  /* The words begin where those of all other lines do. */
+  margin: -5px 0 -5px -8px;
+}
+.run a {
+  padding-block: 3px;
+  color: inherit;
+}

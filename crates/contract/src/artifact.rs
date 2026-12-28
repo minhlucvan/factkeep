@@ -1,15 +1,16 @@
 use std::collections::BTreeMap;
 
+use schemars::JsonSchema;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::path;
 use crate::reserved::{ARTIFACT, REVIEW, REVIEWS};
-use crate::{Dependency, Fact, Key, Record, Version};
+use crate::{Dependency, Fact, FromFile, Key, Record, Version};
 
 /// Something an agent made from facts. It is the value of a fact, under the single name `_artifact`.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Artifact {
     /// What a person calls it.
@@ -19,10 +20,17 @@ pub struct Artifact {
     /// Which places in it come from which facts.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub cites: Vec<Cite>,
+    /// The file of a folder outside that it is, if it came from one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from_file: Option<FromFile>,
+    /// Whether it is in the trash. A version with this mark still holds what was there, so a new version without it
+    /// brings all back.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub trashed: bool,
 }
 
 /// What an artifact holds.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, JsonSchema, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Body {
     /// A document in Markdown. HTML in it is read as plain words.
@@ -43,7 +51,7 @@ pub enum Body {
 }
 
 /// A file that is kept outside the store.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct FileRef {
     /// The SHA-256 of the bytes, as 64 lower case hex digits.
@@ -53,7 +61,7 @@ pub struct FileRef {
 }
 
 /// Rows under named columns. The first cell of a row is its name.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Table {
     /// The column names.
@@ -63,7 +71,7 @@ pub struct Table {
 }
 
 /// A file with its type.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct File {
     /// Its name, for a download. It never decides where bytes are read.
@@ -74,8 +82,20 @@ pub struct File {
     pub bytes: Bytes,
 }
 
+/// The type of a file that people open with a program of their own, by the ending of its name. `None` for all others.
+pub fn document_type(name: &str) -> Option<&'static str> {
+    let (_, ending) = name.rsplit_once('.')?;
+    match &*ending.to_ascii_lowercase() {
+        "xlsx" => Some("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
+        "docx" => Some("application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
+        "pptx" => Some("application/vnd.openxmlformats-officedocument.presentationml.presentation"),
+        "pdf" => Some("application/pdf"),
+        _ => None,
+    }
+}
+
 /// The bytes of a file.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum Bytes {
     /// A small file, kept in the fact.
@@ -90,7 +110,7 @@ pub enum Bytes {
 }
 
 /// One place in an artifact, and the fact it comes from.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Cite {
     /// The place.
@@ -100,7 +120,7 @@ pub struct Cite {
 }
 
 /// A place in an artifact, named so that it can be found again in a later version.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum Place {
     /// Exact words in one paragraph, heading or list item.
@@ -131,7 +151,7 @@ pub enum Place {
 /// What a person or an agent said about one version of a fact, under the single name `_review`.
 ///
 /// The fact that holds it rests on that version, and its `text` holds the words.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Review {
     /// What was done.
@@ -147,7 +167,7 @@ pub struct Review {
 }
 
 /// What a review does.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Act {
     /// Says something. It is open while its fact is proposed.
@@ -156,14 +176,28 @@ pub enum Act {
     Approve,
     /// Asks for a better version.
     Refuse,
+    /// Lets the work that made this version go on with it. A person has yet to sign that work, so this is no approval.
+    LetOn,
 }
 
-/// Why a value marked as an artifact or a review is not one.
+impl Act {
+    /// Whether work goes on after this. Only `Approve` says that a person approved something.
+    pub fn goes_on(self) -> bool {
+        matches!(self, Self::Approve | Self::LetOn)
+    }
+
+    /// What `LetOn` means, in the same words everywhere. `by` is the person, as a reader calls them.
+    pub fn let_on(by: Option<&str>) -> String {
+        format!("{} let the work go on with this, and it is not signed yet", by.unwrap_or("A person"))
+    }
+}
+
+/// Why a value marked as an artifact, a review or a tip is not one.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 #[error("this value has the mark `{mark}` but cannot be read: {problem}")]
 pub struct InvalidShape {
-    mark: &'static str,
-    problem: String,
+    pub(crate) mark: &'static str,
+    pub(crate) problem: String,
 }
 
 impl Artifact {
@@ -173,6 +207,13 @@ impl Artifact {
             Some(problem) => Err(InvalidShape { mark: ARTIFACT, problem }),
             None => Ok(artifact),
         }))
+    }
+
+    /// Whether a fact is an artifact in the trash. No list and no search shows it, and who names it can still read it.
+    pub fn is_trashed(fact: &Fact) -> bool {
+        // Most are not, and reading each of them as a whole would take long.
+        fact.value[ARTIFACT]["trashed"] == true
+            && matches!(Self::read(fact), Some(Ok(Self { trashed: true, .. })))
     }
 
     /// The value to store.
@@ -190,6 +231,11 @@ impl Artifact {
     }
 
     fn problem(&self) -> Option<String> {
+        if let Some(problem) =
+            self.from_file.as_ref().and_then(|file| file.problem().or_else(|| bad_hash(&file.sha256)))
+        {
+            return Some(format!("`from_file`: {problem}"));
+        }
         match &self.body {
             Body::Table(Table { columns, rows }) => {
                 let (index, row) = rows.iter().enumerate().find(|(_, row)| row.len() != columns.len())?;
@@ -209,7 +255,7 @@ impl Artifact {
     }
 }
 
-fn bad_hash(sha256: &str) -> Option<String> {
+pub(crate) fn bad_hash(sha256: &str) -> Option<String> {
     let hex = |c: char| c.is_ascii_digit() || ('a'..='f').contains(&c);
     let good = sha256.len() == 64 && sha256.chars().all(hex);
     (!good).then(|| "`sha256` must be 64 lower case hex digits".to_owned())
@@ -235,6 +281,12 @@ impl Review {
     /// The key of the latest decision about a fact. Its history holds the earlier ones.
     pub fn decision_key(of: &Key) -> Key {
         below(of, Some("decision"))
+    }
+
+    /// The fact that a key holds the decision about. `None` if it is no key of a decision.
+    pub fn decides(key: &Key) -> Option<Key> {
+        let of = key.as_str().strip_prefix(REVIEWS)?.strip_prefix('/')?.strip_suffix("/decision")?;
+        Some(Key::known(of.into()))
     }
 
     /// The key of a comment about a fact. Take the first number that is free.
@@ -264,13 +316,16 @@ fn below(of: &Key, name: Option<&str>) -> Key {
     Key::known(format!("{REVIEWS}/{of}{name}"))
 }
 
-fn unwrap<T: DeserializeOwned>(value: &Value, mark: &'static str) -> Option<Result<T, InvalidShape>> {
+pub(crate) fn unwrap<T: DeserializeOwned>(
+    value: &Value,
+    mark: &'static str,
+) -> Option<Result<T, InvalidShape>> {
     let object = value.as_object().filter(|object| object.len() == 1)?;
     let inner = object.get(mark)?;
     Some(serde_json::from_value(inner.clone()).map_err(|e| InvalidShape { mark, problem: e.to_string() }))
 }
 
-fn wrap(shape: &impl Serialize, mark: &str) -> Value {
+pub(crate) fn wrap(shape: &impl Serialize, mark: &str) -> Value {
     // These shapes hold only strings, numbers and JSON, so this cannot fail.
     serde_json::json!({ mark: shape })
 }
@@ -298,6 +353,11 @@ mod tests {
         let key = Key::parse("spend/search").unwrap();
         let places = [cell, quote, Place::Element("total".into())];
         let cites: Vec<_> = places.into_iter().map(|at| Cite { at, key: key.clone() }).collect();
+        let from = Some(FromFile {
+            folder: Key::parse("sys/folders/shop").unwrap(),
+            path: "Chi tiêu/Tháng 7.md".into(),
+            sha256: "0f".repeat(32),
+        });
         let file = |bytes| Body::File(File { name: "a.png".into(), media: "image/png".into(), bytes });
         for body in [
             Body::Markdown("# Spend\n".into()),
@@ -312,10 +372,37 @@ mod tests {
             )])),
             Body::Folder(BTreeMap::new()),
         ] {
-            let artifact = Artifact { title: "Chi tiêu".into(), body, cites: cites.clone() };
+            let artifact = Artifact {
+                title: "Chi tiêu".into(),
+                body,
+                cites: cites.clone(),
+                from_file: from.clone(),
+                trashed: from.is_some(),
+            };
             let text = serde_json::to_string(&fact(artifact.to_value())).unwrap();
             let stored: Fact = serde_json::from_str(&text).unwrap();
             assert_eq!(Artifact::read(&stored).unwrap().unwrap(), artifact);
+        }
+    }
+
+    #[test]
+    fn a_file_outside_that_leads_astray_is_refused() {
+        let file = |folder: &str, path: &str| {
+            let from = json!({"folder": folder, "path": path, "sha256": "0f".repeat(32)});
+            Artifact::read(&fact(
+                json!({"_artifact": {"title": "A", "body": {"markdown": "x"}, "from_file": from}}),
+            ))
+        };
+        file("sys/folders/shop", "Notes/Weekly plan.md").unwrap().unwrap();
+        for (folder, path, says) in [
+            ("sys/folders/shop", "../x", "`..`"),
+            ("sys/folders/shop", "/etc/x", "empty name"),
+            ("sys/folders/shop", "", "empty name"),
+            ("notes/shop", "x", "no place for the rule"),
+            ("sys/folders/shop/more", "x", "no place for the rule"),
+        ] {
+            let refused = file(folder, path).unwrap().unwrap_err().to_string();
+            assert!(refused.contains(says) && refused.contains("from_file"), "{refused}");
         }
     }
 
@@ -401,6 +488,10 @@ mod tests {
     fn reviews_have_keys_that_name_their_fact() {
         let report = Key::parse("reports/q3").unwrap();
         assert_eq!(Review::decision_key(&report).as_str(), "sys/reviews/reports/q3/decision");
+        assert_eq!(Review::decides(&Review::decision_key(&report)), Some(report.clone()));
+        for other in ["sys/reviews/decision", "sys/reviews/a/c1", "a/decision", "sys/reviews/a/decision/c1"] {
+            assert_eq!(Review::decides(&Key::parse(other).unwrap()), None, "{other}");
+        }
         assert_eq!(Review::comment_key(&report, 12), Key::parse("sys/reviews/reports/q3/c12").unwrap());
         assert!(Review::comment_key(&report, 1).is_within(&Review::scope(&report)));
         assert!(Review::is_review_key(&Review::scope(&report)));

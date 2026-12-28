@@ -216,7 +216,7 @@ fn git_shows_the_author() {
     let store = repo.open();
     let by = Author { agent: Some("importer".into()), session: Some("run 7".into()), ..Author::default() };
     let fact = number(1);
-    let writes = vec![Write { key: key("a"), fact }];
+    let writes = vec![Write::new(key("a"), fact)];
     block_on(store.commit(writes, vec![Expected { key: key("a"), version: None }], by.clone())).unwrap();
     let message = repo.git(&["log", "-1", "--format=%B"]);
     assert!(message.contains("\nFactkeep-Agent: importer\nFactkeep-Session: run 7"), "{message}");
@@ -251,7 +251,7 @@ fn git_settings_do_not_change_the_author() {
         repo.git(&["config", name, value]);
     }
     let by = Author { person: Some("Đặng Hà".into()), ..Author::default() };
-    let writes = vec![Write { key: key("a"), fact: number(1) }];
+    let writes = vec![Write::new(key("a"), number(1))];
     let store = repo.open();
     block_on(store.commit(writes, vec![Expected { key: key("a"), version: None }], by.clone())).unwrap();
     assert_eq!(get(&store, "a", At::Latest).unwrap().by, by);
@@ -259,11 +259,145 @@ fn git_settings_do_not_change_the_author() {
     // Git would record this name wrongly, so nothing may be written.
     repo.git(&["config", "i18n.commitEncoding", "ISO-8859-1"]);
     let again = |by: &Author| {
-        let writes = vec![Write { key: key("b"), fact: number(1) }];
+        let writes = vec![Write::new(key("b"), number(1))];
         block_on(store.commit(writes, vec![Expected { key: key("b"), version: None }], by.clone()))
     };
     let error = again(&by).unwrap_err().to_string();
     assert!(error.contains("git config i18n.commitEncoding UTF-8"), "{error}");
     assert_eq!(names(&store, At::Latest), ["a"]);
     again(&Author { person: Some("Ha".into()), ..Author::default() }).unwrap();
+}
+
+/// Everything a store says about every commit, also where it refuses.
+fn all_answers(store: &VaultStore) -> Vec<String> {
+    let mut changed = block_on(store.changed(CommitId(0), usize::MAX)).unwrap();
+    changed.unreadable.sort_by(|one, other| one.key.cmp(&other.key));
+    let commits = (0..=changed.last.0).map(|commit| At::Commit(CommitId(commit)));
+    let mut answers = vec![format!("{changed:?}")];
+    for at in commits.chain([At::Latest]) {
+        let keys = block_on(store.scan(None, Page::first(usize::MAX), at));
+        let history = block_on(store.history(keys.as_deref().unwrap_or_default(), at));
+        answers.push(format!("{at:?} {keys:?} {history:?}"));
+    }
+    answers
+}
+
+/// Scenario: vault-store: A long history is not read again
+#[test]
+fn an_open_store_does_not_read_old_commits_again() {
+    let repo = Repo::new();
+    repo.put("shop/a.md", "---\nstatus: supported\nvalue: 1\n---\n");
+    repo.commit_all();
+    let folder = repo.git(&["rev-parse", "HEAD:shop"]);
+    repo.put("shop/a.md", "---\nstatus: supported\nvalue: 2\n---\n");
+    repo.commit_all();
+    let store = repo.open();
+    assert_eq!(versions(&store, "shop/a"), [(1, 1), (2, 2)]);
+
+    // Without this, Git cannot say what the first commit changed.
+    let (start, rest) = folder.trim().split_at(2);
+    std::fs::remove_file(repo.dir.path().join(".git/objects").join(start).join(rest)).unwrap();
+    assert!(VaultStore::open(&repo.vault, repo.clock.clock()).is_err());
+
+    write(&store, &[("shop/a", number(3), Some(2))]).unwrap();
+    repo.put("shop/a.md", "---\nstatus: supported\nvalue: 4\n---\n");
+    repo.commit_all();
+    assert_eq!(versions(&store, "shop/a"), [(1, 1), (2, 2), (3, 3), (4, 4)]);
+}
+
+/// Scenario: vault-store: People use Git beside an open store
+#[test]
+fn an_open_store_agrees_with_a_fresh_one() {
+    let repo = Repo::with_vault("notes");
+    // Git takes a folder away when a branch has nothing in it.
+    std::fs::write(repo.dir.path().join(".git/info/exclude"), "stays\n").unwrap();
+    repo.put("stays", "");
+    let store = repo.open();
+    let agree = |step: &str| assert_eq!(all_answers(&store), all_answers(&repo.open()), "after: {step}");
+    let note = |name: &str, value: i64| {
+        repo.put(name, &format!("---\nstatus: supported\nvalue: {value}\nrests_on: [\"[[a]]\"]\n---\n"));
+    };
+    let mut turn = 0;
+    // The store writes between the steps, so that it always knows the last commit but one.
+    let mut writes = || {
+        turn += 1;
+        write(&store, &[(&format!("own-{turn}"), number(turn), None)]).unwrap();
+    };
+    agree("nothing");
+    writes();
+    agree("a first commit of its own");
+    note("a.md", 1);
+    note("b.md", 1);
+    repo.commit_all();
+    agree("a commit by a person");
+    note("a.md", 2);
+    repo.commit_all();
+    note("a.md", 3);
+    repo.commit_all();
+    writes();
+    agree("two commits by a person and one of its own");
+    std::fs::write(repo.dir.path().join("outside.txt"), "x").unwrap();
+    repo.commit_all();
+    agree("a commit outside the folder");
+    note("b.md", 2);
+    repo.commit_all_at("2020-01-01T00:00:00Z");
+    agree("a commit with an old date");
+    repo.git(&["mv", "notes/b.md", "notes/c.md"]);
+    repo.commit_all();
+    agree("a note with another name");
+    repo.put("c.md", "---\nstatus: supported\nvalue: [\n---\n");
+    repo.commit_all();
+    agree("a mistake in a note");
+    note("c.md", 5);
+    repo.git(&["add", "-A"]);
+    repo.git(&["commit", "-q", "--amend", "-m", "again"]);
+    agree("an amended commit");
+    writes();
+    repo.git(&["reset", "-q", "--hard", "HEAD~2"]);
+    agree("a reset to an older commit");
+
+    // The merge has the commit that the store knows as its first parent, then as its second.
+    for is_second in [false, true] {
+        repo.git(&["switch", "-q", "-c", "side"]);
+        note("side.md", if is_second { 7 } else { 6 });
+        repo.commit_all();
+        note("side.md", if is_second { 9 } else { 8 });
+        repo.commit_all();
+        repo.git(&["switch", "-q", "main"]);
+        writes();
+        agree("a commit beside a branch");
+        if is_second {
+            repo.git(&["switch", "-q", "side"]);
+            repo.git(&["merge", "-q", "--no-ff", "-m", "merge", "main"]);
+            agree("a merge that has the known commit as its second parent");
+            repo.git(&["branch", "-q", "-f", "main", "side"]);
+            repo.git(&["switch", "-q", "main"]);
+        } else {
+            repo.git(&["merge", "-q", "--no-ff", "-m", "merge", "side"]);
+        }
+        agree("a merge");
+        repo.git(&["branch", "-q", "-D", "side"]);
+    }
+
+    repo.git(&["switch", "-q", "--orphan", "empty"]);
+    agree("a branch without a commit");
+    note("d.md", 1);
+    repo.commit_all();
+    agree("the first commit of another branch");
+    repo.git(&["switch", "-q", "main"]);
+    agree("back on the first branch");
+    // A page that is a fact only with the new settings.
+    repo.put("page.md", "---\nstatus: checked\nvalue: 1\n---\n");
+    repo.commit_all();
+    agree("a page");
+    repo.put("factkeep.toml", "[status]\nchecked = \"supported\"\n");
+    note("e.md", 1);
+    repo.commit_all();
+    agree("other settings");
+    repo.put("page.md", "---\nstatus: checked\nvalue: 2\n---\n");
+    repo.commit_all();
+    writes();
+    agree("a commit after other settings");
+    note("a.md", 99);
+    agree("an edit that is not committed");
 }

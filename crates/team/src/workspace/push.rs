@@ -2,18 +2,21 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::wire::Refusal;
 use factkeep_contract::{
-    Artifact, Body, Bytes, Dependency, File, FileRef, Key, Record, State, Task, Version, path_problem,
+    Artifact, Body, Bytes, Dependency, Drafted, Fact, File, FileRef, Key, Kind, Record, State, Status, Task,
+    Version, Write, path_problem,
 };
-use serde_json::Value;
+use serde_json::{Map, Value, json};
 
 use super::disk::Disk;
 use super::list::{Entry, Is, OnDisk, Sending};
 use super::pull::{fetch, is_in, lay_out};
+use super::single::mandate_title;
+use super::words::{LEARNED, STAYS};
 use super::{Aside, Desk, LARGEST, Stopped, Workspace};
 use crate::artifact::{can_be_readable, ending, heading, media, readable};
 use crate::files::Hash;
 use crate::names;
-use crate::shapes::{Held, Made, NewTask, Push};
+use crate::shapes::{Held, LockedPage, Made, NewTask, Push};
 
 /// The folder for what an agent keeps for itself. A push never looks into it.
 pub(super) const SCRATCH: &str = "scratch";
@@ -40,6 +43,8 @@ pub struct Changes {
     pub facts: usize,
     /// How many tasks in `next.json` were not sent.
     pub next: usize,
+    /// How many entries of `tips.json` were not sent.
+    pub tips: usize,
     /// Files that a push does not send. As long as there is one, a push is refused.
     pub not_sent: Vec<Stray>,
     /// Versions of others that someone must look at first.
@@ -52,6 +57,12 @@ pub struct Sent {
     /// Every artifact and fact that was written, with its version. It has those of an earlier push whose answer
     /// never came.
     pub written: Vec<Dependency>,
+    /// Those of them that are drafts, with the place that a yes gives them.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub drafts: Vec<Drafted>,
+    /// Those of them that a person locked in the app.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub locked: Vec<LockedPage>,
     /// The tasks that were made.
     pub tasks: Vec<Key>,
     /// Whether the task is finished.
@@ -66,17 +77,54 @@ pub(super) struct Found {
     pub files: Vec<OnDisk>,
 }
 
+/// One entry of `tips.json`: a tip that was used, or one that is new or changed.
+enum Learned {
+    Used(Dependency),
+    Wrote(Made),
+}
+
+impl Learned {
+    fn read(mut entry: Map<String, Value>) -> Result<Self, String> {
+        if let Some(used) = entry.remove("used") {
+            if let Some(other) = entry.keys().next() {
+                return Err(format!("an entry with `used` has nothing else, and this has `{other}`"));
+            }
+            let used = used.as_str().unwrap_or_default();
+            let both = used.rsplit_once('@').and_then(|(key, version)| {
+                Some(Dependency::new(Key::parse(key).ok()?, Version(version.parse().ok()?)))
+            });
+            let help = || format!("`{used}` needs its version, as `tips.md` shows it, such as `{used}@1`");
+            return both.map(Self::Used).ok_or_else(help);
+        }
+        let key = entry.remove("key").unwrap_or_default();
+        let key = Key::parse(key.as_str().unwrap_or_default()).map_err(|error| error.to_string())?;
+        let saw = entry.remove("saw").map(serde_json::from_value).transpose();
+        let saw = saw.map_err(|error| format!("`saw` of `{key}` is no version: {error}"))?;
+        let artifact = json!({"_tip": entry});
+        let fact = Fact::new(artifact.clone(), Kind::Derived, Status::Proposed);
+        Write::new(key.clone(), fact).check().map_err(|error| error.to_string())?;
+        Ok(Self::Wrote(Made { key, saw, artifact }))
+    }
+}
+
 struct Look {
     new: Vec<Found>,
     changed: Vec<Found>,
     not_sent: Vec<Stray>,
     facts: Vec<(Hash, Value)>,
     next: Vec<(Hash, NewTask)>,
+    learned: Vec<(Hash, Learned)>,
+    /// What needs no change. Only the end of the task says it.
+    stays: BTreeMap<Key, String>,
 }
 
 impl Look {
     fn is_empty(&self) -> bool {
-        self.new.is_empty() && self.changed.is_empty() && self.facts.is_empty() && self.next.is_empty()
+        self.new.is_empty()
+            && self.changed.is_empty()
+            && self.facts.is_empty()
+            && self.next.is_empty()
+            && self.learned.is_empty()
     }
 
     fn found(&self) -> impl Iterator<Item = &Found> {
@@ -94,6 +142,7 @@ impl Workspace {
             changed: paths(&look.changed),
             facts: look.facts.len(),
             next: look.next.len(),
+            tips: look.learned.len(),
             not_sent: look.not_sent,
             asides: self.asides()?.0,
         })
@@ -113,11 +162,13 @@ impl Workspace {
         refuse_strays(&look.not_sent)?;
         let mut sent = Sent {
             written: before.clone().unwrap_or_default(),
+            drafts: Vec::new(),
+            locked: Vec::new(),
             tasks: Vec::new(),
             finished: self.list.finished,
         };
         if self.list.finished && !look.is_empty() {
-            let first = look.found().next().map_or("facts.json or next.json", |found| &*found.path);
+            let first = look.found().next().map_or("what a JSON file has", |found| &*found.path);
             return Err(Stopped::Folder(format!(
                 "the task is finished, so `{first}` cannot be sent with it: ask for a new task, or use \
                  `factkeep artifact put`"
@@ -134,8 +185,9 @@ impl Workspace {
             self.disk.save(&self.list)?;
             return Ok(sent);
         }
-        let has_result = task.is_some_and(|task| !task.outputs.is_empty() || task.asked > 0);
-        if look.is_empty() && !has_result && note.trim().is_empty() {
+        let has_result = task
+            .is_some_and(|task| !task.outputs.is_empty() || task.asked > 0 || !task.tips.learned.is_empty());
+        if look.is_empty() && look.stays.is_empty() && !has_result && note.trim().is_empty() {
             return Err(Stopped::Folder(
                 "the task has no result yet: write one into `outputs/`, or say with --note why there is none"
                     .into(),
@@ -156,7 +208,10 @@ impl Workspace {
             // The answer may be lost and the work written. The next push finds out.
             Err(refusal) => return Err(refusal.into()),
         };
+        self.list.know(&pushed.drafts);
         self.settle(sending, &pushed.written, pushed.held)?;
+        sent.drafts = pushed.drafts;
+        sent.locked = pushed.locked;
         sent.written.extend(pushed.written);
         sent.tasks = pushed.tasks;
         sent.finished = done;
@@ -182,6 +237,7 @@ impl Workspace {
             message: why,
             current: None,
             store: None,
+            taken: None,
         })))
     }
 
@@ -205,8 +261,10 @@ impl Workspace {
             self.disk.save(&self.list)?;
             return Ok(None);
         };
-        let written: Vec<_> =
-            new.outputs.into_iter().filter(|output| !old.outputs.contains(output)).collect();
+        self.list.know(&new.drafts);
+        let all = new.outputs.into_iter().chain(new.tips.learned);
+        let known = |one: &Dependency| old.outputs.contains(one) || old.tips.learned.contains(one);
+        let written: Vec<_> = all.filter(|one| !known(one)).collect();
         let held = matches!(new.state, State::Claimed(_)).then_some(Held { task, claim: next });
         self.settle(sending, &written, held)?;
         Ok(Some(written))
@@ -220,6 +278,7 @@ impl Workspace {
         held: Option<Held>,
     ) -> Result<(), Stopped> {
         for mut entry in sending.entries {
+            entry.key = self.list.known_as(entry.key);
             if let Some(got) = written.iter().find(|got| got.key == entry.key) {
                 entry.version = got.version;
             }
@@ -259,6 +318,8 @@ impl Workspace {
             not_sent: Vec::new(),
             facts: Vec::new(),
             next: Vec::new(),
+            learned: Vec::new(),
+            stays: BTreeMap::new(),
         };
         let mut outputs = Vec::new();
         self.outputs("outputs", &mut outputs, &mut look.not_sent)?;
@@ -303,16 +364,38 @@ impl Workspace {
         }
         look.facts = self.untold("facts.json", "fact")?;
         look.next = self.untold("next.json", "task")?;
+        for (hash, entry) in self.untold(LEARNED, "tip")? {
+            let entry = Learned::read(entry)
+                .map_err(|problem| Stopped::Folder(format!("`{LEARNED}` cannot be sent: {problem}")))?;
+            look.learned.push((hash, entry));
+        }
+        if let Some(text) = self.disk.read(STAYS)? {
+            look.stays = serde_json::from_slice(&text).map_err(|error| {
+                Stopped::Folder(format!(
+                    "`{STAYS}` cannot be read: {error}. `TASK.md` shows what it looks like"
+                ))
+            })?;
+        }
         look.not_sent.sort();
         Ok(look)
     }
 
     /// Finds what lies beside the places of a task. Names with a dot in front are those of tools.
     fn strays(&self, not_sent: &mut Vec<Stray>) -> Result<(), Stopped> {
-        let ours =
-            [self.list.task.path.as_str(), "facts.json", "next.json", "inputs", "outputs", "agent", SCRATCH];
+        let ours = [
+            self.list.task.path.as_str(),
+            "facts.json",
+            "next.json",
+            LEARNED,
+            STAYS,
+            "inputs",
+            "outputs",
+            "agent",
+            SCRATCH,
+        ];
+        let came: Vec<&str> = self.list.beside().map(|file| &*file.path).collect();
         for name in self.disk.names("")? {
-            if name.starts_with('.') || litter(&name) || ours.contains(&&*name) {
+            if name.starts_with('.') || litter(&name) || came.contains(&&*name) || ours.contains(&&*name) {
                 continue;
             }
             let is_folder = self.disk.at(&name)?.is_some_and(|is| is.is_dir());
@@ -371,6 +454,7 @@ impl Workspace {
             let key = names::key_of(&key).map_err(|problem| {
                 Stopped::Folder(format!("`{path}` cannot be sent under its name: {problem}. Rename the file"))
             })?;
+            let key = self.list.known_as(key);
             // An empty folder holds no work.
             let Some(files) = now(&self.disk, &path, kind)? else { continue };
             if let Some(other) = found.iter().find(|other| other.key == key) {
@@ -476,9 +560,18 @@ impl Workspace {
             let body = body(&self.disk, found)?;
             let named = old.map(|old| old.title.clone()).filter(|title| !title.is_empty());
             let last = found.key.as_str().rsplit('/').next().unwrap_or_default().to_owned();
-            let title = named.or_else(|| heading(&body)).unwrap_or(last);
+            let title = named
+                .or_else(|| mandate_title(&self.disk, found, &body, None))
+                .or_else(|| heading(&body))
+                .unwrap_or(last);
             let cites = old.map(|old| old.cites.clone()).unwrap_or_default();
-            let artifact = Artifact { title: title.clone(), body, cites: cites.clone() };
+            let artifact = Artifact {
+                title: title.clone(),
+                body,
+                cites: cites.clone(),
+                from_file: None,
+                trashed: false,
+            };
             send(desk, &self.disk, found, &artifact)?;
             artifacts.push(Made { key: found.key.clone(), saw, artifact: artifact.to_value() });
             let version = Version(saw.map_or(1, |saw| saw.0 + 1));
@@ -486,14 +579,26 @@ impl Workspace {
             let (path, key, files) = (path.clone(), key.clone(), files.clone());
             entries.push(Entry { key, version, path, kind: *kind, title, cites, files });
         }
-        let told = look.facts.iter().map(|one| one.0).chain(look.next.iter().map(|one| one.0)).collect();
+        let mut used = Vec::new();
+        for (_, entry) in &look.learned {
+            match entry {
+                Learned::Used(one) => used.push(one.clone()),
+                Learned::Wrote(made) => artifacts.push(made.clone()),
+            }
+        }
+        let told = look.facts.iter().map(|one| one.0).chain(look.next.iter().map(|one| one.0));
+        let told = told.chain(look.learned.iter().map(|one| one.0)).collect();
         let push = Push {
             held: Some(self.list.held.clone()),
+            used,
             artifacts,
+            edits: Vec::new(),
             facts: look.facts.iter().map(|one| one.1.clone()).collect(),
             done,
             note: note.to_owned(),
+            stays: if done { look.stays.clone() } else { BTreeMap::new() },
             next: look.next.iter().map(|one| one.1.clone()).collect(),
+            dry_run: false,
         };
         Ok((push, Sending { entries, told, done }))
     }
@@ -571,7 +676,8 @@ fn arrived(old: &Task, new: &Task) -> bool {
         State::Done => true,
         State::Claimed(claim) => {
             (&claim.by, &claim.instance, new.tries) == (&ours.by, &ours.instance, old.tries)
-                && (&new.outputs, &new.note, new.asked) != (&old.outputs, &old.note, old.asked)
+                && (&new.outputs, &new.note, new.asked, &new.tips)
+                    != (&old.outputs, &old.note, old.asked, &old.tips)
         }
         _ => false,
     }

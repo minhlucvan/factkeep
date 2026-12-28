@@ -3,13 +3,16 @@
 use std::fs::{self, File, OpenOptions, TryLockError};
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use factkeep_app::Error;
 use factkeep_contract::{Clock, Key};
 use factkeep_store_sqlite::SqliteStore;
 use factkeep_team::shapes::Role;
 
-use crate::keys::{KeyLine, Keys};
+use crate::keys::{KeyLine, Keys, random};
+use crate::seed;
+use crate::workspace::Workspace;
 
 const KEYS: &str = "keys.db";
 const LOCK: &str = "server.lock";
@@ -21,7 +24,7 @@ pub(crate) const FILES: &str = "files";
 pub struct Folder {
     path: PathBuf,
     clock: Clock,
-    keys: Keys,
+    keys: Arc<Keys>,
 }
 
 /// While this lives, no other server can use the folder. It ends with the program, however that ends.
@@ -40,8 +43,24 @@ impl Folder {
         }
         make_private(path)?;
         make_private(&path.join(WORKSPACES))?;
-        let keys = Keys::open(&path.join(KEYS), clock.clone())?;
+        let keys = Arc::new(Keys::open(&path.join(KEYS), clock.clone())?);
         Ok(Self { path: path.into(), clock, keys })
+    }
+
+    /// The folder of a server that has no space yet: a new one, or one where nobody has used the link.
+    pub fn without_space(path: &Path, clock: Clock) -> Result<Self, Error> {
+        if !path.join(KEYS).is_file() {
+            return Self::init(path, clock);
+        }
+        let folder = Self::open(path, clock)?;
+        if folder.workspaces()?.is_empty() {
+            return Ok(folder);
+        }
+        let place = path.display();
+        Err(Error::Invalid(format!(
+            "{place} has a space already: start it with `factkeep server run {place}`. If nobody has a key, see \
+             `factkeep server key list --dir {place}` and make one with `factkeep server key add`"
+        )))
     }
 
     /// Opens the folder of a server.
@@ -52,12 +71,12 @@ impl Folder {
                 path.display()
             )));
         }
-        let keys = Keys::open(&path.join(KEYS), clock.clone())?;
+        let keys = Arc::new(Keys::open(&path.join(KEYS), clock.clone())?);
         Ok(Self { path: path.into(), clock, keys })
     }
 
     /// The keys to this server.
-    pub fn keys(&self) -> &Keys {
+    pub fn keys(&self) -> &Arc<Keys> {
         &self.keys
     }
 
@@ -88,6 +107,37 @@ impl Folder {
         SqliteStore::open(&path.join(FACTS), self.clock.clone())?;
         sync(&path)?;
         sync(&self.path.join(WORKSPACES))
+    }
+
+    /// Makes a workspace that people know by its title, with the key of the one who looks after it. Its address is 64
+    /// random bits, so it says nothing about the title or about other spaces.
+    pub(crate) fn add_space(
+        &self,
+        title: &str,
+        person: &Key,
+        from: Option<&KeyLine>,
+    ) -> Result<Option<(KeyLine, String)>, Error> {
+        let address = random()?[..16].to_owned();
+        self.add_workspace(&address)?;
+        let filled = Workspace::open(&self.workspace(&address), "", &self.clock, &self.keys)
+            .and_then(|space| seed::fill(&space, person));
+        let made = filled.and_then(|()| self.keys.add_space(&address, title, person, from));
+        if !matches!(made, Ok(Some(_))) {
+            // It was made a moment ago, nobody has a key to it, and its name is in no answer.
+            let _ = fs::remove_dir_all(self.workspace(&address));
+        }
+        made
+    }
+
+    /// What to know before a key for this name is given to somebody, if the name had one before.
+    pub fn had_one(&self, workspace: &str, name: &Key) -> Result<Option<String>, Error> {
+        if name.as_str().starts_with("agents/") || !self.keys.had_one(workspace, name)? {
+            return Ok(None);
+        }
+        Ok(Some(format!(
+            "`{name}` had a key here before. Whoever gets this one also gets the Today, the favourites and the tasks of \
+             that name: give it to the same person only, and choose another name for somebody else"
+        )))
     }
 
     /// Makes a key to a workspace. The text beside the line is the key itself, which nobody can see again.

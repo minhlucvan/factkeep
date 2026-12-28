@@ -1,0 +1,23 @@
+// Written by `cargo xtask app`. Never change it by hand.
+
+/// The script that a page of the app starts with.
+pub const SCRIPT: &str = "main-CLwjANOY.js";
+/// The styles that a page of the app starts with.
+pub const STYLES: &[&str] = &["main-CQVpWun1.css"];
+/// Every built file by its name, plain and packed with gzip.
+pub const FILES: &[(&str, &[u8], &[u8])] = &[
+    ("agents-YfiioZxi.js", include_bytes!("agents-YfiioZxi.js"), include_bytes!("agents-YfiioZxi.js.gz")),
+    ("agents-pH-8JR6e.css", include_bytes!("agents-pH-8JR6e.css"), include_bytes!("agents-pH-8JR6e.css.gz")),
+    ("editor-C5JQtqqz.js", include_bytes!("editor-C5JQtqqz.js"), include_bytes!("editor-C5JQtqqz.js.gz")),
+    ("licences.txt", include_bytes!("licences.txt"), include_bytes!("licences.txt.gz")),
+    ("main-CLwjANOY.js", include_bytes!("main-CLwjANOY.js"), include_bytes!("main-CLwjANOY.js.gz")),
+    ("main-CQVpWun1.css", include_bytes!("main-CQVpWun1.css"), include_bytes!("main-CQVpWun1.css.gz")),
+    ("one-BgRtF4P1.js", include_bytes!("one-BgRtF4P1.js"), include_bytes!("one-BgRtF4P1.js.gz")),
+    ("one-IZvXiexd.css", include_bytes!("one-IZvXiexd.css"), include_bytes!("one-IZvXiexd.css.gz")),
+    ("parts-C3-ktTde.js", include_bytes!("parts-C3-ktTde.js"), include_bytes!("parts-C3-ktTde.js.gz")),
+    ("parts-CTR5DzY3.css", include_bytes!("parts-CTR5DzY3.css"), include_bytes!("parts-CTR5DzY3.css.gz")),
+    ("rest-CX5YGrcJ.css", include_bytes!("rest-CX5YGrcJ.css"), include_bytes!("rest-CX5YGrcJ.css.gz")),
+    ("rest-lfTwi7ii.js", include_bytes!("rest-lfTwi7ii.js"), include_bytes!("rest-lfTwi7ii.js.gz")),
+    ("tasks-DVBTGV-o.css", include_bytes!("tasks-DVBTGV-o.css"), include_bytes!("tasks-DVBTGV-o.css.gz")),
+    ("tasks-Dvr_9aje.js", include_bytes!("tasks-Dvr_9aje.js"), include_bytes!("tasks-Dvr_9aje.js.gz")),
+];

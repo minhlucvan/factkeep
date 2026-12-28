@@ -4,12 +4,53 @@
 mod common;
 
 use common::{Restless, World, block_on, found, get, key, noon, scope, words};
-use factkeep_app::{Decision, Error, Facts, Reason, Search, View};
-use factkeep_contract::{Act, Dependency, Fact, Kind, Review, Status, Version};
+use factkeep_app::{Decision, Error, Facts, Place, Reason, Search, View};
+use factkeep_contract::{
+    Act, Checked, Dependency, Fact, Kind, Review, Ruling, Says, Status, Stopped, StoppedBy, Version,
+};
 use serde_json::json;
 
 fn observed(value: i64) -> serde_json::Value {
     json!({"value": value, "kind": "observed", "status": "supported", "evidence": [{"source": "ledger"}]})
+}
+
+/// Scenario: trash: A page is in the trash
+#[test]
+fn a_page_in_the_trash_is_in_no_list() {
+    let world = World::new();
+    let page = |trashed: bool| json!({"_artifact": {"title": "Tea", "body": {"markdown": "Green"}, "trashed": trashed}});
+    let new = |value| json!({"value": value, "kind": "observed", "status": "proposed", "due": "2026-01-01T00:00:00Z"});
+    world.on("03-01").add("notes/tea", new(page(false)));
+    world.add("notes/plan", new(page(false)));
+    world.add("notes/collection.views", new(page(false)));
+    let facts = &world.facts;
+    assert_eq!(
+        found(facts, &scope("notes")),
+        ["notes/plan", "notes/tea"],
+        "the views of a collection are no page"
+    );
+    world.on("04-01").set("notes/tea", 1, json!({"value": page(true)}));
+
+    assert_eq!(found(facts, &Search::default()), ["notes/plan"]);
+    assert!(found(facts, &words("tea green notes/tea")).is_empty());
+    for all in [facts.review(None), facts.review(Some(&key("notes")))] {
+        let keys: Vec<_> = block_on(all).unwrap().into_iter().map(|one| one.key.to_string()).collect();
+        assert_eq!(keys, ["notes/plan"]);
+    }
+    assert_eq!(block_on(facts.due(None, 0)).unwrap().len(), 1);
+    let read = block_on(facts.read_places(&[Place::Folder(key("notes"))])).unwrap();
+    let keys: Vec<_> = read.facts.iter().map(|seen| seen.record.key.as_str()).collect();
+    assert_eq!(keys, ["notes/plan"]);
+
+    // Who names it still reads it with every version, and a past view shows it as it was.
+    assert_eq!(get(facts, "notes/tea").unwrap().record.fact.value, page(true));
+    assert_eq!(block_on(facts.history(&key("notes/tea"))).unwrap().len(), 2);
+    assert_eq!(found(&world.as_of("03-15"), &scope("notes")), ["notes/plan", "notes/tea"]);
+    world.set("notes/tea", 2, json!({"value": page(false)}));
+    assert_eq!(found(facts, &scope("notes")), ["notes/plan", "notes/tea"]);
+    // A mark on something that is no page hides nothing.
+    world.add("odd", new(json!({"_artifact": {"title": "x", "trashed": true}})));
+    assert!(found(facts, &words("odd")).len() == 1);
 }
 
 /// Scenario: asking: A question is asked as of a date
@@ -270,7 +311,7 @@ fn questions_and_changes_can_move_between_threads() {
     movable(world.facts.find(&search, 1));
     movable(world.facts.explain(&name));
     movable(world.facts.apply(&[], false));
-    movable(world.facts.rename(&name, &name, false));
+    movable(world.facts.rename(&name, &name, false, false));
 }
 
 /// Scenario: asking: The store also holds tasks
@@ -326,7 +367,7 @@ fn every_answer_knows_an_approval_from_its_date_on() {
         Kind::Asserted,
         Status::Supported,
     );
-    approval.rests_on = vec![Dependency { key: key("team/may"), version: Version(1) }];
+    approval.rests_on = vec![Dependency::new(key("team/may"), Version(1))];
     let decision = Review::decision_key(&key("team/may"));
     world.on("05-01").put(decision.as_str(), approval);
 
@@ -351,6 +392,97 @@ fn every_answer_knows_an_approval_from_its_date_on() {
     assert!(waits(&world.facts), "nobody has approved version 2");
 }
 
+/// What the mandate `tea` said about version 1 of `team/may`.
+fn ruling(accepted: bool) -> Fact {
+    let link = |name: &str| Dependency::new(key(name), Version(1));
+    let said = Checked {
+        check: "moves-at-most".into(),
+        says: if accepted { Says::Yes } else { Says::No },
+        why: "it moves from 4 to 9".into(),
+        with: None,
+    };
+    let why = said.why.clone();
+    Ruling {
+        mandate: link("mandates/tea"),
+        given_by: "people/ana".into(),
+        accepted,
+        stopped: (!accepted).then_some(Stopped { by: StoppedBy::Check, why }),
+        checks: vec![said],
+        sample: false,
+        again: None,
+        around: Vec::new(),
+        also: Vec::new(),
+    }
+    .fact(link("team/may"))
+}
+
+/// Scenario: mandates: An earlier view
+#[test]
+fn an_acceptance_is_seen_from_its_date_on() {
+    let world = World::new();
+    let place = Ruling::key(&key("team/may"));
+    world.on("04-01").add("team/may", json!({"value": 1, "kind": "asserted", "status": "proposed"}));
+    let terms = json!({"_artifact": {"title": "Tea", "body": {"folder": {"mandate.toml": {"sha256": "0".repeat(64), "size": 9}}}}});
+    world.add("mandates/tea", json!({"value": terms, "kind": "asserted", "status": "proposed"}));
+    world.on("05-01").put(place.as_str(), ruling(true));
+    for facts in [world.as_of("04-15"), world.public_by("04-15")] {
+        let one = get(&facts, "team/may").unwrap();
+        assert_eq!((one.accepted, &*one.reasons), (None, &[Reason::Proposed][..]));
+    }
+    for facts in [world.as_of("05-15"), world.public_by("05-15"), world.facts.at(View::Latest).unwrap()] {
+        let one = get(&facts, "team/may").unwrap();
+        let under = one.accepted.clone().unwrap();
+        assert_eq!((under.mandate.as_str(), &*under.given_by), ("mandates/tea", "people/ana"));
+        assert_eq!(
+            (&one.decision, &one.held, &*one.reasons),
+            (&None, &None, &[][..]),
+            "no person approved it"
+        );
+        assert_eq!(one.record.fact.status, Status::Proposed);
+        // The mandate is a page, and stands in the same list.
+        let search = Search { scope: Some(key("team")), ..Search::default() };
+        assert_eq!(block_on(facts.find(&search, 10)).unwrap().facts, [one]);
+        assert!(block_on(facts.review(Some(&key("team")))).unwrap().is_empty());
+    }
+    world.set("team/may", 1, json!({"value": 2}));
+    assert_eq!(world.seen("team/may").accepted, None, "version 2 is another one");
+}
+
+/// Scenario: mandates: An accepted page moves to where agents work by it
+#[test]
+fn an_acceptance_ends_on_the_day_of_the_move() {
+    let world = World::new();
+    world.on("04-01").add("team/may", json!({"value": 1, "kind": "asserted", "status": "proposed"}));
+    let terms = json!({"_artifact": {"title": "Tea", "body": {"folder": {"mandate.toml": {"sha256": "0".repeat(64), "size": 9}}}}});
+    world.add("mandates/tea", json!({"value": terms, "kind": "asserted", "status": "proposed"}));
+    world.put(Ruling::key(&key("team/may")).as_str(), ruling(true));
+    let moved = world.on("05-01").go("team/may", "handbook/may");
+    assert_eq!(moved.needs_yes, [key("handbook/may")]);
+    for facts in [world.as_of("04-15"), world.public_by("04-15")] {
+        let one = get(&facts, "team/may").unwrap();
+        assert!(one.accepted.is_some() && one.reasons.is_empty(), "{:?}", one.reasons);
+        assert!(block_on(facts.review(None)).unwrap().iter().all(|found| found.key != key("team/may")));
+    }
+    for facts in [world.as_of("05-15"), world.public_by("05-15"), world.facts.at(View::Latest).unwrap()] {
+        let one = get(&facts, "handbook/may").unwrap();
+        assert_eq!((one.accepted, one.held, &*one.reasons), (None, None, &[Reason::Proposed][..]));
+    }
+    assert!(world.on("06-01").go("handbook/may", "team/may").needs_yes.is_empty());
+    assert!(world.seen("team/may").accepted.is_some(), "it came out again");
+    let then = get(&world.as_of("05-15"), "handbook/may").unwrap();
+    assert_eq!(then.accepted, None, "what came later does not change that day");
+}
+
+#[test]
+fn what_a_mandate_held_says_why() {
+    let world = World::new();
+    world.add("team/may", json!({"value": 1, "kind": "asserted", "status": "proposed"}));
+    world.put(Ruling::key(&key("team/may")).as_str(), ruling(false));
+    let one = world.seen("team/may");
+    assert_eq!((one.accepted, &*one.reasons), (None, &[Reason::Proposed][..]));
+    assert_eq!(one.held.unwrap().why.as_deref(), Some("it moves from 4 to 9"));
+}
+
 /// Scenario: review: Someone reads what was approved
 /// Scenario: review: Someone reads what was refused
 #[test]
@@ -362,7 +494,7 @@ fn a_decision_is_shown_with_its_version_from_its_date_on() {
             Kind::Asserted,
             status,
         );
-        fact.rests_on = vec![Dependency { key: key("team/may"), version: Version(version) }];
+        fact.rests_on = vec![Dependency::new(key("team/may"), Version(version))];
         fact.text = text.into();
         fact
     };
@@ -438,4 +570,69 @@ fn a_decision_is_shown_with_its_version_from_its_date_on() {
     world.set("team/may", 3, json!({"value": 2, "status": "proposed"}));
     let newest = world.seen("team/may");
     assert_eq!((newest.decision, &*newest.reasons), (None, &[Reason::Proposed][..]));
+}
+
+/// Scenario: review: Someone reads what was approved
+/// Scenario: review: Someone reads what was refused
+#[test]
+fn a_later_decision_about_an_older_version_hides_nothing() {
+    let may = key("team/may");
+    let (decision_key, comment) = (Review::decision_key(&may), Review::comment_key(&may, 1));
+    let said = |act, version, text: &str, status| {
+        let value = Review { act, at: None, by: "people/ana".into(), seal: None }.to_value();
+        let mut fact = Fact::new(value, Kind::Asserted, status);
+        fact.rests_on = vec![Dependency::new(may.clone(), Version(version))];
+        fact.text = text.into();
+        fact
+    };
+    let refusal = |version| said(Act::Refuse, version, "Refused.", Status::Disputed);
+    let approval = |version| said(Act::Approve, version, "", Status::Supported);
+    let ana = || Some("people/ana".to_owned());
+    let why = || Some("Without tax.".to_owned());
+
+    for (newest, older, act, words, reasons) in [
+        (refusal(2), approval(1), Act::Refuse, why(), vec![Reason::Refused { by: ana(), why: why() }]),
+        (approval(2), refusal(1), Act::Approve, None, vec![]),
+    ] {
+        let world = World::new();
+        world.on("02-01").add("team/may", json!({"value": 1, "kind": "asserted", "status": "proposed"}));
+        world.on("02-02").put_by("people/ana", vec![(decision_key.as_str(), None, refusal(1))]);
+        world.on("03-01").set("team/may", 1, json!({"value": 2}));
+        let mut both = vec![(decision_key.as_str(), Some(1), newest)];
+        if act == Act::Refuse {
+            both.push((comment.as_str(), None, said(Act::Comment, 2, "Without tax.", Status::Proposed)));
+        }
+        world.on("04-01").put_by("people/ana", both);
+        world.on("05-01").put_by("people/bo", vec![(decision_key.as_str(), Some(2), older)]);
+
+        let decided = Some(Decision { act, by: ana(), why: words });
+        let waits = vec![Reason::Proposed];
+        for (facts, decision, reasons) in [
+            (world.facts.at(View::Latest).unwrap(), &decided, &reasons),
+            (world.as_of("06-01"), &decided, &reasons),
+            (world.public_by("06-01"), &decided, &reasons),
+            (world.as_of("04-15"), &decided, &reasons),
+            (world.public_by("04-15"), &decided, &reasons),
+            (world.as_of("03-15"), &None, &waits),
+            (world.public_by("03-15"), &None, &waits),
+        ] {
+            let one = get(&facts, "team/may").unwrap();
+            assert_eq!((&one.decision, &one.reasons), (decision, reasons));
+            let listed = block_on(facts.find(&Search::default(), 10)).unwrap().facts.remove(0);
+            let explained = block_on(facts.explain(&may)).unwrap().fact;
+            // Asked for together with its decision, that decision is still the newest record.
+            let pair = block_on(facts.get(&[may.clone(), decision_key.clone()])).unwrap();
+            let [Some(beside), Some(record)] = pair.as_slice() else { panic!("both are there") };
+            assert_eq!((&listed, &explained), (&one, &one));
+            let act = |decision: &Option<Decision>| decision.as_ref().map(|decision| decision.act);
+            assert_eq!(act(&beside.decision), act(decision));
+            let history = block_on(facts.history(&decision_key)).unwrap();
+            assert_eq!(history.last(), Some(&record.record));
+            let found = block_on(facts.review(Some(&key("team")))).unwrap();
+            assert_eq!(found.first().map_or(&[][..], |finding| &finding.reasons), reasons);
+        }
+        // The decision on version 1 is no decision on version 3.
+        world.set("team/may", 2, json!({"value": 3}));
+        assert_eq!((world.seen("team/may").decision, world.seen("team/may").reasons), (None, waits));
+    }
 }

@@ -4,15 +4,23 @@ What does not work in Factkeep 0.1, what can surprise you, and what nobody has t
 
 ## Not there yet
 
-- **No release.** There is no download and no package. You build it from this repository.
-- **No walls inside a store.** Factkeep cannot hide one part of a store from a person who can read the rest. Use one store, or one workspace on a [server](server.md), for each customer.
+- **No package.** You build the program from this repository.
+- **No upload in the browser,** and no place for files there. You write a page, but a file comes in through the [command line](commands.md#work-in-a-team) or [a folder that is in step](folder.md).
+- **Office files and PDFs are only stored and downloaded.** Nothing here opens an Excel, Word, PowerPoint or PDF file, finds words in it, or shows what changed in it. A file with macros, such as `.xlsm`, is sent without a type. A folder in step leaves all of them out.
+- **A page moves only with [`factkeep mv`](commands.md#mv),** not in the browser, and only with `--all` do the pages below it go along. Those stay also when a page goes to the trash.
+- **The page of an agent shows no skills.** They are among its files. No mandate decides by a script of yours: it has only the checks that [the command](commands.md#mandate) lists. Tools of a team do run scripts, on [a computer of yours](#scripts-of-a-team).
+- **[Small edits](commands.md#artifact-edit) are not in MCP.** An agent without a shell sends the whole page.
+- **The app shows no playbooks from a file yet,** beyond the yes to one and the tasks of a run. They are for the [command line](commands.md#playbook) and MCP. In the app, [work follows a page](start.md#work-that-comes-again).
+- **No walls inside a store.** Everyone in a space can read all of its pages, and no page or folder can be closed. That includes what is stored for the page **Today** of a person, at `sys/today/`. The app shows it only to them, and only they can write there. But everyone with a key of the space, also an agent, can read it with a command or a tool, and a copy holds it. Use one store, or one workspace on a [server](server.md), for each customer.
+- **A [scope](agent-team.md#rules-for-one-part-of-the-work) is no wall either.** It keeps an agent in its part of the work, but not one that wants to get out. An agent is free again when it gives its task up, takes one without a scope, or says that it is another agent or another running copy. Without a server, `factkeep serve --mcp` counts as the copy that claimed only if both have the same `FACTKEEP_AGENT` and `FACTKEEP_INSTANCE`. It also gets past if it changes the files of a vault by hand, if a program without a name in `X-Factkeep-Instance` asks for a task elsewhere without its claim and then takes that task itself, or if one program writes in the same moment in which another of the same copy claims.
+- **The hook that holds an agent to its tools is a help and no wall.** It reads files in your own [settings folder](commands.md#keep-an-agent-at-work-in-claude-code), and whoever can delete them is past it.
 - **No proof of who wrote** without a server. The names on a version are what the writer said. On a [server](server.md), the name comes from the key.
 - **No encryption.** The rights on your files are the only protection.
-- **No check of the source.** Factkeep keeps a link and a quote. It does not open the link or look for the quote in it.
+- **No check of the source.** Factkeep keeps a link and a quote. It does not open the link or look for the quote in it. So the check `said-by` of a [mandate](commands.md#mandate) trusts the writer: an agent can name `people/ana` and make the quote up.
 - **No repair by itself.** It tells you that a fact is stale. You or your agent must correct it.
 - **No way to delete a fact.** You can mark it `wrong`. Do not write secrets or personal data in a fact: an old version stays readable.
 - **No approval in a status** without a server. An agent can set any status, so `supported` does not show that a person agreed. Only a decision in the [review app](review.md) does. On a [server](server.md), an agent can only propose.
-- **No command to copy a store** from a vault to SQLite or back.
+- **Only a server can be copied, into Git or SQLite:** see [Copies of a server](edges.md#what-to-know). No command copies a vault to SQLite or back.
 - **[Files made from facts](commands.md#facts-as-files) go one way.** Editing one changes no fact. Inside a vault they can only be CSV or JSON. Markdown pages and CSV show no quotes. If the program is killed while it writes them, the next write puts them right, but a file such as `.factkeep-123-0.tmp` can stay. You can delete it.
 
 ## Names that belong to Factkeep
@@ -22,13 +30,21 @@ Some names are kept for Factkeep, so that a later version can use them without c
 - **A value that is an object with one single name starting with `_`**, such as `{"_artifact": ...}`. An object with more names, or such a name deeper in a value, is yours.
 - **The key `sys` and every key below it**, such as `sys/reviews/...`, where the review app keeps comments and decisions.
 
-This version knows `_artifact`, `_review`, `_task`, `_lock`, `sys/reviews/`, `sys/tasks/` and `sys/locks/`. It refuses to write any other, also with `--dry-run`, and says what to do instead. Tasks and locks change only through a team, not as plain facts. `factkeep mv` moves nothing into or out of `sys`.
+This version knows `_artifact`, `_tip`, `_review`, `_task`, `_lock`, `_edge`, `_triggers`, `_run`, `_steps`, `_suggestion`, `_folder`, `_member`, `_ruling`, `_tally`, `sys/reviews/`, `sys/tasks/`, `sys/drafts/`, `sys/locks/`, `sys/triggers/`, `sys/runs/`, `sys/steps/`, `sys/suggestions/`, `sys/folders/`, `sys/agents/`, `sys/tallies/`, `sys/today/` and `sys/edge`. It refuses to write any other, also with `--dry-run`, and says what to do instead. Tasks, locks, runs, members and how far the triggers are change only through a team, not as plain facts. `factkeep mv` moves nothing into or out of `sys`.
 
-`find`, `check`, `due` and `get` without a key leave out what is in those three places. Name one to see it: `factkeep find --scope sys/reviews`.
+`find`, `check`, `due` and `get` without a key leave out what is in those places. Name one to see it: `factkeep find --scope sys/reviews`.
+
+**Agents can read what a [mandate](commands.md#mandate) allows,** with each limit, and the reason of each answer names the limit too. So a mandate stops mistakes. It does not hide from a writer how far they can go.
+
+**Each save asks whether the giver of a mandate may still approve,** once for each mandate that covers it. On a server, the answer comes from the file with the keys. Nobody has measured what that costs with many mandates.
+
+**A decision counts before a mandate, also at the same moment.** That holds for the fact itself and for the one that `agrees-with` compares it with. If something further away changes at that very moment, such as a source below the compared fact, the change can still be accepted by what was true just before.
+
+**The check `agrees-with` also takes a value that nobody approved.** Then two agents that agree make a value count that no person saw, and the reason says that nobody approved the other one. Two agents of one person count as two sources.
 
 Reading always works. If your vault already has a folder `sys`, or a note with such a value, you see its facts like all others. But:
 
-- Factkeep cannot write a note in that folder, or a note `sys.md`. It also refuses to move a fact if such a note rests on its newest version, because the note would have to change too. To change that, rename it yourself and commit. The keys of the notes change with it.
+- Factkeep cannot write a note in that folder, or a note `sys.md`. To change that, rename it yourself and commit. The keys of the notes change with it. You can move a fact that such a note rests on: the note stays as it is, and its link still means that fact.
 - The review app takes everything below `sys/reviews/` for reviews and does not list it as facts.
 - Nothing stops you from writing such a name into a note by hand. Factkeep then shows it like any other data, but a later version may read a meaning in it.
 
@@ -46,32 +62,53 @@ The names of fields and settings can still change before 1.0. The [changelog](..
 - Git needs `user.name` and `user.email`. On some computers Git guesses them from your computer's name, and then the commits have a strange author.
 - `--dry-run` does not look at the state of the notes in Git. It can say that a change would be written when the real one is refused.
 - Factkeep writes one Git commit for each change. Your Git hooks run each time and can refuse it.
-- While Factkeep commits, it holds Git's own lock, also while your hooks run. If it is killed then, Git says that `index.lock` exists. The next write by Factkeep removes that lock. The note can stay staged, and then you commit it or throw it away.
+- While Factkeep commits, it holds Git's own lock, also while your hooks run. If it is killed then, Git says that `index.lock` exists, until the next command of Factkeep removes that lock. That command waits up to three seconds if something else uses Git there. After that it is refused and changes no file: try again.
 - A note with changes that are not committed cannot be written, and no new fact can rest on it.
 - Nothing can be written during a merge or a rebase, or when no branch is checked out. Reading still works.
 - **Version numbers can shift.** Factkeep counts versions from the history in Git, and reads old notes with the settings of today. If you rewrite the history, for example with a squash or a rebase, or change `factkeep.toml`, `price/hosting@2` can become another version than before. Then a fact can point to the wrong version of its source.
 - **Dates come from Git.** The recorded date is the date of the commit, and a person can set that to anything. If one commit has a date in the future, all commits after it get at least that date. Do not use `--as-of` on a vault as proof against someone who can change the repository.
 - **A public date stays when you change a value by hand.** The commands clear it. In your editor, correct the date in the note as well, or `--public-by` shows the new value too early.
 - **A new value clears the warning of a note with links.** If a note names its sources as links, such as `[[hosting]]`, Factkeep takes a new value as worked out from the newest versions. It cannot know whether you really looked at them. Other edits keep the warning.
-- If the program is killed in the middle of a write, the changed note can stay without a commit, and a file such as `.factkeep-123-0.tmp` can stay beside it. No recorded fact is lost. Look at `git status`: commit or undo the note, and delete the file.
-- `factkeep mv` does not rewrite links inside Markdown text, and it leaves your own fields in the old note.
-- If you rename a file, its key changes and its history starts again, unless the note has a `key` field.
+- If the program is killed in the middle of a write, the next command of Factkeep puts the notes back as they were before, unless Git had already made the commit. A note that someone changed since then stays as it is: look at `git status`, and commit or undo it.
+- `factkeep mv` does not rewrite links inside Markdown text.
+- If you rename a file by hand, its key changes and its history starts again, unless the note has a `key` field or the vault [follows renames](existing-notes.md#notes-that-you-move-by-hand).
 - Factkeep reads the usual front matter, not all of YAML. A field that it uses cannot hold text on several lines with `|` or `>`. It says so when it finds one. Your other fields can hold anything.
 - An unknown word in `status` is reported only if the note also has a field that belongs to Factkeep. Else the note is taken for a page.
 
 ## SQLite
 
-- **Close every program that uses the store before you copy its file.** While one is open, the newest facts can be in the file next to it, `facts.db-wal`. A copy of only `facts.db` misses them, and nothing warns you.
+- **Close every program that uses the store before you copy its file.** While one is open, the newest facts can be in the file next to it, `facts.db-wal`. A copy of only `facts.db` misses them, and nothing warns you. [Save your facts](backup.md#one-file) shows the whole way.
 - The program must be able to write in the folder, also when you only read.
 - Keep the file on a disk of the computer itself. A network drive was not tested.
-- A newer version of Factkeep can upgrade the file. An older one then refuses it.
+- **Make a copy before you update Factkeep.** A newer version can give the file a new format when it first opens it, and an older one then refuses the file. For a server, use [`factkeep server backup`](server.md#back-it-up).
+
+## A folder in step
+
+What [`factkeep folder`](folder.md) cannot do, or was not tested for:
+
+- **It does not find every key.** It knows the keys of some well-known services and lines such as `password: ...`. A password in the middle of a sentence, one that is a single plain word such as `password: teapotlid`, or one in a picture leaves the folder if the rule names that file.
+- **It does not know every order.** It knows them by name and place, and by `@name` in `CLAUDE.md` or `AGENTS.md`. If such a file only says "read plan.md", then `plan.md` can still be written from its page. It also does not notice a block of code that a plugin of an editor runs.
+- **No link comes in,** also not one that stays inside the folder.
+- **A renamed file is a new page.** The old page goes to the trash with its history.
+- An editor that writes into an open file at the moment in which a file is replaced can lose that one save. Editors that write a new file and rename it do not.
+- A stopped program can leave a file that begins with `.factkeep-`. The next round on the same computer moves its text to the trash there. If another computer left it, or the record was lost, it is only named, and a person deletes it.
+- **Harm below the limit is not stopped.** Someone who may write in the space can change up to 20 files of a part each day, or a tenth of a large part. The texts from before stay as versions in the space.
+- A busy team can change more than a tenth of a part in one day. Then a person must agree, although nothing is wrong.
+- The count of the last day belongs to the record. On a new computer, or after the record is lost, it begins at zero.
+- The largest folder tried had 5,000 notes of about 2 KB. A computer that gets all of them for the first time needs between half a minute and two minutes, as fast as its disk is, and nothing is shown until then.
+- Tried with invented folders, and with a copy of one real folder of about 5,000 files.
+- **A page knows only the last round.** A file that changed on the computer since then is not known in the space, so the page says when it was looked at. With more than 1,000 pages that are not in step, no page of the folder says anything.
+- **Two computers that keep one folder in step** tell in turn, and a page has the word of the one that told last. A file that waits on one of them can so be called the same by the other.
+- **A page without text,** such as a picture or a table from a folder, does not say whether it is in step.
+- **A picture inside a note is not shown in the app.** `![[teapot.png]]` stays as these words, and so does another note that is put into a page this way. A link to a heading that is not there opens the page at its top.
 
 ## The review app
 
 - It has been used only in Chromium, on macOS. Safari, Firefox, a real phone and a screen reader were not tested.
 - An agent that runs as you, without a sandbox, can read your seal key and forge an approval.
 - A page in HTML can hide words with its own styles. The app does not notice.
-- **Decisions and comments do not move with an artifact.** After `factkeep mv` the artifact waits for you under its new key, with no sign that you refused or approved it before. The page of the old key, listed as superseded, still shows what you decided and wrote. An agent that runs `factkeep check` still finds an open comment and a refusal.
+- **An approval does not count in the handbook, in `policies` or another place that agents work by, if the artifact got it elsewhere.** After such a move it waits for you again. If it leaves the place, the approval still counts.
+- **A change that a folder brought names no person.** The server knows only the program that brought it.
 - In a folder of files, a comment is about a whole file, not about a place in it. A page in a folder is shown without the styles and pictures beside it.
 - If the store moves to another folder or another computer, its approvals no longer count.
 - A vault note with a wrong word in `status` is shown as removed. `factkeep check` names the mistake.
@@ -80,21 +117,30 @@ The names of fields and settings can still change before 1.0. The [changelog](..
 
 - **The computer must trust the certificate of the server.** Factkeep uses the certificates of the system. A small container often has none: install the package `ca-certificates` in it.
 - **The key in the settings folder is not encrypted.** Every program that runs as you can read it, as with an SSH key.
-- `factkeep login` shows the key while you type it. Read it from a file if others see your screen.
+- **A stranger can use up the codes.** At most 100 computers wait for a code at once, for the whole server, and anyone who reaches the server can ask. Then `factkeep login` without a key is refused for up to 10 minutes. Logging in with a key still works, and so does everything else.
+- If the server starts again while a computer waits, its code works no more. Run `factkeep login` again.
+- **A handbook that sets a tool to `no` is no lock.** Only Claude Code with [the plugin](commands.md#keep-an-agent-at-work-in-claude-code) refuses it, and an agent with a shell can find another way. A helper that an agent starts is held to the tools of the window, not to its own.
+- **What you allow with `--allow-commands` is broad.** The agent can then send any file it can read to the server of the project, and write files where `factkeep pull` puts them, without asking you. It is only for Claude Code: Codex keeps asking in its own way.
+- **An agent program may hide the code.** Some show an agent what a command printed only when it ends, or stop it after two minutes. The text of the page "Start" says so. If you see no code, run `factkeep login` in your own terminal.
 - **Rights of files are not kept.** A script in an artifact is no longer executable after a pull. Empty folders are not sent.
-- **A table loses its types when an agent edits it as CSV:** every changed table comes back with text in each cell.
+- **A table loses its types when an agent edits it as CSV:** every changed table comes back with text in each cell. With `factkeep artifact edit`, only what changes can lose its type: a new cell is a number if its whole column holds numbers.
+- **`factkeep artifact edit` changes words.** One call has at most 200 edits. A CSV or HTML file of more than 64 KB that a folder keeps in step is changed in the folder.
 - What an agent changes in its own folder `agent/` is not sent, and no message says so. A new file there stops the push.
 - On Windows, Git takes no path of more than 260 letters unless you allow it. For long keys in a vault, run `git config core.longpaths true` in its repository.
 - On Windows, a file that was stored just before a power cut can be lost, although a fact names it. There, the folder cannot be written through to the disk. Send the file again.
 - A file can have at most 100 MB. A server can allow less.
 - **A task can be done twice.** If a computer stops, its claim ends and another one starts again. Do not let a task do something outside its folder that must not happen twice.
+- **A program that waits can stay when its window is gone.** Only Claude Code from 2.1.214 on, on macOS and Linux, says which window it is. On Windows, in an older one or another agent program, or if the shell that started it ended at once, `factkeep start next --wait` and `factkeep folder sync --watch` go on until you stop them. A window that is opened again is then told that another program waits already. `inbox --wait` never looks for its window.
+- **To keep a folder in step without a window,** start `factkeep folder sync NAME --watch` in a terminal of your own. If an agent starts it, it ends with the window of that agent, also behind `nohup`.
 - `inbox --wait` looks once a second at a store without a server. With a server, the server answers at once.
 - On a store without a server, the names of agents and people are only what they say, and so is the right to answer.
 - `factkeep review` works on a store on your computer. A server has its own [web app](server.md#the-web-app). What was approved there does not count in `factkeep review` on a copy, because it has no seal of yours.
 - The web app draws a chain of up to 60 tasks as a picture and shows a longer one as a list. The list has about 500 tasks before a task and 500 after it, and 200 others that those after it also wait for.
 - **`factkeep review` does not count what you approved with `factkeep approve`.** The app trusts only decisions that it sealed itself, so the artifact still waits there. On a store without a server, use one of the two.
 - `find --status proposed` also lists what is approved, with the name of who approved it, because an approval does not change the fact. `inbox` shows what still waits.
-- Without a server, `approved by` is only what the writer said, as with every name. Over MCP, an agent reads who refused a version and why, but not who approved it.
+- Without a server, `approved by` is only what the writer said, as with every name. Over MCP, `proved` is then `false`. No MCP tool can write a decision, but an agent with a shell can.
+- `get` with a fact and the key of its decision in one call, such as `factkeep get price sys/reviews/price/decision`, can show a refusal without its words. Ask for the fact alone.
+- `history` does not show which older version was approved. On a server, the MCP tool `read` with a `version` does.
 
 ## Teams of agents
 
@@ -102,20 +148,57 @@ The names of fields and settings can still change before 1.0. The [changelog](..
 - **A lock is for one exact key,** not for the keys below it. The team, the command line and the MCP server respect it. A program that uses a store directly, or a person who edits a note by hand, does not.
 - **Only a decision about one exact version approves it.** What a person pushes is not approved by that. An agent that was never approved can work, but it has no approved instructions. In a vault, a commit that names no agent belongs to the Git user, so a decision written that way counts as a person's. Let only the server commit there.
 - A claim lasts at most 240 minutes. The clocks of two computers may differ by up to 5 minutes. If they differ more, a claim can end too early.
-- A goal, a note, a question, an answer and a reason have at most 20,000 characters. A task has at most 100 inputs, 50 locks and 200 tasks before it. It can ask for 200 others. One agent can have 1,000 unfinished tasks that it asked for. A push has at most 1,000 facts and artifacts. A key has at most 500 characters.
+- A goal, a note, a question, an answer and a reason have at most 20,000 characters. A task has at most 100 inputs, 50 locks and 200 tasks before it. It can ask for 200 others. One agent can have 1,000 unfinished tasks that it asked for. A push has at most 1,000 facts and artifacts. A key has at most 500 characters, and at most 240 between two slashes, so that it can be the name of a file. A longer one that is there already can be read, but not changed.
 - **An agent may choose the name of its instance.** An agent that asks for a task without naming its claim is counted by that name. If it invents a new one each time, the limit of 10 tasks that ask for each other does not stop it. Then only the limit of 1,000 unfinished tasks does. The same happens on the command line without a server if your own settings folder cannot be written.
 - **Without a chosen name, all instances of an agent count as one.** So one of them can reach the limit of 10 because of what another one did in the last 24 hours. Give each run a name of its own to avoid that.
-- A program keeps a list of all tasks in memory, and reads all of them when it starts.
+- **A tip does not show that it helps.** Its record counts what people decided about the results of tasks that used it. If a task used three, each gets the same outcome. An agent can also name one that it did not use, or leave out one that it did.
+- **Tips are found by words, not by meaning.** A claim gives at most five: first those a person approved, then those that share the most words with the task. One that says the same in other words can be missed.
+- **A claim gets slower with each use of the tips that fit it,** because the uses are counted again each time. With 20 tips, each used by 5,000 finished tasks, a claim took 46 ms in the median, and 58 ms or less in 99 of 100 cases. That was measured once on one Mac, over SQLite without a server. A claim that no tip fits took 6 ms.
+- **A program keeps a list of all tasks in memory,** also of those that are over, and reads all of them when it is first asked for one after a start. With 100,000 finished tasks, each with a result, a server took about 440 MB, and that first answer took 1.1 seconds. That was measured on one Mac.
+
+## Scripts of a team
+
+- **A script has your rights on the computer of the runner.** It starts with a clean environment and an empty folder, but it can read your files, use the network, and also find your key in the settings folder. Read a version before you allow it. For more than that, run the runner in a container or as a user of its own.
+- **What stands in `runner.toml` is no wall against an agent that has a shell as you.** It can change the file. Let no such agent work under the user of the runner.
+- **A setting is taken out of an answer only as it is,** as JSON writes it, or line by line. If a script changes it first, for example into base64, it is kept.
+- **A program that a script leaves behind** is ended if it stayed in the group of the script. One that made a group of its own is ended only at the time limit or when the runner stops, and not if the script had ended before. On Windows, nothing is found that was left by a script which had ended.
+- If a runner stops, its question waits until its time limit and 2 minutes have passed. Then another runner answers it. So a script can run twice.
+- **An agent that the runner starts has more than a script.** It gets the environment of the runner, without what begins with `FACTKEEP_`, because its program needs its own settings and login. So it can read what you can read, and also the logins in your settings folder.
+- **It works with the login of that agent.** With it, it can read the whole workspace, propose, and take other tasks. It cannot approve. While it holds the question, it writes only at the place of the answer. An agent that another person started under the same name has the same rights.
+- **A question or a fact can still mislead an agent.** They lie in files of their own, apart from the instructions, and are marked as text to read. That lowers the risk and does not remove it.
+- **What an agent hands in is not cleaned of secrets.** So a tool with an agent cannot ask for settings in `env`. Let a script before it use them. The last words of an agent that failed stay on the computer of the runner.
+- **A trigger asks in the name of the runner, with its rights.** What it asks looks in the history as if the runner had asked by itself. The event of the question says which trigger it was.
+- **Without a runner nothing is asked.** When one starts again, it asks for the newest version of each fact that changed, and for the newest time of day that it missed. What happened before the bundle was last approved is not asked.
+- **Events that come together are all asked, up to 100 a day or `per_day`, before a trigger can stop because they fail.** Set `per_day` low for a tool that costs money. The program of an agent has a limit of its own in `runner.toml`.
+- **A trigger does not know everything that its tool changes.** It knows the work of tasks, and what an agent wrote within a day after such work. A script that changes facts with a key of its own, or work that a person copies by hand, looks like any other change. Then only the limits end the circle.
+- **An event of the same name is never asked again,** also if it failed. Give the next try another name.
+- **A question whose bundle was taken back waits.** Approve that version again, or drop the task.
+- **`per_day` counts on one computer,** and for one settings folder. Two computers start an agent twice as often.
+- **The page "Plugins" does not know whether a runner is on.** It shows which one took a question last, or asked one for a trigger. One that waits for its first question is not there yet.
+- **That page shows the last five questions** of agents and people, and the last three of each trigger. The others are on the board. The numbers count the questions to all versions.
+- **`factkeep plugin test` proves only what it tried.** It uses few requests, and it cannot see what a script does beside its answer: read the script. It starts no agent, and nobody has tried it on Windows or Linux.
+- `query` is there on the command line and over MCP on a server, not in `factkeep serve --mcp`. The name of an event can be given only on the command line.
+
+## Work that follows a page
+
+- **A yes is found only in English:** "sign", "approve" or "say yes". If no step is a yes, the page says that nobody signs, and results go to their place without one.
+- **A page has at most 20 steps,** and they go one after another.
+- **Nobody can leave out a step in the app.** On the command line a person who may approve can, with [`factkeep playbook skip`](commands.md#playbook).
+- **A result does not go to a place by which agents work,** such as the handbook, before a person signs it or puts it there.
 
 ## Dates
 
 - `utc_offset` is a fixed number. It does not follow summer time.
 - A fact without a public date counts as public from the day it was recorded. So `--public-by` can show less than was really public, but it should not show more.
 - That depends on the public dates that you write. If you write one that is too early, Factkeep believes it.
+- **The days of a rule are days in UTC.** `from` and `until` on a page change at midnight UTC for everyone, on the map and with a claimed task. In Hanoi, a rule with `until: 2026-05-31` still holds until 7 in the morning of 1 June. In New York, it ends at 8 in the evening of 31 May.
 
 ## Not tested
 
-- **Linux and Windows.** We have used Factkeep only on macOS.
+- **The whole way of [Start](start.md) with real agents.** Programs without a model stood in for them. So nobody has shown that a real agent understands every order, or that it obeys no text that was planted in a folder.
+- **Linux and Windows.** We have used Factkeep only on macOS. The tests last ran on the other two on 26 December 2026. Spaces, folders in step, questions, Today, the journal and small edits came later and have never run there.
+- **The web app of a server with a screen reader, in Safari, in Firefox and on a real phone.** It was used only in Chromium, on macOS.
+- **An agent program other than Claude Code** in the whole way, such as Codex.
 - **The [server](server.md) as a service, in a container and behind Caddy.** We ran the server itself, and tried it behind a small TLS proxy of our own. Nobody has yet run the files for systemd, Docker and Caddy, and the one for launchd was only checked, not installed.
 - Git older than 2.54. Our full tests ran with 2.56. Factkeep needs at least 2.25.
 - Signed commits, submodules, sparse checkouts and repositories with SHA-256 names.

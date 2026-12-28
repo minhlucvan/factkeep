@@ -3,6 +3,7 @@
 use std::io::Read;
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
+use std::str::FromStr;
 
 use clap::builder::{PossibleValuesParser, TypedValueParser};
 use clap::{Args, Parser, Subcommand, ValueEnum};
@@ -11,6 +12,7 @@ use factkeep_contract::{Author, Evidence, InvalidKey, Key, Kind, Period, Status,
 use factkeep_server::Role;
 use serde_json::Value;
 
+use crate::folder::FolderCommand;
 use crate::team::TeamCommand;
 
 /// Facts with evidence, history and freshness, for people and agents.
@@ -44,21 +46,12 @@ pub enum ServerCommand {
         /// A new folder
         folder: PathBuf,
     },
+    /// Make a server and run it. It prints a link with which you make your first space in a browser
+    #[command(after_help = "Example: factkeep server new ./team")]
+    New(Serve),
     /// Run the server until Ctrl-C or a signal to stop. It logs to standard error
     #[command(after_help = "Example: factkeep server run ./team")]
-    Run {
-        /// The folder of the server
-        folder: PathBuf,
-        /// The address and port to listen on
-        #[arg(long, default_value = "127.0.0.1:4600", value_name = "ADDRESS")]
-        listen: SocketAddr,
-        /// A proxy with TLS is in front, so listen also for other computers and mark the cookie as secure
-        #[arg(long)]
-        behind_tls_proxy: bool,
-        /// The largest file to take, in MB
-        #[arg(long, default_value_t = 100, value_name = "MB", value_parser = clap::value_parser!(u64).range(1..=10_000))]
-        max_file: u64,
-    },
+    Run(Serve),
     /// Copy everything to a new folder that a server can run on, also while the server runs
     #[command(after_help = "Example: factkeep server backup ./team ./team-2026-12-26")]
     Backup {
@@ -77,6 +70,22 @@ pub enum ServerCommand {
         #[command(subcommand)]
         command: KeyCommand,
     },
+}
+
+/// Which server to run, and how.
+#[derive(Debug, clap::Args)]
+pub struct Serve {
+    /// The folder of the server
+    pub folder: PathBuf,
+    /// The address and port to listen on
+    #[arg(long, default_value = "127.0.0.1:4600", value_name = "ADDRESS")]
+    pub listen: SocketAddr,
+    /// A proxy with TLS is in front, so listen also for other computers and mark the cookie as secure
+    #[arg(long)]
+    pub behind_tls_proxy: bool,
+    /// The largest file to take, in MB
+    #[arg(long, default_value_t = 100, value_name = "MB", value_parser = clap::value_parser!(u64).range(1..=10_000))]
+    pub max_file: u64,
 }
 
 /// What can be done with workspaces.
@@ -147,20 +156,57 @@ pub struct Dir {
     pub dir: PathBuf,
 }
 
+/// What `get` shows.
+#[derive(Clone, Debug)]
+pub enum Wanted {
+    Facts(Place),
+    /// The address of a page of a server.
+    Page(String),
+}
+
+impl FromStr for Wanted {
+    type Err = InvalidKey;
+
+    fn from_str(text: &str) -> Result<Self, InvalidKey> {
+        // No key has such a sign.
+        if text.contains("://") { Ok(Self::Page(text.to_owned())) } else { text.parse().map(Self::Facts) }
+    }
+}
+
 #[derive(Debug, Subcommand)]
 pub enum Command {
     /// Start a project here: make the store and a .factkeep.toml that names it
     #[command(after_help = "Example: factkeep init --store vault://./knowledge")]
     Init {
+        /// Also write the skills for Claude Code and Codex. Nothing that exists is replaced. Without --store, it takes
+        /// the server of your last login
+        #[arg(long)]
+        skills: bool,
+        /// Let Claude Code run the commands for the work here without asking. Only after a person said yes
+        #[arg(long, requires = "skills")]
+        allow_commands: bool,
+        /// Write the plugin that keeps an agent at work in its window of Claude Code, and say how to install it. Nothing
+        /// else is made
+        #[arg(long, conflicts_with_all = ["skills", "allow_commands"])]
+        plugin: bool,
         #[command(flatten)]
         dry: Dry,
     },
+    /// What the plugin for Claude Code calls, with JSON on standard input. In a window that is no agent it says nothing
+    #[command(after_help = "Example: factkeep hook stop < event.json")]
+    Hook {
+        /// The moment in the window
+        event: HookEvent,
+    },
     /// Show facts, with why any of them needs attention
-    #[command(after_help = "Example: factkeep get team/spend outside/")]
+    #[command(
+        after_help = "Examples:\n  factkeep get team/spend outside/\n  factkeep get https://facts.example.com/pages/reports/may"
+    )]
     Get {
-        /// A key, or with a slash at the end everything below it. Without a key, every fact
+        /// A key, or with a slash at the end everything below it. Without a key, every fact. Or one address of a page
+        /// that a person has open in the browser, which gives its text
         #[arg(value_name = "KEY")]
-        keys: Vec<Place>,
+        keys: Vec<Wanted>,
     },
     /// Find facts that hold every word in their key, value, text or evidence
     #[command(after_help = "Example: factkeep find march budget --scope team --status supported")]
@@ -209,6 +255,9 @@ A change names its author from FACTKEEP_AGENT, FACTKEEP_MODEL, FACTKEEP_SESSION 
         /// The name of the fact, such as team/spend
         #[arg(value_parser = Key::parse)]
         key: Key,
+        /// Take a key that another fact left. Links to that one stay with it
+        #[arg(long)]
+        anew: bool,
         #[command(flatten)]
         fields: FieldArgs,
         #[command(flatten)]
@@ -242,13 +291,18 @@ A change names its author from FACTKEEP_AGENT, FACTKEEP_MODEL, FACTKEEP_SESSION 
         #[command(flatten)]
         dry: Dry,
     },
-    /// Move a fact to a new key, with every link to it
-    #[command(after_help = "Example: factkeep mv spend team/spend")]
+    /// Move a fact to a new key, with its comments and decisions. Links to it stay right
+    #[command(after_help = "\
+Example: factkeep mv spend team/spend
+Agents work by what stands in the handbook and a few other places. A fact that comes there needs a new yes.")]
     Mv {
         #[arg(value_parser = Key::parse)]
         from: Key,
         #[arg(value_parser = Key::parse)]
         to: Key,
+        /// Move all that is below the key too, in the same commit
+        #[arg(long)]
+        all: bool,
         #[command(flatten)]
         dry: Dry,
     },
@@ -297,19 +351,34 @@ Example of a past view: factkeep serve --mcp --as-of 2026-03-31")]
         #[command(subcommand)]
         command: ServerCommand,
     },
-    /// Keep the key to a server. Every command then works in any folder
+    /// Log this computer in to a server, or with --as an agent. Every command then works in any folder
     #[command(after_help = "\
-Example: factkeep login https://facts.example.com < key.txt
-The key comes from FACTKEEP_KEY, or else from standard input. It is kept in a file that only you can read.")]
-    Login {
-        /// The address that you got with the key
-        #[arg(value_name = "ADDRESS")]
-        address: String,
-        // A key that is typed here is refused with the reason, and never repeated.
-        #[arg(hide = true)]
-        extra: Option<String>,
-        #[arg(long, hide = true)]
-        key: Option<String>,
+Examples:
+  factkeep login https://facts.example.com --computer 'red laptop'
+  factkeep login https://facts.example.com < key.txt
+  factkeep login --as agents/researcher
+Without a key, it shows a code and waits until a person types it on the page /start of the server. A key comes from
+FACTKEEP_KEY or standard input, and the key of a person is not kept. Either way the computer gets a login of its own
+that decides nothing. An agent needs neither, because the person who is logged in here vouches for it.")]
+    Login(Login),
+    /// Print an order for an agent. Without a name, it gets this project going from wherever it stands
+    #[command(after_help = "Example: factkeep start")]
+    Start {
+        #[command(subcommand)]
+        order: Option<Order>,
+    },
+    /// Copy a scope of a server into Git or SQLite, with its whole history. Run it again for what is new
+    #[command(after_help = "\
+Example: factkeep edge --from https://facts.example.com --scope shop --to vault://shop-facts --push
+Only this command writes there, and a folder in Git has a branch of its own. The guide is docs/edges.md.")]
+    Edge(EdgeAsk),
+    /// Keep a folder of a person and the pages of a space in step, in both directions
+    #[command(after_help = "\
+Example: factkeep folder look ~/company
+First look, then suggest what may come in. A person approves that, and then sync keeps both sides in step.")]
+    Folder {
+        #[command(subcommand)]
+        command: FolderCommand,
     },
     #[command(flatten)]
     Team(TeamCommand),
@@ -329,6 +398,97 @@ The key comes from FACTKEEP_KEY, or else from standard input. It is kept in a fi
         #[arg(long, value_name = "FOLDER")]
         files: Option<PathBuf>,
     },
+}
+
+/// What to begin.
+#[derive(Debug, Subcommand)]
+pub enum Order {
+    /// Find out where this project stands, set it up, make the first tasks and begin. This is the one without a name
+    Begin,
+    /// Ask the person for the goal, and write it down with the rules and the first tasks
+    NewProject,
+    /// Read this folder, and propose what is true here
+    ThisProject,
+    /// Make steps of work that comes again, and try them once
+    Workflow,
+    /// Make one task from these words, and do it
+    #[command(after_help = "Example: factkeep start task 'Compare the two offers'")]
+    Task {
+        /// What the person wants done
+        #[arg(required = true, value_name = "WORDS")]
+        words: Vec<String>,
+    },
+    /// Do the task that waits longest. If nothing waits, it says so and ends with 1
+    Next {
+        /// Wait until there is one. It uses no model meanwhile
+        #[arg(long)]
+        wait: bool,
+        /// With --wait: how many tasks this agent begins on one day
+        #[arg(long, value_name = "NUMBER", default_value_t = 50, requires = "wait")]
+        most: u32,
+    },
+    /// Become admin, the first agent of a space: it brings others in, and approves nothing
+    Admin,
+    /// Become an agent whose handbook a person approved, in this window
+    #[command(after_help = "Example: factkeep start agent writer")]
+    Agent {
+        /// Its name, such as writer
+        name: String,
+        /// Do the work that waits, and stop: for a helper beside another agent
+        #[arg(long)]
+        once: bool,
+    },
+}
+
+/// What to copy, and where to.
+#[derive(Debug, clap::Args)]
+pub struct EdgeAsk {
+    /// The server. A key that may only read is enough
+    #[arg(long, value_name = "ADDRESS")]
+    pub from: String,
+    /// This key and everything below it, with the reviews of it
+    #[arg(long, value_name = "KEY", value_parser = scope)]
+    pub scope: Key,
+    /// vault:// and a folder that is there, with a Git branch for this copy alone. Or sqlite:// and a file
+    #[arg(long, value_name = "ADDRESS")]
+    pub to: String,
+    /// Push that branch too, with your own Git login. It only adds commits there. Not for SQLite
+    #[arg(long)]
+    pub push: bool,
+    /// Go on, and copy what is new every few seconds, until Ctrl-C
+    #[arg(long)]
+    pub watch: bool,
+    /// Yes to the first copy: whoever can open the place reads everything in it
+    #[arg(long)]
+    pub yes: bool,
+}
+
+/// The moments in a window of Claude Code at which the plugin calls.
+#[derive(Clone, Copy, Debug, clap::ValueEnum)]
+pub enum HookEvent {
+    SessionStart,
+    Stop,
+    PreToolUse,
+    SessionEnd,
+}
+
+/// Who logs in, and where.
+#[derive(Debug, clap::Args)]
+pub struct Login {
+    /// The address that you got with the key. With --as, the server that this folder or the last login means
+    #[arg(value_name = "ADDRESS", required_unless_present = "name")]
+    pub address: Option<String>,
+    /// The agent that you are, such as agents/researcher
+    #[arg(long = "as", value_name = "AGENT")]
+    pub name: Option<String>,
+    /// A name for this computer, which only you and those who manage the server see
+    #[arg(long, value_name = "NAME", conflicts_with = "name")]
+    pub computer: Option<String>,
+    // A key that is typed here is refused with the reason, and never repeated.
+    #[arg(hide = true)]
+    pub extra: Option<String>,
+    #[arg(long, hide = true)]
+    pub key: Option<String>,
 }
 
 fn person(name: &str) -> Result<String, String> {

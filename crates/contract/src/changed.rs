@@ -30,14 +30,14 @@ pub(crate) async fn from_the_other_calls<S: Store + ?Sized>(
 }
 
 fn part(all: impl Iterator<Item = Record>, after: CommitId, limit: usize) -> Changed {
-    let mut records: Vec<Record> = all.filter(|record| record.commit > after).collect();
-    let last = records.iter().map(|record| record.commit).max().unwrap_or(after);
-    records.sort_by(|a, b| (a.commit, &a.key).cmp(&(b.commit, &b.key)));
-    if let Some(end) = limit.checked_sub(1).and_then(|end| records.get(end)).map(|record| record.commit) {
-        records.retain(|record| record.commit <= end);
+    let mut records: Vec<Record> = all.filter(|record| record.touched() > after).collect();
+    let last = records.iter().map(|record| record.touched()).max().unwrap_or(after);
+    records.sort_by(|a, b| (a.touched(), &a.key).cmp(&(b.touched(), &b.key)));
+    if let Some(end) = limit.checked_sub(1).and_then(|end| records.get(end)).map(|record| record.touched()) {
+        records.retain(|record| record.touched() <= end);
     }
-    let upto = records.last().map_or(after, |record| record.commit);
-    Changed { records, unreadable: Vec::new(), upto, last }
+    let upto = records.last().map_or(after, |record| record.touched());
+    Changed { entries: Vec::new(), records, unreadable: Vec::new(), upto, last }
 }
 
 async fn everything<S: Store + ?Sized>(store: &S) -> Result<Everything, StoreError> {
@@ -45,7 +45,7 @@ async fn everything<S: Store + ?Sized>(store: &S) -> Result<Everything, StoreErr
     let mut unreadable = Vec::new();
     let mut last: Option<Key> = None;
     loop {
-        let mut keys = store.scan(None, Page { after: last.clone(), limit: PAGE }, At::Latest).await?;
+        let mut keys = store.scan(None, Page::next(last.clone(), PAGE), At::Latest).await?;
         let Some(end) = keys.last() else { return Ok((all, unreadable)) };
         last = Some(end.clone());
         let found = loop {

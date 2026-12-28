@@ -19,7 +19,7 @@ flowchart LR
 | What kinds of information are there? | People's values, our own marked values, and words. JSON Schema describes the first | [[D-schemas-are-json-schema]] |
 | How does a source become a report? | By following the links. `refresh` repeats rules, and people and agents judge | [[D-links-are-the-pipeline]] |
 | How do readers get it? | As plain files. A projection takes facts and a shape, and each file says what not to trust. A report with a template is one kind | [[D-files-are-a-surface]] |
-| How do others extend it? | Programs with three shapes of answer, and one shared test | [[D-plugin-standard]] |
+| How do others extend it? | Programs with four shapes of answer, and one shared test | [[D-plugin-standard]] |
 | How do agents work together? | Proposals, comments, and tasks that one agent claims | [[D-agents-share-the-ledger]] |
 | Which standard do we join? | The Open Knowledge Format, for notes | [[D-speak-open-knowledge-format]] |
 | How is it run? | A small core, and most contributions outside it | [[D-small-core-many-outside]] |

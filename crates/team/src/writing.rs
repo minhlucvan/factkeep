@@ -1,67 +1,281 @@
 //! The rules for every write that is no push: who may write what, and what is locked.
 
+use std::collections::BTreeSet;
+
+use factkeep_app::Grip;
 use factkeep_contract::{
-    Artifact, Committed, Expected, Key, Lock, Review, Status, Store, StoreError, Write, belongs_to_tasks,
-    mark,
+    Act, Artifact, Author, Committed, Dependency, Edge, Expected, Folder, Frame, Key, Lock, Mandate, Review,
+    Status, Store, StoreError, Tip, Value, Write, belongs_to_tasks, is_today, is_views, mark, views_of,
 };
+use factkeep_core::{OnlyPeople, no_key_in_a_recipe};
 
 use crate::Error;
+use crate::asking::is_agent;
 use crate::claiming::Holding;
+use crate::following::not_by_hand;
 use crate::index::is_below;
-use crate::shapes::{Role, Who};
+use crate::mandates::no_ruling;
+use crate::placing::is_draft;
+use crate::shapes::{LockedPage, Role, Who};
+use crate::suggesting::only_through;
 use crate::team::{ROUNDS, Team, author, role};
 
 impl<S: Store> Team<S> {
     /// Commits facts that someone else has prepared, such as a server for a caller that is no team member of its own.
     ///
     /// Needs `work`. With less than `approve`, each fact must be proposed. Nobody can write a task or a lock, or what a
-    /// task locks. The author is who asks, whatever they say.
+    /// task locks. An agent that holds tasks with a scope writes only there. The author is who asks, whatever they say.
     pub async fn write(
         &self,
         who: &Who,
         writes: Vec<Write>,
         expected: Vec<Expected>,
     ) -> Result<Committed, Error> {
-        self.may_work(who, "writing a fact")?;
-        for write in &writes {
-            self.may_write(who, write)?;
-        }
+        self.write_in(who, &who.instance, writes, expected).await
+    }
+
+    /// The same for a program that calls its session something else. That name goes on the commit, and changes nothing
+    /// about who asks: else a program could leave the scope of its task by giving itself another name.
+    pub async fn write_in(
+        &self,
+        who: &Who,
+        session: &str,
+        writes: Vec<Write>,
+        expected: Vec<Expected>,
+    ) -> Result<Committed, Error> {
+        let by = Author { session: Some(session.to_owned()), ..author(who) };
+        self.may_work(who, "writing a fact").await?;
+        writes.iter().try_for_each(no_key_in_a_recipe)?;
         if let Some(lock) = expected.iter().find(|one| is_below(&one.key, Lock::SCOPE)) {
             return Err(Error::Invalid(format!(
                 "the write expects something of `{}`: leave that out, because every write checks the locks itself",
                 lock.key
             )));
         }
-        let keys: Vec<Key> = writes.iter().map(|write| write.key.clone()).collect();
         for _ in 0..ROUNDS {
             let mut all = expected.clone();
+            let moves = self.moves(who, &writes).await?;
+            for write in &writes {
+                self.may_write(who, write, moves.same.contains(&write.key))?;
+            }
+            let framed = self.only_people_frame(who, &writes).await?;
+            all.extend(self.free_names(&writes, &expected).await?);
+            // What goes along with a page is in no scope of its own, and its page is.
+            let is_along = |write: &&Write| write.from.is_some() && !moves.places.contains(&write.key);
+            let keys = writes.iter().filter(|write| !is_along(write)).map(|write| write.key.clone());
+            let keys: BTreeSet<Key> = keys.chain(moves.places.iter().cloned()).collect();
+            let keys: Vec<Key> = keys.into_iter().collect();
+            all.extend(
+                moves
+                    .unmoved
+                    .into_iter()
+                    .chain(framed)
+                    .filter(|one| !expected.iter().any(|own| own.key == one.key)),
+            );
+            let grips = self.in_scope(who, &keys, None).await?;
+            // Whoever wrote this may expect another version of the task, and must hear if it moved.
+            let grips = grips.into_iter().filter(|grip| !expected.iter().any(|one| one.key == grip.key));
+            all.extend(grips);
             all.extend(self.unlocked(&keys, None).await?);
-            match self.store().commit(writes.clone(), all, author(who)).await {
-                // Someone locked or freed one of them at the same moment.
-                Err(StoreError::Conflict { key, .. }) if is_below(&key, Lock::SCOPE) => {}
-                done => return Ok(done?),
+            if let Some(done) = self.with_noes(who, &writes, &expected, all, &by).await? {
+                self.stop_corrected(who).await;
+                return Ok(done);
             }
         }
         Err(Error::Busy)
     }
 
-    fn may_write(&self, who: &Who, Write { key, fact }: &Write) -> Result<(), Error> {
-        let invalid = |what: String| Err(Error::Invalid(what));
-        if belongs_to_tasks(key) {
-            return invalid(format!("`{key}` changes only when someone claims, pushes or answers"));
+    /// Commits what the app on the computer of a person has prepared, under the name and with the seal that it gave.
+    /// What a no does to the steps of runs comes into the same commit. Needs `approve`.
+    pub async fn write_sealed(
+        &self,
+        who: &Who,
+        writes: Vec<Write>,
+        expected: Vec<Expected>,
+        by: Author,
+    ) -> Result<Committed, Error> {
+        self.may(who, Role::Approve, "writing a decision")?;
+        writes.iter().try_for_each(no_key_in_a_recipe)?;
+        writes.iter().flat_map(|write| write.from.iter().chain([&write.key])).try_for_each(no_today)?;
+        for _ in 0..ROUNDS {
+            let mut all = expected.clone();
+            let moves = self.moves(who, &writes).await?;
+            for write in &writes {
+                no_ruling(write, moves.same.contains(&write.key))?;
+            }
+            let more = self.unlocked(&moves.places, None).await?.into_iter().chain(moves.unmoved);
+            all.extend(more.filter(|one| !expected.iter().any(|own| own.key == one.key)));
+            if let Some(done) = self.with_noes(who, &writes, &expected, all, &by).await? {
+                self.stop_corrected(who).await;
+                return Ok(done);
+            }
         }
-        if role(who) < Role::Approve {
+        Err(Error::Busy)
+    }
+
+    /// Commits these writes together with what the refusals among them do. `None` means that something moved
+    /// which the caller does not know of, so all must be looked at again.
+    async fn with_noes(
+        &self,
+        who: &Who,
+        writes: &[Write],
+        expected: &[Expected],
+        mut all: Vec<Expected>,
+        by: &Author,
+    ) -> Result<Option<Committed>, Error> {
+        let known = |key: &Key| expected.iter().any(|one| one.key == *key);
+        all.extend(self.origins(who, writes, expected).await?);
+        let (opened, unmoved) = self.noes(who, writes).await?;
+        all.extend(unmoved.into_iter().filter(|new| !known(&new.key)));
+        let placed = self.placed_by(who, writes).await?;
+        all.extend(placed.expected.into_iter().filter(|new| !known(&new.key)));
+        let brought = self.handed_in_by(writes).await?;
+        all.extend(brought.expected.into_iter().filter(|new| !known(&new.key)));
+        let accepting = self.by_mandates(who, writes, by).await?;
+        all.extend(accepting.expected.into_iter().filter(|new| !known(&new.key)));
+        let more = opened.into_iter().chain(placed.writes).chain(brought.writes).chain(accepting.writes);
+        let both: Vec<Write> = writes.iter().cloned().chain(more).collect();
+        // The caller speaks for itself. The rest is how the team sees it.
+        let own = all.split_off(expected.len());
+        all.extend(self.as_the_store_sees(&both, own));
+        match self.store().commit(both, all, by.clone()).await {
+            // Someone locked or freed one of them at the same moment, or a claim or a page changed.
+            Err(StoreError::Conflict { key, .. }) if !known(&key) => Ok(None),
+            done => {
+                let mut done = done?;
+                done.versions.truncate(writes.len());
+                Ok(Some(done))
+            }
+        }
+    }
+
+    /// What the refusals among these writes do to the steps of runs.
+    async fn noes(&self, who: &Who, writes: &[Write]) -> Result<(Vec<Write>, Vec<Expected>), Error> {
+        let (mut opened, mut unmoved) = (Vec::new(), Vec::new());
+        // A decision that goes along with its page is no new one.
+        for Write { key, fact, .. } in writes.iter().filter(|write| write.from.is_none()) {
+            let said = Review::read(fact).and_then(Result::ok);
+            let Some(of) = Review::decides(key).filter(|_| said.is_some_and(|said| said.act == Act::Refuse))
+            else {
+                continue;
+            };
+            self.refresh().await?;
+            let Some(about) = self.index().names.about(&of, &fact.rests_on) else { continue };
+            if is_draft(&of) {
+                self.before_the_signature(who, &about, false).await?;
+            }
+            // What the person said may be a comment beside the decision.
+            let is_about = |one: &Write| self.index().names.about(&of, &one.fact.rests_on);
+            let comment = writes.iter().find(|one| {
+                let said = Review::read(&one.fact).and_then(Result::ok);
+                said.is_some_and(|said| said.act == Act::Comment) && is_about(one).as_ref() == Some(&about)
+            });
+            let no = self.no(who, &about, &comment.map_or(fact, |one| &one.fact).text).await?;
+            opened.extend(no.writes);
+            unmoved.extend(no.expected.into_iter().map(|(key, version)| Expected { key, version }));
+        }
+        Ok((opened, unmoved))
+    }
+
+    /// Refuses a mandate whose name another one has, unless its author names the version that they saw. Gives what the
+    /// commit must expect, so that nobody takes the name in between.
+    async fn free_names(&self, writes: &[Write], expected: &[Expected]) -> Result<Vec<Expected>, Error> {
+        let saw = |key: &Key| expected.iter().find(|one| one.key == *key).map(|one| one.version);
+        let is_new = |write: &&Write| {
+            write.from.is_none()
+                && !write.anew
+                && Mandate::is_place(&write.key)
+                && saw(&write.key).flatten().is_none()
+        };
+        let names: BTreeSet<Key> = writes.iter().filter(is_new).map(|write| write.key.clone()).collect();
+        if names.is_empty() {
+            return Ok(Vec::new());
+        }
+        if let Some((key, there)) = self.newest(names.clone()).await?.pop_first() {
+            return Err(Error::NameTaken(Dependency::new(key, there.version)));
+        }
+        let unnamed = names.into_iter().filter(|key| saw(key).is_none());
+        Ok(unnamed.map(|key| Expected { key, version: None }).collect())
+    }
+
+    /// How a page is shown is for people. An agent that writes the views of one leaves that as it was. Gives what the commit
+    /// must expect, so that nobody changes it in between.
+    pub(crate) async fn only_people_frame(
+        &self,
+        who: &Who,
+        writes: &[Write],
+    ) -> Result<Vec<Expected>, Error> {
+        // What moves says the same as before.
+        let is_views = |write: &&Write| write.from.is_none() && is_views(&write.key);
+        let views: Vec<&Write> = writes.iter().filter(is_views).filter(|_| is_agent(who)).collect();
+        if views.is_empty() {
+            return Ok(Vec::new());
+        }
+        let now = self.newest(views.iter().map(|write| write.key.clone()).collect()).await?;
+        let mut expected = Vec::new();
+        for write in views {
+            let stands = now.get(&write.key);
+            if Frame::of(&write.fact) != stands.map(|record| Frame::of(&record.fact)).unwrap_or_default() {
+                return Err(StoreError::NotAllowed(format!(
+                    "`{}` would change how the page is shown (`page`: font, width, small text, lock), and only a person \
+                     does that: leave `page` as it is, or ask a person",
+                    write.key
+                ))
+                .into());
+            }
+            expected.push(Expected { key: write.key.clone(), version: stands.map(|record| record.version) });
+        }
+        Ok(expected)
+    }
+
+    /// Which of these pages a person locked. An agent that writes one is told, and not refused.
+    pub(crate) async fn locked_pages(&self, pages: &[Key]) -> Result<Vec<LockedPage>, Error> {
+        let views: Vec<Key> = pages.iter().map(|page| views_of(Some(page))).collect();
+        let now = self.newest(views.iter().cloned().collect()).await?;
+        let is_locked = |views: &Key| now.get(views).is_some_and(|one| Frame::of(&one.fact).locked);
+        let (pages, views): (Vec<&Key>, Vec<Key>) =
+            pages.iter().zip(views).filter(|(_, views)| is_locked(views)).unzip();
+        if views.is_empty() {
+            return Ok(Vec::new());
+        }
+        let histories = self.history(&views).await?;
+        Ok(pages.iter().zip(&histories).filter_map(|(page, views)| LockedPage::read(page, views)).collect())
+    }
+
+    /// `is_same` says that the write only moves this fact, so whoever makes it says nothing new.
+    fn may_write(&self, who: &Who, write: &Write, is_same: bool) -> Result<(), Error> {
+        let Write { key, fact, .. } = write;
+        let invalid = |what: String| Err(Error::Invalid(what));
+        if let Some(problem) = not_by_hand(key) {
+            return invalid(problem);
+        }
+        no_today(key)?;
+        no_ruling(write, is_same)?;
+        if belongs_to_tasks(key) {
+            return invalid(only_through(key));
+        }
+        if *key == Edge::key() {
+            return invalid(format!("`{key}` says what a copy holds, and a server holds the original"));
+        }
+        if role(who) < Role::Approve && !is_same {
             if Review::is_review_key(key) {
                 return self.may(who, Role::Approve, "writing a decision");
             }
             if fact.status != Status::Proposed {
-                return self.may(who, Role::Approve, "writing anything that is not proposed");
+                return self.may(who, Role::Approve, OnlyPeople::WriteDecided.words());
             }
         }
+        if Tip::read(fact).is_some() || Folder::read(fact).is_some() {
+            // Every store refuses one that is not whole.
+            return Ok(());
+        }
         match Artifact::read(fact) {
-            Some(Ok(_)) => self.files(key, &fact.value).map_err(|problem| {
-                Error::Invalid(format!("`{key}`: {problem}: send the file first, then write again"))
-            }),
+            Some(Ok(_)) => {
+                self.files(key, &fact.value).map_err(|problem| {
+                    Error::Invalid(format!("`{key}`: {problem}: send the file first, then write again"))
+                })?;
+                self.fits_its_place(who, key, &fact.value)
+            }
             Some(Err(problem)) => invalid(format!("`{key}`: {problem}")),
             None => match mark(&fact.value).filter(|_| !Review::is_review_key(key)) {
                 Some(name) => {
@@ -70,6 +284,40 @@ impl<S: Store> Team<S> {
                 None => Ok(()),
             },
         }
+    }
+
+    /// Refuses a folder that lies at a place with a meaning and does not hold what belongs there, before it is written.
+    pub(crate) fn fits_its_place(&self, who: &Who, key: &Key, value: &Value) -> Result<(), Error> {
+        self.is_bundle(key, value)?;
+        self.is_playbook(key, value)?;
+        self.is_handbook(key, value)?;
+        self.may_trash(who, key, value)?;
+        self.is_mandate(key, value)
+    }
+
+    /// Refuses if an agent holds tasks with a scope, and one of these keys is outside: outside the task that it names,
+    /// or else outside all that it holds. Else gives what the commit must expect, so that a claim cannot end in
+    /// between.
+    pub(crate) async fn in_scope(
+        &self,
+        who: &Who,
+        keys: &[Key],
+        named: Option<&Holding>,
+    ) -> Result<Vec<Expected>, Error> {
+        if !is_agent(who) || keys.is_empty() {
+            return Ok(Vec::new());
+        }
+        let grips = match named {
+            // Whoever names a claim is held to it, also if its time is over.
+            Some(Holding { key, version, task, .. }) => {
+                vec![Grip { task: key.clone(), version: *version, scope: task.scope.clone() }]
+            }
+            None => {
+                self.refresh().await?;
+                self.index().grips(who, self.now())
+            }
+        };
+        Ok(factkeep_app::in_scope(keys, &grips)?)
     }
 
     /// Refuses if another task holds a lock on one of these keys. Else gives what the commit must expect, so that no
@@ -86,4 +334,12 @@ impl<S: Store> Team<S> {
             unlocked => Ok(unlocked?),
         }
     }
+}
+
+/// Refuses what stands behind the Today of a person, to everybody: they themselves change it in another way.
+pub(crate) fn no_today(key: &Key) -> Result<(), Error> {
+    if !is_today(key) {
+        return Ok(());
+    }
+    Err(Error::Invalid(format!("`{key}` belongs to the Today of a person: only they change it, in the app")))
 }

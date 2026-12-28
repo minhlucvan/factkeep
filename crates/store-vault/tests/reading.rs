@@ -192,7 +192,7 @@ fn a_link_keeps_the_version_it_had() {
     repo.put("pace.md", "---\nstatus: supported\nrests_on:\n  - [[Spend|the spend]]\n---\n# Pace\n");
     repo.commit_all();
     let store = repo.open();
-    let named = |version| vec![Dependency { key: key("data/spend"), version: Version(version) }];
+    let named = |version| vec![Dependency::new(key("data/spend"), Version(version))];
     assert_eq!(get(&store, "pace", At::Latest).unwrap().fact.rests_on, named(2));
 
     repo.put("data/Spend.md", &source(3));
@@ -244,7 +244,7 @@ fn a_link_to_no_fact_counts_as_missing() {
     repo.commit_all();
     let store = repo.open();
     let mut fact = get(&store, "a", At::Latest).unwrap().fact;
-    let missing = |name| Dependency { key: key(name), version: Version(0) };
+    let missing = |name| Dependency::new(key(name), Version(0));
     assert_eq!(fact.rests_on, [missing("page"), missing("nowhere")]);
     fact.status = Status::Disputed;
     write(&store, &[("a", fact.clone(), Some(1))]).unwrap();
@@ -440,4 +440,14 @@ fn a_note_that_cannot_be_read_is_named() {
     repo.put("bad.md", "---\nstatus: supported\nkind: guess\n---\n# T\n");
     repo.commit_all();
     factkeep_conformance::block_on(factkeep_conformance::names_what_cannot_be_read(repo.open()));
+}
+
+/// Scenario: store: A long part is there already
+#[test]
+fn a_note_with_a_long_name_stays_readable() {
+    let repo = Repo::new();
+    let long = format!("old/{}", "a".repeat(250));
+    repo.put(&format!("{long}.md"), "---\nstatus: supported\nvalue: 1\n---\n");
+    repo.commit_all();
+    block_on(factkeep_conformance::keeps_a_long_part_readable(repo.open(), &long));
 }

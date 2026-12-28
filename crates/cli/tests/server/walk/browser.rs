@@ -30,18 +30,18 @@ const KNOWN: [&str; 10] = [
     r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
 ];
 
+/// The key that goes with letters to give orders.
+const MOD: u32 = if cfg!(target_os = "macos") { 4 } else { 2 };
+
+/// One tab of a browser. The first one is the program too, and ends it.
 pub struct Browser {
-    child: Child,
+    _program: Option<(Killed, TempDir)>,
+    /// Where the browser listens for tests.
+    door: String,
     line: TcpStream,
     asked: u64,
-    _profile: TempDir,
-}
-
-impl Drop for Browser {
-    fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
-    }
+    /// So often the browser asked whether to leave, if the test wants that. Nobody else would ever answer it.
+    leaves: Option<u32>,
 }
 
 fn program() -> PathBuf {
@@ -95,9 +95,9 @@ impl Browser {
             .unwrap_or_else(|error| panic!("{} did not start: {error}", program.display()));
         let mut child = Killed(Some(child));
         let end = Instant::now() + WAIT;
-        let line = loop {
-            if let Some(line) = connect(&profile) {
-                break line;
+        let (door, line) = loop {
+            if let Some(found) = first(&profile) {
+                break found;
             }
             if let Some(status) = child.0.as_mut().unwrap().try_wait().unwrap() {
                 panic!("{} ended at once: {status}", program.display());
@@ -105,22 +105,53 @@ impl Browser {
             assert!(Instant::now() < end, "{} opened no page", program.display());
             thread::sleep(Duration::from_millis(50));
         };
-        let mut browser = Self { child: child.0.take().unwrap(), line, asked: 0, _profile: profile };
+        Self { _program: Some((child, profile)), door, line, asked: 0, leaves: None }.at_address(address)
+    }
+
+    /// One more tab of the same browser, which has the same cookies, locks and channels.
+    pub fn beside(&self, address: &str) -> Self {
+        let made = asks(&self.door, "PUT", "/json/new?about:blank").expect("the browser opens a tab");
+        let line = speaks(&self.door, &made).expect("the new tab listens");
+        Self { _program: None, door: self.door.clone(), line, asked: 0, leaves: None }.at_address(address)
+    }
+
+    fn at_address(mut self, address: &str) -> Self {
         // Without a window, a page would believe that the person looks elsewhere.
-        browser.call("Emulation.setFocusEmulationEnabled", &json!({"enabled": true}));
-        browser.call("Page.navigate", &json!({"url": address}));
-        browser
+        self.call("Emulation.setFocusEmulationEnabled", &json!({"enabled": true}));
+        self.call("Page.navigate", &json!({"url": address}));
+        self
     }
 
     /// Presses a key as a person does. A script in a page cannot: the browser ignores its Tab.
-    pub fn press(&mut self, key: &str) {
-        let (name, back) = key.strip_prefix("Shift+").map_or((key, 0), |name| (name, 8));
+    pub fn key(&mut self, key: &str) {
+        let (key, held) = key.strip_prefix("Mod+").map_or((key, 0), |name| (name, MOD));
+        let (key, held) = key.strip_prefix("Alt+").map_or((key, held), |name| (name, held | 1));
+        let (name, back) = key.strip_prefix("Shift+").map_or((key, held), |name| (name, held | 8));
+        // On a Mac the system turns these keys into orders, and a browser without a window hears none.
+        let order = match name {
+            "ArrowDown" => "moveDown",
+            "ArrowUp" => "moveUp",
+            "ArrowLeft" => "moveLeft",
+            "ArrowRight" => "moveRight",
+            "Backspace" => "deleteBackward",
+            "a" if held == MOD => "selectAll",
+            _ => "",
+        };
         let (code, text) = match name {
+            "ArrowLeft" => (37, ""),
+            "ArrowUp" => (38, ""),
+            "ArrowRight" => (39, ""),
+            "ArrowDown" => (40, ""),
+            "Backspace" => (8, ""),
             "Tab" => (9, ""),
             "Enter" => (13, "\r"),
             "Escape" => (27, ""),
             " " => (32, " "),
-            other => (u32::from(other.to_ascii_uppercase().as_bytes()[0]), other),
+            // By its letter it would be the key that deletes.
+            "." => (190, "."),
+            other => {
+                (u32::from(other.to_ascii_uppercase().as_bytes()[0]), if held == 0 { other } else { "" })
+            }
         };
         let what = if name == " " { "Space" } else { name };
         let mut event = json!({"key": name, "code": what, "windowsVirtualKeyCode": code, "modifiers": back});
@@ -128,21 +159,99 @@ impl Browser {
         if !text.is_empty() {
             event["text"] = json!(text);
         }
+        if cfg!(target_os = "macos") && !order.is_empty() {
+            event["commands"] = json!([order]);
+        }
         self.call("Input.dispatchKeyEvent", &event);
         event["type"] = json!("keyUp");
-        event.as_object_mut().unwrap().remove("text");
+        for only_down in ["text", "commands"] {
+            event.as_object_mut().unwrap().remove(only_down);
+        }
         self.call("Input.dispatchKeyEvent", &event);
     }
 
-    fn call(&mut self, method: &str, given: &Value) {
+    /// What a script gives, run in the page. It may wait for something.
+    pub fn run(&mut self, script: &str) -> Value {
+        let given = json!({"expression": script, "awaitPromise": true, "returnByValue": true});
+        let said = self.call("Runtime.evaluate", &given);
+        assert!(said["exceptionDetails"].is_null(), "{script}: {}", said["exceptionDetails"]);
+        said["result"]["value"].clone()
+    }
+
+    pub fn press(&mut self, keys: &[&str]) {
+        for key in keys {
+            self.key(key);
+            // Nobody presses the next key before the page has drawn the last one.
+            self.run("new Promise((done) => requestAnimationFrame(() => setTimeout(done, 30)))");
+        }
+    }
+
+    pub fn write(&mut self, letters: &str) {
+        let letters: Vec<_> = letters.chars().map(String::from).collect();
+        self.press(&letters.iter().map(String::as_str).collect::<Vec<_>>());
+    }
+
+    /// The id of the element that has the keyboard.
+    pub fn at(&mut self) -> String {
+        self.run("document.activeElement.id || document.activeElement.className").as_str().unwrap().to_owned()
+    }
+
+    /// What a screen reader is told about each element that has a name or a state: role, name, states.
+    pub fn heard(&mut self) -> Vec<String> {
+        let tree = self.call("Accessibility.getFullAXTree", &json!({}));
+        let one = |node: &Value| {
+            let role = node["role"]["value"].as_str().unwrap_or_default();
+            if node["ignored"] == true || ["none", "generic", "StaticText", "InlineTextBox"].contains(&role) {
+                return None;
+            }
+            let states = node["properties"].as_array().into_iter().flatten().filter_map(|state| {
+                let known =
+                    ["checked", "expanded", "focused", "multiline", "selected", "hasPopup", "live", "level"];
+                let name = state["name"].as_str().filter(|name| known.contains(name))?;
+                Some(format!(" {name}={}", state["value"]["value"]))
+            });
+            let value = node["value"]["value"].as_str().map(|value| format!(" value={value:?}"));
+            let description = node["description"]["value"].as_str().map(|words| format!(" says={words:?}"));
+            let more: String = states.chain(value).chain(description).collect();
+            Some(format!("{role} {:?}{more}", node["name"]["value"].as_str().unwrap_or_default()))
+        };
+        tree["nodes"].as_array().unwrap().iter().filter_map(one).collect()
+    }
+
+    pub fn call(&mut self, method: &str, given: &Value) -> Value {
+        self.ask(method, given).unwrap_or_else(|error| panic!("{method}: {error}"))
+    }
+
+    /// Goes there like a person whose words are not saved: the browser asks first, and they leave all the same.
+    pub fn leaves(&mut self, address: &str) {
+        self.leaves = Some(0);
+        self.call("Page.navigate", &json!({"url": address}));
+        assert_eq!(self.leaves.take(), Some(1), "the browser asks once before it leaves");
+    }
+
+    /// The address where the browser is. None while one page goes and the next one comes.
+    pub fn address(&mut self) -> Option<String> {
+        let past = self.ask("Page.getNavigationHistory", &json!({})).ok()?;
+        let at = usize::try_from(past["currentIndex"].as_u64()?).ok()?;
+        past["entries"][at]["url"].as_str().map(str::to_owned)
+    }
+
+    fn ask(&mut self, method: &str, given: &Value) -> Result<Value, Value> {
         self.asked += 1;
         let ask = json!({"id": self.asked, "method": method, "params": given}).to_string();
         self.line.write_all(&frame(ask.as_bytes())).unwrap();
         loop {
-            let said: Value = serde_json::from_slice(&message(&mut self.line)).unwrap();
+            let mut said: Value = serde_json::from_slice(&message(&mut self.line)).unwrap();
             if said["id"] == self.asked {
-                assert!(said["error"].is_null(), "{method}: {}", said["error"]);
-                return;
+                let error = said["error"].take();
+                return if error.is_null() { Ok(said["result"].take()) } else { Err(error) };
+            }
+            if said["method"] == "Page.javascriptDialogOpening" {
+                let count = self.leaves.as_mut().expect("the browser asks something, and nobody answers");
+                *count += 1;
+                let yes =
+                    json!({"id": 0, "method": "Page.handleJavaScriptDialog", "params": {"accept": true}});
+                self.line.write_all(&frame(yes.to_string().as_bytes())).unwrap();
             }
         }
     }
@@ -160,24 +269,34 @@ impl Drop for Killed {
     }
 }
 
-/// The line to the first page. `None` as long as there is none.
-fn connect(profile: &TempDir) -> Option<TcpStream> {
+/// Where the browser listens, and the line to its first page. `None` as long as there is none.
+fn first(profile: &TempDir) -> Option<(String, TcpStream)> {
     let port = fs::read_to_string(profile.path().join("DevToolsActivePort")).ok()?;
-    let address = format!("127.0.0.1:{}", port.lines().next()?);
-    let dial = || {
-        let line = TcpStream::connect(&address).ok()?;
-        line.set_read_timeout(Some(WAIT)).ok()?;
-        Some(line)
-    };
-    let mut line = dial()?;
-    write!(line, "GET /json/list HTTP/1.1\r\nHost: {address}\r\nConnection: close\r\n\r\n").ok()?;
-    let pages = Answer::read(line, false)?.json();
-    let page = pages.as_array()?.iter().find(|page| page["type"] == "page")?;
-    let path = page["webSocketDebuggerUrl"].as_str()?.split_once(&address)?.1.to_owned();
-    let mut line = dial()?;
+    let door = format!("127.0.0.1:{}", port.lines().next()?);
+    let pages = asks(&door, "GET", "/json/list")?;
+    let line = speaks(&door, pages.as_array()?.iter().find(|page| page["type"] == "page")?)?;
+    Some((door, line))
+}
+
+fn dial(door: &str) -> Option<TcpStream> {
+    let line = TcpStream::connect(door).ok()?;
+    line.set_read_timeout(Some(WAIT)).ok()?;
+    Some(line)
+}
+
+fn asks(door: &str, method: &str, path: &str) -> Option<Value> {
+    let mut line = dial(door)?;
+    write!(line, "{method} {path} HTTP/1.1\r\nHost: {door}\r\nConnection: close\r\n\r\n").ok()?;
+    Some(Answer::read(line, false)?.json())
+}
+
+/// The line to one page.
+fn speaks(door: &str, page: &Value) -> Option<TcpStream> {
+    let path = page["webSocketDebuggerUrl"].as_str()?.split_once(door)?.1.to_owned();
+    let mut line = dial(door)?;
     write!(
         line,
-        "GET {path} HTTP/1.1\r\nHost: {address}\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\
+        "GET {path} HTTP/1.1\r\nHost: {door}\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\
          Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: AAAAAAAAAAAAAAAAAAAAAA==\r\n\r\n"
     )
     .ok()?;
@@ -199,7 +318,10 @@ fn frame(text: &[u8]) -> Vec<u8> {
             all.push(0x80 | 126);
             all.extend(long.to_be_bytes());
         }
-        Err(_) => panic!("no message is that long"),
+        Err(_) => {
+            all.push(0x80 | 127);
+            all.extend(u64::try_from(text.len()).unwrap().to_be_bytes());
+        }
     }
     all.extend([0; 4]);
     all.extend(text);

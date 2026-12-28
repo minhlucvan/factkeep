@@ -9,22 +9,30 @@ mod flow;
 mod git;
 mod history;
 mod index;
+mod journal;
 mod links;
 mod lists;
 mod names;
 mod note;
+mod push;
 mod store;
 
+use std::collections::BTreeMap;
+use std::fs::File;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use factkeep_contract::{
-    At, Author, Clock, CommitId, Committed, Expected, Key, Page, Record, Store, StoreError, Timestamp, Write,
+    At, Author, Clock, Commit, CommitId, Committed, Key, Page, Record, Store, StoreError, Timestamp,
+    all_or_unreadable,
 };
 
 use crate::git::{Git, Status, failed};
-use crate::history::{Change, History, Standing, State};
+use crate::history::{Change, History, State, Step, Then};
 use crate::note::{Mistake, Note};
+
+pub use push::{NotPushed, Pushed};
 
 /// Something in the folder that the store cannot use, or a link that leads nowhere.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
@@ -72,6 +80,10 @@ impl Latest {
         self.edited.as_deref().unwrap_or(&self.history.state)
     }
 
+    fn then(&self) -> Then<'_> {
+        Then { state: self.state(), at: self.at() }
+    }
+
     /// The last commit, or the one that will hold the edits.
     fn at(&self) -> CommitId {
         CommitId(self.history.last().0 + u64::from(self.edited.is_some()))
@@ -92,13 +104,23 @@ impl VaultStore {
         }
         let store =
             Self { git: Git::open(&root)?, root, clock, known: Mutex::default(), edits: Mutex::default() };
+        // A hook of our own commit reads while that commit is still being made.
+        if journal::is_there(&store.git) && !files::inside_own_commit(&store.git) {
+            // Whoever may only read here can still read, and a write says what is wrong. But while Git is busy, what is
+            // left would look like the work of someone else.
+            if let Ok(lock) = files::lock(&store.git)
+                && let Ok(Some(reason)) = store.take_back(&lock)
+            {
+                return Err(store::busy(&reason));
+            }
+        }
         store.recorded()?;
         Ok(store)
     }
 
     /// Everything a person should fix in the notes as they are on disk now.
     pub fn problems(&self) -> Result<Vec<Problem>, StoreError> {
-        care::problems(&self.root, &self.latest()?)
+        care::problems(&self.root, &self.git, &self.latest()?)
     }
 
     /// How many minutes days here are ahead of UTC, if `factkeep.toml` says so.
@@ -111,8 +133,29 @@ impl VaultStore {
         if dry_run {
             return lists::build(&self.root, &self.latest()?, true);
         }
-        let _lock = files::lock(&self.git)?;
+        let _lock = self.lock()?;
         lists::build(&self.root, &self.latest_unlocked()?, false)
+    }
+
+    /// Keeps every other program out, and takes back what a killed one left.
+    fn lock(&self) -> Result<File, StoreError> {
+        let lock = files::lock(&self.git)?;
+        match self.take_back(&lock)? {
+            Some(reason) => Err(store::busy(&reason)),
+            None => Ok(lock),
+        }
+    }
+
+    /// Waits a moment if someone else uses Git. If they still do then, it says what Git said.
+    fn take_back(&self, lock: &File) -> Result<Option<String>, StoreError> {
+        let started = Instant::now();
+        loop {
+            let reason = journal::take_back(&self.root, &self.git, lock)?;
+            if reason.is_none() || started.elapsed() >= store::PATIENCE {
+                return Ok(reason);
+            }
+            std::thread::sleep(Duration::from_millis(25));
+        }
     }
 
     /// The history up to Git's last commit.
@@ -173,7 +216,10 @@ impl VaultStore {
             return Ok(Arc::clone(&edits.state));
         }
         let mut state = history.state.clone();
-        state.apply(changes.clone(), CommitId(history.last().0 + 1), now, &Author::default());
+        let by = Author::default();
+        let (commit, made) = (CommitId(history.last().0 + 1), BTreeMap::new());
+        let step = Step { commit, recorded_at: now, by: &by, made, is_recorded: false };
+        state.apply(changes.clone(), Vec::new(), step);
         let state = Arc::new(state);
         *known = Some(Edits { history: Arc::clone(history), changes, state: Arc::clone(&state) });
         Ok(state)
@@ -183,14 +229,14 @@ impl VaultStore {
     fn view<T>(
         &self,
         at: At,
-        read: impl FnOnce(&State, CommitId) -> Result<T, StoreError>,
+        read: impl FnOnce(&Then<'_>) -> Result<T, StoreError>,
     ) -> Result<T, StoreError> {
         if at == At::Latest {
             let latest = self.latest()?;
-            read(latest.state(), latest.at())
+            read(&latest.then())
         } else {
             let history = self.recorded()?;
-            read(&history.state, history.resolve(at)?)
+            read(&Then { state: &history.state, at: history.resolve(at)? })
         }
     }
 }
@@ -209,46 +255,30 @@ fn unsolved() -> Mistake {
 
 impl Store for VaultStore {
     async fn get_many(&self, keys: &[Key], at: At) -> Result<Vec<Option<Record>>, StoreError> {
-        self.view(at, |state, at| {
-            let found = state.records(keys.iter(), at)?;
-            Ok(found.into_iter().map(|record| record.map(|record| Record::clone(record))).collect())
-        })
+        self.view(at, |then| then.records(keys.iter()))
     }
 
     async fn history(&self, keys: &[Key], at: At) -> Result<Vec<Vec<Record>>, StoreError> {
-        self.view(at, |state, at| {
-            // This fails if a key cannot be read now.
-            state.records(keys.iter(), at)?;
-            let versions = |key| {
-                let records = state.facts.get(key).map(|timeline| timeline.records.as_slice());
-                let upto = records.unwrap_or_default().iter().take_while(|record| record.commit <= at);
-                upto.map(|record| Record::clone(record)).collect()
-            };
-            Ok(keys.iter().map(versions).collect())
-        })
+        self.view(at, |then| all_or_unreadable(keys.iter().map(|key| then.history(key))))
     }
 
     async fn scan(&self, scope: Option<&Key>, page: Page, at: At) -> Result<Vec<Key>, StoreError> {
-        self.view(at, |state, at| {
+        page.check_only_words()?;
+        self.view(at, |then| {
             // A key that cannot be read is listed too: reading it then says why.
-            Ok(state
-                .facts
-                .iter()
-                .filter(|(key, _)| scope.is_none_or(|scope| key.is_within(scope)))
-                .filter(|(key, _)| page.after.as_ref().is_none_or(|after| *key > after))
-                .filter(|(_, timeline)| *timeline.standing(at) != Standing::Absent)
-                .map(|(key, _)| key.clone())
+            Ok(then
+                .standing()
+                .filter(|key| scope.is_none_or(|scope| key.is_within(scope)))
+                .filter(|key| page.after.as_ref().is_none_or(|after| *key > after))
                 .take(page.limit)
+                .cloned()
                 .collect())
         })
     }
 
-    async fn commit(
-        &self,
-        writes: Vec<Write>,
-        expected: Vec<Expected>,
-        by: Author,
-    ) -> Result<Committed, StoreError> {
+    async fn apply(&self, commit: Commit) -> Result<Committed, StoreError> {
+        commit.check_only_writes()?;
+        let Commit { writes, expected, by, .. } = commit;
         store::commit(self, &writes, &expected, &by)
     }
 }

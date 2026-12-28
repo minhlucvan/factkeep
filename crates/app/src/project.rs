@@ -10,6 +10,16 @@ use serde::{Deserialize, Serialize};
 
 use crate::{Address, AnyStore, Error};
 
+/// Reads settings from TOML. The error says in which line the mistake is.
+pub fn from_toml<T: serde::de::DeserializeOwned>(text: &str) -> Result<T, String> {
+    toml::from_str(text).map_err(|error| {
+        // Its own words would repeat the line, and that can hold a password.
+        let line = error.span().map(|span| 1 + text[..span.start.min(text.len())].matches('\n').count());
+        let line = line.map(|line| format!("line {line}: ")).unwrap_or_default();
+        format!("{line}{}", error.message())
+    })
+}
+
 /// The settings of the nearest `.factkeep.toml`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Project {
@@ -108,14 +118,21 @@ impl Project {
             // A server is there already, and only its people make a store in it.
             Address::Remote(_) => None,
         };
+        // Only in a new vault. In one with a past, old links would mean something else from then on.
+        let settings = match &address {
+            Address::Vault(place) if is_empty(place) => Some(place.join("factkeep.toml")),
+            _ => None,
+        };
         let mut made: Vec<PathBuf> = place.into_iter().filter(|place| !place.exists()).collect();
+        made.extend(settings.clone());
         made.push(file.clone());
         if dry_run {
             return Ok(made);
         }
         let failed = |error: String| Error::Project(format!("{} cannot be written: {error}", file.display()));
-        let settings = Settings { store: store.to_owned(), utc_offset: None, surface: Vec::new() };
-        let text = toml::to_string(&settings).map_err(|error| failed(error.to_string()))?;
+        let today = clock().to_string();
+        let project = Settings { store: store.to_owned(), utc_offset: None, surface: Vec::new() };
+        let text = toml::to_string(&project).map_err(|error| failed(error.to_string()))?;
         // The store comes first, so a project file never names one that could not be made.
         let missing: Vec<_> = made[0].ancestors().take_while(|folder| !folder.exists()).collect();
         let ready = match address {
@@ -129,12 +146,34 @@ impl Project {
             }
             return Err(error);
         }
+        if let Some(settings) = settings {
+            let day = today.split('T').next().unwrap_or_default();
+            let text = format!(
+                "# From this day on, a note that you rename or move by hand stays the same fact.\n\
+                 follow_renames_from = \"{day}\"\n"
+            );
+            std::fs::File::create_new(&settings)
+                .and_then(|mut open| open.write_all(text.as_bytes()))
+                .map_err(|error| {
+                    Error::Project(format!("{} cannot be written: {error}", settings.display()))
+                })?;
+        }
         let mut open = std::fs::File::create_new(&file).map_err(|error| match error.kind() {
             ErrorKind::AlreadyExists => taken(),
             _ => failed(error.to_string()),
         })?;
         open.write_all(text.as_bytes()).map_err(|error| failed(error.to_string()))?;
         Ok(made)
+    }
+}
+
+/// Whether a folder is not there yet, or holds nothing but hidden files such as those of Git.
+fn is_empty(folder: &Path) -> bool {
+    match std::fs::read_dir(folder) {
+        Ok(entries) => entries
+            .into_iter()
+            .all(|entry| entry.is_ok_and(|entry| entry.file_name().to_string_lossy().starts_with('.'))),
+        Err(error) => error.kind() == ErrorKind::NotFound,
     }
 }
 

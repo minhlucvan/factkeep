@@ -3,15 +3,25 @@
 //! A refusal is [`Refusal`]. If a store refused, it holds the [`StoreError`] itself, so the far side can give its
 //! caller the very same one.
 
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::{At, Author, CommitId, Expected, Key, Page, Record, StoreError, Write};
+pub use crate::store::Commit;
+use crate::{At, CommitId, Dependency, Key, Page, Record, StoreError};
+
+/// The number of the way in which programs and servers speak. It goes up when something goes away or means something else,
+/// when a request needs more, when a closed list of words gets a new one, and when something that a program gives back
+/// whole gets a new field, such as a fact: an old program would lose it. Anything else that is only added leaves it.
+pub const PROTOCOL: u32 = 1;
+
+/// The header that has this number, both ways.
+pub const PROTOCOL_HEADER: &str = "x-factkeep-protocol";
 
 /// How many keys one question may name or list. Whoever needs more asks again, in pages.
 pub const MOST_KEYS: usize = 1_000;
 
 /// Asks for [`Store::get_many`](crate::Store::get_many) or [`Store::history`](crate::Store::history).
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Get {
     /// The facts, at most [`MOST_KEYS`].
@@ -22,7 +32,7 @@ pub struct Get {
 }
 
 /// Asks for [`Store::scan`](crate::Store::scan).
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Scan {
     /// Only this key and everything below it.
@@ -36,7 +46,7 @@ pub struct Scan {
 }
 
 /// Asks for [`Store::changed`](crate::Store::changed), which is also the answer's shape.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Since {
     /// Only what changed after this commit.
@@ -45,42 +55,29 @@ pub struct Since {
     pub limit: usize,
 }
 
-/// Asks for [`Store::commit`](crate::Store::commit).
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Commit {
-    /// What to write.
-    pub writes: Vec<Write>,
-    /// What its author saw.
-    pub expected: Vec<Expected>,
-    /// Who writes. A server that knows who asks puts in the names it knows.
-    #[serde(default)]
-    pub by: Author,
-}
-
 /// Answers a [`Get`] of the newest versions.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, JsonSchema, Serialize, Deserialize)]
 pub struct Records {
     /// In the order asked, with `null` for each that does not exist.
     pub records: Vec<Option<Record>>,
 }
 
 /// Answers a [`Get`] of every version.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, JsonSchema, Serialize, Deserialize)]
 pub struct Histories {
     /// In the order asked, each with its oldest version first.
     pub histories: Vec<Vec<Record>>,
 }
 
 /// Answers a [`Scan`].
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub struct Keys {
     /// In order.
     pub keys: Vec<Key>,
 }
 
 /// Why a request was refused.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, JsonSchema, Serialize, Deserialize)]
 pub struct Refusal {
     /// A word that does not change between releases.
     pub code: String,
@@ -92,6 +89,9 @@ pub struct Refusal {
     /// What the store said, if it was the store that refused.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub store: Option<StoreError>,
+    /// The mandate that has the name already, and its version, if that is why.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub taken: Option<Dependency>,
 }
 
 #[cfg(test)]
@@ -101,6 +101,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::tree::Refused;
     use crate::{Unreadable, Version};
 
     /// Scenario: store: A refusal crosses the wire
@@ -113,11 +114,19 @@ mod tests {
             StoreError::DuplicateWrite(key.clone()),
             StoreError::TooDeep(key.clone()),
             StoreError::ReservedValue { key: key.clone(), name: "_new".into() },
+            StoreError::WrongTip { key: key.clone(), problem: "`why` is empty".into() },
+            StoreError::WrongFolder { key: key.clone(), problem: "it names no part".into() },
+            StoreError::WrongMandate { key: key.clone(), problem: "it has no last day".into() },
             StoreError::ReservedKey(key.clone()),
             StoreError::ReservedMove { from: key.clone(), to: key.clone() },
-            StoreError::Unreadable(vec![Unreadable { key, problem: "line 3".into() }]),
+            StoreError::Moved { from: key.clone(), to: key.clone() },
+            StoreError::WrongMove { key: key.clone(), problem: "a page stands there".into() },
+            StoreError::WrongRecipe { key: key.clone(), problem: "`words` is empty".into() },
+            StoreError::Tree(Refused::MovedSince { key: key.clone(), since: CommitId(3) }),
+            StoreError::Unreadable(vec![Unreadable::new(key, "line 3".into())]),
             StoreError::WrongName("agent".into()),
             StoreError::LongKey { start: "team/".into(), length: 501 },
+            StoreError::LongPart { start: "team".into(), length: 241 },
             StoreError::NotAllowed("no".into()),
             StoreError::UnknownCommit(CommitId(9)),
             StoreError::NotRecorded("full".into()),
@@ -131,18 +140,31 @@ mod tests {
                 | StoreError::DuplicateWrite(_)
                 | StoreError::TooDeep(_)
                 | StoreError::ReservedValue { .. }
+                | StoreError::WrongTip { .. }
+                | StoreError::WrongFolder { .. }
+                | StoreError::WrongMandate { .. }
                 | StoreError::ReservedKey(_)
                 | StoreError::ReservedMove { .. }
+                | StoreError::Moved { .. }
+                | StoreError::WrongMove { .. }
+                | StoreError::WrongRecipe { .. }
+                | StoreError::Tree(_)
                 | StoreError::Unreadable(_)
                 | StoreError::WrongName(_)
                 | StoreError::LongKey { .. }
+                | StoreError::LongPart { .. }
                 | StoreError::NotAllowed(_)
                 | StoreError::UnknownCommit(_)
                 | StoreError::NotRecorded(_)
                 | StoreError::Backend(_) => {}
             }
-            let refusal =
-                Refusal { code: "x".into(), message: "y".into(), current: None, store: Some(error.clone()) };
+            let refusal = Refusal {
+                code: "x".into(),
+                message: "y".into(),
+                current: None,
+                store: Some(error.clone()),
+                taken: None,
+            };
             let sent = serde_json::to_string(&refusal).unwrap();
             assert_eq!(serde_json::from_str::<Refusal>(&sent).unwrap().store, Some(error), "{sent}");
         }

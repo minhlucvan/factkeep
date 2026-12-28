@@ -121,7 +121,7 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let seal = Seal::open(&folder.path().join("seal"), "test".into()).unwrap();
         let store = MemoryStore::new(std::sync::Arc::new(crate::desk::now)).into();
-        let room = Room::new(Trust::Seal(seal), 0, Files::folder(None));
+        let room = Room::new(Trust::Seal(seal), 0, Files::folder(None), |_, _| Err(String::new()));
         let desk = Desk::new(store, "Mai".into(), std::sync::Arc::new(room));
         let door = Door { address: "127.0.0.1:1".into(), secret: "right".into() };
         let ticket = desk.ticket((Key::parse("page").unwrap(), Version(1), None)).unwrap();

@@ -23,7 +23,8 @@ mod small_server {
             Ok(answer) => ("200 OK".into(), serde_json::to_vec(&answer).unwrap()),
             Err(error) => {
                 let message = error.to_string();
-                let refusal = Refusal { code: "x".into(), message, current: None, store: Some(error) };
+                let refusal =
+                    Refusal { code: "x".into(), message, current: None, store: Some(error), taken: None };
                 ("409 Conflict".into(), serde_json::to_vec(&refusal).unwrap())
             }
         }
@@ -50,8 +51,8 @@ mod small_server {
                 said(block_on(store.changed(after, limit)))
             }
             "/v1/store/commit" => {
-                let Commit { writes, expected, by } = serde_json::from_slice(body).unwrap();
-                said(block_on(store.commit(writes, expected, by)))
+                let commit: Commit = serde_json::from_slice(body).unwrap();
+                said(block_on(store.apply(commit)))
             }
             other => panic!("{other}"),
         }

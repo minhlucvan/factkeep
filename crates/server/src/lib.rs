@@ -3,24 +3,51 @@
 //! [`caller`] finds out who asks, [`workspace`] gives them a store that checks what they may write, and [`routes`],
 //! [`mcp`] and [`web`] are the three ways in. A way in that is added there cannot forget these checks.
 
+mod api;
 mod app;
+mod asking;
 mod body;
 mod caller;
+mod collection;
+mod day;
 mod door;
+mod editor;
+mod faces;
+mod favourites;
 mod files;
 mod folder;
+mod heard;
+mod holds;
+mod in_step;
+mod index;
+mod join;
+mod kept;
 mod keys;
 mod line;
+mod listing;
+mod load;
 mod log;
+mod login;
+mod map;
 mod mcp;
+mod members;
+mod news;
 mod own;
 mod page;
+mod properties;
+mod protocol;
 mod refused;
 mod routes;
+mod seed;
 mod serve;
 mod sheet;
+mod space;
+mod start;
 mod texts;
+mod today;
 mod tools;
+mod trash;
+mod trust;
 mod web;
 mod workspace;
 
@@ -30,9 +57,12 @@ use std::sync::{Arc, Mutex, PoisonError};
 use factkeep_contract::Clock;
 use tokio::sync::watch;
 
-use crate::caller::Load;
+use crate::join::Joins;
+use crate::load::{Loads, Searches};
+use crate::news::line::Lines;
 use crate::page::Sessions;
 use crate::refused::Refused;
+use crate::space::Link;
 use crate::workspace::Workspace;
 
 pub use factkeep_team::shapes::Role;
@@ -48,8 +78,16 @@ pub(crate) struct Server {
     folder: Folder,
     /// Opened when the first request for one comes, and kept.
     open: Mutex<HashMap<String, Arc<Place>>>,
-    loads: Mutex<HashMap<String, Arc<Load>>>,
+    loads: Loads,
+    /// How many lines for news are open.
+    lines: Lines,
+    /// A word that is another one after each start. See [`news`].
+    run: String,
+    searches: Searches,
     sessions: Sessions,
+    joins: Joins,
+    /// How the first space is made. Without it nobody can make one here.
+    link: Link,
     /// A proxy in front does TLS.
     secure: bool,
     mcp: mcp::Slot,
@@ -78,11 +116,6 @@ impl Server {
         self.blocking(move |server| Ok(server.folder.keys().still_good(&id)?)).await
     }
 
-    fn load_of(&self, key: &str) -> Arc<Load> {
-        let mut loads = self.loads.lock().unwrap_or_else(PoisonError::into_inner);
-        Arc::clone(loads.entry(key.into()).or_default())
-    }
-
     /// The workspace of a key. The name must come from the key, never from a request.
     fn workspace(&self, name: &str) -> Result<Arc<Workspace>, Refused> {
         // Opening one can take long, so nobody waits for it but those who want the same one.
@@ -94,7 +127,14 @@ impl Server {
         if let Some(workspace) = &*place {
             return Ok(Arc::clone(workspace));
         }
-        let workspace = Arc::new(Workspace::open(&self.folder.workspace(name), self.clock())?);
+        let workspace = Workspace::open(
+            &self.folder.workspace(name),
+            &space::place(name),
+            self.clock(),
+            self.folder.keys(),
+        )?;
+        let workspace = Arc::new(workspace);
+        kept::name_pages(self.folder.keys(), name, &*workspace.store)?;
         *place = Some(Arc::clone(&workspace));
         Ok(workspace)
     }

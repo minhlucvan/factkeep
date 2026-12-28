@@ -1,0 +1,234 @@
+//! What a person looks at first, what they have seen, and the journal.
+//!
+//! What someone has seen is kept beside the keys, for them alone. It is no fact, so no version and no backup of the facts
+//! tells about it.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
+
+use axum::extract::{Request, State};
+use axum::routing::post;
+use axum::{Extension, Router};
+use factkeep_app::Error;
+use factkeep_contract::{CommitId, Key};
+use factkeep_team::shapes::{Beginning, Journal, JournalAsk, News, SeenAsk, SeenBy, Today};
+use pollster::block_on;
+use rusqlite::params;
+use serde_json::{Value, json};
+
+use crate::api::reads::named::named;
+use crate::caller::Caller;
+use crate::kept;
+use crate::keys::{Keys, failed};
+use crate::listing::called;
+use crate::refused::Refused;
+use crate::routes::{Answered, Json, Nothing, is_here};
+use crate::{Server, body};
+
+/// Stands for all pages in the table. No page has this key.
+const ALL: &str = "";
+/// Stands before the name of a page, for its values that changed. To open a page takes no mark away from them. No page has
+/// such a key.
+pub(crate) const VALUES: &str = "values ";
+
+pub(crate) fn router() -> Router<Arc<Server>> {
+    Router::new()
+        .route("/v1/team/today", post(today))
+        .route("/v1/team/seen", post(seen))
+        .route("/v1/team/journal", post(journal))
+        .route("/v1/team/beginning", post(beginning))
+}
+
+impl Keys {
+    pub(crate) fn seen_by(&self, workspace: &str, name: &Key) -> Result<SeenBy, Error> {
+        let connection = self.lock();
+        let mut query = connection
+            .prepare_cached("SELECT page, upto FROM seen WHERE workspace = ?1 AND name = ?2")
+            .map_err(failed)?;
+        let rows = query.query_map([workspace, name.as_str()], |row| Ok((row.get(0)?, row.get(1)?)));
+        let rows = rows.map_err(failed)?.collect::<Result<Vec<(String, i64)>, _>>().map_err(failed)?;
+        let mut seen = SeenBy::default();
+        for (page, upto) in rows {
+            let upto = CommitId(upto.unsigned_abs());
+            if page.starts_with(VALUES) {
+                continue;
+            }
+            match Key::parse(&page) {
+                Ok(page) => _ = seen.pages.insert(page, upto),
+                Err(_) => seen.upto = upto,
+            }
+        }
+        Ok(seen)
+    }
+
+    /// Up to where this person has seen the values of a page that changed.
+    pub(crate) fn values_seen(&self, workspace: &str, name: &Key, page: &Key) -> Result<CommitId, Error> {
+        let connection = self.lock();
+        let upto = connection.query_row(
+            "SELECT max(upto) FROM seen WHERE workspace = ?1 AND name = ?2 AND page IN (?3, ?4)",
+            params![workspace, name.as_str(), ALL, format!("{VALUES}{page}")],
+            |row| row.get::<_, Option<i64>>(0),
+        );
+        Ok(CommitId(upto.map_err(failed)?.unwrap_or_default().unsigned_abs()))
+    }
+
+    /// The same for each page whose values this person has seen by themselves, such as with a yes.
+    pub(crate) fn all_values_seen(
+        &self,
+        workspace: &str,
+        name: &Key,
+    ) -> Result<BTreeMap<Key, CommitId>, Error> {
+        let connection = self.lock();
+        let mut query = connection
+            .prepare_cached("SELECT page, upto FROM seen WHERE workspace = ?1 AND name = ?2")
+            .map_err(failed)?;
+        let rows = query.query_map([workspace, name.as_str()], |row| Ok((row.get(0)?, row.get(1)?)));
+        let rows = rows.map_err(failed)?.collect::<Result<Vec<(String, i64)>, _>>().map_err(failed)?;
+        let pages = rows.into_iter().filter_map(|(page, upto)| {
+            Some((Key::parse(page.strip_prefix(VALUES)?).ok()?, CommitId(upto.unsigned_abs())))
+        });
+        Ok(pages.collect())
+    }
+
+    pub(crate) fn see_values(
+        &self,
+        workspace: &str,
+        name: &Key,
+        page: &Key,
+        upto: CommitId,
+    ) -> Result<(), Error> {
+        let upto = i64::try_from(upto.0).unwrap_or(i64::MAX);
+        let done = self.lock().execute(
+            "INSERT INTO seen (workspace, name, page, upto) VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT (workspace, name, page) DO UPDATE SET upto = excluded.upto",
+            params![workspace, name.as_str(), format!("{VALUES}{page}"), upto],
+        );
+        done.map(|_| ()).map_err(failed)
+    }
+
+    /// Remembers what someone has seen. Whoever has seen everything up to a commit needs no single pages before it.
+    fn see(&self, workspace: &str, name: &Key, ask: &SeenAsk) -> Result<(), Error> {
+        let upto = i64::try_from(ask.upto.0).unwrap_or(i64::MAX);
+        let mut connection = self.lock();
+        let change = connection.transaction().map_err(failed)?;
+        change
+            .execute(
+                "INSERT INTO seen (workspace, name, page, upto) VALUES (?1, ?2, ?3, ?4)
+                 ON CONFLICT (workspace, name, page) DO UPDATE SET upto = excluded.upto",
+                params![workspace, name.as_str(), ask.page.as_ref().map_or(ALL, Key::as_str), upto],
+            )
+            .map_err(failed)?;
+        if ask.page.is_none() {
+            change
+                .execute(
+                    "DELETE FROM seen WHERE workspace = ?1 AND name = ?2 AND page <> ?3 AND upto <= ?4",
+                    params![workspace, name.as_str(), ALL, upto],
+                )
+                .map_err(failed)?;
+        }
+        change.commit().map_err(failed)
+    }
+}
+
+/// Puts what people call its pages beside each line. The ones that this space does not list have no title here.
+fn with_titles(
+    caller: &Caller,
+    mut answer: Value,
+    lines: &str,
+    about: &[BTreeSet<Key>],
+) -> Result<Value, Refused> {
+    let titles = called(caller, &about.iter().flatten().cloned().collect());
+    let lines = answer[lines].as_array_mut().into_iter().flatten();
+    for (line, about) in lines.zip(about) {
+        let own: BTreeMap<_, _> = about.iter().filter_map(|key| Some((key, titles.get(key)?))).collect();
+        if !own.is_empty() {
+            line["called"] = json!(own);
+        }
+    }
+    Ok(answer)
+}
+
+async fn today(
+    State(server): State<Arc<Server>>,
+    Extension(caller): Extension<Caller>,
+    request: Request,
+) -> Answered<Value> {
+    let Nothing {} = body::json(request.into_body()).await?;
+    let own = Arc::clone(&server);
+    let work = move |caller: &Caller| {
+        let seen = own.folder.keys().seen_by(&caller.key.workspace, &caller.key.name)?;
+        let today: Today = block_on(caller.workspace.team.today(&caller.who, &seen))?;
+        let about = today.news.iter().map(|one| match one {
+            News::Answer { page, .. } => BTreeSet::from([page.key.clone()]),
+            _ => BTreeSet::new(),
+        });
+        let about: Vec<BTreeSet<Key>> = about.collect();
+        with_titles(caller, json!(today), "news", &about)
+    };
+    Ok(Json(caller.run(&server, work).await?))
+}
+
+async fn seen(
+    State(server): State<Arc<Server>>,
+    Extension(caller): Extension<Caller>,
+    request: Request,
+) -> Answered<Value> {
+    let ask: SeenAsk = body::json(request.into_body()).await?;
+    let own = Arc::clone(&server);
+    Ok(Json(caller.run(&server, move |caller| see(&own, caller, &ask).map(|()| json!({}))).await?))
+}
+
+/// Remembers what this person has seen, for them alone.
+pub(crate) fn see(server: &Server, caller: &Caller, ask: &SeenAsk) -> Result<(), Refused> {
+    if caller.key.is_agent() {
+        return Err(Refused::invalid(
+            "only for a person is it kept what they have seen: an agent looks at its inbox",
+        ));
+    }
+    is_here(caller, ask.upto)?;
+    let mut ask = ask.clone();
+    if ask.id.is_some() || ask.page.is_some() {
+        let page = named(caller, ask.id.as_ref(), ask.page.as_ref())?;
+        ask.page = Some(kept::name(page.id.as_ref(), &page.key));
+    }
+    Ok(server.folder.keys().see(&caller.key.workspace, &caller.key.name, &ask)?)
+}
+
+async fn journal(
+    State(server): State<Arc<Server>>,
+    Extension(caller): Extension<Caller>,
+    request: Request,
+) -> Answered<Value> {
+    let ask: JournalAsk = body::json(request.into_body()).await?;
+    let work = move |caller: &Caller| {
+        let journal: Journal = block_on(caller.workspace.team.journal(&caller.who, &ask))?;
+        let about = journal.entries.iter().map(|one| {
+            let pages = one.pages.iter().map(|page| page.key.clone());
+            pages.chain(one.under.clone()).collect()
+        });
+        let about: Vec<BTreeSet<Key>> = about.collect();
+        with_titles(caller, json!(journal), "entries", &about)
+    };
+    Ok(Json(caller.run(&server, work).await?))
+}
+
+async fn beginning(
+    State(server): State<Arc<Server>>,
+    Extension(caller): Extension<Caller>,
+    request: Request,
+) -> Answered<Beginning> {
+    let Nothing {} = body::json(request.into_body()).await?;
+    let work = |caller: &Caller| Ok(block_on(caller.workspace.team.beginning(&caller.who))?);
+    Ok(Json(caller.run(&server, work).await?))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn no_page_can_stand_for_all() {
+        assert!(Key::parse(ALL).is_err());
+        assert!(Key::parse(&format!("{VALUES}teas/green")).is_err());
+    }
+}

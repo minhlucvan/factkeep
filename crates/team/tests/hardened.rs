@@ -10,12 +10,13 @@ use std::time::{Duration, Instant};
 use common::{World, after, agent, ana, at, block_on, done, key, made, new, nothing, who};
 use factkeep_app::{Facts, Fields};
 use factkeep_contract::{
-    Act, At, Author, Clock, Evidence, Expected, Fact, Input, Key, Kind, Lock, Review, Status, Store, Task,
-    Timestamp, Version, Write,
+    Act, At, Author, Clock, Commit, Evidence, Expected, Fact, Input, Key, Kind, Lock, Review, Status, Store,
+    Task, Timestamp, Version, Write,
 };
 use factkeep_store_memory::MemoryStore;
 use factkeep_team::shapes::{
-    Answer, Ask, Assign, BoardAsk, ClaimAsk, ForPerson, GiveUp, Held, Judge, NewTask, Push, Role, Stage, Who,
+    Answer, Ask, Assign, BoardAsk, ClaimAsk, ForPerson, GiveUp, Held, Judge, Made, NewTask, Push, Role,
+    Stage, Who,
 };
 use factkeep_team::{Error, Team};
 use serde_json::json;
@@ -26,12 +27,14 @@ over_both! {
     a_circle_of_full_keys
     past_a_lock
     a_plain_write
+    an_id_leads_around_nothing
     dropped_while_working
     answered_while_late
     the_third_claim_ended
     a_wrong_clock
     taken_back
     never_approved
+    only_a_person_decides
     who_decides
     a_known_reason
     finish_and_then_ask
@@ -165,7 +168,7 @@ fn a_plain_write<S: Store>(world: World<S>) {
     let write = |who: &Who, name: &str, fact: Fact| {
         let saw = world.get(name).map(|record| record.version);
         let expected = vec![Expected { key: key(name), version: saw }];
-        block_on(world.team.write(who, vec![Write { key: key(name), fact }], expected))
+        block_on(world.team.write(who, vec![Write::new(key(name), fact)], expected))
     };
     let me = agent("writer");
     let before = world.last();
@@ -175,6 +178,7 @@ fn a_plain_write<S: Store>(world: World<S>) {
         ("sys/reviews/a/decision", fact(json!(1), Status::Proposed)),
         ("sys/locks/a", lock.clone()),
         ("sys/tasks/a", fact(json!({"_task": 1}), Status::Proposed)),
+        ("sys/edge", fact(json!(1), Status::Proposed)),
         ("a", fact(json!({"_artifact": {"title": "no body"}}), Status::Proposed)),
         ("a", fact(json!({"_artifact": {}, "more": 1}), Status::Proposed)),
     ] {
@@ -183,6 +187,11 @@ fn a_plain_write<S: Store>(world: World<S>) {
     let reader = Who { role: Role::Read, ..me.clone() };
     assert!(matches!(write(&reader, "a", fact(json!(1), Status::Proposed)), Err(Error::Forbidden { .. })));
     assert!(write(&ana(), "sys/locks/a", lock).is_err());
+    let cover = json!({"_artifact": {"title": "Today", "body": {"markdown": "---\ncover: sea\n---\n"}}});
+    for name in ["sys/today/people/ana", "sys/today/people/bo", "sys/today/people/ana/collection.views"] {
+        let refused = write(&ana(), name, fact(cover.clone(), Status::Proposed)).unwrap_err().to_string();
+        assert!(refused.contains("Today"), "{refused}");
+    }
     let task = block_on(world.team.inbox(&me)).unwrap().ready[0].key.to_string();
     assert!(write(&ana(), &task, fact(json!(1), Status::Supported)).is_err(), "it would destroy a task");
     let boss = Who { role: Role::Manage, ..me.clone() };
@@ -199,10 +208,38 @@ fn a_plain_write<S: Store>(world: World<S>) {
 
     let strict = Team::new(Arc::clone(&world.store), Arc::clone(&world.clock))
         .with_files(|_, _| Err("the file is missing".into()));
-    let artifact = Write { key: key("b"), fact: fact(made("b", None, "").artifact, Status::Proposed) };
+    let artifact = Write::new(key("b"), fact(made("b", None, "").artifact, Status::Proposed));
     let expected = vec![Expected { key: key("b"), version: None }];
     let refused = block_on(strict.write(&me, vec![artifact], expected));
     assert!(refused.unwrap_err().to_string().contains("the file is missing"));
+}
+
+/// The id of a page is no way around the scope of a task or a lock. What a move may do stands in `moving.rs`.
+fn an_id_leads_around_nothing<S: Store>(world: World<S>) {
+    for name in ["rules/house", "report"] {
+        let write = Write::new(key(name), fact(json!(1), Status::Proposed));
+        let expected = vec![Expected { key: key(name), version: None }];
+        block_on(world.team.write(&agent("writer"), vec![write], expected)).unwrap();
+    }
+    let locked = NewTask { scope: Some(key("desk")), locks: vec![key("report")], ..new("locked") };
+    world.assign(vec![locked]);
+    let me = agent("writer");
+    world.claim(&me).unwrap();
+    let before = world.last();
+    for (who, name) in [(&me, "rules/house"), (&other(), "report"), (&ana(), "report")] {
+        let id = world.get(name).unwrap().id.unwrap().address();
+        for write in [
+            Write::new(id.clone(), fact(json!(2), Status::Proposed)),
+            Write::new(id.clone(), fact(json!(2), Status::Proposed)).anew(),
+        ] {
+            for version in [None, Some(Version(1))] {
+                let expected = vec![Expected { key: id.clone(), version }];
+                let refused = block_on(world.team.write(who, vec![write.clone()], expected));
+                assert!(refused.is_err(), "{name}: {refused:?}");
+            }
+        }
+    }
+    assert_eq!(world.last(), before);
 }
 
 /// Scenario: agent-tasks: A person drops a task that someone works on
@@ -321,6 +358,26 @@ fn never_approved<S: Store>(world: World<S>) {
     assert_eq!(agent_of(&world), None, "nothing was ever approved, so nothing was taken back");
     let shown = block_on(world.team.outbox(&agent("writer"))).unwrap().waits_for_approval;
     assert!(shown.is_empty(), "{shown:?}");
+}
+
+/// Whoever can write into the store can write something that looks like a decision.
+fn only_a_person_decides<S: Store>(world: World<S>) {
+    let decided = || {
+        let price = world.get("price").unwrap();
+        block_on(world.team.decisions(&agent("writer"), &[price])).unwrap().remove(0)
+    };
+    world.put("price", fact(json!(20), Status::Proposed));
+    assert_eq!(decided(), None);
+    let review = Review { act: Act::Approve, at: None, by: "people/ana".into(), seal: None };
+    let mut forged = fact(review.to_value(), Status::Supported);
+    forged.rests_on = vec![at("price", 1)];
+    world.put_as(an_agent(), "sys/reviews/price/decision", forged);
+    assert_eq!(decided(), None, "no person wrote this approval");
+    // The same words again add no version, so they would stay the agent's.
+    world.judge("price", 1, Act::Refuse);
+    world.judge("price", 1, Act::Approve);
+    let decision = decided().unwrap();
+    assert_eq!((decision.act, decision.by.as_deref()), (Act::Approve, Some("people/ana")));
 }
 
 /// Scenario: agent-tasks: An agent drops its task and then asks
@@ -480,7 +537,7 @@ fn without_the_team<S: Store>(world: World<S>) {
         for refused in [
             block_on(facts.set(key("report"), Version(1), two(), dry_run)).map(drop_it),
             block_on(facts.add(key("fresh"), two(), dry_run)).map(drop_it),
-            block_on(facts.rename(&key("report"), &key("moved"), dry_run)).map(drop_it),
+            block_on(facts.rename(&key("report"), &key("moved"), false, dry_run)).map(drop_it),
         ] {
             let refused = refused.unwrap_err();
             assert_eq!(refused.report().code, "locked");
@@ -494,7 +551,7 @@ fn without_the_team<S: Store>(world: World<S>) {
 
 /// Scenario: agent-tasks: Someone guesses the version of a lock
 fn a_guessed_lock<S: Store>(world: World<S>) {
-    let write = || vec![Write { key: key("free"), fact: fact(json!(1), Status::Proposed) }];
+    let write = || vec![Write::new(key("free"), fact(json!(1), Status::Proposed))];
     let expected = |lock: &str| {
         ["free", lock].map(|name| Expected { key: key(name), version: None }).into_iter().collect::<Vec<_>>()
     };
@@ -579,7 +636,16 @@ fn ends_with_nothing<S: Store>(world: World<S>) {
 }
 
 fn judge(name: &str, saw: u64, act: Act, text: &str) -> Judge {
-    Judge { key: key(name), saw: Version(saw), act, text: text.into(), at: None, unmoved: Vec::new() }
+    Judge {
+        key: key(name),
+        saw: Version(saw),
+        act,
+        text: text.into(),
+        at: None,
+        unmoved: Vec::new(),
+        place: None,
+        leave: false,
+    }
 }
 
 /// Scenario: agent-tasks: A person refuses with an open comment
@@ -593,13 +659,13 @@ fn refuses_with_a_comment<S: Store>(world: World<S>) {
     let refuse = |saw| say(&ana(), saw, Act::Refuse, "");
     assert!(matches!(refuse(1), Err(Error::Invalid(_))), "the comments of others are not hers");
     let settled = say(&ana(), 1, Act::Comment, "Too short").unwrap();
-    block_on(world.team.settle(&ana(), &settled.key)).unwrap();
+    block_on(world.team.settle(&ana(), &settled.at.key)).unwrap();
     assert!(matches!(refuse(1), Err(Error::Invalid(_))), "it is settled");
     say(&ana(), 1, Act::Comment, "Still too short").unwrap();
     world.push(&me, &one("report", Some(1), "two")).unwrap();
     assert!(matches!(refuse(2), Err(Error::Invalid(_))), "it is about another version");
     let decision = refuse(1).unwrap();
-    assert_eq!(world.get(decision.key.as_str()).unwrap().fact.status, Status::Disputed);
+    assert_eq!(world.get(decision.at.key.as_str()).unwrap().fact.status, Status::Disputed);
 }
 
 /// Scenario: agent-tasks: A person settles what was said
@@ -609,15 +675,15 @@ fn settles_a_comment<S: Store>(world: World<S>) {
     let say = |who: &Who, text| block_on(world.team.review(who, &judge("report", 1, Act::Comment, text)));
     for (by, words) in [(ana(), true), (me.clone(), false)] {
         let said = say(&by, "Too short").unwrap();
-        assert!(matches!(block_on(world.team.settle(&me, &said.key)), Err(Error::Forbidden { .. })));
-        let settled = block_on(world.team.settle(&ana(), &said.key)).unwrap();
-        assert_eq!((&settled.key, settled.version), (&said.key, Version(2)));
-        let record = world.get(said.key.as_str()).unwrap();
+        assert!(matches!(block_on(world.team.settle(&me, &said.at.key)), Err(Error::Forbidden { .. })));
+        let settled = block_on(world.team.settle(&ana(), &said.at.key)).unwrap();
+        assert_eq!((&settled.key, settled.version), (&said.at.key, Version(2)));
+        let record = world.get(said.at.key.as_str()).unwrap();
         assert_eq!(record.fact.status, Status::Superseded);
         assert_eq!(record.fact.rests_on, [at("report", 1)]);
         assert_eq!(record.by.person.as_deref(), Some("people/ana"));
         assert_eq!(record.fact.text == "Too short", words, "{}", record.fact.text);
-        let again = block_on(world.team.settle(&ana(), &said.key)).unwrap();
+        let again = block_on(world.team.settle(&ana(), &said.at.key)).unwrap();
         assert_eq!(again, settled, "it is settled already");
     }
     world.judge("report", 1, Act::Approve);
@@ -682,6 +748,8 @@ fn who_decides<S: Store>(world: World<S>) {
         text: "Good".into(),
         at: None,
         unmoved: Vec::new(),
+        place: None,
+        leave: false,
     };
     let boss = Who { role: Role::Manage, ..me.clone() };
     let worker = who("people/ben", Role::Work, "page");
@@ -693,21 +761,21 @@ fn who_decides<S: Store>(world: World<S>) {
     }
     let said = block_on(world.team.review(&me, &judge(Act::Comment))).unwrap();
     let again = block_on(world.team.review(&worker, &judge(Act::Comment))).unwrap();
-    assert_ne!(said.key, again.key);
-    let comment = world.get(said.key.as_str()).unwrap();
+    assert_ne!(said.at.key, again.at.key);
+    let comment = world.get(said.at.key.as_str()).unwrap();
     assert_eq!((comment.by.agent.as_deref(), comment.fact.text.as_str()), (Some("agents/writer"), "Good"));
     assert_eq!(comment.fact.rests_on, [at("agents/writer", 1)]);
     for wrong in [
         Judge { saw: Version(2), ..judge(Act::Approve) },
         Judge { saw: Version(0), ..judge(Act::Approve) },
         Judge { key: key("nothing"), ..judge(Act::Approve) },
-        Judge { key: said.key.clone(), ..judge(Act::Approve) },
+        Judge { key: said.at.key.clone(), ..judge(Act::Approve) },
         Judge { text: " ".into(), ..judge(Act::Refuse) },
     ] {
         assert!(block_on(world.team.review(&ana(), &wrong)).is_err(), "{wrong:?}");
     }
     let decided = block_on(world.team.review(&ana(), &judge(Act::Approve))).unwrap();
-    assert_eq!(decided, at("sys/reviews/agents/writer/decision", 1));
+    assert_eq!(decided.at, at("sys/reviews/agents/writer/decision", 1));
     assert_eq!(world.get("agents/writer").unwrap().version, Version(1), "an approval changes no artifact");
     assert_eq!(agent_of(&world), Some(1));
 }
@@ -824,7 +892,8 @@ fn a_person_looks<S: Store>(world: World<S>) {
     world.push(&me, &Push { facts: vec![price], ..one("report", None, "draft") }).unwrap();
     world.put("known", fact(json!(1), Status::Supported));
     let shown = || block_on(world.team.inbox(&ana())).unwrap().person.unwrap();
-    let ForPerson { questions, questions_total, artifacts, artifacts_total, facts, facts_total } = shown();
+    let ForPerson { questions, questions_total, artifacts, artifacts_total, facts, facts_total, .. } =
+        shown();
     assert_eq!((&questions[0].key, questions_total), (&task, 1));
     assert_eq!((artifacts, artifacts_total), (vec![at("report", 1)], 1));
     assert_eq!((facts, facts_total), (vec![at("price", 1)], 1));
@@ -974,6 +1043,32 @@ fn a_damaged_row_stops_nobody() {
     assert_eq!(news.unreadable[0].key, key("notes/unrelated"));
 }
 
+/// A tip helps, but no task needs it. So a damaged one, or one whose approval nobody can read, is left out.
+#[test]
+fn a_damaged_tip_stops_nobody() {
+    let folder = tempfile::tempdir().unwrap();
+    let world = common::in_a_file(&folder);
+    let books = ["tips/a", "tips/b", "tips/c"];
+    for name in books {
+        let parts = json!({"title": name, "when": "Always", "do": "It", "why": "So", "ends_if": "Never"});
+        let book = Made { key: key(name), saw: None, artifact: json!({"_tip": parts}) };
+        world.push(&agent("writer"), &Push { artifacts: vec![book], ..nothing(None) }).unwrap();
+        world.judge(name, 1, Act::Approve);
+    }
+    world.assign(["t1", "t2"].map(new).to_vec());
+    let given = |team: &Team<_>| -> Vec<String> {
+        let claimed = block_on(team.claim(&agent("reader"), &ClaimAsk::default())).unwrap().unwrap();
+        claimed.tips.iter().map(|one| one.key.to_string()).collect()
+    };
+    block_on(world.team.inbox(&ana())).unwrap();
+    let file = folder.path().join("facts.db");
+    damage(&file, books[0]);
+    damage(&file, "sys/reviews/tips/b/decision");
+    assert_eq!(given(&world.team), [books[2]], "for a program that ran before the damage");
+    let fresh = Team::new(Arc::clone(&world.store), Arc::clone(&world.clock));
+    assert_eq!(given(&fresh), [books[2]], "for one that starts after it");
+}
+
 /// Scenario: agent-tasks: A task before it cannot be read
 #[test]
 fn a_task_before_it_is_damaged() {
@@ -1092,13 +1187,11 @@ impl Store for Few {
     ) -> Result<Vec<Key>, factkeep_contract::StoreError> {
         self.store.scan(scope, page, at).await
     }
-    async fn commit(
+    async fn apply(
         &self,
-        writes: Vec<Write>,
-        expected: Vec<Expected>,
-        by: Author,
+        commit: Commit,
     ) -> Result<factkeep_contract::Committed, factkeep_contract::StoreError> {
-        self.store.commit(writes, expected, by).await
+        self.store.apply(commit).await
     }
     async fn changed(
         &self,
@@ -1109,6 +1202,29 @@ impl Store for Few {
         std::thread::sleep(self.wait);
         self.store.changed(after, limit.min(self.at_once)).await
     }
+}
+
+/// A page is saved however far the lists are, so a write may not take in all news first. Only a mandate asks for that,
+/// and here is none that a person approved.
+#[test]
+fn a_write_without_a_mandate_reads_no_news() {
+    let world = common::over(|clock| Few::new(clock, 2, 0));
+    let write = |team: &Team<Few>, name: &str| {
+        let fact = Fact::new(json!(4), Kind::Asserted, Status::Proposed);
+        let expected = vec![Expected { key: key(name), version: None }];
+        block_on(team.write(&common::ana(), vec![Write::new(key(name), fact)], expected)).unwrap();
+    };
+    for n in 0..7 {
+        write(&world.team, &format!("teas/t{n}"));
+    }
+    let fresh = Team::new(Arc::clone(&world.store), Arc::clone(&world.clock));
+    let before = world.store.asked.load(Ordering::SeqCst);
+    write(&fresh, "teas/one-more");
+    assert_eq!(
+        world.store.asked.load(Ordering::SeqCst) - before,
+        0,
+        "it took in the news of the whole space"
+    );
 }
 
 #[test]

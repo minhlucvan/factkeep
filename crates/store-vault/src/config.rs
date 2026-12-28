@@ -2,8 +2,10 @@
 
 use std::collections::BTreeMap;
 
-use factkeep_contract::{Kind, Status};
+use factkeep_contract::{Kind, Status, Timestamp};
 use serde::Deserialize;
+
+use crate::note::start_of_day;
 
 pub const FILE: &str = "factkeep.toml";
 
@@ -14,6 +16,7 @@ const FIXED: &[&str] = &["key", "kind", "status", "type", "valid_from", "valid_u
 #[serde(default, deny_unknown_fields)]
 pub struct Config {
     utc_offset: Option<String>,
+    follow_renames_from: Option<String>,
     /// The folder's words for our statuses.
     pub status: BTreeMap<String, Status>,
     /// Kinds, by the note's `type`, `kind` or status.
@@ -23,6 +26,9 @@ pub struct Config {
     /// How far this place is ahead of UTC.
     #[serde(skip)]
     pub minutes_ahead: i32,
+    /// From this moment on, a note that someone renames by hand is still the same fact.
+    #[serde(skip)]
+    pub follows_from: Option<Timestamp>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -54,6 +60,12 @@ impl Config {
         if let Some(offset) = &config.utc_offset {
             config.minutes_ahead = minutes(offset)
                 .ok_or_else(|| format!("utc_offset `{offset}` is not an offset: write it as \"+07:00\""))?;
+        }
+        if let Some(from) = &config.follow_renames_from {
+            let day = start_of_day(from, config.minutes_ahead);
+            config.follows_from = Some(day.or_else(|| from.parse().ok()).ok_or_else(|| {
+                format!("follow_renames_from `{from}` is not a date: write it as \"2026-12-27\"")
+            })?);
         }
         let Fields { value, evidence, due, public, rests_on } = &config.fields;
         let mut names = vec![value, evidence, due, public, rests_on];

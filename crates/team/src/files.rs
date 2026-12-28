@@ -1,5 +1,6 @@
 //! Files kept once, by the SHA-256 of their bytes, in a folder beside a store.
 
+use std::borrow::Cow;
 use std::fmt::{self, Write as _};
 use std::fs::{self, File};
 use std::io::{self, Read, Write as _};
@@ -8,6 +9,7 @@ use std::str::FromStr;
 use std::time::Duration;
 
 use factkeep_contract::{Artifact, Fact, Kind, Status};
+use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
@@ -16,6 +18,20 @@ use sha2::{Digest, Sha256};
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
 pub struct Hash([u8; 32]);
+
+/// By hand, because serde reads it from a text and would say no more than that.
+impl JsonSchema for Hash {
+    fn schema_name() -> Cow<'static, str> {
+        "Hash".into()
+    }
+
+    fn json_schema(_: &mut SchemaGenerator) -> Schema {
+        json_schema!({
+            "type": "string", "pattern": "^[0-9a-f]{64}$",
+            "description": "A SHA-256 as 64 lower case hex digits.",
+        })
+    }
+}
 
 /// Why a text is not a hash.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
@@ -85,6 +101,8 @@ impl Coming {
 
 /// Where bytes wait until they are whole. No hash has this name, so nobody can ask for one of them.
 const COMING: &str = "coming";
+/// The largest file that is read whole to understand it.
+const SMALL: u64 = 64 * 1024;
 const A_DAY: Duration = Duration::from_secs(24 * 60 * 60);
 
 impl Hash {
@@ -242,6 +260,23 @@ impl Files {
         };
         let size = file.metadata().map_err(FilesError::Writing)?.len();
         Ok(Some((file, size)))
+    }
+
+    /// Reads a file that must be small, such as one with settings.
+    pub fn small(&self, sha256: &str) -> Result<Vec<u8>, String> {
+        let hash = sha256.parse().map_err(|error: InvalidHash| error.to_string())?;
+        let found = self.get(&hash).map_err(|error| error.to_string())?;
+        let (file, size) = found.ok_or_else(|| format!("the file {sha256} is not here"))?;
+        if size > SMALL {
+            return Err(format!("it has {size} bytes, and at most {SMALL} are read: make it shorter"));
+        }
+        let mut bytes = Vec::new();
+        file.take(SMALL).read_to_end(&mut bytes).map_err(|error| error.to_string())?;
+        // Someone may have changed the folder by hand.
+        if Hash::of(&bytes) != hash {
+            return Err(format!("the file {sha256} was changed on the disk: send it again"));
+        }
+        Ok(bytes)
     }
 
     /// Whether this file is here.

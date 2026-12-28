@@ -18,7 +18,7 @@ const BATCH: usize = 1_000;
 fn write(key: &Key, value: u64) -> Write {
     let mut fact = Fact::new(value, Kind::Observed, Status::Supported);
     fact.text = "Two sentences that explain the number. They are about as long as a short note.".into();
-    Write { key: key.clone(), fact }
+    Write::new(key.clone(), fact)
 }
 
 fn commit(store: &SqliteStore, keys: &[Key], version: u64) {
@@ -67,12 +67,12 @@ fn speed() {
         block_on(store.get_many(&asked, At::Latest)).unwrap();
     });
     measure("list 100 keys anywhere", 1_000, |index| {
-        let page = Page { after: Some(pick(index).clone()), limit: 100 };
+        let page = Page::next(Some(pick(index).clone()), 100);
         block_on(store.scan(None, page, At::Latest)).unwrap();
     });
     measure("list 100 keys of a scope", 1_000, |index| {
         let scope = Key::parse(&format!("team/{:03}", index % 100)).unwrap();
-        let found = block_on(store.scan(Some(&scope), Page { after: None, limit: 100 }, At::Latest)).unwrap();
+        let found = block_on(store.scan(Some(&scope), Page::first(100), At::Latest)).unwrap();
         assert_eq!(found.len(), 100);
     });
     measure("commit one fact", 200, |index| commit(&store, &[pick(index).clone()], VERSIONS + 1));

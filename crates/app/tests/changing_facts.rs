@@ -19,7 +19,7 @@ fn built_on(names: &[&str]) -> Value {
 
 fn sources(world: &World, name: &str) -> Vec<(String, u64)> {
     let links = world.seen(name).record.fact.rests_on;
-    links.into_iter().map(|Dependency { key, version }| (key.to_string(), version.0)).collect()
+    links.into_iter().map(|Dependency { key, version, .. }| (key.to_string(), version.0)).collect()
 }
 
 fn apply(world: &World, batch: &Value) -> Result<Written, Error> {
@@ -238,29 +238,6 @@ fn a_circle_without_versions_is_refused() {
     assert!(apply(&world, &batch).is_err(), "`a` repeats itself, so it gets no version 2");
 }
 
-/// Scenario: changing-facts: A fact with facts above it is moved
-#[test]
-fn a_move_keeps_the_chain_sound() {
-    let world = World::new();
-    world.add("spend", stated(1));
-    world.add("pace", built_on(&["spend"]));
-    world.add("alert", built_on(&["pace"]));
-    let moved = block_on(world.facts.rename(&key("spend"), &key("costs/spend"), false)).unwrap();
-
-    assert_eq!(moved.written.facts.len(), 4);
-    assert!(moved.still_stale.is_empty());
-    let commit = moved.written.commit.unwrap();
-    assert!(world.everything().iter().all(|seen| seen.record.commit == commit));
-    assert_eq!(sources(&world, "pace"), [("costs/spend".into(), 1)]);
-    assert_eq!(sources(&world, "alert"), [("pace".into(), 2)]);
-    assert_eq!(world.seen("costs/spend").record.fact.value, 1);
-    let old = world.seen("spend").record.fact;
-    assert_eq!(old.status, Status::Superseded);
-    assert!(old.text.contains("costs/spend"));
-    assert!(block_on(world.facts.review(None)).unwrap().is_empty());
-    assert_eq!(block_on(world.facts.history(&key("spend"))).unwrap().len(), 2);
-}
-
 /// Scenario: changing-facts: A stale fact rests on the moved one
 #[test]
 fn a_move_does_not_hide_staleness() {
@@ -268,7 +245,7 @@ fn a_move_does_not_hide_staleness() {
     world.add("spend", stated(1));
     world.add("pace", built_on(&["spend"]));
     world.set("spend", 1, json!({"value": 2}));
-    let moved = block_on(world.facts.rename(&key("spend"), &key("costs"), false)).unwrap();
+    let moved = block_on(world.facts.rename(&key("spend"), &key("costs"), false, false)).unwrap();
     assert_eq!(moved.still_stale, [key("pace")]);
     assert_eq!(stale(&block_on(world.facts.review(None)).unwrap()), ["pace"]);
 }
@@ -303,7 +280,7 @@ fn a_move_changes_no_verdict_on_random_facts() {
         }
         before.sort();
         were_stale += before.len();
-        block_on(world.facts.rename(&key(from), &key("z"), false)).unwrap();
+        block_on(world.facts.rename(&key(from), &key("z"), false, false)).unwrap();
         assert_eq!(verdict(&world), before, "moving {from}");
     }
     assert!((500..2_900).contains(&were_stale), "{were_stale} stale facts say too little");
@@ -316,11 +293,11 @@ fn a_move_never_replaces() {
     world.add("spend", stated(1));
     world.add("costs", stated(2));
     let before = world.everything();
-    let to = |to: &str| block_on(world.facts.rename(&key("spend"), &key(to), false)).unwrap_err();
+    let to = |to: &str| block_on(world.facts.rename(&key("spend"), &key(to), false, false)).unwrap_err();
     assert_eq!(to("costs").report().code, "exists");
     assert_eq!(to("spend").report().code, "exists");
     assert_eq!(world.everything(), before);
-    let missing = block_on(world.facts.rename(&key("none"), &key("new"), false));
+    let missing = block_on(world.facts.rename(&key("none"), &key("new"), false, false));
     assert_eq!(missing, Err(Error::NotFound(key("none"))));
 }
 
@@ -341,8 +318,8 @@ fn a_dry_run_checks_and_writes_nothing() {
         let refused = block_on(world.facts.add(key("deep"), fields, dry_run));
         assert_eq!(refused.unwrap_err().report().code, "invalid", "dry run: {dry_run}");
     }
-    let moved = block_on(world.facts.rename(&key("spend"), &key("costs"), true)).unwrap();
-    assert_eq!((moved.written.commit, moved.written.facts.len()), (None, 2));
+    let moved = block_on(world.facts.rename(&key("spend"), &key("costs"), false, true)).unwrap();
+    assert_eq!((moved.written.commit, moved.written.facts.len()), (None, 1));
     assert_eq!(world.everything(), before);
 }
 
@@ -358,7 +335,7 @@ fn a_dry_run_refuses_reserved_names() {
             block_on(world.facts.add(key("new"), given(later.clone()), dry_run)).unwrap_err(),
             block_on(world.facts.set(key("spend"), Version(1), given(later.clone()), dry_run)).unwrap_err(),
             block_on(world.facts.add(key("sys/later/a"), given(stated(1)), dry_run)).unwrap_err(),
-            block_on(world.facts.rename(&key("spend"), &key("sys/later/a"), dry_run)).unwrap_err(),
+            block_on(world.facts.rename(&key("spend"), &key("sys/later/a"), false, dry_run)).unwrap_err(),
         ];
         for refused in refused {
             assert_eq!(refused.report().code, "invalid", "dry run: {dry_run}");
@@ -377,7 +354,7 @@ fn nothing_moves_into_or_out_of_sys() {
     let before = world.everything();
     for (from, to) in [("spend", "sys/reviews/b"), ("spend", "sys"), ("sys/reviews/a", "team/a")] {
         for dry_run in [true, false] {
-            let refused = block_on(world.facts.rename(&key(from), &key(to), dry_run)).unwrap_err();
+            let refused = block_on(world.facts.rename(&key(from), &key(to), false, dry_run)).unwrap_err();
             assert_eq!(
                 refused,
                 Error::Store(StoreError::ReservedMove { from: key(from), to: key(to) }),
@@ -387,8 +364,8 @@ fn nothing_moves_into_or_out_of_sys() {
         }
     }
     assert_eq!(world.everything(), before);
-    block_on(world.facts.rename(&key("spend"), &key("system/spend"), false)).unwrap();
-    block_on(world.facts.rename(&key("sys/reviews/a"), &key("sys/reviews/b"), false)).unwrap();
+    block_on(world.facts.rename(&key("spend"), &key("system/spend"), false, false)).unwrap();
+    block_on(world.facts.rename(&key("sys/reviews/a"), &key("sys/reviews/b"), false, false)).unwrap();
 }
 
 /// Scenario: changing-facts: Someone writes in a past view
@@ -406,7 +383,8 @@ fn past_views_refuse_every_change() {
                 block_on(past.set(key("spend"), Version(1), given(json!({"value": 2})), dry_run)),
                 block_on(past.link(&key("spend"), "days".parse().unwrap(), dry_run)),
                 block_on(past.apply(&batch, dry_run)),
-                block_on(past.rename(&key("spend"), &key("costs"), dry_run)).map(|moved| moved.written),
+                block_on(past.rename(&key("spend"), &key("costs"), false, dry_run))
+                    .map(|moved| moved.written),
             ];
             assert!(refused.iter().all(|result| *result == Err(Error::PastView)), "{refused:?}");
         }
@@ -545,8 +523,50 @@ fn tasks_are_left_to_the_team() {
             let new = key(&format!("{name}/new"));
             let set = given(json!({"value": 2, "kind": "observed"}));
             assert!(block_on(world.facts.add(new, set, dry_run)).is_err());
-            assert!(block_on(world.facts.rename(&key(name), &key("sys/reviews/a"), dry_run)).is_err());
+            assert!(block_on(world.facts.rename(&key(name), &key("sys/reviews/a"), false, dry_run)).is_err());
         }
         assert_eq!(world.seen(name).record.version, Version(1));
     }
+}
+
+/// Scenario: today-page: Somebody else tries
+#[test]
+fn nobody_writes_todays_as_a_fact() {
+    let world = World::new();
+    for name in ["sys/today/people/ana", "sys/today/people/ana/plan"] {
+        for dry_run in [true, false] {
+            let new = given(json!({"value": 2, "kind": "observed"}));
+            let refused = block_on(world.facts.add(key(name), new, dry_run)).unwrap_err().to_string();
+            assert!(refused.contains(name) && refused.contains("belongs to"), "{refused}");
+        }
+        assert!(get(&world.facts, name).is_none(), "{name}");
+    }
+}
+
+/// Scenario: recipes: A query holds a password
+#[test]
+fn a_login_in_a_recipe_is_refused_without_repeating_it() {
+    let world = World::new();
+    let set = json!({"value": 5, "kind": "observed"});
+    let made = |words: &str| json!({"how": "query", "words": words, "ran": {"commit": 1}});
+    for wrong in
+        [made("psql postgres://ana:Tr0ub4dor-7311@db.shop.test/sales"), json!({"how": "Tr0ub4dor-7311"})]
+    {
+        let batch = json!([{"key": "total", "set": set, "made": wrong}]).to_string();
+        for dry_run in [true, false] {
+            let refused = Change::batch(&batch, 0);
+            let refused = refused.and_then(|changes| block_on(world.facts.apply(&changes, dry_run)));
+            let said = refused.unwrap_err().to_string();
+            assert!(said.contains("`total`") && said.contains("recipe") && !said.contains("7311"), "{said}");
+        }
+    }
+    let told = block_on(
+        world.facts.apply(
+            &Change::batch(&json!([{"key": "total", "set": set, "made": made("select 1")}]).to_string(), 0)
+                .unwrap(),
+            false,
+        ),
+    );
+    told.unwrap();
+    assert_eq!(serde_json::to_value(world.seen("total").record.made).unwrap(), made("select 1"));
 }

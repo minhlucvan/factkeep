@@ -1,29 +1,35 @@
 //! What every request needs: the store, the seal and the open frames.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::hash::{DefaultHasher, Hash as _, Hasher as _};
 use std::io;
 use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use factkeep_contract::{
-    Act, At, Dependency, Key, Page, Record, Review, Status, Store, StoreError, Timestamp, Unreadable,
-    Version, is_kept,
+    Act, Artifact, At, Body, Dependency, Key, Mandate, Meant, Page, Record, Review, Ruling, Status, Store,
+    StoreError, Timestamp, Unreadable, Version, is_kept,
 };
-use factkeep_core::{Finding, Reason, Stand, review, standing};
+use factkeep_core::{
+    Finding, Past, Reason, Sources, Stand, Standing, about, accepted_by, mandate_files_problem, review,
+    ruling_on, standing,
+};
 
 use crate::files::Files;
+use crate::folder::alone;
 use crate::seal::{Trust, digest, secret};
 
 /// A request that cannot be answered, in words for the person.
 #[derive(Debug)]
 pub struct Refusal {
+    /// The status of HTTP.
     pub status: u16,
+    /// What is wrong, and what to do.
     pub problem: String,
 }
 
 impl Refusal {
-    pub fn new(status: u16, problem: impl Into<String>) -> Self {
+    pub(crate) fn new(status: u16, problem: impl Into<String>) -> Self {
         Self { status, problem: problem.into() }
     }
 }
@@ -39,24 +45,42 @@ impl From<StoreError> for Refusal {
     }
 }
 
+/// Reads the text of a `mandate.toml` that stands at this key. The app does not know its format.
+pub type ReadMandate = fn(&Key, &str) -> Result<Mandate, String>;
+
 /// What everyone who looks at one store shares.
 pub struct Room {
     pub(crate) trust: Trust,
     /// In minutes. The page shows every date in it, so that a day is the same day everywhere.
     pub(crate) utc_offset: i32,
     pub(crate) files: Files,
+    mandate: ReadMandate,
     tickets: Mutex<VecDeque<(String, Framed)>>,
 }
 
 impl Room {
-    pub(crate) fn new(trust: Trust, utc_offset: i32, files: Files) -> Self {
-        Self { trust, utc_offset, files, tickets: Mutex::default() }
+    pub(crate) fn new(trust: Trust, utc_offset: i32, files: Files, mandate: ReadMandate) -> Self {
+        Self { trust, utc_offset, files, mandate, tickets: Mutex::default() }
     }
 
     /// A room for a store where the author of a commit is proved: only a person can write below `sys/reviews`, under
     /// their own name, and a stored version never changes. Anywhere else, an agent could approve its own work.
-    pub fn with_proved_authors(files: Files) -> Self {
-        Self::new(Trust::Author, 0, files)
+    pub fn with_proved_authors(files: Files, mandate: ReadMandate) -> Self {
+        Self::new(Trust::Author, 0, files, mandate)
+    }
+
+    /// The mandate that a version holds. Nothing if it is none, or if nobody can read it, and then it accepts nothing.
+    pub(crate) fn mandate(&self, record: &Record) -> Option<Mandate> {
+        if !Mandate::is_place(&record.key) {
+            return None;
+        }
+        let Body::Folder(files) = Artifact::read(&record.fact)?.ok()?.body else { return None };
+        if mandate_files_problem(files.keys().map(String::as_str)).is_some() {
+            return None;
+        }
+        let file = alone(record, Mandate::FILE).ok()?;
+        let text = String::from_utf8(self.files.read(&file).ok()?).ok()?;
+        (self.mandate)(&record.key, &text).ok()
     }
 }
 
@@ -83,18 +107,62 @@ pub type Bad = BTreeMap<Key, String>;
 pub struct Reviewed {
     pub versions: Vec<Record>,
     pub decisions: Vec<Record>,
+    /// What mandates said about it. Empty where nothing proves who wrote them.
+    pub rulings: Vec<Record>,
+    /// The last version of the decision that was here before, if its page left this address and nobody decided since.
+    pub left: Option<Version>,
     /// What each approved version rests on, as it is stored now. A version is missing if that cannot be read.
     under: BTreeMap<Version, String>,
 }
 
-/// The content of facts at exact versions, each as its digest.
-pub type Contents = HashMap<(Key, Version), String>;
+impl Reviewed {
+    /// Where the page stands now. There is always a version, see [`Desk::one`].
+    pub fn now(&self) -> &Key {
+        self.newest().now()
+    }
+
+    pub fn newest(&self) -> &Record {
+        &self.versions[self.versions.len() - 1]
+    }
+}
+
+/// What links mean, wherever it stands now.
+#[derive(Default)]
+pub struct Followed {
+    /// Every version of each fact, or only the newest. Empty if a store has none.
+    facts: Vec<Vec<Record>>,
+    /// Which of them a link means.
+    meant: BTreeMap<Dependency, usize>,
+    /// Why the fact of a link cannot be read.
+    pub unread: BTreeMap<Dependency, String>,
+}
+
+impl Followed {
+    /// The versions of the fact that a link means. If nobody wrote this version there, they are those of the fact that
+    /// stands there, so that a reader hears about which one the link is wrong.
+    pub fn of(&self, link: &Dependency) -> &[Record] {
+        self.meant.get(link).map_or(&[], |place| self.facts[*place].as_slice())
+    }
+
+    /// Exactly the version that a link means.
+    pub fn used(&self, link: &Dependency) -> Option<&Record> {
+        self.of(link).iter().find(|record| record.version == link.version)
+    }
+}
 
 /// Names the exact facts that a record rests on directly.
-pub fn under(record: &Record, contents: &Contents) -> String {
-    let sources = record.fact.rests_on.iter();
-    let each = sources.map(|source| (source, contents.get(&(source.key.clone(), source.version))));
+pub fn under(record: &Record, sources: &Followed) -> String {
+    let each = record.fact.rests_on.iter();
+    let each = each.map(|link| (link, sources.used(link).map(|used| digest(&used.fact))));
     digest(&each.collect::<Vec<_>>())
+}
+
+/// The versions of what belongs to a page and stands at `key`, and the last version that something else had there, which
+/// left with another page. A store leads on to that one.
+pub fn here(key: &Key, versions: Vec<Record>) -> (Vec<Record>, Option<Version>) {
+    let Some(newest) = versions.last().filter(|newest| newest.now() != key) else { return (versions, None) };
+    let left = newest.addresses.iter().rfind(|address| address.key == *key);
+    (Vec::new(), left.map(|address| address.version))
 }
 
 /// Names exactly what a person was shown: the record, and what it rests on directly.
@@ -119,6 +187,41 @@ impl<S: Store> Desk<S> {
         bad: &mut Bad,
     ) -> Result<Vec<Vec<Record>>, StoreError> {
         self.read(keys, true, bad).await
+    }
+
+    /// What each link means, with all its versions or only the newest. What cannot be read is added to `bad` by the key
+    /// that the link names.
+    pub(crate) async fn follow(
+        &self,
+        links: &[Dependency],
+        all: bool,
+        bad: &mut Bad,
+    ) -> Result<Followed, StoreError> {
+        let mut unread = Bad::new();
+        let mut keys: Vec<Key> = links.iter().map(|link| link.key.clone()).collect();
+        keys.sort();
+        keys.dedup();
+        let mut facts = self.read(&keys, all, &mut unread).await?;
+        // Another fact can stand there now, and then the one that is meant is read by its id.
+        let mut meant = BTreeMap::new();
+        let mut ids: BTreeMap<Key, Vec<&Dependency>> = BTreeMap::new();
+        for link in links {
+            let Ok(place) = keys.binary_search(&link.key) else { continue };
+            match facts[place].last().map(|newest| newest.meant_by(link)) {
+                Some(Meant::Other(id)) => ids.entry(id.address()).or_default().push(link),
+                _ => drop(meant.insert(link.clone(), place)),
+            }
+        }
+        for (place, links) in (facts.len()..).zip(ids.values()) {
+            meant.extend(links.iter().map(|link| ((*link).clone(), place)));
+        }
+        keys.extend(ids.into_keys());
+        facts.extend(self.read(&keys[facts.len()..], all, &mut unread).await?);
+        let why =
+            |(link, place): (&Dependency, &usize)| Some((link.clone(), unread.get(&keys[*place])?.clone()));
+        let unread: BTreeMap<Dependency, String> = meant.iter().filter_map(why).collect();
+        bad.extend(unread.iter().map(|(link, problem)| (link.key.clone(), problem.clone())));
+        Ok(Followed { facts, meant, unread })
     }
 
     /// Reads around the facts that cannot be read: they have no records here, and are added to `bad`.
@@ -146,6 +249,19 @@ impl<S: Store> Desk<S> {
                     Err(StoreError::Unreadable(more)) if more.iter().any(|one| good.contains(&one.key)) => {
                         bad.extend(more.into_iter().map(|one| (one.key, one.problem)));
                     }
+                    // One of these keys leads on to it, and a store names it by the address of now.
+                    Err(StoreError::Unreadable(more)) => {
+                        let before = bad.len();
+                        for key in &good {
+                            let one = self.store.get_many(std::slice::from_ref(key), At::Latest).await;
+                            if let Err(StoreError::Unreadable(all)) = one {
+                                bad.extend(all.into_iter().take(1).map(|one| (key.clone(), one.problem)));
+                            }
+                        }
+                        if bad.len() == before {
+                            return Err(StoreError::Unreadable(more));
+                        }
+                    }
                     Err(error) => return Err(error),
                 }
             }
@@ -156,7 +272,7 @@ impl<S: Store> Desk<S> {
     pub(crate) async fn keys(&self, scope: Option<&Key>) -> Result<Vec<Key>, StoreError> {
         let mut found: Vec<Key> = Vec::new();
         loop {
-            let page = Page { after: found.last().cloned(), limit: PAGE };
+            let page = Page::next(found.last().cloned(), PAGE);
             let keys = self.store.scan(scope, page, At::Latest).await?;
             let last = keys.len() < PAGE;
             found.extend(keys);
@@ -174,24 +290,45 @@ impl<S: Store> Desk<S> {
         records: &[Record],
         bad: &mut Bad,
     ) -> Result<Vec<Record>, StoreError> {
-        let mut seen: BTreeSet<Key> = records.iter().map(|record| record.key.clone()).collect();
+        let mut seen: BTreeSet<Key> = records.iter().map(|record| record.now().clone()).collect();
+        let mut links = BTreeSet::new();
         let mut found: Vec<Record> = Vec::new();
-        let mut next = sources(records, &mut seen);
+        let mut next = sources(records, &mut links);
         while !next.is_empty() {
-            let level = self.latest(&next, bad).await?;
-            next = sources(&level, &mut seen);
+            let followed = self.follow(&next, false, bad).await?;
+            let level = next.iter().filter_map(|link| followed.of(link).last());
+            let level: Vec<Record> = level.filter(|one| seen.insert(one.now().clone())).cloned().collect();
+            next = sources(&level, &mut links);
             found.extend(level);
         }
         Ok(found)
     }
 
     pub(crate) async fn reviewed(&self, keys: &[Key], bad: &mut Bad) -> Result<Vec<Reviewed>, StoreError> {
-        let decisions: Vec<Key> = keys.iter().map(Review::decision_key).collect();
         let versions = self.histories(keys, bad).await?;
+        let now = keys.iter().zip(&versions).map(|(key, all)| all.last().map_or(key, Record::now));
+        let decisions: Vec<Key> = now.map(Review::decision_key).collect();
         let decided = self.histories(&decisions, bad).await?;
-        let both = versions.into_iter().zip(decided);
-        let mut found: Vec<Reviewed> = both
-            .map(|(versions, decisions)| Reviewed { versions, decisions, under: BTreeMap::new() })
+        let decided = decisions.iter().zip(decided).map(|(key, all)| here(key, all));
+        // A ruling has no seal. So it only counts in a store where nobody but the ledger can write one.
+        let rulings = if matches!(self.room.trust, Trust::Author) {
+            let now = keys.iter().zip(&versions).map(|(key, all)| all.last().map_or(key, Record::now));
+            let keys: Vec<Key> = now.map(Ruling::key).collect();
+            self.histories(&keys, bad).await?
+        } else {
+            vec![Vec::new(); keys.len()]
+        };
+        let mut found: Vec<Reviewed> = versions
+            .into_iter()
+            .zip(decided)
+            .zip(rulings)
+            .map(|((versions, (decisions, left)), rulings)| Reviewed {
+                versions,
+                decisions,
+                rulings,
+                left,
+                under: BTreeMap::new(),
+            })
             .collect();
 
         // Only what the person approved counts, so that an agent cannot make the app read more.
@@ -201,7 +338,7 @@ impl<S: Store> Desk<S> {
                 review.is_some_and(|review| review.act == Act::Approve)
                     && self.sealed(decision, &reviewed.versions)
             });
-            let of = |decision| Review::version_of(decision, &reviewed.versions.first()?.key);
+            let of = |decision| about(decision, reviewed.versions.last()?);
             decisions.filter_map(of).collect()
         };
         let wanted: Vec<Vec<Version>> = found.iter().map(approved).collect();
@@ -211,32 +348,14 @@ impl<S: Store> Desk<S> {
         let records: Vec<Vec<Record>> =
             found.iter().zip(&wanted).map(|(reviewed, wanted)| records(reviewed, wanted)).collect();
         // Whoever shows an artifact reads what is under it too, and says there what cannot be read.
-        let mut unread = Bad::new();
-        let contents = self.contents(&records.concat(), &mut unread).await?;
+        let links: Vec<Dependency> =
+            records.iter().flatten().flat_map(|record| &record.fact.rests_on).cloned().collect();
+        let sources = self.follow(&links, true, &mut Bad::new()).await?;
         for (reviewed, records) in found.iter_mut().zip(&records) {
-            let whole = |record: &&Record| {
-                !record.fact.rests_on.iter().any(|source| unread.contains_key(&source.key))
-            };
-            let each = records.iter().filter(whole).map(|record| (record.version, under(record, &contents)));
+            let whole =
+                |record: &&Record| !record.fact.rests_on.iter().any(|link| sources.unread.contains_key(link));
+            let each = records.iter().filter(whole).map(|record| (record.version, under(record, &sources)));
             reviewed.under = each.collect();
-        }
-        Ok(found)
-    }
-
-    /// The content of everything that these records rest on directly, at the versions they used.
-    pub(crate) async fn contents(&self, records: &[Record], bad: &mut Bad) -> Result<Contents, StoreError> {
-        let mut wanted: BTreeMap<Key, BTreeSet<Version>> = BTreeMap::new();
-        for source in records.iter().flat_map(|record| &record.fact.rests_on) {
-            wanted.entry(source.key.clone()).or_default().insert(source.version);
-        }
-        let keys: Vec<Key> = wanted.keys().cloned().collect();
-        let mut found = Contents::new();
-        for keys in keys.chunks(PAGE) {
-            for record in self.histories(keys, bad).await?.iter().flatten() {
-                if wanted.get(&record.key).is_some_and(|versions| versions.contains(&record.version)) {
-                    found.insert((record.key.clone(), record.version), digest(&record.fact));
-                }
-            }
         }
         Ok(found)
     }
@@ -250,7 +369,7 @@ impl<S: Store> Desk<S> {
         Err(Refusal::new(409, format!("`{key}` is no longer in the store, so nothing was saved")))
     }
 
-    /// Every comment on a fact, each with its history, in the order they were made.
+    /// Every comment on the page that stands at `of`, each with its history, in the order they were made.
     pub(crate) async fn comments(&self, of: &Key, bad: &mut Bad) -> Result<Vec<Vec<Record>>, StoreError> {
         let mut keys: Vec<_> = self
             .keys(Some(&Review::scope(of)))
@@ -269,7 +388,7 @@ impl<S: Store> Desk<S> {
     }
 
     fn sealed_with(&self, stored: &Record, versions: &[Record]) -> Option<(Version, String)> {
-        let version = Review::version_of(stored, &versions.first()?.key)?;
+        let version = about(stored, versions.last()?)?;
         let about = versions.iter().find(|record| record.version == version)?;
         Some((version, self.room.trust.holds(stored, about)?))
     }
@@ -300,12 +419,29 @@ impl<S: Store> Desk<S> {
         })
     }
 
+    /// What a mandate said about this version, if no person decided on it.
+    pub(crate) fn ruling(&self, record: &Record, reviewed: &Reviewed) -> Option<Ruling> {
+        let Reviewed { versions, decisions, rulings, .. } = reviewed;
+        if !matches!(self.stand(record, reviewed).standing, Standing::Waiting(_)) {
+            return None;
+        }
+        let (_, ruling) = ruling_on(record.version, versions, rulings)?;
+        let holds = || accepted_by(record.version, Past { versions, decisions, rulings }).is_some();
+        (!ruling.accepted || holds()).then_some(ruling)
+    }
+
     /// Changes when anything a person sees about this fact may have changed.
     pub(crate) async fn mark(&self, of: &Key) -> Result<String, StoreError> {
         let mut bad = Bad::new();
         let mut all = self.latest(std::slice::from_ref(of), &mut bad).await?;
+        let of = all.last().map_or(of, |newest| newest.now()).clone();
+        // A newer script is no news for the page, and still it is shown.
+        let made: Vec<Dependency> =
+            all.iter().filter_map(|one| one.made.as_ref()?.names()).cloned().collect();
+        let made = self.follow(&made, false, &mut bad).await?.facts.into_iter().flatten();
         all.extend(self.underneath(&all, &mut bad).await?);
-        all.extend(self.latest(&self.keys(Some(&Review::scope(of))).await?, &mut bad).await?);
+        all.extend(made);
+        all.extend(self.latest(&self.keys(Some(&Review::scope(&of))).await?, &mut bad).await?);
         Ok(mark(&all, &bad))
     }
 
@@ -333,9 +469,16 @@ impl<S: Store> Desk<S> {
     }
 }
 
-fn sources(records: &[Record], seen: &mut BTreeSet<Key>) -> Vec<Key> {
-    let all = records.iter().flat_map(|record| &record.fact.rests_on).map(|source| source.key.clone());
-    all.filter(|key| seen.insert(key.clone())).collect()
+fn sources(records: &[Record], seen: &mut BTreeSet<Dependency>) -> Vec<Dependency> {
+    let all = records.iter().flat_map(|record| &record.fact.rests_on);
+    all.filter(|link| seen.insert((*link).clone())).cloned().collect()
+}
+
+/// The page that a comment belongs to, or nothing if the key is something else.
+pub fn commented(key: &Key) -> Option<Key> {
+    let own = key.as_str().strip_prefix(Review::place().as_str())?.strip_prefix('/')?;
+    let of = Key::parse(own.rsplit_once('/')?.0).ok()?;
+    comment(&of, key).map(|_| of)
 }
 
 /// The number of a comment on `of`, or nothing if the key is something else, such as a comment on a fact below it.
@@ -360,19 +503,24 @@ pub fn whole(bad: Bad) -> Result<(), StoreError> {
     if bad.is_empty() {
         return Ok(());
     }
-    Err(StoreError::Unreadable(bad.into_iter().map(|(key, problem)| Unreadable { key, problem }).collect()))
+    Err(StoreError::Unreadable(bad.into_iter().map(|(key, problem)| Unreadable::new(key, problem)).collect()))
 }
 
-/// The facts that rest on one that cannot be read, however deep. Nobody can say whether they hold.
-pub fn unchecked(records: &[Record], bad: &Bad) -> BTreeSet<Key> {
+/// The facts that rest on one that cannot be read, however deep. Nobody can say whether they hold. `unread` has the
+/// links to such a one from before it moved.
+pub fn unchecked(records: &[Record], bad: &Bad, unread: &BTreeMap<Dependency, String>) -> BTreeSet<Key> {
+    let known = Sources::new(records.iter().collect());
     let mut above: BTreeMap<&Key, Vec<&Key>> = BTreeMap::new();
     for record in records {
-        for source in &record.fact.rests_on {
-            above.entry(&source.key).or_default().push(&record.key);
+        for link in &record.fact.rests_on {
+            let of = known.meant(link).map_or(&link.key, |place| &records[place].key);
+            above.entry(of).or_default().push(&record.key);
         }
     }
-    let mut found = BTreeSet::new();
-    let mut next: Vec<&Key> = bad.keys().collect();
+    let is_first = |record: &&Record| record.fact.rests_on.iter().any(|link| unread.contains_key(link));
+    let first: Vec<&Key> = records.iter().filter(is_first).map(|record| &record.key).collect();
+    let mut found: BTreeSet<Key> = first.iter().map(|key| (*key).clone()).collect();
+    let mut next: Vec<&Key> = bad.keys().chain(first).collect();
     while let Some(key) = next.pop() {
         for above in above.get(key).into_iter().flatten() {
             if found.insert((*above).clone()) {
@@ -425,5 +573,5 @@ impl Ground {
 pub fn unmoved(records: &[Record]) -> impl Iterator<Item = Dependency> {
     let versions: BTreeMap<_, _> =
         records.iter().map(|record| (record.key.clone(), record.version)).collect();
-    versions.into_iter().map(|(key, version)| Dependency { key, version })
+    versions.into_iter().map(|(key, version)| Dependency::new(key, version))
 }

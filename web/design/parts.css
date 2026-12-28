@@ -1,0 +1,411 @@
+/* For the screens that do not draw the HTML of the design yet. Each of them takes its part of this file away. */
+:is(p, ul, ol, dl, dd) {
+  margin: 0;
+  padding: 0;
+}
+:is(ul, ol) {
+  list-style: none;
+}
+.glyph {
+  vertical-align: middle;
+}
+.people {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.875rem;
+}
+.person {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 3px 12px 3px 8px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  color: inherit;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.person:hover {
+  background: var(--hover);
+}
+.person.all {
+  padding-inline-start: 12px;
+}
+.person .i {
+  width: 16px;
+  height: 16px;
+}
+.person.agent {
+  border-color: transparent;
+  background: var(--teal);
+}
+.person.agent .soft {
+  color: inherit;
+}
+
+.button.main,
+.button.line {
+  min-height: 34px;
+  padding: 5px 13px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+}
+.button.main {
+  border-color: var(--act);
+  background: var(--act);
+  color: var(--on);
+  font-weight: 600;
+}
+/* A link that looks like a button. */
+a.button {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+a.button.line {
+  color: inherit;
+}
+.button.line:hover,
+.button.quiet:hover {
+  background: var(--hover);
+}
+.button.quiet {
+  padding: 5px 8px;
+  color: var(--soft);
+  font-size: 0.90625rem;
+}
+.button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.box label {
+  display: block;
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+.box input {
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+}
+.box input::placeholder {
+  color: var(--soft);
+  opacity: 1;
+}
+.box input[aria-invalid] {
+  border-color: var(--ink);
+}
+.box p {
+  margin-top: 4px;
+  font-size: 0.875rem;
+}
+
+/* Someone or something is at work now. */
+.running {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  color: var(--soft);
+  font-size: 0.875rem;
+}
+.running::before {
+  align-self: center;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #2f9e5b;
+  content: "";
+}
+
+.properties {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.90625rem;
+}
+.properties dl > div {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+}
+.properties :is(dt, dd) {
+  min-height: 33px;
+  padding: 5px 8px;
+  overflow-wrap: anywhere;
+}
+.properties dt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--soft);
+}
+.properties .i {
+  width: 16px;
+  height: 16px;
+}
+
+.steps {
+  padding: 14px 18px 8px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-size: 0.9375rem;
+}
+.steps > h2 {
+  margin-bottom: 8px;
+  font-size: 0.9375rem;
+}
+.steps li {
+  display: flex;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.steps li > div {
+  flex: 1;
+}
+.steps h3 {
+  font-size: 0.9375rem;
+}
+.steps .mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  color: var(--soft);
+  font-size: 0.8125rem;
+}
+.steps .now .mark {
+  border-color: transparent;
+  background: var(--act);
+  color: var(--on);
+}
+.steps .done .mark {
+  border-color: transparent;
+  background: var(--green);
+  color: inherit;
+}
+.steps .mark .i {
+  width: 14px;
+  height: 14px;
+}
+.steps .button {
+  margin-top: 8px;
+}
+/* Beside a text it is as large as that. */
+:is(.steps, .beside) .button {
+  font-weight: 400;
+}
+:is(.steps, .beside) .button.main {
+  padding: 5px 14px;
+  border: 0;
+  font-size: 0.9375rem;
+}
+
+/* A text for another program. */
+.paste {
+  padding: 9px 12px;
+  border-radius: 7px;
+  background: var(--hover);
+  overflow-wrap: anywhere;
+}
+.acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.yellow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 9px 14px;
+  border-radius: 8px;
+  background: var(--yellow);
+  font-size: 0.90625rem;
+}
+.yellow > p {
+  flex: 1 1 200px;
+}
+.yellow > .more {
+  flex: 1 0 100%;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.above {
+  z-index: 40;
+}
+.behind {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  background: #0005;
+}
+.dialog {
+  position: fixed;
+  z-index: 31;
+  top: 12vh;
+  left: 50%;
+  translate: -50%;
+  width: min(600px, calc(100vw - 24px));
+  max-height: 80vh;
+  padding: 16px 18px 18px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--bg);
+  box-shadow: 0 20px 60px var(--shadow);
+}
+.dialog header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+/* A sentence above something to write or to copy. */
+.dialog > .soft:has(+ :is(.box, form)) {
+  margin-bottom: 14px;
+}
+.dialog h2 {
+  font-size: 1.125rem;
+}
+.dialog > .button {
+  margin-top: 16px;
+}
+
+.finder {
+  position: fixed;
+  z-index: 31;
+  top: 12vh;
+  left: 50%;
+  translate: -50%;
+  width: min(600px, calc(100vw - 24px));
+  overflow: hidden;
+  border-radius: 13px;
+  background: var(--bg);
+  box-shadow: 0 20px 60px var(--shadow);
+}
+.finder input {
+  width: 100%;
+  padding: 16px 18px;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  outline: 0;
+  font-size: 1.125rem;
+}
+/* Escape empties nothing here: it closes the box. */
+.finder input::-webkit-search-cancel-button {
+  display: none;
+}
+.finder input::placeholder {
+  color: var(--soft);
+  opacity: 1;
+}
+.finder .inside {
+  max-height: 50vh;
+  padding: 5px;
+  overflow-y: auto;
+  font-size: 0.90625rem;
+}
+/* Enter in the box opens the first. */
+.finder input:focus + .inside > button:first-child,
+.finder input:focus + .inside > ul:first-child > li:first-child > a {
+  background: var(--hover);
+}
+.finder ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.finder .inside :is(p, a, button) {
+  padding: 6px 9px;
+}
+.finder .inside :is(a, button) {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  border-radius: 6px;
+  color: inherit;
+  text-decoration: none;
+}
+.finder .inside :is(a, button):hover {
+  background: var(--hover);
+}
+.finder .inside :is(a, button):focus-visible {
+  outline-offset: -2px;
+}
+.finder .inside > button {
+  text-align: start;
+}
+.finder .inside :is(a, button) > span:not([aria-hidden]) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* The design has no way to all that was found. It is there for the keyboard, and seen as soon as that comes to it. */
+.finder .all:not(:focus) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  padding: 0;
+}
+.finder .inside :is(a, button) small {
+  display: block;
+  color: var(--soft);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+
+.toast p {
+  position: fixed;
+  z-index: 50;
+  bottom: 22px;
+  left: 50%;
+  display: flex;
+  gap: 14px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  padding: 9px 16px;
+  border-radius: 9px;
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 0.90625rem;
+  translate: -50%;
+}
+.toast button {
+  text-decoration: underline;
+}
+.toast :focus-visible {
+  outline-color: var(--bg);
+}
+
+/* A theme of colours that the system sets takes away grounds, so what they say needs a line. */
+@media (forced-colors: active) {
+  :is(.person, .yellow, .menu, .dialog, .finder, .toast p, .steps .mark, .running::before) {
+    border: 1px solid;
+  }
+  .menu [data-highlighted] {
+    outline: 2px solid Highlight;
+  }
+}
+
+@media (max-width: 800px) {
+  .properties dl > div {
+    grid-template-columns: 122px minmax(0, 1fr);
+  }
+}

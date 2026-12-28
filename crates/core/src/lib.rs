@@ -1,25 +1,119 @@
 //! Pure rules over facts. Callers read and write; this crate only decides.
 
 mod artifact;
+mod bundles;
+mod collections;
+mod editing;
+mod face;
+mod fields;
+mod fixed;
+mod folder;
+mod found;
+mod gates;
+mod hints;
+mod holds;
+mod mandates;
+mod nearest;
+mod numbers;
+mod order;
+mod passages;
 mod past;
 mod plain;
+mod playbooks;
+mod power;
+mod readings;
+mod renewed;
 mod review;
+mod runs;
+mod scopes;
+mod shape;
+mod sources;
 mod spread;
 mod staleness;
+mod steps;
 mod surface;
 mod tasks;
 #[cfg(test)]
 mod testing;
+mod ties;
+mod tips;
+mod triggers;
+mod trying;
+mod types;
+mod walls;
 
 pub use artifact::{
-    Approval, Block, Chart, Found, Grid, Mark, Problem, Shape, Spot, Stand, Standing, Style, approval,
-    blocks, find, left_out, number, problems, standing, weight,
+    Approval, Block, Chart, Found, Grid, Mark, Problem, Shape, Spot, Stand, Standing, Style, about, approval,
+    artifacts, blocks, by_a_person, find, is_all_their_own, left_out, number, problems, standing, verdicts,
+    weight,
 };
-pub use past::public_by;
-pub use plain::{cell, markdown, visible, visible_json};
+pub use bundles::{LONGEST_RUN, MOST_FOUND, answer_problem, bundle_problem};
+pub use collections::{
+    Answer, Column, Gone, Group, PageRow, Seen, answered, arranged, columns, gone, repeats, seen, without,
+};
+pub use editing::{
+    Boxed, Clash, Fold, Item, Kind, Leads, Left, Line, Link, Look, Names, Part, Row, Says, Side, Unsaved,
+    Word, below, boxed, joined, links, parts, saved, tone,
+};
+pub use face::{face, face_columns, face_words, with_face};
+pub use fields::{
+    Field, FieldValue, Said, Unwritten, beside_fields, fields, fits, is_same_value, said_of, with_field,
+};
+pub use fixed::{About as RuleAbout, FixedRule, OnlyPeople, Person as NeedsPerson, fixed_rules};
+pub use folder::{
+    Held, Step, folder_problem, gives_orders, goes_back, held_content, held_name, imports, is_page_of,
+    joined_lines, looks_like_a_key, loose, moved_path, no_key_in_a_recipe, page_key, page_path, part_of,
+    rule_that_counts, stands_with, step, takes_its_file_along, too_many, too_many_gone, twins,
+};
+pub use found::{Fitting as Candidate, Hit, Sorted, Trust, joined_by_place, sorted};
+pub use gates::{Unmet, description_for, rule_problem, rules_that_count, unmet};
+pub use hints::{Around, Hint, Hints, Led, MOST_HINTS, Why, hint_of_word, hints};
+pub use holds::{Days, Holds, Stands, days, first_sentence, for_whom, holds_now, is_rule_for};
+pub use mandates::words::{check_told, covers_in_words, in_one_line, told};
+pub use mandates::{
+    Against, Alone, Offered, Past, Together, Unfit, accepted_by, accepts_at, checked, compares_with, covers,
+    in_words, is_corrected, kept_by_a_person, mandate_files_problem, mandate_problem, mandate_that_counts,
+    needs_a_person_always, reaches_outside, ruling_on, stops, together, waits_for_a_yes, works_at,
+};
+pub use nearest::{near, nearest};
+pub use numbers::Judged;
+pub use order::{in_order, put_after};
+pub use passages::{Passage, passages};
+pub use past::{public_by, versions_public_by};
+pub use plain::{cell, markdown, plain, visible, visible_json};
+pub use playbooks::playbook_problem;
+pub use power::{Power, above_power, came_to_power, has_power, needs_yes, power_of, yes_counts};
+pub use readings::{Aspect, Compared, Differs, MOST_NEW, New, Reading, since_a_yes};
+pub use renewed::{NewValue, Renewed, renewed};
 pub use review::{Finding, Reason, review};
+pub use runs::{
+    RunStage, StepRecord, StepStage, barred, counts_as, has_begun, is_stuck, needs_a_yes, passed_on,
+    run_stage, stands_by, step_stage,
+};
+pub use scopes::{HOW_WE_WORK, applied, outside, pages};
+pub use shape::{Misfit, misfits, shape_problem};
+pub use sources::{Newest, Sources};
 pub use staleness::stale;
+pub use steps::{
+    LinkedPage, Signs, Someone, StepsRead, Unsure, WorkStage, counted_at, is_left_out, nobody_signs,
+    opened_again, read_steps, same_words, signed_at, step_is_over, work_stage,
+};
 pub use surface::{Rendered, Surface, render};
 pub use tasks::{
-    Brake, LONGEST_CLAIM, MOST_ASKED, MOST_DEPTH, MOST_TRIES, Turn, brake, circle, holds, inputs, turn,
+    Brake, LONGEST_CLAIM, MOST_ASKED, MOST_DEPTH, MOST_TRIES, Turn, brake, circle, gave_up, holds, inputs,
+    turn,
 };
+pub use ties::{
+    Disagreement, Followed, Other, Shown, Tie, TieThere, Untaken, differing, disagreements, taken, ties,
+    ties_there, with_tied_field,
+};
+pub use tips::{
+    FADES_AFTER, Fitting, MOST_TIPS, Outcome, Verdicts, fades, outcome, tip_places, version_for, words,
+};
+pub use triggers::{MOST_FAILURES, MOST_PER_DAY, Stop, day_of, is_of_a_bundle, newest_day, stop};
+pub use trying::{NotNow, asks, asks_the_same, can, judged};
+pub use types::{
+    Apart, Changes, Gives, Ground, Means, SaidBy, Type, TypeOf, apart, changes, gates_of, meant_then,
+    properties_of_folder, properties_of_page, type_of,
+};
+pub use walls::{Moved, Readers, Rights, Sight, Wall, Walls};

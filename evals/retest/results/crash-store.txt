@@ -1,0 +1,7 @@
+
+store
+  note   SQLite: {'killed': 37, 'ended first': 23}, a usual write takes 18 ms
+  note   a vault: {'killed': 47, 'ended first': 13}, a usual write takes 92 ms
+  6 held, 0 did not, 14 s
+
+6 held, 0 did not

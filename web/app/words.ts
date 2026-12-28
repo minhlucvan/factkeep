@@ -1,0 +1,143 @@
+import type { Role, TaskLine } from "../client/shapes.ts";
+
+const AGENTS = "agents/";
+const PERSONS = "people/";
+
+/** What a role is called here. */
+export const MAY: Record<Role, string> = { read: "sees", work: "writes", approve: "says yes", manage: "looks after it" };
+
+/** The same words with a capital first. */
+export const large = (words: string): string => words.slice(0, 1).toUpperCase() + words.slice(1);
+
+/** One part of a name for programs: `how-we-work` is "How we work", and a day such as `2026-02-06` stays one. */
+const part = (name: string): string => large(/--|-$/.test(name) ? name : name.replace(/(?<!\d)-|-(?!\d)/g, " "));
+
+/** The name of a property, as it stands in a file, in words. */
+export const nameInWords = (name: string): string => part(name.replace(/(?<=\p{L})_(?=[\p{L}\p{N}])|(?<=\p{N})_(?=\p{L})/gu, " "));
+
+export const isAgent = (name: string): boolean => name.startsWith(AGENTS);
+
+/** What people call someone. Names for programs have no capitals and no spaces, so two that differ never look the same. */
+export function nameOf(name: string): string {
+  if (isAgent(name)) return name.slice(AGENTS.length);
+  // We say "you" to the reader, so nobody else is called so.
+  if (!name.startsWith(PERSONS) || name === `${PERSONS}you`) return name;
+  // A person with two names has two capitals.
+  return name.slice(PERSONS.length).split("/").map((one) => part(one).split(" ").map(large).join(" ")).join(" / ");
+}
+
+export const lastPart = (key: string): string => key.slice(key.lastIndexOf("/") + 1);
+export const parents = (key: string): string[] =>
+  key
+    .split("/")
+    .slice(0, -1)
+    .map((_, at, parts) => parts.slice(0, at + 1).join("/"));
+
+/** A place without a page: as its folder is called outside, or else in the words of its name. */
+export function placeName(key: string, written?: string | null): string {
+  if (!written) return part(lastPart(key));
+  const [first = ""] = written.split(/\s/);
+  return first === first.toLowerCase() ? large(written) : written;
+}
+
+/** What people call a mandate: its title, as somebody wrote it. Without one it has the words of its name. */
+export const mandateName = (key: string, title?: string): string => title || placeName(lastPart(key));
+/** Whether a mandate stands there: at the top of the space, or with the pages that it is about. */
+export const isMandate = (key: string): boolean => /^(?!sys\/)(.+\/)?mandates\/./.test(key);
+/** `/trust/tea-prices`, or `/trust/shop/mandates/tea-prices` for one that a page has for itself. */
+export const mandateAddress = (key: string): string => `/trust/${key.replace(/^mandates\//, "")}`;
+/** The mandate at such an address. */
+export const mandateAt = (name: string): string => (isMandate(name) ? name : `mandates/${name}`);
+
+/** The longest name that is still easy to read in an address. */
+const LONGEST = 60;
+/** The name of a page in its address, from its title. A title without such letters has none, and its page is a `page`. */
+export function nameFrom(title: string): string {
+  const letters = title.toLowerCase().replaceAll("đ", "d").replaceAll("ß", "ss").normalize("NFKD").replace(/\p{M}/gu, "");
+  const name = letters.replace(/[^a-z0-9]+/g, "-").slice(0, LONGEST).replace(/^-+|-+$/g, "");
+  return name || "page";
+}
+
+/** The whole way to a place, for where two of them end the same. */
+export const wayName = (key: string): string => [...parents(key), key].map((one) => placeName(one)).join(" / ");
+
+/** What each of these is called. Where two would look the same, each says the end of its key too. */
+export function namesIn(all: readonly { key: string; page: { title: string } | null; written: string | null }[]): (key: string) => string {
+  const looks = (name: string) => name.normalize("NFKC").replace(/\s+/g, " ").trim().toLowerCase();
+  const names = new Map(all.map(({ key, page, written }) => [key, page?.title ?? placeName(key, written)]));
+  const seen = new Map<string, number>();
+  for (const name of names.values()) seen.set(looks(name), (seen.get(looks(name)) ?? 0) + 1);
+  return (key) => {
+    const name = names.get(key) ?? placeName(key);
+    return (seen.get(looks(name)) ?? 0) > 1 ? `${name} (${lastPart(key)})` : name;
+  };
+}
+
+export const many = (count: number, one: string, more = `${one}s`): string => `${count.toLocaleString("en-GB")} ${count === 1 ? one : more}`;
+
+export const sentence = (text: string): string => large(text) + (/[.!?]$/.test(text) ? "" : ".");
+export const whyOf = (error: unknown): string => sentence(error instanceof Error ? error.message : "this did not work");
+
+const [MINUTE, HOUR, DAY] = [60_000, 3_600_000, 86_400_000];
+const hours = new Intl.DateTimeFormat("en-GB", { timeStyle: "short" });
+const dayOfYear = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
+const dayOfAny = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
+const whole = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short" });
+
+const dayAlone = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+/** A day such as `2026-02-06`. It is the same day everywhere. */
+export const dayWords = (day: string): string => dayAlone.format(new Date(day));
+
+const dayInFull = new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "UTC" });
+/** The same day in a sentence, such as "1 March 2027". */
+export const longDay = (day: string): string => dayInFull.format(new Date(day));
+
+export const wholeTime = (at: number): string => whole.format(at);
+
+/** The same, and after a day the number of days, as Today says it. */
+export function daysAgo(at: number, now: number): string {
+  const passed = Math.floor((now - at) / DAY);
+  if (!(passed >= 1)) return ago(at, now);
+  if (passed === 1) return "yesterday";
+  return passed < 60 ? `${passed} days ago` : `${Math.round(passed / 30)} months ago`;
+}
+
+/** When something was done, as people say it. */
+export function ago(at: number, now: number): string {
+  const passed = now - at;
+  // Two clocks never agree quite. What is further ahead is no past.
+  if (!(passed > -2 * MINUTE)) return wholeTime(at);
+  if (passed < MINUTE) return "just now";
+  if (passed < HOUR) return `${Math.floor(passed / MINUTE)} min ago`;
+  if (passed < DAY) return `${Math.floor(passed / HOUR)} h ago`;
+  const before = new Date(now);
+  before.setDate(before.getDate() - 1);
+  if (new Date(at).toDateString() === before.toDateString()) return `yesterday, ${hours.format(at)}`;
+  return (new Date(at).getFullYear() === new Date(now).getFullYear() ? dayOfYear : dayOfAny).format(at);
+}
+
+/** What stands between two backticks is code. */
+export const CODE = /(?<!`)`(?!`)([^`\n]+)`(?!`)/;
+/** A title where only text can stand, such as the name of the window or a sentence. */
+export const plainTitle = (title: string): string => title.split(CODE).join("");
+
+/** What a screen reader says for a box, because its colour says it to nobody else. */
+export function calledBox(word: string): string {
+  const name = word.split("|")[0]!.trim().toLowerCase();
+  return name === "note" || !name ? "Note" : name[0]!.toUpperCase() + name.slice(1);
+}
+
+/** The work that has this task, if it is a step of one that follows a page. A draft stands below the name of its task. What a
+ * step split off has a name that goes on behind the one of the step. */
+export const runWith = (key: string): string | undefined => {
+  const run = /^sys\/(?:tasks|drafts)\/([^/]+)\/step-\d+(?:[^0-9].*)?$/.exec(key)?.[1];
+  return run && `sys/runs/${run}`;
+};
+
+const STEPS = "sys/steps/";
+/** The id of the page from which these steps were read, or nothing if the key is no such one. An address is written in small
+ * letters and an id in capitals, and the server knows no other form of it. */
+export const pageRead = (steps: string): string | undefined => (steps.startsWith(STEPS) ? steps.slice(STEPS.length).toUpperCase() : undefined);
+
+/** What an agent asks a person, as long as its task waits for that. */
+export const askedIn = ({ state }: Pick<TaskLine, "state">): string | undefined => (typeof state === "object" && "waiting" in state ? state.waiting : undefined);

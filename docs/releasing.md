@@ -6,23 +6,25 @@ Only the owner releases. A version tag builds a draft on GitHub, and a person pu
 
 ### The name
 
-The product will be called Knowstrata: [the decision](../knowledge/decisions/D-the-name-is-knowstrata.md). Nothing may be published under the old name, because a name on crates.io stays for ever.
-
-1. Merge all open branches first. The rename touches almost every file.
-2. Run the rename script, which the lead keeps outside this repository. It also changes the names in this page, in the workflow and in the folders. Then run `cargo fmt`, `cargo xtask index` and `cargo xtask verify`.
-3. Look again whether the crate names are free, and check the trademark registers, as the decision asks.
-4. Rename the repository on GitHub, and put its new address into the metadata of the crates.
+Release 0.1 is called Factkeep: [the decision](../knowledge/decisions/D-first-release-is-factkeep.md). A name on crates.io stays for ever, so look at its limits before the first crate goes there. Look again whether the crate names are free.
 
 ### The crates
 
 `Cargo.toml` is not ready to publish yet:
 
-1. Under `workspace.package`, take out `publish = false` and add `repository`. Put `publish = false` into `crates/conformance/Cargo.toml` and `xtask/Cargo.toml`, which stay here.
-2. Under `workspace.dependencies`, give each Factkeep crate a `version` beside its `path`, but not `factkeep-conformance`. With a version, Cargo would look for it on crates.io.
+1. Under `workspace.package`, take out `publish = false` and add `repository`. Put `publish = false` into `crates/conformance/Cargo.toml`, `crates/example/Cargo.toml` and `xtask/Cargo.toml`, which stay here.
+2. Under `workspace.dependencies`, give each Factkeep crate a `version` beside its `path`, but not `factkeep-conformance` and `factkeep-example`. With a version, Cargo would look for it on crates.io.
 3. In `crates/store-remote/Cargo.toml`, change the dependency for tests to `factkeep-server = { path = "../server" }`. The server needs `store-remote`, and the tests of `store-remote` need the server. With a version, neither can be published first.
 4. Give each published crate `repository`, `readme`, at most five `keywords`, `categories` and the two licence files.
 
-The lead keeps a script for these four, beside the one for the name. On 26 December 2026 both ran on a copy of this repository: `cargo xtask verify` passed under the new name, and `cargo package --workspace` packed and built all crates on macOS. Nothing was sent to crates.io.
+The lead keeps a script for these four outside this repository. On 26 December 2026 it ran on a copy that had another name: `cargo xtask verify` passed, and `cargo package --workspace` packed and built all crates on macOS. Under this name nobody has tried it yet. Nothing was sent to crates.io.
+
+### The app
+
+Two things nobody has tried so far. Both have to happen before the first release, and [limits](limits.md) say so until then:
+
+1. Someone who knows a screen reader goes through the app with it. [The steps](../knowledge/changes/build-the-app-on-a-client/listening.md) take about 20 minutes.
+2. The app is opened and used in Safari.
 
 ### GitHub
 
@@ -39,6 +41,7 @@ Sign in and confirm your email address.
 
 1. On a branch, set the version in `Cargo.toml`: once under `workspace.package`, and once for each Factkeep crate that has one under `workspace.dependencies`. Run `cargo update --workspace`.
 2. In `CHANGELOG.md`, rename `Unreleased` to `## [0.1.0] - YYYY-MM-DD`. Complete every line marked for the lead. The release stops if one is left.
+   For the first release, and whenever `PROTOCOL` in `crates/contract/src/wire.rs` went up since the last one, copy `docs/openapi.json` to `docs/openapi-N.json` with that number. Nobody changes this copy afterwards. A test compares each later description with it, and fails if an old program would miss something.
 3. Run the gate and a practice publish. The second command uploads nothing.
 
    ```bash
@@ -73,7 +76,7 @@ Sign in and confirm your email address.
 
 Create an API token on crates.io with the scopes `publish-new` and `publish-update`, and a short life. `cargo login` asks for it.
 
-Twelve crates are published. Order matters, because each crate needs the ones before it. For the first version, so does the pace: crates.io accepts [five new crates at once, then one every ten minutes](https://crates.io/docs/rate-limits). So the first version takes more than an hour.
+Thirteen crates are published. Order matters, because each crate needs the ones before it. For the first version, so does the pace: crates.io accepts [five new crates at once, then one every ten minutes](https://crates.io/docs/rate-limits). So the first version takes more than an hour.
 
 ```bash
 git switch --detach v0.1.0
@@ -86,6 +89,7 @@ Then these, one at a time and in this order, with ten minutes before each:
 ```bash
 cargo publish --locked -p factkeep-store-remote
 cargo publish --locked -p factkeep-app
+cargo publish --locked -p factkeep-sync
 cargo publish --locked -p factkeep-team
 cargo publish --locked -p factkeep-mcp
 cargo publish --locked -p factkeep-review
@@ -101,7 +105,7 @@ cargo logout
 
 Then delete the token on crates.io, and check the result with `cargo install factkeep --locked --version 0.1.0`.
 
-`factkeep-conformance` and `xtask` are not published. A crate added later goes in before the first crate that uses it.
+`factkeep-conformance`, `factkeep-example` and `xtask` are not published. A crate added later goes in before the first crate that uses it.
 
 **If it stops halfway**, run the command again with only the crates that are not on crates.io yet. A [published version is permanent](https://doc.rust-lang.org/cargo/reference/publishing.html). `cargo yank` only stops new projects from choosing it.
 

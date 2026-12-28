@@ -1,0 +1,294 @@
+/* Sizes and distances of the approved design. */
+.task {
+  font-size: 0.9375rem;
+}
+.work {
+  margin-bottom: 18px;
+  padding: 14px 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.work p {
+  margin-block: 8px;
+  overflow-wrap: anywhere;
+}
+.work > p:first-child {
+  margin-block: 5px 14px;
+}
+.work .yellow p {
+  margin-block: 0;
+}
+.work .running {
+  display: flex;
+}
+.work .running b,
+.work .running time {
+  color: var(--ink);
+}
+.task a {
+  padding-block: 3px;
+  color: inherit;
+  text-underline-offset: 3px;
+}
+.boxes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+  gap: 8px;
+  margin-block: 8px;
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+.boxes li {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  overflow-wrap: anywhere;
+}
+.boxes b {
+  font-weight: 600;
+}
+.boxes .i {
+  width: 14px;
+  height: 14px;
+  margin-inline-end: 4px;
+  vertical-align: -2px;
+}
+.boxes .now {
+  padding: 8px 9px;
+  border: 2px solid var(--act);
+}
+.boxes .done {
+  border-color: transparent;
+  background: var(--green);
+}
+.boxes .later {
+  border-style: dashed;
+}
+
+.chain {
+  overflow-x: auto;
+}
+.chain svg {
+  display: block;
+}
+.chain text {
+  fill: var(--ink);
+  font-size: 13px;
+}
+.chain .node-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+.chain rect {
+  fill: var(--bg);
+  stroke: var(--line);
+}
+.chain .done rect {
+  fill: var(--green);
+  stroke: transparent;
+}
+.chain .claimed rect {
+  stroke: var(--act);
+  stroke-width: 2;
+}
+.chain .waiting rect {
+  fill: var(--yellow);
+  stroke: transparent;
+}
+.chain :is(.blocked, .dropped) rect {
+  stroke-dasharray: 4 3;
+}
+.chain .own rect {
+  stroke: var(--ink);
+  stroke-dasharray: none;
+  stroke-width: 2;
+}
+.chain .node:focus-visible {
+  outline: 0;
+}
+.chain .node:focus-visible rect {
+  stroke: var(--act);
+  stroke-dasharray: none;
+  stroke-width: 3;
+}
+.chain .arrow {
+  fill: none;
+  stroke: var(--soft);
+}
+.chain .arrow.asked {
+  stroke-dasharray: 5 4;
+}
+.chain marker path {
+  fill: var(--soft);
+}
+.chain-names {
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.made h2 {
+  margin-top: 11px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.9375rem;
+}
+.made li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding-block: 8px;
+  overflow-wrap: anywhere;
+}
+.happened {
+  margin-top: 10px;
+}
+.happened summary {
+  padding-block: 2px;
+  cursor: pointer;
+}
+.happened ol {
+  margin: 8px 0 4px 5px;
+  padding-inline-start: 16px;
+  border-inline-start: 2px solid var(--line);
+}
+.happened li {
+  padding-block: 4px;
+}
+.happened li p {
+  margin-block: 2px 0;
+  white-space: pre-wrap;
+}
+.task .properties {
+  margin-bottom: 18px;
+}
+.task .properties li {
+  padding-block: 2px;
+}
+.task-text {
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.task-name {
+  margin-top: 24px;
+  overflow-wrap: anywhere;
+}
+.task-name summary {
+  cursor: pointer;
+}
+#page h1 code,
+.lst code,
+.task code {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--grey);
+  font-family: var(--code);
+  font-size: 0.9em;
+}
+.task-end {
+  margin-top: 24px;
+}
+.task-end > .button {
+  margin-inline-start: -8px;
+}
+
+/* The words stand twice in one place, unseen below the box, and so the box is as high as they are. */
+.grows {
+  position: relative;
+}
+.grows::after {
+  display: block;
+  visibility: hidden;
+  content: attr(data-words);
+}
+.grows::after,
+.grows textarea {
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.grows textarea {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  letter-spacing: inherit;
+  resize: none;
+}
+.grows textarea::placeholder {
+  color: var(--soft);
+  opacity: 1;
+}
+.answer {
+  margin-block: 10px;
+}
+.answer .grows::after,
+.answer .grows textarea {
+  min-height: 62px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.answer > div:last-child {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.properties .tick {
+  display: block;
+  width: 24px;
+  height: 24px;
+  margin: 0 0 0 -4px;
+  appearance: none;
+  cursor: pointer;
+}
+.properties .tick:disabled {
+  cursor: default;
+}
+.properties .tick::before {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin: 4px;
+  border: 1.5px solid var(--soft);
+  border-radius: 4px;
+  font-size: 0.75rem;
+  line-height: 1;
+  content: "";
+}
+.properties .tick:checked::before {
+  border-color: var(--act);
+  background: var(--act);
+  color: var(--on);
+  content: "✓";
+}
+@media (max-width: 800px) {
+  .task {
+    padding-top: 8px;
+  }
+  .work ~ .properties dl > div {
+    grid-template-columns: 146px minmax(0, 1fr);
+  }
+  .boxes {
+    grid-template-columns: 1fr;
+  }
+  .boxes li {
+    flex-flow: row wrap;
+    align-items: baseline;
+    gap: 2px 10px;
+  }
+  .boxes b {
+    flex: 1 1 60%;
+  }
+}
+@media (forced-colors: active) {
+  .boxes .done {
+    border: 1px solid;
+  }
+}

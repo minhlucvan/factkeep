@@ -1,0 +1,6 @@
+[
+  { "key": "shop/orders/2026-04", "set": { "value": { "milk": 120, "tea": 80 }, "kind": "asserted" } },
+  { "key": "shop/orders/2026-05", "set": { "value": { "milk": 140, "tea": 95 }, "kind": "asserted" } },
+  { "key": "shop/stock/milk", "set": { "value": 90, "kind": "asserted" } },
+  { "key": "shop/stock/tea", "set": { "value": 400, "kind": "asserted" } }
+]

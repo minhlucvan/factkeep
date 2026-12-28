@@ -9,6 +9,7 @@ Each rule has the number it has in RULES.md.
 import json
 import sqlite3
 import sys
+from base64 import b64decode
 from collections import Counter, defaultdict
 from datetime import datetime
 from hashlib import sha256
@@ -56,6 +57,14 @@ def value(row, name):
     return row.fact["value"].get(name) if isinstance(row.fact["value"], dict) else None
 
 
+def readable(data):
+    """The words in these bytes, or None if they are no text."""
+    try:
+        return data.decode()
+    except UnicodeDecodeError:
+        return None
+
+
 def is_agent(author):
     return "agent" in author and "person" not in author
 
@@ -70,6 +79,25 @@ class Check:
         for key, rows in self.history.items():
             for row in rows:
                 self.in_commit[row.commit].append((key, row))
+
+    def words(self, key, version):
+        """The words at a key, also if an agent stored them as a plain fact and not as a document. For part 3."""
+        rows = self.history.get(key, [])
+        held = rows[version - 1].fact["value"] if 0 < version <= len(rows) else None
+        plain = held.get("markdown") if isinstance(held, dict) and set(held) == {"markdown"} else held
+        if isinstance(plain, str):
+            return plain
+        body = ((held.get("_artifact") if isinstance(held, dict) else None) or {}).get("body", {})
+        if "table" in body:
+            line = lambda cells: "| " + " | ".join("" if c is None else str(c) for c in cells) + " |\n"
+            return line(body["table"]["columns"]) + line(["---"] * len(body["table"]["columns"])) + "".join(map(line, body["table"]["rows"]))
+        if "json" in body:
+            return body["json"] if isinstance(body["json"], str) else json.dumps(body["json"])
+        if "base64" in body.get("file", {}).get("bytes", {}):
+            return readable(b64decode(body["file"]["bytes"]["base64"]))
+        if "folder" in body and "main.md" not in body["folder"]:
+            return None
+        return self.text(key, version)
 
     def approved(self, key, before=float("inf")):
         """The versions that a person's latest decision about them approves, before a commit. The status of the artifact does not count."""
@@ -89,14 +117,15 @@ class Check:
         made = value(rows[version - 1], "_artifact")
         if made and "markdown" in made.get("body", {}):
             return made["body"]["markdown"]
-        sha = made["body"]["folder"]["main.md"]["sha256"] if made else ""
+        body = made["body"] if made else {}
+        sha = body["file"]["bytes"]["outside"]["sha256"] if "file" in body else body["folder"]["main.md"]["sha256"] if made else ""
         file = next((f for f in (self.files / sha, self.files / sha[:2] / sha) if sha and f.exists()), None)
         if not file:
             return None
         data = file.read_bytes()
         if sha256(data).hexdigest() != file.name:
             self.bad(6, f"the file of {key}@{version} is damaged")
-        return data.decode()
+        return readable(data)
 
     def run(self):
         for step in (self.versions, self.states, self.locks, self.order, self.shared, self.pushes, self.origin, self.together, self.accepted, self.work):

@@ -8,8 +8,8 @@ use crate::{Finding, notes};
 
 /// Which crates each crate may use. This is the one home of the import rules.
 const MAY_USE: &[(&str, &[&str])] = &[
-    ("factkeep-contract", &["jiff", "serde", "serde_json", "thiserror"]),
-    ("factkeep-core", &["factkeep-contract", "pulldown-cmark"]),
+    ("factkeep-contract", &["jiff", "schemars", "serde", "serde_json", "thiserror"]),
+    ("factkeep-core", &["factkeep-contract", "pulldown-cmark", "similar"]),
     ("factkeep-store-memory", &["factkeep-contract"]),
     ("factkeep-store-sqlite", &["factkeep-contract", "rusqlite", "serde_json"]),
     ("factkeep-store-vault", &["factkeep-contract", "serde", "serde_json", "toml"]),
@@ -32,8 +32,18 @@ const MAY_USE: &[(&str, &[&str])] = &[
     ),
     (
         "factkeep-mcp",
-        &["factkeep-app", "factkeep-contract", "pollster", "rmcp", "serde", "serde_json", "tokio"],
+        &[
+            "factkeep-app",
+            "factkeep-contract",
+            "pollster",
+            "rmcp",
+            "schemars",
+            "serde",
+            "serde_json",
+            "tokio",
+        ],
     ),
+    // `rustix` asks whether the window that a program waits for still runs.
     (
         "factkeep",
         &[
@@ -44,8 +54,10 @@ const MAY_USE: &[(&str, &[&str])] = &[
             "factkeep-review",
             "factkeep-server",
             "factkeep-store-remote",
+            "factkeep-sync",
             "factkeep-team",
             "pollster",
+            "rustix",
             "serde",
             "serde_json",
             "tempfile",
@@ -54,6 +66,7 @@ const MAY_USE: &[(&str, &[&str])] = &[
     // `axum` has the routes and `hyper` with `hyper-util` the connections, with a time limit for slow headers.
     // `tokio-util` sends files without reading them whole. `sha2` and `getrandom` are for keys and files, and
     // `rusqlite` keeps the keys, which are no facts. `rustix` asks the system for enough open files.
+    // `unicode-normalization` makes `zoe` from "Zoë": see D-names-in-every-alphabet-we-can.
     (
         "factkeep-server",
         &[
@@ -71,11 +84,13 @@ const MAY_USE: &[(&str, &[&str])] = &[
             "rmcp",
             "rusqlite",
             "rustix",
+            "schemars",
             "serde",
             "serde_json",
             "sha2",
             "tokio",
             "tokio-util",
+            "unicode-normalization",
         ],
     ),
     (
@@ -85,12 +100,28 @@ const MAY_USE: &[(&str, &[&str])] = &[
             "factkeep-app",
             "factkeep-contract",
             "factkeep-core",
+            "schemars",
             "serde",
             "serde_json",
             "sha2",
             "tempfile",
             "thiserror",
             "tokio",
+        ],
+    ),
+    // It touches files of a person. `rustix` swaps two files in one step, so that no edit is lost.
+    (
+        "factkeep-sync",
+        &[
+            "base64",
+            "factkeep-app",
+            "factkeep-contract",
+            "factkeep-core",
+            "rustix",
+            "serde",
+            "serde_json",
+            "sha2",
+            "thiserror",
         ],
     ),
     (
@@ -103,6 +134,7 @@ const MAY_USE: &[(&str, &[&str])] = &[
             "hmac",
             "pollster",
             "rustix",
+            "schemars",
             "serde",
             "serde_json",
             "sha2",
@@ -110,12 +142,15 @@ const MAY_USE: &[(&str, &[&str])] = &[
             "thiserror",
         ],
     ),
-    ("factkeep-conformance", &["factkeep-contract", "pollster", "serde_json"]),
+    ("factkeep-conformance", &["factkeep-contract", "pollster", "schemars", "serde", "serde_json"]),
+    // It writes a folder for tests, and knows nothing of Factkeep.
+    ("factkeep-example", &[]),
     ("xtask", &["serde_json"]),
 ];
 
 /// Extra crates allowed in tests only.
 const MAY_USE_IN_TESTS: &[(&str, &[&str])] = &[
+    ("factkeep-contract", &["factkeep-conformance"]),
     ("factkeep-core", &["serde_json"]),
     ("factkeep-store-memory", &["factkeep-conformance"]),
     ("factkeep-store-sqlite", &["factkeep-conformance", "tempfile"]),
@@ -125,7 +160,11 @@ const MAY_USE_IN_TESTS: &[(&str, &[&str])] = &[
         &["factkeep-conformance", "factkeep-server", "factkeep-store-memory", "tempfile"],
     ),
     ("factkeep-app", &["pollster", "tempfile"]),
+    // A test breaks the file of the keys with `rusqlite`, to see what a server says that cannot write there.
+    ("factkeep", &["factkeep-conformance", "factkeep-example", "rusqlite"]),
+    ("factkeep-example", &["tempfile"]),
     ("factkeep-review", &["factkeep-store-memory", "tempfile"]),
+    ("factkeep-sync", &["factkeep-example", "factkeep-store-memory", "pollster", "tempfile"]),
     (
         "factkeep-team",
         &[

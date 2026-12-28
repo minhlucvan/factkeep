@@ -1,0 +1,5 @@
+[
+  {"says": "three are low", "input": {"facts": [{"name": "a", "value": {"stock": 1, "minimum": 2, "ordered": false}}, {"name": "b", "value": {"stock": 1, "minimum": 2, "ordered": false}}, {"name": "c", "value": {"stock": 0, "minimum": 1, "ordered": false}}, {"name": "d", "value": {"stock": 9, "minimum": 1, "ordered": false}}]}, "gives": {"answer": "yes", "inputs": {"teas": ["a", "b", "c"]}}},
+  {"says": "exactly at the minimum is not below", "input": {"facts": [{"name": "a", "value": {"stock": 1, "minimum": 2, "ordered": false}}, {"name": "b", "value": {"stock": 1, "minimum": 2, "ordered": false}}, {"name": "c", "value": {"stock": 1, "minimum": 1, "ordered": false}}]}, "gives": {"answer": "no", "why": "only 2 teas are below their minimum"}},
+  {"says": "one is on order", "input": {"facts": [{"name": "a", "value": {"stock": 1, "minimum": 2, "ordered": false}}, {"name": "b", "value": {"stock": 1, "minimum": 2, "ordered": true}}, {"name": "c", "value": {"stock": 0, "minimum": 1, "ordered": false}}]}, "gives": {"answer": "no", "why": "already on order: b"}}
+]

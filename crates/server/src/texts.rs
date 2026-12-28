@@ -1,18 +1,20 @@
 //! The pages of the web app as Markdown, for programs that open the same addresses. Each text is made from what the
 //! page itself asks for, so that both show the same.
 
-use factkeep_contract::{Author, CommitId, Dependency, Input, Key, State, Task};
+use factkeep_contract::{Applied, Author, CommitId, Dependency, Input, Key, State, Task};
 use factkeep_review::{Asked, Desk, field};
-use factkeep_team::shapes::{BoardAsk, BoardLine, Line, Role, Stage, Story};
+use factkeep_team::shapes::{BoardAsk, BoardLine, Doubt, Line, Role, Stage, Story};
 use pollster::block_on;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
+use crate::Server;
 use crate::app;
 use crate::caller::Caller;
 use crate::refused::Refused;
 use crate::sheet::{Entry, Sheet, encoded, quoted};
+use crate::start;
 use crate::workspace::Guarded;
 
 /// The largest text file that is shown and not only named.
@@ -28,17 +30,18 @@ This server keeps facts, documents and tasks for a team of AI agents and people.
 
 ## Log in
 
-1. Ask the person who sent you here for a key and for the address of this server. Each agent has a key of its own.
-2. Run `factkeep login ADDRESS < key.txt`, or put the key into `FACTKEEP_KEY`. Never write a key into an address, a document or a chat.
+1. If a person is logged in on your computer, run `factkeep login ADDRESS --as NAME`, with the name that they gave you. You need no key.
+2. Else run `factkeep login ADDRESS`. It shows a code and waits, so run it in the background and show the person the code at once. They type it at `/start` on this server. Then go on with 1.
+   Without a person, use a key of your own: `factkeep login ADDRESS < key.txt`, or put it into `FACTKEEP_KEY`. Never write a key into an address, a document or a chat.
 3. Run `factkeep inbox` to see your tasks, and `factkeep pull` to claim one with all it needs.
 
-Without the program `factkeep`, a client for MCP reaches the tools at `/mcp`, with the header `Authorization: Bearer` and the key.
+The person who runs this server can give you the program `factkeep`. Without it, a client for MCP reaches the tools at `/mcp`, with the header `Authorization: Bearer` and the key.
 
 ## Read
 
-Every page that a person opens in a browser is also a text for you, at the same address. Send the header `Authorization: Bearer` and your key, and do not ask for `text/html`. Then open `/llms.txt` again: it shows who you are, how many tasks wait for you and where everything is.
+Every page that a person opens in a browser is also a text for you, at the same address. Run `factkeep get ADDRESS`. Without that program, send the header `Authorization: Bearer` and your key, and do not ask for `text/html`. Then open `/llms.txt` again: it shows who you are, how many tasks wait for you and where everything is.
 
-A person signs in at `/` in a browser.
+A person signs in at `/` in a browser, and finds texts to give to an agent at `/start`.
 ";
 
 /// Who asks, what waits for them and where things are.
@@ -64,11 +67,15 @@ pub(crate) fn map(caller: &Caller) -> Result<String, Refused> {
          ## Where things are\n\n\
          - /?for={name} : the tasks for you\n\
          - /?state=ready : every task that can be claimed now\n\
-         - / : the board, with what waits for a person first\n\
+         - / : the board, with what waits for a person first. With `?scope=prices` it shows the tasks of that scope \
+         and of all below it\n\
          - /artifacts : everything that agents made\n\
          - /agents : each agent, its approved version and what it works on\n\
+         - /tips : what agents learned, who gets it and how often it helped. `?scope=prices` works here too\n\
+         - /plugins : the tools that the team added, what they were asked, and why a trigger stopped\n\
          - /activity : what changed last\n\n\
          Each address gives you Markdown, and a person the same page in a browser. So you can give links to each other. \
+         `factkeep get ADDRESS` reads one, with the address of this server in front. \
          A long text ends with the address of its next part. These addresses are for reading: to change something, use \
          the commands or the tools.\n",
         caller.key.workspace,
@@ -77,20 +84,41 @@ pub(crate) fn map(caller: &Caller) -> Result<String, Refused> {
 }
 
 /// The text of a page. Its address is one that the app knows.
-pub(crate) fn text(caller: &Caller, path: &str, query: &str) -> Result<String, Refused> {
+pub(crate) fn text(server: &Server, caller: &Caller, path: &str, query: &str) -> Result<String, Refused> {
     let desk = app::desk(caller);
-    let page = Page { caller, desk: &desk, query };
+    let page = Page { server, caller, desk: &desk, query };
     if let Some(task) = path.strip_prefix("/t/") {
         return page.task(task);
     }
-    if let Some(key) = path.strip_prefix("/w/") {
+    if let Some(key) = path.strip_prefix("/w/").or(path.strip_prefix("/pages/")) {
         return page.artifact(key);
+    }
+    if path.starts_with("/agents/") {
+        return page.artifact(&path[1..]);
     }
     match path {
         "/" => page.board(),
-        "/artifacts" => page.artifacts(),
+        "/artifacts" | "/pages" => page.artifacts(),
         "/agents" => page.agents(),
+        "/tips" => page.tips(),
+        "/plugins" => page.plugins(),
         "/activity" => page.activity(),
+        "/start" => Ok(start::text()),
+        "/people" => {
+            Err(Refused::not_found("this page is for people: a program asks `POST /v1/members` who is here"))
+        }
+        "/today" => Err(Refused::not_found(
+            "this page is for people: an agent asks for its work with `factkeep inbox`",
+        )),
+        "/trust" => Err(Refused::not_found(
+            "this page is for people: an agent asks `map` which rules hold, and a program asks `GET /v1/trust`",
+        )),
+        "/trash" => Err(Refused::not_found(
+            "this page is for people: a program that knows the key of a page in the trash still reads it",
+        )),
+        "/journal" => Err(Refused::not_found(
+            "this page is for people: a program asks `POST /v1/team/journal` who did what",
+        )),
         _ => Err(Refused::not_found(
             "this page is a form for people and has no text: ask for tasks with `factkeep assign` or the tool `assign`",
         )),
@@ -98,6 +126,7 @@ pub(crate) fn text(caller: &Caller, path: &str, query: &str) -> Result<String, R
 }
 
 struct Page<'a> {
+    server: &'a Server,
     caller: &'a Caller,
     desk: &'a Desk<Guarded>,
     query: &'a str,
@@ -139,7 +168,7 @@ impl Page<'_> {
     }
 
     fn board(&self) -> Result<String, Refused> {
-        let chosen = self.chosen(&["state", "for", "by"]);
+        let chosen = self.chosen(&["state", "for", "by", "scope"]);
         let wanted = |name| chosen.iter().find(|(one, _)| *one == name).map(|(_, value)| value.clone());
         let stage = wanted("state").filter(|stage| !stage.is_empty()).map(|stage| {
             serde_json::from_value(json!(stage)).map_err(|_| {
@@ -149,13 +178,18 @@ impl Page<'_> {
         let agent = wanted("for").filter(|name| !name.is_empty()).map(|name| {
             Key::parse(&name).map_err(|error| Refused::invalid(format!("`for` names an agent: {error}")))
         });
+        let scope = wanted("scope").filter(|scope| !scope.is_empty());
+        let scope: BoardAsk = serde_json::from_value(json!({"scope": scope}))
+            .map_err(|error| Refused::invalid(format!("`scope` names a place such as prices: {error}")))?;
         let ask = BoardAsk {
+            scope: scope.scope,
             stage: stage.transpose()?,
             agent: agent.transpose()?,
             asked_by: wanted("by").filter(|name| !name.is_empty()),
             ..BoardAsk::default()
         };
-        let narrow = ask.stage.is_some() || ask.agent.is_some() || ask.asked_by.is_some();
+        let narrow =
+            ask.scope.is_some() || ask.stage.is_some() || ask.agent.is_some() || ask.asked_by.is_some();
         let mut sheet = self.sheet("The board", "/", &chosen)?;
         let home = self.json("/api/home", "")?;
         if sheet.is_first() {
@@ -176,14 +210,31 @@ impl Page<'_> {
         unread(&mut sheet, &home);
         let questions = BoardAsk { stage: Some(Stage::Waiting), ..BoardAsk::default() };
         self.tasks(&mut sheet, "questions", "Tasks that wait for a person", &questions)?;
+        let doubted: Vec<Doubt> = typed(app::doubts(self.caller)?["doubted"].take())?;
+        // What is in doubt stands in its own list, and once is enough.
+        let in_doubt = |one: &Value| {
+            doubted.iter().any(|doubt| {
+                one["key"] == doubt.result.key.as_str() && one["version"] == doubt.result.version.0
+            })
+        };
         let mut waiting: Vec<&Value> = list(&home["artifacts"])
             .iter()
             .filter(|one| {
-                one["aside"].is_null() && one["standing"] == "waiting" && list(&one["moved"]).is_empty()
+                one["aside"].is_null()
+                    && one["standing"] == "waiting"
+                    && list(&one["moved"]).is_empty()
+                    && one["needs_no_yes"] != true
             })
+            .filter(|one| !in_doubt(one))
             .collect();
         waiting.sort_by_key(|one| word(&one["key"]));
         let waiting: Vec<Entry> = waiting.into_iter().map(artifact_line).collect();
+        let line = |doubt: &Doubt| {
+            let result = exact(&doubt.result);
+            Entry::new(&result, format!("{result} | in doubt | {}", used_refused(&doubt.because)))
+        };
+        let doubted: Vec<Entry> = doubted.iter().map(line).collect();
+        sheet.list("doubted", "Results that a person should look at again", &doubted);
         sheet.list("artifacts", "Artifacts that wait for a person", &waiting);
         let (facts, total) = (list(&home["waiting"]), home["waiting_total"].as_u64().unwrap_or(0));
         let facts = if total > facts.len() as u64 {
@@ -320,7 +371,7 @@ impl Page<'_> {
         let own = list(&view["versions"]).iter().find(|one| one["version"] == view["version"]);
         lines.push(format!("made by: {}", own.map_or("someone".into(), |one| wrote(&one["wrote"]))));
         lines.push(format!("recorded: {}", word(&view["recorded_at"])));
-        let made = app::made(self.caller, &format!("key={}", encoded(key)))?;
+        let made = json!(app::made(self.caller, &app::key(key)?)?);
         if let Some(made) = list(&made["made"]).iter().find(|one| one["version"] == view["version"]) {
             let task = page_of(word(&made["task"]));
             let (title, by) = (short(word(&made["title"])), name(word(&made["by"])));
@@ -328,6 +379,10 @@ impl Page<'_> {
                 "made in the task: {task} | {title} | by {by}, copy {}",
                 quoted(word(&made["instance"]))
             ));
+        }
+        let doubted: Vec<Doubt> = typed(made["doubted"].clone())?;
+        if let Some(doubt) = doubted.iter().find(|doubt| view["version"] == doubt.result.version.0) {
+            lines.push(format!("in doubt: {}", used_refused(&doubt.because)));
         }
         let decision = &view["decision"];
         if !decision.is_null() {
@@ -338,6 +393,8 @@ impl Page<'_> {
                 word(&decision["recorded_at"])
             ));
         }
+        lines.extend(told("a yes to it means", &view["lets_through"]));
+        lines.extend(ruled(&view["ruling"]));
         if view["ignored"].as_u64().is_some_and(|ignored| ignored > 0) {
             lines.extend(told("decisions that do not count, because no person made them", &view["ignored"]));
         }
@@ -431,6 +488,14 @@ impl Page<'_> {
         if sheet.is_first() && self.caller.who.role >= Role::Work && stage == Stage::Ready {
             sheet.say(&format!("To work on it, run `factkeep pull {key}`, or call the tool `claim`."));
         }
+        if sheet.is_first() && task.scope.is_some() && task.applies.is_empty() {
+            let was_claimed = steps.iter().any(|step| matches!(step.state, State::Claimed(_)));
+            sheet.say(if was_claimed {
+                "The task has a scope. No page said how work is done there."
+            } else {
+                "The task has a scope. The claim fixes the pages that say how work is done there."
+            });
+        }
         if sheet.is_first() && more > 0 {
             let more = many(more, "task");
             sheet.say(&format!("Of the tasks that those after this one also wait for, {more} are left out."));
@@ -457,6 +522,7 @@ impl Page<'_> {
         if task.tries > 0 {
             about.push(format!("claimed since a person last looked: {}", many(task.tries as usize, "time")));
         }
+        about.extend(task.scope.iter().map(|scope| format!("scope: {scope}")));
         about.extend(task.locks.iter().map(|lock| format!("locks: {lock}")));
         about.extend(line.blocked_by.iter().map(|one| format!("waits for: {}", page_of(one.as_str()))));
         let about: Vec<_> = about.into_iter().enumerate().map(|(at, line)| Entry::new(at, line)).collect();
@@ -480,6 +546,13 @@ impl Page<'_> {
                 Entry::new(at, format!("/w/{}?v={}{newest}", input.key, version.0))
             }
         };
+        let page = |(at, page): (usize, &Applied)| {
+            // How it stood then. Its own page says how it stands today.
+            let how = if page.approved { "approved" } else { "not approved" };
+            Entry::new(at, format!("/w/{}?v={} | {how} at the claim", page.key, page.version.0))
+        };
+        let pages: Vec<_> = task.applies.iter().enumerate().map(page).collect();
+        sheet.list("pages", "Pages that applied, from the workspace down", &pages);
         sheet.list("inputs", "Works from", &task.inputs.iter().enumerate().map(input).collect::<Vec<_>>());
         let outputs: Vec<_> =
             task.outputs.iter().enumerate().map(|(at, one)| Entry::new(at, exact(one))).collect();
@@ -510,7 +583,7 @@ impl Page<'_> {
 
     fn agents(&self) -> Result<String, Refused> {
         let mut sheet = self.sheet("The agents", "/agents", &[])?;
-        let found = app::agents(self.caller, self.desk)?;
+        let found = app::agents(self.server, self.caller, self.desk)?;
         let mut agents: Vec<&Value> = list(&found["agents"]).iter().collect();
         agents.sort_by_key(|one| word(&one["key"]));
         let lines: Vec<Entry> = agents.iter().map(|agent| agent_line(agent)).collect();
@@ -540,6 +613,40 @@ impl Page<'_> {
         }
         sheet.list("agents", "Each by its key", &lines);
         sheet.list("works", "What they work on now", &works);
+        sheet.finish()
+    }
+
+    fn tips(&self) -> Result<String, Refused> {
+        let chosen = self.chosen(&["scope"]);
+        let query = chosen.iter().map(|(name, value)| format!("{name}={}", encoded(value)));
+        let found = app::tips(self.server, self.caller, &query.collect::<Vec<_>>().join("&"))?;
+        let mut sheet = self.sheet("What agents learned", "/tips", &chosen)?;
+        let tips = list(&found["tips"]);
+        if sheet.is_first() {
+            sheet.say(&format!("Tips: {}.", tips.len()));
+            sheet.say(
+                "Those that fit your task come with it when you claim it. To write one, use the folder `tips` \
+                 of your task.",
+            );
+        }
+        let tips: Vec<Entry> = tips.iter().map(tip_lines).collect();
+        sheet.list("tips", "Each by its key, with who gets it", &tips);
+        sheet.finish()
+    }
+
+    fn plugins(&self) -> Result<String, Refused> {
+        let found = app::plugins(self.caller)?;
+        let mut sheet = self.sheet("Plugins", "/plugins", &[])?;
+        let plugins = list(&found["plugins"]);
+        if sheet.is_first() {
+            sheet.say(&format!("Bundles of tools: {}.", plugins.len()));
+            sheet.say(
+                "To ask a tool, use `factkeep query` or the tool `query`. Only the version that a person approved \
+                 answers.",
+            );
+        }
+        let plugins: Vec<Entry> = plugins.iter().map(plugin_lines).collect();
+        sheet.list("plugins", "Each bundle by its key", &plugins);
         sheet.finish()
     }
 
@@ -610,6 +717,9 @@ fn task_line(BoardLine { stage, line }: &BoardLine) -> String {
     if let Some(agent) = &line.agent {
         text += &format!(" | for {agent}");
     }
+    if let Some(scope) = &line.scope {
+        text += &format!(" | in {scope}");
+    }
     text += &format!(" | asked by {}", name(&line.asked_by));
     match &line.state {
         State::Claimed(claim) => text += &format!(" | {} works on it until {}", name(&claim.by), claim.until),
@@ -649,6 +759,7 @@ fn listed_state(one: &Value) -> &'static str {
         "approved" if moved => "Approved, no longer holds",
         _ if moved => "No longer holds",
         "approved" => "Approved",
+        "accepted" => "Accepted under a mandate",
         "refused" => "Refused",
         _ if one["before"].is_null() => "New",
         _ => "New version",
@@ -661,14 +772,52 @@ fn state_of(view: &Value) -> &'static str {
         _ if view["unchecked"] == true => "Cannot be checked",
         "approved" if !list(&view["moved"]).is_empty() => "Approved, but it no longer holds",
         "approved" => "Approved",
+        "accepted" => "Accepted under a mandate, and approved by nobody",
         "refused" => "Refused",
         _ => "Waiting for a person's decision",
     }
 }
 
+/// What a mandate said about a version, with each check. A source can bring the words, so they stand in quotes.
+fn ruled(ruling: &Value) -> Vec<String> {
+    if ruling.is_null() {
+        return Vec::new();
+    }
+    let mandate = format!("/w/{}?v={}", word(&ruling["mandate"]["key"]), ruling["mandate"]["version"]);
+    let given = name(word(&ruling["given_by"]));
+    let mut lines = vec![match ruling["stopped"]["why"].as_str() {
+        Some(why) => format!("it waits although {mandate}, given by {given}, covers it: {}", quoted(why)),
+        None => format!("accepted under {mandate}, given by {given}"),
+    }];
+    lines.extend(list(&ruling["around"]).iter().map(|one| {
+        format!("/w/{}?v={} stands around it and said yes too", word(&one["key"]), one["version"])
+    }));
+    lines.extend(list(&ruling["also"]).iter().map(|one| {
+        let (mandate, why) = (&one["mandate"], word(&one["stopped"]["why"]));
+        format!(
+            "/w/{}?v={} left it to a person too: {}",
+            word(&mandate["key"]),
+            mandate["version"],
+            quoted(why)
+        )
+    }));
+    lines.extend(list(&ruling["checks"]).iter().map(|one| {
+        let with = one["with"]["key"].as_str();
+        let with = with.map(|key| format!(" | /w/{key}?v={}", one["with"]["version"])).unwrap_or_default();
+        format!(
+            "check {}: {} | {}{with}",
+            word(&one["check"]),
+            word(&one["says"]).replace('_', " "),
+            quoted(word(&one["why"]))
+        )
+    }));
+    lines
+}
+
 fn act(act: &str) -> &'static str {
     match act {
         "approve" => "Approved",
+        "let_on" => "Let the work go on, not signed yet, with",
         "refuse" => "Refused",
         _ => "Commented on",
     }
@@ -730,8 +879,13 @@ fn agent_line(agent: &Value) -> Entry {
         0 => "works on nothing now".to_owned(),
         total => format!("works on {}", many_of(total, "task")),
     };
+    let whose = match agent["owner"].as_str() {
+        Some(owner) => format!(" | owner {owner}"),
+        None if agent["by_hand"] == true => " | its key was made by hand".into(),
+        None => String::new(),
+    };
     if version.is_null() {
-        return Entry::new(key, format!("{key} | it has no description of itself | {works}"));
+        return Entry::new(key, format!("{key} | it has no description of itself{whose} | {works}"));
     }
     let mut state = if !approved.is_null() {
         format!("version {approved} is approved")
@@ -746,7 +900,149 @@ fn agent_line(agent: &Value) -> Entry {
     }
     Entry::new(
         key,
-        format!("/w/{key} | {} | {state} | {works}", short(agent["title"].as_str().unwrap_or(key))),
+        format!("/w/{key} | {} | {state}{whose} | {works}", short(agent["title"].as_str().unwrap_or(key))),
+    )
+}
+
+/// Why a result is in doubt.
+fn used_refused(because: &Dependency) -> String {
+    format!("the task that made it used {}, and a person refused that", exact(because))
+}
+
+/// All that the page says about one tip. Its words are in quotes, so none of them can begin a line.
+fn tip_lines(line: &Value) -> Entry {
+    let key = word(&line["key"]);
+    let by = |one: &Value| one["by"].as_str().map_or("someone".into(), name);
+    let words = |tip: &Value| -> String {
+        let parts = [
+            ("when", "when"),
+            ("do", "do"),
+            ("why", "why"),
+            ("not_when", "not when"),
+            ("ends_if", "it ends if"),
+        ];
+        let said = parts.iter().filter_map(|(part, name)| Some((name, tip[*part].as_str()?)));
+        said.map(|(name, said)| format!("\n  {name}: {}", quoted(said))).collect()
+    };
+    let title = |tip: &Value| short(word(&tip["title"]));
+    let reach = match word(&line["reach"]) {
+        "proven" => "Every agent gets it".to_owned(),
+        "shadow" => "Only its writer gets it, until a person approves it".to_owned(),
+        _ => format!("Nobody gets it: {}", word(&line["why"])),
+    };
+    let helped = match line["judged"].as_u64().unwrap_or(0) {
+        0 => "nobody judged a result yet".to_owned(),
+        judged => format!("it helped in {} of {judged} judged tasks", line["helped"]),
+    };
+    let tip = &line["tip"];
+    let mut text = format!(
+        "/w/{key}?v={} | {} | {reach} | {helped} | written by {}{}",
+        line["version"],
+        title(tip),
+        by(line),
+        words(tip)
+    );
+    for one in list(&line["used_by"]) {
+        let owner = one["owner"].as_str().map(|owner| format!(", whose owner is {}", name(owner)));
+        let tasks = many_of(one["tasks"].as_u64().unwrap_or(0), "task");
+        text += &format!("\n  used by: {} in {tasks}{}", name(word(&one["name"])), owner.unwrap_or_default());
+    }
+    let newer = &line["newer"];
+    if !newer.is_null() {
+        text += &format!(
+            "\n/w/{key}?v={} | {} | a newer version, which waits for a person | written by {}{}",
+            newer["version"],
+            title(&newer["tip"]),
+            by(newer),
+            words(&newer["tip"])
+        );
+    }
+    Entry::new(key, text)
+}
+
+fn plugin_lines(line: &Value) -> Entry {
+    let key = word(&line["key"]);
+    let versions = list(&line["versions"]);
+    let approved = versions.iter().any(|version| version["state"] == "approved");
+    let answers = if approved { "" } else { " | nothing answers until a person approves a version" };
+    let mut text = format!(
+        "{key} | {} answered, {} failed, {} open{answers}",
+        line["answered"], line["failed"], line["open"]
+    );
+    if let Some(problem) = line["problem"].as_str() {
+        text += &format!("\n  it cannot be read: {}", quoted(problem));
+    }
+    for version in versions {
+        text += &version_lines(key, version);
+    }
+    if approved {
+        text += &match &line["seen"] {
+            Value::Null => format!(
+                "\n  no runner took a question of this version yet: a person runs `factkeep runner allow {key}` on \
+                 the computer of a runner"
+            ),
+            seen => format!("\n  the last runner: {} at {}", name(word(&seen["by"])), word(&seen["at"])),
+        };
+    }
+    for (trigger, one) in line["triggers"].as_object().into_iter().flatten() {
+        text += &format!("\n  the trigger {trigger} asked {} of {} times today", one["asked"], one["most"]);
+        if let Some(why) = one["stopped"]["why"].as_str() {
+            text += &format!(", and stopped: {}", quoted(why));
+        }
+        text.extend(list(&one["last"]).iter().map(asked_line));
+    }
+    let last = list(&line["last"]);
+    if !last.is_empty() {
+        text += "\n  the last questions of agents and people:";
+        text.extend(last.iter().map(asked_line));
+    }
+    Entry::new(key, text)
+}
+
+/// One version of a bundle: its state, its tools and triggers, and how its files differ.
+fn version_lines(key: &str, version: &Value) -> String {
+    let by = |field: &str| version[field].as_str().map_or("someone".into(), name);
+    let state = match word(&version["state"]) {
+        "approved" => format!("approved by {}", by("decided_by")),
+        "refused" => format!("refused by {}", by("decided_by")),
+        _ => "waits for a person".to_owned(),
+    };
+    let mut text = format!("\n/w/{key}?v={} | {state} | written by {}", version["version"], by("by"));
+    if let Some(problem) = version["problem"].as_str() {
+        text += &format!("\n  it cannot be used: {}", quoted(problem));
+    }
+    for (tool, one) in version["bundle"]["tools"].as_object().into_iter().flatten() {
+        let how = one["agent"].as_str().map(|agent| format!(" | answered by {}", name(agent)));
+        text += &format!("\n  tool {tool}: {}{}", quoted(word(&one["about"])), how.unwrap_or_default());
+    }
+    for (trigger, one) in version["bundle"]["triggers"].as_object().into_iter().flatten() {
+        let on = match word(&one["on"]) {
+            "time" => format!("at {} UTC", word(&one["at"])),
+            on => format!("{on} {}", word(&one["scope"])),
+        };
+        text += &format!("\n  trigger {trigger}: {on} | asks {}", word(&one["ask"]));
+    }
+    let files = list(&version["files"]).iter().filter(|file| file["change"] != "same");
+    let files: Vec<String> = files
+        .map(|file| {
+            let change = file["change"].as_str().map(|change| format!(" ({change})"));
+            quoted(word(&file["path"])) + &change.unwrap_or_default()
+        })
+        .collect();
+    text + "\n  files: " + &files.join(", ")
+}
+
+fn asked_line(one: &Value) -> String {
+    let stage = serde_json::from_value(one["stage"].clone()).map_or("", stage_name);
+    let refused = if one["refused"] == true { ", and a person refused the answer" } else { "" };
+    let why = one["why"].as_str().map(|why| format!(": {}", quoted(why))).unwrap_or_default();
+    format!(
+        "\n  - {} | {} | {stage}{refused}{why} | {} | asked by {} at {}",
+        page_of(word(&one["task"])),
+        word(&one["tool"]),
+        short(word(&one["title"])),
+        name(word(&one["asked_by"])),
+        word(&one["asked_at"])
     )
 }
 
@@ -768,6 +1064,7 @@ fn change_line(one: &Value) -> Entry {
         "review" if !one["of"].is_null() => {
             let did = match word(&one["act"]) {
                 "approve" => "approved",
+                "let_on" => "let the work go on with",
                 "refuse" => "refused",
                 _ if one["version"] != json!(1) => "settled a comment on",
                 _ => "commented on",

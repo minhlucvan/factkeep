@@ -1,26 +1,39 @@
 //! What an agent does with its tasks, on a server or on a store without one.
 
 mod args;
+mod mandates;
 mod office;
+mod playbooks;
 mod show;
+mod suggestions;
 
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
-use factkeep_app::{Address, Error, Source, visible};
-use factkeep_contract::{Act, Artifact, Author, Clock, Dependency, Key, Version};
-use factkeep_team::shapes::{Answer, Ask, Assign, ClaimAsk, GiveUp, Held, Judge, Made, NewTask, Push};
+use factkeep_app::{Address, Error, Place, Source, visible};
+use factkeep_contract::{Act, Artifact, Author, Clock, Dependency, Key, Mandate, State, Version};
+use factkeep_team::folder_of;
+use factkeep_team::shapes::{
+    Answer, Ask, Assign, ClaimAsk, Edit, EditedPage, GiveUp, Held, Inbox, Judge, Made, NewTask, Push, Pushed,
+    Query, Reply, Stage, TipsAsk,
+};
 use factkeep_team::workspace::{self, Desk, From, List, Workspace};
 use serde_json::{Value, json};
 
-pub use args::TeamCommand;
+use args::PluginCommand;
 use args::{AgentCommand, ArtifactCommand, ClaimArg};
-use office::Office;
-pub use office::files_of;
+pub use args::{RunnerCommand, TeamCommand};
+use office::Answered;
+pub use office::{Beside, Me, Office, Waits, files_of, page_of, refusal, text_page, whole_pages};
 
-use crate::Said;
 use crate::args::input;
 use crate::locate::{self, Located};
 use crate::problem::Problem;
+use crate::settings;
+use crate::{Said, runner};
+
+/// So many seconds does a new question wait for its answer. Many programs of agents stop a command after two minutes.
+const ANSWER: u64 = 100;
 
 /// Who types, and where.
 pub struct Desktop {
@@ -29,6 +42,48 @@ pub struct Desktop {
     pub typed: Option<String>,
     pub author: Author,
     pub clock: Clock,
+}
+
+/// What waits for an agent.
+#[derive(Default)]
+pub struct Work {
+    /// How many tasks it could claim now.
+    pub ready: usize,
+    /// How many it holds.
+    pub holds: usize,
+    /// The agents without a window that have work, with their tasks. Only admin looks after them.
+    pub beside: Beside,
+}
+
+impl Work {
+    fn is_some(&self) -> bool {
+        self.ready + self.holds + self.beside.len() > 0
+    }
+}
+
+/// The agent that comes with a space, and looks after the ones without a window.
+pub const ADMIN: &str = "agents/admin";
+
+/// What waits for this agent. With `waits` it can take a while, and still find nothing.
+/// `is_new` says of an agent and its tasks whether admin should hear of them now.
+fn work(
+    office: &Office,
+    is_admin: bool,
+    waits: bool,
+    is_new: impl Fn(&Key, &[String]) -> bool,
+) -> Answered<Work> {
+    let one = |inbox: Inbox, beside| Work { ready: inbox.ready_total, holds: inbox.holds.len(), beside };
+    if !is_admin {
+        return Ok(one(office.inbox(waits.then_some(None))?, Beside::new()));
+    }
+    let (mut beside, upto) = office.beside()?;
+    beside.retain(|agent, tasks| is_new(agent, tasks));
+    let found = one(office.inbox(None)?, beside);
+    if waits && !found.is_some() {
+        // What was written while it looked ends this at once.
+        office.changed(upto)?;
+    }
+    Ok(found)
 }
 
 /// A task that is held: by the folder around us, or by a claim that was named.
@@ -58,13 +113,184 @@ impl Desktop {
     /// The store that is named, and this running copy.
     fn office(&self) -> Result<(Office, From), Problem> {
         let Located { address, .. } = locate::locate(self.typed.as_deref(), &self.here)?;
-        self.at(address, locate::instance(&self.author)?)
+        self.at(address, locate::instance(&self.author)?, &self.here)
     }
 
-    fn at(&self, address: Address, instance: String) -> Result<(Office, From), Problem> {
+    /// The store around this folder, as this running copy.
+    pub fn office_here(&self) -> Result<Office, Problem> {
+        Ok(self.office()?.0)
+    }
+
+    /// The same as a runner. Each has a name of its own, so that two on one computer do not take the same question.
+    pub fn office_of_runner(&self) -> Result<Office, Problem> {
+        let Located { address, .. } = locate::locate(self.typed.as_deref(), &self.here)?;
+        Ok(self.at(address, settings::new_instance("runner"), &self.here)?.0)
+    }
+
+    /// The same as an agent that the runner starts, with the login of that agent, or `None` if it has none here.
+    pub fn office_of_agent(&self, agent: &Key) -> Result<Option<(Office, From)>, Problem> {
+        let Located { address, .. } = locate::locate(self.typed.as_deref(), &self.here)?;
+        let instance = settings::new_instance("runner");
+        let office = Office::open_as(agent, &address, &self.here, &instance, self.clock.clone())?;
+        let from = From { store: address.to_string(), instance, agent: Some(agent.clone()) };
+        Ok(office.map(|office| (office, from)))
+    }
+
+    /// Asks a tool, or looks at an earlier question, or lists the tools.
+    fn query(
+        &self,
+        tool: Option<Key>,
+        question: Option<String>,
+        no_wait: bool,
+        wait: Option<u64>,
+        event: Option<String>,
+    ) -> Result<Said, Problem> {
+        let office = self.office_to_write()?;
+        let Some(tool) = tool else {
+            let list = office.tools()?;
+            return Ok(Said::new(show::tools(&list), json!(list)));
+        };
+        let (asked, wait) = if tool.as_str().starts_with("sys/tasks/") {
+            if question.is_some() {
+                let problem = "a task has its question already: name the tool to ask another one";
+                return Err(Error::Invalid(problem.into()).into());
+            }
+            if event.is_some() {
+                let problem = "an event belongs to a new question: name the tool to ask";
+                return Err(Error::Invalid(problem.into()).into());
+            }
+            (office.queried(&tool, 0)?, wait.unwrap_or(0))
+        } else {
+            let question = question.ok_or_else(|| {
+                Error::Invalid(format!("say what you want to know: factkeep query {tool} 'YOUR QUESTION'"))
+            })?;
+            (office.query(&Query { tool, question, event })?, wait.unwrap_or(ANSWER))
+        };
+        let asked = if no_wait || asked.is_over() { asked } else { office.queried(&asked.task, wait)? };
+        if let Some(why) = asked.why.as_ref().filter(|_| asked.stage != Stage::Done) {
+            let says = format!("`{}` gave no answer to {}: {why}", asked.tool, asked.task);
+            return Err(Problem::new("failed", says));
+        }
+        Ok(Said {
+            found_problems: !no_wait && !asked.is_over(),
+            ..Said::new(show::asked(&asked), json!(asked))
+        })
+    }
+
+    /// What waits for this agent now.
+    pub fn waiting(&self) -> Result<Work, Problem> {
+        let office = self.office()?.0;
+        Ok(work(&office, office.me()?.name == ADMIN, false, |_, _| true)?)
+    }
+
+    /// Waits until there is work, and counts it for this day. `None` means that this agent began `most` today already.
+    /// If the window is not this agent any more, it finds nothing.
+    pub fn wait_for_work(&self, most: u32, is_still: impl Fn() -> bool) -> Result<Option<Work>, Problem> {
+        let office = self.office()?.0;
+        let me = office.me()?;
+        let place = |agent: &Key| {
+            ["woken", &me.store, me.workspace.as_deref().unwrap_or_default(), agent.as_str()].join(" ")
+        };
+        // If admin was told of an agent and nothing came of it, telling it at once again would only cost.
+        let is_new = |agent: &Key, tasks: &[String]| {
+            !settings::was_told(&place(agent), tasks, (self.clock)()).unwrap_or_default()
+        };
+        let mut pause = 1;
+        let found = loop {
+            let looked = work(&office, me.name == ADMIN, true, is_new);
+            if !is_still() {
+                return Ok(Some(Work::default()));
+            }
+            match looked {
+                Ok(found) if found.is_some() => break found,
+                Ok(_) => pause = 1,
+                // The server may only have been started again, and nobody is here to look.
+                Err(refusal) if refusal.code == "network" => {
+                    std::thread::sleep(Duration::from_secs(pause));
+                    pause = (pause * 2).min(60);
+                }
+                Err(refusal) => return Err(refusal.into()),
+            }
+        };
+        if found.ready == 0 && found.beside.is_empty() {
+            return Ok(Some(found));
+        }
+        if !self.count_one(&me, most)? {
+            return Ok(None);
+        }
+        // It hears of the others only if it has no work of its own.
+        if found.ready == 0 {
+            let told = found.beside.iter().map(|(agent, tasks)| (place(agent), tasks.clone()));
+            settings::tell(told, (self.clock)())?;
+        }
+        Ok(Some(found))
+    }
+
+    /// Waits for a task that this window was not told of, and gives all that are ready then, each with its version.
+    /// `None` means that it waits no more: it holds one, it is another agent now, or it began `most` today.
+    pub fn wait_for_news(
+        &self,
+        most: u32,
+        told: &[String],
+        is_still: impl Fn() -> bool,
+    ) -> Result<Option<Vec<String>>, Problem> {
+        let office = self.office()?.0;
+        let me = office.me()?;
+        let is_admin = me.name == ADMIN;
+        let look = || -> Answered<Option<Vec<String>>> {
+            // First up to where it is known, so that nothing is missed between the two.
+            let (beside, upto) =
+                if is_admin { office.beside()? } else { (Beside::new(), office.ready(1)?.upto) };
+            let inbox = office.inbox(None)?;
+            if !inbox.holds.is_empty() {
+                return Ok(None);
+            }
+            let ready = inbox.ready.into_iter().map(|line| format!("{}@{}", line.key, line.version.0));
+            let ready: Vec<_> = ready.chain(beside.into_values().flatten()).collect();
+            if ready.iter().all(|task| told.contains(task)) {
+                office.changed(upto)?;
+                return Ok(Some(Vec::new()));
+            }
+            Ok(Some(ready))
+        };
+        let mut pause = 1;
+        while is_still() {
+            match look() {
+                Ok(None) => return Ok(None),
+                Ok(Some(ready)) if ready.is_empty() => pause = 1,
+                Ok(Some(ready)) if is_still() => {
+                    return Ok(self.count_one(&office.me()?, most)?.then_some(ready));
+                }
+                Ok(Some(_)) => {}
+                Err(refusal) if refusal.code == "network" => {
+                    std::thread::sleep(Duration::from_secs(pause));
+                    pause = (pause * 2).min(60);
+                }
+                Err(refusal) => return Err(refusal.into()),
+            }
+        }
+        Ok(None)
+    }
+
+    /// Counts that this agent begins once more today, unless it did so `most` times.
+    fn count_one(&self, me: &Me, most: u32) -> Result<bool, Problem> {
+        let counted = ["waits", &me.store, me.workspace.as_deref().unwrap_or_default(), &me.name].join(" ");
+        let day: String = (self.clock)().to_string().chars().take_while(|letter| *letter != 'T').collect();
+        Ok(settings::count(&counted, &day, most, true)?)
+    }
+
+    /// The same for a write that names no claim.
+    fn office_to_write(&self) -> Result<Office, Problem> {
+        let Located { address, .. } = locate::locate(self.typed.as_deref(), &self.here)?;
+        let instance = locate::instance_at(&self.here, &address, &self.author)?;
+        Ok(self.at(address, instance, &self.here)?.0)
+    }
+
+    fn at(&self, address: Address, instance: String, here: &Path) -> Result<(Office, From), Problem> {
         let office =
-            Office::open(&address, self.typed.as_deref(), &self.author, &instance, self.clock.clone())?;
-        Ok((office, From { store: address.to_string(), instance }))
+            Office::open(&address, self.typed.as_deref(), here, &self.author, &instance, self.clock.clone())?;
+        let agent = office.agent.clone();
+        Ok((office, From { store: address.to_string(), instance, agent }))
     }
 
     /// The store of a task that lies in a folder, as the copy that claimed it.
@@ -73,7 +299,7 @@ impl Desktop {
             let problem = format!("this task belongs to {}: leave --store out", from.store);
             return Err(Error::Invalid(problem).into());
         }
-        Ok(self.at(Address::parse(&from.store, root)?, from.instance.clone())?.0)
+        Ok(self.at(Address::parse(&from.store, root)?, from.instance.clone(), root)?.0)
     }
 
     fn around(&self) -> Result<Option<(PathBuf, List)>, Problem> {
@@ -141,7 +367,7 @@ impl Desktop {
             let (office, from) = self.office()?;
             (office, from, root, task)
         };
-        let Some(claimed) = office.claim(&ClaimAsk { task: ask, minutes })? else {
+        let Some(claimed) = office.claim(&ClaimAsk { task: ask, minutes, runner: false })? else {
             return Ok(Said::new(show::nothing_ready(), json!({"folder": null})));
         };
         let root = root.unwrap_or_else(|| free(&self.here, &claimed.held.task));
@@ -153,8 +379,9 @@ impl Desktop {
             );
             problem
         })?;
+        let until = if let State::Claimed(claim) = &claimed.task.state { Some(claim.until) } else { None };
         let json = json!({
-            "folder": folder.root(), "held": folder.held(), "brought": pulled.brought, "left": pulled.left,
+            "until": until, "folder": folder.root(), "held": folder.held(), "brought": pulled.brought, "left": pulled.left,
         });
         Ok(Said::new(show::pulled(&folder.root(), &claimed, &pulled), json))
     }
@@ -222,7 +449,7 @@ pub fn run(command: TeamCommand, desktop: &Desktop) -> Result<Said, Problem> {
             Said::new(show::outbox(&outbox), json!(outbox))
         }
         TeamCommand::Claim { task, minutes } => {
-            let claimed = desktop.office()?.0.claim(&ClaimAsk { task, minutes })?;
+            let claimed = desktop.office()?.0.claim(&ClaimAsk { task, minutes, runner: false })?;
             let text = claimed.as_ref().map_or_else(show::nothing_ready, show::claimed);
             Said::new(text, json!({"claimed": claimed}))
         }
@@ -244,13 +471,48 @@ pub fn run(command: TeamCommand, desktop: &Desktop) -> Result<Said, Problem> {
             let line = office.give_up(&GiveUp { held: grip.held(), note, drop })?;
             Said::new(show::line(&line), json!(line))
         }
-        TeamCommand::Answer { task, text, saw, drop } => {
-            let line = desktop.office()?.0.answer(&Answer { task, saw, text, drop })?;
+        TeamCommand::Reply { file, rests_on, claim } => {
+            let text = input(&file)?;
+            let rests_on = rests_on.into_iter().map(|Source { key, version }| {
+                let version = version.ok_or_else(|| {
+                    Error::Invalid(format!("`--rests-on {key}` has no version: write it as {key}@3"))
+                });
+                version.map(|version| Dependency::new(key, version))
+            });
+            let rests_on = rests_on.collect::<Result<_, _>>()?;
+            let (office, grip) = desktop.grip(claim)?;
+            let line = office.reply(&Reply { held: grip.held(), text, rests_on })?;
             Said::new(show::line(&line), json!(line))
         }
-        TeamCommand::Approve { key, saw } => decided(desktop, key, saw, Act::Approve, String::new())?,
-        TeamCommand::Refuse { key, why, saw } => decided(desktop, key, saw, Act::Refuse, why)?,
+        TeamCommand::Answer { task, text, saw, drop } => {
+            let office = desktop.office()?.0;
+            let answer = Answer { task, saw, text, drop };
+            let line = office.answer(&answer).map_err(|refusal| office.not_decided(refusal, &answer.task))?;
+            Said::new(show::line(&line), json!(line))
+        }
+        TeamCommand::Approve { key, saw, place, leave } => {
+            decided(desktop, key, saw, Act::Approve, String::new(), (place, leave))?
+        }
+        TeamCommand::Refuse { key, why, saw } => decided(desktop, key, saw, Act::Refuse, why, (None, false))?,
         TeamCommand::Assign { file, claim } => desktop.assign(&file, claim)?,
+        TeamCommand::Query { tool, question, no_wait, wait, event } => {
+            desktop.query(tool, question, no_wait, wait, event)?
+        }
+        TeamCommand::Runner { once, settings, command } => runner::run(command, once, settings, desktop)?,
+        TeamCommand::Plugin { command: PluginCommand::Test { folder } } => {
+            if desktop.typed.is_some() {
+                return Err(Error::Invalid("a test opens no store: leave --store out".into()).into());
+            }
+            runner::trial::run(&folder, (desktop.clock)())?
+        }
+        TeamCommand::Tips { scope } => {
+            let ask = TipsAsk { scope: scope.map(Place::into_key) };
+            let all = desktop.office()?.0.tips(&ask)?;
+            Said::new(show::tips(&all.tips), json!(all))
+        }
+        TeamCommand::Playbook { command } => playbooks::run(command, desktop)?,
+        TeamCommand::Suggestion { command } => suggestions::run(command, desktop)?,
+        TeamCommand::Mandate { command } => mandates::run(command, desktop)?,
         TeamCommand::Agent { command: AgentCommand::Pull { name, into } } => {
             let office = desktop.office()?.0;
             saved(&office, office.agent(&name)?, into)?
@@ -260,13 +522,39 @@ pub fn run(command: TeamCommand, desktop: &Desktop) -> Result<Said, Problem> {
             saved(&office, office.record(&key, version)?, into)?
         }
         TeamCommand::Artifact { command: ArtifactCommand::Put { key, path, saw, title, approve } } => {
-            let office = desktop.office()?.0;
+            let office = desktop.office_to_write()?;
+            if approve && Mandate::is_place(&key) {
+                return Err(Error::Invalid(format!(
+                    "a mandate gets no yes together with its writing, because nobody was shown yet what it means: hand \
+                     it in without --approve, then look at it with `factkeep approve {key}`. Nothing was written"
+                ))
+                .into());
+            }
             if approve {
-                office.may_approve()?;
+                office.may_approve(&key)?;
             }
             let before = saw.map(|saw| office.record(&key, Some(saw))).transpose()?;
             let made = workspace::made(&office, key, &path, title, before.as_ref())?;
             put(&office, made, approve)?
+        }
+        TeamCommand::Artifact {
+            command: ArtifactCommand::Edit { key, saw, old, new, edits, claim, dry },
+        } => {
+            let edits = pairs("artifact edit", &key, saw, old, new, edits.as_deref())?;
+            let (office, held) = match claim {
+                Some(claim) => {
+                    if desktop.around()?.is_some_and(|(_, list)| list.held.task == claim.key) {
+                        return Err(Problem::new(
+                            "folder",
+                            "this folder holds that task: change the file in it, then run `factkeep push`",
+                        ));
+                    }
+                    let (office, grip) = desktop.grip(ClaimArg { claim: Some(claim) })?;
+                    (office, Some(grip.held()))
+                }
+                None => (desktop.office_to_write()?, None),
+            };
+            edited(&office, EditedPage { key, saw, edits }, held, dry.run)?
         }
     })
 }
@@ -277,41 +565,137 @@ fn decided(
     saw: Option<Version>,
     act: Act,
     text: String,
+    (place, leave): (Option<Key>, bool),
 ) -> Result<Said, Problem> {
     let office = desktop.office()?.0;
     let Some(saw) = saw else {
+        office.may_decide_here(&key)?;
         let newest = office.record(&key, None)?;
+        if act == Act::Approve && Mandate::is_place(&key) && folder_of(&newest.fact.value).is_some() {
+            return mandates::whole(&office, &newest);
+        }
+        let without = if act == Act::Refuse && Mandate::is_place(&key) {
+            mandates::without(&office, &key)?
+                .map(|words| format!(". {words} Refuse it only if you want that"))
+        } else {
+            None
+        };
         let read = if Artifact::read(&newest.fact).is_some() { "artifact get" } else { "get" };
         let act = if act == Act::Approve { format!("approve {key}") } else { format!("refuse {key} WHY") };
         return Err(Error::Invalid(format!(
             "say which version you read. The newest is {}: read it with `factkeep {read} {key}`, then run \
-             `factkeep {act} --saw {}`",
-            newest.version.0, newest.version.0
+             `factkeep {act} --saw {}`{}",
+            newest.version.0,
+            newest.version.0,
+            without.unwrap_or_default()
         ))
         .into());
     };
-    let word = if act == Act::Approve { "approved" } else { "refused" };
-    let decision =
-        office.review(&Judge { key: key.clone(), saw, act, text, at: None, unmoved: Vec::new() })?;
-    let shown = format!("{key}  version {}  {word}\n", saw.0);
+    let judge = Judge { key: key.clone(), saw, act, text, at: None, unmoved: Vec::new(), place, leave };
+    let decision = office.review(&judge).map_err(|refusal| office.not_decided(refusal, &key))?;
+    let word = match act {
+        _ if decision.let_on => Act::let_on(Some("you")),
+        Act::Approve => "approved".to_owned(),
+        _ => "refused".to_owned(),
+    };
+    let shown = format!("{key}  version {}  {word}\n{}", saw.0, playbooks::after_a_decision(&decision));
     Ok(Said::new(shown, json!({"key": key, "version": saw, "decision": decision})))
 }
 
-fn put(office: &Office, made: Made, approve: bool) -> Result<Said, Problem> {
-    let push = Push {
-        held: None,
-        artifacts: vec![made],
+/// The edits that someone typed, or gave as JSON.
+fn pairs(
+    command: &str,
+    key: &Key,
+    saw: Version,
+    old: Vec<String>,
+    new: Vec<String>,
+    file: Option<&Path>,
+) -> Result<Vec<Edit>, Error> {
+    let wrong = |problem: &str| {
+        Error::Invalid(format!(
+            "{problem}. Nothing was sent. An example: factkeep {command} {key} --saw {} --old 'old words' --new \
+             'new words', or --edits - with [{{\"old\": \"…\", \"new\": \"…\"}}] on standard input",
+            saw.0
+        ))
+    };
+    match file {
+        Some(_) if !old.is_empty() || !new.is_empty() => {
+            Err(wrong("the edits come from --old and --new or from --edits, not from both"))
+        }
+        Some(file) => serde_json::from_str(&input(file)?)
+            .map_err(|error| wrong(&format!("the edits in {} cannot be read: {error}", file.display()))),
+        None if old.is_empty() && new.is_empty() => Err(wrong("there is no edit")),
+        None if old.len() != new.len() => {
+            Err(wrong(&format!("--old is there {} times and --new {} times", old.len(), new.len())))
+        }
+        None => Ok(old.into_iter().zip(new).map(|(old, new)| Edit { old, new }).collect()),
+    }
+}
+
+fn edited(office: &Office, page: EditedPage, held: Option<Held>, dry_run: bool) -> Result<Said, Problem> {
+    let Pushed { written, drafts, edited, locked, held, .. } = office.push(&Push {
+        held,
+        used: vec![],
+        artifacts: vec![],
+        edits: vec![page],
         facts: vec![],
         done: false,
         note: String::new(),
+        stays: std::collections::BTreeMap::new(),
         next: vec![],
-    };
-    let written = office.push(&push)?.written;
-    let mut shown = show::written(&written);
+        dry_run,
+    })?;
+    let done = if dry_run { "would be written" } else { "written" };
+    let one = |new: &Dependency| format!("{}  version {}  {done}\n", new.key, new.version.0);
+    let mut shown: String = written.iter().map(one).collect();
+    shown += &(show::edited(&edited, dry_run) + &show::drafts(&drafts));
+    let mut json = json!({"written": written, "edited": edited});
+    if !dry_run && !locked.is_empty() {
+        shown += &show::locked(&locked);
+        json["locked"] = json!(locked);
+    }
+    if !drafts.is_empty() {
+        json["drafts"] = json!(drafts);
+    }
+    if dry_run {
+        json["dry_run"] = true.into();
+    } else if let Some(held) = held {
+        shown += &format!("Name the claim from now on as --claim {}@{}\n", held.task, held.claim.0);
+        json["held"] = json!(held);
+    } else if let Some(page) = written.first().and_then(|made| office.page(&made.key, true)) {
+        shown += &show::read_at(&written[0], &page);
+        json["page"] = json!(page);
+    }
+    Ok(Said::new(shown, json))
+}
+
+/// A push of one artifact and nothing else.
+fn only(made: Made) -> Push {
+    Push {
+        held: None,
+        used: vec![],
+        artifacts: vec![made],
+        edits: vec![],
+        facts: vec![],
+        done: false,
+        note: String::new(),
+        stays: std::collections::BTreeMap::new(),
+        next: vec![],
+        dry_run: false,
+    }
+}
+
+fn put(office: &Office, made: Made, approve: bool) -> Result<Said, Problem> {
+    let is_text = made.artifact["_artifact"]["body"]["markdown"].is_string();
+    let Pushed { written, locked, .. } = office.push(&only(made))?;
+    let mut shown = show::written(&written) + &show::locked(&locked);
     let mut json = json!({"written": written});
+    if !locked.is_empty() {
+        json["locked"] = json!(locked);
+    }
     if approve {
         let mut decisions = Vec::new();
-        for Dependency { key, version } in &written {
+        for Dependency { key, version, .. } in &written {
             let judge = Judge {
                 key: key.clone(),
                 saw: *version,
@@ -319,6 +703,8 @@ fn put(office: &Office, made: Made, approve: bool) -> Result<Said, Problem> {
                 text: String::new(),
                 at: None,
                 unmoved: Vec::new(),
+                place: None,
+                leave: false,
             };
             let decision = office.review(&judge).map_err(|refusal| {
                 let mut problem = Problem::from(refusal);
@@ -332,6 +718,9 @@ fn put(office: &Office, made: Made, approve: bool) -> Result<Said, Problem> {
             shown += &format!("{key}  version {}  approved\n", version.0);
         }
         json["decisions"] = json!(decisions);
+    } else if let Some(page) = written.first().and_then(|made| office.page(&made.key, is_text)) {
+        shown += &show::read_at(&written[0], &page);
+        json["page"] = json!(page);
     }
     Ok(Said::new(shown, json))
 }

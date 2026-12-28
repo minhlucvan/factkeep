@@ -21,12 +21,12 @@ def main_checkout():
     return Path(text.split("/.claude/worktrees/")[0])
 
 
-def settings(write=()):
+def settings(write=(), local=False):
     home = Path.home()
     hidden = [REPO, main_checkout(), home / "Documents", home / "Desktop", home / "Downloads"]
     return json.dumps({"sandbox": {
         "enabled": True, "failIfUnavailable": True, "autoAllowBashIfSandboxed": True, "allowUnsandboxedCommands": False,
-        "filesystem": {"denyRead": sorted({str(p) for p in hidden}), **({"allowWrite": [str(p) for p in write]} if write else {})}, "network": {"allowedDomains": []}}})
+        "filesystem": {"denyRead": sorted({str(p) for p in hidden}), **({"allowWrite": [str(p) for p in write]} if write else {})}, "network": {"allowedDomains": [], **({"allowLocalBinding": True} if local else {})}}})  # `local`: commands may reach servers on this computer, and nothing else
 
 
 class Package:
@@ -55,10 +55,10 @@ class Package:
         return sum(len(name) + count for name, count in self.listed.items())
 
 
-def command(claude, model, schema, budget, mcp=None, skills=False, package=None, write=()):
+def command(claude, model, schema, budget, mcp=None, skills=False, package=None, write=(), local=False):
     args = [shutil.which(claude[0]) or claude[0], *claude[1:], "-p", "--model", model, "--effort", "medium", "--output-format", "stream-json", "--verbose",
             "--restricted", "--no-session-persistence", "--no-chrome",
-            "--permission-mode", "dontAsk", "--max-budget-usd", str(budget), "--settings", settings(write),
+            "--permission-mode", "dontAsk", "--max-budget-usd", str(budget), "--settings", settings(write, local),
             "--json-schema", json.dumps(schema)]
     allowed = TOOLS + (["Skill"] if skills else [])
     args += ["--tools", ",".join(allowed)] + ([] if skills else ["--disable-slash-commands"])
@@ -169,10 +169,10 @@ def measure(events, folder, package=None):
     }
 
 
-def start(claude, prompt, folder, bin_dir, schema, model, budget, timeout, transcript, mcp=None, extra_env=None, skills=False, package=None, write=(), kill_when=None):
+def start(claude, prompt, folder, bin_dir, schema, model, budget, timeout, transcript, mcp=None, extra_env=None, skills=False, package=None, write=(), kill_when=None, local=False):
     """`kill_when` waits, and ends when the session must be killed (True) or is over (False)."""
     begun = time.monotonic()
-    process = subprocess.Popen(command(claude, model, schema, budget, mcp, skills, package, write), cwd=folder, text=True, env=environment(bin_dir, extra_env),
+    process = subprocess.Popen(command(claude, model, schema, budget, mcp, skills, package, write, local), cwd=folder, text=True, env=environment(bin_dir, extra_env),
                                stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
     shot = []
 

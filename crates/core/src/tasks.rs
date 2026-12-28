@@ -40,6 +40,11 @@ pub enum Turn {
     Over,
 }
 
+/// Why nobody claims a task any more that was claimed so often.
+pub fn gave_up(tries: u32) -> String {
+    format!("it was claimed {tries} times without a result")
+}
+
 /// Works out whose turn it is.
 ///
 /// `before` holds each task that comes first with its state, or `None` if it does not exist. `locks` holds what is
@@ -70,7 +75,7 @@ pub fn turn<'a>(
         }
     }
     if tries >= MOST_TRIES {
-        return Turn::Person(format!("it was claimed {tries} times without a result"));
+        return Turn::Person(gave_up(tries));
     }
     for holder in locks.into_iter().flatten().filter(|lock| holds(lock.until, now)) {
         if let Some(other) = holder.task.as_ref().filter(|other| *other != task && !first.contains(other)) {
@@ -241,7 +246,7 @@ mod tests {
             version: version.map(Version),
             newest,
         };
-        let output = |name: &str, version| Dependency { key: key(name), version: Version(version) };
+        let output = |name: &str, version| Dependency::new(key(name), Version(version));
         let asked = [
             input("fixed", Some(1), false),
             input("newest", None, false),

@@ -8,7 +8,7 @@
 //! - Below `<!-- is refused -->`, a server must refuse the last request.
 //! - What a block exports is there in the next one, as in one terminal.
 //! - A `text` block after it must be what it printed. `...` stands for anything within a line, and the recorded
-//!   date is not compared.
+//!   date is not compared. Nor are the ten signs of an id that come from it.
 //! - A `json` block after it must mean the same as what it printed. Its layout is free.
 //! - Every command and flag of `factkeep` named in the text must exist.
 //!
@@ -55,7 +55,7 @@ docker run -d --name factkeep --restart unless-stopped --stop-timeout 75 -v fact
 const NOT_RUN: &[(&str, &str)] = &[
     (
         r#"cd hosting
-FACTKEEP_KEY=$RESEARCHER_KEY claude -p "Read TASK.md and do the task." --permission-mode acceptEdits --allowedTools "Bash(factkeep *)"
+claude -p "Read TASK.md and do the task." --permission-mode acceptEdits --allowedTools "Bash(factkeep *)"
 cd ..
 "#,
         "it needs Claude Code and an account.",
@@ -66,7 +66,7 @@ cd ..
         "it needs Claude Code and an account.",
     ),
     (
-        r#"FACTKEEP_KEY=$RESEARCHER_KEY claude -p "Look into your factkeep inbox, claim one task, do it and push the result." --allowedTools "mcp__factkeep"
+        r#"FACTKEEP_KEY=$WRITER_KEY claude -p "Look into your factkeep inbox, claim one task, do it and push the result." --allowedTools "mcp__factkeep"
 "#,
         "it needs Claude Code and an account.",
     ),
@@ -89,6 +89,22 @@ cd ..
     (
         "factkeep login https://facts.example.com < key.txt\n",
         "it needs a server at that name. The tests of the server log in",
+    ),
+    (
+        "factkeep init --skills --dry-run\n",
+        "it takes the server of a login, or names what this page made. The tests of the server run it",
+    ),
+    (
+        "order=$(FACTKEEP_AGENT=agents/helper factkeep start next) && FACTKEEP_AGENT=agents/helper claude -p \"$order\" --permission-mode acceptEdits --allowedTools \"Bash(factkeep *)\"\n",
+        "it needs Claude Code and an account.",
+    ),
+    (
+        "factkeep login https://facts.example.com --as agents/researcher\n",
+        "it needs a server at that name. agent-team.md runs it without the address",
+    ),
+    (
+        "factkeep get https://facts.example.com/pages/reports/may\n",
+        "it needs a server at that name. agent-team.md runs it with the address of its own server",
     ),
     (
         "sudo cp deploy/Caddyfile /etc/caddy/Caddyfile\nsudo systemctl reload caddy\ncurl https://facts.example.com/healthz\n",
@@ -301,11 +317,12 @@ fn follow_in(place: &Place, document: &str) -> Vec<String> {
     problems
 }
 
-/// Runs lines of shell as someone with nothing set up. The first line that fails ends them.
+/// Runs lines of shell as someone with nothing set up. The first line that fails ends them. The key of the person is
+/// kept from block to block as in one terminal, and like there no program inherits it.
 fn run(lines: &str, folder: &Path, place: &Place, after: &Path) -> Output {
     let script = format!(
         "exec 2>&1\n[ ! -f \"$AFTER.env\" ] || . \"$AFTER.env\"\n\
-         trap 'pwd > \"$AFTER\"; export -p > \"$AFTER.env\"' EXIT\nset -e\n{lines}"
+         trap 'pwd > \"$AFTER\"; {{ export -p; echo \"ANA_KEY=${{ANA_KEY-}}\"; }} > \"$AFTER.env\"' EXIT\nset -e\n{lines}"
     );
     shell(&script, folder, &place.home)
         .envs(place.agent.map(|agent| ("FACTKEEP_AGENT", agent)))
@@ -371,6 +388,10 @@ fn forget_recorded(value: &mut Value) {
             for (name, inner) in fields {
                 match inner {
                     Value::String(date) if name == "recorded_at" => date.clear(),
+                    // The last ten signs of an id come from the date of its first commit, and from its first address.
+                    Value::String(id) if name == "id" && factkeep_contract::FactId::parse(id).is_ok() => {
+                        id.truncate(id.len() - 10);
+                    }
                     _ => forget_recorded(inner),
                 }
             }
@@ -472,6 +493,31 @@ fn every_document_works_as_written() {
     assert!(problems.is_empty(), "correct the document, or the program:\n\n{}", problems.join("\n\n"));
 }
 
+/// An agent does what an order says, word for word. So nothing in one may be a command that is not there.
+#[test]
+fn an_order_names_only_what_exists() {
+    let mut seen = 0;
+    for (path, bytes) in contents(&repository().join("crates/cli/src/orders")) {
+        let order = String::from_utf8(bytes).unwrap();
+        assert_eq!(unknown_names(&order), Vec::<String>::new(), "{path:?}");
+        // An agent program asks its person before a command like this, however harmless it is.
+        assert!(!order.contains("<<"), "{path:?} writes a file with the shell");
+        // It asks before a folder is deleted too. So the folder stays, and hides itself from Git.
+        let is_part = path.parent().is_some_and(|folder| folder.ends_with("setup"));
+        assert!(
+            is_part || order.contains("`factkeep-work/.gitignore`"),
+            "{path:?} leaves files that Git would take"
+        );
+        for line in order.lines().map(str::trim).filter(|line| line.starts_with("factkeep ")) {
+            // What stands in quotes is a value.
+            let line: String = line.split('\'').step_by(2).collect();
+            assert_eq!(unknown_names(&format!("`{line}`")), Vec::<String>::new(), "{path:?}");
+        }
+        seen += 1;
+    }
+    assert_eq!(seen, 12);
+}
+
 /// The files for a service name the same program as the documents.
 #[test]
 fn what_a_service_runs_exists() {
@@ -525,7 +571,7 @@ fn a_wrong_document_is_noticed() {
                 ```text\nmade ...f.db\nmade ....factkeep.toml\na  version 1  written\n```\n\n\
                 <!-- ends with 1 -->\n```sh\nfactkeep check\n```\n\n\
                 ```sh\nfactkeep find --json\n```\n\n\
-                ```json\n{\"facts\": [{\"key\": \"a\", \"version\": 1, \"commit\": 1, \"recorded_at\": \"\",\n\
+                ```json\n{\"facts\": [{\"id\": \"F1-K9F2A7QX3M\", \"key\": \"a\", \"version\": 1, \"commit\": 1, \"recorded_at\": \"\",\n\
                 \"fact\": {\"value\": 1, \"kind\": \"asserted\", \"status\": \"proposed\"},\n\
                 \"reasons\": [{\"reason\": \"proposed\"}]}], \"total\": 1, \"next\": null}\n```\n\n\
                 Use `factkeep find --limit 5` or `--json`.\n";
@@ -540,6 +586,7 @@ fn a_wrong_document_is_noticed() {
         ("<!-- ends with 1 -->\n", ""),
         ("<!-- ends with 1 -->\n", "<!-- ends with 1 -->\nWords.\n"),
         ("\"total\": 1", "\"total\": 2"),
+        ("F1-K9F2A7QX3M", "F2-K9F2A7QX3M"),
         ("```sh\nfactkeep find", "```bash\nfactkeep find"),
         ("```sh\nfactkeep check\n```", "  ```sh\n  factkeep check\n  ```"),
     ] {
@@ -547,7 +594,7 @@ fn a_wrong_document_is_noticed() {
         assert!(!follow(&good.replace(right, wrong)).is_empty(), "nobody noticed {wrong:?}");
     }
     let server = "```sh\nfactkeep server init t\n```\n\n<!-- keeps running -->\n```sh\nfactkeep server run t\n```\n\n\
-                  ```sh\nexport A=1\ncurl http://127.0.0.1:4600/healthz\n```\n\n```json\n{\"ok\": true}\n```\n\n\
+                  ```sh\nexport A=1\ncurl http://127.0.0.1:4600/healthz\n```\n\n```json\n{\"ok\": true, \"protocol\": 1}\n```\n\n\
                   <!-- stops the server -->\n```sh\necho $A\n```\n\n```text\n1\n```\n";
     assert_eq!(follow(server), Vec::<String>::new());
     for (right, wrong) in [
@@ -734,6 +781,8 @@ fn the_package_offers_the_facts_of_the_project() {
     let mut child = Command::new(factkeep())
         .args(args)
         .current_dir(&place.work)
+        .env("HOME", &place.home)
+        .env_remove("XDG_CONFIG_HOME")
         .env_remove("FACTKEEP_STORE")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

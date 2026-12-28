@@ -376,7 +376,7 @@ fn source(item: &Value) -> Option<Source> {
     }
     if let Some((key, version)) = text.rsplit_once('@') {
         let key = Key::parse(key).ok()?;
-        return Some(Source::Pinned(Dependency { key, version: Version(version.parse().ok()?) }));
+        return Some(Source::Pinned(Dependency::new(key, Version(version.parse().ok()?))));
     }
     Key::parse(text).ok().map(|key| Source::Link(key.into()))
 }
@@ -474,7 +474,7 @@ fn end_of_day(day: &str, minutes_ahead: i32) -> Option<Timestamp> {
     Timestamp::end_of_day(day, minutes_ahead).ok()
 }
 
-fn start_of_day(day: &str, minutes_ahead: i32) -> Option<Timestamp> {
+pub fn start_of_day(day: &str, minutes_ahead: i32) -> Option<Timestamp> {
     const LENGTH: i64 = 86_400_000;
     let end = end_of_day(day, minutes_ahead)?;
     Timestamp::from_millis(end.as_millis() - LENGTH + 1).ok()
@@ -484,6 +484,13 @@ fn start_of_day(day: &str, minutes_ahead: i32) -> Option<Timestamp> {
 pub fn day(moment: Timestamp, minutes_ahead: i32) -> String {
     let local = Timestamp::from_millis(moment.as_millis() + i64::from(minutes_ahead) * 60_000);
     local.unwrap_or(moment).to_string().chars().take(10).collect()
+}
+
+/// The note with another key in the line that names it. Nothing else changes.
+pub fn with_key(source: &str, key: &Key) -> Result<String, String> {
+    let mut source = source.to_owned();
+    set(&mut source, "key", Some(key.to_string()))?;
+    Ok(source)
 }
 
 /// Writes, replaces or removes one field. A comment after the old value stays.

@@ -5,7 +5,8 @@ use std::marker::PhantomData;
 use std::str::FromStr;
 
 use factkeep_contract::{
-    Act, CommitId, Evidence, Fact, InvalidKey, Key, Kind, Period, Record, Status, Timestamp, Version,
+    Act, AlsoLeft, Checked, CommitId, Dependency, Edge, Evidence, Fact, InvalidKey, Key, Kind, Period,
+    Recipe, Record, Ruling, Status, Timestamp, Version,
 };
 use factkeep_store_vault::Problem;
 use serde::de::value::{MapAccessDeserializer, StrDeserializer};
@@ -90,9 +91,61 @@ pub struct Seen {
     pub record: Record,
     /// Why it needs attention. Empty if it can be relied on, or if it is superseded or wrong.
     pub reasons: Vec<Reason>,
+    /// The sources that a copy of one scope does not have, because they lie outside it. Whether they moved is known
+    /// only where the copy comes from.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub not_here: Vec<Dependency>,
     /// What someone decided about this version.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub decision: Option<Decision>,
+    /// The mandate that accepted this version. That is no approval of a person.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub accepted: Option<UnderMandate>,
+    /// The mandate that covers this version and did not accept it, so it waits for a person.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub held: Option<UnderMandate>,
+}
+
+/// What a mandate said about one version.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct UnderMandate {
+    /// The mandate.
+    pub mandate: Key,
+    /// Its version, which a person had approved.
+    pub version: Version,
+    /// The others around it that said yes too.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub around: Vec<Dependency>,
+    /// Who approved it, as far as the writer said. A server proves it.
+    pub given_by: String,
+    /// Why the version waits. Nothing if it is accepted.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub why: Option<String>,
+    /// Each check with its answer, in order.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub checks: Vec<Checked>,
+    /// The version that stands here again, because a person took back what came after it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub again: Option<Version>,
+    /// The other mandates that left it to a person too, each with its own reason.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub also: Vec<AlsoLeft>,
+}
+
+impl From<Ruling> for UnderMandate {
+    fn from(Ruling { mandate, around, given_by, stopped, checks, again, also, .. }: Ruling) -> Self {
+        let Dependency { key, version, .. } = mandate;
+        Self {
+            mandate: key,
+            version,
+            around,
+            given_by,
+            why: stopped.map(|stopped| stopped.why),
+            checks,
+            again,
+            also,
+        }
+    }
 }
 
 /// An approval or a refusal of one version.
@@ -103,7 +156,7 @@ pub struct Decision {
     /// Who, as far as the writer said. A server proves it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub by: Option<String>,
-    /// What they said with it.
+    /// What they said with it. A list leaves out the words of an approval.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub why: Option<String>,
 }
@@ -226,6 +279,9 @@ pub struct SourceSeen {
     pub used: Version,
     /// The version it has now, if it still exists.
     pub current: Option<Version>,
+    /// This store is a copy of one scope, and the source lies outside it.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub not_here: bool,
     /// The content of the version that was used, without its text. `None` if it cannot be found.
     pub fact: Option<Fact>,
     /// Why the source needs attention now.
@@ -262,6 +318,9 @@ pub struct Check {
     /// What a person should fix in the notes. `None` if the store has no notes, or in a past view, where they
     /// were not looked at.
     pub problems: Option<Vec<Problem>>,
+    /// If this store is a copy of one scope of a server: of which, and how far it goes.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub edge: Option<Edge>,
     /// The facts that need attention.
     pub findings: Vec<Finding>,
     /// Files made from facts that do not show what the store holds now.
@@ -374,8 +433,12 @@ pub struct Change {
     pub key: Key,
     /// The version its author saw. Leave it out to add a new fact.
     pub saw: Option<Version>,
+    /// That a new fact is meant, though another one stood at this address before and moved away.
+    pub anew: bool,
     /// What to write.
     pub set: Fields,
+    /// How this version is made.
+    pub made: Option<Recipe>,
 }
 
 impl Change {
@@ -413,7 +476,11 @@ struct TypedChange {
     key: Key,
     #[serde(default)]
     saw: Option<Version>,
+    #[serde(default)]
+    anew: bool,
     set: TypedFields,
+    #[serde(default)]
+    made: Option<Recipe>,
 }
 
 #[derive(Default, Deserialize)]
@@ -532,7 +599,7 @@ impl TypedChange {
             public_at: public_at.map(end).transpose()?,
             due: due.map(end).transpose()?,
         };
-        Ok(Change { key: self.key, saw: self.saw, set })
+        Ok(Change { key: self.key, saw: self.saw, anew: self.anew, set, made: self.made })
     }
 }
 
@@ -569,9 +636,27 @@ pub struct WrittenFact {
 /// The result of a move.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Moved {
-    /// The new key, the old one, and every fact that was pointed to a new version.
+    /// Each fact that moved, at its new key. What belongs to one, such as its comments, is only counted.
     #[serde(flatten)]
     pub written: Written,
-    /// Facts that still rest on an older version of the old key. They were stale before, and still are.
+    /// Where each of them was and where it is now, in the same order.
+    pub went: Vec<Went>,
+    /// How many comments, decisions and views went with them.
+    pub along: usize,
+    /// Facts whose yes does not count at the new key: agents work by what stands there, or the move changed the fact.
+    pub needs_yes: Vec<Key>,
+    /// Facts that rest on an older version of one that moved. They were stale before, and still are.
     pub still_stale: Vec<Key>,
+    /// Files in folders of people that go along when the folder is next compared. Each keeps its name.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub files: Vec<String>,
+}
+
+/// One fact that moved.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Went {
+    /// Where it was.
+    pub from: Key,
+    /// Where it is now.
+    pub to: Key,
 }

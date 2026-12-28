@@ -10,29 +10,20 @@ use axum::http::{HeaderMap, Method, StatusCode};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use factkeep_contract::{Author, Key};
+use factkeep_review::{NeedsPerson, OnlyPeople};
 use factkeep_team::shapes::Who;
 use pollster::block_on;
-use tokio::sync::{Mutex, OwnedSemaphorePermit, Semaphore};
+use tokio::sync::OwnedSemaphorePermit;
 
 use crate::Server;
 use crate::door::Guest;
 use crate::keys::KeyLine;
+use crate::listing;
+use crate::load::{Place, Turn, role_of};
+use crate::page::Browser;
 use crate::refused::Refused;
+use crate::space::Named;
 use crate::workspace::{Guarded, Workspace};
-
-/// How many requests of one key are inside at once, also those that are still coming. More wait for a moment.
-const AT_ONCE: usize = 64;
-/// How many of them work at once. A slow line takes none of these places.
-const WORKING: usize = 16;
-/// How many files one key may read at once.
-const DOWNLOADS: usize = 64;
-/// How many requests of one key may wait for news.
-const WAITING: usize = 2_000;
-/// How long a request waits for its turn. Standing in line costs little, and a refusal makes the client come again.
-const PATIENCE: Duration = Duration::from_secs(30);
-
-/// How long a waiting request believes that a key is still good.
-const FRESH: Duration = Duration::from_millis(900);
 
 /// How long a task that was offered to one program is not offered to another.
 const OFFERED: Duration = Duration::from_secs(20);
@@ -40,6 +31,8 @@ const OFFERED: Duration = Duration::from_secs(20);
 /// programs one after the other, as fast as they can be served.
 const ON_OFFER: usize = 200;
 
+/// The one question that is answered also to an agent that is out, so that its program can say why it stops.
+pub(crate) const WHO_IT_IS: &str = "/v1/me";
 const INSTANCE: &str = "x-factkeep-instance";
 const MODEL: &str = "x-factkeep-model";
 
@@ -50,18 +43,46 @@ pub struct Caller {
     pub(crate) who: Who,
     /// Whether the caller says which of the programs with this key it is.
     pub(crate) named: bool,
+    /// Whether it is a person in a browser, who came with a cookie.
+    pub(crate) in_browser: bool,
     pub(crate) workspace: Arc<Workspace>,
     pub(crate) turn: Arc<Turn>,
+    /// Whether it is about to take one of the few places for searches. Then it waits for nothing long.
+    pub(crate) is_searching: bool,
 }
 
 impl Caller {
+    /// Refuses what a person does with their own hand and only needs the right to write, unless this is their own key or
+    /// their browser. The login of a computer has their name and may write, and any agent there can use it.
+    ///
+    /// What needs a higher role is refused by that already, because no such login has one.
+    pub(crate) fn by_hand(&self, rule: OnlyPeople) -> Result<(), Refused> {
+        if rule.needs() != NeedsPerson::Writes || self.key.is_own() {
+            return Ok(());
+        }
+        let next = if self.key.is_agent() {
+            "you are an agent, so ask a person"
+        } else {
+            "the login of a computer decides nothing. Do it in the app, or with your own key in `FACTKEEP_KEY`"
+        };
+        Err(Refused::only_people(rule, next))
+    }
+
     pub(crate) fn log_name(&self) -> LogName {
-        LogName(self.key.workspace.clone(), self.key.name.clone())
+        let KeyLine { workspace, name, owner, .. } = &self.key;
+        let owner = owner.as_ref().filter(|_| self.key.is_agent()).map(|owner| format!(" of {owner}"));
+        LogName(format!("{workspace} {name}{}", owner.unwrap_or_default()))
     }
 
     /// The store, which checks what this caller may write and names them as the author.
     pub fn store(&self) -> Guarded {
         Guarded::new(&self.workspace, self.who.clone())
+    }
+
+    /// Whether this reader may see what stands at an address. Everyone may see all of their space. Once a place has rights
+    /// of its own, this says so, and the store of this caller has to ask it too: it answers when the index cannot.
+    pub(crate) fn may_see(&self, _: &Key) -> bool {
+        true
     }
 
     /// Does work that may block. The key must still be good, now that the whole request is here.
@@ -73,13 +94,59 @@ impl Caller {
         server: &Arc<Server>,
         work: impl FnOnce(&Self) -> Result<T, Refused> + Send + 'static,
     ) -> Result<T, Refused> {
-        self.check_key(server).await?;
-        let own = Arc::clone(&self.turn.load.work).acquire_owned().await;
-        let place = Arc::clone(&self.workspace.turns).acquire_owned().await;
+        self.run_after(server, async { None }, work).await
+    }
+
+    /// The same for a search or a table, which reads all pages of a space. Those of programs wait in the line of their
+    /// space before they take any other place, so that whoever stands there is in nobody's way.
+    pub(crate) async fn search<T: Send + 'static>(
+        &self,
+        server: &Arc<Server>,
+        work: impl FnOnce(&Self) -> Result<T, Refused> + Send + 'static,
+    ) -> Result<T, Refused> {
+        if self.turn.load.is_person() {
+            return self.run(server, work).await;
+        }
+        listing::catch_up(self).await;
+        self.read_all(server, work).await
+    }
+
+    /// The same for what reads the facts themselves and needs no index.
+    pub(crate) async fn read_all<T: Send + 'static>(
+        &self,
+        server: &Arc<Server>,
+        work: impl FnOnce(&Self) -> Result<T, Refused> + Send + 'static,
+    ) -> Result<T, Refused> {
+        if self.turn.load.is_person() {
+            return self.run(server, work).await;
+        }
+        let line = self.workspace.line.take().await;
+        let work = move |caller: &Self| {
+            let _line = line;
+            work(caller)
+        };
+        let caller = Self { is_searching: true, ..self.clone() };
+        caller.run_after(server, server.searches.take(), work).await
+    }
+
+    /// Takes the places of the caller and of the space, and then this one, right before the work. Whoever has that one
+    /// waits for nothing else.
+    async fn run_after<T: Send + 'static>(
+        &self,
+        server: &Arc<Server>,
+        last: impl Future<Output = Option<OwnedSemaphorePermit>>,
+        work: impl FnOnce(&Self) -> Result<T, Refused> + Send + 'static,
+    ) -> Result<T, Refused> {
+        self.check_login(server).await?;
+        let own = self.turn.load.work().await;
+        let place = self.workspace.turns.take(&self.turn.load).await;
+        let last = last.await;
         let caller = self.clone();
         server
             .blocking(move |_| {
-                let _places = (own, place);
+                let _places = (own, place, last);
+                // Only now, because it may have waited long for its places.
+                check_place(&caller.workspace, &caller.who.name)?;
                 work(&caller)
             })
             .await
@@ -113,83 +180,29 @@ impl Caller {
     }
 
     /// A place to read a file, to keep until its last byte is sent.
-    pub(crate) fn download(&self) -> Result<OwnedSemaphorePermit, Refused> {
-        let place = Arc::clone(&self.turn.load.downloads).try_acquire_owned();
-        place.map_err(|_| Refused::busy("your key reads too many files at once: finish some first"))
+    pub(crate) fn download(&self) -> Result<Place, Refused> {
+        self.turn.load.download()
     }
 
-    /// Refuses if the key has ended. Many may wait with one key, so one look counts for all of them for a moment.
+    /// Refuses if the key has ended, or if it is that of an agent that is out.
     pub(crate) async fn check_key(&self, server: &Arc<Server>) -> Result<(), Refused> {
-        let mut looked = self.turn.load.looked.lock().await;
-        if looked.is_none_or(|at| at.elapsed() >= FRESH) {
-            server.still_good(self.key.id.clone()).await?.ok_or_else(Refused::no_key)?;
-            *looked = Some(Instant::now());
-        }
-        Ok(())
+        self.check_login(server).await?;
+        let (workspace, name) = (Arc::clone(&self.workspace), self.who.name.clone());
+        server.blocking(move |_| check_place(&workspace, &name)).await
+    }
+
+    async fn check_login(&self, server: &Arc<Server>) -> Result<(), Refused> {
+        let role = role_of(server, &self.turn.load, &self.key.id, None).await?;
+        role.map(|_| ()).ok_or_else(Refused::no_key)
     }
 }
 
-/// Bounds what one key can take of the server.
-pub(crate) struct Load {
-    turns: Arc<Semaphore>,
-    work: Arc<Semaphore>,
-    waits: Arc<Semaphore>,
-    downloads: Arc<Semaphore>,
-    looked: Mutex<Option<Instant>>,
-    offers: Mutex<Offers>,
-}
-
-/// Which ready tasks were offered to waiting programs of this key. One task wakes one of them, not a thousand.
-#[derive(Default)]
-struct Offers {
-    /// The commit and the moment of the last look.
-    looked: Option<(u64, Instant)>,
-    ready: usize,
-    /// When each offer was made that nobody has taken yet.
-    open: Vec<Instant>,
-}
-
-impl Default for Load {
-    fn default() -> Self {
-        Self {
-            turns: Arc::new(Semaphore::new(AT_ONCE)),
-            work: Arc::new(Semaphore::new(WORKING)),
-            waits: Arc::new(Semaphore::new(WAITING)),
-            downloads: Arc::new(Semaphore::new(DOWNLOADS)),
-            looked: Mutex::default(),
-            offers: Mutex::default(),
-        }
+/// Refuses an agent that a person took out of the team. It may block.
+fn check_place(workspace: &Workspace, name: &Key) -> Result<(), Refused> {
+    if block_on(workspace.team.reads_nothing(name))? {
+        return Err(factkeep_team::Error::Out(name.clone()).into());
     }
-}
-
-/// The right to run now. A request gives it back while it waits for news.
-pub(crate) struct Turn {
-    load: Arc<Load>,
-    running: Mutex<Option<OwnedSemaphorePermit>>,
-}
-
-impl Turn {
-    async fn take(load: Arc<Load>) -> Result<Self, Refused> {
-        let turn = tokio::time::timeout(PATIENCE, Arc::clone(&load.turns).acquire_owned()).await;
-        match turn {
-            Ok(Ok(turn)) => Ok(Self { load, running: Mutex::new(Some(turn)) }),
-            _ => Err(Refused::busy("your key has too many requests at once: wait, then send fewer")),
-        }
-    }
-
-    /// Lets others run while this one waits, as long as the result lives.
-    pub(crate) async fn wait(&self) -> Result<OwnedSemaphorePermit, Refused> {
-        let place = Arc::clone(&self.load.waits).try_acquire_owned();
-        let place =
-            place.map_err(|_| Refused::busy("your key waits too often at once: wait in one place"))?;
-        self.running.lock().await.take();
-        Ok(place)
-    }
-
-    /// Takes a turn again after waiting.
-    pub(crate) async fn go_on(&self) {
-        *self.running.lock().await = Arc::clone(&self.load.turns).acquire_owned().await.ok();
-    }
+    Ok(())
 }
 
 /// Lets a request in if its key is good, and gives the handler its [`Caller`].
@@ -209,28 +222,82 @@ pub(crate) async fn enter(State(server): State<Arc<Server>>, request: Request, n
 
 /// For the log, which is written after the caller is gone.
 #[derive(Clone)]
-pub(crate) struct LogName(pub String, pub Key);
+pub(crate) struct LogName(pub String);
 
-/// The key in the header, or else the one of the cookie.
+/// The key in the header, if one was sent.
+async fn in_header(server: &Arc<Server>, headers: &HeaderMap) -> Result<Option<KeyLine>, Refused> {
+    let Some(given) = headers.get(AUTHORIZATION) else { return Ok(None) };
+    let secret = given.to_str().ok().and_then(|text| {
+        let (scheme, secret) = text.split_once(' ')?;
+        scheme.eq_ignore_ascii_case("bearer").then(|| secret.trim().to_owned())
+    });
+    let secret = secret.ok_or_else(Refused::no_key)?;
+    let line = server.blocking(move |server| Ok(server.folder.keys().good(&secret)?)).await?;
+    line.map(Some).ok_or_else(Refused::no_key)
+}
+
+/// Every login that a request comes with, whichever space it names: that of its key, or all of its browser.
+pub(crate) async fn all(server: &Arc<Server>, request: &Parts) -> Result<Vec<KeyLine>, Refused> {
+    if let Some(line) = in_header(server, &request.headers).await? {
+        let (space, name) = (line.workspace.clone(), line.name.clone());
+        let open = move |server: &Server| {
+            let workspace = server.workspace(&space)?;
+            check_place(&workspace, &name)
+        };
+        server.blocking(open).await?;
+        return Ok(vec![line]);
+    }
+    // Only a person signs in with a browser, so none of these is out.
+    let mut lines = Vec::new();
+    for id in server.sessions.keys_of(&request.headers, server.clock()) {
+        lines.extend(server.still_good(id).await?);
+    }
+    if lines.is_empty() { Err(Refused::no_key()) } else { Ok(lines) }
+}
+
+/// The logins of someone who listens to all of their spaces, and their browser if it is one.
+pub(crate) async fn listening(
+    server: &Arc<Server>,
+    request: &Parts,
+) -> Result<(Vec<KeyLine>, Option<Browser>), Refused> {
+    // The browser first, so that whatever it signs in to meanwhile is noticed.
+    let browser = match request.headers.contains_key(AUTHORIZATION) {
+        true => None,
+        false => Some(server.sessions.browser(&request.headers).ok_or_else(Refused::no_key)?),
+    };
+    let lines = all(server, request).await?;
+    if browser.is_some() && !matches!(request.method, Method::GET | Method::HEAD) {
+        check_origin(&request.headers, server.secure)?;
+    }
+    if let Some(guest) = request.extensions.get::<Guest>() {
+        guest.is_known();
+    }
+    Ok((lines, browser))
+}
+
+/// The key in the header, or else the one of the cookie for the space that the request names.
 pub(crate) async fn find(server: &Arc<Server>, request: &Parts) -> Result<Caller, Refused> {
     let headers = &request.headers;
-    let (line, signed_in) = match headers.get(AUTHORIZATION) {
-        Some(given) => {
-            let secret = given.to_str().ok().and_then(|text| {
-                let (scheme, secret) = text.split_once(' ')?;
-                scheme.eq_ignore_ascii_case("bearer").then(|| secret.trim().to_owned())
-            });
-            let secret = secret.ok_or_else(Refused::no_key)?;
-            (server.blocking(move |server| Ok(server.folder.keys().good(&secret)?)).await?, false)
-        }
-        None => {
-            // An agent never has a cookie, so its door has no need to look at one.
-            let id = server.sessions.key_of(headers, server.clock()).filter(|_| request.uri.path() != "/mcp");
-            let id = id.ok_or_else(Refused::no_key)?;
-            (server.still_good(id).await?, true)
-        }
+    let space = request.extensions.get::<Named>().map(|named| named.0.as_str());
+    let (line, signed_in) = match in_header(server, headers).await? {
+        Some(line) if space.is_some_and(|space| space != line.workspace) => return Err(Refused::no_space()),
+        Some(line) => (Some(line), false),
+        // An agent never has a cookie, so its door has no need to look at one.
+        None if request.uri.path() == "/mcp" => return Err(Refused::no_key()),
+        None => (server.still_good(server.sessions.key_of(headers, space, server.clock())?).await?, true),
     };
     let line = line.ok_or_else(Refused::no_key)?;
+    if server.folder.keys().is_time_to_hear(&line) {
+        let heard = line.clone();
+        let write = move |server: &Server| {
+            // This only tells people who is there, so nobody is refused for it.
+            if let Err(error) = server.folder.keys().hear(&heard) {
+                eprintln!("factkeep: {error}");
+            }
+            Ok(())
+        };
+        server.blocking(write).await?;
+    }
     if let Some(guest) = request.extensions.get::<Guest>() {
         guest.is_known();
     }
@@ -257,10 +324,18 @@ pub(crate) async fn find(server: &Arc<Server>, request: &Parts) -> Result<Caller
         instance: instance.unwrap_or_else(|| if signed_in { "browser" } else { "default" }.into()),
         model: said(MODEL)?,
     };
-    let turn = Arc::new(Turn::take(server.load_of(&line.id)).await?);
+    let turn = Arc::new(Turn::take(server.loads.of(&line)).await?);
     let name = line.workspace.clone();
-    let workspace = server.blocking(move |server| server.workspace(&name)).await?;
-    Ok(Caller { key: line, who, named, workspace, turn })
+    let agent = (request.uri.path() != WHO_IT_IS).then(|| line.name.clone());
+    let open = move |server: &Server| {
+        let workspace = server.workspace(&name)?;
+        if let Some(agent) = agent {
+            check_place(&workspace, &agent)?;
+        }
+        Ok(workspace)
+    };
+    let workspace = server.blocking(open).await?;
+    Ok(Caller { key: line, who, named, in_browser: signed_in, workspace, turn, is_searching: false })
 }
 
 /// A browser sends a cookie for whatever page asks, so a page must show that it is ours.

@@ -2,16 +2,19 @@
 
 mod file;
 
-use std::collections::HashSet;
+use std::cell::RefCell;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::Path;
+use std::rc::Rc;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
+use factkeep_contract::moves::{self, Admitted, Log, Move, Stretch, Trace};
 use factkeep_contract::{
-    At, Author, Changed, Clock, CommitId, Committed, Expected, Key, Page, Record, Store, StoreError,
-    Timestamp, Unreadable, Version, Write,
+    At, Changed, Clock, Commit, CommitId, Committed, FactId, Key, Page, Record, Store, StoreError, Timestamp,
+    Unreadable, Version, Write, all_or_unreadable,
 };
-use rusqlite::{Connection, OptionalExtension, Row, Transaction, TransactionBehavior, params};
+use rusqlite::{Connection, OptionalExtension, Row, ToSql, Transaction, TransactionBehavior, params};
 
 use file::backend;
 
@@ -22,23 +25,45 @@ const LAST_COMMIT: &str = "SELECT id, recorded_at FROM commits ORDER BY id DESC 
 // Dates never go back, so the last commit of a moment is the last one at or before it.
 const COMMIT_AT: &str =
     "SELECT id FROM commits WHERE recorded_at <= ?1 ORDER BY recorded_at DESC, id DESC LIMIT 1";
-const VERSION_AT: &str =
-    "SELECT version, commit_id, recorded_at, author, fact
-    FROM versions JOIN commits ON commits.id = commit_id WHERE key = ?1 AND commit_id <= ?2 ORDER BY commit_id DESC LIMIT 1";
-const VERSIONS_UP_TO: &str =
-    "SELECT version, commit_id, recorded_at, author, fact
-    FROM versions JOIN commits ON commits.id = commit_id WHERE key = ?1 AND commit_id <= ?2 ORDER BY commit_id";
+const VERSION_AT: &str = "SELECT version, commit_id, recorded_at, author, fact, made
+    FROM versions JOIN commits ON commits.id = commit_id
+    WHERE key = ?1 AND commit_id <= ?2 AND version <= ?3 ORDER BY commit_id DESC LIMIT 1";
+const VERSIONS_UP_TO: &str = "SELECT version, commit_id, recorded_at, author, fact, made
+    FROM versions JOIN commits ON commits.id = commit_id
+    WHERE key = ?1 AND commit_id <= ?2 AND version > ?3 AND version <= ?4 ORDER BY commit_id";
+const FIRST_ABOVE: &str = "SELECT commit_id, recorded_at FROM versions JOIN commits ON commits.id = commit_id
+    WHERE key = ?1 AND commit_id <= ?2 AND version > ?3 ORDER BY commit_id LIMIT 1";
+const NEWEST_NUMBER: &str = "SELECT version FROM versions
+    WHERE key = ?1 AND commit_id <= ?2 AND version <= ?3 ORDER BY commit_id DESC LIMIT 1";
+const KEYS_OF_COMMIT: &str = "SELECT key FROM versions WHERE commit_id = ?1 ORDER BY key";
+const COMMIT: &str = "SELECT recorded_at FROM commits WHERE id = ?1";
+const LAST_MOVE: &str = "SELECT id FROM moves ORDER BY id DESC LIMIT 1";
+const LAST_MOVE_OF: &str =
+    "SELECT id FROM moves WHERE commit_id <= ?1 ORDER BY commit_id DESC, id DESC LIMIT 1";
+const LEFT: &str = "SELECT moves.id, commit_id, recorded_at, author, from_key, to_key, version
+    FROM moves JOIN commits ON commits.id = commit_id WHERE from_key = ?1 AND moves.id < ?2 ORDER BY moves.id DESC LIMIT 1";
+const CAME: &str = "SELECT moves.id, commit_id, recorded_at, author, from_key, to_key, version
+    FROM moves JOIN commits ON commits.id = commit_id WHERE to_key = ?1 AND moves.id < ?2 ORDER BY moves.id DESC LIMIT 1";
+const NEXT: &str = "SELECT moves.id, commit_id, recorded_at, author, from_key, to_key, version
+    FROM moves JOIN commits ON commits.id = commit_id
+    WHERE from_key = ?1 AND moves.id > ?2 AND moves.id < ?3 ORDER BY moves.id LIMIT 1";
+/// The keys that a move went to, for a list: some have no first version of their own.
+const TARGETS_BETWEEN: &str = "SELECT DISTINCT to_key FROM moves
+    WHERE to_key >= ?1 AND to_key < ?2 AND id < ?3 ORDER BY to_key LIMIT ?4";
+const TARGETS_OF_COMMIT: &str = "SELECT to_key FROM moves WHERE commit_id = ?1 ORDER BY id";
+const ADD_MOVE: &str = "INSERT INTO moves (commit_id, from_key, to_key, version) VALUES (?1, ?2, ?3, ?4)";
 const KEYS_BETWEEN: &str = "SELECT key FROM versions INDEXED BY first_versions
     WHERE version = 1 AND key >= ?1 AND key < ?2 AND commit_id <= ?3 ORDER BY key LIMIT ?4";
 // Rows are only added, in the order of the commits. So a row's number finds its place without another index.
 const LAST_ROW: &str = "SELECT id FROM versions ORDER BY id DESC LIMIT 1";
 const COMMIT_OF_ROW: &str = "SELECT commit_id FROM versions WHERE id >= ?1 ORDER BY id LIMIT 1";
-const NEWEST_FROM_ROW: &str = "SELECT version, commit_id, recorded_at, author, fact, key
+const NEWEST_FROM_ROW: &str = "SELECT version, commit_id, recorded_at, author, fact, made, key
     FROM versions AS one JOIN commits ON commits.id = commit_id WHERE one.id >= ?1 AND NOT EXISTS
         (SELECT 1 FROM versions AS later WHERE later.key = one.key AND later.commit_id > one.commit_id)
     ORDER BY one.id";
 const ADD_COMMIT: &str = "INSERT INTO commits (id, recorded_at, author) VALUES (?1, ?2, ?3)";
-const ADD_VERSION: &str = "INSERT INTO versions (key, version, commit_id, fact) VALUES (?1, ?2, ?3, ?4)";
+const ADD_VERSION: &str =
+    "INSERT INTO versions (key, version, commit_id, fact, made) VALUES (?1, ?2, ?3, ?4, ?5)";
 
 /// Keeps every version in one SQLite file.
 ///
@@ -99,39 +124,267 @@ fn resolve(connection: &Connection, at: At) -> Result<i64, StoreError> {
 }
 
 /// The columns of [`VERSION_AT`] and [`VERSIONS_UP_TO`].
-type Stored = (i64, i64, i64, String, String);
+type Stored = (i64, i64, i64, String, String, Option<String>);
 
 fn stored(row: &Row<'_>) -> rusqlite::Result<Stored> {
-    Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?))
+    Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?, row.get(5)?))
 }
 
-fn record(key: &Key, (version, commit, recorded_at, author, fact): Stored) -> Result<Record, StoreError> {
+/// What a row holds. The id and the addresses are worked out by [`Trace::complete`].
+fn record(
+    key: &Key,
+    (version, commit, recorded_at, author, fact, made): Stored,
+) -> Result<Record, StoreError> {
     let wrong = |error: serde_json::Error| {
         let problem = format!("the file is damaged: {error}: restore it from a backup");
-        StoreError::Unreadable(vec![Unreadable { key: key.clone(), problem }])
+        StoreError::Unreadable(vec![Unreadable::new(key.clone(), problem)])
     };
     Ok(Record {
+        trashed: false,
+        since: Vec::new(),
+        id: None,
         key: key.clone(),
         version: Version(count(version)?),
         commit: CommitId(count(commit)?),
         recorded_at: moment(recorded_at)?,
         by: serde_json::from_str(&author).map_err(wrong)?,
+        made: made.map(|made| serde_json::from_str(&made)).transpose().map_err(wrong)?,
+        addresses: Vec::new(),
+        before: Vec::new(),
         fact: serde_json::from_str(&fact).map_err(wrong)?,
     })
 }
 
-fn version_at(connection: &Connection, key: &Key, at: i64) -> Result<Option<Record>, StoreError> {
-    let found = connection
-        .prepare_cached(VERSION_AT)
-        .and_then(|mut query| query.query_row(params![key.as_str(), at], stored).optional())
-        .map_err(backend)?;
-    found.map(|found| record(key, found)).transpose()
+/// The file as it was after one commit.
+struct View<'a> {
+    connection: &'a Connection,
+    at: i64,
+    /// Every move of this view has a smaller number. It is 1 as long as nothing ever moved.
+    end: i64,
+    /// What a commit wrote, once something was asked for by its id, so that a large import is not read again for each.
+    commits: RefCell<HashMap<i64, Rc<HashMap<FactId, Key>>>>,
 }
 
-fn versions_up_to(connection: &Connection, key: &Key, at: i64) -> Result<Vec<Record>, StoreError> {
-    let mut query = connection.prepare_cached(VERSIONS_UP_TO).map_err(backend)?;
-    let found = query.query_map(params![key.as_str(), at], stored).map_err(backend)?;
-    found.map(|found| record(key, found.map_err(backend)?)).collect()
+impl<'a> View<'a> {
+    fn new(connection: &'a Connection, at: At) -> Result<Self, StoreError> {
+        let at = resolve(connection, at)?;
+        let mut view = Self { connection, at, end: 1, commits: RefCell::default() };
+        if view.one(LAST_MOVE, params![], |row| row.get::<_, i64>(0))?.is_some() {
+            view.end = view.last_move_of(at)? + 1;
+        }
+        Ok(view)
+    }
+
+    fn one<T>(
+        &self,
+        sql: &str,
+        values: &[&dyn ToSql],
+        read: impl FnOnce(&Row<'_>) -> rusqlite::Result<T>,
+    ) -> Result<Option<T>, StoreError> {
+        let mut query = self.connection.prepare_cached(sql).map_err(backend)?;
+        query.query_row(values, read).optional().map_err(backend)
+    }
+
+    /// The number of the last move up to a commit, or 0.
+    fn last_move_of(&self, commit: i64) -> Result<i64, StoreError> {
+        Ok(self.one(LAST_MOVE_OF, params![commit], |row| row.get(0))?.unwrap_or(0))
+    }
+
+    fn a_move(&self, sql: &str, values: &[&dyn ToSql]) -> Result<Option<Move>, StoreError> {
+        if self.end == 1 {
+            return Ok(None);
+        }
+        type Row = (i64, i64, i64, String, String, String, i64);
+        let read = |row: &rusqlite::Row<'_>| <Row as TryFrom<_>>::try_from(row);
+        let Some((number, commit, moved_at, by, from, to, version)) = self.one(sql, values, read)? else {
+            return Ok(None);
+        };
+        Ok(Some(Move {
+            number: count(number)?,
+            commit: CommitId(count(commit)?),
+            moved_at: moment(moved_at)?,
+            by: serde_json::from_str(&by).map_err(|error| damaged(&error.to_string()))?,
+            from: known(&from)?,
+            to: known(&to)?,
+            version: Version(count(version)?),
+        }))
+    }
+
+    /// The facts that a commit wrote, by the id of one that begins there.
+    fn wrote(&self, commit: i64) -> Result<Rc<HashMap<FactId, Key>>, StoreError> {
+        if let Some(kept) = self.commits.borrow().get(&commit) {
+            return Ok(Rc::clone(kept));
+        }
+        let mut wrote = HashMap::new();
+        if let Some(recorded_at) = self.one(COMMIT, params![commit], |row| row.get(0))? {
+            let (number, recorded_at) = (CommitId(count(commit)?), moment(recorded_at)?);
+            let mut query = self.connection.prepare_cached(KEYS_OF_COMMIT).map_err(backend)?;
+            for key in query.query_map([commit], |row| row.get::<_, String>(0)).map_err(backend)? {
+                let key = known(&key.map_err(backend)?)?;
+                wrote.insert(FactId::begun(number, recorded_at, &key), key);
+            }
+        }
+        let wrote = Rc::new(wrote);
+        self.commits.borrow_mut().insert(commit, Rc::clone(&wrote));
+        Ok(wrote)
+    }
+
+    /// The row of a version, by the key it was written at.
+    fn row(&self, key: &Key, version: Version) -> Result<Option<Record>, StoreError> {
+        let found = self.one(VERSION_AT, params![key.as_str(), self.at, number(version)], stored)?;
+        found.map(|found| record(key, found)).transpose()
+    }
+
+    fn get(&self, key: &Key) -> Result<Option<Record>, StoreError> {
+        let Some(trace) = Trace::find(self, key)? else { return Ok(None) };
+        self.newest_of(&trace)
+    }
+
+    fn newest_of(&self, trace: &Trace) -> Result<Option<Record>, StoreError> {
+        let Some((written_at, version)) = trace.newest(self)? else { return Ok(None) };
+        // Who asked knows the fact by its address of now, also when it cannot be read.
+        let row = self.row(written_at, version).map_err(|error| renamed(error, trace.key()))?;
+        row.map(|record| trace.complete(self, record)).transpose()
+    }
+
+    fn history(&self, key: &Key) -> Result<Vec<Record>, StoreError> {
+        let Some(trace) = Trace::find(self, key)? else { return Ok(Vec::new()) };
+        let id = trace.id(self)?;
+        let mut all: Vec<Record> = Vec::new();
+        for Stretch { key, above, left } in &trace.stretches {
+            let upto = left.as_ref().map_or(i64::MAX, |left| number(left.version));
+            let mut query = self.connection.prepare_cached(VERSIONS_UP_TO).map_err(backend)?;
+            let values = params![key.as_str(), self.at, number(*above), upto];
+            for found in query.query_map(values, stored).map_err(backend)? {
+                let one =
+                    record(key, found.map_err(backend)?).map_err(|error| renamed(error, trace.key()))?;
+                all.push(Record { id: id.clone(), ..one });
+            }
+        }
+        if let Some(newest) = all.pop() {
+            all.push(Record { key: newest.key.clone(), ..trace.complete(self, newest)? });
+        }
+        Ok(all)
+    }
+
+    /// Some keys of a stretch, in order, at most as many as asked.
+    fn keys(
+        &self,
+        sql: &str,
+        (from, to): (&str, &str),
+        bound: i64,
+        most: usize,
+    ) -> Result<Vec<String>, StoreError> {
+        let mut query = self.connection.prepare_cached(sql).map_err(backend)?;
+        let most = i64::try_from(most).unwrap_or(i64::MAX);
+        let found = query.query_map(params![from, to, bound, most], |row| row.get(0)).map_err(backend)?;
+        found.collect::<Result<_, _>>().map_err(backend)
+    }
+
+    /// The addresses where a fact stands, in order.
+    fn standing(&self, from: String, to: &str, most: usize) -> Result<Vec<Key>, StoreError> {
+        if self.end == 1 {
+            return self
+                .keys(KEYS_BETWEEN, (&from, to), self.at, most)?
+                .iter()
+                .map(|key| known(key))
+                .collect();
+        }
+        let (mut from, mut standing) = (from, Vec::new());
+        while standing.len() < most {
+            // Some of them were left, so a few more are asked for.
+            let part = (most - standing.len()).saturating_add(100);
+            let written = self.keys(KEYS_BETWEEN, (&from, to), self.at, part)?;
+            let gone_to = self.keys(TARGETS_BETWEEN, (&from, to), self.end, part)?;
+            // Past the end of a full part there can be more of its kind, so only up to there both are complete.
+            let end = [&written, &gone_to]
+                .into_iter()
+                .filter(|keys| keys.len() == part)
+                .filter_map(|keys| keys.last().cloned())
+                .min();
+            let mut keys: Vec<String> = written.into_iter().chain(gone_to).collect();
+            keys.retain(|key| end.as_ref().is_none_or(|end| key <= end));
+            keys.sort();
+            keys.dedup();
+            for key in &keys {
+                let key = known(key)?;
+                if standing.len() < most && moves::stands(self, &key)? {
+                    standing.push(key);
+                }
+            }
+            match end {
+                // A space comes before every character that a key may hold.
+                Some(end) => from = format!("{end} "),
+                None => break,
+            }
+        }
+        Ok(standing)
+    }
+}
+
+impl Log for View<'_> {
+    fn left(&self, key: &Key, end: u64) -> Result<Option<Move>, StoreError> {
+        self.a_move(LEFT, params![key.as_str(), upto(end).min(self.end)])
+    }
+
+    fn came(&self, key: &Key, end: u64) -> Result<Option<Move>, StoreError> {
+        self.a_move(CAME, params![key.as_str(), upto(end).min(self.end)])
+    }
+
+    fn next(&self, key: &Key, start: u64) -> Result<Option<Move>, StoreError> {
+        self.a_move(NEXT, params![key.as_str(), upto(start), self.end])
+    }
+
+    fn begun(&self, key: &Key, above: Version) -> Result<Option<FactId>, StoreError> {
+        let read = |row: &Row<'_>| Ok((row.get(0)?, row.get(1)?));
+        let first = self.one(FIRST_ABOVE, params![key.as_str(), self.at, number(above)], read)?;
+        let Some((commit, recorded_at)) = first else { return Ok(None) };
+        Ok(Some(FactId::begun(CommitId(count(commit)?), moment(recorded_at)?, key)))
+    }
+
+    fn written(&self, id: &FactId) -> Result<Option<(Key, u64)>, StoreError> {
+        let commit = upto(id.commit().0);
+        if commit > self.at {
+            return Ok(None);
+        }
+        let key = self.wrote(commit)?.get(id).cloned();
+        key.map(|key| Ok((key, count(self.last_move_of(commit)?)?))).transpose()
+    }
+
+    fn newest(
+        &self,
+        key: &Key,
+        above: Version,
+        most: Option<Version>,
+    ) -> Result<Option<Version>, StoreError> {
+        let most = most.map_or(i64::MAX, number);
+        let found = self.one(NEWEST_NUMBER, params![key.as_str(), self.at, most], |row| row.get(0))?;
+        let found = found.map(|version| Ok(Version(count(version)?))).transpose()?;
+        Ok(found.filter(|version| *version > above))
+    }
+}
+
+/// A number for SQLite. No commit, version or move ever comes near its limit.
+fn upto(number: u64) -> i64 {
+    i64::try_from(number).unwrap_or(i64::MAX)
+}
+
+fn number(version: Version) -> i64 {
+    upto(version.0)
+}
+
+fn known(key: &str) -> Result<Key, StoreError> {
+    Key::parse(key).map_err(|error| damaged(&error.to_string()))
+}
+
+/// The same problem, under the address of now.
+fn renamed(error: StoreError, now: &Key) -> StoreError {
+    match error {
+        StoreError::Unreadable(bad) => StoreError::Unreadable(
+            bad.into_iter().map(|bad| Unreadable { key: now.clone(), ..bad }).collect(),
+        ),
+        error => error,
+    }
 }
 
 /// The number of the first row that a commit after this one wrote.
@@ -177,146 +430,171 @@ fn damaged(what: &str) -> StoreError {
     StoreError::Backend(format!("the file is damaged: {what}: restore it from a backup"))
 }
 
-/// Collects every result, or names every fact that cannot be read.
-fn all_or_unreadable<T>(found: impl Iterator<Item = Result<T, StoreError>>) -> Result<Vec<T>, StoreError> {
-    let (mut all, mut unreadable) = (Vec::new(), Vec::new());
-    for one in found {
-        match one {
-            Err(StoreError::Unreadable(bad)) => unreadable.extend(bad),
-            one => all.push(one?),
-        }
-    }
-    if unreadable.is_empty() { Ok(all) } else { Err(StoreError::Unreadable(unreadable)) }
-}
-
 impl Store for SqliteStore {
     async fn get_many(&self, keys: &[Key], at: At) -> Result<Vec<Option<Record>>, StoreError> {
         let mut connection = self.lock();
-        let view = begin(&mut connection, TransactionBehavior::Deferred)?;
-        let at = resolve(&view, at)?;
-        all_or_unreadable(keys.iter().map(|key| version_at(&view, key, at)))
+        let transaction = begin(&mut connection, TransactionBehavior::Deferred)?;
+        let view = View::new(&transaction, at)?;
+        all_or_unreadable(keys.iter().map(|key| view.get(key)))
     }
 
     async fn history(&self, keys: &[Key], at: At) -> Result<Vec<Vec<Record>>, StoreError> {
         let mut connection = self.lock();
-        let view = begin(&mut connection, TransactionBehavior::Deferred)?;
-        let at = resolve(&view, at)?;
-        all_or_unreadable(keys.iter().map(|key| versions_up_to(&view, key, at)))
+        let transaction = begin(&mut connection, TransactionBehavior::Deferred)?;
+        let view = View::new(&transaction, at)?;
+        all_or_unreadable(keys.iter().map(|key| view.history(key)))
     }
 
     async fn scan(&self, scope: Option<&Key>, page: Page, at: At) -> Result<Vec<Key>, StoreError> {
+        page.check_only_words()?;
         let mut connection = self.lock();
-        let view = begin(&mut connection, TransactionBehavior::Deferred)?;
-        let at = resolve(&view, at)?;
-        let mut query = view.prepare_cached(KEYS_BETWEEN).map_err(backend)?;
+        let transaction = begin(&mut connection, TransactionBehavior::Deferred)?;
+        let view = View::new(&transaction, at)?;
         let mut keys = Vec::new();
         for (from, to) in ranges(scope, page.after.as_ref()) {
-            let left = i64::try_from(page.limit - keys.len()).unwrap_or(i64::MAX);
-            let found = query
-                .query_map(params![from, to, at, left], |row| row.get::<_, String>(0))
-                .map_err(backend)?;
-            for key in found {
-                keys.push(Key::parse(&key.map_err(backend)?).map_err(|error| damaged(&error.to_string()))?);
-            }
+            keys.extend(view.standing(from, &to, page.limit - keys.len())?);
         }
         Ok(keys)
     }
 
     async fn changed(&self, after: CommitId, limit: usize) -> Result<Changed, StoreError> {
         let mut connection = self.lock();
-        let view = begin(&mut connection, TransactionBehavior::Deferred)?;
-        let last = CommitId(count(last_commit(&view)?.map_or(0, |(id, _)| id))?);
+        let transaction = begin(&mut connection, TransactionBehavior::Deferred)?;
+        let view = View::new(&transaction, At::Latest)?;
+        let last = CommitId(count(view.at)?);
         let (mut records, mut unreadable) = (Vec::new(), Vec::new());
         if last <= after {
-            return Ok(Changed { records, unreadable, upto: after, last });
+            return Ok(Changed { entries: Vec::new(), records, unreadable, upto: after, last });
         }
-        let first = first_row_after(&view, after)?;
-        let mut query = view.prepare_cached(NEWEST_FROM_ROW).map_err(backend)?;
+        if view.end > 1 {
+            for commit in after.0 + 1..=last.0 {
+                if records.len() + unreadable.len() >= limit.max(1) {
+                    return Ok(Changed {
+                        entries: Vec::new(),
+                        records,
+                        unreadable,
+                        upto: CommitId(commit - 1),
+                        last,
+                    });
+                }
+                for trace in touched_last(&view, CommitId(commit))? {
+                    match view.newest_of(&trace) {
+                        Err(StoreError::Unreadable(bad)) => unreadable.extend(bad),
+                        record => records.extend(record?),
+                    }
+                }
+            }
+            return Ok(Changed { entries: Vec::new(), records, unreadable, upto: last, last });
+        }
+        let first = first_row_after(&transaction, after)?;
+        let mut query = transaction.prepare_cached(NEWEST_FROM_ROW).map_err(backend)?;
         let mut rows = query.query([first]).map_err(backend)?;
         let mut before = after;
         while let Some(row) = rows.next().map_err(backend)? {
-            let key: String = row.get(5).map_err(backend)?;
-            let key = Key::parse(&key).map_err(|error| damaged(&error.to_string()))?;
+            let key: String = row.get(6).map_err(backend)?;
+            let key = known(&key)?;
             let stored = stored(row).map_err(backend)?;
             let commit = CommitId(count(stored.1)?);
             if commit != before && records.len() + unreadable.len() >= limit.max(1) {
-                return Ok(Changed { records, unreadable, upto: before, last });
+                return Ok(Changed { entries: Vec::new(), records, unreadable, upto: before, last });
             }
             before = commit;
             match record(&key, stored) {
                 Err(StoreError::Unreadable(bad)) => unreadable.extend(bad),
-                record => records.push(record?),
+                record => records.push(Record { id: view.begun(&key, Version(0))?, ..record? }),
             }
         }
-        Ok(Changed { records, unreadable, upto: last, last })
+        Ok(Changed { entries: Vec::new(), records, unreadable, upto: last, last })
     }
 
-    async fn commit(
-        &self,
-        writes: Vec<Write>,
-        expected: Vec<Expected>,
-        by: Author,
-    ) -> Result<Committed, StoreError> {
+    async fn apply(&self, commit: Commit) -> Result<Committed, StoreError> {
+        commit.check_only_writes()?;
+        let Commit { writes, expected, by, .. } = commit;
         by.check()?;
-        let author = serde_json::to_string(&by).map_err(|error| {
-            StoreError::Backend(format!("the author could not be written as JSON: {error}"))
-        })?;
-        let seen: HashSet<&Key> = expected.iter().map(|seen| &seen.key).collect();
-        let mut written = HashSet::new();
-        for write in &writes {
-            write.check()?;
-            let key = &write.key;
-            if !written.insert(key) {
-                return Err(StoreError::DuplicateWrite(key.clone()));
-            }
-            if !seen.contains(key) {
-                return Err(StoreError::MissingExpectation(key.clone()));
-            }
-        }
-
+        let author = json("the author", serde_json::to_string(&by))?;
         let mut connection = self.lock();
         // Taking the write lock first means nothing can move between the checks and the writes.
         let transaction = begin(&mut connection, TransactionBehavior::Immediate)?;
-        for Expected { key, version } in &expected {
-            let actual = version_at(&transaction, key, i64::MAX)?.map(|record| record.version);
-            if actual != *version {
-                return Err(StoreError::Conflict { key: key.clone(), expected: *version, actual });
-            }
-        }
+        let view = View::new(&transaction, At::Latest)?;
+        let admitted = moves::admit(&view, &writes, &expected)?;
 
         let last = last_commit(&transaction)?;
         let now = (self.clock)();
         let recorded_at = last.map_or(now, |(_, last)| now.max(last));
         let (last_id, last_date) = last.unwrap_or((0, now));
         let next = last_id + 1;
-        let mut versions = Vec::with_capacity(writes.len());
-        let mut changed = false;
-        for Write { key, fact } in &writes {
-            let latest = version_at(&transaction, key, i64::MAX)?;
-            if let Some(record) = &latest
-                && record.fact == *fact
-            {
-                versions.push(record.version);
+        let (mut versions, mut rows, mut moved) = (Vec::with_capacity(writes.len()), Vec::new(), Vec::new());
+        for (write, Admitted { newest, last }) in writes.iter().zip(admitted) {
+            if let Some(from) = &write.from {
+                moved.push((from, &write.key, last));
+            }
+            let same = match &newest {
+                Some((key, version)) => {
+                    view.row(key, *version)?.is_some_and(|record| record.fact == write.fact)
+                }
+                None => false,
+            };
+            if same {
+                versions.push(last);
                 continue;
             }
-            let json = serde_json::to_string(fact).map_err(|error| {
-                StoreError::Backend(format!("`{key}` could not be written as JSON: {error}"))
-            })?;
-            if !changed {
-                add(&transaction, ADD_COMMIT, params![next, recorded_at.as_millis(), author])?;
-                changed = true;
-            }
-            let version = latest.map_or(0, |record| record.version.0) + 1;
-            let number = i64::try_from(version).map_err(|_| damaged("a version number is too large"))?;
-            add(&transaction, ADD_VERSION, params![key.as_str(), number, next, json])?;
-            versions.push(Version(version));
+            let version = Version(last.0 + 1);
+            i64::try_from(version.0).map_err(|_| damaged("a version number is too large"))?;
+            versions.push(version);
+            rows.push((write, version));
         }
-        if !changed {
+        if rows.is_empty() && moved.is_empty() {
             return Ok(Committed { commit: CommitId(count(last_id)?), recorded_at: last_date, versions });
         }
+        add(&transaction, ADD_COMMIT, params![next, recorded_at.as_millis(), author])?;
+        // The moves first: the file checks that a version follows the one that came with a move.
+        for (from, to, version) in moved {
+            add(&transaction, ADD_MOVE, params![next, from.as_str(), to.as_str(), number(version)])?;
+        }
+        for (Write { key, fact, made, .. }, version) in rows {
+            let fact = json(&format!("`{key}`"), serde_json::to_string(fact))?;
+            let made =
+                made.as_ref().map(|made| json("the recipe", serde_json::to_string(made))).transpose()?;
+            add(&transaction, ADD_VERSION, params![key.as_str(), number(version), next, fact, made])?;
+        }
+        drop(view);
         transaction.commit().map_err(backend)?;
         Ok(Committed { commit: CommitId(count(next)?), recorded_at, versions })
     }
+}
+
+/// The facts for which this commit is the last one that changed or moved them, in the order of their addresses.
+fn touched_last(view: &View<'_>, commit: CommitId) -> Result<Vec<Trace>, StoreError> {
+    let number = upto(commit.0);
+    let mut keys = BTreeSet::new();
+    for sql in [KEYS_OF_COMMIT, TARGETS_OF_COMMIT] {
+        let mut query = view.connection.prepare_cached(sql).map_err(backend)?;
+        let found = query.query_map([number], |row| row.get::<_, String>(0)).map_err(backend)?;
+        for key in found {
+            keys.insert(known(&key.map_err(backend)?)?);
+        }
+    }
+    let start = count(view.last_move_of(number)?)?;
+    let mut last = BTreeMap::new();
+    for key in keys {
+        let trace = Trace::on(view, key, start)?;
+        let moved_on = trace.stretches.iter().rev().find_map(|stretch| stretch.left.as_ref());
+        if moved_on.is_some_and(|moved| moved.commit > commit) {
+            continue;
+        }
+        if let Some((key, version)) = trace.newest(view)? {
+            let read = |row: &Row<'_>| row.get::<_, i64>(1);
+            let wrote = view.one(VERSION_AT, params![key.as_str(), view.at, self::number(version)], read)?;
+            if wrote.is_some_and(|wrote| wrote <= number) {
+                last.insert(trace.key().clone(), trace);
+            }
+        }
+    }
+    Ok(last.into_values().collect())
+}
+
+fn json(what: &str, written: serde_json::Result<String>) -> Result<String, StoreError> {
+    written.map_err(|error| StoreError::Backend(format!("{what} could not be written as JSON: {error}")))
 }
 
 fn add(connection: &Connection, sql: &str, values: &[&dyn rusqlite::ToSql]) -> Result<(), StoreError> {
@@ -329,14 +607,14 @@ mod tests {
     use std::sync::Arc;
 
     use factkeep_conformance::{TestClock, block_on};
-    use factkeep_contract::{Fact, Kind, Status};
+    use factkeep_contract::{Author, Expected, Fact, Kind, Status};
 
     use super::*;
 
     fn write(value: i64) -> (Vec<Write>, Vec<Expected>) {
         let key = Key::parse("spend").unwrap();
         let fact = Fact::new(value, Kind::Observed, Status::Supported);
-        (vec![Write { key: key.clone(), fact }], vec![Expected { key, version: None }])
+        (vec![Write::new(key.clone(), fact)], vec![Expected { key, version: None }])
     }
 
     #[test]
@@ -353,12 +631,23 @@ mod tests {
             LAST_ROW,
             COMMIT_OF_ROW,
             NEWEST_FROM_ROW,
+            FIRST_ABOVE,
+            NEWEST_NUMBER,
+            KEYS_OF_COMMIT,
+            COMMIT,
+            LAST_MOVE,
+            LAST_MOVE_OF,
+            LEFT,
+            CAME,
+            NEXT,
+            TARGETS_BETWEEN,
+            TARGETS_OF_COMMIT,
         ] {
             let mut query = connection.prepare(&format!("EXPLAIN QUERY PLAN {sql}")).unwrap();
             let nothing = vec![rusqlite::types::Null; query.parameter_count()];
             let steps = query.query_map(rusqlite::params_from_iter(nothing), |row| row.get(3)).unwrap();
             let plan = steps.collect::<Result<Vec<String>, _>>().unwrap().join("; ");
-            let ordered = [LAST_COMMIT, LAST_ROW].contains(&sql) || plan.contains("SEARCH");
+            let ordered = [LAST_COMMIT, LAST_ROW, LAST_MOVE].contains(&sql) || plan.contains("SEARCH");
             assert!(ordered && !plan.contains("TEMP B-TREE"), "{sql}\n{plan}");
         }
     }

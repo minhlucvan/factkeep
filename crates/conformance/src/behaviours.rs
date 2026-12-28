@@ -1,8 +1,9 @@
 #![allow(clippy::unwrap_used, reason = "these are tests: a failure should stop them")]
 
 use factkeep_contract::{
-    Act, Artifact, At, Author, Body, CommitId, Dependency, Evidence, Expected, Fact, Key, Kind, MAX_NAME,
-    MAX_NESTING, Page, Period, Review, Status, Store, StoreError, Timestamp, Version, Write,
+    Act, Artifact, At, Author, Body, Change, Commit, CommitId, Dependency, Edge, Entry, Evidence, Expected,
+    Fact, FactId, Key, Kind, MAX_NAME, MAX_NESTING, Page, Period, Review, Spot, Status, Still, Store,
+    StoreError, Timestamp, Version, Which, Write,
 };
 
 use crate::TestClock;
@@ -16,7 +17,7 @@ fn time(text: &str) -> Timestamp {
 }
 
 fn write(name: &str, value: i64) -> Write {
-    Write { key: key(name), fact: Fact::new(value, Kind::Observed, Status::Supported) }
+    Write::new(key(name), Fact::new(value, Kind::Observed, Status::Supported))
 }
 
 fn saw(name: &str, version: Option<u64>) -> Expected {
@@ -32,7 +33,7 @@ async fn value(store: &impl Store, name: &str, at: At) -> Option<serde_json::Val
 }
 
 async fn names(store: &impl Store, scope: Option<&str>, after: Option<&str>, limit: usize) -> Vec<String> {
-    let page = Page { after: after.map(key), limit };
+    let page = Page::next(after.map(key), limit);
     let keys = store.scan(scope.map(key).as_ref(), page, At::Latest).await.unwrap();
     keys.into_iter().map(String::from).collect()
 }
@@ -40,7 +41,7 @@ async fn names(store: &impl Store, scope: Option<&str>, after: Option<&str>, lim
 /// Scenario: store: Facts are read back in the order asked
 pub async fn reads_back_in_order(store: impl Store, _: TestClock) {
     let mut pace = write("pace", 7);
-    pace.fact.rests_on = vec![Dependency { key: key("spend"), version: Version(1) }];
+    pace.fact.rests_on = vec![Dependency::new(key("spend"), Version(1))];
     let writes = vec![write("spend", 5), pace.clone()];
     let done =
         store.commit(writes, vec![saw("spend", None), saw("pace", None)], Author::default()).await.unwrap();
@@ -53,6 +54,40 @@ pub async fn reads_back_in_order(store: impl Store, _: TestClock) {
     assert_eq!(first.fact, pace.fact);
     assert!(found[1].is_none());
     assert_eq!(found[2].as_ref().unwrap().fact.value, 5);
+}
+
+/// Until a store keeps a tree, it says so and stores nothing, for a change that is passed over in silence is lost. The
+/// scenarios of the tree take the place of this one.
+pub async fn refuses_what_needs_a_tree(store: impl Store, _: TestClock) {
+    put(&store, "teas", 1, None).await;
+    let id = FactId::parse("F1-K9F2A7QX3M").unwrap();
+    let plain = Commit::new(vec![write("a", 9)], vec![saw("a", None)], Author::default());
+    let entry = Entry {
+        item: id.clone(),
+        shortcut: None,
+        was: None,
+        now: Spot { parent: None, name: key("a"), trashed: false },
+        commit: CommitId(1),
+        recorded_at: time("2026-12-25T09:30:00Z"),
+        by: Author::default(),
+    };
+    let mut linked = plain.clone();
+    linked.writes[0].fact.rests_on = vec![Dependency { key: key("teas"), version: Version(1), id: Some(id) }];
+    let all = [
+        Commit { changes: vec![Change::Trash { at: key("teas") }], ..plain.clone() },
+        Commit { still: vec![Still { key: key("teas"), since: CommitId(1) }], ..plain.clone() },
+        Commit { copied: vec![entry], ..plain },
+        linked,
+    ];
+    for commit in all {
+        let refused = store.apply(commit.clone()).await;
+        assert!(matches!(refused, Err(StoreError::NotAllowed(_))), "{commit:?}: {refused:?}");
+    }
+    for which in [Which::All, Which::Trash] {
+        let refused = store.scan(None, Page { which, ..Page::first(9) }, At::Latest).await;
+        assert!(matches!(refused, Err(StoreError::NotAllowed(_))), "{which:?}: {refused:?}");
+    }
+    assert_eq!(names(&store, None, None, 9).await, ["teas"]);
 }
 
 /// Scenario: store: Someone else wrote first
@@ -110,7 +145,7 @@ pub async fn keeps_old_versions_readable(store: impl Store, _: TestClock) {
     assert_eq!(value(&store, "spend", At::Commit(first)).await, Some(1.into()));
     assert_eq!(value(&store, "spend", At::Commit(second)).await, Some(2.into()));
     assert_eq!(value(&store, "later", At::Commit(second)).await, None);
-    let page = Page { after: None, limit: 10 };
+    let page = Page::first(10);
     assert_eq!(store.scan(None, page, At::Commit(second)).await.unwrap(), [key("spend")]);
 }
 
@@ -122,7 +157,7 @@ pub async fn refuses_an_unknown_commit(store: impl Store, _: TestClock) {
         store.get_many(&[key("spend")], At::Commit(unknown)).await,
         Err(StoreError::UnknownCommit(unknown))
     );
-    let page = Page { after: None, limit: 10 };
+    let page = Page::first(10);
     assert_eq!(store.scan(None, page, At::Commit(unknown)).await, Err(StoreError::UnknownCommit(unknown)));
 }
 
@@ -206,7 +241,7 @@ pub async fn includes_every_commit_of_that_moment(store: impl Store, clock: Test
     clock.set("2026-03-02T12:00:00Z");
     put(&store, "a", 1, None).await;
     put(&store, "b", 1, None).await;
-    let page = Page { after: None, limit: 10 };
+    let page = Page::first(10);
     let at = At::Time(time("2026-03-02T12:00:00Z"));
     assert_eq!(store.scan(None, page, at).await.unwrap(), [key("a"), key("b")]);
 }
@@ -214,7 +249,7 @@ pub async fn includes_every_commit_of_that_moment(store: impl Store, clock: Test
 /// Scenario: store: The date is before the first commit
 pub async fn is_empty_before_the_first_commit(store: impl Store, clock: TestClock) {
     let before = At::Time(time("2026-03-02T11:59:59Z"));
-    let page = Page { after: None, limit: 10 };
+    let page = Page::first(10);
     assert!(store.scan(None, page.clone(), before).await.unwrap().is_empty());
     clock.set("2026-03-02T12:00:00Z");
     put(&store, "a", 1, None).await;
@@ -274,8 +309,8 @@ pub async fn returns_everything_an_author_wrote(store: impl Store, _: TestClock)
             kind: Kind::Extracted,
             status: Status::Disputed,
             rests_on: vec![
-                Dependency { key: key("z/one"), version: Version(7) },
-                Dependency { key: key("a/two"), version: Version(1) },
+                Dependency::new(key("z/one"), Version(7)),
+                Dependency::new(key("a/two"), Version(1)),
             ],
             evidence: vec![
                 Evidence {
@@ -290,11 +325,7 @@ pub async fn returns_everything_an_author_wrote(store: impl Store, _: TestClock)
         };
         let name = format!("deep/er/full-{index}");
         store
-            .commit(
-                vec![Write { key: key(&name), fact: fact.clone() }],
-                vec![saw(&name, None)],
-                Author::default(),
-            )
+            .commit(vec![Write::new(key(&name), fact.clone())], vec![saw(&name, None)], Author::default())
             .await
             .unwrap();
         let back = store.get_many(&[key(&name)], At::Latest).await.unwrap().remove(0).unwrap();
@@ -302,11 +333,7 @@ pub async fn returns_everything_an_author_wrote(store: impl Store, _: TestClock)
     }
     let bare = Fact::new(serde_json::Value::Null, Kind::Asserted, Status::Proposed);
     store
-        .commit(
-            vec![Write { key: key("bare"), fact: bare.clone() }],
-            vec![saw("bare", None)],
-            Author::default(),
-        )
+        .commit(vec![Write::new(key("bare"), bare.clone())], vec![saw("bare", None)], Author::default())
         .await
         .unwrap();
     assert_eq!(store.get_many(&[key("bare")], At::Latest).await.unwrap().remove(0).unwrap().fact, bare);
@@ -327,7 +354,7 @@ pub async fn returns_numbers_exactly(store: impl Store, _: TestClock) {
     let numbers = serde_json::json!({"whole": whole, "smallest": i64::MIN, "fractions": fractions});
     let fact = Fact::new(numbers.clone(), Kind::Observed, Status::Supported);
     store
-        .commit(vec![Write { key: key("numbers"), fact }], vec![saw("numbers", None)], Author::default())
+        .commit(vec![Write::new(key("numbers"), fact)], vec![saw("numbers", None)], Author::default())
         .await
         .unwrap();
     assert_eq!(value(&store, "numbers", At::Latest).await, Some(numbers));
@@ -339,7 +366,7 @@ fn nested(levels: usize) -> Write {
         _ => serde_json::json!({"in": inner}),
     };
     let value = (0..levels).fold(serde_json::json!(1), wrap);
-    Write { key: key("deep"), fact: Fact::new(value, Kind::Observed, Status::Supported) }
+    Write::new(key("deep"), Fact::new(value, Kind::Observed, Status::Supported))
 }
 
 /// Scenario: store: A key is too long
@@ -357,7 +384,25 @@ pub async fn refuses_a_key_that_is_too_long(store: impl Store, _: TestClock) {
     let review = Review { act: Act::Approve, at: None, by: "ana".into(), seal: None };
     let fact = Fact::new(review.to_value(), Kind::Asserted, Status::Supported);
     let expected = vec![Expected { key: ours.clone(), version: None }];
-    store.commit(vec![Write { key: ours, fact }], expected, Author::default()).await.unwrap();
+    store.commit(vec![Write::new(ours, fact)], expected, Author::default()).await.unwrap();
+}
+
+/// Scenario: store: A part of a key is too long
+pub async fn refuses_a_part_of_a_key_that_is_too_long(store: impl Store, _: TestClock) {
+    let longest = "a".repeat(240);
+    for bad in [format!("{longest}a"), format!("b/{longest}a/c"), format!("sys/reviews/{longest}a/decision")]
+    {
+        let batch = vec![write("spend", 1), write(&bad, 1)];
+        let refused = store.commit(batch, vec![saw("spend", None), saw(&bad, None)], Author::default()).await;
+        assert!(matches!(refused, Err(StoreError::LongPart { length: 241, .. })), "{refused:?}");
+        let told = refused.unwrap_err().to_string();
+        assert!(told.contains("240") && told.len() < 300, "{told}");
+        assert_eq!(value(&store, "spend", At::Latest).await, None);
+    }
+    for good in [longest.clone(), format!("{longest}/{longest}")] {
+        put(&store, &good, 1, None).await;
+        assert!(value(&store, &good, At::Latest).await.is_some());
+    }
 }
 
 /// Scenario: store: A value is nested too deeply
@@ -399,7 +444,7 @@ pub async fn refuses_a_value_with_an_unknown_name_of_ours(store: impl Store, _: 
 
 /// Scenario: store: A key is in a place that is not known
 pub async fn refuses_a_key_in_an_unknown_place_of_ours(store: impl Store, _: TestClock) {
-    for name in ["sys", "sys/later/a", "sys/later", "sys/reviews-old/a"] {
+    for name in ["sys", "sys/later/a", "sys/later", "sys/reviews-old/a", "sys/edge/a", "sys/edges"] {
         let error = refusal(&store, write(name, 1)).await;
         assert_eq!(error, StoreError::ReservedKey(key(name)));
         assert!(error.to_string().contains("reserved for Factkeep: use a key"), "{error}");
@@ -408,21 +453,35 @@ pub async fn refuses_a_key_in_an_unknown_place_of_ours(store: impl Store, _: Tes
 
 /// Scenario: store: A known name is written
 pub async fn accepts_the_names_it_knows(store: impl Store, _: TestClock) {
-    let artifact =
-        Artifact { title: "July".into(), body: Body::Markdown("We spent 20.".into()), cites: vec![] };
+    let artifact = Artifact {
+        title: "July".into(),
+        body: Body::Markdown("We spent 20.".into()),
+        cites: vec![],
+        from_file: None,
+        trashed: false,
+    };
     let review = Review { act: Act::Approve, at: None, by: "Mai".into(), seal: None };
     let decision = Review::decision_key(&key("reports/july"));
     let task = serde_json::json!({"_task": {"title": "Write it"}});
     let lock = serde_json::json!({"_lock": {"until": "2026-03-02T12:00:00Z"}});
+    let edge = Edge {
+        ledger: "https://facts.example.com".into(),
+        workspace: "acme".into(),
+        scope: key("reports"),
+        commit: CommitId(7),
+        recorded_at: time("2026-03-02T12:00:00.250Z"),
+        left: 0,
+    };
     for (key, value) in [
         (key("reports/july"), artifact.to_value()),
         (decision, review.to_value()),
         (key("sys/tasks/2026-03-02/write"), task),
         (key("sys/locks/reports/july"), lock),
+        (Edge::key(), edge.to_value()),
     ] {
         let fact = Fact::new(value, Kind::Derived, Status::Proposed);
         let expected = vec![Expected { key: key.clone(), version: None }];
-        let writes = vec![Write { key: key.clone(), fact: fact.clone() }];
+        let writes = vec![Write::new(key.clone(), fact.clone())];
         store.commit(writes, expected, Author::default()).await.unwrap();
         assert_eq!(store.get_many(&[key], At::Latest).await.unwrap().remove(0).unwrap().fact, fact);
     }

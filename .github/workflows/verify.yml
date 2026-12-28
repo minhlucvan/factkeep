@@ -33,7 +33,9 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - run: pnpm install --frozen-lockfile
+      # Only the spec tool. The owner has not allowed the packages below `web` to be downloaded here yet: this system
+      # needs other files than the ones they said yes to. Nothing in `cargo xtask verify` needs them.
+      - run: pnpm install --frozen-lockfile --filter factkeep-dev-tools
       - run: cargo xtask verify
 
   # Tests only. The folder `openspec` is a symbolic link, which Git on Windows checks out

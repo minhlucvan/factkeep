@@ -138,7 +138,9 @@ fn the_map_says_who_you_are_and_where_things_are() {
         assert!(map.chars().count() <= 4_000, "{map}");
         assert!(map.contains(name) && map.contains("acme") && map.contains(wait), "{map}");
         let links = links(&map);
-        for place in ["/", "/artifacts", "/agents", "/activity", &format!("/?for={name}")] {
+        for place in
+            ["/", "/artifacts", "/agents", "/tips", "/plugins", "/activity", &format!("/?for={name}")]
+        {
             assert!(links.contains(place), "{place} is not in {links:?}");
         }
         for link in &links {
@@ -232,6 +234,9 @@ fn a_page_and_its_text_show_the_same() {
         "{text}"
     );
 
+    let writer = made("agents/writer", None, "The writer", &json!({"markdown": "Write."}));
+    server.post(&agent, "/v1/team/push", &json!({"artifacts": [writer]})).is(200);
+    server.post(&person, "/v1/login/agent", &json!({"as": "agents/helper"})).is(200);
     for (place, api) in
         [("/artifacts", "/api/home"), ("/agents", "/api/agents"), ("/activity", "/api/activity")]
     {
@@ -239,13 +244,20 @@ fn a_page_and_its_text_show_the_same() {
         let answer = get(&server, &cookie, api).is(200).json();
         let lists = ["artifacts", "agents", "changed"];
         let rows = lists.iter().find_map(|name| answer[name].as_array()).unwrap();
-        assert!(!rows.is_empty() || place == "/agents", "{place}");
+        assert!(rows.len() >= if place == "/agents" { 2 } else { 1 }, "{place}");
         for row in rows {
             // A task stands there by its address, and a review by what it is about.
             let key = row["of"]["key"].as_str().or(row["key"].as_str()).unwrap();
             assert!(text.contains(key.trim_start_matches("sys/tasks/")), "{place}: {row} is not in {text}");
             if let Some(title) = row["title"].as_str() {
                 assert!(text.contains(title), "{place}: {title}");
+            }
+            if place == "/agents" {
+                let line = text.lines().find(|line| line.split(' ').any(|word| word.ends_with(key))).unwrap();
+                let owner = row["owner"].as_str().map(|owner| format!("| owner {owner}"));
+                let by_hand = (row["by_hand"] == true).then(|| "| its key was made by hand".to_owned());
+                let whose = owner.or(by_hand).unwrap();
+                assert!(line.contains(&whose), "{line} does not say: {whose}");
             }
         }
     }
@@ -265,10 +277,19 @@ fn only_who_asks_for_html_gets_a_page() {
         server.ask("GET", path, &headers, b"").is(200)
     };
     let browser = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8";
-    for path in ["/", "/artifacts", "/agents", "/activity", "/w/prices/north"] {
+    let (old, new) = ("/team.js", "/built/");
+    for (path, app) in [
+        ("/", old),
+        ("/artifacts", old),
+        ("/agents", new),
+        ("/tips", new),
+        ("/plugins", old),
+        ("/activity", new),
+        ("/w/prices/north", old),
+    ] {
         for accept in [browser, "TEXT/HTML", "text/plain, text/html;q=0.5"] {
             let page = ask(Some(accept), path);
-            assert!(page.text().contains("/team.js"), "{accept} {path}");
+            assert!(page.text().contains(app), "{accept} {path}");
             assert_eq!(page.header("vary"), Some("Accept"));
         }
         let programs = [
@@ -418,9 +439,17 @@ fn a_name_of_another_workspace_is_no_name_here() {
         let nobody = read(&server, &ours, &path.replace("zebra", "nobody"));
         assert_eq!(answer.text().replace("zebra", "nobody"), nobody.text());
     }
-    for path in
-        ["/", "/artifacts", "/agents", "/activity", "/llms.txt", "/?for=agents/zebra", "/?by=people/zebra"]
-    {
+    for path in [
+        "/",
+        "/artifacts",
+        "/agents",
+        "/tips",
+        "/plugins",
+        "/activity",
+        "/llms.txt",
+        "/?for=agents/zebra",
+        "/?by=people/zebra",
+    ] {
         let text = read(&server, &ours, path).is(200).text();
         let asked = links(&text).iter().map(String::len).sum::<usize>();
         assert!(
@@ -445,6 +474,8 @@ fn a_program_without_a_key_is_not_led_to_a_page() {
         "/t/a",
         "/artifacts",
         "/agents",
+        "/tips",
+        "/plugins",
         "/activity",
         "/zebra",
         "/api/home",
@@ -464,7 +495,9 @@ fn a_program_without_a_key_is_not_led_to_a_page() {
     }
     // A person in a browser still comes to the page for signing in.
     assert!(server.ask("GET", "/", &[html], b"").is(200).text().contains("name=\"key\""));
-    assert_eq!(server.ask("GET", "/w/reports/a", &[html], b"").is(303).header("location"), Some("/"));
+    let page = server.ask("GET", "/w/reports/a", &[html], b"").is(200).text();
+    assert!(page.contains("name=\"key\"") && page.contains("name=\"to\" value=\"/w/reports/a\""), "{page}");
+    assert!(!page.contains("acme") && !page.contains("/team.js"), "{page}");
 }
 
 /// Scenario: agent-pages: A report gives orders
@@ -516,12 +549,31 @@ fn stored_words_stay_in_their_place() {
         "rests_on": [{"key": "bad/fact", "version": 1}, {"key": "bad/markdown", "version": 1}]}}],
         "expected": [{"key": "bad/rests", "version": null}]});
     server.post(&agent, "/v1/store/commit", &rests).is(200);
+    let learned =
+        json!({"title": EVIL, "when": EVIL, "do": EVIL, "why": EVIL, "not_when": EVIL, "ends_if": EVIL});
+    push(&server, &agent, &[json!({"key": "bad/tips/a", "saw": null, "artifact": {"_tip": learned}})]);
+    let words = json!(line);
+    let toml = format!(
+        "name = \"sales\"\nversion = \"1\"\nprotocol = 1\n[tools.lines]\nabout = {words}\nrun = [\"python3\"]\n"
+    );
+    let sha = factkeep_team::files::Hash::of(toml.as_bytes()).to_string();
+    server.with(&agent, "PUT", &format!("/v1/files/{sha}"), toml.as_bytes()).is(201);
+    let files = json!({"folder": {"plugin.toml": {"sha256": sha, "size": toml.len()}}});
+    push(&server, &agent, &[made("plugins/sales", None, EVIL, &files)]);
+    let judged = json!({"key": "plugins/sales", "saw": 1, "act": "approve", "text": ""});
+    server.post(&person, "/v1/team/review", &judged).is(200);
+    let asked = as_evil("/v1/team/query", &json!({"tool": "plugins/sales/lines", "question": EVIL}));
+    let asked = asked["task"].clone();
+    let end = json!({"task": asked, "saw": 1, "text": EVIL, "drop": true});
+    server.post(&person, "/v1/team/answer", &end).is(200);
     for (act, key) in [("comment", "bad/markdown"), ("refuse", "bad/html")] {
         let said = json!({"key": key, "saw": 1, "act": act, "text": EVIL, "at": null});
         server.post(&person, "/v1/team/review", &said).is(200);
     }
     let mut pages: Vec<String> =
-        ["/", "/artifacts", "/agents", "/activity", "/artifacts?facts=1"].map(str::to_owned).into();
+        ["/", "/artifacts", "/agents", "/tips", "/plugins", "/activity", "/artifacts?facts=1"]
+            .map(str::to_owned)
+            .into();
     pages.extend(tasks.iter().map(|task| page_of(task)));
     pages.extend(bodies.iter().map(|(name, _)| format!("/w/bad/{name}")));
     pages.extend(["fact", "rests"].map(|name| format!("/w/bad/{name}")));
@@ -597,4 +649,162 @@ fn reading_everything_writes_nothing() {
         assert!(seen.iter().any(|path| path.starts_with(part)), "{part} is not in {seen:?}");
     }
     assert_eq!(state(), before);
+}
+
+/// The lines of a text that begin with an address.
+fn rows<'a>(text: &'a str, start: &str) -> Vec<&'a str> {
+    text.lines().filter(|line| line.starts_with(start)).collect()
+}
+
+/// Scenario: agent-pages: An agent looks up the rules of a task
+#[test]
+fn a_task_names_its_scope_and_the_pages_that_applied() {
+    let folder = Folder::new();
+    let agent = folder.key("acme", "agents/writer", "work").1;
+    let person = folder.key("acme", "people/ana", "approve").1;
+    let server = folder.serve();
+    let cookie = sign_in(&server, &person);
+    let rules = |key: &str, saw: Option<u64>| {
+        let words = json!({"markdown": format!("Be brief, after {saw:?}")});
+        push(&server, &person, &[made(key, saw, "How we work", &words)]);
+    };
+    let approve = |key: &str, saw: u32| {
+        let judge = json!({"key": key, "saw": saw, "act": "approve"});
+        server.post(&person, "/v1/team/review", &judge).is(200);
+    };
+    let tasks = json!([{"name": "a", "title": "a", "goal": "x", "scope": "prices/"},
+        {"name": "b", "title": "b", "goal": "x"}]);
+    let tasks = assign(&server, &person, &tasks);
+    let text = |task: &str| read(&server, &agent, &page_of(task)).is(200).text();
+
+    let fixes = "The claim fixes the pages";
+    assert!(text(&tasks[0]).contains("scope: prices\n") && text(&tasks[0]).contains(fixes));
+    assert!(!text(&tasks[1]).contains("scope: ") && !text(&tasks[1]).contains(fixes));
+    // Before there is a page, a claim finds none.
+    let held =
+        server.post(&agent, "/v1/team/claim", &json!({"task": tasks[0]})).is(200).json()["held"].clone();
+    let none = text(&tasks[0]);
+    assert!(none.contains("No page said how work is done") && !none.contains(fixes), "{none}");
+    server.post(&agent, "/v1/team/give_up", &json!({"held": held, "note": "Later"})).is(200);
+
+    rules("how-we-work", None);
+    approve("how-we-work", 1);
+    rules("prices/how-we-work", None);
+    server.post(&agent, "/v1/team/claim", &json!({"task": tasks[0]})).is(200);
+    // What a person does later changes nothing about the claim.
+    rules("how-we-work", Some(1));
+    approve("how-we-work", 2);
+    approve("prices/how-we-work", 1);
+    let text = text(&tasks[0]);
+    let shown = [
+        "/w/how-we-work?v=1 | approved at the claim",
+        "/w/prices/how-we-work?v=1 | not approved at the claim",
+    ];
+    assert_eq!(rows(&text, "/w/"), shown, "{text}");
+    let headers = [("Cookie", cookie.as_str()), ("Accept", "text/plain")];
+    let same = server.ask("GET", &page_of(&tasks[0]), &headers, b"").is(200).text();
+    assert_eq!(rows(&same, "/w/"), shown);
+}
+
+/// Scenario: agent-pages: An agent reads the board of one scope
+#[test]
+fn the_board_of_one_scope_has_all_of_it_and_nothing_else() {
+    let folder = Folder::new();
+    let person = folder.key("acme", "people/ana", "approve").1;
+    let server = folder.serve();
+    let title = "long ".repeat(30);
+    let make = |scope: &str, count: usize| {
+        let one = |at: usize| json!({"name": format!("n{at}"), "title": title, "goal": "x", "scope": scope});
+        assign(&server, &person, &(0..count).map(one).collect())
+    };
+    let inside = [make("prices", 90), make("prices/energy", 90)].concat();
+    let outside = [make("prices-old", 90), make("reports", 5)].concat();
+    let parts = parts(&server, &person, "/?scope=prices");
+    assert!(parts.len() > 1, "it must be long");
+    let all = content(&parts);
+    let found = rows(&all, "/t/");
+    let has =
+        |task: &String| found.iter().filter(|row| row.starts_with(&format!("{} ", page_of(task)))).count();
+    assert!(inside.iter().all(|task| has(task) == 1));
+    assert!(outside.iter().all(|task| has(task) == 0));
+    assert!(found.iter().all(|row| row.contains(" | in prices")), "{found:?}");
+    read(&server, &person, "/?scope=a//b").refused(400, "invalid");
+    assert!(read(&server, &person, "/llms.txt").text().contains("scope"));
+}
+
+/// Scenario: agent-pages: An agent looks up what was learned in a scope
+/// Scenario: agent-pages: An agent reads about a result in doubt
+#[test]
+fn an_agent_reads_what_was_learned_and_what_is_in_doubt() {
+    let folder = Folder::new();
+    let writer = folder.key("acme", "agents/writer", "work").1;
+    let reader = folder.key("acme", "agents/reader", "read").1;
+    let person = folder.key("acme", "people/ana", "approve").1;
+    let server = folder.serve();
+    let learn = |key: &str, saw: Option<u64>, what: &str| {
+        let tip = json!({"title": format!("About {what}"), "when": "Two bills differ", "do": what,
+            "why": "It was wrong", "not_when": "Never else", "ends_if": "One bill"});
+        push(&server, &writer, &[json!({"key": key, "saw": saw, "artifact": {"_tip": tip}})]);
+    };
+    let judge = |key: &str, saw: u32, act: &str| {
+        let judge = json!({"key": key, "saw": saw, "act": act, "text": "So"});
+        server.post(&person, "/v1/team/review", &judge).is(200);
+    };
+    learn("prices/tips/ask", None, "Ask first");
+    judge("prices/tips/ask", 1, "approve");
+    learn("prices/tips/ask", Some(1), "Ask twice");
+    learn("prices/tips/round", None, "Round down");
+    learn("prices-old/tips/no", None, "Elsewhere");
+    let task = json!([{"name": "may", "title": "May", "goal": "x", "scope": "prices"}]);
+    assign(&server, &person, &task);
+    let held = server.post(&writer, "/v1/team/claim", &json!({})).is(200).json()["held"].clone();
+    let results =
+        ["prices/may", "prices/june"].map(|key| made(key, None, key, &json!({"markdown": "Words"})));
+    let done = json!({"held": held, "done": true, "note": "x", "used": [{"key": "prices/tips/ask", "version": 1}],
+        "artifacts": results});
+    server.post(&writer, "/v1/team/push", &done).is(200);
+    judge("prices/may", 1, "approve");
+    push(&server, &writer, &[made("prices/other", None, "Other", &json!({"markdown": "Words"}))]);
+
+    let text = read(&server, &reader, "/tips?scope=prices").is(200).text();
+    let (outside, inside) = apart(&text);
+    let inside = inside.concat();
+    let line = |words: &[&str]| inside.lines().any(|line| words.iter().all(|word| line.contains(word)));
+    let ask = "/w/prices/tips/ask?v=";
+    assert!(line(&[&format!("{ask}1"), "Every agent gets it", "helped in 1 of 1 judged tasks"]), "{text}");
+    assert!(line(&[&format!("{ask}2"), "waits for a person", "agents/writer"]), "{text}");
+    assert!(line(&["/w/prices/tips/round?v=1", "Only its writer gets it", "nobody judged"]), "{text}");
+    assert!(line(&["agents/writer", "1 task"]), "{text}");
+    for words in ["Ask first", "Ask twice", "Round down", "Two bills differ", "Never else", "One bill"] {
+        assert!(inside.contains(words) && !outside.contains(words), "{words}: {text}");
+    }
+    assert!(!text.contains("Elsewhere"), "{text}");
+    assert!(read(&server, &reader, "/tips").is(200).text().contains("Elsewhere"));
+    read(&server, &reader, "/tips?scope=a//b").refused(400, "invalid");
+    assert!(!read(&server, &reader, "/").text().contains("in doubt"));
+
+    judge("prices/tips/ask", 1, "refuse");
+    let text = read(&server, &reader, "/tips?scope=prices").is(200).text();
+    assert!(text.contains("Only its writer gets it") && !text.contains("Every agent gets it"), "{text}");
+    let doubt = "/w/prices/tips/ask?v=1";
+    let board = apart(&read(&server, &reader, "/").text()).1.concat();
+    let row = board
+        .lines()
+        .find(|line| line.contains("in doubt") && line.contains("may"))
+        .expect("the board names it");
+    assert!(row.starts_with("/w/prices/may?v=1 |") && row.contains(doubt), "{row}");
+    let waits = board.split("## Tasks").next().unwrap();
+    assert_eq!(
+        waits.matches("/w/prices/june").count(),
+        1,
+        "nobody decided on it, and it is there once: {board}"
+    );
+    assert!(!read(&server, &reader, "/w/prices/other").text().contains("in doubt"), "it used none");
+    let result = read(&server, &reader, "/w/prices/may").text();
+    assert!(result.lines().any(|line| line.starts_with("in doubt:") && line.contains(doubt)), "{result}");
+    judge("prices/may", 1, "approve");
+    judge("prices/june", 1, "refuse");
+    for path in ["/", "/w/prices/may"] {
+        assert!(!read(&server, &reader, path).text().contains("in doubt"), "{path}");
+    }
 }

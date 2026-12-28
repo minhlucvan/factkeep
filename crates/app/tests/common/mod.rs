@@ -4,9 +4,9 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
 
-use factkeep_app::{Facts, Fields, Finding, Reason, Search, Seen, View, Written};
+use factkeep_app::{Facts, Fields, Finding, Moved, Reason, Search, Seen, View, Written};
 use factkeep_contract::{
-    At, Author, Clock, Committed, Expected, Fact, Key, Kind, Page, Record, Status, Store, StoreError,
+    At, Author, Clock, Commit, Committed, Expected, Fact, Key, Kind, Page, Record, Status, Store, StoreError,
     Timestamp, Version, Write,
 };
 use factkeep_store_memory::MemoryStore;
@@ -44,7 +44,7 @@ impl World {
     /// Writes a fact past the app, as the team does with its tasks.
     pub fn put(&self, name: &str, fact: Fact) {
         let expected = vec![Expected { key: key(name), version: None }];
-        let write = Write { key: key(name), fact };
+        let write = Write::new(key(name), fact);
         block_on(self.store.commit(vec![write], expected, Author::default())).unwrap();
     }
 
@@ -53,9 +53,26 @@ impl World {
         let expected =
             all.iter().map(|(name, saw, _)| Expected { key: key(name), version: saw.map(Version) });
         let expected = expected.collect();
-        let writes = all.into_iter().map(|(name, _, fact)| Write { key: key(name), fact }).collect();
+        let writes = all.into_iter().map(|(name, _, fact)| Write::new(key(name), fact)).collect();
         let by = Author { person: Some(person.into()), ..Author::default() };
         block_on(self.store.commit(writes, expected, by)).unwrap();
+    }
+
+    /// Moves one fact, with what belongs to it.
+    pub fn go(&self, from: &str, to: &str) -> Moved {
+        block_on(self.facts.rename(&key(from), &key(to), false, false)).unwrap()
+    }
+
+    /// The same store for this agent.
+    pub fn agent(&self, name: &str) -> Facts<Arc<MemoryStore>> {
+        let time = Arc::clone(&self.time);
+        let clock: Clock = Arc::new(move || Timestamp::from_millis(time.load(Ordering::SeqCst)).unwrap());
+        let by = Author { agent: Some(name.into()), ..Author::default() };
+        Facts::new(Arc::clone(&self.store), clock).by(by)
+    }
+
+    pub fn store(&self) -> &MemoryStore {
+        &self.store
     }
 
     pub fn seen(&self, name: &str) -> Seen {
@@ -129,7 +146,7 @@ impl Restless {
     pub fn facts(limit: u64) -> Facts<Self> {
         let (_, clock) = clock();
         let store = MemoryStore::new(clock.clone());
-        let write = Write { key: key("a"), fact: Fact::new(0, Kind::Observed, Status::Supported) };
+        let write = Write::new(key("a"), Fact::new(0, Kind::Observed, Status::Supported));
         block_on(store.commit(
             vec![write],
             vec![Expected { key: key("a"), version: None }],
@@ -144,7 +161,7 @@ impl Restless {
         let done = self.commits.fetch_add(1, Ordering::SeqCst);
         if done < self.limit {
             let fact = Fact::new(done + 1, Kind::Observed, Status::Supported);
-            let write = |name| Write { key: key(name), fact: fact.clone() };
+            let write = |name| Write::new(key(name), fact.clone());
             let expected = vec![
                 Expected { key: key("a"), version: Some(Version(done + 1)) },
                 Expected { key: key("b"), version: (done > 0).then_some(Version(done)) },
@@ -173,12 +190,7 @@ impl Store for Restless {
         answer
     }
 
-    async fn commit(
-        &self,
-        writes: Vec<Write>,
-        expected: Vec<Expected>,
-        by: Author,
-    ) -> Result<Committed, StoreError> {
-        self.store.commit(writes, expected, by).await
+    async fn apply(&self, commit: Commit) -> Result<Committed, StoreError> {
+        self.store.apply(commit).await
     }
 }

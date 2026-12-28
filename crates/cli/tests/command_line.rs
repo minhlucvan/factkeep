@@ -11,6 +11,10 @@ use tempfile::TempDir;
 fn command(folder: &Path, args: &[&str]) -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_factkeep"));
     command.args(args).current_dir(folder).stdin(Stdio::null());
+    // The one who runs the tests may be logged in somewhere, and no test may write there.
+    for name in ["XDG_CONFIG_HOME", "APPDATA"] {
+        command.env(name, concat!(env!("CARGO_TARGET_TMPDIR"), "/nobody"));
+    }
     // The tests may themselves be run by an agent.
     for name in ["STORE", "AGENT", "MODEL", "SESSION", "PERSON"] {
         command.env_remove(format!("FACTKEEP_{name}"));
@@ -151,7 +155,7 @@ fn init_never_replaces_a_project_file() {
 fn init_can_be_tried_and_needs_a_lasting_store() {
     let folder = folder();
     let made = json(folder.path(), &["init", "--store", "vault://./notes", "--dry-run"]);
-    assert_eq!(made["made"].as_array().unwrap().len(), 2);
+    assert_eq!(made["made"].as_array().unwrap().len(), 3);
     for wrong in [
         &["init"][..],
         &["init", "--store", "memory://"],
@@ -160,6 +164,44 @@ fn init_can_be_tried_and_needs_a_lasting_store() {
         assert_eq!(code(&run(folder.path(), wrong)), 2, "{wrong:?}");
     }
     assert_eq!(fs::read_dir(folder.path()).unwrap().count(), 0);
+}
+
+/// Scenario: command-line: A new vault is started
+#[test]
+fn a_new_vault_follows_a_rename_by_hand() {
+    let folder = folder();
+    let here = folder.path();
+    git(here, &["init", "--quiet"]);
+    let made = json(here, &["init", "--store", "vault://./notes"]);
+    assert!(made["made"][1].as_str().unwrap().ends_with("factkeep.toml"), "{made}");
+    json(here, &["add", "spend", "--value", "1", "--kind", "asserted"]);
+    json(here, &["set", "spend", "--saw", "1", "--value", "2"]);
+    fs::rename(here.join("notes/spend.md"), here.join("notes/costs.md")).unwrap();
+    git(here, &["add", "--all"]);
+    git(here, &["commit", "--quiet", "-m", "Rename by hand"]);
+    assert_eq!(json(here, &["get", "spend"])["facts"][0]["key"], "costs");
+    assert_eq!(json(here, &["get", "costs"])["facts"][0]["version"], 2);
+}
+
+/// Scenario: command-line: Notes are there already
+#[test]
+fn init_changes_nothing_in_a_vault_with_notes() {
+    let folder = folder();
+    let here = folder.path();
+    git(here, &["init", "--quiet"]);
+    let notes = here.join("notes");
+    fs::create_dir(&notes).unwrap();
+    fs::write(notes.join("spend.md"), "---\nstatus: supported\nvalue: 1\nkind: asserted\n---\n# Spend\n")
+        .unwrap();
+    git(here, &["add", "--all"]);
+    git(here, &["commit", "--quiet", "-m", "Notes"]);
+    json(here, &["init", "--store", "vault://./notes"]);
+    assert_eq!(fs::read_dir(&notes).unwrap().count(), 1);
+    fs::rename(notes.join("spend.md"), notes.join("costs.md")).unwrap();
+    git(here, &["add", "--all"]);
+    git(here, &["commit", "--quiet", "-m", "Rename by hand"]);
+    assert_eq!(code(&run(here, &["get", "spend"])), 2);
+    assert_eq!(json(here, &["get", "costs"])["facts"][0]["version"], 1);
 }
 
 /// Scenario: command-line: An agent asks for JSON
@@ -212,7 +254,10 @@ fn a_closed_pipe_is_no_crash() {
     for args in ["--store memory:// find", "--help", "find --help"] {
         // The reader is gone before the program starts to write.
         let line = format!("{{ sleep 0.2; '{program}' {args}; echo \"ended $?\" >&2; }} | true");
-        let output = Command::new("sh").args(["-c", &line]).current_dir(folder.path()).output().unwrap();
+        let mut shell = Command::new("sh");
+        shell.args(["-c", &line]).current_dir(folder.path());
+        shell.env("XDG_CONFIG_HOME", folder.path()).env("APPDATA", folder.path());
+        let output = shell.output().unwrap();
         assert_eq!(err(&output), "ended 0\n", "{args}");
     }
 }
@@ -238,6 +283,12 @@ fn one_past_view_at_most() {
 }
 
 /// Runs Git. A new vault gets a name of its own, because a build machine has none.
+fn said_by_git(folder: &Path, args: &[&str]) -> String {
+    let output = Command::new("git").args(args).current_dir(folder).output().unwrap();
+    assert!(output.status.success(), "{args:?}: {}", err(&output));
+    out(&output)
+}
+
 fn git(folder: &Path, args: &[&str]) {
     let run = |args: &[&str]| {
         assert!(Command::new("git").args(args).current_dir(folder).status().unwrap().success());
@@ -313,14 +364,17 @@ fn a_bad_note_is_not_a_missing_fact() {
     }
 }
 
-/// Scenario: changing-facts: A move meets a fact that cannot be read
+/// A move writes nothing but the page, so a damaged note elsewhere is no reason to refuse it.
 #[test]
-fn a_move_needs_every_note() {
+fn a_move_needs_only_its_own_note() {
     let folder = vault_with_bad_notes();
-    let output = run(folder.path(), &["mv", "good", "better", "--json"]);
-    let refused: Value = serde_json::from_slice(&output.stderr).unwrap();
-    assert_eq!((code(&output), &refused["code"]), (2, &json!("unreadable")), "{refused}");
-    assert!(!folder.path().join("notes/better.md").exists());
+    let refused = run(folder.path(), &["mv", "bad", "worst", "--json"]);
+    let refused: Value = serde_json::from_slice(&refused.stderr).unwrap();
+    assert_eq!(refused["code"], "unreadable", "{refused}");
+    let bad = fs::read(folder.path().join("notes/bad.md")).unwrap();
+    json(folder.path(), &["mv", "good", "better"]);
+    assert!(folder.path().join("notes/better.md").exists() && !folder.path().join("notes/good.md").exists());
+    assert_eq!(fs::read(folder.path().join("notes/bad.md")).unwrap(), bad);
 }
 
 /// Scenario: asking: A public view meets a fact that cannot be read
@@ -479,7 +533,7 @@ fn a_project_from_start_to_finish(address: &str) {
     json(here, &["link", "team/pace", "team/spend"]);
     json(here, &["mv", "team/spend", "costs/spend"]);
     assert_eq!(code(&run(here, &["check"])), 0, "{}", out(&run(here, &["check"])));
-    assert_eq!(json(here, &["history", "team/spend"])["versions"].as_array().unwrap().len(), 3);
+    assert_eq!(json(here, &["history", "team/spend"])["versions"].as_array().unwrap().len(), 2);
 
     let batch = here.join("batch.json");
     fs::write(&batch, r#"[{"key": "team/days", "set": {"value": 30, "kind": "asserted"}}]"#).unwrap();
@@ -497,6 +551,41 @@ fn a_project_in_sqlite() {
 #[test]
 fn a_project_in_a_vault() {
     a_project_from_start_to_finish("vault://./knowledge");
+}
+
+/// Scenario: review: Someone reads what was approved
+/// Scenario: review: Someone reads what was refused
+#[test]
+fn deciding_an_older_version_again_hides_no_decision() {
+    for (newest, older, act) in [
+        (&["refuse", "price", "Wrong.", "--saw", "2"][..], &["approve", "price", "--saw", "1"][..], "refuse"),
+        (&["approve", "price", "--saw", "2"], &["refuse", "price", "Old.", "--saw", "1"], "approve"),
+    ] {
+        let folder = folder();
+        let here = folder.path();
+        let ana = |args: &[&str]| {
+            let output = run_with(here, &[("FACTKEEP_PERSON", "ana")], args);
+            assert_eq!(code(&output), 0, "{args:?}: {}", err(&output));
+        };
+        json(here, &["init", "--store", "sqlite://facts.db"]);
+        ana(&["add", "price", "--value", "1", "--kind", "asserted"]);
+        ana(&["set", "price", "--saw", "1", "--value", "2"]);
+        ana(newest);
+        let answers = || {
+            let check: Value = serde_json::from_slice(&run(here, &["check", "--json"]).stdout).unwrap();
+            [
+                json(here, &["get", "price"])["facts"][0].clone(),
+                json(here, &["find", "price"])["facts"][0].clone(),
+                json(here, &["explain", "price"])["fact"].clone(),
+                check,
+            ]
+        };
+        let before = answers();
+        assert_eq!(before[0]["decision"]["act"], act, "{}", before[0]);
+        assert_eq!(before[3].to_string().contains("Wrong."), act == "refuse", "{}", before[3]);
+        ana(older);
+        assert_eq!(answers(), before);
+    }
 }
 
 /// Scenario: review: There is nothing to check
@@ -732,13 +821,23 @@ fn a_vault_with_a_folder_sys_can_be_used() {
     assert_eq!(json(here, &["get", "sys/notes/a"])["facts"][0]["fact"]["value"], 2);
     json(here, &["explain", "sys/notes/a"]);
     assert_eq!(code(&run(here, &["check"])), 0);
-    for extra in [&["--dry-run"][..], &[]] {
-        let output = run(here, &[&["mv", "spend", "costs"], extra].concat());
-        assert_eq!(code(&output), 2, "{}", out(&output));
-        assert!(err(&output).contains("`sys/notes/a`") && err(&output).contains("rename it"));
-    }
-    assert!(!here.join("notes/costs.md").exists());
-    json(here, &["set", "spend", "--saw", "1", "--value", "5"]);
+    let file = here.join("notes/sys/notes/a.md");
+    let head = || said_by_git(here, &["rev-parse", "HEAD"]);
+    let before = head();
+    json(here, &["mv", "spend", "costs", "--dry-run"]);
+    assert_eq!(head(), before);
+    json(here, &["mv", "spend", "costs"]);
+    assert_eq!(fs::read(&file).unwrap(), note.as_bytes());
+    // All that Git has since then: the note is in none of it, and nothing waits for a commit.
+    let touched = said_by_git(here, &["diff", "--name-only", "--no-renames", before.trim(), "HEAD"]);
+    assert!(touched.contains("notes/costs.md") && !touched.contains("sys"), "{touched}");
+    let commits =
+        said_by_git(here, &["log", "--format=", "--name-only", &format!("{}..HEAD", before.trim())]);
+    assert!(!commits.contains("sys/notes"), "{commits}");
+    assert_eq!(said_by_git(here, &["status", "--porcelain", "--", "notes"]), "");
+    assert_eq!(code(&run(here, &["check"])), 0, "a move makes nothing stale");
+    json(here, &["set", "costs", "--saw", "1", "--value", "5"]);
+    assert_eq!(fs::read(&file).unwrap(), note.as_bytes());
     let check: Value = serde_json::from_slice(&run(here, &["check", "--json"]).stdout).unwrap();
     assert_eq!(keys(&check["findings"]), ["sys/notes/a"]);
 }
@@ -900,6 +999,7 @@ fn every_example_in_the_help_works() {
     for line in writes.into_iter().chain(reads) {
         let mut shell = Command::new("sh");
         shell.args(["-c", line]).current_dir(here);
+        shell.env("XDG_CONFIG_HOME", here).env("APPDATA", here);
         for name in ["AUTHOR", "COMMITTER"] {
             shell
                 .env(format!("GIT_{name}_NAME"), "Test")

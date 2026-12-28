@@ -6,11 +6,11 @@ use serde_json::{Value, json};
 
 use crate::client::{Counter, Folder, HELLO, Server, commit, said};
 
-fn task(name: &str) -> Value {
+pub fn task(name: &str) -> Value {
     json!({"name": name, "title": format!("Do {name}"), "goal": "Write it down"})
 }
 
-fn assign(server: &Server, key: &str, tasks: &[Value]) -> Vec<Value> {
+pub fn assign(server: &Server, key: &str, tasks: &[Value]) -> Vec<Value> {
     let made = server.post(key, "/v1/team/assign", &json!({"tasks": tasks})).is(200).json();
     made["tasks"].as_array().unwrap().clone()
 }
@@ -214,7 +214,14 @@ fn a_stop_finishes_what_runs() {
     folder.serve().with(&key, "GET", &format!("/v1/files/{sha}"), b"").is(200);
 }
 
-fn send(stream: &mut std::net::TcpStream, method: &str, path: &str, key: &str, length: usize, body: &[u8]) {
+pub fn send(
+    stream: &mut std::net::TcpStream,
+    method: &str,
+    path: &str,
+    key: &str,
+    length: usize,
+    body: &[u8],
+) {
     let head = format!(
         "{method} {path} HTTP/1.1\r\nHost: x\r\nConnection: close\r\nAuthorization: Bearer {key}\r\n\
          Content-Length: {length}\r\n\r\n"
@@ -628,7 +635,7 @@ fn approve(server: &Server, person: &str, key: &str, version: u64) {
 }
 
 /// Stores a file and gives what a folder says about it.
-fn keep(server: &Server, key: &str, text: &str) -> Value {
+pub fn keep(server: &Server, key: &str, text: &str) -> Value {
     let sha = factkeep_team::files::Hash::of(text.as_bytes()).to_string();
     let sent = server.with(key, "PUT", &format!("/v1/files/{sha}"), text.as_bytes());
     assert!(matches!(sent.status, 200 | 201), "{sent:?}");

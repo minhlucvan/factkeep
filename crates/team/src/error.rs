@@ -1,4 +1,4 @@
-use factkeep_contract::{Key, StoreError, Timestamp, Version};
+use factkeep_contract::{Dependency, Key, StoreError, Timestamp, Version};
 use serde::Serialize;
 
 use crate::shapes::Role;
@@ -7,7 +7,7 @@ use crate::shapes::Role;
 #[derive(Clone, Debug, PartialEq, thiserror::Error)]
 pub enum Error {
     /// The key does not allow this.
-    #[error("your key may {}, and {what} needs {}: ask a person who may", .has.may(), .needs.may())]
+    #[error("your key may {}, and {what} needs {}: ask a person who may", .has.word(), .needs.word())]
     Forbidden {
         /// What was asked.
         what: &'static str,
@@ -65,6 +65,45 @@ pub enum Error {
         "a person took back every approved version of `{0}`, so it gets no task: ask for an approval of a better one"
     )]
     Withdrawn(Key),
+    /// An agent asks for more than its place allows.
+    #[error(
+        "`{agent}` only sees: it may read and answer questions under a page, and not {what}. Nothing was written. A \
+         person can give it another place in its `agent.toml` and approve that"
+    )]
+    OnlySees {
+        /// The agent.
+        agent: Key,
+        /// What it asked for.
+        what: &'static str,
+    },
+    /// An agent asks for something that only people do, whatever its key allows.
+    #[error("only a person may do this, and `{agent}` is an agent: ask one for {what}. Nothing was written")]
+    OnlyPeople {
+        /// The agent.
+        agent: Key,
+        /// What it asked for.
+        what: &'static str,
+    },
+    /// A person took this agent out of the team.
+    #[error(
+        "a person took `{0}` out of the team, so it gets no work and writes nothing: ask them to take it in again"
+    )]
+    Out(Key),
+    /// A yes would put a draft where something stands. Nothing was written.
+    #[error(
+        "something stands at `{0}` already, and a yes replaces nothing: nothing was written. Read what is there, then \
+         choose another place, or leave the draft with its task"
+    )]
+    PlaceTaken(Key),
+    /// Another mandate has this name, also if it still waits. Nothing was written.
+    #[error(
+        "there is a mandate at `{}` already, at version {}: nothing was written. Take another name, or read that one and \
+         hand in a new version of it with the version that you saw", .0.key, .0.version.0
+    )]
+    NameTaken(Dependency),
+    /// The words that a suggestion changes do not stand on the page any more. Nothing was written.
+    #[error("{0}")]
+    WordsGone(String),
     /// Something moved since it was read. Nothing was written.
     #[error("{}: nothing was written. Read the newest versions, put your changes on them, and push again", moved(.0))]
     Conflict(Vec<Moved>),
@@ -109,24 +148,33 @@ pub struct Report {
     /// What moved, if something did.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub moved: Vec<Moved>,
+    /// The mandate that has this name, if that is why.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub taken: Option<Dependency>,
 }
 
 impl Error {
     /// The error as data.
     pub fn report(&self) -> Report {
         let moved = if let Self::Conflict(moved) = self { moved.clone() } else { Vec::new() };
-        Report { code: self.code(), message: self.to_string(), moved }
+        let taken = if let Self::NameTaken(there) = self { Some(there.clone()) } else { None };
+        Report { code: self.code(), message: self.to_string(), moved, taken }
     }
 
     fn code(&self) -> &'static str {
         match self {
-            Self::Forbidden { .. } => "forbidden",
+            Self::Forbidden { .. } | Self::OnlyPeople { .. } => "forbidden",
             Self::NotFound(_) => "not_found",
             Self::Taken { .. } => "taken",
             Self::NotReady { .. } => "not_ready",
             Self::Lost { .. } => "lost",
             Self::Locked { .. } => "locked",
             Self::Withdrawn(_) => "withdrawn",
+            Self::OnlySees { .. } => "only_sees",
+            Self::Out(_) => "out",
+            Self::PlaceTaken(_) => "place_taken",
+            Self::NameTaken(_) => "name_taken",
+            Self::WordsGone(_) => "words_gone",
             Self::Conflict(_) => "conflict",
             Self::Invalid(_) => "invalid",
             Self::Busy => "busy",

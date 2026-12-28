@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use factkeep_contract::{Artifact, Key, Record};
+use factkeep_contract::{Artifact, Body, Key, Mandate, Record};
 
 use super::disk::{Disk, trouble};
 use super::list::Is;
@@ -12,6 +12,7 @@ use super::pull::{fetch, lay_out};
 use super::push::{Found, body, now, send};
 use super::{Desk, Stopped};
 use crate::artifact::heading;
+use crate::mandates::{name_in_words, title_of_words};
 use crate::names;
 use crate::shapes::Made;
 
@@ -67,6 +68,31 @@ pub fn save(desk: &dyn Desk, record: Record, into: Option<&Path>) -> Result<Path
     Ok(into)
 }
 
+fn is_mandate(found: &Found) -> bool {
+    found.kind == Is::Folder && Mandate::is_place(&found.key)
+}
+
+/// The first heading in the words of a mandate. If the words are as before, a person may have written another title since,
+/// and that stays.
+pub(super) fn mandate_title(
+    disk: &Disk,
+    found: &Found,
+    body: &Body,
+    before: Option<&Record>,
+) -> Option<String> {
+    let words = |body: &Body| match body {
+        Body::Folder(files) => files.get(Mandate::WORDS).cloned(),
+        _ => None,
+    };
+    let now = words(body).filter(|_| is_mandate(found))?;
+    let old = before.and_then(|before| words(&Artifact::read(&before.fact)?.ok()?.body));
+    if old == Some(now) {
+        return None;
+    }
+    let text = disk.read(&format!("{}/{}", found.path, Mandate::WORDS)).ok()??;
+    title_of_words(std::str::from_utf8(&text).ok()?)
+}
+
 /// Makes an artifact from a file or a folder, and sends its large files. `before` is the version that it changes.
 pub fn made(
     desk: &dyn Desk,
@@ -102,10 +128,11 @@ pub fn made(
     let (old_title, cites) = old.map(|old| (old.title, old.cites)).unwrap_or_default();
     let last = found.key.as_str().rsplit('/').next().unwrap_or_default().to_owned();
     let title = title
+        .or_else(|| mandate_title(&disk, &found, &body, before))
         .or(Some(old_title).filter(|title| !title.is_empty()))
         .or_else(|| heading(&body))
-        .unwrap_or(last);
-    let artifact = Artifact { title, body, cites };
+        .unwrap_or_else(|| if is_mandate(&found) { name_in_words(&found.key) } else { last });
+    let artifact = Artifact { title, body, cites, from_file: None, trashed: false };
     send(desk, &disk, &found, &artifact)?;
     Ok(Made { key: found.key, saw: before.map(|before| before.version), artifact: artifact.to_value() })
 }

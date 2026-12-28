@@ -42,7 +42,23 @@ fn no_way_leads_to_another_workspace() {
         ("/v1/team/ask", json!({"held": held, "question": "x"})),
         ("/v1/team/answer", json!({"task": task, "saw": 2, "text": "x", "drop": true})),
         ("/v1/team/give_up", json!({"held": held, "note": "x"})),
+        (
+            "/v1/team/ask_page",
+            json!({"page": {"key": key, "version": 1}, "for": "agents/x", "question": "x"}),
+        ),
+        ("/v1/team/reply", json!({"held": held, "text": "x"})),
+        ("/v1/team/under", json!({"page": key})),
+        ("/v1/team/keep", json!({"question": task, "saw": 1, "page": 1, "text": "x"})),
+        ("/v1/team/make_work", json!({"question": task, "saw": 1, "title": "x", "goal": "x"})),
+        ("/v1/team/close", json!({"question": task, "saw": 1})),
         ("/v1/team/outbox", json!({})),
+        ("/v1/team/agents", json!({})),
+        ("/v1/team/today", json!({})),
+        ("/v1/team/seen", json!({"upto": 0})),
+        ("/v1/team/journal", json!({})),
+        ("/v1/team/beginning", json!({})),
+        ("/v1/team/member", json!({"agent": "agents/x", "stands": "team"})),
+        ("/v1/team/tips", json!({})),
         ("/v1/team/task", json!({"task": task})),
         ("/v1/team/board", json!({})),
         ("/v1/team/changed", json!({"since": 0})),
@@ -423,4 +439,99 @@ fn a_long_list_in_a_task_is_refused_at_once() {
         let took = time(json!({"tasks": [task]}));
         assert!(took < only_read + Duration::from_millis(1_000), "{took:?}, and {only_read:?} to read it");
     }
+}
+
+/// Scenario: identity: An agent takes a rule away
+/// Scenario: identity: A page would leave its space
+#[test]
+fn a_move_goes_around_no_right() {
+    let folder = Folder::new();
+    let person = folder.key("acme", "people/ana", "approve").1;
+    let agent = folder.key("acme", "agents/writer", "work").1;
+    let other = folder.key("beta", "people/bo", "approve").1;
+    let server = folder.serve();
+    for name in ["handbook/prices", "plan", "good", "bad"] {
+        server.write(&person, name, &json!(name), "proposed").is(200);
+    }
+    server.write(&other, "secret", &json!("zebra"), "proposed").is(200);
+    let judge = |name: &str, act: &str| {
+        let ask = json!({"key": name, "saw": 1, "act": act, "text": "I looked"});
+        server.post(&person, "/v1/team/review", &ask).is(200);
+    };
+    judge("plan", "comment");
+    judge("good", "approve");
+    judge("bad", "refuse");
+    let fact = |key: &str, name: &str| {
+        let found = server.post(key, "/v1/store/get", &json!({"keys": [name]})).is(200).json();
+        let fact = found["records"][0]["fact"].clone();
+        // Of a page that is not there, someone can only guess what it says.
+        if fact.is_null() { json!({"value": 1, "kind": "asserted", "status": "proposed"}) } else { fact }
+    };
+    let commit = |key: &str, moves: &[(&str, &str)]| {
+        let write = |(from, to): &(&str, &str)| json!({"key": to, "from": from, "fact": fact(&person, from)});
+        let seen = |(from, to): &(&str, &str)| [json!({"key": from, "version": 1}), json!({"key": to})];
+        let writes: Vec<Value> = moves.iter().map(write).collect();
+        let expected: Vec<Value> = moves.iter().flat_map(seen).collect();
+        server.post(key, "/v1/store/commit", &json!({"writes": writes, "expected": expected}))
+    };
+    let state = || server.post(&person, "/v1/store/changed", &json!({"after": 0, "limit": 1000})).json();
+    let before = state();
+    let said = "sys/reviews/plan/c1";
+    for moves in [
+        &[("handbook/prices", "prices")][..],
+        &[("good", "best"), ("sys/reviews/good/decision", "sys/reviews/best/decision")],
+        &[("plan", "handbook/plan"), (said, "sys/reviews/handbook/plan/c1")],
+        &[("plan", "agents/seller/plan"), (said, "sys/reviews/agents/seller/plan/c1")],
+        &[("sys/reviews/good/decision", "sys/reviews/plan/decision")],
+        &[("sys/reviews/good/decision", "mine")],
+        &[("plan", "sys/reviews/good/c2")],
+    ] {
+        commit(&agent, moves).refused(403, "forbidden");
+        assert_eq!(state(), before, "{moves:?}");
+    }
+    // What was said cannot say something else on the way, whoever carries it.
+    let changed = |key: &str, from: &str, to: &str, last: &str, change: &dyn Fn(&mut Value)| {
+        let mut said = fact(&person, &format!("sys/reviews/{from}/{last}"));
+        change(&mut said);
+        let (old, new) = (format!("sys/reviews/{from}/{last}"), format!("sys/reviews/{to}/{last}"));
+        let writes = json!([{"key": to, "from": from, "fact": fact(&person, from)},
+            {"key": new, "from": old, "fact": said}]);
+        let expected =
+            json!([{"key": from, "version": 1}, {"key": to}, {"key": old, "version": 1}, {"key": new}]);
+        server.post(key, "/v1/store/commit", &json!({"writes": writes, "expected": expected}))
+    };
+    let approves = |said: &mut Value| said["value"]["_review"]["act"] = json!("approve");
+    let speaks = |said: &mut Value| said["text"] = json!("I agree");
+    for key in [&agent, &person] {
+        for refused in [
+            changed(key, "plan", "old/plan", "c1", &speaks),
+            changed(key, "plan", "old/plan", "c1", &approves),
+            changed(key, "bad", "fine", "decision", &approves),
+        ] {
+            assert!(
+                refused.status >= 400 && refused.text().contains("must say what it said"),
+                "{}",
+                refused.text()
+            );
+        }
+        assert_eq!(state(), before);
+    }
+    // Nobody leaves behind what was said.
+    for key in [&agent, &person] {
+        let left = commit(key, &[("plan", "old/plan")]);
+        assert!(left.status >= 400 && left.text().contains(said), "{}", left.text());
+    }
+    assert_eq!(state(), before);
+    // Another space has a page there, and nobody hears of it.
+    let theirs = commit(&person, &[("secret", "found")]);
+    let nowhere = commit(&person, &[("nothing", "found")]);
+    assert_eq!(theirs.status, nowhere.status);
+    assert_eq!(theirs.text().replace("secret", "nothing"), nowhere.text());
+
+    commit(&agent, &[("plan", "old/plan"), (said, "sys/reviews/old/plan/c1")]).is(200);
+    commit(&person, &[("handbook/prices", "prices")]).is(200);
+    let found =
+        server.post(&agent, "/v1/store/get", &json!({"keys": ["plan", "sys/reviews/old/plan/c1"]})).json();
+    assert_eq!(found["records"][0]["key"], "old/plan");
+    assert_eq!(found["records"][1]["fact"]["text"], "I looked");
 }

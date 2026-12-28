@@ -1,0 +1,36 @@
+/** The only place that keeps something in the browser: choices of the look, and what signing in needs. Never a page, an
+ * answer or a word that someone typed. */
+
+/** The choices, and what each may be. Anything else there is as if nothing was chosen. */
+const CHOICES = { look: ["light", "dark"] } as const;
+
+export type Choice = keyof typeof CHOICES;
+export type Chosen<Name extends Choice> = (typeof CHOICES)[Name][number];
+
+const under = (name: Choice): string => `factkeep-${name}`;
+
+/** Some browsers refuse to keep anything. Then each choice holds until the page closes. */
+function quietly<Value>(work: () => Value): Value | undefined {
+  try {
+    return work();
+  } catch {
+    return undefined;
+  }
+}
+
+export function chosen<Name extends Choice>(name: Name): Chosen<Name> | undefined {
+  const kept = quietly(() => localStorage.getItem(under(name)));
+  return CHOICES[name].find((one) => one === kept);
+}
+
+export function choose<Name extends Choice>(name: Name, value: Chosen<Name> | undefined): void {
+  quietly(() => (value === undefined ? localStorage.removeItem(under(name)) : localStorage.setItem(under(name), value)));
+}
+
+/** Whether someone wanted no more of the first steps of a space. `space` is what stands before its addresses. The pages of
+ * today keep it under the same name. */
+export const areStepsHidden = (space: string): boolean => quietly(() => localStorage.getItem(`steps hidden ${space}`) !== null) ?? false;
+export const hideSteps = (space: string): void => quietly(() => localStorage.setItem(`steps hidden ${space}`, "1"));
+
+/** What `factkeep review` gave this browser to sign in. The pages of today wrote it. */
+export const secret = (): string | undefined => quietly(() => localStorage.getItem("factkeep-secret")) ?? undefined;

@@ -17,6 +17,10 @@ pub const WAIT: Duration = Duration::from_secs(60);
 pub fn factkeep(args: &[&str]) -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_factkeep"));
     command.args(args).stdin(Stdio::null());
+    // The one who runs the tests may be logged in somewhere, and no test may write there.
+    for name in ["XDG_CONFIG_HOME", "APPDATA"] {
+        command.env(name, concat!(env!("CARGO_TARGET_TMPDIR"), "/nobody"));
+    }
     for name in ["STORE", "AGENT", "MODEL", "SESSION", "PERSON"] {
         command.env_remove(format!("FACTKEEP_{name}"));
     }
@@ -118,7 +122,7 @@ impl Server {
         Self::run(small)
     }
 
-    fn run(mut command: Command) -> Self {
+    pub fn run(mut command: Command) -> Self {
         // A group of its own, so that a stop reaches this server and not the tests.
         #[cfg(windows)]
         std::os::windows::process::CommandExt::creation_flags(&mut command, 0x200);
@@ -144,8 +148,27 @@ impl Server {
         stream
     }
 
-    /// Sends one request over a connection of its own.
+    /// Asks as a client does. A list can be behind what was just written, and says so: then a GET is asked again.
     pub fn ask(&self, method: &str, path: &str, headers: &[(&str, &str)], body: &[u8]) -> Answer {
+        self.ask_for(WAIT, method, path, headers, body)
+    }
+
+    /// The same for so long. A list that is still behind then is a failure.
+    pub fn ask_for(
+        &self,
+        patience: Duration,
+        method: &str,
+        path: &str,
+        headers: &[(&str, &str)],
+        body: &[u8],
+    ) -> Answer {
+        let ask = || self.once(method, path, headers, body);
+        if method == "GET" { until_ready(patience, &format!("GET {path}"), ask) } else { ask() }
+    }
+
+    /// Sends one request over a connection of its own, and gives whatever comes. For a test that wants to see a list
+    /// that is behind, or that measures how long an answer takes.
+    pub fn once(&self, method: &str, path: &str, headers: &[(&str, &str)], body: &[u8]) -> Answer {
         let mut stream = self.connect();
         let mut head = format!("{method} {path} HTTP/1.1\r\nHost: {}\r\nConnection: close\r\n", self.address);
         for (name, value) in headers {
@@ -154,12 +177,23 @@ impl Server {
         head += &format!("Content-Length: {}\r\n\r\n", body.len());
         stream.write_all(head.as_bytes()).unwrap();
         // A server that refuses early may close before it has read everything.
-        let _ = stream.write_all(body);
-        Answer::read(stream, method == "HEAD").unwrap_or_else(|| panic!("no answer to {method} {path}"))
+        let sent = stream.write_all(body);
+        let started = Instant::now();
+        let answer = Answer::told(stream, method == "HEAD");
+        let answer = answer.unwrap_or_else(|why| {
+            panic!("no answer to {method} {path} after {:?}: {why}, sent: {sent:?}", started.elapsed())
+        });
+        crate::described::fits(method, path, &answer);
+        answer
     }
 
     pub fn with(&self, key: &str, method: &str, path: &str, body: &[u8]) -> Answer {
         self.ask(method, path, &[("Authorization", &format!("Bearer {key}"))], body)
+    }
+
+    /// [`Self::once`] with a key.
+    pub fn get_once(&self, key: &str, path: &str) -> Answer {
+        self.once("GET", path, &[("Authorization", &format!("Bearer {key}"))], b"")
     }
 
     /// Speaks as a program that has a name.
@@ -172,6 +206,20 @@ impl Server {
     /// Writes one new fact and gives the answer.
     pub fn write(&self, key: &str, fact: &str, value: &Value, status: &str) -> Answer {
         self.post(key, "/v1/store/commit", &commit(fact, value, status))
+    }
+
+    /// The page of a mandate that says this. Its files are on the server after this.
+    pub fn mandate(&self, key: &str, terms: &Value) -> Value {
+        let texts = [("mandate.toml", toml(terms)), ("README.md", "Because the list is long.".into())];
+        let files: serde_json::Map<_, _> = texts
+            .iter()
+            .map(|(name, text)| {
+                let sha = factkeep_team::files::Hash::of(text.as_bytes()).to_string();
+                self.with(key, "PUT", &format!("/v1/files/{sha}"), text.as_bytes());
+                ((*name).to_owned(), json!({"sha256": sha, "size": text.len()}))
+            })
+            .collect();
+        json!({"_artifact": {"title": "A mandate", "body": {"folder": files}}})
     }
 
     /// Speaks to `/mcp` as today's clients do.
@@ -194,7 +242,8 @@ impl Server {
         headers.extend(run.map(|run| ("X-Factkeep-Instance", run)));
         let answer = self.ask("POST", "/mcp", &headers, call.to_string().as_bytes()).json();
         let Some(text) = answer["result"]["content"][0]["text"].as_str() else { return Err(answer) };
-        let said = serde_json::from_str(text).unwrap();
+        // The manual answers in Markdown.
+        let said = serde_json::from_str(text).unwrap_or_else(|_| json!(text));
         if answer["result"]["isError"] == true { Err(said) } else { Ok(said) }
     }
 
@@ -232,6 +281,22 @@ impl Server {
     }
 }
 
+/// The terms of a mandate as its `mandate.toml`.
+pub fn toml(terms: &Value) -> String {
+    fn inline(value: &Value) -> String {
+        match value {
+            Value::Object(all) => {
+                let all: Vec<_> = all.iter().map(|(name, one)| format!("{name} = {}", inline(one))).collect();
+                format!("{{ {} }}", all.join(", "))
+            }
+            Value::Array(all) => format!("[{}]", all.iter().map(inline).collect::<Vec<_>>().join(", ")),
+            one => one.to_string(),
+        }
+    }
+    let all = terms.as_object().unwrap().iter();
+    all.map(|(name, one)| format!("{name} = {}\n", inline(one))).collect()
+}
+
 pub fn mcp_headers(key: &str) -> [(&str, &str); 4] {
     [
         ("Authorization", key),
@@ -255,29 +320,48 @@ pub struct Answer {
     pub body: Vec<u8>,
 }
 
+/// Asks again while a list is behind. Only for what reads, because it can be asked twice.
+pub fn until_ready(patience: Duration, what: &str, ask: impl Fn() -> Answer) -> Answer {
+    let end = Instant::now() + patience;
+    loop {
+        let answer = ask();
+        if !answer.is_behind() {
+            return answer;
+        }
+        assert!(Instant::now() < end, "{what} was behind for {patience:?}: {}", answer.text());
+        thread::sleep(Duration::from_millis(50));
+    }
+}
+
 impl Answer {
     /// Reads one answer. `None` means that the connection ended without one.
     pub fn read(stream: TcpStream, only_head: bool) -> Option<Self> {
+        Self::told(stream, only_head).ok()
+    }
+
+    /// The same, and why there is no answer.
+    fn told(stream: TcpStream, only_head: bool) -> Result<Self, String> {
         let mut stream = BufReader::new(stream);
         let mut head = String::new();
         loop {
             let mut line = String::new();
-            if stream.read_line(&mut line).ok()? == 0 {
-                return None;
+            if stream.read_line(&mut line).map_err(|error| error.to_string())? == 0 {
+                return Err(format!("the connection ended after {head:?}"));
             }
             if line == "\r\n" {
                 break;
             }
             head += &line;
         }
-        let status = head.split(' ').nth(1)?.parse().ok()?;
+        let status = head.split(' ').nth(1).and_then(|status| status.parse().ok());
+        let status = status.ok_or_else(|| format!("no status in {head:?}"))?;
         let mut answer = Self { status, head, body: Vec::new() };
         let length = answer.header("content-length").map_or(0, |length| length.parse().unwrap());
         if !only_head {
             answer.body = vec![0; length];
-            stream.read_exact(&mut answer.body).ok()?;
+            stream.read_exact(&mut answer.body).map_err(|error| error.to_string())?;
         }
-        Some(answer)
+        Ok(answer)
     }
 
     pub fn header(&self, name: &str) -> Option<&str> {
@@ -289,6 +373,11 @@ impl Answer {
 
     pub fn json(&self) -> Value {
         serde_json::from_slice(&self.body).unwrap_or_else(|_| panic!("{}{}", self.head, self.text()))
+    }
+
+    fn is_behind(&self) -> bool {
+        self.status == 503
+            && serde_json::from_slice::<Value>(&self.body).is_ok_and(|said| said["code"] == "behind")
     }
 
     pub fn text(&self) -> String {
@@ -343,6 +432,8 @@ pub fn everything(folder: &Path) -> Vec<(PathBuf, Vec<u8>)> {
                     assert_eq!(fs::metadata(entry.path()).unwrap().len(), 0, "{:?}", entry.path());
                     Vec::new()
                 }
+                // SQLite removes files of its own beside the work, so one may be gone since the folder was read.
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
                 read => read.unwrap(),
             };
             all.push((entry.path(), bytes));

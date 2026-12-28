@@ -1,0 +1,323 @@
+//! How far each run is, worked out from its tasks and from what people decided.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use factkeep_contract::{Dependency, Key, Run, State, Timestamp};
+use factkeep_core::{
+    RunStage, StepRecord, StepStage, Turn, barred, counts_as, is_stuck, passed_on, run_stage, stands_by,
+    step_stage,
+};
+
+use super::following::who_tried;
+use super::{Entry, Index};
+use crate::shapes::{RunCount, RunIs, RunLine, RunStory, StepCount, StepLine, TrialCount};
+use crate::steps::way_out;
+
+impl Index {
+    fn is_skipped(&self, entry: &Entry) -> bool {
+        let step = entry.step.as_ref();
+        step.is_some_and(|step| {
+            self.runs.get(&step.run).is_some_and(|run| run.skipped.contains_key(&step.name))
+        })
+    }
+
+    /// What this task gave and a person must approve before the next one starts.
+    pub fn waits_for_yes(&self, entry: &Entry) -> Vec<Dependency> {
+        if entry.state != State::Done || self.is_skipped(entry) {
+            return Vec::new();
+        }
+        let mut open = entry.needs_a_yes();
+        // What nobody could read is not approved.
+        open.retain(|one| {
+            self.known(&one.key).is_none_or(|(_, known)| passed_on(one.version, &known.said).is_none())
+        });
+        open
+    }
+
+    /// Why a task waits for a yes that nobody is asked for any more.
+    pub(super) fn stuck(&self, entry: &Entry) -> Option<String> {
+        let mut stuck = self.to_decide(entry);
+        stuck.retain(|one| {
+            self.known(&one.key).is_some_and(|(_, known)| {
+                let newest = known.written.last_key_value();
+                newest.is_some_and(|(newest, _)| is_stuck(one.version, *newest, &known.said))
+            })
+        });
+        way_out(&stuck, entry.outputs.is_empty())
+    }
+
+    /// How a task counts for those that come after it.
+    pub(super) fn counts_as(&self, key: &Key) -> Option<&State> {
+        let entry = self.entry(key)?;
+        Some(counts_as(&entry.state, self.is_skipped(entry), !self.waits_for_yes(entry).is_empty()))
+    }
+
+    /// What a person must approve before this task starts, or before the one after it does.
+    pub(super) fn to_decide(&self, entry: &Entry) -> Vec<Dependency> {
+        match entry.state {
+            State::Done => self.waits_for_yes(entry),
+            State::Dropped(_) => Vec::new(),
+            _ => {
+                let before = entry.after.iter().filter_map(|key| self.entry(key));
+                let all: BTreeSet<Dependency> = before.flat_map(|entry| self.waits_for_yes(entry)).collect();
+                all.into_iter().collect()
+            }
+        }
+    }
+
+    /// Who must not do this task, each with the step that they worked on in the same run. A question to a tool is asked
+    /// by no agent, and nobody judges with it.
+    pub(super) fn barred(&self, entry: &Entry) -> BTreeMap<String, String> {
+        let over = matches!(entry.state, State::Done | State::Dropped(_));
+        let Some(step) = entry.step.as_ref().filter(|step| !step.not_by.is_empty() && !over) else {
+            return BTreeMap::new();
+        };
+        if entry.question.is_some() {
+            return BTreeMap::new();
+        }
+        let tasks = self.steps_of(&step.run).filter(|(_, entry)| entry.question.is_none());
+        barred(
+            &step.not_by,
+            tasks.filter_map(|(_, entry)| Some((entry.step.as_deref()?, entry.held_by.as_slice()))),
+        )
+    }
+
+    /// Every task of a run, the oldest first.
+    pub(super) fn steps_of(&self, run: &Key) -> impl Iterator<Item = (&Key, &Entry)> {
+        let tasks = self.steps.get(run).into_iter().flatten();
+        tasks.filter_map(|(.., key)| Some((key, self.entry(key)?)))
+    }
+
+    /// The tasks of some steps of a run, or of all if none is named.
+    pub fn tasks_of(&self, run: &Key, steps: Option<&[String]>) -> Vec<Key> {
+        let named = |entry: &Entry| {
+            let step = entry.step.as_ref().map(|step| &step.name);
+            steps.is_none_or(|steps| step.is_some_and(|step| steps.contains(step)))
+        };
+        self.steps_of(run).filter(|(_, entry)| named(entry)).map(|(key, _)| key.clone()).collect()
+    }
+
+    /// The artifacts on which a person's yes decides whether some step is ready.
+    pub fn judged(&self) -> Vec<Key> {
+        let needs = |key: &Key| {
+            let entry = self.entry(key).filter(|entry| entry.state == State::Done);
+            entry.is_some_and(|entry| !entry.needs_a_yes().is_empty())
+        };
+        self.promised
+            .iter()
+            .filter(|(_, steps)| steps.iter().any(needs))
+            .map(|(artifact, _)| artifact.clone())
+            .collect()
+    }
+
+    /// How the results of an agent did that it gave since its trial began. A result is all that one task gave.
+    pub fn trial(&self, agent: &Key, since: Timestamp, results: u32) -> TrialCount {
+        let mut count = TrialCount { results, ..TrialCount::default() };
+        let worked = self.worked.get(agent.as_str()).into_iter().flatten();
+        let tasks: BTreeSet<&Key> = worked.map(|(_, task, _)| task).collect();
+        for entry in tasks.into_iter().filter_map(|key| self.entry(key)) {
+            let is_theirs = entry.held_by.last().is_some_and(|last| last.by == agent.as_str());
+            if !is_theirs || entry.changed_at < since {
+                continue;
+            }
+            let is_read = entry.state == State::Done && !entry.needs_a_yes().is_empty();
+            if is_read && self.waits_for_yes(entry).is_empty() {
+                count.good += 1;
+            } else if entry.noes > 0 {
+                count.sent_back += 1;
+            }
+        }
+        count.decide = count.good >= results;
+        count
+    }
+
+    /// The tasks that come right after this one.
+    pub fn next_of(&self, key: &Key) -> Vec<Key> {
+        let below = self.below.get(key).into_iter().flatten().map(|(.., next)| next);
+        let next = |next: &&Key| self.entry(next).is_some_and(|entry| entry.after.contains(key));
+        below.filter(next).cloned().collect()
+    }
+
+    /// The tasks that a no to this version can concern: those that stand by it, and those that someone works on, because
+    /// they can end with it at any moment.
+    pub fn concerned(&self, about: &Dependency) -> Vec<Key> {
+        let concerned = |key: &&Key| {
+            let Some(entry) = self.entry(key) else { return false };
+            let stands = |step| stands_by(step, &entry.outputs).contains(about);
+            matches!(entry.state, State::Claimed(_))
+                || entry.needs_a_yes().contains(about)
+                || entry.step.as_deref().is_some_and(stands)
+        };
+        self.promised.get(&about.key).into_iter().flatten().filter(concerned).cloned().collect()
+    }
+
+    /// Every task of the runs that these tasks belong to.
+    pub fn same_runs(&self, tasks: &[Key]) -> Vec<Key> {
+        let run = |key| Some(&self.entry(key)?.step.as_ref()?.run);
+        let runs: BTreeSet<&Key> = tasks.iter().filter_map(run).collect();
+        runs.into_iter().flat_map(|run| self.tasks_of(run, None)).collect()
+    }
+
+    /// What lies where playbooks are, in this scope or anywhere.
+    pub fn all_playbooks(&self, scope: Option<&Key>) -> Vec<Key> {
+        let is_in = |key: &&Key| scope.is_none_or(|scope| key.is_within(scope));
+        self.playbooks.iter().filter(is_in).cloned().collect()
+    }
+
+    /// Every run, the newest first.
+    pub fn runs(&self) -> impl Iterator<Item = (&Key, &Run)> {
+        self.runs.iter().rev()
+    }
+
+    /// The artifacts that the steps of these runs stand by.
+    pub fn artifacts_of(&self, runs: &[Key]) -> Vec<Key> {
+        let steps =
+            runs.iter().flat_map(|run| self.steps_of(run)).filter_map(|(_, entry)| entry.step.as_ref());
+        let all: BTreeSet<&Key> = steps.flat_map(|step| &step.gives).collect();
+        all.into_iter().cloned().collect()
+    }
+
+    /// The task of each step of a run, in the order of the playbook.
+    pub(super) fn main_steps<'a>(&'a self, run: &'a Run) -> Vec<(&'a str, &'a Key, &'a Entry)> {
+        let steps = run.tasks.iter().filter_map(|(name, key)| {
+            let (key, entry) = self.tasks.get_key_value(key)?;
+            Some((name.as_str(), key, &**entry))
+        });
+        let mut steps: Vec<_> = steps.collect();
+        steps.sort_by_key(|(.., entry)| entry.number);
+        steps
+    }
+
+    pub(super) fn stage(&self, turn: &Turn, entry: &Entry) -> StepStage {
+        step_stage(turn, &entry.state, self.is_skipped(entry), !self.waits_for_yes(entry).is_empty())
+    }
+
+    /// How often a step was refused and how long it waited, over all that it ever ended with.
+    fn record(&self, entry: &Entry) -> StepRecord {
+        let mut record = StepRecord::default();
+        let Some(step) = &entry.step else { return record };
+        for one in stands_by(step, &entry.outputs).iter().chain(&step.earlier) {
+            if let Some((_, known)) = self.known(&one.key) {
+                record.count(one.version, step.needs_yes, &known.said, &known.written, &known.decided);
+            }
+        }
+        record
+    }
+
+    /// How far a run is. Work that follows a page goes on without a step that was dropped, as without one that was skipped.
+    pub(super) fn run_stage(&self, run: &Run, now: Timestamp) -> RunStage {
+        let stage =
+            |(_, key, entry): (&str, &Key, &Entry)| match self.stage(&self.turn(key, entry, now), entry) {
+                StepStage::Dropped if run.page.is_some() => StepStage::Skipped,
+                stage => stage,
+            };
+        let stages: Vec<_> = self.main_steps(run).into_iter().map(stage).collect();
+        run_stage(run.stopped.is_some(), &stages)
+    }
+
+    /// A run at a glance.
+    pub fn run_line(&self, key: &Key, now: Timestamp) -> Option<RunLine> {
+        let run = self.runs.get(key)?;
+        let steps = self.main_steps(run);
+        let stage = RunIs::from(self.run_stage(run, now));
+        let decide: BTreeSet<Dependency> = match stage {
+            RunIs::Stopped => BTreeSet::new(),
+            _ => steps.iter().flat_map(|(.., entry)| self.waits_for_yes(entry)).collect(),
+        };
+        Some(RunLine {
+            run: key.clone(),
+            playbook: run.playbook.clone(),
+            scope: run.scope.clone(),
+            stage,
+            started_by: run.started_by.clone(),
+            started_at: run.started_at,
+            decide: decide.into_iter().collect(),
+            work: self.work_at(run, stage, now),
+        })
+    }
+
+    /// A run with each of its steps.
+    pub fn run_story(&self, key: &Key, now: Timestamp) -> Option<RunStory> {
+        let (line, run) = (self.run_line(key, now)?, self.runs.get(key)?);
+        let brought = self.brought(key, self.steps_of(key).flat_map(|(_, entry)| &entry.outputs));
+        let step = |(name, key, entry): (&str, &Key, &Entry)| {
+            let turn = self.turn(key, entry, now);
+            let stage = self.stage(&turn, entry).into();
+            let skipped = run.skipped.get(name).cloned();
+            let (mut why, mut blocked_by) = (None, Vec::new());
+            match (turn, &entry.state) {
+                _ if skipped.is_some() => {}
+                (Turn::Person(reason), _) => why = Some(self.for_people(entry, reason)),
+                (_, State::Dropped(reason)) => why = Some(reason.clone()),
+                (Turn::Blocked(first), _) => blocked_by = first,
+                _ => {}
+            }
+            let mut made = Vec::new();
+            if let Some(step) = entry.step.as_ref().filter(|_| run.page.is_some()) {
+                made = self.made(key, entry);
+                made.extend(self.parts_of(step).flat_map(|(key, part)| self.made(key, part)));
+                let its = brought.iter().filter(|(task, ..)| *task == key);
+                made.extend(its.flat_map(|(.., one)| self.shown(key, entry, std::slice::from_ref(one))));
+            }
+            let promised = entry.step.as_ref();
+            let is_promised = |one: &&Dependency| {
+                run.page.is_some() || promised.is_some_and(|step| step.gives.contains(&one.key))
+            };
+            StepLine {
+                name: name.to_owned(),
+                title: entry.title.clone(),
+                says: None,
+                made,
+                task: key.clone(),
+                stage,
+                is_yes: run.page.is_some() && entry.step.as_ref().is_some_and(|step| step.is_yes),
+                agent: entry.agent.clone(),
+                by: who_tried(entry).into_iter().cloned().collect(),
+                gave: entry.outputs.iter().filter(is_promised).cloned().collect(),
+                stays: promised.map(|step| step.stays.clone()).unwrap_or_default(),
+                blocked_by,
+                decide: if run.stopped.is_some() { Vec::new() } else { self.waits_for_yes(entry) },
+                not_for: self.barred(entry).into_keys().collect(),
+                why,
+                skipped,
+                noes: self.record(entry).noes,
+            }
+        };
+        Some(RunStory {
+            line,
+            works_on: run.works_on.clone(),
+            why: run.why.clone(),
+            steps: self.main_steps(run).into_iter().map(step).collect(),
+            sign: self.to_sign(key, run, now),
+            stopped: run.stopped.clone(),
+            happened: Vec::new(),
+        })
+    }
+
+    /// The runs of a playbook, in any version.
+    pub fn runs_of(&self, playbook: &Key) -> Vec<Key> {
+        self.runs().filter(|(_, run)| run.playbook.key == *playbook).map(|(key, _)| key.clone()).collect()
+    }
+
+    /// What became of the runs of a playbook, and of each step in them.
+    pub fn counted(&self, runs: &[Key], now: Timestamp) -> (RunCount, BTreeMap<String, StepCount>) {
+        let (mut count, mut steps) = (RunCount::default(), BTreeMap::<String, StepCount>::new());
+        for key in runs {
+            let (Some(line), Some(run)) = (self.run_line(key, now), self.runs.get(key)) else { continue };
+            *match line.stage {
+                RunIs::Going => &mut count.going,
+                RunIs::Kept => &mut count.kept,
+                RunIs::Skipped => &mut count.skipped,
+                RunIs::Stopped => &mut count.stopped,
+            } += 1;
+            for (name, _, entry) in self.main_steps(run) {
+                let StepRecord { noes, decided, waited } = self.record(entry);
+                let step = steps.entry(name.to_owned()).or_default();
+                step.noes += noes;
+                step.decided += decided;
+                step.waited += waited;
+            }
+        }
+        (count, steps)
+    }
+}

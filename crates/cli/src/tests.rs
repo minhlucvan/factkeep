@@ -35,7 +35,7 @@ fn typed(facts: &Facts, line: &str) -> Result<Said, factkeep_app::Error> {
             words.extend(part.split_whitespace().map(str::to_owned));
         }
     }
-    run::execute(facts, Cli::try_parse_from(words).unwrap().command, HANOI)
+    run::execute(facts, Cli::try_parse_from(words).unwrap().command, HANOI, None)
 }
 
 fn said(facts: &Facts, line: &str) -> Said {
@@ -71,16 +71,20 @@ fn a_whole_day_of_work() {
     assert!(!said(&facts, "check").found_problems);
     said(&facts, "mv spend costs/spend");
     assert!(!said(&facts, "check").found_problems);
-    assert_eq!(fact(&facts, "pace")["fact"]["rests_on"], json!([{"key": "costs/spend", "version": 1}]));
+    let pace = fact(&facts, "pace");
+    assert_eq!(
+        (&pace["version"], &pace["fact"]["rests_on"]),
+        (&json!(2), &json!([{"key": "spend", "version": 2}]))
+    );
     let found = said(&facts, "find LEDGER --scope costs");
     assert_eq!(found.json["total"], 1);
-    assert_eq!(said(&facts, "history spend").json["versions"].as_array().unwrap().len(), 3);
-    said(&facts, "set pace --saw 3 --due 2026-03-10 --clear rests-on --source counted");
+    assert_eq!(said(&facts, "history spend").json["versions"].as_array().unwrap().len(), 2);
+    said(&facts, "set pace --saw 2 --due 2026-03-10 --clear rests-on --source counted");
     assert_eq!(said(&facts, "due").json["findings"], json!([]));
     assert_eq!(said(&facts, "due --within 14").json["findings"][0]["key"], "pace");
-    assert!(typed(&facts, "set pace --saw 4").is_err(), "a set without fields is a mistake");
-    assert!(typed(&facts, "set pace --saw 4 --due 2026-03-10 --clear due").is_err());
-    assert!(typed(&facts, "set pace --saw 4 --quote words").is_err());
+    assert!(typed(&facts, "set pace --saw 3").is_err(), "a set without fields is a mistake");
+    assert!(typed(&facts, "set pace --saw 3 --due 2026-03-10 --clear due").is_err());
+    assert!(typed(&facts, "set pace --saw 3 --quote words").is_err());
     assert!(typed(&facts, "build").is_err());
 }
 

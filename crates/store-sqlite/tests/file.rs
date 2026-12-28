@@ -46,9 +46,8 @@ fn commit(
     facts: &[(Key, Value)],
     seen: Option<Version>,
 ) -> Result<Committed, StoreError> {
-    let write = |(key, value): &(Key, Value)| Write {
-        key: key.clone(),
-        fact: Fact::new(value.clone(), Kind::Observed, Status::Supported),
+    let write = |(key, value): &(Key, Value)| {
+        Write::new(key.clone(), Fact::new(value.clone(), Kind::Observed, Status::Supported))
     };
     let expected = facts.iter().map(|(key, _)| Expected { key: key.clone(), version: seen }).collect();
     block_on(store.commit(facts.iter().map(write).collect(), expected, Author::default()))
@@ -341,11 +340,12 @@ fn explains_a_path_that_cannot_be_used() {
 }
 
 /// Scenario: sqlite-store: The file is from a newer Factkeep
+/// Scenario: sqlite-store: An earlier program opens the new file
 #[test]
 fn refuses_a_newer_file() {
     let (_folder, path) = folder();
     drop(open(&path));
-    Connection::open(&path).unwrap().execute_batch("PRAGMA user_version = 3").unwrap();
+    Connection::open(&path).unwrap().execute_batch("PRAGMA user_version = 4").unwrap();
     let before = fs::read(&path).unwrap();
     let error = refusal(&path);
     assert!(error.contains("newer") && error.contains("update Factkeep"), "{error}");
@@ -358,7 +358,7 @@ fn stops_when_the_file_is_upgraded() {
     let (_folder, path) = folder();
     let store = open(&path);
     put(&store, "spend", 1, None);
-    Connection::open(&path).unwrap().execute_batch("PRAGMA user_version = 3").unwrap();
+    Connection::open(&path).unwrap().execute_batch("PRAGMA user_version = 4").unwrap();
     let read = block_on(store.get_many(&[key("spend")], At::Latest)).unwrap_err();
     let write = commit(&store, &[(key("pace"), json!(1))], None).unwrap_err();
     assert!(read.to_string().contains("update Factkeep"), "{read}");
@@ -483,7 +483,7 @@ fn lists_like_a_plain_filter() {
                     .take(limit)
                     .cloned()
                     .collect();
-                let page = Page { after: after.cloned(), limit };
+                let page = Page::next(after.cloned(), limit);
                 let found = block_on(store.scan(scope, page, At::Latest)).unwrap();
                 assert_eq!(found, plain, "scope {scope:?}, after {after:?}, limit {limit}");
             }
@@ -517,7 +517,7 @@ fn a_file_that_holds_a_reserved_name_still_works() {
         )
         .unwrap();
     }
-    let page = Page { after: None, limit: 10 };
+    let page = Page::first(10);
     let names = block_on(store.scan(None, page, At::Latest)).unwrap();
     assert_eq!(names, [key("later"), key("spend"), key("sys/notes/a")]);
     assert_eq!(latest(&store, "later").unwrap().fact.value, json!({"_later": 1}));
@@ -539,11 +539,29 @@ fn a_damaged_row_is_named() {
     put(&store, "bad", 1, None);
     put(&store, "good", 1, None);
     let tool = Connection::open(&path).unwrap();
+    without_triggers(&tool);
+    tool.execute("UPDATE versions SET fact = '{bad' WHERE key = 'bad'", []).unwrap();
+    block_on(factkeep_conformance::names_what_cannot_be_read(store));
+}
+
+/// Scenario: store: A long part is there already
+#[test]
+fn a_long_part_from_before_the_limit_stays_readable() {
+    let (_folder, path) = folder();
+    let store = open(&path);
+    put(&store, "old", 1, None);
+    let long = format!("old/{}", "a".repeat(300));
+    let tool = Connection::open(&path).unwrap();
+    without_triggers(&tool);
+    tool.execute("UPDATE versions SET key = ?1", [&long]).unwrap();
+    block_on(factkeep_conformance::keeps_a_long_part_readable(store, &long));
+}
+
+/// Takes away what keeps old versions from being changed.
+fn without_triggers(tool: &Connection) {
     let mut names = tool.prepare("SELECT name FROM sqlite_master WHERE type = 'trigger'").unwrap();
     let triggers: Vec<String> = names.query_map([], |row| row.get(0)).unwrap().map(Result::unwrap).collect();
     for name in triggers {
         tool.execute_batch(&format!("DROP TRIGGER {name}")).unwrap();
     }
-    tool.execute("UPDATE versions SET fact = '{bad' WHERE key = 'bad'", []).unwrap();
-    block_on(factkeep_conformance::names_what_cannot_be_read(store));
 }

@@ -1,0 +1,19 @@
+macOS-27.0.1-arm64-arm-64bit-Mach-O, 10 cores, load 2.3, server: real factkeep-b32da95
+100000 finished tasks written in 18 s, store 209 MB
+first answer after a start: 0.6 s
+
+milliseconds                                  count    median       99%   longest
+claim, one after another, others waiting        200       4.9      11.7      12.2
+inbox                                           200       0.2       0.6       0.7
+push that ends a task                          2400       4.9       7.5      14.2
+claim by those who wait                        1244       7.5      10.4      15.5
+from a task's arrival to its claim             1200      13.7      22.4      26.4
+an instance that waits uses the wait of the server. Told to come back later: 0 times. Claims that got nothing: 44
+claim, all at once                             1000    2665.5    5379.5    5419.8
+connections that the system refused at first: 0
+
+memory of the server 185 MB, store 217 MB
+load at the end 1.9
+
+slowest hundredth of a claim: 11.7 ms, goal under 100. 0 findings, 0 wrong answers. It holds
+exit 0

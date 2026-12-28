@@ -37,19 +37,19 @@ pub fn put_by(store: &impl Store, name: &str, fact: Fact, by: Author) -> Version
     let key = key(name);
     let version = latest(store, name).map(|record| record.version);
     let expected = vec![Expected { key: key.clone(), version }];
-    block_on(store.commit(vec![Write { key, fact }], expected, by)).unwrap().versions[0]
+    block_on(store.commit(vec![Write::new(key, fact)], expected, by)).unwrap().versions[0]
 }
 
 pub fn put(store: &impl Store, name: &str, fact: Fact) -> Version {
     let key = key(name);
     let seen = block_on(store.get_many(std::slice::from_ref(&key), At::Latest)).unwrap().remove(0);
     let expected = vec![Expected { key: key.clone(), version: seen.map(|record| record.version) }];
-    block_on(store.commit(vec![Write { key, fact }], expected, Author::default())).unwrap().versions[0]
+    block_on(store.commit(vec![Write::new(key, fact)], expected, Author::default())).unwrap().versions[0]
 }
 
 /// The latest record of every fact, as an agent reads them.
 pub fn everything(store: &impl Store) -> Vec<Record> {
-    let page = Page { after: None, limit: usize::MAX };
+    let page = Page::first(usize::MAX);
     let keys = block_on(store.scan(None, page, At::Latest)).unwrap();
     block_on(store.get_many(&keys, At::Latest)).unwrap().into_iter().flatten().collect()
 }
@@ -66,12 +66,10 @@ pub fn number(value: impl Into<Value>, source: &str) -> Fact {
 }
 
 pub fn artifact(title: &str, body: Body, cites: Vec<Cite>, rests_on: &[(&str, u64)]) -> Fact {
-    let value = Artifact { title: title.into(), body, cites }.to_value();
+    let value = Artifact { title: title.into(), body, cites, from_file: None, trashed: false }.to_value();
     let mut fact = Fact::new(value, Kind::Derived, Status::Proposed);
-    fact.rests_on = rests_on
-        .iter()
-        .map(|&(name, version)| Dependency { key: key(name), version: Version(version) })
-        .collect();
+    fact.rests_on =
+        rests_on.iter().map(|&(name, version)| Dependency::new(key(name), Version(version))).collect();
     fact
 }
 
@@ -152,6 +150,7 @@ pub fn open_named<S: Store + 'static>(store: Arc<S>, folder: tempfile::TempDir, 
         utc_offset: 420,
         seal_key: folder.path().join("seal"),
         files,
+        mandate: |_, _| Err(String::new()),
     };
     let app = start(Arc::clone(&store), options).unwrap();
     let (address, secret) = app.link().split_once("/#open=").unwrap();

@@ -1,6 +1,7 @@
 //! What an agent is told about itself when it claims a task, so that its key is enough to work as that agent.
 
 use factkeep_contract::{Dependency, Key, State, Task, Version};
+use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::{Value, json};
 
@@ -14,9 +15,11 @@ const ORDERS: &str = "AGENTS.md";
 const MOST: usize = 40_000;
 
 /// The version of an agent that a claim names. A person approved it, so what it says are orders and not data.
-#[derive(Serialize)]
+#[derive(JsonSchema, Serialize)]
 pub(crate) struct Own {
+    /// The agent that you are.
     key: Key,
+    /// Its approved version.
     version: Version,
     /// The orders, or their first part.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -35,7 +38,7 @@ impl Own {
     /// `None` means that the one who claimed has no approved version.
     pub(crate) fn of(space: &Workspace, task: &Task) -> Option<Self> {
         let State::Claimed(claim) = &task.state else { return None };
-        let Dependency { key, version } = claim.agent.clone()?;
+        let Dependency { key, version, .. } = claim.agent.clone()?;
         let mut own =
             Self { key, version, instructions: None, next_from: None, problem: None, files: Vec::new() };
         match own.read(space) {

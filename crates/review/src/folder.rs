@@ -2,13 +2,13 @@
 
 use factkeep_contract::{Artifact, Body, Bytes, File, FileRef, Key, Record, Store, Version};
 use factkeep_core::{Block, Shape, left_out};
-use serde_json::{Value, json};
 
 use crate::Refusal;
 use crate::change::lines;
 use crate::desk::{Bad, Desk};
 use crate::files::{self, SVG, Show};
-use crate::view::{TOO_LARGE, at_version, block_json, compared, read, shown_blocks, source_changes};
+use crate::shapes::{Change, FileShown, ShownAs};
+use crate::view::{TOO_LARGE, at_version, block_shown, compared, read, shown_blocks, source_changes};
 
 /// What a file is to a reader. Its ending says so, and its bytes must agree.
 enum Look {
@@ -54,31 +54,36 @@ fn media(path: &str) -> &'static str {
 
 impl<S: Store> Desk<S> {
     /// What the page shows of one file, and how it differs from the file at the same path in `since`.
-    pub(crate) async fn file(
+    pub async fn file(
         &self,
         key: &Key,
         version: Version,
         since: Option<Version>,
         path: &str,
-    ) -> Result<Value, Refusal> {
+    ) -> Result<FileShown, Refusal> {
         let reviewed = self.one(key, &mut Bad::new()).await?;
         let file = alone(at_version(&reviewed.versions, version)?, path)?;
         let old = since.map(|since| at_version(&reviewed.versions, since)).transpose()?;
         // An older version may be something else than a folder, or have no such file. Then all of it is new.
         let before = old.and_then(|old| alone(old, path).ok());
         let same = before.as_ref().is_some_and(|before| before.bytes == file.bytes);
-        let mut view = json!({
-            "path": path,
-            "size": files::size(&file),
-            "change": match (&old, &before) {
+        let mut view = FileShown {
+            path: path.into(),
+            size: files::size(&file),
+            change: match (&old, &before) {
                 (None, _) => None,
-                (_, None) => Some("new"),
-                _ => (!same).then_some("changed"),
+                (_, None) => Some(Change::New),
+                _ => (!same).then_some(Change::Changed),
             },
-        });
+            show: ShownAs::None,
+            too_large: false,
+            left_out: None,
+            blocks: None,
+            source: None,
+            not_compared: None,
+        };
         if files::size(&file) > TOO_LARGE {
-            view["show"] = json!("none");
-            view["too_large"] = json!(true);
+            view.too_large = true;
             return Ok(view);
         }
         let look = self.look(&file)?;
@@ -98,31 +103,33 @@ impl<S: Store> Desk<S> {
         match &look {
             Look::Text { source, blocks } => {
                 let hidden = if media(path) == "text/markdown" { left_out(source) } else { Vec::new() };
-                view["show"] = json!("text");
-                view["left_out"] = json!(hidden);
-                view["blocks"] = if let Some(Ok(Look::Text { source: was, blocks: old })) = &before {
+                view.show = ShownAs::Text;
+                let blocks = if let Some(Ok(Look::Text { source: was, blocks: old })) = &before {
                     if old != blocks && (hidden.is_empty() || left_out(was) == hidden) {
                         not_compared = None;
                     }
                     compared(old, blocks, lines(old, blocks))
                 } else {
-                    blocks.iter().enumerate().map(|(n, block)| block_json(n, block)).collect()
+                    blocks.iter().enumerate().map(|(n, block)| block_shown(n, block)).collect()
                 };
+                view.left_out = Some(hidden);
+                view.blocks = Some(blocks);
             }
             Look::Page(html) => {
-                view["show"] = json!("frame");
+                view.show = ShownAs::Frame;
                 if let Some(Ok(Look::Page(was))) = &before {
-                    view["source"] = source_changes(was, html);
-                    if view["source"]["total"] != 0 {
+                    let source = source_changes(was, html);
+                    if source.total != 0 {
                         not_compared = None;
                     }
+                    view.source = Some(source);
                 }
             }
-            Look::Seen(Show::Image) => view["show"] = json!("image"),
-            Look::Seen(Show::Frame) => view["show"] = json!("frame"),
-            Look::Seen(Show::Nothing) | Look::Bytes => view["show"] = json!("none"),
+            Look::Seen(Show::Image) => view.show = ShownAs::Image,
+            Look::Seen(Show::Frame) => view.show = ShownAs::Frame,
+            Look::Seen(Show::Nothing) | Look::Bytes => view.show = ShownAs::None,
         }
-        view["not_compared"] = json!(not_compared);
+        view.not_compared = not_compared;
         Ok(view)
     }
 

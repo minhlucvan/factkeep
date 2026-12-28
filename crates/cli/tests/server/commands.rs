@@ -15,15 +15,15 @@ use tempfile::TempDir;
 use super::client::{Folder, Server, factkeep};
 
 /// Someone with a home folder of their own.
-struct Someone {
+pub struct Someone {
     _temp: TempDir,
-    home: PathBuf,
-    work: PathBuf,
+    pub home: PathBuf,
+    pub work: PathBuf,
     env: Vec<(String, String)>,
 }
 
 impl Someone {
-    fn new() -> Self {
+    pub fn new() -> Self {
         let temp = tempfile::tempdir().unwrap();
         let (home, work) = (temp.path().join("home"), temp.path().join("work"));
         fs::create_dir(&home).unwrap();
@@ -31,39 +31,50 @@ impl Someone {
         Self { _temp: temp, home, work, env: Vec::new() }
     }
 
-    fn with(mut self, name: &str, value: &str) -> Self {
+    pub fn with(mut self, name: &str, value: &str) -> Self {
         self.env.push((name.into(), value.into()));
         self
     }
 
-    fn logged_in(server: &Server, key: &str) -> Self {
+    pub fn logged_in(server: &Server, key: &str) -> Self {
+        Self::logged_in_at(&server.address, key)
+    }
+
+    pub fn logged_in_at(address: &str, key: &str) -> Self {
         let someone = Self::new();
-        let output = someone.type_in(&["login", &format!("http://{}", server.address)], key);
+        let output = someone.type_in(&["login", &format!("http://{address}")], key);
         assert!(output.status.success(), "{}", err(&output));
         someone
     }
 
-    fn command(&self, folder: &Path, args: &[&str]) -> std::process::Command {
+    pub fn command(&self, folder: &Path, args: &[&str]) -> std::process::Command {
         let mut command = factkeep(args);
-        for name in
-            ["FACTKEEP_KEY", "FACTKEEP_INSTANCE", "AI_AGENT", "CLAUDE_CODE_SESSION_ID", "XDG_CONFIG_HOME"]
-        {
+        for name in [
+            "FACTKEEP_KEY",
+            "FACTKEEP_INSTANCE",
+            "AI_AGENT",
+            "CLAUDE_CODE_SESSION_ID",
+            "CLAUDECODE",
+            "XDG_CONFIG_HOME",
+        ] {
             command.env_remove(name);
         }
+        // As in a window of Claude Code. What still waits when the tests are over, or are killed, ends with them.
+        command.env("CLAUDE_PID", std::process::id().to_string());
         command.current_dir(folder).env("HOME", &self.home).env("APPDATA", &self.home);
         command.envs(self.env.iter().map(|(name, value)| (name, value)));
         command
     }
 
-    fn run_in(&self, folder: &Path, args: &[&str]) -> Output {
+    pub fn run_in(&self, folder: &Path, args: &[&str]) -> Output {
         self.command(folder, args).output().unwrap()
     }
 
-    fn run(&self, args: &[&str]) -> Output {
+    pub fn run(&self, args: &[&str]) -> Output {
         self.run_in(&self.work, args)
     }
 
-    fn type_in(&self, args: &[&str], words: &str) -> Output {
+    pub fn type_in(&self, args: &[&str], words: &str) -> Output {
         let mut child = self
             .command(&self.work, args)
             .stdin(Stdio::piped())
@@ -75,39 +86,52 @@ impl Someone {
         child.wait_with_output().unwrap()
     }
 
-    fn json_in(&self, folder: &Path, args: &[&str]) -> Value {
+    pub fn json_in(&self, folder: &Path, args: &[&str]) -> Value {
         let output = self.run_in(folder, &[args, &["--json"]].concat());
         assert!(output.status.success(), "{args:?}: {}", err(&output));
         serde_json::from_slice(&output.stdout).unwrap()
     }
 
-    fn json(&self, args: &[&str]) -> Value {
+    pub fn json(&self, args: &[&str]) -> Value {
         self.json_in(&self.work, args)
     }
 
+    /// The same for a command that ends with 1 because of what it found.
+    pub fn json_or_found(&self, args: &[&str]) -> Value {
+        let output = self.run(&[args, &["--json"]].concat());
+        assert!(output.status.code() < Some(2), "{args:?}: {}", err(&output));
+        serde_json::from_slice(&output.stdout).unwrap()
+    }
+
     /// Runs a command that must be refused, and gives its error.
-    fn refused_in(&self, folder: &Path, args: &[&str]) -> Value {
+    pub fn refused_in(&self, folder: &Path, args: &[&str]) -> Value {
         let output = self.run_in(folder, &[args, &["--json"]].concat());
         assert_eq!(output.status.code(), Some(2), "{args:?}: {}", String::from_utf8_lossy(&output.stdout));
         serde_json::from_slice(&output.stderr).unwrap_or_else(|_| panic!("{}", err(&output)))
     }
 
-    fn write(&self, path: &str, text: &str) {
+    pub fn write(&self, path: &str, text: &str) {
         fs::write(self.work.join(path), text).unwrap();
     }
 }
 
-fn err(output: &Output) -> String {
+pub fn err(output: &Output) -> String {
     String::from_utf8_lossy(&output.stderr).into_owned()
 }
 
 /// Two agents and a person who work together.
-struct Team {
-    asks: Someone,
-    works: Someone,
-    person: Someone,
+pub struct Team {
+    pub asks: Someone,
+    pub works: Someone,
+    pub person: Someone,
     /// Kept so that they last as long as the team.
     _place: (Option<(Server, Folder)>, TempDir),
+}
+
+impl Team {
+    fn on_a_server(&self) -> bool {
+        self._place.0.is_some()
+    }
 }
 
 fn on_a_server() -> Team {
@@ -116,7 +140,9 @@ fn on_a_server() -> Team {
     let (asks, works, person) =
         (key("agents/planner", "work"), key("agents/writer", "work"), key("people/ana", "approve"));
     let server = folder.serve();
-    let [asks, works, person] = [asks, works, person].map(|key| Someone::logged_in(&server, &key));
+    let [asks, works, decides] = [&asks, &works, &person].map(|key| Someone::logged_in(&server, key));
+    // The login of a computer decides nothing, so this person gives their own key to each command.
+    let person = decides.with("FACTKEEP_KEY", &person);
     Team { asks, works, person, _place: (Some((server, folder)), tempfile::tempdir().unwrap()) }
 }
 
@@ -135,7 +161,7 @@ fn on_a_file() -> Team {
     }
 }
 
-fn both() -> [Team; 2] {
+pub fn both() -> [Team; 2] {
     [on_a_server(), on_a_file()]
 }
 
@@ -547,7 +573,7 @@ fn pulled(team: &Team) -> PathBuf {
     team.works.work.join("may")
 }
 
-fn text(output: &Output) -> String {
+pub fn text(output: &Output) -> String {
     assert!(output.status.success(), "{}", err(output));
     String::from_utf8_lossy(&output.stdout).into_owned()
 }
@@ -882,5 +908,142 @@ fn work_beside_the_agent_or_behind_a_dot_is_not_lost() {
                 {"path": "outputs/.may.md", "instead": "outputs/may.md"}])
         );
         assert_eq!(team.works.refused_in(&folder, &["push"])["code"], "folder");
+    }
+}
+
+const SCOPED: &str = r#"[{"name": "may", "title": "May", "goal": "Write prices/may.", "scope": "prices"}]"#;
+
+/// Every command that writes. None of them names the claim, except for the push in the folder.
+///
+/// Scenario: agent-tasks: An agent leaves out its claim
+/// Scenario: agent-workspace: A result lies outside
+#[test]
+fn an_agent_stays_in_the_scope_of_its_task() {
+    for team in both() {
+        let works = &team.works;
+        for name in ["reports/old", "prices/old"] {
+            works.json(&["add", name, "--value", "1", "--kind", "observed"]);
+        }
+        team.person.write("rules.md", "Prices are in EUR.\n");
+        let page = ["artifact", "put", "prices/how-we-work", "rules.md", "--approve"];
+        team.person.json(&page);
+        team.asks.write("tasks.json", SCOPED);
+        team.asks.json(&["assign", "tasks.json"]);
+        assert_eq!(works.json(&["inbox"])["ready"][0]["scope"], "prices");
+        assert!(text(&works.run(&["inbox"])).contains("scope prices"));
+        works.json(&["pull", "--into", "may"]);
+        let folder = works.work.join("may");
+        let rules = fs::read_to_string(folder.join("how-we-work.md")).unwrap();
+        assert!(rules.contains("> Prices are in EUR.") && rules.contains("version 1, approved"), "{rules}");
+
+        works.write("may.md", "# May\n");
+        works.write(
+            "batch.json",
+            r#"[{"key": "prices/x", "set": {"value": 1, "kind": "observed"}},
+            {"key": "reports/may", "set": {"value": 1, "kind": "observed"}}]"#,
+        );
+        let add = ["add", "reports/may", "--value", "1", "--kind", "observed"];
+        let commands: [&[&str]; 7] = [
+            &add,
+            &[&add[..], &["--dry-run"]].concat(),
+            &["set", "reports/old", "--saw", "1", "--value", "2"],
+            &["link", "reports/old", "prices/old"],
+            &["mv", "prices/old", "reports/may"],
+            &["apply", "batch.json"],
+            &["artifact", "put", "reports/may", "may.md"],
+        ];
+        for args in commands {
+            // A dry run against a server never gets there, and there an agent may not move anything.
+            if (args.contains(&"--dry-run") || args[0] == "mv") && team.on_a_server() {
+                continue;
+            }
+            let error = works.refused_in(&works.work, args);
+            let message = error["message"].as_str().unwrap();
+            assert!(message.contains("`reports/") && message.contains("`prices`"), "{args:?}: {message}");
+            assert!(message.contains("\"scope\": \"reports\""), "{args:?}: {message}");
+        }
+        assert_eq!(works.refused_in(&works.work, &["get", "prices/x"])["code"], "not_found");
+        works.json(&["add", "prices/new", "--value", "1", "--kind", "observed"]);
+        // Others are free: a person, another agent and another copy of this one.
+        team.person.json(&["add", "reports/ana", "--value", "1", "--kind", "observed"]);
+        team.asks.json(&["add", "reports/planner", "--value", "1", "--kind", "observed"]);
+
+        // A new session in the folder of the task works on that task. Elsewhere it is another copy.
+        for (place, is_free) in [(&folder, false), (&works.work, true)] {
+            let key = if is_free { "reports/other" } else { "reports/may" };
+            let page = format!("{key}-page");
+            let file = works.work.join("may.md");
+            for args in [
+                &["add", key, "--value", "1", "--kind", "observed"][..],
+                &["artifact", "put", &page, file.to_str().unwrap()],
+            ] {
+                let done = works.command(place, args).env("FACTKEEP_INSTANCE", "new").output().unwrap();
+                assert_eq!(done.status.success(), is_free, "{args:?}: {}", err(&done));
+            }
+        }
+
+        fs::create_dir_all(folder.join("outputs/reports")).unwrap();
+        fs::write(folder.join("outputs/reports/may.md"), "# May\n").unwrap();
+        let error = works.refused_in(&folder, &["push", "--done"]);
+        assert_eq!(error["code"], "outside_scope", "{error}");
+        assert!(error["message"].as_str().unwrap().contains("`reports/may`"), "{error}");
+        assert_eq!(fs::read_to_string(folder.join("outputs/reports/may.md")).unwrap(), "# May\n");
+        fs::create_dir_all(folder.join("outputs/prices")).unwrap();
+        fs::rename(folder.join("outputs/reports/may.md"), folder.join("outputs/prices/may.md")).unwrap();
+        works.json_in(&folder, &["push", "--done"]);
+        works.json(&add);
+    }
+}
+
+const LEARNED: &str = r#"[{"key": "prices/tips/ask-first", "title": "Ask first", "when": "Two bills differ",
+    "do": "Ask which one counts", "why": "The older one was wrong", "ends_if": "There is one bill"}]"#;
+
+/// Scenario: tips: A task demands a tip
+/// Scenario: tips: An agent comes back
+/// Scenario: tips: A tip was wrong
+#[test]
+fn an_agent_learns_for_the_next_task() {
+    for team in both() {
+        let ask = |name: &str| {
+            let task =
+                json!([{"name": name, "title": "Bill", "goal": "Pay", "scope": "prices", "needs_tip": true}]);
+            team.asks.write("tasks.json", &task.to_string());
+            team.asks.json(&["assign", "tasks.json"]);
+            team.works.json(&["pull", "--into", name]);
+            team.works.work.join(name)
+        };
+        let folder = ask("may");
+        fs::create_dir_all(folder.join("outputs/prices")).unwrap();
+        fs::write(folder.join("outputs/prices/may.md"), "# May\n").unwrap();
+        let error = team.works.refused_in(&folder, &["push", "--done"]);
+        assert!(error["message"].as_str().unwrap().contains("needs a tip"), "{error}");
+        fs::write(folder.join("tips.json"), LEARNED).unwrap();
+        assert!(text(&team.works.run_in(&folder, &["push", "--dry-run"])).contains("tips.json: 1"));
+        team.works.json_in(&folder, &["push", "--done"]);
+
+        let folder = ask("june");
+        let file = fs::read_to_string(folder.join("tips.md")).unwrap();
+        assert!(file.contains("prices/tips/ask-first@1") && file.contains("Two bills differ"), "{file}");
+        fs::write(folder.join("tips.json"), r#"[{"used": "prices/tips/ask-first@1"}]"#).unwrap();
+        fs::create_dir_all(folder.join("outputs/prices")).unwrap();
+        fs::write(folder.join("outputs/prices/june.md"), "# June\n").unwrap();
+        team.works.json_in(&folder, &["push", "--done"]);
+
+        let listed = |more: &[&str]| team.person.json(&[&["tips"], more].concat())["tips"].clone();
+        assert_eq!(listed(&["prices"])[0]["reach"], "shadow");
+        assert_eq!(listed(&["reports"]), json!([]));
+        team.person.json(&["approve", "prices/june", "--saw", "1"]);
+        team.person.json(&["refuse", "prices/tips/ask-first", "Nobody knows.", "--saw", "1"]);
+        let line = listed(&[])[0].clone();
+        assert_eq!(
+            (&line["reach"], &line["helped"], &line["judged"]),
+            (&json!("retired"), &json!(1), &json!(1))
+        );
+        let words = text(&team.person.run(&["tips"]));
+        for part in ["prices/tips/ask-first  version 1", "refused version 1", "helped 1 of 1"] {
+            assert!(words.contains(part), "{part} is not in {words}");
+        }
+        let words = text(&team.person.run(&["inbox"]));
+        assert!(words.contains("prices/june  version 1") && words.contains("ask-first@1"), "{words}");
     }
 }

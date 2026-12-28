@@ -1,13 +1,15 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::{
-    At, Dependency, Expected, Fact, Key, Period, Record, Status, Store, StoreError, Version, Write,
-    belongs_to_tasks, check_move,
+    At, Dependency, Drafted, Expected, Fact, FactId, Key, Meant, Period, Recipe, Record, Ruling, Status,
+    Store, StoreError, Version, Write, belongs_to_tasks,
 };
 
-use crate::load::Wanted;
+use factkeep_core::no_key_in_a_recipe;
+
 use crate::locks::unlocked;
-use crate::{AnyStore, Built, Change, Error, Facts, Fields, Moved, Source, View, Written, WrittenFact};
+use crate::scopes::{held_here, in_scope};
+use crate::{AnyStore, Built, Change, Error, Facts, Fields, Source, View, Written, WrittenFact};
 
 /// How often a write is tried again because a lock changed at the same moment.
 const TRIES: usize = 10;
@@ -16,31 +18,39 @@ const TRIES: usize = 10;
 impl<S: Store> Facts<S> {
     /// Adds a fact under a key that has none.
     pub async fn add(&self, key: Key, fields: Fields, dry_run: bool) -> Result<Written, Error> {
-        self.apply(&[Change { key, saw: None, set: fields }], dry_run).await
+        self.apply(&[Change { key, saw: None, anew: false, set: fields, made: None }], dry_run).await
     }
 
     /// Changes the given fields of the version its author saw.
     pub async fn set(&self, key: Key, saw: Version, fields: Fields, dry_run: bool) -> Result<Written, Error> {
-        self.apply(&[Change { key, saw: Some(saw), set: fields }], dry_run).await
+        self.apply(&[Change { key, saw: Some(saw), anew: false, set: fields, made: None }], dry_run).await
     }
 
     /// Makes a fact rest on a source too. If it already does, the version is brought up to date.
     pub async fn link(&self, key: &Key, source: Source, dry_run: bool) -> Result<Written, Error> {
         self.writable()?;
-        let current = self.current(std::slice::from_ref(key)).await?;
-        let record = current.get(key).ok_or_else(|| Error::NotFound(key.clone()))?;
-        let mut sources: Vec<Source> = record
-            .fact
-            .rests_on
-            .iter()
-            .map(|link| Source { key: link.key.clone(), version: Some(link.version) })
-            .collect();
-        match sources.iter_mut().find(|link| link.key == source.key) {
-            Some(link) => *link = source,
-            None => sources.push(source),
+        let mut names = Names::default();
+        names.learn(&*self.store, &[key.clone(), source.key.clone()], &[]).await?;
+        let record = names.at(key).ok_or_else(|| Error::NotFound(key.clone()))?.clone();
+        names.learn(&*self.store, &[], &record.fact.rests_on).await?;
+        let stands = names.address(&source.key, source.version);
+        let mut sources: Vec<Source> = Vec::new();
+        let mut is_new = true;
+        for link in &record.fact.rests_on {
+            let is_same = names.address(&link.key, Some(link.version)) == stands;
+            is_new &= !is_same;
+            sources.push(if is_same {
+                source.clone()
+            } else {
+                Source { key: link.key.clone(), version: Some(link.version) }
+            });
+        }
+        if is_new {
+            sources.push(source);
         }
         let set = Fields { rests_on: Some(sources), ..Fields::default() };
-        self.apply(&[Change { key: key.clone(), saw: Some(record.version), set }], dry_run).await
+        let change = Change { key: key.clone(), saw: Some(record.version), anew: false, set, made: None };
+        self.apply(&[change], dry_run).await
     }
 
     /// Writes a batch as one commit. Facts in it may rest on each other.
@@ -52,86 +62,17 @@ impl<S: Store> Facts<S> {
 
     /// Plans a batch without writing it, for a commit that holds more than facts. With `as_proposals`, every fact
     /// that would change is proposed, whatever the batch says.
+    ///
+    /// Only here may a batch hold a draft of a task. Whoever writes the commit must see that it is its own task's.
     pub async fn prepare(&self, changes: &[Change], as_proposals: bool) -> Result<Prepared, Error> {
         self.writable()?;
-        let Plan { writes, expected, facts } = self.plan(changes, as_proposals).await?;
-        allowed(&writes)?;
+        let Plan { writes, expected, facts, .. } = self.plan(changes, as_proposals).await?;
+        allowed(&writes, |key| belongs_to_tasks(key) && Drafted::task(key).is_none())?;
         Ok(Prepared { writes, expected, facts })
     }
 
-    /// Moves a fact to a new key, and every link that pointed at its current version.
-    ///
-    /// A fact that gets a new link gets a new version, so the links to that fact move on too, up the whole chain.
-    pub async fn rename(&self, from: &Key, to: &Key, dry_run: bool) -> Result<Moved, Error> {
-        self.writable()?;
-        check_move(from, to)?;
-        let facts = self.load(Wanted::Scope(None), false, 0).await?.whole()?.facts;
-        let old = &facts.get(from).ok_or_else(|| Error::NotFound(from.clone()))?.record;
-        if let Some(taken) = facts.get(to) {
-            return Err(Error::Exists(Box::new(taken.record.clone())));
-        }
-
-        // The new version of every fact that a current link leads to, however far up.
-        let mut users: BTreeMap<&Key, Vec<&Record>> = BTreeMap::new();
-        for record in facts.values().map(|seen| &seen.record) {
-            for link in &record.fact.rests_on {
-                if facts.get(&link.key).is_some_and(|source| source.record.version == link.version) {
-                    users.entry(&link.key).or_default().push(record);
-                }
-            }
-        }
-        let mut next = BTreeMap::from([(from.clone(), (to.clone(), Version(1)))]);
-        let mut repointed = Vec::new();
-        let mut open = vec![from];
-        while let Some(source) = open.pop() {
-            for user in users.get(source).into_iter().flatten() {
-                if !next.contains_key(&user.key) {
-                    next.insert(user.key.clone(), (user.key.clone(), Version(user.version.0 + 1)));
-                    repointed.push(*user);
-                    open.push(&user.key);
-                }
-            }
-        }
-        let relinked = |fact: &Fact| {
-            let mut fact = fact.clone();
-            for link in &mut fact.rests_on {
-                let current = facts.get(&link.key).map(|source| source.record.version);
-                if let Some((key, version)) = next.get(&link.key).filter(|_| current == Some(link.version)) {
-                    *link = Dependency { key: key.clone(), version: *version };
-                }
-            }
-            fact
-        };
-
-        let mut retired = old.fact.clone();
-        retired.status = Status::Superseded;
-        retired.text = format!("Moved to `{to}`.");
-        let mut plan = Plan::default();
-        plan.push(to.clone(), None, relinked(&old.fact));
-        plan.push(from.clone(), Some(old), retired);
-        for user in &repointed {
-            plan.push(user.key.clone(), Some(user), relinked(&user.fact));
-        }
-        let still_stale = facts
-            .values()
-            .map(|seen| &seen.record)
-            .filter(|record| record.key != *from)
-            .filter(|record| {
-                record.fact.rests_on.iter().any(|link| link.key == *from && link.version != old.version)
-            })
-            .map(|record| record.key.clone())
-            .collect();
-        Ok(Moved { written: self.finish(plan, dry_run).await?, still_stale })
-    }
-
-    fn writable(&self) -> Result<(), Error> {
+    pub(crate) fn writable(&self) -> Result<(), Error> {
         if self.view == View::Latest { Ok(()) } else { Err(Error::PastView) }
-    }
-
-    /// Reads the latest records in one call, so they fit together.
-    async fn current(&self, keys: &[Key]) -> Result<BTreeMap<Key, Record>, StoreError> {
-        let found = self.store.get_many(keys, At::Latest).await?;
-        Ok(found.into_iter().flatten().map(|record| (record.key.clone(), record)).collect())
     }
 
     async fn plan(&self, changes: &[Change], as_proposals: bool) -> Result<Plan, Error> {
@@ -144,16 +85,26 @@ impl<S: Store> Facts<S> {
                 return Err(StoreError::DuplicateWrite(change.key.clone()).into());
             }
         }
-        let sources = changes.iter().flat_map(|change| change.set.rests_on.iter().flatten());
-        let keys: BTreeSet<Key> = changes
-            .iter()
-            .map(|change| &change.key)
-            .chain(sources.map(|source| &source.key))
-            .cloned()
-            .collect();
-        let current = self.current(&keys.into_iter().collect::<Vec<_>>()).await?;
+        let mut names = Names::default();
+        let batch: BTreeSet<&Key> = waiting.keys().copied().collect();
+        let sources = || changes.iter().flat_map(|change| change.set.rests_on.iter().flatten());
+        let keys: Vec<Key> =
+            batch.iter().copied().chain(sources().map(|source| &source.key)).cloned().collect();
+        let links: Vec<Dependency> = sources().filter_map(link_of).collect();
+        names.learn(&*self.store, &keys, &links).await?;
+        let mut left = BTreeMap::new();
         for change in changes {
-            let now = current.get(&change.key);
+            let mut now = names.at(&change.key);
+            if let Some(record) = now.filter(|record| record.key != change.key) {
+                if !change.anew || change.saw.is_some() || FactId::at(&change.key).is_some() {
+                    let (from, to) = (change.key.clone(), record.key.clone());
+                    return Err(StoreError::Moved { from, to }.into());
+                }
+                // Its versions go on above the last one that stood there.
+                let last = record.addresses.iter().rfind(|left| left.key == change.key);
+                left.insert(change.key.clone(), last.map_or(Version(0), |left| left.version));
+                now = None;
+            }
             match (change.saw, now) {
                 (None, Some(record)) => return Err(Error::Exists(Box::new(record.clone()))),
                 (Some(_), None) => return Err(Error::NotFound(change.key.clone())),
@@ -165,8 +116,26 @@ impl<S: Store> Facts<S> {
             }
         }
 
+        // A link is written with the address of now, whatever name was given.
+        let mut resolved = Vec::with_capacity(changes.len());
+        for change in changes {
+            let mut change = change.clone();
+            for source in change.set.rests_on.iter_mut().flatten() {
+                *source = names.resolve(source, batch.contains(&source.key))?;
+            }
+            resolved.push(change);
+        }
+        let mut waiting: BTreeMap<&Key, &Change> =
+            resolved.iter().map(|change| (&change.key, change)).collect();
+        // The same link may stand in the fact with an address of before. Spelling it anew would say nothing new.
+        let kept = resolved.iter().filter(|change| change.set.rests_on.is_some());
+        let kept = kept.filter_map(|change| names.at(&change.key));
+        let kept: Vec<Dependency> = kept.flat_map(|record| record.fact.rests_on.clone()).collect();
+        names.learn(&*self.store, &[], &kept).await?;
+        let current: BTreeMap<Key, Record> = names.records();
+
         // A fact can be finished once the new version of each source in the same batch is known.
-        let mut plan = Plan::default();
+        let mut plan = Plan { left, ..Plan::default() };
         while !waiting.is_empty() {
             let ready = |change: &&Change| {
                 let sources = change.set.rests_on.iter().flatten();
@@ -188,11 +157,15 @@ impl<S: Store> Facts<S> {
                 None => None,
             };
             let now = current.get(&change.key);
+            let links = links.map(|links| match now {
+                Some(now) => names.as_spelled(links, &now.fact.rests_on),
+                None => links,
+            });
             let mut fact = merged(change, now.map(|record| &record.fact), links)?;
             if as_proposals && now.is_none_or(|now| now.fact != fact) {
                 fact.status = Status::Proposed;
             }
-            plan.push(change.key.clone(), now, fact);
+            plan.push(change.key.clone(), now, fact, change.made.clone());
         }
         plan.check_versions()?;
         let place: BTreeMap<&Key, usize> = changes.iter().map(|change| &change.key).zip(0..).collect();
@@ -201,15 +174,20 @@ impl<S: Store> Facts<S> {
         Ok(plan)
     }
 
-    async fn finish(&self, plan: Plan, dry_run: bool) -> Result<Written, Error> {
-        let Plan { writes, expected, mut facts } = plan;
+    pub(crate) async fn finish(&self, plan: Plan, dry_run: bool) -> Result<Written, Error> {
+        let Plan { writes, expected, mut facts, watched, .. } = plan;
         // The store checks this too, but a dry run never reaches the store.
-        allowed(&writes)?;
+        allowed(&writes, belongs_to_tasks)?;
         self.by.check()?;
-        let keys: Vec<Key> = writes.iter().map(|write| write.key.clone()).collect();
+        let mut keys = watched;
+        keys.extend(writes.iter().filter(|write| write.from.is_none()).map(|write| write.key.clone()));
         let mut tries = 0;
         let done = loop {
             let mut all = expected.clone();
+            if let Some(instance) = &self.instance {
+                let held = held_here(&*self.store, &self.by, instance, (self.clock)()).await?;
+                all.extend(in_scope(&keys, &held)?);
+            }
             all.extend(unlocked(&*self.store, &keys, &BTreeSet::new(), (self.clock)()).await?);
             if dry_run {
                 return Ok(Written { commit: None, recorded_at: None, facts, warnings: Vec::new() });
@@ -223,13 +201,18 @@ impl<S: Store> Facts<S> {
                     }
                 }
                 Err(StoreError::Conflict { key, expected, .. }) => {
-                    let current = self.current(std::slice::from_ref(&key)).await?.remove(&key).map(Box::new);
-                    return Err(Error::Conflict { key, saw: expected, current });
+                    let now =
+                        self.store.get_many(std::slice::from_ref(&key), At::Latest).await?.pop().flatten();
+                    return Err(match now {
+                        Some(now) if now.key != key => StoreError::Moved { from: key, to: now.key }.into(),
+                        now => Error::Conflict { key, saw: expected, current: now.map(Box::new) },
+                    });
                 }
                 done => break done?,
             }
         };
         for (fact, version) in facts.iter_mut().zip(done.versions) {
+            fact.changed |= fact.version != version;
             fact.version = version;
         }
         let warnings = self.after_write().await;
@@ -238,12 +221,23 @@ impl<S: Store> Facts<S> {
 }
 
 /// Refuses what a store would refuse, and what only a team may change.
-fn allowed(writes: &[Write]) -> Result<(), Error> {
-    if let Some(Write { key, .. }) = writes.iter().find(|write| belongs_to_tasks(&write.key)) {
-        return Err(Error::Invalid(format!(
-            "`{key}` belongs to the tasks of a team, and changes only when someone claims, pushes or answers"
-        )));
+fn allowed(writes: &[Write], of_a_team: impl Fn(&Key) -> bool) -> Result<(), Error> {
+    // The names stand here one by one, so that a new field does not compile before someone has decided about it.
+    for Write { key, fact: _, from, anew: _, made: _ } in writes {
+        if let Some(key) = from.iter().chain([key]).find(|key| of_a_team(key)) {
+            return Err(Error::Invalid(format!(
+                "`{key}` belongs to the tasks of a team, and changes only when someone claims, pushes or answers"
+            )));
+        }
+        if from.is_none() && Ruling::about(key).is_some() {
+            return Err(Error::Invalid(format!(
+                "`{key}` says what a mandate said, and only the ledger writes that: write the fact itself, and a \
+                 mandate that covers it answers, or a person approves it"
+            )));
+        }
     }
+    // First of all, so that no other message can repeat what stands there.
+    writes.iter().try_for_each(no_key_in_a_recipe)?;
     Ok(writes.iter().try_for_each(Write::check)?)
 }
 
@@ -260,19 +254,31 @@ pub struct Prepared {
 
 /// Everything a commit needs, and what it will do.
 #[derive(Default)]
-struct Plan {
-    writes: Vec<Write>,
-    expected: Vec<Expected>,
-    facts: Vec<WrittenFact>,
+pub(crate) struct Plan {
+    pub writes: Vec<Write>,
+    pub expected: Vec<Expected>,
+    /// What the answer names, in the order of the first writes.
+    pub facts: Vec<WrittenFact>,
+    /// The addresses at both ends of a move. A lock or the scope of a task counts at each.
+    pub watched: Vec<Key>,
+    /// The addresses that a new fact takes from one that left, with the last version there.
+    left: BTreeMap<Key, Version>,
 }
 
 impl Plan {
-    fn push(&mut self, key: Key, now: Option<&Record>, fact: Fact) {
+    fn push(&mut self, key: Key, now: Option<&Record>, fact: Fact, made: Option<Recipe>) {
         let changed = now.is_none_or(|now| now.fact != fact);
-        let version = Version(now.map_or(0, |now| now.version.0) + u64::from(changed));
+        let version = Version(self.last(&key, now.map(|now| now.version)).0 + u64::from(changed));
         self.expect(key.clone(), now.map(|now| now.version));
         self.facts.push(WrittenFact { key: key.clone(), version, changed });
-        self.writes.push(Write { key, fact });
+        let is_anew = self.left.contains_key(&key);
+        let write = Write { made, ..Write::new(key, fact) };
+        self.writes.push(if is_anew { write.anew() } else { write });
+    }
+
+    /// The version that the next one at this key comes after.
+    fn last(&self, key: &Key, stored: Option<Version>) -> Version {
+        stored.or_else(|| self.left.get(key).copied()).unwrap_or(Version(0))
     }
 
     fn expect(&mut self, key: Key, version: Option<Version>) {
@@ -313,7 +319,7 @@ impl Plan {
             let stored = current.get(key).map(|record| record.version);
             let planned = self.facts.iter().find(|fact| fact.key == *key).map(|fact| fact.version);
             // A change that is still waiting adds at most one version.
-            let coming = waiting.contains_key(key).then(|| Version(stored.map_or(0, |now| now.0) + 1));
+            let coming = waiting.contains_key(key).then(|| Version(self.last(key, stored).0 + 1));
             let newest = planned.or(coming).or(stored).ok_or_else(|| Error::NotFound(key.clone()))?;
             let used = version.unwrap_or(newest);
             if used.0 == 0 || used > newest {
@@ -322,10 +328,107 @@ impl Plan {
             if planned.or(coming).is_none() && stored == Some(used) {
                 self.expect(key.clone(), stored);
             }
-            links.push(Dependency { key: key.clone(), version: used });
+            links.push(Dependency::new(key.clone(), used));
         }
         Ok(links)
     }
+}
+
+/// What names lead to now, as far as it was asked: an address, one that a fact left, or an id.
+#[derive(Default)]
+struct Names(BTreeMap<Key, Option<Record>>);
+
+impl Names {
+    /// Asks for these names, for the names in the links, and for the facts that the links mean if another one stands there now.
+    async fn learn<S: Store>(
+        &mut self,
+        store: &S,
+        names: &[Key],
+        links: &[Dependency],
+    ) -> Result<(), StoreError> {
+        let first = names.iter().chain(links.iter().map(|link| &link.key)).cloned().collect();
+        self.ask(store, first).await?;
+        let others = links.iter().filter_map(|link| match self.at(&link.key)?.meant_by(link) {
+            Meant::Other(id) => Some(id.address()),
+            _ => None,
+        });
+        let others = others.collect();
+        self.ask(store, others).await
+    }
+
+    async fn ask<S: Store>(&mut self, store: &S, mut names: BTreeSet<Key>) -> Result<(), StoreError> {
+        names.retain(|name| !self.0.contains_key(name));
+        if names.is_empty() {
+            return Ok(());
+        }
+        let names: Vec<Key> = names.into_iter().collect();
+        let found = store.get_many(&names, At::Latest).await?;
+        self.0.extend(names.into_iter().zip(found));
+        Ok(())
+    }
+
+    /// The fact that a name leads to.
+    fn at(&self, name: &Key) -> Option<&Record> {
+        self.0.get(name)?.as_ref()
+    }
+
+    /// Where the fact stands that had this version under this name.
+    fn meant(&self, name: &Key, version: Version) -> Option<&Key> {
+        let record = self.at(name)?;
+        match record.meant_by(&Dependency::new(name.clone(), version)) {
+            Meant::This => Some(&record.key),
+            Meant::Other(id) => Some(&self.at(&id.address())?.key),
+            Meant::Missing => None,
+        }
+    }
+
+    /// Where a source stands now, or its name if that leads to nothing.
+    fn address(&self, name: &Key, version: Option<Version>) -> Key {
+        let now = match version {
+            Some(version) => self.meant(name, version),
+            None => self.at(name).map(|record| &record.key),
+        };
+        now.unwrap_or(name).clone()
+    }
+
+    /// The same source at its address of now. With `in_batch`, the batch writes a fact at this name.
+    fn resolve(&self, source: &Source, in_batch: bool) -> Result<Source, Error> {
+        let Source { key: name, version } = source;
+        let stands = self.at(name).is_none_or(|record| record.key == *name) || in_batch;
+        let key = match version {
+            None if stands => name.clone(),
+            None => self.address(name, None),
+            Some(version) => match self.meant(name, *version) {
+                Some(now) => now.clone(),
+                None if stands => name.clone(),
+                None => {
+                    let left =
+                        self.at(name).and_then(|now| now.addresses.iter().rfind(|left| left.key == *name));
+                    return Err(no_version(name, *version, left.map_or(Version(0), |left| left.version)));
+                }
+            },
+        };
+        Ok(Source { key, version: *version })
+    }
+
+    /// Every fact that was found, by its address of now.
+    fn records(&self) -> BTreeMap<Key, Record> {
+        self.0.values().flatten().map(|record| (record.key.clone(), record.clone())).collect()
+    }
+
+    /// These links, each in the words of `before` if it means the same version of the same fact.
+    fn as_spelled(&self, links: Vec<Dependency>, before: &[Dependency]) -> Vec<Dependency> {
+        let is_same = |old: &Dependency, link: &Dependency| {
+            old.version == link.version && self.meant(&old.key, old.version) == Some(&link.key)
+        };
+        let old = |link: Dependency| before.iter().find(|old| is_same(old, &link)).cloned().unwrap_or(link);
+        links.into_iter().map(old).collect()
+    }
+}
+
+/// The link that a source with a version is.
+fn link_of(source: &Source) -> Option<Dependency> {
+    Some(Dependency::new(source.key.clone(), source.version?))
 }
 
 fn no_version(key: &Key, version: Version, newest: Version) -> Error {

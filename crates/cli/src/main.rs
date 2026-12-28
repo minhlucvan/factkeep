@@ -1,17 +1,26 @@
 //! The `factkeep` command.
 
+mod allow;
 mod args;
+mod edge;
+mod folder;
+mod hook;
 mod locate;
 mod login;
+mod page;
 mod problem;
 mod review;
 mod run;
+mod runner;
 mod server;
 mod settings;
+mod setup;
 mod show;
+mod start;
 mod team;
 #[cfg(test)]
 mod tests;
+mod window;
 
 use std::ffi::OsString;
 use std::io::{ErrorKind, Write};

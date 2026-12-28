@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Make a space for your team</title>
+<style>/*look*/</style>
+<h1>Make a space for your team</h1>
+<p class="soft">A space holds the pages, the work and the agents of one team. Only people and agents that you let in can see it.</p>
+<!--wrong-->
+<form method="post" action="/begin">
+  <input type="hidden" name="code" value="{code}">
+  <label for="name">Your name</label>
+  <input id="name" name="name" value="{name}" maxlength="60" autocomplete="name" autofocus required>
+  <label for="space">Name of the space, such as your team</label>
+  <input id="space" name="space" value="{space}" maxlength="60" autocomplete="organization" required>
+  <button>Make the space</button>
+</form>
+<noscript><p role="alert">This page needs JavaScript to read the code in the link.</p></noscript>
+<script src="/begin.js"></script>
+</html>

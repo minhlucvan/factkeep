@@ -4,15 +4,16 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use factkeep_app::Facts;
 use factkeep_contract::{
-    At, Author, Clock, CommitId, Committed, Expected, Key, Lock, Record, Review, Store, StoreError, Task,
-    Timestamp, Unreadable, Version, Write,
+    At, Author, Clock, CommitId, Committed, Expected, FactId, Key, Lock, Marks, Record, Review, Sees, Store,
+    StoreError, Tally, Task, Timestamp, Unreadable, Version, Write, is_today,
 };
-use factkeep_core::{Standing, standing};
+use factkeep_core::{NeedsPerson as Person, OnlyPeople, Standing, is_all_their_own, standing};
 use serde_json::Value;
 
 use crate::Error;
 use crate::asking::is_agent;
 use crate::index::{Index, by_a_person, is_below};
+use crate::journal::Log;
 use crate::shapes::{
     Board, BoardAsk, ChangedFact, Changes, ForPerson, Inbox, Line, Outbox, Role, Stage, Step, Story, Who,
 };
@@ -29,6 +30,16 @@ const MOST_LINES: usize = 200;
 
 /// Says whether the files that an artifact names are there, and if not, what is wrong.
 type Files = Arc<dyn Fn(&Key, &Value) -> Result<(), String> + Send + Sync>;
+/// Reads a small file that an artifact names, or says why that failed.
+type Reader = Arc<dyn Fn(&str) -> Result<Vec<u8>, String> + Send + Sync>;
+/// Keeps a small file, so that an artifact can name it.
+type Keeper = Arc<dyn Fn(&[u8]) -> Result<(), String> + Send + Sync>;
+/// Says who looks after an agent, and what that person may do.
+type Carers = Arc<dyn Fn(&Key) -> Result<Option<(Key, Role)>, String> + Send + Sync>;
+/// Says whether this person could approve all the time since that moment, and still may.
+type Approvers = Arc<dyn Fn(&Key, Timestamp) -> Result<bool, String> + Send + Sync>;
+/// Says whether this caller may read the page with this id.
+type Walls = Arc<dyn Fn(&Who, &FactId) -> bool + Send + Sync>;
 
 /// The tasks and artifacts of one workspace.
 ///
@@ -38,10 +49,19 @@ pub struct Team<S> {
     store: Arc<S>,
     clock: Clock,
     files: Files,
+    reader: Reader,
+    keeper: Keeper,
+    carers: Carers,
+    approvers: Approvers,
+    walls: Walls,
+    /// Whether people decide on the pages of a server, and not with a command.
+    has_pages: bool,
     index: Mutex<Index>,
     /// How many asked for the news, and up to which of them were answered. Whoever reads holds the lock.
     wanted: AtomicU64,
     reading: tokio::sync::Mutex<u64>,
+    /// What everyone did, as far as someone asked for it.
+    pub(crate) log: tokio::sync::Mutex<Log>,
     /// Counts the requests, so that two in one moment get different keys.
     requests: AtomicU64,
 }
@@ -53,9 +73,16 @@ impl<S: Store> Team<S> {
             store,
             clock,
             files: Arc::new(|_, _| Ok(())),
+            reader: Arc::new(|sha256| Err(format!("the file {sha256} is not here"))),
+            keeper: Arc::new(|_| Err("no file can be kept here".into())),
+            carers: Arc::new(|_| Ok(None)),
+            approvers: Arc::new(|_, _| Ok(true)),
+            walls: Arc::new(|_, _| true),
+            has_pages: false,
             index: Mutex::default(),
             wanted: AtomicU64::new(0),
             reading: tokio::sync::Mutex::new(0),
+            log: tokio::sync::Mutex::default(),
             requests: AtomicU64::new(0),
         }
     }
@@ -66,6 +93,79 @@ impl<S: Store> Team<S> {
         files: impl Fn(&Key, &Value) -> Result<(), String> + Send + Sync + 'static,
     ) -> Self {
         Self { files: Arc::new(files), ..self }
+    }
+
+    /// The same team, which reads small files with this function, by their SHA-256. Without it there are no
+    /// bundles and no playbooks.
+    pub fn with_reader(self, read: impl Fn(&str) -> Result<Vec<u8>, String> + Send + Sync + 'static) -> Self {
+        Self { reader: Arc::new(read), ..self }
+    }
+
+    /// The same team, which keeps small files with this function. Without it, no words in a folder change with a yes.
+    pub fn with_keeper(self, keep: impl Fn(&[u8]) -> Result<(), String> + Send + Sync + 'static) -> Self {
+        Self { keeper: Arc::new(keep), ..self }
+    }
+
+    /// The same team, which knows who looks after each agent. Without it nobody does, so anyone who may approve decides.
+    /// If it cannot say who, nobody decides.
+    pub fn with_carers(
+        self,
+        who: impl Fn(&Key) -> Result<Option<(Key, Role)>, String> + Send + Sync + 'static,
+    ) -> Self {
+        Self { carers: Arc::new(who), ..self }
+    }
+
+    /// The same team, which knows whether a person could approve all the time since a moment. Without it nobody has a role,
+    /// so every yes to a mandate goes on. If it cannot say so, the mandate accepts nothing.
+    pub fn with_approvers(
+        self,
+        still: impl Fn(&Key, Timestamp) -> Result<bool, String> + Send + Sync + 'static,
+    ) -> Self {
+        Self { approvers: Arc::new(still), ..self }
+    }
+
+    /// The same team, where not everyone who may read the workspace may read each page. Only suggestions and the news of pages and work ask this so far.
+    pub fn with_walls(self, may_read: impl Fn(&Who, &FactId) -> bool + Send + Sync + 'static) -> Self {
+        Self { walls: Arc::new(may_read), ..self }
+    }
+
+    /// The same team behind a server, where people decide in the web app. There the command decides nothing with the login
+    /// of a computer, so what is said here names the page.
+    pub fn with_pages(self) -> Self {
+        Self { has_pages: true, ..self }
+    }
+
+    /// What a person does to approve this version, to come after "and" or "to".
+    pub(crate) fn how_to_approve(&self, key: &Key, version: Version) -> String {
+        if self.has_pages {
+            format!("approve it in the web app of the server, on the page `/w/{key}`")
+        } else {
+            format!("run `factkeep approve {key} --saw {}`", version.0)
+        }
+    }
+
+    pub(crate) fn small_file(&self, sha256: &str) -> Result<Vec<u8>, String> {
+        (self.reader)(sha256)
+    }
+
+    pub(crate) fn keep_file(&self, bytes: &[u8]) -> Result<(), String> {
+        (self.keeper)(bytes)
+    }
+
+    /// The person who looks after an agent, and what they may do.
+    pub(crate) fn carer(&self, agent: &Key) -> Result<Option<(Key, Role)>, String> {
+        (self.carers)(agent)
+    }
+
+    /// Whether this person could approve all the time since that moment.
+    pub(crate) fn still_approves(&self, person: &Key, since: Timestamp) -> Result<bool, String> {
+        (self.approvers)(person, since)
+    }
+
+    /// Whether this caller may read the page with this id. All that tells of a suggestion asks here, and nowhere else, and so do the
+    /// news of pages and of work.
+    pub(crate) fn reads_page(&self, who: &Who, page: &FactId) -> bool {
+        who.role >= Role::Read && (self.walls)(who, page)
     }
 
     /// Reads everything there is, so that the first question does not have to wait for it. Call it when a workspace
@@ -83,43 +183,54 @@ impl<S: Store> Team<S> {
             Err(error) => return Err(error),
         };
         self.refresh().await?;
-        if role(who) >= Role::Approve {
-            self.look_up_decisions().await?;
-        }
+        // One that is out is offered nothing, and hears why when it claims.
+        let place = match self.place(who).await {
+            Err(Error::Out(_)) => None,
+            place => Some(place?),
+        };
+        let person = if role(who) >= Role::Approve { Some(self.waits_for_people().await?) } else { None };
         let (now, index) = (self.now(), self.index());
         let line = |key: &Key| index.line(key, now).map(|shown| shown.line);
         let holds = index.held(&who.name, &who.instance, now).filter_map(line).collect();
         let (mut ready, mut ready_total) = (Vec::new(), 0);
-        if role(who) >= Role::Work {
-            for key in index.ready(&who.name, now) {
+        if let Some(place) = place.filter(|_| role(who) >= Role::Work) {
+            for key in index.ready(who, place, now) {
                 ready_total += 1;
                 if ready.len() < SHOWN {
                     ready.extend(line(key));
                 }
             }
         }
-        let person = (role(who) >= Role::Approve).then(|| {
-            let mut person = ForPerson::default();
-            for key in index.questions(now) {
-                person.questions_total += 1;
-                if person.questions.len() < SHOWN {
-                    person.questions.extend(line(key));
-                }
+        Ok(Inbox { you: who.clone(), agent, holds, ready, ready_total, person, decide_at: None })
+    }
+
+    /// What only a person can move on. Whoever calls this knows that a person who may approve will see it.
+    pub async fn waits_for_people(&self) -> Result<ForPerson, Error> {
+        self.refresh().await?;
+        self.look_up_decisions().await?;
+        let mut doubted = self.doubts().await?;
+        let (now, index) = (self.now(), self.index());
+        let mut person = ForPerson { doubted_total: doubted.len(), ..ForPerson::default() };
+        doubted.truncate(SHOWN);
+        person.doubted = doubted;
+        for key in index.questions(now) {
+            person.questions_total += 1;
+            if person.questions.len() < SHOWN {
+                person.questions.extend(index.line(key, now).map(|shown| shown.line));
             }
-            for (at, _, artifact) in index.undecided() {
-                let (shown, total) = if artifact {
-                    (&mut person.artifacts, &mut person.artifacts_total)
-                } else {
-                    (&mut person.facts, &mut person.facts_total)
-                };
-                *total += 1;
-                if shown.len() < SHOWN {
-                    shown.push(at);
-                }
+        }
+        for (at, _, artifact) in index.undecided() {
+            let (shown, total) = if artifact {
+                (&mut person.artifacts, &mut person.artifacts_total)
+            } else {
+                (&mut person.facts, &mut person.facts_total)
+            };
+            *total += 1;
+            if shown.len() < SHOWN {
+                shown.push(at);
             }
-            person
-        });
-        Ok(Inbox { you: who.clone(), agent, holds, ready, ready_total, person })
+        }
+        Ok(person)
     }
 
     /// What this caller asked for, and what it made that waits for approval. Needs `read`.
@@ -159,7 +270,8 @@ impl<S: Store> Team<S> {
         let (now, index) = (self.now(), self.index());
         let missing = || Error::NotFound(key.clone());
         let line = index.line(key, now).ok_or_else(missing)?;
-        let task = versions.into_iter().next_back().ok_or_else(missing)?.1;
+        let (record, task) = versions.into_iter().next_back().ok_or_else(missing)?;
+        let task = index.task_now(task, record.commit);
         let lines = |keys: Vec<Key>| -> Vec<Line> {
             keys.iter().filter_map(|key| index.line(key, now)).map(|shown| shown.line).collect()
         };
@@ -183,6 +295,12 @@ impl<S: Store> Team<S> {
         for (key, entry, stage) in index.stages(now) {
             *counts.entry(stage).or_default() += 1;
             if ask.stage.is_some_and(|wanted| wanted != stage)
+                || (ask.questions && entry.question.is_none())
+                || (ask.needs_yes && index.waits_for_yes(entry).is_empty())
+                || ask
+                    .scope
+                    .as_ref()
+                    .is_some_and(|wanted| entry.scope.as_ref().is_none_or(|scope| !scope.is_within(wanted)))
                 || ask.agent.as_ref().is_some_and(|wanted| Some(wanted) != entry.agent.as_ref())
                 || ask.asked_by.as_ref().is_some_and(|wanted| *wanted != entry.asked_by)
             {
@@ -196,7 +314,7 @@ impl<S: Store> Team<S> {
             }
         }
         let next = keys.last().filter(|_| more).map(|&key| key.clone());
-        let (agents, askers) = if ask.names { index.names() } else { Default::default() };
+        let [agents, askers, scopes] = if ask.names { index.names() } else { Default::default() };
         Ok(Board {
             counts,
             lines: keys.into_iter().filter_map(|key| index.line(key, now)).collect(),
@@ -205,19 +323,27 @@ impl<S: Store> Team<S> {
             upto: index.upto,
             agents,
             askers,
+            scopes,
         })
     }
 
     /// What changed after a commit, oldest change first, about `limit` at once and at most 1,000. Needs `read`.
     ///
-    /// Locks are left out: they come and go with the claims, which are there.
+    /// Locks are left out: they come and go with the claims, which are there. So is how far each trigger
+    /// and each mandate is.
     pub async fn changed(&self, who: &Who, since: CommitId, limit: usize) -> Result<Changes, Error> {
         self.may(who, Role::Read, "watching")?;
         let limit = within(limit, MOST_CHANGES)?;
         let news = self.store.changed(since, limit).await?;
         let more = news.records.len() + news.unreadable.len() >= limit;
-        let shown = news.records.into_iter().filter(|record| !is_below(&record.key, Lock::SCOPE));
+        // The Today of a person is for them alone, so nobody hears of it here, not even that it is broken.
+        let unreadable = news.unreadable.into_iter().filter(|one| !is_today(&one.key)).collect();
+        let shown = news.records.into_iter().filter(|record| {
+            ![Lock::SCOPE, Marks::SCOPE, Tally::SCOPE].iter().any(|place| is_below(&record.key, place))
+                && !is_today(&record.key)
+        });
         let changed = shown.map(|record| ChangedFact {
+            id: record.id,
             key: record.key,
             version: record.version,
             status: record.fact.status,
@@ -225,11 +351,31 @@ impl<S: Store> Team<S> {
             at: record.recorded_at,
             by: record.by,
         });
-        Ok(Changes { changed: changed.collect(), unreadable: news.unreadable, upto: news.upto, more })
+        Ok(Changes { changed: changed.collect(), unreadable, upto: news.upto, more })
     }
 
-    pub(crate) fn may_work(&self, who: &Who, what: &'static str) -> Result<(), Error> {
-        self.may(who, Role::Work, what)
+    /// Refuses whoever may not write. An agent that only sees is one of them, whatever its key allows.
+    pub(crate) async fn may_work(&self, who: &Who, what: &'static str) -> Result<(), Error> {
+        match self.may_answer(who, what).await? {
+            Sees::Writes => Ok(()),
+            Sees::Sees => Err(Error::OnlySees { agent: who.name.clone(), what }),
+        }
+    }
+
+    /// The same for what an agent that only sees may do with a question. The caller must look with `only_answers` that
+    /// it is one.
+    pub(crate) async fn may_answer(&self, who: &Who, what: &'static str) -> Result<Sees, Error> {
+        self.may(who, Role::Work, what)?;
+        self.place(who).await
+    }
+
+    /// Refuses every agent, whatever its role, and a person who may do less than this needs.
+    pub(crate) fn may_as_a_person(&self, who: &Who, act: OnlyPeople) -> Result<(), Error> {
+        if is_agent(who) {
+            return Err(Error::OnlyPeople { agent: who.name.clone(), what: act.words() });
+        }
+        let needs = if act.needs() == Person::Writes { Role::Work } else { Role::Approve };
+        self.may(who, needs, act.words())
     }
 
     pub(crate) fn may(&self, who: &Who, needs: Role, what: &'static str) -> Result<(), Error> {
@@ -273,6 +419,17 @@ impl<S: Store> Team<S> {
         (self.files)(key, artifact)
     }
 
+    /// What nobody could read at the last look at the space, by key.
+    pub fn unreadable(&self) -> Vec<Unreadable> {
+        self.index().damages()
+    }
+
+    /// Whether `one` comes after `other` where the oldest task comes first. One that nobody knows comes after none.
+    pub fn is_younger(&self, one: &Key, other: &Key) -> bool {
+        let index = self.index();
+        index.age(one).zip(index.age(other)).is_some_and(|(one, other)| one > other)
+    }
+
     /// Never hold this while waiting for the store. A panic leaves at worst an old index, which does no harm.
     pub(crate) fn index(&self) -> MutexGuard<'_, Index> {
         self.index.lock().unwrap_or_else(PoisonError::into_inner)
@@ -302,21 +459,52 @@ impl<S: Store> Team<S> {
             }
         }
         // A file that gets its old text back is no change, so nothing else would tell.
-        let lost = self.index().unreadable();
-        if !lost.is_empty() {
-            let (found, _) = self.readable(lost).await?;
-            let mut index = self.index();
-            for record in found.into_values() {
-                index.take(record);
-            }
+        let mut again = self.index().unreadable();
+        // Nor does a task change when a page moves that it names.
+        again.extend(self.index().behind());
+        if !again.is_empty() {
+            let (found, _) = self.readable(again).await?;
+            self.index().take_all(found.into_values().collect());
         }
+        // Whether the next step is ready depends on what people decided about the artifacts of this one.
+        let judged = self.index().judged();
+        self.read_all(judged).await?;
+        // And whose turn it is depends on the place of the agent.
+        self.look_up_places().await?;
         *answered = all;
         Ok(())
     }
 
+    /// The newest version of each fact that changed after a commit, in the order of the commits, and up to which commit
+    /// that is. Only those that `is_wanted` are kept.
+    pub(crate) async fn news(
+        &self,
+        since: CommitId,
+        is_wanted: impl Fn(&Record) -> bool + Send,
+    ) -> Result<(Vec<Record>, CommitId), Error> {
+        let (mut from, mut goal, mut found) = (since, None, BTreeMap::new());
+        loop {
+            let news = self.store.changed(from, PART).await?;
+            for record in news.records {
+                // A fact can come again if it changed during the reading.
+                found.remove(&record.key);
+                if is_wanted(&record) {
+                    found.insert(record.key.clone(), record);
+                }
+            }
+            let goal = *goal.get_or_insert(news.last);
+            if news.upto >= goal || news.upto == from {
+                let mut found: Vec<Record> = found.into_values().collect();
+                found.sort_by_key(|record| record.commit);
+                return Ok((found, news.upto));
+            }
+            from = news.upto;
+        }
+    }
+
     /// Finds out about the drafts whose newest decision is about another version. That is rare, and each is looked up
     /// once.
-    async fn look_up_decisions(&self) -> Result<(), Error> {
+    pub(crate) async fn look_up_decisions(&self) -> Result<(), Error> {
         let unsure = self.index().unsure();
         for (key, draft, decision) in unsure {
             let keys = [key.clone(), Review::decision_key(&key)];
@@ -328,8 +516,31 @@ impl<S: Store> Team<S> {
             let [versions, decisions] = histories.as_slice() else { continue };
             let Some(record) = versions.iter().find(|record| record.version == draft) else { continue };
             let stand = standing(record, versions, decisions, by_a_person).standing;
-            let decided = matches!(stand, Standing::Approved | Standing::Refused);
+            let decided = matches!(stand, Standing::Approved | Standing::LetOn | Standing::Refused);
             self.index().looked_up(key, draft, decision, decided);
+        }
+        Ok(())
+    }
+
+    /// Finds out which approved pages only this person changed since their own approval. Each is looked up once.
+    pub(crate) async fn look_up_own(&self, name: &str) -> Result<(), Error> {
+        let unsure = self.index().maybe_their_own(name);
+        for (key, draft, decision) in unsure {
+            let histories =
+                match self.store.history(&[key.clone(), Review::decision_key(&key)], At::Latest).await {
+                    // They are asked then, which is the safe side.
+                    Err(StoreError::Unreadable(_)) => continue,
+                    histories => histories?,
+                };
+            let [versions, decisions] = histories.as_slice() else { continue };
+            // Someone can be faster, and then the next look finds out.
+            let is_seen = |all: &[Record], seen| all.last().is_some_and(|record| record.version == seen);
+            if is_seen(versions, draft) && is_seen(decisions, decision) {
+                let brought = self.brought(versions).await?;
+                let is_brought = |version| brought.contains_key(&version);
+                let own = is_all_their_own(versions, decisions, by_a_person, is_brought, name);
+                self.index().looked_up_own(key, draft, decision, own);
+            }
         }
         Ok(())
     }
@@ -338,7 +549,27 @@ impl<S: Store> Team<S> {
     pub(crate) async fn newest(&self, keys: BTreeSet<Key>) -> Result<BTreeMap<Key, Record>, Error> {
         let keys: Vec<Key> = keys.into_iter().collect();
         let found = self.store.get_many(&keys, At::Latest).await?;
-        Ok(found.into_iter().flatten().map(|record| (record.key.clone(), record)).collect())
+        let found = keys.into_iter().zip(found).filter_map(|(key, record)| Some((key, record?)));
+        Ok(found.filter(|(key, record)| record.key == *key).collect())
+    }
+
+    /// Every version of what stands at each of these addresses. A page that left one is not there any more, although a
+    /// store leads on to it: nobody here may take it for what they asked for.
+    pub(crate) async fn history(&self, keys: &[Key]) -> Result<Vec<Vec<Record>>, StoreError> {
+        let mut histories = self.store.history(keys, At::Latest).await?;
+        for (key, versions) in keys.iter().zip(&mut histories) {
+            if versions.last().is_some_and(|newest| newest.now() != key) {
+                versions.clear();
+            }
+            // A store names each version by the address where it was written.
+            versions.iter_mut().for_each(|record| record.key.clone_from(key));
+        }
+        Ok(histories)
+    }
+
+    /// The task that a record holds, with each page where it stands now.
+    pub(crate) fn task_in(&self, record: &Record) -> Option<Task> {
+        Task::read(&record.fact).map(|task| self.index().task_now(task, record.commit))
     }
 
     /// The same, without those that nobody can read, which are named.
@@ -362,9 +593,10 @@ impl<S: Store> Team<S> {
     }
 
     pub(crate) async fn read_task(&self, key: &Key) -> Result<(Version, Task), Error> {
+        self.refresh().await?;
         let found = self.newest([key.clone()].into()).await?.remove(key);
         let task = found.filter(|record| is_below(&record.key, Task::SCOPE));
-        let task = task.and_then(|record| Task::read(&record.fact).map(|task| (record.version, task)));
+        let task = task.and_then(|record| Some((record.version, self.task_in(&record)?)));
         task.ok_or_else(|| Error::NotFound(key.clone()))
     }
 
@@ -374,6 +606,18 @@ impl<S: Store> Team<S> {
         line.map(|shown| shown.line).ok_or_else(|| Error::NotFound(key.clone()))
     }
 
+    /// The same expectations in the words of a store. Where a page left an address, nothing stands for a team, and a
+    /// store still names the version of that page, unless something is written there.
+    pub(crate) fn as_the_store_sees(&self, writes: &[Write], mut expected: Vec<Expected>) -> Vec<Expected> {
+        let index = self.index();
+        for one in expected.iter_mut().filter(|one| one.version.is_none()) {
+            if !writes.iter().any(|write| write.key == one.key) {
+                one.version = index.names.went(&one.key).map(|page| page.version);
+            }
+        }
+        expected
+    }
+
     /// Writes all of it, or gives `None` if something moved since it was read.
     pub(crate) async fn commit(
         &self,
@@ -381,9 +625,20 @@ impl<S: Store> Team<S> {
         writes: Vec<Write>,
         expected: Vec<Expected>,
     ) -> Result<Option<Committed>, Error> {
+        let accepting = self.by_mandates(who, &writes, &author(who)).await?;
+        let own = writes.len();
+        let known = |key: &Key| expected.iter().any(|one| one.key == *key);
+        let more: Vec<Expected> = accepting.expected.into_iter().filter(|new| !known(&new.key)).collect();
+        let writes: Vec<Write> = writes.into_iter().chain(accepting.writes).collect();
+        let expected = self.as_the_store_sees(&writes, expected.into_iter().chain(more).collect());
         match self.store.commit(writes, expected, author(who)).await {
             Err(StoreError::Conflict { .. }) => Ok(None),
-            done => Ok(Some(done?)),
+            done => {
+                let mut done = done?;
+                done.versions.truncate(own);
+                self.stop_corrected(who).await;
+                Ok(Some(done))
+            }
         }
     }
 }

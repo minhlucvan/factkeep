@@ -28,7 +28,7 @@ Build: Factkeep b32da95. Harness: eb88db9. Computer: Apple M4, 10 cores, 16 GB, 
 
 ## Part 2: rights. It holds
 
-604 attacks by HTTP, MCP, the command line and the browser cookie, and 0 holes. The new web app was not in this build.
+604 attacks by HTTP, MCP, the command line and the browser cookie, and 0 holes. The new web app was not in this build. **Do not count on this number.** On 28 December 2026 we saw that the script also counts attacks on an address that is not there, and such a refusal proves nothing. The [last retest](../retest/README.md) counts only what works for someone who may do it.
 
 ## Part 3: with real models. The server lost
 

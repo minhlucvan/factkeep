@@ -1,8 +1,10 @@
 # Review what agents made
 
-An agent writes a report from your facts. You read it in your browser, follow each number to its source, and approve it or send it back. This page shows how, from nothing to your first decision.
+An agent writes a report from your facts. You read it in your browser, follow each number to its source, and approve it or send it back.
 
-You need the `factkeep` program. The [README](../README.md#get-the-program) says how to build it.
+**This page is for a store on your own computer, without a server.** A server has [an app of its own](server.md#the-web-app) for a team. There you decide on the page itself, and "Versions, sources and how it is stored" opens the same view as below.
+
+You need `factkeep`: [Start](start.md#install) says how to install it.
 
 ## Make something to review
 
@@ -49,7 +51,7 @@ It prints a link. Open it in a browser on the same computer. The app runs until 
 
 - **Keep the link to yourself.** Whoever has it can decide in your name. Do not paste it in a chat or give it to an agent.
 - **Each start has a new link.** An old one does not work again, so do not save it as a bookmark.
-- **Nothing leaves your computer.** The app answers only on this computer. For a team, use the [web app of a server](server.md#the-web-app).
+- **Nothing leaves your computer.** The app answers only on this computer.
 
 ## Decide
 

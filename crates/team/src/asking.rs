@@ -2,8 +2,11 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use factkeep_contract::{Expected, Input, Key, MAX_KEY, State, Store, Task, Timestamp, Write};
-use factkeep_core::{Brake, MOST_ASKED, MOST_DEPTH, brake, circle};
+use factkeep_contract::{
+    Dependency, Expected, Input, Key, MAX_KEY, State, StepOf, Store, Task, Timestamp, Tips, Wanted, Write,
+};
+use factkeep_core::{Brake, HOW_WE_WORK, MOST_ASKED, MOST_DEPTH, brake, circle};
+use serde_json::Value;
 use sha2::{Digest, Sha256};
 
 use crate::Error;
@@ -17,6 +20,7 @@ const LONGEST_TITLE: usize = 200;
 pub(crate) const LONGEST_TEXT: usize = 20_000;
 const MOST_INPUTS: usize = 100;
 const MOST_LOCKS: usize = 50;
+const MOST_RESULTS: usize = 100;
 /// How many unfinished tasks one agent may have asked for.
 const MOST_UNFINISHED: usize = 1_000;
 
@@ -32,21 +36,52 @@ pub(crate) struct Making {
 }
 
 /// The task that new ones follow from.
-struct Origin {
+pub(crate) struct Origin {
     /// Not known if the agent does not say it. A guess would look like the truth.
-    key: Option<Key>,
-    depth: u32,
+    pub key: Option<Key>,
+    pub depth: u32,
     /// How many it asked for before.
-    asked: u32,
+    pub asked: u32,
+    /// The step of a run that they become a part of.
+    pub step: Option<StepOf>,
+}
+
+/// The same step for a task that its work asks for.
+fn part_of(step: &StepOf) -> StepOf {
+    let StepOf { run, name, not_by, to, .. } = step.clone();
+    let (reads, gives, stays, earlier) = Default::default();
+    StepOf {
+        run,
+        name,
+        part: true,
+        reads,
+        gives,
+        needs_yes: false,
+        not_by,
+        stays,
+        earlier,
+        is_yes: false,
+        to,
+    }
+}
+
+/// How the reason begins of a task that an event makes. Nobody can give such a reason, or they could take the place of
+/// a question before its event comes.
+const EVENT: &str = "event: [";
+
+/// The reason of a task that an event makes. The parts of it can never run into each other.
+pub(crate) fn event_reason(parts: &Value) -> String {
+    format!("event: {parts}")
 }
 
 impl<S: Store> Team<S> {
     /// Asks for tasks. All are made, or none. Needs `work`.
     pub async fn assign(&self, who: &Who, ask: &Assign) -> Result<Assigned, Error> {
-        self.may_work(who, "asking for a task")?;
+        self.may_work(who, "asking for a task").await?;
         if ask.tasks.is_empty() {
             return Err(Error::Invalid("there is no task in the request: give at least one".into()));
         }
+        self.can_do_tasks(ask.tasks.iter().filter_map(|task| task.agent.as_ref())).await?;
         for _ in 0..ROUNDS {
             let mut plan = match &ask.from {
                 Some(held) => Some(self.held(who, held).await?),
@@ -61,7 +96,7 @@ impl<S: Store> Team<S> {
             }
             if let Some(held) = &mut plan {
                 held.task.asked += count(writes.len());
-                writes.push(Write { key: held.key.clone(), fact: held.task.fact() });
+                writes.push(Write::new(held.key.clone(), held.task.fact()));
                 expected.extend(held.expected());
             }
             if let Some(done) = self.commit(who, writes, expected).await? {
@@ -81,6 +116,22 @@ impl<S: Store> Team<S> {
         new: &[NewTask],
         parent: Option<(&Key, &Task)>,
     ) -> Result<Making, Error> {
+        if let Some(task) = new.iter().find(|task| task.reason.as_ref().is_some_and(|why| is_of_event(why))) {
+            return Err(Error::Invalid(format!(
+                "the reason of `{}` begins with `{EVENT}`, as only those of events do: use other words",
+                short(&task.name)
+            )));
+        }
+        self.make_as(who, new, parent).await
+    }
+
+    /// The same for our own code, which can give the reason of an event.
+    pub(crate) async fn make_as(
+        &self,
+        who: &Who,
+        new: &[NewTask],
+        parent: Option<(&Key, &Task)>,
+    ) -> Result<Making, Error> {
         if new.is_empty() {
             return Ok(Making::default());
         }
@@ -90,10 +141,30 @@ impl<S: Store> Team<S> {
             return Err(too_many(asked, new.len()));
         }
         check(new)?;
+        if parent.is_none() && !who.chosen {
+            self.has_a_place(who, new).await?;
+        }
         let origin = match parent {
-            Some((key, task)) => Some(Origin { key: Some(key.clone()), depth: task.depth, asked }),
+            Some((key, task)) => {
+                let step = task.step.as_ref().map(part_of);
+                Some(Origin { key: Some(key.clone()), depth: task.depth, asked, step })
+            }
             None => self.origin(who).await?,
         };
+        let scope = parent.and_then(|(_, parent)| parent.scope.as_ref());
+        self.make_from(who, new, origin, scope).await
+    }
+
+    /// The same for whoever knows what the tasks follow from, such as an event.
+    pub(crate) async fn make_from(
+        &self,
+        who: &Who,
+        new: &[NewTask],
+        origin: Option<Origin>,
+        belongs: Option<&Key>,
+    ) -> Result<Making, Error> {
+        self.refresh().await?;
+        let new = &self.all_led_on(new);
         let now = self.now();
         let keys =
             keys(who, new, origin.as_ref().and_then(|origin| origin.key.as_ref()), now, self.next_request())?;
@@ -168,6 +239,18 @@ impl<S: Store> Team<S> {
                 }
             }
             let input = |input: &Input| Input { newest: false, ..input.clone() };
+            // Work that comes from a task belongs where that belongs, unless it says otherwise.
+            let scope = task.scope.as_ref().or(belongs);
+            if let Some(scope) = scope
+                && let Some(Wanted { key, .. }) =
+                    task.gives.iter().find(|wanted| !wanted.key.is_within(scope))
+            {
+                return Err(Error::Invalid(format!(
+                    "`{}` must give `{key}`, and it may only write `{scope}` and what is below it: name a result \
+                     there, or give the task another scope",
+                    task.name
+                )));
+            }
             let task = Task {
                 title: task.title.trim().to_owned(),
                 goal: task.goal.clone(),
@@ -179,6 +262,17 @@ impl<S: Store> Team<S> {
                 depth: origin.as_ref().map_or(0, |origin| origin.depth + 1),
                 after,
                 inputs: task.inputs.iter().map(input).collect(),
+                scope: scope.cloned(),
+                applies: Vec::new(),
+                tips: Tips { needed: task.needs_tip, ..Tips::default() },
+                question: None,
+                step: origin.as_ref().and_then(|origin| origin.step.clone()),
+                under: None,
+                needs_yes: task.needs_yes,
+                gives: task.gives.clone(),
+                given: Vec::new(),
+                earlier: Vec::new(),
+                drafts: Vec::new(),
                 reason: task.reason.clone(),
                 locks: task.locks.iter().cloned().collect::<BTreeSet<_>>().into_iter().collect(),
                 tries: 0,
@@ -188,7 +282,7 @@ impl<S: Store> Team<S> {
                 outputs: Vec::new(),
                 note: String::new(),
             };
-            making.writes.push(Write { key: key.clone(), fact: task.fact() });
+            making.writes.push(Write::new(key.clone(), task.fact()));
             making.expected.push(Expected { key: key.clone(), version: None });
         }
         let more = making.writes.len();
@@ -228,6 +322,23 @@ impl<S: Store> Team<S> {
         Ok(making)
     }
 
+    /// The same tasks with each page at its address of now. Whoever asks may know it by an earlier one.
+    fn all_led_on(&self, new: &[NewTask]) -> Vec<NewTask> {
+        let index = self.index();
+        let mut new = new.to_vec();
+        for task in &mut new {
+            for input in &mut task.inputs {
+                input.key = match input.version {
+                    Some(version) => index.names.link(&Dependency::new(input.key.clone(), version)).key,
+                    None => index.place_now(&input.key),
+                };
+            }
+            let gives = task.gives.iter_mut().map(|wanted| &mut wanted.key);
+            gives.chain(&mut task.locks).for_each(|key| *key = index.place_now(key));
+        }
+        new
+    }
+
     /// Where the tasks that existed before stand now.
     pub(crate) async fn existing(&self, known: &[Key]) -> Result<Vec<BoardLine>, Error> {
         if known.is_empty() {
@@ -236,6 +347,24 @@ impl<S: Store> Team<S> {
         self.refresh().await?;
         let (now, index) = (self.now(), self.index());
         Ok(known.iter().filter_map(|key| index.line(key, now)).collect())
+    }
+
+    /// Refuses a task without a scope from a program that may be working in one. A program that chose a name must name
+    /// its claim anyway.
+    async fn has_a_place(&self, who: &Who, new: &[NewTask]) -> Result<(), Error> {
+        let Some(task) = new.iter().find(|task| task.scope.is_none()).filter(|_| is_agent(who)) else {
+            return Ok(());
+        };
+        self.refresh().await?;
+        let grips = self.index().grips(who, self.now());
+        match grips.iter().find(|grip| grip.scope.is_some()) {
+            None => Ok(()),
+            Some(grip) => Err(Error::Invalid(format!(
+                "`{}` has no scope, and `{}` holds `{}`, which has one: name that claim if it is yours, or say with \
+                 \"scope\" where the new task belongs",
+                task.name, who.name, grip.task
+            ))),
+        }
     }
 
     /// How deep the tasks of an agent are if it names no claim. Without this, it could always start again at depth 0.
@@ -250,7 +379,7 @@ impl<S: Store> Team<S> {
                 "you work on `{task}`: name that claim when you ask for tasks, so that everyone can follow them"
             )));
         }
-        Ok(index.deepest(who, now).map(|depth| Origin { key: None, depth, asked: 0 }))
+        Ok(index.deepest(who, now).map(|depth| Origin { key: None, depth, asked: 0, step: None }))
     }
 }
 
@@ -282,6 +411,22 @@ pub(crate) fn is_agent(who: &Who) -> bool {
     is_below(&who.name, "agents")
 }
 
+fn is_of_event(reason: &str) -> bool {
+    reason.trim_start().starts_with(EVENT)
+}
+
+/// The nearest name that a task can have. The list of tools shows no example, so an agent learns from this one.
+fn a_right_name(wrong: &str) -> String {
+    let lower = wrong.to_lowercase();
+    let words = lower.split(|c: char| !c.is_ascii_lowercase() && !c.is_ascii_digit());
+    let name = words.filter(|word| !word.is_empty()).collect::<Vec<_>>().join("-");
+    let name = name.chars().take(LONGEST_NAME).collect::<String>();
+    match name.trim_end_matches('-') {
+        "" => "check-may".into(),
+        name => name.into(),
+    }
+}
+
 /// Gives each task its key: from its reason, or else from the day, the request and its name.
 fn keys(
     who: &Who,
@@ -304,15 +449,16 @@ fn keys(
             && task.name.chars().all(|c| letters(c) || c == '-');
         if !fits {
             return Err(Error::Invalid(format!(
-                "`{}` cannot be the name of a task: use 1 to {LONGEST_NAME} of a-z, 0-9 and `-`",
-                short(&task.name)
+                "`{}` cannot be the name of a task: use 1 to {LONGEST_NAME} of a-z, 0-9 and `-`, such as `{}`",
+                short(&task.name),
+                a_right_name(&task.name)
             )));
         }
         let key = match task.reason.as_deref().map(str::trim) {
             Some("") => {
                 return Err(Error::Invalid(format!("the reason of `{}` is empty: leave it out", task.name)));
             }
-            Some(reason) => below(Task::SCOPE, &format!("{}{}", slug(reason), hash(reason))),
+            Some(reason) => key_of_reason(reason),
             None => below(Task::SCOPE, &format!("{day}-{request}/{}", task.name)),
         };
         if keys.contains(&key) {
@@ -324,6 +470,11 @@ fn keys(
         keys.push(key);
     }
     Ok(keys)
+}
+
+/// The key of the task with this reason.
+pub(crate) fn key_of_reason(reason: &str) -> Key {
+    below(Task::SCOPE, &format!("{}{}", slug(reason), hash(reason)))
 }
 
 /// The first words of a reason, so that a person can recognise the key.
@@ -360,6 +511,7 @@ fn check(new: &[NewTask]) -> Result<(), Error> {
         for (what, has, most) in [
             ("inputs", task.inputs.len(), MOST_INPUTS),
             ("locks", task.locks.len(), MOST_LOCKS),
+            ("results", task.gives.len(), MOST_RESULTS),
             ("tasks before it", task.after.len(), MOST_ASKED as usize),
         ] {
             if has > most {
@@ -368,7 +520,19 @@ fn check(new: &[NewTask]) -> Result<(), Error> {
                 ));
             }
         }
+        if let Some(scope) = &task.scope {
+            if is_ours(scope) {
+                return wrong(format!("has the scope `{scope}`: what is below `sys/` belongs to Factkeep"));
+            }
+            if scope.as_str().len() + 1 + HOW_WE_WORK.len() > MAX_KEY {
+                return wrong(format!(
+                    "has the scope `{}…`, which is too long: name one above",
+                    short(scope.as_str())
+                ));
+            }
+        }
         let named = task.agent.iter().chain(&task.locks).chain(task.inputs.iter().map(|input| &input.key));
+        let named = named.chain(task.gives.iter().map(|wanted| &wanted.key));
         let mut named = named.map(Key::as_str).chain(task.after.iter().map(String::as_str));
         if let Some(long) = named.find(|name| name.len() > MAX_KEY) {
             let start = short(long);
@@ -384,6 +548,16 @@ fn check(new: &[NewTask]) -> Result<(), Error> {
             task.locks.iter().chain(task.inputs.iter().map(|input| &input.key)).find(|key| is_ours(key))
         {
             return wrong(format!("names `{key}`: what is below `sys/` cannot be an input or a lock"));
+        }
+        let mut results = BTreeSet::new();
+        for Wanted { key, form } in &task.gives {
+            if is_ours(key) {
+                return wrong(format!("must give `{key}`: what is below `sys/` is no result"));
+            }
+            if !results.insert(key) {
+                return wrong(format!("must give `{key}` twice: keep one"));
+            }
+            too_long(form, &format!("the form of `{key}`"))?;
         }
         let mut inputs = BTreeSet::new();
         if let Some(twice) = task.inputs.iter().find(|input| !inputs.insert(&input.key)) {

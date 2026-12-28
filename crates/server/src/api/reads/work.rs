@@ -1,0 +1,311 @@
+//! The reads of tasks, runs, playbooks, tools and tips.
+
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
+use axum::Extension;
+use axum::extract::{RawQuery, Request, State};
+use factkeep_contract::{Key, Word};
+use factkeep_review::{BlockShown, words_shown};
+use factkeep_team::shapes::{
+    AcceptedAsk, AcceptedFact, AcceptedList, Beginning, Doubt, Inbox, LeftAsk, LeftFact, LeftList, Line,
+    MandateAsk, MandateInWords, MandateList, MandateStory, PlaybookLine, PlaybookList, PlaybooksAsk,
+    PluginList, Queried, RunList, RunStory, RunsAsk, Story, TipList, TipsAsk, ToolList, Tried, TryMandate,
+    Way, WayAsk,
+};
+use pollster::block_on;
+use schemars::JsonSchema;
+use serde::Serialize;
+
+use crate::Server;
+use crate::api::lists::Part;
+use crate::api::reads::asked::asked;
+use crate::api::reads::lists::{Lost, Named, whole, with_changes};
+use crate::api::reads::{look, on};
+use crate::api::unknown;
+use crate::app::{Arrow, beside, desk};
+use crate::caller::Caller;
+use crate::listing::{PageLook, called, looks};
+use crate::map::{RuleOnMap, rules_for};
+use crate::routes::{Answered, InboxAsk, Json, Nothing, PlaybookAsk, QueriedAsk, RunAsk, TaskAsk};
+use crate::routes::{inbox_of, queried_after};
+
+type Asker = Extension<Caller>;
+type Here = State<Arc<Server>>;
+
+/// Only what stands below this place is a policy.
+const POLICIES: &str = "policies/";
+
+pub(crate) async fn inbox(
+    State(server): Here,
+    Extension(caller): Asker,
+    RawQuery(query): RawQuery,
+) -> Answered<Inbox> {
+    let InboxAsk { wait } = asked(query.as_deref().unwrap_or_default())?;
+    Ok(Json(inbox_of(&server, &caller, wait).await?))
+}
+
+/// One task, how it came to be, what follows from it, and what its picture needs.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct TaskStory {
+    #[serde(flatten)]
+    story: Story,
+    /// What else a task below it waits for, at most 200.
+    beside: Vec<Line>,
+    /// How many of those were left out.
+    beside_more: usize,
+    /// Which of all these tasks comes before which.
+    arrows: Vec<Arrow>,
+}
+
+pub(crate) async fn task(
+    State(server): Here,
+    Extension(caller): Asker,
+    RawQuery(query): RawQuery,
+) -> Answered<TaskStory> {
+    let TaskAsk { task } = asked(query.as_deref().unwrap_or_default())?;
+    let work = move |caller: &Caller| {
+        let story = block_on(caller.workspace.team.task(&caller.who, &task))?;
+        let (beside, arrows, beside_more) = beside(caller, &story)?;
+        Ok(TaskStory { story, beside, beside_more, arrows })
+    };
+    Ok(Json(caller.run(&server, work).await?))
+}
+
+pub(crate) async fn runs(
+    State(server): Here,
+    Extension(caller): Asker,
+    query: RawQuery,
+) -> Answered<Part<RunList>> {
+    whole(server, &caller, query, Lost::Tasks, |_, caller, ask: &RunsAsk| {
+        Ok(block_on(caller.workspace.team.runs(&caller.who, ask))?)
+    })
+    .await
+}
+
+pub(crate) async fn run(
+    State(server): Here,
+    Extension(caller): Asker,
+    query: RawQuery,
+) -> Answered<RunStory> {
+    look(&server, &caller, query, |space, who, RunAsk { run }| block_on(space.team.run(who, &run))).await
+}
+
+pub(crate) async fn playbooks(
+    State(server): Here,
+    Extension(caller): Asker,
+    query: RawQuery,
+) -> Answered<Part<PlaybookList>> {
+    whole(server, &caller, query, Lost::Others, |_, caller, ask: &PlaybooksAsk| {
+        Ok(block_on(caller.workspace.team.playbooks(&caller.who, ask))?)
+    })
+    .await
+}
+
+pub(crate) async fn playbook(
+    State(server): Here,
+    Extension(caller): Asker,
+    query: RawQuery,
+) -> Answered<PlaybookLine> {
+    look(&server, &caller, query, |space, who, PlaybookAsk { key }| block_on(space.team.playbook(who, &key)))
+        .await
+}
+
+pub(crate) async fn mandates(
+    State(server): Here,
+    Extension(caller): Asker,
+    query: RawQuery,
+) -> Answered<Part<MandateList>> {
+    whole(server, &caller, query, Lost::Others, |_, caller, Nothing {}| {
+        Ok(block_on(caller.workspace.team.mandates(&caller.who))?)
+    })
+    .await
+}
+
+pub(crate) async fn accepted(
+    State(server): Here,
+    Extension(caller): Asker,
+    query: RawQuery,
+) -> Answered<Part<AcceptedRead>> {
+    whole(server, &caller, query, Lost::Others, |_, caller, ask: &AcceptedAsk| {
+        let AcceptedList { accepted, total } = block_on(caller.workspace.team.accepted(&caller.who, ask))?;
+        Ok(AcceptedRead { accepted: with_changes(caller, accepted, |one| &one.what)?, total })
+    })
+    .await
+}
+
+/// One mandate as a person sees it, with what else stands beside it.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct MandateRead {
+    #[serde(flatten)]
+    story: MandateStory,
+    /// What people call the places and pages in its words, by key.
+    called: BTreeMap<Key, String>,
+    /// The words of the approved version and of the one that waits, as blocks to read.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    now_words: Option<Vec<BlockShown>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    next_words: Option<Vec<BlockShown>>,
+    /// The policies that hold where it works. Whether they fit, nobody says here.
+    policies: Vec<RuleOnMap>,
+    /// The signs of these policies. One that is not named here has the plain sign.
+    looks: BTreeMap<Key, PageLook>,
+    /// How many more there are.
+    more_policies: usize,
+    /// What a yes to the version that waits has to give as `shown`, so that nobody approves what they did not see.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    shown: Option<String>,
+}
+
+pub(crate) async fn mandate(
+    State(server): Here,
+    Extension(caller): Asker,
+    query: RawQuery,
+) -> Answered<MandateRead> {
+    on(server, &caller, query, |server, caller, ask: &MandateAsk| {
+        let story = block_on(caller.workspace.team.mandate(&caller.who, ask))?;
+        let read = |one: &Option<MandateInWords>| words_shown(&one.as_ref()?.about.as_ref()?.text);
+        let (now_words, next_words) = (read(&story.now), read(&story.next));
+        let both = [&story.now, &story.next].into_iter().flatten();
+        let words =
+            both.flat_map(|one| one.words.iter().chain(one.checks.iter().flat_map(|check| &check.says)));
+        let place = |word: &Word| match word {
+            Word::Place(key) => Some(key.clone()),
+            Word::Text(_) | Word::Day(_) => None,
+        };
+        let called = called(caller, &words.filter_map(place).collect());
+        let scope = story.line.says.as_ref().and_then(|says| says.covers.scope.clone());
+        let is_policy = |key: &Key| key.as_str().starts_with(POLICIES);
+        let now = server.clock()();
+        let (policies, more_policies) = rules_for(caller, scope.as_ref(), now, is_policy)?;
+        let looks = looks(caller, &policies.iter().map(|one| one.key.clone()).collect())?;
+        let shown = match story.line.waits {
+            Some(waits) => {
+                let desk = desk(caller);
+                Some(block_on(desk.artifact(&story.line.mandate, Some(waits), None))?.shown)
+            }
+            None => None,
+        };
+        Ok(MandateRead { story, called, now_words, next_words, policies, looks, more_policies, shown })
+    })
+    .await
+}
+
+/// The changes that a mandate left, each with what is different.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct LeftRead {
+    /// The newest first, at most 500.
+    left: Vec<Named<LeftFact>>,
+    /// How many there are.
+    total: usize,
+}
+
+pub(crate) async fn left(
+    State(server): Here,
+    Extension(caller): Asker,
+    query: RawQuery,
+) -> Answered<Part<LeftRead>> {
+    whole(server, &caller, query, Lost::Others, |_, caller, ask: &LeftAsk| {
+        let LeftList { left, total } = block_on(caller.workspace.team.left(&caller.who, ask))?;
+        Ok(LeftRead { left: with_changes(caller, left, |one| &one.what)?, total })
+    })
+    .await
+}
+
+pub(crate) async fn way(State(server): Here, Extension(caller): Asker, query: RawQuery) -> Answered<Way> {
+    look(&server, &caller, query, |space, who, ask: WayAsk| block_on(space.team.way(who, &ask))).await
+}
+
+/// What a mandate would have done, with the signs of the pages about which it would have been wrong.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct TriedRead {
+    #[serde(flatten)]
+    tried: Tried,
+    /// One that is not named here has the plain sign.
+    looks: BTreeMap<Key, PageLook>,
+}
+
+pub(crate) async fn try_mandate(
+    State(server): Here,
+    Extension(caller): Asker,
+    request: Request,
+) -> Answered<TriedRead> {
+    let ask: TryMandate = unknown::content(request.into_body()).await?;
+    let work = move |caller: &Caller| {
+        let tried = block_on(caller.workspace.team.try_mandate(&caller.who, &ask))?;
+        let looks = looks(caller, &tried.mistakes.iter().map(|one| one.what.key.clone()).collect())?;
+        Ok(TriedRead { tried, looks })
+    };
+    // It reads the history of every fact, so that of a program stands in the line of the searches.
+    Ok(Json(caller.read_all(&server, work).await?))
+}
+
+pub(crate) async fn tools(
+    State(server): Here,
+    Extension(caller): Asker,
+    query: RawQuery,
+) -> Answered<Part<ToolList>> {
+    whole(server, &caller, query, Lost::Others, |_, caller, Nothing {}| {
+        Ok(block_on(caller.workspace.team.tools(&caller.who))?)
+    })
+    .await
+}
+
+pub(crate) async fn tool_answer(
+    State(server): Here,
+    Extension(caller): Asker,
+    RawQuery(query): RawQuery,
+) -> Answered<Queried> {
+    let QueriedAsk { task, wait } = asked(query.as_deref().unwrap_or_default())?;
+    Ok(Json(queried_after(&server, &caller, task, wait).await?))
+}
+
+pub(crate) async fn plugins(
+    State(server): Here,
+    Extension(caller): Asker,
+    query: RawQuery,
+) -> Answered<Part<PluginList>> {
+    whole(server, &caller, query, Lost::Others, |_, caller, Nothing {}| {
+        Ok(block_on(caller.workspace.team.plugins(&caller.who))?)
+    })
+    .await
+}
+
+/// What a mandate accepted, each with what is different.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct AcceptedRead {
+    /// The newest first, at most 500.
+    accepted: Vec<Named<AcceptedFact>>,
+    /// How many there are.
+    total: usize,
+}
+
+/// What agents learned, by key, and what rests on a tip that turned out to be wrong.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct TipsRead {
+    #[serde(flatten)]
+    list: TipList,
+    /// The results that a person should look at again, whatever scope was asked for.
+    doubted: Vec<Doubt>,
+}
+
+pub(crate) async fn tips(
+    State(server): Here,
+    Extension(caller): Asker,
+    query: RawQuery,
+) -> Answered<Part<TipsRead>> {
+    whole(server, &caller, query, Lost::Others, |_, caller, ask: &TipsAsk| {
+        let (team, who) = (&caller.workspace.team, &caller.who);
+        let doubted = block_on(team.doubted(who))?;
+        Ok(TipsRead { list: block_on(team.tips(who, ask))?, doubted })
+    })
+    .await
+}
+
+pub(crate) async fn beginning(
+    State(server): Here,
+    Extension(caller): Asker,
+    query: RawQuery,
+) -> Answered<Beginning> {
+    look(&server, &caller, query, |space, who, Nothing {}| block_on(space.team.beginning(who))).await
+}

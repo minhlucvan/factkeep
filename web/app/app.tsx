@@ -1,0 +1,215 @@
+import { useEffect, useMemo, useReducer, useState, type MouseEvent, type ReactNode } from "react";
+import { flushSync } from "react-dom";
+
+import { hearCopies } from "../client/copied.ts";
+import { thisTab } from "../client/news.ts";
+import { Space } from "../client/space.ts";
+import { Away, Refusal, Wire } from "../client/wire.ts";
+import { Toast, type Said } from "../design/toast.tsx";
+import { Frame } from "./frame/index.tsx";
+import { Later, Part } from "./later.tsx";
+import { makeNamed, NewPage } from "./new-page.tsx";
+import { OnePage } from "./page/index.tsx";
+import { People } from "./people/index.tsx";
+import { toPage, useHeights } from "./heights.ts";
+import { asksToLeave } from "./leaving.ts";
+import { newAddress, placeIn } from "./questions.ts";
+import { SpacePage } from "./space/index.tsx";
+import { Today } from "./today/index.tsx";
+import { GoingContext, SpaceContext, TellingContext, type Going, type How, type Place, type Telling } from "./using.tsx";
+import { nameOf, whyOf } from "./words.ts";
+
+const AGENTS = new Part(() => import("./agents/index.tsx"));
+const REST = new Part(() => import("./rest/index.tsx"));
+/** The part that an address needs. The app waits for it before it draws anything, so the way back finds its height. */
+const partOf = ({ path, query }: Place) => (path.startsWith("/agents/") ? AGENTS : (path === "/pages" && query.has("find")) || path.startsWith("/trust/") || path.startsWith("/t/") || ["/tasks", "/new", "/journal", "/tips", "/activity", "/agents", "/trust"].includes(path) ? REST : undefined);
+
+/** What this app draws. The server has the same list, and sends an address that is not in it to the pages of today. */
+function drawn({ path, query }: Place): ReactNode {
+  if (path === "/pages" && query.has("find")) return <Later part={REST}>{({ Found }) => <Found words={query.get("find") ?? ""} />}</Later>;
+  const folder = placeIn(path, query);
+  if (folder) return <OnePage key={folder} place={folder} query={query} />;
+  if (path === "/pages") return <SpacePage />;
+  if (path === "/people") return <People isTable={query.get("view") === "table"} />;
+  if (path === "/today") return <Today />;
+  if (path === "/journal") return <Later part={REST}>{({ Journal }) => <Journal by={query.get("by") || null} isByKind={query.get("view") === "kind"} />}</Later>;
+  if (path === "/tips") return <Later part={REST}>{({ Tips }) => <Tips scope={query.get("scope") ?? ""} />}</Later>;
+  if (path === "/trust") return <Later part={REST}>{({ Trust }) => <Trust query={query} />}</Later>;
+  if (path.startsWith("/trust/")) return <Later part={REST}>{({ Mandate }) => <Mandate key={path} name={path.slice("/trust/".length)} />}</Later>;
+  if (path === "/activity") return <Later part={REST}>{({ Activity }) => <Activity />}</Later>;
+  if (path === "/agents") return <Later part={REST}>{({ Logins }) => <Logins />}</Later>;
+  // A task has no page before it is made. An address of before still leads to where one makes it.
+  if (path === "/tasks" || path === "/new") return <Later part={REST}>{({ Tasks }) => <Tasks query={path === "/new" ? new URLSearchParams() : query} />}</Later>;
+  if (path.startsWith("/t/")) return <Later part={REST}>{({ OneTask }) => <OneTask key={path} name={`sys/tasks/${path.slice("/t/".length)}`} />}</Later>;
+  if (path.startsWith("/agents/")) return <Later part={AGENTS}>{({ Agent }) => <Agent name={path.slice(1)} />}</Later>;
+  return null;
+}
+
+/** The addresses that the server sends to this app. All others load anew. One that ends with a slash is all below it. */
+const ANSWERS = document.querySelector<HTMLMetaElement>('meta[name="answers"]')?.content.split(" ") ?? [];
+const isOurs = (path: string): boolean => ANSWERS.some((one) => (one.endsWith("/") ? path.startsWith(one) : path === one));
+
+const PREFIX = /^\/s\/[^/]+/;
+function here(): Place {
+  const before = PREFIX.exec(location.pathname)?.[0] ?? "";
+  const now = newAddress(location.pathname.slice(before.length), new URLSearchParams(location.search), location.hash);
+  // Whoever has a link of before gets the same page, and the way back does not stop there.
+  if (now) history.replaceState(history.state, "", before + now);
+  return { before, path: location.pathname.slice(before.length) || "/", query: new URLSearchParams(location.search) };
+}
+
+/** Whoever wants another tab or another window gets it from the browser. */
+const isForUs = (event: MouseEvent): boolean => !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button);
+
+export function App() {
+  const [space, setSpace] = useState<Space>();
+  const [why, setWhy] = useState<string>();
+  useEffect(() => {
+    let isOver = false;
+    const begin = async () => {
+      const wire = new Wire(here().before);
+      try {
+        // A part that does not come says so itself, on its own page.
+        const part = partOf(here())?.get().catch(() => undefined);
+        const [me, at] = await Promise.all([wire.me(), wire.head(), part]);
+        if (isOver) return;
+        setSpace(new Space(me, at, wire, thisTab()));
+        // The others come now, while nobody waits for them.
+        for (const one of [AGENTS, REST]) one.get().catch(() => undefined);
+      } catch (error) {
+        if (isOver) return;
+        // The server knows which page a person sees who is not signed in.
+        if (error instanceof Refusal && error.status === 401) return location.reload();
+        if (error instanceof Away || (error instanceof Refusal && error.isPassing)) {
+          setWhy("The server does not answer. This page tries again by itself.");
+          setTimeout(() => void begin(), 2_000);
+        } else {
+          setWhy(whyOf(error));
+        }
+      }
+    };
+    void begin();
+    return () => {
+      isOver = true;
+    };
+  }, []);
+  if (space) return <Inside space={space} />;
+  return (
+    <main id="main" className="alone">
+      {why === undefined ? <p className="soft opening">Opening…</p> : <p role="alert">{why}</p>}
+    </main>
+  );
+}
+
+function Inside({ space }: { space: Space }) {
+  const [, draw] = useReducer((turn: number) => turn + 1, 0);
+  useEffect(() => space.watch(draw), [space]);
+  const [said, setSaid] = useState<Said>();
+  const [news, setNews] = useState("");
+  const telling = useMemo<Telling>(() => ({ say: setSaid, tell: setNews }), []);
+  const going = useWays(() => setNews(""));
+
+  useEffect(() => asksToLeave(space), [space]);
+  useEffect(() => hearCopies(), []);
+
+  const { state } = space.access;
+  if (state.is === "covered") {
+    return (
+      <Alone title="You are signed out">
+        <p>What you typed is still in this tab. Sign in again as {nameOf(space.me.name)}, and this page goes on.</p>
+        <p>
+          <a href="/sign-in" target="_blank" rel="noopener">
+            Sign in, in a new tab
+          </a>
+        </p>
+      </Alone>
+    );
+  }
+  if (state.is === "left") {
+    const title = { "signed out": "You are signed out", "no longer in": "You are no longer in this space", "someone else": "Someone else signed in" }[state.why];
+    return (
+      <Alone title={title}>
+        <p>This tab knows nothing of the space any more.{state.lost > 0 && " Something that you typed was not saved, and it is lost."}</p>
+        <p>
+          <a href="/">Open Factkeep again</a>
+        </p>
+      </Alone>
+    );
+  }
+  const { place } = going;
+  const at = `${place.path}?${place.query}`;
+  return (
+    <SpaceContext value={space}>
+      <GoingContext value={going}>
+        <TellingContext value={telling}>
+          <Frame at={at} adds={<NewPage />} makes={makeNamed} news={space.isAway ? "The server does not answer. This page tries again by itself." : news} onNews={space.isAway ? undefined : () => setNews("")}>
+            {drawn(place)}
+          </Frame>
+          <Toast said={said} onEnd={() => setSaid(undefined)} />
+        </TellingContext>
+      </GoingContext>
+    </SpaceContext>
+  );
+}
+
+function Alone({ title, children }: { title: string; children: ReactNode }) {
+  useEffect(() => {
+    document.title = `${title} · Factkeep`;
+  }, [title]);
+  return (
+    <main id="main" className="alone">
+      <h1>{title}</h1>
+      {children}
+    </main>
+  );
+}
+
+/** Where one is, and the ways from there. */
+function useWays(onGo: () => void): Going {
+  const [place, setPlace] = useState(here);
+  const heights = useHeights();
+  useEffect(() => {
+    const back = () => {
+      if (!isOurs(here().path)) return location.reload();
+      flushSync(() => setPlace(here()));
+      heights.back();
+    };
+    addEventListener("popstate", back);
+    return () => removeEventListener("popstate", back);
+  }, [heights]);
+  return useMemo(() => {
+    const go = (to: string, how: How = "anew") => {
+      const address = place.before + to;
+      if (!isOurs(new URL(to, location.origin).pathname)) return location.assign(address);
+      if (address !== location.pathname + location.search) {
+        heights.keep();
+        if (how === "instead") history.replaceState(history.state, "", address);
+        else history.pushState(heights.fresh(), "", address);
+      }
+      onGo();
+      const before = document.activeElement;
+      // The page has to be there before the keyboard can go to it.
+      flushSync(() => setPlace(here()));
+      if (how !== "anew") return;
+      heights.begin();
+      // A page that is there to be written in takes the keyboard itself.
+      const now = document.activeElement;
+      if (now === before || !now?.matches("#scroll input")) toPage();
+    };
+    const link = (to: string, how?: How) => ({
+      href: place.before + to,
+      onOpen: (event: MouseEvent) => {
+        if (!isForUs(event)) return;
+        event.preventDefault();
+        go(to, how);
+      },
+    });
+    const settle = (space: string) => {
+      if (place.before) return;
+      history.replaceState(history.state, "", `/s/${space}${location.pathname}${location.search}${location.hash}`);
+      setPlace(here());
+    };
+    return { place, go, link, settle };
+    // `onGo` only clears what stands above the page.
+  }, [place]);
+}

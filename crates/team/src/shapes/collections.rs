@@ -1,0 +1,189 @@
+//! What is changed about a collection.
+
+use factkeep_contract::{
+    Author, Collection, FactId, FieldKind, Font, Frame, Key, Record, SavedView, Timestamp, Version,
+};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+/// Changes what the properties and views of a collection are, and no page. Needs `work`.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ChangeCollection {
+    /// The place whose pages it shows. Without it, the whole space.
+    #[serde(rename = "in", default, skip_serializing_if = "Option::is_none")]
+    pub place: Option<Key>,
+    /// The version of the collection that was read. Without it, there was none yet.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub saw: Option<Version>,
+    /// Writes nothing, and only says what would come of it.
+    #[serde(rename = "try", default, skip_serializing_if = "std::ops::Not::not")]
+    pub is_try: bool,
+    /// The change.
+    pub what: CollectionChange,
+}
+
+/// One change. A property is named by its id, or by `field:` and its word as long as nobody described it.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub enum CollectionChange {
+    /// Puts one page right after another one in the lists, or first. Both stand directly below the place. The other pages
+    /// come in the order that people gave them, and then by name. It says which page it means, so it needs no `saw`.
+    Put {
+        /// The page to put somewhere else.
+        page: FactId,
+        /// The page before it. Without it, it comes first.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        after: Option<FactId>,
+    },
+    /// How the page at this place is shown, one of its settings at a time. So it needs no `saw`. Only a person does this.
+    Page(FrameChange),
+    /// What people read.
+    Rename {
+        /// The property.
+        property: String,
+        /// Its new name. If it is empty, people read the word in the pages.
+        name: String,
+    },
+    /// The word that new values are written under. The one of before still counts.
+    Word {
+        /// The property.
+        property: String,
+        /// The new word.
+        field: String,
+    },
+    /// What the values are.
+    Type {
+        /// The property.
+        property: String,
+        /// Without it, the values suggest it.
+        #[serde(default, rename = "type", skip_serializing_if = "Option::is_none")]
+        kind: Option<FieldKind>,
+    },
+    /// The word of a choice. The one of before still counts.
+    Choice {
+        /// The property.
+        property: String,
+        /// The choice, by its id or by its word of now.
+        choice: String,
+        /// The new word.
+        word: String,
+    },
+    /// One more choice.
+    AddChoice {
+        /// The property.
+        property: String,
+        /// Its word.
+        word: String,
+    },
+    /// Offers a choice no longer. The pages keep it.
+    RemoveChoice {
+        /// The property.
+        property: String,
+        /// The choice, by its id or by its word of now.
+        choice: String,
+    },
+    /// Takes a property out of the collection. The pages keep their values.
+    Remove {
+        /// The property.
+        property: String,
+    },
+    /// All views in their order. A new one has an empty id.
+    Views(Vec<SavedView>),
+}
+
+/// What came of a change, or would come of it.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct ChangedCollection {
+    /// The version of the collection now. Nothing if there is none yet.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub saw: Option<Version>,
+    /// Whether it was only tried.
+    pub tried: bool,
+    /// How the pages fitted the property before. Not for views.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub before: Option<PropertyFit>,
+    /// How they fit it now. Not for views, and not if it was removed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub after: Option<PropertyFit>,
+    /// The whole collection, if something was written.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub collection: Option<Collection>,
+}
+
+/// How the pages of a place fit one property.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct PropertyFit {
+    /// What its values are.
+    #[serde(rename = "type")]
+    pub kind: FieldKind,
+    /// How many pages have it.
+    pub pages: usize,
+    /// How many values do not fit.
+    pub unfit: usize,
+    /// How many pages have two words for it that say different things.
+    pub both: usize,
+}
+
+/// One setting of how a page is shown.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FrameChange {
+    /// The font. Without one, it is the one of the app.
+    Font(Option<Font>),
+    /// Whether it takes the full width.
+    Wide(bool),
+    /// Whether its text is small.
+    Small(bool),
+    /// Whether the app keeps people from writing in it by accident.
+    Locked(bool),
+}
+
+impl FrameChange {
+    /// Sets it, and leaves the others.
+    pub fn set(self, frame: &mut Frame) {
+        match self {
+            Self::Font(font) => frame.font = font,
+            Self::Wide(is) => frame.wide = is,
+            Self::Small(is) => frame.small = is,
+            Self::Locked(is) => frame.locked = is,
+        }
+    }
+}
+
+/// Who locked a page, and when. It comes from the versions of its views, so nobody can write another name there.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct LockedPage {
+    /// The page.
+    pub key: Key,
+    /// Who locked it.
+    pub by: Author,
+    /// When.
+    pub at: Timestamp,
+}
+
+impl LockedPage {
+    /// Whether the page at `key` is locked, by all versions of its views, the oldest first.
+    #[must_use]
+    pub fn read(key: &Key, views: &[Record]) -> Option<Self> {
+        let is_locked = |record: &&Record| Frame::of(&record.fact).locked;
+        let first = views.iter().rev().take_while(is_locked).last()?;
+        Some(Self { key: key.clone(), by: first.by.clone(), at: first.recorded_at })
+    }
+
+    /// What an agent is told that wrote these pages, or nothing. All programs say it with these words.
+    #[must_use]
+    pub fn told(all: &[Self]) -> Option<String> {
+        let one = |Self { key, by, .. }: &Self| {
+            format!("`{key}` was locked by {}", by.person.as_deref().unwrap_or("a person"))
+        };
+        let which: Vec<String> = all.iter().map(one).collect();
+        (!all.is_empty()).then(|| {
+            format!(
+                "{}, so that nobody changes it by accident. Your change is written all the same: tell a person about it, \
+                 or take it back if nobody asked for it",
+                which.join(", and ")
+            )
+        })
+    }
+}

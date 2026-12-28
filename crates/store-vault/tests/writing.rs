@@ -62,6 +62,41 @@ fn a_refused_commit_leaves_no_trace() {
     }
 }
 
+/// The words are those of Git and of the system. A hook says them here instead of a full disk.
+#[test]
+fn a_full_disk_is_named() {
+    let repo = with_other_work();
+    let store = repo.open();
+    repo.hook(
+        "pre-commit",
+        "echo 'fatal: unable to write new index file: No space left on device' >&2; exit 1",
+    );
+    let before = repo.snapshot();
+    let refused = write(&store, &[("spend", number(2), Some(1))]).unwrap_err().to_string();
+    for word in ["the disk of the store is full", "was not written", "make room", "unable to write"] {
+        assert!(refused.contains(word), "{word}: {refused}");
+    }
+    assert_eq!(repo.snapshot(), before);
+    let left = |entry: std::io::Result<std::fs::DirEntry>| entry.unwrap().file_name().into_string().unwrap();
+    let mut names = std::fs::read_dir(repo.dir.path().join(".git")).unwrap().map(left);
+    assert!(!names.any(|name| name.starts_with(".factkeep") || name.starts_with("factkeep-writing")));
+    repo.hook("pre-commit", "exit 0");
+    write(&store, &[("spend", number(2), Some(1))]).unwrap();
+}
+
+/// Scenario: vault-store: A commit hook refuses
+#[test]
+fn a_hook_that_refuses_does_not_blame_the_disk() {
+    let repo = Repo::new();
+    repo.hook("pre-commit", "echo 'not today' >&2; exit 1");
+    let refused = write(&repo.open(), &[("a", number(1), None)]).unwrap_err().to_string();
+    assert!(!refused.contains("full"), "{refused}");
+    // It tried whether there is room, and left nothing behind.
+    let mut names =
+        std::fs::read_dir(repo.dir.path().join(".git")).unwrap().map(|entry| entry.unwrap().file_name());
+    assert!(!names.any(|name| name.to_string_lossy().starts_with(".factkeep")));
+}
+
 #[test]
 fn a_refused_commit_leaves_no_trace_in_a_larger_repository() {
     // Windows allows no such sign in a name.
@@ -380,7 +415,7 @@ fn refuses_to_build_on_an_edit() {
     repo.put("spend.md", "---\nstatus: supported\nvalue: 7\n---\n");
     let store = repo.open();
     let mut pace = Fact::new(1, Kind::Derived, Status::Supported);
-    pace.rests_on = vec![Dependency { key: key("spend"), version: Version(2) }];
+    pace.rests_on = vec![Dependency::new(key("spend"), Version(2))];
     let before = repo.snapshot();
     let refused = write(&store, &[("pace", pace.clone(), None)]).unwrap_err().to_string();
     assert!(refused.contains("spend.md"), "{refused}");

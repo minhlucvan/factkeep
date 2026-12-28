@@ -1,0 +1,391 @@
+//! The properties of a page: the fields of its front matter, read one by one, and written without moving anything else.
+
+use std::fmt;
+use std::ops::Range;
+
+use crate::editing::{Kind, parts};
+
+mod properties;
+
+pub(crate) use properties::is_empty;
+pub use properties::{Said, fits, is_same_value, said_of};
+
+/// What a field holds.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum FieldValue {
+    /// Nothing stands there.
+    Nothing,
+    /// One line of words, also a number or a date.
+    One(String),
+    /// Several of them.
+    Many(Vec<String>),
+    /// Something that we show as it is and never write.
+    AsIs(String),
+}
+
+/// A field, with its name as it is written.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Field {
+    /// The name.
+    pub name: String,
+    /// What it holds.
+    pub held: FieldValue,
+}
+
+/// Why a field was not changed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Unwritten {
+    /// What stands there is more than we can write again.
+    AsIs(String),
+    /// The top of the page is not a list of fields.
+    NoFields,
+    /// The name or the value cannot stand in a field.
+    Unsayable(&'static str),
+}
+
+impl fmt::Display for Unwritten {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::AsIs(name) => {
+                write!(f, "the field `{name}` is written in a way that only its text can change: change it in the page")
+            }
+            Self::NoFields => f.write_str(
+                "the top of this page is no plain list of fields, so none can be added: change the text of the page",
+            ),
+            Self::Unsayable(why) => f.write_str(why),
+        }
+    }
+}
+
+impl std::error::Error for Unwritten {}
+
+/// The fields of a page, in their order.
+#[must_use]
+pub fn fields(text: &str) -> Vec<Field> {
+    read(text).map(|front| front.found.into_iter().map(|found| found.field).collect()).unwrap_or_default()
+}
+
+/// The lines of the front matter that [`fields`] does not tell in full, as they are written: a line that is no field, a
+/// comment, and a value with a note behind it.
+#[must_use]
+pub fn beside_fields(text: &str) -> Vec<String> {
+    read(text).map(|front| front.beside).unwrap_or_default()
+}
+
+/// The text of the page with another value in one field. Every other byte stays.
+///
+/// # Errors
+///
+/// If the field cannot be written without guessing.
+pub fn with_field(text: &str, name: &str, held: &FieldValue) -> Result<String, Unwritten> {
+    let words = match held {
+        FieldValue::AsIs(_) => {
+            return Err(Unwritten::Unsayable("only the text of the page can say this: change it there"));
+        }
+        FieldValue::Nothing => &[][..],
+        FieldValue::One(word) => std::slice::from_ref(word),
+        FieldValue::Many(words) => words,
+    };
+    if words.iter().flat_map(|word| word.chars()).any(breaks) {
+        return Err(Unwritten::Unsayable("a field has one line: leave out the new lines"));
+    }
+    let front = read(text);
+    let known: Vec<&Found> =
+        front.iter().flat_map(|front| &front.found).filter(|found| found.field.name == name).collect();
+    let new = match (known[..].split_first(), &front) {
+        (Some((found, [])), _) if found.field.held == *held => return Ok(text.to_owned()),
+        (Some((found, [])), _) if !matches!(found.field.held, FieldValue::AsIs(_)) => {
+            let (from, to) = (&text[..found.colon], &text[found.value.end..]);
+            let gap = &text[found.colon..found.value.start];
+            match held {
+                FieldValue::Nothing => format!("{from}{to}"),
+                FieldValue::Many(words) if !words.is_empty() && matches!(found.style, Style::Block(_)) => {
+                    let Style::Block(before) = &found.style else { return Err(Unwritten::AsIs(name.into())) };
+                    let line =
+                        |word: &String| format!("{}{before}{}", eol(text), said(word, &Style::Plain, false));
+                    format!("{from}{}{to}", words.iter().map(line).collect::<String>())
+                }
+                _ => {
+                    let gap = if gap.is_empty() { " " } else { gap };
+                    format!("{from}{gap}{}{to}", value(held, &found.style))
+                }
+            }
+        }
+        (Some(_), _) => return Err(Unwritten::AsIs(name.into())),
+        (None, _) if *held == FieldValue::Nothing => return Ok(text.to_owned()),
+        (None, _) if !is_plain(name) => {
+            return Err(Unwritten::Unsayable(
+                "this cannot be the name of a field: use letters, digits and spaces",
+            ));
+        }
+        (None, Some(front)) if front.odd => return Err(Unwritten::NoFields),
+        (None, front) => {
+            let (line, eol) = (format!("{name}: {}", value(held, &Style::Plain)), eol(text));
+            if let Some(front) = front {
+                format!("{}{line}{eol}{}", &text[..front.end], &text[front.end..])
+            } else {
+                let start = if text.starts_with('\u{feff}') { '\u{feff}'.len_utf8() } else { 0 };
+                format!("{}---{eol}{line}{eol}---{eol}{eol}{}", &text[..start], &text[start..])
+            }
+        }
+    };
+    // Whatever was overlooked above, nothing is written that says something else.
+    let (mut before, after) = (fields(text), fields(&new));
+    match before.iter_mut().find(|field| field.name == name) {
+        Some(field) => field.held = held.clone(),
+        None => before.push(Field { name: name.into(), held: held.clone() }),
+    }
+    if before == after { Ok(new) } else { Err(Unwritten::AsIs(name.into())) }
+}
+
+/// How a value is written, so that a new one looks like it.
+enum Style {
+    Plain,
+    Single,
+    Double,
+    /// One line for each, with what stands before the first of them, such as `  - `.
+    Block(String),
+}
+
+struct Found {
+    field: Field,
+    /// Where the name and its colon end.
+    colon: usize,
+    value: Range<usize>,
+    style: Style,
+}
+
+struct Front {
+    found: Vec<Found>,
+    /// Where the closing line begins.
+    end: usize,
+    /// Whether a line is there that is no field.
+    odd: bool,
+    /// The lines that say more than the fields.
+    beside: Vec<String>,
+}
+
+fn breaks(sign: char) -> bool {
+    (sign.is_control() && sign != '\t') || matches!(sign, '\u{2028}' | '\u{2029}' | '\u{feff}')
+}
+
+fn eol(text: &str) -> &'static str {
+    let first = text.find('\n').unwrap_or_default();
+    if text[..first].ends_with('\r') { "\r\n" } else { "\n" }
+}
+
+fn read(text: &str) -> Option<Front> {
+    let part = parts(text).into_iter().next()?;
+    let Kind::Front(front) = &part.kind else { return None };
+    // Each line with its place, without what ends it.
+    let mut at = part.at.start;
+    let mut lines: Vec<Range<usize>> = Vec::new();
+    for line in front.split_inclusive('\n') {
+        lines.push(at..at + line.trim_end_matches(['\n', '\r']).len());
+        at += line.len();
+    }
+    let end = lines.last()?.start;
+    let lines = lines.get(1..lines.len() - 1).unwrap_or_default();
+    let mut read = Front { found: Vec::new(), end, odd: false, beside: Vec::new() };
+    let mut next = 0;
+    while let Some(line) = lines.get(next) {
+        next += 1;
+        let words = &text[line.clone()];
+        if words.trim().is_empty() {
+            continue;
+        }
+        if words.starts_with('#') {
+            read.beside.push(words.to_owned());
+            continue;
+        }
+        let colon = words
+            .match_indices(':')
+            .map(|(at, _)| at + 1)
+            .find(|at| words[*at..].is_empty() || words[*at..].starts_with([' ', '\t']));
+        let Some(colon) = colon.filter(|colon| is_plain(&words[..colon - 1])) else {
+            read.odd = true;
+            read.beside.push(words.to_owned());
+            continue;
+        };
+        // What belongs to it is set in, or is a list. Empty lines count only between such lines.
+        let mut last = next;
+        for (at, line) in lines.iter().enumerate().skip(next) {
+            let words = &text[line.clone()];
+            if words.starts_with([' ', '\t', '-']) && !words.trim().is_empty() {
+                last = at + 1;
+            } else if !words.trim().is_empty() {
+                break;
+            }
+        }
+        let below = &lines[next..last];
+        next = last;
+        let name = words[..colon - 1].to_owned();
+        let colon = line.start + colon;
+        let (value, held, style) = held(text, colon..line.end, below);
+        // Behind the value stands a note, or nothing.
+        if value.end < line.end && !text[value.end..line.end].trim().is_empty() {
+            read.beside.push(words.to_owned());
+        }
+        read.found.push(Found { field: Field { name, held }, colon, value, style });
+    }
+    Some(read)
+}
+
+/// What stands behind a colon, and in the lines below that belong to it.
+fn held(text: &str, line: Range<usize>, below: &[Range<usize>]) -> (Range<usize>, FieldValue, Style) {
+    let words = &text[line.clone()];
+    let start = line.start + words.len() - words.trim_start().len();
+    let as_is = |end: usize| (start..end, FieldValue::AsIs(text[start..end].trim().to_owned()), Style::Plain);
+    if let Some(last) = below.last() {
+        if words.trim().is_empty()
+            && let Some((before, words)) = block(text, below)
+        {
+            return (line.start..last.end, FieldValue::Many(words), Style::Block(before));
+        }
+        return as_is(last.end);
+    }
+    let Some((held, length, style)) = scalar(&text[start..line.end]) else { return as_is(line.end) };
+    if held == FieldValue::Nothing {
+        (line.start..line.start, held, style)
+    } else {
+        (start..start + length, held, style)
+    }
+}
+
+/// A list with one line for each.
+fn block(text: &str, lines: &[Range<usize>]) -> Option<(String, Vec<String>)> {
+    let first = &text[lines.first()?.clone()];
+    let signs = first.len() - first.trim_start().strip_prefix('-')?.trim_start().len();
+    let before = &first[..signs];
+    if !before.ends_with(' ') {
+        return None;
+    }
+    let one = |line: &Range<usize>| {
+        let words = text[line.clone()].strip_prefix(before)?;
+        match scalar(words)? {
+            (FieldValue::One(word), length, _) if words[length..].trim().is_empty() => Some(word),
+            _ => None,
+        }
+    };
+    Some((before.to_owned(), lines.iter().map(one).collect::<Option<_>>()?))
+}
+
+/// A value on one line, how long it is there, and how it is written. A note may stand behind it.
+fn scalar(words: &str) -> Option<(FieldValue, usize, Style)> {
+    let (held, length, style) = match words.chars().next() {
+        None | Some('#') => (FieldValue::Nothing, 0, Style::Plain),
+        Some('"' | '\'') => {
+            let (word, length) = quoted(words)?;
+            (
+                FieldValue::One(word),
+                length,
+                if words.starts_with('"') { Style::Double } else { Style::Single },
+            )
+        }
+        Some('[') => {
+            let (found, length) = flow(words)?;
+            (FieldValue::Many(found), length, Style::Plain)
+        }
+        Some(_) => {
+            let note = words.match_indices('#').find(|(at, _)| words[..*at].ends_with([' ', '\t']));
+            let word = words[..note.map_or(words.len(), |(at, _)| at)].trim_end();
+            (is_plain(word).then(|| FieldValue::One(word.to_owned()))?, word.len(), Style::Plain)
+        }
+    };
+    let rest = &words[length..];
+    let note = rest.trim_start();
+    (note.is_empty() || (note.starts_with('#') && (note.len() < rest.len() || length == 0)))
+        .then_some((held, length, style))
+}
+
+/// The words between two signs, and how long that is with the signs.
+fn quoted(words: &str) -> Option<(String, usize)> {
+    let sign = words.chars().next()?;
+    let mut found = String::new();
+    let mut signs = words.char_indices().skip(1).peekable();
+    while let Some((at, next)) = signs.next() {
+        if next == sign {
+            if sign == '\'' && signs.next_if(|(_, next)| *next == '\'').is_some() {
+                found.push('\'');
+                continue;
+            }
+            return Some((found, at + 1));
+        }
+        found.push(match next {
+            '\\' if sign == '"' => match signs.next()?.1 {
+                same @ ('"' | '\\' | '/') => same,
+                't' => '\t',
+                _ => return None,
+            },
+            other => other,
+        });
+    }
+    None
+}
+
+/// A list between brackets, and how long it is.
+fn flow(words: &str) -> Option<(Vec<String>, usize)> {
+    let mut found = Vec::new();
+    let mut at = 1;
+    loop {
+        at += words[at..].len() - words[at..].trim_start().len();
+        let rest = &words[at..];
+        if rest.starts_with(']') && found.is_empty() {
+            return Some((found, at + 1));
+        }
+        let length = if rest.starts_with(['"', '\'']) {
+            let (word, length) = quoted(rest)?;
+            found.push(word);
+            length
+        } else {
+            let length = rest.find([',', ']'])?;
+            let word = rest[..length].trim_end();
+            found.push((is_plain(word) && !word.contains(IN_LISTS)).then(|| word.to_owned())?);
+            length
+        };
+        at += length;
+        at += words[at..].len() - words[at..].trim_start().len();
+        match words[at..].chars().next()? {
+            ',' => at += 1,
+            ']' => return Some((found, at + 1)),
+            _ => return None,
+        }
+    }
+}
+
+/// These mean something between brackets.
+const IN_LISTS: [char; 5] = [',', '[', ']', '{', '}'];
+
+/// Whether every reader of front matter takes these words as they stand.
+fn is_plain(words: &str) -> bool {
+    let first = words.chars().next();
+    let begins = first.is_some_and(|first| !"{}[]&*!|>%@`\"'#,:".contains(first))
+        && !["-", "?"].iter().any(|sign| words == *sign || words.starts_with(&format!("{sign} ")))
+        && !["---", "..."].iter().any(|line| words.starts_with(line));
+    let inside = ![": ", " #"].iter().any(|signs| words.contains(signs)) && !words.ends_with(':');
+    begins && inside && words.trim() == words && !words.contains('\t') && !words.chars().any(breaks)
+}
+
+fn value(held: &FieldValue, style: &Style) -> String {
+    match held {
+        FieldValue::Nothing => String::new(),
+        FieldValue::One(word) | FieldValue::AsIs(word) => said(word, style, false),
+        FieldValue::Many(words) => {
+            let words: Vec<String> = words.iter().map(|word| said(word, &Style::Plain, true)).collect();
+            format!("[{}]", words.join(", "))
+        }
+    }
+}
+
+fn said(word: &str, style: &Style, in_list: bool) -> String {
+    match style {
+        Style::Single if !word.contains('\t') => format!("'{}'", word.replace('\'', "''")),
+        Style::Plain | Style::Block(_) if is_plain(word) && !(in_list && word.contains(IN_LISTS)) => {
+            word.to_owned()
+        }
+        _ => format!("\"{}\"", word.replace('\\', "\\\\").replace('"', "\\\"").replace('\t', "\\t")),
+    }
+}
+
+#[cfg(test)]
+mod tests;

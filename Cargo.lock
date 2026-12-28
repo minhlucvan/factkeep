@@ -373,13 +373,18 @@ version = "0.0.0"
 dependencies = [
  "clap",
  "factkeep-app",
+ "factkeep-conformance",
  "factkeep-contract",
+ "factkeep-example",
  "factkeep-mcp",
  "factkeep-review",
  "factkeep-server",
  "factkeep-store-remote",
+ "factkeep-sync",
  "factkeep-team",
  "pollster",
+ "rusqlite",
+ "rustix",
  "serde",
  "serde_json",
  "tempfile",
@@ -410,6 +415,8 @@ version = "0.0.0"
 dependencies = [
  "factkeep-contract",
  "pollster",
+ "schemars",
+ "serde",
  "serde_json",
 ]
 
@@ -417,7 +424,9 @@ dependencies = [
 name = "factkeep-contract"
 version = "0.0.0"
 dependencies = [
+ "factkeep-conformance",
  "jiff 0.2.46",
+ "schemars",
  "serde",
  "serde_json",
  "thiserror",
@@ -430,6 +439,14 @@ dependencies = [
  "factkeep-contract",
  "pulldown-cmark",
  "serde_json",
+ "similar",
+]
+
+[[package]]
+name = "factkeep-example"
+version = "0.0.0"
+dependencies = [
+ "tempfile",
 ]
 
 [[package]]
@@ -440,6 +457,7 @@ dependencies = [
  "factkeep-contract",
  "pollster",
  "rmcp",
+ "schemars",
  "serde",
  "serde_json",
  "tokio",
@@ -457,6 +475,7 @@ dependencies = [
  "hmac",
  "pollster",
  "rustix",
+ "schemars",
  "serde",
  "serde_json",
  "sha2",
@@ -483,11 +502,13 @@ dependencies = [
  "rmcp",
  "rusqlite",
  "rustix",
+ "schemars",
  "serde",
  "serde_json",
  "sha2",
  "tokio",
  "tokio-util",
+ "unicode-normalization",
 ]
 
 [[package]]
@@ -537,6 +558,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "factkeep-sync"
+version = "0.0.0"
+dependencies = [
+ "base64",
+ "factkeep-app",
+ "factkeep-contract",
+ "factkeep-core",
+ "factkeep-example",
+ "factkeep-store-memory",
+ "pollster",
+ "rustix",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "thiserror",
+]
+
+[[package]]
 name = "factkeep-team"
 version = "0.0.0"
 dependencies = [
@@ -550,6 +590,7 @@ dependencies = [
  "factkeep-store-vault",
  "pollster",
  "rusqlite",
+ "schemars",
  "serde",
  "serde_json",
  "sha2",

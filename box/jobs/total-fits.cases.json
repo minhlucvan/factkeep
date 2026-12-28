@@ -1,0 +1,4 @@
+[
+  {"says": "it adds up, with cents", "input": {"after": {"value": {"lines": [{"count": 3, "price": 4.1}, {"count": 1, "price": 0.2}], "discount": 1, "delivery": 2.5, "total": 14}}}, "gives": {"answer": "yes"}},
+  {"says": "one cent is missing", "input": {"after": {"value": {"lines": [{"count": 3, "price": 4.1}], "discount": 0, "delivery": 0, "total": 12.29}}}, "gives": {"answer": "no", "why": "the total is 12.29, and the parts give 12.3: a difference of -0.01"}}
+]

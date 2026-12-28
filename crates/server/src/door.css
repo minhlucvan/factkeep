@@ -1,0 +1,21 @@
+  :root { color-scheme: light dark; --sheet: #ffffff; --ink: #23211e; --soft: #66625b; --line: #e8e6e2; --rise: #f0eeeb; --act: #1f5fbf; --on-act: #ffffff; --bad: #ad3027; }
+  @media (prefers-color-scheme: dark) { :root { --sheet: #191919; --ink: #e8e6e2; --soft: #a5a199; --line: #33322f; --rise: #2a2927; --act: #7fb0f5; --on-act: #0f1f36; --bad: #f1938a; } }
+  * { box-sizing: border-box; }
+  body { max-width: 40rem; margin: 12vh auto 4rem; padding: 0 1.25rem; background: var(--sheet); color: var(--ink); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  h1 { margin: 0 0 .6rem; font-size: 38px; font-weight: 700; line-height: 1.15; letter-spacing: -.022em; overflow-wrap: anywhere; }
+  h2 { margin: 2.2rem 0 .3rem; font-size: 17px; font-weight: 650; }
+  p { margin: .4rem 0; } a { color: var(--act); }
+  .soft { color: var(--soft); }
+  label { display: block; margin-top: 1rem; font-size: 14px; font-weight: 600; }
+  [hidden] { display: none !important; }
+  input { display: block; width: 100%; margin-top: .3rem; padding: .55rem .7rem; font: inherit; color: inherit; background: var(--sheet); border: 1px solid var(--soft); border-radius: 6px; }
+  button { margin-top: 1.4rem; padding: .5rem 1rem; font: inherit; font-weight: 550; color: var(--on-act); background: var(--act); border: 1px solid var(--act); border-radius: 6px; cursor: pointer; }
+  button.copy { margin-top: .6rem; color: var(--ink); background: var(--sheet); border-color: var(--line); }
+  button.copy.main { color: var(--on-act); background: var(--act); border-color: var(--act); }
+  :focus-visible { outline: 2px solid var(--act); outline-offset: 2px; border-radius: 3px; }
+  pre { margin: .6rem 0 0; padding: .7rem .9rem; border-radius: 6px; background: var(--rise); font: 13px/1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+  /* It is written for people too, and they read it first. */
+  #admin { font: inherit; }
+  .copied { margin-left: .8rem; color: var(--soft); font-size: 14px; }
+  [role=alert] { padding-left: .75rem; border-left: 3px solid var(--bad); }
+  @media (max-width: 600px) { body { margin-top: 6vh; } h1 { font-size: 31px; } }
