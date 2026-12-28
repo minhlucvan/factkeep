@@ -100,7 +100,7 @@ In the trial, 2 processors, 2 GB and 256 processes were enough, and the most tha
 | It reaches the server or other computers nearby | The proxy refuses private and local addresses, also if a name leads there | Only `/mcp` of its own space, with its own login |
 | It sends something out | Only allowed hosts | **Whoever may write to an allowed host can send data there.** The page of the runner says so |
 | It takes a key | It has none | It can use up the limit of the day |
-| It spends too much | Before each call the proxy sets aside the most that it can cost, and refuses if that is over the limit | The counts are those of the model's own answer |
+| It spends too much | Before each call the proxy sets aside the most that it can cost, and refuses if that is over the limit | The counts are those of the model's own answer. A call that the model refuses with 400 to 499 counts as nothing, and one that fails counts whole |
 | It fills the disk | The system is read-only. The folder is measured each minute, and too much stops the session | It can be over for a minute. The runner starts nothing if the disk has too little left |
 | Text gives it orders | It can only propose, and reads facts as data | It can still do bad work. A person or a mandate sees it |
 | The runner's user is powerful | On Linux the container program must run without the rights of root, or the runner refuses | On a Mac it runs in a small machine of its own |

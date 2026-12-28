@@ -61,6 +61,9 @@ Run on 28 December 2026 on a Mac with OrbStack, `dsh` 0.4.0-rc.1 and Node 24.24.
 
 ## Not run
 
+- **The proxy inside the program `factkeep`.** It is not joined to the runner yet, so `cargo test -p factkeep` does not run its tests, and no scenario of `agent-container` is held by a test.
+- **A tunnel to a real host** through the new proxy. Port 443 cannot be had in a test. The trial did it with the old one.
+
 - A computer with Linux. The containers ran in the small Linux machine of OrbStack.
 - Work that is longer than a minute, and a task handed in over Factkeep's MCP server.
 - A limit for the disk. In the trial nothing held it.
@@ -80,3 +83,15 @@ Each failed because the rule was missing, such as `0.0.0.0` taken as public, and
 ## Green
 
 The same eight, with all others of both crates: `cargo test -p factkeep-core -p factkeep-contract`, 357 tests in the core, none failed.
+
+The proxy, tried alone with the small crates that it needs, because the whole package `factkeep` waits for a slot beside the release of 0.1: 13 tests, none failed. They play an agent that wants to get out. They were written with the proxy and passed at once, so each wall was then taken out by hand:
+
+| Taken out | Noticed |
+| --- | --- |
+| Local addresses are refused, and hosts that nobody named | yes, both |
+| The limit of the day, and one count at a time | yes, both |
+| A broken stream, and an answer that was cut off, cost all that was set aside | yes, both |
+| The most that a model may write | yes. The test first waited without end, and now fails after 5 seconds |
+| A count that is damaged stops the calls | yes |
+| Headers of the agent stay here, and a wrong key is not repeated | yes, both |
+| Only `/mcp`, and no body without a length | yes, both |
