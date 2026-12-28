@@ -129,7 +129,12 @@ fn the_index_finds_what_a_look_at_every_fact_finds() {
     let asked = ["", "", "20", "20%", "cafe 20", "y_c", "7.p", "e", "da nang", "tea", "teas/", "true", "zz"];
     let scopes = [None, None, None, Some("teas"), Some("costs"), Some("a"), Some("nowhere")];
     let (mut rows, mut decided, mut stale, mut torn, mut more) = (0, 0, 0, 0, 0);
-    for round in 0..6 {
+    let enough = |seen: [usize; 5]| seen.iter().all(|seen| *seen > 20);
+    // Six rounds are nearly always enough of everything. If chance gave too little of one, it goes on.
+    for round in 0..30 {
+        if round >= 6 && enough([rows, decided, stale, torn, more]) {
+            break;
+        }
         let shelf = Shelf::new();
         let mut index = open(&shelf.folder, &shelf);
         for step in 0..80 {
@@ -207,5 +212,5 @@ fn the_index_finds_what_a_look_at_every_fact_finds() {
         }
     }
     let seen = [rows, decided, stale, torn, more];
-    assert!(seen.iter().all(|seen| *seen > 20), "seed {seed}: too little came up: {seen:?}");
+    assert!(enough(seen), "seed {seed}: too little came up: {seen:?}");
 }
