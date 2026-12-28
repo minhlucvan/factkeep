@@ -94,6 +94,8 @@ export class Space {
 
   #listen(): void {
     this.#news?.end();
+    // The new news begin without a word about that.
+    this.isAway = false;
     const rules = {
       changed: (upto: Commit) => {
         this.#at = upto;
@@ -148,12 +150,18 @@ export class Space {
     }, 1_000);
   }
 
-  /** Any answer can say that the login ended, and not only the news. */
+  /** Any answer can say that the server is back or that the login ended, and not only the news. */
   async #watched<Value>(answer: Promise<Value>): Promise<Value> {
     try {
-      return await answer;
+      const said = await answer;
+      this.#news?.answered();
+      return said;
     } catch (why) {
-      if (why instanceof Refusal) this.#ended(why);
+      if (why instanceof Refusal) {
+        // A server that is too busy, or something before it, wants to be asked less and not more.
+        if (!why.isPassing) this.#news?.answered();
+        this.#ended(why);
+      }
       throw why;
     }
   }

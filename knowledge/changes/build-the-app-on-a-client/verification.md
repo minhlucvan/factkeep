@@ -452,6 +452,10 @@ The walk makes one of the two lists 600 ms late and the other 2 seconds. Red wit
 
 Not proved: that a press on the scroll bar itself is told to the page. If it is not, a side that is moved so in the first 5 seconds is taken back when a list comes.
 
+**Any answer says that the server is back** (on d2f61597). The walk `away` was red once in a run of all walks: the new content stood there, and beside it still that the server does not answer. Only the news could take that sentence away, after a pause of up to 15 seconds. Eight tests were red first, the main one with "expected [ true ] to deeply equal [ false ]": the sentence was there while the answer was drawn. Two faults beside it are mended with it: a tab that does not hold the line now asks by itself, and whoever signs in again after the server was away no longer reads that it still is.
+
+After it: 227 web tests, types, `openspec validate --strict` and `cargo xtask check` pass. The walk `the_page_goes_on_after_the_server_was_away`, unchanged, passed 10 of 10, and so did the three walks of the news and the way back, while others built on this Mac. The race itself was not made to happen in a browser; the web tests hold it. The other walks and `cargo xtask verify` did not run.
+
 ## Not run
 
 - **All of it ran on one commit,** e362b32, after the merge of 8251294. `cargo xtask verify`: "verify passed", 2090 passed, 0 failed, 375 ignored, specs "36 passed, 0 failed". Then the walks: the 30 older ones and the 6 of the parts, 36 passed, 0 failed; the 10 of the trial, 10 passed, 0 failed. The tests that write pictures or wait for a person do nothing there unless they are asked to.
