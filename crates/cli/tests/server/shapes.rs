@@ -455,6 +455,9 @@ fn of_work() -> Value {
     let held = tool("claim", &json!({}))["held"].clone();
     let page = json!({"key": "release/news", "title": "News of 14", "markdown": "Words"});
     tool("push", &json!({"held": held, "documents": [page], "note": "It is short.", "done": true}));
+    let text =
+        json!({"key": followed["page"]["key"], "saw": 1, "title": "Release 14", "text": "The new photos."});
+    act("page.save", &text);
     let story = get(&format!("/v1/run?run={run}"));
     let result = &story["sign"][0];
     let steps = followed["steps"]["key"].as_str().unwrap();
@@ -475,6 +478,7 @@ fn of_work() -> Value {
         "followable": get("/v1/steps"),
         "followed": followed,
         "runs": get("/v1/runs?of=handbook/release"),
+        "found_result": get("/api/pages/find?words=words"),
         "run": story,
         "kept_steps": get(&format!("/v1/page/content?key={steps}&version=1&all=true"))["value"]["_steps"],
         "waits_for_me": mine,

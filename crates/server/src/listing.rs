@@ -11,7 +11,8 @@ use factkeep_contract::{
     Artifact, At, Author, Body, Color, Cover, Face, FactId, Folder, Key, Part as FolderPart, Record,
     Store as _, Timestamp, Version, is_views,
 };
-use factkeep_review::{Leads, Names, field, fields, in_order, links, page_key};
+use factkeep_review::{Leads, Names, face, field, fields, in_order, links, page_key};
+use factkeep_team::shapes::OfWork;
 use pollster::block_on;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -22,7 +23,7 @@ use crate::caller::Caller;
 use crate::collection::newest;
 use crate::editor::page;
 use crate::faces::Collections;
-use crate::index::{Asked, Found, Index, Known, Line, Rank, found, line_with};
+use crate::index::{Asked, Found, Index, Known, Line, Rank, cut_words, found, line_with};
 use crate::kept;
 use crate::refused::Refused;
 use crate::workspace::{Guarded, is_within};
@@ -548,6 +549,11 @@ pub(crate) struct FoundPages {
     found: Vec<FoundPage>,
     /// How many there are.
     total: usize,
+    /// Results that have the words and stand only with their work, because nobody has put them anywhere. They are no
+    /// pages, so `total` does not count them. First those with all words in the title, then those of the newest work, and
+    /// at most 20. Of the text, only that of the newest 100 is looked at. Only the first part has them.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    drafts: Vec<FoundDraft>,
     #[serde(flatten)]
     searched: Searched,
 }
@@ -560,6 +566,55 @@ pub(crate) struct FoundPage {
     page: PageLine,
     /// The line of its text that has the most of the words, cut if it is long.
     line: Option<String>,
+}
+
+/// A result of work that has the words.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct FoundDraft {
+    #[serde(flatten)]
+    found: FoundPage,
+    /// The work that it stands with.
+    work: OfWork,
+}
+
+/// How many results of work a search shows, and of how many it reads the text. The index has none of them, and whoever
+/// types asks with each letter.
+const MOST_DRAFTS: usize = 20;
+const DRAFTS_READ: usize = 100;
+
+/// The results of work with all these words that nobody has put anywhere, for whoever may read that work.
+fn drafts(caller: &Caller, asked: &Asked) -> Result<Vec<FoundDraft>, Refused> {
+    if asked.words.is_empty() {
+        return Ok(Vec::new());
+    }
+    let workspace = &caller.workspace;
+    let has_all = |text: &str| {
+        let text = cut_words(text);
+        asked.words.iter().all(|word| word.is_in(&text))
+    };
+    let all = block_on(workspace.team.results_of_work(&caller.who))?;
+    let (mut by_title, mut others): (Vec<_>, Vec<_>) = all.into_iter().partition(|one| has_all(&one.title));
+    by_title.truncate(MOST_DRAFTS);
+    others.truncate(DRAFTS_READ);
+    let either: Vec<_> = by_title.into_iter().chain(others).collect();
+    let keys: Vec<Key> = either.iter().map(|one| one.key.clone()).collect();
+    let records = block_on(workspace.store.get_many(&keys, At::Latest))?;
+    let found = either.into_iter().zip(records).filter_map(|(one, record)| {
+        let Record { id, key, version, by, recorded_at: at, fact, .. } = record?;
+        let Artifact { title, body, .. } = Artifact::read(&fact)?.ok()?;
+        let text = if let Body::Markdown(text) = &body { text.as_str() } else { "" };
+        if !has_all(&format!("{title} {text}")) {
+            return None;
+        }
+        let Face { icon, color, cover } = face(&fields(text), &|_| false);
+        let line = line_with(text, asked);
+        let opens = matches!(body, Body::Markdown(_));
+        let table = matches!(body, Body::Table(_));
+        let page =
+            PageLine { id: id?, version, by, at, title, opens, table, icon, color, cover, checked: None };
+        Some(FoundDraft { found: FoundPage { key, page, line }, work: one.work })
+    });
+    Ok(found.take(MOST_DRAFTS).collect())
 }
 
 fn find_after(
@@ -587,7 +642,8 @@ fn find_after(
         Some(FoundPage { key, page, line: line_with(&text, &asked) })
     });
     let found = found.collect();
-    Ok((FoundPages { found, total, searched: Searched::new(&asked, complete) }, next, known))
+    let drafts = if after.is_none() { drafts(caller, &asked)? } else { Vec::new() };
+    Ok((FoundPages { found, total, drafts, searched: Searched::new(&asked, complete) }, next, known))
 }
 
 /// What an agent finds over MCP. Nothing if the index cannot say it now, or if someone looks into what Factkeep keeps for

@@ -90,6 +90,9 @@ over_both! {
     pages_that_can_be_followed
     a_result_gets_the_properties_of_its_list
     a_list_without_them_changes_no_word
+    a_signed_result_has_a_sign
+    the_list_says_what_a_work_is_about
+    a_result_without_a_place_is_found_by_who_may_read_the_work
     a_step_for_a_person_is_no_task_to_claim
     a_skipped_yes_signs_nothing
     a_part_belongs_to_the_yes_of_its_step
@@ -979,7 +982,12 @@ fn ana_signs_all_of_it_in_one_commit<S: Store>(world: World<S>) {
     assert_eq!((story.line.stage, story.steps[3].by.clone()), (RunIs::Kept, vec!["people/ana".to_owned()]));
     assert!(story.sign.is_empty());
     let news = office.world.get("news/fourteen").unwrap();
-    assert_eq!(news.fact.value, office.world.get(gave[2].key.as_str()).unwrap().fact.value, "the same words");
+    let words = |record: &factkeep_contract::Record| {
+        let page = Artifact::read(&record.fact).unwrap().unwrap();
+        let factkeep_contract::Body::Markdown(text) = page.body else { panic!("no text") };
+        (page.title, text.trim_start_matches(DOCUMENT).to_owned())
+    };
+    assert_eq!(words(&news), words(&office.world.get(gave[2].key.as_str()).unwrap()), "the same words");
     let decisions = gave.iter().map(|one| one.key.as_str()).chain(["news/fourteen"]);
     let decisions = decisions.map(|name| factkeep_contract::Review::decision_key(&key(name)).to_string());
     let tasks = ["step-3", "step-4"].map(|step| work.tasks[step].to_string());
@@ -2005,7 +2013,92 @@ fn a_list_without_them_changes_no_word<S: Store>(world: World<S>) {
     );
     let (work, _) = office.at_the_yes();
     office.sign(&ana(), &work, "step-4").unwrap();
-    assert_eq!(text_of(&office, "news/fourteen"), "Milk costs 1.20");
+    assert_eq!(text_of(&office, "news/fourteen"), format!("{DOCUMENT}Milk costs 1.20"));
+}
+
+/// How the text of a signed result begins if its author chose no sign.
+const DOCUMENT: &str = "---\nicon: doc\ncolor: grey\n---\n\n";
+
+/// Scenario: page-runs: A signed result has a sign
+fn a_signed_result_has_a_sign<S: Store>(world: World<S>) {
+    let office = Office::ready(world);
+    let signed = |line: &str, page: &str, text: &str| {
+        let work = office.start(line);
+        office.hand_in("builder", &[]);
+        office.hand_in("checker", &[]);
+        office.hand_in("builder", &[(page, text)]);
+        office.sign(&ana(), &work, "step-4").unwrap();
+        text_of(&office, page)
+    };
+    assert_eq!(signed("Release 14", "news/a", "Milk"), format!("{DOCUMENT}Milk"));
+    let own = "---\nicon: star\n---\n\nMilk";
+    assert_eq!(signed("Release 15", "news/b", own), own, "its author chose one");
+    let covered = signed("Release 16", "news/c", "---\ncover: dots\n---\n\nMilk");
+    let all = ["cover: dots\n", "icon: doc\n", "color: grey\n", "\n\nMilk"];
+    assert!(all.iter().all(|word| covered.contains(word)), "{covered}");
+    // Without a sign, a colour is that of what the page is about.
+    let red = "---\ncolor: red\n---\n\nMilk";
+    assert_eq!(signed("Release 17", "news/d", red), red);
+    describe(&office, json!([{"id": "p1", "field": "icon", "type": "words"}]));
+    assert_eq!(signed("Release 18", "news/e", "Milk"), "Milk", "a sign is a property of these pages");
+}
+
+/// Scenario: page-runs: What a work is about
+fn the_list_says_what_a_work_is_about<S: Store>(world: World<S>) {
+    let office = Office::ready(world);
+    let (first, second) = (office.start("Release 14"), office.start("Release 15"));
+    let text = |begin: &str| format!("{SIGN}{begin}# Why\n\nThe new photos of the shop. And more.\n");
+    office.page(first.page.key.as_str(), &text(""));
+    let about = |work: &Followed| {
+        // Another team over the same store knows no more than what is stored.
+        let again = Team::new(office.world.store.clone(), office.world.clock.clone());
+        let told = [&office.world.team, &again].map(|team| {
+            let all = block_on(team.runs(&ben(), &RunsAsk { scope: None, going: false, of: None })).unwrap();
+            all.runs.into_iter().find(|run| run.run == work.run).unwrap().work.unwrap().about
+        });
+        assert_eq!(told[0], told[1]);
+        told[0].clone()
+    };
+    assert_eq!(about(&first).as_deref(), Some("The new photos of the shop."));
+    assert_eq!(about(&second), None);
+    // Many properties, and a text that is much longer than anyone shows.
+    let long = format!("---\n{}---\n\n{}", "x: y\n".repeat(2_000), "\u{1ea1}b ".repeat(5_000));
+    office.page(second.page.key.as_str(), &long);
+    let said = about(&second).unwrap();
+    assert!(said.starts_with("\u{1ea1}b \u{1ea1}b") && said.chars().count() == 160, "{said}");
+    office.page(first.page.key.as_str(), SIGN);
+    assert_eq!(about(&first), None, "the newest version counts");
+}
+
+/// Scenario: page-runs: Someone looks for a result that has no place yet
+/// Scenario: page-runs: Someone may not read the work
+fn a_result_without_a_place_is_found_by_who_may_read_the_work<S: Store>(world: World<S>) {
+    let office = Office::ready(world);
+    let (work, gave) = office.at_the_yes();
+    let id = |page: &str| office.world.get(page).unwrap().id.unwrap();
+    let (own, followed) = (id(work.page.key.as_str()), id(PAGE));
+    let may = move |who: &Who, page: &factkeep_contract::FactId| match who.name.as_str() {
+        "people/ana" => *page != own,
+        "people/dora" => *page != followed,
+        _ => true,
+    };
+    let walled = Team::new(office.world.store.clone(), office.world.clock.clone()).with_walls(may);
+    let of = |team: &Team<S>, who: &Who| block_on(team.results_of_work(who)).unwrap();
+    let mut keys: Vec<_> = of(&walled, &ben()).into_iter().map(|one| one.key).collect();
+    keys.sort();
+    let mut made: Vec<_> = gave.iter().map(|one| one.key.clone()).collect();
+    made.sort();
+    assert_eq!(keys, made);
+    let one = of(&walled, &ben()).remove(0);
+    assert_eq!((one.work.title.as_str(), &one.work.page.key), ("Release 14", &work.page.key));
+    assert!(of(&walled, &ana()).is_empty(), "not the page of the work");
+    assert!(of(&walled, &who("people/dora", Role::Work, "page")).is_empty(), "not the page that it follows");
+    // What stands somewhere is a page like any other, and what stays with the work does not.
+    office.sign(&ana(), &work, "step-4").unwrap();
+    let left: Vec<_> = of(&office.world.team, &ben()).into_iter().map(|one| one.key).collect();
+    assert!(left.len() == 2 && !left.contains(&gave[2].key), "{left:?}");
+    office.change(work.page.key.as_str(), |page| page.trashed = true);
+    assert!(of(&office.world.team, &ben()).is_empty(), "a work in the trash is in no search");
 }
 
 /// Scenario: page-runs: A step is for a person
@@ -2300,6 +2393,11 @@ fn a_mandate_from_a_step_waits_where_it_stands<S: Store>(world: World<S>) {
         let decision = factkeep_contract::Review::decision_key(&key(name));
         assert!(office.world.get(decision.as_str()).is_none(), "nobody said yes to {name}");
     }
+    assert_eq!(
+        text_of(&office, "shop/mandates/all"),
+        "All",
+        "nobody but its author adds a word to a mandate"
+    );
 }
 
 /// Scenario: page-runs: A plugin is signed

@@ -466,6 +466,60 @@ fn the_app_gets_the_look_and_the_news_of_work() {
     assert!(own.as_array().unwrap().iter().all(|one| one["kind"] != "work"), "{own}");
 }
 
+/// Scenario: page-runs: Someone looks for a result that has no place yet
+/// Scenario: page-runs: What a work is about
+#[test]
+fn a_search_finds_a_result_with_its_work_and_no_list_does() {
+    let office = Office::ready();
+    let run = office.start("Release 14");
+    let page = office.run(&run)["work"]["page"]["key"].clone();
+    let text = "The new photos of the shop.";
+    office.done(
+        &office.ben,
+        "page.save",
+        &json!({"key": page, "saw": 1, "title": "Release 14", "text": text}),
+    );
+    let runs = office.read("runs");
+    assert_eq!(runs["runs"][0]["work"]["about"], text, "{runs}");
+    let held = office.tool(&office.builder, "claim", &json!({}))["held"].clone();
+    let made = json!({"key": "release/new", "title": "What is new in release 14", "markdown": "Milk costs zebrawood"});
+    let push = json!({"held": held, "documents": [made], "note": "x", "done": true});
+    office.tool(&office.builder, "push", &push);
+
+    let find = |words: &str| office.read(&format!("find?words={}", words.replace(' ', "%20")));
+    for words in ["what new release", "zebrawood", "ZEBRAW", "release milk"] {
+        let told = find(words);
+        let [draft] = told["drafts"].as_array().unwrap().as_slice() else { panic!("{words}: {told}") };
+        assert_eq!(draft["title"], "What is new in release 14");
+        assert_eq!((&draft["work"]["title"], &draft["work"]["page"]["key"]), (&json!("Release 14"), &page));
+        assert!(draft["key"].as_str().unwrap().starts_with("sys/drafts/") && draft["opens"] == json!(true));
+        assert!(told["found"].as_array().unwrap().iter().all(|one| one["key"] != draft["key"]), "{told}");
+    }
+    let told = find("zebrawood");
+    assert_eq!((&told["total"], &told["drafts"][0]["line"]), (&json!(0), &json!("Milk costs zebrawood")));
+    // The app asks another address, and gets the same.
+    let app = office.server.get(&office.ana, "/api/pages/find?words=zebrawood").is(200).json();
+    assert_eq!(app["drafts"], told["drafts"]);
+    for nothing in ["zebrawood tea", "", "%2b"] {
+        assert!(find(nothing).get("drafts").is_none(), "{nothing}");
+    }
+    // It is in no other list, and an agent that looks for facts gets nothing of it.
+    for list in ["pages", "rows?words=zebrawood", "rows"] {
+        let told = office.read(list).to_string();
+        assert!(
+            !told.contains("sys/drafts") && !told.contains("What is new in release 14"),
+            "{list}: {told}"
+        );
+    }
+    let facts = office.tool(&office.checker, "find", &json!({"words": "zebrawood"}));
+    assert_eq!(facts["total"], 0, "{facts}");
+    // Another part of the same list does not say it again.
+    let first = office.read("find?words=release&limit=1");
+    assert_eq!(first["drafts"].as_array().unwrap().len(), 1, "{first}");
+    let next = office.read(&format!("find?words=release&limit=1&cursor={}", first["next"].as_str().unwrap()));
+    assert!(next.get("drafts").is_none(), "{next}");
+}
+
 /// Scenario: page-steps: Someone uses the key of another space
 #[test]
 fn another_space_gets_nothing_of_it() {

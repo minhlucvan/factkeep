@@ -8,7 +8,7 @@ use factkeep_core::{Approval, approval};
 
 use crate::Error;
 use crate::index::{Touched, by_a_person};
-use crate::shapes::{Followable, Happened, News, Role, RunEvent, RunStory, SeenBy, Who};
+use crate::shapes::{Followable, Happened, News, ResultOfWork, Role, RunEvent, RunStory, SeenBy, Who};
 use crate::team::{Team, is_ours};
 
 impl<S: Store> Team<S> {
@@ -85,6 +85,19 @@ impl<S: Store> Team<S> {
             news.push(News::Work { run, page, title, doing: its.map(|(.., doing)| doing), happened });
         }
         Ok(news)
+    }
+
+    /// The results of work that nobody has put anywhere, that of the newest work first. Nothing of work whose page, or the
+    /// page that it follows, they may not read. Needs `read`.
+    pub async fn results_of_work(&self, who: &Who) -> Result<Vec<ResultOfWork>, Error> {
+        self.may(who, Role::Read, "looking for results of work")?;
+        self.refresh().await?;
+        let mut all = self.index().results_of_work();
+        all.retain(|(one, follows)| {
+            one.work.page.id.as_ref().is_some_and(|id| self.reads_page(who, id))
+                && self.reads_page(who, follows)
+        });
+        Ok(all.into_iter().map(|(one, _)| one).collect())
     }
 
     /// A signature is one commit with the yes to each result. So the decisions of that commit say what was signed.

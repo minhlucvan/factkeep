@@ -115,6 +115,18 @@ While a yes is still to come, a new page of a step SHALL be a draft of the work.
 - **WHEN** its agent hands in a page for `handbook/prices`
 - **THEN** the page is a draft that stays with the work, and nothing stands in the handbook
 
+#### Scenario: A signed result has a sign
+- **GIVEN** a result with text whose author chose no sign, and a list whose pages have no property with the name of a sign or a colour
+- **WHEN** a signature puts it in its place
+- **THEN** it has the sign of a document on grey there, and every word of its text stays
+- **AND** a sign that its author chose stays, and a mandate gets none
+
+#### Scenario: Someone looks for a result that has no place yet
+- **GIVEN** a result that stands only with its work
+- **WHEN** someone searches for words of its title or its text
+- **THEN** it is found beside the pages, with the work that it belongs to, and is in no count and no other list
+- **AND** whoever may not read the page of the work, or the page that it follows, does not find it
+
 #### Scenario: A person chooses the place
 - **WHEN** a person who may write changes the place of a draft before the yes, and Ana signs
 - **THEN** it goes there, and the run says who chose it
@@ -222,6 +234,11 @@ The list SHALL say for each run whether it runs, waits for a person, is done or 
 - **GIVEN** one run at the step of an agent, one at a yes, one that is finished and one that a person stopped
 - **WHEN** a person opens the list
 - **THEN** it says running, waits for a person, done and stopped, also after the server starts again
+
+#### Scenario: What a work is about
+- **GIVEN** a work whose page has a text
+- **WHEN** someone opens the list of work
+- **THEN** its line says the first sentence of that text, and a work without a text says nothing
 
 #### Scenario: What happened
 - **GIVEN** a run that was sent back once and then signed
