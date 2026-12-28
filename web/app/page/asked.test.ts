@@ -1,7 +1,8 @@
 import { expect, test } from "vitest";
 
+import { Refusal } from "../../client/wire.ts";
 import type { Agents } from "../../client/shapes.ts";
-import { ADMIN, answerers, named, waitsFor, mayPut, workFrom } from "./asked.ts";
+import { ADMIN, answerers, isMoved, named, waitsFor, mayPut, workFrom } from "./asked.ts";
 
 type One = Agents["agents"][number];
 const one = (agent: string, own: Partial<One> = {}, window = true): One => ({ agent: `agents/${agent}`, seat: { place: "sees", window, tools: {} }, stands: "team", quiet: false, approved: 1, ...own });
@@ -45,4 +46,9 @@ test("work that comes of an answer needs the yes of a person", () => {
 test("nobody puts an answer into a page that is locked, or puts it there twice", () => {
   const answer = {};
   expect([mayPut({}, { answer, kept: null }), mayPut({ locked: true }, { answer, kept: null }), mayPut({}, { answer, kept: 3 }), mayPut({}, { answer: null, kept: null })]).toEqual([true, false, false, false]);
+});
+
+test("only the server says that something changed meanwhile, and no lost answer does", () => {
+  const no = (status: number) => new Refusal(status, { code: "x", message: "x" });
+  expect([no(409), no(400), no(503), new TypeError("no answer")].map(isMoved)).toEqual([true, false, false, false]);
 });

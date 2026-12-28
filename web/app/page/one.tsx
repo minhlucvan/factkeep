@@ -14,6 +14,7 @@ import { copyName, forPrograms } from "../programs.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { nameOf, parents, placeName, whyOf } from "../words.ts";
 import { useAim } from "./aim.ts";
+import { isMoved } from "./asked.ts";
 import { Above, Banner, Press } from "./above.tsx";
 import { CoverPicture } from "../../design/covers.tsx";
 import { coverOf } from "./cover.ts";
@@ -437,7 +438,7 @@ function Judged({ page, isBehind, writing, isPlain, touched, does, children }: J
     part.current?.focus({ preventScroll: true });
   };
   const again = [...touched, ...(question ? [question] : [])];
-  const act = async (path: string, body: unknown, says: string): Promise<boolean> => {
+  const act = async (path: string, body: unknown, says: string, onMoved?: () => void): Promise<boolean> => {
     try {
       const done = await space.act<{ problem?: string } | null>(path, body, again);
       // It counts all the same, so nobody sends it again.
@@ -446,6 +447,7 @@ function Judged({ page, isBehind, writing, isPlain, touched, does, children }: J
       return true;
     } catch (error) {
       tell(whyOf(error));
+      if (isMoved(error)) onMoved?.();
       return false;
     }
   };
@@ -457,10 +459,8 @@ function Judged({ page, isBehind, writing, isPlain, touched, does, children }: J
   const send = async (path: string, more: object, says: string): Promise<boolean> => {
     const to = aim.current ?? about;
     if (!to) return false;
-    const isDone = await act(path, { ...to, ...more }, says);
     // The server said that something came meanwhile. Whoever sends it again after that means what stands there now.
-    if (!isDone) aim.current = undefined;
-    return isDone;
+    return act(path, { ...to, ...more }, says, () => (aim.current = undefined));
   };
   return (
     <>

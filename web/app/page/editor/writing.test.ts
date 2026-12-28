@@ -441,3 +441,40 @@ test("the parts that are not saved can be told, so that nobody loses them", asyn
   await wait(1_000);
   expect(writing.unsaved).toEqual([]);
 });
+
+test("news that is older than the answer to my save changes nothing, also not the title", async () => {
+  const page = (version: number, title: string): Stored => ({ version, title, doc: doc("a") });
+  let ends = (_: Stored) => {};
+  const writing = new Writing(page(1, "Tea"), { save: () => new Promise((done) => (ends = done)), read: async () => page(3, "Mine") }, () => {});
+  writing.entitle("Mine");
+  writing.now();
+  // The others were faster, and the server put my title in the place of theirs.
+  writing.heard(page(2, "Theirs"));
+  writing.entitle("Newer");
+  ends(page(3, "Mine"));
+  await goesOn();
+  expect([writing.version, writing.told.title, writing.told.titles]).toEqual([3, "Newer", undefined]);
+});
+
+test("that nothing is saved stays said while it tries again, until it is saved or the server says something else", async () => {
+  const { writing, server, wait, write } = open("a");
+  const troubles: (string | undefined)[] = [];
+  writing.watch(() => troubles.push(writing.told.trouble?.is));
+  server.refuses = new Error("no answer");
+  write(0, "a1");
+  await wait(1_000);
+  expect(writing.told.trouble?.is).toBe("away");
+  troubles.length = 0;
+  await wait(60_000);
+  write(0, "a12");
+  await wait(60_000);
+  expect(new Set(troubles)).toEqual(new Set(["away"]));
+  server.refuses = undefined;
+  await wait(60_000);
+  expect([writing.isSaved, writing.told.trouble]).toEqual([true, undefined]);
+  server.refuses = refusal(400, "invalid");
+  write(0, "a2");
+  await wait(1_000);
+  write(0, "a3");
+  expect([writing.told.is, writing.told.trouble?.is]).toEqual(["waits", "refused"]);
+});

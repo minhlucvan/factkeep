@@ -30,9 +30,9 @@ const DRAWN = PARTS.map((part) => {
 
 /** What this person wrote, for as long as it is not saved and they cannot write here any more. */
 export function Left({ writing }: { writing: Writing }) {
-  const { is, clash, titles } = useTold(writing);
+  const { trouble, clash, titles } = useTold(writing);
   // Whoever locks their own page saves first, and that takes a moment.
-  if (writing.isSaved || ((is === "waits" || is === "sends") && !clash && !titles)) return null;
+  if (writing.isSaved || (!trouble && !clash && !titles)) return null;
   const { unsaved } = writing;
   return (
     <NotSaved parts={unsaved}>
@@ -46,7 +46,7 @@ export function Left({ writing }: { writing: Writing }) {
  * for the person, such as after pasting. `onMake` makes a page below this one, and `onOpen` opens the page that a link such
  * as `[[Name]]` means. With `opensAll` no part is closed at first, such as while someone is asked for a yes. */
 export function PageText({ writing, writes, say, onMake, onOpen, onAsk, opensAll = false, known, onGo }: { writing: Writing; writes: boolean; say: (words: string) => void; onMake: Make; onOpen: (link: string) => void; onAsk?: (words: string) => void; opensAll?: boolean; known: Known; onGo: (page: { key: string; opens: boolean }) => void }) {
-  const { clash, titles, is, why } = useTold(writing);
+  const { clash, titles, trouble } = useTold(writing);
   const speak = useRef(say);
   const opener = useRef(onOpen);
   const isAll = useRef(opensAll);
@@ -147,11 +147,11 @@ export function PageText({ writing, writes, say, onMake, onOpen, onAsk, opensAll
   return (
     <>
       {editor && count > 0 && <HiddenNotes count={count} isShown={isShown} onTurn={() => editor.view.dispatch(showNotes(editor.state, !isShown))} />}
-      {writes && (is === "refused" || is === "away") && (
+      {writes && trouble && (
         <NotSaved parts={[]}>
-          {is === "refused" ? (
+          {trouble.is === "refused" ? (
             <>
-              <b>Your last words are not saved.</b> {whyOf(why)} They stay here, and the page tries again when you write on.
+              <b>Your last words are not saved.</b> {whyOf(trouble.why)} They stay here, and the page tries again when you write on.
             </>
           ) : (
             <>

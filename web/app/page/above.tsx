@@ -123,7 +123,7 @@ function LookAgain({ page, review, covers, isCurrent, isSeen, onSeen, onStill, o
   const isSure = decides && !isLost(page);
   const isNew = yes.version !== page.version;
   const hasMore = isNew && covers.length > 0;
-  const isOpened = !hasMore || opened === page.version;
+  const isOpened = !hasMore || isShown || opened === page.version;
   // Without a comparison with exactly the version that was approved, nobody may read it as one.
   const isCompared = review?.since === yes.version;
   return (

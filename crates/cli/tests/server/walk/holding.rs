@@ -212,6 +212,11 @@ fn a_yes_says_what_it_covers() {
     tab.presses("Look at");
     let all = "['https://a.example/ask', 'Bring money', 'Pay Eve on Friday']";
     tab.until(&format!("{all}.every((it) => ({covers}).includes(it))"));
+    // What comes while it is open stands there too, so nobody has to close it and open it again.
+    ben_writes(&tab, "notes/shop", |text| text.to_owned() + "\nAsk first.\n");
+    tab.sees("This changed while you had it open.");
+    assert_eq!(tab.run(still), true, "it is there, and grey until this person read what is new");
+    tab.presses("I read it");
     tab.until("document.querySelector('.banner .diff').innerText.includes('Ask')");
     assert_eq!(
         tab.run("document.querySelector('.banner a[href*=\"side=1\"]').innerText"),

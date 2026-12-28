@@ -26,6 +26,8 @@ export type Told = {
    * said no, and it tries again when the person writes on. */
   is: "saved" | "waits" | "sends" | "away" | "refused";
   why?: unknown;
+  /** Why the last words are not saved. It stays while it tries again, so that nobody hears it anew each time. */
+  trouble?: { is: "away" | "refused"; why: unknown };
   title: string;
   /** Both changed the same part. Nothing is saved until the person chooses. */
   clash?: Clash;
@@ -58,6 +60,7 @@ export class Writing {
   #news: Stored | undefined;
   #is: Told["is"] = "saved";
   #why: unknown;
+  #trouble: Told["trouble"];
   #wantsSave = false;
   #tries = 0;
   /** Only the last one who waits goes on. */
@@ -204,6 +207,8 @@ export class Writing {
   /** Does what waits, unless a letter is being put together, or a save is on its way. Their end calls this again. */
   #go(): void {
     if (this.#isOver || this.#screen?.composing || this.#is === "sends") return;
+    // The answer to the last save was newer than this.
+    if (this.#news && this.#news.version < this.#follow.version) this.#news = undefined;
     // A value that moved is no other text, so it asks nothing of someone who writes there: it comes with their next save.
     if (this.#news?.version === this.#follow.version && this.#follow.isTouched(this.#mine())) this.#news = undefined;
     if (this.#news) {
@@ -252,6 +257,7 @@ export class Writing {
       this.#line = lineIn(parts);
       if (this.#typed === title) this.#typed = undefined;
       this.#tries = 0;
+      this.#trouble = undefined;
       this.#is = "waits";
     } catch (why) {
       if (this.#isOver) return;
@@ -281,6 +287,7 @@ export class Writing {
   #failed(why: unknown): void {
     this.#wantsSave = true;
     if (why instanceof Refusal && (why.code === "both" || why.code === "exists")) {
+      this.#trouble = undefined;
       this.#is = "waits";
       this.#again();
       // With what the others wrote, it asks the person or finds that both fit.
@@ -316,8 +323,10 @@ export class Writing {
   #say(is: Told["is"], why: unknown = is === this.#is ? this.#why : undefined): void {
     this.#is = is;
     this.#why = why;
+    if (is === "saved") this.#trouble = undefined;
+    if (is === "away" || is === "refused") this.#trouble = { is, why };
     const clash = this.#isOver ? undefined : this.#look().clashes[0];
-    this.#told = { is, title: this.#typed ?? this.#title, ...(why !== undefined && { why }), ...(clash && { clash }), ...(this.#isTitleAsked && this.#typed !== undefined && { titles: { mine: this.#typed, theirs: this.#title } }) };
+    this.#told = { is, title: this.#typed ?? this.#title, ...(why !== undefined && { why }), ...(this.#trouble && { trouble: this.#trouble }), ...(clash && { clash }), ...(this.#isTitleAsked && this.#typed !== undefined && { titles: { mine: this.#typed, theirs: this.#title } }) };
     for (const tell of [...this.#watchers]) tell();
   }
 

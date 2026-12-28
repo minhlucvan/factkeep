@@ -30,7 +30,7 @@ const isFormOf = (sent: Part, other: Part): boolean =>
 
 const childrenOf = (part: Part): readonly Part[] => part.content.content;
 /** Columns, a column and a part that opens are joined part by part, as the page is. `joining.json` has the
- * cases. The server refuses a save in such a box until it joins there too. Any other box is one part. */
+ * cases. The server refuses a save in such a box until it joins there too (`describe-properties`, 14.3). Any other box is one part. */
 const isJoined = (part: Part): boolean => part.type.name === "toggle" || (part.type.name === "callout" && ["columns", "column"].includes(String(part.attrs["word"])));
 /** Whether the first line of both is written the same: the word with its colour, the sign, the title, and what stands
  * behind it. */

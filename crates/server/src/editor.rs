@@ -359,10 +359,12 @@ pub(crate) fn saved(
         let faster = now != saw;
         let text =
             if faster { joined(&base, &mine, &stored).map_err(|clashes| both(&clashes, now))? } else { mine };
-        let title = title.unwrap_or(&artifact.title).to_owned();
-        if let Some(before) = before.filter(|before| {
-            faster && *before != artifact.title && title != artifact.title && title != *before
-        }) {
+        // Whoever gives back the title that they read wants no other one.
+        let title =
+            title.filter(|title| before.as_deref() != Some(*title)).unwrap_or(&artifact.title).to_owned();
+        if let Some(before) =
+            before.filter(|before| faster && *before != artifact.title && title != artifact.title)
+        {
             // Whoever is slower is asked about a title as about any other part.
             return Err(both(&[Clash { before, mine: title, theirs: artifact.title }], now));
         }

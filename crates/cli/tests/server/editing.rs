@@ -227,6 +227,9 @@ fn a_page_is_made_from_its_title_and_gets_another_one_with_its_text() {
     assert_eq!(same.json()["written"], false);
     send(&ana, json!({"key": "teas/green", "saw": 3, "left": both})).is(200);
     send(&ana, json!({"key": "teas/green", "saw": 4, "title": "Assam", "left": both})).is(200);
+    // A program gives back the title that it read. That is no wish for the old one.
+    let old = send(&ana, json!({"key": "teas/green", "saw": 4, "title": "Gyokuro", "left": both})).is(200);
+    assert_eq!((&old.json()["version"], &old.json()["title"]), (&json!(5), &json!("Assam")));
 }
 
 #[test]
