@@ -198,10 +198,26 @@ fn a_page_becomes_steps_and_work_follows_them() {
     shop.tab.browser.press(&["Enter"]);
     shop.tab.until(&format!("{HERE} === 'All of it: Goes to What we check'"));
 
+    // Somebody else changes a place while Ana reads. There is no yes to press before she took the new list.
+    let sign = "[...document.querySelectorAll('#way button')].filter((it) => it.innerText === 'Yes, sign it' && !it.disabled).length";
+    shop.tab.until(&format!("{sign} === 1"));
+    let ben = shop.tab.door.folder().key(&shop.tab.space(), "people/ben", "work").1;
+    let run = shop.tab.get("/v1/runs?of=handbook/release")["runs"][0]["run"].clone();
+    let story = shop.tab.get(&format!("/v1/run?run={}", run.as_str().unwrap()));
+    let news =
+        story["sign"].as_array().unwrap().iter().find(|one| one["title"] == "What is new in 14").unwrap();
+    let place = json!({"run": run, "result": news["what"]["key"], "saw": news["what"]["version"], "place": "handbook/news-14"});
+    shop.tab.post_as(&ben, "/v1/do/run.place", &place);
+    shop.way_says("“What is new in 14” goes to another place now.");
+    assert_eq!(shop.tab.run(sign), 0);
+    shop.tab.presses("I have read it");
+    shop.tab.until(&format!("{sign} === 1"));
+    assert_eq!(shop.tab.run("document.activeElement.innerText.startsWith('Your yes is needed.')"), true);
+
     shop.tab.presses("Yes, sign it");
     shop.way_says("All steps are done.");
     shop.tab.until("document.body.innerText.includes('2 results are in their places now.')");
-    shop.way_says("In News");
+    shop.way_says("In Handbook");
     shop.has_acts(&json!([]));
 
     // The page shows how much went this way, and the next one is stopped.

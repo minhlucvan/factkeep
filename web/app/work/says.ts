@@ -20,17 +20,20 @@ export type Turn =
   | { is: "stuck"; who: string; why: string; task: string }
   | { is: "agent"; who: string; isAtWork: boolean }
   | { is: "other"; who: string }
-  | { is: "mine"; isYes: boolean };
+  | { is: "mine"; isYes: boolean }
+  /** It is not known whether the step is a yes, and so not what one can do. */
+  | { is: "unknown" };
 
-/** Whose turn it is. `kept` is the step as the approved words say it. */
-export function turnOf(run: RunStory, me: string, isYes: boolean): Turn {
+/** Whose turn it is. Whether the step is a yes stands in the approved words, which come with another answer. */
+export function turnOf(run: RunStory, me: string, isYes: boolean | undefined): Turn {
   if (run.stopped) return { is: "stopped", by: run.stopped.by, why: run.stopped.why };
   const step = run.steps[placeNow(run)];
   if (!step || run.work?.stage === "done") return { is: "over" };
   if (step.stage === "undecided") return { is: "undecided", pages: step.decide ?? [] };
   const who = run.work?.who;
-  if (!who) return { is: "nobody", isYes, ...(step.for && { left: step.for }) };
-  if (who === me) return { is: "mine", isYes };
+  if (isYes === undefined && (!who || who === me)) return { is: "unknown" };
+  if (!who) return { is: "nobody", isYes: isYes === true, ...(step.for && { left: step.for }) };
+  if (who === me) return { is: "mine", isYes: isYes === true };
   if (!isAgent(who)) return { is: "other", who };
   if (step.stage === "waiting") return { is: "stuck", who, why: step.why ?? "", task: step.task };
   return { is: "agent", who, isAtWork: step.stage === "claimed" };

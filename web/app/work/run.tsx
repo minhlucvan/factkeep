@@ -1,32 +1,35 @@
 import { useRef, useState, type ReactNode } from "react";
 
-import type { Called, Members, PageAt, PageStep, PageStepsRead, RunStory } from "../../client/shapes.ts";
+import type { Called, Commit, Members, PageAt, PageStep, PageStepsRead, RunChanged, RunStory } from "../../client/shapes.ts";
 import { Menu, type MenuItem } from "../../design/menu.tsx";
 import { OneLine } from "../../design/one-line.tsx";
 import { taskAddress } from "../journal/index.tsx";
+import { Tile } from "../../design/tile.tsx";
 import { To, When } from "../link.tsx";
+import { lookOf } from "../looks.ts";
 import { calledOf, keptSteps, MEMBERS, pageOf, runOf, taskOf } from "../questions.ts";
 import { useAnswer, useSpace, useTelling } from "../using.tsx";
-import { isAgent, many, nameOf, placeName, whyOf } from "../words.ts";
+import { isAgent, many, nameOf, placeName, sentence, whyOf } from "../words.ts";
 import { useDoing, type Do } from "./doing.ts";
 import { touchedByPlace, useNames, WhatItMade } from "./made.tsx";
 import { PageLink, PageWith, StepMap } from "./map.tsx";
-import { above, madeBy, placeNow, signed, toSign, trailOf, turnOf, type Told, type Turn } from "./says.ts";
+import { above, type Made, madeBy, placeNow, signed, toSign, trailOf, turnOf, type Told, type Turn } from "./says.ts";
+import { changesIn, placedBy, type Seen } from "./signing.ts";
 
 /** The page whose steps are kept at this key. */
 const pageIn = (steps: string): string => steps.slice(steps.lastIndexOf("/") + 1).toUpperCase();
 
 /** The page of one work: how far it is, whose turn it is, what it made and what happened. */
 export function RunBox({ run }: { run: string }) {
-  const { value, why } = useAnswer<RunStory>(runOf(run));
+  const { value, why, at = 0 } = useAnswer<RunStory>(runOf(run));
   if (!value) return why === undefined ? null : <p role="alert">{whyOf(why)}</p>;
-  return <OneRun key={run} run={value} />;
+  return <OneRun key={run} run={value} at={at} />;
 }
 
-function OneRun({ run }: { run: RunStory }) {
+function OneRun({ run, at }: { run: RunStory; at: Commit }) {
   const { me } = useSpace();
   const { playbook, steps: lines, work } = run;
-  const { value: kept } = useAnswer<{ value: { _steps?: PageStepsRead } }>(keptSteps(playbook.key, playbook.version));
+  const { value: kept, why: whyNotKept } = useAnswer<{ value: { _steps?: PageStepsRead } }>(keptSteps(playbook.key, playbook.version));
   const read = kept?.value._steps;
   const steps = lines.map((line, at): PageStep => {
     const words = read?.steps[at];
@@ -40,8 +43,9 @@ function OneRun({ run }: { run: RunStory }) {
   const decides = mayWrite && me.role !== "work";
   const now = placeNow(run);
   const isOver = now >= lines.length || run.stopped !== undefined;
-  const turn = turnOf(run, me.name, steps[now]?.is_yes ?? false);
+  const turn = turnOf(run, me.name, read?.steps[now] && (read.steps[now].is_yes ?? false));
   const isMyYes = turn.is === "mine" && turn.isYes;
+  const isUnreadable = whyNotKept !== undefined || (kept !== undefined && !read?.steps[now]);
   const wholeList = <WhatItMade all={made} run={run.run} isOpen={!isOver} mayPlace={run.stopped === undefined && (isOver ? decides : mayWrite)} act={act} />;
   const title = work?.title ?? "this work";
   return (
@@ -58,17 +62,17 @@ function OneRun({ run }: { run: RunStory }) {
         {mayWrite && !isOver && <Stop onStop={(why) => act("run.stop", { run: run.run, why })} />}
       </div>
       <StepMap of={title} steps={steps} stands={(at) => (at < now ? "ok" : at === now && !run.stopped ? "now" : "")} hasWords={read !== undefined || lines.some(({ says }) => says)} />
-      <Whose turn={turn} run={run} steps={steps} now={now} lead={read?.lead} mayWrite={mayWrite} decides={decides} act={act} does={does} />
+      <Whose turn={turn} run={run} at={at} isUnreadable={isUnreadable} steps={steps} now={now} lead={read?.lead} mayWrite={mayWrite} decides={decides} act={act} does={does} />
       {!isMyYes && wholeList}
       <WhatHappened run={run} />
     </div>
   );
 }
 
-type TurnOwn = { turn: Turn; run: RunStory; steps: readonly PageStep[]; now: number; lead: string | undefined; mayWrite: boolean; decides: boolean; act: Do; does: ReturnType<typeof useDoing>["does"] };
+type TurnOwn = { turn: Turn; run: RunStory; at: Commit; isUnreadable: boolean; steps: readonly PageStep[]; now: number; lead: string | undefined; mayWrite: boolean; decides: boolean; act: Do; does: ReturnType<typeof useDoing>["does"] };
 
 /** Whose turn it is, and what this person can do about that. */
-function Whose({ turn, run, steps, now, lead, mayWrite, decides, act, does }: TurnOwn) {
+function Whose({ turn, run, at, isUnreadable, steps, now, lead, mayWrite, decides, act, does }: TurnOwn) {
   const step = run.steps[now];
   const title = steps[now]?.title ?? "";
   const it = step && { run: run.run, step: step.name };
@@ -88,6 +92,8 @@ function Whose({ turn, run, steps, now, lead, mayWrite, decides, act, does }: Tu
           Stopped by <bdi>{nameOf(turn.by)}</bdi>: <bdi>{turn.why}</bdi>
         </p>
       );
+    case "unknown":
+      return isUnreadable ? <p>The steps of this work cannot be read, so nobody can go on with it here.</p> : <p className="soft">Opening…</p>;
     case "over":
       return <p>All steps are done.</p>;
     case "undecided":
@@ -171,22 +177,32 @@ function Whose({ turn, run, steps, now, lead, mayWrite, decides, act, does }: Tu
             )}
           </>
         );
-      return <MyYes run={run} step={step!.name} lead={lead} decides={decides} mayWrite={mayWrite} act={act} back={back} choose={choose(true)} />;
+      return <MyYes key={step!.name} run={run} at={at} step={step!.name} lead={lead} decides={decides} mayWrite={mayWrite} act={act} back={back} choose={choose(true)} />;
   }
 }
 
-type YesOwn = { run: RunStory; step: string; lead: string | undefined; decides: boolean; mayWrite: boolean; act: Do; back: ReactNode; choose: ReactNode };
+type YesOwn = { run: RunStory; at: Commit; step: string; lead: string | undefined; decides: boolean; mayWrite: boolean; act: Do; back: ReactNode; choose: ReactNode };
 
-/** The yes of a work. A person signs exactly what stands here, with its version and its place. */
-function MyYes({ run, step, lead, decides, mayWrite, act, back, choose }: YesOwn) {
+/** The yes of a work. A person signs exactly what stood here when they began to read, with its version and its place. If
+ * any of that changed, there is no yes to give before they took the new list. */
+function MyYes({ run, at, step, lead, decides, mayWrite, act, back, choose }: YesOwn) {
   const { say, tell } = useTelling();
   const all = toSign(run);
+  const top = useRef<HTMLParagraphElement>(null);
+  const [seen, setSeen] = useState<readonly Seen[]>(all);
+  const { changes, isComing } = changesIn(seen, all, at);
+  const others = madeBy(run).filter(({ what }) => !all.some((one) => one.what.key === what.key));
+  const place: Do = async (name, ask) => {
+    const said = await act<typeof name, RunChanged>(name, ask);
+    if (name === "run.place") setSeen((now) => placedBy(now, ask as Parameters<typeof placedBy>[1], said.commit));
+    return said as never;
+  };
   const [isSending, setSending] = useState(false);
   const goes = all.filter(({ is_draft: isDraft, place }) => isDraft && place !== undefined);
   const nameOfPage = useNames(goes.map(({ place }) => place));
   const backs = (run.happened ?? []).filter(({ what }) => what === "sent_back").length;
   const sign = async () => {
-    if (isSending) return;
+    if (isSending || changes.length || isComing) return;
     setSending(true);
     try {
       await act("run.sign", signed(run.run, step, all));
@@ -200,24 +216,77 @@ function MyYes({ run, step, lead, decides, mayWrite, act, back, choose }: YesOwn
   };
   return (
     <>
-      <p>
+      <p ref={top} tabIndex={-1}>
         <b>Your yes is needed.</b>
         {all.length > 0 && " Read what was made:"}
       </p>
       {lead && <p className="soft">Every step before yours is done. {backs ? `Sent back and corrected on the way: ${backs}.` : "Nothing was sent back."}</p>}
-      <WhatItMade all={all} run={run.run} isOpen mayPlace={mayWrite} act={act} />
+      <WhatItMade all={all} run={run.run} isOpen mayPlace={mayWrite} act={place} />
+      <NotInThisYes all={others} />
       {!decides && <p>You may not say yes in this space. Choose someone who may.</p>}
       <div className="acts">
         {decides ? (
-          <button type="button" className="main" disabled={isSending} onClick={() => void sign()}>
+          changes.length === 0 && (
+          <button type="button" className="main" disabled={isSending || isComing} onClick={() => void sign()}>
             Yes, sign it
           </button>
+          )
         ) : (
           mayWrite && choose
         )}
         {mayWrite && back}
       </div>
+      {/* It is there before anything changed, so that whoever cannot see it hears the change. And it stands below the
+          buttons: when it goes, none of them comes under the finger that pressed here. */}
+      <div role="status">
+        {changes.length > 0 && <p>This changed while you were reading. Read it again before you sign:</p>}
+        {changes.map(({ key, title, did }) => (
+          <p key={key}>
+            “<bdi>{title}</bdi>” {did}.
+          </p>
+        ))}
+      </div>
+      {decides && changes.length > 0 && (
+        <div className="acts">
+          <button
+            type="button"
+            className="line"
+            onClick={() => {
+              setSeen(all);
+              top.current?.focus();
+            }}
+          >
+            I have read it
+          </button>
+        </div>
+      )}
     </>
+  );
+}
+
+/** What the work made and this yes does not cover, such as a mandate. */
+function NotInThisYes({ all }: { all: readonly Made[] }) {
+  if (!all.length) return null;
+  return (
+    <div className="outs" role="group" aria-label="Not part of this yes">
+      <b>Not part of this yes</b>
+      {all.map(({ what, title, by, why }) => (
+        <div key={what.key} className="out">
+          <Tile look={lookOf(what.key, {})} />
+          <span className="on">
+            <PageLink page={what.key} version={what.version}>
+              {title}
+            </PageLink>
+            {by && (
+              <span className="soft">
+                <bdi>{nameOf(by)}</bdi>
+              </span>
+            )}
+          </span>
+          {why && <p className="soft">{sentence(why)}</p>}
+        </div>
+      ))}
+    </div>
   );
 }
 
