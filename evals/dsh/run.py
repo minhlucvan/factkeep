@@ -84,7 +84,7 @@ def main():
     words.add_argument("--usd", type=float, required=True, help="the most for all tasks of this run")
     words.add_argument("--key", type=Path)
     words.add_argument("--stand-in", action="store_true")
-    words.add_argument("--at-once", type=int, default=4)
+    words.add_argument("--at-once", type=int, default=1)
     words.add_argument("--out", type=Path)
     given = words.parse_args()
     given.model = None

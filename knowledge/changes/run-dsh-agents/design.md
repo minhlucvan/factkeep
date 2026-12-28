@@ -87,7 +87,7 @@ processes = 512
 disk = "10 GB"
 ```
 
-These numbers are guesses, and part 1 replaces them. Without `tokens_per_day` or `image` the runner refuses the agent, so nobody runs one without a limit. The key stands where the settings of scripts stand today, until `keep-secrets` has a better place.
+These numbers are guesses, and part 1 replaces them. Without `tokens_per_day` or `image` the runner refuses the agent, so nobody runs one without a limit. The key stands where the settings of scripts stand today, until `keep-secrets` has a better place. The runner refuses a file with a key that others can read. If the owner accepts `keep-secrets`, the proxy uses its code to add the key, so that there is one such place and not two.
 
 `factkeep runner check` starts the container without an agent and tries the walls: a file of the computer, an address on the local network, a host that is not allowed. It says in one line each what held.
 
