@@ -183,7 +183,17 @@ impl<S: Store> Team<S> {
         let unmoved = Expected { key: of.clone(), version: Some(version) };
         let place = match to {
             To::Nowhere => return Ok(Placed { expected: vec![unmoved], ..Placed::default() }),
-            To::At(place) => place.clone(),
+            To::At(place) => {
+                // The person signs all results at once, and sees there what else goes along.
+                if let Some(Signer::Later(yes)) = self.index().signer(&of) {
+                    return Err(Error::Invalid(format!(
+                        "`{}` belongs to work that a person has yet to sign: say at the step where it should go, and sign \
+                         it there, `{yes}`",
+                        draft.key
+                    )));
+                }
+                place.clone()
+            }
             // The words or a person say where it goes, and that counts with the signature.
             To::Suggested if known.stays => {
                 return Ok(Placed { expected: vec![unmoved], ..Placed::default() });

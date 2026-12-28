@@ -56,6 +56,7 @@ over_both! {
     only_the_person_it_names_signs
     another_person_signs_for_one_who_is_away
     an_agent_does_not_choose_the_place
+    a_yes_to_a_result_does_not_pass_the_signature
     a_person_chooses_the_place_of_a_result
     what_stands_there_is_not_replaced
     work_without_a_yes_makes_proposals
@@ -1065,6 +1066,37 @@ fn an_agent_does_not_choose_the_place<S: Store>(world: World<S>) {
     };
     let decided = block_on(office.world.team.review(&ana(), &judge(None))).unwrap();
     assert_eq!((decided.stands, office.world.get("handbook/prices")), (None, None));
+}
+
+/// Scenario: page-runs: A yes to a result comes before the signature
+fn a_yes_to_a_result_does_not_pass_the_signature<S: Store>(world: World<S>) {
+    let office = Office::ready(world);
+    let (work, gave) = office.at_the_yes();
+    let cleo = who("people/cleo", Role::Approve, "page");
+    let judge = |leave: bool| Judge {
+        key: gave[0].key.clone(),
+        saw: gave[0].version,
+        act: Act::Approve,
+        text: String::new(),
+        at: None,
+        unmoved: Vec::new(),
+        place: (!leave).then(|| key("news/early")),
+        leave,
+    };
+    let last = office.world.last();
+    // Not even the person whose step the signature is, because there they see everything that it covers.
+    for person in [&cleo, &ana()] {
+        let error = block_on(office.world.team.review(person, &judge(false))).unwrap_err().to_string();
+        assert!(error.contains(work.tasks["step-4"].as_str()), "{error}");
+    }
+    assert_eq!((office.world.get("news/early"), office.world.last()), (None, last), "nothing was written");
+    // To say yes to its words puts nothing anywhere.
+    let decided = block_on(office.world.team.review(&cleo, &judge(true))).unwrap();
+    assert_eq!(decided.stands, None);
+    office.sign(&ana(), &work, "step-4").unwrap();
+    // The signature is given, so what stayed with the work can go somewhere.
+    let stayed = office.places(&work).iter().position(Option::is_none);
+    assert!(stayed.is_some() && office.world.get("news/fourteen").is_some());
 }
 
 /// Scenario: page-runs: A person chooses the place

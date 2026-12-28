@@ -107,6 +107,14 @@ A step that is a yes SHALL be ended only by the person it names, who MUST have t
 - **WHEN** the server is killed while it writes a signature
 - **THEN** after it starts again either all of it is there, or nothing
 
+### Requirement: A yes to one result does not sign the work
+While the signature is still to come, a yes to one result MUST NOT put it anywhere, whoever says it. Results go to their places only with the signature, because the person sees all of them there.
+
+#### Scenario: A yes to a result comes before the signature
+- **GIVEN** a draft of a work whose signature is still to come
+- **WHEN** a person who may approve says yes to the draft itself and names a place for it
+- **THEN** it is refused with the step where the signature is given, and nothing is written. The same person can say yes to its words, and that puts nothing anywhere
+
 ### Requirement: A result goes where the text says
 While a yes is still to come, a new page of a step SHALL be a draft of the work. The same holds for what an agent splits off from its step. Signing SHALL put it where the approved steps say, or where a person chose, else it stays with the work. Without a yes to come, nothing SHALL go by itself to a place by which agents work. Nothing that stands there MUST be replaced. An agent MUST NOT choose the place.
 
