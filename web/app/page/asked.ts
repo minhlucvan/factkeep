@@ -38,6 +38,18 @@ export function waitsFor(one: Pick<Under["questions"][number], "stage" | "for" |
   return one.quiet ? { is: "start", start: one.for } : { is: "soon" };
 }
 
+/** Where a person just typed an `@` that begins a word, and so asks who can answer. */
+export function askedAt(was: string, now: string, caret: number): number | undefined {
+  const at = caret - 1;
+  return now.length > was.length && now[at] === "@" && !/\S/.test(now[at - 1] ?? "") ? at : undefined;
+}
+/** The question without that `@` and what was begun behind it, once somebody is chosen. */
+export function withoutAt(words: string, at: number): string {
+  const before = words.slice(0, at);
+  const after = words.slice(at).replace(/^@[\w-]*/, "");
+  return before + (/\s$/.test(before) || !before ? after.replace(/^ /, "") : after);
+}
+
 /** `@writer` in a question says who answers it, and is no part of the question. */
 export function named(words: string, agents: readonly One[]): { to?: string; question: string } {
   for (const found of words.matchAll(/(^|\s)@([\w-]+)/g)) {

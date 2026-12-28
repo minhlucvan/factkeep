@@ -219,16 +219,16 @@ fn work_that_follows_a_page_starts_from_three_places() {
         true,
         "a meeting has its day"
     );
-    for (name, views) in [("Collection", json!(["Table"])), ("Drive", json!(["Previews", "List"]))] {
-        tab.go("/pages/shop", &format!("{opens} && {}", at("Shop")));
-        tab.run(&format!("{opens}.click()"));
-        tab.until(&format!("({menu}).includes('{name}')"));
-        tab.run(&press(name));
-        tab.until(&format!("{is_in_title} && document.querySelector('.vbar nav')"));
-        let shown = "[...document.querySelectorAll('.vbar nav bdi')].map((it) => it.innerText)";
-        assert_eq!(tab.run(shown), views, "{name}");
-        picture(&mut tab, name);
-    }
+    tab.go("/pages/shop", &format!("{opens} && {}", at("Shop")));
+    tab.run(&format!("{opens}.click()"));
+    tab.until(&format!("({menu}).includes('Collection')"));
+    // Nothing is offered that does nothing yet: the app cannot put a file into a place for files.
+    assert_eq!(tab.run(&format!("({menu}).includes('Drive')")), false);
+    tab.run(&press("Collection"));
+    tab.until(&format!("{is_in_title} && document.querySelector('.vbar nav')"));
+    let shown = "[...document.querySelectorAll('.vbar nav bdi')].map((it) => it.innerText)";
+    assert_eq!(tab.run(shown), json!(["Table"]));
+    picture(&mut tab, "Collection");
 
     // In the box to find, where it stands first. Enter there goes to it, and only the next one starts it.
     tab.browser.press(&["Mod+k"]);

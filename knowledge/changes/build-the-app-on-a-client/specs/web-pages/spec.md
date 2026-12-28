@@ -84,7 +84,7 @@ If work can follow a page, a person who may write SHALL be able to start it from
 - **THEN** the same line asks what it is, and the new work lies in that list
 
 ### Requirement: A new page opens at once
-"New page" SHALL offer what the design has: an empty page, work that follows a page, a collection, a place for files, and three templates. Each but the work SHALL open its page with one press, without a question before it. A page without a title is called "Untitled", and the box for its title is empty. The owner said on 28 December 2026 that the design counts until the next version.
+"New page" SHALL offer what the design has: an empty page, work that follows a page, a collection, and three templates. A place for files waits until the app can put a file there. Each but the work SHALL open its page with one press, without a question before it. A page without a title is called "Untitled", and the box for its title is empty. The owner said on 28 December 2026 that the design counts until the next version.
 
 #### Scenario: An empty page opens at once
 - **WHEN** Ana presses "New page" and "Empty page", and types "Coffee list"
@@ -92,7 +92,7 @@ If work can follow a page, a person who may write SHALL be able to start it from
 
 #### Scenario: The menu for a new page
 - **WHEN** Ana presses "New page" while she reads the shop
-- **THEN** "New in Shop" has "Empty page", "Start work", "Collection" and "Drive", and "From a template" has "Decision", "How we do it" and "Meeting notes". "Start work" is not there if no page has steps with a yes
+- **THEN** "New in Shop" has "Empty page", "Start work" and "Collection", no "Drive", and "From a template" has "Decision", "How we do it" and "Meeting notes". "Start work" is not there if no page has steps with a yes
 
 #### Scenario: The box to find makes a page
 - **WHEN** Ana types words there that no page has

@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 
 import { Refusal } from "../../client/wire.ts";
 import type { Agents, AtWork } from "../../client/shapes.ts";
-import { ADMIN, answerers, isMoved, named, waitsFor, mayPut, workFrom } from "./asked.ts";
+import { ADMIN, answerers, askedAt, isMoved, named, withoutAt, waitsFor, mayPut, workFrom } from "./asked.ts";
 
 type One = Agents["agents"][number];
 const one = (agent: string, own: Partial<One> = {}, window = true): One => ({ agent: `agents/${agent}`, seat: { place: "sees", window, tools: {} }, stands: "team", quiet: false, approved: 1, ...own });
@@ -43,6 +43,14 @@ test("admin that said nothing for two minutes may be closed, and the question sa
   // A command that waits asks at least every 100 seconds.
   expect(waits("2026-02-06T09:28:15Z")).toEqual({ is: "by admin" });
   expect(waits("2026-02-06T09:18:00Z")).toEqual({ is: "start", start: ADMIN, heard: "2026-02-06T09:18:00Z" });
+});
+
+test("an @ at the beginning of a word asks who answers, and goes when somebody is chosen", () => {
+  const typed = (was: string, now: string, caret = now.length) => askedAt(was, now, caret);
+  expect([typed("", "@"), typed("Is it ", "Is it @"), typed("Is it dear?", "@Is it dear?", 1)]).toEqual([0, 6, 0]);
+  // An address is no question about somebody, and neither is an @ that stands there already.
+  expect([typed("me", "me@"), typed("@w", "@"), typed("@ ", "@ d")]).toEqual([undefined, undefined, undefined]);
+  expect([withoutAt("Is it @ dear?", 6), withoutAt("@wri", 0), withoutAt("Is it @", 6), withoutAt("Is it dear?", 6)]).toEqual(["Is it dear?", "", "Is it ", "Is it dear?"]);
 });
 
 test("the name behind @ says who answers", () => {

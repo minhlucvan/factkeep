@@ -2652,7 +2652,7 @@ async function calm(step) {
     await until("that page", () => text("h1") === "Stonecrop Nursery");
   });
   await step("people have names, an agent has a mark, and a press says the name for programs", async () => {
-    const wanted = { "people/ana": "you", "agents/ana": "ana (agent)", ana: "ana", "people/ana-b": "Ana b", "people/ana/b": "Ana / B", "people/a--b": "A--b", "people/a-": "A-", "people/a": "A", "people/you": "people/you", "agents/you": "you (agent)", "people/2-3": "2-3", "people/2/3": "2 / 3" };
+    const wanted = { "people/ana": "you", "agents/ana": "ana (agent)", ana: "ana", "people/ana-b": "Ana B", "people/ana/b": "Ana / B", "people/a--b": "A--b", "people/a-": "A-", "people/a": "A", "people/you": "people/you", "agents/you": "you (agent)", "people/2-3": "2-3", "people/2/3": "2 / 3" };
     for (const [name, words] of Object.entries(wanted)) {
       await load(`/journal?${new URLSearchParams({ by: name })}`);
       const chosen = await until("the choice", () => all("#main button").find((it) => it.textContent.startsWith("Only ")));
