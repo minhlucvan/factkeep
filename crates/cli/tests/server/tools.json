@@ -172,7 +172,7 @@
             "type": "object"
           },
           "learned": {
-            "description": "Tips for next time: {\"key\": \"sales/tips/ask\", \"title\", \"when\", \"do\", \"why\", \"ends_if\"}, in words. `saw` changes one",
+            "description": "Tips for next time: {\"key\": \"sales/tips/ask\", \"title\", \"when\", \"do\", \"why\", \"ends_if\"}. `saw` changes one",
             "items": {
               "type": "object"
             },
@@ -273,7 +273,6 @@
                   "type": "array"
                 },
                 "name": {
-                  "description": "Such as check-may",
                   "type": "string"
                 },
                 "needs_tip": {
@@ -524,7 +523,7 @@
             "type": "string"
           },
           "scope": {
-            "description": "Only this and all below, such as team",
+            "description": "As in `find`",
             "type": "string"
           }
         },

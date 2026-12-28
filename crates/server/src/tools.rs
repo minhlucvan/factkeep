@@ -247,8 +247,8 @@ struct PushInput {
     /// Tips you used
     #[serde(default)]
     used: Vec<String>,
-    /// Tips for next time: {"key": "sales/tips/ask", "title", "when", "do", "why", "ends_if"}, in
-    /// words. `saw` changes one
+    /// Tips for next time: {"key": "sales/tips/ask", "title", "when", "do", "why", "ends_if"}. `saw`
+    /// changes one
     #[serde(default)]
     learned: Vec<Map<String, Value>>,
     /// Keys to give that need no change, each with why
@@ -314,7 +314,6 @@ struct AssignInput {
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct TaskInput {
-    /// Such as check-may
     name: String,
     title: String,
     /// What to do and what done looks like, for one who knows nothing

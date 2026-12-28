@@ -101,7 +101,7 @@ pub(crate) struct History {
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Check {
-    /// Only this and all below, such as team
+    /// As in `find`
     #[serde(default, deserialize_with = "scope")]
     #[schemars(with = "Option<Key>")]
     scope: Option<Key>,
