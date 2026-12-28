@@ -36,6 +36,8 @@ type Reader = Arc<dyn Fn(&str) -> Result<Vec<u8>, String> + Send + Sync>;
 type Keeper = Arc<dyn Fn(&[u8]) -> Result<(), String> + Send + Sync>;
 /// Says who looks after an agent, and what that person may do.
 type Carers = Arc<dyn Fn(&Key) -> Result<Option<(Key, Role)>, String> + Send + Sync>;
+/// Says whether this person could approve all the time since that moment, and still may.
+type Approvers = Arc<dyn Fn(&Key, Timestamp) -> Result<bool, String> + Send + Sync>;
 /// Says whether this caller may read the page with this id.
 type Walls = Arc<dyn Fn(&Who, &FactId) -> bool + Send + Sync>;
 
@@ -50,6 +52,7 @@ pub struct Team<S> {
     reader: Reader,
     keeper: Keeper,
     carers: Carers,
+    approvers: Approvers,
     walls: Walls,
     /// Whether people decide on the pages of a server, and not with a command.
     has_pages: bool,
@@ -73,6 +76,7 @@ impl<S: Store> Team<S> {
             reader: Arc::new(|sha256| Err(format!("the file {sha256} is not here"))),
             keeper: Arc::new(|_| Err("no file can be kept here".into())),
             carers: Arc::new(|_| Ok(None)),
+            approvers: Arc::new(|_, _| Ok(true)),
             walls: Arc::new(|_, _| true),
             has_pages: false,
             index: Mutex::default(),
@@ -111,6 +115,15 @@ impl<S: Store> Team<S> {
         Self { carers: Arc::new(who), ..self }
     }
 
+    /// The same team, which knows whether a person could approve all the time since a moment. Without it nobody has a role,
+    /// so every yes to a mandate goes on. If it cannot say so, the mandate accepts nothing.
+    pub fn with_approvers(
+        self,
+        still: impl Fn(&Key, Timestamp) -> Result<bool, String> + Send + Sync + 'static,
+    ) -> Self {
+        Self { approvers: Arc::new(still), ..self }
+    }
+
     /// The same team, where not everyone who may read the workspace may read each page. Only suggestions and the news of pages and work ask this so far.
     pub fn with_walls(self, may_read: impl Fn(&Who, &FactId) -> bool + Send + Sync + 'static) -> Self {
         Self { walls: Arc::new(may_read), ..self }
@@ -142,6 +155,11 @@ impl<S: Store> Team<S> {
     /// The person who looks after an agent, and what they may do.
     pub(crate) fn carer(&self, agent: &Key) -> Result<Option<(Key, Role)>, String> {
         (self.carers)(agent)
+    }
+
+    /// Whether this person could approve all the time since that moment.
+    pub(crate) fn still_approves(&self, person: &Key, since: Timestamp) -> Result<bool, String> {
+        (self.approvers)(person, since)
     }
 
     /// Whether this caller may read the page with this id. All that tells of a suggestion asks here, and nowhere else, and so do the
@@ -451,6 +469,8 @@ impl<S: Store> Team<S> {
         // Whether the next step is ready depends on what people decided about the artifacts of this one.
         let judged = self.index().judged();
         self.read_all(judged).await?;
+        // And whose turn it is depends on the place of the agent.
+        self.look_up_places().await?;
         *answered = all;
         Ok(())
     }
@@ -496,7 +516,7 @@ impl<S: Store> Team<S> {
             let [versions, decisions] = histories.as_slice() else { continue };
             let Some(record) = versions.iter().find(|record| record.version == draft) else { continue };
             let stand = standing(record, versions, decisions, by_a_person).standing;
-            let decided = matches!(stand, Standing::Approved | Standing::Refused);
+            let decided = matches!(stand, Standing::Approved | Standing::LetOn | Standing::Refused);
             self.index().looked_up(key, draft, decision, decided);
         }
         Ok(())

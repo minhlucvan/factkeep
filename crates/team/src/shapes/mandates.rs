@@ -82,6 +82,10 @@ pub struct MandateLine {
     /// Whether its last day is over.
     #[serde(default)]
     pub over: bool,
+    /// Why the yes of who gave it does not count any more, such as because they may no longer approve. It accepts nothing
+    /// before a new yes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub without_giver: Option<String>,
     /// Who stopped it, when and why.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub paused: Option<Pause>,
@@ -320,12 +324,15 @@ pub struct MandateDay {
     pub day: String,
     /// How many changes it accepted on it.
     pub accepted: u32,
-    /// How many wait only because its day is full, it is paused or it is over.
+    /// How many wait only because its day is full, it is paused, it is over, or who gave it may no longer approve.
     #[serde(default)]
     pub waits: usize,
     /// Why it is paused.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub paused: Option<Pause>,
+    /// Why the yes of who gave it does not count any more. It accepts nothing before a new yes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub without_giver: Option<String>,
     /// Its last day, if that is at most two weeks away or over.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub until: Option<String>,

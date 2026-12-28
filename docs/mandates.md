@@ -51,6 +51,19 @@ A mandate can stand inside another one, and can only be stricter. The list shows
 - **Pause** stops one mandate, and **Pause all** stops each of them. From then on every change waits for a person. If you let one go on, the others stay paused.
 - **It pauses by itself** when people corrected too many of its last changes. The page says which ones.
 - **It ends by itself** after its last day.
+- **It stops with the right of who gave it.** On a server, a mandate accepts nothing once the person who said yes to it may no longer approve: they got a lower role, or their last key that may approve ended. It needs a new yes, also if they get the right back. What it accepted before stays accepted.
+- **The trash** stops the mandate that you move there, and nothing else. If you move a page there that has mandates below it, these go on.
+
+### Start it again
+
+| Why it stopped | How it goes on |
+| --- | --- |
+| It is paused | **Let it go on**, or `factkeep mandate resume NAME` |
+| Its last day is over | Set a later day on its page, and say yes to the new version |
+| Who gave it may no longer approve, or could not for a time | Anyone who may approve says yes to it on its page, or with `factkeep approve mandates/NAME` |
+| It has no room left today | By itself, on the next day in UTC |
+| You refused it | **Look at its versions** on its page, and say yes there, or `factkeep approve mandates/NAME` |
+| It moved, or came back from the trash | Say yes to it where it stands now. It waits under **Needs your yes** |
 
 ## Take back what it accepted
 

@@ -29,6 +29,7 @@ impl<S: Store> Team<S> {
         for _ in 0..ROUNDS {
             let Free { key, mut task, is_yes, unmoved, .. } = self.free_step(&ask.run, &ask.step).await?;
             self.can_do(&ask.to, is_yes)?;
+            self.can_do_tasks(std::iter::once(&ask.to)).await?;
             let asked = match &task.state {
                 State::Waiting(question) => question.as_str(),
                 _ => "",

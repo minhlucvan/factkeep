@@ -138,7 +138,9 @@ function standing(line, works, hasAdmin) {
   if (line?.trial) return stage("ready", `On trial, ${line.trial.good} of ${line.trial.results} good`);
   if (line?.approved && !line.seat.window) return hasAdmin ? stage("done", "admin starts it when needed") : stage("blocked", "Waits for admin");
   if (!line?.heard_at) return stage("blocked", "Not started yet");
-  return line.quiet ? h("span", { class: "state quiet" }, "Away since ", ago(line.heard_at)) : stage("done", "Here, nothing to do");
+  if (line.quiet) return h("span", { class: "state quiet" }, "Away since ", ago(line.heard_at));
+  // It asks at least every 100 seconds, and the server writes that down once a minute. After more nobody can know.
+  return Date.now() - Date.parse(line.heard_at) > 3 * 60_000 ? h("span", { class: "state quiet" }, "Last here ", ago(line.heard_at)) : stage("done", "Here, nothing to do");
 }
 
 function choice(name, role) {

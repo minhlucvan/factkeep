@@ -888,3 +888,64 @@ fn a_folder_brings_no_yes() {
         assert_eq!(one["approved"], Value::Null, "{one}");
     }
 }
+
+/// Scenario: mandates: Who gave it may no longer approve
+/// Scenario: mandates: They get the right back
+/// Scenario: mandates: A person looks why it stopped
+#[test]
+fn a_mandate_stops_when_who_gave_it_may_no_longer_approve() {
+    let shop = Shop::with(&json!({}));
+    let boss = shop.folder.key("acme", "people/ben", "manage").1;
+    let turn = |role: &str| {
+        shop.server.post(&boss, "/v1/members/role", &json!({"name": "people/ana", "role": role})).is(200);
+    };
+    let line = || shop.read(&shop.writer, "/v1/mandates")["mandates"][0].clone();
+    let on_map = || shop.read(&shop.writer, "/v1/map")["mandates"].as_array().unwrap().len();
+    shop.write(&shop.writer, TEA, &json!(4));
+    assert!(shop.is_accepted(TEA));
+    assert_eq!(on_map(), 1);
+    // The same server goes on running.
+    turn("work");
+    shop.write(&shop.writer, TEA, &json!(5));
+    assert!(!shop.is_accepted(TEA));
+    let ruling = shop.record(&format!("sys/reviews/{TEA}/ruling"))["fact"]["value"]["_ruling"].clone();
+    assert_eq!((&ruling["stopped"]["by"], &ruling["given_by"]), (&json!("giver"), &json!("people/ana")));
+    assert_eq!(line()["waits"], 1, "{}", line());
+    assert_eq!(line()["without_giver"], "Ana, who gave this mandate, may no longer approve here");
+    assert_eq!(on_map(), 0);
+    // She may approve again, and that alone starts nothing.
+    turn("approve");
+    shop.write(&shop.writer, TEA, &json!(6));
+    assert!(!shop.is_accepted(TEA));
+    let told = text(&shop.person().run(&["mandate", "list"]));
+    assert!(told.contains(&format!("factkeep approve {PLACE}")), "{told}");
+    shop.judge(PLACE, 1, "approve");
+    assert_eq!(line().get("without_giver"), None, "{}", line());
+    assert_eq!(on_map(), 1);
+    shop.write(&shop.writer, TEA, &json!(7));
+    assert!(shop.is_accepted(TEA));
+}
+
+/// Scenario: server: A server is updated
+#[test]
+fn a_mandate_goes_on_when_the_file_of_keys_is_updated() {
+    let mut shop = Shop::with(&json!({}));
+    shop.server.stop();
+    assert_eq!(shop.server.ended(), Some(0));
+    let path = shop.folder.path.join("keys.db");
+    let format = |keys: &rusqlite::Connection| {
+        keys.pragma_query_value(None, "user_version", |row| row.get::<_, i64>(0)).unwrap()
+    };
+    {
+        // What the version before kept: the same tables without what format 10 added.
+        let keys = rusqlite::Connection::open(&path).unwrap();
+        assert_eq!(format(&keys), 10);
+        keys.execute_batch("ALTER TABLE keys DROP COLUMN raised_at; PRAGMA user_version = 9;").unwrap();
+    }
+    shop.server = shop.folder.serve();
+    assert_eq!(format(&rusqlite::Connection::open(&path).unwrap()), 10);
+    // Both keys work still, and nobody has to say yes again.
+    shop.write(&shop.writer, TEA, &json!(4));
+    assert!(shop.is_accepted(TEA));
+    assert_eq!(shop.read(&shop.ana, "/v1/mandates")["mandates"][0].get("without_giver"), None);
+}

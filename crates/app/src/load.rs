@@ -3,8 +3,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::{
-    Act, At, CommitId, Dependency, Edge, Fact, FactId, Key, Kind, Meant, Page, Recipe, Record, Review,
-    Ruling, Status, Store, StoreError, Unreadable, Value, Version, is_kept,
+    Act, At, CommitId, Dependency, Drafted, Edge, Fact, FactId, Key, Kind, Meant, Page, Recipe, Record,
+    Review, Ruling, Status, Store, StoreError, Unreadable, Value, Version, is_kept,
 };
 use factkeep_core::{Sources, Standing, about, accepts_at, review, standing, versions_public_by};
 
@@ -278,7 +278,7 @@ impl<S: Store> Facts<S> {
         if self.store.scan(Some(&Review::place()), first, at).await?.is_empty() {
             return Ok(Versions::new());
         }
-        let theirs = about.keys().filter(|key| !is_kept(key));
+        let theirs = about.keys().filter(|key| can_be_decided(key));
         let mut keys: Vec<Key> = theirs
             .flat_map(|key| [Review::decision_key(key), Ruling::key(key)])
             .filter(|key| !about.contains_key(key))
@@ -301,11 +301,12 @@ impl<S: Store> Facts<S> {
             let said = decisions.get(&Review::decision_key(page)).into_iter().flatten();
             said.filter_map(act).any(|act| match act {
                 Act::Refuse => true,
-                Act::Approve => named.contains(*page),
+                Act::Approve | Act::LetOn => named.contains(*page),
                 Act::Comment => false,
             })
         };
-        let with_words: Vec<&Key> = about.keys().filter(|key| !is_kept(key)).filter(has_words).collect();
+        let with_words: Vec<&Key> =
+            about.keys().filter(|key| can_be_decided(key)).filter(has_words).collect();
         for key in with_words {
             let scope = Review::scope(key);
             // Those of the facts below this one lie there too, and nobody asked for their words.
@@ -405,7 +406,8 @@ impl<S: Store> Facts<S> {
                 Some(ruling) if ruling.accepted => ((!is_refused).then_some(ruling), None),
                 held => (None, held.filter(|_| decision.is_none())),
             };
-            if decision.is_some() || accepted.is_some() {
+            // Someone still has to sign what a person only let on.
+            if decision.as_ref().is_some_and(|said| said.act != Act::LetOn) || accepted.is_some() {
                 reasons.retain(|reason| *reason != Reason::Proposed);
             }
             let retired = matches!(record.fact.status, Status::Wrong | Status::Superseded);
@@ -480,6 +482,11 @@ fn act(record: &Record) -> Option<Act> {
     Review::read(&record.fact).and_then(Result::ok).map(|review| review.act)
 }
 
+/// Whether people decide about it. Of all that Factkeep keeps for itself, that is only a draft.
+fn can_be_decided(key: &Key) -> bool {
+    !is_kept(key) || Drafted::task(key).is_some()
+}
+
 /// The keys of decisions whose newest record says nothing about the newest version of their fact, though an earlier one
 /// may. A decision is never older than its version, so most facts that changed after a decision need no second look.
 fn hidden_decisions(about: &Versions, decisions: &Versions) -> Vec<Key> {
@@ -487,11 +494,11 @@ fn hidden_decisions(about: &Versions, decisions: &Versions) -> Vec<Key> {
         let decision_key = Review::decision_key(key);
         let record = versions.last()?;
         let newest = decisions.get(&decision_key).or_else(|| about.get(&decision_key))?.last()?;
-        let decides = matches!(act(newest), Some(Act::Approve | Act::Refuse))
+        let decides = matches!(act(newest), Some(Act::Approve | Act::LetOn | Act::Refuse))
             && newest.fact.rests_on.iter().any(|link| is_this(record, link));
         (!decides && newest.version > Version(1) && newest.commit >= record.commit).then_some(decision_key)
     };
-    about.iter().filter(|(key, _)| !is_kept(key)).filter_map(hidden).collect()
+    about.iter().filter(|(key, _)| can_be_decided(key)).filter_map(hidden).collect()
 }
 
 /// Whether a link means this version of this fact.
@@ -516,6 +523,7 @@ fn decided<'a>(
         let stand = standing(record, &[], decisions(&Review::decision_key(&record.key))?, |_| true);
         let act = match stand.standing {
             Standing::Approved => Act::Approve,
+            Standing::LetOn => Act::LetOn,
             Standing::Refused => Act::Refuse,
             Standing::Waiting(_) => return None,
         };

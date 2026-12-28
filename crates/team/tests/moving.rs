@@ -16,6 +16,7 @@ use factkeep_team::{Error, Team};
 use serde_json::json;
 
 over_both! {
+    the_same_yes_counts_again_after_two_moves
     a_page_moves_with_all_that_belongs_to_it
     what_belongs_to_a_page_is_not_left_behind
     a_folder_without_a_page_moves_with_its_views
@@ -745,6 +746,23 @@ fn a_yes_from_before_waits_again_among_the_rules<S: Store>(world: World<S>) {
     let waits = || block_on(world.team.inbox(&ana())).unwrap().person.unwrap().artifacts;
     assert_eq!(waits(), []);
     go(&world, "plan", "handbook/plan");
+    assert_eq!(waits(), [at("handbook/plan", 1)]);
+    world.judge("handbook/plan", 1, Act::Approve);
+    assert_eq!(waits(), []);
+    knows_the_same(&world);
+}
+
+/// The page is back at its first address, so the new yes has the same words as the first one.
+fn the_same_yes_counts_again_after_two_moves<S: Store>(world: World<S>) {
+    write(&world, &agent("writer"), "handbook/plan", "one");
+    world.judge("handbook/plan", 1, Act::Approve);
+    // As long as it counts, the same yes is no news.
+    let before = world.last();
+    world.judge("handbook/plan", 1, Act::Approve);
+    assert_eq!(world.last(), before);
+    go(&world, "handbook/plan", "plan");
+    go(&world, "plan", "handbook/plan");
+    let waits = || block_on(world.team.inbox(&ana())).unwrap().person.unwrap().artifacts;
     assert_eq!(waits(), [at("handbook/plan", 1)]);
     world.judge("handbook/plan", 1, Act::Approve);
     assert_eq!(waits(), []);

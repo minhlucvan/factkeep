@@ -23,6 +23,8 @@ type Own = {
   writes: boolean;
   onView: (view: View) => void;
   onAsked: (asked: ReadonlySet<string>) => void;
+  /** Whether this person can look at it in one more way, though nobody can keep a view here. */
+  mayAdd?: boolean;
   onAdd: (layout: Layout) => void;
   onRename: (name: string) => Promise<boolean>;
   onRemove: () => void;
@@ -35,7 +37,7 @@ const asLayout = (id: string): Layout | undefined => LAYOUTS.find((one) => one =
 
 /** The one row above the pages: the views, and what one can change about this one. */
 export function Bar(own: Own) {
-  const { place, views, saved, view, columns, asked, writes, onView, onAsked, onAdd, children } = own;
+  const { place, views, saved, view, columns, asked, writes, mayAdd, onView, onAsked, onAdd, children } = own;
   const { link } = useGoing();
   const sort = view.sort?.[0];
   const sortsBy = (id: string | undefined) => sort !== undefined && (id === undefined ? sort.property === undefined : columnOf(columns, sort.property)?.id === id);
@@ -63,7 +65,7 @@ export function Bar(own: Own) {
             </a>
           ),
         )}
-        {writes && (
+        {(writes || mayAdd) && (
           <Menu
             trigger={<SignButton sign="plus" name="Add a view" />}
             groups={[{ name: "New view", items: LAYOUTS.map((one) => ({ id: one, ...LAYOUT[one] })) }]}

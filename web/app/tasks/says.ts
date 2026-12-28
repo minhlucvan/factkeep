@@ -1,7 +1,7 @@
 import type { Stage, Task, TaskLine, TaskStep, TaskStory } from "../../client/shapes.ts";
 import type { Tone } from "../../design/tile.tsx";
 import { whoDid } from "../journal/index.tsx";
-import { CODE, many, nameOf, plainTitle, wayName, wholeTime } from "../words.ts";
+import { askedIn, CODE, many, nameOf, plainTitle, wayName, wholeTime } from "../words.ts";
 
 const hours = new Intl.DateTimeFormat("en-GB", { timeStyle: "short" });
 /** On the same day the hour is enough. */
@@ -41,7 +41,6 @@ export function isWanted(line: TaskLine, asked: { for?: string | undefined; aske
 export const labelOf = (line: TaskLine): Said => (line.state === "done" && line.decide?.length ? { words: "Needs a yes", tone: "yellow" } : STAGES[stageOf(line)]);
 
 export const holderOf = ({ state }: Pick<TaskLine, "state">) => (typeof state === "object" && "claimed" in state ? state.claimed : undefined);
-export const askedIn = ({ state }: Pick<TaskLine, "state">): string | undefined => (typeof state === "object" && "waiting" in state ? state.waiting : undefined);
 export const droppedIn = ({ state }: Pick<TaskLine, "state">): string | undefined => (typeof state === "object" && "dropped" in state ? state.dropped : undefined);
 
 /** What stands between two backticks is code. */

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 
 import type { Members, Role } from "../../client/shapes.ts";
 import { Button } from "../../design/button.tsx";
@@ -7,6 +7,7 @@ import { Line, Lines } from "../../design/line.tsx";
 import { Menu } from "../../design/menu.tsx";
 import { Table } from "../../design/table.tsx";
 import { Views } from "../../design/views.tsx";
+import { isSilent } from "../coming.ts";
 import { Page, Waiting } from "../frame/index.tsx";
 import { LOOKS } from "../looks.ts";
 import { MEMBERS } from "../questions.ts";
@@ -103,6 +104,8 @@ function AboutAgent({ one, hasAdmin }: { one: One; hasAdmin: boolean }) {
 /** How an agent stands now, and what it works on. */
 export function Standing({ one: { line, works }, hasAdmin }: { one: One; hasAdmin: boolean }) {
   const { link } = useGoing();
+  // An open page does not ask again only because an agent was heard. So what counts is how old it was when the answer came.
+  const came = useMemo(() => Date.now(), [line]);
   if (line?.stands === "out") return <Label>Let go</Label>;
   const [work] = works?.works ?? [];
   if (work && works) {
@@ -123,16 +126,14 @@ export function Standing({ one: { line, works }, hasAdmin }: { one: One; hasAdmi
   if (line?.trial) return <Label tone="yellow">{`On trial, ${line.trial.good} of ${line.trial.results} good`}</Label>;
   if (line?.approved && !line.seat.window) return hasAdmin ? <span className="soft">admin starts it when needed</span> : <Label tone="yellow">Waits for admin</Label>;
   if (!line?.heard_at) return <Label tone="yellow">Not started yet</Label>;
-  if (!line.quiet) return <span className="soft">Here, nothing to do</span>;
   const at = Date.parse(line.heard_at);
-  return (
-    <Label tone="yellow">
-      Away since{" "}
-      <time dateTime={line.heard_at} title={wholeTime(at)}>
-        {ago(at, Date.now())}
-      </time>
-    </Label>
+  if (!line.quiet && !isSilent(line.heard_at, came)) return <span className="soft">Here, nothing to do</span>;
+  const when = (
+    <time dateTime={line.heard_at} title={wholeTime(at)}>
+      {ago(at, Date.now())}
+    </time>
   );
+  return line.quiet ? <Label tone="yellow">Away since {when}</Label> : <span className="soft">Last here {when}</span>;
 }
 const own = ({ href, onOpen }: ReturnType<ReturnType<typeof useGoing>["link"]>) => ({ href, onClick: onOpen });
 

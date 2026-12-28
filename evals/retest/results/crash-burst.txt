@@ -1,0 +1,6 @@
+
+burst
+  note   30 kills, 45000 files. 1 kills came in the middle, with some files there and some not
+  4 held, 0 did not, 18 s
+
+4 held, 0 did not

@@ -77,6 +77,7 @@ impl Workspace {
         let made = Arc::clone(&files);
         let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
         let (keys, space) = (Arc::clone(keys), name.clone());
+        let (approvers, of) = (Arc::clone(&keys), name.clone());
         let team = Team::new(Arc::clone(&store), clock.clone())
             .with_files(move |_, value| all_here(&kept, value))
             .with_reader(move |sha256| small.small(sha256))
@@ -90,6 +91,12 @@ impl Workspace {
                         "factkeep: workspace {space}: who looks after an agent cannot be read: {error}"
                     );
                     "who looks after this agent cannot be read now".into()
+                })
+            })
+            .with_approvers(move |person, since| {
+                approvers.approves_since(&of, person, since).map_err(|error| {
+                    eprintln!("factkeep: workspace {of}: who may approve cannot be read: {error}");
+                    "the keys cannot be read now".into()
                 })
             })
             .with_pages();

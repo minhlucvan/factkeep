@@ -1,7 +1,7 @@
 //! Reads and writes files without following links or losing what was there.
 
 use std::fs::{self, File, TryLockError};
-use std::io::{ErrorKind, Write as _};
+use std::io::{self, ErrorKind, Write as _};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
@@ -62,6 +62,22 @@ fn temporary(path: &Path) -> PathBuf {
     static NEXT: AtomicU64 = AtomicU64::new(0);
     let number = NEXT.fetch_add(1, Ordering::Relaxed);
     path.with_file_name(format!(".factkeep-{}-{number}.tmp", std::process::id()))
+}
+
+/// Whether something failed because the disk is full: its words say so, or a small file cannot be written either.
+pub fn is_full(reason: &str, try_room: impl FnOnce() -> io::Result<()>) -> bool {
+    reason.contains("No space left on device")
+        || try_room().is_err_and(|error| error.kind() == ErrorKind::StorageFull)
+}
+
+/// Writes 1 MB beside the files of Git and removes it. The standard library cannot ask how much room there is.
+pub fn try_room(git: &Git) -> io::Result<()> {
+    let path = temporary(&git.dir.join("room"));
+    let mut file = File::options().write(true).create_new(true).open(&path)?;
+    let tried = file.write_all(&vec![0; 1 << 20]).and_then(|()| file.sync_all());
+    drop(file);
+    fs::remove_file(&path)?;
+    tried
 }
 
 /// Removes what a killed program left beside its files.
@@ -334,5 +350,19 @@ fn wait(path: &Path, mut attempt: impl FnMut() -> Result<(), TryLockError>) -> R
                 return Err(failed(format!("{} cannot be locked: {error}", path.display())));
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_full_disk_is_told_by_the_words_or_by_trying() {
+        let silent = "error: update_ref failed for ref 'HEAD': couldn't set 'refs/heads/main'";
+        assert!(is_full(silent, || Err(ErrorKind::StorageFull.into())));
+        assert!(!is_full(silent, || Err(ErrorKind::PermissionDenied.into())));
+        assert!(!is_full(silent, || Ok(())));
+        assert!(is_full("fatal: unable to write: No space left on device", || Ok(())));
     }
 }

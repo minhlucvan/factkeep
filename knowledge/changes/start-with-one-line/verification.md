@@ -179,3 +179,29 @@ One test held the old way: `a_program_without_a_key_is_not_led_to_a_page` ended 
 All browser walks: `15 passed; 0 failed`, with one more step in `words_stay_when_the_server_starts_again`.
 
 `cargo xtask verify` after that: 1,369 tests passed, 0 failed, 180 ignored, and "verify passed". It ran with `XDG_CONFIG_HOME` set to an empty folder: on a computer whose owner is logged in, `no_store_is_an_error_that_helps` fails, because `command_line.rs` runs the program with the real settings of that person.
+
+## An agent in Claude Code hands in its first handbook
+
+28 December 2026. The order had the agent hand in its own handbook before it had a login. The test ran without `AI_AGENT` and `CLAUDE_CODE_SESSION_ID`, so it passed. A window of Claude Code sets both, and there the command is refused. Now the order uses the login of admin for that one page.
+
+The new tests with the order as it was in 26d4ecac:
+
+```text
+test starting::an_order_leads_an_agent_past_the_handbook_that_it_does_not_have ... FAILED
+test starting::a_window_that_hands_in_its_handbook_is_never_admin ... FAILED
+    no `FACTKEEP_AGENT=agents/admin factkeep login`: # Order: get this project going
+test starting::the_admin_of_someone_else_is_asked ... FAILED
+    no `FACTKEEP_AGENT=agents/admin factkeep login`: # Order: get this project going
+test result: FAILED. 8 passed; 3 failed
+```
+
+They stop where the old order lacks the words, before any command is refused. The refusal itself was seen by hand, on a test server and in a space made as in the browser, with both variables set:
+
+```text
+factkeep artifact put agents/helper me --title helper
+error: you are an agent and have not logged in, so nothing was done in the name of your owner
+```
+
+With the new order, the tests of `starting` passed in the join of 668b66f0 with the other changes of that evening. This was run there, not on the branch alone.
+
+Known and left for later: whoever begins this way first owns admin in that space, and admin looks as if it was here for about three minutes.

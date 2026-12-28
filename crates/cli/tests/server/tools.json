@@ -418,7 +418,7 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Search the facts. Start here. Without words it lists them all.",
+      "description": "Search facts and pages. Start here. Without words it lists them all.",
       "inputSchema": {
         "properties": {
           "after": {

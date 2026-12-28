@@ -295,3 +295,28 @@ On a9760a54, which holds work that follows a page, the manual, what a policy say
 - `what_others_wrote_does_nothing`: stood still once for three minutes while other programs were at work, and passed 7 times in a row by itself. Why it stood still is not known.
 
 With the test mended, all walks again: 155 passed, 0 failed, in 186 s.
+
+### Each way to stop has a way to go on, 2026-12-28
+
+A mandate, or any page that agents work by, moved away and back to its first address. The new yes had the same words as the first one, and a store keeps no second version of the same words. So the yes was gone without a word, and the page waited for ever. Red first, `cargo test -p factkeep-team --test folders --test moving`, in memory and in SQLite:
+
+```text
+it_moves_away_and_back: after notes/tea
+the_same_yes_counts_again_after_two_moves: left: [handbook/plan version 1], right: []
+```
+
+`a_no_and_then_a_yes`, `it_moves_and_gets_its_yes_there`, `it_is_wrong_and_then_right_again`, `its_last_day_moves_on` and `it_was_paused_and_goes_on` were green from the start. With the mend, contract, core, team and app: 1,940 passed, 0 failed. The server, the command line, the tests in a vault and the walks did not run.
+
+### A mandate stops with the right of who gave it, 2026-12-28
+
+Red first, `cargo test -p factkeep-team --test folders`, with the hook there and nobody asking it: 85 passed, 10 failed, which are these five in memory and in SQLite:
+
+```text
+it_stops_with_the_right_of_who_gave_it
+the_right_comes_back_and_the_mandate_waits
+another_person_says_yes_to_it
+who_gave_the_inner_one_may_no_longer_approve
+nobody_can_tell_who_may_approve
+```
+
+With the code: contract, core, team and app 1,950 passed, 0 failed; web 586 passed; `cargo test -p factkeep-server --lib keys` 7 passed; `cargo test -p factkeep --test server mandates` 23 passed, 17 ignored. One of them takes the new column away from a file of keys, marks it as format 9, and starts the server on it: the mandate goes on. The first run of the last one had 1 failure: the new test asked for the map of a place without a page, which is a mistake in the test. The other tests of the server and the command line, the tests in a vault, the walks and `cargo xtask verify` did not run.

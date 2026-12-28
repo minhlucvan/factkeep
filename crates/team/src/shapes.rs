@@ -27,9 +27,9 @@ pub use collections::{
     ChangeCollection, ChangedCollection, CollectionChange, FrameChange, LockedPage, PropertyFit,
 };
 pub use following::{
-    Around, DecideSteps, Follow, Followable, FollowableAsk, Followed, GiveStep, Happened, PageSteps,
-    PlaceResult, ReadFrom, ReadSteps, RunEvent, SendBack, Sign, Signed, StepDone, StepsAt, ToSign,
-    UnsureStep, WaitsForMe, WorkAt, WorkIs,
+    Around, DecideSteps, Follow, Followable, FollowableAsk, Followed, GiveStep, Happened, OfWork, PageSteps,
+    PlaceResult, ReadFrom, ReadSteps, ResultOfWork, RunEvent, SendBack, Sign, Signed, StepDone, StepsAt,
+    ToSign, UnsureStep, WaitsForMe, WorkAt, WorkIs,
 };
 pub use mandates::{
     AboutPlace, AcceptedAsk, AcceptedFact, AcceptedList, AskForMandate, AskedFor, AskedForMandate,
@@ -998,6 +998,8 @@ pub struct PluginVersion {
 pub enum Judged {
     /// It may answer.
     Approved,
+    /// A person let work go on with it, and it is not signed yet. Nobody approved it.
+    LetOn,
     /// It may not.
     Refused,
     /// Nothing yet.

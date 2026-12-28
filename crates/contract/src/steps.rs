@@ -128,7 +128,7 @@ mod tests {
 
     #[test]
     fn the_place_of_steps_names_their_page() {
-        for page in [id("F1042-K9F2A7QX3M"), id("F1042-3-K9F2")] {
+        for page in [id("F1042-K9F2A7QX3M"), id("F7-S3Q2KRWK2P")] {
             let at = Steps::key(&page);
             assert_eq!(Key::parse(at.as_str()), Ok(at.clone()), "a store must take it");
             assert_eq!(Steps::page(&at), Some(page));

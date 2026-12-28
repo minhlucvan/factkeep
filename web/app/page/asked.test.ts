@@ -1,20 +1,29 @@
 import { expect, test } from "vitest";
 
 import { Refusal } from "../../client/wire.ts";
-import type { Agents } from "../../client/shapes.ts";
-import { ADMIN, answerers, isMoved, named, waitsFor, mayPut, workFrom } from "./asked.ts";
+import type { Agents, AtWork } from "../../client/shapes.ts";
+import { ADMIN, answerers, askedAt, isMoved, named, withoutAt, waitsFor, mayPut, workFrom } from "./asked.ts";
 
 type One = Agents["agents"][number];
 const one = (agent: string, own: Partial<One> = {}, window = true): One => ({ agent: `agents/${agent}`, seat: { place: "sees", window, tools: {} }, stands: "team", quiet: false, approved: 1, ...own });
 const agents = (...all: One[]): Agents => ({ agents: all });
+/** All of these have a handbook, and any other was made by hand. */
+const pages = (...all: string[]) => all.map((name) => ({ key: `agents/${name}`, version: 1 })) as AtWork["agents"];
 
 test("whoever is likely to answer soon comes first, and nobody who is out", () => {
-  const names = (...all: One[]) => answerers(agents(...all)).map(({ agent }) => agent.slice(7));
+  const names = (...all: One[]) => answerers(agents(...all), []).map(({ agent }) => agent.slice(7));
   const away = [one("far", { quiet: true }), one("near", { quiet: true }, false), one("gone", { stands: "out" }), one("here")];
-  expect(names(...away, one("admin"))).toEqual(["here", "admin", "near", "far"]);
+  expect(names(...away, one("admin"))).toEqual(["here", "near", "far", "admin"]);
   expect(names(...away, one("admin", { quiet: true }))).toEqual(["here", "far", "near", "admin"]);
   // Nobody starts an agent whose handbook has no yes.
-  expect(names(one("far", { quiet: true }), one("new", { quiet: true, approved: undefined }, false), one("admin"))).toEqual(["admin", "far", "new"]);
+  expect(names(one("far", { quiet: true }), one("new", { quiet: true, approved: undefined }, false), one("admin"))).toEqual(["far", "new", "admin"]);
+  expect(names(one("admin")), "admin answers if nobody else can").toEqual(["admin"]);
+});
+
+test("nobody is asked whose handbook waits or got a no, because the question would wait for ever", () => {
+  const none = { approved: undefined };
+  const all = agents(one("refused", none), one("waits", { ...none, waits: 1 }), one("by-hand", none), one("better", { waits: 2 }));
+  expect(answerers(all, pages("refused", "waits", "better")).map(({ agent }) => agent)).toEqual(["agents/by-hand", "agents/better"]);
 });
 
 test("a question says what it waits for", () => {
@@ -26,6 +35,23 @@ test("a question says what it waits for", () => {
   expect(waits("ready", "writer", true)).toEqual({ is: "start", start: "agents/writer" });
   expect(waits("ready", "helper", true)).toEqual({ is: "by admin" });
   expect(waits("ready", "helper", false, agents(one("helper", {}, false)))).toEqual({ is: "start", start: ADMIN });
+});
+
+test("an @ at the beginning of a word asks who answers, and goes when somebody is chosen", () => {
+  const typed = (was: string, now: string, caret = now.length) => askedAt(was, now, caret);
+  expect([typed("", "@"), typed("Is it ", "Is it @"), typed("Is it dear?", "@Is it dear?", 1)]).toEqual([0, 6, 0]);
+  // An address is no question about somebody, and neither is an @ that stands there already.
+  expect([typed("me", "me@"), typed("@w", "@"), typed("@ ", "@ d")]).toEqual([undefined, undefined, undefined]);
+  expect([withoutAt("Is it @ dear?", 6), withoutAt("@wri", 0), withoutAt("Is it @", 6), withoutAt("Is it dear?", 6)]).toEqual(["Is it dear?", "", "Is it ", "Is it dear?"]);
+});
+
+test("admin that said nothing for three minutes may be closed, and the question says so", () => {
+  const now = Date.parse("2026-02-06T09:30:00Z");
+  const waits = (heard_at: string) => waitsFor({ stage: "ready", for: "agents/helper", quiet: true }, agents(one("helper", {}, false), one("admin", { heard_at })), now);
+  // A command that waits asks at least every 100 seconds, and the server writes that down once a minute.
+  expect(waits("2026-02-06T09:27:20Z")).toEqual({ is: "by admin" });
+  expect(waits("2026-02-06T09:28:15Z")).toEqual({ is: "by admin" });
+  expect(waits("2026-02-06T09:18:00Z")).toEqual({ is: "start", start: ADMIN, heard: "2026-02-06T09:18:00Z" });
 });
 
 test("the name behind @ says who answers", () => {

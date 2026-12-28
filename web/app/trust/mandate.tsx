@@ -179,7 +179,7 @@ function Nested({ one }: { one: MandateStory }) {
               <bdi>{mandateName(other.mandate, other.title)}</bdi>
             </Way>
           </b>
-          <span className="x">{`${limitsOf(other.says)}${other.paused ? ". It is paused" : other.over ? ". It is over" : ""}`}</span>
+          <span className="x">{`${limitsOf(other.says)}${other.without_giver ? ". It stopped" : other.paused ? ". It is paused" : other.over ? ". It is over" : ""}`}</span>
         </li>
       ))}
     </ul>
@@ -236,7 +236,7 @@ function Next({ one, next, decides, ...own }: { one: MandateStory; next: NonNull
   };
   return (
     <section aria-label="Waits for a yes">
-      {one.now && <p className="yellow">A newer version waits for a yes. Until then the one below holds.</p>}
+      {one.now && <p className="yellow">{one.without_giver ? "A newer version waits for a yes. Until then nothing is accepted." : "A newer version waits for a yes. Until then the one below holds."}</p>}
       {one.now && one.now.title !== next.title && (
         <p className="yellow">
           <span>
@@ -377,8 +377,24 @@ function Given({ one, now, decides, ...own }: { one: MandateStory; now: NonNulla
       tell(whyOf(error));
     }
   };
+  // Its newest version needs another yes. A version that is newer has its own button above.
+  const again = one.waits !== undefined && one.waits === one.approved && !one.over && !one.next && now.says;
+  const yes = async () => {
+    try {
+      await space.act("/v1/do/page.decide", { key: one.mandate, saw: now.version, act: "approve", shown: one.shown }, [MANDATES, mandateOf(one.mandate), TODAY]);
+      say({ says: one.paused ? "You gave this mandate. It is still paused." : "You gave this mandate. It goes on." });
+    } catch (error) {
+      tell(whyOf(error));
+    }
+  };
   return (
     <>
+      {one.without_giver && (
+        <div className="banner">
+          <p>{`It stopped. ${large(one.without_giver)}. Every change is left to a person${one.waits === undefined || one.over ? "" : " until somebody says yes again"}.`}</p>
+          {decides && again && <Button onClick={() => void yes()}>{`Yes, until ${dayWords(again.until)}`}</Button>}
+        </div>
+      )}
       {one.paused && (
         <div className="banner">
           <p>
@@ -388,7 +404,7 @@ function Given({ one, now, decides, ...own }: { one: MandateStory; now: NonNulla
           {decides && <Button onClick={() => void change("resume")}>Let it go on</Button>}
         </div>
       )}
-      {one.over && <p className="yellow">Its last day is over. Every change is left to a person.</p>}
+      {one.over && <p className="yellow">Its last day is over. Every change is left to a person.{decides && " To go on with it, set a later day below, and say yes to that."}</p>}
       {one.held?.length ? (
         <p className="yellow">
           <span>

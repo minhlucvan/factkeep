@@ -180,7 +180,7 @@ factkeep mv price/tax tax/sales
 price/tax  tax/sales  version 1  moved
 ```
 
-- `--all` moves everything below the key too, in the same commit: `factkeep mv costs archive/costs --all`.
+- **Without `--all`, what is below the key stays where it is.** `--all` moves it too, in the same commit: `factkeep mv costs archive/costs --all`.
 - A write to an old key is refused, and names the new one. To put another fact there, use `factkeep add price/tax --anew`, or `"anew": true` in a batch. Old links still mean the fact that left.
 - An approval goes along, except into a place that agents work by, such as the handbook. There the fact needs a new yes, and `mv` says so. `--dry-run` says it before.
 - An agent cannot move a fact that a person approved, and cannot move one into or out of such a place.
@@ -435,6 +435,7 @@ With `--json`, `commits` is how many commits were made now, `edge` says how far 
 | `--watch` | Goes on, and looks again every few seconds until you press Ctrl-C |
 | `--gone NUMBER` | Agrees that so many are gone in the last 24 hours |
 | `--changed NUMBER` | Agrees that so many files get another text from the space |
+| `--anew` | Agrees that this folder begins anew, after [the server went back to a backup](folder.md#if-the-server-went-back-to-a-backup). Else it does nothing |
 | `--dry-run` | The same as `status` |
 
 `sync` and `status` end with 1 if something waits for a person. The text shows the first 20 names of a kind, and `--json` has all of them.
@@ -582,7 +583,7 @@ echo "Small moves of the list prices need nobody." > tea-prices/README.md
 - **What gives power always needs a person:** mandates, the rules of folders and collections, plugins, playbooks, agents, the handbook, and `how-we-work`. So does what a step or a task gives, as long as it or a later one in the same work still asks for a yes.
 - **If an accepted page moves to such a place,** for example into the handbook, it waits for a person there, and `mv` says so. If it moves out again, it counts as before.
 - **What a person wrote or approved** waits for a person too, unless the mandate says `over_people = true`.
-- **It stops by itself** after its last day, after `per_day` changes on one day, and when people corrected too many of the last ones.
+- **It stops by itself** after its last day, after `per_day` changes on one day, and when people corrected too many of the last ones. On a server it also stops when the person who gave it may no longer approve, until somebody says yes again.
 - **To take back is to add a version** with the value from before, or to mark the fact as wrong if there was none. What someone changed since stays as it is, and the answer names it.
 - **`factkeep explain`** shows the whole way of an accepted fact: the mandate, who gave it, each check with its numbers, the writer, and the quote.
 - **Without a server,** `factkeep add`, `set` and `apply` ask no mandate, so such a change waits for a person. `factkeep push` and `artifact put` ask them.
@@ -693,7 +694,7 @@ With a store of your own nothing is allowed this way, because no server would ch
 
 **An agent of a space needs your yes first.** Until you approved its handbook, `factkeep start agent NAME` prints no order and names the page to read. The order holds only versions that you approved. The first 50 approved pages below `handbook/` stand in it with their words. The others, and those without words such as a table, are named with the command that gets the approved version. In a program that does not tell its windows apart, the order says how the agent names itself.
 
-`factkeep start next --wait` ends when there is work. It asks only the server while it waits, and no model. So an agent runs it in the background and ends its turn. After 50 tasks on one day it says so and ends with 1, and `--most` sets another number.
+`factkeep start next --wait` ends when there is work. It asks only the server while it waits, and no model. So an agent runs it in the background and ends its turn. After 50 tasks on one day it says so and ends with 1, and `--most` sets another number. If admin was woken for another agent and nothing came of it, the same tasks wake it again only after 10 minutes.
 
 **In Claude Code it ends with its window,** within seconds and however that was closed. It also ends when its folder is removed. The same holds for what the plugin waits with, and for `factkeep folder sync NAME --watch` that an agent started in its window. What you start in a terminal of your own goes on.
 
@@ -933,7 +934,7 @@ factkeep get price/hosting --json
         "status": "supported",
         "value": 25
       },
-      "id": "F1-1-5FNG",
+      "id": "F1-F7JWT4ANPP",
       "key": "price/hosting",
       "reasons": [
         {
@@ -1024,7 +1025,7 @@ factkeep set price/hosting --saw 1 --value 30 --json
       "status": "supported",
       "value": 25
     },
-    "id": "F1-1-5FNG",
+    "id": "F1-F7JWT4ANPP",
     "key": "price/hosting",
     "recorded_at": "2026-12-25T15:39:53.308Z",
     "version": 4
@@ -1050,7 +1051,7 @@ The message can change between releases. The code does not. `current` is there w
 | `project` | `.factkeep.toml` is missing, wrong or already there | Read the message |
 | `not_a_vault` | `build` was used, but there are no notes and no files to make | Use a vault, or name a `[[surface]]` |
 | `forbidden` | Your key does not allow this. Only a [server](server.md) says so | Ask for another key, or leave the status out so that a person can accept it |
-| `storage` | The store or Git refused | Read the message. It can be a full disk, but also a note with changes that are not committed |
+| `storage` | The store or Git refused | Read the message. It says so if the disk is full. It can also be a note with changes that are not committed |
 | `no_key` | There is no key for this server, or it is wrong or has ended | Run `factkeep login`, or ask for a new key |
 | `no_agent` | You are an agent and have not logged in, or a person or another agent runs `folder sync` than the one that the rule names. Nothing was done | Run the line in the message: `factkeep login --as agents/NAME` |
 | `not_confirmed` | A first copy needs a yes. Nothing was copied | Read what would be copied and who can read it, then add `--yes` |

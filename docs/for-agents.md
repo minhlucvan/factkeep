@@ -73,7 +73,7 @@ factkeep find hosting year --json
         "status": "supported",
         "value": 240
       },
-      "id": "F2-1-6RD9",
+      "id": "F2-NR6PPSMVFK",
       "key": "cost/hosting-year",
       "reasons": [],
       "recorded_at": "2026-12-25T15:39:53.412Z",
@@ -158,7 +158,7 @@ factkeep set price/hosting --saw 1 --value 24 --source https://hosting.example/p
       "status": "proposed",
       "value": 25
     },
-    "id": "F1-1-AJVX",
+    "id": "F1-MGHFE5DQFQ",
     "key": "price/hosting",
     "recorded_at": "2026-12-25T15:39:53.489Z",
     "version": 2
@@ -438,7 +438,7 @@ For facts:
 
 | Tool | Question |
 | --- | --- |
-| `find` | Which facts are there about this? |
+| `find` | Which facts and pages are there about this? |
 | `get` | What does this fact say, in full? |
 | `explain` | Where does it come from, and what rests on it? |
 | `history` | How did it change? |
@@ -455,7 +455,7 @@ On a server you have these too, for the work of a team:
 | `read` | Reads a document, or a file in it, and says what a person decided about that version |
 | `push` | Gives back documents, facts and what was learned, and ends the task with `done` |
 | `assign` | Asks for new tasks |
-| `hold` | Asks for more time, asks a person, answers a question about a page, or gives a task up |
+| `hold` | Asks for more time, asks a person, answers a question about a page, sends work back to an earlier step, or gives a task up |
 | `query` | Asks a tool that the team added, and gives its answer |
 | `playbook` | Lists, shows and starts [work that comes again](#work-that-comes-again) |
 

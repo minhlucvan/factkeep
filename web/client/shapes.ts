@@ -79,7 +79,7 @@ export type ChangedField = { name: string; was: Held; now: Held; by: Author; at:
 /** The yes that counts for a page, and what is not as it was then. `look` says that a person should look again, `own` that
  * only whoever asks changed it, and `agents_get` which version agents work by. */
 export type ApprovedPage = { version: number; by: string | null; at: string; words: boolean; fields: { name: string; was: Held; now: Held }[]; look: boolean; own: boolean; agents_get: number };
-export type Standing = "waiting" | "approved" | "accepted" | "refused";
+export type Standing = "waiting" | "approved" | "let_on" | "accepted" | "refused";
 /** What a mandate said about a version that no person decided on: it accepted it, or it left it to a person, and why. No
  * agent and no person approved it. */
 export type Ruled = {
@@ -181,7 +181,7 @@ export type Reviewed = Comparison & {
   standing: Standing;
   /** The version that counts as long as this one waits. */
   before: number | null;
-  decision: { act: "approve" | "refuse" | null; version: number | null; by: string | null; recorded_at: string; words: string } | null;
+  decision: { act: "approve" | "let_on" | "refuse" | null; version: number | null; by: string | null; recorded_at: string; words: string } | null;
   ruling?: Ruled;
   /** Something under it cannot be read, so nobody can say how it stands. */
   unchecked: boolean;
@@ -337,14 +337,16 @@ export type Face = {
   cover?: "shelf" | "field" | "stripes" | "sea" | "dots";
 };
 
-/** What a list says of a page. `id` stays when it moves. Without `opens` it is no text, and the pages of today show it. */
-export type Listed = { id?: string; title: string; opens: boolean; table?: boolean; version: number; by: Author; at: string; checked?: unknown } & Face;
+/** What a list says of a page. `id` stays when it moves. Without `opens` it is no text, and the pages of today show it.
+ * `about` is the first sentence of its text. */
+export type Listed = { id?: string; title: string; about?: string; opens: boolean; table?: boolean; version: number; by: Author; at: string; checked?: unknown } & Face;
 
-/** `GET /api/pages`: what stands directly in a place. A place without a page is a folder, and `written` is its name outside. */
-export type Places = { places: { key: string; page: Listed | null; below: number; written: string | null }[]; total: number };
+/** `GET /api/pages`: what stands directly in a place. A place without a page is a folder, and `written` is its name outside.
+ * `is_collection`: its pages are the rows of its views, so the side does not show them. */
+export type Places = { places: { key: string; page: Listed | null; below: number; written: string | null; is_collection?: boolean }[]; total: number };
 
-/** `GET /api/pages/find` */
-export type Found = { found: (Listed & { key: string; line: string | null })[]; total: number };
+/** `GET /api/pages/find`. `drafts` are results of work that have no place yet. They are not counted in `total`. */
+export type Found = { found: (Listed & { key: string; line: string | null })[]; total: number; drafts?: (Listed & { key: string; line: string | null; work: { page: PageAt & { id?: Id }; title: string } })[] };
 
 /** `GET /v1/page/versions`: the newest first. What one person saved within a short time is one line, up to `version`. */
 export type Versions = { id: Id; key: string; upto: Commit; complete: boolean; versions: { version: number; from: number; by: Author; at: string; folder?: string }[] };
@@ -362,7 +364,7 @@ export type Spaces = { spaces: { address: string; name: string; you: string; rol
 export type SpaceMade = { address: string; name: string; you: string; secret: string };
 
 /** The exact version of a page or a fact. */
-export type PageAt = { key: string; version: number };
+export type PageAt = { id?: string; key: string; version: number };
 /** What a page says of its own sign. Only a page that says something is named. */
 export type Look = Pick<Face, "icon" | "color"> & { table?: boolean };
 /** What people call the pages that a line is about, and their signs, by key. */
@@ -388,7 +390,7 @@ export type NewsLine = Named & { at: string } & (
   );
 
 /** What a mandate did on `day`, in one line. `waits` counts what it covers and left because the day was full, or because it is paused or over. */
-export type MandateDay = { mandate: string; title: string; day: string; accepted: number; waits: number; paused?: { by: string; at: string; why: string } | null; until?: string | null; sample: number; looked: number };
+export type MandateDay = { mandate: string; title: string; day: string; accepted: number; waits: number; paused?: { by: string; at: string; why: string } | null; without_giver?: string; until?: string | null; sample: number; looked: number };
 
 /** An accepted change that a person may look at afterwards. Nothing waits for that. `under` is what people call the mandate. */
 export type Sampled = PageAt & { title: string; at: string; mandate: string; under: string };
@@ -443,6 +445,8 @@ export type MandateLine = {
   /** What would happen without it. */
   without?: MandateWord[];
   over: boolean;
+  /** Why the yes of who gave it does not count any more. It accepts nothing before a new one. */
+  without_giver?: string;
   paused?: MandatePaused;
   in_words?: string;
   today: number;
@@ -467,7 +471,7 @@ export type MandateStory = MandateLine & {
   looks: Record<string, Look>;
   policies: (PageAt & { title: string; about: string | null; only_for?: string[] })[];
   more_policies: number;
-  /** A yes to `next` gives this back, so that nobody approves what they did not see. */
+  /** A yes to the version that waits gives this back, so that nobody approves what they did not see. */
   shown?: string;
 };
 
@@ -524,8 +528,8 @@ export type FollowableList = { pages: Followable[]; complete: boolean; next?: st
 
 /** `running`: an agent has its turn. `waits`: only a person can go on. */
 export type WorkStage = "running" | "waits" | "done" | "stopped";
-/** One work that follows a page. `step` is the name of the step that it is at, `doing` that step in a few words, and `who` has it. `trashed`: its page is in the trash, and a list leaves it out. */
-export type WorkAt = { page: PageNow; title: string; stage: WorkStage; step?: string; doing?: string; who?: string; trashed?: boolean };
+/** One work that follows a page. `step` is the name of the step that it is at, `doing` that step in a few words, and `who` has it. `about` is the first sentence of its text. `trashed`: its page is in the trash, and a list leaves it out. */
+export type WorkAt = { page: PageNow; title: string; stage: WorkStage; step?: string; doing?: string; who?: string; about?: string; trashed?: boolean };
 
 /** One line of `/v1/runs`, and what each `/v1/do/run.…` answers. `playbook` is what the work keeps: for a page its steps, at one version. */
 export type RunLine = { run: string; playbook: PageNow; scope: string; stage: "going" | "kept" | "skipped" | "stopped"; started_by: string; started_at: string; decide?: PageAt[]; work?: WorkAt };
@@ -570,7 +574,7 @@ export type WaitsForMe = WorkAt & { run: string; is_yes?: boolean; why?: string;
 export type Today = { stopped?: Few<NeedsYes>; mandates?: MandateDay[]; sample?: Sampled[]; yes?: Few<NeedsYes>; own?: Few<NeedsYes>; mine?: Few<WaitsForMe>; questions?: Few<AgentAsks>; news?: Few<NewsLine>; upto: Commit; complete: boolean; unreadable?: { key: string; problem: string }[] };
 
 /** One act. `folder` is the one outside that brought all of its pages. */
-export type JournalEntry = Named & { at: string; by: string; act: "did" | "learned" | "not_sure"; title: string; words?: string; pages?: PageAt[]; folder?: string | null; task?: string | null; under?: string | null; judged?: "approved" | "refused" | "waiting" | null; trashed?: boolean; changed?: ChangedPage };
+export type JournalEntry = Named & { at: string; by: string; act: "did" | "learned" | "not_sure"; title: string; words?: string; pages?: PageAt[]; folder?: string | null; task?: string | null; under?: string | null; judged?: "approved" | "let_on" | "refused" | "waiting" | null; trashed?: boolean; changed?: ChangedPage };
 
 /** `/v1/journal`: a part of it, the newest first. */
 export type Journal = { entries: JournalEntry[]; upto: Commit; complete: boolean; next?: string | null; unreadable?: { key: string; problem: string }[] };

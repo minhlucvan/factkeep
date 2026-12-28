@@ -239,6 +239,223 @@ fn admin_answers_beside_an_agent_without_a_window() {
     assert_eq!((&shown["for"], &shown["answer"]["text"]), (&json!("agents/reader"), &json!("Ana does.")));
 }
 
+/// The commands stand in the order, and the agent only runs what it reads there. What stands in front of `factkeep` is
+/// set for that command alone.
+fn line(order: &str, begins: &str) -> String {
+    let line = order.split('`').find(|words| words.starts_with(begins));
+    line.unwrap_or_else(|| panic!("no `{begins}`: {order}")).to_owned()
+}
+
+/// Runs a line of an order as an agent program would, with what the program sets by itself.
+fn follow(someone: &Someone, env: &[(&str, &str)], line: &str) -> Output {
+    let (set, args) = match line.split_once("factkeep ") {
+        Some((set, args)) => (set.trim(), args),
+        None => panic!("no command: {line}"),
+    };
+    let args: Vec<_> = args.split(' ').collect();
+    let mut command = someone.command(&someone.work, &args);
+    command.envs(env.iter().copied()).envs(set.split_once('='));
+    command.output().unwrap()
+}
+
+fn who(output: &Output) -> String {
+    let inbox: Value = serde_json::from_str(&text(output)).unwrap();
+    inbox["you"]["name"].as_str().unwrap().to_owned()
+}
+
+const AS_ADMIN: &str = "FACTKEEP_AGENT=agents/admin factkeep";
+
+/// Scenario: agent-onboarding: Its place is lowered later
+/// Scenario: agent-onboarding: Nothing came of it
+#[test]
+fn admin_is_not_woken_again_and_again_for_nothing() {
+    let (space, someone) = begun();
+    text(&window(&someone, "one", &["start", "admin"]));
+    std::fs::create_dir(someone.work.join("stock")).unwrap();
+    let place = |place: &str| {
+        let seat = format!("place = \"{place}\"\nwindow = false\n");
+        std::fs::write(someone.work.join("stock/agent.toml"), seat).unwrap();
+    };
+    let wait = || {
+        let mut admin = someone.command(&someone.work, &["start", "next", "--wait"]);
+        admin.env("CLAUDE_CODE_SESSION_ID", "one").stdout(Stdio::piped()).stderr(Stdio::piped());
+        admin.spawn().unwrap()
+    };
+    let is_woken = |mut admin: std::process::Child| {
+        let start = Instant::now();
+        while admin.try_wait().unwrap().is_none() {
+            if start.elapsed() > WAIT {
+                admin.kill().unwrap();
+                panic!("nobody told admin");
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        let order = text(&admin.wait_with_output().unwrap());
+        assert!(order.contains("factkeep start agent stock --once"), "{order}");
+    };
+    let sleeps_on = |admin: &mut std::process::Child| {
+        std::thread::sleep(Duration::from_millis(1500));
+        assert!(admin.try_wait().unwrap().is_none(), "admin was woken for nothing");
+    };
+    place("writes");
+    prepare(&someone, "stock", 0, "Count.");
+    approve(&space, "agents/stock", 1).is(200);
+    give(&space.server, &space.key, "may", "agents/stock");
+    is_woken(wait());
+    // Nothing came of it, so the same task does not wake it at once. Another one does.
+    let mut admin = wait();
+    sleeps_on(&mut admin);
+    give(&space.server, &space.key, "june", "agents/stock");
+    is_woken(admin);
+
+    // Now it may only read. Both tasks wait for a person, and a new one is refused with what to do.
+    place("sees");
+    prepare(&someone, "stock", 1, "Count.");
+    approve(&space, "agents/stock", 2).is(200);
+    let task =
+        json!({"tasks": [{"name": "july", "title": "july", "goal": "Sum up.", "for": "agents/stock"}]});
+    let refused = space.server.post(&space.key, "/v1/team/assign", &task);
+    refused.refused(400, "invalid");
+    assert!(refused.text().contains("name another agent"), "{}", refused.text());
+    let today = space.server.post(&space.key, "/v1/team/today", &json!({})).is(200).json();
+    let questions = today["questions"].as_array().unwrap();
+    assert_eq!(questions.len(), 2, "{today}");
+    assert!(questions[0]["state"]["waiting"].as_str().unwrap().starts_with("stock may only read"), "{today}");
+    // Without the pause too, or it would hide that these two still count as work.
+    std::fs::remove_file(someone.home.join(".config/factkeep/told.json")).unwrap();
+    let mut admin = wait();
+    sleeps_on(&mut admin);
+    // A question under a page is work that it may do.
+    let page = json!({"key": "handbook/how-we-work", "version": 1});
+    let ask = json!({"page": page, "for": "agents/stock", "question": "Who decides?"});
+    space.server.post(&space.key, "/v1/team/ask_page", &ask).is(200);
+    is_woken(admin);
+}
+
+/// Scenario: first-steps: An agent without a handbook begins
+#[test]
+fn an_order_leads_an_agent_past_the_handbook_that_it_does_not_have() {
+    let orders: [(&str, &str); 5] = [
+        ("factkeep start", "helper"),
+        ("factkeep start new-project", "planner"),
+        ("factkeep start this-project", "reader"),
+        ("factkeep start workflow", "planner"),
+        ("factkeep start task Count the chairs, {come in}", "helper"),
+    ];
+    // Claude Code sets both. Another program names itself, or nothing at all.
+    let claude = [("AI_AGENT", "claude-code"), ("CLAUDE_CODE_SESSION_ID", "s-1")];
+    let programs: [&[(&str, &str)]; 3] = [&claude, &claude[..1], &[]];
+    for env in programs {
+        let (space, someone) = begun();
+        let run = |line: &str| follow(&someone, env, line);
+        let mut came_in = std::collections::BTreeSet::new();
+        for (order, name) in orders {
+            // What a person typed stays as they typed it.
+            let typed = usize::from(order.contains("Count the chairs"));
+            let order = text(&run(order));
+            let log_in = line(&order, "factkeep login --as");
+            assert_eq!(log_in, format!("factkeep login --as agents/{name}"), "{order}");
+            assert_eq!(
+                (order.matches("{come in}").count(), order.contains("{name}")),
+                (typed, false),
+                "{order}"
+            );
+            assert!(order.contains(&format!("admin hands in the page about {name}")), "{order}");
+            // None of these asks for a yes on Today, so nobody is sent there for one.
+            assert!(!order.contains("approve it on Today"), "{order}");
+            if !came_in.insert(name) {
+                continue;
+            }
+            let words = err(&run(&log_in));
+            assert!(words.contains("has no handbook yet"), "{words}");
+            let folder = someone.work.join("factkeep-work/me");
+            std::fs::create_dir_all(&folder).unwrap();
+            std::fs::write(folder.join("AGENTS.md"), format!("# {name}\n\nI look after this project.\n"))
+                .unwrap();
+            text(&run(&line(&order, &format!("{AS_ADMIN} login"))));
+            let said = text(&run(&line(&order, &format!("{AS_ADMIN} artifact put agents/"))));
+            assert!(said.contains(&format!("/w/agents/{name}")), "it says where the person reads it: {said}");
+            assert!(!run(&log_in).status.success(), "nobody said yes yet");
+            approve(&space, &format!("agents/{name}"), 1).is(200);
+            text(&run(&log_in));
+
+            // What it writes now is its own. A program without sessions sets its name, as the login says.
+            let me = format!("agents/{name}");
+            let named = [("FACTKEEP_AGENT", me.as_str())];
+            let env = if env.iter().any(|(is, _)| *is == "CLAUDE_CODE_SESSION_ID") { env } else { &named };
+            let key = format!("notes/{name}");
+            text(&follow(&someone, env, &format!("factkeep add {key} --value 5 --kind asserted")));
+            let ask = json!({"keys": [key]});
+            let found = space.server.post(&space.key, "/v1/store/get", &ask).is(200).json();
+            assert_eq!(found["records"][0]["by"]["agent"], me, "{found}");
+            assert_eq!(who(&follow(&someone, env, "factkeep inbox --json")), me);
+        }
+        assert_eq!(came_in.len(), 3);
+    }
+}
+
+/// The login of admin is there for one page. The window is never admin, also not while it waits for the yes, and an admin
+/// that works beside it notices nothing.
+#[test]
+fn a_window_that_hands_in_its_handbook_is_never_admin() {
+    let (space, someone) = begun();
+    text(&window(&someone, "one", &["start", "admin"]));
+    let mut admin = someone.command(&someone.work, &["start", "next", "--wait"]);
+    admin.env("CLAUDE_CODE_SESSION_ID", "one").stdout(Stdio::piped()).stderr(Stdio::piped());
+    let mut admin = admin.spawn().unwrap();
+    let env = [("AI_AGENT", "claude-code"), ("CLAUDE_CODE_SESSION_ID", "s-1")];
+    let run = |line: &str| follow(&someone, &env, line);
+    let is_nobody = || {
+        let words = err(&run("factkeep inbox --json"));
+        assert!(words.contains("\"code\":\"no_agent\""), "{words}");
+    };
+
+    let order = text(&run("factkeep start"));
+    let folder = someone.work.join("factkeep-work/me");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("AGENTS.md"), "# helper\n\nI look after this project.\n").unwrap();
+    text(&run(&line(&order, &format!("{AS_ADMIN} login"))));
+    is_nobody();
+    text(&run(&line(&order, &format!("{AS_ADMIN} artifact put"))));
+    is_nobody();
+    approve(&space, "agents/helper", 1).is(200);
+    text(&run("factkeep login --as agents/helper"));
+    assert_eq!(who(&run("factkeep inbox --json")), "agents/helper");
+    // The window is closed and goes on with the same conversation, and another one is nobody.
+    assert_eq!(who(&window(&someone, "s-1", &["inbox", "--json"])), "agents/helper");
+    refused(&window(&someone, "s-2", &["inbox", "--json"]), "no_agent");
+
+    std::thread::sleep(Duration::from_millis(500));
+    assert!(admin.try_wait().unwrap().is_none(), "admin still waits");
+    give(&space.server, &space.key, "may", "agents/admin");
+    let start = Instant::now();
+    while admin.try_wait().unwrap().is_none() {
+        if start.elapsed() > WAIT {
+            admin.kill().unwrap();
+            panic!("admin did not hear of its own work");
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert!(text(&admin.wait_with_output().unwrap()).contains("factkeep pull"));
+    assert_eq!(who(&window(&someone, "one", &["inbox", "--json"])), "agents/admin");
+}
+
+/// Where admin belongs to someone else, nobody takes it from them, and the order says whom to ask.
+#[test]
+fn the_admin_of_someone_else_is_asked() {
+    let (space, ana) = begun();
+    text(&window(&ana, "one", &["start", "admin"]));
+    let add = json!({"name": "people/ben", "role": "work"});
+    let made = space.server.post(&space.key, "/api/keys/add", &add).is(200).json();
+    let place = format!("{}{}", space.server.address, space.place);
+    let ben = Someone::logged_in_at(&place, made["secret"].as_str().unwrap());
+    let env = [("AI_AGENT", "claude-code"), ("CLAUDE_CODE_SESSION_ID", "b-1")];
+    let order = text(&follow(&ben, &env, "factkeep start"));
+    let words = err(&follow(&ben, &env, &line(&order, &format!("{AS_ADMIN} login"))));
+    assert!(words.contains("agents/admin` is not yours"), "{words}");
+    assert!(order.contains("have that admin hand in the page about you"), "{order}");
+}
+
 /// Scenario: agent-onboarding: Nobody installed the plugin
 #[test]
 fn the_command_line_is_enough() {

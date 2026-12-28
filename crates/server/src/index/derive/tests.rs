@@ -21,7 +21,7 @@ fn record(name: &str, artifact: &Artifact) -> Record {
     Record {
         trashed: false,
         since: Vec::new(),
-        id: Some(FactId::of(CommitId(4), 1, at())),
+        id: Some(FactId::begun(CommitId(4), at(), &key("teas/zhu"))),
         key: key(name),
         version: Version(3),
         commit: CommitId(7),

@@ -1,0 +1,30 @@
+     0 s  12 MB  footprint 4673 KB  just started
+     2 s  446 MB  footprint 469 MB  after the first answer
+    17 s  540 MB  footprint 624 MB  nothing asked
+    32 s  436 MB  footprint 624 MB  nothing asked
+    47 s  367 MB  footprint 549 MB  nothing asked
+    62 s  69 MB  footprint 549 MB  nothing asked
+    88 s  134 MB  footprint 553 MB  1,000 tasks through the server
+milliseconds                                  count    median       99%   longest
+claim, one after another, others waiting        200       5.0       9.5      13.2
+inbox                                           200       0.2       0.6       8.6
+push that ends a task                          2400       5.2      23.7      51.5
+claim by those who wait                        1303       6.6      28.1      71.5
+from a task's arrival to its claim             1200      12.5      51.9     139.5
+an instance that waits uses the wait of the server. Told to come back later: 0 times. Claims that got nothing: 103
+claim, all at once                             1000    2172.3    4252.7    4290.5
+connections that the system refused at first: 0
+   245 s  150 MB  footprint 562 MB  after the load: here bench.py reads it
+   275 s  105 MB  footprint 523 MB  nothing asked
+   305 s  66 MB  footprint 523 MB  nothing asked
+   335 s  55 MB  footprint 523 MB  nothing asked
+   365 s  17 MB  footprint 523 MB  nothing asked
+   395 s  17 MB  footprint 523 MB  nothing asked
+   426 s  17 MB  footprint 523 MB  nothing asked
+   456 s  17 MB  footprint 495 MB  nothing asked
+   486 s  17 MB  footprint 495 MB  nothing asked
+   516 s  17 MB  footprint 495 MB  nothing asked
+   546 s  17 MB  footprint 495 MB  nothing asked
+   576 s  17 MB  footprint 495 MB  nothing asked
+   606 s  17 MB  footprint 495 MB  nothing asked
+DefaultMallocZone_0x104b00000     528.3M       912K       912K     488.5M    3394116     437.2M      52.2M     11%      93

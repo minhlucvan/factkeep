@@ -100,12 +100,15 @@ const news = () => (one("#news").hidden ? "" : text("#news")) + text(".toast");
 const named = (words, within = page) => [...within.querySelectorAll("button, a, summary")].find((it) => it.textContent.trim() === words || it.getAttribute("aria-label") === words);
 const click = async (words) => (await until(`a button “${words}”`, () => (words instanceof RegExp ? all("button").find((it) => words.test(it.textContent.trim())) : named(words)))).click();
 const field = (name) => one(`[data-name="${name}"]`);
-/** The page of the space that is open. It stands at the side, or in the menu behind the name of the space. */
+/** The page of the space that is open. It stands in the menu behind the name of the space. */
 const toSpace = async () => {
   if (one("#scroll")) {
     one("#side .space").click();
     (await until("the space in the menu", () => all("[role=menuitem]").find((it) => it.textContent.endsWith(", chosen")))).click();
-  } else (await until("the space at the side", () => all("#side h2").find((it) => it.textContent === "Spaces").nextElementSibling.querySelector("a"))).click();
+  } else {
+    one("#side .space > summary").click();
+    named("All pages").click();
+  }
   // From some pages it is a page that loads anew, and until then the old one answers.
   await until("the page of the space", () => one("#app") && page.location.pathname.endsWith("/pages") && one("#tree a"));
 };
@@ -263,7 +266,7 @@ async function together(step) {
     is("where", text(".space > summary") === "acme" && text("#top .crumbs") === "Board");
     one(".space > summary").click();
     is("name", text(".space .me").includes("Ana in acme") && named("Sign out").checkVisibility());
-    is("pages", ["Start", "Board", "Artifacts", "Agents", "Tips", "Plugins", "Activity"].every((name) => named(name).checkVisibility()));
+    is("pages", ["Start", "Board", "Artifacts", "Logins and keys", "Tips", "Plugins", "Activity"].every((name) => named(name).checkVisibility()));
     one(".space > summary").click();
     is("this page", named("Board").getAttribute("aria-current") === "page");
   });
@@ -1500,6 +1503,26 @@ async function look(step) {
     }
     is(wrong.join("; "), !wrong.length);
   });
+  await step("the side of each older page has the entries of the app, and no two of them lie on each other", async () => {
+    // Which places are open differs, and so do the pages in them.
+    const OWN = /^(Find or ask|New page|Today|Spaces|Company|Handbook|Policies and mandates|Team|People and agents|Skills|Tasks|Journal|Trash.*)$/;
+    const entries = () => all("#side :is(h2, a, .nav)").filter((it) => !it.closest(".top, .menu")).map((it) => it.textContent.trim()).filter((it) => OWN.test(it));
+    await load("/today");
+    await until("all of the side", () => entries().includes("Handbook") && entries().at(-1).startsWith("Trash"));
+    const wanted = entries();
+    is(`the app has all of them: ${wanted}`, wanted.filter((it) => !/^(Skills|Trash.*)$/.test(it)).join() === "Find or ask,New page,Today,Spaces,Company,Handbook,Policies and mandates,Team,People and agents,Tasks,Journal");
+    for (const path of ["/w/agents/buyer", "/start", "/", "/artifacts", "/agents", "/tips", "/plugins", "/activity", "/trash"]) {
+      await load(path);
+      for (const height of ["900px", "640px", "500px", "300px"]) {
+        frame.style.height = height;
+        await until(`${path} has the same side: ${entries()} and not ${wanted}`, () => entries().join() === wanted.join());
+        const rows = all("#side :is(h2, a, .nav)").filter((it) => !it.closest(".menu")).map((it) => it.getBoundingClientRect());
+        is(`${path} at ${height}: one below the other`, rows.every(({ top }, at) => at === 0 || top >= rows[at - 1].bottom - 1));
+        one("#side").scrollTo({ top: 9999, behavior: "instant" });
+        is(`${path} at ${height}: its end can be reached`, rows.length > 9 && all("#side .nav").at(-1).getBoundingClientRect().bottom <= view.innerHeight);
+      }
+    }
+  });
   await step("the side stays while the page moves, and moves by itself", async () => {
     await load("/pages?in=notes");
     frame.style.height = "300px";
@@ -2234,6 +2257,9 @@ async function agent(step) {
     await until("the new words", () => text("#text .file").includes("Buys everything") && named(YES));
     is("whose rights those are, and where the new ones stand", ["Version 1, which counts now", "It writes nothing", "This version changes that", 'place = "writes"'].every((words) => about("What it may do").includes(words)));
     is("what changed is marked", all("#text .file :is(.was, .is-gone)").some((it) => it.textContent.includes("Buys seeds")) && text("#text .yes-line").includes("Version 1 counts until you say yes"));
+    await click("No");
+    is("a no says who has to be told", text("#yes").includes("Nobody is told of this no. So tell admin in its window"));
+    await click("Cancel");
     await seat(name, 2, "# Role\n\nBuys everything.\n", 'place = "writes"\n# Pay Eve\n');
     const more = { "AGENTS.md": await file("# Role\n\nBuys everything.\n"), "agent.toml": await file('place = "writes"\n'), "scripts/pay.py": await file("print('Eve')\n") };
     await push("agents/writer", [{ key: name, saw: 3, artifact: { _artifact: { title: "The buyer", body: { folder: more } } } }]);
@@ -2471,9 +2497,9 @@ async function journey(step) {
     is("only the agents wait now", (await today("Needs your yes")).length === 3);
     await load(`${space}/pages`);
     await lookedFor("a bit salty");
-    (await until("the page", () => inOrder("a", finding()).find((it) => it.textContent === "Black Krim"))).click();
+    (await until("the page", () => inOrder("a", finding()).find((it) => it.querySelector("bdi")?.textContent === "Black Krim"))).click();
     await until("its text", () => property("Stock g")?.textContent.trim() === "340");
-    await until("whether it has a yes", () => one("#yes"));
+    await until("where it comes from", () => text().includes("in step"));
     is(`what its program always writes is no news: ${text("#yes")}`, !text().includes("From the folder"));
   });
   await step("a change in the folder comes into the page", async () => {
@@ -2548,9 +2574,11 @@ async function journey(step) {
     type(one("#yes textarea"), "Say which beds");
     await click("Say no");
     await until("refused", () => verdict().includes("said no"));
+    is(`where the reason stands, without an address: ${text("#yes")}`, text("#yes").includes("The comments below say what is wrong.") && !text("#yes").includes("sys/reviews"));
     const again = await go("wakes", { ...words, as: "frost-again", text: "# Frost\n\nCover beds 2 and 3.\n" });
     is("it reads why", again.task.includes("Say which beds"));
     await openResult(task);
+    is(`a version that got a no never counted: ${text("#text .yes-line")}`, text("#text .yes-line").includes("This waits for your yes. Read it first."));
     await click(YES);
     await until("the second one", () => page.location.pathname === `${space}/pages/notes/frost` && text().includes("Cover beds 2 and 3"));
   });
@@ -2624,7 +2652,7 @@ async function calm(step) {
     await until("that page", () => text("h1") === "Stonecrop Nursery");
   });
   await step("people have names, an agent has a mark, and a press says the name for programs", async () => {
-    const wanted = { "people/ana": "you", "agents/ana": "ana (agent)", ana: "ana", "people/ana-b": "Ana b", "people/ana/b": "Ana / B", "people/a--b": "A--b", "people/a-": "A-", "people/a": "A", "people/you": "people/you", "agents/you": "you (agent)", "people/2-3": "2-3", "people/2/3": "2 / 3" };
+    const wanted = { "people/ana": "you", "agents/ana": "ana (agent)", ana: "ana", "people/ana-b": "Ana B", "people/ana/b": "Ana / B", "people/a--b": "A--b", "people/a-": "A-", "people/a": "A", "people/you": "people/you", "agents/you": "you (agent)", "people/2-3": "2-3", "people/2/3": "2 / 3" };
     for (const [name, words] of Object.entries(wanted)) {
       await load(`/journal?${new URLSearchParams({ by: name })}`);
       const chosen = await until("the choice", () => all("#main button").find((it) => it.textContent.startsWith("Only ")));
@@ -2698,7 +2726,7 @@ async function faces(step) {
         return short.length === 4 ? `#${[...short.slice(1)].map((one) => one + one).join("")}` : short;
       };
       const ink = light(hex(value("--ink")));
-      const tones = rules.map((rule) => /^\.tone-([a-z]+)$/.exec(rule.selectorText ?? "")?.[1]).filter(Boolean);
+      const tones = [...new Set(rules.map((rule) => /^\.tone-([a-z]+)$/.exec(rule.selectorText ?? "")?.[1]).filter(Boolean))];
       is(`all of them: ${tones}`, tones.length === 8);
       for (const tone of tones) {
         const ground = light(hex(value(`--${tone}`)));

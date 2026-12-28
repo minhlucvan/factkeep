@@ -424,15 +424,18 @@ fn a_page_is_found_from_anywhere() {
     has(&tab.browser.heard(), "searchbox \"Find a page, or ask\" focused=true");
     tab.browser.write("tea");
     tab.until("document.querySelector('.finder [role=status]').textContent === '12 pages'");
-    assert_eq!(tab.run("document.querySelectorAll('.finder .lst > li').length"), 7);
+    assert_eq!(tab.run("document.querySelectorAll('.finder ul > li').length"), 7);
     has(&tab.browser.heard(), "status \"\" live=\"polite\"");
     tab.browser.press(&["ArrowDown", "ArrowDown", "ArrowUp"]);
-    let first = tab.run("document.querySelector('.finder .lst > li a').textContent");
+    let first = tab.run("document.querySelector('.finder ul > li a').textContent");
     assert_eq!(json!(tab.here()), first);
     tab.browser.press(&["ArrowUp", "ArrowUp"]);
-    assert_eq!(tab.here(), "New page “tea”", "from the box the way up leads to the end");
+    assert!(tab.here().starts_with("Ask “tea” on this page"), "from the box the way up leads to the end");
+    tab.browser.press(&["ArrowUp"]);
+    assert_eq!(tab.here(), "New page “tea”");
     tab.browser.press(&["ArrowUp"]);
     assert_eq!(tab.here(), "Show all 12", "all that was found stands above it");
+    assert_eq!(tab.run("document.activeElement.offsetHeight >= 34"), true, "who comes to it sees it");
     tab.browser.press(&["Escape"]);
     assert_eq!(tab.here(), "Find or ask", "the keyboard is back");
     tab.browser.press(&["Enter"]);
@@ -443,7 +446,7 @@ fn a_page_is_found_from_anywhere() {
     tab.browser.press(&["Escape", "Enter"]);
     tab.browser.write("tea");
     tab.until("document.querySelector('.finder [role=status]').textContent === '12 pages'");
-    tab.browser.press(&["ArrowUp", "ArrowUp", "Enter"]);
+    tab.browser.press(&["ArrowUp", "ArrowUp", "ArrowUp", "Enter"]);
     tab.until("document.querySelectorAll('#main .lst > li').length === 12");
     assert_eq!(
         tab.run("[location.search, !!document.querySelector('.finder'), document.activeElement.id]"),
@@ -1103,12 +1106,12 @@ fn forty_agents_push_nothing_away() {
     // Enter opens the first that is found, so that one looks chosen.
     tab.browser.press(&["Mod+k"]);
     tab.browser.write("helper");
-    tab.until("document.querySelectorAll('.finder .lst > li').length > 1");
-    let grounds = "new Set([...document.querySelectorAll('.finder .lst > li')].slice(0, 2).map((it) => getComputedStyle(it).backgroundColor)).size";
+    tab.until("document.querySelectorAll('.finder ul > li').length > 1");
+    let grounds = "new Set([...document.querySelectorAll('.finder ul > li > a')].slice(0, 2).map((it) => getComputedStyle(it).backgroundColor)).size";
     assert_eq!(tab.run(grounds), 2);
     assert_eq!(
-        tab.run("document.querySelector('.finder .lst > li').innerText.split('\\n').at(-1)"),
-        "in Agents"
+        tab.run("document.querySelector('.finder ul > li').innerText.split('\\n').at(-1)"),
+        "in People and agents"
     );
     tab.ends_clean();
 }
@@ -1247,7 +1250,7 @@ fn pictures_of_the_frame() {
         tab.go("/people", "document.querySelectorAll('#main .lst > li').length > 5");
         tab.browser.press(&["Mod+k"]);
         tab.browser.write("shop");
-        tab.until("document.querySelector('.finder .lst > li')");
+        tab.until("document.querySelector('.finder ul > li')");
         shot(&mut tab, &folder, "find", look, "", "true", "0");
         assert_eq!(tab.run("window.broken"), json!([]));
     }

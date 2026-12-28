@@ -903,7 +903,7 @@ fn decided(shown: &mut Value, decision: Option<Decision>, ruling: Option<Ruling>
     let act = decision.as_ref().map(|decision| decision.act);
     if let Some(ruling) = ruling {
         let name = match (ruling.accepted, act) {
-            (true, None | Some(Act::Approve | Act::Comment)) => Some("accepted"),
+            (true, None | Some(Act::Approve | Act::LetOn | Act::Comment)) => Some("accepted"),
             (false, None) => Some("held"),
             _ => None,
         };
@@ -915,8 +915,13 @@ fn decided(shown: &mut Value, decision: Option<Decision>, ruling: Option<Ruling>
     let Some(mut decision) = decision else { return };
     let length = decision.why.as_ref().map_or(0, |why| why.chars().count());
     decision.why = decision.why.map(|why| why.chars().take(WORDS).collect());
+    // An agent reads the words, and a program the act. Neither may take this for an approval.
+    let means = (decision.act == Act::LetOn).then(|| Act::let_on(decision.by.as_deref()));
     shown["decision"] = json!(decision);
     shown["decision"]["proved"] = json!(true);
+    if let Some(means) = means {
+        shown["decision"]["means"] = json!(means);
+    }
     if length > WORDS {
         shown["decision"]["why_length"] = json!(length);
     }

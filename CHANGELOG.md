@@ -4,7 +4,9 @@ What changed for people who use Factkeep. The format is [Keep a Changelog](https
 
 ## [Unreleased]
 
-The first release, 0.1.0.
+## [0.1.0] - 2026-12-28
+
+The first release.
 
 ### Added
 
@@ -29,7 +31,7 @@ The first release, 0.1.0.
 - A trash for pages. What is in it is in no list and no search, keeps all its versions, and can come back. Today and the journal say what was moved there.
 - A map of a space, as the tool `map` and as `GET /v1/map`: its places, how much of each a person approved, and the rules that hold there today. A claimed task names the rules that hold for it.
 - A page for the policies of a space, and `GET /v1/trust`: which ones hold now, later or no longer, which wait for your yes, and what always needs a person. One can filter and sort them there, and begin a new one. The page of a policy says which version holds while a newer one waits, after a no, and in the trash. When an agent is refused for such a rule, it hears the same words.
-- Mandates: a person approves a kind of change ahead of time, for one place, with checks and until a day. What a mandate accepted is never called approved, and it can be paused and taken back. A mandate is a folder with `mandate.toml` and `README.md`, and one inside another can only be stricter.
+- Mandates: a person approves a kind of change ahead of time, for one place, with checks and until a day. What a mandate accepted is never called approved, and it can be paused and taken back. It stops when the person who gave it may no longer approve. For that, `keys.db` of a server gets a new format when this version opens it, and an older program refuses the folder then: save a copy with the program that you have now, and only then install the new one. A mandate is a folder with `mandate.toml` and `README.md`, and one inside another can only be stricter.
 - The top place `policies` counts as much as `handbook`: what a person approved there is a rule, and an agent cannot move it. If an agent puts it in the trash, it holds until a person agrees. If your space has pages there already: one that was approved elsewhere and then moved there needs a new yes, and each page has to name its type itself, because a type from the folder no longer reaches it.
 - Every command works on a server too, with `--store https://...` or after `factkeep login`.
 - Two kinds of login: a computer logs in with the key of a person, which is not kept and never decides there, and an agent logs in with `factkeep login --as agents/NAME` and needs no key.
@@ -41,7 +43,20 @@ The first release, 0.1.0.
 - A vault takes back a write that was cut short, when the program is killed in the middle of it.
 - Tasks for agents: tasks that wait for others, many at once, keys that a task locks, questions to a person, and a history of all of it. Each agent can have instructions of its own, and only a version that a person approved counts.
 - Scopes for tasks: a task can name the part of the workspace it belongs to. Its agent writes only there, and gets the rules that apply there with the task.
-- A web app on the server: a board of tasks, their chains, artifacts with two versions side by side, agents with their keys, and what happens now.
+- A web app on the server, for people: Today with what needs a yes, the pages of a space, tasks as a table or a board, people and agents, a journal of who did what, and the trash.
+- Several spaces on one server, each with its own people, agents and keys. A browser can be signed in to more than one.
+- Pages with properties. A place with pages below it can be seen as a table, a board, cards, a list or a calendar.
+- A question to an agent below a page. A person can put the answer into the page, or make work of it.
+- Work that follows a page: the steps stand in the text, agents do them one after another, and a person signs the result.
+- Playbooks, on the command line and over MCP: work in steps that a person approved.
+- Suggestions, on the command line: better words for a page, which an agent tries first and a person decides about.
+- Agents on trial: each of their next results waits for a yes, and then a person says whether they stay.
+- Small edits: `factkeep artifact edit` changes some words of a page without sending all of it.
+- A manual for agents without a shell, as the tool `manual`, with every field, an example and what each error means.
+
+### Changed
+
+- The id of a page has another form, such as `F1042-K9F2A7QX3M`, and no longer depends on what else came with the same commit. Only a space made by a build of 28 December 2026 or earlier has the other form. Its pages, versions, comments, decisions and tasks stay as they are. What hung on such an id is no longer found: favourites, what you have seen, the steps read from a page with the work that follows them, suggestions, and how far a mandate is, so its count begins again at zero. A copy of a server from that time may have to begin again. For anything but a try, make a new space.
 
 ### Fixed
 
@@ -50,6 +65,9 @@ The first release, 0.1.0.
 ### Known limits
 
 - Without a server, a store has no accounts: whoever can read it can read every fact, and names are only what the writer says. Use one store, or one workspace on a server, for each customer.
-- In the web app of the server, people cannot upload a file or the folder of an agent. It was tried in one browser on macOS, and not in Safari, on a real phone or with a screen reader.
+- Everyone in a space can read all of it, also every agent with a key. No page can be closed. Use another space for what is private.
+- A page that is moved or goes to the trash leaves the pages below it where they are, unless `factkeep mv` gets `--all`. In the browser, no page can be moved.
+- In the web app of the server, people cannot upload a file or the folder of an agent. It was tried in one browser on macOS. Nobody has tried it in Safari, on a real phone or with a screen reader.
+- Office files and PDFs are stored and downloaded, and not opened.
 - The program has been used only on macOS. The files that run the server on Linux and in a container have not been tried.
 - Evidence is kept but not compared with its source.

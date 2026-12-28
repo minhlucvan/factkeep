@@ -138,6 +138,7 @@ pub fn take_back(root: &Path, git: &Git, lock: &File) -> Result<Option<String>, 
     for file in &journal.files {
         files::remove_temporary(root.join(&file.path).parent().unwrap_or(root), journal.process);
     }
+    files::remove_temporary(&git.dir, journal.process);
     end(git);
     Ok(None)
 }

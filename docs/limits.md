@@ -4,12 +4,14 @@ What does not work in Factkeep 0.1, what can surprise you, and what nobody has t
 
 ## Not there yet
 
-- **No release.** There is no download and no package. You build it from this repository.
-- **No upload in the browser.** You write a page there, but a file comes in through the [command line](commands.md#work-in-a-team) or [a folder that is in step](folder.md).
+- **No package.** You build the program from this repository.
+- **No upload in the browser,** and no place for files there. You write a page, but a file comes in through the [command line](commands.md#work-in-a-team) or [a folder that is in step](folder.md).
 - **Office files and PDFs are only stored and downloaded.** Nothing here opens an Excel, Word, PowerPoint or PDF file, finds words in it, or shows what changed in it. A file with macros, such as `.xlsm`, is sent without a type. A folder in step leaves all of them out.
+- **A page moves only with [`factkeep mv`](commands.md#mv),** not in the browser, and only with `--all` do the pages below it go along. Those stay also when a page goes to the trash.
+- **The page of an agent shows no skills.** They are among its files. No mandate decides by a script of yours: it has only the checks that [the command](commands.md#mandate) lists. Tools of a team do run scripts, on [a computer of yours](#scripts-of-a-team).
 - **[Small edits](commands.md#artifact-edit) are not in MCP.** An agent without a shell sends the whole page.
 - **The app shows no playbooks from a file yet,** beyond the yes to one and the tasks of a run. They are for the [command line](commands.md#playbook) and MCP. In the app, [work follows a page](start.md#work-that-comes-again).
-- **No walls inside a store.** Factkeep cannot hide one part of a store from a person who can read the rest. Use one store, or one workspace on a [server](server.md), for each customer.
+- **No walls inside a store.** Everyone in a space can read all of its pages, and no page or folder can be closed. That includes what is stored for the page **Today** of a person, at `sys/today/`. The app shows it only to them, and only they can write there. But everyone with a key of the space, also an agent, can read it with a command or a tool, and a copy holds it. Use one store, or one workspace on a [server](server.md), for each customer.
 - **A [scope](agent-team.md#rules-for-one-part-of-the-work) is no wall either.** It keeps an agent in its part of the work, but not one that wants to get out. An agent is free again when it gives its task up, takes one without a scope, or says that it is another agent or another running copy. Without a server, `factkeep serve --mcp` counts as the copy that claimed only if both have the same `FACTKEEP_AGENT` and `FACTKEEP_INSTANCE`. It also gets past if it changes the files of a vault by hand, if a program without a name in `X-Factkeep-Instance` asks for a task elsewhere without its claim and then takes that task itself, or if one program writes in the same moment in which another of the same copy claims.
 - **The hook that holds an agent to its tools is a help and no wall.** It reads files in your own [settings folder](commands.md#keep-an-agent-at-work-in-claude-code), and whoever can delete them is past it.
 - **No proof of who wrote** without a server. The names on a version are what the writer said. On a [server](server.md), the name comes from the key.
@@ -28,11 +30,13 @@ Some names are kept for Factkeep, so that a later version can use them without c
 - **A value that is an object with one single name starting with `_`**, such as `{"_artifact": ...}`. An object with more names, or such a name deeper in a value, is yours.
 - **The key `sys` and every key below it**, such as `sys/reviews/...`, where the review app keeps comments and decisions.
 
-This version knows `_artifact`, `_tip`, `_review`, `_task`, `_lock`, `_edge`, `_triggers`, `_run`, `_folder`, `_member`, `_ruling`, `_tally`, `sys/reviews/`, `sys/tasks/`, `sys/drafts/`, `sys/locks/`, `sys/triggers/`, `sys/runs/`, `sys/folders/`, `sys/agents/`, `sys/tallies/`, `sys/today/` and `sys/edge`. It refuses to write any other, also with `--dry-run`, and says what to do instead. Tasks, locks, runs, members and how far the triggers are change only through a team, not as plain facts. `factkeep mv` moves nothing into or out of `sys`.
+This version knows `_artifact`, `_tip`, `_review`, `_task`, `_lock`, `_edge`, `_triggers`, `_run`, `_steps`, `_suggestion`, `_folder`, `_member`, `_ruling`, `_tally`, `sys/reviews/`, `sys/tasks/`, `sys/drafts/`, `sys/locks/`, `sys/triggers/`, `sys/runs/`, `sys/steps/`, `sys/suggestions/`, `sys/folders/`, `sys/agents/`, `sys/tallies/`, `sys/today/` and `sys/edge`. It refuses to write any other, also with `--dry-run`, and says what to do instead. Tasks, locks, runs, members and how far the triggers are change only through a team, not as plain facts. `factkeep mv` moves nothing into or out of `sys`.
 
 `find`, `check`, `due` and `get` without a key leave out what is in those places. Name one to see it: `factkeep find --scope sys/reviews`.
 
 **Agents can read what a [mandate](commands.md#mandate) allows,** with each limit, and the reason of each answer names the limit too. So a mandate stops mistakes. It does not hide from a writer how far they can go.
+
+**Each save asks whether the giver of a mandate may still approve,** once for each mandate that covers it. On a server, the answer comes from the file with the keys. Nobody has measured what that costs with many mandates.
 
 **A decision counts before a mandate, also at the same moment.** That holds for the fact itself and for the one that `agrees-with` compares it with. If something further away changes at that very moment, such as a source below the compared fact, the change can still be accepted by what was true just before.
 
@@ -73,10 +77,10 @@ The names of fields and settings can still change before 1.0. The [changelog](..
 
 ## SQLite
 
-- **Close every program that uses the store before you copy its file.** While one is open, the newest facts can be in the file next to it, `facts.db-wal`. A copy of only `facts.db` misses them, and nothing warns you.
+- **Close every program that uses the store before you copy its file.** While one is open, the newest facts can be in the file next to it, `facts.db-wal`. A copy of only `facts.db` misses them, and nothing warns you. [Save your facts](backup.md#one-file) shows the whole way.
 - The program must be able to write in the folder, also when you only read.
 - Keep the file on a disk of the computer itself. A network drive was not tested.
-- A newer version of Factkeep can upgrade the file. An older one then refuses it.
+- **Make a copy before you update Factkeep.** A newer version can give the file a new format when it first opens it, and an older one then refuses the file. For a server, use [`factkeep server backup`](server.md#back-it-up).
 
 ## A folder in step
 
@@ -150,7 +154,7 @@ What [`factkeep folder`](folder.md) cannot do, or was not tested for:
 - **A tip does not show that it helps.** Its record counts what people decided about the results of tasks that used it. If a task used three, each gets the same outcome. An agent can also name one that it did not use, or leave out one that it did.
 - **Tips are found by words, not by meaning.** A claim gives at most five: first those a person approved, then those that share the most words with the task. One that says the same in other words can be missed.
 - **A claim gets slower with each use of the tips that fit it,** because the uses are counted again each time. With 20 tips, each used by 5,000 finished tasks, a claim took 46 ms in the median, and 58 ms or less in 99 of 100 cases. That was measured once on one Mac, over SQLite without a server. A claim that no tip fits took 6 ms.
-- A program keeps a list of all tasks in memory, and reads all of them when it starts.
+- **A program keeps a list of all tasks in memory,** also of those that are over, and reads all of them when it is first asked for one after a start. With 100,000 finished tasks, each with a result, a server took about 440 MB, and that first answer took 1.1 seconds. That was measured on one Mac.
 
 ## Scripts of a team
 

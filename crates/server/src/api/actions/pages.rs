@@ -116,7 +116,8 @@ pub(crate) async fn decide(
         let is_yes = act == Act::Approve;
         let problem = if is_yes { holds::take_marks(&own, caller, &key, saw) } else { None };
         let page = told(caller, key, saw);
-        let Some(Decided { at, opened, begun, opened_tasks, begun_tasks, stands, mandates }) = decided else {
+        let Some(Decided { at, opened, begun, opened_tasks, begun_tasks, stands, mandates, .. }) = decided
+        else {
             return Ok(DecidedPage {
                 page,
                 decision: None,

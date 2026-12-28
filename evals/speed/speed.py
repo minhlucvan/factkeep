@@ -62,6 +62,11 @@ def pages(program, size):
             filled, done = now() - begun, many
             server.stop()
             row = {"pages": many, "fill_s": round(filled, 1), "start_ms": round(server.start(), 1), "first_table_ms": round(server.ask(*routes.TABLE)[1], 1), "first_search_ms": round(server.ask(*routes.search("word17"))[1], 1)}
+            # The stop above comes while the index is still being made. Now it is whole, as on a usual day.
+            server.stop()
+            server.start()
+            row["restart_table_ms"] = round(server.ask(*routes.TABLE)[1], 1)
+            row["restart_search_ms"] = round(server.ask(*routes.search("word17"))[1], 1)
 
             def save():
                 nonlocal version
@@ -373,7 +378,7 @@ def numbers(name, result):
         for field, value in row.items():
             if isinstance(value, dict) and value.get("p50") is not None and field != "own_late":
                 found[f"{begins}.{field}.p50"] = value["p50"]
-            elif field in ("start_ms", "first_table_ms", "first_search_ms", "memory_mb", "processor_ms", "kb"):
+            elif field in ("start_ms", "first_table_ms", "first_search_ms", "restart_table_ms", "restart_search_ms", "memory_mb", "processor_ms", "kb"):
                 found[f"{begins}.{field}"] = value
     return found
 

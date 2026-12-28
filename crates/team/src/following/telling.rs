@@ -8,7 +8,7 @@ use factkeep_core::{Approval, approval};
 
 use crate::Error;
 use crate::index::{Touched, by_a_person};
-use crate::shapes::{Followable, Happened, News, Role, RunEvent, RunStory, SeenBy, Who};
+use crate::shapes::{Followable, Happened, News, ResultOfWork, Role, RunEvent, RunStory, SeenBy, Who};
 use crate::team::{Team, is_ours};
 
 impl<S: Store> Team<S> {
@@ -87,6 +87,19 @@ impl<S: Store> Team<S> {
         Ok(news)
     }
 
+    /// The results of work that nobody has put anywhere, that of the newest work first. Nothing of work whose page, or the
+    /// page that it follows, they may not read. Needs `read`.
+    pub async fn results_of_work(&self, who: &Who) -> Result<Vec<ResultOfWork>, Error> {
+        self.may(who, Role::Read, "looking for results of work")?;
+        self.refresh().await?;
+        let mut all = self.index().results_of_work();
+        all.retain(|(one, follows)| {
+            one.work.page.id.as_ref().is_some_and(|id| self.reads_page(who, id))
+                && self.reads_page(who, follows)
+        });
+        Ok(all.into_iter().map(|(one, _)| one).collect())
+    }
+
     /// A signature is one commit with the yes to each result. So the decisions of that commit say what was signed.
     async fn what_was_signed(
         &self,
@@ -149,26 +162,24 @@ fn of_the_run(records: &[Record]) -> Vec<(CommitId, Happened)> {
     let mut before: Option<Run> = None;
     for record in records {
         let Some(run) = Run::read(&record.fact) else { continue };
-        let mut add = |what, step: Option<&String>, to: Option<&String>, why: &str| {
+        let mut add = |what, step: Option<&String>, to: Option<&String>, why: &str, gave: &[Dependency]| {
             let (commit, one) = event(record, what);
-            told.push((
-                commit,
-                Happened { step: step.cloned(), to: to.cloned(), why: why.to_owned(), ..one },
-            ));
+            let (step, to, why, gave) = (step.cloned(), to.cloned(), why.to_owned(), gave.to_vec());
+            told.push((commit, Happened { step, to, why, gave, ..one }));
         };
         let Some(old) = &before else {
-            add(RunEvent::Started, None, None, &run.why);
+            add(RunEvent::Started, None, None, &run.why, &[]);
             before = Some(run);
             continue;
         };
         for back in run.sent_back.iter().skip(old.sent_back.len()) {
-            add(RunEvent::SentBack, Some(&back.from), Some(&back.to), &back.said.why);
+            add(RunEvent::SentBack, Some(&back.from), Some(&back.to), &back.said.why, &back.gave);
         }
         for (step, said) in run.skipped.iter().filter(|(step, _)| !old.skipped.contains_key(*step)) {
-            add(RunEvent::Skipped, Some(step), None, &said.why);
+            add(RunEvent::Skipped, Some(step), None, &said.why, &[]);
         }
         if let Some(said) = run.stopped.as_ref().filter(|_| old.stopped.is_none()) {
-            add(RunEvent::Stopped, None, None, &said.why);
+            add(RunEvent::Stopped, None, None, &said.why, &[]);
         }
         before = Some(run);
     }

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 
 import type { Called, PageNow, PageStep, PageSteps, PageStepsRead, RunLine, RunList } from "../../client/shapes.ts";
 import { Label } from "../../design/label.tsx";
@@ -57,7 +57,7 @@ type Own = {
   stands?: (place: number) => Stands;
   /** How much work is at a step. */
   count?: readonly number[];
-  /** Stands below the map while a step is chosen. */
+  /** Stands below the words of the chosen step. */
   more?: (place: number) => ReactNode;
   /** Stands there while none is chosen. */
   rest?: ReactNode;
@@ -66,39 +66,50 @@ type Own = {
   of: string;
 };
 
-/** The steps beside each other. A press on one shows its words, and one more takes them away. */
+/** The steps below each other, each in a row. A press on one shows its words right below it, and one more takes them away. */
 export function StepMap({ steps, stands = (at) => (steps[at]?.is_yes ? "yes" : ""), count = [], more, rest, hasWords = true, of }: Own) {
   const [chosen, setChosen] = useState<number>();
-  const step = chosen === undefined ? undefined : steps[chosen];
   return (
     <>
-      <div className="map" role="group" aria-label={`Steps of ${of}`}>
+      <div className="map rows" role="group" aria-label={`Steps of ${of}`}>
         {steps.map((one, at) => {
           const is = stands(at);
           const here = count[at] ?? 0;
           return (
-            <button key={at} type="button" className={`stp ${is === "out" ? "" : is}`.trim()} aria-pressed={chosen === at} aria-current={is === "now" ? "step" : undefined} onClick={() => setChosen(chosen === at ? undefined : at)}>
-              <b>
-                {is === "ok" ? <Sign name="tick" /> : `${at + 1}.`} <bdi>{one.title}</bdi>
-              </b>
-              <span className="soft">
-                {one.role && is !== "out" && <><bdi>{one.role}</bdi>: </>}
-                {is === "out" ? "left out" : one.who ? <bdi>{nameOf(one.who)}</bdi> : "nobody yet"}
-              </span>
-              {is === "ok" && <span className="unseen">, done</span>}
-              {one.is_yes && <span className="unseen">, a yes</span>}
-              {here > 0 && <Label tone={one.is_yes ? "yellow" : "blue"}>{here} here</Label>}
-            </button>
+            <Fragment key={at}>
+              <button type="button" className={`stp ${is === "out" ? "" : is}`.trim()} aria-pressed={chosen === at} aria-current={is === "now" ? "step" : undefined} onClick={() => setChosen(chosen === at ? undefined : at)}>
+                <b>
+                  <span className="nr">
+                    {is === "ok" ? (
+                      <Sign name="check" />
+                    ) : (
+                      <>
+                        {at + 1}
+                        <i>.</i>
+                      </>
+                    )}
+                  </span>{" "}
+                  <bdi>{one.title}</bdi>
+                </b>
+                <span className="soft">
+                  {one.role && is !== "out" && <><bdi>{one.role}</bdi>: </>}
+                  {is === "out" ? "left out" : one.who ? <bdi>{nameOf(one.who)}</bdi> : "nobody yet"}
+                </span>
+                {is === "ok" && <span className="unseen">, done</span>}
+                {one.is_yes && <span className="unseen">, a yes</span>}
+                {here > 0 && <Label tone={one.is_yes ? "yellow" : "blue"}>{here} here</Label>}
+              </button>
+              {chosen === at && (hasWords || more) && (
+                <div className="says">
+                  {hasWords && <StepWords step={one} />}
+                  {more?.(at)}
+                </div>
+              )}
+            </Fragment>
           );
         })}
       </div>
-      {step && chosen !== undefined && (
-        <>
-          {hasWords && <StepWords step={step} />}
-          {more?.(chosen)}
-        </>
-      )}
-      {!step && rest}
+      {chosen === undefined && rest}
     </>
   );
 }

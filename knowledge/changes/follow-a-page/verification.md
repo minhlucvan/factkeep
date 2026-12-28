@@ -114,6 +114,8 @@ following: FAILED. 142 passed; 18 failed; 80 ignored
 
 The 18 are nine tests, each in memory and in SQLite. Two are older ones that now want a name where an address stood. `a_place_that_means_something_else_by_a_sign` passed at once, because no page had a sign yet; the breaks show that it sees something. Later `nobody_hears_of_work_that_they_may_not_read` was made stricter and failed again: the line of the work was gone, but the line of its page still told that it was made.
 
+**4.7,** `cargo test -p factkeep-team --test following`, with the new field left empty: 164 passed, 6 failed. `what_came_with_sending_it_back_is_no_result`: the second page of the same name was a conflict with the first one. `only_a_new_page_goes_with_sending_it_back`: the page of the return was among the results. The first form of `a_result_that_rests_on_what_was_sent_along_brings_it` had a mistake of the test: a draft cannot be an input, so a fact names it now. Two passed at once: a page handed in again, because nothing went away yet, and the mandate. The breaks show what they see. In the app, `a page that came with sending the work back is linked there by its title` was red, because no list names a draft.
+
 ## Green
 
 **1.1 and 1.2,** the same command: lib 71, `earlier` 4, `shapes` 9 and `tree` 14 passed, none failed. `cargo check -p factkeep-team --tests` finishes, so the shapes fit the code that builds them. The shapes test leaves out each optional field in turn, so runs, tasks and drafts of before are read as they were.
@@ -166,6 +168,8 @@ The tools have at most 10,000 characters, by the test `the_tools_are_short`.
 
 Other programs were at work at the same time.
 
+**4.7.** The whole of `cargo test -p factkeep-team`: 39 programs, 1,281 passed, 0 failed, 588 ignored. After that one place was written in another way for Clippy, and `following` ran again: 174 passed. Contract and core passed with the change. Web: 570 passed.
+
 ## Breaks on purpose
 
 Each of 26 changes to `crates/core/src/steps*` was made alone in a copy, and at least one test failed:
@@ -200,7 +204,64 @@ Three were not caught at first: code left out in silence, a name in the words of
 
 **4.6:** 19 changes to the team, each alone. 17 failed a test at once. Two failed one only after new cases: an address in the line of the person who started a work, and the question of an agent that was changed. Both breaks of the server failed `the_app_gets_the_look_and_the_news_of_work`: no look for the news of work, and none for the pages to follow. The rule for the page that a work follows was red before its code: Dora, who may not read that page, heard of both works.
 
+**A yes before the signature, 2026-12-28.** Cleo, who may approve and does not sign this work, could say yes to one result of it with a place of its own. It stood there, approved, before Ana had signed. `cargo test -p factkeep-team --test following` without the refusal, on fc42722a with the first test:
+
+```text
+a_yes_to_a_result_does_not_pass_the_signature: called `Result::unwrap_err()` on an `Ok` value:
+  Decided { …, stands: Some(Dependency { key: Key("news/early"), version: Version(1), id: None }), … }
+test result: FAILED. 160 passed; 2 failed; 81 ignored
+```
+
+With all four tests and the refusal switched off, over both stores: three of them fail, and so does `an_agent_does_not_choose_the_place`, whose last part said that a yes to the draft alone is taken and now says that it is refused. The fourth new test, for work in which no signature comes, passes at once, as it must.
+
+```text
+test result: FAILED. 160 passed; 8 failed; 84 ignored
+```
+
+One yes stays: a step of an agent on trial waits for a yes before the next one begins, and without it that work would stand still for good. It puts the draft nowhere, and naming a place with it is refused.
+
+With the refusal, `cargo test -p factkeep-team`: 1275 passed, 0 failed, 585 ignored (over a vault).
+**4.7:** 7 changes, each alone. Six failed a test: all drafts go along, also a result from before; a result that rests on one brings nothing; cites are left out; what such a page cites itself is left out; the rule of mandates without drafts (`nothing_of_our_own_is_ever_covered`); and that rule without the claim of whoever writes (`no_mandate_accepts_what_was_sent_along`). The seventh hid drafts only from the look at the claim and failed nothing, because no mandate covers anything below `sys/` in the first place. So that place has the guard now.
+**4.8:** nine changes to the team, each alone: the page of the work and the page that it follows not asked, work in the trash, a text with many properties, a word that means something else in the list, a sign that the author chose, a cover, a mandate, and results of other tasks. Eight failed a test at once. The ninth, a sign on a mandate, failed one after `a_mandate_from_a_step_waits_where_it_stands` looked at the words too.
+
+## 4.8 What the design shows in lists
+
+**Red**, with the three rules switched off, in memory and in a file:
+
+```text
+$ cargo test -p factkeep-team --test following
+test the_list_says_what_a_work_is_about::memory ... FAILED
+test a_signed_result_has_a_sign::memory ... FAILED
+test a_result_without_a_place_is_found_by_who_may_read_the_work::memory ... FAILED
+  left: []
+ right: [Key("sys/drafts/2026-03-01-a2380e4194bc/step-1/1"), ... step-2/1, ... step-3/1]
+test a_list_without_them_changes_no_word::memory ... FAILED
+  left: "Milk costs 1.20"
+ right: "---\nicon: doc\ncolor: grey\n---\n\nMilk costs 1.20"
+```
+
+**Green:** the whole of `cargo test -p factkeep-team`: 1,273 passed, 0 failed, 584 ignored. The four new or changed tests and two more over a vault: 6 passed. Clippy with all targets of the team: nothing.
+
+**Tests that ask for something else now.** A signed result has a sign above its words, so `a_list_without_them_changes_no_word`, `ana_signs_all_of_it_in_one_commit` and `following_random` take exactly this sign off before they compare every word.
+
+**A promise that got an exception.** `saved-index` said that a draft is in no search. The design finds "What is new in release 13, in Release 13", and the design counts. So a search says results of work beside its pages. They are not in `found` and not in `total`, and `A draft waits` holds for every other draft as before.
+
+**The server part of 4.8** and its tests are written, and neither compiled nor run: `drafts` in `crates/server/src/listing.rs`, `a_search_finds_a_result_with_its_work_and_no_list_does`, and the samples in `web/client/shapes.test.ts`. `docs/openapi.json` is not written anew. On this base the server does not give the team its walls, so who may read is only tested in the team.
+
+**Let on is not approved.** The yes to a step on trial was stored as `approve`, so the next agent got the draft as approved before the signature. Red first, over memory and SQLite:
+
+```text
+what the claim says of it: [Some(Decision { act: Approve, by: Some("people/ana"), why: None })]
+it is handed on as approved, and Ana has not signed
+```
+
+It is an act of its own now, `let_on`. So each program that asks for `approve` leaves it out without knowing of it, and only the rule by which a step goes on takes both. `cargo test` for contract, core, app, review, mcp and team: 2,061 passed, 0 failed, 602 ignored (over a vault).
+
 ## Not run
+
+- `every_door_says_that_a_draft_is_not_signed_yet` in `crates/cli/tests/server/following.rs`, and the lines for `let_on` in the server and the command line: written, and neither compiled nor run. In `docs/openapi.json` three values were added by hand
+- `no_door_lets_a_yes_pass_the_signature` in `crates/cli/tests/server/following.rs`, which asks `/v1/team/review`, `page.decide`, the page for decisions and the command line: written, and neither compiled nor run. No tool of an agent gives a yes. A mandate is held by `no_mandate_signs_a_step`
+- 4.7: the tests over a vault, those of the server, among them that `docs/openapi.json`, where one field was added by hand, is what the server writes, and the walks
 
 - The server part of 4.4 and its tests in `crates/cli/tests/server/following.rs`: written, and neither compiled nor run. The same for the table of the server, where the merge had a conflict
 

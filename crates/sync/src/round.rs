@@ -4,7 +4,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use factkeep_contract::{
-    Artifact, At, Author, CommitId, Folder, Key, Part, Record, Store, Timestamp, Version, is_views,
+    Artifact, At, Author, CommitId, Folder, Key, Part, Record, Store, StoreError, Timestamp, Version,
+    is_views,
 };
 use factkeep_core::{
     Held, Step, folder_problem, gives_orders, goes_back, held_content, held_name, imports, is_page_of,
@@ -16,7 +17,7 @@ use crate::Error;
 use crate::disk::{Disk, Walk, Wrote, hash};
 use crate::error::failed;
 use crate::ignored::Ignored;
-use crate::index::{Kept, Known, Recent, Seen, What};
+use crate::index::{Kept, Known, Recent, Seen, Stood, What};
 use crate::moving::There;
 use crate::page::{Content, Files, is_a_text, is_gone, path_of};
 use crate::rule::{Approved, approved, rule_key};
@@ -52,6 +53,8 @@ pub struct How {
     pub gone: Option<usize>,
     /// So many files get another text from the space, and a person said that this is right.
     pub changed: Option<usize>,
+    /// If the space went back to an earlier state, begin as on the first day. Else it does nothing.
+    pub anew: bool,
 }
 
 /// What a round did, or would do, and what it left alone. Every path is that of a file in the folder.
@@ -95,15 +98,19 @@ pub struct Round {
     /// Where the pages stand that are not the same as their file now, or of which that is not known. It is more than what
     /// `in_step` leaves out, because that one has files that are held back and were the same before.
     pub apart: BTreeSet<Key>,
+    /// The space is no longer what this folder was in step with, as after a backup was brought back. Nothing changed on
+    /// either side, and the rest says what a first round would do.
+    pub went_back: bool,
 }
 
 impl Round {
     /// Whether anything changed on one of the sides.
     pub fn is_news(&self) -> bool {
-        [&self.sent, &self.written, &self.joined, &self.pages_away, &self.files_away]
+        let is_any = [&self.sent, &self.written, &self.joined, &self.pages_away, &self.files_away]
             .iter()
             .any(|paths| !paths.is_empty())
-            || !self.files_moved.is_empty()
+            || !self.files_moved.is_empty();
+        is_any && !self.went_back
     }
 }
 
@@ -167,9 +174,28 @@ pub async fn round<S: Store, F: Files>(
     let rule_key = rule_key(place.name)?;
     let ignored = Ignored::new(disk.root(), &state);
     let disk = disk.marked(&kept.index.mark);
-    let mut side = Side { store, files, rule, rule_key, by, how, disk, kept, round };
-    side.go(&ignored).await?;
+    let mut side = Side { store, files, rule, rule_key, by, how, disk, kept, round: round.clone() };
+    if !side.go(&ignored).await? {
+        // What the index says is about another history. Without it, whatever differs is left as it is and named.
+        side.kept.begin_anew();
+        if how.anew && !how.dry {
+            // A round that is stopped from here on goes on like this too.
+            side.kept.save()?;
+            side.round = round;
+        } else {
+            side.how.dry = true;
+            side.round = Round { went_back: true, ..round };
+        }
+        if !side.go(&ignored).await? {
+            return Err(Error::Wrong("the space changed its history just now: try again".into()));
+        }
+    }
     Ok(side.round)
+}
+
+/// The newest thing that happened to one of these facts, or what is newer.
+fn newest_of(newest: Option<Stood>, records: &[Record]) -> Option<Stood> {
+    records.iter().filter_map(Stood::of).chain(newest).max_by_key(|stood| stood.commit)
 }
 
 /// The hash of each file that can be a page. The others are held back.
@@ -251,16 +277,17 @@ impl Many {
 }
 
 impl<S: Store, F: Files> Side<'_, S, F> {
-    async fn go(&mut self, ignored: &Ignored) -> Result<(), Error> {
+    /// Gives `false` if the space has another history than the index. Then nothing was touched.
+    async fn go(&mut self, ignored: &Ignored) -> Result<bool, Error> {
         let walk = self.disk.walk(&self.rule, ignored)?;
+        let there = read_all(&self.disk, &walk, &mut self.round.held);
+        let Some(unreadable) = self.news(&there).await? else { return Ok(false) };
         if !self.how.dry {
             for left in &walk.left {
                 self.disk.rescue_left(left)?;
                 self.round.saved.push(left.clone());
             }
         }
-        let there = read_all(&self.disk, &walk, &mut self.round.held);
-        let unreadable = self.news(&there).await?;
         self.moved_before(&walk, &there);
         self.joined_before();
         self.round.held.extend(walk.held.clone());
@@ -348,7 +375,10 @@ impl<S: Store, F: Files> Side<'_, S, F> {
         self.round.in_step = self.kept.index.files.values().filter(is_in_step).count();
         self.round.upto = self.kept.index.upto;
         self.round.apart = self.apart(&walk);
-        if self.how.dry { Ok(()) } else { self.kept.save() }
+        if !self.how.dry {
+            self.kept.save()?;
+        }
+        Ok(true)
     }
 
     /// Where the pages stand that are not the same as their file. Whoever is told of it takes every other page for the
@@ -380,8 +410,9 @@ impl<S: Store, F: Files> Side<'_, S, F> {
         of_files.chain(index.refused.keys()).cloned().collect()
     }
 
-    /// Reads what changed in the space since the last round. Gives the paths of pages that nobody can read.
-    async fn news(&mut self, there: &There) -> Result<BTreeSet<String>, Error> {
+    /// Reads what changed in the space since the last round. Gives the paths of pages that nobody can read, or `None` if
+    /// the space has another history than the index.
+    async fn news(&mut self, there: &There) -> Result<Option<BTreeSet<String>>, Error> {
         let (index, rule) = (&mut self.kept.index, &self.rule);
         index
             .files
@@ -392,8 +423,13 @@ impl<S: Store, F: Files> Side<'_, S, F> {
         let mut unreadable = BTreeSet::new();
         // New pages where the page of a file stood that is still there.
         let mut early: Vec<Record> = Vec::new();
+        let mut newest: Option<Stood> = None;
         loop {
-            let part = self.store.changed(upto, PAGES).await?;
+            let part = match self.store.changed(upto, PAGES).await {
+                Err(StoreError::UnknownCommit(_)) => return Ok(None),
+                part => part?,
+            };
+            newest = newest_of(newest, &part.records);
             for bad in part.unreadable {
                 if let Some(path) = by_key.get(&bad.key).filter(|path| unreadable.insert((*path).clone())) {
                     let why = format!("its page cannot be read: {}", bad.problem);
@@ -413,6 +449,16 @@ impl<S: Store, F: Files> Side<'_, S, F> {
                 break;
             }
         }
+        // Only now, so that a space that went back while it was read is noticed too.
+        if !self.is_the_same_history().await? {
+            return Ok(None);
+        }
+        if newest.is_none() && self.kept.index.stood.is_none() && upto > CommitId(0) {
+            // The index is from before it said this.
+            let last = self.store.changed(CommitId(upto.0 - 1), 1).await?;
+            newest = newest_of(newest, &last.records);
+        }
+        self.stands_at(newest);
         for record in early {
             if !self.hear(&record, &mut by_key, there) {
                 // The next round hears of it again, when the file has moved.
@@ -423,7 +469,27 @@ impl<S: Store, F: Files> Side<'_, S, F> {
         for (key, (path, why)) in &self.kept.index.refused {
             self.round.waits.push(Waits { path: path.clone(), key: Some(key.clone()), why: why.clone() });
         }
-        Ok(unreadable)
+        Ok(Some(unreadable))
+    }
+
+    /// Whether the newest thing that the index knows is still there.
+    async fn is_the_same_history(&self) -> Result<bool, Error> {
+        let Some(stood) = &self.kept.index.stood else { return Ok(true) };
+        match self.store.history(std::slice::from_ref(&stood.fact), At::Latest).await {
+            Ok(there) => Ok(there.iter().any(|history| stood.is_in(history))),
+            // One damaged fact elsewhere in the space says nothing about this, and stops no folder.
+            Err(StoreError::Unreadable(_)) => Ok(true),
+            Err(error) => Err(error.into()),
+        }
+    }
+
+    /// Remembers this if it is newer than what the index knows.
+    pub(crate) fn stands_at(&mut self, newest: Option<Stood>) {
+        let stood = &mut self.kept.index.stood;
+        let known = stood.as_ref().map(|stood| stood.commit);
+        if let Some(newest) = newest.filter(|newest| Some(newest.commit) > known) {
+            *stood = Some(newest);
+        }
     }
 
     /// Takes in the newest version of one page. Gives `false` if its file still belongs to a page that moved away.
@@ -582,6 +648,10 @@ impl<S: Store, F: Files> Side<'_, S, F> {
     ) -> Result<(), Error> {
         let since = self.how.now.as_millis().saturating_sub(DAY);
         self.kept.index.recent.retain(|recent| recent.at > since);
+        if self.round.went_back {
+            // Nothing happens in this round, so there is nothing to agree to yet.
+            return Ok(());
+        }
         let mut over = Vec::new();
         for part in &self.rule.parts {
             for what in [What::PageAway, What::FileAway, What::Text] {

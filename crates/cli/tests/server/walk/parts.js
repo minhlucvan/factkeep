@@ -2,8 +2,11 @@
 (() => {
   const wrong = [];
   const parts = (color) => {
-    const [r, g, b, a = 1] = color.match(/[\d.]+/g).map(Number);
-    return { rgb: [r, g, b], a };
+    // A mixed color comes as `color(srgb 0.5 0.5 0.5)`, from 0 to 1, and every other one from 0 to 255.
+    if (!/^(rgba?|color)\((?!(?!srgb )[a-z])/.test(color)) throw new Error(`no color that this can read: ${color}`);
+    const [r, g, b, a = 1] = color.match(/[\d.]+(?:e-?\d+)?/g).map(Number);
+    const most = color.startsWith("color(") ? 255 : 1;
+    return { rgb: [r, g, b].map((part) => part * most), a };
   };
   const bright = ({ rgb }) => {
     const [r, g, b] = rgb.map((part) => part / 255).map((part) => (part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4));

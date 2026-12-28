@@ -124,7 +124,7 @@ impl<S: Store> Team<S> {
         })
     }
 
-    /// One line for each mandate that did something since yesterday, is paused or ends soon, and the sample of the last 30
+    /// One line for each mandate that did something since yesterday, is stopped or ends soon, and the sample of the last 30
     /// days at which nobody looked yet, the newest first.
     async fn what_mandates_did(&self, now: Timestamp) -> Result<(Vec<MandateDay>, Vec<Sampled>), Error> {
         let given = self.mandates_given().await?;
@@ -146,7 +146,11 @@ impl<S: Store> Team<S> {
             let ends_soon = one.ends().is_none_or(|ends| ends.as_millis() - now.as_millis() < 14 * DAY);
             let waits = held.get(&one.key).copied().unwrap_or_default();
             let is_over = one.ends().is_none_or(|ends| now > ends);
-            if accepted == 0 && waits == 0 && paused.is_none() && (is_over || !ends_soon) {
+            // One that is over needs more than a yes.
+            let no_giver = self.without_giver(&one).filter(|_| !is_over);
+            let without_giver = no_giver.map(|gone| gone.why().to_owned());
+            let is_stopped = paused.is_some() || without_giver.is_some();
+            if accepted == 0 && waits == 0 && !is_stopped && (is_over || !ends_soon) {
                 continue;
             }
             let own = all
@@ -159,6 +163,7 @@ impl<S: Store> Team<S> {
                 accepted,
                 waits,
                 paused,
+                without_giver,
                 until: one.mandate().filter(|_| ends_soon).map(|mandate| mandate.until.clone()),
                 sample: own.clone().count(),
                 looked: own.filter(|(_, looked, _)| *looked).count(),

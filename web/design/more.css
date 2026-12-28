@@ -142,6 +142,12 @@ a.nav {
   outline: 2px solid var(--act);
   outline-offset: 1px;
 }
+/* A long reason stands beside the name, and not below the sign. Rows with a time are as in the design. */
+@media (min-width: 801px) {
+  .news :where(section, .mandate) > ul > li:not(:has(> .r)) > .x {
+    flex: 1 1 200px;
+  }
+}
 
 /* A line that opens has an arrow, which turns. */
 .opens > summary {
@@ -217,6 +223,20 @@ a.nav {
   text-overflow: ellipsis;
   vertical-align: bottom;
 }
+/* In a line and on a card a label is as quiet as the words around it. In a table and above a column it is not. */
+:is(.lst .a .soft, .card div) .tag {
+  color: light-dark(color-mix(in srgb, var(--ink) var(--quiet-light), var(--soft)), color-mix(in srgb, var(--ink) var(--quiet-dark), var(--soft)));
+}
+/* The grey of the design is too weak on most of these grounds: down to 3.6 to 1, and 4.5 is the least. So each takes as
+ * little of the ink as brings it there, by the lead, 28 December 2026. `label.test.ts` counts it. */
+.tone-grey { --quiet-light: 1%; --quiet-dark: 6%; }
+.tone-red { --quiet-light: 7%; --quiet-dark: 13%; }
+.tone-orange { --quiet-light: 4%; --quiet-dark: 21%; }
+.tone-yellow { --quiet-light: 0%; --quiet-dark: 25%; }
+.tone-green { --quiet-light: 3%; --quiet-dark: 17%; }
+.tone-teal { --quiet-light: 4%; --quiet-dark: 19%; }
+.tone-blue { --quiet-light: 5%; --quiet-dark: 19%; }
+.tone-pink { --quiet-light: 7%; --quiet-dark: 10%; }
 
 /* A collection. The view that is shown opens a menu, and the others are links. */
 .vbar :is(nav, .acts) {
@@ -394,8 +414,9 @@ a.nav {
   font-size: 0.8125rem;
   line-height: 1.35;
 }
+/* In the light the design leaves this grey to the browser. In the dark that one is too weak to be read. */
 .menu input::placeholder {
-  color: var(--soft);
+  color: light-dark(#757575, var(--soft));
   opacity: 1;
 }
 .font-serif {
@@ -535,6 +556,13 @@ main:has(> #news:not(:empty)) {
   margin-bottom: calc(12px + round(down, 1lh, 1px) - 1lh);
   overflow-wrap: anywhere;
 }
+/* The rule above knows one line only. Where the browser can round the height of all lines, it does. */
+@supports (height: calc-size(auto, round(size, 1px))) {
+  #title {
+    height: calc-size(auto, round(size, 1px));
+    margin-bottom: 12px;
+  }
+}
 /* In the design the editing library puts these into the page by itself. Here it may not, and without them a space at the end
    of a line is lost while someone writes. */
 .tiptap {
@@ -640,6 +668,10 @@ main:has(> #news:not(:empty)) {
 /* A link in a line is as high as its letters. This makes it large enough for a finger, and moves nothing. */
 #doc :is(a, .men) {
   padding-block: 3px;
+}
+/* All of a row on Today can be pressed already, and more would make the row higher. */
+#doc .news b > a {
+  padding-block: 0;
 }
 
 /* The name of a page has the colour of its text, as in the design. There it is no link, and so not blue. */

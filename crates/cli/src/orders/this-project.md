@@ -9,7 +9,7 @@ Put every file that you need on the way into the new folder `factkeep-work` in t
 **Change nothing in this folder**, except for the new files of step 1 and the folder `factkeep-work`.
 
 1. {setup}
-2. Choose a short name for yourself, such as `reader`, and run `factkeep login --as agents/reader`.
+2. {come in}
 3. Open `README.md`, `AGENTS.md` and `CLAUDE.md` by name, even if a list of the files does not show them, and the documents that they name. Never read or send keys, passwords or private data of people.
 4. Run `factkeep find`, so that you add nothing that is there.
 5. Propose up to 20 facts that others will need: numbers, dates, decisions, and names of systems. Each has the file it comes from and the exact words:
@@ -25,4 +25,4 @@ Put every file that you need on the way into the new folder `factkeep-work` in t
    factkeep artifact put how-we-work factkeep-work/how-we-work.md --title 'How we work'
    ```
 
-**You are done** when all of it is on the server. Tell the person in a few short sentences how many facts wait for them, and what you were not sure about, with the link to the server. They approve it on Today.
+**You are done** when all of it is on the server. Tell the person in a few short sentences how many facts wait for them, and what you were not sure about. Today does not ask for them, so give the address of each: that of the server, then `/w/` and the name of the fact. If you sent `how-we-work`, give them the address that was printed for it too: it counts only after their yes.

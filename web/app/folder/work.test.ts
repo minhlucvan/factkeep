@@ -32,6 +32,13 @@ test("the list has a line for each work, with how it stands and who started it",
   expect(listOf([...runs, gone], all).all).toBe(4);
 });
 
+// Scenario: web-pages: The list says how work stands
+test("the first line of a work stands in its row, if there is one", () => {
+  const told = run("15", "running");
+  told.work = { ...told.work!, about: "The spring offer." };
+  expect(listOf([told, run("14", "running")], all).groups[0]?.rows.map(({ about }) => about)).toEqual([undefined, "The spring offer."]);
+});
+
 test("two works of one day stand in the order in which they were started", () => {
   // The server orders them by their keys, which have the day and then a part by chance.
   const [first, second, third] = [run("c", "running", "people/ana", "2026-02-06T09:00:00Z"), run("a", "running", "people/ana", "2026-02-06T09:00:00.5Z"), run("b", "running", "people/ana", "2026-02-06T11:00:00Z")];

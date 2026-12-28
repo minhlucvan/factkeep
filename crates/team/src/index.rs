@@ -8,8 +8,8 @@ use std::sync::Arc;
 
 use factkeep_app::Grip;
 use factkeep_contract::{
-    Act, Address, Artifact, Author, Bundle, Changed, CommitId, Dependency, Drafted, FactId, Holder, Key,
-    Lock, Mandate, Marks, Member, Playbook, Question, Record, Review, Ruling, Run, Sees, State, StepOf,
+    Act, Address, Artifact, Author, Body, Bundle, Changed, CommitId, Dependency, Drafted, FactId, Holder,
+    Key, Lock, Mandate, Marks, Member, Playbook, Question, Record, Review, Ruling, Run, Sees, State, StepOf,
     Suggestion, Tally, Task, Timestamp, Tip, Unreadable, Version, is_today, is_views,
 };
 pub(crate) use factkeep_core::by_a_person;
@@ -20,8 +20,9 @@ use factkeep_core::{
 
 use crate::asking::is_agent;
 use crate::day::came_from;
+use crate::following::drafts_under;
 use crate::mandates::Given;
-use crate::members::{Handbook, agents_in};
+use crate::members::{Handbook, agents_in, is_an_agent};
 use crate::placing::is_draft;
 use crate::querying::folder_of;
 use crate::shapes::{BoardLine, Line, Stage, StepAt, Who};
@@ -61,10 +62,10 @@ pub(crate) struct Entry {
     pub agent: Option<Key>,
     pub scope: Option<Key>,
     /// As it was asked. The place of the answer follows from it.
-    pub question: Option<Question>,
+    pub question: Option<Box<Question>>,
     /// The bundle that it asks, where that stands now.
     pub bundle: Option<Dependency>,
-    pub step: Option<StepOf>,
+    pub step: Option<Box<StepOf>>,
     /// The page that it is a question about, until someone closes it.
     under: Option<Dependency>,
     /// Whether it is such a question, also after that.
@@ -106,6 +107,8 @@ struct Page {
     at: Timestamp,
     by: Option<String>,
     title: String,
+    /// The first sentence of its text, if it has one.
+    about: Option<String>,
     /// The folder outside whose file this version holds.
     folder: Option<Key>,
     /// The folder outside that has a file for this page, also if someone changed the page here since.
@@ -118,7 +121,7 @@ struct Page {
 
 impl Entry {
     fn needs_a_yes(&self) -> Vec<Dependency> {
-        needs_a_yes(self.step.as_ref(), self.needs_yes, &self.outputs)
+        needs_a_yes(self.step.as_deref(), self.needs_yes, &self.outputs)
     }
 
     /// What a decision about it can concern this task for.
@@ -176,7 +179,8 @@ pub(crate) struct Index {
     pub names: Names,
     /// The addresses that pages left since the tasks and runs were last led on.
     just_left: BTreeSet<Key>,
-    tasks: HashMap<Key, Entry>,
+    /// In boxes, because the table has room for more than there are.
+    tasks: HashMap<Key, Box<Entry>>,
     /// Every task, the newest request first.
     all: BTreeSet<Newest>,
     /// The tasks that are not over, the oldest first.
@@ -193,6 +197,8 @@ pub(crate) struct Index {
     locks: HashMap<Key, Lock>,
     /// The task that gave the newest version of a fact, for those that a task gave.
     made: HashMap<Key, (Version, Key)>,
+    /// The drafts that a fact rests on or cites, for the facts that do.
+    rests_on_drafts: HashMap<Key, BTreeSet<Key>>,
     pages: HashMap<Key, Page>,
     pages_by_age: BTreeSet<(CommitId, Key)>,
     drafts: HashMap<Key, Draft>,
@@ -386,7 +392,7 @@ impl Index {
 
     /// Where the answer to this question stands.
     pub fn answer_to(&self, task: &Key) -> Option<Key> {
-        let question = self.tasks.get(task)?.question.as_ref()?;
+        let question = self.entry(task)?.question.as_ref()?;
         Some(self.place_now(&question.answer(task)))
     }
 
@@ -428,9 +434,14 @@ impl Index {
         }
     }
 
+    fn entry(&self, key: &Key) -> Option<&Entry> {
+        self.tasks.get(key).map(|entry| &**entry)
+    }
+
     /// A new version can be something else, so nothing of the old one may stay.
     fn forget(&mut self, key: &Key) {
         self.unreadable.remove(key);
+        self.rests_on_drafts.remove(key);
         self.locks.remove(key);
         self.runs.remove(key);
         self.tries.remove(key);
@@ -545,8 +556,8 @@ impl Index {
             agent: task.agent,
             scope: task.scope,
             bundle: task.question.as_ref().map(|question| self.names.link(&question.bundle)),
-            question: task.question,
-            step: task.step,
+            question: task.question.map(Box::new),
+            step: task.step.map(Box::new),
             under,
             is_under,
             asked_by: task.asked_by,
@@ -566,7 +577,7 @@ impl Index {
         for artifact in entry.promised() {
             self.promised.entry(artifact.clone()).or_default().insert(key.clone());
         }
-        self.tasks.insert(key, entry);
+        self.tasks.insert(key, Box::new(entry));
     }
 
     fn wrote_in_run(&mut self, run: &Key, commit: CommitId) {
@@ -590,6 +601,10 @@ impl Index {
     fn take_fact(&mut self, record: Record) {
         let Record { key, id, version, commit, recorded_at: at, fact, by, .. } = record;
         self.versions.insert(key.clone(), version);
+        let drafts = drafts_under(&fact);
+        if !drafts.is_empty() {
+            self.rests_on_drafts.insert(key.clone(), drafts);
+        }
         // The Today of a person is for them alone: it waits for nobody, and it is news for nobody.
         if is_today(&key) {
             return;
@@ -617,6 +632,10 @@ impl Index {
                 commit,
                 at,
                 by: by.clone(),
+                about: match &read.body {
+                    Body::Markdown(text) => following::about(text),
+                    _ => None,
+                },
                 title: read.title,
                 folder,
                 file_of,
@@ -675,7 +694,7 @@ impl Index {
             Turn::Person(why) => Turn::Person(with_noes(why, entry.noes)),
             Turn::Ready
                 if let Some(why) =
-                    entry.step.as_ref().and_then(|step| self.for_nobody(step, entry.agent.as_ref())) =>
+                    self.no_one_takes(entry.step.as_deref(), entry.agent.as_ref(), entry.is_under) =>
             {
                 Turn::Person(why)
             }
@@ -684,7 +703,7 @@ impl Index {
     }
 
     pub fn line(&self, key: &Key, now: Timestamp) -> Option<BoardLine> {
-        let entry = self.tasks.get(key)?;
+        let entry = self.entry(key)?;
         let (stage, state, blocked_by) = match self.turn(key, entry, now) {
             Turn::Ready => (Stage::Ready, State::Open, Vec::new()),
             Turn::Blocked(first) => (Stage::Blocked, State::Open, first),
@@ -698,7 +717,7 @@ impl Index {
             title: entry.title.clone(),
             agent: entry.agent.clone(),
             scope: entry.scope.clone(),
-            question: entry.question.clone(),
+            question: entry.question.as_deref().cloned(),
             step: entry.step.as_ref().map(|step| StepAt { run: step.run.clone(), step: step.name.clone() }),
             asked_by: entry.asked_by.clone(),
             state,
@@ -716,14 +735,14 @@ impl Index {
     pub fn asks_people(&self, key: &Key, now: Timestamp) -> Option<Line> {
         let mut line = self.line(key, now)?.line;
         if let State::Waiting(why) = line.state {
-            line.state = State::Waiting(self.for_people(self.tasks.get(key)?, why));
+            line.state = State::Waiting(self.for_people(self.entry(key)?, why));
         }
         Some(line)
     }
 
     /// The tasks that are not over, the oldest first.
     fn live(&self) -> impl Iterator<Item = (&Key, &Entry)> {
-        self.live.iter().filter_map(|(.., key)| Some((key, self.tasks.get(key)?)))
+        self.live.iter().filter_map(|(.., key)| Some((key, self.entry(key)?)))
     }
 
     /// The tasks that this caller can claim now, the oldest first. One that only sees gets no more than questions.
@@ -765,7 +784,7 @@ impl Index {
     /// The tasks that some instance of this name works on, the oldest first, and which instance.
     fn claimed(&self, name: &Key, now: Timestamp) -> impl Iterator<Item = (&Key, &Entry, &str)> {
         self.claimed_by.get(name.as_str()).into_iter().flatten().filter_map(move |(.., key)| {
-            let entry = self.tasks.get(key)?;
+            let entry = self.entry(key)?;
             let State::Claimed(claim) = &entry.state else { return None };
             holds(claim.until, now).then_some((key, entry, &*claim.instance))
         })
@@ -788,7 +807,7 @@ impl Index {
     /// The task that keeps this caller from claiming another one: it is held, it has a scope, and the caller asked from
     /// it for the other one, outside that scope. So nobody leaves a scope by a task of their own.
     pub fn kept_by(&self, who: &Who, task: &Key, now: Timestamp) -> Option<Key> {
-        self.way_out(who, &self.grips(who, now), self.tasks.get(task)?).cloned()
+        self.way_out(who, &self.grips(who, now), self.entry(task)?).cloned()
     }
 
     fn way_out<'a>(&'a self, who: &Who, grips: &[Grip], entry: &'a Entry) -> Option<&'a Key> {
@@ -802,7 +821,7 @@ impl Index {
         if grips.iter().filter_map(|grip| grip.scope.as_ref()).any(holds) {
             return None;
         }
-        let above = std::iter::successors(entry.parent.as_ref(), |key| self.tasks.get(key)?.parent.as_ref());
+        let above = std::iter::successors(entry.parent.as_ref(), |key| self.entry(key)?.parent.as_ref());
         // Each parent is older than its child, but a store can be changed by hand.
         above.take(MOST_DEPTH as usize + 1).find(|key| grips.iter().any(|grip| grip.task == **key))
     }
@@ -822,7 +841,7 @@ impl Index {
     /// The tasks that a person made of an answer, the oldest first.
     pub fn asked_from(&self, question: &Key) -> Vec<Key> {
         let from = |key: &&Key| {
-            let entry = self.tasks.get(*key);
+            let entry = self.entry(key);
             entry.is_some_and(|entry| {
                 entry.parent.as_ref() == Some(question) && !entry.asked_by.starts_with("agents/")
             })
@@ -867,7 +886,7 @@ impl Index {
         let lately = worked.skip_while(|(at, ..)| *at > now && !is_lately(*at, now));
         let lately = lately.take_while(|(at, ..)| is_lately(*at, now));
         let own = lately.filter(|(.., instance)| !who.chosen || *instance == who.instance);
-        own.filter_map(|(_, key, _)| self.tasks.get(key)).map(|entry| entry.depth).max()
+        own.filter_map(|(_, key, _)| self.entry(key)).map(|entry| entry.depth).max()
     }
 
     /// The task whose work this version is, if it says so.
@@ -892,13 +911,12 @@ impl Index {
     }
 
     pub fn depth(&self, task: &Key) -> Option<u32> {
-        self.tasks.get(task).map(|entry| entry.depth)
+        self.entry(task).map(|entry| entry.depth)
     }
 
     /// The bundle whose question led to this task: its own, or that of the nearest task above it that is one.
     pub fn bundle_of(&self, task: &Key) -> Option<&Key> {
-        let above =
-            std::iter::successors(self.tasks.get(task), |entry| self.tasks.get(entry.parent.as_ref()?));
+        let above = std::iter::successors(self.entry(task), |entry| self.entry(entry.parent.as_ref()?));
         // Each parent is older than its child, but a store can be changed by hand.
         above.take(MOST_DEPTH as usize + 2).find_map(|entry| Some(&entry.bundle.as_ref()?.key))
     }
@@ -981,6 +999,23 @@ impl Index {
         self.handbooks.insert(agent, (seen, book));
     }
 
+    /// Whether a person gave this agent a place in which it does no tasks. The folders of those with a task are read by
+    /// then.
+    pub fn only_sees(&self, agent: &Key) -> bool {
+        let known = self.handbooks.get(agent).filter(|(then, _)| *then == self.seen(agent));
+        known.is_some_and(|(_, book)| book.only_sees())
+    }
+
+    /// The agents with a task that is not over whose folder nobody read since it changed.
+    pub fn agents_to_read(&self) -> BTreeSet<Key> {
+        let agents: BTreeSet<&Key> = self.live().filter_map(|(_, entry)| entry.agent.as_ref()).collect();
+        let is_unread = |agent: &&Key| {
+            let seen = self.seen(agent);
+            seen.0.is_some() && self.handbooks.get(*agent).is_none_or(|(then, _)| *then != seen)
+        };
+        agents.into_iter().filter(|agent| is_an_agent(agent)).filter(is_unread).cloned().collect()
+    }
+
     /// The folders of which pages hold a file, and about which something changed since they were read.
     pub fn folders_to_read(&self) -> Vec<(Key, Seen)> {
         let folders: BTreeSet<&Key> = self.pages.values().filter_map(|page| page.file_of.as_ref()).collect();
@@ -1039,7 +1074,7 @@ impl Index {
 
     /// Every question to a tool, the newest first.
     pub fn questions_asked(&self) -> impl Iterator<Item = (&Key, &Entry)> {
-        let all = self.all.iter().filter_map(|(.., key)| Some((key, self.tasks.get(key)?)));
+        let all = self.all.iter().filter_map(|(.., key)| Some((key, self.entry(key)?)));
         all.filter(|(_, entry)| entry.question.is_some())
     }
 
@@ -1093,7 +1128,7 @@ impl Index {
     }
 
     fn tasks_with(&self, book: &Key) -> impl Iterator<Item = &Entry> {
-        self.uses.get(book).into_iter().flatten().filter_map(|task| self.tasks.get(task))
+        self.uses.get(book).into_iter().flatten().filter_map(|task| self.entry(task))
     }
 
     /// Who worked on tasks that used a tip, in any version, each with how many tasks.
@@ -1150,7 +1185,7 @@ impl Index {
     /// Goes through every task, the newest first, and says how far each is.
     pub fn stages(&self, now: Timestamp) -> impl Iterator<Item = (&Key, &Entry, Stage)> {
         self.all.iter().filter_map(move |(.., key)| {
-            let entry = self.tasks.get(key)?;
+            let entry = self.entry(key)?;
             let stage = match self.turn(key, entry, now) {
                 Turn::Ready => Stage::Ready,
                 Turn::Blocked(_) => Stage::Blocked,
@@ -1164,18 +1199,18 @@ impl Index {
 
     /// Where a task stands in [`Index::stages`]: a smaller place comes earlier.
     pub fn place(&self, key: &Key) -> Option<Newest> {
-        self.tasks.get(key).map(|entry| (Reverse(entry.asked_at), entry.number, key.clone()))
+        self.entry(key).map(|entry| (Reverse(entry.asked_at), entry.number, key.clone()))
     }
 
     /// Where a task stands among all, the oldest first.
     pub fn age(&self, key: &Key) -> Option<Age> {
-        self.tasks.get(key).map(|entry| (entry.asked_at, entry.number, key.clone()))
+        self.entry(key).map(|entry| (entry.asked_at, entry.number, key.clone()))
     }
 
     /// Every task that led to this one, nearest first, and whether some were left out.
     pub fn above(&self, key: &Key) -> (Vec<Key>, bool) {
         chain(key, |key| {
-            let entry = self.tasks.get(key);
+            let entry = self.entry(key);
             entry.into_iter().flat_map(|entry| entry.after.iter().chain(&entry.parent)).collect()
         })
     }

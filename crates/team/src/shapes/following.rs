@@ -255,6 +255,9 @@ pub struct WorkAt {
     pub page: PageAt,
     /// What people call it, such as "Release 14".
     pub title: String,
+    /// The first sentence of its text, if it has one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub about: Option<String>,
     /// How it stands.
     pub stage: WorkIs,
     /// The step that it is at.
@@ -269,6 +272,26 @@ pub struct WorkAt {
     /// Whether its page is in the trash. A list of work leaves it out then.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub trashed: bool,
+}
+
+/// The work that a result belongs to.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct OfWork {
+    /// The own page of the work.
+    pub page: PageAt,
+    /// What people call it, such as "Release 14".
+    pub title: String,
+}
+
+/// A result of work that stands only with it, because nobody has put it anywhere.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ResultOfWork {
+    /// Where its draft is.
+    pub key: Key,
+    /// What people call it.
+    pub title: String,
+    /// Its work.
+    pub work: OfWork,
 }
 
 /// How work that follows a page stands.

@@ -8,8 +8,9 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 
 use crate::actions::act;
+use crate::app::Browser;
 use crate::client::{Answer, Folder, Server, commit};
-use crate::commands::Someone;
+use crate::commands::{Someone, text};
 use crate::reads::look;
 
 const PAGE: &str = "handbook/release";
@@ -306,6 +307,79 @@ fn nobody_approves_steps_from_the_command_line_without_the_right() {
     assert!(shown.get("approved").is_none() && shown["waits"]["version"] == 1, "{shown}");
 }
 
+/// Scenario: page-runs: Someone else signs
+///
+/// Each way in to a yes or a no gives the same answer, and none of them writes anything. No tool of an agent is one.
+#[test]
+fn no_door_lets_a_yes_pass_the_signature() {
+    let office = Office::ready();
+    let run = office.at_the_yes("Release 14");
+    let result = office.signature(&run)["results"][0].clone();
+    let (draft, saw) = (result["key"].as_str().unwrap(), &result["saw"]);
+    let before = office.run(&run);
+    let words = "Ana signs this with the work Release 14";
+    for more in [
+        json!({"act": "approve", "place": "news/early"}),
+        json!({"act": "approve", "leave": true}),
+        json!({"act": "approve"}),
+        json!({"act": "refuse", "text": "Too short"}),
+    ] {
+        let mut ask = json!({"key": draft, "saw": saw});
+        ask.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        for refused in [
+            office.server.post(&office.ana, "/v1/team/review", &ask),
+            act(&office.server, &office.ana, "page.decide", &ask),
+        ] {
+            refused.refused(400, "invalid");
+            assert!(refused.text().contains(words), "{more}: {}", refused.text());
+        }
+    }
+    let browser = Browser::new(&office.server, &office.ana);
+    let refused = browser.decide(&browser.artifact(draft), "approve", "");
+    assert!(refused.status >= 400 && refused.text().contains(words), "{}", refused.text());
+    let ana = Someone::logged_in(&office.server, &office.ana).with("FACTKEEP_KEY", &office.ana);
+    let saw = saw.to_string();
+    for args in [
+        &["approve", draft, "--saw", &saw, "--place", "news/early"][..],
+        &["approve", draft, "--saw", &saw, "--leave"],
+        &["approve", draft, "--saw", &saw],
+        &["refuse", draft, "Too short", "--saw", &saw],
+    ] {
+        let refused = ana.refused_in(&ana.work, args);
+        assert!(refused["message"].as_str().unwrap().contains(words), "{args:?}: {refused}");
+    }
+    assert_eq!(office.run(&run), before, "nothing was written");
+    office.done(&office.ana, "run.sign", &office.signature(&run));
+}
+
+/// Scenario: page-runs: The next agent gets a draft that is not signed
+/// Scenario: page-runs: Ana signs what she let on
+#[test]
+fn every_door_says_that_a_draft_is_not_signed_yet() {
+    let office = Office::ready();
+    let trial = json!({"agent": "agents/builder", "stands": {"trial": {"results": 3}}});
+    office.server.post(&office.ana, "/v1/team/member", &trial).is(200);
+    let run = office.start("Release 14");
+    office.hand_in(&office.builder, Some("release/all"));
+    let draft = office.run(&run)["steps"][0]["made"][0]["what"]["key"].as_str().unwrap().to_owned();
+    let ana = Someone::logged_in(&office.server, &office.ana).with("FACTKEEP_KEY", &office.ana);
+    let done = text(&ana.run(&["approve", &draft, "--saw", "1", "--leave"]));
+    let words = "let the work go on with this, and it is not signed yet";
+    assert!(done.contains(words) && !done.contains("approved"), "{done}");
+
+    let claimed = office.tool(&office.checker, "claim", &json!({}));
+    let input = claimed["inputs"].as_array().unwrap().iter().find(|input| input["key"] == *draft).unwrap();
+    let read = office.tool(&office.checker, "read", &json!({"key": draft}));
+    for said in [&input["decision"], &read["decision"]] {
+        assert_eq!(said["act"], "let_on", "{said}");
+        assert_eq!(said["means"], format!("people/ana {words}"));
+    }
+    let shown = text(&ana.run(&["get", &draft]));
+    assert!(shown.contains(words) && !shown.contains("approved"), "{shown}");
+    let shown = ana.json(&["get", &draft]);
+    assert!(!shown.to_string().contains("\"approve\""), "{shown}");
+}
+
 /// Scenario: page-runs: A person chooses the place
 #[test]
 fn whoever_may_only_write_goes_on_with_work_and_signs_nothing() {
@@ -418,6 +492,60 @@ fn the_app_gets_the_look_and_the_news_of_work() {
     assert_eq!(line["looks"][page], json!({"icon": "list", "color": "blue"}), "{line}");
     let own = news(&office.ben);
     assert!(own.as_array().unwrap().iter().all(|one| one["kind"] != "work"), "{own}");
+}
+
+/// Scenario: page-runs: Someone looks for a result that has no place yet
+/// Scenario: page-runs: What a work is about
+#[test]
+fn a_search_finds_a_result_with_its_work_and_no_list_does() {
+    let office = Office::ready();
+    let run = office.start("Release 14");
+    let page = office.run(&run)["work"]["page"]["key"].clone();
+    let text = "The new photos of the shop.";
+    office.done(
+        &office.ben,
+        "page.save",
+        &json!({"key": page, "saw": 1, "title": "Release 14", "text": text}),
+    );
+    let runs = office.read("runs");
+    assert_eq!(runs["runs"][0]["work"]["about"], text, "{runs}");
+    let held = office.tool(&office.builder, "claim", &json!({}))["held"].clone();
+    let made = json!({"key": "release/new", "title": "What is new in release 14", "markdown": "Milk costs zebrawood"});
+    let push = json!({"held": held, "documents": [made], "note": "x", "done": true});
+    office.tool(&office.builder, "push", &push);
+
+    let find = |words: &str| office.read(&format!("find?words={}", words.replace(' ', "%20")));
+    for words in ["what new release", "zebrawood", "ZEBRAW", "release milk"] {
+        let told = find(words);
+        let [draft] = told["drafts"].as_array().unwrap().as_slice() else { panic!("{words}: {told}") };
+        assert_eq!(draft["title"], "What is new in release 14");
+        assert_eq!((&draft["work"]["title"], &draft["work"]["page"]["key"]), (&json!("Release 14"), &page));
+        assert!(draft["key"].as_str().unwrap().starts_with("sys/drafts/") && draft["opens"] == json!(true));
+        assert!(told["found"].as_array().unwrap().iter().all(|one| one["key"] != draft["key"]), "{told}");
+    }
+    let told = find("zebrawood");
+    assert_eq!((&told["total"], &told["drafts"][0]["line"]), (&json!(0), &json!("Milk costs zebrawood")));
+    // The app asks another address, and gets the same.
+    let app = office.server.with(&office.ana, "GET", "/api/pages/find?words=zebrawood", b"").is(200).json();
+    assert_eq!(app["drafts"], told["drafts"]);
+    for nothing in ["zebrawood tea", "", "%2b"] {
+        assert!(find(nothing).get("drafts").is_none(), "{nothing}");
+    }
+    // It is in no other list, and an agent that looks for facts gets nothing of it.
+    for list in ["pages", "rows?words=zebrawood", "rows"] {
+        let told = office.read(list).to_string();
+        assert!(
+            !told.contains("sys/drafts") && !told.contains("What is new in release 14"),
+            "{list}: {told}"
+        );
+    }
+    let facts = office.tool(&office.checker, "find", &json!({"words": "zebrawood"}));
+    assert_eq!(facts["facts"], json!([]), "{facts}");
+    // Another part of the same list does not say it again.
+    let first = office.read("find?words=release&limit=1");
+    assert_eq!(first["drafts"].as_array().unwrap().len(), 1, "{first}");
+    let next = office.read(&format!("find?words=release&limit=1&cursor={}", first["next"].as_str().unwrap()));
+    assert!(next.get("drafts").is_none(), "{next}");
 }
 
 /// Scenario: page-steps: Someone uses the key of another space

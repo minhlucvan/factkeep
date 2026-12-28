@@ -10,7 +10,7 @@ use factkeep_contract::{
 use serde_json::{Value, json};
 
 const AT: &str = "2026-12-25T09:30:00Z";
-const ID: &str = "F1042-3-K9F2";
+const ID: &str = "F1042-K9F2A7QX3M";
 const HASH: &str = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
 
 fn dependency() -> Value {
@@ -247,7 +247,7 @@ fn work() {
             "step": step, "under": {"page": dependency(), "answer": answer, "closed": {"by": "ana", "at": AT}},
             "needs_yes": true, "gives": [{"key": "a", "form": "one line"}], "given": ["a"], "earlier": [dependency()],
             "drafts": [{"key": "sys/drafts/1/1", "place": "a", "stands": dependency(), "stays": true,
-                "chosen": {"place": "b", "by": "ana"}}], "reason": "r", "locks": ["a"],
+                "chosen": {"place": "b", "by": "ana"}, "went_back": true}], "reason": "r", "locks": ["a"],
             "tries": 1, "held_by": [holder], "asked": 1, "state": state, "outputs": [dependency()], "note": "n",
         })
     }));
@@ -266,7 +266,8 @@ fn work() {
     agrees::<Run>(&[json!({
         "playbook": dependency(), "scope": "prices", "works_on": {"month": "prices/may"}, "started_by": "ana",
         "started_at": AT, "why": "w", "tasks": {"a": "sys/tasks/1"}, "skipped": {"b": said()}, "stopped": said(),
-        "page": dependency(), "list": dependency(), "sent_back": [{"from": "step-2", "to": "step-1", "said": said()}],
+        "page": dependency(), "list": dependency(),
+        "sent_back": [{"from": "step-2", "to": "step-1", "said": said(), "gave": [dependency()]}],
     })]);
     agrees::<Steps>(&[json!({
         "read_from": [{"page": ID, "version": 2}], "lead": "agents/planner", "read_by": "ana", "read_at": AT,

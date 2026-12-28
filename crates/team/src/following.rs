@@ -9,7 +9,7 @@ mod signing;
 mod starting;
 mod telling;
 
-pub(crate) use signing::stand;
+pub(crate) use signing::{drafts_under, stand};
 
 use factkeep_contract::{Key, Steps};
 

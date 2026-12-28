@@ -315,7 +315,7 @@ impl<S: Store> Team<S> {
     }
 
     fn for_nobody(&self, task: &Task) -> Option<String> {
-        self.index().for_nobody(task.step.as_ref()?, task.agent.as_ref())
+        self.index().no_one_takes(task.step.as_ref(), task.agent.as_ref(), task.under.is_some())
     }
 
     fn is_free(&self, task: &Task) -> bool {

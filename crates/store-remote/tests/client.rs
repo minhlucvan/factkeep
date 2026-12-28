@@ -381,7 +381,7 @@ fn a_fact_that_moves_between_two_parts_is_told_once() {
     let address = small(|asked| {
         let ask: Value = serde_json::from_slice(&asked.body).unwrap();
         let record = |key: &str, commit: u64| {
-            json!({"id": "F1-1-K9F2", "key": key, "version": 1, "commit": commit, "by": {},
+            json!({"id": "F1-K9F2K9F201", "key": key, "version": 1, "commit": commit, "by": {},
                 "recorded_at": "2026-12-26T00:00:00.000Z", "fact": Fact::new(json!(1), Kind::Asserted, Status::Proposed)})
         };
         let answer = match ask["after"].as_u64().unwrap() {

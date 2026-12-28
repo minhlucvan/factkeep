@@ -202,7 +202,7 @@ impl<S: Store> Team<S> {
         let judged = match stand.standing {
             Standing::Approved => Judged::Approved,
             Standing::Refused => Judged::Refused,
-            Standing::Waiting(_) => Judged::Waiting,
+            Standing::Waiting(_) | Standing::LetOn => Judged::Waiting,
         };
         let decision = stand.decision.filter(|_| judged != Judged::Waiting);
         let change = |path: &String, file: &FileRef| {

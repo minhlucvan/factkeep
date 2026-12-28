@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import type { Column } from "../../client/shapes.ts";
 import type { View } from "../../views/view.ts";
 import { placeIn } from "../questions.ts";
-import { apart, calledIn, addressOf, countOf, columnsIn, freeName, groupers, inWords, isBare, monthOf, pillsOf, readView, said, sorted, tickWords, viewsOf, whereIs, whyQuiet, withLayout, withPills, type Rows } from "./asked.ts";
+import { apart, calledIn, addressOf, countOf, columnsIn, freeName, groupers, inWords, isBare, isCollection, monthOf, pillsOf, readView, said, sorted, tickWords, viewsOf, whereIs, whyQuiet, withLayout, withPills, type Rows } from "./asked.ts";
 
 const column = (name: string, kind: Column["kind"], own: Partial<Column> = {}): Column => ({ name, id: `p-${name}`, called: name, kind, ...own });
 const COLUMNS = [column("kind", "choice", { values: ["black", "green"], choices: [{ id: "c-1", word: "green" }] }), column("stock-left", "number"), column("tested", "date"), column("note", "words", { empty: true })];
@@ -149,6 +149,14 @@ test("a page with nothing below it shows no views, and an emptied one keeps thos
   // What is wrong is never kept quiet.
   expect(isBare(rows({ problem: "it cannot be read" }))).toBe(false);
   expect(isBare(rows({ unreadable: [{ key: "a/b", problem: "x" }] }))).toBe(false);
+});
+
+// Scenario: web-pages: A text with pages below it
+test("pages below a text make no collection of it, and a view or a property does", () => {
+  const listed = (own: object) => ({ all: 0, collection: { format: 1 }, ...own }) as unknown as Rows;
+  expect(isCollection(listed({ all: 3 }))).toBe(false);
+  expect(isCollection(listed({ collection: { format: 1, views: [{ id: "a", name: "By price", layout: "table" }] } }))).toBe(true);
+  expect(isCollection(listed({ collection: { format: 1, properties: [{ id: "a" }] } }))).toBe(true);
 });
 
 test("one that is empty on every page can still be asked for", () => {

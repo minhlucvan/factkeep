@@ -195,6 +195,8 @@ A key opens one workspace, under one name and with one role. A request that name
 | `approve` | Also approve or refuse a version, write facts that are not proposed, and answer for tasks that wait |
 | `manage` | Also make and end keys of the workspace in the browser |
 
+**Every key of a space reads all of it,** whatever its role. No page is closed to some of them in this version. That is so, too, for the words and the cover that a person puts on their own Today: nobody else can change them, and everyone can read them.
+
 - **An agent never accepts.** A name below `agents/` gets at most `work`, and what it writes is `proposed` until a person approves it.
 - **The server says who wrote.** The name on each version comes from the key. The model and the session are what the writer says.
 - The server keeps only a SHA-256 of each key, so it cannot show one again.
@@ -207,7 +209,7 @@ Whoever has a key can use it. Keep your own in a password manager and not in a f
 - **To an agent:** on a computer where a person is logged in it needs none, and types [`factkeep login --as`](commands.md#login). Elsewhere, put the key where that computer keeps its other secrets, and give it to the program as `FACTKEEP_KEY`. Never write it into a task, a fact, a prompt or a file in Git.
 - **The login of a computer or an agent never does more than the key it came from.** If a person may only read from now on, so may all of theirs, at once.
 - **One for each place:** you can make several keys with the same name, and each stays good.
-- **With an end:** "Days until it ends" in the browser, or `--days 90`, ends it by itself. Before that day, make a new key with the same name, change it where it is used, and end the old one.
+- **With an end:** "Days until it ends" in the browser, or `--days 90`, ends it by itself. Before that day, make a new key with the same name, change it where it is used, and end the old one. If a person has no key that may approve for a time, [the mandates that they gave](mandates.md#stop-it) stop until somebody says yes again.
 
 ### End one, or lose one
 
@@ -238,7 +240,7 @@ This is where people read, give out work and decide. [Start](start.md) goes thro
 | **Favourites** | Pages that you gave a star. Only you see them |
 | **Spaces** | The [pages](#pages), each below its place |
 | **Company** | The handbook, as soon as there is one, and "Policies and mandates": what holds for everybody, and [what may happen without asking you](mandates.md) |
-| **People and agents** | Everyone in the space. Of an agent it shows the job, what it may do and whether it is at work, and its name leads to [its page](#the-page-of-an-agent) |
+| **People and agents** | Everyone in the space. Of an agent it shows the job, what it may do, and what it works on. If it has no work and was silent for more than three minutes, it shows when it was last here. Its name leads to [its page](#the-page-of-an-agent) |
 | **Tasks** | All tasks, as a table or a board by how far they are. "New" gives an agent work in one line, and the result waits for your yes. For more than one line, see [the first task](agent-team.md#3-the-first-task), and for work in steps [Work that comes again](start.md#work-that-comes-again) |
 | **Journal** | Who did, learned or asked what, the newest first, also for one name. Files that a folder brought in together are one line. Nobody can write there |
 | **Trash** | Pages that were moved there, the last first, each with "Bring it back" |
@@ -263,17 +265,18 @@ This is where people read, give out work and decide. [Start](start.md) goes thro
 **What a page can do.** Click into the text and write: it is saved while you type. The sign `/` at the start of a line lists what you can insert, such as a heading, a to-do, a table or a box. `@` and a name, or `[[Name]]`, links to a page. Others can write in the same page at the same time. If two change the same part, both versions stand there and you choose. While the server is away, your words stay in this tab until it is back. The menu with three dots has the font, the width, a lock against changes by accident, and "Duplicate".
 
 - **A file cannot be uploaded here.** The [command line](commands.md#work-in-a-team) or [a folder that is in step](folder.md) brings it in. An Office file or a PDF is a download.
+- **A page cannot be moved here.** [`factkeep mv`](#move-a-page) does that, and only with `--all` do the pages below it go along.
 - **A place with pages below it is a collection.** Look at it as a table, a board, cards, a list or a calendar, with the properties that stand at the top of each page. Each view is a tab, and "Add a view" makes one more. What you filter or sort is kept for everybody if you may write. Otherwise "Only you see this view." stands there. You can change a property in the table, and on a board by moving a card.
 - **The properties of a page** stand at its top, each with its name and value, and a click changes one. What the program cannot read as a property is shown as it is written.
 - **A value from another page or fact** is shown as it is now. If it changed, it has a mark: press it to see what it was, who changed it and when.
-- **A question about a page** goes into the line below its text, and an agent answers there. An agent without a window of its own is started by admin, and the page warns you if admin is not there. You can put the answer into the page or make work of it. "Done" folds it away, and it stays in the history.
+- **A question about a page** goes into the line below its text, and an agent answers there. An agent without a window of its own is started by admin, and if admin was silent for more than three minutes, the page says when it was last there. You can put the answer into the page or make work of it. "Done" folds it away, and it stays in the history.
 - **You say yes on the page itself,** below its text. "Is this right?" stands there when it waits for you, with what a yes means. What a yes also covers and the text does not show stands beside it: where links lead, evidence, sources. Things of this space stand there with their titles and names, and a press shows the key. A no needs a reason.
 - **Select some words to comment on them.**
 - **"Look again"** means that others changed a page after its approval. "See the text" shows what is new. If your yes also covers something that the text does not show, the button names the number of changes, such as "Look at 3 changes", and "Still right" comes only after you opened them. "Still right" approves the page as it is now and takes your marks away. If you change a page that you approved yourself, only others are asked to look again. The new version still counts as approved only after a yes. The page and its lists say that it is missing. Today also tells you in one line, which asks for nothing and goes away with the yes. The page says which version agents get: of the handbook and of `how-we-work` the approved one, of every other page the newest. What an agent or the program of a folder wrote is never your own change.
 - **A property that someone else changed** says so on its line: "310, was 340, changed by Di". "Seen" takes the marks away, for you alone. A property that is gone has no line, so a box says it.
 - **The handbook of an agent and the rule of a folder** are read the same way: first the words, then what they allow, then the yes. "Versions, sources and how it is stored" shows everything else.
 - **"Versions"** at the top has all of them, and "Bring it back" makes an old one the newest. What a folder brought says so, with the program that brought it. Nobody knows which person changed the file.
-- **"Move to the trash"** is in the menu with three dots. The page is then in no list and no search. All versions stay, and "Bring it back", on its page or under **Trash**, undoes it. If the page is also a file in a folder in step, that file moves to a trash on that computer.
+- **"Move to the trash"** is in the menu with three dots. The page is then in no list and no search. All versions stay, and "Bring it back", on its page or under **Trash**, undoes it. If the page is also a file in a folder in step, that file moves to a trash on that computer. The trash takes this one page: what stands below it stays where it is. A [mandate](mandates.md) below it goes on accepting changes too, and the menu of the page says how many there are. To stop one, pause it or move it to the trash itself.
 
 ### The page of an agent
 
@@ -297,7 +300,7 @@ Its handbook is the text of the page. Below it stand what it works on, what it d
 
 ## Several spaces
 
-A space is a wall. A person or an agent reaches only the spaces that they have a login for, with the role that they have in that one. No answer says whether another space exists.
+A space is a wall, and there is none inside it: everyone in a space can read all of its pages. Use another space for what some must not read. A person or an agent reaches only the spaces that they have a login for, with the role that they have in that one. No answer says whether another space exists.
 
 - **One browser can be signed in to several.** Press the name of the space at the top of the side. It lists your spaces, and "Add a space with a key" adds one. The address then says which space a page shows, such as `/s/3fa9c1d27b604e15/artifacts`.
 - **Make one more** in the same place, if you look after a space. It shows the key of the new one once. From your first space, 100 can be made.
@@ -342,17 +345,21 @@ factkeep server run team
 - **What was written after the backup is gone** from this server. Keep `team-broken` until you are sure that you do not need it.
 - **Keys go back too.** End those again that you ended since the backup. Make those again that you made since.
 - **Start programs that follow changes again, from the number 0.** The number that they remember is from the time after the backup. The server refuses it with `unknown_commit`, but only until it has as many changes again.
+- **Each [folder in step](folder.md#if-the-server-went-back-to-a-backup) stops and asks.** It changes nothing until a person says that it may begin anew.
+- **Begin each [copy in Git or a database](edges.md) anew** if it had more than the backup. The command says so and copies nothing.
 
 **A server that was killed needs no backup.** Everything that it answered is still there, so just start it again.
 
 ## Update it
 
-1. Make a backup.
+1. [Make a backup](#back-it-up) with the program that you have now. A newer one can change the folder even when it only makes a backup of it, and the older one then refuses both.
 2. Stop the server.
 3. Put the new program in place of the old one, in the way you installed it. For a container, build it again and run `docker rm factkeep`.
 4. Start the server. For a container, that is the last `docker run`.
 
-If a newer version changes how the folder is kept, the older program refuses it. Then go back with your backup.
+If a newer version changes how the folder is kept, the older program refuses it. To use that one again, stop the server, install it, and [go back to your backup](#go-back-to-a-backup). [Save your facts](backup.md) says the same for a store without a server.
+
+The file `keys.db` has format 10 in 0.1. An older build refuses it, and says that it is from a newer Factkeep.
 
 ## The log
 
@@ -380,7 +387,7 @@ echo "Authorization: Bearer $FACTKEEP_KEY" | curl -H @- http://127.0.0.1:4600/v1
 | Route | What it does |
 | --- | --- |
 | `GET /healthz` | Says that the server runs. It needs no key |
-| `GET /v1/openapi.json` | The description of these addresses in OpenAPI 3.1, the same as [openapi.json](openapi.json). It needs no key. The older addresses below `/v1/team` and `/v1/login`, `/v1/members`, `/v1/start` and `POST /v1/spaces` are not in it: actions with new names replace them before the first release |
+| `GET /v1/openapi.json` | The description of these addresses in OpenAPI 3.1, the same as [openapi.json](openapi.json). It needs no key. The older addresses below `/v1/team` and `/v1/login`, `/v1/members`, `/v1/start` and `POST /v1/spaces` are not in it. A later version can replace them, so do not build on them |
 | `POST /v1/join`, `/v1/join/wait` | A computer without a key asks for a code, and then whether a person let it in. They need no key |
 | `GET /v1/me` | Your workspace, what people call it (`title`), your name and role, and when your key ends |
 | `GET /v1/spaces` | The spaces that this browser or key opens, each with `address`, `name`, `role`, and in `you` your own name there |
@@ -495,6 +502,7 @@ The folder of an agent, such as `agents/reader`, can hold a file `agent.toml` be
 
 - **Only the version that a person approved counts.** An agent that changes its own folder goes on as before, until a person approves that.
 - **The server holds the place.** An agent that only sees reads everything, and may `claim`, `renew`, `reply` to and `give_up` a question under a page. All else is refused, over HTTP, MCP and the command line, and nothing is stored.
+- **Nobody can give it a task.** `assign`, the start of a playbook and a yes to the steps of a page refuse that, and say what to do. If its place is lowered later, its tasks wait for a person, who gives them to another agent or gives it back its place.
 - **If a person takes back every approval,** the last place stays, so nobody gains by it.
 - **Nobody can enforce the tools from here.** The agent is told them.
 - **A file that nobody can read** is refused when it is handed in. If one gets in another way and is approved, that agent writes nothing until a better one is approved.

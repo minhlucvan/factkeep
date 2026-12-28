@@ -35,6 +35,11 @@ impl<S: Store> Team<S> {
         let Judge { key, saw, act, text, at, unmoved, .. } = judge;
         match act {
             Act::Comment => self.may_work(who, "saying something about a version").await?,
+            Act::LetOn => {
+                return Err(Error::Invalid(format!(
+                    "nobody says `let_on` themself: say `approve` to `{key}`, and Factkeep knows whether it is signed yet"
+                )));
+            }
             Act::Approve | Act::Refuse => {
                 let is_mandate = Mandate::is_place(&judge.key);
                 let rule = if is_mandate { OnlyPeople::GiveMandate } else { OnlyPeople::Decide };
@@ -59,6 +64,9 @@ impl<S: Store> Team<S> {
         for _ in 0..ROUNDS {
             if is_draft(key) {
                 self.is_open(key).await?;
+                if *act == Act::Refuse {
+                    self.before_the_signature(who, &Dependency::new(key.clone(), *saw), false).await?;
+                }
             }
             let decision = Review::decision_key(key);
             let versions = self.store().history(std::slice::from_ref(key), At::Latest).await?.pop();
@@ -85,6 +93,11 @@ impl<S: Store> Team<S> {
                 }
                 still.push(Expected { key: key.clone(), version: Some(*saw) });
             }
+            let placed = match to {
+                Some(to) => self.placed(who, &Dependency::new(key.clone(), *saw), to).await?,
+                None => Placed::default(),
+            };
+            let act = if placed.is_let_on { &Act::LetOn } else { act };
             let say = |act, at, status, text: &str| {
                 let value = Review { act, at, by: who.name.to_string(), seal: None }.to_value();
                 let mut fact = Fact::new(value, Kind::Asserted, status);
@@ -125,7 +138,16 @@ impl<S: Store> Team<S> {
                 };
                 let mut fact = say(*act, None, status, &words);
                 // A store keeps no second version of the same words. Here it matters that a person looked again.
-                if self.looks_again(newest, *saw, decisions.last(), *act).await? {
+                // So it does if the yes from before ended, such as with a move away and back.
+                let has_ended = |last: &Record| {
+                    let by = last.by.person.as_deref().unwrap_or_default();
+                    Mandate::is_place(key) && self.no_giver(by, last.recorded_at).is_some()
+                };
+                let is_over = *act == Act::Approve
+                    && (decisions.last().is_some_and(has_ended)
+                        || standing(record, &versions, &decisions, by_a_person).standing
+                            != Standing::Approved);
+                if self.looks_again(newest, *saw, decisions.last(), *act, is_over).await? {
                     fact.text = format!("{words} Decided again at {}.", self.now()).trim_start().to_owned();
                 }
                 let last = decisions.last().map(|record| record.version);
@@ -149,10 +171,6 @@ impl<S: Store> Team<S> {
                 };
                 no = self.no(who, &Dependency::new(key.clone(), *saw), &words).await?;
             }
-            let placed = match to {
-                Some(to) => self.placed(who, &Dependency::new(key.clone(), *saw), to).await?,
-                None => Placed::default(),
-            };
             writes.extend(placed.writes);
             expected.extend(placed.expected);
             let mut brought = if *act == Act::Approve {
@@ -175,6 +193,7 @@ impl<S: Store> Team<S> {
                     begun,
                     opened_tasks,
                     begun_tasks,
+                    let_on: placed.is_let_on,
                     stands: placed.stands,
                     mandates: brought.mandates,
                 });
@@ -184,13 +203,14 @@ impl<S: Store> Team<S> {
     }
 
     /// Whether a person says the same again about something for which that counts: a tip, which can have faded
-    /// since, a bundle, whose triggers can have stopped, or a result that a tip put in doubt.
+    /// since, a bundle, whose triggers can have stopped, a result that a tip put in doubt, or anything whose yes is over.
     async fn looks_again(
         &self,
         newest: &Record,
         saw: Version,
         last: Option<&Record>,
         act: Act,
+        is_over: bool,
     ) -> Result<bool, Error> {
         let key = &newest.key;
         let said = last.and_then(|last| {
@@ -199,6 +219,9 @@ impl<S: Store> Team<S> {
         });
         if said != Some((act, saw)) {
             return Ok(false);
+        }
+        if is_over {
+            return Ok(true);
         }
         self.refresh().await?;
         let is_result = |doubt: &Doubt| doubt.result.key == *key && doubt.result.version == saw;
@@ -225,6 +248,7 @@ impl<S: Store> Team<S> {
             let stand = standing(record, versions, decisions, by_a_person);
             let act = match stand.standing {
                 Standing::Approved => Act::Approve,
+                Standing::LetOn => Act::LetOn,
                 Standing::Refused => Act::Refuse,
                 Standing::Waiting(_) => {
                     found.push(None);

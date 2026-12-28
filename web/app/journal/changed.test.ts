@@ -19,8 +19,8 @@ test("several values, others, and the text", () => {
   const two: [string, Held, Held][] = [["price", "1", "2"], ["left", null, "4"]];
   expect(says(two)).toBe("changed Price to 2, it was 1; set Left to 4");
   expect(says(two, { more: 3 })).toBe("changed Price to 2, it was 1; set Left to 4; and 3 more");
-  expect(says(two, { more: 1, text: true })).toBe("changed Price to 2, it was 1; set Left to 4; and 1 more; changed the title or the text too");
-  expect(says([], { text: true })).toBe("changed the title or the text");
+  expect(says(two, { more: 1, text: true })).toBe("changed Price to 2, it was 1; set Left to 4; and 1 more; edited the text too");
+  expect(says([], { text: true })).toBe("edited the text");
 });
 
 test("a long value does not fill the line, and no letter is cut in two", () => {

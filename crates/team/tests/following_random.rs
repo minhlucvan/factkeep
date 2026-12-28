@@ -268,7 +268,11 @@ fn check<S: Store>(world: &World<S>, work: &[Followed], named: &Named, seed: u64
             for (draft, place) in stands {
                 let page = history(world, place).remove(0);
                 let from = history(world, draft);
-                let from = from.iter().find(|from| text(from) == text(&page)).unwrap();
+                // The place adds the sign of a document, and not one other word.
+                let signed = |from: &Record| {
+                    text(from).replacen("\":\"", "\":\"---\\nicon: doc\\ncolor: grey\\n---\\n\\n", 1)
+                };
+                let from = from.iter().find(|from| signed(from) == text(&page)).unwrap();
                 assert!(
                     named.contains(&(draft.clone(), from.version)),
                     "seed {seed}: `{place}` is there and nobody signed it"

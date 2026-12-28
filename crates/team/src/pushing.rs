@@ -332,6 +332,7 @@ impl<S: Store> Team<S> {
         let parent = holding.as_ref().map(|holding| (&holding.key, &holding.task));
         let written_keys: Vec<Key> = writes.iter().map(|write| write.key.clone()).collect();
         expected.extend(self.unlocked(&written_keys, holding.as_ref()).await?);
+        self.can_do_tasks(push.next.iter().filter_map(|task| task.agent.as_ref())).await?;
         let making = self.make(who, &push.next, parent).await?;
         let new_tasks = making.writes.len();
         writes.extend(making.writes);
@@ -353,6 +354,9 @@ impl<S: Store> Team<S> {
                 old.retain(|old| !written.iter().any(|new| new.key == old.key));
             }
             task.outputs.extend(results);
+            for draft in &mut task.drafts {
+                draft.went_back &= task.outputs.iter().all(|output| output.key != draft.key);
+            }
             let tips = &mut task.tips;
             tips.learned.extend(learned);
             tips.used.extend(used);

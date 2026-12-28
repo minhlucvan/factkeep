@@ -202,12 +202,16 @@ fn a_question_is_found_and_asked_from_anywhere() {
     tab.until("!document.querySelector('.finder') && document.activeElement.id === 'ask-here'");
     assert_eq!(tab.run("document.activeElement.value"), "milk?");
     assert_eq!(tab.run("document.querySelectorAll('#under .t1').length"), 1, "nobody was asked");
-    // Without a page there is nobody to ask. The question was not sent, so the browser asks before it is lost.
+    // Without a page there is nobody to ask, and the app says where one can. The question was not sent, so the browser
+    // asks before it is lost.
     tab.leaves("/people", "document.querySelector('#main .lst')");
     tab.browser.press(&["Mod+k"]);
     tab.browser.write("milk?");
-    tab.until("document.querySelector('.finder [role=status]').textContent !== ''");
-    assert_eq!(tab.run("document.querySelector('.finder').innerText.includes('on this page')"), false);
+    tab.until("[...document.querySelectorAll('.finder button')].some((it) => it.innerText.includes('on this page'))");
+    tab.browser.press(&["ArrowUp", "Enter"]);
+    tab.until("document.body.innerText.includes('Open a page that you can write on, and ask there.')");
+    tab.go("/pages?in=shop", "document.querySelector('#under .t1')");
+    assert_eq!(tab.run("document.querySelectorAll('#under .t1').length"), 1, "nobody was asked");
     tab.ends_clean();
 }
 

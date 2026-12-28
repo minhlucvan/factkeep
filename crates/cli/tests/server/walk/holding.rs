@@ -56,7 +56,7 @@ fn ben_writes(tab: &Tab, key: &str, change: impl Fn(&str) -> String) {
 fn a_price_moves_and_the_page_asks_for_a_new_look() {
     let (mut tab, reader) = a_shop();
     tab.go("/pages?in=notes%2Fshop#%", &format!("{TEXT} !== null"));
-    tab.sees("Approved by");
+    tab.sees("said yes, ");
     assert_eq!(tab.run(MOVED), "");
     write(&tab, "prices/milk", Some(1), &json!(1.5), &json!([]));
     tab.until(&format!("{MOVED} === '1.50,1.50'"));
@@ -65,7 +65,7 @@ fn a_price_moves_and_the_page_asks_for_a_new_look() {
     can_be_read(&mut tab);
     tab.presses("I read it");
     tab.presses("Still right");
-    tab.sees("You said yes");
+    tab.sees("said yes, ");
     tab.until(&format!("{MOVED} === '' && !{LOOK_AGAIN}"));
     let text = page_of(&tab, "notes/shop")["_artifact"]["body"]["markdown"].clone();
     assert_eq!(text, SHOP.replace("1.20", "1.50"));
@@ -137,7 +137,8 @@ fn still_right_is_only_for_what_was_read() {
     assert_eq!(version_of(&tab, "notes/shop"), 2);
     tab.presses("I read it");
     tab.presses("Still right");
-    tab.sees("You said yes");
+    tab.until(&format!("!{LOOK_AGAIN}"));
+    tab.sees("said yes, ");
     let text = page_of(&tab, "notes/shop")["_artifact"]["body"]["markdown"].as_str().unwrap().to_owned();
     assert!(text.contains("1.75") && text.contains("Friday"), "{text}");
     tab.ends_clean();
@@ -225,7 +226,8 @@ fn a_yes_says_what_it_covers() {
         "Both versions side by side"
     );
     tab.presses("Still right");
-    tab.sees("You said yes");
+    tab.until(&format!("!{LOOK_AGAIN}"));
+    tab.sees("said yes, ");
 
     // A change of one's own asks nobody to look again, and nothing looks approved.
     let mut own = page_of(&tab, "notes/shop");
@@ -237,14 +239,12 @@ fn a_yes_says_what_it_covers() {
     assert_eq!(tab.run(LOOK_AGAIN), Value::Null);
     let notes = "[...document.querySelectorAll('#doc .as-is')].filter((it) => it.offsetParent).map((it) => it.textContent).join()";
     tab.until(&format!("({notes}).includes('Pay Eve on Friday')"));
-    tab.run("[...document.querySelectorAll('.banner button')].find((it) => it.innerText === 'Say yes to it').focus()");
-    tab.browser.press(&["Enter"]);
-    tab.until("document.activeElement.id === 'yes'");
     tab.until(&format!("({covers}).includes('Bring money')"));
-    // The keyboard goes on from there to the yes. It is grey until all that it covers stands there.
-    let ready = "[...document.querySelectorAll('#yes button')].find((it) => it.innerText === 'Yes, this is right')?.disabled === false";
+    // The keyboard goes from the text up to the yes. It is grey until all that it covers stands there.
+    tab.run("document.querySelector('#scroll').focus()");
+    let ready = "[...document.querySelectorAll('.banner button')].find((it) => it.innerText === 'Yes, this is right')?.disabled === false";
     tab.until(ready);
-    for _ in 0..12 {
+    for _ in 0..30 {
         if tab.run("document.activeElement.innerText") == "Yes, this is right" {
             break;
         }
@@ -252,7 +252,7 @@ fn a_yes_says_what_it_covers() {
     }
     assert_eq!(tab.run("document.activeElement.innerText"), "Yes, this is right");
     tab.browser.press(&["Enter"]);
-    tab.sees("You said yes");
+    tab.sees("said yes, ");
     tab.until(&format!("!({notes}).includes('Pay Eve on Friday')"));
 
     // Whoever may not say yes sees that it waits, and what changed.
@@ -284,12 +284,12 @@ fn a_comment_is_about_the_second_of_two_equal_words() {
         "(() => {{ const words = {TEXT}.querySelector('p').firstChild; const from = words.data.lastIndexOf('Sow it'); getSelection().setBaseAndExtent(words, from, words, from + 6); }})()"
     ));
     tab.browser.press(&[]);
-    tab.presses("Comment");
+    tab.begins_a_comment();
     tab.until("document.activeElement.ariaLabel === 'Comment on these words'");
     tab.browser.write("why");
     tab.presses("Save the comment");
     tab.sees("1 open comment");
-    tab.sees("Approved by");
+    tab.sees("said yes, ");
     let shown = tab.run("fetch('/api/artifact?key=seeds%2Fkale').then((it) => it.json())");
     let before = shown["comments"][0]["at"]["passage"]["before"].as_str().unwrap();
     assert!(before.ends_with("in May. "), "{before}");
@@ -309,11 +309,11 @@ fn nobody_says_yes_to_a_page_whose_source_moved() {
         "/v1/store/commit",
         &json!({"writes": [{"key": "seeds/leek", "fact": fact}], "expected": [{"key": "seeds/leek", "version": null}]}),
     );
-    let yes =
-        "[...document.querySelectorAll('#yes button')].find((it) => it.innerText === 'Yes, this is right')";
+    let yes = "[...document.querySelectorAll('.banner button')].find((it) => it.innerText === 'Yes, this is right')";
     tab.opens("seeds/leek");
+    tab.wants_to_say_yes();
     tab.until(&format!("{yes}?.disabled === false"));
-    let told = "document.querySelector('#yes').innerText";
+    let told = "document.querySelector('.banner').innerText";
     tab.until(&format!("['letter-of-may', 'Leeks cost three', 'Leek'].every((it) => {told}.includes(it))"));
     // What it was made from is called as people call it, and one press leads there.
     let work = json!({"tasks": [{"name": "price", "title": "Ask for the price", "goal": "x", "after": []}]});
@@ -326,6 +326,7 @@ fn nobody_says_yes_to_a_page_whose_source_moved() {
         &json!({"writes": [{"key": "seeds/onion", "fact": fact}], "expected": [{"key": "seeds/onion", "version": null}]}),
     );
     tab.opens("seeds/onion");
+    tab.wants_to_say_yes();
     let names =
         "[...document.querySelectorAll('[aria-label=\"Your yes also covers\"] a')].map((it) => it.innerText)";
     tab.until(&format!("{names}.join() === 'Ask for the price,writer,Leek'"));
@@ -334,6 +335,7 @@ fn nobody_says_yes_to_a_page_whose_source_moved() {
         assert_eq!(tab.run(&format!("{covers}.includes({})", json!(name))), false, "{name} is for programs");
     }
     tab.opens("seeds/leek");
+    tab.wants_to_say_yes();
     tab.until(&format!("{yes}?.disabled === false"));
     write(&tab, "prices/leek", Some(1), &json!(4), &json!([]));
     tab.until(&format!("{yes}?.disabled === true"));
@@ -341,7 +343,7 @@ fn nobody_says_yes_to_a_page_whose_source_moved() {
     tab.ends_clean();
 }
 
-/// Nothing of the yes lies on what stands below it, wherever one is on the page.
+/// What was said about a page never lies on what stands below it, wherever one is on the page.
 /// Scenario: page-editing: A person scrolls past the yes
 #[test]
 #[ignore = "it needs a browser"]
@@ -350,6 +352,10 @@ fn the_yes_moves_with_the_page() {
     tab.handbook("agents/buyer", "Buys seeds.", "place = \"writes\"\nwindow = true\n", true);
     let long = document("seeds/long", "Long", &"Sow it in rows.\n\n".repeat(60));
     tab.post("/v1/team/push", &json!({"artifacts": [long]}));
+    tab.post(
+        "/v1/team/review",
+        &json!({"key": "seeds/long", "saw": 1, "act": "comment", "text": "Rather long"}),
+    );
     for question in ["When?", "Where?", "How deep?"] {
         let page = json!({"key": "seeds/long", "version": 1});
         let asks = json!({"page": page, "for": "agents/buyer", "question": question});

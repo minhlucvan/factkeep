@@ -5,3 +5,4 @@ export { above, hasYesAhead, madeBy } from "./says.ts";
 export { PageLink } from "./map.tsx";
 export { useNames } from "./made.tsx";
 export { HowTheWorkRuns } from "./ways.tsx";
+export { lookOfResult } from "./places.ts";

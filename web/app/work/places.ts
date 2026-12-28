@@ -1,6 +1,5 @@
-import type { Look as Known, RowOf, RunLine } from "../../client/shapes.ts";
+import type { RowOf, RunLine } from "../../client/shapes.ts";
 import type { Choice } from "../../design/choosing.tsx";
-import { isColor, type Look } from "../../design/tile.tsx";
 import { lookOf } from "../looks.ts";
 import { isMandate, parents, placeName } from "../words.ts";
 
@@ -22,9 +21,4 @@ export function placesFor(rows: readonly RowOf[], runs: readonly RunLine[], now:
     });
 }
 
-/** What a result looks like: as its page says, or else by what it is. The key of a draft is only a number. */
-export function lookOfResult(key: string, page: Known = {}): Look {
-  const { sign, own } = lookOf(key, page);
-  const tone = page.color !== undefined && isColor(page.color) ? page.color : sign === "pic" ? "yellow" : sign === "sheet" ? "teal" : "grey";
-  return { sign, tone, ...(own !== undefined && { own }) };
-}
+export { lookOfResult } from "../looks.ts";

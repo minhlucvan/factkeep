@@ -81,6 +81,7 @@ impl<S: Store> Team<S> {
         if ask.tasks.is_empty() {
             return Err(Error::Invalid("there is no task in the request: give at least one".into()));
         }
+        self.can_do_tasks(ask.tasks.iter().filter_map(|task| task.agent.as_ref())).await?;
         for _ in 0..ROUNDS {
             let mut plan = match &ask.from {
                 Some(held) => Some(self.held(who, held).await?),

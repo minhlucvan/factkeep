@@ -17,7 +17,7 @@ impl Index {
         let mut all = BTreeMap::new();
         let tasks: BTreeSet<&Key> = self.promised.values().flatten().collect();
         for key in tasks {
-            let Some(entry) = self.tasks.get(key).filter(|entry| entry.state == State::Done) else {
+            let Some(entry) = self.entry(key).filter(|entry| entry.state == State::Done) else {
                 continue;
             };
             for gave in self.to_decide(entry) {
@@ -40,7 +40,7 @@ impl Index {
     /// Whether this one is among them, without looking at all others.
     pub fn needs_a_yes(&self, key: &Key) -> bool {
         let is_result = |task: &Key| {
-            let entry = self.tasks.get(task).filter(|entry| entry.state == State::Done);
+            let entry = self.entry(task).filter(|entry| entry.state == State::Done);
             entry.is_some_and(|entry| {
                 self.to_decide(entry)
                     .iter()
@@ -301,7 +301,7 @@ impl Index {
         }));
         let asked = self.asked_by.get(name).into_iter().flatten().map(|(.., key)| key);
         news.extend(asked.filter_map(|question| {
-            let (page, by, at, commit) = self.tasks.get(question)?.answered.clone()?;
+            let (page, by, at, commit) = self.entry(question)?.answered.clone()?;
             let id = self.pages.get(&page.key).and_then(|page| page.id.as_ref());
             let is_new = commit > seen.of(&page.key, id, self.upto);
             is_new.then(|| News::Answer { question: question.clone(), page, by, at })

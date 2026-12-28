@@ -439,7 +439,7 @@ fn at(step: &StepOf) -> StepAt {
 }
 
 /// What this task gave and a person must approve before it has passed.
-fn waits_for(task: &Task) -> Vec<Dependency> {
+pub(crate) fn waits_for(task: &Task) -> Vec<Dependency> {
     needs_a_yes(task.step.as_ref(), task.needs_yes, &task.outputs)
 }
 

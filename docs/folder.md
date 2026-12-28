@@ -74,7 +74,7 @@ After the yes: factkeep folder sync shop
 
 ## 4. A person says yes
 
-A person reads the rule in the browser and says yes. It stands under "Today", as "folder suggested what comes in from the folder shop". It shows the parts with their numbers of files, and how many things the program holds back and why, but not their names. In a terminal it needs their own key:
+A person reads the rule in the browser and says yes. It stands under "Today", as "The folder shop", with "folder suggested what comes in". It shows the parts with their numbers of files, and how many things the program holds back and why, but not their names. In a terminal it needs their own key:
 
 ```sh
 ANA=$(factkeep server key add --workspace acme --name people/ana --role approve --dir team)
@@ -117,6 +117,16 @@ If many files are gone, a disk may be missing. If many pages change, move or go 
 **Many** is more than 20 files and more than a tenth of a part, all in the last 24 hours together. All files of a part are always many. After a yes, the count begins again.
 
 Two computers can keep the same pages in step, each with its own folder and its own record. Do not copy the record to another computer. If it is lost or copied, the next round begins as the first one did, and overwrites nothing.
+
+### If the server went back to a backup
+
+The next round notices it, also when the server has as many changes again. It changes nothing on either side, says what a first round would do, and ends with 1. The same happens if the server was set up again.
+
+If a person says that this is right, run `factkeep folder sync shop --anew`, on each computer that keeps the folder in step. `--watch` goes on by itself after that.
+
+- **A file and a page that differ both stay as they are,** and you are asked about each.
+- **A file whose page is gone is sent again.** A page without a file is written, also if you had deleted that file since the backup.
+- **If the rule itself is newer than the backup,** a person must say yes to it again first.
 
 ### What a page says about it
 

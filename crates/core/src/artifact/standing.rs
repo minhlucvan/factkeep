@@ -11,6 +11,8 @@ pub enum Standing {
     Waiting(Option<Version>),
     /// A person accepted this version.
     Approved,
+    /// A person let work go on with this version, and it is not signed yet. Nobody approved it.
+    LetOn,
     /// A person asked for a better version.
     Refused,
 }
@@ -58,8 +60,11 @@ pub fn standing<'a>(
     let standing = match act {
         _ if version != record.version => Standing::Waiting(Some(version)),
         Act::Refuse => Standing::Refused,
-        _ if counts(fact, decision.commit) && holds(record, versions, decision.commit) => Standing::Approved,
-        _ => Standing::Waiting(None),
+        _ if !counts(fact, decision.commit) || !holds(record, versions, decision.commit) => {
+            Standing::Waiting(None)
+        }
+        Act::LetOn => Standing::LetOn,
+        _ => Standing::Approved,
     };
     let ignored = decisions[place + 1..].iter().filter(|one| about(one).is_none()).count();
     Stand { standing, decision: Some(decision), ignored }
@@ -190,7 +195,7 @@ pub fn verdicts(
     let still = |version: &Version, said: (Act, CommitId)| {
         let record = versions.iter().find(|record| record.version == *version);
         record.is_some_and(|record| {
-            said.0 != Act::Approve || (counts(newest, said.1) && holds(record, versions, said.1))
+            !said.0.goes_on() || (counts(newest, said.1) && holds(record, versions, said.1))
         })
     };
     last.retain(|version, said| still(version, *said));

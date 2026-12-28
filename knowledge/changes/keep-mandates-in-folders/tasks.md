@@ -39,3 +39,14 @@ For 0.1, by the word of the owner on 28 December 2026. Start from the newest mai
 - [ ] 5.1 Attacks: an agent moves an inner mandate out, writes one past the team, changes a file after the yes, brings one in a plugin under a name that is taken. `cargo test -p factkeep --test server`
 - [ ] 5.2 The texts in `accept-by-mandate` and `show-policies-and-mandates` that name the old place. `docs/mandates.md`, `docs/commands.md`, `docs/limits.md` and the Glossary
 - [ ] 5.3 Everything. `cargo xtask verify`
+
+## A mandate stops with the right of who gave it
+
+Decided by the owner on 28 December 2026: "Yes, stop it". It goes on only after a new yes, also if the same person gets the right back.
+
+- [x] Scenarios, and the failing tests in `crates/team/tests/folders.rs`
+- [x] The team asks at each save, only for the mandates that cover a change: `Team::with_approvers`
+- [x] The page, the list and Today name the person and say why it stopped, and the page, the list and the manual how it goes on
+- [x] The server answers from its keys: `Keys::approves_since`, and format 10 of `keys.db`. `cargo test -p factkeep-server --lib keys`, `cargo test -p factkeep --test server mandates`
+- [ ] When places have rights of their own (0.2): the question to `approves_since` also names the place where the mandate stands. Today a role is one for the whole space.
+- [ ] A suggestion, not decided: whoever lowers a role or ends a key is told before which mandates stop

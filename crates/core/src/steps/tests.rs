@@ -182,6 +182,41 @@ fn nobody_is_guessed() {
     assert_eq!(read.steps[1].title, "Tries it");
 }
 
+/// Scenario: page-steps: A person with two names
+#[test]
+fn a_person_is_found_by_the_names_that_people_write() {
+    let person = |name: &str| Someone { key: key(&format!("people/{name}")), called: name.into() };
+    let who_of = |text: &str, members: &[Someone]| {
+        let read = read_steps(text, members, &usual()).unwrap();
+        (all_who(&read).join(" "), read.steps[0].title.clone(), why(&read))
+    };
+    let mut some = vec![person("ana-berg"), person("zoe-long"), person("ben")];
+    for text in ["Ana Berg", "Ana berg", "Ana-berg", "ana-berg", "Ana"] {
+        let (who, title, why) = who_of(&format!("1. {text} reads all of it and signs it."), &some);
+        assert_eq!((who.as_str(), why.as_str()), ("people/ana-berg", ""), "{text}");
+        assert_eq!(title, "Reads all of it and signs it", "{text}");
+        let (who, _, why) = who_of(&format!("- Owner: {text}\n\n1. The owner signs it"), &some);
+        assert_eq!((who.as_str(), why.as_str()), ("people/ana-berg", ""), "{text}");
+    }
+    assert_eq!(who_of("1. Zoë Long signs it", &some).0, "people/zoe-long");
+    // Others, and words that only begin like a name.
+    for text in ["Ana Cole", "Ana-Lena", "Anabel", "Berg", "ana", "Zoë Longfellow"] {
+        assert_eq!(who_of(&format!("1. {text} signs it"), &some).0, "", "{text}");
+    }
+    // Two of one first name are told apart by the other one, and else nobody guesses.
+    some.push(person("ana-cole"));
+    let (who, _, why) = who_of("1. Ana signs it", &some);
+    assert_eq!(who, "");
+    assert!(why.contains("“Ana” can be the person ana-berg or the person ana-cole:"), "{why}");
+    assert_eq!(who_of("1. Ana Cole signs it", &some).0, "people/ana-cole");
+    // Whoever has the name alone is meant by it.
+    some.push(person("ana"));
+    assert_eq!(who_of("1. Ana signs it", &some).0, "people/ana");
+    // An agent is still called by its whole name.
+    some.push(Someone { key: key("agents/tea-helper"), called: "tea-helper".into() });
+    assert_eq!(who_of("1. Tea is made", &some).0, "");
+}
+
 #[test]
 fn only_whole_names_are_names() {
     let read = read(

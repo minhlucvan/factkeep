@@ -4,6 +4,8 @@ What a fact is, how sure it is, and how to keep it right.
 
 A fact has one key, one value, and says where it comes from. A correction adds a version. Nothing is ever deleted.
 
+**Everyone with a key of this space can read all of it.** Never write a password or a key down, or what some of them must not know.
+
 ## Which kind
 
 | `kind` | When | What it needs |
@@ -19,6 +21,7 @@ A fact has one key, one value, and says where it comes from. A correction adds a
 | --- | --- |
 | `status`: `proposed` | Someone wrote it, and no person has accepted it yet. This is usual |
 | `decision` | A person approved this version. `proved` says that the server knows who |
+| `accepted` | It passed the checks of a mandate, and no person looked at it |
 | `attention` | It may no longer hold: read the reason first, also if it was approved |
 | `disputed` or `wrong` | Do not use it. `explain` and `history` say more |
 | `unreadable` | It is there, but its note has a mistake. Do not guess it, and do not write it again elsewhere |

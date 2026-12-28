@@ -90,6 +90,11 @@ A file that is gone SHALL move its page to the trash with all its versions. A pa
 - **WHEN** the record of a folder is copied to a computer where the files are older, or is lost
 - **THEN** no older text goes over a newer page, and where both differ a person is asked
 
+#### Scenario: The server went back to a backup
+- **GIVEN** a folder in step with a server that then went back to a backup from before the last round
+- **WHEN** a round runs, also after the server has as many changes again as before
+- **THEN** it changes nothing on either side, says that the server is not where it was, names what differs, and says how to go on. It never says that a file is in step with a page that differs
+
 #### Scenario: Two computers share one folder
 - **WHEN** both keep it in step at the same time
 - **THEN** neither touches a file that the other one is writing, and no change is lost

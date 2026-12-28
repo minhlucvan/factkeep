@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: Every fact has an id
-A store SHALL give each fact an id with its first recorded version, and MUST give the same one with every later version, wherever the fact moves. No other fact of the store MUST ever have it, and it MUST NOT look like a key. Facts that were there before SHALL have one without a new version. An id gives no right.
+A store SHALL give each fact an id with its first recorded version, and MUST give the same one with every later version, wherever the fact moves. No other fact of the store MUST ever have it, and it MUST NOT look like a key. It SHALL be worked out from the first commit, its date and the first address, in the same way by every store, so it names its fact or nothing. Facts that were there before SHALL have one without a new version. An id gives no right.
 
 #### Scenario: A fact changes and moves
 - **GIVEN** a fact `plan` with three versions
@@ -14,6 +14,16 @@ A store SHALL give each fact an id with its first recorded version, and MUST giv
 - **GIVEN** a store that an earlier program wrote
 - **WHEN** someone reads its facts twice
 - **THEN** each has an id, the same both times, and the store has no new commit and no new version
+
+#### Scenario: The first commit gets one more fact
+- **GIVEN** a vault with 500 notes in its first commit, and a comment on one of them
+- **WHEN** a setting makes one more of these notes a fact
+- **THEN** the comment stands with the same page, and no other id has changed
+
+#### Scenario: A copy works its ids out
+- **GIVEN** a copy of a scope, in Git or in SQLite, with pages that moved, left and came back
+- **WHEN** someone works out an id from the first commit of a fact in this copy, its date and its address there
+- **THEN** it is the id that the copy gives, and reading by it gives that fact
 
 #### Scenario: A page is read by its id
 - **WHEN** someone reads `sys/ids/` and the id, in small letters, before the page moved and after

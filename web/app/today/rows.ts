@@ -29,7 +29,8 @@ const LONGEST = 400;
 
 const isHandbook = (key: string) => /^agents\/[^/]+$/.test(key);
 const looks = (key: string, known?: Record<string, Known>): Look => (isFolder(key) ? FOLDER : isMandate(key) ? LOOKS.trust : lookOf(key, known?.[key] ?? {}));
-const called = (key: string, title: string) => (isHandbook(key) ? nameOf(key) : isFolder(key) ? large(folderName(key)) : isMandate(key) && title === lastPart(key) ? mandateName(key) : title);
+/** What has no title of its own gets the end of its address for one, so it is written as the side writes it. */
+const called = (key: string, title: string) => (isHandbook(key) ? nameOf(key) : isFolder(key) ? large(folderName(key)) : title !== lastPart(key) ? title : isMandate(key) ? mandateName(key) : placeName(key));
 /** A handbook gets its yes where its tools and its rights stand too, and a mandate where all that it says stands. */
 const addressOf = (key: string) => (isMandate(key) ? mandateAddress(key) : key.startsWith("agents/") ? `/w/${key}` : pageAddress(key));
 
@@ -97,10 +98,11 @@ export function yesRow(one: Both, me: string, page?: string): DayRow {
 }
 
 /** What a mandate did, in words. */
-export function mandateSays({ accepted, waits, paused, until }: MandateDay): string[] {
+export function mandateSays({ accepted, waits, paused, until, without_giver }: MandateDay): string[] {
   return [
     `${many(accepted, "change")} done without asking you`,
     waits ? `${many(waits, "change")} ${waits === 1 ? "waits" : "wait"} for you` : "",
+    without_giver ?? "",
     paused ? `It is paused: ${paused.why}` : "",
     until ? `until ${dayWords(until)}` : "",
   ].filter(Boolean);
@@ -113,7 +115,7 @@ export function sampleRow({ key, version, title, at, mandate, under }: Sampled):
 
 /** One that a mandate accepted, below the name of that mandate: what is different in it. */
 export function acceptedRow({ key, version, title, at, looks: known, ...what }: MandateChange): DayRow {
-  return { id: `${key}@${version}`, look: looks(key, known), name: title === lastPart(key) ? placeName(title) : title, to: addressOf(key), says: whatMoved(what), by: null, at };
+  return { id: `${key}@${version}`, look: looks(key, known), name: called(key, title), to: addressOf(key), says: whatMoved(what), by: null, at };
 }
 
 function why({ kind, version, folder, trashed, why: reason }: NeedsYes, who: string): string {

@@ -69,7 +69,7 @@ pub struct List {
 impl List {
     /// Notes the drafts of a task or of a push.
     pub(super) fn know(&mut self, drafts: &[Drafted]) {
-        let open = drafts.iter().filter(|draft| draft.stands.is_none());
+        let open = drafts.iter().filter(|draft| draft.stands.is_none() && !draft.went_back);
         self.drafts.extend(open.map(|draft| (draft.place.clone(), draft.key.clone())));
     }
 

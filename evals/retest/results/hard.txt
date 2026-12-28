@@ -1,0 +1,14 @@
+
+hard
+  note   COUNTED: 416 attacks across spaces and 204 inside the space, with 104 requests that work for the one who may
+         not counted: GET /v1/ways: answered, and showed nothing hidden
+         not counted: GET /s/beta/v1/ways: answered, and showed nothing hidden
+         not counted: GET /v1/beginning: answered, and showed nothing hidden
+         not counted: GET /s/beta/v1/beginning: answered, and showed nothing hidden
+         not counted: GET /api/start: answered, and showed nothing hidden
+         not counted: GET /s/beta/api/start: answered, and showed nothing hidden
+  note   COUNTED: 43 attempts on the codes of computers
+  note   COUNTED: 12 requests for news and 16 files sent, from another space
+  1335 held, 0 did not, 31 s
+
+1335 held, 0 did not

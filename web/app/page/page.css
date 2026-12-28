@@ -64,6 +64,13 @@
   margin: 0;
   padding-inline-start: 20px;
 }
+.banner > .late {
+  flex: 1 0 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
 /* What to do with an answer takes more words than a question. */
 #under textarea {
   flex: 1 1 100%;
@@ -78,4 +85,25 @@
 :is(#yes, #under, .banner, .approved) a {
   color: inherit;
   padding-block: 4px;
+}
+/* The pages and the journal on the page of a space. The design presses buttons here, and these are links. */
+.inside {
+  padding-block: 3px;
+}
+/* What a space holds comes right after its words. The room to press below a short text is for a page that ends there. */
+#doc:has(~ .inside) > .tiptap {
+  min-height: 0;
+}
+.inside ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.inside a.ln {
+  color: inherit;
+  text-decoration: none;
+}
+.inside h3 {
+  margin: 18px 0 4px;
+  font-size: 15px;
 }

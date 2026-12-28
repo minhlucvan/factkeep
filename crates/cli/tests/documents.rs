@@ -8,7 +8,7 @@
 //! - Below `<!-- is refused -->`, a server must refuse the last request.
 //! - What a block exports is there in the next one, as in one terminal.
 //! - A `text` block after it must be what it printed. `...` stands for anything within a line, and the recorded
-//!   date is not compared. Nor are the four signs of an id that come from it.
+//!   date is not compared. Nor are the ten signs of an id that come from it.
 //! - A `json` block after it must mean the same as what it printed. Its layout is free.
 //! - Every command and flag of `factkeep` named in the text must exist.
 //!
@@ -388,9 +388,9 @@ fn forget_recorded(value: &mut Value) {
             for (name, inner) in fields {
                 match inner {
                     Value::String(date) if name == "recorded_at" => date.clear(),
-                    // The last four signs of an id come from the date of its first commit.
+                    // The last ten signs of an id come from the date of its first commit, and from its first address.
                     Value::String(id) if name == "id" && factkeep_contract::FactId::parse(id).is_ok() => {
-                        id.truncate(id.len() - 4);
+                        id.truncate(id.len() - 10);
                     }
                     _ => forget_recorded(inner),
                 }
@@ -515,7 +515,7 @@ fn an_order_names_only_what_exists() {
         }
         seen += 1;
     }
-    assert_eq!(seen, 11);
+    assert_eq!(seen, 12);
 }
 
 /// The files for a service name the same program as the documents.
@@ -571,7 +571,7 @@ fn a_wrong_document_is_noticed() {
                 ```text\nmade ...f.db\nmade ....factkeep.toml\na  version 1  written\n```\n\n\
                 <!-- ends with 1 -->\n```sh\nfactkeep check\n```\n\n\
                 ```sh\nfactkeep find --json\n```\n\n\
-                ```json\n{\"facts\": [{\"id\": \"F1-1-K9F2\", \"key\": \"a\", \"version\": 1, \"commit\": 1, \"recorded_at\": \"\",\n\
+                ```json\n{\"facts\": [{\"id\": \"F1-K9F2A7QX3M\", \"key\": \"a\", \"version\": 1, \"commit\": 1, \"recorded_at\": \"\",\n\
                 \"fact\": {\"value\": 1, \"kind\": \"asserted\", \"status\": \"proposed\"},\n\
                 \"reasons\": [{\"reason\": \"proposed\"}]}], \"total\": 1, \"next\": null}\n```\n\n\
                 Use `factkeep find --limit 5` or `--json`.\n";
@@ -586,7 +586,7 @@ fn a_wrong_document_is_noticed() {
         ("<!-- ends with 1 -->\n", ""),
         ("<!-- ends with 1 -->\n", "<!-- ends with 1 -->\nWords.\n"),
         ("\"total\": 1", "\"total\": 2"),
-        ("F1-1-K9F2", "F1-2-K9F2"),
+        ("F1-K9F2A7QX3M", "F2-K9F2A7QX3M"),
         ("```sh\nfactkeep find", "```bash\nfactkeep find"),
         ("```sh\nfactkeep check\n```", "  ```sh\n  factkeep check\n  ```"),
     ] {

@@ -84,7 +84,7 @@ If work can follow a page, a person who may write SHALL be able to start it from
 - **THEN** the same line asks what it is, and the new work lies in that list
 
 ### Requirement: A new page opens at once
-"New page" SHALL offer what the design has: an empty page, work that follows a page, a collection, a place for files, and three templates. Each but the work SHALL open its page with one press, without a question before it. A page without a title is called "Untitled", and the box for its title is empty. The owner said on 28 December 2026 that the design counts until the next version.
+"New page" SHALL offer what the design has: an empty page, work that follows a page, a collection, and three templates. A place for files waits until the app can put a file there. Each but the work SHALL open its page with one press, without a question before it. A page without a title is called "Untitled", and the box for its title is empty. The owner said on 28 December 2026 that the design counts until the next version.
 
 #### Scenario: An empty page opens at once
 - **WHEN** Ana presses "New page" and "Empty page", and types "Coffee list"
@@ -92,7 +92,7 @@ If work can follow a page, a person who may write SHALL be able to start it from
 
 #### Scenario: The menu for a new page
 - **WHEN** Ana presses "New page" while she reads the shop
-- **THEN** "New in Shop" has "Empty page", "Start work", "Collection" and "Drive", and "From a template" has "Decision", "How we do it" and "Meeting notes". "Start work" is not there if no page has steps with a yes
+- **THEN** "New in Shop" has "Empty page", "Start work" and "Collection", no "Drive", and "From a template" has "Decision", "How we do it" and "Meeting notes". "Start work" is not there if no page has steps with a yes
 
 #### Scenario: The box to find makes a page
 - **WHEN** Ana types words there that no page has
@@ -198,13 +198,94 @@ Whoever may write SHALL be able to put a page at the side before or after the ot
 - **WHEN** a person drags the last one over the upper half of the first
 - **THEN** a line shows where it would go. After letting go it is the first one for everybody. Whoever may only read cannot do this
 
+### Requirement: A page shows one thing first
+A page that has text SHALL have the width of a text, also if other pages lie below it. A list SHALL be wide, and its pages SHALL come right after its title. A list without words above it SHALL offer no empty place for them on the page: "Write above the list" stands in its menu. The app SHALL show the result of a step on the quiet ground of a text that an agent made.
+
+#### Scenario: A text with pages below it
+- **GIVEN** a page with a text, and three pages below it, and nothing that makes a collection of it
+- **WHEN** a person opens it
+- **THEN** it has the width of a text. A place with a view or a property of its own is a list, and is wide
+
+#### Scenario: A list of works opens slowly
+- **GIVEN** a page without words, and it is a list only because work stands in it
+- **WHEN** the pages below it arrive before the app knows about the work
+- **THEN** no empty place for words shows above the list, neither then nor later
+
+#### Scenario: Someone writes above a list
+- **WHEN** a person chooses "Write above the list" in the menu of a list without words
+- **THEN** a place for them opens above the list, with the keyboard in it
+
+### Requirement: Steps stand in rows
+The steps of a page, of a work and on the page of a space SHALL stand below each other, one in a row: its number, what happens, who does it, and how much work is there. The number SHALL show which steps are done, where the work is, and which step is a yes, and the same MUST be said in words for whoever cannot see it. The design has cards beside each other. The owner chose rows on 28 December 2026: "the step can be rows are better".
+
+#### Scenario: A person opens a step
+- **GIVEN** a page with five approved steps, and two works at the second one
+- **WHEN** a person presses the second step
+- **THEN** the sentence that it came from and both works show right below its row, above the third one. A second press takes them away
+
+#### Scenario: Steps on a phone
+- **WHEN** a person looks at the steps with a width of 375 pixels
+- **THEN** who does a step stands below what happens, and nothing is cut off
+
+### Requirement: A label in a line is quiet, and can be read
+A label in a line of a list or on a card SHALL be as quiet as the words around it, and its contrast with its ground MUST be at least 4.5 to 1, in the light and in the dark. In a table and above a column of a board it SHALL have the colour of the text.
+
+#### Scenario: A label in a list is as quiet as the words around it
+- **GIVEN** labels in each of the eight colours, in a list, in the light and in the dark
+- **WHEN** their letters are compared with their grounds
+- **THEN** each has at least 4.5 to 1, and none is darker than that needs
+
+### Requirement: A place of the first level is read as a space
+A page of the first level with other pages in it, for which nobody made a view and whose pages have no values of their own, SHALL show below its words how the work in it runs, the pages directly in it, and what was done in it. Only what lies in this place counts for all three. The table of all its pages, with its filters and views, MUST stay one press away.
+
+#### Scenario: A place of the first level is read as a space
+- **GIVEN** a page "Website" with a way of working, a collection and a text in it, and a page "Shop" with a way of working of its own
+- **WHEN** a person opens "Website"
+- **THEN** it shows the way of working of Website only, each page with what it is about, the collection with how many pages it has, and the acts about pages of Website only
+- **AND** "Show all pages in a table" in its menu leads to all of its pages with filters and views. A page whose pages have a price keeps its table
+
+### Requirement: Nobody passes a signature
+The result of a step that still belongs to its work SHALL say so in one line, and MUST NOT offer a yes or a no of its own, because both are said at the step. Only while its step waits for a yes itself, as that of an agent on trial does, SHALL the page ask for it.
+
+#### Scenario: A result has no yes of its own
+- **GIVEN** a work whose signature is still to come, and a draft that one of its steps made
+- **WHEN** a person who may approve opens the draft
+- **THEN** the page says to which step it belongs, and has no "Yes, this is right" and no "No". The draft of a task without a work still asks for its yes
+
+#### Scenario: A step waits for a yes of its own
+- **GIVEN** the draft of an agent on trial, whose step waits for a yes before the next one begins
+- **WHEN** a person who may approve opens the draft
+- **THEN** the page asks for the yes and says where the draft goes when the work is signed. After the yes the next step begins, and the draft stands where it stood
+
+#### Scenario: A page at its place says which work made it
+- **GIVEN** a page that a work put at its place after the yes of a person, and a page whose evidence names the draft of another work
+- **WHEN** a person opens them
+- **THEN** the first says in one line which work made it and who said yes. The second names no work, because that work does not know it
+
+### Requirement: The box to find says little of each page
+While someone types, the box to find SHALL show of each page its name and the one page right above it. All that was found MUST stay in reach of the keyboard and of a screen reader. A question typed there SHALL never be sent before the person sends it on a page.
+
+#### Scenario: A page is found while someone types
+- **GIVEN** a page three levels deep, and an agent, that both have the word
+- **WHEN** a person types it
+- **THEN** the page says "in" and the title of the page right above it, and the agent says "in People and agents"
+
+#### Scenario: Someone asks where there is no page
+- **WHEN** a person chooses "Ask … on this page" on the list of people
+- **THEN** nobody is asked, and the app says to open a page and ask there
+
 ### Requirement: The side shows where one is
-The side SHALL show a few pages of an open place first and say how many more there are. The page that is read SHALL stand there too, wherever it is in its place, and SHALL be in sight in a low window. A place that a person opened, or that opened on the way to a page, SHALL stay open until a person closes it.
+The side SHALL show a few pages of an open place first and say how many more there are. The page that is read SHALL stand there too, wherever it is in its place, and SHALL be in sight in a low window. A place that a person opened, or that opened on the way to a page, SHALL stay open until a person closes it. A collection SHALL have no arrow and show no pages at the side, also not the one that is read, because they are the rows of its views.
 
 #### Scenario: The page that is read stands far down
 - **GIVEN** a place with 79 pages, in a low window
 - **WHEN** a person opens the 71st
 - **THEN** the side shows the first eight, that page, and "70 more". The page is in sight. After a press on "70 more" the keyboard is on the ninth, and the page stands there once
+
+#### Scenario: A collection stands at the side
+- **GIVEN** a collection with six pages, and a text with two
+- **WHEN** a person looks at the side, and then opens a page of the collection
+- **THEN** only the text has an arrow, and none of the six pages stands at the side
 
 #### Scenario: The reader leaves a place
 - **GIVEN** a closed place

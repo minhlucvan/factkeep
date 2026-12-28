@@ -1,4 +1,4 @@
-import type { Role } from "../client/shapes.ts";
+import type { Role, TaskLine } from "../client/shapes.ts";
 
 const AGENTS = "agents/";
 const PERSONS = "people/";
@@ -22,7 +22,8 @@ export function nameOf(name: string): string {
   if (isAgent(name)) return name.slice(AGENTS.length);
   // We say "you" to the reader, so nobody else is called so.
   if (!name.startsWith(PERSONS) || name === `${PERSONS}you`) return name;
-  return name.slice(PERSONS.length).split("/").map(part).join(" / ");
+  // A person with two names has two capitals.
+  return name.slice(PERSONS.length).split("/").map((one) => part(one).split(" ").map(large).join(" ")).join(" / ");
 }
 
 export const lastPart = (key: string): string => key.slice(key.lastIndexOf("/") + 1);
@@ -137,3 +138,6 @@ const STEPS = "sys/steps/";
 /** The id of the page from which these steps were read, or nothing if the key is no such one. An address is written in small
  * letters and an id in capitals, and the server knows no other form of it. */
 export const pageRead = (steps: string): string | undefined => (steps.startsWith(STEPS) ? steps.slice(STEPS.length).toUpperCase() : undefined);
+
+/** What an agent asks a person, as long as its task waits for that. */
+export const askedIn = ({ state }: Pick<TaskLine, "state">): string | undefined => (typeof state === "object" && "waiting" in state ? state.waiting : undefined);

@@ -26,7 +26,9 @@ A whole task, from the inbox to the end.
 
 - `push` with `done`. The answer says under `ready` how many tasks you can claim next
 - `hold` with `ask`, `give_up` or `reply`
-- The end of your time. Then every call with this `held` is refused with `lost`: see `errors`
+- Another who claims the task after the end of your time. Then your calls with this `held` are refused with `lost`: see `errors`
+
+If your time is over and nobody took the task, your push still counts. Do not rely on it: `renew` in time.
 
 ## When you are stuck
 

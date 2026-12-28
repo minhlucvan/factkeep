@@ -4,7 +4,7 @@ import { lookOf } from "./looks.ts";
 import { ago, daysAgo, isMandate, mandateAddress, mandateAt, mandateName, namesIn, nameInWords, nameOf, parents, placeName, runWith, sentence } from "./words.ts";
 
 test("names for programs become names for people, and two never look the same", () => {
-  expect(["agents/stock-watcher", "people/anna-lee", "people/a/b", "people/you", "people/x--y"].map(nameOf)).toEqual(["stock-watcher", "Anna lee", "A / B", "people/you", "X--y"]);
+  expect(["agents/stock-watcher", "people/anna-lee", "people/a/b", "people/you", "people/x--y"].map(nameOf)).toEqual(["stock-watcher", "Anna Lee", "A / B", "people/you", "X--y"]);
   expect([placeName("trials/2026-02-06"), placeName("a/how-we-work"), placeName("a/b", "teas and more"), placeName("a/b", "iOS app")]).toEqual(["2026-02-06", "How we work", "Teas and more", "iOS app"]);
   const all = [
     { key: "a/one", page: { title: "Prices" }, written: null },

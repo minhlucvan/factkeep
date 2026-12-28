@@ -34,20 +34,17 @@ test("a template brings its sign and its headings, and notes of a meeting the da
   for (const words of ["icon: people\\ncolor: teal\\nDate: 2026-02-06", "What we talked about", "bulletList"]) expect(meeting).toContain(words);
 });
 
-test("a collection and a place for files have their views from the beginning", async () => {
+test("a collection has its view from the beginning", async () => {
   const { act, space: one } = space();
   const { key } = await beginPage(one, "collection", "shop", day);
-  await beginPage(one, "drive", "shop", day);
-  const [page, views, files, both] = sent(act);
+  const [page, views] = sent(act);
   expect(saysOf(page?.[1])).toContain("icon: sheet\\ncolor: teal");
   expect(views).toEqual(["/v1/do/collection.change", { in: key, what: { views: [{ id: "", name: "Table", layout: "table" }] } }]);
-  expect(files?.[1]).toMatchObject({ key: "shop/files", title: "Files" });
-  expect((both?.[1]["what"] as { views: { name: string; layout: string }[] }).views.map(({ name, layout }) => [name, layout])).toEqual([["Previews", "gallery"], ["List", "table"]]);
   // The page is there, so it opens, and the reason is told.
   const broken = await beginPage(space("/v1/do/collection.change").space, "collection", "shop", day);
   expect([broken.key.startsWith("shop/"), broken.why]).toEqual([true, new Error("no")]);
 });
 
 test("the menu has the entries of the design in its order", () => {
-  expect(Object.keys(KINDS)).toEqual(["page", "collection", "drive", "decision", "how", "meeting"]);
+  expect(Object.keys(KINDS)).toEqual(["page", "collection", "decision", "how", "meeting"]);
 });

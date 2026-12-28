@@ -98,6 +98,9 @@ export const whyQuiet = (one: Column): string | undefined => (isQuiet(one) ? "Em
 export const isBare = ({ all, collection: { views = [], properties = [] }, problem, unreadable = [] }: Rows): boolean =>
   all === 0 && !views.length && !properties.length && !problem && !unreadable.length;
 
+/** Whether somebody said how to show the pages in this page. Pages that only lie below a text make no list of it. */
+export const isCollection = ({ collection: { views = [], properties = [] } }: Rows): boolean => views.length > 0 || properties.length > 0;
+
 /** Those that this view shows, in its order. */
 export function columnsIn(columns: readonly Column[], { hide = [], order = [] }: View, asked: ReadonlySet<string>): readonly Column[] {
   const shown = columns.filter((one) => !hide.some((id) => isOf(id, one)) && (!isQuiet(one) || asked.has(one.id)));

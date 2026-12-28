@@ -1,22 +1,20 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
-import type { Called, ChangedCollection, Column, Commit, Face, Held, Kind, Page as PageShown, PageAt, PageSteps, PlaceIn, Policy, Reviewed } from "../../client/shapes.ts";
+import type { Called, ChangedCollection, Column, Commit, Face, Held, Kind, MandateList, Page as PageShown, PageAt, PageSteps } from "../../client/shapes.ts";
 import type { Space } from "../../client/space.ts";
 import { Refusal } from "../../client/wire.ts";
-import { Below, hasWords, isBare, LinkedContext, linkedIn, LivesIn, OUTSIDE, partsOf, Text, whereTo, type Rows } from "../folder/index.tsx";
+import { Below, hasWords, LinkedContext, linkedIn, LivesIn, OUTSIDE, partsOf, Text, whereTo, type Rows } from "../folder/index.tsx";
 import { addressOf, Adds, Page, PageMenu, type KindOfProperty, type PageLook, Star, Versions, Waiting, wayTo } from "../frame/index.tsx";
 import { toPage } from "../heights.ts";
 import { lookOf } from "../looks.ts";
 import { usePlace } from "../place.ts";
-import { belowOf, besidesOf, calledOf, folderAddress, pageOf, placesIn, reviewOf, rowsOf, stepsOf, TODAY, touchedBy, TRUST, versionsOf } from "../questions.ts";
-import { goesToo } from "../trash/index.tsx";
+import { belowOf, besidesOf, calledOf, folderAddress, MANDATES, pageOf, placesIn, rowsOf, stepsOf, TODAY, touchedBy, TRUST, versionsOf } from "../questions.ts";
 import { copyName, forPrograms } from "../programs.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
-import { hasNoSteps, useReading, Way } from "../work/index.tsx";
+import { hasNoSteps, lookOfResult, useReading, Way } from "../work/index.tsx";
 import { isMandate, nameOf, parents, placeName, whyOf } from "../words.ts";
 import { useAim } from "./aim.ts";
-import { isMoved } from "./asked.ts";
-import { Above, Banner, Press } from "./above.tsx";
+import { Banner, Press } from "./above.tsx";
 import { CoverPicture } from "../../design/covers.tsx";
 import { Title } from "../../design/title.tsx";
 import { coverOf } from "./cover.ts";
@@ -25,18 +23,18 @@ import { frameChange, lookIn } from "./frame.ts";
 import { AllHere, InTheTrash, isPolicy, usePolicy, WasThen } from "./holding.tsx";
 import { IconMenu } from "./icon-menu.tsx";
 import { lookNow } from "./icon.ts";
-import { coversOf, sourcesOf } from "./covers.ts";
+import { InsideSpace, isListOf, isSpace, tableAddress } from "./inside.tsx";
+import { isResult, useJudged } from "./judged.tsx";
 import { coming } from "./coming.ts";
+import { beforeTrash } from "./thrown.ts";
 import { NoPage, ToWhatIsThere, useEmpty } from "./empty.tsx";
 import type { Writing } from "./editor/index.tsx";
 import { copyPage, makePage, wasBegun } from "./making.ts";
 import { storedAddress, When } from "./parts.tsx";
-import { MadeFor, useOfWork, type OfWork } from "./of-work.tsx";
+import { Strip, useOfWork, type OfWork } from "./of-work.tsx";
 import { olderIn, Properties, rowsIn, withNew } from "./properties.tsx";
-import { hasSeen, isRead, mayApprove, passageOf, seenOf } from "./says.ts";
 import { useStill } from "./still.ts";
 import { Under } from "./under.tsx";
-import { Yes, type Writes } from "./yes.tsx";
 import "./page.css";
 
 type Editor = typeof import("./editor/index.tsx");
@@ -68,7 +66,8 @@ export function OnePage({ place, query }: { place: string; query: URLSearchParam
   const { value: called } = useAnswer<Called>(calledOf(above));
   const title = page?.title ?? own?.page?.title ?? placeName(place, own?.written);
   // The page knows best how it looks, also one of before or in the trash.
-  const look = lookOf(place, page ? { ...(own?.page?.table && { table: true }), ...page.look } : (own?.page ?? null));
+  const face = page ? { ...(own?.page?.table && { table: true }), ...page.look } : (own?.page ?? null);
+  const look = isResult(place) ? lookOfResult(place, face ?? {}) : lookOf(place, face);
   const way = above.map((key) => ({ name: called?.names[key] ?? placeName(key), to: wayTo(key) }));
   // What lies in it comes with the text above it, so that nothing jumps.
   const isThere = isAsked ? page !== undefined || why !== undefined : isKnown || whyNoPlace !== undefined;
@@ -153,12 +152,17 @@ function Written({ page, title, look: lookOfPage, way, query, isNew = false, ofW
   const { key, version, newest, trashed } = page;
   const isOld = version !== newest;
   const policy = usePolicy(key);
-  // A text is a column that is easy to read, and a table needs the room.
-  const { value: below } = useAnswer<Rows>(belowOf(key));
-  const { value: steps } = useAnswer<PageSteps>(isNew || trashed || isOld ? null : stepsOf(key));
+  // A text is a column that is easy to read, and a list of pages needs the room. That pages lie below a text makes it none.
+  const { value: below, why: whyNotBelow } = useAnswer<Rows>(belowOf(key));
+  const { value: steps, why: whyNoSteps } = useAnswer<PageSteps>(isNew || trashed || isOld ? null : stepsOf(key));
   const readSteps = useReading(key);
   const { frame } = page;
-  const isWide = frame.wide || (!trashed && !isOld && below !== undefined && !isBare(below));
+  const isAList = trashed || isOld ? false : isListOf({ value: below, why: whyNotBelow }, { value: steps, why: whyNoSteps });
+  const isList = isAList === true;
+  // Whoever chose a view, or a part of one, in the address sees the table.
+  const isPlace = !isNew && !trashed && !isOld && !isList && below !== undefined && isSpace(key, below);
+  const isTable = isPlace && query.size > 0;
+  const isWide = frame.wide || isList || isTable;
   const mayWrite = page.writes && !isOld && !trashed && page.doc !== undefined;
   const writes = mayWrite && !frame.locked;
   const { part: editor, why: whyNoEditor } = useEditor(writes);
@@ -215,18 +219,31 @@ function Written({ page, title, look: lookOfPage, way, query, isNew = false, ofW
     if (writing && !(await isStored(writing))) return tell("Your last words are not saved yet. Try it again in a moment.");
     await readSteps();
   };
+  const judged = useJudged({ page, policy, isBehind: waits !== undefined, writing, isPlain: isOld || isNew, asks: ofWork?.asks, touched, does });
+  const parts = page.doc ? partsOf(page.doc, page.title) : [];
+  /** Whether there is a place for a text. A list without one has none, until somebody wants to write above it. */
+  const [text, setText] = useState<"wanted" | "there" | undefined>(isNew ? "there" : undefined);
+  if (text === undefined && (hasWords(parts) || isAList === false)) setText("there");
+  const hides = text === undefined && isList;
+  const { one: listed } = usePlace(key);
+  // Asked only with the menu open, because every page comes here.
+  const [isMenuOpen, setMenuOpen] = useState(false);
+  const { value: list } = useAnswer<MandateList>(isMenuOpen ? MANDATES : null);
   const more = [
     ...(mayWrite && hasNoSteps(steps) ? [{ id: "steps", name: "Make steps out of it", says: "So that work can follow this page", sign: "list" as const }] : []),
     ...(mayWrite && !isNew ? [{ id: "copy", name: "Duplicate", sign: "doc" as const }] : []),
+    ...judged.menu,
+    ...(isPlace ? [isTable ? { id: "space", name: "Show how the work runs", says: "And the pages of this place", sign: "list" as const } : { id: "table", name: "Show all pages in a table", says: "With filters and views", sign: "table" as const }] : []),
+    ...(hides && writes ? [{ id: "text", name: "Write above the list", says: "What these pages are about", sign: "text" as const, isLeading: true as const }] : []),
     { id: "stored", name: "How it is stored", sign: "clock" as const },
     forPrograms(key),
-    ...(mayWrite && !isNew ? [{ id: "trash", name: "Move to the trash", sign: "trash" as const, ...goesToo(page) }] : []),
+    ...(mayWrite && !isNew ? [{ id: "trash", name: "Move to the trash", sign: "trash" as const, ...beforeTrash(page, !listed?.below, list?.mandates) }] : []),
   ];
   const tools = isNew ? undefined : (
     <>
       <Star key={key} place={key} />
       <Versions key={`of ${key}`} place={key} addressOf={(one) => (one === newest ? folderAddress(key) : versionAddress(key, one))} now={version} />
-      <PageMenu look={lookIn(frame)} {...(mayWrite && { onLook: (now: PageLook) => void setFrame(now) })} more={more} onMore={(id) => (id === "trash" ? void trash() : id === "copy" ? void copy() : id === "steps" ? void makeSteps() : id === "programs" ? void copyName(key, telling) : go(storedAddress(key, version)))} />
+      <PageMenu look={lookIn(frame)} {...(mayWrite && { onLook: (now: PageLook) => void setFrame(now) })} more={more} onOpen={setMenuOpen} onMore={(id) => (judged.onMenu(id) ? undefined : id === "text" ? setText("wanted") : id === "space" ? go(folderAddress(key)) : id === "table" && below ? go(tableAddress(key, below)) : id === "trash" ? void trash() : id === "copy" ? void copy() : id === "steps" ? void makeSteps() : id === "programs" ? void copyName(key, telling) : go(storedAddress(key, version)))} />
     </>
   );
   const heading = writing ? <WrittenTitle page={key} writing={writing} /> : <Title title={title} writes={false} onTitle={() => undefined} onEnter={() => undefined} />;
@@ -249,7 +266,7 @@ function Written({ page, title, look: lookOfPage, way, query, isNew = false, ofW
   };
   const face = writes && !isNew ? { look: ownLook, onLook } : undefined;
   const { cover: change, add: addCover } = useCover(face);
-  const look = ownLook === page.look ? lookOfPage : lookOf(key, ownLook);
+  const look = ownLook === page.look ? lookOfPage : isResult(key) ? lookOfResult(key, ownLook) : lookOf(key, ownLook);
   const shown = coverOf(ownLook);
   const cover = shown && (
     <>
@@ -261,18 +278,21 @@ function Written({ page, title, look: lookOfPage, way, query, isNew = false, ofW
   const adds = writes && !isNew && (
     <>
       {addCover}
-      {!adding && !rowsIn(page, []).rows.length && <Adds onProperty={setAdding} />}
+      {!adding && !isList && !rowsIn(page, []).rows.length && <Adds onProperty={setAdding} />}
     </>
   );
   // Nobody is asked for a yes about words that they do not see.
   const isAsked = page.waits === true || page.approved?.own === true;
   const known = useMemo(() => ({ links: page.links, values: page.values ?? [] }), [page.links, page.values]);
+  useEffect(() => {
+    // It stands there only after the menu is gone.
+    if (text === "wanted" && writing && editor) toText();
+  }, [text, writing, editor]);
   useAim(!writes || (writing !== undefined && editor !== undefined) || whyNot !== undefined);
-  const parts = page.doc ? partsOf(page.doc, page.title) : [];
   return (
     <Page look={look} title={title} way={way} tools={tools} heading={heading} tile={face && <IconMenu {...face} shown={look} />} cover={cover} adds={adds || undefined} isWide={isWide} font={frame.font} isSmall={frame.small}>
       <LivesIn page={page} />
-      {ofWork && <MadeFor result={ofWork} />}
+      <Strip page={page} of={ofWork} review={judged.review} />
       <Way key={`way of ${key}`} page={key} title={title} said={steps} onRead={() => void makeSteps()} />
       <div role="status">
         {waits && (
@@ -316,25 +336,25 @@ function Written({ page, title, look: lookOfPage, way, query, isNew = false, ofW
           <Press onClick={() => go(folderAddress(key))}>Back to now</Press>
         </Banner>
       )}
-      <Judged page={page} policy={policy} isBehind={waits !== undefined} writing={writing} isPlain={isOld || isNew} touched={touched} does={does}>
-        <WithProperties page={frame.locked ? { ...page, writes: false } : page} adding={adding} onAdding={setAdding} touched={touched} does={does} />
-        {left && editor && !isOld && <editor.Left writing={left} />}
-        {writing && editor ? (
-          <editor.PageText writing={writing} writes opensAll={isAsked} known={known} onGo={(one) => go(addressOf(one.key, one))} say={(says) => say({ says })} onOpen={open} onMake={(title) => makePage(space, title, key)} />
-        ) : (
-          <>
-            {whyNot !== undefined && <p role="alert">This page can only be read now. {whyNoEditor === undefined ? whyOf(whyNoText) : "What one writes with did not come. Load the page again to write."}</p>}
-            {hasWords(parts) && (
-              <div id="doc">
-                <Text parts={parts} links={page.links} values={page.values} opensAll={isAsked || isOld} />
-              </div>
-            )}
-          </>
-        )}
-        {!page.doc && <ToWhatIsThere address={storedAddress(key, version)} />}
-      </Judged>
-      {!trashed && !isOld && <Below place={key} title={title} query={query} />}
-      {!trashed && !isOld && !isNew && <Under key={key} page={page} />}
+      {judged.above}
+      <WithProperties page={frame.locked ? { ...page, writes: false } : page} adding={adding} onAdding={setAdding} touched={touched} does={does} />
+      {left && editor && !isOld && <editor.Left writing={left} />}
+      {!text ? null : writing && editor ? (
+        <editor.PageText writing={writing} writes opensAll={isAsked} known={known} onGo={(one) => go(addressOf(one.key, one))} say={(says) => say({ says })} onOpen={open} onMake={(title) => makePage(space, title, key)} />
+      ) : (
+        <>
+          {whyNot !== undefined && <p role="alert">This page can only be read now. {whyNoEditor === undefined ? whyOf(whyNoText) : "What one writes with did not come. Load the page again to write."}</p>}
+          {hasWords(parts) && (
+            <div id="doc">
+              <Text parts={parts} links={page.links} values={page.values} opensAll={isAsked || isOld} />
+            </div>
+          )}
+        </>
+      )}
+      {!page.doc && <ToWhatIsThere address={storedAddress(key, version)} />}
+      {judged.below}
+      {!trashed && !isOld && (isPlace && !isTable ? <InsideSpace place={key} /> : <Below place={key} title={title} query={query} />)}
+      {!isOld && !isNew && <Under key={key} page={page} pen={judged.pen} onComment={judged.onComment} />}
     </Page>
   );
 }
@@ -391,12 +411,7 @@ function isStored(writing: Writing): Promise<boolean> {
   });
 }
 
-/** Whether the text on the screen is this version, and nothing in it waits. It can catch up long after the page came. */
-const useIsSaved = (writing: Writing | undefined, version: number): boolean =>
-  useSyncExternalStore(
-    useCallback((tell: () => void) => writing?.watch(tell) ?? (() => undefined), [writing]),
-    () => !writing || (writing.isSaved && writing.version === version),
-  );
+const toText = () => document.querySelector<HTMLElement>("#doc [contenteditable=true]")?.focus();
 
 function WrittenTitle({ page, writing }: { page: string; writing: Writing }) {
   const title = useSyncExternalStore(
@@ -408,7 +423,6 @@ function WrittenTitle({ page, writing }: { page: string; writing: Writing }) {
     const at = document.activeElement;
     if (wasBegun(page) && (!at || at === document.body || at.id === "scroll")) document.getElementById("title")?.focus({ preventScroll: true });
   }, [page]);
-  const toText = () => document.querySelector<HTMLElement>("#doc [contenteditable=true]")?.focus();
   return <Title title={title} writes onTitle={(words) => writing.entitle(words)} onEnter={toText} />;
 }
 
@@ -445,128 +459,4 @@ function WithProperties({ page, adding, onAdding, touched, does }: { page: PageS
       <Properties page={page} columns={columns} older={olderIn(around?.collection.properties as { id: string; was?: string[] }[] | undefined)} adding={adding} onAdding={onAdding} onAdd={add} onTell={tell} onPut={put} onSeen={() => void does("/api/page/seen", { key, upto: page.upto })} />
     </LinkedContext>
   );
-}
-
-/** The mandates that said something about this version. */
-const mandatesOf = ({ accepted }: PageShown, review: Reviewed | undefined): string[] => [...new Set([accepted?.mandate, review?.ruling?.mandate, ...(review?.ruling?.also ?? []).map(({ mandate }) => mandate)].flatMap((one) => one?.key ?? []))];
-
-type About = { key: string; version: number; shown: string } | undefined;
-type JudgedOwn = { page: PageShown; policy: Policy | undefined; isBehind: boolean; writing: Writing | undefined; isPlain: boolean; touched: readonly string[]; does: Does; children: React.ReactNode };
-
-/** What stands above and below the text for whoever has to know whether it is right. */
-function Judged({ page, policy, isBehind, writing, isPlain, touched, does, children }: JudgedOwn) {
-  const space = useSpace();
-  const { tell, say } = useTelling();
-  const { key, version, approved } = page;
-  const me = space.me.name;
-  const decides = page.may_approve === true || (page.trashed && (space.me.role === "approve" || space.me.role === "manage"));
-  // What was approved is compared with what stands there now, and nothing else counts as that comparison.
-  const since = approved && approved.version < version ? approved.version : undefined;
-  const question = isPlain ? null : reviewOf(key, version, since);
-  const { value: found, why } = useAnswer<Reviewed>(question);
-  // An answer about another version says nothing of this one.
-  const review = !isPlain && found?.version === version ? found : undefined;
-  /** What this person had in front of them when they read the page. */
-  const [seen, setSeen] = useState(() => seenOf(page));
-  const { version: read } = seen;
-  const hasRead = isRead(page, read, me);
-  const onSeen = () => setSeen(seenOf(page));
-  const { value: news } = useAnswer<Reviewed>(!hasRead && !isPlain ? reviewOf(key, version, read) : null);
-  const [writes, setWrites] = useState<Writes>();
-  /** A no or a comment is about the version that stood there when the person began with it. */
-  const aim = useRef<About>(undefined);
-  const part = useRef<HTMLElement>(null);
-  const chosen = useChosen();
-  const { value: called } = useAnswer<Called>(calledOf([...(review ? sourcesOf(review) : []), ...mandatesOf(page, review)]));
-  const covers = review ? coversOf(review, page.doc, page.links, called?.names, page.only_words_of_folder) : [];
-  const isAsked = page.waits === true || approved?.own === true;
-  const isSaved = useIsSaved(writing, version);
-  const go = () => {
-    part.current?.scrollIntoView({ block: "center" });
-    part.current?.focus({ preventScroll: true });
-  };
-  const again = [...touched, ...(question ? [question] : [])];
-  const act = async (path: string, body: unknown, says: string, onMoved?: () => void): Promise<boolean> => {
-    try {
-      const done = await space.act<{ problem?: string } | null>(path, body, again);
-      // It counts all the same, so nobody sends it again.
-      if (done?.problem) tell(done.problem);
-      else say({ says });
-      return true;
-    } catch (error) {
-      tell(whyOf(error));
-      if (isMoved(error)) onMoved?.();
-      return false;
-    }
-  };
-  const about = review && { key, version: review.version, shown: review.shown };
-  const begin = (writes: Writes) => {
-    setWrites(writes);
-    aim.current = writes && about;
-  };
-  const send = async (path: string, more: object, says: string): Promise<boolean> => {
-    const to = aim.current ?? about;
-    if (!to) return false;
-    // The server said that something came meanwhile. Whoever sends it again after that means what stands there now.
-    return act(path, { ...to, ...more }, says, () => (aim.current = undefined));
-  };
-  return (
-    <>
-      {/* The text stays at its place in here, whatever comes and goes beside it. Else the cursor would be lost. */}
-      <Above page={page} review={review} me={me} policy={policy} called={called?.names} covers={covers} isCurrent={!isBehind && isSaved} isSeen={hasSeen(page, seen, me)} onSeen={onSeen} onGo={go} onStill={() => void does("/api/page/still", { key, saw: version, moved: page.moved })} onRefuse={() => { begin({ what: "no" }); go(); }} />
-      {children}
-      {!isPlain && <Yes
-        pageKey={key}
-        called={called?.names}
-        me={me}
-        review={review}
-        why={why}
-        decides={decides}
-        isAsked={isAsked}
-        isAbove={approved?.look === true}
-        isReady={!isBehind && !!review && isSaved && mayApprove({ ...page, may_approve: decides }, review, writing?.version ?? version, hasRead)}
-        news={hasRead ? undefined : news?.version === version && news.since === read ? news : "comes"}
-        onRead={onSeen}
-        covers={covers}
-        writes={writes}
-        onWrites={begin}
-        chosen={() => {
-          const words = chosen();
-          return words && { quote: words.quote, at: passageOf(review?.blocks ?? [], words.quote, words.before) };
-        }}
-        onDecide={(what, words) => send("/api/decide", { act: what, words }, what === "approve" ? "You said yes." : "You said no.")}
-        onComment={(at: PlaceIn | undefined, words) => send("/api/comment", { at: at ?? null, words }, "Your comment is saved.")}
-        onSettle={(comment) => act("/api/settle", { key: comment }, "The comment is settled.")}
-        isTrashed={page.trashed}
-        part={part}
-      />}
-    </>
-  );
-}
-
-/** So much of what stands before the chosen words tells them apart from equal ones. */
-const BEFORE = 20;
-/** The words that were chosen last in the text. A press on a button takes the choice away, so it is remembered. */
-function useChosen(): () => { quote: string; before: string } | undefined {
-  const last = useRef<{ quote: string; before: string }>(undefined);
-  useEffect(() => {
-    const look = () => {
-      const selection = getSelection();
-      const text = document.getElementById("doc");
-      if (!selection?.rangeCount || !text?.contains(selection.anchorNode)) return;
-      if (selection.isCollapsed) return void (last.current = undefined);
-      const range = selection.getRangeAt(0);
-      const start = range.startContainer.parentElement?.closest("p, h1, h2, h3, h4, h5, h6, li, td, th, pre");
-      // A comment is about words of one part.
-      if (!start?.contains(range.endContainer)) return void (last.current = undefined);
-      const lead = range.cloneRange();
-      lead.selectNodeContents(start);
-      lead.setEnd(range.startContainer, range.startOffset);
-      const quote = range.toString().trim();
-      last.current = quote ? { quote, before: lead.toString().slice(-BEFORE) } : undefined;
-    };
-    document.addEventListener("selectionchange", look);
-    return () => document.removeEventListener("selectionchange", look);
-  }, []);
-  return useCallback(() => last.current, []);
 }

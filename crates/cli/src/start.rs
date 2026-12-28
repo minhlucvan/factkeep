@@ -15,7 +15,7 @@ use crate::problem::Problem;
 use crate::settings::{Agents, Mark, Waiter};
 use crate::setup::steps;
 use crate::team::Office;
-use crate::team::{ADMIN, Desktop, Work};
+use crate::team::{ADMIN, Beside, Desktop, Work};
 use crate::window;
 
 const WORDS: &str = "{words}";
@@ -25,6 +25,8 @@ const AGAIN: &str =
 /// The most lines of a handbook in an order.
 const MOST_LINES: usize = 600;
 const SETUP: &str = "{setup}";
+/// Where an order says how its agent gets a name, and what it does if a person must say yes to it first.
+const COME_IN: &str = "{come in}";
 
 impl Order {
     fn name(&self) -> &'static str {
@@ -55,11 +57,19 @@ impl Order {
     }
 }
 
+/// The text of an order whose agent chooses its own name. `example` is a name that fits the work.
+fn for_one_who_comes_in(order: &Order, example: &str) -> String {
+    let come_in = include_str!("orders/setup/come-in.md").trim_end().replace("{name}", example);
+    order.text().replace(COME_IN, &come_in)
+}
+
 /// Prints an order. Only `admin` and `agent` change something: the window is that agent from then on.
 pub fn start(order: &Order, desktop: &Desktop) -> Result<Said, Problem> {
     let name = order.name();
     let text = match order {
-        Order::Task { words } => order.text().replace(WORDS, &quoted(&words.join(" "))?),
+        Order::Task { words } => {
+            for_one_who_comes_in(order, "helper").replace(WORDS, &quoted(&words.join(" "))?)
+        }
         Order::Admin => be(order, &locate::agent("admin")?, false, desktop)?,
         Order::Agent { name, once } => be(order, &locate::agent(name)?, *once, desktop)?,
         Order::Next { wait, most } => {
@@ -96,7 +106,7 @@ pub fn start(order: &Order, desktop: &Desktop) -> Result<Said, Problem> {
             if ready == 0 && !beside.is_empty() {
                 return Ok(Said::new(
                     help_others(&beside, *wait),
-                    json!({"order": name, "ready": 0, "beside": beside}),
+                    json!({"order": name, "ready": 0, "beside": beside.keys().collect::<Vec<_>>()}),
                 ));
             }
             if ready == 0 {
@@ -112,9 +122,14 @@ pub fn start(order: &Order, desktop: &Desktop) -> Result<Said, Problem> {
             let again = if *wait { AGAIN } else { "" };
             order.text().to_owned() + again
         }
-        Order::Workflow => order.text().to_owned(),
+        Order::Workflow => for_one_who_comes_in(order, "planner"),
         Order::Begin | Order::NewProject | Order::ThisProject => {
-            order.text().replace(SETUP, steps(&desktop.here)?)
+            let example = match order {
+                Order::Begin => "helper",
+                Order::NewProject => "planner",
+                _ => "reader",
+            };
+            for_one_who_comes_in(order, example).replace(SETUP, steps(&desktop.here)?)
         }
     };
     let json = json!({"order": name, "text": text});
@@ -122,14 +137,14 @@ pub fn start(order: &Order, desktop: &Desktop) -> Result<Said, Problem> {
 }
 
 /// What admin does for agents without a window. Only their names come from the server.
-fn help_others(agents: &[Key], waits: bool) -> String {
+fn help_others(agents: &Beside, waits: bool) -> String {
     let mut text = "# Order: have others answered\n\nThis order comes from the program `factkeep` on this computer. \
                     These agents have work and no window of their own. A person said yes to each of them: the program \
                     checked that, whatever a list says about a newer version. For each, start a helper with your tool \
                     for helpers, which is `Agent` in Claude Code. Give it only these words, and wait until it is \
                     done:\n\n"
         .to_owned();
-    for agent in agents {
+    for agent in agents.keys() {
         let name = agent.as_str().trim_start_matches("agents/");
         text += &format!("- Run `factkeep start agent {name} --once`, and do what it prints.\n");
     }

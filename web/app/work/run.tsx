@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from "react";
 
-import type { Called, Commit, PageAt, PageStep, PageStepsRead, RunChanged, RunStory, TaskStory } from "../../client/shapes.ts";
+import type { Called, Commit, Page, PageAt, PageStep, PageStepsRead, RunChanged, RunStory, TaskStory } from "../../client/shapes.ts";
 import { Menu, type MenuItem } from "../../design/menu.tsx";
 import { OneLine } from "../../design/one-line.tsx";
 import { Sign } from "../../design/signs.tsx";
@@ -10,9 +10,8 @@ import { KIND, listOf, Value, VIEWS } from "../folder/index.tsx";
 import { lookOf } from "../looks.ts";
 import { calledOf, keptSteps, pageOf, runOf, taskOf } from "../questions.ts";
 import { useEveryone } from "../people/index.tsx";
-import { askedIn } from "../tasks/index.tsx";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
-import { daysAgo, isAgent, many, nameOf, pageRead, placeName, sentence, wholeTime, whyOf } from "../words.ts";
+import { askedIn, daysAgo, isAgent, many, nameOf, pageRead, placeName, sentence, wholeTime, whyOf } from "../words.ts";
 import { type Answers, type Do, useDoing } from "./doing.ts";
 import { touchedByPlace, useNames, WhatItMade } from "./made.tsx";
 import { PageLink, PageWith, StepMap } from "./map.tsx";
@@ -32,17 +31,20 @@ function OneRun({ run, at }: { run: RunStory; at: Commit }) {
   const { playbook, steps: lines, work } = run;
   const { value: kept, why: whyNotKept } = useAnswer<{ value: { _steps?: PageStepsRead } }>(keptSteps(playbook.key, playbook.version));
   const read = kept?.value._steps;
+  const now = placeNow(run);
+  // A person who does a step has it for nobody, and only what happened says who it was.
+  const enderOf = (name: string) => run.happened?.findLast(({ what, step }) => (what === "done" || what === "signed") && step === name)?.by;
   const steps = lines.map((line, at): PageStep => {
     const words = read?.steps[at];
     // Whoever has the step now, and not whom the words name.
     const { who: _, ...rest } = words ?? { title: line.title, says: line.says ?? line.title };
-    return { ...rest, ...(line.for && { who: line.for }) };
+    const who = line.for ?? (at < now ? enderOf(line.name) : undefined);
+    return { ...rest, ...(who && { who }) };
   });
   const made = madeBy(run);
   const { act, does, answer } = useDoing([runOf(run.run), ...(work ? [pageOf(work.page.key)] : []), ...lines.map(({ task }) => taskOf(task)), ...touchedByPlace(made)]);
   const mayWrite = me.role !== "read" && !isAgent(me.name);
   const decides = mayWrite && me.role !== "work";
-  const now = placeNow(run);
   const isOver = now >= lines.length || run.stopped !== undefined;
   const isYes = yesesOf(lines, read?.steps)?.[now];
   const turn = turnOf(run, me.name, isYes);
@@ -477,11 +479,19 @@ function SendBack({ steps, isOff, onSend }: { steps: readonly PageStep[]; isOff:
   );
 }
 
+const isDraft = (key: string) => key.startsWith("sys/drafts/");
+
+/** What a draft is called that is no result, such as a page that came with sending the work back. No list has its name. */
+function DraftName({ page, version }: { page: string; version: number }) {
+  const { value } = useAnswer<Page>(pageOf(page, version));
+  return value?.title ?? "a page";
+}
+
 function WhatHappened({ run }: { run: RunStory }) {
   const all = trailOf(run);
   // A draft is called what the work says, since its own place is only a number.
   const titles = new Map(madeBy(run).map(({ what, title }) => [what.key, title]));
-  const pages = [...new Set(all.flatMap(({ gave }) => gave.map(({ key }) => key)))].filter((key) => !titles.has(key)).sort();
+  const pages = [...new Set(all.flatMap(({ gave }) => gave.map(({ key }) => key)))].filter((key) => !titles.has(key) && !isDraft(key)).sort();
   const { value } = useAnswer<Called>(calledOf(pages));
   const line = ({ by, did, isStart, why, at, gave }: Told, place: number) => (
     <div key={place}>
@@ -502,7 +512,7 @@ function WhatHappened({ run }: { run: RunStory }) {
         <span key={key}>
           {" "}
           <PageLink page={key} version={version}>
-            {titles.get(key) ?? value?.names[key] ?? placeName(key)}
+            {titles.get(key) ?? (isDraft(key) ? <DraftName page={key} version={version} /> : (value?.names[key] ?? placeName(key)))}
           </PageLink>
         </span>
       ))}{" "}

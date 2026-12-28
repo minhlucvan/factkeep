@@ -107,10 +107,11 @@ pub async fn works_an_id_out_from_the_log(store: impl Store, clock: TestClock) {
     let writes = ["c", "a", "b"].map(|name| Write::new(key(name), fact(1)));
     let seen = ["a", "b", "c"].map(|name| saw(name, None));
     let done = store.commit(writes.into(), seen.into(), Author::default()).await.unwrap();
-    for (place, name) in ["a", "b", "c"].into_iter().enumerate() {
-        let id = FactId::of(done.commit, place + 1, done.recorded_at);
+    for name in ["a", "b", "c"] {
+        let id = FactId::begun(done.commit, done.recorded_at, &key(name));
         assert_eq!(read(&store, name).await.unwrap().id, Some(id.clone()), "{name}");
-        assert_eq!(read(&store, name).await.unwrap().id, Some(id), "{name}, read again");
+        assert_eq!(read(&store, name).await.unwrap().id, Some(id.clone()), "{name}, read again");
+        assert_eq!(read(&store, id.address().as_str()).await.unwrap().key, key(name), "{name}, by its id");
     }
 }
 
@@ -124,6 +125,13 @@ pub async fn reads_a_fact_by_its_id(store: impl Store, _: TestClock) {
     assert_eq!(read_at(&store, at.as_str(), At::Commit(first)).await.unwrap().key, key("plan"));
     assert_eq!(store.history(std::slice::from_ref(&at), At::Latest).await.unwrap()[0].len(), 1);
     assert_eq!(list(&store, At::Latest).await, ["archive/plan"]);
+    put(&store, "later", 1, None).await;
+    let later = read(&store, "later").await.unwrap().id.unwrap().address();
+    assert_eq!(
+        read_at(&store, later.as_str(), At::Commit(first)).await,
+        None,
+        "a past view tells nothing of it"
+    );
     let write = Write::new(at.clone(), fact(2));
     let refused =
         store.commit(vec![write], vec![saw(at.as_str(), Some(1))], Author::default()).await.unwrap_err();
@@ -136,10 +144,11 @@ pub async fn gives_nothing_for_an_id_of_another_store(store: impl Store, clock: 
     let done = put(&store, "plan", 1, None).await;
     let later = time("2026-12-27T10:30:00Z");
     for id in [
-        FactId::of(done.commit, 1, later),
-        FactId::of(done.commit, 2, done.recorded_at),
-        FactId::of(CommitId(9), 1, done.recorded_at),
-        FactId::of(CommitId(1_000_000_000_000_000_000), 1, done.recorded_at),
+        FactId::begun(done.commit, later, &key("plan")),
+        FactId::begun(done.commit, done.recorded_at, &key("other")),
+        FactId::begun(CommitId(9), done.recorded_at, &key("plan")),
+        FactId::begun(CommitId(0), done.recorded_at, &key("plan")),
+        FactId::begun(CommitId(1_000_000_000_000_000_000), done.recorded_at, &key("plan")),
     ] {
         assert_eq!(read(&store, id.address().as_str()).await, None, "{id}");
     }
@@ -581,8 +590,15 @@ pub async fn moves_all_of_a_place(store: &impl Store, many: usize, limit: Durati
     assert!(left.is_empty(), "{} are still at the old place", left.len());
     assert_eq!(store.scan(None, page, At::Latest).await.unwrap().len(), many);
     assert_eq!(read(store, "old/00007").await.unwrap().key, place("new", 7));
+    // All of them began in one commit, so a lookup must not go through that commit for each.
+    let ids: Vec<Key> = news.records.iter().map(|one| one.id.as_ref().unwrap().address()).collect();
+    let start = Instant::now();
+    let found = store.get_many(&ids, At::Latest).await.unwrap();
+    let looked = start.elapsed();
+    println!("read by their ids in {looked:?}");
+    assert!(found.iter().zip(&news.records).all(|(one, news)| one.as_ref().unwrap().key == news.key));
     // Far above what it takes, also in a build for tests. A store that reads all moves for each page needs longer.
-    assert!(took < limit, "{took:?}");
+    assert!(took < limit && looked < limit, "{took:?}, by their ids {looked:?}");
 }
 
 /// Scenario: recipes: Each kind comes back

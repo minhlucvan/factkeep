@@ -1,6 +1,6 @@
 //! A store that keeps every version in memory. It is the smallest example of a store: copy it to start a new one.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::{Mutex, MutexGuard};
 
 use factkeep_contract::moves::{self, Admitted, Log, Move, Moves, Stretch, Trace};
@@ -17,8 +17,9 @@ pub struct MemoryStore {
 
 #[derive(Debug, Default)]
 struct History {
-    /// When each commit was recorded, and the keys it wrote, in order. The first commit is number 1.
-    commits: Vec<(Timestamp, Vec<Key>)>,
+    /// When each commit was recorded, and where it wrote, by the id of a fact that begins there. The first commit is
+    /// number 1.
+    commits: Vec<(Timestamp, HashMap<FactId, Key>)>,
     /// Every version by the key it was written at, oldest first. After a move, one key can hold versions of two facts.
     records: BTreeMap<Key, Vec<Record>>,
     moves: Moves,
@@ -72,11 +73,6 @@ impl Then<'_> {
         &all[..all.partition_point(|record| record.commit <= self.at)]
     }
 
-    fn id(&self, first: &Record) -> Option<FactId> {
-        let (recorded_at, keys) = &self.history.commits[first.commit.0 as usize - 1];
-        Some(FactId::of(first.commit, keys.binary_search(&first.key).ok()? + 1, *recorded_at))
-    }
-
     fn get(&self, key: &Key) -> Result<Option<Record>, StoreError> {
         let Some(trace) = Trace::find(self, key)? else { return Ok(None) };
         let newest = trace.newest(self)?.and_then(|(key, version)| self.history.record(key, version));
@@ -127,14 +123,16 @@ impl Log for Then<'_> {
     }
 
     fn begun(&self, key: &Key, above: Version) -> Result<Option<FactId>, StoreError> {
-        Ok(self.versions(key).iter().find(|record| record.version > above).and_then(|first| self.id(first)))
+        let first = self.versions(key).iter().find(|record| record.version > above);
+        Ok(first.map(|first| FactId::begun(first.commit, first.recorded_at, &first.key)))
     }
 
-    fn written(&self, commit: CommitId, place: usize) -> Result<Option<(Key, u64)>, StoreError> {
-        if commit > self.at || commit.0 == 0 || place == 0 {
+    fn written(&self, id: &FactId) -> Result<Option<(Key, u64)>, StoreError> {
+        let commit = id.commit();
+        if commit > self.at || commit.0 == 0 {
             return Ok(None);
         }
-        let key = self.history.commits[commit.0 as usize - 1].1.get(place - 1);
+        let key = self.history.commits[commit.0 as usize - 1].1.get(id);
         Ok(key.map(|key| (key.clone(), self.history.moves.upto(commit))))
     }
 
@@ -247,9 +245,8 @@ impl Store for MemoryStore {
             let (number, by) = (0, by.clone());
             history.moves.add(Move { number, commit, moved_at: recorded_at, by, from, to, version });
         }
-        let mut keys: Vec<Key> = records.iter().map(|record| record.key.clone()).collect();
-        keys.sort();
-        history.commits.push((recorded_at, keys));
+        let id = |record: &Record| (FactId::begun(commit, recorded_at, &record.key), record.key.clone());
+        history.commits.push((recorded_at, records.iter().map(id).collect()));
         for record in records {
             history.records.entry(record.key.clone()).or_default().push(record);
         }

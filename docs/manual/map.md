@@ -16,10 +16,11 @@ Use it first in a space that you do not know, before you search.
 {"in": "sales"}
 ```
 
-It gives the places directly below, how many pages there are and how many of them a person approved, and the approved rules that hold there.
+It gives the places directly below, how many pages there are and how many of them a person approved, the approved rules that hold there, and the mandates by which changes there can count without a yes for each.
 
 ## Mistakes
 
 - **You go by a rule after its first sentence.** Read the whole rule with `read`, in the version that is named.
 - **You go by a newer version.** `newer_waits` says that nobody approved it yet. The named one holds.
-- **You take the map for the content.** It names pages. `find` looks for facts, and `read` gives a page.
+- **You think that a rule is over because it is in the trash.** It holds until a person says yes to that. If the map names it, go by it.
+- **You take the map for the content.** It names places and rules. `find` searches, and `read` gives a page.

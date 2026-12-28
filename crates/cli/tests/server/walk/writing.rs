@@ -95,6 +95,40 @@ impl Tab {
         self.browser.press(&["Enter"]);
     }
 
+    /// The page asks for nothing by itself here, or it does. In the first case the yes is one press away, in "···".
+    #[track_caller]
+    pub(super) fn wants_to_say_yes(&mut self) {
+        // What the menu has comes with the answer about the yes.
+        self.until("document.querySelector('#under') !== null");
+        for _ in 0..20 {
+            if self.run("[...document.querySelectorAll('.banner button')].some((it) => it.innerText === 'Yes, this is right')") == true {
+                return;
+            }
+            self.run("document.querySelector('#bar button[aria-label=More]').focus()");
+            self.browser.press(&["Enter"]);
+            self.until("document.querySelector('[role=menuitem]') !== null");
+            if self.run("[...document.querySelectorAll('[role=menuitem]')].some((it) => it.innerText.startsWith('Say yes to this page'))") == true {
+                self.presses("Say yes to this page");
+                self.sees("Yes, this is right");
+                return;
+            }
+            self.browser.press(&["Escape"]);
+            self.until("document.querySelector('[role=menuitem]') === null");
+        }
+        panic!("nobody can say yes here");
+    }
+
+    /// A comment goes into the box at the end of the page. Without an agent that could answer, its line leads there.
+    #[track_caller]
+    pub(super) fn begins_a_comment(&mut self) {
+        self.until("document.querySelector('#under .who2, #under .more') !== null");
+        if self.run("document.querySelector('#under .who2') === null") == true {
+            return self.presses("write a comment");
+        }
+        self.presses("Choose who answers");
+        self.presses("Nobody");
+    }
+
     #[track_caller]
     pub(super) fn sees(&mut self, words: &str) {
         self.until(&format!("document.querySelector('#main').innerText.includes({})", json!(words)));
@@ -398,7 +432,7 @@ fn a_person_says_yes_or_no_to_what_they_read() {
     };
     said(&tab, "approve", 1);
     tab.opens("teas/green");
-    tab.sees("Approved by");
+    tab.sees("said yes, ");
     others_write(&tab, "teas/green", &PAGE.replace("Mild", "Strong").replace("3.20", "9.90"));
     tab.sees("Changed since");
     has(&tab.browser.heard(), "note \"Look again\"");
@@ -424,17 +458,19 @@ fn a_person_says_yes_or_no_to_what_they_read() {
     );
 
     // Now a yes, to the version that stands there. Ben wrote it while the page was open, so it has to be read first.
-    assert_eq!(tab.run("[...document.querySelectorAll('#yes button')].find((it) => it.innerText === 'Yes, this is right')?.disabled ?? true"), true);
+    // Nobody asks for one after a no, so it is in the menu.
+    tab.wants_to_say_yes();
+    assert_eq!(tab.run("[...document.querySelectorAll('.banner button')].find((it) => it.innerText === 'Yes, this is right')?.disabled ?? true"), true);
     tab.presses("I read it");
     tab.presses("Yes, this is right");
-    tab.sees("Approved by");
+    tab.sees("said yes, ");
     assert_eq!(tab.run("document.querySelector('.banner')"), Value::Null);
     // A comment is about the words that were chosen.
     tab.run(&format!(
         "(() => {{ const words = [...{TEXT}.children].find((it) => it.textContent.startsWith('Strong')).firstChild; getSelection().setBaseAndExtent(words, 0, words, 6); }})()"
     ));
     tab.browser.press(&[]);
-    tab.presses("Comment");
+    tab.begins_a_comment();
     tab.until("document.activeElement.ariaLabel === 'Comment on these words'");
     tab.browser.write("Who says so?");
     tab.presses("Save the comment");
@@ -516,9 +552,27 @@ fn a_person_asks_under_a_page_and_uses_the_answer() {
     // Without words nothing is sent, and the box has the keyboard.
     tab.presses("Ask");
     tab.until("document.activeElement.ariaLabel === 'Your question'");
+    tab.sees("Write your question first.");
+    // An @ opens the list of who can answer. Escape leaves it as it is written, and a choice takes it away.
+    let is_listed = "document.querySelector('.menu')?.innerText.includes('Who should answer?')";
+    let in_box = "document.activeElement.ariaLabel === 'Your question' && document.activeElement.value";
+    tab.browser.write("@");
+    tab.until(&format!("{is_listed} && document.activeElement.innerText.includes('writer')"));
+    tab.browser.press(&["Escape"]);
+    tab.until(&format!("!document.querySelector('.menu') && ({in_box}) === '@'"));
+    tab.browser.press(&["Backspace"]);
+    tab.browser.write("@");
+    tab.until(&format!("{is_listed} && document.activeElement.innerText.includes('writer')"));
+    tab.browser.press(&["Enter"]);
+    tab.until(&format!("!document.querySelector('.menu') && ({in_box}) === ''"));
     tab.browser.write("Is it mild?");
     tab.browser.press(&["Enter"]);
     tab.sees("Nobody has answered yet. It stays here.");
+    assert_eq!(
+        tab.run("document.body.innerText.includes('Write your question first.')"),
+        false,
+        "it is done"
+    );
     assert_eq!(tab.run("document.querySelector('#under input').value"), "");
     let held = tab.post_as(&writer, "/v1/team/claim", &json!({}))["held"].clone();
     tab.sees("writer reads the page");
@@ -583,7 +637,7 @@ fn without_the_editor_the_page_is_read_and_gets_its_yes() {
     tab.presses("See the text");
     tab.sees("Mild");
     tab.presses("Still right");
-    tab.sees("Approved by");
+    tab.sees("said yes, ");
     tab.ends_clean();
 }
 

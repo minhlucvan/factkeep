@@ -95,9 +95,9 @@ pub trait Log {
     fn next(&self, key: &Key, start: u64) -> Result<Option<Move>, StoreError>;
     /// The id that begins with the first version above `above` that was written at `key`, if there is one.
     fn begun(&self, key: &Key, above: Version) -> Result<Option<FactId>, StoreError>;
-    /// The key of the version with this place in a commit, counted from 1 in the order of the keys, and the number of the
-    /// last move up to that commit.
-    fn written(&self, commit: CommitId, place: usize) -> Result<Option<(Key, u64)>, StoreError>;
+    /// The key at which the commit in this id wrote a version, if [`FactId::begun`] gives this id for it, and the number of
+    /// the last move up to that commit.
+    fn written(&self, id: &FactId) -> Result<Option<(Key, u64)>, StoreError>;
     /// The newest version above `above` that was written at `key`, and not above `upto` if there is one.
     fn newest(&self, key: &Key, above: Version, upto: Option<Version>)
     -> Result<Option<Version>, StoreError>;
@@ -134,8 +134,7 @@ impl Trace {
             let trace = Self::of(log, key)?;
             return Ok(trace.newest(log)?.is_some().then_some(trace));
         };
-        let (commit, place) = id.first();
-        let Some((written_at, start)) = log.written(commit, place)? else { return Ok(None) };
+        let Some((written_at, start)) = log.written(&id)? else { return Ok(None) };
         let trace = Self::on(log, written_at, start)?;
         Ok((trace.id(log)? == Some(id)).then_some(trace))
     }
