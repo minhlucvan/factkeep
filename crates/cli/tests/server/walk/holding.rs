@@ -131,6 +131,8 @@ fn still_right_is_only_for_what_was_read() {
     tab.until(&is_off(false));
     // The same for another version, which an agent or a person wrote.
     ben_writes(&tab, "notes/shop", |text| text.replace("Monday", "Friday"));
+    // It rests on the price, and no text says that. So that has to be opened first.
+    tab.presses("Look at");
     tab.until(&is_off(true));
     assert_eq!(version_of(&tab, "notes/shop"), 2);
     tab.presses("I read it");

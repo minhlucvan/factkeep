@@ -8,6 +8,7 @@ import { partsOf, Text } from "../folder/index.tsx";
 import { AGENTS, calledOf, folderAddress, pageOf, startOf, taskOf } from "../questions.ts";
 import { useAnswer, useSpace, useTelling, useWords } from "../using.tsx";
 import { isAgent, many, nameOf, placeName, whyOf } from "../words.ts";
+import { taskAddress } from "../journal/index.tsx";
 import { joined, offer } from "../asking.ts";
 import { Press } from "./above.tsx";
 import { answerers, mayPut, named, underOf, waitsFor, workFrom } from "./asked.ts";
@@ -190,7 +191,7 @@ function TaskName({ task, isFirst }: { task: string; isFirst: boolean }) {
   return (
     <>
       {!isFirst && ", "}
-      <To to={`/t/${task.slice(task.lastIndexOf("/") + 1)}`}>{value?.task.title ?? "a task"}</To>
+      <To to={taskAddress(task)}>{value?.task.title ?? "a task"}</To>
     </>
   );
 }

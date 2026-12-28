@@ -2680,7 +2680,7 @@ async function faces(step) {
   await step("a value that repeats has a quiet color, always the same, and its word stands there", async () => {
     await load("/pages/plants/p1");
     const quiet = await until("its word, on a ground", () => groundOf("for sale", property("Status")));
-    is("a number has none", !groundOf("1", await until("its name", () => property("stock_g"))));
+    is("a number has none", !groundOf("1", await until("its name", () => property("Stock g"))));
     await load("/pages/plants");
     const at = (words) => groundOf(words, one("#main .coll table"));
     await until("the table", () => at("for sale") && at("sold out"));
