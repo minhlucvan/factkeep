@@ -49,8 +49,10 @@ function kindOf(key: string, page: { table?: boolean } | null): Look {
   return { sign: !page ? "folder" : page.table ? "sheet" : "doc", tone: TONES[steady(key, TONES.length)] as Tone };
 }
 
+/** How work can stand. The design gives each of these a colour. */
+const STANDS = new Map<string, Tone>([["Running", "blue"], ["Waits for a person", "yellow"], ["Done", "green"], ["Stopped", "grey"]]);
 /** The colour of a choice. It goes by its word, so it is the same in each folder. */
-export const toneOf = (word: string): Tone => TONES[steady(word, TONES.length)] as Tone;
+export const toneOf = (word: string): Tone => STANDS.get(word) ?? TONES[steady(word, TONES.length)] as Tone;
 
 /** The places that are no page. */
 export const LOOKS = {

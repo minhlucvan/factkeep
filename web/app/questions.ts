@@ -38,6 +38,8 @@ export const touchedBy = (key: string): string[] => {
   const above = key.split("/").slice(0, -1).join("/");
   return [placesIn(above), besidesOf(key), pageOf(key), belowOf(above), belowOf(key), versionsOf(key), FAVOURITES, TRASH];
 };
+/** All work that goes on. */
+export const GOING_ON = "/v1/runs?going=true";
 /** What agents learned, in one place or in all. */
 export const tipsOf = (scope: string): string => `/api/tips?${new URLSearchParams({ scope })}`;
 export const ACTIVITY = "/api/activity";

@@ -15,7 +15,7 @@ import { useAnswer, useGoing, useSpace, useTelling, useWords } from "../using.ts
 import { ago, many, nameOf, placeName, plainTitle, wayName, whyOf, wholeTime } from "../words.ts";
 import { Chain } from "./chain-picture.tsx";
 import { OnceMore } from "./giving.tsx";
-import { askedIn, boxesOf, droppedIn, happened, holderOf, labelOf, textOf, until, type Happened } from "./says.ts";
+import { askedIn, boxesOf, droppedIn, happened, holderOf, labelOf, textOf, until, whereTo, type Happened } from "./says.ts";
 import { Written } from "./words.tsx";
 import "./tasks.css";
 
@@ -267,9 +267,8 @@ function Made({ story: { task, steps } }: { story: TaskStory }) {
   const about = ({ key }: PageAt): ReactNode => {
     const draft = drafts.find((one) => one.key === key);
     if (!draft) return maker && <span className="soft">{nameOf(maker)}</span>;
-    const { place, stands } = draft;
-    const where = wayName(place);
-    return stands ? <Way to={pageAddress(stands.key)}>{`In ${where}`}</Way> : <span className="soft">{`It goes to ${where}`}</span>;
+    const { stands } = draft;
+    return stands ? <Way to={pageAddress(stands.key)}>{`In ${wayName(stands.key)}`}</Way> : <span className="soft">{whereTo(draft)}</span>;
   };
   return (
     <section aria-label="What it made" className="made">

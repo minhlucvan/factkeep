@@ -1,4 +1,4 @@
-import { createContext, useEffect, useRef, type RefObject } from "react";
+import { createContext, useEffect, useRef, type ReactNode, type RefObject } from "react";
 
 import type { Favourites } from "../../client/shapes.ts";
 import { Row } from "../../design/row.tsx";
@@ -23,7 +23,7 @@ type Side = {
 export const SideContext = createContext<Side>({ isShown: true, isAbove: false, turn: () => undefined, button: { current: null } });
 
 /** The list of everything, beside every page. All of it moves together, as in the design. */
-export function SideList({ onHide, onFind }: { onHide: () => void; onFind: () => void }) {
+export function SideList({ onHide, onFind, adds }: { onHide: () => void; onFind: () => void; adds: ReactNode }) {
   const { place, link } = useGoing();
   const row = (to: string) => {
     const { href, onOpen } = link(to);
@@ -51,6 +51,7 @@ export function SideList({ onHide, onFind }: { onHide: () => void; onFind: () =>
         <Sign name="find" />
         Find or ask
       </button>
+      {adds}
       <Row look={LOOKS.today} name="Today" {...row("/today")} />
       <div ref={tree} id="tree">
         <Kept />

@@ -52,6 +52,177 @@ fn a_day(tab: &Tab, address: &str) -> String {
     ben
 }
 
+/// Scenario: web-pages: A step of work is theirs
+/// Scenario: web-pages: Steps were read from a page
+/// Scenario: web-pages: A step of work made a draft
+/// Ben lets the steps be read, Ana says yes, and the work comes to her.
+#[test]
+#[ignore = "it needs a browser"]
+fn today_shows_the_work_that_waits_for_a_person() {
+    let (mut tab, address) = a_shop();
+    let ben = tab.door.folder().key(&address, "people/ben", "approve").1;
+    let writer = tab.door.folder().key(&address, "agents/writer", "work").1;
+    let text = "- Maker: writer\n- Owner: Ana\n\n1. The maker writes what is new.\n2. The owner reads all of it and signs it.\n";
+    let words = json!({"key": "handbook/release", "title": "How we release", "text": text});
+    tab.post_as(&ben, "/v1/do/page.save", &words);
+    let read = tab.post_as(&ben, "/v1/do/steps.read", &json!({"key": "handbook/release"}));
+
+    // The row leads to the page, and not to where the steps are kept.
+    let row = |name: &str| {
+        format!(
+            "[...document.querySelectorAll('[aria-label=\"Needs your yes\"] li')].find((it) => it.querySelector('a')?.textContent === '{name}')"
+        )
+    };
+    let release = row("How we release");
+    tab.go("/today", &format!("{release}?.querySelector('a').href"));
+    let says = tab.run(&format!("{release}.innerText"));
+    assert!(says.as_str().unwrap().contains("New steps were read from the text. Are they right?"), "{says}");
+    tab.run(&format!("{release}.querySelector('a').click()"));
+    tab.until("location.pathname.endsWith('/pages/handbook/release') && document.querySelector('h1')?.textContent === 'How we release'");
+
+    let yes = json!({"key": "handbook/release", "saw": read["version"], "what": "approve"});
+    tab.post("/v1/do/steps.decide", &yes);
+    let work =
+        tab.post_as(&ben, "/v1/do/run.follow", &json!({"key": "handbook/release", "line": "Release 14"}));
+    let task = &work["tasks"]["step-1"];
+    let held = tab.post_as(&writer, "/v1/team/claim", &json!({"task": task}))["held"].clone();
+    let news = json!({"key": "handbook/news-14", "artifact": page("What is new", "leaf", "Coffee.")});
+    let done = json!({"held": held, "done": true, "note": "Done", "artifacts": [news]});
+    tab.post_as(&writer, "/v1/team/push", &done);
+
+    let release = row("Release 14");
+    tab.go("/today", &release);
+    let says = tab.run(&format!("{release}.querySelector('.x').innerText"));
+    assert!(says.as_str().unwrap().starts_with("Waits for you: "), "{says}");
+    assert_eq!(tab.run("document.body.innerText.includes('nothing waits for you')"), false);
+    // On a phone the row is as wide as the page, and nothing stands beside it.
+    sized(&mut tab.browser, 375, 812);
+    let is_whole = "document.documentElement.scrollWidth <= document.documentElement.clientWidth";
+    assert_eq!(tab.run(is_whole), true);
+    sized(&mut tab.browser, 1440, 900);
+    tab.run(&format!("{release}.querySelector('a').click()"));
+    let at = work["page"]["key"].as_str().unwrap();
+    tab.until(&format!("location.pathname.endsWith('/pages/{at}')"));
+
+    // The agent wished for a place in the handbook, and it is not the one who decides.
+    let name = task.as_str().unwrap().rsplit('/').next().unwrap();
+    tab.go(&format!("/t/{name}"), "document.querySelector('.made li')");
+    let made = tab.run("document.querySelector('.made').innerText");
+    let made = made.as_str().unwrap();
+    assert!(made.contains("The steps or a person decide where it goes"), "{made}");
+    assert!(!made.contains("Handbook"), "{made}");
+    tab.ends_clean();
+}
+
+/// Scenario: web-pages: Work starts from the side
+/// Scenario: web-pages: Work starts from the box to find
+/// Scenario: web-pages: Work starts in the list of its kind
+/// Scenario: web-pages: The list says how work stands
+/// Scenario: web-pages: An agent is at a step
+/// Ana starts three times, at the side, in the box to find and in the list, and looks at what goes on.
+#[test]
+#[ignore = "it needs a browser"]
+fn work_that_follows_a_page_starts_from_three_places() {
+    let (mut tab, address) = a_shop();
+    let ben = tab.door.folder().key(&address, "people/ben", "approve").1;
+    let text = "- Lead: planner\n- Maker: writer\n- Owner: Ana\n\n1. The maker writes what is new.\n2. The owner reads all of it and signs it.\n";
+    let words = json!({"key": "handbook/release", "title": "How we release", "text": text});
+    tab.post_as(&ben, "/v1/do/page.save", &words);
+
+    // Without steps that have a yes, nothing offers to start work.
+    let opens =
+        "[...document.querySelectorAll('#side .nav')].find((it) => it.innerText.trim() === 'New page')";
+    let menu = "document.querySelector('.menu')?.innerText ?? ''";
+    let press = |name: &str| {
+        format!(
+            "[...document.querySelectorAll('.menu button')].find((it) => it.innerText.startsWith('{name}')).click()"
+        )
+    };
+    tab.go("/today", opens);
+    tab.run(&format!("{opens}.click()"));
+    tab.until(&format!("({menu}).includes('Empty page')"));
+    assert_eq!(tab.run(&format!("({menu}).includes('Start work')")), false);
+    tab.browser.press(&["Escape"]);
+
+    let read = tab.post_as(&ben, "/v1/do/steps.read", &json!({"key": "handbook/release"}));
+    let yes = json!({"key": "handbook/release", "saw": read["version"], "what": "approve"});
+    tab.post("/v1/do/steps.decide", &yes);
+
+    // At the side.
+    tab.go("/today", opens);
+    tab.run(&format!("{opens}.click()"));
+    tab.until(&format!("({menu}).includes('Start work')"));
+    tab.run(&press("Start work"));
+    tab.until(&format!("({menu}).includes('Which way of working?') && ({menu}).includes('2 steps')"));
+    tab.run(&press("How we release"));
+    tab.until("document.activeElement.placeholder === 'What is it? For example: Release 14'");
+    let title = "document.querySelector('.menu h3').innerText";
+    assert_eq!(tab.run(title), "It follows How we release");
+    tab.browser.write("Release 14");
+    tab.browser.press(&["Enter"]);
+    let at = |name: &str| format!("document.querySelector('h1')?.textContent === '{name}'");
+    tab.until(&at("Release 14"));
+    let list = tab.run("decodeURIComponent(location.pathname).replace(/^.*\\/pages\\//, '').split('/').slice(0, -1).join('/')");
+    let list = list.as_str().unwrap().to_owned();
+    assert!(!list.is_empty());
+
+    // In the box to find, where it stands first, so Enter starts it.
+    tab.browser.press(&["Mod+k"]);
+    tab.browser.write("release 15");
+    let first = "document.querySelector('.finder .inside > button:first-child')?.innerText ?? ''";
+    tab.until(&format!("({first}).startsWith('Start “release 15”')"));
+    let says = tab.run(first);
+    assert!(says.as_str().unwrap().contains("It follows How we release"), "{says}");
+    tab.browser.press(&["Enter"]);
+    tab.until(&at("release 15"));
+
+    // In the list of its kind.
+    let rows =
+        "[...document.querySelectorAll('.coll .lst > li')].map((it) => it.innerText.replaceAll('\\n', ' '))";
+    tab.go(&format!("/pages/{list}"), &format!("({rows}).length === 2"));
+    let all = tab.run(rows);
+    for one in all.as_array().unwrap() {
+        let one = one.as_str().unwrap();
+        assert!(one.contains("Running") && one.to_lowercase().contains("ana"), "{all}");
+    }
+    tab.run("document.querySelector('.vbar button.new').click()");
+    tab.until("document.activeElement.placeholder === 'What is it? For example: Release 14'");
+    tab.browser.write("Release 16");
+    tab.browser.press(&["Enter"]);
+    tab.until(&at("Release 16"));
+
+    // The board has all four columns, and shows the same on a phone.
+    let board = "[...document.querySelectorAll('.bcol')].map((it) => [it.querySelector('h3').innerText, it.querySelectorAll('.card').length].join(' '))";
+    for (wide, high) in [(1440, 900), (375, 812)] {
+        sized(&mut tab.browser, wide, high);
+        tab.go(&format!("/pages/{list}"), &format!("({rows}).length === 3"));
+        tab.run("[...document.querySelectorAll('.vbar nav a')].find((it) => it.innerText.trim() === 'Board').click()");
+        tab.until("document.querySelectorAll('.bcol').length === 4");
+        assert_eq!(
+            tab.run(board),
+            json!(["Running 3 3", "Waits for a person 0 0", "Done 0 0", "Stopped 0 0"])
+        );
+        assert_eq!(
+            tab.run("document.querySelectorAll('.bcol [draggable=true]').length"),
+            0,
+            "steps move work"
+        );
+        let is_whole = "document.documentElement.scrollWidth <= document.documentElement.clientWidth";
+        assert_eq!(tab.run(is_whole), true);
+    }
+    sized(&mut tab.browser, 1440, 900);
+
+    // Who is at a step, and who leads.
+    let part = "[...document.querySelectorAll('#main section')].find((it) => it.innerText.startsWith('Works on now'))?.innerText ?? ''";
+    tab.go("/agents/writer", &format!("({part}).includes('step 1 of 2')"));
+    let says = tab.run(part);
+    assert_eq!(says.as_str().unwrap().matches("step 1 of 2").count(), 3, "{says}");
+    tab.go("/agents/planner", &format!("({part}).includes('step 1 of 2')"));
+    let says = tab.run(part);
+    assert_eq!(says.as_str().unwrap().matches("leads it, now with writer").count(), 3, "{says}");
+    tab.ends_clean();
+}
+
 /// Role, name and state of what stands on both pages, as a screen reader is told, and the way through them with keys.
 #[test]
 #[ignore = "it needs a browser"]
