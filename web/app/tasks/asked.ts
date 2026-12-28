@@ -1,10 +1,4 @@
-import type { Agents, Members, NewTask, Task } from "../../client/shapes.ts";
-import { agentsHere } from "../people/index.tsx";
-
-/** The agents that can do a task. One without a handbook was made by hand, and does tasks. One whose handbook waits for a yes or
- * got a no cannot come in. */
-export const doers = (agents: Agents, members: Members): string[] =>
-  agentsHere(agents, members).filter(({ approved, waits, stands, seat }) => stands !== "out" && (approved === undefined ? waits === undefined : seat.place === "writes")).map(({ agent }) => agent);
+import type { NewTask, Task } from "../../client/shapes.ts";
 
 /** A title is one line. */
 export const oneLine = (words: string): string => words.replace(/\s+/g, " ").trim();
