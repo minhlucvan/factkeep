@@ -543,7 +543,7 @@ fn a_mandate_is_told_whole() {
     let check = &told["now"]["checks"][0];
     assert_eq!(
         (&check["name"], sentence(&check["says"])),
-        (&json!("Moves little"), "By at most 20 percent, up or down".into())
+        (&json!("Changes only a little"), "By at most 20 percent, up or down".into())
     );
     let policies = told["policies"].as_array().unwrap();
     assert_eq!((policies.len(), &policies[0]["title"]), (1, &json!("Buying from suppliers")), "{told}");

@@ -1,11 +1,14 @@
 //! What a person approved ahead of time, how far it is, and how they stop it and take back what it did.
 
+use std::collections::BTreeMap;
+
 use factkeep_contract::{
-    Author, CheckInWords, Checked, CommitId, Dependency, Evidence, Key, Mandate, Pause, Stopped, Timestamp,
-    Value, Version, Word,
+    Author, Check, CheckInWords, Checked, CommitId, Corrections, Covers, Dependency, Evidence, Key, Mandate,
+    Pause, Stopped, Timestamp, Value, Version, Word,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use serde_json::json;
 
 /// The mandates of a space, by name.
 #[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
@@ -92,6 +95,66 @@ pub struct PauseMandate {
     /// Why, which everyone can read.
     #[serde(default)]
     pub why: String,
+}
+
+/// Changes some properties of a mandate, or its words, and leaves all else as it was. That makes one new version, which waits
+/// for its yes. Needs `work`.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ChangeMandate {
+    /// This one.
+    pub mandate: Key,
+    /// Its newest version, as whoever changes it read it.
+    pub saw: Version,
+    /// Which changes it is about.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub covers: Option<Covers>,
+    /// Its last day, such as `2026-06-30`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub until: Option<String>,
+    /// How many changes it accepts on one day.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub per_day: Option<u32>,
+    /// How many corrections stop it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub corrections: Option<Corrections>,
+    /// Of a hundred accepted changes, so many are shown to a person afterwards.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sample: Option<u32>,
+    /// Whether it also accepts a new version of what a person wrote or approved.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub over_people: Option<bool>,
+    /// What each change must pass: all of them, in place of those that are there.
+    #[serde(default, rename = "check", skip_serializing_if = "Option::is_none")]
+    pub checks: Option<Vec<Check>>,
+    /// Its words for people, in Markdown. They decide nothing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub words: Option<String>,
+}
+
+impl ChangeMandate {
+    /// The changed properties, by their names in `mandate.toml`.
+    pub(crate) fn settings(&self) -> BTreeMap<&'static str, Value> {
+        let all = [
+            ("covers", self.covers.as_ref().map(|covers| json!(covers))),
+            ("until", self.until.as_ref().map(|until| json!(until))),
+            ("per_day", self.per_day.map(|per_day| json!(per_day))),
+            ("corrections", self.corrections.map(|corrections| json!(corrections))),
+            ("sample", self.sample.map(|sample| json!(sample))),
+            ("over_people", self.over_people.map(|over_people| json!(over_people))),
+            ("check", self.checks.as_ref().map(|checks| json!(checks))),
+        ];
+        all.into_iter().filter_map(|(name, value)| Some((name, value?))).collect()
+    }
+}
+
+/// The version of a mandate that waits after that.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct ChangedMandate {
+    /// The mandate.
+    pub mandate: Key,
+    /// Its new version.
+    pub version: Version,
 }
 
 /// Goes on with a mandate. Corrections from before are not counted again. Needs `approve`.

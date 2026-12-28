@@ -80,12 +80,12 @@ a.nav {
 .news {
   position: relative;
 }
-.tiptap .news :is(section, .mandate) > ul {
+.tiptap .news :where(section, .mandate) > ul {
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.news :is(section, .mandate) > ul > li {
+.news :where(section, .mandate) > ul > li {
   display: flex;
   position: relative;
   flex-wrap: wrap;
@@ -96,25 +96,54 @@ a.nav {
   padding: 7px 8px;
   border-radius: 6px;
 }
-.news :is(section, .mandate) > ul > li:hover {
+.news :where(section, .mandate) > ul > li:hover {
   background: var(--hover);
 }
-.news :is(section, .mandate) > ul a {
+.news :where(section, .mandate) > ul b > a {
   display: inline-block;
   outline: 0;
   color: inherit;
   text-decoration: none;
 }
-/* All of the row can be pressed. */
-.news :is(section, .mandate) > ul a::after {
+/* All of the row can be pressed. Only its name does that, or of two links in a row the last one would lie over the other. */
+.news :where(section, .mandate) > ul b > a::after {
   content: "";
   position: absolute;
   inset: 0;
   border-radius: 6px;
 }
-.news :is(section, .mandate) > ul a:focus-visible::after {
+.news :where(section, .mandate) > ul b > a:focus-visible::after {
   outline: 2px solid var(--act);
   outline-offset: 1px;
+}
+
+/* A line that opens has an arrow, which turns. */
+.opens > summary {
+  position: relative;
+  padding-block: 5px;
+  padding-inline-start: 20px;
+  cursor: pointer;
+  list-style: none;
+}
+.opens > summary::-webkit-details-marker {
+  display: none;
+}
+.opens > summary::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 4px;
+  top: 0.75em;
+  width: 7px;
+  height: 7px;
+  border: solid var(--soft);
+  border-width: 1.5px 1.5px 0 0;
+  rotate: 45deg;
+}
+.opens[open] > summary::before {
+  rotate: 135deg;
+}
+.trust .opens {
+  margin-top: 6px;
 }
 
 /* What can be pressed all over: a line of a list and a card. Its name is the link, and other things to press lie above. */

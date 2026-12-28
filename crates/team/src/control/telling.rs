@@ -324,7 +324,10 @@ mod tests {
         let read = read_mandate(&Key::parse("mandates/tea").unwrap(), &files, |_| Ok(toml.into()));
         let told = super::in_words(Version(1), &Author::default(), read);
         assert_eq!((told.says.is_none(), told.checks.len()), (true, 2));
-        assert_eq!((told.checks[0].name.as_deref(), &told.checks[1].name), (Some("Moves little"), &None));
+        assert_eq!(
+            (told.checks[0].name.as_deref(), &told.checks[1].name),
+            (Some("Changes only a little"), &None)
+        );
         let Word::Text(says) = &told.checks[1].says[0] else { panic!("{told:?}") };
         assert!(says.contains("smells-good"), "{says}");
         assert!(told.problem.unwrap().contains("smells-good"));

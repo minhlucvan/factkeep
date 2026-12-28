@@ -47,7 +47,8 @@ pub use quoted::{New, quoted, renew, with_new};
 pub use seal::SealError;
 use seal::{Seal, Trust};
 use server::Door;
-pub use shapes::{ArtifactShown, FileShown, Form, Home, Standings, Stood};
+pub use shapes::{ArtifactShown, BlockShown, FileShown, Form, Home, Standings, Stood};
+pub use view::words_shown;
 
 /// How to start the app.
 #[derive(Clone, Debug)]

@@ -1,0 +1,82 @@
+//! Somebody changes the properties or the words of a mandate where they stand. That makes one new version, which waits.
+
+use std::collections::BTreeMap;
+
+use factkeep_contract::{Artifact, Body, Dependency, FileRef, Mandate, Store};
+use serde_json::json;
+
+use crate::error::{Error, Moved};
+use crate::files::Hash;
+use crate::shapes::{ChangeMandate, Made, Push, Role, Who};
+use crate::team::Team;
+
+/// Words for people are at most so long, in bytes.
+const LONGEST_WORDS: usize = 64 * 1024;
+
+impl<S: Store> Team<S> {
+    /// Hands in the next version of a mandate, with these changes and all else as it was. It accepts nothing before its yes,
+    /// and the approved one goes on until then. Needs `work`.
+    pub async fn change_mandate(&self, who: &Who, ask: &ChangeMandate) -> Result<Dependency, Error> {
+        let ChangeMandate { mandate: key, saw, words, .. } = ask;
+        self.may(who, Role::Work, "changing a mandate")?;
+        let newest = self.newest([key.clone()].into()).await?.remove(key);
+        let newest = newest.filter(|_| Mandate::is_place(key)).ok_or_else(|| Error::NotFound(key.clone()))?;
+        if newest.version != *saw {
+            let moved = Moved { key: key.clone(), saw: Some(*saw), now: Some(newest.version) };
+            return Err(Error::Conflict(vec![moved]));
+        }
+        let wrong = |why: String| Error::Invalid(format!("`{key}`: {why}"));
+        let artifact = Artifact::read(&newest.fact).and_then(Result::ok);
+        let Some(Artifact { body: Body::Folder(files), .. }) = &artifact else {
+            return Err(wrong("it is a page without files: hand in a folder with a mandate.toml".into()));
+        };
+        let mut files = files.clone();
+        let mut keep = |name: &str, text: &str| -> Result<(), Error> {
+            self.keep_file(text.as_bytes())
+                .map_err(|problem| wrong(format!("the new `{name}` cannot be kept: {problem}")))?;
+            let file = FileRef { sha256: Hash::of(text.as_bytes()).to_string(), size: text.len() as u64 };
+            files.insert(name.to_owned(), file);
+            Ok(())
+        };
+        let settings = ask.settings();
+        if !settings.is_empty() {
+            let named = Mandate::FILE;
+            let file = artifact.iter().find_map(|one| match &one.body {
+                Body::Folder(files) => files.get(named),
+                _ => None,
+            });
+            let file =
+                file.ok_or_else(|| wrong(format!("it has no `{named}`: hand in a folder with one")))?;
+            let bytes = self.small_file(&file.sha256).map_err(|why| wrong(format!("`{named}`: {why}")))?;
+            let text =
+                String::from_utf8(bytes).map_err(|_| wrong(format!("`{named}` is no text in UTF-8")))?;
+            let text = factkeep_app::with_settings(&text, &settings)
+                .map_err(|why| wrong(format!("`{named}`: {why}")))?;
+            keep(named, &text)?;
+        }
+        if let Some(words) = words {
+            if words.len() > LONGEST_WORDS {
+                return Err(wrong(format!("its words have more than {LONGEST_WORDS} bytes: write fewer")));
+            }
+            keep(Mandate::WORDS, words)?;
+        }
+        let mut value = newest.fact.value.clone();
+        value["_artifact"]["body"] = json!({"folder": files});
+        if value == newest.fact.value {
+            return Err(Error::Invalid("nothing is different: change a property or the words".into()));
+        }
+        let push = Push {
+            held: None,
+            used: Vec::new(),
+            artifacts: vec![Made { key: key.clone(), saw: Some(*saw), artifact: value }],
+            edits: Vec::new(),
+            facts: Vec::new(),
+            done: false,
+            note: String::new(),
+            stays: BTreeMap::new(),
+            next: Vec::new(),
+            dry_run: false,
+        };
+        self.push(who, &push).await?.written.pop().ok_or(Error::Busy)
+    }
+}

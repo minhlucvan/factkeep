@@ -12,6 +12,8 @@ export type Step = { name: string; to?: string };
 type Own = {
   look: Look;
   title: string;
+  /** The title at the end of the way, if that is a whole sentence. */
+  short?: string;
   /** Stands in the place of the title, where someone still writes that. */
   heading?: ReactNode;
   /** Where it stands, from the first place down. Without one it is only the title. */
@@ -26,7 +28,7 @@ type Own = {
 };
 
 /** The bar and one page below it. */
-export function Page({ look, title, heading, way = [], tools, adds, isWide = false, children }: Own) {
+export function Page({ look, title, short = title, heading, way = [], tools, adds, isWide = false, children }: Own) {
   useEffect(() => {
     document.title = `${title} · Factkeep`;
   }, [title]);
@@ -49,7 +51,7 @@ export function Page({ look, title, heading, way = [], tools, adds, isWide = fal
             );
           })}
           <span aria-current="page" title={title}>
-            {title}
+            {short}
           </span>
         </nav>
         <Saved />

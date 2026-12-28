@@ -150,3 +150,20 @@ Four more tests in the same file came after the code, for what I met while writi
 `cargo test -p factkeep-contract -p factkeep-core -p factkeep-team`: 1,535 passed, 1 failed. The one was `over_a_file` in `random.rs`: "too little happened: 360 claims, 39 finished, 0 writes in a scope". That test asks that chance gave at least one such write. It passed in three runs after that, with nothing changed.
 
 `cargo test -p factkeep-app -p factkeep-review -p factkeep-mcp -p factkeep-store-remote -p factkeep-contract`: 461 passed, 0 failed. Clippy on the whole workspace and `cargo xtask check` found nothing. `cargo test -p factkeep` did not run, so 3.1 and 3.3 stay open.
+
+## Part 4: the page
+
+Code and tests were written together, so this part has no red run. The spec for `trust-page` came before the code of the page.
+
+- `change_mandate` in the team changes the file where the property stands, so remarks stay. It takes the version that the person saw. The new version waits, also when a person who may approve made it.
+- The page sends nothing before "Save". While something is not saved, nobody can say yes to that version.
+- A try now says where the mandate stands. Without that, an inner one was tried as if nothing stood around it.
+- Sentences changed as the review of the look asked, also three that the core writes and one test that quoted the old end.
+
+### Runs
+
+`cargo test -p factkeep-contract -p factkeep-core -p factkeep-team`: 1,547 passed, 1 failed. The one quoted the old sentence. With the quote mended, `cargo test -p factkeep-core --lib -p factkeep-app`: 330 passed, 0 failed.
+
+`vitest run app client design`: 214 passed. Clippy on the whole workspace, `tsc`, and `cargo xtask check` found nothing.
+
+The walks in the browser and `cargo test -p factkeep` did not run. The samples in `shapes.test.ts` were written by hand, and only that second run compares them with the server. So 4.2 and 4.3 stay open.

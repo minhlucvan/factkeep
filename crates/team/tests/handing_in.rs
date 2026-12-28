@@ -6,7 +6,7 @@ mod common;
 use common::{World, agent, ana, block_on, key, mandate, nothing, toml};
 use factkeep_contract::{Act, Expected, Fact, Kind, Ruling, Status, StoppedBy, Store, Version, Write};
 use factkeep_team::Error;
-use factkeep_team::shapes::{AskForMandate, Decided, Judge, Made, MandateLine, Push};
+use factkeep_team::shapes::{AskForMandate, ChangeMandate, Decided, Judge, Made, MandateLine, Push};
 use serde_json::{Value, json};
 
 over_both! {
@@ -21,6 +21,8 @@ over_both! {
     nobody_else_says_that_a_plugin_brought_it
     it_waits_where_it_stands_and_is_no_draft
     an_older_task_is_still_read
+    a_person_changes_a_property_in_place
+    a_change_in_place_that_cannot_be
 }
 
 const PLUGIN: &str = "shop/plugins/feeds";
@@ -264,4 +266,79 @@ fn an_older_task_is_still_read<S: Store>(world: World<S>) {
     world.claim_named(&agent("writer"), &task[0]).unwrap();
     try_put(&world, TWO, None, mandate(&terms(&json!({})))).unwrap();
     assert_eq!(lines(&world)[0].asked.as_ref().unwrap().words, "Stock may be counted");
+}
+
+/// The same world, where new files are kept.
+fn keeping<S: Store>(world: World<S>) -> World<S> {
+    let team = factkeep_team::Team::new(world.store.clone(), world.clock.clone())
+        .with_reader(common::kept)
+        .with_keeper(|bytes| {
+            common::folder("", &[("a", std::str::from_utf8(bytes).unwrap())]);
+            Ok(())
+        });
+    World { team, ..world }
+}
+
+fn change(name: &str, saw: u64) -> ChangeMandate {
+    ChangeMandate {
+        mandate: key(name),
+        saw: Version(saw),
+        covers: None,
+        until: None,
+        per_day: None,
+        corrections: None,
+        sample: None,
+        over_people: None,
+        checks: None,
+        words: None,
+    }
+}
+
+/// Scenario: mandates: Only the words change
+fn a_person_changes_a_property_in_place<S: Store>(world: World<S>) {
+    let world = keeping(world);
+    let text =
+        "# Prices of tea\nuntil = 2026-06-30\nper_day = 1 # it is slow\ncovers = { from = [\"agents\"] }\n";
+    let files = [("mandate.toml", text), ("README.md", "Why.")];
+    try_put(&world, ONE, None, common::folder("Tea", &files)).unwrap();
+    says(&world, ONE, 1, Act::Approve).unwrap();
+    let ask = ChangeMandate { until: Some("2026-07-31".into()), per_day: Some(2), ..change(ONE, 1) };
+    assert_eq!(block_on(world.team.change_mandate(&ana(), &ask)).unwrap(), common::at(ONE, 2));
+    let now = world.get(ONE).unwrap().fact.value["_artifact"]["body"]["folder"].clone();
+    let read = |name: &str| String::from_utf8(common::kept(now[name]["sha256"].as_str().unwrap()).unwrap());
+    let wanted = text.replace("06-30", "07-31").replace("per_day = 1", "per_day = 2");
+    assert_eq!((read("mandate.toml").unwrap(), read("README.md").unwrap()), (wanted, "Why.".into()));
+    // Who may approve says yes apart from that, and the approved one goes on until then.
+    let line = lines(&world).remove(0);
+    assert_eq!((line.approved, line.waits), (Some(Version(1)), Some(Version(2))));
+    assert!(ruling(&world, "shop/a", 4).unwrap().accepted);
+    assert!(!ruling(&world, "shop/b", 4).unwrap().accepted, "its limit is still 1");
+    let checks = serde_json::from_value(json!([{"rule": "moves-at-most", "percent": 5}])).unwrap();
+    let ask =
+        ChangeMandate { checks: Some(checks), words: Some("Any price may count.".into()), ..change(ONE, 2) };
+    assert_eq!(block_on(world.team.change_mandate(&agent("writer"), &ask)).unwrap().version, Version(3));
+    let line = lines(&world).remove(0);
+    assert_eq!(line.approved, Some(Version(1)));
+    let story =
+        block_on(world.team.mandate(&ana(), &factkeep_team::shapes::MandateAsk { mandate: key(ONE) }));
+    let next = story.unwrap().next.unwrap();
+    assert_eq!((next.checks.len(), next.about.unwrap().text.as_str()), (1, "Any price may count."));
+    assert_eq!(next.says.unwrap().per_day, 2, "what an earlier change said stays");
+}
+
+fn a_change_in_place_that_cannot_be<S: Store>(world: World<S>) {
+    let world = keeping(world);
+    try_put(&world, ONE, None, mandate(&terms(&json!({"per_day": 5})))).unwrap();
+    let refused =
+        |ask: &ChangeMandate| block_on(world.team.change_mandate(&ana(), ask)).unwrap_err().report();
+    let same = refused(&ChangeMandate { per_day: Some(5), ..change(ONE, 1) });
+    assert!(same.message.contains("nothing is different"), "{same:?}");
+    let day = refused(&ChangeMandate { until: Some("2029-01-01".into()), ..change(ONE, 1) });
+    assert!(day.message.contains("at most a year"), "{day:?}");
+    assert_eq!(refused(&ChangeMandate { per_day: Some(6), ..change(ONE, 7) }).code, "conflict");
+    assert_eq!(refused(&change(TWO, 1)).code, "not_found");
+    let reader = factkeep_team::shapes::Who { role: factkeep_team::shapes::Role::Read, ..ana() };
+    let ask = ChangeMandate { per_day: Some(6), ..change(ONE, 1) };
+    assert!(block_on(world.team.change_mandate(&reader, &ask)).is_err());
+    assert_eq!(world.get(ONE).unwrap().version, Version(1));
 }

@@ -92,7 +92,7 @@ pub fn in_words(mandate: &Mandate) -> String {
         ""
     };
     let steps = if has(|rule| matches!(rule, Rule::MovesAtMost { .. })) {
-        " Small steps can add up where no person and no other check ever settled a value."
+        " Many small changes can add up to a big one if nobody has ever approved the value."
     } else {
         ""
     };

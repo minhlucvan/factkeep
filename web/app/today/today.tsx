@@ -9,7 +9,7 @@ import { acceptedBy, BEGINNING, TODAY } from "../questions.ts";
 import { toPage } from "../heights.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { daysAgo, mandateAddress, mandateName, many, wholeTime, whyOf } from "../words.ts";
-import { askRow, mandateSays, newsRow, sampleRow, yesRow, type DayRow } from "./rows.ts";
+import { acceptedRow, askRow, mandateSays, newsRow, sampleRow, yesRow, type DayRow } from "./rows.ts";
 import "./today.css";
 
 const day = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long" });
@@ -73,12 +73,12 @@ function Parts({ day: { stopped, mandates = [], sample = [], yes, own, questions
   const isCalm = !(decides && (stopped?.total || yes?.total)) && !questions?.total && !news?.total;
   return (
     <>
-      {decides && <Part name="Left to you by a mandate" few={stopped} row={(one) => yesRow(one, me.name)} />}
+      {decides && <Part name="Agents may not do this alone" few={stopped} row={(one) => yesRow(one, me.name)} />}
       {decides && <Part name="Needs your yes" few={yes} row={(one) => yesRow(one, me.name)} />}
       <OwnChanges own={own} />
       <Part name="Questions for you" few={questions} row={(one) => askRow(one, me.name)} />
       <Mandates all={mandates} />
-      {decides && <Part name="Accepted, to look at if you like" few={{ list: sample, total: sample.length, complete: true }} row={sampleRow} first={FIRST} />}
+      {decides && <Part name="Done without asking: a few to check" few={{ list: sample, total: sample.length, complete: true }} row={sampleRow} first={FIRST} />}
       <Part name="New since you last looked" few={news} row={(one) => newsRow(one, me.name)} first={FIRST}>
         <Seen upto={upto} />
       </Part>
@@ -95,7 +95,7 @@ function Mandates({ all }: { all: MandateDay[] }) {
   return (
     <section aria-labelledby={title}>
       <h3 id={title} aria-level={2}>
-        Accepted by mandates
+        Done without asking you
       </h3>
       {all.map((one) => (
         <Mandate key={one.mandate} one={one} />
@@ -108,7 +108,7 @@ function Mandate({ one }: { one: MandateDay }) {
   const [isOpen, setOpen] = useState(false);
   const { href, onOpen } = useGoing().link(mandateAddress(one.mandate));
   return (
-    <details className="mandate" onToggle={({ currentTarget }) => setOpen(currentTarget.open)}>
+    <details className="mandate opens" onToggle={({ currentTarget }) => setOpen(currentTarget.open)}>
       <summary>
         <b>{mandateName(one.mandate)}</b> <span className="soft">{mandateSays(one).join(". ")}</span>
       </summary>
@@ -127,15 +127,26 @@ function Mandate({ one }: { one: MandateDay }) {
 }
 
 function AllAccepted({ mandate }: { mandate: string }) {
+  const [isWhole, setWhole] = useState(false);
   const { value, why } = useAnswer<Accepted>(acceptedBy(mandate));
   if (!value) return <Waiting why={why} />;
   if (!value.total) return <p className="soft">Nothing that it accepted stands now.</p>;
+  const shown = isWhole ? value.accepted : value.accepted.slice(0, FIRST);
+  const left = value.accepted.length - shown.length;
   return (
-    <ul aria-label={`Accepted under ${mandateName(mandate)}`}>
-      {value.accepted.map((one) => (
-        <Row key={`${one.key}@${one.version}`} row={sampleRow({ ...one, mandate })} />
-      ))}
-    </ul>
+    <>
+      <ul aria-label={`Accepted under ${mandateName(mandate)}`}>
+        {shown.map((one) => (
+          <Row key={`${one.key}@${one.version}`} row={acceptedRow(one)} />
+        ))}
+      </ul>
+      {left > 0 && (
+        <button type="button" className="more" onClick={() => setWhole(true)}>
+          {`Show ${left} more`}
+        </button>
+      )}
+      {!left && value.total > shown.length && <p className="soft small">{`${shown.length} of ${value.total.toLocaleString("en-GB")} are shown.`}</p>}
+    </>
   );
 }
 

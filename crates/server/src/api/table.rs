@@ -16,13 +16,14 @@ use factkeep_contract::{Changed, Committed, Dependency};
 use factkeep_review::{FileShown, OnlyPeople};
 use factkeep_team::shapes::{
     AcceptedAsk, AgentLine, Answer, Ask, AskForMandate, AskPage, AskedForMandate, AskedPage, Assign,
-    Assigned, BeginTry, Beginning, ChangeCollection, ChangedCollection, ClaimAsk, CloseQuestion, CommentPage,
-    CommentedPage, ConfirmedPage, DecidePage, DecidedPage, FolderRound, Framed, GiveUp, Inbox, KeepAnswer,
-    KeepAtHand, LeftAsk, Line, MakeWork, MandateAsk, MandateList, NameResult, PageAt, PauseMandate,
-    PlaybookLine, PlaybookList, PlaybooksAsk, PluginList, Push, Pushed, Queried, Query, Reply, ResumeMandate,
-    Role, RunLine, RunList, RunStory, RunsAsk, SavePage, SavedPage, SeenAsk, SetLook, SetMember, SetProperty,
-    SettleComment, ShowPage, Skip, Start, Started, StillRight, Stop, TipsAsk, ToolList, Tried, TriggerAsk,
-    Triggered, TryMandate, TurnPage, Under, UndoMandate, Undone, Way, WayAsk, WithdrawTry,
+    Assigned, BeginTry, Beginning, ChangeCollection, ChangeMandate, ChangedCollection, ChangedMandate,
+    ClaimAsk, CloseQuestion, CommentPage, CommentedPage, ConfirmedPage, DecidePage, DecidedPage, FolderRound,
+    Framed, GiveUp, Inbox, KeepAnswer, KeepAtHand, LeftAsk, Line, MakeWork, MandateAsk, MandateList,
+    NameResult, PageAt, PauseMandate, PlaybookLine, PlaybookList, PlaybooksAsk, PluginList, Push, Pushed,
+    Queried, Query, Reply, ResumeMandate, Role, RunLine, RunList, RunStory, RunsAsk, SavePage, SavedPage,
+    SeenAsk, SetLook, SetMember, SetProperty, SettleComment, ShowPage, Skip, Start, Started, StillRight,
+    Stop, TipsAsk, ToolList, TriggerAsk, Triggered, TryMandate, TurnPage, Under, UndoMandate, Undone, Way,
+    WayAsk, WithdrawTry,
 };
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 
@@ -31,7 +32,7 @@ use crate::api::actions::{self, Did, collections, work};
 use crate::api::lists::Part;
 use crate::api::reads::news::{self, NewsAsk, NewsTold};
 use crate::api::reads::suggestions::{self, SuggestionAsk, SuggestionList, SuggestionShown, SuggestionsAsk};
-use crate::api::reads::work::{AcceptedRead, LeftRead, MandateRead};
+use crate::api::reads::work::{AcceptedRead, LeftRead, MandateRead, TriedRead};
 use crate::api::reads::{lists as read_lists, pages, people as read_people, work as read_work};
 use crate::api::{mark, openapi};
 use crate::app::{
@@ -501,7 +502,7 @@ pub(crate) const ROUTES: &[Route] = &[
     },
     Route {
         takes: json::<TryMandate>(),
-        gives: json::<Tried>(),
+        gives: json::<TriedRead>(),
         ..Route::new(
             "POST",
             "/v1/ask/mandate",
@@ -1018,6 +1019,17 @@ pub(crate) const ROUTES: &[Route] = &[
             "mandate_ask",
             "Asks an agent to make a mandate from the words of a person, or to change one. Nothing counts before a yes.",
             || post(actions::work::ask_for_mandate),
+        )
+    },
+    Route {
+        takes: json::<ChangeMandate>(),
+        gives: json::<Did<ChangedMandate>>(),
+        refuses: ACTION,
+        ..Route::action(
+            "/v1/do/mandate.change",
+            "mandate_change",
+            "Changes properties or the words of a mandate. The new version waits for its yes, and the approved one goes on.",
+            || post(actions::work::change_mandate),
         )
     },
     Route {

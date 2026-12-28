@@ -29,7 +29,7 @@ For 0.1, by the word of the owner on 28 December 2026. Start from the newest mai
 
 ## 4. The page
 
-- [ ] 4.1 A mandate opens as a page: sentence, properties, words. Properties are one line each and are changed in place, without a form. Saving makes a version that asks for its yes. `pnpm test`
+- [x] 4.1 A mandate opens as a page: sentence, properties, words. Properties are one line each and are changed in place, without a form. Saving makes a version that asks for its yes. `pnpm test`
 - [ ] 4.2 The list shows the tree, and where each came from. The page of an inner one shows the limits around it
 - [ ] 4.3 Walks in a real browser, wide and on a phone
 

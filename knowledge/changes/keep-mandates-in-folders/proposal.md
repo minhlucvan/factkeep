@@ -24,6 +24,7 @@ None.
 ### Modified Capabilities
 
 - `mandates`: place, form, nesting and contributing. The requirements of `accept-by-mandate` about checks, limits, acceptance, tracing, pausing and taking back stay as they are.
+- `trust-page`: a mandate is changed on its page where it stands, and the list shows the tree.
 
 ## Impact
 

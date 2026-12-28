@@ -48,9 +48,9 @@ fn what_a_mandate_did_is_seen_and_is_no_approval() {
     tab.go("/today", "document.querySelector('details.mandate')");
     let heard = tab.browser.heard();
     for wanted in [
-        "heading \"Left to you by a mandate\" level=2",
-        "heading \"Accepted by mandates\" level=2",
-        "heading \"Accepted, to look at if you like\" level=2",
+        "heading \"Agents may not do this alone\" level=2",
+        "heading \"Done without asking you\" level=2",
+        "heading \"Done without asking: a few to check\" level=2",
     ] {
         has(&heard, wanted);
     }
@@ -250,15 +250,15 @@ fn the_way_of_a_price_is_told_to_its_end() {
     let trail = shop.tab.run("document.querySelector('.trail').innerText").as_str().unwrap().to_owned();
     for part in [
         "From Monday: 4.2.",
-        "Writer wrote it",
-        "Moves little:",
+        "writer wrote it",
+        "Changes only a little:",
         "at its version 1",
         "Ana gave the mandate today",
     ] {
         assert!(trail.contains(part), "{part} is missing in {trail}");
     }
     // Trying it writes nothing.
-    shop.press("Try it on the last 30 days");
+    shop.press("See what it would have done in the last 30 days");
     shop.shows("This only looks. It changed nothing.");
     shop.shows("It moves from 4.2 to 9");
     shop.tab.ends_clean();
@@ -282,7 +282,7 @@ fn a_sentence_becomes_a_mandate_after_a_yes() {
     shop.tab.until("document.activeElement.ariaLabel === 'What may happen without asking you?'");
     shop.tab.browser.write("Take over the prices of cups.");
     shop.tab.browser.key("Enter");
-    shop.shows("Writer got it as a task.");
+    shop.shows("writer got it as a task.");
     let task = shop.tab.run("document.querySelector('.ans a').getAttribute('href').split('/t/')[1]");
     let task = json!(format!("sys/tasks/{}", task.as_str().unwrap()));
     shop.tab.post_as(&shop.writer, "/v1/team/claim", &json!({"task": task}));
@@ -290,9 +290,9 @@ fn a_sentence_becomes_a_mandate_after_a_yes() {
     shop.write("mandates/cup-prices", None, &cups);
 
     shop.tab.go("/trust", "document.querySelector('[aria-label=\"Waits for you\"] li')");
-    shop.shows("Writer made this mandate from your sentence");
+    shop.shows("writer made this mandate from your sentence");
     shop.press("Cup prices");
-    shop.shows("You said: “Take over the prices of cups.” Writer made this of it:");
+    shop.shows("You said: “Take over the prices of cups.” writer made this of it:");
     shop.shows("2 of 4 changes taken over. A person refused or corrected one of these:");
     let is_before = "document.querySelector('[aria-label=\"What a person refused or corrected\"] li').compareDocumentPosition(document.querySelector('.button.main')) === Node.DOCUMENT_POSITION_FOLLOWING";
     assert_eq!(shop.tab.run(is_before), true, "it stands before the yes");
@@ -303,7 +303,7 @@ fn a_sentence_becomes_a_mandate_after_a_yes() {
     shop.tab.until("document.activeElement.ariaLabel === 'What should be different?'");
     shop.tab.browser.write("Only down.");
     shop.tab.browser.key("Enter");
-    shop.shows("is asked to change it: “Only down.”");
+    shop.shows("writer is changing it.");
     shop.tab.until(&format!("{yes}.disabled"));
     // The new version is there, so one may say yes to it.
     let cups = terms(&json!({"covers": {"scope": "shop/cups", "from": ["agents"]}, "per_day": 5}));
@@ -335,6 +335,9 @@ fn the_page_of_a_mandate_can_be_read() {
                 shop.press("Take back what it accepted");
                 shop.shows("go back");
             }
+            if path == TEA_PRICES {
+                shop.press("Change the words");
+            }
             for size in ["", "200%"] {
                 shop.tab.run(&format!("document.documentElement.style.fontSize = '{size}'"));
                 assert_eq!(shop.tab.run(READ)["wrong"], json!([]), "{path} {width} {scheme} {size}");
@@ -342,6 +345,120 @@ fn the_page_of_a_mandate_can_be_read() {
                 assert_eq!(shop.tab.run(fits), true, "{path} {width} {size} moves to the side");
             }
         }
+    }
+    shop.tab.ends_clean();
+}
+
+/// The button that holds the value of a property of the mandate for tea.
+fn line_of(name: &str) -> String {
+    format!(
+        "[...document.querySelectorAll('.one-mandate .held')].find((it) => it.ariaLabel.startsWith('{name} of Tea prices'))"
+    )
+}
+
+/// Scenario: trust-page: A person changes a limit where it stands
+/// Scenario: mandates: A person opens one
+#[test]
+#[ignore = "it needs a browser"]
+fn a_limit_is_changed_where_it_stands() {
+    for width in [1130, 375] {
+        let mut shop = Prices::new();
+        sized(&mut shop.tab.browser, width, 900);
+        shop.tab.go(TEA_PRICES, IS_TOLD);
+        let order = "['.says', '.properties', '.reading'].map((it) => document.querySelector('.one-mandate ' + it).getBoundingClientRect().top)";
+        let tops: Vec<f64> = serde_json::from_value(shop.tab.run(order)).unwrap();
+        assert!(tops[0] < tops[1] && tops[1] < tops[2], "the sentence, the properties, the words: {tops:?}");
+        shop.shows("They explain the mandate and decide nothing");
+
+        let per_day = line_of("Changes a day");
+        shop.tab.run(&format!("{per_day}.click()"));
+        shop.tab.until("document.activeElement.classList.contains('writing')");
+        shop.tab.run("document.activeElement.select()");
+        shop.tab.browser.write("many");
+        shop.tab.browser.key("Enter");
+        shop.shows("Write a whole number");
+        shop.tab.run("document.activeElement.select()");
+        shop.tab.browser.write("50");
+        shop.tab.browser.key("Enter");
+        shop.shows("at most 50, not saved");
+        shop.tab.run(&format!("{}.click()", line_of("Also what people wrote")));
+        shop.shows("2 changes not saved");
+        let newest = |shop: &Prices| {
+            shop.tab.post("/v1/store/get", &json!({"keys": ["mandates/tea-prices"]}))["records"][0]["version"]
+                .clone()
+        };
+        assert_eq!(newest(&shop), json!(1), "nothing is sent before it is saved");
+        shop.press("Save");
+        shop.shows("A newer version waits for a yes. Until then the one below holds.");
+        shop.shows("at most 50, was at most 100");
+        assert_eq!(newest(&shop), json!(2), "both are one version");
+        // The older one goes on until somebody says yes, and is not changed any more.
+        let writable = "document.querySelectorAll('.one-mandate .held').length === document.querySelector('.one-mandate .properties').querySelectorAll('.held').length";
+        assert_eq!(shop.tab.run(writable), true);
+        let yes =
+            "[...document.querySelectorAll('button')].find((it) => it.textContent.startsWith('Yes, until '))";
+        shop.tab.until(&format!("{yes} && !{yes}.disabled"));
+        shop.tab.run(&format!("{yes}.click()"));
+        shop.tab.until("location.pathname === '/trust'");
+        shop.tab.go(TEA_PRICES, IS_TOLD);
+        shop.shows("at most 50");
+        shop.tab.ends_clean();
+    }
+}
+
+/// Scenario: trust-page: Somebody else changed it in between
+#[test]
+#[ignore = "it needs a browser"]
+fn a_change_over_a_newer_version_is_not_saved() {
+    let mut shop = Prices::new();
+    shop.tab.go(TEA_PRICES, IS_TOLD);
+    shop.press("Change the words");
+    shop.tab.until("document.activeElement.classList.contains('own-words')");
+    shop.tab.browser.write(" And the shop is small.");
+    shop.shows("1 change not saved");
+    shop.write("mandates/tea-prices", Some(1), &terms(&json!({"per_day": 5})));
+    shop.shows("A newer version waits for a yes.");
+    shop.press("Save");
+    shop.shows("changed");
+    let got = shop.tab.post("/v1/store/get", &json!({"keys": ["mandates/tea-prices"]}));
+    assert_eq!(got["records"][0]["version"], json!(2), "nothing is written over the newer one");
+    // What was typed is still there, to copy it.
+    shop.tab.until("document.querySelector('.own-words')?.value.includes('And the shop is small.')");
+    shop.press("Leave it");
+    shop.tab.until("!document.querySelector('.own-words')");
+    shop.tab.ends_clean();
+}
+
+/// Scenario: trust-page: A list with inner mandates
+/// Scenario: trust-page: The limits around an inner one
+#[test]
+#[ignore = "it needs a browser"]
+fn an_inner_mandate_stands_below_and_shows_the_limits_around_it() {
+    let mut shop = Prices::new();
+    let green = terms(&json!({"covers": {"scope": "shop/prices/green", "from": ["agents"]}, "per_day": 10}));
+    shop.write("mandates/tea-prices/green", None, &green);
+    shop.yes("mandates/tea-prices/green", 1);
+    for width in [1130, 375] {
+        sized(&mut shop.tab.browser, width, 900);
+        let rows = "[...document.querySelectorAll('[aria-label=\"What agents may do without asking\"] li')]";
+        shop.tab.go("/trust", &format!("{rows}.length === 3"));
+        let names = format!(
+            "{rows}.map((it) => it.querySelectorAll('.deep').length + ' ' + it.querySelector('b').innerText)"
+        );
+        assert_eq!(shop.tab.run(&names), json!(["0 New pages", "0 Tea prices", "1 Green"]));
+        shop.shows("from writer");
+        shop.press("Green");
+        shop.tab.until("location.pathname === '/trust/tea-prices/green'");
+        shop.shows("Limits around it");
+        shop.shows("A change counts only if this one says yes too.");
+        shop.shows("At most 100 changes a day, by at most 20 percent");
+        shop.shows("at most 10");
+        let fits =
+            "document.querySelector('#scroll').scrollWidth <= document.querySelector('#scroll').clientWidth";
+        assert_eq!(shop.tab.run(fits), true);
+        shop.press("Tea prices");
+        shop.tab.until(&format!("location.pathname === '{TEA_PRICES}'"));
+        shop.shows("Stricter inside it");
     }
     shop.tab.ends_clean();
 }

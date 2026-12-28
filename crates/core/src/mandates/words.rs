@@ -79,9 +79,9 @@ pub fn check_told(written: &Value) -> CheckInWords {
 fn rule_told(rule: &Rule) -> (&'static str, Vec<Word>, Option<&'static str>) {
     match rule {
         Rule::MovesAtMost { percent } => (
-            "Moves little",
+            "Changes only a little",
             vec![text(format!("By at most {percent} percent, up or down"))],
-            Some("Small steps can add up where no person and no other check ever settled a value."),
+            Some("Many small changes can add up to a big one if nobody has ever approved the value."),
         ),
         Rule::OneOf { values } => {
             let value = |value: &Value| {

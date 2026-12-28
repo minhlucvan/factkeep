@@ -1,16 +1,24 @@
-import type { AcceptedWay, Commit, MandateChange, MandateLine, MandatePaused, MandateWord, Undone } from "../../client/shapes.ts";
-import { changedInLines } from "../journal/index.tsx";
-import { dayWords, large, many, nameOf } from "../words.ts";
+import type { AcceptedWay, Commit, MandateLine, MandatePaused, MandateWord, Undone } from "../../client/shapes.ts";
+import type { SignName } from "../../design/signs.tsx";
+import { dayWords, large, many, nameOf, placeName } from "../words.ts";
 
 /** What the checks of the program are called. One that is newer keeps the name that it has. */
 const CHECKS: Record<string, string> = {
-  "moves-at-most": "Moves little",
+  "moves-at-most": "Changes only a little",
   "one-of": "One of these",
   "agrees-with": "Agrees with another place",
   "said-by": "Somebody said it",
   "new-only": "Only new",
 };
 export const checkName = (check: string): string => CHECKS[check] ?? check;
+
+/** The sign of a check, by what it is called. The tick already means a mandate. */
+export const signOf = (name: string | undefined): SignName => {
+  const signs: Record<string, SignName> = { [CHECKS["moves-at-most"] as string]: "number", [CHECKS["one-of"] as string]: "list", [CHECKS["agrees-with"] as string]: "link", [CHECKS["said-by"] as string]: "person", [CHECKS["new-only"] as string]: "plus" };
+  return name === undefined ? "doc" : (signs[name] ?? "ask");
+};
+/** What a check said, with the names of places in place of their addresses. */
+export const whyInWords = (why: string): string => why.replace(/^it quotes `/, "quoted from `").replace(/`([a-z0-9-]+(?:\/[a-z0-9-]+)+)`/g, (_, key: string) => (/^(agents|people)\//.test(key) ? nameOf(key) : placeName(key)));
 
 /** The words of a sentence without links. */
 export const inWords = (words: readonly MandateWord[], called: Readonly<Record<string, string>> = {}): string =>
@@ -27,6 +35,9 @@ export function dayFrom(at: number, now: number): string {
   if (isSameDay(at, before.getTime())) return "yesterday";
   return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", ...(new Date(at).getFullYear() !== new Date(now).getFullYear() && { year: "numeric" }) }).format(at);
 }
+
+/** "today, 09:12", or the day alone. */
+export const timeFrom = (at: number, now: number): string => (isSameDay(at, now) ? `today, ${new Intl.DateTimeFormat("en-GB", { timeStyle: "short" }).format(at)}` : dayFrom(at, now));
 
 /** Who paused it, and when. The program pauses one by itself after too many corrections. */
 export function pausedBy({ by, at }: MandatePaused, me: string, now: number): string {
@@ -46,19 +57,12 @@ export function howItWent({ accepted, today, stopped, corrected, of_last: ofLast
   return [
     `${count(accepted)} accepted${today ? `, ${count(today)} of them today` : ""}`,
     `${stopped ? count(stopped) : "None"} left to you`,
-    ofLast ? `${corrected ? count(corrected) : "None"} of the last ${count(ofLast)} corrected; with ${allowed + 1} it pauses` : "",
-    sample ? `${count(sample)} picked for you to check, ${looked ? count(looked) : "none"} checked` : "",
+    ofLast ? `People corrected ${corrected ? count(corrected) : "none"} of the last ${count(ofLast)}. After ${allowed + 1} it pauses by itself` : "",
+    sample ? `${count(sample)} picked for you to check if you like, ${looked ? count(looked) : "none"} checked` : "",
   ]
     .filter(Boolean)
     .map((one) => `${one}.`)
     .join(" ");
-}
-
-const plain = (value: unknown): string => (typeof value === "string" ? value : JSON.stringify(value));
-/** What is different, in one line for each thing. */
-export function whatMoved({ moved, changed }: Pick<MandateChange, "moved" | "changed">): string[] {
-  if (moved) return [moved.was === undefined ? plain(moved.now) : `${plain(moved.was)} to ${plain(moved.now)}`];
-  return changed ? changedInLines(changed) : [];
 }
 
 /** From when on something is taken back. `at` is the beginning of that day for whoever looks. */

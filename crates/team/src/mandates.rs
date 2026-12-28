@@ -24,6 +24,7 @@ use crate::shapes::{Role, Who};
 use crate::team::{ROUNDS, Team, author, role};
 
 mod bringing;
+mod changing;
 mod files;
 
 pub(crate) use bringing::{Brought, plugin_of};

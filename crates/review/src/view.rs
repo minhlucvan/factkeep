@@ -726,6 +726,12 @@ pub fn shown_blocks(body: &Body) -> Option<Vec<Block>> {
     (weight(body) <= 4 * TOO_LARGE).then(|| blocks(body))
 }
 
+/// Some words in Markdown as they are shown, unless they are too large.
+pub fn words_shown(text: &str) -> Option<Vec<BlockShown>> {
+    let all = shown_blocks(&Body::Markdown(text.to_owned()))?;
+    Some(all.iter().enumerate().map(|(n, block)| block_shown(n, block)).collect())
+}
+
 /// An artifact that can be read and is not too large to show.
 fn small(record: &Record) -> Option<(Artifact, Vec<Block>)> {
     let artifact = read(&record.fact).ok().filter(|_| size(&record.fact.value) <= TOO_LARGE)?;

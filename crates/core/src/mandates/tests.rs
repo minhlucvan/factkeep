@@ -496,7 +496,7 @@ fn one_sentence_says_what_counts_without_a_look() {
     let last = "The agent itself gives the quote, and nobody compares it with the source.";
     assert!(in_words(&quoted).ends_with(last) && !in_words(&checked).contains("quote"));
     let steps = mandate(&json!([{"rule": "moves-at-most", "percent": 20}]));
-    assert!(in_words(&steps).ends_with("where no person and no other check ever settled a value."));
+    assert!(in_words(&steps).ends_with("if nobody has ever approved the value."));
 }
 
 #[test]
@@ -514,7 +514,7 @@ fn each_check_is_told_with_its_limit() {
     for (check, name, says) in [
         (
             json!({"rule": "moves-at-most", "percent": 20}),
-            "Moves little",
+            "Changes only a little",
             "By at most 20 percent, up or down",
         ),
         (json!({"rule": "one-of", "values": [4, "four"]}), "One of these", "4 or “four”"),

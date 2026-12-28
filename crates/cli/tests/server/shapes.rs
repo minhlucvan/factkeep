@@ -216,11 +216,12 @@ fn of_mandates() -> Value {
         .post(&ana, "/v1/team/push", &json!({"artifacts": [{"key": "policies/buying", "artifact": policy}]}))
         .is(200);
     judge("policies/buying", 1, "approve");
-    let terms = |percent: u64| {
-        server.mandate(&writer, &json!({
+    let says = |percent: u64| {
+        json!({
             "covers": {"scope": "shop/market", "from": ["agents"]}, "until": in_a_month(), "over_people": true,
-            "check": [{"rule": "moves-at-most", "percent": percent}], "per_day": 20, "sample": 100}))
+            "check": [{"rule": "moves-at-most", "percent": percent}], "per_day": 20, "sample": 100})
     };
+    let terms = |percent: u64| server.mandate(&writer, &says(percent));
     write(place, None, &terms(20));
     judge(place, 1, "approve");
     for tea in ["shop/market/mao", "shop/market/zhu"] {
@@ -247,7 +248,6 @@ fn of_mandates() -> Value {
     let asked = act("/v1/do/mandate.ask", &wish);
     let undone = act("/v1/do/mandate.undo", &json!({"mandate": place, "since": "2020-01-01T00:00:00Z"}));
     act("/v1/do/mandate.pause", &json!({}));
-    let says = terms(20)["_mandate"].clone();
     json!({
         "way": way,
         "accepted": accepted,
@@ -256,7 +256,9 @@ fn of_mandates() -> Value {
         "undone": undone,
         "mandates": ask("GET", "/v1/mandates", ""),
         "mandate": ask("GET", &format!("/v1/mandate?mandate={place}"), ""),
-        "tried": act("/v1/ask/mandate", &json!({"says": says, "days": 30})),
+        "tried": act("/v1/ask/mandate", &json!({"says": says(20), "days": 30, "at": place})),
+        // The last one, because it makes a newer version of what the others tell.
+        "mandate_changed": act("/v1/do/mandate.change", &json!({"mandate": place, "saw": 2, "per_day": 30})),
     })
 }
 

@@ -315,7 +315,7 @@ export type MandateWord = { text: string } | { place: string } | { day: string }
 /** `name` is missing if the server does not know the check. Then `says` is what stands in the mandate. */
 export type MandateCheck = { name?: string; says: MandateWord[]; but?: string };
 /** `says` goes to `/v1/ask/mandate` as it is. Without it nobody can read the mandate. */
-export type MandateInWords = { version: number; says?: MandateSays; words: MandateWord[]; checks: MandateCheck[] };
+export type MandateInWords = { version: number; says?: MandateSays; words: MandateWord[]; checks: MandateCheck[]; problem?: string; about?: { text: string; by: Author } };
 /** What stands in a mandate. The page reads few of these, and sends all of them to `/v1/ask/mandate`. */
 export type MandateSays = { until: string; covers: unknown; check?: unknown[]; per_day?: number; sample?: number; over_people?: boolean; corrections?: { allowed: number; of_last: number } };
 /** What a person said, and the task that came of it. */
@@ -332,8 +332,16 @@ export type MandateLine = {
   suggested_by?: string;
   suggested_at?: string;
   asked?: AskedFor;
+  /** The plugin that brought its newest version. */
+  plugin?: PageAt;
   says?: MandateSays;
   problem?: string;
+  /** The approved ones around it, the nearest first. Each of them has to say yes too. */
+  around?: string[];
+  /** Why another one holds what it would accept. */
+  held?: MandateWord[];
+  /** What would happen without it. */
+  without?: MandateWord[];
   over: boolean;
   paused?: MandatePaused;
   in_words?: string;
@@ -353,6 +361,10 @@ export type MandateStory = MandateLine & {
   looked: number;
   changing?: AskedFor & { for?: string };
   called: Record<string, string>;
+  /** The words of whoever wrote it, to read. */
+  now_words?: Block[];
+  next_words?: Block[];
+  looks: Record<string, Look>;
   policies: (PageAt & { title: string; about: string | null; only_for?: string[] })[];
   more_policies: number;
   /** A yes to `next` gives this back, so that nobody approves what they did not see. */
@@ -366,15 +378,20 @@ export type AcceptedWay = PageAt & {
   at: string;
   checks: MandateRuling[];
   mandate: PageAt;
+  /** Those around it that said yes too. */
+  around?: PageAt[];
   given_by: string;
   given_at?: string;
 };
 
 /** `/v1/ask/mandate`: what a mandate would have done. */
-export type Tried = { in_words: string; changes: number; accepted: number; decided: number; stopped: (PageAt & { why: string })[]; mistakes: (PageAt & { refused: boolean })[]; mistakes_total: number };
+export type Tried = { in_words: string; changes: number; accepted: number; decided: number; stopped: (PageAt & { why: string })[]; mistakes: (PageAt & { refused: boolean })[]; mistakes_total: number; around?: string[]; looks: Record<string, Look> };
 
 /** `/v1/do/mandate.undo`. `upto` is what the person saw, and goes back as `saw`. */
 export type Undone = { commit: Commit; done: boolean; back: (PageAt & { again?: number; now?: number })[]; kept: (PageAt & { accepted: number; why: string })[]; rests: PageAt[]; upto: Commit; later?: PageAt[] };
+
+/** `/v1/do/mandate.change`: the version that waits after it. */
+export type MandateChanged = { commit: Commit; mandate: string; version: number };
 
 /** `/v1/do/mandate.ask`. Without `for` no agent here can do it now. */
 export type MandateAsked = { commit: Commit; task: string; for?: string };

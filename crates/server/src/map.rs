@@ -113,7 +113,7 @@ struct TypeOnMap {
 /// A rule that holds.
 #[derive(JsonSchema, Serialize)]
 pub(crate) struct RuleOnMap {
-    key: Key,
+    pub(crate) key: Key,
     /// The version that a person approved.
     version: Version,
     title: String,

@@ -7,7 +7,7 @@ import { taskAddress } from "../journal/index.tsx";
 import { LOOKS } from "../looks.ts";
 import { AT_WORK, MANDATES, TODAY } from "../questions.ts";
 import { useGoing, useSpace } from "../using.tsx";
-import { large, nameOf, whyOf } from "../words.ts";
+import { nameOf, whyOf } from "../words.ts";
 
 export const BACK = { name: "Policies and mandates", to: "/trust" };
 /** So long a wish may be. */
@@ -83,13 +83,13 @@ function TaskOf({ made }: { made: MandateAsked }) {
 export function Saying() {
   const title = "What may happen without asking you?";
   return (
-    <Page look={LOOKS.trust} title={title} way={[BACK]}>
+    <Page look={LOOKS.trust} title={title} short="New mandate" way={[BACK]}>
       <div className="tiptap">
         <p className="soft">Say it in your own words. An agent makes a mandate of it. Nothing happens before your yes.</p>
         <Wish name={title} hint="Such as: take over prices from our suppliers, if they move by less than a fifth" isFirst>
           {(made) => (
             <>
-              <p>{made.for ? `${large(nameOf(made.for))} got it as a task.` : "No agent of this space can do it now. Your sentence is kept as a task, and nothing happens by itself."}</p>
+              <p>{made.for ? `${nameOf(made.for)} got it as a task.` : "No agent of this space can do it now. Your sentence is kept as a task, and nothing happens by itself."}</p>
               <p className="soft">
                 {made.for ? "You find the mandate under “Waits for you” when it is ready. You can close this page. " : "The first agent that can takes it. "}
                 <TaskOf made={made} />

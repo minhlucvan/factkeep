@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import type { Accepted, AcceptedWay, Agents, Assigned, AtWork, Beginning, Called, ChangedCollection, Computer, Favourites, FieldRefused, FieldSet, Found, Head, Journal, Keys, LeftOver, Logins, MadeKey, MandateAsked, MandateList, MandateStory, Me, Members, NewsTold, Page, Places, RoleSet, Rows, SpaceMade, Spaces, StartText, TaskLine, Tasks, TaskStory, TextFile, Tips, Today, Tried, Trust, Undone, Versions } from "./shapes.ts";
+import type { Accepted, AcceptedWay, Agents, Assigned, AtWork, Beginning, Called, ChangedCollection, Computer, Favourites, FieldRefused, FieldSet, Found, Head, Journal, Keys, LeftOver, Logins, MadeKey, MandateAsked, MandateChanged, MandateList, MandateStory, Me, Members, NewsTold, Page, Places, RoleSet, Rows, SpaceMade, Spaces, StartText, TaskLine, Tasks, TaskStory, TextFile, Tips, Today, Tried, Trust, Undone, Versions } from "./shapes.ts";
 
 // A Rust test reads the part between the two marks as JSON, and compares each with a real answer. TypeScript compares
 // them with the types. So neither can change alone. `fr\u006fm` is written so that `cargo xtask check` does not take it
@@ -560,7 +560,7 @@ const samples = /* samples */ {
         "corrected": 1,
         "given_at": "2026-02-06T09:00:00Z",
         "given_by": "people/ana",
-        "in_words": "Up to 20 changes a day from all agents below shop/market count at once if they pass 1 check, and nobody looks at them before. That includes new versions of what people wrote or approved. Small steps can add up where no person and no other check ever settled a value.",
+        "in_words": "Up to 20 changes a day from all agents below shop/market count at once if they pass 1 check, and nobody looks at them before. That includes new versions of what people wrote or approved. Many small changes can add up to a big one if nobody has ever approved the value.",
         "mandate": "mandates/tea-prices",
         "of_last": 3,
         "over": false,
@@ -597,15 +597,17 @@ const samples = /* samples */ {
     "corrected": 1,
     "given_at": "2026-02-06T09:00:00Z",
     "given_by": "people/ana",
-    "in_words": "Up to 20 changes a day from all agents below shop/market count at once if they pass 1 check, and nobody looks at them before. That includes new versions of what people wrote or approved. Small steps can add up where no person and no other check ever settled a value.",
+    "in_words": "Up to 20 changes a day from all agents below shop/market count at once if they pass 1 check, and nobody looks at them before. That includes new versions of what people wrote or approved. Many small changes can add up to a big one if nobody has ever approved the value.",
     "looked": 1,
     "mandate": "mandates/tea-prices",
     "more_policies": 0,
+    "looks": { },
     "next": {
+      "about": { "by": { "agent": "agents/writer" }, "text": "Because the list is long." },
       "checks": [
         {
-          "but": "Small steps can add up where no person and no other check ever settled a value.",
-          "name": "Moves little",
+          "but": "Many small changes can add up to a big one if nobody has ever approved the value.",
+          "name": "Changes only a little",
           "says": [{ "text": "By at most 10 percent, up or down" }]
         }
       ],
@@ -630,11 +632,13 @@ const samples = /* samples */ {
         { "text": " That includes new versions of what people wrote or approved." }
       ]
     },
+    "next_words": [{ "marks": [], "n": 0, "shape": "paragraph", "text": "Because the list is long." }],
     "now": {
+      "about": { "by": { "agent": "agents/writer" }, "text": "Because the list is long." },
       "checks": [
         {
-          "but": "Small steps can add up where no person and no other check ever settled a value.",
-          "name": "Moves little",
+          "but": "Many small changes can add up to a big one if nobody has ever approved the value.",
+          "name": "Changes only a little",
           "says": [{ "text": "By at most 20 percent, up or down" }]
         }
       ],
@@ -659,6 +663,7 @@ const samples = /* samples */ {
         { "text": " That includes new versions of what people wrote or approved." }
       ]
     },
+    "now_words": [{ "marks": [], "n": 0, "shape": "paragraph", "text": "Because the list is long." }],
     "of_last": 3,
     "over": false,
     "paused": { "at": "2026-02-06T09:00:00Z", "by": "people/ana", "why": "people/ana stopped it" },
@@ -751,7 +756,8 @@ const samples = /* samples */ {
     "accepted": 3,
     "changes": 7,
     "decided": 4,
-    "in_words": "Up to 20 changes a day from all agents below shop/market count at once if they pass 1 check, and nobody looks at them before. That includes new versions of what people wrote or approved. Small steps can add up where no person and no other check ever settled a value.",
+    "in_words": "Up to 20 changes a day from all agents below shop/market count at once if they pass 1 check, and nobody looks at them before. That includes new versions of what people wrote or approved. Many small changes can add up to a big one if nobody has ever approved the value.",
+    "looks": { },
     "mistakes": [{ "key": "shop/market/mao", "refused": true, "version": 2 }],
     "mistakes_total": 1,
     "stopped": [
@@ -788,7 +794,8 @@ const samples = /* samples */ {
     "rests": [{ "key": "shop/offer", "version": 1 }],
     "upto": 19
   },
-  "mandate_asked": { "commit": 19, "for": "agents/writer", "task": "sys/tasks/2026-02-06-6ed03d6a9fd0/mandate" }
+  "mandate_asked": { "commit": 19, "for": "agents/writer", "task": "sys/tasks/2026-02-06-6ed03d6a9fd0/mandate" },
+  "mandate_changed": { "commit": 21, "mandate": "mandates/tea-prices", "version": 3 }
 } /* end */ satisfies {
   news: NewsTold;
   head: Head;
@@ -837,6 +844,7 @@ const samples = /* samples */ {
   tried: Tried;
   undone: Undone;
   mandate_asked: MandateAsked;
+  mandate_changed: MandateChanged;
 };
 
 test("the samples are JSON, as the server would send them", () => {

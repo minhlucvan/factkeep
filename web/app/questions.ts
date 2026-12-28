@@ -42,7 +42,7 @@ export const mandateOf = (key: string): string => aboutMandate("mandate", key);
 export const leftBy = (key: string): string => aboutMandate("left", key);
 export const acceptedBy = (key: string): string => aboutMandate("accepted", key);
 /** What it would have done. It writes nothing. */
-export const triedOf = (says: unknown, days: number): string => `/v1/ask/mandate ${JSON.stringify({ says, days })}`;
+export const triedOf = (says: unknown, days: number, at: string): string => `/v1/ask/mandate ${JSON.stringify({ says, days, at })}`;
 /** What a person looks at first. */
 export const TODAY = "/v1/today";
 /** One part of the journal. `after` is where the part before it ends. */
