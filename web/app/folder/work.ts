@@ -1,6 +1,6 @@
-import type { Column, RowOf, RunLine, WorkStage } from "../../client/shapes.ts";
+import type { Column, Places, RowOf, RunLine, WorkStage } from "../../client/shapes.ts";
 import type { Ask, Condition, View } from "../../views/view.ts";
-import { nameOf } from "../words.ts";
+import { nameOf, placeName } from "../words.ts";
 import { columnOf, held, said, type Rows } from "./asked.ts";
 
 /** How work stands comes from its steps, and nobody writes it on a page. */
@@ -19,9 +19,20 @@ const rowOf = ({ run, started_by, started_at, work }: RunLine): RowOf[] =>
     ? [{ id: work.page.id ?? run, key: work.page.key, version: work.page.version, title: work.title, opens: true, by: {}, at: started_at, icon: "list", color: "blue", fields: { [STATUS.name]: STANDS[work.stage], [STARTED.name]: started_by } }]
     : [];
 
+/** What else lies in a page that lists work. Work can be put below any page, and the pages that were there are still there.
+ * A place without a page is a folder. */
+export function othersIn(places: Places["places"], runs: readonly RunLine[]): RowOf[] {
+  const works = new Set(runs.map(({ work }) => work?.page.key));
+  return places.filter(({ key }) => !works.has(key)).map(({ key, page, written }) => {
+    const { checked: _, ...own } = page ?? { icon: "folder", version: 0, by: {}, at: "" };
+    return { ...own, key, title: page?.title ?? placeName(key, written), opens: page?.opens ?? true, fields: {} };
+  });
+}
+
 /** The work in a list, as this view wants it. All of it comes with one answer, so nothing here is asked of the server. */
 export function listOf(runs: readonly RunLine[], view: View, words = ""): Rows {
-  const every = runs.flatMap(rowOf);
+  // Here work stands in the order in which it was started. The server gives the last day first, and works of one day by chance.
+  const every = runs.toReversed().toSorted((one, other) => Date.parse(one.started_at) - Date.parse(other.started_at)).flatMap(rowOf);
   const columns = [STATUS, { ...STARTED, values: [...new Set(runs.map(({ started_by }) => started_by))].sort() }];
   const valueOf = (row: RowOf, property: string | undefined): string => {
     const column = columnOf(columns, property);

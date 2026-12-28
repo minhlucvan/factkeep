@@ -6,6 +6,7 @@ use serde_json::{Value, json};
 use super::frame::Tab;
 use super::parts::has;
 use super::writing::{TEXT, can_be_read};
+use crate::mandates::in_a_month;
 
 const PAGE: &str = "handbook/release";
 const HOW: &str = "\
@@ -79,6 +80,12 @@ impl Shop {
         self.tool(key, "push", &json!({"held": held, "documents": pages, "note": "x", "done": true}));
     }
 
+    /// The agent takes the step that waits for it, over HTTP. Only the program that took it goes on with it.
+    #[track_caller]
+    fn takes(&self, key: &str) -> Value {
+        self.tab.post_as(key, "/v1/do/task.claim", &json!({}))["held"].clone()
+    }
+
     #[track_caller]
     fn way_says(&mut self, words: &str) {
         self.tab.until(&format!("{WAY}.includes({})", json!(words)));
@@ -118,7 +125,7 @@ fn a_page_becomes_steps_and_work_follows_them() {
         "button \"1. Puts everything together Maker: builder\"",
         "button \"Yes, work like this\"",
         "button \"Read again\"",
-        "button \"No\" hasPopup=\"dialog\" expanded=false",
+        "button \"No\"",
     ] {
         has(&heard, wanted);
     }
@@ -233,7 +240,7 @@ fn a_page_becomes_steps_and_work_follows_them() {
     shop.tab.ends_clean();
 }
 
-/// A no needs a sentence, and the words of the page can be read again.
+/// A no needs no words, and the words of the page can be read again.
 #[test]
 #[ignore = "it needs a browser"]
 fn steps_get_a_no_and_a_changed_text_says_so() {
@@ -249,11 +256,79 @@ fn steps_get_a_no_and_a_changed_text_says_so() {
     shop.tab.presses("Read the steps again");
     shop.way_says("Are they right?");
     shop.way_says("Collects what is finished");
+    // The same words again give nothing new, and the page says so.
+    shop.tab.presses("Read again");
+    shop.tab.until("document.body.innerText.includes('The text says the same as before.')");
     shop.tab.presses("No");
-    shop.answers("What is wrong?", "The tester comes first");
     shop.tab.until(&format!("!{WAY}.includes('Are they right?')"));
     // What was approved before goes on.
     shop.way_says("Puts everything together");
+    shop.tab.ends_clean();
+}
+
+/// Whoever says yes is told if the steps are not those of the text, and what a signature does not cover.
+#[test]
+#[ignore = "it needs a browser"]
+fn a_yes_says_what_it_is_not_about() {
+    let mut shop = Shop::new();
+    shop.tab.post("/v1/do/steps.read", &json!({"key": PAGE}));
+    shop.tab.opens(PAGE);
+    shop.way_says("These steps were read from the text. Are they right?");
+    let text = HOW.replace("puts everything together", "collects what is finished");
+    let version = super::writing::version_of(&shop.tab, PAGE);
+    let page = json!({"key": PAGE, "saw": version, "title": "How we release", "text": text});
+    shop.tab.post("/v1/do/page.save", &page);
+    shop.way_says("The text changed after these steps were read.");
+    assert_eq!(shop.tab.run("document.querySelector('#way button.main').innerText"), "Read again");
+    assert!(!shop.tab.run(WAY).as_str().unwrap().contains("Are they right?"));
+    shop.tab.presses("Read again");
+    shop.way_says("These steps were read from the text. Are they right?");
+    shop.way_says("Collects what is finished");
+    shop.tab.presses("Yes, work like this");
+    shop.way_says("How it runs");
+
+    // The builder makes a mandate too. It waits where it stands, and the signature is no yes to it.
+    let work = shop.tab.post("/v1/do/run.follow", &json!({"key": PAGE, "line": "Release 14"}));
+    let held = shop.takes(&shop.builder);
+    let terms = json!({"covers": {"from": ["agents"]}, "until": in_a_month(), "sample": 0});
+    let mandate = shop.tab.door.server().as_ref().unwrap().mandate(&shop.builder, &terms);
+    let all = json!({"_artifact": {"title": "All of it", "body": {"markdown": "Words"}}});
+    let made =
+        json!([{"key": "release/all", "artifact": all}, {"key": "shop/mandates/tea", "artifact": mandate}]);
+    let push = json!({"held": held, "artifacts": made, "note": "x", "done": true});
+    shop.tab.post_as(&shop.builder, "/v1/team/push", &push);
+    shop.hands_in(&shop.checker, None);
+    shop.hands_in(&shop.builder, None);
+    shop.tab.opens(work["page"]["key"].as_str().unwrap());
+    shop.way_says("Your yes is needed. Read what was made:");
+    let not_in_it = "document.querySelector('#way [aria-label=\"Not part of this yes\"]')";
+    shop.tab.until(&format!("{not_in_it}?.innerText.includes('A mandate needs a yes of its own')"));
+    assert_eq!(shop.tab.run(&format!("{not_in_it}.querySelector('a').innerText")), "A mandate");
+    let covered = "document.querySelector('#way [aria-label=\"What it made\"]').innerText";
+    assert!(!shop.tab.run(covered).as_str().unwrap().contains("A mandate"));
+    can_be_read(&mut shop.tab);
+    shop.tab.presses("Yes, sign it");
+    shop.way_says("All steps are done.");
+    let left = shop.tab.get("/v1/mandates")["mandates"].clone();
+    assert!(left.as_array().unwrap().iter().all(|one| !one["approved"].is_u64()), "{left}");
+    shop.tab.ends_clean();
+}
+
+/// An agent asks, and the person answers where the work stands.
+#[test]
+#[ignore = "it needs a browser"]
+fn a_question_is_answered_in_the_box_of_the_work() {
+    let mut shop = Shop::ready();
+    let work = shop.tab.post("/v1/do/run.follow", &json!({"key": PAGE, "line": "Release 14"}));
+    let held = shop.takes(&shop.builder);
+    shop.tab.post_as(&shop.builder, "/v1/do/task.ask", &json!({"held": held, "question": "Which milk?"}));
+    shop.tab.opens(work["page"]["key"].as_str().unwrap());
+    shop.way_says("builder asks: “Which milk?”");
+    shop.tab.presses("Answer");
+    shop.answers("Your answer", "The one from the farm");
+    shop.way_says("Waits for builder.");
+    let again = shop.tool(&shop.builder, "claim", &json!({}));
+    assert!(again.to_string().contains("The one from the farm"), "{again}");
     shop.tab.ends_clean();
 }
 

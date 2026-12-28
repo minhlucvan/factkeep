@@ -41,4 +41,8 @@ test("steps of another version say nothing about how many there are, or who lead
   expect(says(ME, run("14", "step-3", ME, 9))).toEqual([["Release 14", "Writes what is new", "step 3"]]);
   expect(says("agents/planner", run("14", "step-3", ME, 9))).toEqual([]);
   expect(worksFor(ME, [run("14", "step-3", ME)], () => undefined)[0]?.at).toBe("step 3");
+  // The work keeps the steps with which it began, and those say it.
+  const kept = { ...steps.approved!.steps, lead: "agents/checker", steps: steps.approved!.steps.steps.slice(0, 3) };
+  expect(worksFor(ME, [run("14", "step-3", ME, 9)], () => steps, () => kept)[0]?.at).toBe("step 3 of 3");
+  expect(worksFor("agents/checker", [run("14", "step-3", ME, 9)], () => steps, () => kept)[0]?.says).toBe("leads it, now with builder");
 });

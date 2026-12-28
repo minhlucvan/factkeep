@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import type { AgentAsks, Few, NeedsYes, NewsLine, Today, WaitsForMe } from "../../client/shapes.ts";
-import { askRow, isCalm, mandateSays, mineRow, needed, newsRow, pageOfSteps, sampleRow, yesRow } from "./rows.ts";
+import { askRow, isCalm, mandateSays, mineRow, needed, newsRow, oncePerPage, pageOfSteps, sampleRow, yesRow } from "./rows.ts";
 
 const at = "2026-02-06T09:00:00Z";
 const ME = "people/ana";
@@ -110,4 +110,18 @@ test("a step that waits for someone stands with what needs a yes, also for whoev
   expect(isCalm(day, false)).toBe(false);
   expect(isCalm({ yes: few(page), mine: few<WaitsForMe>(), upto: 4, complete: true }, false)).toBe(true);
   expect(isCalm({ upto: 4, complete: true }, true)).toBe(true);
+});
+
+// Scenario: web-pages: A page with a new text and new steps
+test("a page whose text changed and whose steps wait stands there once", () => {
+  const steps: NeedsYes = { kind: "steps", key: "sys/steps/f1-a", version: 2, title: "How we release", by: "agents/writer", at };
+  const text: NeedsYes = { kind: "page", key: "handbook/release", version: 3, title: "How we release", by: "agents/writer", at };
+  const other: NeedsYes = { ...text, key: "handbook/photos", title: "Photos" };
+  const few: Few<NeedsYes | WaitsForMe> = { list: [text, other, steps], total: 5, complete: true };
+  const pageOf = (id: string) => (id === "F1-A" ? "handbook/release" : undefined);
+  const once = oncePerPage(few, pageOf);
+  expect([once.total, once.list.map((one) => ("key" in one ? one.key : ""))]).toEqual([4, ["sys/steps/f1-a", "handbook/photos"]]);
+  expect(yesRow(once.list[0] as NeedsYes, ME, "handbook/release")).toMatchObject({ name: "How we release", to: "/pages/handbook/release", says: ["New steps were read from the text. Are they right?", "writer changed it after a yes"] });
+  // As long as nobody knows of which page the steps are, both stand there.
+  expect(oncePerPage(few, () => undefined)).toEqual(few);
 });

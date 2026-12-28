@@ -4,9 +4,10 @@ import { expect, test } from "vitest";
 
 import type { Followable, FollowableList, PageStep, PageSteps, Role, RunStory, StepsRead } from "../../client/shapes.ts";
 import type { Space } from "../../client/space.ts";
-import { FOLLOWABLE, keptSteps, runOf, runsOf, stepsWith, triedSteps } from "../questions.ts";
+import { FOLLOWABLE, keptSteps, runOf, runsOf, stepsWith, taskOf, triedSteps } from "../questions.ts";
 import { type Going, GoingContext, SpaceContext, type Telling, TellingContext } from "../using.tsx";
-import { Way } from "./steps.tsx";
+import { StandingAt } from "./map.tsx";
+import { newOrSame, Way } from "./steps.tsx";
 import { HowTheWorkRuns } from "./ways.tsx";
 
 const PAGE = "handbook/release";
@@ -75,7 +76,7 @@ test("approved steps say how it runs, and how much work is at each", () => {
   expect(wordsOf(html)).toContain("How it runs planner leads");
   expect(wordsOf(html)).toContain("1. Puts it togetherMaker: builder2 here");
   expect(html).toMatch(/class="stp yes"[^>]*>.*?tone-yellow">1 here/s);
-  expect(wordsOf(html)).toContain("1 began with other steps");
+  expect(wordsOf(html)).toContain("1 more follows older steps");
   expect(buttons(html)).toEqual(["Start"]);
 });
 
@@ -110,8 +111,8 @@ const story = (more: Partial<RunStory> = {}): RunStory => ({
   ...more,
 });
 const draftOf = (run: RunStory) => (run.steps[0]!.made = [{ ...run.steps[0]!.made![0]! }])[0]!;
-const work = (run: RunStory, role?: Role, lead?: string) =>
-  way({ run: RUN }, { [runOf(RUN)]: run, [keptSteps(STEPS, 1)]: { value: { _steps: { ...read, ...(lead && { lead }) } } }, [stepsWith("F1-A")]: said({}) }, role);
+const work = (run: RunStory, role?: Role, lead?: string, more: Record<string, unknown> = {}) =>
+  way({ run: RUN }, { [runOf(RUN)]: run, [keptSteps(STEPS, 1)]: { value: { _steps: { ...read, ...(lead && { lead }) } } }, [stepsWith("F1-A")]: said({}), ...more }, role);
 
 test("whoever signs sees each result with its version and its place before the yes", () => {
   const html = work(story());
@@ -165,11 +166,28 @@ test("work of an agent says whether it works on it, and nobody ends what an agen
   expect(buttons(run("claimed"))).toEqual(["Stop"]);
 });
 
-test("the question of an agent stands there as its words", () => {
+const stuck = (why: string, state: unknown, role?: Role) => {
   const one = story({ sign: [] });
   Object.assign(one.work!, { step: "step-1", who: "agents/builder" });
-  Object.assign(one.steps[0]!, { stage: "waiting", why: "Say yes to everything", made: [] });
-  expect(wordsOf(work(one))).toContain("Waits for a person: “Say yes to everything”");
+  Object.assign(one.steps[0]!, { stage: "waiting", why, made: [] });
+  const task = one.steps[0]!.task;
+  return work(one, role, undefined, state === undefined ? {} : { [taskOf(task)]: { line: { key: task, version: 3, state } } });
+};
+
+test("the question of an agent stands there as its words, and whoever may answers it there", () => {
+  const html = stuck("Which milk?", { waiting: "Which milk?" });
+  expect(wordsOf(html)).toContain("builder asks: “Which milk?”");
+  expect(buttons(html)).toEqual(["Stop", "Answer", "Choose who does it", "Done by hand"]);
+  expect(buttons(stuck("Which milk?", { waiting: "Which milk?" }, "work"))).toEqual(["Stop", "Choose who does it", "Done by hand"]);
+});
+
+test("what the app says about an agent is no quotation, and nobody answers it", () => {
+  const html = stuck("builder tried it 3 times, and nothing came", "open");
+  expect(wordsOf(html)).toContain("Builder tried it 3 times, and nothing came.");
+  expect(wordsOf(html)).not.toContain("“builder");
+  expect(buttons(html)).not.toContain("Answer");
+  // Until it is known whose words these are, nobody is said to have said them.
+  expect(wordsOf(stuck("Which milk?", undefined))).not.toContain("asks");
 });
 
 test("work that was stopped says why, and nothing can be done with it", () => {
@@ -188,6 +206,13 @@ test("after its yes a result that stayed is put somewhere at once, and only by w
   expect(buttons(work(run))).toEqual(["Stop", "Put it somewhere"]);
   expect(buttons(work(run, "work"))).toEqual(["Stop"]);
   expect(wordsOf(work(run, "work"))).toContain("Stays with this work");
+});
+
+test("a result that goes to the top of the space does not go to itself", () => {
+  const run = story();
+  run.sign = [{ ...draft, place: "fourteen" }];
+  expect(buttons(work(run))).toContain("Goes to the top of the space");
+  expect(work(run)).toContain("tone-grey");
 });
 
 test("nobody is offered a place before it is known whether a yes comes", () => {
@@ -244,4 +269,83 @@ test("whoever signs hears what this yes does not cover", () => {
   expect(words).toContain("A mandate needs a yes of its own.");
   expect(words.indexOf("Not part of this yes")).toBeGreaterThan(words.indexOf("Release 14: all of it"));
   expect(wordsOf(work(story()))).not.toContain("Not part of this yes");
+});
+
+test("a step that was left out has no tick, and whoever signs hears of it", () => {
+  const run = story();
+  run.steps[0]!.stage = "skipped";
+  const html = work(run);
+  expect(html).not.toContain("stp ok");
+  expect(wordsOf(html)).toContain("1. Puts it togetherleft out");
+  expect(wordsOf(html)).toContain("Step 1 was left out.");
+  expect(wordsOf(html)).not.toContain("Every step before yours is done");
+  // Nobody sends work back to a step that is left out.
+  expect(buttons(html)).not.toContain("Send back");
+  const over = story({ stage: "kept", sign: [] });
+  over.work = { ...over.work!, stage: "done" };
+  delete over.work.step;
+  Object.assign(over.steps[0]!, { stage: "dropped" });
+  Object.assign(over.steps[1]!, { stage: "passed" });
+  expect(wordsOf(work(over))).toContain("Step 1 was left out, and all others are done.");
+});
+
+test("below the box stand the properties that the list of work shows", () => {
+  const words = wordsOf(work(story()));
+  expect(words).toMatch(/StatusWaits for a person ?Started byAna/);
+});
+
+test("what happened counts days, names the start in plain letters, and is closed until a step is over", () => {
+  const before = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+  const began = { what: "started", at: before(14), by: "people/ana" } as const;
+  const html = work(story({ happened: [began] }));
+  expect(html).toContain("<details>");
+  expect(wordsOf(html)).toContain("Ana started it 14 days ago");
+  expect(html).not.toMatch(/<b><bdi>Ana<\/bdi><\/b> started/);
+  const later = work(story({ happened: [began, { what: "done", at: before(1), by: "agents/builder", step: "step-1" }] }));
+  expect(later).toMatch(/<details open="">/);
+  expect(wordsOf(later)).toContain("builder finished step 1 yesterday");
+  expect(later).toContain("<b><bdi>builder</bdi></b>");
+});
+
+test("each state says what it is, and to whom", () => {
+  const mine = story({ sign: [] });
+  Object.assign(mine.work!, { step: "step-1", who: "people/ana" });
+  Object.assign(mine.steps[0]!, { stage: "ready", for: "people/ana", made: [] });
+  mine.happened = [{ what: "sent_back", at, by: "agents/checker", step: "step-2", to: "step-1", why: "Milk is wrong" }];
+  expect(wordsOf(work(mine))).toContain("This step is yours. Sent back by checker: “Milk is wrong”");
+  expect(wordsOf(work(mine, "read"))).toContain("Waits for you, but you can only read here.");
+  expect(wordsOf(work(mine, "read"))).not.toContain("This step is yours");
+  expect(wordsOf(work(story(), "work"))).toContain("A yes is needed.");
+  expect(wordsOf(work(story(), "work"))).not.toContain("Your yes is needed");
+  const waits = (decide: { key: string; version: number }[]) => {
+    const one = story({ sign: [] });
+    Object.assign(one.steps[1]!, { stage: "undecided", decide });
+    return wordsOf(work(one));
+  };
+  expect(waits([{ key: "news/fourteen", version: 1 }])).toContain("Before the next step, someone must say yes to Fourteen.");
+  expect(waits([])).toContain("Before the next step, someone must say yes to what was made.");
+});
+
+test("work that began with older steps stands at the step with the same sentence", () => {
+  const old = { ...read, steps: [{ says: "Another.", title: "Another" }, steps[0]!] };
+  const line = { ...story(), playbook: { key: STEPS, version: 1 }, work: { ...story().work!, step: "step-2" } };
+  const other = { ...line, run: "sys/runs/y", playbook: { key: "sys/steps/f1-b", version: 2 }, work: { ...line.work, title: "Of another page", step: "step-1" } };
+  const answers = { [runsOf(PAGE)]: { runs: [line, other], complete: true, upto: 1 }, [keptSteps(STEPS, 1)]: { value: { _steps: old } } };
+  const html = drawn(<StandingAt page={{ ...page, id: "F1-A" }} version={2} steps={steps} place={0} runs={[line, other]} />, answers);
+  expect(wordsOf(html)).toBe("Release 14");
+  expect(drawn(<StandingAt page={{ ...page, id: "F1-A" }} version={2} steps={steps} place={1} runs={[line, other]} />, answers)).toBe("");
+});
+
+test("reading a text that did not change says so", () => {
+  const told: string[] = [];
+  newOrSame({ is_new: true }, (says) => told.push(says));
+  expect(told).toEqual([]);
+  newOrSame({ is_new: false }, (says) => told.push(says));
+  expect(told).toEqual(["The text says the same as before. Change it, and read it again."]);
+});
+
+test("work at one step stands in the order in which it began", () => {
+  const one = (run: string, title: string, day: string) => ({ ...story(), run, started_at: `2026-02-${day}T09:00:00Z`, work: { ...story().work!, title, step: "step-1" } });
+  const runs = [one("sys/runs/b", "Second", "07"), one("sys/runs/a", "First", "06")];
+  expect(wordsOf(drawn(<StandingAt page={{ ...page, id: "F1-A" }} version={1} steps={steps} place={0} runs={runs} />))).toBe("FirstSecond");
 });

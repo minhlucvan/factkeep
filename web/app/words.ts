@@ -126,6 +126,13 @@ export function calledBox(word: string): string {
   return name === "note" || !name ? "Note" : name[0]!.toUpperCase() + name.slice(1);
 }
 
+/** The work that has this task, if it is a step of one that follows a page. A draft stands below the name of its task. What a
+ * step split off has a name that goes on behind the one of the step. */
+export const runWith = (key: string): string | undefined => {
+  const run = /^sys\/(?:tasks|drafts)\/([^/]+)\/step-\d+(?:[^0-9].*)?$/.exec(key)?.[1];
+  return run && `sys/runs/${run}`;
+};
+
 const STEPS = "sys/steps/";
 /** The id of the page from which these steps were read, or nothing if the key is no such one. An address is written in small
  * letters and an id in capitals, and the server knows no other form of it. */

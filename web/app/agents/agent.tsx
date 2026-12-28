@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from "react";
 
-import type { Agents, AtWork, Journal, PageSteps, RunList, Stands, StartText, TextFile, Tips } from "../../client/shapes.ts";
+import type { Agents, AtWork, Journal, PageSteps, PageStepsRead, RunLine, RunList, Stands, StartText, TaskStory, TextFile, Tips } from "../../client/shapes.ts";
 import { Refusal } from "../../client/wire.ts";
 import { Button } from "../../design/button.tsx";
 import { Label } from "../../design/label.tsx";
@@ -15,7 +15,7 @@ import { Page, PageMenu, Star, Versions, Waiting } from "../frame/index.tsx";
 import { rowsOf, taskAddress, TONES } from "../journal/index.tsx";
 import { LOOKS, lookOf } from "../looks.ts";
 import { Standing, useEveryone, type One } from "../people/index.tsx";
-import { AGENTS, AT_WORK, fileOf, GOING_ON, journalOf, startOf, stepsWith, tipsOf, TODAY } from "../questions.ts";
+import { AGENTS, AT_WORK, fileOf, GOING_ON, journalOf, keptSteps, startOf, stepsWith, taskOf, tipsOf, TODAY } from "../questions.ts";
 import { Reading } from "../reading/index.tsx";
 import { toPage } from "../heights.ts";
 import { GiveWork } from "../tasks/index.tsx";
@@ -329,8 +329,17 @@ function WorksOn({ agent, works, isOut }: { agent: string; works: AtWork["agents
   const { value } = useAnswer<RunList>(GOING_ON);
   const runs = value?.runs ?? [];
   const pages = [...new Set(runs.flatMap((one) => followed(one) ?? []))];
-  useWatching(pages.map((id) => stepsWith(id)));
-  const turns = worksFor(agent, runs, (id) => answers.read(stepsWith(id)).answer?.value as PageSteps | undefined);
+  const stepsNow = (id: string) => answers.read(stepsWith(id)).answer?.value as PageSteps | undefined;
+  // Work whose page has newer steps by now goes on with those that it began with.
+  const before = ({ key, version }: RunLine["playbook"]) => keptSteps(key, version);
+  const older = runs.filter((one) => {
+    const page = followed(one);
+    const now = page === undefined ? undefined : stepsNow(page);
+    return now !== undefined && now.approved?.version !== one.playbook.version;
+  });
+  useWatching([...new Set([...pages.map(stepsWith), ...older.map(({ playbook }) => before(playbook))])]);
+  const keptBy = (playbook: RunLine["playbook"]) => (answers.read(before(playbook)).answer?.value as { value: { _steps?: PageStepsRead } } | undefined)?.value._steps;
+  const turns = worksFor(agent, runs, stepsNow, keptBy);
   const tasks = [...(works?.works ?? [])];
   // The task of a step is the same work once more.
   for (const { isOwn, doing } of turns) {
@@ -345,11 +354,17 @@ function WorksOn({ agent, works, isOut }: { agent: string; works: AtWork["agents
         <Row key={run} look={WORK} name={name} to={to} says={says} beside={at} />
       ))}
       {tasks.map(({ task, title }) => (
-        <Row key={task} look={LOOKS.tasks} name={plainTitle(title)} to={taskAddress(task)} />
+        <TaskRow key={task} task={task} title={title} />
       ))}
       {further > 0 && <p className="soft">{`And ${further} more.`}</p>}
     </Part>
   );
+}
+
+/** Work of one step, and of a second one if a person has to say yes to it. */
+function TaskRow({ task, title }: { task: string; title: string }) {
+  const { value } = useAnswer<TaskStory>(taskOf(task));
+  return <Row look={LOOKS.tasks} name={plainTitle(title)} to={taskAddress(task)} {...(value?.task.needs_yes && { beside: "step 1 of 2" })} />;
 }
 
 function Wrote({ journal }: { journal: Journal | undefined }) {

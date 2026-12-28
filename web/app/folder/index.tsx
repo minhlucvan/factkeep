@@ -3,4 +3,5 @@ export { LinkedContext, OneValue, Value } from "./cell.tsx";
 export { Below } from "./folder.tsx";
 export { LivesIn } from "./lives.tsx";
 export { toldOf } from "./moved.ts";
+export { listOf, VIEWS } from "./work.ts";
 export { hasWords, OUTSIDE, partsOf, Text, whereTo } from "./text.tsx";

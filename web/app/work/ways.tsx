@@ -12,7 +12,7 @@ export function HowTheWorkRuns() {
   if (!value) return why === undefined ? null : <p role="alert">{whyOf(why)}</p>;
   return (
     <section aria-labelledby="ways">
-      <h2 id="ways" className="pages-here">
+      <h2 id="ways" className="ways-here">
         How the work runs
       </h2>
       <div className="panel">

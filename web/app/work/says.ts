@@ -80,16 +80,35 @@ export const above = (key: string): string => key.split("/").slice(0, -1).join("
 /** Where a result goes below another page. It keeps the name that it would have at its place of before. */
 export const below = (page: string, name: string): string => `${page}/${name}`;
 
-/** How much work stands at one of the approved steps, in the lines of the list. One that began with older steps is found by
- * the words of its step, as the server counts it. */
-export const standAt = (runs: readonly RunLine[], version: number, steps: readonly PageStep[], place: number): RunLine[] =>
-  runs.filter(({ work, playbook, stage }) => {
-    if (!work || stage !== "going") return false;
-    return playbook.version === version ? work.step === `step-${place + 1}` : steps.findIndex(({ title }) => title === work.doing) === place;
-  });
+/** At which of the approved steps this work stands, by the words of the step that it is at. `began` are the steps that it
+ * keeps. The whole sentence counts, as the server counts it, and the same place goes first. */
+export function standAt({ work, stage }: RunLine, began: readonly PageStep[], approved: readonly PageStep[]): number | undefined {
+  if (!work || stage !== "going") return undefined;
+  const place = Number(/^step-(\d+)$/.exec(work.step ?? "")?.[1]) - 1;
+  const says = began[place]?.says;
+  if (says === undefined) return undefined;
+  if (approved[place]?.says === says) return place;
+  const at = approved.findIndex((step) => step.says === says);
+  return at < 0 ? undefined : at;
+}
+
+/** Whether nobody did this step, although the work went on. */
+export const isLeftOut = ({ stage }: RunStep): boolean => stage === "skipped" || stage === "dropped";
+
+/** What whoever signs has to know of the steps before: which were left out, counted from 1, and how often one was sent back. */
+export function beforeIt(run: RunStory): { left: number[]; back: number } {
+  const left = run.steps.slice(0, placeNow(run)).flatMap((step, at) => (isLeftOut(step) ? [at + 1] : []));
+  return { left, back: (run.happened ?? []).filter(({ what }) => what === "sent_back" || what === "refused").length };
+}
+
+/** Who sent this step back and why, as long as it is not done again. */
+export function saidBack({ happened = [] }: RunStory, step: string): { by: string; why: string } | undefined {
+  const last = happened.findLast(({ what, step: from, to }) => (what === "sent_back" ? to === step : from === step && (what === "refused" || what === "done" || what === "signed")));
+  return last?.why && (last.what === "sent_back" || last.what === "refused") ? { by: last.by, why: last.why } : undefined;
+}
 
 /** One line of what happened: who, and what they did. `why` are the words of whoever did it. */
-export type Told = { by: string; did: string; why?: string; at: string; gave: PageAt[] };
+export type Told = { by: string; did: string; isStart: boolean; why?: string; at: string; gave: PageAt[] };
 export function trailOf({ happened = [], steps }: RunStory): Told[] {
   const place = (name: string | undefined) => steps.findIndex((step) => step.name === name) + 1;
   const did = ({ what, step, to }: Happened): string | undefined => {
@@ -108,17 +127,18 @@ export function trailOf({ happened = [], steps }: RunStory): Told[] {
         return `said no to step ${place(step)}`;
       case "skipped":
         return `left out step ${place(step)}`;
+      // Who stopped it, and why, stands in the box.
       case "stopped":
-        return "stopped it";
+        return undefined;
       // That someone began is seen above, and is no news once it is done.
       case "taken":
         return undefined;
     }
   };
   // The words of these say what is wrong. With the others they are a note that nobody has to read here.
-  const says: readonly Happened["what"][] = ["sent_back", "refused", "skipped", "stopped"];
+  const says: readonly Happened["what"][] = ["sent_back", "refused", "skipped"];
   return happened.flatMap((one) => {
     const words = did(one);
-    return words === undefined ? [] : [{ by: one.by, did: words, at: one.at, gave: one.gave ?? [], ...(one.why && says.includes(one.what) && { why: one.why }) }];
+    return words === undefined ? [] : [{ by: one.by, did: words, isStart: one.what === "started", at: one.at, gave: one.gave ?? [], ...(one.why && says.includes(one.what) && { why: one.why }) }];
   });
 }

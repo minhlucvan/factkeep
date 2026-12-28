@@ -33,11 +33,15 @@ export const besidesOf = (key: string): string => {
 };
 /** The pages of a folder in a view. A cursor belongs to one question, so each part has all the same fields. */
 export const rowsOf = (asked: { in: string; view?: View; words?: string; month?: string; without?: boolean; limit?: number; cursor?: string }): string => `/v1/ask/rows ${JSON.stringify(asked)}`;
+/** All pages of the space, as many as one answer has. */
+export const EVERY_PAGE = '/v1/ask/rows {"limit":200}';
 /** What is old when this page went to the trash or came back. */
 export const touchedBy = (key: string): string[] => {
   const above = key.split("/").slice(0, -1).join("/");
   return [placesIn(above), besidesOf(key), pageOf(key), belowOf(above), belowOf(key), versionsOf(key), FAVOURITES, TRASH];
 };
+/** All work, also what is over. */
+export const ALL_WORK = "/v1/runs";
 /** All work that goes on. */
 export const GOING_ON = "/v1/runs?going=true";
 /** What agents learned, in one place or in all. */

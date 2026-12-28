@@ -1,23 +1,22 @@
 import { useRef, useState, type ReactNode } from "react";
 
-import type { Called, Commit, Members, PageAt, PageStep, PageStepsRead, RunChanged, RunStory } from "../../client/shapes.ts";
+import type { Called, Commit, Members, PageAt, PageStep, PageStepsRead, RunChanged, RunStory, TaskStory } from "../../client/shapes.ts";
 import { Menu, type MenuItem } from "../../design/menu.tsx";
 import { OneLine } from "../../design/one-line.tsx";
-import { taskAddress } from "../journal/index.tsx";
+import { Sign } from "../../design/signs.tsx";
 import { Tile } from "../../design/tile.tsx";
-import { To, When } from "../link.tsx";
+import { taskAddress } from "../journal/index.tsx";
+import { KIND, listOf, Value, VIEWS } from "../folder/index.tsx";
 import { lookOf } from "../looks.ts";
 import { calledOf, keptSteps, MEMBERS, pageOf, runOf, taskOf } from "../questions.ts";
-import { useAnswer, useSpace, useTelling } from "../using.tsx";
-import { isAgent, many, nameOf, placeName, sentence, whyOf } from "../words.ts";
-import { useDoing, type Do } from "./doing.ts";
+import { askedIn } from "../tasks/index.tsx";
+import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
+import { daysAgo, isAgent, many, nameOf, pageRead, placeName, sentence, wholeTime, whyOf } from "../words.ts";
+import { type Answers, type Do, useDoing } from "./doing.ts";
 import { touchedByPlace, useNames, WhatItMade } from "./made.tsx";
 import { PageLink, PageWith, StepMap } from "./map.tsx";
-import { above, type Made, madeBy, placeNow, signed, toSign, trailOf, turnOf, type Told, type Turn } from "./says.ts";
+import { above, beforeIt, isLeftOut, type Made, madeBy, placeNow, saidBack, signed, toSign, trailOf, turnOf, type Told, type Turn } from "./says.ts";
 import { changesIn, placedBy, type Seen } from "./signing.ts";
-
-/** The page whose steps are kept at this key. */
-const pageIn = (steps: string): string => steps.slice(steps.lastIndexOf("/") + 1).toUpperCase();
 
 /** The page of one work: how far it is, whose turn it is, what it made and what happened. */
 export function RunBox({ run }: { run: string }) {
@@ -38,41 +37,66 @@ function OneRun({ run, at }: { run: RunStory; at: Commit }) {
     return { ...rest, ...(line.for && { who: line.for }) };
   });
   const made = madeBy(run);
-  const { act, does } = useDoing([runOf(run.run), ...(work ? [pageOf(work.page.key)] : []), ...lines.map(({ task }) => taskOf(task)), ...touchedByPlace(made)]);
+  const { act, does, answer } = useDoing([runOf(run.run), ...(work ? [pageOf(work.page.key)] : []), ...lines.map(({ task }) => taskOf(task)), ...touchedByPlace(made)]);
   const mayWrite = me.role !== "read" && !isAgent(me.name);
   const decides = mayWrite && me.role !== "work";
   const now = placeNow(run);
   const isOver = now >= lines.length || run.stopped !== undefined;
   const turn = turnOf(run, me.name, read?.steps[now] && (read.steps[now].is_yes ?? false));
-  const isMyYes = turn.is === "mine" && turn.isYes;
+  const isMyYes = turn.is === "mine" && turn.isYes && mayWrite;
   const isUnreadable = whyNotKept !== undefined || (kept !== undefined && !read?.steps[now]);
   const wholeList = <WhatItMade all={made} run={run.run} isOpen={!isOver} mayPlace={run.stopped === undefined && (isOver ? decides : mayWrite)} act={act} />;
   const title = work?.title ?? "this work";
   return (
-    <div className="join">
-      <div className="wh">
-        <span className="soft">
-          Follows <PageWith id={pageIn(playbook.key)} />
-          {read?.lead && (
-            <>
-              . <bdi>{nameOf(read.lead)}</bdi> leads
-            </>
-          )}
-        </span>
-        {mayWrite && !isOver && <Stop onStop={(why) => act("run.stop", { run: run.run, why })} />}
+    <>
+      <div className="join">
+        <div className="wh">
+          <span className="soft">
+            Follows <PageWith id={pageRead(playbook.key) ?? ""} />
+            {read?.lead && (
+              <>
+                . <bdi>{nameOf(read.lead)}</bdi> leads
+              </>
+            )}
+          </span>
+          {mayWrite && !isOver && <Stop onStop={(why) => act("run.stop", { run: run.run, why })} />}
+        </div>
+        <StepMap of={title} steps={steps} stands={(at) => (isLeftOut(lines[at]!) ? "out" : at < now ? "ok" : at === now && !run.stopped ? "now" : "")} hasWords={read !== undefined || lines.some(({ says }) => says)} />
+        <Whose turn={turn} run={run} at={at} isUnreadable={isUnreadable} steps={steps} now={now} lead={read?.lead} mayWrite={mayWrite} decides={decides} act={act} does={does} answer={answer} />
+        {!isMyYes && wholeList}
+        <WhatHappened run={run} />
       </div>
-      <StepMap of={title} steps={steps} stands={(at) => (at < now ? "ok" : at === now && !run.stopped ? "now" : "")} hasWords={read !== undefined || lines.some(({ says }) => says)} />
-      <Whose turn={turn} run={run} at={at} isUnreadable={isUnreadable} steps={steps} now={now} lead={read?.lead} mayWrite={mayWrite} decides={decides} act={act} does={does} />
-      {!isMyYes && wholeList}
-      <WhatHappened run={run} />
-    </div>
+      <InItsList run={run} />
+    </>
   );
 }
 
-type TurnOwn = { turn: Turn; run: RunStory; at: Commit; isUnreadable: boolean; steps: readonly PageStep[]; now: number; lead: string | undefined; mayWrite: boolean; decides: boolean; act: Do; does: ReturnType<typeof useDoing>["does"] };
+/** The properties that the list of work has for this one. They come from the steps, so nobody changes them here. */
+function InItsList({ run }: { run: RunStory }) {
+  const { groups, columns } = listOf([run], VIEWS[0]!);
+  const row = groups[0]?.rows[0];
+  if (!row) return null;
+  return (
+    <section className="props" aria-label="Properties of this work">
+      {columns.map(({ id, name, called, kind }) => (
+        <div className="prop" key={id}>
+          <span className="name">
+            <Sign name={KIND[kind].sign} />
+            {called}
+          </span>
+          <span className="value">
+            <Value value={row.fields[name]} kind={kind} />
+          </span>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+type TurnOwn = { turn: Turn; run: RunStory; at: Commit; isUnreadable: boolean; steps: readonly PageStep[]; now: number; lead: string | undefined; mayWrite: boolean; decides: boolean; act: Do; does: ReturnType<typeof useDoing>["does"]; answer: Answers };
 
 /** Whose turn it is, and what this person can do about that. */
-function Whose({ turn, run, at, isUnreadable, steps, now, lead, mayWrite, decides, act, does }: TurnOwn) {
+function Whose({ turn, run, at, isUnreadable, steps, now, lead, mayWrite, decides, act, does, answer }: TurnOwn) {
   const step = run.steps[now];
   const title = steps[now]?.title ?? "";
   const it = step && { run: run.run, step: step.name };
@@ -83,8 +107,10 @@ function Whose({ turn, run, at, isUnreadable, steps, now, lead, mayWrite, decide
       </button>
     );
   const choose = (isYes: boolean) => it && <ChooseWho isYes={isYes} onChoose={(to) => does("run.give", { ...it, to })} />;
-  const back = now > 0 && step && <SendBack steps={steps.slice(0, now)} onSend={(to, why) => act("run.send_back", { run: run.run, to: run.steps[to]!.name, why })} />;
+  const canGoBack = steps.slice(0, now).some((_, at) => !isLeftOut(run.steps[at]!));
+  const back = canGoBack && <SendBack steps={steps.slice(0, now)} isOff={(at) => isLeftOut(run.steps[at]!)} onSend={(to, why) => act("run.send_back", { run: run.run, to: run.steps[to]!.name, why })} />;
   const acts = (inside: ReactNode) => mayWrite && <div className="acts">{inside}</div>;
+  const left = leftOut(beforeIt(run).left);
   switch (turn.is) {
     case "stopped":
       return (
@@ -95,11 +121,11 @@ function Whose({ turn, run, at, isUnreadable, steps, now, lead, mayWrite, decide
     case "unknown":
       return isUnreadable ? <p>The steps of this work cannot be read, so nobody can go on with it here.</p> : <p className="soft">Opening…</p>;
     case "over":
-      return <p>All steps are done.</p>;
+      return <p>{left ? `${left}${beforeIt(run).left.length < steps.length ? ", and all others are done" : ""}.` : "All steps are done."}</p>;
     case "undecided":
       return (
         <p>
-          Waits for a yes: <Pages all={turn.pages} />
+          Before the next step, someone must say yes to {turn.pages.length ? <Pages all={turn.pages} /> : "what was made"}.
         </p>
       );
     case "nobody":
@@ -127,9 +153,7 @@ function Whose({ turn, run, at, isUnreadable, steps, now, lead, mayWrite, decide
     case "stuck":
       return (
         <>
-          <p>
-            Waits for a person: “<bdi>{turn.why}</bdi>” <To to={taskAddress(turn.task)}>Look at the task</To>
-          </p>
+          <Stuck turn={turn} mayAnswer={decides} answer={answer} />
           {acts(
             <>
               {choose(false)}
@@ -163,12 +187,14 @@ function Whose({ turn, run, at, isUnreadable, steps, now, lead, mayWrite, decide
         </p>
       );
     case "mine":
+      if (!mayWrite) return <p>Waits for you, but you can only read here.</p>;
       if (!turn.isYes)
         return (
           <>
             <p>
               <b>This step is yours.</b>
-            </p>
+            </p>{" "}
+            <SentBack run={run} step={step!.name} />
             {acts(
               <>
                 {byHand("Done", "main")}
@@ -179,6 +205,71 @@ function Whose({ turn, run, at, isUnreadable, steps, now, lead, mayWrite, decide
         );
       return <MyYes key={step!.name} run={run} at={at} step={step!.name} lead={lead} decides={decides} mayWrite={mayWrite} act={act} back={back} choose={choose(true)} />;
   }
+}
+
+/** Which steps nobody did, as the first half of a sentence. Nothing if somebody did each. */
+const leftOut = (left: readonly number[]): string => (left.length ? `${left.length > 1 ? "Steps" : "Step"} ${new Intl.ListFormat("en-GB").format(left.map(String))} ${left.length > 1 ? "were" : "was"} left out` : "");
+
+/** Whoever does a step again reads what was wrong with it. */
+function SentBack({ run, step }: { run: RunStory; step: string }) {
+  const said = saidBack(run, step);
+  if (!said) return null;
+  return (
+    <p className="soft">
+      Sent back by <bdi>{nameOf(said.by)}</bdi>: “<bdi>{said.why}</bdi>”
+    </p>
+  );
+}
+
+/** A step that an agent has and does not go on with. Only what the agent wrote itself is shown as its words, and has an
+ * answer. Its task knows which of the two it is. */
+function Stuck({ turn: { who, why, task }, mayAnswer, answer }: { turn: Extract<Turn, { is: "stuck" }>; mayAnswer: boolean; answer: Answers }) {
+  const { value } = useAnswer<TaskStory>(taskOf(task));
+  const { href, onOpen } = useGoing().link(taskAddress(task));
+  const button = useRef<HTMLButtonElement>(null);
+  const [isOpen, setOpen] = useState(false);
+  const line = value?.line;
+  const asks = line && askedIn(line);
+  const look = (
+    <a className="nm" href={href} onClick={onOpen}>
+      Look at the task
+    </a>
+  );
+  if (!line || asks === undefined) {
+    return (
+      <p>
+        {line ? sentence(why) : "Waits for a person."} {look}
+      </p>
+    );
+  }
+  return (
+    <>
+      <p>
+        <b>
+          <bdi>{nameOf(who)}</bdi> asks:
+        </b>{" "}
+        “<bdi>{asks}</bdi>” {look}
+      </p>
+      {mayAnswer && (
+        <div className="acts">
+          <button ref={button} type="button" className="main" aria-haspopup="dialog" aria-expanded={isOpen} onClick={() => setOpen(true)}>
+            Answer
+          </button>
+          <OneLine
+            name="Your answer"
+            hint="One sentence"
+            at={() => button.current}
+            isOpen={isOpen}
+            onClose={() => setOpen(false)}
+            onSend={async (text) => {
+              await answer(task, line.version, text);
+              setOpen(false);
+            }}
+          />
+        </div>
+      )}
+    </>
+  );
 }
 
 type YesOwn = { run: RunStory; at: Commit; step: string; lead: string | undefined; decides: boolean; mayWrite: boolean; act: Do; back: ReactNode; choose: ReactNode };
@@ -200,7 +291,8 @@ function MyYes({ run, at, step, lead, decides, mayWrite, act, back, choose }: Ye
   const [isSending, setSending] = useState(false);
   const goes = all.filter(({ is_draft: isDraft, place }) => isDraft && place !== undefined);
   const nameOfPage = useNames(goes.map(({ place }) => place));
-  const backs = (run.happened ?? []).filter(({ what }) => what === "sent_back").length;
+  const { left, back: backs } = beforeIt(run);
+  const were = leftOut(left);
   const sign = async () => {
     if (isSending || changes.length || isComing) return;
     setSending(true);
@@ -217,19 +309,24 @@ function MyYes({ run, at, step, lead, decides, mayWrite, act, back, choose }: Ye
   return (
     <>
       <p ref={top} tabIndex={-1}>
-        <b>Your yes is needed.</b>
+        <b>{decides ? "Your yes is needed." : "A yes is needed."}</b>
         {all.length > 0 && " Read what was made:"}
       </p>
-      {lead && <p className="soft">Every step before yours is done. {backs ? `Sent back and corrected on the way: ${backs}.` : "Nothing was sent back."}</p>}
+      <SentBack run={run} step={step} />
+      {(lead || were) && (
+        <p className="soft">
+          {were ? `${were}.` : "Every step before yours is done."} {backs ? `Sent back and done again on the way: ${backs}.` : "Nothing was sent back."}
+        </p>
+      )}
       <WhatItMade all={all} run={run.run} isOpen mayPlace={mayWrite} act={place} />
       <NotInThisYes all={others} />
       {!decides && <p>You may not say yes in this space. Choose someone who may.</p>}
       <div className="acts">
         {decides ? (
           changes.length === 0 && (
-          <button type="button" className="main" disabled={isSending || isComing} onClick={() => void sign()}>
-            Yes, sign it
-          </button>
+            <button type="button" className="main" disabled={isSending || isComing} onClick={() => void sign()}>
+              Yes, sign it
+            </button>
           )
         ) : (
           mayWrite && choose
@@ -341,7 +438,7 @@ function Stop({ onStop }: { onStop: (why: string) => Promise<unknown> }) {
 }
 
 /** First the step, then what is wrong. Whoever does that step again reads it. */
-function SendBack({ steps, onSend }: { steps: readonly PageStep[]; onSend: (to: number, why: string) => Promise<unknown> }) {
+function SendBack({ steps, isOff, onSend }: { steps: readonly PageStep[]; isOff: (at: number) => boolean; onSend: (to: number, why: string) => Promise<unknown> }) {
   const button = useRef<HTMLButtonElement>(null);
   const [to, setTo] = useState<number>();
   const close = () => setTo(undefined);
@@ -353,7 +450,7 @@ function SendBack({ steps, onSend }: { steps: readonly PageStep[]; onSend: (to: 
             Send back
           </button>
         }
-        groups={[{ name: "Back to which step?", items: steps.map(({ title, who }, at) => ({ id: String(at), name: `${at + 1}. ${title}`, isLeading: true, ...(who && { says: nameOf(who) }) })) }]}
+        groups={[{ name: "Back to which step?", items: steps.flatMap(({ title, who }, at) => (isOff(at) ? [] : [{ id: String(at), name: `${at + 1}. ${title}`, isLeading: true, ...(who && { says: nameOf(who) }) }])) }]}
         onChoose={(id) => setTo(Number(id))}
       />
       <OneLine
@@ -377,11 +474,15 @@ function WhatHappened({ run }: { run: RunStory }) {
   const titles = new Map(madeBy(run).map(({ what, title }) => [what.key, title]));
   const pages = [...new Set(all.flatMap(({ gave }) => gave.map(({ key }) => key)))].filter((key) => !titles.has(key)).sort();
   const { value } = useAnswer<Called>(calledOf(pages));
-  const line = ({ by, did, why, at, gave }: Told, place: number) => (
+  const line = ({ by, did, isStart, why, at, gave }: Told, place: number) => (
     <div key={place}>
-      <b>
+      {isStart ? (
         <bdi>{nameOf(by)}</bdi>
-      </b>{" "}
+      ) : (
+        <b>
+          <bdi>{nameOf(by)}</bdi>
+        </b>
+      )}{" "}
       {did}
       {why && (
         <>
@@ -397,13 +498,15 @@ function WhatHappened({ run }: { run: RunStory }) {
         </span>
       ))}{" "}
       <span className="soft">
-        <When at={at} />
+        <time dateTime={at} title={wholeTime(Date.parse(at))}>
+          {daysAgo(Date.parse(at), Date.now())}
+        </time>
       </span>
     </div>
   );
   if (!all.length) return null;
   return (
-    <details open>
+    <details open={all.some(({ isStart }) => !isStart)}>
       <summary>What happened</summary>
       <div className="trail">{all.map(line)}</div>
     </details>

@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import type { Result, RunLine, RunStep, RunStory } from "../../client/shapes.ts";
-import { hasYesAhead, madeBy, placeNow, signed, standAt, toSign, trailOf, turnOf } from "./says.ts";
+import { beforeIt, hasYesAhead, madeBy, placeNow, saidBack, signed, standAt, toSign, trailOf, turnOf } from "./says.ts";
 
 const step = (at: number, more: Partial<RunStep> = {}): RunStep => ({ name: `step-${at}`, title: `Step ${at}`, task: `sys/tasks/x/step-${at}`, stage: "blocked", ...more });
 const result = (key: string, version: number, more: Partial<Result> = {}): Result => ({ what: { key, version }, title: key, is_draft: true, ...more });
@@ -86,10 +86,14 @@ test("a signature names each result that was shown, its version and its place, a
 
 test("older work stands at the step with the same words", () => {
   const steps = ["Tries it", "Signs it"].map((title) => ({ title, says: title }));
-  const line = (version: number, name: string, doing: string, stage: RunLine["stage"] = "going"): RunLine => ({ ...run(0, []), stage, playbook: { key: "s", version }, work: { page, title: doing, stage: "running", step: name, doing } });
-  const all = [line(2, "step-1", "Tries it"), line(1, "step-3", "Tries it"), line(1, "step-1", "Gone"), line(2, "step-1", "Tries it", "kept")];
-  expect(standAt(all, 2, steps, 0)).toEqual(all.slice(0, 2));
-  expect(standAt(all, 2, steps, 1)).toEqual([]);
+  const old = [{ says: "Gone", title: "Tries it" }, { says: "Signs it", title: "Another" }, { says: "Tries it", title: "Another" }];
+  const line = (name: string, stage: RunLine["stage"] = "going"): RunLine => ({ ...run(0, []), stage, work: { page, title: "R", stage: "running", step: name } });
+  // The whole sentence counts, and not its few words, as the server counts it.
+  expect(["step-1", "step-2", "step-3"].map((name) => standAt(line(name), old, steps))).toEqual([undefined, 1, 0]);
+  expect(standAt(line("step-2"), steps, steps)).toBe(1);
+  expect(standAt(line("step-1", "kept"), steps, steps)).toBeUndefined();
+  // Two steps with the same sentence: the one at the same place.
+  expect(standAt(line("step-2"), [steps[0]!, steps[0]!], [steps[0]!, steps[0]!])).toBe(1);
 });
 
 test("what happened is told in order, and a note is no reason", () => {
@@ -110,4 +114,24 @@ test("what happened is told in order, and a note is no reason", () => {
     ["people/ana", "gave step 1 to Ben", undefined],
   ]);
   expect(told[1]?.gave).toEqual([page]);
+});
+
+test("a step that was left out is not done, and what was sent back is counted whoever did it", () => {
+  const skipped = run(2, [step(1, { stage: "passed" }), step(2, { stage: "skipped" }), step(3)]);
+  expect(beforeIt(skipped)).toEqual({ left: [2], back: 0 });
+  const back = [{ what: "sent_back", at: "", by: "agents/checker", to: "step-1" }, { what: "refused", at: "", by: "people/ana", step: "step-1" }] as const;
+  expect(beforeIt({ ...skipped, happened: [...back] }).back).toBe(2);
+});
+
+test("whoever does a step again hears why, until it is done", () => {
+  const sent = { what: "sent_back", at: "", by: "agents/checker", step: "step-2", to: "step-1", why: "Milk is wrong" } as const;
+  const one = run(0, [step(1), step(2)], { happened: [sent] });
+  expect(saidBack(one, "step-1")).toEqual({ by: "agents/checker", why: "Milk is wrong" });
+  expect(saidBack(one, "step-2")).toBeUndefined();
+  expect(saidBack({ ...one, happened: [sent, { what: "done", at: "", by: "people/ana", step: "step-1" }] }, "step-1")).toBeUndefined();
+  expect(saidBack({ ...one, happened: [{ what: "refused", at: "", by: "people/ben", step: "step-1", why: "Too long" }] }, "step-1")).toEqual({ by: "people/ben", why: "Too long" });
+});
+
+test("why a work was stopped stands in its box, and not a second time", () => {
+  expect(trailOf(run(0, [step(1)], { happened: [{ what: "stopped", at: "", by: "people/ben", why: "We wait" }] }))).toEqual([]);
 });

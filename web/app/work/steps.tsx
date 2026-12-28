@@ -1,10 +1,9 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 
 import type { PageSteps, StepsAt, StepsRead } from "../../client/shapes.ts";
 import { Refusal } from "../../client/wire.ts";
-import { OneLine } from "../../design/one-line.tsx";
 import { FOLLOWABLE, runsOf, stepsOf, triedSteps } from "../questions.ts";
-import { useAnswer, useSpace } from "../using.tsx";
+import { useAnswer, useSpace, useTelling } from "../using.tsx";
 import { isAgent, nameOf, sentence, whyOf } from "../words.ts";
 import { useDoing } from "./doing.ts";
 import { StepMap, WorkMap } from "./map.tsx";
@@ -20,9 +19,22 @@ export const hasNoSteps = (said: PageSteps | undefined): boolean => !!said && !s
 
 /** Reads the steps of a page from its words. They count after a yes. */
 export function useReading(page: string): () => Promise<boolean> {
-  const { does } = useDoing(touched(page));
-  return () => does("steps.read", { key: page });
+  const { act } = useDoing(touched(page));
+  const { say, tell } = useTelling();
+  return async () => {
+    try {
+      newOrSame(await act<"steps.read", StepsRead>("steps.read", { key: page }), (says) => say({ says }));
+      return true;
+    } catch (error) {
+      tell(whyOf(error));
+      return false;
+    }
+  };
 }
+/** The server writes nothing if the words are those of before, also after a no. Without a word the button would seem dead. */
+export const newOrSame = ({ is_new: isNew }: Pick<StepsRead, "is_new">, say: (words: string) => void): void => {
+  if (!isNew) say("The text says the same as before. Change it, and read it again.");
+};
 /** Reads them, as soon as what was just typed is saved. */
 type Reads = () => void;
 
@@ -93,9 +105,7 @@ const isRefused = (why: unknown): boolean => why instanceof Refusal && why.statu
 
 function AreTheyRight({ page, title, waits, onRead }: Own & { waits: StepsAt; onRead: Reads }) {
   const { me } = useSpace();
-  const { act, does } = useDoing(touched(page));
-  const button = useRef<HTMLButtonElement>(null);
-  const [isOpen, setOpen] = useState(false);
+  const { does } = useDoing(touched(page));
   const mayWrite = me.role !== "read";
   const decides = (me.role === "approve" || me.role === "manage") && !isAgent(me.name);
   // What was not understood is stored nowhere, so the same rule is asked again. It says too whether the text is still the
@@ -118,7 +128,7 @@ function AreTheyRight({ page, title, waits, onRead }: Own & { waits: StepsAt; on
         ) : fits === undefined && mayWrite ? (
           <b>These steps were read from the text.</b>
         ) : (
-        <b>{by === me.name ? "These steps were read" : <><bdi>{nameOf(by)}</bdi> read these steps</>} from the text. Are they right?</b>
+          <b>{by === me.name ? "These steps were read" : <><bdi>{nameOf(by)}</bdi> read these steps</>} from the text. Are they right?</b>
         )}
       </p>
       <StepMap of={title} steps={waits.steps.steps} />
@@ -138,23 +148,12 @@ function AreTheyRight({ page, title, waits, onRead }: Own & { waits: StepsAt; on
         )}
         {fits !== false && again("line")}
         {decides && (
-          <button ref={button} type="button" className="more" aria-haspopup="dialog" aria-expanded={isOpen} onClick={() => setOpen(true)}>
+          <button type="button" className="more" onClick={() => void does("steps.decide", { key: page, saw: waits.version, what: "refuse" })}>
             No
           </button>
         )}
       </div>
       <p className="soft">Something wrong? Change the text, and read it again.</p>
-      <OneLine
-        name="What is wrong?"
-        hint="One sentence"
-        at={() => button.current}
-        isOpen={isOpen}
-        onClose={() => setOpen(false)}
-        onSend={async (text) => {
-          await act("steps.decide", { key: page, saw: waits.version, what: "refuse", text });
-          setOpen(false);
-        }}
-      />
     </>
   );
 }
