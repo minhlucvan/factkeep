@@ -2,7 +2,7 @@ import type { AgentAsks, Look as Known, MandateDay, NeedsYes, NewsLine, Sampled 
 import type { Look } from "../../design/tile.tsx";
 import { broughtBy, changedInLines, folderName, isFolder, pageAddress, taskAddress, whoDid } from "../journal/index.tsx";
 import { lookOf } from "../looks.ts";
-import { large, lastPart, many, nameOf, parents, placeName } from "../words.ts";
+import { large, mandateName, many, nameOf, parents, placeName } from "../words.ts";
 
 /** One line of Today: what it is about, what happened, and who did it when. */
 export type DayRow = {
@@ -44,9 +44,6 @@ export function yesRow(one: NeedsYes, me: string): DayRow {
     isTimeless: true,
   };
 }
-
-/** A mandate has no title of its own, only a name. */
-export const mandateName = (key: string): string => placeName(lastPart(key));
 
 /** What a mandate did, in words. */
 export function mandateSays({ accepted, waits, paused, until }: MandateDay): string[] {

@@ -8,8 +8,8 @@ import { LOOKS } from "../looks.ts";
 import { BEGINNING, TODAY } from "../questions.ts";
 import { toPage } from "../heights.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
-import { daysAgo, many, whyOf, wholeTime } from "../words.ts";
-import { askRow, mandateName, mandateSays, newsRow, sampleRow, yesRow, type DayRow } from "./rows.ts";
+import { daysAgo, mandateName, many, whyOf, wholeTime } from "../words.ts";
+import { askRow, mandateSays, newsRow, sampleRow, yesRow, type DayRow } from "./rows.ts";
 import "./today.css";
 
 const day = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long" });

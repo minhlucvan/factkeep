@@ -5,6 +5,7 @@ use serde_json::{Value, json};
 
 use super::frame::{Tab, a_shop, shot};
 use super::parts::{READ, has, sized};
+use super::writing::can_be_read;
 use crate::mandates::in_a_month;
 
 fn tea(words: &str) -> Value {
@@ -12,7 +13,7 @@ fn tea(words: &str) -> Value {
 }
 
 /// Two mandates over what an agent writes below `shop/market`. One page is accepted, and one is left by both.
-fn a_market() -> Tab {
+fn a_market() -> (Tab, String) {
     let (tab, address) = a_shop();
     let writer = tab.door.folder().key(&address, "agents/writer", "work").1;
     let give = |name: &str, checks: Value| {
@@ -37,13 +38,14 @@ fn a_market() -> Tab {
     push("shop/market/green", Value::Null, "Four euros.");
     push("shop/market/black", Value::Null, "Five euros.");
     push("shop/market/black", json!(1), "Nine euros.");
-    tab
+    let reader = tab.door.folder().key(&address, "people/cy", "read").1;
+    (tab, reader)
 }
 
 #[test]
 #[ignore = "it needs a browser"]
 fn what_a_mandate_did_is_seen_and_is_no_approval() {
-    let mut tab = a_market();
+    let (mut tab, _) = a_market();
     tab.go("/today", "document.querySelector('details.mandate')");
     let heard = tab.browser.heard();
     for wanted in [
@@ -74,10 +76,48 @@ fn what_a_mandate_did_is_seen_and_is_no_approval() {
     tab.ends_clean();
 }
 
+/// The page itself says it too, apart from what a person approved, and also to somebody who only reads.
+#[test]
+#[ignore = "it needs a browser"]
+fn a_page_says_what_a_mandate_did_with_it() {
+    let (mut tab, reader) = a_market();
+    let about = "document.querySelector('#page .approved')?.innerText";
+    let part = "document.querySelector('#yes')?.innerText";
+    for login in [None, Some(reader)] {
+        if let Some(login) = &login {
+            tab.door.sign_in_with(login);
+        }
+        tab.go("/pages/shop/market/green", &format!("{about} && {part}?.includes('given by')"));
+        let words = tab.run(about).as_str().unwrap().to_owned();
+        assert!(words.starts_with("Accepted under "), "{words}");
+        assert!(words.ends_with(", and approved by nobody"), "{words}");
+        assert_eq!(tab.run("document.querySelector('#page').innerText.includes('Approved by')"), false);
+        can_be_read(&mut tab);
+
+        // Two mandates left this one to a person, each with its reason.
+        tab.go("/pages/shop/market/black", &format!("{part}?.includes('left it to a person too')"));
+        let words = tab.run(part).as_str().unwrap().to_owned();
+        for wanted in ["New pages", "Only new", "it replaces version 1"] {
+            assert!(words.contains(wanted), "{wanted} is missing in {words}");
+        }
+        assert_eq!(tab.run("!document.querySelector('#page .approved')"), true, "nobody accepted it");
+    }
+
+    // The name leads to what the mandate says.
+    tab.go("/pages/shop/market/green", about);
+    tab.run("document.querySelector('#page .approved a').click()");
+    tab.until("location.pathname.includes('/w/sys/mandates/') && document.querySelector('.decide .state')");
+    let words = tab.run("document.querySelector('.decide').innerText").as_str().unwrap().to_owned();
+    assert!(words.contains("shop/market"), "{words}");
+    // Whoever writes the address of a mandate as that of a page gets there too.
+    tab.go("/pages/sys/mandates/new-pages", "location.pathname.endsWith('/w/sys/mandates/new-pages')");
+    tab.ends_clean();
+}
+
 #[test]
 #[ignore = "it needs a browser"]
 fn each_word_about_a_mandate_can_be_read() {
-    let mut tab = a_market();
+    let (mut tab, _) = a_market();
     for (width, scheme) in [(1130, "light"), (1130, "dark"), (375, "light"), (375, "dark")] {
         sized(&mut tab.browser, width, 900);
         let wanted = json!({"features": [{"name": "prefers-color-scheme", "value": scheme}]});
@@ -98,7 +138,7 @@ fn each_word_about_a_mandate_can_be_read() {
 #[ignore = "it writes pictures into the folder in FACTKEEP_PICTURES"]
 fn pictures_of_a_mandate() {
     let Ok(folder) = std::env::var("FACTKEEP_PICTURES") else { return };
-    let mut tab = a_market();
+    let (mut tab, _) = a_market();
     for (look, width) in [("wide", 1130), ("phone", 375)] {
         sized(&mut tab.browser, width, 1200);
         shot(
