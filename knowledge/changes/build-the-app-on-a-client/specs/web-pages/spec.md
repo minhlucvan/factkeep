@@ -62,6 +62,35 @@ A step of work that waits for this person SHALL stand under "Needs your yes" on 
 - **WHEN** a person opens the page of the task
 - **THEN** it says that the steps or a person decide where it goes, and not the place that its agent wished for
 
+### Requirement: Work that follows a page starts where a person thinks of it
+If work can follow a page, a person who may write SHALL be able to start it from "New page" at the side, from the box to find, and in the list of that kind of work, with one line that says what it is about. After that the page of the new work SHALL open. A refusal MUST NOT lose the line.
+
+#### Scenario: Work starts from the side
+- **GIVEN** a page whose steps have a yes
+- **WHEN** Ana presses "New page", "Start work" and the title of that page, and writes "Release 14"
+- **THEN** the page of the new work opens. Before the steps had a yes, "Start work" did not stand there
+
+#### Scenario: Work starts from the box to find
+- **WHEN** Ana types "release 15" there, and the title of a page that work can follow has the word "release"
+- **THEN** "Start “release 15”" stands first with "It follows How we release", and Enter starts it
+
+#### Scenario: Work starts in the list of its kind
+- **WHEN** Ana presses "New" in the list of this work
+- **THEN** the same line asks what it is, and the new work lies in that list
+
+### Requirement: The list of work says how it stands
+The page that lists work SHALL show it as a list and as a board, with "Status" and "Started by", which come from the steps. The board MUST NOT let a person move a card, because only the steps move work.
+
+#### Scenario: The list says how work stands
+- **GIVEN** three works at a step of an agent
+- **WHEN** Ana opens their list, and then "Board"
+- **THEN** each says "Running" and who started it, and the board has the columns "Running", "Waits for a person", "Done" and "Stopped"
+
+#### Scenario: An agent is at a step
+- **GIVEN** work at the first of two steps, which is a step of the writer, and led by the planner
+- **WHEN** a person opens the pages of the two agents
+- **THEN** "Works on now" says "step 1 of 2" at both, and at the planner "leads it, now with writer"
+
 ### Requirement: The first computer comes in where the steps are
 The first step of a new space SHALL take the code that a computer shows, say which computer asks, and let it in or refuse it. The page MUST NOT show a code that waits, and typing a code alone MUST NOT let anyone in.
 
