@@ -56,13 +56,20 @@ export function madeBy({ steps, sign = [], happened = [] }: RunStory): Made[] {
 }
 
 const LEFT_OUT: readonly RunStep["stage"][] = ["skipped", "dropped"];
+/** Which steps are a yes. The server says it with each step, and only where it is so: if it says it of none, the words that the
+ * work keeps have to tell. Without them it is not known. */
+export function yesesOf(steps: readonly RunStep[], words: readonly PageStep[] | undefined): readonly boolean[] | undefined {
+  const isSaid = steps.some(({ is_yes: isYes }) => isYes);
+  return isSaid ? steps.map(({ is_yes: isYes }) => isYes === true) : words?.map(({ is_yes: isYes }) => isYes === true);
+}
 /** Whether the yes about this result is still to come. It is the first one after its step that is not left out, as for the
  * server: a later one is about other results. Without the words of the steps nobody knows. */
 export function hasYesAhead(steps: readonly RunStep[], words: readonly PageStep[] | undefined, key: string): boolean | undefined {
-  if (!words) return undefined;
+  const yeses = yesesOf(steps, words);
+  if (!yeses) return undefined;
   const from = steps.findIndex(({ made }) => made?.some(({ what }) => what.key === key));
   if (from < 0 || LEFT_OUT.includes(steps[from]!.stage)) return false;
-  const yes = steps.find(({ stage }, at) => at > from && words[at]?.is_yes === true && !LEFT_OUT.includes(stage));
+  const yes = steps.find(({ stage }, at) => at > from && yeses[at] === true && !LEFT_OUT.includes(stage));
   return yes !== undefined && yes.stage !== "passed" && yes.stage !== "undecided";
 }
 

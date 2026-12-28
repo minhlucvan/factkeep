@@ -72,6 +72,7 @@ test("a place is a choice only while the yes about this result is still to come"
   // What is left out itself is signed by nobody.
   expect(ahead("skipped", "ready", "blocked", "blocked")).toBe(false);
   expect(hasYesAhead([step(1, { made: [made] }), step(2)], undefined, made.what.key)).toBeUndefined();
+  expect(hasYesAhead([step(1, { made: [made] }), step(2, { is_yes: true })], undefined, made.what.key)).toBe(true);
 });
 
 test("a signature names each result that was shown, its version and its place, and nothing else", () => {

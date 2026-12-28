@@ -15,7 +15,7 @@ import { daysAgo, isAgent, many, nameOf, pageRead, placeName, sentence, wholeTim
 import { type Answers, type Do, useDoing } from "./doing.ts";
 import { touchedByPlace, useNames, WhatItMade } from "./made.tsx";
 import { PageLink, PageWith, StepMap } from "./map.tsx";
-import { above, beforeIt, isLeftOut, type Made, madeBy, placeNow, saidBack, signed, toSign, trailOf, turnOf, type Told, type Turn } from "./says.ts";
+import { above, beforeIt, isLeftOut, type Made, madeBy, placeNow, saidBack, signed, toSign, trailOf, turnOf, yesesOf, type Told, type Turn } from "./says.ts";
 import { changesIn, placedBy, type Seen } from "./signing.ts";
 
 /** The page of one work: how far it is, whose turn it is, what it made and what happened. */
@@ -42,7 +42,8 @@ function OneRun({ run, at }: { run: RunStory; at: Commit }) {
   const decides = mayWrite && me.role !== "work";
   const now = placeNow(run);
   const isOver = now >= lines.length || run.stopped !== undefined;
-  const turn = turnOf(run, me.name, read?.steps[now] && (read.steps[now].is_yes ?? false));
+  const isYes = yesesOf(lines, read?.steps)?.[now];
+  const turn = turnOf(run, me.name, isYes);
   const isMyYes = turn.is === "mine" && turn.isYes && mayWrite;
   const isUnreadable = whyNotKept !== undefined || (kept !== undefined && !read?.steps[now]);
   const wholeList = <WhatItMade all={made} run={run.run} isOpen={!isOver} mayPlace={run.stopped === undefined && (isOver ? decides : mayWrite)} act={act} />;
