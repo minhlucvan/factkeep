@@ -222,6 +222,15 @@ impl Keys {
         self.insert(&self.lock(), workspace, name, role, days, None)
     }
 
+    /// Whether this name had a key here, also one that ended. Whoever gets another one also gets what is kept by name.
+    pub(crate) fn had_one(&self, workspace: &str, name: &Key) -> Result<bool, Error> {
+        let connection = self.lock();
+        let mut query = connection
+            .prepare_cached("SELECT 1 FROM keys WHERE workspace = ?1 AND name = ?2 AND parent IS NULL")
+            .map_err(failed)?;
+        query.exists([workspace, name.as_str()]).map_err(failed)
+    }
+
     /// Makes the login of a computer from the own key of a person, or nothing if that key has ended meanwhile.
     pub(crate) fn add_computer(
         &self,

@@ -168,6 +168,11 @@ A person approves one with `approve`, and then every agent gets it. Until then o
         #[command(subcommand)]
         command: SuggestionCommand,
     },
+    /// Approve a kind of change ahead of time: see each mandate, try one, stop it, and take back what it did
+    Mandate {
+        #[command(subcommand)]
+        command: MandateCommand,
+    },
     /// Ask a tool that the team added, and wait for its answer. Without one, list them
     #[command(after_help = "\
 Examples:
@@ -254,6 +259,86 @@ Examples:
     /// Stands between the runner and a script
     #[command(hide = true)]
     Guard,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum MandateCommand {
+    /// Hand in a mandate from a file. It accepts nothing before a person approves it
+    #[command(after_help = "\
+Example: factkeep mandate suggest tea-prices.toml
+Example of the file:
+  name = \"tea-prices\"
+  covers = { scope = \"shop/market\", from = [\"agents/reader\"] }
+  until = 2026-06-30
+
+  [[check]]
+  rule = \"moves-at-most\"
+  percent = 20
+Rules: moves-at-most, one-of, agrees-with, said-by, new-only. Without a check, all that it covers passes.")]
+    Suggest {
+        /// The file, or - for standard input
+        file: PathBuf,
+    },
+    /// Say what a mandate would have done, and which of that a person refused or corrected. It writes nothing
+    #[command(after_help = "Example: factkeep mandate try tea-prices.toml")]
+    Try {
+        /// The file, or - for standard input
+        file: PathBuf,
+        /// Over so many days until now, 1 to 366
+        #[arg(long, default_value_t = 30)]
+        days: u32,
+    },
+    /// Show each mandate and how far it is, or what one accepted
+    #[command(after_help = "\
+Examples:
+  factkeep mandate list
+  factkeep mandate list tea-prices")]
+    List {
+        /// The facts that this one accepted and that still stand
+        name: Option<String>,
+    },
+    /// Stop a mandate at once: every change waits for a person again. Only for a person who may approve
+    #[command(after_help = "\
+Examples:
+  factkeep mandate pause tea-prices --why 'The list is from last year'
+  factkeep mandate pause --all")]
+    Pause {
+        #[arg(required_unless_present = "all")]
+        name: Option<String>,
+        /// All mandates of the space
+        #[arg(long, conflicts_with = "name")]
+        all: bool,
+        /// Why, which everyone can read
+        #[arg(long, default_value = "", hide_default_value = true)]
+        why: String,
+    },
+    /// Go on with a mandate that was stopped. Only for a person who may approve
+    #[command(after_help = "Example: factkeep mandate resume tea-prices")]
+    Resume { name: String },
+    /// Take back what a mandate accepted, all of it or nothing. Without --yes it only shows it. Only for a person who may
+    /// approve
+    #[command(after_help = "\
+Examples:
+  factkeep mandate undo tea-prices --since 2026-05-04
+  factkeep mandate undo tea-prices --since 2026-05-04 --why 'The list is from last year' --yes
+  factkeep mandate undo tea-prices --only shop/market/green@2 --yes
+Each fact gets a new version with the value from before, or is marked as wrong if it had none. What someone changed
+since is named and stays as it is.")]
+    Undo {
+        name: String,
+        /// All that it accepted from this day or moment on
+        #[arg(long, value_name = "DATE", required_unless_present = "only", conflicts_with = "only")]
+        since: Option<String>,
+        /// Only this version
+        #[arg(long, value_name = "KEY@VERSION")]
+        only: Option<Source>,
+        /// Why, which stands with each new version
+        #[arg(long, default_value = "", hide_default_value = true)]
+        why: String,
+        /// Do it
+        #[arg(long)]
+        yes: bool,
+    },
 }
 
 #[derive(Debug, Subcommand)]

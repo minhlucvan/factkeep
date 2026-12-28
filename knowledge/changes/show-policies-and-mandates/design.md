@@ -27,6 +27,26 @@ Scripts are not drawn. They get a drawing of their own when the engine runs.
 
 **Words.** "Taken over without asking you", not "count": beside so many numbers that reads as counting. "Left to you", not "stopped", because a person can stop a mandate too. "In Buying", not "below Buying". "Accepted" is by a mandate, and "approved" only by a person.
 
+## The page of one policy
+
+A press on a policy opens its own page. That page is being made anew (`web/app/page` on the branch `claude/build-the-app-on-a-client`, read at `c2f191b`). A policy gets no page of its own kind there: its text, its properties, its versions and the yes are those of every page. This is left:
+
+1. **The way back.** The step "Policies" above the title leads to `/trust`. The new page builds its way with `folderAddress`, so it would lead to the folder. It takes `wayTo` of `web/app/frame` instead. The join shows no conflict here, so a walk has to hold it: from a policy back to "Policies".
+2. **For whom, and how long.** The new page shows `holds_for`, `from` and `until` as properties, and nothing where they are empty. For a policy, empty means everyone and without an end. One line below the title says it in words, such as "For everyone, until 31 December 2027", and also that it begins later, has ended, or has a day that cannot be read. `GET /v1/trust` has all of it for each policy that it names, so the server needs nothing new.
+3. **What holds now.** That line is about the approved version, and the properties below are of the newest. If the two differ, the page says so: after a no, or while a newer version waits, "Version 3 still holds". Today it says only that someone said no, or that it waits.
+4. **In the trash.** The page says "It is in no list". A policy there holds until a person says yes to the move, and the page has to say that.
+5. **One way to make a page.** `makePolicy` goes, and "New" uses `makePage` with `policies` as the place.
+
+The lead decided on 28 December 2026: points 1, 3, 4 and 5 are in 0.1, as one commit after the new page has joined. Without 3 and 4 the page says something untrue. Point 2 is not in 0.1, because the list "Our policies" already says "Everyone" and the last day.
+
+The words for 3 and 4, unless app-design has better ones. They stand in the line that the new page has for its state, each with a link to the version that holds:
+
+- "Version 3 holds. This newer one waits for a yes."
+- "Version 3 holds. A person said no to this newer one."
+- "This policy holds until a person says yes to the trash."
+
+The walk for the way back is written first and has to fail: it presses "Policies" above a policy and lands on `/trust`. Points 3 and 4 get a scenario each before they are built.
+
 ## A mandate
 
 It has a page of its own, `/trust/<name>`.

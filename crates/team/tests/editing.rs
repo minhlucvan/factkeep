@@ -229,7 +229,12 @@ fn what_has_no_words_is_refused<S: Store>(world: World<S>) {
 
 fn trial<S: Store>(world: &World<S>) {
     let stands = Stands::Trial { results: 5 };
-    block_on(world.team.set_member(&ana(), &SetMember { agent: key("agents/writer"), stands })).unwrap();
+    block_on(
+        world
+            .team
+            .set_member(&ana(), &SetMember { agent: key("agents/writer"), stands: Some(stands), undo: None }),
+    )
+    .unwrap();
 }
 
 /// Scenario: artifacts: An agent on trial edits its draft
@@ -300,7 +305,7 @@ fn an_edit_is_held_to_scope_lock_and_right<S: Store>(world: World<S>) {
     assert_eq!(same(&writer, Some(&held), "shop/a"), "locked");
     assert_eq!(same(&who("agents/reader", Role::Read, "one"), None, "shop/a"), "forbidden");
     let stands = |stands| {
-        let member = SetMember { agent: key("agents/writer"), stands };
+        let member = SetMember { agent: key("agents/writer"), stands: Some(stands), undo: None };
         block_on(world.team.set_member(&ana(), &member)).unwrap();
     };
     assert_eq!(world.last(), before);

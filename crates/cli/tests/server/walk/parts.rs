@@ -268,7 +268,10 @@ fn words_can_be_read_in_each_look() {
         let accent = if scheme == "light" { "oklch(1 0 0)" } else { "oklch(0.21 0 0)" };
         let theme =
             json!({"v": 1, "name": "Strange", "accent": accent, "neutral": "plain", "contrast": "soft"});
-        page.run(&format!("location.search = new URLSearchParams({{ theme: '{theme}' }}); 0"));
+        let address = format!("`${{location.pathname}}?${{new URLSearchParams({{ theme: '{theme}' }})}}`");
+        let address = page.run(&format!("new URL({address}, location.href).href"));
+        // This answers when the new page has come, so that nobody asks the one that goes.
+        page.browser.call("Page.navigate", &json!({"url": address}));
         page.run("new Promise((done) => setTimeout(done, 1000))");
         assert_ne!(page.run("document.documentElement.style.getPropertyValue('--act')"), "");
         can_be_read(&mut page, &format!("{width} {scheme}, a strange theme"));

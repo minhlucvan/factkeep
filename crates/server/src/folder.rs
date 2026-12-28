@@ -129,6 +129,17 @@ impl Folder {
         made
     }
 
+    /// What to know before a key for this name is given to somebody, if the name had one before.
+    pub fn had_one(&self, workspace: &str, name: &Key) -> Result<Option<String>, Error> {
+        if name.as_str().starts_with("agents/") || !self.keys.had_one(workspace, name)? {
+            return Ok(None);
+        }
+        Ok(Some(format!(
+            "`{name}` had a key here before. Whoever gets this one also gets the Today, the favourites and the tasks of \
+             that name: give it to the same person only, and choose another name for somebody else"
+        )))
+    }
+
     /// Makes a key to a workspace. The text beside the line is the key itself, which nobody can see again.
     pub fn add_key(
         &self,

@@ -6,16 +6,17 @@ use std::time::{Duration, Instant};
 use factkeep_app::{Address, AnyStore, Error, from_toml, worker};
 use factkeep_contract::wire::Refusal;
 use factkeep_contract::{
-    Artifact, At, Author, Body, Clock, CommitId, Dependency, Drafted, Folder, Key, Page, Question, Record,
-    Review, Seat, Store, TryState, Version,
+    Artifact, At, Author, Body, Clock, CommitId, Dependency, Drafted, Expected, Fact, Folder, Key, Mandate,
+    Page, Question, Record, Review, Seat, Store, TryState, Version, Write as Written,
 };
 use factkeep_store_remote::{Client, RemoteStore};
 use factkeep_team::files::{Files, Hash};
 use factkeep_team::shapes::{
-    Answer, Ask, Assign, Assigned, BeginTry, Board, BoardAsk, BoardLine, Changes, ClaimAsk, Claimed,
-    DecideTry, Decided, GiveUp, Held, Inbox, Judge, Line, NameResult, Outbox, PlaybookLine, PlaybookList,
-    PlaybooksAsk, Push, Pushed, Queried, Query, Reply, Role, RunList, RunStory, RunsAsk, Skip, Stage, Start,
-    Started, Stop, TipList, TipsAsk, ToolList, Tries, TriesAsk, TriggerAsk, Triggered, TryShown, Who,
+    AcceptedAsk, AcceptedList, Answer, Ask, Assign, Assigned, BeginTry, Board, BoardAsk, BoardLine, Changes,
+    ClaimAsk, Claimed, DecideTry, Decided, GiveUp, Held, Inbox, Judge, Line, MandateList, NameResult, Outbox,
+    PauseMandate, PlaybookLine, PlaybookList, PlaybooksAsk, Push, Pushed, Queried, Query, Reply,
+    ResumeMandate, Role, RunList, RunStory, RunsAsk, Skip, Stage, Start, Started, Stop, TipList, TipsAsk,
+    ToolList, Tried, Tries, TriesAsk, TriggerAsk, Triggered, TryMandate, TryShown, UndoMandate, Undone, Who,
     WithdrawTry,
 };
 use factkeep_team::workspace::{Desk, LARGEST};
@@ -105,7 +106,8 @@ pub fn page_of(app: &str, key: &Key) -> Option<String> {
     let has_page = !key.as_str().starts_with("sys/")
         || key.as_str().starts_with("sys/tasks/")
         || Drafted::task(key).is_some()
-        || Folder::is_place(key);
+        || Folder::is_place(key)
+        || Mandate::is_place(key);
     has_page.then(|| page(app, key))
 }
 
@@ -266,6 +268,77 @@ impl Office {
             Side::Here { team, who, .. } => here(team, who).map_err(|error| refused(&error)),
             Side::There(client) => Self::ask_there(client, what, ask),
         }
+    }
+
+    pub fn mandates(&self) -> Answered<MandateList> {
+        match &self.side {
+            Side::Here { team, who, .. } => block_on(team.mandates(who)).map_err(|error| refused(&error)),
+            Side::There(client) => client.get("/v1/mandates"),
+        }
+    }
+
+    /// The facts that a mandate accepted and that still stand.
+    pub fn accepted(&self, ask: &AcceptedAsk) -> Answered<AcceptedList> {
+        match &self.side {
+            Side::Here { team, who, .. } => {
+                block_on(team.accepted(who, ask)).map_err(|error| refused(&error))
+            }
+            Side::There(client) => client.get(&format!("/v1/accepted?mandate={}", ask.mandate)),
+        }
+    }
+
+    pub fn try_mandate(&self, ask: &TryMandate) -> Answered<Tried> {
+        match &self.side {
+            Side::Here { team, who, .. } => {
+                block_on(team.try_mandate(who, ask)).map_err(|error| refused(&error))
+            }
+            Side::There(client) => client.tell("/v1/ask/mandate", ask),
+        }
+    }
+
+    pub fn pause_mandates(&self, ask: &PauseMandate) -> Answered<MandateList> {
+        match &self.side {
+            Side::Here { team, who, .. } => {
+                block_on(team.pause_mandates(who, ask)).map_err(|error| refused(&error))
+            }
+            Side::There(client) => client.tell("/v1/do/mandate.pause", ask),
+        }
+    }
+
+    pub fn resume_mandate(&self, ask: &ResumeMandate) -> Answered<MandateList> {
+        match &self.side {
+            Side::Here { team, who, .. } => {
+                block_on(team.resume_mandate(who, ask)).map_err(|error| refused(&error))
+            }
+            Side::There(client) => client.tell("/v1/do/mandate.resume", ask),
+        }
+    }
+
+    pub fn undo_mandate(&self, ask: &UndoMandate) -> Answered<Undone> {
+        match &self.side {
+            Side::Here { team, who, .. } => block_on(team.undo(who, ask)).map_err(|error| refused(&error)),
+            Side::There(client) => client.tell("/v1/do/mandate.undo", ask),
+        }
+    }
+
+    /// Hands in the next version of a mandate, and gives its number.
+    pub fn suggest(&self, key: &Key, fact: Fact) -> Result<Version, Problem> {
+        let versions = self.history(key)?.0;
+        let saw = versions.last().map(|record| record.version);
+        let (writes, expected) =
+            (vec![Written::new(key.clone(), fact)], vec![Expected { key: key.clone(), version: saw }]);
+        let versions = match &self.side {
+            Side::Here { team, who, .. } => {
+                block_on(team.write(who, writes, expected)).map_err(|error| refused(&error))?.versions
+            }
+            // The server knows who it is by the key, whatever this says.
+            Side::There(_) => {
+                block_on(self.store.commit(writes, expected, Author::default()))
+                    .map_err(Error::from)?
+                    .versions
+            }
+        };
+        versions.first().copied().ok_or_else(|| Problem::new("storage", "the store named no version"))
     }
 
     pub fn playbooks(&self, ask: &PlaybooksAsk) -> Answered<PlaybookList> {

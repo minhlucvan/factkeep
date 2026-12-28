@@ -52,7 +52,7 @@ It builds on [[D-agents-share-the-ledger]] and answers [[Q-agents-around-the-clo
 - **A key belongs to one workspace, one name and one role.** The request never says which workspace. So no request can reach another one ([[D-accounts-stay-separate]]).
 - **Roles:** `read`, `work`, `approve`, `manage`. Each may do what the one before may. A key for an agent has at most `work`.
 - **The server says who wrote.** Agent and person come from the key. Model and session are what the writer says.
-- **An agent never accepts.** Its facts and artifacts are `proposed`. If it changes an accepted fact, the new version is proposed. It cannot write below `sys/` except through tasks, and cannot approve a new version of an agent.
+- **An agent never accepts.** Its facts and artifacts are `proposed`. Since 28 December 2026 the ledger can accept them by a rule that a person approved: [[D-approve-ahead-of-time]]. If it changes an accepted fact, the new version is proposed. It cannot write below `sys/` except through tasks, and cannot approve a new version of an agent.
 - **A key is 256 random bits,** shown once. Only its SHA-256 is kept, in a file apart from the facts. It can have an end, and can be taken back at once.
 - **The server listens on this computer only,** unless told otherwise. For other computers it stands behind a proxy that does TLS, and it says so.
 

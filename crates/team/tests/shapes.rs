@@ -255,9 +255,9 @@ fn people_and_their_pages() {
         "question": "a", "saw": 1, "for": "agents/writer", "title": "t", "goal": "g", "needs_yes": true,
     })]);
     agrees::<CloseQuestion>(&[json!({"question": "a", "saw": 1})]);
-    agrees::<SetMember>(&[json!({"agent": "agents/writer", "stands": {"trial": {"results": 3}}})]);
+    agrees::<SetMember>(&[json!({"agent": "agents/writer", "stands": {"trial": {"results": 3}}, "undo": 2})]);
     agrees::<AgentList>(&[json!({"agents": [{
-        "agent": "agents/writer", "approved": 1, "waits": 2, "job": "j", "stands": "team", "heard_at": AT, "quiet": true,
+        "agent": "agents/writer", "approved": 1, "waits": 2, "job": "j", "stands": "team", "decided": 2, "heard_at": AT, "quiet": true,
         "seat": {"place": "writes", "window": true, "tools": {}},
         "trial": {"results": 3, "good": 1, "sent_back": 1, "decide": false},
     }]})]);

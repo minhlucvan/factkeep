@@ -13,7 +13,7 @@ title: A runner starts the tools of a bundle, and the server never runs code
 The owner asked for plugin bundles on 26 December 2026, with tools that are asked and events that ask them. The owner accepted the plan `run-plugin-bundles` and this change of the [Vision](../Vision.md) the same day.
 
 - **`factkeep runner` may start scripts and agent programs, and act at a time of day.** It does this only for the tools of a bundle, on a computer where someone turned it on.
-- **The server and the ledger start nothing.** A question is a task, and it waits until a runner or an agent takes it.
+- **The server and the ledger start nothing.** A question is a task, and it waits until a runner or an agent takes it. On 27 December 2026 the owner allowed one exception, which is not built: small scripts in a box that reaches no file, network, key or store ([[D-scripts-in-a-box]]).
 - **Code runs only with two words.** A person approves a version of a bundle in the workspace, and the settings of the runner's own computer name that exact version.
 - **What a tool gives is a proposal,** as with every plugin: [[D-plugins-are-programs]].
 - **A trigger is no pipeline language.** It asks one tool about one event. What must be done again still comes from the links: [[D-links-are-the-pipeline]].

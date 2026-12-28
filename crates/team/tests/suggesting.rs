@@ -374,8 +374,11 @@ fn whoever_may_not_write_tries_nothing<S: Store>(world: World<S>) {
     world.push(&ana(), &Push { artifacts: vec![seer], ..nothing(None) }).unwrap();
     world.judge("agents/seer", 1, Act::Approve);
     refused(&world, || try_begin(&world, &agent("seer"), &one), "only_sees", &[]);
-    block_on(world.team.set_member(&ana(), &SetMember { agent: key("agents/writer"), stands: Stands::Out }))
-        .unwrap();
+    block_on(world.team.set_member(
+        &ana(),
+        &SetMember { agent: key("agents/writer"), stands: Some(Stands::Out), undo: None },
+    ))
+    .unwrap();
     refused(&world, || try_begin(&world, &agent("writer"), &one), "out", &[]);
 }
 

@@ -43,12 +43,24 @@ export const useSpace = (): Space => given(useContext(SpaceContext));
 export const useGoing = (): Going => given(useContext(GoingContext));
 export const useTelling = (): Telling => given(useContext(TellingContext));
 
+/** Draws anew when one of these gets another answer than it has now. */
+export function useWatching(questions: readonly string[]): void {
+  const { answers } = useSpace();
+  const [, tell] = useReducer((turn: number) => turn + 1, 0);
+  const all = questions.join("\n");
+  const now = questions.map((question) => ({ answer: answers.read(question).answer }));
+  // It begins with `now` of the same drawing in which the questions became others.
+  useEffect(() => {
+    const ends = all.split("\n").flatMap((question, at) => (question ? [answers.watch(question, tell, now[at])] : []));
+    return () => ends.forEach((end) => end());
+  }, [answers, all]);
+}
+
 /** The answer to a question, kept up to date while it is in sight. The last one stays until a newer one is here. Without a
  * question nothing is asked. */
 export function useAnswer<Value>(question: string | null): { value: Value | undefined; why: unknown; isFresh: boolean } {
   const { answers } = useSpace();
-  const [, tell] = useReducer((turn: number) => turn + 1, 0);
-  useEffect(() => (question === null ? undefined : answers.watch(question, tell)), [answers, question]);
+  useWatching(question === null ? [] : [question]);
   const told = question === null ? undefined : answers.read(question);
   // The server says what each question brings. A Rust test compares that with `client/shapes.ts`.
   return { value: told?.answer?.value as Value | undefined, why: told?.why, isFresh: told?.state === "fresh" };

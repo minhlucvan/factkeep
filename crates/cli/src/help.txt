@@ -21,12 +21,12 @@ Commands. A key is like team/spend. team/ is all below:
   history  KEY: every version
   link     KEY SOURCE
   mv       FROM TO, with every link
-  due      Facts to check again
+  due      To check again
   init     --store vault://./knowledge: start here
-  build    Update files from facts
+  build    Files from facts
   serve    Facts over MCP
   review   --by NAME: approve in browser
-  server   Run a team server
+  server   Team server
   edge     Copy a server to Git
   folder   Keep notes and a server in step
 For a team. Each --help has an example:
@@ -48,6 +48,7 @@ For a team. Each --help has an example:
   tips     What was learned
   suggestion begin, show, yes, no
   playbook list, show, start, skip, stop
+  mandate  Approve ahead
   query    TOOL 'QUESTION'
   runner   Answer for tools
   plugin   test FOLDER
@@ -67,7 +68,7 @@ With `saw`, a batch changes a fact. batch.json:
 For every command:
   --json            Print JSON
   --store ADDRESS   vault://FOLDER, sqlite://FILE, https://SERVER. Else FACTKEEP_STORE, .factkeep.toml, last login
-  --as-of DATE      What the store held on a day
+  --as-of DATE      What it held on a day
   --public-by DATE  What anyone could know
   --help, --version
 Fact writes and push take --dry-run. Exit codes: 0 done, 1 needs attention, 2 not done.
