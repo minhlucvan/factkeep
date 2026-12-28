@@ -13,6 +13,7 @@ mod day;
 mod door;
 mod folder;
 mod frame;
+mod graph;
 mod holding;
 mod journey;
 mod mandates;

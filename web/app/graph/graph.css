@@ -420,3 +420,7 @@ main:has(> .graph-bar):has(> #news:not(:empty)) {
     display: none;
   }
 }
+/* The grey of the design is a little too weak on the ground of what is chosen: 4.2 to 1, and 4.5 is the least. */
+.graph-views [aria-pressed="true"] .soft {
+  color: color-mix(in srgb, var(--ink) 8%, var(--soft));
+}
