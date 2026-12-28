@@ -80,6 +80,12 @@ impl Shop {
         self.tool(key, "push", &json!({"held": held, "documents": pages, "note": "x", "done": true}));
     }
 
+    /// The agent takes the step that waits for it, over HTTP. Only the program that took it goes on with it.
+    #[track_caller]
+    fn takes(&self, key: &str) -> Value {
+        self.tab.post_as(key, "/v1/do/task.claim", &json!({}))["held"].clone()
+    }
+
     #[track_caller]
     fn way_says(&mut self, words: &str) {
         self.tab.until(&format!("{WAY}.includes({})", json!(words)));
@@ -283,7 +289,7 @@ fn a_yes_says_what_it_is_not_about() {
 
     // The builder makes a mandate too. It waits where it stands, and the signature is no yes to it.
     let work = shop.tab.post("/v1/do/run.follow", &json!({"key": PAGE, "line": "Release 14"}));
-    let held = shop.tool(&shop.builder, "claim", &json!({}))["held"].clone();
+    let held = shop.takes(&shop.builder);
     let terms = json!({"covers": {"from": ["agents"]}, "until": in_a_month(), "sample": 0});
     let mandate = shop.tab.door.server().as_ref().unwrap().mandate(&shop.builder, &terms);
     let all = json!({"_artifact": {"title": "All of it", "body": {"markdown": "Words"}}});
@@ -314,7 +320,7 @@ fn a_yes_says_what_it_is_not_about() {
 fn a_question_is_answered_in_the_box_of_the_work() {
     let mut shop = Shop::ready();
     let work = shop.tab.post("/v1/do/run.follow", &json!({"key": PAGE, "line": "Release 14"}));
-    let held = shop.tool(&shop.builder, "claim", &json!({}))["held"].clone();
+    let held = shop.takes(&shop.builder);
     shop.tab.post_as(&shop.builder, "/v1/do/task.ask", &json!({"held": held, "question": "Which milk?"}));
     shop.tab.opens(work["page"]["key"].as_str().unwrap());
     shop.way_says("builder asks: “Which milk?”");
