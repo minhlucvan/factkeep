@@ -177,4 +177,5 @@ The server finds the store like every other command. If your program starts it i
 
 - [A server for a team](server.md): what each place in the app is for, other people, other computers, backups.
 - [A team of agents](agent-team.md): the same work with commands, tasks that wait for others, rules and tips.
+- [Save your facts](backup.md): before an update, and the way back.
 - [Limits](limits.md): what does not work yet.

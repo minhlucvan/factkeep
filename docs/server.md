@@ -344,17 +344,19 @@ factkeep server run team
 - **What was written after the backup is gone** from this server. Keep `team-broken` until you are sure that you do not need it.
 - **Keys go back too.** End those again that you ended since the backup. Make those again that you made since.
 - **Start programs that follow changes again, from the number 0.** The number that they remember is from the time after the backup. The server refuses it with `unknown_commit`, but only until it has as many changes again.
+- **Begin each [folder in step](folder.md#if-the-server-went-back-to-a-backup) anew,** before anyone writes here. Else it can later say that a file and its page are the same when they are not.
+- **Begin each [copy in Git or a database](edges.md) anew** if it had more than the backup. The command says so and copies nothing.
 
 **A server that was killed needs no backup.** Everything that it answered is still there, so just start it again.
 
 ## Update it
 
-1. Make a backup.
+1. [Make a backup](#back-it-up) with the program that you have now. A newer one can change the folder even when it only makes a backup of it, and the older one then refuses both.
 2. Stop the server.
 3. Put the new program in place of the old one, in the way you installed it. For a container, build it again and run `docker rm factkeep`.
 4. Start the server. For a container, that is the last `docker run`.
 
-If a newer version changes how the folder is kept, the older program refuses it. Then go back with your backup.
+If a newer version changes how the folder is kept, the older program refuses it. To use that one again, stop the server, install it, and [go back to your backup](#go-back-to-a-backup). [Save your facts](backup.md) says the same for a store without a server.
 
 ## The log
 

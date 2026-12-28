@@ -73,7 +73,7 @@ The names of fields and settings can still change before 1.0. The [changelog](..
 
 ## SQLite
 
-- **Close every program that uses the store before you copy its file.** While one is open, the newest facts can be in the file next to it, `facts.db-wal`. A copy of only `facts.db` misses them, and nothing warns you.
+- **Close every program that uses the store before you copy its file.** While one is open, the newest facts can be in the file next to it, `facts.db-wal`. A copy of only `facts.db` misses them, and nothing warns you. [Save your facts](backup.md#one-file) shows the whole way.
 - The program must be able to write in the folder, also when you only read.
 - Keep the file on a disk of the computer itself. A network drive was not tested.
 - A newer version of Factkeep can upgrade the file. An older one then refuses it.
@@ -85,6 +85,7 @@ What [`factkeep folder`](folder.md) cannot do, or was not tested for:
 - **It does not find every key.** It knows the keys of some well-known services and lines such as `password: ...`. A password in the middle of a sentence, one that is a single plain word such as `password: teapotlid`, or one in a picture leaves the folder if the rule names that file.
 - **It does not know every order.** It knows them by name and place, and by `@name` in `CLAUDE.md` or `AGENTS.md`. If such a file only says "read plan.md", then `plan.md` can still be written from its page. It also does not notice a block of code that a plugin of an editor runs.
 - **No link comes in,** also not one that stays inside the folder.
+- **It does not notice that the server went back to a backup.** First it is refused, and once the server has as many changes again, it can call a file and its page the same when they are not. [Begin it anew](folder.md#if-the-server-went-back-to-a-backup).
 - **A renamed file is a new page.** The old page goes to the trash with its history.
 - An editor that writes into an open file at the moment in which a file is replaced can lose that one save. Editors that write a new file and rename it do not.
 - A stopped program can leave a file that begins with `.factkeep-`. The next round on the same computer moves its text to the trash there. If another computer left it, or the record was lost, it is only named, and a person deletes it.

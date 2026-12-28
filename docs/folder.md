@@ -118,6 +118,25 @@ If many files are gone, a disk may be missing. If many pages change, move or go 
 
 Two computers can keep the same pages in step, each with its own folder and its own record. Do not copy the record to another computer. If it is lost or copied, the next round begins as the first one did, and overwrites nothing.
 
+### If the server went back to a backup
+
+Do this on each computer that keeps a folder in step, before anyone writes in the space. End `--watch` first. Then put the record aside and name the folder again:
+
+```sh
+mv ~/.config/factkeep/folders/shop-* ~/shop-record-before
+factkeep folder sync shop shop
+```
+
+```text
+2 files in step
+These stay here:
+  notes/door.md: something in it looks like a key or a password: take that out, or leave it here
+```
+
+What changed since the backup is not decided for you: such a file and its page are both left as they are and named, and a file whose page is gone is sent again. The record also holds the trash of this folder, so keep it until you are sure. On Windows it is in `%APPDATA%\factkeep\folders`.
+
+Without this, the next round is refused, because a commit "is not in this store". **Once the server has as many changes again, nothing is refused, and a file can be called the same as a page that differs.**
+
 ### What a page says about it
 
 With each round the program tells the server which pages are not the same as their file. It sends no path and no reason, only where these pages stand. So a page can say whether it is in step, and when that was looked at. If nothing was heard for an hour, it also says that. A folder in which nothing happens is told of every five minutes. An older server is not asked a second time, and if the server cannot be told, the round is good all the same.
