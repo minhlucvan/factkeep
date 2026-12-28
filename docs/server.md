@@ -239,7 +239,7 @@ This is where people read, give out work and decide. [Start](start.md) goes thro
 | **Spaces** | The [pages](#pages), each below its place |
 | **Company** | The handbook, as soon as there is one, and "Policies and mandates": what holds for everybody, and [what may happen without asking you](mandates.md) |
 | **People and agents** | Everyone in the space. Of an agent it shows the job, what it may do and whether it is at work, and its name leads to [its page](#the-page-of-an-agent) |
-| **Tasks** | All tasks, as a table or a board by how far they are. "New" gives an agent work in one line, and the result waits for your yes. For more than one line, see [the first task](agent-team.md#3-the-first-task) |
+| **Tasks** | All tasks, as a table or a board by how far they are. "New" gives an agent work in one line, and the result waits for your yes. For more than one line, see [the first task](agent-team.md#3-the-first-task), and for work in steps [Work that comes again](start.md#work-that-comes-again) |
 | **Journal** | Who did, learned or asked what, the newest first, also for one name. Files that a folder brought in together are one line. Nobody can write there |
 | **Trash** | Pages that were moved there, the last first, each with "Bring it back" |
 
