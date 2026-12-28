@@ -20,6 +20,8 @@ export const placesIn = (place: string, after = ""): string => `/api/pages?${new
 export const foundBy = (words: string): string => `/api/pages/find?${new URLSearchParams({ words })}`;
 /** One page with its text. Without a version it is the newest. */
 export const pageOf = (key: string, version?: number): string => `/api/page?${new URLSearchParams({ key, ...(version && { version: String(version) }) })}`;
+/** What is stored at one place, whether it is a page or not. The answer is `StoredThere`. */
+export const storedAt = (key: string): string => `/v1/store/get ${JSON.stringify({ keys: [key], at: "latest" })}`;
 /** What a yes to this version is about. With `since`, what changed after that one has a mark. */
 export const reviewOf = (key: string, version: number, since?: number): string => `/api/artifact?${new URLSearchParams({ key, version: String(version), ...(since && { since: String(since) }) })}`;
 /** Who changed a page, and when. */
@@ -36,6 +38,8 @@ export const touchedBy = (key: string): string[] => {
   const above = key.split("/").slice(0, -1).join("/");
   return [placesIn(above), besidesOf(key), pageOf(key), belowOf(above), belowOf(key), versionsOf(key), FAVOURITES, TRASH];
 };
+/** All work that goes on. */
+export const GOING_ON = "/v1/runs?going=true";
 /** What agents learned, in one place or in all. */
 export const tipsOf = (scope: string): string => `/api/tips?${new URLSearchParams({ scope })}`;
 export const ACTIVITY = "/api/activity";
@@ -61,6 +65,19 @@ export const journalOf = (by: string | null, after?: string | null, most = 50): 
 export const startOf = (agent: string): string => `/v1/start ${JSON.stringify({ agent })}`;
 /** One file of a page that is a folder. */
 export const fileOf = (key: string, version: number, path: string): string => `/v1/page/file?${new URLSearchParams({ key, version: String(version), path })}`;
+
+/** The steps of a page, by where it stands or by what it is. */
+export const stepsOf = (key: string): string => `/v1/page/steps?${new URLSearchParams({ key })}`;
+export const stepsWith = (id: string): string => `/v1/page/steps?${new URLSearchParams({ id })}`;
+/** What someone finds when they read the steps again. It writes nothing. */
+export const triedSteps = (key: string): string => `/v1/do/steps.read ${JSON.stringify({ key, try: true })}`;
+/** The steps as a work keeps them, at the version that it began with. */
+export const keptSteps = (key: string, version: number): string => `/v1/page/content?${new URLSearchParams({ key, version: String(version), all: "true" })}`;
+/** The pages that work can follow. */
+export const FOLLOWABLE = "/v1/steps";
+/** All work that follows this page, or that was made below it. */
+export const runsOf = (page: string): string => `/v1/runs?${new URLSearchParams({ of: page })}`;
+export const runOf = (run: string): string => `/v1/run?${new URLSearchParams({ run })}`;
 
 const [PAGES, BELOW] = ["/pages", "/pages/"];
 /** What a key can be made of. Whatever else stands in an address stays one word, so that it leads nowhere else. */

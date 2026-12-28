@@ -531,7 +531,7 @@ An agent that knows better words for a page **suggests** them. Only this agent w
 | `factkeep suggestion take-back` | Takes a yes back. The version before the yes comes back as a new one. `--back` names it, so read it first |
 
 - **`--shown` belongs to each decision.** `factkeep suggestion show` gives the word for it. If the suggestion, the page or what was said about a result changed since, nothing is written.
-- **On a server, your own key in `FACTKEEP_KEY` decides,** or you in the browser. The login of a computer does not.
+- **On a server, your own key in `FACTKEEP_KEY` decides.** The login of a computer does not. The app has no page for suggestions yet, so you decide about them here.
 
 ### mandate
 

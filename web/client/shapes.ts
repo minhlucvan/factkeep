@@ -371,8 +371,8 @@ type Named = { called?: Record<string, string>; looks?: Record<string, Look> };
 /** One of several lists in an answer. `total` counts also what is not there. */
 export type Few<One> = { list: One[]; total: number; complete: boolean; next?: string | null };
 
-/** Something that needs the yes of a person. `place` is where that puts a draft. `why` is the reason why a mandate left it. */
-export type NeedsYes = PageAt & Named & { kind: "result" | "agent" | "folder" | "playbook" | "page" | "mandate" | "stopped"; why?: string; title: string; by?: string | null; at: string; task?: string | null; place?: string | null; folder?: string | null; trashed?: boolean };
+/** Something that needs the yes of a person. For `steps` the key is not that of their page. `place` is where that puts a draft. `why` is the reason why a mandate left it. */
+export type NeedsYes = PageAt & Named & { kind: "result" | "agent" | "folder" | "playbook" | "page" | "steps" | "mandate" | "stopped"; why?: string; title: string; by?: string | null; at: string; task?: string | null; place?: string | null; folder?: string | null; trashed?: boolean };
 
 /** A task in which an agent asks a person. */
 export type AgentAsks = { key: string; version: number; title: string; state: string | { waiting: string }; asked_by: string; for?: string | null; changed_at: string };
@@ -495,8 +495,75 @@ export type MandateChanged = { commit: Commit; mandate: string; version: number 
 /** `/v1/do/mandate.ask`. Without `for` no agent here can do it now. */
 export type MandateAsked = { commit: Commit; task: string; for?: string };
 
+/** `/v1/store/get` for one key: what is stored there, or `null`. The app only looks whether something is. */
+export type StoredThere = { records: ({ key: string; version: number } | null)[] };
+
+/** A page as an action names it. Its `id` stays when it moves. */
+export type PageNow = PageAt & { id?: Id };
+
+/** One step, as the words of a page say it. `says` is the whole sentence, and `uses` and `to` are pages. Without `who` a person must choose. */
+export type PageStep = { says: string; title: string; role?: string; who?: string; uses?: Id; to?: Id; is_yes?: boolean };
+/** What was read from a page, who read it, and at which versions. The page itself comes first in `read_from`. */
+export type PageStepsRead = { read_from: { page: Id; version: number }[]; lead?: string; steps: PageStep[]; read_by: string; read_at: string };
+/** `version` is that of the steps, and not that of the page. `nobody_signs` is what to say if no step is a yes. */
+export type StepsAt = { version: number; steps: PageStepsRead; nobody_signs?: string };
+
+/** `/v1/page/steps`: the steps that new work follows, those that wait for a yes, and how much work is at each. `is_older`:
+ * the words changed since a person decided. `run` is there on the page of one work, and `is_list` on the page that lists it. */
+export type PageSteps = { page: PageNow; approved?: StepsAt; waits?: StepsAt; is_older: boolean; at?: number[]; beside?: number; run?: string; is_list?: boolean };
+
+/** `/v1/do/steps.read`. `unsure` is what was not understood, with the step counted from 1. */
+export type StepsRead = { commit: Commit; page: PageNow; steps: PageStepsRead; version?: number; is_new: boolean; unsure: { step: number; why: string }[]; nobody_signs?: string };
+/** `/v1/do/steps.decide` */
+export type StepsDecided = PageSteps & { commit: Commit };
+
+/** `/v1/steps`: the pages with approved steps. `going` is how much work follows one now. */
+export type Followable = { page: PageNow; title: string; steps: number; going: number };
+export type FollowableList = { pages: Followable[]; complete: boolean; next?: string; upto: Commit; unreadable?: { key: string; problem: string }[] };
+
+/** `running`: an agent has its turn. `waits`: only a person can go on. */
+export type WorkStage = "running" | "waits" | "done" | "stopped";
+/** One work that follows a page. `step` is the name of the step that it is at, `doing` that step in a few words, and `who` has it. */
+export type WorkAt = { page: PageNow; title: string; stage: WorkStage; step?: string; doing?: string; who?: string };
+
+/** One line of `/v1/runs`, and what each `/v1/do/run.…` answers. `playbook` is what the work keeps: for a page its steps, at one version. */
+export type RunLine = { run: string; playbook: PageNow; scope: string; stage: "going" | "kept" | "skipped" | "stopped"; started_by: string; started_at: string; decide?: PageAt[]; work?: WorkAt };
+export type RunChanged = RunLine & { commit: Commit };
+/** `/v1/runs`: the newest first. With `of` only the work that follows this page, or that was made below it. */
+export type RunList = { runs: RunLine[]; complete: boolean; next?: string; upto: Commit; unreadable?: { key: string; problem: string }[] };
+
+/** `/v1/do/run.follow`: the page of the new work, and the page that lists all of its kind. */
+export type Followed = { commit: Commit; run: string; page: PageNow; list: PageNow; steps: PageNow; tasks: Record<string, string> };
+
+/** What a person said when they stopped a work or left a step out. */
+export type SaidWhy = { by: string; at: string; why: string };
+/** One result, at its newest version. `is_draft` can go to a `place`, and any other is there already. Without a place it stays with the work. */
+export type Result = { what: PageNow; title: string; is_draft: boolean; place?: string; chosen_by?: string; why?: string };
+export type StepStage = "ready" | "blocked" | "claimed" | "undecided" | "waiting" | "passed" | "skipped" | "dropped";
+/** One step of a work. `name` is what an action takes, such as `step-4`. */
+export type RunStep = { name: string; title: string; says?: string; task: string; stage: StepStage; for?: string; by?: string[]; gave?: PageNow[]; made?: Result[]; stays?: (PageAt & { why: string })[]; blocked_by?: string[]; decide?: PageAt[]; not_for?: string[]; why?: string; skipped?: SaidWhy; noes?: number };
+/** `to` is the earlier step, or who has the step now. */
+export type Happened = { what: "started" | "taken" | "done" | "signed" | "given" | "refused" | "sent_back" | "skipped" | "stopped"; at: string; by: string; step?: string; to?: string; why?: string; gave?: PageNow[] };
+/** `/v1/run`: `sign` is what the next yes is about, and a signature names each of them. */
+export type RunStory = RunLine & { works_on: Record<string, string>; why?: string; steps: RunStep[]; sign?: Result[]; stopped?: SaidWhy; happened?: Happened[] };
+
+/** What the actions of work take: `/v1/do/` and the name. */
+export type WorkAct = {
+  "steps.read": { key: string; saw?: number; try?: boolean };
+  /** `saw` is the version of the steps. A no needs a `text`. */
+  "steps.decide": { key: string; saw: number; what: "approve" | "refuse"; text?: string };
+  "run.follow": { key: string; line: string; list?: string };
+  "run.give": { run: string; step: string; to: string };
+  "run.done": { run: string; step: string; note?: string };
+  /** Names each result that was seen, and where it goes. Without a place it stays with the work. */
+  "run.sign": { run: string; step: string; results: { key: string; saw: number; place?: string }[]; note?: string };
+  "run.send_back": { run: string; to: string; why: string };
+  "run.place": { run: string; result: string; saw: number; place?: string };
+  "run.stop": { run: string; why: string };
+};
+
 /** A step of work that waits for this person, or for nobody in work that they started. `is_yes`: they sign it. */
-export type WaitsForMe = { run: string; page: PageAt; title: string; stage: "running" | "waits" | "done" | "stopped"; step?: string | null; doing?: string | null; who?: string | null; is_yes?: boolean; why?: string | null; at: string };
+export type WaitsForMe = WorkAt & { run: string; is_yes?: boolean; why?: string; at: string };
 
 /** `/v1/today`: what a person has to look at. `own` is what they changed after their own yes, and `stopped` what a mandate left to them. */
 export type Today = { stopped?: Few<NeedsYes>; mandates?: MandateDay[]; sample?: Sampled[]; yes?: Few<NeedsYes>; own?: Few<NeedsYes>; mine?: Few<WaitsForMe>; questions?: Few<AgentAsks>; news?: Few<NewsLine>; upto: Commit; complete: boolean; unreadable?: { key: string; problem: string }[] };
@@ -519,7 +586,8 @@ export type TaskLine = PageAt & { title: string; state: TaskState; asked_by: str
 export type Tasks = { lines: (TaskLine & { stage: Stage })[]; total: number; counts: Partial<Record<Stage, number>>; agents?: Record<string, number>; askers?: Record<string, number>; scopes?: Record<string, number>; upto: Commit; complete: boolean; next?: string | null; unreadable?: { key: string; problem: string }[] };
 
 /** What stands in a task. A claim fixes `inputs` and the pages in `applies`. A draft waits in `drafts` until a yes puts it
- * at its `place`, and then it `stands` there. */
+ * at its `place`, and then it `stands` there. One that `stays` came from a step: there `place` is only what its agent wished
+ * for, and the steps or the choice of a person count. */
 export type Task = {
   title: string;
   goal: string;
@@ -534,7 +602,7 @@ export type Task = {
   needs_yes?: boolean;
   inputs?: { key: string; version?: number | null; newest?: boolean }[];
   outputs?: PageAt[];
-  drafts?: { key: string; place: string; stands?: PageAt | null }[];
+  drafts?: { key: string; place: string; stands?: PageAt | null; stays?: boolean; chosen?: { place?: string | null; by: string } | null }[];
   applies?: (PageAt & { approved: boolean })[];
   locks?: string[];
   asked: number;

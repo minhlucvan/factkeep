@@ -48,6 +48,15 @@ export const mandateAddress = (key: string): string => `/trust/${key.replace(/^m
 /** The mandate at such an address. */
 export const mandateAt = (name: string): string => (isMandate(name) ? name : `mandates/${name}`);
 
+/** The longest name that is still easy to read in an address. */
+const LONGEST = 60;
+/** The name of a page in its address, from its title. A title without such letters has none, and its page is a `page`. */
+export function nameFrom(title: string): string {
+  const letters = title.toLowerCase().replaceAll("đ", "d").replaceAll("ß", "ss").normalize("NFKD").replace(/\p{M}/gu, "");
+  const name = letters.replace(/[^a-z0-9]+/g, "-").slice(0, LONGEST).replace(/^-+|-+$/g, "");
+  return name || "page";
+}
+
 /** The whole way to a place, for where two of them end the same. */
 export const wayName = (key: string): string => [...parents(key), key].map((one) => placeName(one)).join(" / ");
 

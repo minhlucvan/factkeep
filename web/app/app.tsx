@@ -10,6 +10,7 @@ import { Found } from "./found/index.tsx";
 import { Frame } from "./frame/index.tsx";
 import { Journal } from "./journal/index.tsx";
 import { Later, Part } from "./later.tsx";
+import { NewPage } from "./new-page.tsx";
 import { OnePage } from "./page/index.tsx";
 import { People } from "./people/index.tsx";
 import { toPage, useHeights } from "./heights.ts";
@@ -144,7 +145,7 @@ function Inside({ space }: { space: Space }) {
     <SpaceContext value={space}>
       <GoingContext value={going}>
         <TellingContext value={telling}>
-          <Frame at={at} news={space.isAway ? "The server does not answer. This page tries again by itself." : news} onNews={space.isAway ? undefined : () => setNews("")}>
+          <Frame at={at} adds={<NewPage />} news={space.isAway ? "The server does not answer. This page tries again by itself." : news} onNews={space.isAway ? undefined : () => setNews("")}>
             {drawn(place)}
           </Frame>
           <Toast said={said} onEnd={() => setSaid(undefined)} />

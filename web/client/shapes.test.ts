@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import type { Accepted, AcceptedWay, Agents, Assigned, AtWork, Beginning, Called, ChangedCollection, Computer, Favourites, FieldRefused, FieldSet, Found, Head, Journal, Keys, LeftOver, Logins, MadeKey, MandateAsked, MandateChanged, MandateList, MandateStory, Me, Members, NewsTold, Page, PageSaved, Places, Reviewed, RoleSet, Rows, SpaceMade, Spaces, StartText, TaskLine, Tasks, TaskStory, TextFile, Tips, Today, Trash, Tried, Trust, Undone, Versions } from "./shapes.ts";
+import type { Accepted, AcceptedWay, Agents, Assigned, AtWork, Beginning, Called, ChangedCollection, Computer, Favourites, FieldRefused, FieldSet, FollowableList, Followed, Found, Head, Journal, Keys, LeftOver, Logins, MadeKey, MandateAsked, MandateChanged, MandateList, MandateStory, Me, Members, NeedsYes, NewsTold, Page, PageSaved, PageSteps, PageStepsRead, Places, Reviewed, RoleSet, Rows, RunChanged, RunList, RunStory, SpaceMade, Spaces, StartText, StepsDecided, StepsRead, StoredThere, TaskLine, Task, Tasks, TaskStory, TextFile, Tips, Today, Trash, Tried, Trust, Undone, Versions, WaitsForMe } from "./shapes.ts";
 
 // A Rust test reads the part between the two marks as JSON, and compares each with a real answer. TypeScript compares
 // them with the types. So neither can change alone. `fr\u006fm` is written so that `cargo xtask check` does not take it
@@ -869,7 +869,375 @@ const samples = /* samples */ {
     "upto": 19
   },
   "mandate_asked": { "commit": 19, "for": "agents/writer", "task": "sys/tasks/2026-02-06-6ed03d6a9fd0/mandate" },
-  "mandate_changed": { "commit": 21, "mandate": "mandates/tea-prices", "version": 3 }
+  "mandate_changed": { "commit": 21, "mandate": "mandates/tea-prices", "version": 3 },
+  "steps_wait": [
+    { "key": "sys/steps/f1-2-v3h4", "version": 1, "kind": "steps", "title": "How we release", "by": "people/ana", "at": "2026-02-06T09:00:00Z" }
+  ],
+  "drafts": [
+    { "key": "sys/drafts/2026-02-06-6ed03d6a9fd0/step-1/1", "place": "release/news", "stays": true, "chosen": { "place": "news/14", "by": "people/ana" } }
+  ],
+  "steps_read": {
+    "commit": 7,
+    "page": {
+      "id": "F1-2-V3H4",
+      "key": "handbook/release",
+      "version": 1
+    },
+    "steps": {
+      "read_from": [
+        {
+          "page": "F1-2-V3H4",
+          "version": 1
+        }
+      ],
+      "steps": [
+        {
+          "says": "The maker goes through Checks and puts it into News.",
+          "title": "Goes through Checks",
+          "role": "Maker",
+          "who": "agents/builder",
+          "uses": "F1-3-V3H4",
+          "to": "F1-4-V3H4"
+        },
+        {
+          "says": "The owner signs it.",
+          "title": "Signs it",
+          "role": "Owner",
+          "who": "people/ana",
+          "is_yes": true
+        }
+      ],
+      "read_by": "people/ana",
+      "read_at": "2026-02-06T09:00:00Z"
+    },
+    "version": 1,
+    "is_new": true,
+    "unsure": []
+  },
+  "steps_decided": {
+    "commit": 8,
+    "page": {
+      "id": "F1-2-V3H4",
+      "key": "handbook/release",
+      "version": 1
+    },
+    "approved": {
+      "version": 1,
+      "steps": {
+        "read_from": [
+          {
+            "page": "F1-2-V3H4",
+            "version": 1
+          }
+        ],
+        "steps": [
+          {
+            "says": "The maker goes through Checks and puts it into News.",
+            "title": "Goes through Checks",
+            "role": "Maker",
+            "who": "agents/builder",
+            "uses": "F1-3-V3H4",
+            "to": "F1-4-V3H4"
+          },
+          {
+            "says": "The owner signs it.",
+            "title": "Signs it",
+            "role": "Owner",
+            "who": "people/ana",
+            "is_yes": true
+          }
+        ],
+        "read_by": "people/ana",
+        "read_at": "2026-02-06T09:00:00Z"
+      }
+    },
+    "is_older": false,
+    "at": [
+      0,
+      0
+    ]
+  },
+  "steps": {
+    "page": {
+      "id": "F1-2-V3H4",
+      "key": "handbook/release",
+      "version": 1
+    },
+    "approved": {
+      "version": 1,
+      "steps": {
+        "read_from": [
+          {
+            "page": "F1-2-V3H4",
+            "version": 1
+          }
+        ],
+        "steps": [
+          {
+            "says": "The maker goes through Checks and puts it into News.",
+            "title": "Goes through Checks",
+            "role": "Maker",
+            "who": "agents/builder",
+            "uses": "F1-3-V3H4",
+            "to": "F1-4-V3H4"
+          },
+          {
+            "says": "The owner signs it.",
+            "title": "Signs it",
+            "role": "Owner",
+            "who": "people/ana",
+            "is_yes": true
+          }
+        ],
+        "read_by": "people/ana",
+        "read_at": "2026-02-06T09:00:00Z"
+      }
+    },
+    "is_older": false,
+    "at": [
+      0,
+      1
+    ]
+  },
+  "followable": {
+    "pages": [
+      {
+        "page": {
+          "id": "F1-2-V3H4",
+          "key": "handbook/release",
+          "version": 1
+        },
+        "title": "How we release",
+        "steps": 2,
+        "going": 1
+      }
+    ],
+    "complete": true,
+    "upto": 11
+  },
+  "followed": {
+    "commit": 9,
+    "run": "sys/runs/2026-02-06-6ed03d6a9fd0",
+    "page": {
+      "id": "F1-2-V3H4",
+      "key": "handbook/release/release-14",
+      "version": 1
+    },
+    "list": {
+      "id": "F1-2-V3H4",
+      "key": "handbook/release",
+      "version": 1
+    },
+    "steps": {
+      "key": "sys/steps/f1-2-v3h4",
+      "version": 1
+    },
+    "tasks": {
+      "step-1": "sys/tasks/2026-02-06-6ed03d6a9fd0/step-1",
+      "step-2": "sys/tasks/2026-02-06-6ed03d6a9fd0/step-2"
+    }
+  },
+  "runs": {
+    "runs": [
+      {
+        "run": "sys/runs/2026-02-06-6ed03d6a9fd0",
+        "playbook": {
+          "key": "sys/steps/f1-2-v3h4",
+          "version": 1
+        },
+        "scope": "handbook",
+        "stage": "going",
+        "started_by": "people/ana",
+        "started_at": "2026-02-06T09:00:00Z",
+        "work": {
+          "page": {
+            "id": "F1-2-V3H4",
+            "key": "handbook/release/release-14",
+            "version": 1
+          },
+          "title": "Release 14",
+          "stage": "waits",
+          "step": "step-2",
+          "doing": "Signs it",
+          "who": "people/ana"
+        }
+      }
+    ],
+    "complete": true,
+    "upto": 11
+  },
+  "run": {
+    "run": "sys/runs/2026-02-06-6ed03d6a9fd0",
+    "playbook": {
+      "key": "sys/steps/f1-2-v3h4",
+      "version": 1
+    },
+    "scope": "handbook",
+    "stage": "going",
+    "started_by": "people/ana",
+    "started_at": "2026-02-06T09:00:00Z",
+    "work": {
+      "page": {
+        "id": "F1-2-V3H4",
+        "key": "handbook/release/release-14",
+        "version": 1
+      },
+      "title": "Release 14",
+      "stage": "waits",
+      "step": "step-2",
+      "doing": "Signs it",
+      "who": "people/ana"
+    },
+    "works_on": {},
+    "steps": [
+      {
+        "name": "step-1",
+        "title": "Goes through Checks",
+        "says": "The maker goes through Checks and puts it into News.",
+        "task": "sys/tasks/2026-02-06-6ed03d6a9fd0/step-1",
+        "stage": "passed",
+        "for": "agents/builder",
+        "by": [
+          "agents/builder"
+        ],
+        "gave": [
+          {
+            "key": "sys/drafts/2026-02-06-6ed03d6a9fd0/step-1/1",
+            "version": 1
+          }
+        ],
+        "made": [
+          {
+            "what": {
+              "key": "sys/drafts/2026-02-06-6ed03d6a9fd0/step-1/1",
+              "version": 1
+            },
+            "title": "News of 14",
+            "is_draft": true,
+            "place": "news/news"
+          }
+        ]
+      },
+      {
+        "name": "step-2",
+        "title": "Signs it",
+        "says": "The owner signs it.",
+        "task": "sys/tasks/2026-02-06-6ed03d6a9fd0/step-2",
+        "stage": "ready",
+        "for": "people/ana"
+      }
+    ],
+    "sign": [
+      {
+        "what": {
+          "key": "sys/drafts/2026-02-06-6ed03d6a9fd0/step-1/1",
+          "version": 1
+        },
+        "title": "News of 14",
+        "is_draft": true,
+        "place": "news/news"
+      }
+    ],
+    "happened": [
+      {
+        "what": "started",
+        "at": "2026-02-06T09:00:00Z",
+        "by": "people/ana"
+      },
+      {
+        "what": "taken",
+        "at": "2026-02-06T09:00:00Z",
+        "by": "agents/builder",
+        "step": "step-1"
+      },
+      {
+        "what": "done",
+        "at": "2026-02-06T09:00:00Z",
+        "by": "agents/builder",
+        "step": "step-1",
+        "why": "It is short.",
+        "gave": [
+          {
+            "key": "sys/drafts/2026-02-06-6ed03d6a9fd0/step-1/1",
+            "version": 1
+          }
+        ]
+      }
+    ]
+  },
+  "kept_steps": {
+    "read_from": [
+      {
+        "page": "F1-2-V3H4",
+        "version": 1
+      }
+    ],
+    "steps": [
+      {
+        "says": "The maker goes through Checks and puts it into News.",
+        "title": "Goes through Checks",
+        "role": "Maker",
+        "who": "agents/builder",
+        "uses": "F1-3-V3H4",
+        "to": "F1-4-V3H4"
+      },
+      {
+        "says": "The owner signs it.",
+        "title": "Signs it",
+        "role": "Owner",
+        "who": "people/ana",
+        "is_yes": true
+      }
+    ],
+    "read_by": "people/ana",
+    "read_at": "2026-02-06T09:00:00Z"
+  },
+  "waits_for_me": [
+    {
+      "run": "sys/runs/2026-02-06-6ed03d6a9fd0",
+      "page": {
+        "id": "F1-2-V3H4",
+        "key": "handbook/release/release-14",
+        "version": 1
+      },
+      "title": "Release 14",
+      "stage": "waits",
+      "step": "step-2",
+      "doing": "Signs it",
+      "who": "people/ana",
+      "is_yes": true,
+      "at": "2026-02-06T09:00:00Z"
+    }
+  ],
+  "run_changed": {
+    "commit": 12,
+    "run": "sys/runs/2026-02-06-6ed03d6a9fd0",
+    "playbook": {
+      "key": "sys/steps/f1-2-v3h4",
+      "version": 1
+    },
+    "scope": "handbook",
+    "stage": "going",
+    "started_by": "people/ana",
+    "started_at": "2026-02-06T09:00:00Z",
+    "work": {
+      "page": {
+        "id": "F1-2-V3H4",
+        "key": "handbook/release/release-14",
+        "version": 1
+      },
+      "title": "Release 14",
+      "stage": "waits",
+      "step": "step-2",
+      "doing": "Signs it",
+      "who": "people/ana"
+    }
+  },
+  "stored": {
+    "records": [
+      null
+    ]
+  }
 } /* end */ satisfies {
   news: NewsTold;
   head: Head;
@@ -922,6 +1290,19 @@ const samples = /* samples */ {
   undone: Undone;
   mandate_asked: MandateAsked;
   mandate_changed: MandateChanged;
+  steps_wait: NeedsYes[];
+  drafts: Task["drafts"];
+  steps_read: StepsRead;
+  steps_decided: StepsDecided;
+  steps: PageSteps;
+  followable: FollowableList;
+  followed: Followed;
+  runs: RunList;
+  run: RunStory;
+  kept_steps: PageStepsRead;
+  waits_for_me: WaitsForMe[];
+  run_changed: RunChanged;
+  stored: StoredThere;
 };
 
 test("the samples are JSON, as the server would send them", () => {

@@ -1,4 +1,4 @@
-import type { AgentAsks, Look as Known, MandateChange, MandateDay, NeedsYes, NewsLine, Sampled } from "../../client/shapes.ts";
+import type { AgentAsks, Few, Look as Known, MandateChange, MandateDay, NeedsYes, NewsLine, Sampled, Today, WaitsForMe } from "../../client/shapes.ts";
 import type { Look } from "../../design/tile.tsx";
 import { broughtBy, changedInLines, folderName, isFolder, pageAddress, taskAddress, whatMoved, whoDid } from "../journal/index.tsx";
 import { LOOKS, lookOf } from "../looks.ts";
@@ -9,7 +9,8 @@ export type DayRow = {
   id: string;
   look: Look;
   name: string;
-  to: string;
+  /** Nothing as long as it is not known. */
+  to: string | undefined;
   says: string[];
   /** What the row is about, for a screen reader and under the pointer. The design does not write it. */
   about?: string;
@@ -21,6 +22,7 @@ export type DayRow = {
 };
 
 const FOLDER: Look = { sign: "folder", tone: "grey" };
+const WORK: Look = { sign: "list", tone: "blue" };
 const QUESTION: Look = { sign: "pen", tone: "yellow" };
 /** How much of a question stands there. All of it stands with its task. */
 const LONGEST = 400;
@@ -31,13 +33,33 @@ const called = (key: string, title: string) => (isHandbook(key) ? nameOf(key) : 
 /** A handbook gets its yes where its tools and its rights stand too, and a mandate where all that it says stands. */
 const addressOf = (key: string) => (isMandate(key) ? mandateAddress(key) : key.startsWith("agents/") ? `/w/${key}` : pageAddress(key));
 
-/** What waits for the yes of this person, and why. */
-export function yesRow(one: NeedsYes, me: string): DayRow {
+/** What needs this person, the oldest first: what waits for a yes, and the steps of work that are theirs. */
+export function needed({ yes, mine }: Today, decides: boolean): Few<NeedsYes | WaitsForMe> {
+  const both = [decides ? yes : undefined, mine].filter((few) => few !== undefined);
+  const list = both.flatMap((few): (NeedsYes | WaitsForMe)[] => few.list).sort((one, other) => Date.parse(one.at) - Date.parse(other.at));
+  return { list, total: both.reduce((sum, { total }) => sum + total, 0), complete: both.every(({ complete }) => complete) };
+}
+
+/** Whether nothing is new, and nothing waits for this person. */
+export const isCalm = (day: Today, decides: boolean): boolean => !needed(day, decides).total && !(decides && day.stopped?.total) && !day.questions?.total && !day.news?.total;
+
+/** A step of work that waits for this person. */
+export function mineRow({ run, page, title, doing, why: reason, at }: WaitsForMe): DayRow {
+  return { id: run, look: WORK, name: title, to: pageAddress(page.key), says: [doing ? `Waits for you: ${doing}` : "Waits for you"], ...(reason && { about: reason }), by: null, at, isTimeless: true };
+}
+
+const STEPS = "sys/steps/";
+/** The steps that were read from a page are kept below its id, and a person reads them on the page itself. */
+export const pageOfSteps = ({ kind, key }: NeedsYes): string | undefined => (kind === "steps" && key.startsWith(STEPS) ? key.slice(STEPS.length) : undefined);
+
+/** What waits for the yes of this person, and why. `page` is the one that the steps are from. */
+export function yesRow(one: NeedsYes, me: string, page?: string): DayRow {
   return {
     id: one.key,
-    look: looks(one.place ?? one.key, one.looks),
+    look: looks(one.place ?? page ?? one.key, one.looks),
     name: called(one.key, one.title),
-    to: addressOf(one.key),
+    // Where steps are kept is no page to read.
+    to: pageOfSteps(one) === undefined ? addressOf(one.key) : page && pageAddress(page),
     says: [why(one, whoDid(one.by, me)), one.place ? `It goes to ${[...parents(one.place), one.place].map((key) => placeName(key)).join(" / ")}` : ""].filter(Boolean),
     by: null,
     at: one.at,
@@ -78,6 +100,8 @@ function why({ kind, version, folder, trashed, why: reason }: NeedsYes, who: str
       return isNew ? `${who} suggested what comes in` : `${who} changed what comes in`;
     case "playbook":
       return isNew ? `${who} wrote this playbook` : `${who} changed this playbook`;
+    case "steps":
+      return "New steps were read from the text. Are they right?";
     case "mandate":
       return isNew ? `${who} asks to do something without asking you` : `${who} changed what happens without asking you`;
     case "page":

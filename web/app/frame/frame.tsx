@@ -6,8 +6,9 @@ import { Finding, FinderContext } from "./finding.tsx";
 import { SideContext, SideList } from "./side.tsx";
 import "./frame.css";
 
-/** The list at the side, the box to look for something, and what a person has to know. The page itself brings its bar. */
-export function Frame({ news, onNews, at, children }: { news: string; onNews: (() => void) | undefined; at: string; children: ReactNode }) {
+/** The list at the side, the box to look for something, and what a person has to know. The page itself brings its bar.
+ * `adds` is the way to a new page. It uses this folder, so it comes from outside. */
+export function Frame({ news, onNews, at, adds, children }: { adds: ReactNode; news: string; onNews: (() => void) | undefined; at: string; children: ReactNode }) {
   const isNarrow = useIsNarrow();
   const [isHidden, setHidden] = useState(false);
   const [isAbove, setAbove] = useState(false);
@@ -57,7 +58,7 @@ export function Frame({ news, onNews, at, children }: { news: string; onNews: ((
             }}
           >
             {context.isAbove && <div className="beside" onClick={hide} />}
-            <SideList onHide={hide} onFind={() => find()} />
+            <SideList onHide={hide} onFind={() => find()} adds={adds} />
           </div>
         )}
         <main id="main">

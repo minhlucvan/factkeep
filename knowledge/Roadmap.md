@@ -23,7 +23,7 @@ It began as a command line for a wiki: [[D-wiki-command-line-first]]. The owner 
 
 A part that does not hold is left out, and the limits say so. No check is made weaker for a date.
 
-**Not in 0.1:** suggestions, documents without a task, playbooks in the app, a runner as a service, editing Office files, scripts in a box, sources that are read by themselves, hiding pages inside a space, formulas, libraries for Python and TypeScript, S3.
+**Not in 0.1:** a page for suggestions in the app (agents can hand them in, and the command line decides them), documents without a task, playbooks in the app, a runner as a service, editing Office files, scripts in a box, sources that are read by themselves, hiding pages inside a space, formulas, libraries for Python and TypeScript, S3.
 
 **The gate that was set for the wiki:** it does the first vault's daily work with no hand-written line changed, finds more stale facts than the two baselines, never shows a later fact in a past view, and cuts what an agent reads to catch up by ten times.
 

@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from "react";
 
-import type { Agents, AtWork, Journal, Stands, StartText, TextFile, Tips } from "../../client/shapes.ts";
+import type { Agents, AtWork, Journal, PageSteps, RunList, Stands, StartText, TextFile, Tips } from "../../client/shapes.ts";
 import { Refusal } from "../../client/wire.ts";
 import { Button } from "../../design/button.tsx";
 import { Label } from "../../design/label.tsx";
@@ -15,17 +15,20 @@ import { Page, PageMenu, Star, Versions, Waiting } from "../frame/index.tsx";
 import { rowsOf, taskAddress, TONES } from "../journal/index.tsx";
 import { LOOKS, lookOf } from "../looks.ts";
 import { Standing, useEveryone, type One } from "../people/index.tsx";
-import { AGENTS, AT_WORK, fileOf, journalOf, startOf, tipsOf, TODAY } from "../questions.ts";
+import { AGENTS, AT_WORK, fileOf, GOING_ON, journalOf, startOf, stepsWith, tipsOf, TODAY } from "../questions.ts";
 import { Reading } from "../reading/index.tsx";
 import { toPage } from "../heights.ts";
 import { GiveWork } from "../tasks/index.tsx";
-import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
+import { followed } from "../starting.tsx";
+import { useAnswer, useGoing, useSpace, useTelling, useWatching } from "../using.tsx";
 import { ago, nameOf, plainTitle, whyOf } from "../words.ts";
 import { madeIn, withoutWho } from "./made.ts";
+import { worksFor } from "./turn.ts";
 import "./agents.css";
 
 type Line = Agents["agents"][number];
 
+const WORK: Look = { sign: "list", tone: "blue" };
 /** So many results a person reads before they decide. */
 const RESULTS = 5;
 /** So many of its last acts and of the pages that it made stand here. All of them are in the journal. */
@@ -67,7 +70,7 @@ function Tools({ line, title }: { line: Line; title: string }) {
   const can: Record<string, MenuItem & { does?: () => void }> = {
     work: { id: "work", name: "Give work", says: `To ${nameOf(line.agent)}`, sign: "people", isLeading: true, does: () => setGiving(true) },
     trial: { id: "trial", name: "Put it on trial", says: "Its next five results wait for a yes", sign: "clock", does: () => place(ON_TRIAL) },
-    out: { id: "out", name: "Let it go", says: "It gets no work. All that it wrote stays", sign: "close", does: () => place("out") },
+    out: { id: "out", name: "Let it go", says: "It gets no work and reads nothing here. All that it wrote stays", sign: "close", does: () => place("out") },
     back: { id: "back", name: "Take it back into the team", sign: "tick", does: () => place("team") },
   };
   const isOut = line.stands === "out";
@@ -135,7 +138,7 @@ function About({ one, line, title, hasAdmin }: { one: One; line: Line; title: st
       <div className="tiptap">
         <Handbook line={line} title={title} />
         <div className="panel">
-          <WorksOn works={works} isOut={line.stands === "out"} />
+          <WorksOn agent={line.agent} works={works} isOut={line.stands === "out"} />
           <Part name={`Where ${title} works`}>
             <Row look={LOOKS.space} name={me.title} to="/pages" says={line.seat.place} />
           </Part>
@@ -165,7 +168,7 @@ function About({ one, line, title, hasAdmin }: { one: One; line: Line; title: st
 }
 
 /** One of several things in a part. All of it can be pressed. */
-function Row({ look, name, to, says, at }: { look: Look; name: string; to: string; says?: string; at?: string }) {
+function Row({ look, name, to, says, at, beside }: { look: Look; name: string; to: string; says?: string; at?: string; beside?: string }) {
   const { href, onOpen } = useGoing().link(to);
   return (
     <a className="ln" href={href} onClick={onOpen}>
@@ -175,6 +178,7 @@ function Row({ look, name, to, says, at }: { look: Look; name: string; to: strin
       </b>
       <span className="x">{says}</span>
       {at && <When at={at} />}
+      {beside && <span className="soft r">{beside}</span>}
     </a>
   );
 }
@@ -231,7 +235,7 @@ function usePlacing({ agent }: Line, title: string): { isSending: boolean; place
   const { go } = useGoing();
   const [isSending, setSending] = useState(false);
   const old = [AGENTS, AT_WORK, TODAY];
-  const words = (stands: Stands): string => (stands === "out" ? `${title} is not in the team, and gets no work.` : stands === "team" ? `${title} is in the team. Its results need no yes of their own.` : `${title} is on trial. Its next ${stands.trial.results} results wait for a yes.`);
+  const words = (stands: Stands): string => (stands === "out" ? `${title} is not in the team. It gets no work and reads nothing here.` : stands === "team" ? `${title} is in the team. Its results need no yes of their own.` : `${title} is on trial. Its next ${stands.trial.results} results wait for a yes.`);
   /** Someone may have decided otherwise before the way back is pressed, and then nothing is undone. */
   const back = async (done: number | undefined, wasOut: boolean) => {
     const meanwhile = () => {
@@ -320,14 +324,30 @@ function Handbook({ line, title }: { line: Line; title: string }) {
 }
 
 /** One that was let go can still hold a task, and then nobody else does it. */
-function WorksOn({ works, isOut }: { works: AtWork["agents"][number] | undefined; isOut: boolean }) {
-  if (!works?.works.length) return null;
+function WorksOn({ agent, works, isOut }: { agent: string; works: AtWork["agents"][number] | undefined; isOut: boolean }) {
+  const { answers } = useSpace();
+  const { value } = useAnswer<RunList>(GOING_ON);
+  const runs = value?.runs ?? [];
+  const pages = [...new Set(runs.flatMap((one) => followed(one) ?? []))];
+  useWatching(pages.map((id) => stepsWith(id)));
+  const turns = worksFor(agent, runs, (id) => answers.read(stepsWith(id)).answer?.value as PageSteps | undefined);
+  const tasks = [...(works?.works ?? [])];
+  // The task of a step is the same work once more.
+  for (const { isOwn, doing } of turns) {
+    const at = isOwn ? tasks.findIndex(({ title }) => title === doing) : -1;
+    if (at >= 0) tasks.splice(at, 1);
+  }
+  if (!tasks.length && !turns.length) return null;
+  const further = works ? works.works_total - works.works.length : 0;
   return (
     <Part name={isOut ? "Still holds" : "Works on now"}>
-      {works.works.map(({ task, title }) => (
+      {turns.map(({ run, name, to, says, at }) => (
+        <Row key={run} look={WORK} name={name} to={to} says={says} beside={at} />
+      ))}
+      {tasks.map(({ task, title }) => (
         <Row key={task} look={LOOKS.tasks} name={plainTitle(title)} to={taskAddress(task)} />
       ))}
-      {works.works_total > works.works.length && <p className="soft">{`And ${works.works_total - works.works.length} more.`}</p>}
+      {further > 0 && <p className="soft">{`And ${further} more.`}</p>}
     </Part>
   );
 }
