@@ -195,8 +195,6 @@ A key opens one workspace, under one name and with one role. A request that name
 | `approve` | Also approve or refuse a version, write facts that are not proposed, and answer for tasks that wait |
 | `manage` | Also make and end keys of the workspace in the browser |
 
-**Every key of a space reads all of it,** whatever its role. No page is closed to some of them in this version. That is so, too, for the words and the cover that a person puts on their own Today: nobody else can change them, and everyone can read them.
-
 - **An agent never accepts.** A name below `agents/` gets at most `work`, and what it writes is `proposed` until a person approves it.
 - **The server says who wrote.** The name on each version comes from the key. The model and the session are what the writer says.
 - The server keeps only a SHA-256 of each key, so it cannot show one again.
@@ -275,7 +273,7 @@ This is where people read, give out work and decide. [Start](start.md) goes thro
 - **A property that someone else changed** says so on its line: "310, was 340, changed by Di". "Seen" takes the marks away, for you alone. A property that is gone has no line, so a box says it.
 - **The handbook of an agent and the rule of a folder** are read the same way: first the words, then what they allow, then the yes. "Versions, sources and how it is stored" shows everything else.
 - **"Versions"** at the top has all of them, and "Bring it back" makes an old one the newest. What a folder brought says so, with the program that brought it. Nobody knows which person changed the file.
-- **"Move to the trash"** is in the menu with three dots. The page is then in no list and no search. The pages below it stay where they are. All versions stay, and "Bring it back", on its page or under **Trash**, undoes it. If the page is also a file in a folder in step, that file moves to a trash on that computer.
+- **"Move to the trash"** is in the menu with three dots. The page is then in no list and no search. All versions stay, and "Bring it back", on its page or under **Trash**, undoes it. If the page is also a file in a folder in step, that file moves to a trash on that computer. The trash takes this one page: what stands below it stays where it is. A [mandate](mandates.md) below it goes on accepting changes too, and the menu of the page says how many there are. To stop one, pause it or move it to the trash itself.
 
 ### The page of an agent
 
@@ -299,7 +297,7 @@ Its handbook is the text of the page. Below it stand what it works on, what it d
 
 ## Several spaces
 
-A space is a wall, and there is none inside it: everyone in a space can read all of its pages. A person or an agent reaches only the spaces that they have a login for, with the role that they have in that one. No answer says whether another space exists.
+A space is a wall. A person or an agent reaches only the spaces that they have a login for, with the role that they have in that one. No answer says whether another space exists.
 
 - **One browser can be signed in to several.** Press the name of the space at the top of the side. It lists your spaces, and "Add a space with a key" adds one. The address then says which space a page shows, such as `/s/3fa9c1d27b604e15/artifacts`.
 - **Make one more** in the same place, if you look after a space. It shows the key of the new one once. From your first space, 100 can be made.
@@ -344,19 +342,17 @@ factkeep server run team
 - **What was written after the backup is gone** from this server. Keep `team-broken` until you are sure that you do not need it.
 - **Keys go back too.** End those again that you ended since the backup. Make those again that you made since.
 - **Start programs that follow changes again, from the number 0.** The number that they remember is from the time after the backup. The server refuses it with `unknown_commit`, but only until it has as many changes again.
-- **Begin each [folder in step](folder.md#if-the-server-went-back-to-a-backup) anew,** before anyone writes here. Else it can later say that a file and its page are the same when they are not.
-- **Begin each [copy in Git or a database](edges.md) anew** if it had more than the backup. The command says so and copies nothing.
 
 **A server that was killed needs no backup.** Everything that it answered is still there, so just start it again.
 
 ## Update it
 
-1. [Make a backup](#back-it-up) with the program that you have now. A newer one can change the folder even when it only makes a backup of it, and the older one then refuses both.
+1. Make a backup.
 2. Stop the server.
 3. Put the new program in place of the old one, in the way you installed it. For a container, build it again and run `docker rm factkeep`.
 4. Start the server. For a container, that is the last `docker run`.
 
-If a newer version changes how the folder is kept, the older program refuses it. To use that one again, stop the server, install it, and [go back to your backup](#go-back-to-a-backup). [Save your facts](backup.md) says the same for a store without a server.
+If a newer version changes how the folder is kept, the older program refuses it. Then go back with your backup.
 
 ## The log
 

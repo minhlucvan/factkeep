@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
-import type { Called, ChangedCollection, Column, Commit, Face, Held, Kind, Page as PageShown, PageAt, PageSteps } from "../../client/shapes.ts";
+import type { Called, ChangedCollection, Column, Commit, Face, Held, Kind, MandateList, Page as PageShown, PageAt, PageSteps } from "../../client/shapes.ts";
 import type { Space } from "../../client/space.ts";
 import { Refusal } from "../../client/wire.ts";
 import { Below, hasWords, LinkedContext, linkedIn, LivesIn, OUTSIDE, partsOf, Text, whereTo, type Rows } from "../folder/index.tsx";
@@ -8,8 +8,7 @@ import { addressOf, Adds, Page, PageMenu, type KindOfProperty, type PageLook, St
 import { toPage } from "../heights.ts";
 import { lookOf } from "../looks.ts";
 import { usePlace } from "../place.ts";
-import { belowOf, besidesOf, calledOf, folderAddress, pageOf, placesIn, rowsOf, stepsOf, TODAY, touchedBy, TRUST, versionsOf } from "../questions.ts";
-import { goesToo } from "../trash/index.tsx";
+import { belowOf, besidesOf, calledOf, folderAddress, MANDATES, pageOf, placesIn, rowsOf, stepsOf, TODAY, touchedBy, TRUST, versionsOf } from "../questions.ts";
 import { copyName, forPrograms } from "../programs.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { hasNoSteps, lookOfResult, useReading, Way } from "../work/index.tsx";
@@ -27,6 +26,7 @@ import { lookNow } from "./icon.ts";
 import { InsideSpace, isListOf, isSpace, tableAddress } from "./inside.tsx";
 import { isResult, useJudged } from "./judged.tsx";
 import { coming } from "./coming.ts";
+import { beforeTrash } from "./thrown.ts";
 import { NoPage, ToWhatIsThere, useEmpty } from "./empty.tsx";
 import type { Writing } from "./editor/index.tsx";
 import { copyPage, makePage, wasBegun } from "./making.ts";
@@ -225,6 +225,10 @@ function Written({ page, title, look: lookOfPage, way, query, isNew = false, ofW
   const [text, setText] = useState<"wanted" | "there" | undefined>(isNew ? "there" : undefined);
   if (text === undefined && (hasWords(parts) || isAList === false)) setText("there");
   const hides = text === undefined && isList;
+  const { one: listed } = usePlace(key);
+  // Asked only with the menu open, because every page comes here.
+  const [isMenuOpen, setMenuOpen] = useState(false);
+  const { value: list } = useAnswer<MandateList>(isMenuOpen ? MANDATES : null);
   const more = [
     ...(mayWrite && hasNoSteps(steps) ? [{ id: "steps", name: "Make steps out of it", says: "So that work can follow this page", sign: "list" as const }] : []),
     ...(mayWrite && !isNew ? [{ id: "copy", name: "Duplicate", sign: "doc" as const }] : []),
@@ -233,13 +237,13 @@ function Written({ page, title, look: lookOfPage, way, query, isNew = false, ofW
     ...(hides && writes ? [{ id: "text", name: "Write above the list", says: "What these pages are about", sign: "text" as const, isLeading: true as const }] : []),
     { id: "stored", name: "How it is stored", sign: "clock" as const },
     forPrograms(key),
-    ...(mayWrite && !isNew ? [{ id: "trash", name: "Move to the trash", sign: "trash" as const, ...goesToo(page) }] : []),
+    ...(mayWrite && !isNew ? [{ id: "trash", name: "Move to the trash", sign: "trash" as const, ...beforeTrash(page, !listed?.below, list?.mandates) }] : []),
   ];
   const tools = isNew ? undefined : (
     <>
       <Star key={key} place={key} />
       <Versions key={`of ${key}`} place={key} addressOf={(one) => (one === newest ? folderAddress(key) : versionAddress(key, one))} now={version} />
-      <PageMenu look={lookIn(frame)} {...(mayWrite && { onLook: (now: PageLook) => void setFrame(now) })} more={more} onMore={(id) => (judged.onMenu(id) ? undefined : id === "text" ? setText("wanted") : id === "space" ? go(folderAddress(key)) : id === "table" && below ? go(tableAddress(key, below)) : id === "trash" ? void trash() : id === "copy" ? void copy() : id === "steps" ? void makeSteps() : id === "programs" ? void copyName(key, telling) : go(storedAddress(key, version)))} />
+      <PageMenu look={lookIn(frame)} {...(mayWrite && { onLook: (now: PageLook) => void setFrame(now) })} more={more} onOpen={setMenuOpen} onMore={(id) => (judged.onMenu(id) ? undefined : id === "text" ? setText("wanted") : id === "space" ? go(folderAddress(key)) : id === "table" && below ? go(tableAddress(key, below)) : id === "trash" ? void trash() : id === "copy" ? void copy() : id === "steps" ? void makeSteps() : id === "programs" ? void copyName(key, telling) : go(storedAddress(key, version)))} />
     </>
   );
   const heading = writing ? <WrittenTitle page={key} writing={writing} /> : <Title title={title} writes={false} onTitle={() => undefined} onEnter={() => undefined} />;
