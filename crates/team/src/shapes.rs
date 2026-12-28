@@ -26,8 +26,10 @@ pub use collections::{
     ChangeCollection, ChangedCollection, CollectionChange, FrameChange, LockedPage, PropertyFit,
 };
 pub use mandates::{
-    AcceptedAsk, AcceptedFact, AcceptedList, KeptBack, MandateDay, MandateLine, MandateList, PauseMandate,
-    ResumeMandate, Sampled, TakenBack, Tried, TryMandate, UndoMandate, Undone, WouldAccept, WouldStop,
+    AcceptedAsk, AcceptedFact, AcceptedList, AskForMandate, AskedFor, AskedForMandate, Changing, KeptBack,
+    LeftAsk, LeftFact, LeftList, MandateAsk, MandateDay, MandateInWords, MandateLine, MandateList,
+    MandateStory, Moved, PauseMandate, ResumeMandate, Sampled, TakenBack, Tried, TryMandate, UndoMandate,
+    Undone, Way, WayAsk, WouldAccept, WouldStop,
 };
 pub use pages::{
     CommentPage, CommentedPage, ConfirmedPage, DecidePage, DecidedPage, Framed, KeepAnswer, KeepAtHand,

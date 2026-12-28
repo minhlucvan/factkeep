@@ -90,7 +90,7 @@ type Kind = { about: FixedRule["about"]; look: Look; name: string; says: string;
 export const KINDS: readonly Kind[] = [
   { about: "rules", look: { sign: "book", tone: "blue" }, name: "The rules we work by", says: "The handbook, policies, playbooks and how we work", inShort: "our rules" },
   { about: "agents", look: { sign: "agent", tone: "teal" }, name: "What an agent is and may do", says: "Its handbook, skills, tools and places", inShort: "what an agent may do" },
-  { about: "rights", look: { sign: "key", tone: "orange" }, name: "What gives rights", says: "Plugins and keys", inShort: "who gets rights" },
+  { about: "rights", look: { sign: "key", tone: "orange" }, name: "What gives rights", says: "Mandates, plugins and keys", inShort: "who gets rights" },
   { about: "decided", look: { sign: "person", tone: "blue" }, name: "Approving, and moving what a person approved", says: "An agent can suggest a newer version. It counts only after a yes", inShort: "approving anything, moving what a person approved" },
   { about: "waits", look: { sign: "list", tone: "grey" }, name: "Work that waits for a person", says: "Answering it, skipping a step, or stopping a run", inShort: "work that waits for a person" },
 ];

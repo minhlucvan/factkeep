@@ -12,6 +12,9 @@
 .mandate > summary {
   padding-block: 5px;
 }
+.mandate > p > a {
+  padding-block: 3px;
+}
 .own-changes {
   margin-top: 14px;
 }
