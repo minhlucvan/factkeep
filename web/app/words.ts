@@ -125,3 +125,8 @@ export function calledBox(word: string): string {
   const name = word.split("|")[0]!.trim().toLowerCase();
   return name === "note" || !name ? "Note" : name[0]!.toUpperCase() + name.slice(1);
 }
+
+const STEPS = "sys/steps/";
+/** The id of the page from which these steps were read, or nothing if the key is no such one. An address is written in small
+ * letters and an id in capitals, and the server knows no other form of it. */
+export const pageRead = (steps: string): string | undefined => (steps.startsWith(STEPS) ? steps.slice(STEPS.length).toUpperCase() : undefined);

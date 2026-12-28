@@ -3,16 +3,15 @@ import type { Space } from "../client/space.ts";
 import { OneLine } from "../design/one-line.tsx";
 import { AT_WORK, FOLLOWABLE, folderAddress, GOING_ON, runsOf, stepsOf, TODAY } from "./questions.ts";
 import { useGoing, useSpace } from "./using.tsx";
-import { whyOf } from "./words.ts";
+import { pageRead, whyOf } from "./words.ts";
 
 /** So long the line may be that says what the work is about. */
 const MOST = 200;
 /** Shorter words stand in every title, such as "how" or "we". */
 const SHORTEST = 4;
 
-const STEPS = "sys/steps/";
 /** The id of the page that this work follows, if it follows one. */
-export const followed = ({ playbook: { key } }: Pick<RunLine, "playbook">): string | undefined => (key.startsWith(STEPS) ? key.slice(STEPS.length) : undefined);
+export const followed = ({ playbook: { key } }: Pick<RunLine, "playbook">): string | undefined => pageRead(key);
 
 /** Those that a person can mean who types this. */
 export function startsFor(all: readonly Followable[], words: string): Followable[] {
@@ -32,7 +31,10 @@ export function StartWork({ page, title, list, ...own }: { page: string; title: 
   const { go } = useGoing();
   const send = async (line: string) => {
     try {
-      go(await start(space, page, line, list));
+      const to = await start(space, page, line, list);
+      go(to);
+      // It can stand at the side, which stays. The keyboard is on the new page before it closes.
+      own.onClose();
     } catch (error) {
       throw new Error(whyOf(error));
     }

@@ -2,7 +2,7 @@ import type { AgentAsks, Few, Look as Known, MandateChange, MandateDay, NeedsYes
 import type { Look } from "../../design/tile.tsx";
 import { broughtBy, changedInLines, folderName, isFolder, pageAddress, taskAddress, whatMoved, whoDid } from "../journal/index.tsx";
 import { LOOKS, lookOf } from "../looks.ts";
-import { dayWords, isMandate, large, lastPart, mandateAddress, mandateName, many, nameOf, parents, placeName } from "../words.ts";
+import { dayWords, isMandate, large, lastPart, mandateAddress, mandateName, many, nameOf, pageRead, parents, placeName } from "../words.ts";
 
 /** One line of Today: what it is about, what happened, and who did it when. */
 export type DayRow = {
@@ -48,9 +48,8 @@ export function mineRow({ run, page, title, doing, why: reason, at }: WaitsForMe
   return { id: run, look: WORK, name: title, to: pageAddress(page.key), says: [doing ? `Waits for you: ${doing}` : "Waits for you"], ...(reason && { about: reason }), by: null, at, isTimeless: true };
 }
 
-const STEPS = "sys/steps/";
 /** The steps that were read from a page are kept below its id, and a person reads them on the page itself. */
-export const pageOfSteps = ({ kind, key }: NeedsYes): string | undefined => (kind === "steps" && key.startsWith(STEPS) ? key.slice(STEPS.length) : undefined);
+export const pageOfSteps = ({ kind, key }: NeedsYes): string | undefined => (kind === "steps" ? pageRead(key) : undefined);
 
 /** What waits for the yes of this person, and why. `page` is the one that the steps are from. */
 export function yesRow(one: NeedsYes, me: string, page?: string): DayRow {

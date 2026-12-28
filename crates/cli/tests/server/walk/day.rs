@@ -105,13 +105,20 @@ fn today_shows_the_work_that_waits_for_a_person() {
     tab.until(&format!("location.pathname.endsWith('/pages/{at}')"));
 
     // The agent wished for a place in the handbook, and it is not the one who decides.
-    let name = task.as_str().unwrap().rsplit('/').next().unwrap();
+    let name = task.as_str().unwrap().strip_prefix("sys/tasks/").unwrap();
     tab.go(&format!("/t/{name}"), "document.querySelector('.made li')");
     let made = tab.run("document.querySelector('.made').innerText");
     let made = made.as_str().unwrap();
     assert!(made.contains("The steps or a person decide where it goes"), "{made}");
     assert!(!made.contains("Handbook"), "{made}");
     tab.ends_clean();
+}
+
+/// Writes what stands there now, for whoever wants to look at it.
+fn picture(tab: &mut Tab, name: &str) {
+    if let Ok(folder) = std::env::var("FACTKEEP_PICTURES") {
+        shot(tab, &folder, name, "light", "", "", "0");
+    }
 }
 
 /// Scenario: web-pages: Work starts from the side
@@ -148,12 +155,13 @@ fn work_that_follows_a_page_starts_from_three_places() {
     let yes = json!({"key": "handbook/release", "saw": read["version"], "what": "approve"});
     tab.post("/v1/do/steps.decide", &yes);
 
-    // At the side.
-    tab.go("/today", opens);
+    // At the side of a page, so that the part of the app which draws pages is there already.
+    tab.go("/pages/shop", &format!("{opens} && document.querySelector('h1')?.textContent === 'Shop'"));
     tab.run(&format!("{opens}.click()"));
     tab.until(&format!("({menu}).includes('Start work')"));
     tab.run(&press("Start work"));
     tab.until(&format!("({menu}).includes('Which way of working?') && ({menu}).includes('2 steps')"));
+    picture(&mut tab, "ways");
     tab.run(&press("How we release"));
     tab.until("document.activeElement.placeholder === 'What is it? For example: Release 14'");
     let title = "document.querySelector('.menu h3').innerText";
@@ -162,9 +170,23 @@ fn work_that_follows_a_page_starts_from_three_places() {
     tab.browser.press(&["Enter"]);
     let at = |name: &str| format!("document.querySelector('h1')?.textContent === '{name}'");
     tab.until(&at("Release 14"));
+    // The box is gone, and the keyboard is on the new page.
+    let is_on_page = "!document.querySelector('.menu') && document.activeElement.id === 'scroll'";
+    tab.until("!document.querySelector('.menu')");
+    tab.run("new Promise((done) => setTimeout(done, 300))");
+    assert_eq!(tab.run(is_on_page), true, "the keyboard is at {}", tab.here());
     let list = tab.run("decodeURIComponent(location.pathname).replace(/^.*\\/pages\\//, '').split('/').slice(0, -1).join('/')");
     let list = list.as_str().unwrap().to_owned();
     assert!(!list.is_empty());
+
+    // An empty page is called by its name, and its box goes too.
+    tab.run(&format!("{opens}.click()"));
+    tab.until(&format!("({menu}).includes('Empty page')"));
+    tab.run(&press("Empty page"));
+    tab.until("document.activeElement.placeholder === 'A name'");
+    tab.browser.write("Coffee list");
+    tab.browser.press(&["Enter"]);
+    tab.until(&format!("{} && !document.querySelector('.menu')", at("Coffee list")));
 
     // In the box to find, where it stands first, so Enter starts it.
     tab.browser.press(&["Mod+k"]);
@@ -173,6 +195,7 @@ fn work_that_follows_a_page_starts_from_three_places() {
     tab.until(&format!("({first}).startsWith('Start “release 15”')"));
     let says = tab.run(first);
     assert!(says.as_str().unwrap().contains("It follows How we release"), "{says}");
+    picture(&mut tab, "finder");
     tab.browser.press(&["Enter"]);
     tab.until(&at("release 15"));
 
@@ -192,12 +215,14 @@ fn work_that_follows_a_page_starts_from_three_places() {
     tab.until(&at("Release 16"));
 
     // The board has all four columns, and shows the same on a phone.
-    let board = "[...document.querySelectorAll('.bcol')].map((it) => [it.querySelector('h3').innerText, it.querySelectorAll('.card').length].join(' '))";
+    let board = "[...document.querySelectorAll('.bcol')].map((it) => [it.querySelector('h3').textContent, it.querySelectorAll('.card').length].join(' '))";
     for (wide, high) in [(1440, 900), (375, 812)] {
         sized(&mut tab.browser, wide, high);
         tab.go(&format!("/pages/{list}"), &format!("({rows}).length === 3"));
+        picture(&mut tab, &format!("list-{wide}"));
         tab.run("[...document.querySelectorAll('.vbar nav a')].find((it) => it.innerText.trim() === 'Board').click()");
         tab.until("document.querySelectorAll('.bcol').length === 4");
+        picture(&mut tab, &format!("board-{wide}"));
         assert_eq!(
             tab.run(board),
             json!(["Running 3 3", "Waits for a person 0 0", "Done 0 0", "Stopped 0 0"])
@@ -220,6 +245,7 @@ fn work_that_follows_a_page_starts_from_three_places() {
     tab.go("/agents/planner", &format!("({part}).includes('step 1 of 2')"));
     let says = tab.run(part);
     assert_eq!(says.as_str().unwrap().matches("leads it, now with writer").count(), 3, "{says}");
+    picture(&mut tab, "agent");
     tab.ends_clean();
 }
 

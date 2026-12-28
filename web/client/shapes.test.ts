@@ -1089,6 +1089,7 @@ const samples = /* samples */ {
       "who": "people/ana"
     },
     "works_on": {},
+    "why": "Release 14",
     "steps": [
       {
         "name": "step-1",
@@ -1142,7 +1143,7 @@ const samples = /* samples */ {
       {
         "what": "started",
         "at": "2026-02-06T09:00:00Z",
-        "by": "people/ana"
+        "by": "people/ana", "why": "Release 14"
       },
       {
         "what": "taken",

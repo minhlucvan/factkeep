@@ -8,6 +8,12 @@ export function OneLine({ name, hint, at, isOpen, onClose, onSend, before = "", 
   const [why, setWhy] = useState("");
   const isSending = useRef(false);
   const box = useRef<HTMLInputElement>(null);
+  const popup = useRef<HTMLDivElement>(null);
+  /** What was sent can lead to another page, and then the keyboard stays there. */
+  const goesBack = () => {
+    const now = document.activeElement;
+    return !now || now === document.body || popup.current?.contains(now) ? at() : false;
+  };
   const send = async () => {
     if (!words.trim() || isSending.current) return;
     isSending.current = true;
@@ -23,7 +29,7 @@ export function OneLine({ name, hint, at, isOpen, onClose, onSend, before = "", 
     <Popover.Root open={isOpen} onOpenChange={(now) => !now && onClose()}>
       <Popover.Portal>
         <Popover.Positioner anchor={at} sideOffset={4} align="start" collisionPadding={8} className="above">
-          <Popover.Popup className="menu" initialFocus={box} finalFocus={() => at()}>
+          <Popover.Popup className="menu" initialFocus={box} ref={popup} finalFocus={goesBack}>
             <input
               ref={box}
               type="text"

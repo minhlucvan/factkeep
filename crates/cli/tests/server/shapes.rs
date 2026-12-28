@@ -491,9 +491,14 @@ fn the_shapes_that_the_browser_knows_are_those_of_real_answers() {
     {
         real.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
     }
+    // All of them at once, as each run needs a build.
+    let mut wrong = Vec::new();
     for (name, real) in real.as_object().unwrap() {
         let (known, now) = (shape(&known[name]), shape(real));
-        assert_eq!(known, now, "`{name}` in web/client/shapes.test.ts. The server says {real:#}");
+        if known != now {
+            wrong.push(format!("`{name}`: known {known:#}\nThe server says {real:#}"));
+        }
     }
+    assert!(wrong.is_empty(), "in web/client/shapes.test.ts: {}", wrong.join("\n\n"));
     assert_eq!(known.as_object().unwrap().len(), real.as_object().unwrap().len());
 }
