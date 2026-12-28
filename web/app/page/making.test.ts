@@ -23,6 +23,9 @@ test("a page that is there is never replaced", async () => {
   // Without `saw`, the server only makes a new one.
   expect(act.mock.calls.map(([path, body]) => [path, body])).toEqual(["teas/zhu", "teas/zhu-2", "teas/zhu-3"].map((key) => ["/api/page/save", { key, title: "Zhu", left: [] }]));
   expect((await makePage(space([]).space, "Zhu", "")).key).toBe("zhu");
+  // The list that it stands in is asked again.
+  await makePage(one, "Travel", "policies", ["/v1/trust"]);
+  expect(act.mock.lastCall).toEqual(["/api/page/save", { key: "policies/travel", title: "Travel", left: [] }, ["/v1/trust"]]);
 });
 
 test("another no is said, and it does not go on for ever", async () => {

@@ -52,6 +52,28 @@ The page SHALL say how many more pages there are in `policies` that it does not 
 - **WHEN** a person who may approve begins another one with the same name
 - **THEN** the first stays as it is, and the new one has an address of its own and waits for a yes
 
+### Requirement: The page of a policy says which version holds
+As long as an approved version of a policy holds, its page SHALL say so where a newer version stands, and lead to the one that holds. A no to a newer version and the move to the trash MUST NOT look as if they ended the policy. The way above the title SHALL lead back to the page of all policies.
+
+#### Scenario: A newer version stands there
+- **GIVEN** the policy "Travel", approved by Ana, and a newer version
+- **WHEN** a person opens its page, before and after a no to the newer version
+- **THEN** it says both times that the version that Ana approved holds, and leads to it
+
+#### Scenario: The approved version is opened
+- **GIVEN** the same policy
+- **WHEN** a person opens the approved version
+- **THEN** the page says that this is the version that holds, and not how it was then
+
+#### Scenario: A policy is in the trash
+- **GIVEN** a policy that an agent moved to the trash
+- **WHEN** a person opens its page before anyone said yes to that
+- **THEN** it says that the policy holds until a person says yes
+
+#### Scenario: Someone goes back to all of them
+- **WHEN** a person presses "Policies" above the title of a policy
+- **THEN** the page of all policies opens
+
 ### Requirement: A mandate is shown in words that it really follows
 Each mandate SHALL be shown in plain words made from the mandate itself: what it covers, each check with its limit, its limit for a day and its last day. A part for which there are no words MUST be shown as it is written, and MUST NOT be left out.
 

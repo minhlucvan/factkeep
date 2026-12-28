@@ -16,7 +16,7 @@ export function nameFrom(title: string): string {
 }
 
 /** Makes an empty page with this title below another one, or at the top. */
-export const makePage = (space: Space, title: string, below: string): Promise<{ key: string; title: string }> => make(space, title, (below && `${below}/`) + nameFrom(title), []);
+export const makePage = (space: Pick<Space, "act">, title: string, below: string, touches: readonly string[] = []): Promise<{ key: string; title: string }> => make(space, title, (below && `${below}/`) + nameFrom(title), [], touches);
 
 /** The same without the marks of values. The copy has none of the sources, so it says what one sees. */
 const seen = (part: Doc): Doc => ({
@@ -41,11 +41,11 @@ export async function copyPage(space: Space, key: string): Promise<{ key: string
 }
 
 /** Nobody's page is ever replaced: if the name is taken, the next free one is used. */
-async function make(space: Space, title: string, first: string, left: readonly { node: Doc }[]): Promise<{ key: string; title: string }> {
+async function make(space: Pick<Space, "act">, title: string, first: string, left: readonly { node: Doc }[], touches: readonly string[] = []): Promise<{ key: string; title: string }> {
   for (let turn = 1; ; turn++) {
     const key = turn === 1 ? first : `${first}-${turn}`;
     try {
-      const page = await space.act<PageSaved>("/api/page/save", { key, title, left }, []);
+      const page = await space.act<PageSaved>("/api/page/save", { key, title, left }, touches);
       return { key: page.key, title: page.title };
     } catch (why) {
       if (!(why instanceof Refusal) || why.code !== "exists" || turn === TRIES) throw why;
