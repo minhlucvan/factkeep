@@ -174,9 +174,10 @@ Tests  217 passed (217)
 
 The walks are in `crates/cli/tests/server/walk/mandates.rs`: pause all and let one go on, take back in two steps with a change in between, the way of a price, a sentence until the yes, and each word on a wide screen and a phone, in light and dark, also with letters of twice the size.
 
-Under a high load `the_shapes_that_the_browser_knows_are_those_of_real_answers` failed once in its part `news`, where the server said `again`. It passed twice right after. This change does not touch that part.
+Under a high load `the_shapes_that_the_browser_knows_are_those_of_real_answers` failed once in its part `news`: the event `changed` was missing, and the mark still stood at 0. The server waits at most 2 seconds for its index and then answers without the news, which come with the next question. The test asked once and took no later news. With the news held back by half a second it failed in the same way, and with `wait`, as a listener asks, it passed. So the test waits now, and the server is as it was.
 
-EVERYTHING
+Everything runs with the join of the main line, and its output stands there. On this branch alone `cargo xtask verify` did not run to its end.
+
 ## Not run
 
 - The walks after `1d9ee91`. Since then only tests changed.
