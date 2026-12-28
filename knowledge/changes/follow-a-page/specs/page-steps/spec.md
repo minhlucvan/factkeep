@@ -32,6 +32,11 @@ Steps SHALL be read from a page by a fixed rule, and each step MUST name the who
 - **WHEN** a sentence names nobody, a name that two members have, or someone who has left
 - **THEN** the step is for nobody, and the answer says why
 
+#### Scenario: A step for one that only sees
+- **GIVEN** a sentence that names an agent which may only read
+- **WHEN** the steps are read, and a person says yes to them
+- **THEN** the reading says which step that agent cannot do, and the yes is refused with what to change
+
 #### Scenario: A person with two names
 - **GIVEN** the person Ana Berg
 - **WHEN** a sentence or a role names "Ana Berg", or "Ana" and nobody else has that name

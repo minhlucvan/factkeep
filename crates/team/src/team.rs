@@ -469,6 +469,8 @@ impl<S: Store> Team<S> {
         // Whether the next step is ready depends on what people decided about the artifacts of this one.
         let judged = self.index().judged();
         self.read_all(judged).await?;
+        // And whose turn it is depends on the place of the agent.
+        self.look_up_places().await?;
         *answered = all;
         Ok(())
     }

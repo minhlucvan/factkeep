@@ -55,6 +55,11 @@ A step SHALL be ready when all before it are done. An agent SHALL get the whole 
 - **WHEN** an agent asks for work, and then a person gives the step to that agent
 - **THEN** the agent gets nothing at first, and the step after that
 
+#### Scenario: The one whose step it is may only read now
+- **GIVEN** work whose next step is for an agent
+- **WHEN** a person approves a place in which that agent only reads
+- **THEN** the step waits for a person, the page of the work says that the agent may only read, and it can be given to another one
+
 #### Scenario: A person does it by hand
 - **GIVEN** a step for an agent that does not run
 - **WHEN** a person says that it is done

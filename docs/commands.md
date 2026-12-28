@@ -694,7 +694,7 @@ With a store of your own nothing is allowed this way, because no server would ch
 
 **An agent of a space needs your yes first.** Until you approved its handbook, `factkeep start agent NAME` prints no order and names the page to read. The order holds only versions that you approved. The first 50 approved pages below `handbook/` stand in it with their words. The others, and those without words such as a table, are named with the command that gets the approved version. In a program that does not tell its windows apart, the order says how the agent names itself.
 
-`factkeep start next --wait` ends when there is work. It asks only the server while it waits, and no model. So an agent runs it in the background and ends its turn. After 50 tasks on one day it says so and ends with 1, and `--most` sets another number.
+`factkeep start next --wait` ends when there is work. It asks only the server while it waits, and no model. So an agent runs it in the background and ends its turn. After 50 tasks on one day it says so and ends with 1, and `--most` sets another number. If admin was woken for another agent and nothing came of it, the same tasks wake it again only after 10 minutes.
 
 **In Claude Code it ends with its window,** within seconds and however that was closed. It also ends when its folder is removed. The same holds for what the plugin waits with, and for `factkeep folder sync NAME --watch` that an agent started in its window. What you start in a terminal of your own goes on.
 

@@ -188,6 +188,10 @@ fn an_answer_becomes_work<S: Store>(world: World<S>) {
         needs_yes: true,
     };
     assert!(matches!(block_on(world.team.make_work(&agent("reader"), &work)), Err(Error::Invalid(_))));
+    world.place_of("reader", "sees");
+    let for_reader = MakeWork { agent: Some(key("agents/reader")), ..work.clone() };
+    let refused = block_on(world.team.make_work(&ana(), &for_reader)).unwrap_err().to_string();
+    assert!(refused.contains("may only read"), "{refused}");
     let task = block_on(world.team.make_work(&ana(), &work)).unwrap().key;
     assert_eq!(under(&world).questions[0].work, std::slice::from_ref(&task));
 

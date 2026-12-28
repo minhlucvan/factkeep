@@ -242,6 +242,7 @@ impl<S: Store> Team<S> {
             // As with a question to a tool, whoever works on a task need not name the claim.
             let parent = self.works_on(who).await?;
             let new: Vec<NewTask> = playbook.steps.iter().map(|step| new_task(step, ask)).collect();
+            self.can_do_tasks(new.iter().filter_map(|task| task.agent.as_ref())).await?;
             let parent = parent.as_ref().map(|(key, _, task)| (key, task));
             let making = self.make_as(who, &new, parent).await?;
             let Some(run_key) = making.keys.first().and_then(run_of) else { continue };

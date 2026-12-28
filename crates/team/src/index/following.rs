@@ -12,7 +12,7 @@ use factkeep_core::{
 };
 
 use super::{Entry, Index, below};
-use crate::members::is_an_agent;
+use crate::members::{ONLY_READS, is_an_agent};
 use crate::shapes::{OfWork, PageAt, ResultOfWork, RunIs, SeenBy, ToSign, WaitsForMe, WorkAt};
 
 /// So much of a text is looked at for its first sentence. The index reads every page, and a page can be very long.
@@ -91,6 +91,33 @@ impl Index {
                 "{} has left the team, so a person must say who does this step",
                 last_part(agent.as_str())
             )
+        })
+    }
+
+    /// Why the agent of this task may never take it as things stand, and what a person can do. Until then it is nobody's
+    /// turn, or whoever starts agents would start this one again and again for nothing.
+    pub fn no_one_takes(&self, step: Option<&StepOf>, agent: Option<&Key>, is_under: bool) -> Option<String> {
+        if let Some(why) = step.and_then(|step| self.for_nobody(step, agent)) {
+            return Some(why);
+        }
+        let agent = agent?;
+        let is_out = self.member(agent).is_some_and(|(_, member)| member.stands == Stands::Out);
+        // A question under a page is all that such an agent takes.
+        if !is_out && (is_under || !self.only_sees(agent)) {
+            return None;
+        }
+        let name = last_part(agent.as_str());
+        let is_step =
+            |step: &&StepOf| !step.part && self.runs.get(&step.run).is_some_and(|run| run.page.is_some());
+        let (what, way) = if is_out {
+            ("has left the team", "take it back into the team")
+        } else {
+            (ONLY_READS, "give it a place that writes")
+        };
+        Some(if step.filter(is_step).is_some() {
+            format!("{name} {what}, so a person must say who does this step")
+        } else {
+            format!("{name} {what}, so it cannot do this: drop it and ask another agent, or {way}")
         })
     }
 
