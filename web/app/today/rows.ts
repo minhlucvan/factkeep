@@ -27,7 +27,7 @@ const LONGEST = 400;
 
 const isHandbook = (key: string) => /^agents\/[^/]+$/.test(key);
 const looks = (key: string, known?: Record<string, Known>): Look => (isFolder(key) ? FOLDER : isMandate(key) ? LOOKS.trust : lookOf(key, known?.[key] ?? {}));
-const called = (key: string, title: string) => (isHandbook(key) ? nameOf(key) : isFolder(key) ? large(folderName(key)) : title);
+const called = (key: string, title: string) => (isHandbook(key) ? nameOf(key) : isFolder(key) ? large(folderName(key)) : isMandate(key) && title === lastPart(key) ? mandateName(key) : title);
 /** A handbook gets its yes where its tools and its rights stand too, and a mandate where all that it says stands. */
 const addressOf = (key: string) => (isMandate(key) ? mandateAddress(key) : key.startsWith("agents/") ? `/w/${key}` : pageAddress(key));
 
@@ -36,7 +36,7 @@ export function yesRow(one: NeedsYes, me: string): DayRow {
   return {
     id: one.key,
     look: looks(one.place ?? one.key, one.looks),
-    name: one.kind === "mandate" ? mandateName(one.key) : called(one.key, one.title),
+    name: called(one.key, one.title),
     to: addressOf(one.key),
     says: [why(one, whoDid(one.by, me)), one.place ? `It goes to ${[...parents(one.place), one.place].map((key) => placeName(key)).join(" / ")}` : ""].filter(Boolean),
     by: null,
@@ -56,8 +56,8 @@ export function mandateSays({ accepted, waits, paused, until }: MandateDay): str
 }
 
 /** One of the accepted changes to look at afterwards. */
-export function sampleRow({ key, version, title, at, mandate }: Sampled): DayRow {
-  return { id: `${key}@${version}`, look: lookOf(key, {}), name: called(key, title), to: `${addressOf(key)}`, says: [`Accepted under ${mandateName(mandate)}`], by: null, at };
+export function sampleRow({ key, version, title, at, mandate, under }: Sampled): DayRow {
+  return { id: `${key}@${version}`, look: lookOf(key, {}), name: called(key, title), to: `${addressOf(key)}`, says: [`Accepted under ${mandateName(mandate, under)}`], by: null, at };
 }
 
 /** One that a mandate accepted, below the name of that mandate: what is different in it. */

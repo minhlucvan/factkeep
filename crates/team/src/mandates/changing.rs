@@ -12,6 +12,8 @@ use crate::team::Team;
 
 /// Words for people are at most so long, in bytes.
 const LONGEST_WORDS: usize = 64 * 1024;
+/// A title has at most so many letters, as one that is made from a heading.
+const LONGEST_TITLE: usize = 200;
 
 impl<S: Store> Team<S> {
     /// Hands in the next version of a mandate, with these changes and all else as it was. It accepts nothing before its yes,
@@ -62,8 +64,19 @@ impl<S: Store> Team<S> {
         }
         let mut value = newest.fact.value.clone();
         value["_artifact"]["body"] = json!({"folder": files});
+        if let Some(title) = &ask.title {
+            let title = title.trim();
+            if title.is_empty() || title.chars().count() > LONGEST_TITLE || title.contains(char::is_control) {
+                return Err(wrong(format!(
+                    "a title has 1 to {LONGEST_TITLE} letters in one line: write another one"
+                )));
+            }
+            value["_artifact"]["title"] = json!(title);
+        }
         if value == newest.fact.value {
-            return Err(Error::Invalid("nothing is different: change a property or the words".into()));
+            return Err(Error::Invalid(
+                "nothing is different: change a property, the words or the title".into(),
+            ));
         }
         let push = Push {
             held: None,

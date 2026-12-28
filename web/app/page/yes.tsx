@@ -16,6 +16,8 @@ export type Writes = { what: "no" } | { what: "comment"; at: PlaceIn | undefined
 
 type Own = {
   pageKey: string;
+  /** What people call these, by key. */
+  called?: Readonly<Record<string, string>> | undefined;
   me: string;
   review: Reviewed | undefined;
   /** Why there is no review. */
@@ -46,7 +48,7 @@ type Own = {
 
 /** The yes and the no, and the comments. All that a yes covers stands here or in the text above it. */
 export function Yes(own: Own) {
-  const { pageKey, me, review, why, decides, isAsked, isAbove, isReady, news, onRead, covers, writes, onWrites, chosen, onDecide, onComment, onSettle, isTrashed, part } = own;
+  const { pageKey, called, me, review, why, decides, isAsked, isAbove, isReady, news, onRead, covers, writes, onWrites, chosen, onDecide, onComment, onSettle, isTrashed, part } = own;
   const stored = (
     <p className="soft small">
       <To to={storedAddress(pageKey, review?.version)}>Versions, sources and how it is stored</To>
@@ -70,7 +72,7 @@ export function Yes(own: Own) {
       )}
     </div>
   );
-  const ruled = review.ruling && <ByMandate ruling={review.ruling} />;
+  const ruled = review.ruling && <ByMandate ruling={review.ruling} called={called} />;
   const comments = <Comments review={review} me={me} decides={decides} onSettle={onSettle} />;
   if (!decides) {
     return (
@@ -173,8 +175,8 @@ function Warnings({ review }: { review: Reviewed }) {
 }
 
 /** What a mandate said about this version. A source can bring the words, so they are only text. */
-export function ByMandate({ ruling: { mandate, given_by, stopped, checks = [], also = [] } }: { ruling: Ruled }) {
-  const link = ({ key, version }: Ruled["mandate"]) => <To to={`/w/${key}?v=${version}`}>{mandateName(key)}</To>;
+export function ByMandate({ ruling: { mandate, given_by, stopped, checks = [], also = [] }, called = {} }: { ruling: Ruled; called?: Readonly<Record<string, string>> | undefined }) {
+  const link = ({ key, version }: Ruled["mandate"]) => <To to={`/w/${key}?v=${version}`}><bdi>{mandateName(key, called[key])}</bdi></To>;
   return (
     <div className="soft small">
       <p>

@@ -29,10 +29,11 @@ test("what a mandate did and left says so", () => {
   expect(yesRow(stopped, ME).says).toEqual(["reader changed it, and it waits: it moved by 40 percent, and 20 percent is the limit"]);
   const mandate = yesRow({ kind: "mandate", key: "mandates/tea-prices", version: 1, title: "tea-prices", by: "agents/admin", at }, ME);
   expect([mandate.name, ...mandate.says, mandate.to]).toEqual(["Tea prices", "admin asks to do something without asking you", "/trust/tea-prices"]);
-  const day = { mandate: "mandates/tea-prices", day: "2026-02-06", accepted: 1_204, waits: 0, sample: 5, looked: 1 };
+  expect(yesRow({ kind: "mandate", key: "mandates/tea-prices", version: 1, title: "Prices from Harbour Roast", by: "agents/admin", at }, ME).name).toBe("Prices from Harbour Roast");
+  const day = { mandate: "mandates/tea-prices", title: "Prices from Harbour Roast", day: "2026-02-06", accepted: 1_204, waits: 0, sample: 5, looked: 1 };
   expect(mandateSays(day)).toEqual(["1,204 changes done without asking you"]);
   expect(mandateSays({ ...day, accepted: 1, waits: 2, paused: { by: ME, at, why: "I look first" }, until: "2026-02-20" })).toEqual(["1 change done without asking you", "2 changes wait for you", "It is paused: I look first", "until 20 Feb 2026"]);
-  expect(sampleRow({ key: "shop/market/tea", version: 2, title: "tea", at, mandate: day.mandate })).toMatchObject({ says: ["Accepted under Tea prices"], to: "/pages/shop/market/tea" });
+  expect(sampleRow({ key: "shop/market/tea", version: 2, title: "tea", at, mandate: day.mandate, under: day.title })).toMatchObject({ says: ["Accepted under Prices from Harbour Roast"], to: "/pages/shop/market/tea" });
 });
 
 test("a row has the sign of its page, and a draft that of the page that it changes", () => {

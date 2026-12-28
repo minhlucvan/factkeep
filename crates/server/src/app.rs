@@ -333,7 +333,11 @@ pub(crate) fn names(caller: &Caller, ask: &NamesAsk) -> Result<NamesShown, Refus
         let title = about(&record)["title"].as_str()?.trim().to_owned();
         (!title.is_empty()).then(|| (record.key.to_string(), title))
     });
-    Ok(NamesShown { names: named.collect() })
+    let mut names: BTreeMap<String, String> = named.collect();
+    // An approved mandate keeps its name until a person says yes to another one.
+    let approved = block_on(caller.workspace.team.mandate_titles(&keys.into_iter().collect()))?;
+    names.extend(approved.into_iter().map(|(key, title)| (key.to_string(), title)));
+    Ok(NamesShown { names })
 }
 
 /// How many names one page can ask for at once.

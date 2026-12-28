@@ -5,7 +5,7 @@ import { asTree, inGroups, limitsOf, changeOf, originOf, readTerm, termsOf } fro
 
 const SAYS: MandateSays = { until: "2026-06-30", covers: { scope: "shop/market", from: ["agents/reader"] }, per_day: 20, sample: 5, corrections: { allowed: 2, of_last: 50 }, check: [{ rule: "moves-at-most", percent: 20 }, { rule: "new-only" }] };
 const said = (says: MandateSays) => termsOf(says).map(({ name, words }) => `${name}: ${words}`);
-const line = (mandate: string, own: Partial<MandateLine> = {}): MandateLine => ({ mandate, approved: 1, over: false, today: 0, accepted: 0, stopped: 0, corrected: 0, of_last: 0, ...own });
+const line = (mandate: string, own: Partial<MandateLine> = {}): MandateLine => ({ mandate, title: mandate, approved: 1, over: false, today: 0, accepted: 0, stopped: 0, corrected: 0, of_last: 0, ...own });
 
 test("each property is one line in plain words", () => {
   expect(said(SAYS)).toEqual([

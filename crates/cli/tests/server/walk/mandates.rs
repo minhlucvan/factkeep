@@ -13,6 +13,12 @@ fn tea(words: &str) -> Value {
     json!({"_artifact": {"title": "Tea", "body": {"markdown": format!("# Tea\n\n{words}\n")}}})
 }
 
+/// `mandates/tea-prices` gets the title "Tea prices", as from a folder without a heading.
+fn title(key: &str) -> String {
+    let words = key.rsplit('/').next().unwrap_or(key).replace('-', " ");
+    words[..1].to_uppercase() + &words[1..]
+}
+
 /// Two mandates over what an agent writes below `shop/market`. One page is accepted, and one is left by both.
 fn a_market() -> (Tab, String) {
     let (tab, address) = a_shop();
@@ -26,7 +32,9 @@ fn a_market() -> (Tab, String) {
         {
             let server = tab.door.server();
             let server = server.as_ref().unwrap();
-            server.write(&writer, &key, &server.mandate(&writer, &terms), "proposed").is(200);
+            let mut folder = server.mandate(&writer, &terms);
+            folder["_artifact"]["title"] = json!(title(name));
+            server.write(&writer, &key, &folder, "proposed").is(200);
         }
         tab.post("/v1/team/review", &json!({"key": key, "saw": 1, "act": "approve"}));
     };
@@ -186,7 +194,8 @@ impl Prices {
 
     fn write(&self, key: &str, saw: Option<u64>, value: &Value) {
         if key.starts_with("mandates/") && value.get("covers").is_some() {
-            let folder = self.tab.door.server().as_ref().unwrap().mandate(&self.writer, value);
+            let mut folder = self.tab.door.server().as_ref().unwrap().mandate(&self.writer, value);
+            folder["_artifact"]["title"] = json!(title(key));
             return self.write(key, saw, &folder);
         }
         let mut one = commit(key, value, "proposed");
@@ -471,6 +480,63 @@ fn a_change_over_a_newer_version_is_not_saved() {
     shop.tab.until("document.querySelector('.own-words')?.value.includes('And the shop is small.')");
     shop.press("Leave it");
     shop.tab.until("!document.querySelector('.own-words')");
+    shop.tab.ends_clean();
+}
+
+/// Scenario: trust-page: A mandate is called by its title
+/// Scenario: trust-page: A person writes another title
+#[test]
+#[ignore = "it needs a browser"]
+fn another_title_waits_for_its_yes() {
+    for width in [1130, 375] {
+        let mut shop = Prices::new();
+        sized(&mut shop.tab.browser, width, 900);
+        shop.tab.go(TEA_PRICES, IS_TOLD);
+        assert_eq!(shop.tab.run("document.querySelector('#title').value"), "Tea prices");
+        shop.tab.run("document.querySelector('#title').focus(); document.querySelector('#title').select()");
+        shop.tab.browser.write("Prices from Harbour Roast");
+        shop.shows("1 change not saved");
+        shop.press("Save");
+        shop.shows("It is called “Tea prices” until then, and “Prices from Harbour Roast” after a yes.");
+        assert_eq!(shop.tab.run("location.pathname"), TEA_PRICES, "its address stays");
+        // Two versions stand there now, and only the one that waits is changed.
+        shop.tab.run("document.querySelector('#title').focus()");
+        shop.tab.browser.write("!");
+        shop.shows("1 change not saved");
+        assert_eq!(shop.tab.run("document.querySelectorAll('[aria-label=\"Not saved\"]').length"), 1);
+        shop.press("Leave it");
+        shop.tab.until("!document.querySelector('[aria-label=\"Not saved\"]')");
+        let row = "[...document.querySelectorAll('[aria-label=\"What agents may do without asking\"] li b')].map((it) => it.innerText)";
+        shop.tab.go("/trust", &format!("{row}.length === 2"));
+        assert_eq!(shop.tab.run(row), json!(["New pages", "Tea prices"]));
+        shop.yes("mandates/tea-prices", 2);
+        shop.tab.until(&format!("{row}.includes('Prices from Harbour Roast')"));
+        shop.tab.go("/today", "document.querySelector('details.mandate')");
+        shop.shows("Prices from Harbour Roast");
+        shop.tab.ends_clean();
+    }
+}
+
+/// Scenario: trust-page: A link leads to a mandate
+#[test]
+#[ignore = "it needs a browser"]
+fn each_way_to_a_mandate_leads_to_its_page() {
+    let mut shop = Prices::new();
+    // The address of a page, as a person or a text can have it.
+    shop.tab.go("/pages/mandates/tea-prices", IS_TOLD);
+    assert_eq!(shop.tab.run("location.pathname.replace(/^\\/s\\/[^/]+/, '')"), TEA_PRICES);
+    // The place that it lies in, and a search.
+    let link =
+        "[...document.querySelectorAll('#scroll a')].find((it) => it.textContent.includes('Tea prices'))";
+    for from in ["/pages/mandates", "/pages?find=Tea%20prices"] {
+        shop.tab.go(from, link);
+        let to = shop.tab.run(&format!("{link}.pathname.replace(/^\\/s\\/[^/]+/, '')"));
+        assert_eq!(to, TEA_PRICES, "from {from}");
+        shop.tab.run(&format!("{link}.click()"));
+        shop.tab.until(IS_TOLD);
+    }
+    // The list at the side, where its place is open.
+    shop.tab.go("/pages", "document.querySelector('#side a[href$=\"/trust/tea-prices\"]')");
     shop.tab.ends_clean();
 }
 

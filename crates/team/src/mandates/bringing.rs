@@ -8,7 +8,7 @@ use factkeep_contract::{
 };
 use serde_json::json;
 
-use super::{read_mandate, too_far};
+use super::{first_title, read_mandate, too_far};
 use crate::Error;
 use crate::querying::folder_of;
 use crate::team::Team;
@@ -90,7 +90,9 @@ impl<S: Store> Team<S> {
         let keys: Vec<Key> = carried.keys().cloned().collect();
         let histories = self.store().history(&keys, At::Latest).await?;
         for ((mut key, files), versions) in carried.into_iter().zip(histories) {
-            let body = json!({"title": Mandate::name(&key), "body": {"folder": files}});
+            let words = files.get(Mandate::WORDS).and_then(|file| self.small_file(&file.sha256).ok());
+            let title = first_title(&key, words.and_then(|words| String::from_utf8(words).ok()).as_deref());
+            let body = json!({"title": title, "body": {"folder": files}});
             let value = json!({"_artifact": body});
             let newest = versions.last();
             if let Some(newest) = newest {

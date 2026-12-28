@@ -25,6 +25,9 @@ pub struct MandateList {
 pub struct MandateLine {
     /// Its key, such as `mandates/tea-prices`.
     pub mandate: Key,
+    /// What people call it: the title of the approved version, or else of the one that waits.
+    #[serde(default)]
+    pub title: String,
     /// The version that a person approved. Without one, it accepts nothing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub approved: Option<Version>,
@@ -130,6 +133,9 @@ pub struct ChangeMandate {
     /// Its words for people, in Markdown. They decide nothing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub words: Option<String>,
+    /// What people call it. The address stays.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
 }
 
 impl ChangeMandate {
@@ -298,6 +304,9 @@ pub struct WouldStop {
 pub struct MandateDay {
     /// The mandate.
     pub mandate: Key,
+    /// What people call it.
+    #[serde(default)]
+    pub title: String,
     /// The day, in UTC.
     pub day: String,
     /// How many changes it accepted on it.
@@ -331,6 +340,9 @@ pub struct Sampled {
     pub at: Timestamp,
     /// The mandate that accepted it.
     pub mandate: Key,
+    /// What people call that.
+    #[serde(default)]
+    pub under: String,
 }
 
 /// Asks for the facts that a mandate accepted and that still stand. Needs `read`.
@@ -451,6 +463,9 @@ pub struct Changing {
 pub struct MandateInWords {
     /// The version.
     pub version: Version,
+    /// Its title.
+    #[serde(default)]
+    pub title: String,
     /// The mandate, to try it. Nothing if nobody can read it here, and then it accepts nothing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub says: Option<Mandate>,

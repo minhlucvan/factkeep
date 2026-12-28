@@ -7,7 +7,7 @@ use factkeep_core::{check_told, reaches_outside, ruling_on, told};
 
 use super::a_mandate;
 use crate::Error;
-use crate::mandates::{MandateFiles, Unread};
+use crate::mandates::{MandateFiles, Unread, title_in};
 use crate::shapes::{
     AboutPlace, AskForMandate, AskedFor, AskedForMandate, Assign, Changing, MandateAsk, MandateInWords,
     MandateLine, MandateStory, Moved, NewTask, Role, Way, WayAsk, Who,
@@ -57,7 +57,12 @@ fn words_in(goal: &str) -> Option<(&str, Option<Key>)> {
     Some((words, Some(Key::parse(key).ok()?)))
 }
 
-fn in_words(version: Version, by: &Author, read: Result<MandateFiles, Unread>) -> MandateInWords {
+fn in_words(
+    version: Version,
+    title: String,
+    by: &Author,
+    read: Result<MandateFiles, Unread>,
+) -> MandateInWords {
     let (says, checks, text, problem) = match read {
         Ok(MandateFiles { mandate, checks, words }) => (Some(mandate), checks, words, None),
         Err(Unread { why, checks, words, .. }) => (None, checks, words, Some(why)),
@@ -68,7 +73,7 @@ fn in_words(version: Version, by: &Author, read: Result<MandateFiles, Unread>) -
     );
     let checks: Vec<CheckInWords> = checks.iter().map(check_told).collect();
     let about = (!text.trim().is_empty()).then(|| AboutPlace { text, by: by.clone() });
-    MandateInWords { version, says, words, checks, problem, about }
+    MandateInWords { version, title, says, words, checks, problem, about }
 }
 
 /// Says at each mandate which ones stand around it, what another one keeps it from, and who decides without it.
@@ -120,18 +125,25 @@ pub(super) fn nest(lines: &mut [MandateLine]) {
     }
 }
 
-/// Who decides if this approved one goes: those around it, or else those inside it.
+/// Who decides if this approved one goes: those around it, or else those directly inside it. Two of these are then trees
+/// of their own, so one yes is enough where both cover a change, and before both had to say it.
 fn without(line: &MandateLine, lines: &[MandateLine]) -> Vec<Word> {
     if line.approved.is_none() {
         return Vec::new();
     }
-    let inside = || lines.iter().filter(|one| one.approved.is_some() && one.around.contains(&line.mandate));
+    let inside =
+        || lines.iter().filter(|one| one.approved.is_some() && one.around.first() == Some(&line.mandate));
     let (all, about): (Vec<&Key>, _) = if line.around.is_empty() {
         (inside().map(|one| &one.mandate).collect(), "about what it covers")
     } else {
         (line.around.iter().collect(), "about what this one covers")
     };
-    let decides = if all.len() == 1 { "decides" } else { "decide" };
+    let end = match all.len() {
+        1 => format!(" decides alone {about}."),
+        _ if !line.around.is_empty() => format!(" decide alone {about}."),
+        _ => " decide, each about what it covers. Where more than one covers a change, the yes of one is then enough."
+            .into(),
+    };
     let mut words = Vec::new();
     for (place, key) in all.iter().enumerate() {
         let before = match place {
@@ -142,7 +154,7 @@ fn without(line: &MandateLine, lines: &[MandateLine]) -> Vec<Word> {
         words.extend([Word::Text(before.into()), Word::Place((*key).clone())]);
     }
     if !words.is_empty() {
-        words.push(Word::Text(format!(" {decides} alone {about}.")));
+        words.push(Word::Text(end));
     }
     words
 }
@@ -157,7 +169,8 @@ impl<S: Store> Team<S> {
         let versions = self.history(std::slice::from_ref(key)).await?.pop().unwrap_or_default();
         let told_at = |version: Option<Version>| {
             let record: &Record = versions.iter().find(|record| Some(record.version) == version)?;
-            Some(in_words(record.version, &record.by, self.mandate_in(key, &record.fact.value)?))
+            let title = title_in(key, &record.fact.value);
+            Some(in_words(record.version, title, &record.by, self.mandate_in(key, &record.fact.value)?))
         };
         let (now, mut next) = (told_at(line.approved), told_at(line.waits));
         // The words that wait are for who decides. Nobody works by words that no person approved.
@@ -322,7 +335,7 @@ mod tests {
         let file = FileRef { sha256: "a".into(), size: 1 };
         let files = BTreeMap::from([("mandate.toml".to_owned(), file)]);
         let read = read_mandate(&Key::parse("mandates/tea").unwrap(), &files, |_| Ok(toml.into()));
-        let told = super::in_words(Version(1), &Author::default(), read);
+        let told = super::in_words(Version(1), "Tea".into(), &Author::default(), read);
         assert_eq!((told.says.is_none(), told.checks.len()), (true, 2));
         assert_eq!(
             (told.checks[0].name.as_deref(), &told.checks[1].name),

@@ -14,6 +14,7 @@ use factkeep_core::day_of;
 use crate::Error;
 use crate::asking::is_agent;
 use crate::files::Hash;
+use crate::mandates::name_in_words;
 use crate::shapes::{Beginning, FolderSoFar, MandateDay, News, Role, Sampled, SeenBy, Today, Who};
 use crate::team::{Team, role};
 
@@ -115,6 +116,8 @@ impl<S: Store> Team<S> {
             (index.sample(earlier(30 * DAY)), index.held_back())
         };
         let mut lines = Vec::new();
+        let titles: BTreeMap<Key, String> =
+            given.iter().map(|one| (one.key.clone(), one.title.clone())).collect();
         for one in given {
             let Tally { day, today, paused, .. } = self.count(&one).await?.tally;
             let accepted = if day >= yesterday { today } else { 0 };
@@ -129,6 +132,7 @@ impl<S: Store> Team<S> {
                 .filter(|(sampled, _, around)| sampled.mandate == one.key || around.contains(&one.key));
             lines.push(MandateDay {
                 mandate: one.key.clone(),
+                title: one.title.clone(),
                 day,
                 accepted,
                 waits,
@@ -140,6 +144,9 @@ impl<S: Store> Team<S> {
         }
         let mut sample: Vec<Sampled> =
             all.into_iter().filter(|(_, looked, _)| !looked).map(|(sampled, ..)| sampled).collect();
+        for one in &mut sample {
+            one.under = titles.get(&one.mandate).cloned().unwrap_or_else(|| name_in_words(&one.mandate));
+        }
         sample.sort_by(|one, other| (other.at, &one.what.key).cmp(&(one.at, &other.what.key)));
         Ok((lines, sample))
     }

@@ -270,6 +270,7 @@ Examples:
   factkeep mandate suggest tea-prices --saw 1
   factkeep mandate suggest invoices --as money/mandates/invoices
 The folder holds mandate.toml, which decides, and README.md, which says why in words and decides nothing.
+The first heading of README.md is its title.
 Example of mandate.toml:
   covers = { scope = \"shop/market\", from = [\"agents/reader\"] }
   until = 2026-06-30

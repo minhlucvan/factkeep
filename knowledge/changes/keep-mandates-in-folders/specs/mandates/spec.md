@@ -200,6 +200,11 @@ A person, an agent and a plugin SHALL be able to hand in a mandate. It MUST coun
 - **WHEN** a person approves a version of the plugin with a wider mandate
 - **THEN** the approved mandate goes on, and the wider one waits
 
+#### Scenario: Its words begin with a heading
+- **WHEN** someone hands in a mandate from a folder, or a plugin brings one, and its `README.md` begins with "# Prices from Harbour Roast"
+- **THEN** that is the title of its page
+- **AND** without such a heading, the title is made from its name, such as "Tea prices" for `tea-prices`
+
 #### Scenario: The plugin is gone
 - **GIVEN** an approved mandate from a plugin, with a check by a tool of that plugin
 - **WHEN** a person takes back the yes to the plugin, and a change comes

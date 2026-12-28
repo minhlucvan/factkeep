@@ -29,6 +29,7 @@ mod files;
 
 pub(crate) use bringing::{Brought, plugin_of};
 pub use files::{MandateFiles, Unread, mandate_from, read_mandate};
+pub(crate) use files::{first_title, name_in_words, title_in, title_of_words};
 
 /// A mandate is given for at most so long.
 const LONGEST: i64 = 366 * 24 * 3_600_000;
@@ -43,6 +44,8 @@ pub(crate) struct Given {
     pub id: Option<FactId>,
     /// The version that they approved.
     pub version: Version,
+    /// The title of that version.
+    pub title: String,
     /// What its files say.
     pub says: Result<MandateFiles, Unread>,
     /// Who approved it, and when.
@@ -70,7 +73,7 @@ impl Given {
     /// One that nobody can read, so nobody can tell what it would hold.
     fn unread(key: &Key, id: Option<FactId>, version: Version, since: Timestamp, why: &str) -> Self {
         let says = Err(Unread { why: why.into(), checks: Vec::new(), words: String::new(), is_lost: true });
-        Self { key: key.clone(), id, version, says, by: String::new(), since }
+        Self { key: key.clone(), id, version, title: name_in_words(key), says, by: String::new(), since }
     }
 
     fn tally(&self) -> Option<Key> {
@@ -576,6 +579,7 @@ impl<S: Store> Team<S> {
             key: key.clone(),
             id: Some(id),
             version: record.version,
+            title: title_in(key, &record.fact.value),
             says,
             by: decision.by.person.clone().unwrap_or_default(),
             since: decision.recorded_at,

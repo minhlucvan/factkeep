@@ -39,8 +39,8 @@ export function placeName(key: string, written?: string | null): string {
   return first === first.toLowerCase() ? large(written) : written;
 }
 
-/** A mandate has no title of its own, only a name, and stands beside the policies. */
-export const mandateName = (key: string): string => placeName(lastPart(key));
+/** What people call a mandate: its title, as somebody wrote it. Without one it has the words of its name. */
+export const mandateName = (key: string, title?: string): string => title || placeName(lastPart(key));
 /** Whether a mandate stands there: at the top of the space, or with the pages that it is about. */
 export const isMandate = (key: string): boolean => /^(?!sys\/)(.+\/)?mandates\/./.test(key);
 /** `/trust/tea-prices`, or `/trust/shop/mandates/tea-prices` for one that a page has for itself. */

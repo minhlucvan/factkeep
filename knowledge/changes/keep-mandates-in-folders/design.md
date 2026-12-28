@@ -68,6 +68,11 @@ So `prices` may allow 20 percent, and `prices/tea` 5 percent for tea. Pausing `p
 | A mandate is moved into another | It needs a new yes there, by the rule for places with power |
 | A page without `mandate.toml` | It groups others and limits nothing |
 | More than 4 levels | Refused, with the reason |
+| Two inner ones beside each other both cover a change | Both must say yes. If one yes were enough, a second inner one could let through what the first holds |
+| The outer one loses its yes, is moved away or goes into the trash | The inner ones that it held together are now trees of their own, and one yes is enough where both cover a change. The page of the outer one says so before |
+| A page above a mandate goes into the trash | The trash takes one page and nothing below it, so the mandate stays with its yes |
+
+What several accepted together counts for each of them, and each can take it back.
 
 **Rejected:** inner ones that inherit and may widen. Nobody could tell from one page what it allows. **Rejected:** only grouping. Then a stricter rule for tea would do nothing, because the wider one beside it still says yes.
 
@@ -84,6 +89,12 @@ So `prices` may allow 20 percent, and `prices/tea` 5 percent for tea. Pausing `p
 - **A new version of a plugin** hands in new versions of its mandates. The approved ones go on until a person says yes.
 - **If the plugin goes,** its mandates stay, because their yes was their own. A check that needs a tool of it is then a doubt, and the page says why.
 - **A plugin cannot nest its mandate** in one of the space. A person can move it there.
+- **A plugin leaves alone what did not change.** If a mandate is as the plugin brought it last, a new yes to the plugin hands in nothing, also if a person changed or refused that mandate since.
+- **One that a person moved** to another `mandates` gets its new version there. One that a person put away, out of every `mandates`, gets none.
+- **One taken name refuses the whole yes** to the plugin, and nothing is written.
+- **Only a version that no agent wrote** can say that it came with a plugin.
+- **A mandate is never a draft,** also from an agent on trial or for a task that needs a yes. It waits where it stands, so one yes is enough.
+- **A write without the version that its author saw** is refused at a taken name, as a push is.
 
 ## Walls
 
@@ -125,6 +136,12 @@ Nobody has a real mandate at `sys/mandates`, and none was in a release. Nothing 
 ## The page
 
 Properties stand at the top as on any page, one line each, and are changed in place. There is no form. Several changes make one version, which then asks for its yes.
+
+**Its title is its name for people.** The app shows it wherever it names a mandate, and the address stays as it is. Whoever hands one in from a folder gives it with the first heading of `README.md`, and without one the title is made from the address: "Tea prices" for `tea-prices`. A person changes the title where it stands. That makes a new version, which waits for its yes like the words.
+
+- **Until that yes the app shows the approved title.** Else an agent could give an approved mandate a harmless name. The page of the mandate shows both.
+- **A new version from a folder with the same `README.md` keeps the title,** so it does not undo what a person wrote.
+- **Each link to a mandate in the app leads to its page under `/trust`,** also from the side, from a search and from the address of a page.
 
 ## Risks
 

@@ -18,7 +18,7 @@ function Name({ one }: { one: MandateLine }) {
   return (
     <b>
       <a href={href} onClick={onOpen}>
-        <bdi>{mandateName(one.mandate)}</bdi>
+        <bdi>{mandateName(one.mandate, one.title)}</bdi>
       </a>
     </b>
   );

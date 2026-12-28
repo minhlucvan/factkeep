@@ -3,11 +3,12 @@
 
 use std::collections::BTreeMap;
 
-use factkeep_contract::{FileRef, Key, Mandate, Store, Value};
+use factkeep_contract::{Body, FileRef, Key, Mandate, Store, Value};
 use factkeep_core::{OnlyPeople, mandate_files_problem, mandate_problem, works_at};
 
 use super::too_far;
 use crate::Error;
+use crate::artifact::heading;
 use crate::querying::folder_of;
 use crate::shapes::{Role, Who};
 use crate::team::Team;
@@ -34,6 +35,35 @@ pub struct Unread {
     pub words: String,
     /// Whether a file is not here. It can still come, so it is worth another look.
     pub is_lost: bool,
+}
+
+/// What people call a mandate that says this. A title that is only its name for programs is told in words.
+pub(crate) fn title_in(key: &Key, value: &Value) -> String {
+    match value["_artifact"]["title"].as_str().unwrap_or_default().trim() {
+        title if title.is_empty() || title == last(key) => name_in_words(key),
+        title => title.to_owned(),
+    }
+}
+
+/// The title that its words for people begin with, or else its name in words.
+pub(crate) fn first_title(key: &Key, words: Option<&str>) -> String {
+    words.and_then(title_of_words).unwrap_or_else(|| name_in_words(key))
+}
+
+/// The first heading of these words, if they have one.
+pub(crate) fn title_of_words(words: &str) -> Option<String> {
+    heading(&Body::Markdown(words.to_owned()))
+}
+
+fn last(key: &Key) -> &str {
+    key.as_str().rsplit('/').next().unwrap_or_default()
+}
+
+/// `tea-prices` is "Tea prices".
+pub(crate) fn name_in_words(key: &Key) -> String {
+    let words = last(key).replace('-', " ");
+    let mut letters = words.trim().chars();
+    letters.next().map(|first| first.to_uppercase().chain(letters).collect()).unwrap_or_default()
 }
 
 /// Reads the mandate that this folder holds at `key`. `file` reads one of its files by the SHA-256.

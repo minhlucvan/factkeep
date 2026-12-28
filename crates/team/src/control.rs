@@ -15,7 +15,7 @@ use factkeep_core::{
 
 use crate::Error;
 use crate::index::by_a_person;
-use crate::mandates::{Compared, Given, plugin_of};
+use crate::mandates::{Compared, Given, plugin_of, title_in};
 use crate::querying::folder_of;
 use crate::shapes::{
     AcceptedAsk, AcceptedList, KeptBack, LeftAsk, LeftList, MandateLine, MandateList, PauseMandate,
@@ -194,6 +194,17 @@ impl<S: Store> Team<S> {
         Ok(MandateList { mandates, old })
     }
 
+    /// What people call each of these that is approved: the title that a person saw when they said yes.
+    pub async fn mandate_titles(&self, keys: &BTreeSet<Key>) -> Result<BTreeMap<Key, String>, Error> {
+        if !keys.iter().any(Mandate::is_place) {
+            return Ok(BTreeMap::new());
+        }
+        self.refresh().await?;
+        let given = self.mandates_given().await?;
+        let named = given.iter().filter(|one| keys.contains(&one.key));
+        Ok(named.map(|one| (one.key.clone(), one.title.clone())).collect())
+    }
+
     async fn mandate_line(
         &self,
         key: Key,
@@ -227,6 +238,10 @@ impl<S: Store> Team<S> {
             given_at: given.filter(|given| !given.by.is_empty()).map(|given| given.since),
             suggested_by: suggested.and_then(|one| one.by.agent.clone().or_else(|| one.by.person.clone())),
             suggested_at: suggested.map(|one| one.recorded_at),
+            title: given
+                .map(|given| given.title.clone())
+                .or_else(|| newest.map(|record| title_in(&key, &record.fact.value)))
+                .unwrap_or_default(),
             mandate: key,
             approved,
             waits: suggested.map(|record| record.version),

@@ -167,3 +167,37 @@ Code and tests were written together, so this part has no red run. The spec for 
 `vitest run app client design`: 214 passed. Clippy on the whole workspace, `tsc`, and `cargo xtask check` found nothing.
 
 The walks in the browser and `cargo test -p factkeep` did not run. The samples in `shapes.test.ts` were written by hand, and only that second run compares them with the server. So 4.2 and 4.3 stay open.
+
+## The names, the links and the page above
+
+### Red first
+
+`cargo test -p factkeep-team --test handing_in`, with the new fields in place and the title as it was stored:
+
+```text
+test a_mandate_is_called_by_its_title::memory ... FAILED
+test a_plugin_brings_the_titles_too::memory ... FAILED
+test a_mandate_is_called_by_its_title::sqlite ... FAILED
+test a_plugin_brings_the_titles_too::sqlite ... FAILED
+thread 'a_mandate_is_called_by_its_title::memory' panicked at crates/team/tests/handing_in.rs:355:5:
+assertion `left == right` failed: a name for programs is no title
+  left: "tea-prices"
+ right: "Tea prices"
+thread 'a_plugin_brings_the_titles_too::memory' panicked at crates/team/tests/handing_in.rs:396:5:
+assertion `left == right` failed
+  left: ["stock", "tea-prices"]
+ right: ["Stock", "Prices from Harbour Roast"]
+test result: FAILED. 26 passed; 4 failed; 15 ignored; 0 measured; 0 filtered out
+```
+
+The title from a folder, the sentence about two inner ones and the page have no red run: code and test were written together.
+
+### A page above a mandate
+
+`a_page_above_it_goes_away_and_comes_back` and `an_agent_moves_a_page_above_it` passed at once, with no change to the code. The trash takes one page and nothing below it, so the mandate stays where it is, with its yes. A move asks about each page that goes along, so an agent that takes the mandate with it is refused with its name. If `keep-one-tree` lets the trash take what is below, the first of the two turns red.
+
+### Runs
+
+After the merge of the seventh join (e5190206): `cargo test -p factkeep-contract -p factkeep-core -p factkeep-team -p factkeep-app`: 1,687 passed, 0 failed. `vitest run`: 474 passed. `tsc`, clippy on the whole workspace, `cargo check -p factkeep --tests` and `cargo xtask check` found nothing.
+
+`cargo test -p factkeep` and the walks did not run. Two walks are new: `another_title_waits_for_its_yes` and `each_way_to_a_mandate_leads_to_its_page`. The samples in `shapes.test.ts` got the titles by hand.

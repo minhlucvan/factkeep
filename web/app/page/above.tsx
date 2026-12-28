@@ -26,6 +26,8 @@ type Own = {
   page: Page;
   review: Reviewed | undefined;
   me: string;
+  /** What people call these, by key. */
+  called?: Readonly<Record<string, string>> | undefined;
   covers: readonly Covered[];
   /** Goes to the yes below the text. */
   onGo: () => void;
@@ -39,7 +41,7 @@ type Own = {
 };
 
 /** What a person has to know before they trust a page: who approved it, and what changed since. */
-export function Above({ page, review, me, covers, isCurrent, isSeen, onSeen, onGo, onStill, onRefuse }: Own) {
+export function Above({ page, review, me, called = {}, covers, isCurrent, isSeen, onSeen, onGo, onStill, onRefuse }: Own) {
   const { approved: yes, may_approve: decides = false } = page;
   const known = review && !review.unreadable ? review : undefined;
   const whom = (name: string | null | undefined) => (name === me ? "You" : name ? nameOf(name) : "Someone");
@@ -55,7 +57,7 @@ export function Above({ page, review, me, covers, isCurrent, isSeen, onSeen, onG
     case "accepted":
       return (
         <p className="soft small approved">
-          Accepted under <To to={mandateAddress(page.accepted!.mandate.key)}>{mandateName(page.accepted!.mandate.key)}</To>, and approved by nobody
+          Accepted under <To to={mandateAddress(page.accepted!.mandate.key)}><bdi>{mandateName(page.accepted!.mandate.key, called[page.accepted!.mandate.key])}</bdi></To>, and approved by nobody
         </p>
       );
     case "own":

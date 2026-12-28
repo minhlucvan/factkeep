@@ -10,6 +10,7 @@ use serde_json::{Map, Value, json};
 use super::disk::Disk;
 use super::list::{Entry, Is, OnDisk, Sending};
 use super::pull::{fetch, is_in, lay_out};
+use super::single::mandate_title;
 use super::words::{LEARNED, STAYS};
 use super::{Aside, Desk, LARGEST, Stopped, Workspace};
 use crate::artifact::{can_be_readable, ending, heading, media, readable};
@@ -559,7 +560,10 @@ impl Workspace {
             let body = body(&self.disk, found)?;
             let named = old.map(|old| old.title.clone()).filter(|title| !title.is_empty());
             let last = found.key.as_str().rsplit('/').next().unwrap_or_default().to_owned();
-            let title = named.or_else(|| heading(&body)).unwrap_or(last);
+            let title = named
+                .or_else(|| mandate_title(&self.disk, found, &body, None))
+                .or_else(|| heading(&body))
+                .unwrap_or(last);
             let cites = old.map(|old| old.cites.clone()).unwrap_or_default();
             let artifact = Artifact {
                 title: title.clone(),

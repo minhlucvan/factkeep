@@ -387,10 +387,10 @@ export type NewsLine = Named & { at: string } & (
   );
 
 /** What a mandate did on `day`, in one line. `waits` counts what it covers and left because the day was full, or because it is paused or over. */
-export type MandateDay = { mandate: string; day: string; accepted: number; waits: number; paused?: { by: string; at: string; why: string } | null; until?: string | null; sample: number; looked: number };
+export type MandateDay = { mandate: string; title: string; day: string; accepted: number; waits: number; paused?: { by: string; at: string; why: string } | null; until?: string | null; sample: number; looked: number };
 
-/** An accepted change that a person may look at afterwards. Nothing waits for that. */
-export type Sampled = PageAt & { title: string; at: string; mandate: string };
+/** An accepted change that a person may look at afterwards. Nothing waits for that. `under` is what people call the mandate. */
+export type Sampled = PageAt & { title: string; at: string; mandate: string; under: string };
 
 /** `/v1/accepted`: what a mandate accepted and that still stands. */
 export type Accepted = { accepted: MandateChange[]; total: number; complete: boolean; upto: Commit };
@@ -409,7 +409,7 @@ export type MandateWord = { text: string } | { place: string } | { day: string }
 /** `name` is missing if the server does not know the check. Then `says` is what stands in the mandate. */
 export type MandateCheck = { name?: string; says: MandateWord[]; but?: string };
 /** `says` goes to `/v1/ask/mandate` as it is. Without it nobody can read the mandate. */
-export type MandateInWords = { version: number; says?: MandateSays; words: MandateWord[]; checks: MandateCheck[]; problem?: string; about?: { text: string; by: Author } };
+export type MandateInWords = { version: number; title: string; says?: MandateSays; words: MandateWord[]; checks: MandateCheck[]; problem?: string; about?: { text: string; by: Author } };
 /** What stands in a mandate. The page reads few of these, and sends all of them to `/v1/ask/mandate`. */
 export type MandateSays = { until: string; covers: unknown; check?: unknown[]; per_day?: number; sample?: number; over_people?: boolean; corrections?: { allowed: number; of_last: number } };
 /** What a person said, and the task that came of it. */
@@ -419,6 +419,8 @@ export type MandatePaused = { by?: string | null; at: string; why: string; corre
 /** One mandate in `/v1/mandates`. Without `approved` nobody gave it, and `waits` is a version that needs a yes. */
 export type MandateLine = {
   mandate: string;
+  /** The title of the approved version, or else of the one that waits. */
+  title: string;
   approved?: number;
   waits?: number;
   given_by?: string;

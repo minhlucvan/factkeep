@@ -12,11 +12,12 @@ import { belowOf, besidesOf, calledOf, folderAddress, pageOf, placesIn, reviewOf
 import { goesToo } from "../trash/index.tsx";
 import { copyName, forPrograms } from "../programs.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
-import { nameOf, parents, placeName, whyOf } from "../words.ts";
+import { isMandate, nameOf, parents, placeName, whyOf } from "../words.ts";
 import { useAim } from "./aim.ts";
 import { isMoved } from "./asked.ts";
 import { Above, Banner, Press } from "./above.tsx";
 import { CoverPicture } from "../../design/covers.tsx";
+import { Title } from "../../design/title.tsx";
 import { coverOf } from "./cover.ts";
 import { useCover } from "./cover-menu.tsx";
 import { frameChange, lookIn } from "./frame.ts";
@@ -30,7 +31,6 @@ import { storedAddress, When } from "./parts.tsx";
 import { olderIn, Properties, rowsIn, withNew } from "./properties.tsx";
 import { hasSeen, isRead, mayApprove, passageOf, seenOf } from "./says.ts";
 import { useStill } from "./still.ts";
-import { Title } from "./title.tsx";
 import { Under } from "./under.tsx";
 import { Yes, type Writes } from "./yes.tsx";
 import "./page.css";
@@ -75,7 +75,7 @@ export function OnePage({ place, query }: { place: string; query: URLSearchParam
   if (isNew) return <Written page={noPage(place, title)} title={title} look={look} way={way} query={query} isNew />;
   return (
     <Page look={look} title={title} way={way} isWide tools={<Star key={place} place={place} />}>
-      {own?.page && !own.page.opens && <ToWhatIsThere address={addressOf(place, own.page)} />}
+      {own?.page && !own.page.opens && <ToWhatIsThere address={addressOf(place, own.page)} isAtOnce={isMandate(place) && version === undefined} />}
       {why !== undefined && !isNone && <p role="alert">{whyOf(why)}</p>}
       {isNone && (isOurs(place) ? <ToWhatIsThere address={`/w/${place}`} /> : <p className="soft">There is no page here.</p>)}
       {isThere ? <Below place={place} title={title} query={query} /> : <Waiting why={whyNoPlace} />}
@@ -120,8 +120,13 @@ const noPage = (key: string, title: string): PageShown => ({
   only_words_of_folder: false,
 });
 
-function ToWhatIsThere({ address }: { address: string }) {
-  const { href, onOpen } = useGoing().link(address);
+function ToWhatIsThere({ address, isAtOnce = false }: { address: string; isAtOnce?: boolean }) {
+  const { go, link } = useGoing();
+  const { href, onOpen } = link(address);
+  // The way back does not stop at a place that only leads on.
+  useEffect(() => {
+    if (isAtOnce) go(address, "instead");
+  }, [isAtOnce, address, go]);
   return (
     <p>
       <a href={href} onClick={onOpen}>
@@ -402,6 +407,9 @@ function WithProperties({ page, adding, onAdding, touched, does }: { page: PageS
   );
 }
 
+/** The mandates that said something about this version. */
+const mandatesOf = ({ accepted }: PageShown, review: Reviewed | undefined): string[] => [...new Set([accepted?.mandate, review?.ruling?.mandate, ...(review?.ruling?.also ?? []).map(({ mandate }) => mandate)].flatMap((one) => one?.key ?? []))];
+
 type About = { key: string; version: number; shown: string } | undefined;
 type JudgedOwn = { page: PageShown; isBehind: boolean; writing: Writing | undefined; isPlain: boolean; touched: readonly string[]; does: Does; children: React.ReactNode };
 
@@ -429,7 +437,7 @@ function Judged({ page, isBehind, writing, isPlain, touched, does, children }: J
   const aim = useRef<About>(undefined);
   const part = useRef<HTMLElement>(null);
   const chosen = useChosen();
-  const { value: called } = useAnswer<Called>(calledOf(review ? sourcesOf(review) : []));
+  const { value: called } = useAnswer<Called>(calledOf([...(review ? sourcesOf(review) : []), ...mandatesOf(page, review)]));
   const covers = review ? coversOf(review, page.doc, page.links, called?.names, page.only_words_of_folder) : [];
   const isAsked = page.waits === true || approved?.own === true;
   const isSaved = useIsSaved(writing, version);
@@ -465,10 +473,11 @@ function Judged({ page, isBehind, writing, isPlain, touched, does, children }: J
   return (
     <>
       {/* The text stays at its place in here, whatever comes and goes beside it. Else the cursor would be lost. */}
-      <Above page={page} review={review} me={me} covers={covers} isCurrent={!isBehind && isSaved} isSeen={hasSeen(page, seen, me)} onSeen={onSeen} onGo={go} onStill={() => void does("/api/page/still", { key, saw: version, moved: page.moved })} onRefuse={() => { begin({ what: "no" }); go(); }} />
+      <Above page={page} review={review} me={me} called={called?.names} covers={covers} isCurrent={!isBehind && isSaved} isSeen={hasSeen(page, seen, me)} onSeen={onSeen} onGo={go} onStill={() => void does("/api/page/still", { key, saw: version, moved: page.moved })} onRefuse={() => { begin({ what: "no" }); go(); }} />
       {children}
       {!isPlain && <Yes
         pageKey={key}
+        called={called?.names}
         me={me}
         review={review}
         why={why}

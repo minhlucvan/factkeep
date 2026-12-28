@@ -6,7 +6,7 @@ import { checkName, dayTyped, daysToPick, didSoFar, exampleDay, givenBy, howItWe
 
 const at = (day: number, hour = 10) => new Date(2026, 5, day, hour).getTime();
 const NOW = at(20);
-const line = (own: Partial<MandateLine>): MandateLine => ({ mandate: "mandates/tea-prices", approved: 1, over: false, today: 0, accepted: 0, stopped: 0, corrected: 0, of_last: 0, says: { until: "2026-06-30", covers: {} }, ...own });
+const line = (own: Partial<MandateLine>): MandateLine => ({ mandate: "mandates/tea-prices", title: "Tea prices", approved: 1, over: false, today: 0, accepted: 0, stopped: 0, corrected: 0, of_last: 0, says: { until: "2026-06-30", covers: {} }, ...own });
 
 test("a list tells what one did and until when", () => {
   expect(didSoFar(line({ accepted: 1064, stopped: 6 }))).toBe("1,064 accepted, 6 left to you");

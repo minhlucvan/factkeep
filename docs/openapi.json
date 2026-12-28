@@ -2408,6 +2408,13 @@
             "$ref": "#/components/schemas/Version",
             "description": "Its newest version, as whoever changes it read it."
           },
+          "title": {
+            "description": "What people call it. The address stays.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "until": {
             "description": "Its last day, such as `2026-06-30`.",
             "type": [
@@ -9079,6 +9086,11 @@
             "minimum": 0,
             "type": "integer"
           },
+          "title": {
+            "default": "",
+            "description": "What people call it.",
+            "type": "string"
+          },
           "until": {
             "description": "Its last day, if that is at most two weeks away or over.",
             "type": [
@@ -9096,6 +9108,7 @@
         },
         "required": [
           "mandate",
+          "title",
           "day",
           "accepted",
           "waits",
@@ -9143,6 +9156,11 @@
             ],
             "description": "The mandate, to try it. Nothing if nobody can read it here, and then it accepts nothing."
           },
+          "title": {
+            "default": "",
+            "description": "Its title.",
+            "type": "string"
+          },
           "version": {
             "$ref": "#/components/schemas/Version",
             "description": "The version."
@@ -9157,6 +9175,7 @@
         },
         "required": [
           "version",
+          "title",
           "words",
           "checks"
         ],
@@ -9317,6 +9336,11 @@
               "null"
             ]
           },
+          "title": {
+            "default": "",
+            "description": "What people call it: the title of the approved version, or else of the one that waits.",
+            "type": "string"
+          },
           "today": {
             "description": "How many changes it accepted today, in UTC.",
             "format": "uint32",
@@ -9344,6 +9368,7 @@
         },
         "required": [
           "mandate",
+          "title",
           "over",
           "today",
           "accepted",
@@ -9676,6 +9701,11 @@
               "null"
             ]
           },
+          "title": {
+            "default": "",
+            "description": "What people call it: the title of the approved version, or else of the one that waits.",
+            "type": "string"
+          },
           "today": {
             "description": "How many changes it accepted today, in UTC.",
             "format": "uint32",
@@ -9703,6 +9733,7 @@
         },
         "required": [
           "mandate",
+          "title",
           "over",
           "today",
           "accepted",
@@ -14263,6 +14294,11 @@
             "description": "What a person calls it.",
             "type": "string"
           },
+          "under": {
+            "default": "",
+            "description": "What people call that.",
+            "type": "string"
+          },
           "version": {
             "$ref": "#/components/schemas/Version",
             "description": "The version that was used."
@@ -14273,7 +14309,8 @@
           "version",
           "title",
           "at",
-          "mandate"
+          "mandate",
+          "under"
         ],
         "type": "object"
       },

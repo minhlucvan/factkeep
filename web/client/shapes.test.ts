@@ -644,6 +644,7 @@ const samples = /* samples */ {
         "stopped": 4,
         "suggested_at": "2026-02-06T09:00:00Z",
         "suggested_by": "agents/writer",
+        "title": "A mandate",
         "today": 3,
         "waits": 2
       }
@@ -667,6 +668,7 @@ const samples = /* samples */ {
     "in_words": "Up to 20 changes a day from all agents below shop/market count at once if they pass 1 check, and nobody looks at them before. That includes new versions of what people wrote or approved. Many small changes can add up to a big one if nobody has ever approved the value.",
     "looked": 1,
     "mandate": "mandates/tea-prices",
+    "title": "A mandate",
     "more_policies": 0,
     "looks": { },
     "next": {
@@ -687,6 +689,7 @@ const samples = /* samples */ {
         "sample": 100,
         "until": "2026-06-30"
       },
+      "title": "A mandate",
       "version": 2,
       "words": [
         { "text": "Changes fr\u006fm " },
@@ -718,6 +721,7 @@ const samples = /* samples */ {
         "sample": 100,
         "until": "2026-06-30"
       },
+      "title": "A mandate",
       "version": 1,
       "words": [
         { "text": "Changes fr\u006fm " },

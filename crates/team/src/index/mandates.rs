@@ -243,6 +243,7 @@ impl Index {
                 title: self.title_or_name(key),
                 at: ruled.at,
                 mandate: self.names.link(&ruled.ruling.mandate).key,
+                under: String::new(),
             };
             let around = ruled.ruling.around.iter().map(|one| self.names.link(one).key).collect();
             Some((sampled, is_decided || self.newest(key) != Some(about), around))

@@ -110,7 +110,9 @@ function Mandate({ one }: { one: MandateDay }) {
   return (
     <details className="mandate opens" onToggle={({ currentTarget }) => setOpen(currentTarget.open)}>
       <summary>
-        <b>{mandateName(one.mandate)}</b> <span className="soft">{mandateSays(one).join(". ")}</span>
+        <b>
+          <bdi>{mandateName(one.mandate, one.title)}</bdi>
+        </b> <span className="soft">{mandateSays(one).join(". ")}</span>
       </summary>
       {isOpen && (
         <>
@@ -119,14 +121,14 @@ function Mandate({ one }: { one: MandateDay }) {
               All about this mandate
             </a>
           </p>
-          <AllAccepted mandate={one.mandate} />
+          <AllAccepted one={one} />
         </>
       )}
     </details>
   );
 }
 
-function AllAccepted({ mandate }: { mandate: string }) {
+function AllAccepted({ one: { mandate, title } }: { one: MandateDay }) {
   const [isWhole, setWhole] = useState(false);
   const { value, why } = useAnswer<Accepted>(acceptedBy(mandate));
   if (!value) return <Waiting why={why} />;
@@ -135,7 +137,7 @@ function AllAccepted({ mandate }: { mandate: string }) {
   const left = value.accepted.length - shown.length;
   return (
     <>
-      <ul aria-label={`Accepted under ${mandateName(mandate)}`}>
+      <ul aria-label={`Accepted under ${mandateName(mandate, title)}`}>
         {shown.map((one) => (
           <Row key={`${one.key}@${one.version}`} row={acceptedRow(one)} />
         ))}

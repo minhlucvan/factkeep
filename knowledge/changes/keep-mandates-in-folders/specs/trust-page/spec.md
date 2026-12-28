@@ -27,3 +27,20 @@ The list SHALL show an inner mandate below the one around it, those of a plugin 
 - **GIVEN** a mandate of 10 changes a day inside one of 100
 - **WHEN** a person opens the inner one
 - **THEN** the page shows both limits, and says that each of the two has to say yes
+
+### Requirement: A mandate is called by its title
+The app SHALL call a mandate by the title of its page as somebody wrote it, wherever it names one, and its address SHALL stay. Whoever may write SHALL change the title where it stands. A new title SHALL be a new version, which waits for its yes. Until then the app MUST show the approved title. Every link to a mandate in the app SHALL lead to its page under `/trust`.
+
+#### Scenario: A mandate is called by its title
+- **GIVEN** an approved mandate at `mandates/tea-prices` with the title "Prices from Harbour Roast"
+- **WHEN** an agent hands in a version with the title "Only small prices"
+- **THEN** the list, Today and each page that it accepted call it "Prices from Harbour Roast" until a person says yes
+
+#### Scenario: A person writes another title
+- **GIVEN** the page of an approved mandate
+- **WHEN** a person writes another title where it stands, and saves
+- **THEN** one new version waits for a yes, its address is the same, and the page says what it is called until then
+
+#### Scenario: A link leads to a mandate
+- **WHEN** a person opens a mandate from the list at the side, from a search or by the address of a page
+- **THEN** its page under `/trust` opens

@@ -52,6 +52,7 @@ over_both! {
     the_file_of_the_inner_one_is_damaged
     the_day_is_full_outside
     an_inner_one_is_taken_away
+    two_inner_ones_after_the_outer_one
     what_both_accepted_goes_back_from_each
     at_most_four_deep
     one_is_tried_where_it_would_stand
@@ -690,6 +691,22 @@ fn the_day_is_full_outside<S: Store>(world: World<S>) {
     assert_eq!(accepted, 10);
     let counts: Vec<_> = list(&world).iter().map(|line| line.today).collect();
     assert_eq!(counts, [10, 2, 8]);
+}
+
+/// What the outer one held together are trees of their own once it is gone, and its page says so before.
+fn two_inner_ones_after_the_outer_one<S: Store>(world: World<S>) {
+    let (open, strict, deeper) = ("mandates/prices/open", "mandates/prices/strict", "mandates/prices/open/a");
+    give(&world, PRICES, &below("shop", &json!({})));
+    give(&world, open, &below("shop/tea", &json!({})));
+    give(&world, strict, &below("shop/tea", &json!({"per_day": 1})));
+    give(&world, deeper, &below("shop/tea/a", &json!({})));
+    assert!(accepts(&world, "shop/tea/b", 4) && !accepts(&world, "shop/tea/c", 4), "both must say yes");
+    let without = plain(&story(&world, &ana(), PRICES).line.without);
+    assert!(without.contains(open) && without.contains(strict), "{without}");
+    assert!(!without.contains(deeper), "the one around it still holds it: {without}");
+    assert!(without.contains("the yes of one is then enough") && !without.contains("alone"), "{without}");
+    trash(&world, &ana(), PRICES, true).unwrap();
+    assert!(accepts(&world, "shop/tea/d", 4), "one yes is enough");
 }
 
 /// Scenario: mandates: An inner one is taken away

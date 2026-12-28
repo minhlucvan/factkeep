@@ -15,6 +15,11 @@ test("what a mandate accepted names it, and who gave it", () => {
   expect(shown).toContain("moves-at-most: not sure, 5 per cent");
 });
 
+test("a mandate is called by its title", () => {
+  const html = renderToStaticMarkup(<GoingContext value={going}><ByMandate ruling={ruling()} called={{ "sys/mandates/new-pages": "Pages from Harbour Roast" }} /></GoingContext>);
+  expect(html).toContain("<bdi>Pages from Harbour Roast</bdi>");
+});
+
 test("what it left to a person says why, for each mandate", () => {
   const also = [{ mandate: { key: "sys/mandates/only-new", version: 1 }, stopped: { why: "the day is full" } }];
   const shown = words(ruling({ accepted: false, stopped: { why: "it replaces version 1" }, also }));

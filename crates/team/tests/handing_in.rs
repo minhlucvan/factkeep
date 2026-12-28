@@ -23,6 +23,8 @@ over_both! {
     an_older_task_is_still_read
     a_person_changes_a_property_in_place
     a_change_in_place_that_cannot_be
+    a_mandate_is_called_by_its_title
+    a_plugin_brings_the_titles_too
 }
 
 const PLUGIN: &str = "shop/plugins/feeds";
@@ -291,6 +293,7 @@ fn change(name: &str, saw: u64) -> ChangeMandate {
         over_people: None,
         checks: None,
         words: None,
+        title: None,
     }
 }
 
@@ -341,4 +344,56 @@ fn a_change_in_place_that_cannot_be<S: Store>(world: World<S>) {
     let ask = ChangeMandate { per_day: Some(6), ..change(ONE, 1) };
     assert!(block_on(world.team.change_mandate(&reader, &ask)).is_err());
     assert_eq!(world.get(ONE).unwrap().version, Version(1));
+}
+
+/// Scenario: trust-page: A mandate is called by its title
+fn a_mandate_is_called_by_its_title<S: Store>(world: World<S>) {
+    let world = keeping(world);
+    let toml = toml(&terms(&json!({"per_day": 5, "sample": 100})));
+    let folder = |title: &str| common::folder(title, &[("mandate.toml", &toml)]);
+    try_put(&world, ONE, None, folder("tea-prices")).unwrap();
+    assert_eq!(lines(&world)[0].title, "Tea prices", "a name for programs is no title");
+    let ask = ChangeMandate { title: Some("  Prices from Harbour Roast ".into()), ..change(ONE, 1) };
+    assert_eq!(block_on(world.team.change_mandate(&ana(), &ask)).unwrap(), common::at(ONE, 2));
+    assert_eq!(lines(&world)[0].title, "Prices from Harbour Roast");
+    says(&world, ONE, 2, Act::Approve).unwrap();
+    // Another title waits for a yes like all else, so nobody can give an approved one a false name.
+    try_put(&world, ONE, Some(2), folder("Only small prices")).unwrap();
+    let line = lines(&world).remove(0);
+    assert_eq!((line.title.as_str(), line.waits), ("Prices from Harbour Roast", Some(Version(3))));
+    let ask = factkeep_team::shapes::MandateAsk { mandate: key(ONE) };
+    let story = block_on(world.team.mandate(&ana(), &ask)).unwrap();
+    assert_eq!(story.now.unwrap().title, "Prices from Harbour Roast");
+    assert_eq!(story.next.unwrap().title, "Only small prices");
+    assert!(ruling(&world, "shop/tea", 4).unwrap().accepted);
+    let day = block_on(world.team.today(&ana(), &factkeep_team::shapes::SeenBy::default())).unwrap();
+    assert_eq!(day.mandates[0].title, "Prices from Harbour Roast");
+    assert_eq!(day.sample[0].under, "Prices from Harbour Roast");
+    let named = block_on(world.team.mandate_titles(&[key(ONE), key(TWO)].into())).unwrap();
+    assert_eq!(named, [(key(ONE), "Prices from Harbour Roast".to_owned())].into());
+    for title in ["  ", "two\nlines", &"x".repeat(201)] {
+        let ask = ChangeMandate { title: Some(title.into()), ..change(ONE, 3) };
+        let refused = block_on(world.team.change_mandate(&ana(), &ask)).unwrap_err().to_string();
+        assert!(refused.contains("title") && refused.contains("200"), "{refused}");
+    }
+}
+
+/// Scenario: mandates: Its words begin with a heading
+fn a_plugin_brings_the_titles_too<S: Store>(world: World<S>) {
+    let settings = "name = \"feeds\"\nversion = \"0.1.0\"\nprotocol = 1\n\n[tools.unit]\nabout = \"Is the unit right\"\n\
+                    run = [\"python3\", \"unit.py\"]\n";
+    let toml = toml(&terms(&json!({})));
+    let files = [
+        ("plugin.toml", settings),
+        ("unit.py", "pass"),
+        ("mandates/tea-prices/mandate.toml", &toml),
+        ("mandates/tea-prices/README.md", "# Prices from Harbour Roast\n\nWhy."),
+        ("mandates/stock/mandate.toml", &toml),
+    ];
+    try_put(&world, PLUGIN, None, common::folder("Feeds", &files)).unwrap();
+    says(&world, PLUGIN, 1, Act::Approve).unwrap();
+    let titles: Vec<_> = lines(&world).into_iter().map(|line| line.title).collect();
+    assert_eq!(titles, ["Stock", "Prices from Harbour Roast"]);
+    let stored = world.get(ONE).unwrap().fact.value["_artifact"]["title"].clone();
+    assert_eq!(stored, "Prices from Harbour Roast", "each page of it has this title");
 }
