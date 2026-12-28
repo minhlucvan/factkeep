@@ -1,20 +1,22 @@
 //! What the plugin for Claude Code calls. It holds no rule of its own: whatever it does, an agent can also do with the
 //! other commands. In a window that is no agent it says nothing, also if something fails.
 
+use std::collections::BTreeMap;
 use std::io::Read;
 use std::time::{Duration, Instant};
 
-use factkeep_app::{Error, visible};
-use factkeep_contract::{Author, Clock, Leave};
+use factkeep_app::{Address, Error, visible};
+use factkeep_contract::{Author, Clock, Key, Leave};
 use serde::Deserialize;
 use serde_json::json;
 
 use crate::Said;
 use crate::args::HookEvent;
+use crate::locate;
 use crate::problem::Problem;
-use crate::settings::{self, Agents, Waiter};
+use crate::settings::{self, Agents, Mark, Waiter};
 use crate::start;
-use crate::team::Desktop;
+use crate::team::{ADMIN, Desktop};
 use crate::window;
 
 /// So many characters may a hook say. Claude Code puts more than 10,000 into a file, and shows only its beginning.
@@ -45,7 +47,7 @@ pub fn hook(event: HookEvent, desktop: Desktop) -> Said {
     let said = match event {
         HookEvent::SessionStart => begins(&told, desktop),
         HookEvent::Stop => waits(&told, desktop),
-        HookEvent::PreToolUse => may_use(&told),
+        HookEvent::PreToolUse => may_use(&told, &desktop),
         HookEvent::SessionEnd => ends(&told, &desktop.clock),
     };
     Said::new(said.ok().flatten().unwrap_or_default(), serde_json::Value::Null)
@@ -65,7 +67,10 @@ fn begins(told: &Told, desktop: Desktop) -> Says {
     if told.source == "clear"
         && let Some((address, agent)) = settings::take_cleared(&desktop.clock)?
     {
+        // This comes first: if the settings are damaged, the window is still an agent.
+        Mark { address: address.clone(), agent: agent.clone(), no: Vec::new() }.save(session)?;
         Agents::change(&address, |place| {
+            Mark::keep(session, &address, &agent, place)?;
             place.remember(session, agent);
             Ok(())
         })?;
@@ -118,37 +123,121 @@ fn waits(told: &Told, desktop: Desktop) -> Says {
     std::process::exit(2);
 }
 
-/// Holds an agent to what its approved folder says about a tool.
-fn may_use(told: &Told) -> Says {
-    let Some((address, agent)) = Agents::of_session(&told.session_id)? else { return Ok(None) };
-    let place = Agents::at(&address)?;
-    let Some(tools) = place.tools.get(&agent) else { return Ok(None) };
-    let used = told.tool_name.to_lowercase();
-    let is_this = |name: &str| used == name || used.split("__").any(|part| part == name);
-    let mut found: Vec<_> = tools.iter().filter(|(name, _)| is_this(&name.to_lowercase())).collect();
-    found.sort_by_key(|(_, leave)| match leave {
-        Leave::No => 0,
-        Leave::Asks => 1,
-        Leave::Alone => 2,
-    });
-    let (says, why) = match found.first() {
-        Some((name, Leave::No)) => ("deny", format!("sets the tool `{}` to no", visible(name))),
-        Some((name, Leave::Asks)) => {
-            ("ask", format!("says to ask before the tool `{}` is used", visible(name)))
-        }
-        _ => return Ok(None),
+type Tools = BTreeMap<String, Leave>;
+
+/// What a window that is an agent knows about itself.
+struct Held {
+    /// Who it is, if that can be read.
+    agent: Option<Key>,
+    /// What its approved folder says about tools, or why that cannot be read.
+    tools: Result<Tools, String>,
+    /// What the window itself remembers as "no".
+    no: Vec<String>,
+}
+
+/// The tools of an agent on this server, or what is wrong with the settings.
+fn tools_of(agent: &Key, server: &str) -> Result<Tools, String> {
+    let mut place = Agents::at(server).map_err(|error| error.to_string())?;
+    place.tools.remove(agent).ok_or_else(|| "your settings do not have it, or are gone".to_owned())
+}
+
+/// `None` if this window is no agent, as far as this computer knows.
+fn held(session: &str, desktop: &Desktop) -> Option<Held> {
+    // A mark that cannot be read still says that the window is an agent.
+    let mark = Mark::of(session).transpose();
+    let no_of = |agent: &Key| match &mark {
+        Some(Ok(mark)) if mark.agent == *agent => mark.no.clone(),
+        _ => Vec::new(),
     };
-    let why = format!("The approved handbook of `{agent}` {why}");
+    let known = Agents::of_session(session);
+    if let Ok(Some((address, agent))) = known {
+        return Some(Held { tools: tools_of(&agent, &address), no: no_of(&agent), agent: Some(agent) });
+    }
+    let lost = || match &known {
+        Err(error) => error.to_string(),
+        Ok(_) => "your settings do not have this window, or are gone".to_owned(),
+    };
+    match mark {
+        Some(Ok(Mark { agent, no, .. })) => return Some(Held { agent: Some(agent), tools: Err(lost()), no }),
+        Some(Err(error)) => {
+            return Some(Held { agent: None, tools: Err(error.to_string()), no: Vec::new() });
+        }
+        None => {}
+    }
+    // Whoever cannot log in by themselves names the agent for the whole window.
+    let agent = locate::named_agent().transpose()?;
+    let tools = match locate::locate(desktop.typed.as_deref(), &desktop.here).map(|found| found.address) {
+        Ok(Address::Remote(server)) => match &agent {
+            Ok(agent) => tools_of(agent, &server),
+            Err(error) => Err(error.to_string()),
+        },
+        // On a store of one's own nobody approves tools, and no agent can be started there.
+        Ok(_) => return None,
+        Err(problem) => Err(problem.message),
+    };
+    Some(Held { agent: agent.ok(), tools, no: Vec::new() })
+}
+
+/// Holds an agent to what its approved folder says about a tool. If that cannot be known, a "no" that the window
+/// remembers still holds, and a person is asked about everything else. It never says that something is allowed.
+fn may_use(told: &Told, desktop: &Desktop) -> Says {
+    let Some(Held { agent, tools, no }) = held(&told.session_id, desktop) else { return Ok(None) };
+    let who = agent.as_ref().map_or_else(|| "this agent".to_owned(), |agent| format!("`{agent}`"));
+    let used = told.tool_name.to_lowercase();
+    let is_this = |name: &str| {
+        let name = name.to_lowercase();
+        used == name || used.split("__").any(|part| part == name)
+    };
+    let (says, why) = match tools {
+        Ok(tools) => {
+            let mut found: Vec<_> = tools.iter().filter(|(name, _)| is_this(name)).collect();
+            found.sort_by_key(|(_, leave)| match leave {
+                Leave::No => 0,
+                Leave::Asks => 1,
+                Leave::Alone => 2,
+            });
+            let (says, why) = match found.first() {
+                Some((name, Leave::No)) => ("deny", format!("sets the tool `{}` to no", visible(name))),
+                Some((name, Leave::Asks)) => {
+                    ("ask", format!("says to ask before the tool `{}` is used", visible(name)))
+                }
+                _ => return Ok(None),
+            };
+            (says, format!("The approved handbook of {who} {why}"))
+        }
+        Err(lost) => {
+            let start = match agent.as_ref().map(Key::as_str) {
+                Some(ADMIN) => "admin".to_owned(),
+                Some(name) => format!("agent {}", name.trim_start_matches("agents/")),
+                None => "agent NAME".to_owned(),
+            };
+            let (says, rule) = match no.iter().find(|name| is_this(name)) {
+                Some(name) => {
+                    ("deny", format!("The tool `{}` was set to no at its last start", visible(name)))
+                }
+                None => ("ask", "So a person decides about this tool".to_owned()),
+            };
+            let why = format!(
+                "What {who} may do cannot be read on this computer: {}. {rule}. To mend it, a person puts right \
+                 what is named here, and then this window runs `factkeep start {start}` again",
+                visible(&lost)
+            );
+            (says, why)
+        }
+    };
     as_hook("PreToolUse", json!({"permissionDecision": says, "permissionDecisionReason": why}))
 }
 
 /// Remembers who this window is, if it only begins a new conversation.
 fn ends(told: &Told, clock: &Clock) -> Says {
     let session = &told.session_id;
+    let known = || Agents::of_session(session).ok().flatten();
+    let marked = || Mark::of(session).ok().flatten().map(|mark| (mark.address, mark.agent));
     if told.reason == "clear"
-        && let Some((address, agent)) = Agents::of_session(session)?
+        && let Some((address, agent)) = known().or_else(marked)
     {
         settings::keep_cleared(&address, &agent, clock)?;
+        Mark::remove(session);
         // What waits for the old conversation ends with this.
         Agents::change(&address, |place| {
             place.forget(session);

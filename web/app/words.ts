@@ -1,4 +1,4 @@
-import type { Role } from "../client/shapes.ts";
+import type { Role, TaskLine } from "../client/shapes.ts";
 
 const AGENTS = "agents/";
 const PERSONS = "people/";
@@ -137,3 +137,6 @@ const STEPS = "sys/steps/";
 /** The id of the page from which these steps were read, or nothing if the key is no such one. An address is written in small
  * letters and an id in capitals, and the server knows no other form of it. */
 export const pageRead = (steps: string): string | undefined => (steps.startsWith(STEPS) ? steps.slice(STEPS.length).toUpperCase() : undefined);
+
+/** What an agent asks a person, as long as its task waits for that. */
+export const askedIn = ({ state }: Pick<TaskLine, "state">): string | undefined => (typeof state === "object" && "waiting" in state ? state.waiting : undefined);

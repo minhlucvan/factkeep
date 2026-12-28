@@ -1,6 +1,8 @@
 //! The plugin for Claude Code. Each hook gets what Claude Code sends, and the rest is one more command.
 
+use std::fs;
 use std::io::Write;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Output, Stdio};
 use std::time::{Duration, Instant};
 
@@ -201,20 +203,199 @@ fn a_cleared_window_is_woken_again() {
     assert!(is_silent(&hook(&someone, "stop", &json!({"session_id": "other", "source": "clear"}))));
 }
 
+/// What the hook says before a window uses a tool, and why. Both are empty if it is silent.
+fn decided(someone: &Someone, session: &str, tool: &str) -> (String, String) {
+    let output = hook(someone, "pre-tool-use", &json!({"session_id": session, "tool_name": tool}));
+    let words = text(&output);
+    if words.is_empty() {
+        return (String::new(), words);
+    }
+    let said = serde_json::from_str::<Value>(&words).unwrap()["hookSpecificOutput"].clone();
+    let word = |name: &str| said[name].as_str().unwrap().to_owned();
+    let says = word("permissionDecision");
+    assert!(says == "deny" || says == "ask", "a hook allows nothing: {says}");
+    (says, word("permissionDecisionReason"))
+}
+
+fn settings(someone: &Someone) -> PathBuf {
+    someone.home.join(if cfg!(windows) { "factkeep" } else { ".config/factkeep" })
+}
+
+/// The window asks about each tool, and refuses the one that was set to no when it started.
+fn is_held(someone: &Someone, session: &str, what: &str) {
+    for (tool, wanted) in
+        [("mcp__email__send", "deny"), ("WebFetch", "ask"), ("Bash", "ask"), ("Read", "ask")]
+    {
+        let (says, why) = decided(someone, session, tool);
+        assert_eq!(says, wanted, "{what}: {tool}: {why}");
+        assert!(
+            why.contains("agents/writer") && why.contains("`factkeep start agent writer`"),
+            "{what}: {why}"
+        );
+        assert!(why.contains("cannot be read") && why.contains("To mend it"), "{what}: {why}");
+        assert!(!why.contains("fk_"), "{what}: {why}");
+    }
+}
+
+/// Damages the settings in each way that the hook has to notice.
+fn each_damage(someone: &Someone, look: impl Fn(&str)) {
+    let file = settings(someone).join("agents.json");
+    let whole = fs::read_to_string(&file).unwrap();
+    let without = |field: &str| {
+        let mut agents: Value = serde_json::from_str(&whole).unwrap();
+        for place in agents.as_object_mut().unwrap().values_mut() {
+            place.as_object_mut().unwrap().remove(field);
+        }
+        agents.to_string()
+    };
+    let no_sessions = {
+        let mut agents: Value = serde_json::from_str(&whole).unwrap();
+        agents.as_object_mut().unwrap().values_mut().for_each(|place| place["sessions"] = json!([]));
+        agents.to_string()
+    };
+    let damages = [
+        ("a mistake", "{".to_owned()),
+        ("nothing in it", String::new()),
+        ("a field that this program does not know", whole.replacen("\"keys\"", "\"kyes\"", 1)),
+        ("no server", "{}".to_owned()),
+        ("no tools", without("tools")),
+        ("no windows", no_sessions),
+    ];
+    for (what, text) in damages {
+        fs::write(&file, text).unwrap();
+        look(what);
+    }
+    fs::remove_file(&file).unwrap();
+    look("gone");
+    // In the place of the file is something that nobody can read as one.
+    fs::create_dir(&file).unwrap();
+    look("not readable");
+    fs::remove_dir(&file).unwrap();
+    fs::write(&file, whole).unwrap();
+}
+
+/// Scenario: agent-page: The settings are damaged
+/// Scenario: agent-page: The person works in another window
+#[test]
+fn damaged_settings_free_no_tool() {
+    let (_space, someone) = at_work();
+    each_damage(&someone, |what| {
+        is_held(&someone, "two", what);
+        for tool in ["Email", "WebFetch", "Bash"] {
+            assert_eq!(decided(&someone, "other", tool).0, "", "{what}: {tool} in a window that is no agent");
+        }
+    });
+    // As it was before.
+    assert_eq!(decided(&someone, "two", "Email").0, "deny");
+    assert_eq!(decided(&someone, "two", "Bash").0, "");
+
+    // What the window kept beside them is damaged too. Then no list is left, so each tool is asked.
+    let mark = settings(&someone).join("windows/two.agent");
+    fs::write(&mark, "{").unwrap();
+    assert_eq!(decided(&someone, "two", "Bash").0, "", "whole settings are enough");
+    fs::remove_file(settings(&someone).join("agents.json")).unwrap();
+    for tool in ["Email", "Bash"] {
+        let (says, why) = decided(&someone, "two", tool);
+        assert!(says == "ask" && why.contains("factkeep start agent"), "{tool}: {says} {why}");
+    }
+    // To start the agent again is the way out.
+    text(&window(&someone, "two", &["start", "agent", "writer"]));
+    assert_eq!(decided(&someone, "two", "Email").0, "deny");
+    assert_eq!(decided(&someone, "two", "Bash").0, "");
+}
+
+/// Whoever may write only in their own folder sets the name for the whole window, and no session is known then.
+#[test]
+fn a_window_with_a_name_is_held_too() {
+    let (space, someone) = at_work();
+    let named = |name: &str, tool: &str| {
+        let told = json!({"session_id": "named", "tool_name": tool}).to_string();
+        let mut command = someone.command(&someone.work, &["hook", "pre-tool-use"]);
+        command.env("FACTKEEP_AGENT", name).stdin(Stdio::piped()).stdout(Stdio::piped());
+        let mut child = command.stderr(Stdio::piped()).spawn().unwrap();
+        child.stdin.take().unwrap().write_all(told.as_bytes()).unwrap();
+        let words = text(&end(child));
+        let said: Value = serde_json::from_str(&words).unwrap_or_default();
+        said["hookSpecificOutput"]["permissionDecision"].as_str().unwrap_or_default().to_owned()
+    };
+    for (tool, wanted) in [("Email", "deny"), ("WebFetch", "ask"), ("Bash", "")] {
+        assert_eq!(named("writer", tool), wanted, "{tool}");
+    }
+    // To log in is enough. This one never starts.
+    fs::create_dir(someone.work.join("helper")).unwrap();
+    fs::write(someone.work.join("helper/agent.toml"), "[tools]\nEmail = \"no\"\n").unwrap();
+    prepare(&someone, "helper", 0, "Help the writer.");
+    approve(&space, "agents/helper", 1).is(200);
+    text(&someone.run(&["login", "--as", "helper"]));
+    assert_eq!((named("helper", "Email").as_str(), named("helper", "Bash").as_str()), ("deny", ""));
+    for name in ["reader", "No Name"] {
+        assert_eq!(named(name, "Bash"), "ask", "nothing is known of `{name}`");
+    }
+    // On a store of one's own no agent can be started, so nobody could ever answer the question.
+    let store = format!("vault://{}", someone.home.join("shop").display());
+    let own = Someone::new().with("FACTKEEP_STORE", &store).with("FACTKEEP_AGENT", "writer");
+    assert_eq!(decided(&own, "own", "Bash").0, "");
+    fs::write(settings(&someone).join("agents.json"), "{").unwrap();
+    for tool in ["Email", "Bash"] {
+        assert_eq!(named("writer", tool), "ask", "{tool}");
+    }
+}
+
+/// `/clear` gives the window a new session, and nothing can be written into damaged settings then.
+#[cfg(unix)]
+#[test]
+fn a_cleared_window_with_damaged_settings_is_held() {
+    let (_space, someone) = at_work();
+    fs::write(settings(&someone).join("agents.json"), "{").unwrap();
+    hook(&someone, "session-end", &json!({"session_id": "two", "reason": "clear"}));
+    hook(&someone, "session-start", &json!({"session_id": "new", "source": "clear"}));
+    let (says, why) = decided(&someone, "new", "Email");
+    assert!(says == "ask" && why.contains("agents/writer"), "{says} {why}");
+    assert_eq!(decided(&someone, "two", "Email").0, "", "the old conversation is over");
+}
+
+fn files_below(folder: &Path) -> Vec<PathBuf> {
+    let inside = fs::read_dir(folder).unwrap().map(|entry| entry.unwrap().path());
+    inside.flat_map(|path| if path.is_dir() { files_below(&path) } else { vec![path] }).collect()
+}
+
+/// Scenario: agent-page: The folder of the agent cannot be read
+#[test]
+fn an_agent_whose_tools_cannot_be_read_does_not_start() {
+    let (space, someone) = at_work();
+    // The server looked at the file when it came. Now it is gone from its disk.
+    let words = fs::read(someone.work.join("writer/agent.toml")).unwrap();
+    let kept = files_below(space.temp.path());
+    let kept: Vec<_> = kept.iter().filter(|file| fs::read(file).is_ok_and(|text| text == words)).collect();
+    assert!(!kept.is_empty());
+    kept.iter().for_each(|file| fs::remove_file(file).unwrap());
+    for more in [&["start", "agent", "writer"][..], &["start", "agent", "writer", "--once"]] {
+        let output = window(&someone, "three", more);
+        let why = String::from_utf8(output.stderr).unwrap();
+        assert!(!output.status.success() && output.stdout.is_empty(), "{more:?}: {why}");
+        assert!(why.contains("agent.toml") && why.contains("agents/writer"), "{more:?}: {why}");
+    }
+    // The window that was the agent before keeps to the list that it has.
+    assert_eq!(decided(&someone, "two", "Email").0, "deny");
+    // To log in still works, and says what the hook does without the list.
+    let log_in = || text(&window(&someone, "four", &["login", "--as", "writer"]));
+    let words = log_in();
+    assert!(words.contains("You are agents/writer") && words.contains("list from before"), "{words}");
+    assert_eq!(decided(&someone, "four", "Email").0, "deny");
+    let file = settings(&someone).join("agents.json");
+    let mut agents: Value = serde_json::from_str(&fs::read_to_string(&file).unwrap()).unwrap();
+    agents.as_object_mut().unwrap().values_mut().for_each(|place| place["tools"] = json!({}));
+    fs::write(&file, agents.to_string()).unwrap();
+    let words = log_in();
+    assert!(words.contains("You are agents/writer") && words.contains("asks about each tool"), "{words}");
+    assert_eq!(decided(&someone, "four", "Bash").0, "ask");
+}
+
 /// Scenario: agent-onboarding: A tool is set to no
 #[test]
 fn a_tool_that_is_set_to_no_is_refused() {
     let (_space, someone) = at_work();
-    let decides = |tool: &str| {
-        let output = hook(&someone, "pre-tool-use", &json!({"session_id": "two", "tool_name": tool}));
-        let words = text(&output);
-        if words.is_empty() {
-            return (String::new(), words);
-        }
-        let said = serde_json::from_str::<Value>(&words).unwrap()["hookSpecificOutput"].clone();
-        let word = |name: &str| said[name].as_str().unwrap().to_owned();
-        (word("permissionDecision"), word("permissionDecisionReason"))
-    };
+    let decides = |tool: &str| decided(&someone, "two", tool);
     for tool in ["Email", "mcp__email__send", "mcp__post__email"] {
         let (says, why) = decides(tool);
         assert!(says == "deny" && why.contains("agents/writer") && why.contains("Email"), "{tool}: {why}");

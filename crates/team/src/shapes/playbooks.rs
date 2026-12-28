@@ -346,6 +346,9 @@ pub struct Decided {
     /// The tasks that had begun already, so the one before them was not opened again.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub begun_tasks: Vec<Key>,
+    /// Whether this yes only lets the work go on, because a person has yet to sign it. Then nobody approved the result.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub let_on: bool,
     /// Where this yes put a draft.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stands: Option<Dependency>,

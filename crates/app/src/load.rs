@@ -301,7 +301,7 @@ impl<S: Store> Facts<S> {
             let said = decisions.get(&Review::decision_key(page)).into_iter().flatten();
             said.filter_map(act).any(|act| match act {
                 Act::Refuse => true,
-                Act::Approve => named.contains(*page),
+                Act::Approve | Act::LetOn => named.contains(*page),
                 Act::Comment => false,
             })
         };
@@ -405,7 +405,8 @@ impl<S: Store> Facts<S> {
                 Some(ruling) if ruling.accepted => ((!is_refused).then_some(ruling), None),
                 held => (None, held.filter(|_| decision.is_none())),
             };
-            if decision.is_some() || accepted.is_some() {
+            // Someone still has to sign what a person only let on.
+            if decision.as_ref().is_some_and(|said| said.act != Act::LetOn) || accepted.is_some() {
                 reasons.retain(|reason| *reason != Reason::Proposed);
             }
             let retired = matches!(record.fact.status, Status::Wrong | Status::Superseded);
@@ -487,7 +488,7 @@ fn hidden_decisions(about: &Versions, decisions: &Versions) -> Vec<Key> {
         let decision_key = Review::decision_key(key);
         let record = versions.last()?;
         let newest = decisions.get(&decision_key).or_else(|| about.get(&decision_key))?.last()?;
-        let decides = matches!(act(newest), Some(Act::Approve | Act::Refuse))
+        let decides = matches!(act(newest), Some(Act::Approve | Act::LetOn | Act::Refuse))
             && newest.fact.rests_on.iter().any(|link| is_this(record, link));
         (!decides && newest.version > Version(1) && newest.commit >= record.commit).then_some(decision_key)
     };
@@ -516,6 +517,7 @@ fn decided<'a>(
         let stand = standing(record, &[], decisions(&Review::decision_key(&record.key))?, |_| true);
         let act = match stand.standing {
             Standing::Approved => Act::Approve,
+            Standing::LetOn => Act::LetOn,
             Standing::Refused => Act::Refuse,
             Standing::Waiting(_) => return None,
         };

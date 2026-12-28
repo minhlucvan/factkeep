@@ -7,13 +7,24 @@ use factkeep_contract::{
     Steps, Timestamp,
 };
 use factkeep_core::{
-    RunStage, Signs, StepStage, Turn, gave_up, has_power, is_left_out, nobody_signs, signed_at, step_is_over,
-    work_stage,
+    RunStage, Signs, StepStage, Turn, first_sentence, gave_up, has_power, is_left_out, nobody_signs,
+    signed_at, step_is_over, work_stage,
 };
 
 use super::{Entry, Index, below};
 use crate::members::is_an_agent;
-use crate::shapes::{PageAt, RunIs, SeenBy, ToSign, WaitsForMe, WorkAt};
+use crate::shapes::{OfWork, PageAt, ResultOfWork, RunIs, SeenBy, ToSign, WaitsForMe, WorkAt};
+
+/// So much of a text is looked at for its first sentence. The index reads every page, and a page can be very long.
+const BEGINNING: usize = 2_000;
+
+/// The first sentence near the beginning of a text.
+pub(super) fn about(text: &str) -> Option<String> {
+    // Its properties do not count. Whether these lines are some, `first_sentence` says itself.
+    let front = text.starts_with("---").then(|| text.find("\n---")).flatten().unwrap_or_default();
+    let end = text[front..].char_indices().nth(BEGINNING).map_or(text.len(), |(at, _)| front + at);
+    first_sentence(&text[..end])
+}
 
 /// Who signs what a step of work that follows a page made.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -347,12 +358,36 @@ impl Index {
         Some(WorkAt {
             page: PageAt { id: page.id.clone(), key, version: page.version },
             title: page.title.clone(),
+            about: page.about.clone(),
             stage: stage.into(),
             step: at.map(|(_, _, name, _)| name.to_owned()),
             doing: at.map(|(.., entry)| entry.title.clone()),
             who: who.filter(|_| at.is_some()).cloned(),
             trashed: page.trashed,
         })
+    }
+
+    /// The results that stand only with their work, that of the newest work first, each with the page that the work follows.
+    /// Not those of work whose page is in the trash.
+    pub fn results_of_work(&self) -> Vec<(ResultOfWork, FactId)> {
+        let of_a_run = |(key, run): (&Key, &Run)| {
+            let own = self.names.link(run.page.as_ref()?).key;
+            let page = self.pages.get(&own).filter(|page| !page.trashed)?;
+            let follows = Steps::page(&run.playbook.key)?;
+            let at = PageAt { id: page.id.clone(), key: own, version: page.version };
+            let work = OfWork { page: at, title: page.title.clone() };
+            let drafts = self.steps_of(key).flat_map(|(_, entry)| {
+                entry.drafts.iter().filter(|draft| entry.outputs.iter().any(|gave| gave.key == draft.key))
+            });
+            let result = |key: &Key| {
+                let title = self.pages.get(key).filter(|page| !page.trashed)?.title.clone();
+                Some((ResultOfWork { key: key.clone(), title, work: work.clone() }, follows.clone()))
+            };
+            // A draft that a step was given to do again can stand with two tasks.
+            let once: BTreeSet<&Key> = drafts.map(|draft| &draft.key).collect();
+            Some(once.into_iter().filter_map(result).collect::<Vec<_>>())
+        };
+        self.runs().filter_map(of_a_run).flatten().collect()
     }
 
     fn goes_on(&self, run: &Run, now: Timestamp) -> bool {

@@ -181,7 +181,7 @@ A person SHALL read a page, say yes or no to it and comment on it in one place, 
 #### Scenario: An ordinary page waits
 - **GIVEN** a page with properties and links, and nothing hidden
 - **WHEN** a person who may approve opens it from Today
-- **THEN** its words come first, then what the yes means, then yes and no, on the page itself and without a warning. The yes counts for exactly the version that was read
+- **THEN** one line above its words says who wrote it and that it waits for a yes, with yes and no beside it, on the page itself and without a warning. The yes counts for exactly the version that was read
 
 #### Scenario: A yes covers more than the words
 - **GIVEN** a page with a hidden note, a title of a link, evidence and a source that moved
@@ -191,7 +191,7 @@ A person SHALL read a page, say yes or no to it and comment on it in one place, 
 #### Scenario: A person scrolls past the yes
 - **GIVEN** a long page with a yes and questions below it
 - **WHEN** a person scrolls through it, in a wide window or on a phone
-- **THEN** the yes moves with the text, and never lies on what stands below it
+- **THEN** the yes and what was said about the page move with the text, and never lie on what stands below them
 
 #### Scenario: Only the program wrote the words beside a page
 - **GIVEN** a version that a folder brought, with the words that its program always writes
@@ -216,9 +216,14 @@ A person SHALL read a page, say yes or no to it and comment on it in one place, 
 - **WHEN** a person selects words of a page and comments on them
 - **THEN** the comment stands under the page with these words, until someone settles it
 
+#### Scenario: A page waits for its first yes
+- **GIVEN** a page of which no version was approved
+- **WHEN** a person who may approve opens it, and then someone who may only read
+- **THEN** the first has yes and no in the line above its words, and no way to an older text. The second reads that it waits for a person, and has neither
+
 #### Scenario: Nothing waits
 - **WHEN** a person opens a page that is approved and did not change, or that needs no yes
-- **THEN** nothing asks for a decision, and yes, no and comments are one press away
+- **THEN** nothing asks for a decision, and yes, no and comments are one press away: a yes, or taking one back, in the menu of the page, and a comment in the box at its end
 
 ### Requirement: A link between pages leads there
 A link that is written as `[[Name]]`, `[[Name|words]]` or `[[Name#Heading]]`, or as a Markdown link to a path beside the page, SHALL lead to that page of the same space. The name is that of the file, of the page or its title. Of several pages with the name the nearest one is meant. If that is not clear, or there is none, the page MUST say so. The stored text MUST stay as it is.

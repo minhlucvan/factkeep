@@ -5,19 +5,15 @@ import { Button } from "../../design/button.tsx";
 import { Label } from "../../design/label.tsx";
 import { Line, Lines } from "../../design/line.tsx";
 import { Menu } from "../../design/menu.tsx";
-import type { Look } from "../../design/tile.tsx";
 import { Board, Views } from "../../design/views.tsx";
-import { inOneLine } from "../apart.tsx";
 import { Page, Waiting } from "../frame/index.tsx";
+import { rowsOf, Said, TONES, type JournalRow } from "../journal/index.tsx";
 import { LOOKS } from "../looks.ts";
 import { MEMBERS } from "../questions.ts";
 import { useAnswer, useGoing, useSpace } from "../using.tsx";
 import { ago, isAgent, nameOf, wholeTime } from "../words.ts";
-import { rowsOf, type JournalRow, type Words } from "./entries.ts";
-import { useParts } from "./parts.ts";
+import { useParts } from "./journal-parts.ts";
 import "./journal.css";
-
-export const TONES = { Did: "grey", Learned: "green", "Not sure": "yellow" } as const satisfies Record<JournalRow["kind"], Look["tone"]>;
 
 /** What everyone did, the newest first. Nobody writes here: it is worked out from what is stored. `by` is the only one whose
  * acts are shown. */
@@ -121,7 +117,7 @@ function ByKind({ rows, isWhole }: { rows: readonly JournalRow[]; isWhole: boole
   return <Board name="What everyone did, by kind" columns={columns} />;
 }
 
-export function Act({ row }: { row: JournalRow }) {
+function Act({ row }: { row: JournalRow }) {
   const { link } = useGoing();
   const at = Date.parse(row.at);
   const others = row.others.flatMap(({ key, name, to }, place) => {
@@ -164,8 +160,4 @@ export function Act({ row }: { row: JournalRow }) {
       }
     />
   );
-}
-
-function Said({ words }: { words: Words }) {
-  return inOneLine(words);
 }

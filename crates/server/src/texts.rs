@@ -817,6 +817,7 @@ fn ruled(ruling: &Value) -> Vec<String> {
 fn act(act: &str) -> &'static str {
     match act {
         "approve" => "Approved",
+        "let_on" => "Let the work go on, not signed yet, with",
         "refuse" => "Refused",
         _ => "Commented on",
     }
@@ -1063,6 +1064,7 @@ fn change_line(one: &Value) -> Entry {
         "review" if !one["of"].is_null() => {
             let did = match word(&one["act"]) {
                 "approve" => "approved",
+                "let_on" => "let the work go on with",
                 "refuse" => "refused",
                 _ if one["version"] != json!(1) => "settled a comment on",
                 _ => "commented on",

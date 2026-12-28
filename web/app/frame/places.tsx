@@ -22,11 +22,13 @@ const COMPANY = "handbook";
 const SKILLS = "skills";
 /** What people want from agents. Its page is a list of its own, which leads to all that lies here. */
 const POLICIES = "policies";
+/** Folders with what agents may do without asking. They stand on the page of the policies. */
+const MANDATED = "mandates";
 /** What is no page of the space: "Company" and "Skills" have a place of their own at the side, and agents stand under
  * "People and agents". */
-export const isApart = (key: string): boolean => [COMPANY, POLICIES, SKILLS, "agents"].includes(key);
+export const isApart = (key: string): boolean => [COMPANY, POLICIES, MANDATED, SKILLS, "agents"].includes(key);
 /** Where the way at the top leads for a place above. */
-export const wayTo = (key: string): string => (key === POLICIES ? "/trust" : folderAddress(key));
+export const wayTo = (key: string): string => (key === POLICIES || key === MANDATED ? "/trust" : folderAddress(key));
 
 /** So many are shown of an open place at first, so that one does not push all others away, and so many more at a press. The
  * first place is the list itself, and the server gives that many at once. */
@@ -110,10 +112,12 @@ function Rest({ at, beside, left, depth, onMore }: { at: string | null; beside: 
   );
 }
 
-function Item({ one: { key, page, below }, name, depth, isNext = false, isOpen = false, moves, over }: { one: Listed; name: string; depth: number; isNext?: boolean; isOpen?: boolean; moves?: Moves | undefined; over?: Over | undefined }) {
+function Item({ one: { key, page, below, is_collection }, name, depth, isNext = false, isOpen = false, moves, over }: { one: Listed; name: string; depth: number; isNext?: boolean; isOpen?: boolean; moves?: Moves | undefined; over?: Over | undefined }) {
   const { place, link } = useGoing();
   const here = placeIn(place.path, place.query);
   const isAbove = here?.startsWith(`${key}/`) ?? false;
+  // The pages of a collection are the rows of its views.
+  const hasInside = below > 0 && !is_collection;
   const [isShown, setShown] = useState(isAbove || isOpen);
   // Whoever comes to a folder further in sees where it stands, and can still close what is around it.
   const [wasAbove, setWasAbove] = useState(isAbove);
@@ -127,8 +131,8 @@ function Item({ one: { key, page, below }, name, depth, isNext = false, isOpen =
   }, [isNext]);
   return (
     <li ref={own} {...moves}>
-      <Row look={lookOf(key, page)} name={name} depth={depth} inside={below > 0 ? { isShown, onTurn: () => setShown(!isShown) } : undefined} {...link(addressOf(key, page))} isHere={here === key} isMovable={moves !== undefined && page?.id !== undefined} more={<RowMenu at={key} name={name} opens={page?.opens ?? false} />} />
-      {isShown && below > 0 && <Places place={key} depth={depth + 1} />}
+      <Row look={lookOf(key, page)} name={name} depth={depth} inside={hasInside ? { isShown, onTurn: () => setShown(!isShown) } : undefined} {...link(addressOf(key, page))} isHere={here === key} isMovable={moves !== undefined && page?.id !== undefined} more={<RowMenu at={key} name={name} opens={page?.opens ?? false} />} />
+      {isShown && hasInside && <Places place={key} depth={depth + 1} />}
       {/* Last, because the row itself is measured as the first. */}
       {over && <DropLine isAfter={over.isAfter} />}
     </li>

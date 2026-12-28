@@ -482,6 +482,7 @@ impl Log {
                 let (record, comment) = (read(about)?, words.as_ref().and_then(read));
                 let judged = match act {
                     Act::Approve => Some(Judged::Approved),
+                    Act::LetOn => Some(Judged::LetOn),
                     Act::Refuse => Some(Judged::Refused),
                     Act::Comment => None,
                 };

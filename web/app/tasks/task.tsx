@@ -12,10 +12,10 @@ import { LOOKS, lookOf } from "../looks.ts";
 import { calledOf, runOf, taskOf } from "../questions.ts";
 import { toPage } from "../heights.ts";
 import { useAnswer, useGoing, useSpace, useTelling, useWords } from "../using.tsx";
-import { ago, many, nameOf, placeName, plainTitle, runWith, wayName, whyOf, wholeTime } from "../words.ts";
+import { ago, askedIn, many, nameOf, placeName, plainTitle, runWith, wayName, whyOf, wholeTime } from "../words.ts";
 import { Chain } from "./chain-picture.tsx";
 import { OnceMore } from "./giving.tsx";
-import { askedIn, boxesOf, droppedIn, happened, holderOf, labelOf, textOf, until, whereTo, type Happened } from "./says.ts";
+import { boxesOf, droppedIn, happened, holderOf, labelOf, textOf, until, whereTo, type Happened } from "./says.ts";
 import { Written } from "./words.tsx";
 import "./tasks.css";
 

@@ -1,17 +1,18 @@
 //! What a result says of itself in the list where it goes, and the sign of the pages of a work.
 
 use factkeep_contract::{
-    Artifact, Body, Collection, Color, Face, Fact, FieldKind, Key, Property, Store, views_of,
+    Artifact, Body, Collection, Color, Face, Fact, FieldKind, Key, Mandate, Property, Store, views_of,
 };
-use factkeep_core::{FieldValue, Said, fields, said_of, with_face, with_field};
+use factkeep_core::{FieldValue, Said, face, fields, said_of, with_face, with_field};
 
 use crate::Error;
 use crate::team::Team;
 
 impl<S: Store> Team<S> {
     /// Fills "Kind" and "Used in" of a page that goes to this place, if the list there has them and its author said
-    /// nothing. `work` is the page of the work that made it. No other word of it changes, and nothing is described that the
-    /// list does not have. Only text has room for properties, so a file goes there as it is.
+    /// nothing. `work` is the page of the work that made it. Such a page also gets the sign of a document, if its author
+    /// chose none. No other word of it changes, and nothing is described that the list does not have. Only text has room for
+    /// properties, so a file goes there as it is.
     pub(crate) async fn describe(
         &self,
         fact: &mut Fact,
@@ -20,7 +21,9 @@ impl<S: Store> Team<S> {
     ) -> Result<(), Error> {
         let Some(Ok(mut page)) = Artifact::read(fact) else { return Ok(()) };
         let Body::Markdown(text) = &page.body else { return Ok(()) };
-        let properties = self.properties_at(place).await?;
+        let above = self.lists_above(place).await?;
+        let described = above.iter().map(|one| &one.properties).find(|all| !all.is_empty());
+        let properties = described.map_or(&[][..], Vec::as_slice);
         let of_kind = |name: &str, kind| {
             let is_it = |one: &&Property| !one.removed && (one.called() == name || one.field == name);
             properties.iter().find(is_it).filter(|one| one.kind == Some(kind))
@@ -42,17 +45,21 @@ impl<S: Store> Team<S> {
                 now = with_field(&now, &property.field, &FieldValue::One(value)).unwrap_or(now);
             }
         }
+        // A mandate says in its own words all that it means.
+        if work.is_some() && !Mandate::is_place(place) {
+            let is_taken = |word: &str| above.iter().any(|one| one.takes(word));
+            let look = face(&fields(&now), &is_taken);
+            if look.icon.is_none() {
+                let look = Face { icon: Some("doc".into()), color: Some(Color::Grey), ..look };
+                // A word that means something else to this page stays, and then it has no sign.
+                now = with_face(&now, &look, &is_taken).unwrap_or(now);
+            }
+        }
         if now != *text {
             page.body = Body::Markdown(now);
             fact.value = page.to_value();
         }
         Ok(())
-    }
-
-    /// The properties that count for a page at this address: those of the nearest place above it that describes some.
-    async fn properties_at(&self, page: &Key) -> Result<Vec<Property>, Error> {
-        let above = self.lists_above(page).await?.into_iter();
-        Ok(above.map(|one| one.properties).find(|all| !all.is_empty()).unwrap_or_default())
     }
 
     /// How each place above this address shows its pages, the nearest first.

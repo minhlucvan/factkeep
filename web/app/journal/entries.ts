@@ -130,6 +130,7 @@ function sentenceOf(one: Joined, pages: readonly PageAt[], me: string): Words {
   if (one.under) return [`${who} answered a question under `, { own: one.called?.[one.under] ?? placeName(one.under) }];
   if (one.task) return [`${who} finished `, own];
   if (!first) return [`${who} `, { own: one.words || one.title }];
+  if (one.judged === "let_on") return [`${who} let the work go on with `, ...thing(first, one.title), ", which is not signed yet"];
   if (one.judged) return [`${who} ${one.judged === "refused" ? "refused" : "approved"} `, ...thing(first, one.title)];
   if (one.words) return [`${who} said about `, ...thing(first, one.title)];
   if (pages.length > 1) return [`${who} ${one.trashed ? `moved ${many(pages.length, "page")} to the trash` : `wrote ${many(pages.length, "page")}`}`];

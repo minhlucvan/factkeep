@@ -39,10 +39,10 @@ pub fn barred<'a>(
     barred
 }
 
-/// The version that a step passes on, if a person must approve what it gave: the newest approved one that is not older
-/// than what it gave. A later version contains it. `None` if a person has yet to decide.
+/// The version that a step passes on, if a person must approve what it gave: the newest one that a person approved or
+/// let on, and that is not older than what it gave. A later version contains it. `None` if a person has yet to decide.
 pub fn passed_on(gave: Version, said: &Verdicts) -> Option<Version> {
-    said.range(gave..).rev().find(|(_, (act, _))| *act == Act::Approve).map(|(version, _)| *version)
+    said.range(gave..).rev().find(|(_, (act, _))| act.goes_on()).map(|(version, _)| *version)
 }
 
 /// Whether a step has begun, so that a no to what came before it is too late: someone holds it, or it gave something.

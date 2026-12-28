@@ -10,9 +10,8 @@ import { KIND, listOf, Value, VIEWS } from "../folder/index.tsx";
 import { lookOf } from "../looks.ts";
 import { calledOf, keptSteps, pageOf, runOf, taskOf } from "../questions.ts";
 import { useEveryone } from "../people/index.tsx";
-import { askedIn } from "../tasks/index.tsx";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
-import { daysAgo, isAgent, many, nameOf, pageRead, placeName, sentence, wholeTime, whyOf } from "../words.ts";
+import { askedIn, daysAgo, isAgent, many, nameOf, pageRead, placeName, sentence, wholeTime, whyOf } from "../words.ts";
 import { type Answers, type Do, useDoing } from "./doing.ts";
 import { touchedByPlace, useNames, WhatItMade } from "./made.tsx";
 import { PageLink, PageWith, StepMap } from "./map.tsx";
@@ -32,17 +31,20 @@ function OneRun({ run, at }: { run: RunStory; at: Commit }) {
   const { playbook, steps: lines, work } = run;
   const { value: kept, why: whyNotKept } = useAnswer<{ value: { _steps?: PageStepsRead } }>(keptSteps(playbook.key, playbook.version));
   const read = kept?.value._steps;
+  const now = placeNow(run);
+  // A person who does a step has it for nobody, and only what happened says who it was.
+  const enderOf = (name: string) => run.happened?.findLast(({ what, step }) => (what === "done" || what === "signed") && step === name)?.by;
   const steps = lines.map((line, at): PageStep => {
     const words = read?.steps[at];
     // Whoever has the step now, and not whom the words name.
     const { who: _, ...rest } = words ?? { title: line.title, says: line.says ?? line.title };
-    return { ...rest, ...(line.for && { who: line.for }) };
+    const who = line.for ?? (at < now ? enderOf(line.name) : undefined);
+    return { ...rest, ...(who && { who }) };
   });
   const made = madeBy(run);
   const { act, does, answer } = useDoing([runOf(run.run), ...(work ? [pageOf(work.page.key)] : []), ...lines.map(({ task }) => taskOf(task)), ...touchedByPlace(made)]);
   const mayWrite = me.role !== "read" && !isAgent(me.name);
   const decides = mayWrite && me.role !== "work";
-  const now = placeNow(run);
   const isOver = now >= lines.length || run.stopped !== undefined;
   const isYes = yesesOf(lines, read?.steps)?.[now];
   const turn = turnOf(run, me.name, isYes);

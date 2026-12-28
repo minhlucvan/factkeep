@@ -693,6 +693,29 @@ Not every point had a failing test first. Seen red: the choice of a place and th
 
 After it: 545 web tests, types, `openspec validate --strict` and `cargo xtask check` pass. The two changed walks were neither compiled nor run, because another session has the slot for large builds, and nobody has seen these screens in a browser yet. Five differences to the design are left. "Space" is missing until the wall for reading is there. A new collection has no "Status", because the server refuses a property that no page has. A template loses its empty lines when it is stored, so there is no free line below a heading. A result that is in its place does not say which work made it, because the server does not tell. A place for files takes no files in the app yet.
 
+## The work screens, pixel by pixel (28 December)
+
+app-design compared the screens with the design at e631409f and named 16 points outside the screens of work itself. The lead asked for them, on the word of the owner of 28 December that the design is the truth until the next version. The app has its part of all of them now, and nobody has compared the pixels again.
+
+**A yes stands in one place less.** Where nobody asks for one, the page shows nothing about it: a yes is in "···", and a comment goes into the box at the end. Where one is asked for, the line above the text has the yes, the no and all that the yes covers and the text does not show. So the old box below the text keeps only what was said: a no with its reason, comments, and what a mandate decided.
+
+**Kept, though the design is without it:**
+
+- A no needs a reason. The design takes one without words. The server refuses that, and the scenario "A person says no to a page" promises it.
+- "Show all 12" in the box to find is there for the keyboard and a screen reader, and one sees it only when the keyboard is on it.
+
+**Labels in lists are quieter than our rule.** Soft words on a coloured label have 4.2 to 4.6 to 1 in light and 3.6 to 4.3 to 1 in dark, and we want 4.5. The design has it so.
+
+**Tests.** Seen red: who answers first, and the tests of the line above the text, which knew the old one. The tests for the menu of a yes, for a collection, for a result, for the page above a found one and for the first line of a work came together with the code and were never seen red. CSS has no test: the rounded height of a title was measured in a browser on a page made for it (87 and 43 pixels, as in the design).
+
+**Website as the page of a space.** It shows how its work runs, its pages and its journal, and no longer a table of all 16 pages. The app reads this from what lies there, because the server knows no spaces yet. Not there: who is a member, which waits for the rights of a space, and "Write in the journal", because the server keeps no act that somebody writes by hand. The journal is filtered in the browser from the acts of the whole company, so for a quiet space it may first say "Nothing in the last days." The tests for it came together with the code and were never seen red.
+
+**Not run:** no walk and no build of the server. The walks `holding`, `writing`, `mandates`, `reading` and `frame` were changed to the new places and not even compiled, because no session may start a large build now. Four things wait for the server: see 2.8a in `tasks.md`.
+
+**Quiet labels, 28 December.** In the soft grey of the design they had 3.6 to 4.6 to 1 on their grounds, and 4.5 is the least. Each takes as little of the ink as brings it there. `web/design/label.test.ts` works it out from the two styles. It came together with the rule and was not red before. Measured in the browser of the app on a sample page with both styles: 16 of 16 labels between 4.50 and 4.59.
+
+**Room in the first load, 28 December.** It stood at 199,990 of 200,000 bytes. The page of the journal comes with the later part now, as tips and logins do, and that makes 199,154. 585 web tests and the types pass, and no walk ran on it.
+
 ## Not run
 
 - **All of it ran on one commit,** e362b32, after the merge of 8251294. `cargo xtask verify`: "verify passed", 2090 passed, 0 failed, 375 ignored, specs "36 passed, 0 failed". Then the walks: the 30 older ones and the 6 of the parts, 36 passed, 0 failed; the 10 of the trial, 10 passed, 0 failed. The tests that write pictures or wait for a person do nothing there unless they are asked to.
@@ -705,3 +728,11 @@ After it: 545 web tests, types, `openspec validate --strict` and `cargo xtask ch
 - Not tried in the editor: moving a part with keys, marks for old values, and the end of a page that is emptied.
 - Built only on a Mac. Whether Linux and Windows build the same bytes is not known.
 - The check reads words. It does not notice a forbidden word that is put together from two parts. The rules of the server still stop that in the browser.
+
+The pages of tasks come with the later part since then: the first load fell from 199,662 to 191,522 bytes packed, of 200,000. "Mandates" is no space at the side any more, because those for everybody stand under "Policies and mandates"; the walk `each_way_to_a_mandate_leads_to_its_page` opens one that a space has for itself. It was tried by hand on a practice server; the walk itself is changed, and neither compiled nor run.
+
+**The side of the older pages, 28 December.** Its lists lay on each other in a window that was too low for all of them, and it had other entries than the app. All of it moves together now, and its entries have the names and the order of the app. A new step in `walk.js` compares the two on nine pages and at four heights. The walk did not run. Its measures ran by hand in Chrome on a practice server: 24 of 40 wrong with the old files, 18 of them because the lists lay on each other, and none with the new ones. "New page" there makes an empty page at once, while the app first asks which kind.
+
+**The yellow line, 28 December.** It calls a property as the page does, and what came while the page was open stands on a line of its own. Both tests were red first. Which button works, and when, did not change.
+
+**Quiet labels again, 28 December.** The measure of the quiet labels above was taken on a sample page whose labels stood right in the line. In the app each value stands in one more part, so the rule reached none of them, and in lists and on cards they stayed black. The rule asks for a label anywhere in the line now. `web/app/folder/cell.test.tsx` was red first. Measured in the app itself this time: quiet in the list of works, light and dark, and still dark in a table and above the columns of a board.

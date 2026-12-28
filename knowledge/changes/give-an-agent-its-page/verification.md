@@ -67,3 +67,61 @@ Not run: `cargo xtask verify` as a whole, the walks in a browser, and what needs
 ### In the ninth join, 2026-12-28
 
 On e9e38f59: `cargo xtask verify` passed, 3,441 tests, 0 failed. All 155 walks passed on a release build.
+
+## 1.2: the hook asks if it cannot know
+
+Four new tests in `crates/cli/tests/server/hooks.rs`. On 28 December 2026 they ran first against the sources of the command line at e631409f, without this step:
+
+```text
+$ cargo test -p factkeep --test server --no-fail-fast -- hooks::
+test hooks::a_cleared_window_with_damaged_settings_is_held ... FAILED
+test hooks::a_window_with_a_name_is_held_too ... FAILED
+test hooks::an_agent_whose_tools_cannot_be_read_does_not_start ... FAILED
+test hooks::damaged_settings_free_no_tool ... FAILED
+assertion `left == right` failed: a mistake: mcp__email__send:
+  left: ""
+ right: "deny"
+test result: FAILED. 8 passed; 4 failed; 0 ignored; 0 measured; 772 filtered out
+```
+
+With this step:
+
+```text
+$ cargo test -p factkeep --no-fail-fast
+756 passed, 1 failed, 167 ignored
+$ cargo test -p factkeep --test server --no-fail-fast -- hooks::
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 772 filtered out
+$ cargo clippy -p factkeep --all-targets -- -D warnings
+    Finished
+```
+
+The one that failed was `a_window_with_a_name_is_held_too`, by a mistake in the test: it logged in an agent whose handbook nobody had approved, and the server refuses that. It now logs in an approved one with a "no". The second line ran after that, and the other 756 did not run again, because only this test had changed.
+
+Twelve breaks on purpose, one at a time, each against the tests of the hook. Each made at least one test fail:
+
+- The mark is not looked at, a damaged mark counts as none, or `factkeep start` keeps no list in it
+- A remembered "no" is only asked, or what is not known is silent
+- The name of the window is not looked at, or a store of one's own is asked about
+- After `/clear`, the old window goes without its mark, or the new one gets none first
+- An `agent.toml` that cannot be read counts as empty
+- `login --as` keeps no list, or does not say that it has none
+
+Not run for this step: `cargo xtask verify` as a whole, the walks in a browser, Windows, and the hook inside a real window of Claude Code.
+
+**What changed in the plan.** The scenario said that the person is asked about a "no" too. Now the window remembers its "no" itself and refuses it, also with damaged settings. Everything else is asked. `login --as` keeps the list of tools as well, or an agent that only logged in would be asked about each tool. If that list cannot be read, the login holds and says what the hook does until the next start.
+
+**Left out, and what happens then:**
+
+| Case | What the hook does |
+| --- | --- |
+| The mark and the settings are both gone | Silent: nothing on the computer knows that the window is an agent. `docs/limits.md` says that the hook is no wall |
+| A window that was an agent before this version, and did not start again, with damaged settings | Silent: it has no mark |
+| `/clear` while the settings are damaged | Asks about everything, also a "no": the list does not go along |
+| `/clear` on Windows, or with a damaged `cleared.json` | Silent until the agent is started again |
+| The session has a name with other signs than letters, digits and `-`, or more than 100 | Has no mark, so damaged settings make it silent |
+| More than 1,000 newer sessions on one server | The window is forgotten together with its mark, so it is silent |
+| Claude Code sends something that is no JSON | Silent, unless `FACTKEEP_AGENT` is set |
+| `FACTKEEP_AGENT` and `FACTKEEP_KEY` are set, and nobody logged the agent in here | Asks about everything, and `factkeep start agent` cannot help without a login of the person |
+| A helper that names itself for each command | Is held to the list of the window, not to its own |
+| A "no" that was approved after the start | Not known before the next start: that is task 3.3 |
+| Claude Code runs in `bypassPermissions`, or without a person | Nobody tried what "ask" does there |

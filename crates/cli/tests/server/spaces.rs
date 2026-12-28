@@ -133,8 +133,8 @@ fn the_first_space_is_made_in_the_browser() {
     assert_eq!(new.server.with(&key, "GET", "/v1/me", b"").is(200).json()["workspace"], space);
     assert!(page.contains(&format!("/s/{space}")), "{page}");
     get(&new.server, &cookie, &format!("/s/{space}/")).is(200);
-    // The next thing that they need is the box for the code of admin.
-    assert!(page.contains(&format!("name=\"to\" value=\"/s/{space}/start\"")), "{page}");
+    // The next thing that they need is the box for the code of admin, which is on the page of a new space.
+    assert!(page.contains(&format!("name=\"to\" value=\"/s/{space}/pages\"")), "{page}");
 
     // Neither the key nor the code is anywhere else.
     let log = new.server.log.lock().unwrap().join("\n");

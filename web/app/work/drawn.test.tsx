@@ -75,6 +75,8 @@ test("approved steps say how it runs, and how much work is at each", () => {
   const html = way({ approved: { version: 1, steps: { ...read, lead: "agents/planner" } }, at: [2, 1], beside: 1 }, { [runsOf(PAGE)]: { runs: [], complete: true, upto: 1 } });
   expect(wordsOf(html)).toContain("How it runs planner leads");
   expect(wordsOf(html)).toContain("1. Puts it togetherMaker: builder2 here");
+  // Scenario: web-pages: A person opens a step
+  expect(html, "each step is a row").toMatch(/class="map rows"/);
   expect(html).toMatch(/class="stp yes"[^>]*>.*?tone-yellow">1 here/s);
   expect(wordsOf(html)).toContain("1 more follows older steps");
   expect(buttons(html)).toEqual(["Start"]);
@@ -263,6 +265,9 @@ test("a space says how its work runs only if there is a way of working", () => {
   const html = drawn(<HowTheWorkRuns />, { [FOLLOWABLE]: list([{ page, title: "How we release", steps: 2, going: 0 }]) });
   expect(wordsOf(html)).toContain("How the work runs");
   expect(html).toContain('aria-label="Start How we release"');
+  const both = { [FOLLOWABLE]: list([{ page, title: "How we release", steps: 2, going: 0 }, { page: { key: "handbooks/buy", version: 1 }, title: "How we buy", steps: 2, going: 0 }]) };
+  expect(wordsOf(drawn(<HowTheWorkRuns within="handbook" />, both))).not.toContain("How we buy");
+  expect(drawn(<HowTheWorkRuns within="shop" />, both)).toBe("");
 });
 
 test("a server that says which step is a yes lets a person sign without the words that the work keeps", () => {
@@ -384,4 +389,14 @@ test("work at one step stands in the order in which it began", () => {
   const one = (run: string, title: string, day: string) => ({ ...story(), run, started_at: `2026-02-${day}T09:00:00Z`, work: { ...story().work!, title, step: "step-1" } });
   const runs = [one("sys/runs/b", "Second", "07"), one("sys/runs/a", "First", "06")];
   expect(wordsOf(drawn(<StandingAt page={{ ...page, id: "F1-A" }} version={1} steps={steps} place={0} runs={runs} />))).toBe("FirstSecond");
+});
+
+test("a step that a person did has their name beside its tick, and one to come has nobody yet", () => {
+  const run = story({ happened: [{ what: "done", at, by: "people/ben", step: "step-1" }] });
+  const steps = run.steps.map(({ for: _, ...line }) => line);
+  const html = work({ ...run, steps });
+  const rows = [...html.matchAll(/<button[^>]*class="stp[^>]*>(.*?)<\/button>/gs)].map(([, inside = ""]) => wordsOf(inside));
+  expect(rows[0]).toContain("Ben");
+  expect(rows[0]).not.toContain("nobody yet");
+  expect(rows[1]).toContain("nobody yet");
 });

@@ -1,8 +1,10 @@
 //! What an agent is to do when a person begins. Each order is a part of this program, like its help, so nobody who can
 //! write on a server can put one here.
 
-use factkeep_app::{Error, visible};
-use factkeep_contract::{Key, Record};
+use std::collections::BTreeMap;
+
+use factkeep_app::{Address, Error, visible};
+use factkeep_contract::{Author, Key, Leave, Record};
 use serde_json::json;
 
 use crate::Said;
@@ -10,8 +12,9 @@ use crate::args::Order;
 use crate::locate;
 use crate::login::agent;
 use crate::problem::Problem;
-use crate::settings::{Agents, Waiter};
+use crate::settings::{Agents, Mark, Waiter};
 use crate::setup::steps;
+use crate::team::Office;
 use crate::team::{ADMIN, Desktop, Work};
 use crate::window;
 
@@ -178,13 +181,44 @@ fn be(order: &Order, name: &Key, once: bool, desktop: &Desktop) -> Result<String
         text += &handbook("Of this space", &record, words.as_deref());
     }
     let own = office.agent(name.as_str())?;
-    let tools = office.seat(&own).tools;
-    Agents::change(office.address(), |place| {
-        place.tools.insert(name.clone(), tools);
-        Ok(())
-    })?;
+    keep_tools(name, office.address(), office.seat(&own)?.tools, author)?;
     text += &handbook("Your own", &own, Some(&office.words(&own)?));
     Ok(text)
+}
+
+/// Keeps what an agent that only logged in may do with its tools, for the hook in its window. Without an approved
+/// folder nothing is set.
+pub fn learn_tools(name: &Key, server: &str, desktop: &Desktop) -> Result<(), Problem> {
+    let Desktop { here, author, clock, .. } = desktop;
+    let address = Address::Remote(server.to_owned());
+    let instance = locate::instance(author)?;
+    let Some(office) = Office::open_as(name, &address, here, &instance, clock.clone())? else {
+        return Ok(());
+    };
+    let tools = match office.agent(name.as_str()) {
+        Ok(own) => office.seat(&own)?.tools,
+        Err(problem) if problem.code == "not_found" => BTreeMap::new(),
+        Err(problem) => return Err(problem),
+    };
+    keep_tools(name, server, tools, author)
+}
+
+fn keep_tools(
+    name: &Key,
+    server: &str,
+    tools: BTreeMap<String, Leave>,
+    author: &Author,
+) -> Result<(), Problem> {
+    Agents::change(server, |place| {
+        place.tools.insert(name.clone(), tools);
+        // A helper is not the agent of this window.
+        if let Some(session) =
+            author.session.as_deref().filter(|session| place.agent_of(session) == Some(name))
+        {
+            Mark::keep(session, server, name, place)?;
+        }
+        Ok(())
+    })
 }
 
 fn wrong(error: impl std::fmt::Display) -> Error {

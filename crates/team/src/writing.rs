@@ -15,6 +15,7 @@ use crate::claiming::Holding;
 use crate::following::not_by_hand;
 use crate::index::is_below;
 use crate::mandates::no_ruling;
+use crate::placing::is_draft;
 use crate::shapes::{LockedPage, Role, Who};
 use crate::suggesting::only_through;
 use crate::team::{ROUNDS, Team, author, role};
@@ -160,6 +161,9 @@ impl<S: Store> Team<S> {
             };
             self.refresh().await?;
             let Some(about) = self.index().names.about(&of, &fact.rests_on) else { continue };
+            if is_draft(&of) {
+                self.before_the_signature(who, &about, false).await?;
+            }
             // What the person said may be a comment beside the decision.
             let is_about = |one: &Write| self.index().names.about(&of, &one.fact.rests_on);
             let comment = writes.iter().find(|one| {

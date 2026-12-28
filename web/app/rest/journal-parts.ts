@@ -1,7 +1,7 @@
 import type { Journal } from "../../client/shapes.ts";
+import { goesOn } from "../journal/index.tsx";
 import { useParts as useAll } from "../parts.ts";
 import { journalOf } from "../questions.ts";
-import { goesOn } from "./entries.ts";
 
 /** So many parts more are read at most, only to know the whole number of what one folder brought. */
 const FOR_THE_NUMBER = 10;

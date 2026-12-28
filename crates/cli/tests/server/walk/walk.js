@@ -100,12 +100,15 @@ const news = () => (one("#news").hidden ? "" : text("#news")) + text(".toast");
 const named = (words, within = page) => [...within.querySelectorAll("button, a, summary")].find((it) => it.textContent.trim() === words || it.getAttribute("aria-label") === words);
 const click = async (words) => (await until(`a button “${words}”`, () => (words instanceof RegExp ? all("button").find((it) => words.test(it.textContent.trim())) : named(words)))).click();
 const field = (name) => one(`[data-name="${name}"]`);
-/** The page of the space that is open. It stands at the side, or in the menu behind the name of the space. */
+/** The page of the space that is open. It stands in the menu behind the name of the space. */
 const toSpace = async () => {
   if (one("#scroll")) {
     one("#side .space").click();
     (await until("the space in the menu", () => all("[role=menuitem]").find((it) => it.textContent.endsWith(", chosen")))).click();
-  } else (await until("the space at the side", () => all("#side h2").find((it) => it.textContent === "Spaces").nextElementSibling.querySelector("a"))).click();
+  } else {
+    one("#side .space > summary").click();
+    named("All pages").click();
+  }
   // From some pages it is a page that loads anew, and until then the old one answers.
   await until("the page of the space", () => one("#app") && page.location.pathname.endsWith("/pages") && one("#tree a"));
 };
@@ -1499,6 +1502,26 @@ async function look(step) {
       wrong.push(...all("#main *").filter(isBox).map((it) => `${path} has a box: ${words(it)}`));
     }
     is(wrong.join("; "), !wrong.length);
+  });
+  await step("the side of each older page has the entries of the app, and no two of them lie on each other", async () => {
+    // Which places are open differs, and so do the pages in them.
+    const OWN = /^(Find or ask|New page|Today|Spaces|Company|Handbook|Policies and mandates|Team|People and agents|Skills|Tasks|Journal|Trash.*)$/;
+    const entries = () => all("#side :is(h2, a, .nav)").filter((it) => !it.closest(".top, .menu")).map((it) => it.textContent.trim()).filter((it) => OWN.test(it));
+    await load("/today");
+    await until("all of the side", () => entries().includes("Handbook") && entries().at(-1).startsWith("Trash"));
+    const wanted = entries();
+    is(`the app has all of them: ${wanted}`, wanted.filter((it) => !/^(Skills|Trash.*)$/.test(it)).join() === "Find or ask,New page,Today,Spaces,Company,Handbook,Policies and mandates,Team,People and agents,Tasks,Journal");
+    for (const path of ["/w/agents/buyer", "/start", "/", "/artifacts", "/agents", "/tips", "/plugins", "/activity", "/trash"]) {
+      await load(path);
+      for (const height of ["900px", "640px", "500px", "300px"]) {
+        frame.style.height = height;
+        await until(`${path} has the same side: ${entries()} and not ${wanted}`, () => entries().join() === wanted.join());
+        const rows = all("#side :is(h2, a, .nav)").filter((it) => !it.closest(".menu")).map((it) => it.getBoundingClientRect());
+        is(`${path} at ${height}: one below the other`, rows.every(({ top }, at) => at === 0 || top >= rows[at - 1].bottom - 1));
+        one("#side").scrollTo({ top: 9999, behavior: "instant" });
+        is(`${path} at ${height}: its end can be reached`, rows.length > 9 && all("#side .nav").at(-1).getBoundingClientRect().bottom <= view.innerHeight);
+      }
+    }
   });
   await step("the side stays while the page moves, and moves by itself", async () => {
     await load("/pages?in=notes");

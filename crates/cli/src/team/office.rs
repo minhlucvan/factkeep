@@ -20,7 +20,7 @@ use factkeep_team::shapes::{
     WithdrawTry,
 };
 use factkeep_team::workspace::{Desk, LARGEST};
-use factkeep_team::{Team, approved_version};
+use factkeep_team::{Team, approved_version, folder_of};
 use pollster::block_on;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -549,12 +549,28 @@ impl Office {
     }
 
     fn has_no_window(&self, agent: &Key) -> bool {
-        self.agent(agent.as_str()).is_ok_and(|record| !self.seat(&record).window)
+        self.agent(agent.as_str()).and_then(|record| self.seat(&record)).is_ok_and(|seat| !seat.window)
     }
 
-    /// What this version of the folder of an agent says beside its handbook.
-    pub fn seat(&self, record: &Record) -> Seat {
-        self.file(record, Seat::FILE).ok().and_then(|words| from_toml(&words).ok()).unwrap_or_default()
+    /// What this version of the folder of an agent says beside its handbook. Without such a file it says nothing, and
+    /// one that cannot be read is an error: a tool that it sets to "no" would be free otherwise.
+    pub fn seat(&self, record: &Record) -> Result<Seat, Problem> {
+        if folder_of(&record.fact.value).is_none_or(|files| !files.contains_key(Seat::FILE)) {
+            return Ok(Seat::default());
+        }
+        let wrong = |why: &str| {
+            format!(
+                "what the `{}` of `{}` says about tools cannot be read, so it does not start: {why}. Try again, or \
+                 ask a person to approve a better version of its folder",
+                Seat::FILE,
+                record.key
+            )
+        };
+        let words = self.file(record, Seat::FILE).map_err(|mut problem| {
+            problem.message = wrong(&problem.message);
+            problem
+        })?;
+        from_toml(&words).map_err(|why| Problem::new("invalid", wrong(&why)))
     }
 
     /// Where this store is, as it was named.

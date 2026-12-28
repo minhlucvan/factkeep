@@ -78,6 +78,21 @@ A step SHALL be ready when all before it are done. An agent SHALL get the whole 
 - **WHEN** an agent on trial hands in a step
 - **THEN** the next step waits for the yes of a person
 
+### Requirement: Let on is not approved
+A yes to a result whose work a person has yet to sign SHALL let the work go on, and MUST NOT count as an approval. Wherever a decision is handed out, to a program or in words, it SHALL be an act of its own, `let_on`, which says that a person let the work go on and that it is not signed yet. The signature SHALL make it an approval. Nobody SHALL write a decision for such a result that says it is approved, or say `let_on` by hand.
+
+#### Scenario: The next agent gets a draft that is not signed
+- **WHEN** Ana says yes to what an agent on trial handed in, and the next agent claims its step
+- **THEN** the claim says that Ana let the work go on with it and that it is not signed yet, and its act is not `approve`
+
+#### Scenario: Ana signs what she let on
+- **WHEN** Ana signs the work after that
+- **THEN** the same result is approved by Ana
+
+#### Scenario: Someone writes the approval themself
+- **WHEN** a program of Ana writes `approve` for that result, or `let_on` for any page
+- **THEN** nothing is written, and the answer says how to say yes
+
 ### Requirement: Only a person signs, and only what they saw
 A step that is a yes SHALL be ended only by the person it names, who MUST have the right to approve. Signing SHALL name each result with its version. If a result is newer or is not named, nothing SHALL be written. A yes SHALL be about all results that were made since the last yes that a person gave, and one that was skipped or dropped is none. A new page that came with sending work back is no result, and a yes MUST NOT approve it.
 
@@ -114,6 +129,18 @@ While a yes is still to come, a new page of a step SHALL be a draft of the work.
 - **GIVEN** a step whose text names no place
 - **WHEN** its agent hands in a page for `handbook/prices`
 - **THEN** the page is a draft that stays with the work, and nothing stands in the handbook
+
+#### Scenario: A signed result has a sign
+- **GIVEN** a result with text whose author chose no sign, and a list whose pages have no property with the name of a sign or a colour
+- **WHEN** a signature puts it in its place
+- **THEN** it has the sign of a document on grey there, and every word of its text stays
+- **AND** a sign that its author chose stays, and a mandate gets none
+
+#### Scenario: Someone looks for a result that has no place yet
+- **GIVEN** a result that stands only with its work
+- **WHEN** someone searches for words of its title or its text
+- **THEN** it is found beside the pages, with the work that it belongs to, and is in no count and no other list
+- **AND** whoever may not read the page of the work, or the page that it follows, does not find it
 
 #### Scenario: A person chooses the place
 - **WHEN** a person who may write changes the place of a draft before the yes, and Ana signs
@@ -222,6 +249,11 @@ The list SHALL say for each run whether it runs, waits for a person, is done or 
 - **GIVEN** one run at the step of an agent, one at a yes, one that is finished and one that a person stopped
 - **WHEN** a person opens the list
 - **THEN** it says running, waits for a person, done and stopped, also after the server starts again
+
+#### Scenario: What a work is about
+- **GIVEN** a work whose page has a text
+- **WHEN** someone opens the list of work
+- **THEN** its line says the first sentence of that text, and a work without a text says nothing
 
 #### Scenario: What happened
 - **GIVEN** a run that was sent back once and then signed

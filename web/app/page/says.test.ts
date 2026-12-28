@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import type { Page, Reviewed } from "../../client/shapes.ts";
-import { hasSeen, isRead, mayApprove, passageOf, seenOf, sinceYes, standsNow, wordsOf } from "./says.ts";
+import { hasSeen, isRead, mayApprove, passageOf, seenOf, sinceYes, standsNow, wordsOf, menuOfYes } from "./says.ts";
 
 const by = (person: string) => ({ person });
 const page = (more: Partial<Page> = {}): Page => ({
@@ -102,4 +102,22 @@ test("nobody says that a page is still right for what came while they looked at 
   expect(hasSeen(page({ moved: milk(3), history: [one(3)] }), seenOf(now), "people/ana")).toBe(false);
   expect(hasSeen(page({ version: 4, moved: milk(2), history: [one(4), one(3)] }), seenOf(now), "people/ana")).toBe(false);
   expect(hasSeen(page({ version: 4, moved: milk(2), history: [one(4, "people/ana"), one(3)] }), seenOf(now), "people/ana")).toBe(true);
+});
+
+// Scenario: page-editing: Nothing waits
+test("a yes that nobody asks for is one press away, and so is taking one back", () => {
+  const page = (more: object) => ({ key: "teas/zhu", version: 2, newest: 2, trashed: false, history: [], ...more }) as unknown as Page;
+  const review = { version: 2 } as Reviewed;
+  const names = (one: Page, decides = true, me = "people/ana") => menuOfYes(one, review, decides, me).map(({ name }) => name);
+  const yes = { version: 2, by: "people/ana" };
+  expect(names(page({}))).toEqual(["Say yes to this page"]);
+  expect(names(page({ standing: "refused" }))).toEqual(["Say yes to this page"]);
+  expect(names(page({ approved: yes }))).toEqual(["Take back my yes"]);
+  expect(names(page({ approved: yes }), true, "people/ben")).toEqual(["Take back the yes"]);
+  expect(names(page({ waits: true })), "the yellow line has it").toEqual([]);
+  expect(names(page({}), false)).toEqual([]);
+  expect(menuOfYes(page({}), undefined, true, "people/ana"), "nobody knows yet how it stands").toEqual([]);
+  const says = (key: string) => menuOfYes(page({ key, approved: yes }), review, true, "people/ana")[0]?.says;
+  expect(says("policies/travel")).toBe("Agents stop working by it");
+  expect(says("teas/zhu"), "agents read this page with a yes or without").not.toContain("Agents");
 });

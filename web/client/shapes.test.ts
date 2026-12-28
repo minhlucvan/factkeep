@@ -1037,6 +1037,16 @@ const samples = /* samples */ {
       "step-2": "sys/tasks/2026-02-06-6ed03d6a9fd0/step-2"
     }
   },
+  "found_result": {
+    "found": [],
+    "total": 0,
+    "drafts": [
+      { "key": "sys/drafts/2026-02-06-6ed03d6a9fd0/step-1/1", "line": "Words",
+        "id": "F1-2-V3H4", "title": "News of 14", "opens": true, "version": 1, "at": "2026-02-06T09:00:00Z",
+        "by": { "agent": "agents/writer", "session": "run-1" },
+        "work": { "title": "Release 14", "page": { "id": "F1-2-V3H4", "key": "handbook/release/release-14", "version": 2 } } }
+    ]
+  },
   "runs": {
     "runs": [
       {
@@ -1056,6 +1066,7 @@ const samples = /* samples */ {
             "version": 1
           },
           "title": "Release 14",
+          "about": "The new photos.",
           "stage": "waits",
           "step": "step-2",
           "doing": "Signs it",
@@ -1083,6 +1094,7 @@ const samples = /* samples */ {
         "version": 1
       },
       "title": "Release 14",
+      "about": "The new photos.",
       "stage": "waits",
       "step": "step-2",
       "doing": "Signs it",
@@ -1203,6 +1215,7 @@ const samples = /* samples */ {
         "version": 1
       },
       "title": "Release 14",
+      "about": "The new photos.",
       "stage": "waits",
       "step": "step-2",
       "doing": "Signs it",
@@ -1258,6 +1271,7 @@ const samples = /* samples */ {
         "version": 1
       },
       "title": "Release 14",
+      "about": "The new photos.",
       "stage": "waits",
       "step": "step-2",
       "doing": "Signs it",
@@ -1328,6 +1342,7 @@ const samples = /* samples */ {
   steps: PageSteps;
   followable: FollowableList;
   followed: Followed;
+  found_result: Found;
   runs: RunList;
   run: RunStory;
   kept_steps: PageStepsRead;
