@@ -2,7 +2,12 @@
 
 A knowledge base that AI agents build and people control. Your folder of notes becomes pages. Agents write and check them, and you say yes to what counts. When a number changes later, every page that was built on it asks you to look again.
 
-<!-- The short cut goes here, with the still for whoever turned moving pictures off. -->
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/pictures/black-krim.png">
+  <img src="docs/pictures/larkmoor.gif" alt="31 seconds of the web app. The stock of the tomato Black Krim was 340 when Ana approved the page and is 310 now, so the page asks to look again, and one press says that it is still right. Two agents have done their steps of a weekly report, and Ana signs it. Last, eleven small changes were taken over without asking, and a large one waits.">
+</picture>
+
+This is the real program with an invented company, and a script plays the agents.
 
 **Who it is for:** a person or a small team whose AI agents write reports, notes and numbers that someone must answer for.
 
