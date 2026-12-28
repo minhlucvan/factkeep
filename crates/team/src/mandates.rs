@@ -592,15 +592,22 @@ impl<S: Store> Team<S> {
 
     /// Whether this person gave their yes at that moment and could approve ever since.
     pub(crate) fn no_giver(&self, by: &str, since: Timestamp) -> Option<NoGiver> {
-        let still = Key::parse(by).map_or(Ok(false), |person| self.still_approves(&person, since));
-        match still {
+        let Ok(person) = Key::parse(by) else {
+            return Some(NoGiver::Gone("nobody can tell who gave this mandate".into()));
+        };
+        let name = name_in_words(&person);
+        let is_able = |since| self.still_approves(&person, since);
+        match is_able(since) {
             Ok(true) => None,
-            Ok(false) => Some(NoGiver::Gone(format!(
-                "`{by}` gave it, and may no longer approve or could not for a time since"
+            // They can have the right again. It still ended the yes that they gave before.
+            Ok(false) => Some(NoGiver::Gone(if is_able(self.now()) == Ok(true) {
+                format!("{name}, who gave this mandate, could not approve here for a time since")
+            } else {
+                format!("{name}, who gave this mandate, may no longer approve here")
+            })),
+            Err(why) => Some(NoGiver::Unknown(format!(
+                "nobody can tell whether {name}, who gave this mandate, may still approve here: {why}"
             ))),
-            Err(why) => {
-                Some(NoGiver::Unknown(format!("nobody can tell whether `{by}` may still approve: {why}")))
-            }
         }
     }
 

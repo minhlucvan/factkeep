@@ -889,6 +889,47 @@ mod tests {
         assert_eq!(shown.len(), 4);
     }
 
+    /// Scenario: server: A server is updated
+    #[test]
+    fn a_file_of_format_9_keeps_its_keys_and_their_rights() {
+        let folder = Place::new();
+        let path = folder.0.join("keys.db");
+        {
+            let connection = Connection::open(&path).unwrap();
+            // These steps are what the version before ran, word for word.
+            connection.execute_batch(&STEPS[..9].join(";")).unwrap();
+            let marks = format!("PRAGMA application_id = {APPLICATION}; PRAGMA user_version = 9;");
+            connection.execute_batch(&marks).unwrap();
+            for (secret, name, role, parent) in [
+                ("fk_ana", "people/ana", "manage", None),
+                ("fk_ben", "people/ben", "work", None),
+                ("fk_computer", "people/ana", "work", Some("a")),
+            ] {
+                let id = &secret[3..4];
+                let id = if parent.is_some() { "c" } else { id };
+                let row = params![id, hash(secret.as_bytes()), name, role, parent];
+                connection
+                    .execute(
+                        "INSERT INTO keys (id, hash, workspace, name, role, made_at, parent)
+                         VALUES (?1, ?2, 'acme', ?3, ?4, 1000, ?5)",
+                        row,
+                    )
+                    .unwrap();
+            }
+        }
+        let keys = open(&path).unwrap();
+        for (secret, role) in [("fk_ana", Role::Manage), ("fk_ben", Role::Work), ("fk_computer", Role::Work)]
+        {
+            assert_eq!(keys.good(secret).unwrap().unwrap().role, role, "{secret}");
+        }
+        // A yes from before the update goes on, and nobody got a right by it.
+        let yes = Timestamp::from_millis(1_200).unwrap();
+        let could = |name: &str| keys.approves_since("acme", &Key::parse(name).unwrap(), yes).unwrap();
+        assert_eq!((could("people/ana"), could("people/ben")), (true, false));
+        let format = keys.lock().pragma_query_value(None, "user_version", |row| row.get::<_, i64>(0));
+        assert_eq!(format, Ok(10));
+    }
+
     /// The server looks at a key a moment before this, and a person may end it in that moment.
     #[test]
     fn a_key_that_just_ended_makes_nothing() {

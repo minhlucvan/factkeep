@@ -16,7 +16,7 @@ import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { dayWords, daysAgo, isMandate, large, lastPart, mandateAddress, mandateAt, mandateName, nameOf, placeName, whyOf, wholeTime } from "../words.ts";
 import { Part } from "./part.tsx";
 import { BACK, Wish } from "./saying.tsx";
-import { besides, changesInWords, checkName, dayFrom, daysToPick, dayTyped, exampleDay, givenBy, howItWent, noGiver, pausedBy, resultOf, signOf, type Since, timeFrom, undoAsk, whyInWords } from "./telling.ts";
+import { besides, changesInWords, checkName, dayFrom, daysToPick, dayTyped, exampleDay, givenBy, howItWent, pausedBy, resultOf, signOf, type Since, timeFrom, undoAsk, whyInWords } from "./telling.ts";
 import { limitsOf, originOf, pluginName } from "./terms.ts";
 import { type Draft, draftOn } from "./draft.ts";
 import { Terms } from "./terms.tsx";
@@ -391,7 +391,7 @@ function Given({ one, now, decides, ...own }: { one: MandateStory; now: NonNulla
     <>
       {one.without_giver && (
         <div className="banner">
-          <p>{`It stopped. ${noGiver(one, me.name)}. Every change is left to a person${one.waits === undefined || one.over ? "" : " until somebody says yes again"}.`}</p>
+          <p>{`It stopped. ${large(one.without_giver)}. Every change is left to a person${one.waits === undefined || one.over ? "" : " until somebody says yes again"}.`}</p>
           {decides && again && <Button onClick={() => void yes()}>{`Yes, until ${dayWords(again.until)}`}</Button>}
         </div>
       )}

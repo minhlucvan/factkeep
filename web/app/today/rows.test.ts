@@ -33,7 +33,7 @@ test("what a mandate did and left says so", () => {
   const day = { mandate: "mandates/tea-prices", title: "Prices from Harbour Roast", day: "2026-02-06", accepted: 1_204, waits: 0, sample: 5, looked: 1 };
   expect(mandateSays(day)).toEqual(["1,204 changes done without asking you"]);
   expect(mandateSays({ ...day, accepted: 1, waits: 2, paused: { by: ME, at, why: "I look first" }, until: "2026-02-20" })).toEqual(["1 change done without asking you", "2 changes wait for you", "It is paused: I look first", "until 20 Feb 2026"]);
-  expect(mandateSays({ ...day, accepted: 0, waits: 1, without_giver: true })).toContain("It needs a new yes");
+  expect(mandateSays({ ...day, accepted: 0, waits: 1, without_giver: "Ben may no longer approve here" })).toContain("Ben may no longer approve here");
   expect(sampleRow({ key: "shop/market/tea", version: 2, title: "tea", at, mandate: day.mandate, under: day.title })).toMatchObject({ says: ["Accepted under Prices from Harbour Roast"], to: "/pages/shop/market/tea" });
 });
 

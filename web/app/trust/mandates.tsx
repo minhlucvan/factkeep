@@ -10,7 +10,7 @@ import { MANDATES, TODAY } from "../questions.ts";
 import { useGoing, useSpace, useTelling } from "../using.tsx";
 import { daysAgo, mandateAddress, mandateName, nameOf, whyOf, wholeTime } from "../words.ts";
 import { Part } from "./part.tsx";
-import { didSoFar, noGiver, pausedBy, untilWords } from "./telling.ts";
+import { didSoFar, pausedBy, untilWords } from "./telling.ts";
 import { inGroups, originOf, pluginName } from "./terms.ts";
 
 function Name({ one }: { one: MandateLine }) {
@@ -104,7 +104,7 @@ export function WithoutAsking({ all, why }: { all: readonly MandateLine[] | unde
               <span className="x">
                 {one.without_giver ? (
                   <>
-                    <Label tone="yellow">Stopped</Label> {noGiver(one, me.name)}
+                    <Label tone="yellow">Stopped</Label> {one.without_giver}
                   </>
                 ) : one.paused ? (
                   <>

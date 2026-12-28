@@ -900,8 +900,10 @@ fn a_mandate_stops_when_who_gave_it_may_no_longer_approve() {
         shop.server.post(&boss, "/v1/members/role", &json!({"name": "people/ana", "role": role})).is(200);
     };
     let line = || shop.read(&shop.writer, "/v1/mandates")["mandates"][0].clone();
+    let on_map = || shop.read(&shop.writer, "/v1/map")["mandates"].as_array().unwrap().len();
     shop.write(&shop.writer, TEA, &json!(4));
     assert!(shop.is_accepted(TEA));
+    assert_eq!(on_map(), 1);
     // The same server goes on running.
     turn("work");
     shop.write(&shop.writer, TEA, &json!(5));
@@ -909,8 +911,8 @@ fn a_mandate_stops_when_who_gave_it_may_no_longer_approve() {
     let ruling = shop.record(&format!("sys/reviews/{TEA}/ruling"))["fact"]["value"]["_ruling"].clone();
     assert_eq!((&ruling["stopped"]["by"], &ruling["given_by"]), (&json!("giver"), &json!("people/ana")));
     assert_eq!(line()["waits"], 1, "{}", line());
-    let map = shop.read(&shop.writer, "/v1/map?in=shop/market");
-    assert_eq!(map["mandates"], json!([]), "{map}");
+    assert_eq!(line()["without_giver"], "Ana, who gave this mandate, may no longer approve here");
+    assert_eq!(on_map(), 0);
     // She may approve again, and that alone starts nothing.
     turn("approve");
     shop.write(&shop.writer, TEA, &json!(6));
@@ -919,6 +921,7 @@ fn a_mandate_stops_when_who_gave_it_may_no_longer_approve() {
     assert!(told.contains(&format!("factkeep approve {PLACE}")), "{told}");
     shop.judge(PLACE, 1, "approve");
     assert_eq!(line().get("without_giver"), None, "{}", line());
+    assert_eq!(on_map(), 1);
     shop.write(&shop.writer, TEA, &json!(7));
     assert!(shop.is_accepted(TEA));
 }

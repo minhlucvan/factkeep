@@ -147,8 +147,9 @@ impl<S: Store> Team<S> {
             let waits = held.get(&one.key).copied().unwrap_or_default();
             let is_over = one.ends().is_none_or(|ends| now > ends);
             // One that is over needs more than a yes.
-            let without_giver = !is_over && self.without_giver(&one).is_some();
-            let is_stopped = paused.is_some() || without_giver;
+            let no_giver = self.without_giver(&one).filter(|_| !is_over);
+            let without_giver = no_giver.map(|gone| gone.why().to_owned());
+            let is_stopped = paused.is_some() || without_giver.is_some();
             if accepted == 0 && waits == 0 && !is_stopped && (is_over || !ends_soon) {
                 continue;
             }

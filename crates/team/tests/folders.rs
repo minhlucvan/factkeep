@@ -918,16 +918,18 @@ fn it_stops_with_the_right_of_who_gave_it<S: Store>(mut world: World<S>) {
     assert!(!accepts(&world, "shop/after", 4));
     let (by, kind, why) = why(&world, "shop/after");
     assert_eq!((by.as_str(), kind), (TEA, StoppedBy::Giver));
-    assert!(why.contains("`tea`") && why.contains("`people/ana`"), "{why}");
+    assert!(why.ends_with("Ana, who gave this mandate, may no longer approve here"), "{why}");
     let before = ruling(&world, "shop/before").unwrap();
     assert_eq!((before.accepted, before.given_by.as_str()), (true, "people/ana"));
     let line = list(&world).remove(0);
     assert_eq!((line.approved, line.waits), (Some(Version(1)), Some(Version(1))));
     assert_eq!(line.given_by.as_deref(), Some("people/ana"));
-    assert!(line.without_giver.unwrap().contains("`people/ana`"));
+    let told = "Ana, who gave this mandate, may no longer approve here";
+    assert_eq!(line.without_giver.as_deref(), Some(told));
     // Whoever decides today sees that it waits.
     let today = block_on(world.team.today(&ben(), &Default::default())).unwrap();
-    assert!(today.mandates.iter().any(|one| one.mandate == key(TEA) && one.without_giver && one.waits == 1));
+    let one = today.mandates.iter().find(|one| one.mandate == key(TEA)).unwrap();
+    assert_eq!((one.without_giver.as_deref(), one.waits), (Some(told), 1));
 }
 
 /// Scenario: mandates: They get the right back
@@ -939,7 +941,10 @@ fn the_right_comes_back_and_the_mandate_waits<S: Store>(mut world: World<S>) {
         // Nobody wrote anything while she had no right.
         world.later(1);
         rights.lock().unwrap().insert("people/ana".into(), (world.clock)());
+        world.later(1);
         assert!(!accepts(&world, &format!("shop/no{round}"), 4), "round {round}");
+        let why = list(&world).remove(0).without_giver.unwrap();
+        assert_eq!(why, "Ana, who gave this mandate, could not approve here for a time since");
         says_yes(&world, &ana(), TEA);
     }
     assert!(accepts(&world, "shop/last", 4));

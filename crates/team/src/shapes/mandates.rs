@@ -330,9 +330,9 @@ pub struct MandateDay {
     /// Why it is paused.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub paused: Option<Pause>,
-    /// Whether it accepts nothing before a new yes, because the yes of who gave it does not count any more.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub without_giver: bool,
+    /// Why the yes of who gave it does not count any more. It accepts nothing before a new yes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub without_giver: Option<String>,
     /// Its last day, if that is at most two weeks away or over.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub until: Option<String>,

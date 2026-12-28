@@ -101,7 +101,7 @@ export function mandateSays({ accepted, waits, paused, until, without_giver }: M
   return [
     `${many(accepted, "change")} done without asking you`,
     waits ? `${many(waits, "change")} ${waits === 1 ? "waits" : "wait"} for you` : "",
-    without_giver ? "It needs a new yes" : "",
+    without_giver ?? "",
     paused ? `It is paused: ${paused.why}` : "",
     until ? `until ${dayWords(until)}` : "",
   ].filter(Boolean);

@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 
 import type { MandateCheck, MandateInWords, MandateLine } from "../../client/shapes.ts";
 import { whatMoved } from "../journal/index.tsx";
-import { besides, checkName, dayTyped, daysToPick, didSoFar, exampleDay, givenBy, howItWent, inWords, noGiver, pausedBy, resultOf, signOf, timeFrom, undoAsk, untilWords, whyInWords } from "./telling.ts";
+import { besides, checkName, dayTyped, daysToPick, didSoFar, exampleDay, givenBy, howItWent, inWords, pausedBy, resultOf, signOf, timeFrom, undoAsk, untilWords, whyInWords } from "./telling.ts";
 
 const at = (day: number, hour = 10) => new Date(2026, 5, day, hour).getTime();
 const NOW = at(20);
@@ -86,13 +86,4 @@ test("a yes names each check that goes or comes, and other words", () => {
   const less = check("Changes only a little", "By at most 5 percent");
   expect(besides(version([few], "Why."), version([few, few], "Why.")).come).toEqual([few]);
   expect(besides(version([less], "Why."), version([few], "Why."))).toEqual({ gone: [less], come: [few], isOtherText: false });
-});
-
-test("one that stopped with the right of who gave it says who that was", () => {
-  const stopped = line({ given_by: "people/ben", without_giver: "`people/ben` gave it, and may no longer approve", waits: 1 });
-  expect(noGiver(stopped, "people/ana")).toBe("Ben gave it, and may no longer approve or could not for a time since");
-  expect(noGiver(stopped, "people/ben")).toBe("You gave it, and could not approve for a time since");
-  // Nobody can tell now, so no yes would help.
-  const { waits: _, ...unsure } = line({ given_by: "people/ben", without_giver: "nobody can tell whether `people/ben` may still approve" });
-  expect(noGiver(unsure, "people/ana")).toBe("Nobody can tell whether Ben may still approve");
 });

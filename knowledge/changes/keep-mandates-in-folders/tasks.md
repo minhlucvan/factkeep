@@ -46,7 +46,7 @@ Decided by the owner on 28 December 2026: "Yes, stop it". It goes on only after 
 
 - [x] Scenarios, and the failing tests in `crates/team/tests/folders.rs`
 - [x] The team asks at each save, only for the mandates that cover a change: `Team::with_approvers`
-- [x] The page, the list, Today and the manual say why it stopped and how it goes on
-- [ ] Build and run what is written in the server: `Keys::approves_since` with its test, format 10 of `keys.db`, the test over HTTP in `crates/cli/tests/server/mandates.rs`, `cargo xtask openapi`
+- [x] The page, the list and Today name the person and say why it stopped, and the page, the list and the manual how it goes on
+- [x] The server answers from its keys: `Keys::approves_since`, and format 10 of `keys.db`. `cargo test -p factkeep-server --lib keys`, `cargo test -p factkeep --test server mandates`
 - [ ] When places have rights of their own (0.2): the question to `approves_since` also names the place where the mandate stands. Today a role is one for the whole space.
 - [ ] A suggestion, not decided: whoever lowers a role or ends a key is told before which mandates stop

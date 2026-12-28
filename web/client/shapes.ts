@@ -390,7 +390,7 @@ export type NewsLine = Named & { at: string } & (
   );
 
 /** What a mandate did on `day`, in one line. `waits` counts what it covers and left because the day was full, or because it is paused or over. */
-export type MandateDay = { mandate: string; title: string; day: string; accepted: number; waits: number; paused?: { by: string; at: string; why: string } | null; without_giver?: boolean; until?: string | null; sample: number; looked: number };
+export type MandateDay = { mandate: string; title: string; day: string; accepted: number; waits: number; paused?: { by: string; at: string; why: string } | null; without_giver?: string; until?: string | null; sample: number; looked: number };
 
 /** An accepted change that a person may look at afterwards. Nothing waits for that. `under` is what people call the mandate. */
 export type Sampled = PageAt & { title: string; at: string; mandate: string; under: string };
