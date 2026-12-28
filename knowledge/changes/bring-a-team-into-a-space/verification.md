@@ -1023,6 +1023,8 @@ By the word of the lead, on 28 December 2026, the first decision can be undone t
 | An undo counts although someone decided meanwhile | the same, and `an_undo_that_does_not_fit_changes_nothing` |
 | A decision that nobody can read counts as none, so the agent comes into the team | `a_decision_that_nobody_can_read_is_not_the_first` |
 
+Eight crates on a busy computer: 2,316 passed and 2 failed, `edges::a_killed_copy_goes_on` and `folders::two_programs_watch_one_folder`. Both passed five times alone, and the whole server suite then passed with 555. The second is a wait of 40 seconds. The first is a weakness of the copy to an edge, which this change does not touch: after a kill, while something else holds `index.lock` in that folder, the copy takes its own files for those of someone else. It changes nothing then, and the next start goes on. A test that is not kept showed this in each commit of a small copy. The commit after this note repairs it in `crates/store-vault`.
+
 ### Whether a page is in step, 4.6
 
 36 breaks, each alone, with the tests of `crates/sync` or `folders::in_step`.
