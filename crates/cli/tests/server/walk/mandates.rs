@@ -108,9 +108,8 @@ fn a_page_says_what_a_mandate_did_with_it() {
     // The name leads to what the mandate says.
     tab.go("/pages/shop/market/green", about);
     tab.run("document.querySelector('#page .approved a').click()");
-    tab.until("location.pathname.includes('/w/sys/mandates/') && document.querySelector('.decide .state')");
-    let words = tab.run("document.querySelector('.decide').innerText").as_str().unwrap().to_owned();
-    assert!(words.contains("shop/market"), "{words}");
+    tab.until("location.pathname.endsWith('/trust/new-pages') && document.querySelector('h1')?.textContent === 'New pages'");
+    tab.until("document.querySelector('#main').innerText.toLowerCase().includes('market')");
     // Whoever writes the address of a mandate as that of a page finds the way too, and nobody writes a page there.
     tab.door.sign_in_with(&owner);
     let way = "[...document.querySelectorAll('#page a')].find((it) => it.pathname.endsWith('/w/sys/mandates/new-pages'))";

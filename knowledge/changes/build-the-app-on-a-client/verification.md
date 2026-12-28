@@ -585,6 +585,7 @@ Built: the title, the properties with a value that changes where it stands, the 
 - **A second review, of 47ef8ba8, found five smaller faults, and a third one more. All are mended.** 449 tests of the app are green. Four of the tests were seen red first; the test of the server and the walk **have not run**.
   - News older than the answer to one's own save no longer sets the title. A connection that breaks no longer turns a no to a version that nobody read: only the server's word that something changed does. "Not saved yet" stays while the page tries again, and ends when the server is back and the person has to choose.
   - A program that gives back the title that it read no longer writes over a newer one (test of the server, `a_page_is_made_from_its_title…`). What comes while the changes are open counts as opened (walk `a_yes_says_what_it_covers`).
+- **The sixth join is in (a1fc79a9, and c6e7ac63 of works-app).** 456 tests of the app, the types and the checks of the repository are green, and the walks compile. "Accepted under …" on a page leads to the page of that mandate now.
 - **Not built yet:** "Linked from", the rule of a folder, a handbook that waits and a draft with its place on the new page, and hidden notes for agents beside the yes.
 
 ## The design counts, what changed (28 December)
