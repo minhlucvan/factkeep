@@ -390,3 +390,13 @@ test("work at one step stands in the order in which it began", () => {
   const runs = [one("sys/runs/b", "Second", "07"), one("sys/runs/a", "First", "06")];
   expect(wordsOf(drawn(<StandingAt page={{ ...page, id: "F1-A" }} version={1} steps={steps} place={0} runs={runs} />))).toBe("FirstSecond");
 });
+
+test("a step that a person did has their name beside its tick, and one to come has nobody yet", () => {
+  const run = story({ happened: [{ what: "done", at, by: "people/ben", step: "step-1" }] });
+  const steps = run.steps.map(({ for: _, ...line }) => line);
+  const html = work({ ...run, steps });
+  const rows = [...html.matchAll(/<button[^>]*class="stp[^>]*>(.*?)<\/button>/gs)].map(([, inside = ""]) => wordsOf(inside));
+  expect(rows[0]).toContain("Ben");
+  expect(rows[0]).not.toContain("nobody yet");
+  expect(rows[1]).toContain("nobody yet");
+});
