@@ -225,10 +225,17 @@ const filters = async (group) => {
 
 /** One name on the page “Logins and keys”, with its versions, its work and its keys. */
 const holder = (name) => all('[aria-label="Agents"] > ul > li, [aria-label="People"] > ul > li').find((it) => it.getAttribute("aria-label").toLowerCase() === name.slice(name.indexOf("/") + 1));
+/** The keyboard comes into an open question a moment after it is drawn. It comes to a button that ends nothing. */
+const onSafe = async () => {
+  const at = () => page.activeElement.getAttribute("aria-label") ?? page.activeElement.textContent;
+  const isIn = () => one("[role=dialog]").contains(page.activeElement);
+  await until("the keyboard is in the question", isIn);
+  is(`the keyboard is on a safe button, and not on: ${at()}`, ["Close", "Keep it"].includes(at()));
+};
 /** Ends what was asked for. The keyboard is not on the button for that. */
 const endIt = async () => {
   await until("asked again", () => one("[role=dialog]") && !named("End it", one("[role=dialog]")).disabled);
-  is("the keyboard is on a safe button", ["Close", "Keep it"].includes(page.activeElement.getAttribute("aria-label") ?? page.activeElement.textContent));
+  await onSafe();
   named("End it", one("[role=dialog]")).click();
 };
 
@@ -1092,7 +1099,7 @@ async function logins(step) {
     await until("all three", () => ["helper", "reader", "late"].every((name) => asked().includes(name)) && !named("End it", one("[role=dialog]")).disabled);
     is("nobody could confirm before", !early());
     is("not the other computer's", !asked().includes("direct"));
-    is("the keyboard is on a safe button", ["Close", "Keep it"].includes(page.activeElement.getAttribute("aria-label") ?? page.activeElement.textContent));
+    await onSafe();
     is("nothing ended", await works(laptop) && await works(late));
     await click("Keep it");
     await until("closed", () => !one("[role=dialog]"));
