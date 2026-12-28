@@ -28,6 +28,7 @@ over_both! {
     a_try_on_the_past
     more_was_accepted_since_they_looked
     one_changed_since_they_looked
+    since_another_day
     what_one_mandate_left
 }
 
@@ -435,6 +436,26 @@ fn more_was_accepted_since_they_looked<S: Store>(world: World<S>) {
     assert_eq!(names(&done.later), ["shop/market/b0", "shop/market/b1", "shop/market/b2"]);
     assert!(is_accepted(&world, "shop/market/b0"), "it stays");
     assert_eq!(world.get("shop/market/a0").unwrap().fact.status, Status::Wrong);
+}
+
+/// Scenario: trust-page: Another day
+fn since_another_day<S: Store>(world: World<S>) {
+    give(&world, "tea", &json!({}));
+    let first = (world.clock)();
+    for number in 0..10 {
+        write(&world, &agent("writer"), &format!("shop/market/a{number}"), 9);
+    }
+    world.later(7 * DAY);
+    let today = (world.clock)();
+    for number in 0..2 {
+        write(&world, &agent("writer"), &format!("shop/market/b{number}"), 9);
+    }
+    assert_eq!(undo(&world, first, false).back.len(), 12);
+    let seen = undo(&world, today, false);
+    assert_eq!(seen.back.len(), 2);
+    assert_eq!(undo_as_seen(&world, today, &seen).back.len(), 2);
+    assert!(is_accepted(&world, "shop/market/a0"), "what is older stays");
+    assert_eq!(world.get("shop/market/b0").unwrap().fact.status, Status::Wrong);
 }
 
 /// Scenario: trust-page: Something changed in between

@@ -169,6 +169,7 @@ fn an_agent_can_read_the_limits() {
 }
 
 /// Scenario: mandates: Someone writes an acceptance
+/// Scenario: trust-page: An agent tries
 /// Scenario: mandates: A mandate for everything
 #[test]
 fn nobody_makes_an_acceptance() {
@@ -512,6 +513,7 @@ fn a_mandate_is_told_whole() {
     let shop = Shop::with(&json!({"sample": 100, "per_day": 20, "check": checks, "over_people": true}));
     shop.approve("shop/market", &page("The market", "What we buy."));
     shop.approve("policies/buying", &page("Buying from suppliers", "Two offers."));
+    shop.write(&shop.writer, "policies/nobody", &page("Nobody said yes", "Three offers."));
     shop.approve("policies/later", &page("Later", "---\nfrom: 2999-01-01\n---\n\nNot yet."));
     // A price that no person ever settled has nothing to move from.
     shop.write(&shop.writer, TEA, &json!(4.0));
@@ -520,6 +522,13 @@ fn a_mandate_is_told_whole() {
         shop.write(&shop.writer, TEA, &json!(value));
     }
     shop.write(&shop.writer, TEA, &json!(9));
+    // Two more are accepted and stand, and a person looks at one of them.
+    for tea in ["shop/market/gyo", "shop/market/mao"] {
+        shop.write(&shop.writer, tea, &json!(4.0));
+        shop.judge(tea, 1, "approve");
+        shop.write(&shop.writer, tea, &json!(4.1));
+    }
+    shop.judge("shop/market/mao", 2, "approve");
     let told = shop.read(&shop.ana, &format!("/v1/mandate?mandate={PLACE}"));
     let words = sentence(&told["now"]["words"]);
     assert!(words.starts_with("Changes from all agents in shop/market are taken over"), "{told}");
@@ -533,10 +542,10 @@ fn a_mandate_is_told_whole() {
     );
     let policies = told["policies"].as_array().unwrap();
     assert_eq!((policies.len(), &policies[0]["title"]), (1, &json!("Buying from suppliers")), "{told}");
-    // The first price of all was left too, before a person approved it.
-    assert_eq!((&told["accepted"], &told["stopped"]), (&json!(3), &json!(2)), "{told}");
+    // The first price of each was left too, before a person approved it.
+    assert_eq!((&told["accepted"], &told["stopped"]), (&json!(5), &json!(4)), "{told}");
     // Of each fact only what stands there now is in the sample.
-    assert!(told["sample"].as_u64().unwrap() >= told["looked"].as_u64().unwrap(), "{told}");
+    assert_eq!((&told["sample"], &told["looked"]), (&json!(2), &json!(1)), "{told}");
     assert_eq!((&told["given_by"], &told["corrected"]), (&json!("people/ana"), &json!(0)));
 
     let left = shop.read(&shop.ana, &format!("/v1/left?mandate={PLACE}"));

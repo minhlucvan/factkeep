@@ -27,6 +27,9 @@ One word for each thing, in code, specs and talk.
 | Evidence | A source, and its exact words if it has words | citation |
 | Due | When someone must look again | expiry |
 | Review | The list of facts that need attention, with reasons | audit |
+| Policy | A page below `policies` that a person approved. It says what people want, and no program checks it | |
+| Mandate | A yes that a person gives ahead of time: which changes count at once, after which checks, and until when | |
+| Accepted | Taken over under a mandate. No person looked at it, so it is not approved | |
 | Artifact | A document, page, table, data, file or folder made from facts. It is a fact itself | work, output |
 | Collection | The pages below one key, shown together with their properties | database, folder view |
 | Property | A field in the front matter of a page | attribute, metadata |

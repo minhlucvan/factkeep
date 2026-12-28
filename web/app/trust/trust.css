@@ -73,3 +73,23 @@
 .trust .always b {
   max-width: calc(100% - 32px);
 }
+/* A link in a sentence is high enough for a finger. */
+.one-mandate :not(b) > a:not(.button) {
+  padding-block: 3px;
+}
+/* Buttons with a line around them begin where the text begins. */
+.tiptap .trust .acts {
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 10px 0;
+}
+.tiptap .trust .join {
+  margin-block: 14px;
+}
+.tiptap .trust .join h3 {
+  margin-top: 0;
+}
+.one-mandate .under {
+  display: block;
+}

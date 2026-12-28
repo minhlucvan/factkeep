@@ -190,3 +190,24 @@ impl<S: Store> Team<S> {
         Ok(moved.collect())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use factkeep_contract::{Fact, Kind, Status, Version, Word};
+    use serde_json::json;
+
+    /// No store of today takes such a mandate. One that a newer server keeps can hold it.
+    ///
+    /// Scenario: trust-page: A check that the page does not know
+    #[test]
+    fn a_check_of_tomorrow_is_not_left_out() {
+        let checks = json!([{"rule": "moves-at-most", "percent": 20}, {"rule": "smells-good", "of": "tea"}]);
+        let terms = json!({"covers": {"from": ["agents"]}, "until": "2026-06-30", "check": checks});
+        let fact = Fact::new(json!({"_mandate": terms}), Kind::Asserted, Status::Proposed);
+        let told = super::in_words(Version(1), &fact);
+        assert_eq!((told.says.is_none(), told.checks.len()), (true, 2));
+        assert_eq!((told.checks[0].name.as_deref(), &told.checks[1].name), (Some("Moves little"), &None));
+        let Word::Text(says) = &told.checks[1].says[0] else { panic!("{told:?}") };
+        assert!(says.contains("smells-good"), "{says}");
+    }
+}

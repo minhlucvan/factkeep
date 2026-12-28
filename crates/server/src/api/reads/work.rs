@@ -21,7 +21,7 @@ use crate::api::reads::asked::asked;
 use crate::api::reads::lists::{Lost, Named, whole, with_changes};
 use crate::api::reads::{look, on};
 use crate::api::unknown;
-use crate::app::{Arrow, beside};
+use crate::app::{Arrow, beside, desk};
 use crate::caller::Caller;
 use crate::listing::called;
 use crate::map::{RuleOnMap, rules_for};
@@ -143,6 +143,9 @@ pub(crate) struct MandateRead {
     policies: Vec<RuleOnMap>,
     /// How many more there are.
     more_policies: usize,
+    /// What a yes to the version that waits has to give as `shown`, so that nobody approves what they did not see.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    shown: Option<String>,
 }
 
 pub(crate) async fn mandate(
@@ -164,7 +167,14 @@ pub(crate) async fn mandate(
         let is_policy = |key: &Key| key.as_str().starts_with(POLICIES);
         let now = server.clock()();
         let (policies, more_policies) = rules_for(caller, scope.as_ref(), now, is_policy)?;
-        Ok(MandateRead { story, called, policies, more_policies })
+        let shown = match &story.next {
+            Some(next) => {
+                let desk = desk(caller);
+                Some(block_on(desk.artifact(&story.line.mandate, Some(next.version), None))?.shown)
+            }
+            None => None,
+        };
+        Ok(MandateRead { story, called, policies, more_policies, shown })
     })
     .await
 }

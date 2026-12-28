@@ -257,7 +257,7 @@ fn the_keyboard_never_gets_lost() {
         "More for Teas",
         "Zhu",
         "More for Zhu",
-        "Policies",
+        "Policies and mandates",
         "People and agents",
         "Tasks",
         "Journal",
