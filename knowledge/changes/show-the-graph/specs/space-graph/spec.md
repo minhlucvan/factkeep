@@ -46,12 +46,12 @@ A page, value, agent or mandate SHALL say whether its newest version waits for a
 - **THEN** the value is approved, and its line leads to the mandate and not to a person
 
 ### Requirement: The graph shows only what its reader may see
-What a reader may not see, what is in the trash and what Factkeep keeps for itself MUST NOT be in the graph. Neither a line nor a count may tell of it. Of what Factkeep keeps for itself, tasks are the only exception.
+What stands in another space, what is in the trash and what Factkeep keeps for itself MUST NOT be in the graph. Neither a line nor a count may tell of it. Every thing SHALL go through one gate before a line is made to it. Of what Factkeep keeps for itself, tasks are the only exception.
 
-#### Scenario: A reader may not see a place
-- **GIVEN** a page that rests on something in a place that a reader may not see
-- **WHEN** this reader asks for the graph
-- **THEN** the page is there without that line, and no number tells that something is missing
+#### Scenario: Another space has its own things
+- **GIVEN** two spaces, with pages at the same address in both
+- **WHEN** a key of one of them asks for the graph, whichever right it has
+- **THEN** nothing of the other one is there, and no number counts it
 
 #### Scenario: A page is in the trash
 - **WHEN** a page goes to the trash

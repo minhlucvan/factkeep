@@ -36,7 +36,9 @@ What is different from the first sketch, and why:
 
 **One moment for pages and lines, a second one for tasks and decisions.** The index answers for one commit. The team can be a little further. What only one of them knows is left out, so no line leads to nothing.
 
-**The rule for who may see something is asked for every thing before a line is made,** also for tasks, agents and people. Lines are made only from what is left.
+**One gate, in one function.** Whether this reader may see something is asked for every thing before a line is made, also for tasks, agents and people. Lines are made only from what is left. Today every key of a space reads all of it, so the gate lets everything of the space through.
+
+*For 0.2, when places can be closed:* the mark `out_of_date` must come only through things that this reader may see. A mark that comes from a closed thing alone would tell of it. The same holds for `behind`, and for a mandate or a task that is closed.
 
 ## Limits
 

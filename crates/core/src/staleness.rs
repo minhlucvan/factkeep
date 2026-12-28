@@ -17,11 +17,17 @@ pub fn stale(latest: &[Record]) -> BTreeSet<Key> {
         record.fact.rests_on.iter().any(|link| is_behind(sources.nearest(link), link.version))
     };
     let start = latest.iter().enumerate().filter(|(_, record)| behind(record)).map(|(place, _)| place);
-    let links = latest.iter().enumerate().flat_map(|(place, record)| {
+    let rests = latest.iter().enumerate().flat_map(|(place, record)| {
         let sources = record.fact.rests_on.iter().filter_map(|link| sources.nearest(link));
-        sources.map(move |source| (source, place))
+        sources.map(move |source| (place, source))
     });
-    spread(links, start.collect()).into_iter().map(|place| latest[place].key.clone()).collect()
+    stale_through(rests, start.collect()).into_iter().map(|place| latest[place].key.clone()).collect()
+}
+
+/// The same for whoever knows already what rests on what, each as a dependent and its source, and which of them hold an
+/// older version of a source than the newest.
+pub fn stale_through<N: Ord + Copy>(rests: impl Iterator<Item = (N, N)>, behind: BTreeSet<N>) -> BTreeSet<N> {
+    spread(rests.map(|(dependent, source)| (source, dependent)), behind)
 }
 
 #[cfg(test)]

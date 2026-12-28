@@ -1,7 +1,7 @@
 //! Where links between pages lead.
 
 use factkeep_contract::{FromFile, Key};
-use factkeep_core::{Leads, Names, links};
+use factkeep_core::{Leads, Names, link_as_written, links};
 
 fn key(name: &str) -> Key {
     Key::parse(name).expect("a key")
@@ -212,4 +212,20 @@ fn a_page_is_found_by_the_address_that_it_left() {
     assert_eq!(to(&pages, "[[New]]"), "people/ana");
     assert_eq!(to(&pages, "[[former/ana]]"), "former/ana");
     assert_eq!(to(&pages, "[[bo]]"), "others/bo");
+}
+
+/// The index keeps only how a link is written, and what is read from that must lead to the same page.
+#[test]
+fn a_link_is_read_from_how_it_is_written() {
+    let text = "[[Plan]] [[Teas/Black tea|the black one]] [[Plan#Costs]] [[#Here]] [[../teas/readme]] [a](plan.md) \
+        [b](../teas/tra%20xanh.md#leaves) [c](/top.md?x=1) [d](#place) [e](../run.py) [f](<my plan.md>)";
+    let all = links(text);
+    assert_eq!(all.len(), 11, "{:?}", all.keys());
+    for (written, link) in &all {
+        assert_eq!(link_as_written(written).as_ref(), Some(link), "{written}");
+    }
+    for none in ["https://example.com/a.md", "mailto:a@example.com", "//example.com/a", "", "[[]]", "[[|x]]"]
+    {
+        assert_eq!(link_as_written(none), None, "{none}");
+    }
 }

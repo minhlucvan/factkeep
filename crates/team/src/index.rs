@@ -34,6 +34,7 @@ pub(crate) use following::{Signer, Touched};
 mod mandates;
 pub(crate) mod names;
 mod runs;
+mod standing;
 mod suggestions;
 
 use names::Names;

@@ -26,6 +26,7 @@ mod pushing;
 mod querying;
 mod reviewing;
 pub mod shapes;
+mod standing;
 mod steps;
 mod suggesting;
 mod team;
