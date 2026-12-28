@@ -642,7 +642,7 @@ fn a_sentence_becomes_a_task_and_a_mandate() {
     let hands_in = |task: &str, percent: u64| {
         let ask = json!({"task": task});
         let held = shop.server.post(&shop.writer, "/v1/team/claim", &ask).is(200).json();
-        assert!(held.to_string().contains("Only a person says yes to it"), "{held}");
+        assert!(held.to_string().contains("Only a person says yes to a mandate"), "{held}");
         let terms = terms(&json!({"check": [{"rule": "moves-at-most", "percent": percent}]}));
         shop.hand_in(PLACE, &terms);
         let push = json!({"held": held["held"], "note": "Made", "done": true});
@@ -759,10 +759,10 @@ fn a_mandate_is_the_result_of_its_task() {
     // They are handed in the other way round.
     for folder in ["cups", "stock"] {
         let work = agent.work.join(folder);
-        std::fs::create_dir(work.join("rule")).unwrap();
-        agent.write(&format!("{folder}/rule/mandate.toml"), &crate::client::toml(&terms(&json!({}))));
-        agent.json_in(&work, &["mandate", "suggest", "rule", "--as", folder]);
-        let taken = agent.refused_in(&work, &["mandate", "suggest", "rule", "--as", folder]);
+        std::fs::create_dir_all(work.join("scratch/rule")).unwrap();
+        agent.write(&format!("{folder}/scratch/rule/mandate.toml"), &crate::client::toml(&terms(&json!({}))));
+        agent.json_in(&work, &["mandate", "suggest", "scratch/rule", "--as", folder]);
+        let taken = agent.refused_in(&work, &["mandate", "suggest", "scratch/rule", "--as", folder]);
         assert_eq!(taken["code"], "name_taken", "{taken}");
         let there = json!({"key": format!("mandates/{folder}"), "version": 1});
         assert_eq!((&taken["taken"]["key"], &taken["taken"]["version"]), (&there["key"], &there["version"]));
@@ -804,7 +804,8 @@ fn no_way_over_http_gives_a_mandate() {
     shop.write(&shop.writer, "mandates/store", &wide);
     let one = |name: &str| json!({"artifacts": [{"key": name, "artifact": wide}]});
     shop.server.post(&shop.writer, "/v1/team/push", &one("mandates/push")).is(200);
-    shop.server.tool(&shop.writer, "push", &one("shop/mandates/tool")).unwrap();
+    let fact = json!({"changes": [{"key": "shop/mandates/tool", "value": wide, "kind": "asserted"}]});
+    shop.server.tool(&shop.writer, "write", &fact).unwrap();
     for name in ["mandates/store", "mandates/push", "shop/mandates/tool"] {
         assert!(!shop.is_accepted(name), "{name}");
         // A person saw nothing of what they say yes to.

@@ -332,7 +332,11 @@ pub(crate) struct PageLook {
 
 /// How each of these looks, if this space lists it and it does not look like any other page. The same holds as for names.
 pub(crate) fn looks(caller: &Caller, keys: &BTreeSet<Key>) -> Result<BTreeMap<Key, PageLook>, Refused> {
-    let Some(known) = if_known(caller).filter(|_| !keys.is_empty()) else { return Ok(BTreeMap::new()) };
+    // Whoever asks for none must not wait for the index.
+    if keys.is_empty() {
+        return Ok(BTreeMap::new());
+    }
+    let Some(known) = if_known(caller) else { return Ok(BTreeMap::new()) };
     let lines = || keys.iter().filter_map(|key| Some((key, known.pages.get(key)?)));
     let above = Collections::above(caller, lines())?;
     let look = |(key, line): (&Key, &Line)| {

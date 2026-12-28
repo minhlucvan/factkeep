@@ -50,8 +50,8 @@ test("where one came from stands beside it", () => {
   expect(originOf(line("mandates/a", { plugin: { key: "shop/plugins/price-feeds", version: 3 } }), me)).toBe("from the plugin Price feeds");
   expect(originOf(line("mandates/a", { asked: { by: me, task: "", words: "" } }), me)).toBe("from your sentence");
   expect(originOf(line("mandates/a", { asked: { by: "people/ben", task: "", words: "" } }), me)).toBe("from a sentence of Ben");
-  expect(originOf(line("mandates/a", { suggested_by: "agents/helper" }), me)).toBe("from helper");
-  expect(originOf(line("shop/mandates/a", { suggested_by: me }), me)).toBe("from you, only for Shop");
+  expect(originOf(line("mandates/a", { written_by: "agents/helper" }), me)).toBe("from helper");
+  expect(originOf(line("shop/mandates/a", { written_by: me }), me)).toBe("from you, only for Shop");
   expect(originOf(line("mandates/a"), me)).toBe("");
 });
 

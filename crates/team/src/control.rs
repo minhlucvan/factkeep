@@ -228,6 +228,7 @@ impl<S: Store> Team<S> {
                 && !Artifact::is_trashed(&record.fact)
         };
         let suggested = newest.filter(is_open);
+        let writer = |one: &Record| one.by.agent.clone().or_else(|| one.by.person.clone());
         let asked = match newest {
             Some(record) => self.words_for(record).await?,
             None => None,
@@ -236,7 +237,8 @@ impl<S: Store> Team<S> {
             asked,
             plugin: newest.and_then(plugin_of).cloned(),
             given_at: given.filter(|given| !given.by.is_empty()).map(|given| given.since),
-            suggested_by: suggested.and_then(|one| one.by.agent.clone().or_else(|| one.by.person.clone())),
+            written_by: newest.and_then(writer),
+            suggested_by: suggested.and_then(writer),
             suggested_at: suggested.map(|one| one.recorded_at),
             title: given
                 .map(|given| given.title.clone())

@@ -17,15 +17,15 @@ use crate::team::{Team, role};
 /// What stands below the words of a person in the task for an agent. The words above it are theirs.
 const HOW: &str = "\n\n---\n\n\
 Make a mandate of these words of a person. Cover nothing that they did not say, and take the closest checks. \
-`factkeep mandate suggest --help` says how one is written. Try it with `factkeep mandate try FOLDER`. \
-If it does what they said, hand it in here, in the folder of this task, with `factkeep mandate suggest FOLDER`. So it is the \
+`factkeep mandate suggest --help` says how one is written. Write its folder in `scratch/`, and try it with \
+`factkeep mandate try FOLDER`. If it does what they said, hand it in here, in the folder of this task, with `factkeep mandate suggest FOLDER`. So it is the \
 result of this task, and shows these words. Then finish the task with `factkeep push --done`. If there is none that fits, say \
 why with `factkeep push --done --note WHY`. Only a person says yes to a mandate.";
 /// The same for one that is there already, before its key and after it.
 const CHANGE: [&str; 2] = [
     "\n\n---\n\nA person wants the mandate `",
-    "` different, as these words say. Change only that. Try it with `factkeep mandate try FOLDER`, hand in its next version \
-here, in the folder of this task, with `factkeep mandate suggest FOLDER --saw VERSION`, and finish the task with \
+    "` different, as these words say. Change only that. Write its folder in `scratch/`, try it with `factkeep mandate try FOLDER`, \
+hand in its next version here, in the folder of this task, with `factkeep mandate suggest FOLDER --saw VERSION`, and finish the task with \
 `factkeep push --done`. Only a person says yes to a mandate.",
 ];
 /// How both ended before a mandate was the result of its task. Tasks from then are still read.

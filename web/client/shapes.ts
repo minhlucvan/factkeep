@@ -426,6 +426,7 @@ export type MandateLine = {
   given_by?: string;
   given_at?: string;
   suggested_by?: string;
+  written_by?: string;
   suggested_at?: string;
   asked?: AskedFor;
   /** The plugin that brought its newest version. */

@@ -118,13 +118,10 @@ fn a_page_says_what_a_mandate_did_with_it() {
     tab.run("document.querySelector('#page .approved a').click()");
     tab.until("location.pathname.endsWith('/trust/new-pages') && document.querySelector('h1')?.textContent === 'New pages'");
     tab.until("document.querySelector('#main').innerText.toLowerCase().includes('market')");
-    // Whoever writes the address of a mandate as that of a page finds the way too, and nobody writes a page there.
+    // Whoever writes the address of a mandate as that of a page gets there too, and nobody writes a page there.
     tab.door.sign_in_with(&owner);
-    let way = "[...document.querySelectorAll('#page a')].find((it) => it.pathname.endsWith('/w/sys/mandates/new-pages'))";
-    tab.go("/pages/sys/mandates/new-pages", way);
-    assert_eq!(tab.run("!document.querySelector('#doc, [data-begins], textarea')"), true);
-    tab.run(&format!("{way}.click()"));
-    tab.until("document.querySelector('.decide')?.innerText.includes('shop/market')");
+    tab.go("/pages/mandates/new-pages", "location.pathname.endsWith('/trust/new-pages') && document.querySelector('#main').innerText.toLowerCase().includes('market')");
+    assert_eq!(tab.run("!document.querySelector('#doc, [data-begins]')"), true);
     tab.ends_clean();
 }
 
