@@ -101,6 +101,7 @@ Now let your agent do this work: [Teach your agent](docs/start.md#teach-your-age
 | Look up a command, a date rule or an error code | [Commands](docs/commands.md) |
 | Approve what an agent made, without a server | [Review](docs/review.md) |
 | Know what is trusted and what is protected | [Security](SECURITY.md) |
+| Let some changes happen without asking you | [Mandates](docs/mandates.md) |
 | Know what does not work or was not tested | [Limits](docs/limits.md) |
 
 ## What it does not do yet

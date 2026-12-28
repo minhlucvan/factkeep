@@ -460,6 +460,7 @@ Agents and people give each other tasks. A **task** has a goal and inputs. One a
 | `factkeep outbox` | Shows the tasks that you asked for, and what of your work waits for approval. A task that waits for others is `blocked` |
 | `factkeep tips` | Shows [what agents learned](#what-agents-learned), in the whole workspace or in one scope: who gets each tip, and how often it helped |
 | `factkeep playbook` | Shows, starts, skips and stops [work that comes again](#playbook) |
+| `factkeep suggestion` | Tries, shows and decides about [other words beside a page](#suggestion) |
 | `factkeep mandate` | [Approves a kind of change ahead of time](#mandate): lists, tries, stops and takes back |
 | `factkeep query` | Asks a tool that the team added, and waits for its answer, 100 seconds or as many as `--wait` says. With `--no-wait` it only asks and gives the task, and `factkeep query TASK` looks at it later. Without a tool, it lists them. With `--event change-41` the same event asks that tool only once, and whoever names it again gets the first question |
 | `factkeep runner` | Runs the scripts and starts the agents that answer such questions, on this computer, until Ctrl-C. With `--once` it answers what waits and ends. `factkeep runner allow` shows what is in a version, and allows it with `--saw`. Only a person can. What may run is in `runner.toml` in your settings folder, or in the file that `--settings` names. See [the limits](limits.md#scripts-of-a-team) |
@@ -512,6 +513,25 @@ A **playbook** says how a kind of work is done: its steps, what each must give, 
 - **If you refuse it,** the step is open again, with what you said. If the next step has begun, nothing is opened, and `factkeep refuse` says so.
 - **What you give with `--why`** comes to the agents in a file of its own, `from-outside.md`, as information and never as an order.
 - **A step cannot end without what it must give.** If something needs no change, the agent says why in `stays.json`, such as `{"sales/blue-cafe/notes": "Nothing is new"}`.
+
+### suggestion
+
+An agent that knows better words for a page **suggests** them. Only this agent works with them, and the page stays as it is. It names what it made as **results**, and a person judges each one as always. After three results the suggestion waits for the person who looks after the agent. If nobody does, or that person may not approve, anyone who may approve decides.
+
+| Command | What it does |
+| --- | --- |
+| `factkeep suggestion begin` | Begins. `--saw` is the version of the page that you read, each `--old` and `--new` one change, and `--why` the reason in a sentence. For a file in a folder, such as a handbook, name it with `--path`. Only files with words can be tried. Only for an agent |
+| `factkeep suggestion tried` | Names one result with its version, such as `offers/blue-cafe@1`. It must be a page or a draft that this agent made since, and that nobody has approved. Only for that agent |
+| `factkeep suggestion withdraw` | Takes the idea back, while nobody has decided. Only for that agent |
+| `factkeep suggestion list` | Shows what agents try, for all pages or for one. `--by` names an agent, and `--state` is `open`, `yes`, `no` or `withdrawn` |
+| `factkeep suggestion show` | Shows the words, the reason, each result with what a person said, and what you can do now |
+| `factkeep suggestion yes` | Puts the new words on the page, for everybody. If its version before was approved, the new one is too |
+| `factkeep suggestion longer` | Asks for three more results |
+| `factkeep suggestion no` | Closes it with a reason. The agent gets the reason with its next task, and nobody can suggest the same words for this page again |
+| `factkeep suggestion take-back` | Takes a yes back. The version before the yes comes back as a new one. `--back` names it, so read it first |
+
+- **`--shown` belongs to each decision.** `factkeep suggestion show` gives the word for it. If the suggestion, the page or what was said about a result changed since, nothing is written.
+- **On a server, your own key in `FACTKEEP_KEY` decides,** or you in the browser. The login of a computer does not.
 
 ### mandate
 

@@ -1,6 +1,7 @@
 use factkeep_contract::{Covers, Evidence, Kind, Value};
 use serde_json::json;
 
+use super::words::check_told;
 use super::*;
 use crate::testing::{decision, key, moved, record};
 
@@ -432,4 +433,73 @@ fn nothing_of_our_own_is_ever_covered() {
     {
         assert!(needs_a_person_always(&key(name)), "{name}");
     }
+}
+
+/// Each kind of check has words of its own, with its limit in them.
+#[test]
+fn each_check_is_told_with_its_limit() {
+    for (check, name, says) in [
+        (
+            json!({"rule": "moves-at-most", "percent": 20}),
+            "Moves little",
+            "By at most 20 percent, up or down",
+        ),
+        (json!({"rule": "one-of", "values": [4, "four"]}), "One of these", "4 or “four”"),
+        (
+            json!({"rule": "agrees-with", "scope": "shop/supplier", "percent": 2}),
+            "Agrees with another place",
+            "The same page in shop/supplier says the same, or at most 2 percent more or less",
+        ),
+        (
+            json!({"rule": "agrees-with", "scope": "shop/a", "percent": 0, "first": "shop/b"}),
+            "Agrees with another place",
+            "The same page in shop/a says the same. If not, shop/b counts",
+        ),
+        (
+            json!({"rule": "said-by", "names": ["people", "sys/sources/tea-news"]}),
+            "Somebody said it",
+            "With a quote from a person or sys/sources/tea-news",
+        ),
+        (json!({"rule": "new-only"}), "Only new", "It replaces nothing"),
+        (json!({"tool": "shop/plugins/feeds/unit"}), "A script says yes", "shop/plugins/feeds/unit"),
+        (
+            json!({"judge": "agents/checker", "instructions": "if it is a price"}),
+            "Another agent says yes",
+            "agents/checker: “if it is a price”",
+        ),
+    ] {
+        let told = check_told(&check);
+        assert_eq!(
+            (told.name.as_deref(), words::in_one_line(&told.says)),
+            (Some(name), says.to_owned()),
+            "{check}"
+        );
+    }
+}
+
+/// Scenario: trust-page: A check that the page does not know
+#[test]
+fn a_check_that_nobody_knows_is_told_as_it_was_written() {
+    let newer = json!({"rule": "fits-the-season", "months": 3});
+    let told = check_told(&newer);
+    assert_eq!((told.name, words::in_one_line(&told.says)), (None, newer.to_string()));
+}
+
+#[test]
+fn a_mandate_is_told_from_what_it_says() {
+    let mut own = mandate(&json!([]));
+    own.per_day = 20;
+    let begins = "Changes from all agents in shop/market";
+    assert_eq!(words::in_one_line(&words::covers_in_words(&own)), begins);
+    let whole = format!("{begins} are taken over without asking you, until 2026-06-30. At most 20 a day.");
+    assert_eq!(words::in_one_line(&words::told(&own)), whole);
+    own.over_people = true;
+    own.covers.scope = None;
+    own.covers.from = vec![key("agents/reader"), key("people/ana"), key("sys/sources/tea-news")];
+    let words = words::in_one_line(&words::told(&own));
+    assert!(
+        words
+            .starts_with("Changes from agents/reader, people/ana and sys/sources/tea-news in all open pages")
+    );
+    assert!(words.ends_with("That includes new versions of what people wrote or approved."), "{words}");
 }

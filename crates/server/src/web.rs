@@ -45,6 +45,7 @@ const NEW: &[&str] = &[
     "/tips",
     "/today",
     "/trust",
+    "/trust/",
 ];
 /// Where the files of the new app are.
 const BUILT: &str = "/built/";
@@ -254,6 +255,7 @@ fn is_page(path: &str) -> bool {
     ) || named("/t/")
         || named("/w/")
         || named("/pages/")
+        || path.strip_prefix("/trust/").is_some_and(|name| !name.contains('/') && named("/trust/"))
         || path.strip_prefix("/agents/").is_some_and(|name| !name.contains('/') && named("/agents/"))
 }
 

@@ -45,6 +45,14 @@ export const KEYS = "/v1/keys";
 export const belowOf = (key: string): string => rowsOf({ in: key });
 /** The policies, and what always needs a person. */
 export const TRUST = "/v1/trust";
+/** What a person approved ahead of time. */
+export const MANDATES = "/v1/mandates";
+const aboutMandate = (what: string, key: string): string => `/v1/${what}?${new URLSearchParams({ mandate: key })}`;
+export const mandateOf = (key: string): string => aboutMandate("mandate", key);
+export const leftBy = (key: string): string => aboutMandate("left", key);
+export const acceptedBy = (key: string): string => aboutMandate("accepted", key);
+/** What it would have done. It writes nothing. */
+export const triedOf = (says: unknown, days: number): string => `/v1/ask/mandate ${JSON.stringify({ says, days })}`;
 /** What a person looks at first. */
 export const TODAY = "/v1/today";
 /** One part of the journal. `after` is where the part before it ends. */

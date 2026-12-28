@@ -4,7 +4,7 @@ import type { Held, Page, Reviewed } from "../../client/shapes.ts";
 import { Compared } from "../comparing/index.tsx";
 import { said } from "../folder/index.tsx";
 import { addressOf } from "../frame/index.tsx";
-import { mandateName, many, nameOf, placeName, sentence } from "../words.ts";
+import { mandateAddress, mandateName, many, nameOf, placeName, sentence } from "../words.ts";
 import type { Covered } from "./covers.ts";
 import { CoversBox } from "./covers-box.tsx";
 import { To, When } from "./parts.tsx";
@@ -55,7 +55,7 @@ export function Above({ page, review, me, covers, isCurrent, isSeen, onSeen, onG
     case "accepted":
       return (
         <p className="soft small approved">
-          Accepted under <To to={`/w/${page.accepted!.mandate.key}`}>{mandateName(page.accepted!.mandate.key)}</To>, and approved by nobody
+          Accepted under <To to={mandateAddress(page.accepted!.mandate.key)}>{mandateName(page.accepted!.mandate.key)}</To>, and approved by nobody
         </p>
       );
     case "own":

@@ -23,6 +23,7 @@ pub(crate) mod collections;
 pub(crate) mod pages;
 pub(crate) mod people;
 pub(crate) mod questions;
+pub(crate) mod suggestions;
 pub(crate) mod work;
 
 /// What an action did.

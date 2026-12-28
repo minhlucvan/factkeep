@@ -16,6 +16,7 @@ fn page(title: &str, words: &str) -> Value {
 }
 
 /// Scenario: trust-page: Someone begins a policy
+/// Scenario: trust-page: No mandate yet
 #[test]
 #[ignore = "it needs a browser"]
 fn policies_are_narrowed_sorted_and_begun() {
@@ -41,14 +42,18 @@ fn policies_are_narrowed_sorted_and_begun() {
     tab.go("/trust", &format!("{NAMES}.length === 3"));
     let heard = tab.browser.heard();
     for wanted in [
-        "heading \"Policies\" level=1",
+        "heading \"Policies and mandates\" level=1",
         "heading \"Our policies\" level=2",
         "link \"1 more page in policies\"",
+        "heading \"What agents may do without asking\" level=2",
+        "link \"Let something happen without asking\"",
     ] {
         has(&heard, wanted);
     }
+    let words = tab.run("document.body.innerText").as_str().unwrap().to_owned();
+    assert!(words.contains("Nothing yet. Every change waits for a person."), "{words}");
     // It has one place at the side, below "Company".
-    let side = "[...document.querySelectorAll('#side a')].filter((it) => it.textContent === 'Policies').map((it) => [it.getAttribute('href'), it.getAttribute('aria-current')])";
+    let side = "[...document.querySelectorAll('#side a')].filter((it) => it.textContent === 'Policies and mandates').map((it) => [it.getAttribute('href'), it.getAttribute('aria-current')])";
     assert_eq!(tab.run(side), json!([["/trust", "page"]]));
     let rest = "[...document.querySelectorAll('#main a')].find((it) => it.textContent === '1 more page in policies').getAttribute('href')";
     assert_eq!(tab.run(rest), "/pages/policies");

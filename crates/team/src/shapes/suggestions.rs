@@ -5,6 +5,9 @@ use factkeep_contract::{
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use serde_json::json;
+
+use crate::files::Hash;
 
 /// Other words for a page, which only the agent that asks works with. The page stays as it is.
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
@@ -147,6 +150,20 @@ pub struct TryShown {
     /// The decisions about the results, as they are here. A yes gives them back as `unmoved`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub judged: Vec<Dependency>,
+}
+
+impl TryShown {
+    /// So many letters of the name. They keep mistakes away, and are no secret.
+    const NAME: usize = 16;
+
+    /// Names what a person saw here: the suggestion, the page and what was said about each result. Whoever decides gives it
+    /// back, so that the decision holds only for that. `can` and the like follow from those and from who asks.
+    pub fn shown(&self) -> String {
+        let results: Vec<(&Dependency, Option<bool>)> =
+            self.results.iter().map(|result| (&result.what, result.good)).collect();
+        let all = json!([self.what, self.page, self.judged, results, self.hidden]);
+        Hash::of(all.to_string().as_bytes()).to_string().chars().take(Self::NAME).collect()
+    }
 }
 
 /// Old words and new ones, and whether the old ones can still be changed.

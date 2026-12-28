@@ -38,7 +38,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Take a task, or null if none is ready. Gives your instructions, its goal and the texts of its inputs.",
+      "description": "Take a task with all you need, or null if none is ready.",
       "inputSchema": {
         "properties": {
           "minutes": {
@@ -126,7 +126,7 @@
             "type": "boolean"
           },
           "facts": {
-            "description": "What you found, such as {\"key\": \"sales/may\", \"value\": 443, \"text\": \"units sold\", \"kind\": \"derived\", \"rests_on\": [\"shops/may\"]}. Takes all that `write` takes. The next task gets them",
+            "description": "What you found, such as {\"key\": \"sales/may\", \"value\": 443, \"text\": \"units sold\", \"kind\": \"derived\", \"rests_on\": [\"shops/may\"]}. Else as in `write`. The next task gets them",
             "items": {
               "properties": {
                 "key": {
@@ -172,7 +172,7 @@
             "type": "object"
           },
           "learned": {
-            "description": "Tips for next time: {\"key\": \"sales/tips/ask-first\", \"title\", \"when\", \"do\", \"why\", \"ends_if\"}, in words. `saw` changes one",
+            "description": "Tips for next time: {\"key\": \"sales/tips/ask\", \"title\", \"when\", \"do\", \"why\", \"ends_if\"}. `saw` changes one",
             "items": {
               "type": "object"
             },
@@ -185,6 +185,14 @@
           "stays": {
             "description": "Keys to give that need no change, each with why",
             "type": "object"
+          },
+          "suggest": {
+            "description": "Words only you try: page, saw, edits [{old, new}], why, in a folder path",
+            "type": "object"
+          },
+          "tried": {
+            "description": "The suggestion whose words made `documents`",
+            "type": "string"
           },
           "used": {
             "description": "Tips you used",
@@ -265,7 +273,6 @@
                   "type": "array"
                 },
                 "name": {
-                  "description": "Such as check-may",
                   "type": "string"
                 },
                 "needs_tip": {
@@ -407,7 +414,7 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Search the facts. Start here. Gives key, version, status and value of each. Without words it lists them all.",
+      "description": "Search the facts. Start here. Without words it lists them all.",
       "inputSchema": {
         "properties": {
           "after": {
@@ -415,7 +422,7 @@
             "type": "string"
           },
           "by": {
-            "description": "Only facts whose last writer gave a name with this in it: not proof",
+            "description": "Only by writers whose name has this in it: not proof",
             "type": "string"
           },
           "limit": {
@@ -427,7 +434,7 @@
             "type": "string"
           },
           "words": {
-            "description": "A fact must hold each, so give one or two. Case and accents do not matter",
+            "description": "A fact must hold each, so give one or two",
             "type": "string"
           }
         },
@@ -440,7 +447,7 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Read facts in full by key, several at once, with why any needs attention.",
+      "description": "Read facts in full by key, with why any needs attention.",
       "inputSchema": {
         "properties": {
           "from": {
@@ -466,7 +473,7 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Show where a fact comes from: every source below it with its evidence, the version it used and the one now, and what rests on it.",
+      "description": "Show every source below a fact with its evidence, the version used and the one now, and what rests on it.",
       "inputSchema": {
         "properties": {
           "key": {
@@ -485,7 +492,7 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Show the versions of a fact, newest first, each with what it changed.",
+      "description": "Show what each version of a fact changed, newest first.",
       "inputSchema": {
         "properties": {
           "before": {
@@ -508,7 +515,7 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "List the facts that need attention and why: stale because a source moved, due, disputed, or without support. Those under `proposed` wait for a person: leave them.",
+      "description": "List the facts that need attention and why: stale because a source moved, due, disputed, or no support. Those under `proposed` wait for a person: leave them.",
       "inputSchema": {
         "properties": {
           "after": {
@@ -516,7 +523,7 @@
             "type": "string"
           },
           "scope": {
-            "description": "Only this and all below, such as team",
+            "description": "As in `find`",
             "type": "string"
           }
         },
@@ -590,7 +597,7 @@
                   "type": "integer"
                 },
                 "status": {
-                  "description": "Your claim, not a person's approval. Leave it out, unless you were told to set it or the fact is wrong",
+                  "description": "Your claim, not a person's approval. Leave it out, unless you were told to or the fact is wrong",
                   "enum": [
                     "proposed",
                     "supported",

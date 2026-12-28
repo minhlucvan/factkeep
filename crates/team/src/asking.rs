@@ -402,6 +402,18 @@ fn is_of_event(reason: &str) -> bool {
     reason.trim_start().starts_with(EVENT)
 }
 
+/// The nearest name that a task can have. The list of tools shows no example, so an agent learns from this one.
+fn a_right_name(wrong: &str) -> String {
+    let lower = wrong.to_lowercase();
+    let words = lower.split(|c: char| !c.is_ascii_lowercase() && !c.is_ascii_digit());
+    let name = words.filter(|word| !word.is_empty()).collect::<Vec<_>>().join("-");
+    let name = name.chars().take(LONGEST_NAME).collect::<String>();
+    match name.trim_end_matches('-') {
+        "" => "check-may".into(),
+        name => name.into(),
+    }
+}
+
 /// Gives each task its key: from its reason, or else from the day, the request and its name.
 fn keys(
     who: &Who,
@@ -424,8 +436,9 @@ fn keys(
             && task.name.chars().all(|c| letters(c) || c == '-');
         if !fits {
             return Err(Error::Invalid(format!(
-                "`{}` cannot be the name of a task: use 1 to {LONGEST_NAME} of a-z, 0-9 and `-`",
-                short(&task.name)
+                "`{}` cannot be the name of a task: use 1 to {LONGEST_NAME} of a-z, 0-9 and `-`, such as `{}`",
+                short(&task.name),
+                a_right_name(&task.name)
             )));
         }
         let key = match task.reason.as_deref().map(str::trim) {

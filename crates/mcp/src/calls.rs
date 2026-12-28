@@ -60,14 +60,14 @@ pub(crate) struct Calls<S = AnyStore> {
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Find {
-    /// A fact must hold each, so give one or two. Case and accents do not matter
+    /// A fact must hold each, so give one or two
     #[serde(default)]
     words: String,
     /// Only this and all below, such as team
     #[serde(default, deserialize_with = "scope")]
     #[schemars(with = "Option<Key>")]
     scope: Option<Key>,
-    /// Only facts whose last writer gave a name with this in it: not proof
+    /// Only by writers whose name has this in it: not proof
     by: Option<String>,
     /// Else 20
     limit: Option<usize>,
@@ -101,7 +101,7 @@ pub(crate) struct History {
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Check {
-    /// Only this and all below, such as team
+    /// As in `find`
     #[serde(default, deserialize_with = "scope")]
     #[schemars(with = "Option<Key>")]
     scope: Option<Key>,
@@ -136,7 +136,7 @@ struct Flat {
     /// observed: read from a live system. extracted: quoted from a document. derived: worked out from other facts.
     /// asserted: a person told you
     kind: Option<Kind>,
-    /// Your claim, not a person's approval. Leave it out, unless you were told to set it or the fact is wrong
+    /// Your claim, not a person's approval. Leave it out, unless you were told to or the fact is wrong
     status: Option<Status>,
     /// The keys it was worked out from, at their version now, or key@3. Give it again with a new value
     rests_on: Option<Vec<String>>,

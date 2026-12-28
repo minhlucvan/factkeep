@@ -193,6 +193,13 @@ impl Mandate {
         }))
     }
 
+    /// The checks as they were written, also if nobody can read the mandate.
+    #[must_use]
+    pub fn checks_as_written(fact: &Fact) -> Vec<Value> {
+        let checks = fact.value.get(MANDATE).and_then(|mandate| mandate.get("check"));
+        checks.and_then(Value::as_array).cloned().unwrap_or_default()
+    }
+
     /// The value to store.
     #[must_use]
     pub fn to_value(&self) -> Value {
@@ -242,6 +249,12 @@ impl Mandate {
 }
 
 impl Check {
+    /// One check as it was written. `None` if this program does not know it.
+    #[must_use]
+    pub fn read(written: &Value) -> Option<Self> {
+        Self::deserialize(written).ok()
+    }
+
     fn problem(&self) -> Option<String> {
         let sys = Key::known("sys".into());
         let bad = |percent: &Number| {
@@ -376,6 +389,31 @@ pub struct Checked {
     /// The fact that it compared with, at the version that it had.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub with: Option<Dependency>,
+}
+
+/// A part of a sentence about a mandate. Whoever shows it says a place by its name and a day as people write it.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Word {
+    /// Words as they are.
+    Text(String),
+    /// A place, a page, a person or an agent.
+    Place(Key),
+    /// A day, such as `2026-06-30`.
+    Day(String),
+}
+
+/// A check in words that people read.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct CheckInWords {
+    /// What it is called. Nothing if this program does not know it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// What it asks for, with its limit. What this program does not know stands there as it was written.
+    pub says: Vec<Word>,
+    /// What it cannot do, for whoever says yes to it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub but: Option<String>,
 }
 
 /// The answer of a check.

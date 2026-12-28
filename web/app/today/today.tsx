@@ -5,10 +5,10 @@ import { Tile } from "../../design/tile.tsx";
 import { Adds, Page, PageMenu, Star, Versions, Waiting } from "../frame/index.tsx";
 import { pageAddress } from "../journal/index.tsx";
 import { LOOKS } from "../looks.ts";
-import { BEGINNING, TODAY } from "../questions.ts";
+import { acceptedBy, BEGINNING, TODAY } from "../questions.ts";
 import { toPage } from "../heights.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
-import { daysAgo, mandateName, many, whyOf, wholeTime } from "../words.ts";
+import { daysAgo, mandateAddress, mandateName, many, wholeTime, whyOf } from "../words.ts";
 import { askRow, mandateSays, newsRow, sampleRow, yesRow, type DayRow } from "./rows.ts";
 import "./today.css";
 
@@ -106,18 +106,28 @@ function Mandates({ all }: { all: MandateDay[] }) {
 
 function Mandate({ one }: { one: MandateDay }) {
   const [isOpen, setOpen] = useState(false);
+  const { href, onOpen } = useGoing().link(mandateAddress(one.mandate));
   return (
     <details className="mandate" onToggle={({ currentTarget }) => setOpen(currentTarget.open)}>
       <summary>
         <b>{mandateName(one.mandate)}</b> <span className="soft">{mandateSays(one).join(". ")}</span>
       </summary>
-      {isOpen && <AllAccepted mandate={one.mandate} />}
+      {isOpen && (
+        <>
+          <p>
+            <a href={href} onClick={onOpen}>
+              All about this mandate
+            </a>
+          </p>
+          <AllAccepted mandate={one.mandate} />
+        </>
+      )}
     </details>
   );
 }
 
 function AllAccepted({ mandate }: { mandate: string }) {
-  const { value, why } = useAnswer<Accepted>(`/v1/accepted?mandate=${encodeURIComponent(mandate)}`);
+  const { value, why } = useAnswer<Accepted>(acceptedBy(mandate));
   if (!value) return <Waiting why={why} />;
   if (!value.total) return <p className="soft">Nothing that it accepted stands now.</p>;
   return (

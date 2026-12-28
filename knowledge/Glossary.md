@@ -27,6 +27,9 @@ One word for each thing, in code, specs and talk.
 | Evidence | A source, and its exact words if it has words | citation |
 | Due | When someone must look again | expiry |
 | Review | The list of facts that need attention, with reasons | audit |
+| Policy | A page below `policies` that a person approved. It says what people want, and no program checks it | |
+| Mandate | A yes that a person gives ahead of time: which changes count at once, after which checks, and until when | |
+| Accepted | Taken over under a mandate. No person looked at it, so it is not approved | |
 | Artifact | A document, page, table, data, file or folder made from facts. It is a fact itself | work, output |
 | Collection | The pages below one key, shown together with their properties | database, folder view |
 | Property | A field in the front matter of a page | attribute, metadata |
@@ -58,6 +61,8 @@ One word for each thing, in code, specs and talk.
 | Page of a scope | The artifact `how-we-work` in a scope, which says how work is done there | rulebook, guideline |
 | Tip | What an agent learned: when it applies, what to do, why, and what would show that it is wrong | lesson, playbook, note |
 | Playbook | How a kind of work is done: its steps, who does each, and where a person must say yes. It owns no outcome | workflow, team play, routine |
+| Suggestion | Other words for a page, which one agent tries in its own work while the page stays as it is. A person decides whether they count for everybody | proposal, experiment, test |
+| Result of a suggestion | A page or a draft that the agent made with the words of its suggestion. A person judges it as always | trial run, sample |
 | Run | One use of a playbook in one scope | instance, process |
 | Record of a tip | How many judged tasks used it, and how many of them it helped. It is counted, never written. Say "record" alone only for a version of a fact | score, rating |
 | Agent | A folder with instructions, below `agents/`, whose approved version works | bot, assistant |

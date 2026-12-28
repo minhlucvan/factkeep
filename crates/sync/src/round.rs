@@ -90,6 +90,11 @@ pub struct Round {
     pub again: Vec<String>,
     /// How many files are the same as their page.
     pub in_step: usize,
+    /// The commit up to which the space was read.
+    pub upto: CommitId,
+    /// Where the pages stand that are not the same as their file now, or of which that is not known. It is more than what
+    /// `in_step` leaves out, because that one has files that are held back and were the same before.
+    pub apart: BTreeSet<Key>,
 }
 
 impl Round {
@@ -341,7 +346,38 @@ impl<S: Store, F: Files> Side<'_, S, F> {
         }
         let is_in_step = |known: &&Known| known.both.is_some() && known.page == known.both;
         self.round.in_step = self.kept.index.files.values().filter(is_in_step).count();
+        self.round.upto = self.kept.index.upto;
+        self.round.apart = self.apart(&walk);
         if self.how.dry { Ok(()) } else { self.kept.save() }
+    }
+
+    /// Where the pages stand that are not the same as their file. Whoever is told of it takes every other page for the
+    /// same, so whatever is not known belongs here too.
+    fn apart(&self, walk: &Walk) -> BTreeSet<Key> {
+        let (index, round) = (&self.kept.index, &self.round);
+        // Two pages can say that they are one file, and only one of them waits. So the page counts here, and not the path.
+        let waits: BTreeSet<&Key> = round.waits.iter().filter_map(|one| one.key.as_ref()).collect();
+        let suggested = round.suggested.iter().map(|(path, _)| path);
+        let named: BTreeSet<&String> = suggested.chain(&round.again).chain(round.held.keys()).collect();
+        // The round had these in its hands for longer than a moment, and someone can type meanwhile.
+        let touched: BTreeSet<&String> =
+            [&round.sent, &round.written, &round.joined].into_iter().flatten().collect();
+        let has_changed = |path: &String, known: &Known| {
+            touched.contains(path) && {
+                let there = self.disk.read(path).ok().flatten().map(|bytes| hash(&bytes));
+                there.as_ref() != known.both.as_ref().map(|both| &both.sha256)
+            }
+        };
+        let is_apart = |(path, known): &(&String, &Known)| {
+            known.page != known.both
+                || waits.contains(&known.key)
+                || named.contains(path)
+                || walk.holds(path)
+                || has_changed(path, known)
+        };
+        let of_files = index.files.iter().filter(is_apart);
+        let of_files = of_files.map(|(_, known)| known.out.as_ref().unwrap_or(&known.key));
+        of_files.chain(index.refused.keys()).cloned().collect()
     }
 
     /// Reads what changed in the space since the last round. Gives the paths of pages that nobody can read.

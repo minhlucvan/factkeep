@@ -185,6 +185,11 @@ fn the_rules_that_the_server_holds_are_in_the_list() {
         ),
         ("/v1/do/page.settle", json!({"key": "a", "comment": 1}), "settling a comment"),
         (
+            "/v1/do/suggestion.decide",
+            json!({"suggestion": "sys/suggestions/a/agents/scout/1", "saw": 1, "act": "yes"}),
+            "deciding what an agent tries",
+        ),
+        (
             "/v1/do/member.place",
             json!({"name": "agents/scout", "stands": "team"}),
             "deciding who is in the team",
