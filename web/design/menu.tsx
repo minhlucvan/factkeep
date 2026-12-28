@@ -13,8 +13,9 @@ export type MenuItem = { href?: string; id: string; name: string; font?: "serif"
 export type MenuGroup = { name?: string; isGrid?: boolean; items: readonly MenuItem[] };
 
 /** What one can do here. `trigger` is the button that opens it, and it has the keyboard again when it closes. A new `step`
- * says that other things stand in it now, and the keyboard goes to the first of them. */
-export function Menu({ trigger, groups, step = "", onChoose, onOpen }: { trigger: ReactElement; groups: readonly MenuGroup[]; step?: string; onChoose: (id: string, event: MouseEvent) => void; onOpen?: (isOpen: boolean) => void }) {
+ * says that other things stand in it now, and the keyboard goes to the first of them. Something else can open it too, with
+ * `isOpen`, and `back` is what has the keyboard again then. */
+export function Menu({ trigger, groups, step = "", isOpen: isShown, back, onChoose, onOpen }: { trigger: ReactElement; groups: readonly MenuGroup[]; step?: string; onChoose: (id: string, event: MouseEvent) => void; onOpen?: (isOpen: boolean) => void; isOpen?: boolean; back?: () => HTMLElement | null | undefined }) {
   const popup = useRef<HTMLDivElement>(null);
   const before = useRef(step);
   const isLed = useRef(false);
@@ -25,7 +26,7 @@ export function Menu({ trigger, groups, step = "", onChoose, onOpen }: { trigger
   /** While it fades, a person may have gone on already, and then the keyboard stays with them. */
   const goesBack = () => {
     const at = document.activeElement;
-    return !isLed.current && (!at || at === document.body || !!popup.current?.contains(at));
+    return !isLed.current && (!at || at === document.body || !!popup.current?.contains(at)) && (back?.() ?? true);
   };
   const choose = (item: MenuItem, event: MouseEvent) => {
     isLed.current = item.isLeading ?? false;
@@ -34,14 +35,16 @@ export function Menu({ trigger, groups, step = "", onChoose, onOpen }: { trigger
   /** The first thing is marked at once, also for the mouse, so that the arrows go on from there. */
   const begin = (isOpen: boolean) => {
     const it = popup.current;
-    if (isOpen && it && document.activeElement === it) it.querySelector<HTMLElement>("[role=menuitem]")?.focus({ preventScroll: true });
+    const at = document.activeElement;
+    // Opened from somewhere else, it has no keyboard yet.
+    if (isOpen && it && (at === it || (isShown && !it.contains(at)))) it.querySelector<HTMLElement>("[role=menuitem]")?.focus({ preventScroll: true });
   };
   useEffect(() => {
     if (before.current !== step) popup.current?.querySelector<HTMLElement>("[role=menuitem]")?.focus();
     before.current = step;
   }, [step]);
   return (
-    <Base.Root onOpenChange={(isOpen) => {
+    <Base.Root {...(isShown !== undefined && { open: isShown })} onOpenChange={(isOpen) => {
         if (isOpen) isLed.current = false;
         onOpen?.(isOpen);
       }} onOpenChangeComplete={begin}>

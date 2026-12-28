@@ -22,7 +22,8 @@ export function nameOf(name: string): string {
   if (isAgent(name)) return name.slice(AGENTS.length);
   // We say "you" to the reader, so nobody else is called so.
   if (!name.startsWith(PERSONS) || name === `${PERSONS}you`) return name;
-  return name.slice(PERSONS.length).split("/").map(part).join(" / ");
+  // A person with two names has two capitals.
+  return name.slice(PERSONS.length).split("/").map((one) => part(one).split(" ").map(large).join(" ")).join(" / ");
 }
 
 export const lastPart = (key: string): string => key.slice(key.lastIndexOf("/") + 1);
