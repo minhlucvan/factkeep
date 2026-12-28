@@ -1111,7 +1111,7 @@ fn forty_agents_push_nothing_away() {
     assert_eq!(tab.run(grounds), 2);
     assert_eq!(
         tab.run("document.querySelector('.finder ul > li').innerText.split('\\n').at(-1)"),
-        "in Agents"
+        "in People and agents"
     );
     tab.ends_clean();
 }

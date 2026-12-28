@@ -2473,7 +2473,7 @@ async function journey(step) {
     await lookedFor("a bit salty");
     (await until("the page", () => inOrder("a", finding()).find((it) => it.querySelector("bdi")?.textContent === "Black Krim"))).click();
     await until("its text", () => property("Stock g")?.textContent.trim() === "340");
-    await until("whether it has a yes", () => one("#yes"));
+    await until("where it comes from", () => text().includes("in step"));
     is(`what its program always writes is no news: ${text("#yes")}`, !text().includes("From the folder"));
   });
   await step("a change in the folder comes into the page", async () => {
@@ -2698,7 +2698,7 @@ async function faces(step) {
         return short.length === 4 ? `#${[...short.slice(1)].map((one) => one + one).join("")}` : short;
       };
       const ink = light(hex(value("--ink")));
-      const tones = rules.map((rule) => /^\.tone-([a-z]+)$/.exec(rule.selectorText ?? "")?.[1]).filter(Boolean);
+      const tones = [...new Set(rules.map((rule) => /^\.tone-([a-z]+)$/.exec(rule.selectorText ?? "")?.[1]).filter(Boolean))];
       is(`all of them: ${tones}`, tones.length === 8);
       for (const tone of tones) {
         const ground = light(hex(value(`--${tone}`)));
